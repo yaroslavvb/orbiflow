@@ -7,6 +7,7 @@
 //   takeUp()                                     the same for a surface just opened, whose figure is still to be made, or for a print
 //                                                whose first picture is ('coming')
 //   lent()                                       does the Pattern's own stage stand in the Surface's pane now, at the end of Unfold? The hand is the Pattern's there
+//   forUnfold(), fromUnfold(gone)                he goes to Unfold, which opens in the Quotient, and the print that stood there waits; Unfold is shut, and that one is back
 //   makeOpening(), makeFigure()                  how the figure opens, and the figure itself while the Pattern is in front: made in spare time, for
 //                                                Unfold, for the tab and for the scissors to find them
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
@@ -62,7 +63,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // (a surface that is cut is shown on a shape of its own, or on the one it had with its pieces apart: page-body.js)
     if (parts.body.take()) force = true;
     const available = wears();
-    // (its own print where the figure has none on it yet. One that is on it stays, though the scissors brought it: what stands there is what opens, and what has opened folds up again)
+    // (its own print where the figure has none on it yet. One that is on it stays, though the scissors brought it: that stays for a look, and Unfold has what it opens in put on it at the press, forUnfold)
     if (allowDefault && available && !/^(paint|tiled)$/.test(print.torusMode) && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
       setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
     }
@@ -165,20 +166,24 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
       return false;
     }, 50, FIGURE, FIGURE);
   }
-  function setPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
+  // plain: it comes under Plain, as it stood there before
+  function setPrint(kind, exact = false, { explicit = true, quiet = false, plain = false } = {}) {
     if (kind === 'plane' || kind === 'plain') {
       if (!print.torusMode || print.torusMode === 'beside') return;
       print.unpainted = true;
+      // (chosen while Unfold is open it stays, and the pattern under it has the print that waits)
+      if (page.choice.printAside) page.choice.printAside.plain = true;
       syncTorus();
       if (!quiet) parts.url.address();
       parts.meters.getSkipLog()?.onViewChange('print');
       return;
     }
     if (!PRINTS.includes(kind)) return;
-    if (explicit) page.choice.printExplicit = true;
+    if (explicit) { page.choice.printExplicit = true; page.choice.printAside = null; }
     // (from Plain: bare until this print is laid, and not for a while in the one that he had taken off)
     if (print.unpainted) { print.unpainted = false; if (print.torusMode) print.torusMode = 'coming'; }
     if (!parts.printMenu.applyPrint(kind, exact, { explicit, quiet })) return;
+    print.unpainted = plain;
     // (nor does it stay bare where it stood so under the scissors, in Plain, on a surface that no hand can cut: 3∗3)
     if (print.torusMode || wears()) takeUp();
     // (a print that a radial view does not draw: the picture goes back to Poincaré's disc, where every print is drawn)
@@ -189,6 +194,25 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.charts.syncRingCopies();
     parts.play.syncAnimPause();
     parts.meters.viewChanged('print');
+  }
+
+  /**
+   * He goes to Unfold, and it opens in the Quotient, whatever print was up, one that he had chosen too: his note of Sun 27 Dec 2026, 11:49, "I think it should always just default to the quotient view. But I have an
+   * option to change the layer later". (Until then what stood on the figure was what opened, and he unfolded the Jets.) It is Unfold's print and no choice of his for the page. So the one that stood there waits, and is
+   * back as Unfold is shut (fromUnfold), unless he takes another from the list meanwhile, which stays (setPrint). A rosette has no Quotient and keeps what it wears. The tab remembers which one waits (page-url.js), for the
+   * address says what is on the figure.
+   */
+  function forUnfold() {
+    if (noPrintOn(page.view.m, SURFACE_PRINT) || (print.kind === SURFACE_PRINT && !print.unpainted)) return;
+    page.choice.printAside = { kind: print.kind, plain: print.unpainted };
+    setPrint(SURFACE_PRINT, true, { explicit: false, quiet: true });
+  }
+  /** (gone: its surface goes too, and nothing is laid on that any more: the next one takes what he has chosen, page-load.js, takePrint) */
+  function fromUnfold(gone = false) {
+    const was = page.choice.printAside;
+    page.choice.printAside = null;
+    if (!was) return;
+    if (gone) print.unpainted = was.plain; else setPrint(was.kind, true, { explicit: false, quiet: true, plain: was.plain });
   }
 
   // The marks of the group, shown or hidden. They had a key in the bar from Fri 4 Dec 2026; since his note of Tue 8 Dec
@@ -207,5 +231,5 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!quiet) { parts.meters.getSkipLog()?.recordEvent('marks', { to: on ? 'on' : 'off' }); parts.url.address(); }
   }
 
-  return { syncTorus, takeUp, setPrint, setMarks, makeOpening, makeFigure, lent: () => onLoan };
+  return { syncTorus, takeUp, setPrint, forUnfold, fromUnfold, setMarks, makeOpening, makeFigure, lent: () => onLoan };
 }

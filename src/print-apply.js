@@ -10,7 +10,8 @@ export function createApplyPrint({
   /**
    * `kind` is put on; one the surface has nothing to show of gives way to its default. exact: the weave named, and not
    * the one the surface takes best; explicit: he chose it, and it is what he wants from here on; quiet: the address
-   * says nothing yet. False where there is no such print.
+   * says nothing yet. False where there is no such print. (The Jets and the Pants open without the group's marks where he
+   * chooses them. One that comes back by itself, as Unfold is shut, has the marks as he left them.)
    */
   function applyPrint(kind, exact = false, { explicit = true, quiet = false } = {}) {
     if (!PRINTS.includes(kind)) return false;
@@ -35,7 +36,7 @@ export function createApplyPrint({
     page.pane.collarFor = '';
     const isNowFluid = fluid.applyOnPrintChange(enginePrint(kind), wasFluid);
     getPlayCtrl().syncAnimPause?.();
-    if (!jetsWere && !marksDefault() && marksOn()) { page.choice.marksHis = false; page.pane.scStale = true; }
+    if (explicit && !jetsWere && !marksDefault() && marksOn()) { page.choice.marksHis = false; page.pane.scStale = true; }
     getPlayCtrl().refreshSpeed();
     say();
     if (!isNowFluid) paneBuild(false, true);

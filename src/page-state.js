@@ -47,6 +47,7 @@ export function createPageState() {
       card: null,                           // the catalog's card that the surface was opened from
       printWant: HOME_PRINT,                // the print he asked for, kept while a surface has to show another
       printExplicit: false,                 // the print that is up was his own choice, and nothing but he changes it
+      printAside: null,                     // the print that waits while Unfold is open, which opens in the Quotient (page-print.js, forUnfold): { kind, plain: he had it under Plain }; null: none waits, or he has taken another since
       marksHis: null,                       // the marks as he set them, on or off; null while the print decides
       chartHis: null,                       // the view of the hyperbolic plane that he chose, which every surface opens in; null while each opens in its own (chart.js, defaultHypChart)
       openCut: null,                        // the cut whose card is open, where the cards are tabs

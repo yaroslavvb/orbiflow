@@ -9,8 +9,6 @@
 
 import { request } from './loop.js';
 import { cutsOf, sigOf } from './model.js';
-import { SURFACE_PRINT } from './print-kinds.js';
-import { noPrintOn } from './print-on.js';
 import { pose } from './figure.js';
 import { describe } from './describe.js';
 import { patchOf } from './zipword.js';
@@ -156,16 +154,12 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   function unfoldUp(at = null, quiet = false) {
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;
-    // (what stands on the figure is what opens. The Surface's own print is put on it where none is as yet; but the Pebbles that the scissors brought, and that stay for a look, gave way to it at the press,
-    // until Thu 24 Dec 2026: another pattern unfolded than the one he looked at)
-    if (printedShape(page.view.m) && parts.surfaceViews.front() === printedShape(page.view.m) && !print.unpainted && !/^(paint|tiled)$/.test(print.torusMode) && !page.choice.printExplicit && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {
-      parts.print.setPrint(SURFACE_PRINT, false, { explicit: false, quiet: true });
-    }
     parts.popups.closePopups();
     if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
-    // (what the stage shows now goes over what it is to show from the press on, and the figure goes from here to its place in the pane)
+    // (what the stage shows now goes over what it is to show from the press on, and the figure goes from here to its place in the pane. By his own hand it opens in the Quotient. An address opens in the print that it
+    // names, and a place on the way in the one that stands there)
     const plays = at === null && !quiet && !unfNow();
-    if (plays) parts.loop.torusPrint.changes();
+    if (plays) { parts.loop.torusPrint.changes(); parts.print.forUnfold(); }
     guestStage(quiet);
     if (print.torusMode === 'coming') parts.print.syncTorus();                  // (the sheet opens from the figure, which is made now)
     parts.cuts.finishMoves();
@@ -231,7 +225,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           if (nowOpen !== wasUnfOpen) {
             wasUnfOpen = nowOpen;
             parts.views.syncChartUI();
-            if (!nowOpen) parts.popups.closeViewsNote(false);
+            if (!nowOpen) { parts.popups.closeViewsNote(false); parts.print.fromUnfold(); }
           }
           if (page.view.m && !page.figure.addrQuiet) parts.url.address();
         }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onIdle: () => parts.meters.endStreak('surface'),
@@ -240,6 +234,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       page.figure.guestOnce = unfView.once;
     }
     const opened = unfView.open(key, { at, from: unfOpenBtn });
+    if (!opened) parts.print.fromUnfold();
     if (plays && !unfView.onTorus()) stage.dropLast?.();                       // (a sheet of paper lies on the figure as that stands)
     const skipLog = parts.meters.getSkipLog();
     if (opened && skipLog) skipLog.recordEvent('unfold', { to: 'open', label: key });

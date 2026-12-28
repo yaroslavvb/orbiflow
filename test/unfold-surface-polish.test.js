@@ -20,13 +20,12 @@ test('n-1220-112153: src/page.js defaults newly opened 3D printed shapes to quot
   const src = pageSrc();
   assert.equal(SURFACE_PRINT, 'quotient');
   assert.match(src, /const targetTab = look \? look\.tab : \(page\.layout\.tabForBad && m\.kind !== 'B' \? 'pattern' : page\.layout\.mainTab\);/);
-  // (a print that is on the figure already stays there, whoever put it on: since Thu 24 Dec 2026 what stands on the figure is what opens)
+  // (a print that is on the figure already stays there, whoever put it on. Unfold opens in the Quotient whatever that is, since his note of Sun 27 Dec 2026, 11:49: unfold-in-the-quotient.test.js)
   // (one that he chose stays with the next surface: his note of Tue 22 Dec 2026, 12:55. What the page does is held in a browser: the-pages-own-figure-wears-the-print.mjs)
   assert.match(src, /else if \(targetTab === 'surface' && printedShape\(m\) && !\(cutting && isPainted\(printedShape\(m\)\)\) && !print\.unpainted && !page\.choice\.printExplicit && !noPrintOn\(m, SURFACE_PRINT\)\) \{\s*(?:\/\/[^\n]*\s*)+print\.kind = SURFACE_PRINT;\s*\}/);
-  assert.match(src, /if \(printedShape\(page\.view\.m\) && surfaceViews\.front\(\) === printedShape\(page\.view\.m\) && !print\.unpainted && !\/\^\(paint\|tiled\)\$\/\.test\(print\.torusMode\) && !page\.choice\.printExplicit && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
   assert.match(src, /if \(allowDefault && available && !\/\^\(paint\|tiled\)\$\/\.test\(print\.torusMode\) && !print\.unpainted && !page\.choice\.printExplicit && !page\.layout\.decomposing && printedShape\(page\.view\.m\) && !noPrintOn\(page\.view\.m, SURFACE_PRINT\) && print\.kind !== SURFACE_PRINT\)/);
-  const setPrintBlock = src.slice(src.indexOf('function setPrint('), src.indexOf('function setPrint(') + 1100);
-  const explicitIdx = setPrintBlock.indexOf('if (explicit) page.choice.printExplicit = true;');
+  const from = src.indexOf('function setPrint('), setPrintBlock = src.slice(from, src.indexOf('\n}\n', from));
+  const explicitIdx = setPrintBlock.search(/if \(explicit\) \{ page\.choice\.printExplicit = true;/);
   const syncIdx = setPrintBlock.indexOf('if (print.torusMode || wears()) takeUp();');
   assert.ok(explicitIdx > 0 && syncIdx > explicitIdx, 'setPrint sets printExplicit before the figure takes the print up');
 });
