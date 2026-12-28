@@ -29,8 +29,8 @@ section('the commas drawn round', async () => {
   };
   /**
    * The angles in the outline of the comma of the feature f that lies about the middle: as the picture opens, where it is large enough for that, and as two fingers on a trackpad have brought it `to` times nearer.
-   * limit: twice what the middle one of them is, 0.2 to 0.4 of a degree in the plane, and nearly 1 on the ball, whose picture is read off a cube. With straight sides it is 1.2 to 8.7, and in the pieces that 3333 had at every zoom until
-   * Sun 27 Dec 2026 1.0 in the pane and 1.4 without it.
+   * limit: twice what the middle one of them is, 0.2 to 0.4 of a degree in the plane, and nearly 1 on a phone, whose commas are small, and on the ball, whose picture is read off a cube. With straight sides it is 1.2 to 6.4, and in the
+   * pieces that 3333 had at every zoom until Sun 27 Dec 2026 1.0 in the pane and 1.4 without it.
    */
   const said = [];
   const angles = async (name, page, { viewport: v }, { f = 0, to, w, limit, opens = 0, pane = false }) => {
@@ -55,7 +55,7 @@ section('the commas drawn round', async () => {
     ['532', '532', wide, async (F) => {
       const s = await nudge(F);
       ok(s.round > 0 && s.round + s.plain >= 20 && s.quads >= 8 * s.round, 'the sphere, 532: the commas are drawn as curves, all but those that the limb cuts off', `(${s.round} round, ${s.plain} plain, ${s.quads} curve pieces)`);
-    }, [{ to: 8, w: 24, limit: 1.2 }]],
+    }, [{ to: 8, w: 24, limit: 2 }]],
     ['3333', '3333', wide, async (F) => {
       const p0 = await statsOf(F);
       await F.evaluate(() => window.orbiflow.usePane(false)); await rest(F);
