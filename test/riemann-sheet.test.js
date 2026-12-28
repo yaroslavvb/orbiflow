@@ -417,8 +417,8 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
     && src.includes('zMin = sheetZMin(rMin)') && src.includes('gl.uniform1f(su.uSheetRim, sheetSpanUp(rMin))'), 'and the readers are handed the same map, boxes and heights');
   assert.ok(src.includes('if (ballUp(s) >= uSheetZMin && uv.x >= uSheetBox.x && uv.y >= uSheetBox.y && uv.x <= uSheetBox.z && uv.y <= uSheetBox.w) {') && src.includes('return sheetLight(s, zPix);'), 'a moment the sheet does not hold is painted where it is asked for');
   assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, uZoomLogDelta != 0.0 ? up : max(0.5 * up, ballUp(turnBy(pSheet, -uSheetMid)))));'), 'by the function the sheet is painted with');
-  assert.ok(src.includes('if (ballUp(pj) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, up);')
-    && src.includes('d = sheetSpanFew(pj, up, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
+  assert.ok(src.includes('if (ballUp(pj) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, high);')
+    && src.includes('d = sheetSpanFew(pj, high, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
     && src.includes('float x = (float(i) + ph) * apart - n1;') && src.includes('float wI = 1.0 - abs(x) / n1;') && src.includes('apart = 2.0 * n1 / float(k);'), 'and a short exposure the second sheet does not hold is laid by the second pass, whole or by a few of its moments');
   // the two shaders' weights are the module's: a tent over two strides, and a step's worth of ones over the soft end
   assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1));') && src.includes('if (i >= 2 * n1 - 1) break;'));

@@ -6,7 +6,10 @@ import { FLOW_CHART_FS, FLOW_DISC_FAST_FS } from '../src/chain-gl-shaders.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
 import { SPHERE_FLUID_SHADERS } from '../src/fluid-sphere-shaders.js';
 import { CHART_SPECS, GLOBE_SPECS } from '../src/sphere-gl-shaders.js';
+import { ballOf, packNear } from '../src/ball-near.js';
 import { chartGeomAt } from '../src/chart.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
+import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
 import { linChanToSrgb } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
 import { paneOf } from './_shutter-pane.js';
@@ -40,7 +43,7 @@ test('the prints that are painted: a place that the rim crosses in a zoom has as
   each((c, x, y, zoom) => {
     const sh = c.id ? others : disc, straight = c.id === 1 || c.id === 4;
     sh.set({
-      uSrc: picture(c), uSrcFlipY: 0, uSrcLinear: 1, uDstLinear: 1, uFromSharp: 1, uCssSize: [W, H], uDstInv: [1 / W, 1 / H], uTaps: N, uJit: [0, 0], uTapsMat: straight ? idle.map(() => [1, 0, 0, 1]) : idle, uApplyRim: 1, uDpr: 1, uChart: c.id,
+      uSrc: picture(c), uSrcFlipY: 0, uSrcLinear: 1, uDstLinear: 1, uFromSharp: 1, uGrownAll: Math.expm1(Math.abs(zoom)), uCssSize: [W, H], uDstInv: [1 / W, 1 / H], uTaps: N, uJit: [0, 0], uTapsMat: straight ? idle.map(() => [1, 0, 0, 1]) : idle, uApplyRim: 1, uDpr: 1, uChart: c.id,
       uRect: straight ? [W / 2, H - (c.mid ?? 0), 1, 0] : [c.at[0], H - c.at[1], c.R, 0], uSrcRect: [0, 0, 0, 0], uUhp: [H - (c.foot ?? 0), c.S || 1, 1, 0], uLabGen: [0, 0, 0, 0], uLabSpan: [0, 0], uZoomSpan: [0, zoom], uZoomPivot: straight ? [0, 0] : [(c.P[0] - c.at[0]) / c.R, (c.at[1] - c.P[1]) / c.R], uLabGate: [0, 0, 1 / 60, 1], uFast: 1, uTapPhase: 0.5, uRadial: [0, 0, 0, 0],
     });
     return sh.run({ gl_FragCoord: [x, H - y, 0, 1] }).o[3];
@@ -123,5 +126,29 @@ test('the Jets on a ball: a place that its edge crosses in a zoom has as much of
       assert.ok(Math.abs(is - wants) < 0.07, `${name}, a zoom by ${zoom}, ${d} px outside of its edge: ${is.toFixed(2)} of the ball, and it was inside for ${wants.toFixed(2)} of the step`);
     }
     assert.ok(seen > 2, `${name}: ${seen} places that the edge crossed`);
+  }
+});
+
+test('the Jets of a flat pattern on Riemann\'s sphere and on the projective disc: in the one pass, and in the sheet\'s own two, a place that the edge crosses in a zoom has as much of the picture as it had for as long as it had it', () => {
+  const G = euclidChartGeom('riemann', W, H, {}), near = ballOf(G), c = { id: 0, at: [G.cx, G.cy], R: G.Rpx, P: [G.cx + 60, G.cy - 40] }, ink = () => [0.5, 0.5, 0.5, 1], [n1, n2] = [4, 12], grown = (a) => [[Math.expm1(a), 0, 0], [0, 0, 0], [0, 0, 0]];
+  const about = [c.P[0] - near.at[0], near.at[1] - c.P[1]], told = {
+    ...packNear(near), uSize: [W, H], uInvPxScale: [1, 1], uDpr: 1, uRpx: c.R, uCenter: c.at, uOpen: 1, uSoft: 0, uNoJit: 1, uTurn: 0, uUseMip: 0, uHasLinMip: 0, uFrieze: 0, uRosette: [0, 0, 0], uDark: 1, uOverlay: 0, uLinearLight: 1, uDyeOnly: 0, uFinePx: 1, uScaleE: 40, uEuclidParam: [2, 0, 0, 0], uBallTurn: [0, 0, 0],
+    uDye: ink, uLinMip: ink, uChildDye: ink, uChildStars: ink, uSheet: ink, uSpan: ink, uDyeRes: 256, uChildRect: [0, 0, 0, 0], uChildDyeRes: 1, uVi0: [1, 0, 0, 0], uVi1: [0, 1, 0, 0], uVi0p: [1, 0, 0, 0], uVi1p: [0, 1, 0, 0], uInv: [1, 0, 0, 1], uSkipSymFold: 1,
+    uSheetMap: [0.5, 0.5, 0, 0], uSheetBox: [0, 0, 1, 1], uSheetZMin: -1e9, uSheetLinear: 1, uSheetMid: 0, uSpanBox: [0, 0, 1, 1], uSpanFew: 0, uSpanN: n1,
+  };
+  for (const [name, program, own] of [
+    ['the one pass on Riemann\'s sphere', 'shut', () => ({ uEuclidChart: 2, uTaps: N, uZoomAbout: about })],
+    ['the one pass on the projective disc', 'shut', () => ({ uEuclidChart: 1, uTaps: N, uZoomAbout: [(c.P[0] - c.at[0]) / c.R, (c.at[1] - c.P[1]) / c.R] })],
+    ['the sheet, read once', 'read', (zoom) => ({ uEuclidChart: 2, uTaps: N, uZoomAbout: about, uSheetStepLog: zoom / N, uSheetStep: grown(zoom / N) })],
+    ['the sheet, in two passes', 'sum', (zoom) => ({ uEuclidChart: 2, uTaps: n2, uZoomAbout: about, uSheetStepLog: zoom / (n1 * n2), uSheetStep: grown(zoom / (n1 * n2)), uSpanStride: grown(zoom / n2), uSpanSteps: [n2, 1] })],
+  ]) {
+    const sh = shader(CHART_PROGRAMS[program][1]); let seen = 0;
+    for (const zoom of [0.08, -0.08, 0.03]) for (const d of [-28, -14, -8, -3, 3, 8, 14, 28]) {
+      const [x, y] = placeOf(c, d), wants = share(c, x, y, zoom); if (wants > 0.1 && wants < 0.9) seen++;
+      sh.set({ ...told, ...own(zoom), uZoomLogDelta: zoom });
+      const drawn = sh.run({ gl_FragCoord: [x, H - y, 0, 1] }), is = drawn?.o ? drawn.o[3] : 0;
+      assert.ok(Math.abs(is - wants) < 0.08, `${name}, a zoom by ${zoom}, ${d} px outside of the edge: ${is.toFixed(2)} of the picture, and it was inside for ${wants.toFixed(2)} of the step`);
+    }
+    assert.ok(seen > 4, `${name}: ${seen} places that the edge crossed`);
   }
 });

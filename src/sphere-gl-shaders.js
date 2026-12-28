@@ -569,6 +569,8 @@ void main() {
     bool zooms = uGrown != 0.0;
     vec2 rim = zooms ? vec2(0.0) : rimOf(length(cssPos - uCenter) - uSphereScale);
     if (!zooms && rim.x <= 0.002 && (uFluidMarks > 0.5 || rim.y <= 0.002)) discard;
+    // (a pixel that no moment has brought to the rim has nothing in it)
+    if (zooms && length(baseZ) - 1.0 > abs(exp(uGrown * (1.0 + uSoft)) - 1.0) * length(baseZ - uAbout) + 2.0 / uSphereScale) discard;
     float wAll = 0.0;
     vec3 pScreen = chartPoint(baseZ);
     if (uFluidMarks > 0.5) {

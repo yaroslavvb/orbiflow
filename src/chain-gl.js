@@ -458,9 +458,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // the device pixels, the chart (the chart pass's program alone has uChart: chartId is null for the fast disc's),
   // the picture's rectangle and the source's, and the point that a zoom leaves where it is (disc.js, withZoomStep).
   const setZoomPivot = (u, motion, Rpx) => { const at = motion && motion.zoomAbout; gl.uniform2f(u.uZoomPivot, at ? at[0] / Rpx : 0, at ? -at[1] / Rpx : 0); };
-  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect, motion, averaged) {
+  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect, motion, { averaged = false, zAll = 0 }) {
     setZoomPivot(u, motion, G.Rpx);
     gl.uniform1f(u.uFromSharp, averaged ? 0.0 : 1.0);
+    gl.uniform1f(u.uGrownAll, Math.expm1(Math.abs(zAll)));
     if (u.uApplyRim !== undefined && u.uApplyRim !== null) gl.uniform1f(u.uApplyRim, dstFbo === null ? 1.0 : 0.0);
     if (u.uDpr !== undefined && u.uDpr !== null) gl.uniform1f(u.uDpr, dpr);
     if (chartId !== null) gl.uniform1i(u.uChart, chartId);
@@ -471,9 +472,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5, averaged = false } = opts;
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect, motion, averaged);
+    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect, motion, opts);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
     if (!motion && reprojPsu) {
@@ -506,9 +507,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
-    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5, averaged = false } = opts;
+    const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect, motion, averaged);
+    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect, motion, opts);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
       gl.uniform2f(u.uLabSpan, 0, 0);

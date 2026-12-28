@@ -1,13 +1,6 @@
 // fluid-shaders-common.js — Shared GLSL ES 3.00 building blocks for fluid simulation, display, sphere, cusp, and zoom shaders.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-/** How many times the way v goes from the place p of a disc, in its radii, until it comes to the rim: less than none where p is past that already. A zoom about a point, and a slide of the whole picture, bring places in over the rim behind them. */
-export const RIM_AHEAD_GLSL = `
-float rimAhead(vec2 p, vec2 v) {
-  float a = max(1e-12, dot(v, v)), b = dot(p, v);
-  return (sqrt(max(0.0, b * b + a * (1.0 - dot(p, p)))) - b) / a;
-}
-`;
 export const GLSL_HDR = `#version 300 es
 precision highp float;
 precision highp int;

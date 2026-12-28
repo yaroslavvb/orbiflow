@@ -1430,9 +1430,12 @@ uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
  * and the picture was cut where the rim stands now: that edge stood sharp in a smeared picture, 10 to 16 px from the last one at 2.5 % a picture.
  * onPlane: is there anything at the place q, in the rim's radii from the middle? Inside of the rim, by half a px, there is, and outside of it where an earlier pass has laid something: that goes as the rim beside it does. (The sharp picture goes a few px
  * past the rim, and is cut there.) Then q is a place of the plane, and `past`, how far outside of that it stood.
+ * rimWent: how the place q was to the disc over the exposure: 1, inside all along, as most of it; 0, the rim went by; -1, beside it all along, as most of a window, and asks nothing of the picture.
  */
 const RIM_GOES_GLSL = `
 uniform float uFromSharp;   // 1.0 in the pass that reads the sharp picture itself
+uniform float uGrownAll;    // by how much the zoom of the whole exposure makes larger, less one
+float rimWent(vec2 q, vec2 pivot, float rimPx) { float out1 = length(q) - 1.0, way = uGrownAll * length(q - pivot) + 2.0 / rimPx; return out1 > way ? -1.0 : out1 < -way ? 1.0 : 0.0; }
 bool onPlane(inout vec2 q, float rimPx, out vec2 past) {
   float held = 1.0 - min(0.0005, 1.0 / rimPx), r2 = dot(q, q);
   past = vec2(0.0);
@@ -1597,7 +1600,8 @@ void main() {
     }
     vec2 q = (cssPos - uRect.xy) / uRect.z;
     float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
-    if (rimCov <= 0.002) { o = vec4(0.0); return; }
+    float went = zooms ? rimWent(q, uZoomPivot, uRect.z) : 1.0;
+    if (rimCov <= 0.002 || went < 0.0) { o = vec4(0.0); return; }
     float r2 = dot(q, q);
     if (r2 >= 0.9999 && !zooms) {
       if (uApplyRim <= 0.5) { o = uSrcRect.w > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
@@ -1621,12 +1625,13 @@ void main() {
       o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
       return;
     }
+    float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, ph * invN)), zStep = exp((uZoomSpan.y - uZoomSpan.x) * invN);
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
-      float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       // (a hand zooms first, about the place that it leaves where it is, and slides and turns then)
-      vec2 qj = mix(uZoomPivot, q, zScale), past;
-      if (!onPlane(qj, uRect.z, past)) continue;
+      vec2 qj = mix(uZoomPivot, q, zScale), past = vec2(0.0);
+      zScale *= zStep;
+      if (went < 0.5 && !onPlane(qj, uRect.z, past)) continue;
       vec2 wj = roundToW(qj, dot(qj, qj));
       if (uJit.x > 0.5) wj = labApply(own, wj);
       vec2 posj = srcCenter + (roundFromW(labApply(uTapsMat[j], wj)) + past) * srcR;
@@ -1701,6 +1706,8 @@ void main() {
   float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
   if (rimCov <= 0.002) { o = vec4(0.0); return; }
   vec2 w = (cssPos - uRect.xy) / uRect.z, q = w;
+  float went = zooms ? rimWent(q, uZoomPivot, uRect.z) : 1.0;
+  if (went < 0.0) { o = vec4(0.0); return; }
   float wR2 = dot(w, w), rimAlpha = 1.0;
   if (wR2 >= 0.9999 && !zooms) {
     if (uApplyRim <= 0.5) {
@@ -1729,13 +1736,25 @@ void main() {
     }
     blurLin = acc * invN;
   } else {
-    for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
-      if (j >= uTaps) break;
-      float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
-      vec2 wj = mix(uZoomPivot, q, zScale), past;        // (the zoom first, as in the chart's pass)
-      if (!onPlane(wj, uRect.z, past)) continue;
-      if (uJit.x > 0.5) wj = labApply(own, wj);
-      acc += sampleLin(clamp(uvOrigin + (labApply(uTapsMat[j], wj) + past) * uvScale, vec2(0.0), vec2(1.0)));
+    // (the zoom first, as in the chart's pass. In two loops: that the rim is not asked for at each moment of all the disc is a sixth of a zoom's time on an iPad's screen)
+    float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, ph * invN)), zStep = exp((uZoomSpan.y - uZoomSpan.x) * invN);
+    if (went > 0.5) {
+      for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+        if (j >= uTaps) break;
+        vec2 wj = mix(uZoomPivot, q, zScale);
+        if (uJit.x > 0.5) wj = labApply(own, wj);
+        acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
+        zScale *= zStep;
+      }
+    } else {
+      for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
+        if (j >= uTaps) break;
+        vec2 wj = mix(uZoomPivot, q, zScale), past;
+        zScale *= zStep;
+        if (!onPlane(wj, uRect.z, past)) continue;
+        if (uJit.x > 0.5) wj = labApply(own, wj);
+        acc += sampleLin(clamp(uvOrigin + (labApply(uTapsMat[j], wj) + past) * uvScale, vec2(0.0), vec2(1.0)));
+      }
     }
     blurLin = acc * invN;
   }
