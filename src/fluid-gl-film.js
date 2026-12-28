@@ -45,7 +45,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null, turnWindow = false;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -72,13 +72,13 @@ export function installFilm(ctx) {
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // What is shown of a film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
-    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has); on the ball it
+    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `window`: a zoom window reads the layers too); on the ball it
     // is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
     // handed it (fluid-display-sphere.js); turnLayers gives a zoom window what it was made of. A frame that did not ask shows the fluid's own.
-    turnShow(need = null) {
-      turnPicture = null; turnNeed = need;
+    turnShow(need = null, window = false) {
+      turnPicture = null; turnNeed = need; turnWindow = window;
       const t = turnGain > 0 ? turnNow() : null, { sparks } = ctx, flat = ctx.currentDomain?.kind !== 'S';
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, window, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
       if (t && !turnPicture) givenBack(t);
       return turnPicture;
     },
@@ -89,7 +89,7 @@ export function installFilm(ctx) {
      */
     filmIntoInk() {
       ctx.setPassState();
-      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
+      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, window: turnWindow, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
       turnPicture = null;
       if (!both) return;
       const layer = turnGL.layers();
@@ -108,6 +108,8 @@ export function installFilm(ctx) {
     /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
     turnMade: () => !!turnGL?.made(),
     displayDye: () => turnPicture || ctx.shownDye(),
+    /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
+    filmShown: () => !!turnPicture,
     /**
      * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as the film's pictures have, or as the picture that is shown has, where that has fewer. 0: no film is wanted. (Known before there is a film: a zoom's window asks.)
      * Until Mon 28 Dec 2026 the page's meter was told the fluid's own grid for it, and called a strip sharp whose film had a texel to 2.4 pixels.

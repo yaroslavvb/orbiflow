@@ -120,7 +120,8 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uSides, p; float bare;
   if (uDt <= 0.0) { o = textureLod(uInk, uv, 0.0); return; }
   vec4 laid = walk(uv, uDt, uFade, 0, p, bare), old = readOnce(p);
-  int looks; vec2 way = between(p, uSides, looks);
+  // (rows of readings there are none: the flow keeps the area of what it carries, and the two pictures have the same cells)
+  int looks, rows; vec2 way, across; between(p, uSides, way, across, looks, rows);
   for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += readOnce(p + float(k) * way) + readOnce(p - float(k) * way); }
   o = clamp(laid + bare * old / float(2 * looks + 1), vec4(0.0), vec4(1.0));
   if (uDrawn == 1) o = drawnOver(o, textureLod(uInk, uv, 0.0));
@@ -159,15 +160,25 @@ out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + DEC_GLSL + DRAWN_GLSL 
 // The cubic draws a fine thread a little finer still, and the farther the walk has come from the picture, the more: a frame right behind a picture was a twelfth less sharp than the one before it, whose walk
 // is from the picture before that, six times a second. So the card's own reading, which is softer, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js,
 // LEAST_WAY.) What is fine in the ink so changes by 3 % on 442 and by 4 on ∗• as the film goes from one of its pictures to another, where it was 5 and 9 in the film before this one.
-const float SOFT = 0.7;
-vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(cubicAt(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
+const float SOFT = 0.65;
+// (the cubic is held within the four texels about the place, as TURN_GROW_FS holds its own: one that is free goes past the ink along an edge, and that bright rim had beads wherever the edge crosses the texels)
+vec4 held(sampler2D pic, vec2 p) {
+  vec2 n = vec2(textureSize(pic, 0)), i = floor(p * n - 0.5); vec4 a = textureLod(pic, (i + 0.5) / n, 0.0), b = textureLod(pic, (i + vec2(1.5, 0.5)) / n, 0.0), c = textureLod(pic, (i + vec2(0.5, 1.5)) / n, 0.0), d = textureLod(pic, (i + 1.5) / n, 0.0);
+  return clamp(cubicAt(pic, p), min(min(a, b), min(c, d)), max(max(a, b), max(c, d)));
+}
+vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(held(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
 vec4 film(sampler2D pic, vec2 x, vec3 t, int row) {
   vec2 p; float bare; vec4 laid = walk(x, t.y, t.z, row, p, bare);
   float soft = SOFT * clamp(t.y / (${STRETCH}.0 * uStretch), 0.0, 1.0);
   vec4 old = seen(pic, p, soft);
-  int looks; vec2 way = between(p, vec2(textureSize(pic, 0)), looks);
-  for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += seen(pic, p + float(k) * way, soft) + seen(pic, p - float(k) * way, soft); }
-  return laid + bare * old / float(2 * looks + 1);
+  int looks, rows; vec2 way, across; between(p, vec2(textureSize(pic, 0)), way, across, looks, rows);
+  if (looks > 0) for (int j = 0; j <= 2 * ROWS; j++) {
+    if (j > 2 * rows) break;
+    vec2 q = p + float(j - rows) * across;
+    if (j != rows) old += seen(pic, q, soft);
+    for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += seen(pic, q + float(k) * way, soft) + seen(pic, q - float(k) * way, soft); }
+  }
+  return laid + bare * old / float((2 * looks + 1) * (2 * rows + 1));
 }
 // (a stroke is in the next picture and not in the one before: that one, carried back, comes in by degrees wherever the two differ. They are one walk's where nobody has drawn. With a bound as high as TURN_GROW_FS has
 // it the faint side of a stroke leapt at every picture, on 0.48 % of the places for 0.14)
@@ -263,23 +274,23 @@ export const TURN_WIND_S_SPEC = {
 };
 /**
  * The two inks of a place of the ball, h in its piece, that stands at the place uv of the page. The ink that is going to be caught lies there. The ink that was blown is a layer of the ring's own places, which are the partners': the table
- * uPartner has the number of the motion that takes h to where the ring has it (fluid-walk-shaders.js, TURN_HOME_FS).
+ * uPartner has the number of the motion that takes h to where the ring has it, and that is the place blownAt (fluid-walk-shaders.js, TURN_HOME_FS).
  */
-export const TURN_INKS_S_GLSL = TURN_PAGE_GLSL + TURNED_GLSL + TURN_MEET_GLSL + `
-uniform sampler2D uBlown, uCaught;
+export const TURN_BLOWN_S_GLSL = TURN_PAGE_GLSL + TURNED_GLSL + `
 uniform highp sampler2D uPartner;
-uniform vec2 uMuch;
-vec4 inksAt(vec3 h, vec2 uv) {
+vec2 blownAt(vec3 h, vec2 uv) {
   ivec2 n = textureSize(uPartner, 0); int k = int(texelFetch(uPartner, clamp(ivec2(floor(uv * vec2(n))), ivec2(0), n - 1), 0).x + 0.5);
-  return meet(textureLod(uBlown, pageUv(pagePlace(turnedBy(k, h * uPage))), 0.0), textureLod(uCaught, uv, 0.0), uMuch);
+  return pageUv(pagePlace(turnedBy(k, h * uPage)));
 }`;
 /** The picture of the ball that is shown (TURN_SHOW_FS). */
 export const TURN_SHOW_S_SPEC = {
   usesFold: true,
-  uniforms: HOME_UNIFORMS + 'uniform float uGain;',
-  helpers: GROUP_GLSL + TURN_INKS_S_GLSL,
+  uniforms: HOME_UNIFORMS + 'uniform float uGain;\nuniform sampler2D uBlown, uCaught;\nuniform vec2 uMuch;',
+  helpers: GROUP_GLSL + TURN_BLOWN_S_GLSL + TURN_MEET_GLSL + `
+// (a texel of the ball's cube is as wide as two of a layer's, or three: the mean of four places of it is read, a quarter of its width from its middle, or the layer's edges come out dotted)
+vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.16 / (float(uRes) * uHalf), e = vec2(d.x, -d.y); return 0.25 * (textureLod(t, u + d, 0.0) + textureLod(t, u - d, 0.0) + textureLod(t, u + e, 0.0) + textureLod(t, u - e, 0.0)); }`,
   evalBody: HOME_GLSL + `
-  return mix(own, inksAt(h, uv), uGain);`,
+  return mix(own, meet(inkAbout(uBlown, blownAt(h, uv)), inkAbout(uCaught, uv), uMuch), uGain);`,
 };
 
 /**

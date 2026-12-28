@@ -1,6 +1,7 @@
 // plan-film.js: how fine the inks are where time runs backwards ("Time + Color" with a time reversal, the Jets; fluid-turn-gl.js), by the device.
 //
 //   filmSides(dev, long, slots)      the two sides of a picture of the film's ink, in texels, for a piece `long` = [along, up] on the surface, where the film has so many `slots`
+//   filmFlowMost(dev)                the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
 //   shownSides(dev, need, was)       those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them, and the last one had `was` (null: there was none)
 //
 // Both inks are found in every picture by a walk to the film (fluid-walk-shaders.js). So what is seen is as fine as the film's pictures, which are made once and stay for a period, and as the picture that they are drawn on, which goes by the view.
@@ -16,6 +17,9 @@ const roomOf = (dev) => (strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
 const MOST_FILM = 2048, mostShown = (dev) => (dev.isTouch ? 1280 : 2048);
 /** A piece may be many times as long as it is wide. Then this is its other side at the least. */
 const LEAST = 128;
+
+/** (They have seven times as many cells as one can tell apart in a flow of these jets. Of 256 a side they take 46 MB, and of 192 a finger's device has 26) */
+export const filmFlowMost = (dev) => (dev.isTouch ? 192 : 256);
 
 const even = (x) => 2 * Math.round(x / 2);
 

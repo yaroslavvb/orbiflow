@@ -113,16 +113,20 @@ function paperCard(inkNow) {
       if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { const [w, h] = k === 'texImage2D' ? [a[3], a[4]] : [a[4], a[5]], numbers = Float32Array.from(a[8]); units[unit].fetch = content(w, h, (i, j) => Array.from(numbers.slice(4 * (j * w + i), 4 * (j * w + i) + 4))).fetch; };
       // (a stack of pictures: each of its layers is drawn into by a target of its own)
       if (k === 'texParameteri') return (_target, what, how) => { if (units[unit]) units[unit][what] = how; };
-      if (k === 'texImage3D') return () => { const t = units[unit]; Object.assign(t, { layers: [], how: { wraps: [t.TEXTURE_WRAP_S, t.TEXTURE_WRAP_T].map((x) => x === 'REPEAT') }, at: ([u, v, n]) => t.layers[n].at([u, v]) }); made.push(t); };
+      if (k === 'texImage3D') return () => { const t = units[unit]; Object.assign(t, { layers: [], how: { wraps: [t.TEXTURE_WRAP_S, t.TEXTURE_WRAP_T].map((x) => x === 'REPEAT') } }); made.push(t); };
       if (k === 'bindFramebuffer') return (_target, f) => { onto = f; };
       if (k === 'framebufferTextureLayer') return (_target, _at, tex, _level, n) => { onto.layer = [tex, n]; };
       return () => ({});
     },
   });
-  // (its uniforms, with what stands behind each sampler at this moment)
+  // (its uniforms, with what stands behind each sampler at this moment: a table of numbers is written anew for the next pass, and a stack's layers in their turn, before anything of this one is worked out)
+  function behind(unit) {
+    const t = units[unit], layers = t?.layers?.slice();
+    return layers ? { at: ([u, v, n]) => layers[n].at([u, v]) } : t && { ...t };
+  }
   function told() {
     const run = programOf(prog, inkNow), values = { ...set };
-    for (const { type, name } of run.uniforms) if (type.startsWith('sampler')) values[name] = units[set[name]];
+    for (const { type, name } of run.uniforms) if (type.startsWith('sampler')) values[name] = behind(set[name]);
     return { run, values };
   }
   function createFbo(w, h, internal, _format, _type, filter, wrap) {
@@ -215,17 +219,17 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], sim = 
 
 /** The steps from one picture of the film's ink to the next. (A period is a whole number of them.) */
 const APART = (60 * PERIOD) / TURN_SHOTS;
-/** When the film took the picture before the time s: at the first step, and at every so many after it. */
-const pictureBefore = (s) => (1 + APART * Math.floor((60 * s - 1) / APART + 1e-6)) / 60;
+/** When the film took the picture before the time s: at its first step, and at every so many after it. */
+const pictureBefore = (s, first = 1) => (first + APART * Math.floor((60 * s - first) / APART + 1e-6)) / 60;
 /**
  * What the law asks of a place: what is caught there, which is what the fluid did at the partner's place at the mirrored moment, turned round; and its two inks, `blown`, what stood in the film's picture before now where the wind has it from, and
- * `film`, the ink that will be caught, which is the partner's at the mirrored moment, found in the same way. (Here no jet lays anything meanwhile.) `pace`: the chart's, by which the flow is told.
+ * `film`, the ink that will be caught, which is the partner's at the mirrored moment, found in the same way. (Here no jet lays anything meanwhile.) `pace`: the chart's, by which the flow is told; `first`: the step at which the film began.
  */
-function lawAt({ tc, turn }, fluid, pace = 1) {
+function lawAt({ tc, turn }, fluid, pace = 1, first = 1) {
   const tau = turn.at * turn.part, G = turn.G, Gt = transpose3(G);
   const caught = (x, t) => scale3(apply3(Gt, fluid.flow(apply3(G, x), tau - t)), -1), wind = (x, t) => scale3(add3(fluid.flow(x, t), caught(x, t)), pace);
   function carried(y, s) {
-    const from = pictureBefore(s), n = 12, h = (s - from) / n;
+    const from = pictureBefore(s, first), n = 12, h = (s - from) / n;
     let p = y;
     for (let i = 0; i < n; i++) { const t = s - (i + 0.5) * h; p = norm3(sub3(p, scale3(wind(norm3(sub3(p, scale3(wind(p, t), h / 2))), t), h))); }
     return fluid.ink(p, from);
@@ -328,7 +332,7 @@ test('nozzles of another size are another page, and the film begins again on it'
   assert.deepEqual([p.film.stats().kept, p.film.stats().ready], [1, false]);
   assert.ok(p.ball.film.page.half.every((x, i) => x > half[i]), 'the page is larger');
   for (let k = 0; k < SETTLED; k++) p.step();
-  const cube = p.show(), law = lawAt(s, fluid, sphereChartPace('globe')), t = p.clock();
+  const cube = p.show(), law = lawAt(s, fluid, sphereChartPace('globe'), WHOLE + 1), t = p.clock();
   let read = 0;
   for (const { at, x } of p.places(24, 64, rnd)) {
     const { blown, film } = law(x, t);
@@ -535,7 +539,7 @@ function clean(draws, name) {
 
 test('the film of a ball is within its memory on every device, and the card holds what is said, also after three assignments in a row', () => {
   const MB = 1e6;
-  for (const [device, most, own] of [[LAPTOP, 169.1, 142.6], [TABLET, 75.7, 63.3], [PHONE, 68.1, 19.9]]) {
+  for (const [device, most, own] of [[LAPTOP, 328.8, 309.4], [TABLET, 91, 76.1], [PHONE, 90.7, 75.6]]) {
     const e = engineOn(device);
     try {
       for (const [sig, text] of [['*22', 't2.0.r0'], ['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) {
@@ -631,12 +635,13 @@ test('a step keeps the flow and the wind that it makes, and each fifteenth a pic
         assert.deepEqual(names(frame).slice(0, 4), ['film layer', 'film layer', 'film ballShow3', 'film ballShow3'], name);
         assert.deepEqual(of(frame, 'ballShow').map(({ reads }) => [reads.uBlown, reads.uCaught, reads.uPartner]), Array(2).fill(['film layer', 'film layer', 'film pageHome']), name + ': the picture is of the two, and of no ink of the fluid\'s');
         // (one frame in fifteen falls on a picture's own moment, and goes back to the picture before that: a plain copy would be sharper than the frames beside it)
-        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < APART / 60 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
+        // (under its window the ball takes every fourth step, and a picture comes with the first of them that is due)
+        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < (APART + 4) / 60 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }
       assert.ok(steps >= 60, `${name}: ${steps} of 120 steps`);
-      assert.ok(Math.abs(pictures - 120 / APART) <= 1, `${name}: ${pictures} pictures of the ink in two seconds, four a second`);
+      assert.ok(Math.abs(pictures - 120 / APART) <= (zoom > 1 ? 2 : 1), `${name}: ${pictures} pictures of the ink in two seconds, four a second`);
       assert.equal(e.f.turnStats().misses, 0, name + ': no frame finds the ring without its moment');
     } finally { e.restore(); }
   }
@@ -687,15 +692,15 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
     e.on.chart = 'peirce';
     for (let k = 0; k < 30; k++) { const { step, frame: drawn } = e.go(); clean([...step, ...drawn], 'Peirce'); assert.equal(of(drawn, 'ballShow')[0].size, faces()); }
     const st = e.f.turnStats();
-    assert.deepEqual([st.ready, st.misses, st.inkRes, st.shots], [true, 0, 768, kept + 30], 'it is the same film, as fine as it began');
+    assert.deepEqual([st.ready, st.misses, st.inkSides, st.shots], [true, 0, [1504, 1200], kept + 30], 'it is the same film, as fine as it began');
   } finally { e.restore(); }
 });
 
 test('a film that begins at a chart or a level with a coarser ink is as fine as any', () => {
   const e = engineOn(LAPTOP);
   try {
-    const sides = [['globe', 0], ['peirce', 0], ['globe', 2]].map(([chart, tier]) => { Object.assign(e.on, { chart, tier }); return e.lay('432', 'c2.1.0_t2.r0.0').solve().inkRes; });
-    assert.deepEqual(sides, [768, 768, 768]);
+    const sides = [['globe', 0], ['peirce', 0], ['globe', 2]].map(([chart, tier]) => { Object.assign(e.on, { chart, tier }); return e.lay('432', 'c2.1.0_t2.r0.0').solve().inkSides; });
+    assert.deepEqual(sides, Array(3).fill([1504, 1200]));
   } finally { e.restore(); }
 });
 
@@ -797,32 +802,32 @@ test('on every kind of piece the film is told of the jets that blow and how ofte
   } finally { e.restore(); }
 });
 
-test('a nozzle that catches has on the ball the ink that its partner lays, and no other place has any: the mouths stand on the film\'s page where it shows them', () => {
+test('a nozzle that blows has on the ball the ink that it lays, one that catches the ink of its partner, and no other place has any: the mouths stand on the film\'s page where it shows them', () => {
   const dry = { ink: () => [0, 0, 0, 0], flow: () => [0, 0, 0] }, rnd = rng(12), smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
   for (const [sig, text] of [['432', 'c2.1.0_t2.r0.0'], ['*532', 't2.r0.r0.r0'], ['22', 't2.r0']]) {
     const s = lay(sig, text), { d, turn } = s, set = buildJets(s.m, d), mouths = inkMouths(set), images = mouths.map(({ o }) => d.group.map((g) => apply3(g, o.copies[0].p))), p = filmOnPaper(s, dry), name = nameOf(sig, text, s);
     p.film.setJets(set);
     for (let k = 0; k < WHOLE; k++) p.step();
-    const cube = p.show(), { at } = turnTimes(p.clock(), turn.at * turn.part, PERIOD), before = pictureBefore(at), one = new Float32Array(4), least = 0.85 * 1.6 / 64;       // (a cell of the ink's faces, 64 a side: no spot is narrower)
-    /** What the mouths have laid at the place y since that picture, on a fluid that rests: the newest first, and the older under it. */
-    const lain = (y) => {
-      const ink = [0, 0, 0, 0]; let bare = 1;
+    const cube = p.show(), now = p.clock(), { at } = turnTimes(now, turn.at * turn.part, PERIOD), one = new Float32Array(4);
+    /** What the mouths have laid at the place y by that time since the film's picture before it, on a fluid that rests: the newest first, and the older under it. */
+    const lain = (y, at) => {
+      const ink = [0, 0, 0, 0], before = pictureBefore(at); let bare = 1;
       for (let i = Math.ceil(48 * (at - before) - 1e-6) - 1; i >= 0; i--) {
         const part = Math.min(1 / 48, at - before - i / 48), sum = [0, 0, 0]; let all = 0;
-        mouths.forEach((m, k) => { const [r, g, b, w] = inkAt(set, [m], before + (i + 0.5) / 48 + 1 / 120, one), x = Math.min(...images[k].map((q) => dot3(sub3(q, y), sub3(q, y)))) / Math.max(Math.abs(w), least) ** 2, much = w > 0 ? 90 * part * Math.exp(-x) : w < 0 ? 8.4 * part * (1 - smooth((x - 0.42) / 0.58)) : 0; all += much; [r, g, b].forEach((c, j) => { sum[j] += much * c; }); });
+        mouths.forEach((m, k) => { const [r, g, b, w] = inkAt(set, [m], before + (i + 0.5) / 48 + 1 / 120, one), x = Math.min(...images[k].map((q) => dot3(sub3(q, y), sub3(q, y)))) / w ** 2, much = w > 0 ? 90 * part * (x < 8 ? Math.exp(-((x / 1.7) ** 2)) : 0) : w < 0 ? 8.4 * part * (1 - smooth((x - 0.42) / 0.58)) : 0; all += much; [r, g, b].forEach((c, j) => { sum[j] += much * c; }); });
         const take = bare * (1 - Math.exp(-all)); if (all > 0) [...sum.map((c) => c / all), 1].forEach((c, j) => { ink[j] += take * c; }); bare -= take;
       }
       return ink;
     };
-    let caught = 0, none = 0;
+    let blown = 0, caught = 0, none = 0;
     for (const { at: dot, x } of p.places(4000, 64, rnd)) {
-      const f = lain(apply3(turn.G, x)), want = turnMeet([0, 0, 0, 0], [...(turn.p ? tcRecolour(s.tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]]);
-      if (want[3] > 0.2 ? caught >= 16 : none >= 16) continue;
-      if (want[3] > 0.2) caught++; else none++;
+      const own = lain(x, now), f = lain(apply3(turn.G, x), at), want = turnMeet(own, [...(turn.p ? tcRecolour(s.tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]]);
+      if (want[3] <= 0.2) { if (none++ >= 16) continue; } else if ((own[3] > f[3] ? blown++ : caught++) >= 12) continue;
       const got = cube.now.face(...dot);
-      assert.ok(apart(got, want) < 0.05, `${name}: ${got.map((c) => c.toFixed(2))} at ${x.map((c) => c.toFixed(2))}, and the partner has laid ${want.map((c) => c.toFixed(2))}`);
+      // (a texel of this cube, 64 to a face, is as wide as a third of a mouth, and shows the mean over it: at a mouth's side that is a tenth off)
+      assert.ok(apart(got, want) < 0.17 && apart(got.map((c) => c / Math.max(0.05, got[3])), want.map((c) => c / Math.max(0.05, want[3]))) < (want[3] > 0.2 ? 0.05 : 9), `${name}: ${got.map((c) => c.toFixed(2))} at ${x.map((c) => c.toFixed(2))}, where the mouths have laid ${want.map((c) => c.toFixed(2))}`);
     }
-    assert.ok(caught > 10 && none > 10, `${name}: ${caught} places with ink, ${none} without`);
+    assert.ok(blown > 5 && caught > 5 && none > 10, `${name}: ${blown} places by a mouth that blows, ${caught} by one that catches, ${none} without ink`);
   }
   tcClear();
 });

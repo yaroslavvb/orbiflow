@@ -55,8 +55,8 @@ export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterV
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
-  // (five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near. A moving one is averaged)
-  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, filterVal === 0 && !ctx.dyeOnly && !frame.shut && frame.zoom > RELIEF_FROM ? 1.0 : 0.0);
+  // (five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near, or that shows a film, whose edges are so short. A moving one is averaged)
+  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, filterVal === 0 && !ctx.dyeOnly && !frame.shut && (frame.zoom > RELIEF_FROM || ctx.filmShown?.()) ? 1.0 : 0.0);
   bindCuspDisplay(ctx, u, cusps);
 }
 

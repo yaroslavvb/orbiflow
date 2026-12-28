@@ -346,28 +346,23 @@ export function jetPackets(set, t, dt = 1 / 60, speed = TUNE.speed, turned = fal
 // Where time runs backwards the film of the fluid (fluid-turn-gl.js) finds the ink of a place by a walk along the wind, and lays on the way what the mouths have
 // laid there meanwhile. So it asks what they lay at any moment, whatever step is being taken.
 
-/**
- * The mouths that the film's ink has: the jets of the copies whose time runs forwards, which lay it; those of the others, which take in what comes to them (`catches`); and the wells. Each { o, copies or uv, well }.
- * (As in Orbiflow Mini. Until Mon 28 Dec 2026 a plume went on through the mouths of the other kind, and came out behind them as dim rings about every jet)
- */
+/** The mouths that lay ink of the copies whose time runs forwards: the jets first, then the wells, each { o, copies or uv, well }. */
 export function inkMouths(set) {
-  const all = set?.jets || [], wells = (set?.wells || []).filter((w) => (w.fwdOnly !== undefined ? !!w.fwdOnly : w.tfwd !== false)), mouth = (well, more = null) => (o) => ({ o, well, ...more });
-  return [...all.filter((j) => j.tfwd !== false).map(mouth(false)), ...all.filter((j) => j.tfwd === false).map(mouth(false, { catches: true })), ...wells.map(mouth(true))];
+  const jets = (set?.jets || []).filter((j) => j.tfwd !== false), wells = (set?.wells || []).filter((w) => (w.fwdOnly !== undefined ? !!w.fwdOnly : w.tfwd !== false));
+  return [...jets.map((o) => ({ o, well: false })), ...wells.map((o) => ({ o, well: true }))];
 }
-/** What the walk knows such a jet by, in the place of a colour. */
-const TAKES_IN = [-1, 0, 0];
 /** The widest that any of them ever lays its ink. (A width that has changed follows by degrees: easeJets.) */
 export const inkReach = (mouths) => mouths.reduce((most, { o, well }) => Math.max(most, well ? o.radius : 1.25 * TUNE.ink * Math.max(o.radius, o.wide || 0)), 0);
 /**
- * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour (below 0: it takes ink in, as fast as it would lay it) and how wide it is laid; below 0 a well's, which has a rim and fills
+ * What each of them lays at the time t: into `out`, from `at` on and `stride` numbers apart, the ink's colour and how wide it is laid; below 0 a well's, which has a rim and fills
  * slowly, and 0 where nothing is laid.
  */
 export function inkAt(set, mouths, t, out, at = 0, stride = 4) {
   openMoment(set, t, 1 / 60, TUNE.speed, true);
   for (let i = 0; i < mouths.length; i++) {
-    const { o, well, catches } = mouths[i], k = at + i * stride;
+    const { o, well } = mouths[i], k = at + i * stride;
     let color = null, wide = 0;
-    if (!well) { readBeat(o, t, o.tback); color = catches ? TAKES_IN : shade(inkOfJet(o)); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
+    if (!well) { readBeat(o, t, o.tback); color = shade(inkOfJet(o)); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
     out[k] = color ? color[0] : 0; out[k + 1] = color ? color[1] : 0; out[k + 2] = color ? color[2] : 0; out[k + 3] = wide;
   }
   return out;

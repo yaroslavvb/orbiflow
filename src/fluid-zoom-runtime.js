@@ -488,8 +488,8 @@ function createLateProgram(gl, rt, spec) {
 
 /**
  * "Time + Color" with a time reversal (fluid-turn-gl.js), at a zoom window. The window's own ink is one fluid that
- * runs forwards, as the piece's is, and nothing of the film is laid into it. What the window shows is its ink and the
- * film's, mixed (fluid-shaders-common.js, meet): a picture made before each frame while a film is shown, on the scratch
+ * runs forwards, as the piece's is, and nothing of the film is laid into it. What the window shows is the film's two inks,
+ * mixed as the piece shows them (fluid-shaders-common.js, WINDOW_FILM_GLSL): a picture made before each frame while a film is shown, on the scratch
  * picture the window's step keeps for its ink (the runtime's dyeTmpFbo, of the ink's size and kind). A step writes
  * that picture before it reads it and nothing reads it between two steps, so the film takes no memory here and
  * nothing of it can reach the window's ink.
@@ -501,6 +501,12 @@ function createLateProgram(gl, rt, spec) {
  *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk)
  *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
  */
+/** What each of the windows tells it of the film (fluid-turn-gl.js, layers()): the pictures its two inks are read from, on two units from `unit` on, and how large a cell of the film is on them, of the whole (null: the window says so itself). */
+export function bindFilm(gl, rt, u, { much, gain, cells }, blown, caught, unit, cell = [1 / cells[0], 1 / cells[1]]) {
+  gl.uniform1i(u.uBlown, rt.bindTex(blown, unit)); gl.uniform1i(u.uCaught, rt.bindTex(caught, unit + 1));
+  gl.uniform2f(u.uMuch, much[0], much[1]); gl.uniform1f(u.uGain, gain);
+  gl.uniform2f(u.uCell, cell[0], cell[1]);
+}
 export function createZoomFilm(gl, rt, fs) {
   const late = createLateProgram(gl, rt, { fs, into: 'dye' });
   let fbo = null, ok = false;

@@ -15,7 +15,7 @@ import {
   DETAIL_TAU_S, createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, lockFactorNow, smoothCurlScale,
   snapHalfSpan, stepShutFade,
 } from './fluid-zoom-core.js';
-import { createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
+import { createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import {
   zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
@@ -275,16 +275,16 @@ export function createFluidSphereZoomGL(
       if (warm || layers) film.warm();
       if (!layers?.page || !stands() || !(curHalfR > 0)) return false;
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(layers.caught, 1));
+        bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
+        layers.tellPartner(u, 5);
         gl.uniformMatrix3fv(u.uPage, false, layers.page.cols);
         gl.uniform2f(u.uHalf, layers.page.half[0], layers.page.half[1]);
         home.bind(u, 3, 4);
         gl.uniform1i(u.uUseFold, home.useFold());
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
-        gl.uniform2f(u.uMuch, layers.much[0], layers.much[1] * layers.gain);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
-        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layers.sides[i]));
+        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layers.cells[i]));
         gl.uniform4f(u.uGrid, along, 0, 0, up);
       });
     },

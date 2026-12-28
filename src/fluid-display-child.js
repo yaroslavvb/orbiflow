@@ -115,7 +115,7 @@ export function showTurnFilm(ctx, child, childOn, need = null) {
   // (no time reversal on this piece: nothing is asked of the graphics)
   if (!ctx.turnWanted()) { if (window) window.showFilm(null, ctx.simTime, false); return null; }
   ctx.setPassState();
-  const shown = ctx.turnShow(need);
+  const shown = ctx.turnShow(need, !!(window && childOn && window.isActive()));
   const film = shown ? ctx.turnLayers() : null;
   if (window) {
     window.showFilm(film && childOn && window.isActive() ? film : null, ctx.simTime, ctx.currentDomain?.kind !== 'S' || ctx.turnMade());

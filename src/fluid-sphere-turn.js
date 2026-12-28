@@ -72,6 +72,8 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
       return Object.assign(two, { side, texels: 12 * side * side, wipe() { targets.clearCubes([two.read]); }, free() { targets.deleteCube(two.read); targets.deleteCube(two.write); } });
     },
     inkSide: () => ball.dyeRes,
+    /** How many texels a layer of the film's wants along the page and up for the cube that is shown: four to three of the cube's, whose texel is a right angle by its side (a step on the page is √2 of itself in angle). */
+    texelsShown: () => page.half.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ball.dyeRes),
     /** What the shown cube is made of besides the film: another number, and another cube is to be made. */
     stands: () => ball.inkTurn,
     /** The film's two inks where they meet: the cube of that picture, good until the next step. */

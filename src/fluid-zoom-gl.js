@@ -8,7 +8,7 @@ import { createZoomInk } from './fluid-gl-ink.js';
 import {
   DETAIL_TAU_S, createZoomState, encodeSplatGain, evaluateSyncGate, lockFactorNow, smoothCurlScale, advanceBlend,
 } from './fluid-zoom-core.js';
-import { createZoomRuntime, createZoomFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
+import { createZoomRuntime, createZoomFilm, bindFilm, setUniform1fIf } from './fluid-zoom-runtime.js';
 import {
   zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
@@ -262,11 +262,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       const { dye } = rt.getFbos(), size = rt.getDyeSize();
       if (!dye) return false;
       return film.show(dye.read, size[0], size[1], (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(layers.caught, 1));
+        bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
         bindWindow(u);
         cell.bind(u);
-        gl.uniform2f(u.uMuch, layers.much[0], layers.much[1] * layers.gain);
-        cell.bindGrid(u, layers.sides, span / DYE_RES);
+        cell.bindGrid(u, layers.cells, span / DYE_RES);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */

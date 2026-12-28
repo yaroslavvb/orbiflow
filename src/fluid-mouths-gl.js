@@ -60,7 +60,7 @@ export function mouthPlaces(set, domain, page = null, gone = []) {
 
 const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
 /** Whether two mouths are one, also where the jets have been laid anew, or are of another size (each picture of the film knows how wide they were then). */
-const isSame = (a, b) => a.o === b.o || (a.well === b.well && !a.catches === !b.catches && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
 /** So many mouths that are no more are kept at the most, the last ones: a hand on a slider may lay the jets anew many times in a period. */
 const GONE = 32;
 
@@ -148,7 +148,7 @@ export function createMouths({ gl, createFbo }) {
       if (u.uTurns != null) bind(u.uTurns, homes ? 'turns' : 'places', unit + 4);
       return n;
     },
-    /** The ball's: by which motion a place of the page comes to the ring's place that has the ink blown there, for a program that shows it (fluid-turn-shaders.js, TURN_INKS_S_GLSL). On two units. */
+    /** The ball's: by which motion a place of the page comes to the ring's place that has the ink blown there, for a program that shows it (fluid-turn-shaders.js, TURN_BLOWN_S_GLSL). On two units. */
     tellPartner(u, unit) { gl.uniform1i(u.uPartner, partnerFbo.attach(unit)); bind(u.uTurns, 'turns', unit + 1); },
     drop: letGo,
     lost: forget,

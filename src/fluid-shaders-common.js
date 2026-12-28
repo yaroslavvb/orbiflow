@@ -62,7 +62,7 @@ vec4 cubicAt(sampler2D t, vec2 x) {
 }`;
 
 /**
- * The film's ink where a zoom window magnifies it: `c`, read softly, at the place u of a picture whose cells are `cell` wide in its own coordinates. `grid`: how many
+ * An ink of the film where a zoom window magnifies it: `c`, read softly, at the place u of a picture on which the film's cells are `cell` wide in its own coordinates. `grid`: how many
  * cells a pixel of the window goes, across the picture and up it: along the window's one side and its other. A cell need not be as high as it is long, so how many pixels wide it is
  * is counted across the edge. The film's edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
  * slope are asked for, and the way from the one to the other is made as short as a pixel or two. A place where the colour goes on evenly stays as it
@@ -84,6 +84,20 @@ vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
   float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(1.4 * wide, 1.0, 6.0), 0.0, 1.0);
   return clamp(c + (mix(to, to * to * (3.0 - 2.0 * to), 0.5) - at) * way * smoothstep(1e-4, 4e-3, far), vec4(0.0), vec4(1.0));
 }
+`;
+
+/**
+ * A zoom window's picture where time runs backwards: at each of its pixels the film's two inks, read from their layers at the places `blown` and `caught`, and mixed as the piece's picture has them (meet). Its own ink, `own`, is shown for as much as the film
+ * is still to come in. (Until Mon 28 Dec 2026 that was the ink that is blown there: another ink than the piece shows about the window, softer or finer than that, with the engine's own spots at its mouths.)
+ */
+export const WINDOW_FILM_GLSL = CUBIC_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
+uniform sampler2D uBlown, uCaught;
+uniform vec2 uMuch;                      // (how much is shown of the one, and of the other)
+uniform float uGain;                     // (how much of the film there is yet)
+uniform vec2 uCell;                      // (how large a cell of the film is on such a layer)
+uniform vec4 uGrid;                      // (how many of them a pixel of the window goes: steepen)
+vec4 filmInk(sampler2D t, vec2 u) { float by; vec4 c = steepen(t, u, uCell, uGrid, textureLod(t, u, 0.0), by); return by < 1.0 ? mix(cubicAt(t, u), c, by) : c; }
+vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { return mix(own, meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch), uGain); }
 `;
 
 /**

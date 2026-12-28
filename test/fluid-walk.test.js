@@ -47,30 +47,29 @@ const HALF_STEP = 1 / 120;
 const spot = (d) => (d < 8 ? Math.exp(-((d / 1.7) ** 2)) : 0);
 
 test('what the walk lays at a moment is what the engine\'s own splats are given in that step: the same mouths, colours and widths', () => {
-  let packets = 0, wells = 0, takers = 0;
+  let packets = 0, wells = 0;
   for (const look of ['glow', 'fill']) {
     setJetLook(look);
     for (const [sig, text] of VIEWS) {
       const { set } = lay(sig, text), mouths = inkMouths(set), out = new Float32Array(4 * Math.max(1, mouths.length)), name = `${look}, ${sig} ${text}`;
-      assert.ok(mouths.length > 0 && mouths.length <= 60, `${name}: ${mouths.length} mouths`);
+      assert.ok(mouths.length > 0 && mouths.length <= 40, `${name}: ${mouths.length} mouths`);
       for (let k = 0; k < 90; k++) {
         const t = 1 + k * 0.0713, packetsNow = jetPackets(set, t, 1 / 60, undefined, true);
         inkAt(set, mouths, t, out);
-        mouths.forEach(({ o, well, catches }, i) => {
+        mouths.forEach(({ o, well }, i) => {
           const [r, g, b, wide] = out.subarray(4 * i, 4 * i + 4);
           assert.ok(Math.abs(wide) <= inkReach(mouths) + 1e-6, `${name}: none is wider than is said`);
           assert.ok(!well || wide <= 0, `${name}: a well has a rim`);
           // (the packets of the jets come first, one of each at every step. A well gives one at every few steps only, and it is known by its place)
           const mine = well ? packetsNow.find((p) => p.inkOnly && (p.uv ? p.uv === o.uv : p.copies === o.copies)) : packetsNow[set.jets.indexOf(o)];
           if (!mine) { assert.ok(well, `${name}: a jet that blows gives a packet at every step`); return; }
-          packets++; wells += well; takers += !!catches;
-          // (a jet of a copy that runs backwards lays nothing: it takes ink in where it would have laid its own, and as much of it)
-          assert.ok(!!catches === (o.tfwd === false) && Math.abs(mine.dyeRadius - Math.abs(wide)) < 1e-6 && far(catches ? [-1, 0, 0] : mine.color, [r, g, b]) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.color} of ${mine.dyeRadius}, and ${[r, g, b, wide]}`);
+          packets++; wells += well;
+          assert.ok(Math.abs(mine.dyeRadius - Math.abs(wide)) < 1e-6 && far(mine.color, [r, g, b]) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.color} of ${mine.dyeRadius}, and ${[r, g, b, wide]}`);
         });
       }
     }
   }
-  assert.ok(packets > 5000 && wells > 100 && takers > 1500, `${packets} packets, ${wells} of them of wells, ${takers} of jets that catch`);
+  assert.ok(packets > 5000 && wells > 100, `${packets} packets, ${wells} of them of wells`);
   setJetLook('glow');
   tcClear();
 });
@@ -234,19 +233,6 @@ test('a jet at rest in an even wind has a stream with no dents in it, as wide an
   assert.ok(lit > 60 && worst < 0.03, `at the worst place ${worst.toFixed(3)} of the ink is missing, or too much (${lit} places in the stream)`);
 });
 
-test('a jet that catches takes in the ink that comes to its mouth, as fast as it would lay its own; and nothing of what a mouth lays where it stands, however near it is to the other', () => {
-  // (the walk goes back in time: what it finds beyond the mouth had come there, and went in. His strip, `∗∞∞`: a mirror that turns time round stands between the two mouths, .146 of a unit apart, and each has a spot about as wide as that. The one that blew was cut off along the mirror)
-  const wide = 0.05, blown = { at: () => [0.6, 0, 0, 1] }, TAKES = [-1, 0, 0, wide], RED = [1, 0, 0, wide], told = (places, laid) => ({ ...BARE, ...blows([blown, blown]), uNear: table(1, 1, () => places.map((_, i) => i + 1).concat([0, 0, 0, 0]).slice(0, 4)), uPlaces: table(PLACES_WIDE, 1, (i) => (places[i] ? [...places[i], 0, i + 1 / 16] : [0, 0, 0, 0])), uLaid: table(STRETCHES, laid.length, (_, j) => laid[j]) });
-  const past = (y, laid) => probe({ ...told([[0.4, 0.5]], [laid]), uAt: [0.4 + 0.6 / 12, y], uSince: 1 / 6 }, [0.5, 0.5]);
-  assert.ok(past(0.5, TAKES).home_[2] < 0.01 && past(0.5, TAKES).o.every((x) => x === 0), 'a plume that has gone through the mouth is gone, and nothing is laid in its place');
-  assert.ok(Math.abs(past(0.5, TAKES).home_[2] - past(0.5, RED).home_[2]) < 1e-12, 'it takes in as much as it would have covered');
-  assert.ok(past(0.5 + 3.2 * wide, TAKES).home_[2] === 1, 'and what goes by at three of its widths goes on');
-  // (two mouths a width and a half apart, the one of each kind, in a fluid that rests)
-  const two = (x, both) => probe({ ...told([[0.5, 0.5], [0.5 + 1.5 * wide, 0.5]], [RED, both ? TAKES : [0, 0, 0, 0]]), ...blows([STILL, STILL]), uAt: [0.5 + x * wide, 0.5], uSince: 0.05 }, [0.5, 0.5]);
-  for (const x of [-1, 0, 0.8, 1.2, 1.5]) assert.deepEqual(two(x, true).o, two(x, false).o, `the ink that the one lays ${x} widths from its middle is whole`);
-  assert.ok(two(2.2, true).home_[2] < 0.1 && two(-2.2, true).home_[2] > 0.9, 'beyond its spot the other takes in what there is, and on the far side nothing');
-});
-
 test('two copies of one mouth at one place lay a spot and a fifth and no more, two mouths their own colours by weight; and a well lays a flat spot with a rim, slowly', () => {
   const at = [0.5, 0.5], since = 1 / 48, part = 60 * since;
   const lays = (places, laid) => probe({ ...BARE, ...blows([STILL, STILL]), uLeast: 0.05, uAt: at, uSince: since, uNear: table(1, 1, () => places.map((_, i) => i + 1).concat([0, 0, 0, 0]).slice(0, 4)), uPlaces: table(PLACES_WIDE, 1, (i) => places[i] || [0, 0, 0, 0]), uLaid: table(STRETCHES, laid.length, (_, j) => laid[j]) }, [0.5, 0.5]).o;
@@ -346,8 +332,7 @@ test('over a bare place a walk of one step lays a well as the engine\'s own spla
     // (a grid as fine as can be, and one whose cells are a little wider than the mouths)
     const side = 0.85 * (isE ? Math.max(Math.hypot(...d.e1), Math.hypot(...d.e2)) : h[0] + h[1]);
     let tried = 0;
-    for (const cells of [1e6, (isE ? 1 : 3) * side / (1.2 * inkReach(mouths))]) mouths.forEach(({ o, well, catches }, k) => {
-      if (catches) return;
+    for (const cells of [1e6, (isE ? 1 : 3) * side / (1.2 * inkReach(mouths))]) mouths.forEach(({ o, well }, k) => {
       const wide = (well ? 1 : 0.8) * o.radius, copies = list.filter((p) => Math.floor(p[3]) === k).flatMap((p) => Array(Math.round(16 * (p[3] - k))).fill([p[0], p[1], p[2], 0]));
       for (let n = 0; n < 12; n++) {
         const [x, y, z] = copies[n % copies.length], a = 2.399963 * n + k, r = 2 * wide * Math.sqrt((n + 0.1) / 12), u = r * Math.cos(a), v = r * Math.sin(a);
@@ -534,7 +519,7 @@ test('the walk is told where each kind of piece lies, and where it ends', () => 
 });
 
 test('the farther a walk has come from a picture, the more of the card\'s own reading there is in the ink: threads are not sharper before each picture of the film than after it', () => {
-  // (a wave of five cells, read half a cell beside its cells' middles, where the two ways to read it are farthest apart. The cubic keeps it, the card's own takes a fifth of it)
+  // (a wave of five cells, read half a cell beside its cells' middles, where the two ways to read it are farthest apart. The cubic keeps it, and the card's own takes a fifth of it. It goes past neither of the cells about the place)
   const N = 40, whole = STRETCH / 48, wave = (i) => 0.5 + 0.4 * Math.sin((2 * Math.PI * i) / 5), kept = { size: [N, N], at: ([u]) => { const x = u * N - 0.5, i = Math.floor(x + 1e-9), f = x - i, a = Math.cbrt(wave(i)), b = Math.cbrt(wave(i + 1)); return Array(4).fill(a + Math.max(0, f) * (b - a)); } };
   const layer = glsl(TURN_PROGRAMS.layer[1]), cubic = (f) => [-0.5 * f ** 3 + f * f - 0.5 * f, 1.5 * f ** 3 - 2.5 * f * f + 1, -1.5 * f ** 3 + 2 * f * f + 0.5 * f, 0.5 * f ** 3 - 0.5 * f * f];
   const seen = (since) => {
@@ -544,9 +529,9 @@ test('the farther a walk has come from a picture, the more of the card\'s own re
     return Array.from({ length: 10 }, (_, k) => layer({ ...BARE, ...blows([wind, wind]), uTurned: 0, uSides: [N, N], uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT1: [since, since, 1], uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uIA: kept, uIA2: NONE, uIB: NONE }, [k + 15.5, 20.5]).o[0]);
   };
   for (const steps of [1, 4, 10]) {
-    const soft = 0.7 * (steps / 60 / whole), got = seen(steps / 60);
+    const soft = 0.65 * (steps / 60 / whole), got = seen(steps / 60);
     got.forEach((x, k) => {
-      const i = k + 14, four = [-1, 0, 1, 2].map((d) => Math.cbrt(wave(i + d))), w = cubic(0.5), fine = four.reduce((s, c, j) => s + w[j] * c, 0) ** 3, plain = ((four[1] + four[2]) / 2) ** 3;
+      const i = k + 14, four = [-1, 0, 1, 2].map((d) => Math.cbrt(wave(i + d))), w = cubic(0.5), [low, high] = [four[1], four[2]].sort((a, b) => a - b), fine = Math.min(high, Math.max(low, four.reduce((s, c, j) => s + w[j] * c, 0))) ** 3, plain = ((four[1] + four[2]) / 2) ** 3;
       assert.ok(Math.abs(x - (fine + soft * (plain - fine))) < 2e-3, `${steps} steps from the picture, cell ${i}: ${x.toFixed(4)}, and ${(fine + soft * (plain - fine)).toFixed(4)} of ${fine.toFixed(4)} and ${plain.toFixed(4)}`);
     });
   }

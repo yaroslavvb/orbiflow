@@ -13,7 +13,7 @@
 //   uPlaces   where the mouths stand of the jets that blow, every copy that reaches the piece: on a flat piece (u, v), on the hyperbolic plane a point of the hyperboloid, on the
 //             ball a direction in the page's own frame; and which source it is, with how many copies stand there in sixteenths behind that number
 //   uNear     for each texel the copies near it, by number from 1, the nearest first, four at the most
-//   uLaid     what each source lays in each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source. A colour below 0 is that of a jet that catches: it takes in the ink that comes to it
+//   uLaid     what each source lays in each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source
 //   uHome     where a place comes home once the walk has left the piece: on the hyperbolic plane the hand's own table (fluid-hold-shaders.js, HOLD_LUT_H_FS), on the ball the number of the
 //             symmetry that brings it (uTurns has those); a flat piece begins again past its sides
 
@@ -26,8 +26,8 @@ import { GLSL_HDR, HYP_MINKOWSKI_GLSL, ROSETTE_GLSL } from './fluid-shaders-comm
 export const STRETCH = 12, STRETCHES = 24;
 /** The copies' table has so many to a row. */
 export const PLACES_WIDE = 64;
-/** A pixel's ink is the mean of so many places to either side of the first, at the most (between). */
-const LOOKS = 6;
+/** A place's ink is the mean of so many readings to either side of the first at the most, and of so many rows of them to either side of the middle one (between). */
+const LOOKS = 6, ROWS = 3;
 /** Half of a step of the fluid (seconds). The engine lays its spots at the beginning of a step, and the wind of the whole step carries them: what is laid is that much farther down the wind than its mouth. */
 export const HALF_STEP = 1 / 120;
 
@@ -152,7 +152,7 @@ float thinned(vec2 m, float part) {
   float each = uMode != 1 ? 1.0 : uFrieze != 0 ? smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y) : uRosette.x > 0.0 ? rosetteInk(m) : 1.0;
   return each < 1.0 ? pow(each, 60.0 * part) : 1.0;
 }
-// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i, and take from it: over what has come there before, and under what came later. \`left\`: what is left of it now; \`spots\`: how many a second.
+// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now; \`spots\`: how many a second.
 void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4 ink, inout float bare) {
   ivec2 n = textureSize(uNear, 0); vec2 at = m;
   if (uMode == 1) at = vec2(fract(m.x), uFrieze == 0 ? fract(m.y) : m.y);
@@ -170,18 +170,14 @@ void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4
     of[k] = source; lays[k] = l; w[k] = 16.0 * (place.w - source) * (l.a > 0.0 ? (d < 8.0 ? exp(-d * d / 2.89) : 0.0) : d < 1.0 ? 1.0 - smoothstep(0.42, 1.0, d) : 0.0);
   }
   // (the copies of one mouth count together, and for no more than a spot and a fifth: a jet and its image in a mirror are one plume)
-  vec3 sum = vec3(0.0); float all = 0.0, taken = 0.0, fresh = 0.0;
+  vec3 sum = vec3(0.0); float all = 0.0;
   for (int k = 0; k < 4; k++) {
     if (w[k] <= 0.0) continue;
     float same = 0.0; for (int l = 0; l < 4; l++) if (of[l] == of[k]) same += w[l];
     float x = spots * part * (lays[k].a > 0.0 ? 1.5 : 0.14) * w[k] * min(1.2, same) / same;
-    if (lays[k].r < 0.0) { taken += x; continue; }
-    sum += x * lays[k].rgb; all += x; fresh = max(fresh, w[k]);
+    sum += x * lays[k].rgb; all += x;
   }
   if (uFrieze != 0) { float in_ = smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y); sum *= in_; all *= in_; }
-  // (what a jet that catches takes in goes no farther: what the walk finds beyond this place has not come through. But where a mouth lays its own ink nothing is taken: beside a mirror that turns time round the two mouths
-  //  stand so near each other that the spot of the one reaches into the other's, whose side was cut off along the mirror)
-  bare *= exp(-taken * (1.0 - smoothstep(0.02, 0.1, fresh)));
   if (all < 1e-5) return;
   float take = bare * (1.0 - exp(-all));
   ink += take * left * vec4(sum / all, 1.0); bare -= take;
@@ -209,15 +205,20 @@ vec4 walk(vec2 x, float since, float fade, int row, out vec2 p, out float bare) 
   if (uOpen == 1 && max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) bare = 0.0;
   return ink;
 }
-// Where the flow draws ink out into threads, neighbours come from places farther apart than they stand, and one reading would skip what lies between: a thread's end had teeth like a comb's. So there the mean of several is taken, along the way in which
-// neighbours come from the farthest, no more than a cell from one to the next: \`looks\` of them to either side of the first (none where the next pixel has come home another way). Gives the step between two, in parts of the picture (of cells.x by cells.y).
-const int LOOKS = ${LOOKS};
-vec2 between(vec2 p, vec2 cells, out int looks) {
+// What a place of a new picture stands for in the picture that the walk has come to is no point of it: where the flow draws ink out into threads neighbours come from places farther apart than they stand, and where the new picture has fewer cells than that one, a
+// small one on the screen, all of them do. One reading would skip what lies between: a thread's end had teeth like a comb's, and threads that were pressed together, or seen small, broke up into dots. So the mean of several is taken, about a cell from one to
+// the next: \`looks\` of them to either side of the first along the way in which neighbours come from the farthest, and \`rows\` of these to either side, across it. (None where the next pixel has come home another way.) Gives the steps between two, along and
+// across, in parts of the picture (of cells.x by cells.y).
+const int LOOKS = ${LOOKS}, ROWS = ${ROWS};
+int sides(float wide, int most) { return wide > 1.05 ? min(most, int(ceil(max(1.0, 0.5 * (sqrt(wide - 1.0) - 1.0))))) : 0; }
+void between(vec2 p, vec2 cells, out vec2 along, out vec2 across, out int looks, out int rows) {
   vec2 x = cells * dFdx(p), y = cells * dFdy(p);
-  float a = x.x * x.x + y.x * y.x, b = x.x * x.y + y.x * y.y, d = x.y * x.y + y.y * y.y, l = 0.5 * (a + d) + sqrt(0.25 * (a - d) * (a - d) + b * b), far = sqrt(max(0.0, l - 1.0)), most = float(2 * LOOKS + 1);
-  looks = 0;
-  if (!(l > 1.05 && far < most)) return vec2(0.0);
-  looks = int(ceil(max(1.0, 0.5 * (far - 1.0))));
-  vec2 way = a > d ? vec2(l - d, b) : vec2(b, l - a);
-  return way * (far / (float(2 * looks + 1) * max(1e-9, length(way)))) / cells;
+  float a = x.x * x.x + y.x * y.x, b = x.x * x.y + y.x * y.y, d = x.y * x.y + y.y * y.y, m = 0.5 * (a + d), r = sqrt(0.25 * (a - d) * (a - d) + b * b), far = m + r, wide = max(0.0, m - r);
+  along = vec2(0.0); across = vec2(0.0); looks = 0; rows = 0;
+  if (!(far < 900.0)) return;
+  // (where it is the same every way, any will do)
+  vec2 way = a > d ? vec2(m + r - d, b) : vec2(b, m + r - a); way = length(way) > 1e-5 * far ? normalize(way) : vec2(1.0, 0.0);
+  looks = sides(far, LOOKS); rows = sides(wide, ROWS);
+  along = way * sqrt(max(0.0, far - 1.0)) / float(2 * looks + 1) / cells;
+  across = vec2(-way.y, way.x) * sqrt(max(0.0, wide - 1.0)) / float(2 * rows + 1) / cells;
 }`;

@@ -273,7 +273,9 @@ const E_WALLPAPER_GLSL = `  if (uFrieze == 0) {
     } else {
       dye = sampleUvAndChildE(uv0, xm, 0, uFilter, magE, pptE, uSimTime, true);
     }
-    o = maybeLinearOut(shadeFluid(dye, uDark, 1.0, 1.0, 1.0, 1.0, magE), uDstLinear);
+    float magR = (taps <= 1 && uFilter == 0) ? viewMagFromUv(uv0, float(uDyeRes)) : 0.0;
+    inkSlopeE(uv0, magR);
+    o = maybeLinearOut(shadeFluid(dye, uDark, 1.0, 1.0, 1.0, 1.0, magR), uDstLinear);
     return;
   }`;
 
@@ -297,6 +299,8 @@ const E_STRIP_GLSL = `  if (!applyFriezeRimE(abs(xm.y), uScaleE, true, false, ri
     magF = uFilter == 0 ? viewMagFromUv2(uvRaw, uDyeSides) : 0.0;
     float pptF = uFilter == 0 ? viewPptFromUv2(uvRaw, uDyeSides) : 0.0;
     dye = sampleUvAndChildE(uvRaw, xm, 1, uFilter, magF, pptF, uSimTime, true);
+    magF = uFilter == 0 ? viewMagFromUv(uvRaw, float(uDyeRes)) : 0.0;
+    inkSlopeE(uvRaw, magF);
   }
   o = maybeLinearOut(shadeFluid(dye, uDark, rimCov, rimSoft, 1.0, 1.0, magF), uDstLinear);`;
 
@@ -342,6 +346,17 @@ vec4 sampleDyeE(sampler2D tex, vec2 uv, vec2 res, int frieze, int filt, float ma
     resCol = mix(area, resCol, smoothstep(0.42, 0.78, ppt));
   }
   return clamp(resCol, vec4(0.0), vec4(1.0));
+}
+// The relief goes by the ink two pixels to every side where a film is shown (uReliefRead), as it does on the hyperbolic plane (fluid-shaders-parts-h.js, inkSlope): a film's edges are a pixel or two wide, and by the card's own differences the shine
+// along them was a row of bright dots. How much relief there is goes by the fluid's own texels (uDyeRes), as they grow over the pixels: the picture of a film has a texel to a pixel at any zoom.
+uniform float uReliefRead;
+float reliefAtE(vec2 uv) { return reliefOf(textureLod(uDye, uFrieze != 0 ? vec2(uv.x, clamp(uv.y, 0.001, 0.999)) : uv, 0.0)); }
+void inkSlopeE(vec2 uv, float mag) {
+  vec2 right = 2.0 * dFdx(uv), up = 2.0 * dFdy(uv);
+  if (uReliefRead > 0.5) {
+    float here = 2.0 * reliefAtE(uv), r = reliefAtE(uv + right), l = reliefAtE(uv - right), u = reliefAtE(uv + up), d = reliefAtE(uv - up);
+    gSlope = vec4(0.25 * (r - l), 0.25 * (u - d), 0.25 * max(abs(r + l - here), abs(u + d - here)), max(length(right), length(up)) * float(uDyeRes) > 96.0 ? 0.0 : 1.0 - smoothstep(0.4, 0.6, mag));
+  }
 }
 vec4 childDyeAtE(vec2 cUv, float mag) {
   return sampleDyeChild(uChildDye, cUv, uChildDyeRes, uFilter, mag);
@@ -400,6 +415,7 @@ ${E_RIEMANN_MOMENTS_GLSL}
       dye /= float(taps);
     } else {
       dye = evalDyeAtXm(xm, uFrieze, uFilter, magC, pptC, uSimTime, true) * infFade;
+      inkSlopeE(vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y + (uFrieze != 0 ? 0.5 : 0.0)), magC);
     }
     o = maybeLinearOut(shadeFluid(dye, uDark, rimCov, rimSoft, globeShade, specMask, magC), uDstLinear);
     return;
