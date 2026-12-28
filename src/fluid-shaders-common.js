@@ -399,19 +399,61 @@ float rosetteInk(vec2 uv) {
 }
 `;
 
-/** A colour symmetry's turn: the ink `rgb` in the colours of another copy, `code` one of the six orders of its three inks (color-sym.js); and the code a fold's table keeps. */
-export const COLOR_TWIST_GLSL = `
+/**
+ * A colour symmetry (color-sym.js), what the passes and the pictures ask of it. uColorSym: 0 where a piece has none, 1 where its three inks stand in slots that the
+ * walls permute, n where the inks of a colouring stand round a wheel of n that they turn; uInk and uInkInv: its inks, or the wheel's white and two directions, and back.
+ * What the copy of a place has is three numbers (inkHome, crossInk) and in a table one (inkCode), as color-sym.js has them; inkTurned is an ink of the piece itself in the
+ * colours of such a copy, and inkFar what is seen of it where so many copies fall on a pixel that their colours are one.
+ */
+export const COLOR_SYM_UNIFORMS_GLSL = `
 uniform int uColorSym;
 uniform mat3 uInk;
 uniform mat3 uInkInv;
-vec3 inkTwist(vec3 rgb, int code) {
-  if (code <= 0 || code > 5) return rgb;
-  ivec3 p = code == 1 ? ivec3(1, 0, 2) : code == 2 ? ivec3(0, 2, 1) : code == 3 ? ivec3(1, 2, 0) : code == 4 ? ivec3(2, 0, 1) : ivec3(2, 1, 0);
-  vec3 w = uInkInv * rgb;
-  return uInk[p.x] * w.x + uInk[p.y] * w.y + uInk[p.z] * w.z;
+`;
+export const COLOR_TURN_GLSL = `
+ivec3 inkHome() { return uColorSym > 1 ? ivec3(0) : ivec3(0, 1, 2); }
+ivec3 crossInk(ivec3 perm, int sw) {
+  if (uColorSym > 1) {
+    int k = sw % uColorSym;
+    return ivec3((perm.x + (perm.y == 0 ? k : uColorSym - k)) % uColorSym, perm.y ^ (sw / uColorSym), 0);
+  }
+  if (sw == 1) return perm.yxz;
+  if (sw == 2) return perm.xzy;
+  return perm;
 }
+int inkCode(ivec3 perm) {
+  if (uColorSym > 1) return perm.x + uColorSym * perm.y;
+  return perm.x == 0 ? (perm.y == 2 ? 2 : 0) : perm.x == 1 ? (perm.y == 0 ? 1 : 3) : (perm.y == 0 ? 4 : 5);
+}
+ivec3 inkOfCode(int code) {
+  if (uColorSym > 1) return ivec3(code % uColorSym, code / uColorSym, 0);
+  return code == 1 ? ivec3(1, 0, 2) : code == 2 ? ivec3(0, 2, 1) : code == 3 ? ivec3(1, 2, 0) : code == 4 ? ivec3(2, 0, 1) : code == 5 ? ivec3(2, 1, 0) : ivec3(0, 1, 2);
+}
+vec3 inkTurned(vec3 rgb, ivec3 perm) {
+  if (uColorSym > 1) {
+    if (perm.x == 0 && perm.y == 0) return rgb;
+    vec3 w = uInkInv * rgb;
+    float a = 6.283185307 * float(perm.x) / float(uColorSym), c = cos(a), s = sin(a);
+    if (perm.y != 0) w.z = -w.z;
+    return uInk * vec3(w.x, c * w.y - s * w.z, s * w.y + c * w.z);
+  }
+  if (perm.x == 0 && perm.y == 1) return rgb;
+  vec3 w = uInkInv * rgb;
+  return uInk[perm.x] * w.x + uInk[perm.y] * w.y + uInk[perm.z] * w.z;
+}
+vec3 inkFar(vec3 rgb) {
+  if (uColorSym < 2) return vec3(dot(rgb, vec3(0.3333333)));
+  vec3 w = uInkInv * rgb;
+  return uInk * vec3(w.x, 0.0, uColorSym == 2 ? w.z : 0.0);
+}`;
+
+/** So many copies can differ in their colours at the most: a wheel of eight has as many turns and as many flips. */
+export const INK_CODES = 16;
+/** The same for a pass of the piece's own pictures, with what its table keeps: the ink `rgb` in the colours of the copy of the number `code`. */
+export const COLOR_TWIST_GLSL = COLOR_SYM_UNIFORMS_GLSL + COLOR_TURN_GLSL + `
+vec3 inkTwist(vec3 rgb, int code) { return inkTurned(rgb, inkOfCode(code)); }
 int foldCode(vec4 f) {
-  return int(f.w * 16.0 + 0.5);
+  return int(f.w * 64.0 + 0.5);
 }`;
 
 /**

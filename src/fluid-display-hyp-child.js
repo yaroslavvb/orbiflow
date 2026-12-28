@@ -163,7 +163,8 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
     M,
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
   });
-  const hypFlagOn = !!flag('fluid.hypZoom') && !(currentDomain && currentDomain.colorSym);
+  // (three inks in slots, ∗238c: a triangle of three walls, whose own ink is fine enough)
+  const hypFlagOn = !!flag('fluid.hypZoom') && currentDomain?.colorSym?.mode !== 1;
   const wantHalfR = askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActive, hypFlagOn);
   const { syncEnterPptH, syncExitPptH, wantHypEnter, wantHypStay } = hypChildEnterOut;
   // Zoom alone can request refinement even when the whole disc is
@@ -190,6 +191,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, curDpr),
+      perm: frame.picToDom?.colorPerm || null,
     };
     const parentPpt = isFade ? 0 : parentGridH.worstPpt;
     hypChildOn = applyChildStep(

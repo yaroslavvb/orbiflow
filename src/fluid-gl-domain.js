@@ -8,6 +8,8 @@ import { jetVelocityRes } from './jet-velocity-grid.js';
 import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
+import { bindInks } from './fluid-display-uniforms.js';
+import { copiesOn } from './tc-inks.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 
 /** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
@@ -35,7 +37,7 @@ export function installDomain(ctx) {
   };
 
   /** The larger half-width of a piece of several copies ("Time + Color") that is not too many-sided for a finer grid; 0 for the others. */
-  const tcReach = (domain) => (domain && domain.kind === 'H' && domain.tc && domain.tc.N >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
+  const tcReach = (domain) => (domain && domain.kind === 'H' && copiesOn(domain) >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
     ? (domain.domHalf ? Math.max(domain.domHalf[0], domain.domHalf[1]) : Math.max(ctx.domHx, ctx.domHy))
     : 0);
 
@@ -123,10 +125,7 @@ export function installDomain(ctx) {
     }
     if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
     if (u.uColorSym != null) {
-      const basis = !isE && currentDomain && currentDomain.colorSym ? currentDomain.colorSym.basis : null;
-      gl.uniform1i(u.uColorSym, basis ? 1 : 0);
-      if (basis && u.uInk != null) gl.uniformMatrix3fv(u.uInk, false, basis.M);
-      if (basis && u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, basis.Minv);
+      bindInks(gl, u, (!isE && currentDomain && currentDomain.colorSym) || null, null);
     }
     if (u.uRosette != null) {
       const ro = isE && currentDomain.rosette ? currentDomain.rosette : null;
@@ -207,9 +206,9 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, remapM, burst }) {
+  function openHyperbolic(domain, oldDomain, { kept, remapM, remapInk, burst }) {
     const { gl } = ctx;
-    if (kept) runRemap(ctx, oldDomain, domain, remapM);
+    if (kept) runRemap(ctx, oldDomain, domain, remapM, remapInk);
     take(domain);
     ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
     uploadWalls(ctx, domain.walls);
@@ -252,7 +251,7 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  function setDomain(domain, { preserve = false, remapM = null, remapInk = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
     if (!domain) return;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
@@ -261,7 +260,7 @@ export function installDomain(ctx) {
     ctx.jetRadius = 0;
     if (domainChart) ctx.lastRenderChart = domainChart;
     const wait = (keep) => {
-      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, burst, chart: domainChart, jetGrid } };
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapInk, burst, chart: domainChart, jetGrid } };
       take(domain);
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }
@@ -293,7 +292,7 @@ export function installDomain(ctx) {
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
-    const how = { kept, remapM, burst };
+    const how = { kept, remapM, remapInk, burst };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);

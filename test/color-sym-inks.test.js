@@ -238,20 +238,21 @@ test('colour symmetry: the fluid\'s passes and its painter carry the permutation
   assert.match(T, /vec3 inkTwist\(vec3 rgb, int code\)/);
   // (the shaders' numbers of the permutations are color-sym.js's)
   const inGlsl = [...T.matchAll(/code == (\d) \? ivec3\((\d), (\d), (\d)\)/g)].map((x) => [Number(x[1]), [Number(x[2]), Number(x[3]), Number(x[4])]]);
-  assert.equal(inGlsl.length, 4);
+  assert.equal(inGlsl.length, 5);
   for (const [c, p] of inGlsl) assert.deepEqual(SYM_PERMS[c], p);
-  assert.match(T, /: ivec3\(2, 1, 0\);/);
-  assert.deepEqual(SYM_PERMS[5], [2, 1, 0]);
-  // the fold table writes the permutation's number, by the same rule as permCode
-  assert.match(SIM.BAKE_FOLD_LUT_FS, /if \(sw == 1\) perm = perm\.yxz;\s+else if \(sw == 2\) perm = perm\.xzy;/);
-  assert.match(SIM.BAKE_FOLD_LUT_FS, /int code = perm\.x == 0 \? \(perm\.y == 2 \? 2 : 0\) : perm\.x == 1 \? \(perm\.y == 0 \? 1 : 3\) : \(perm\.y == 0 \? 4 : 5\);/);
-  assert.match(SIM.BAKE_FOLD_LUT_FS, /o = vec4\(uvIn, 0\.0, float\(code\) \/ 16\.0\);/);
+  assert.match(T, /: ivec3\(0, 1, 2\);/);
+  // the fold table writes the permutation's number, by the same rule as permCode (that the chunk's crossInk and inkCode do as color-sym.js does is
+  // worked out in tc-inks.test.js)
+  assert.ok(SIM.BAKE_FOLD_LUT_FS.includes(T));
+  assert.match(SIM.BAKE_FOLD_LUT_FS, /if \(uColorSym != 0\) perm = crossInk\(perm, int\(uWallInv0\[best\]\.w \+ 0\.5\)\);/);
+  assert.match(SIM.BAKE_FOLD_LUT_FS, /o = vec4\(uvIn, 0\.0, uColorSym != 0 \? float\(inkCode\(perm\)\) \/ 64\.0 : 0\.0\);/);
+  assert.match(T, /return int\(f\.w \* 64\.0 \+ 0\.5\);/);
   // every pass that fills the texels beyond the walls permutes what it puts there
   for (const name of ['SYNC_DYE_FS', 'ADVECT_DYE_FS', 'MACCORMACK_DYE_FS', 'BATCH_SPLAT_DYE_FS']) {
     assert.ok(SIM[name].includes(T), `${name} has the chunk`);
     assert.match(SIM[name], /if \(uColorSym != 0[^\n]*inkTwist\(/, `${name} uses it`);
   }
-  assert.match(SIM.BATCH_SPLAT_DYE_FS, /wOf\[clamp\(int\(uBatchV\[i\]\.w \+ 0\.5\), 0, 5\)\] \+= batchSplatW/);
+  assert.match(SIM.BATCH_SPLAT_DYE_FS, /wOf\[clamp\(int\(uBatchV\[i\]\.w \+ 0\.5\), 0, 15\)\] \+= batchSplatW/);
   assert.ok(SHOW.SPARK_LIT_FS.includes(T));
   // the painter: the whole permutation, as a map of the inks (it was a turn of the colour's channels by its first entry)
   const src = Object.values(FLUID_SHADERS).filter((x) => typeof x === 'string').join('\n') + SHOW.DISPLAY_H_FS;

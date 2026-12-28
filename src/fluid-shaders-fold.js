@@ -53,7 +53,7 @@ uniform vec2 uE2;
 ` + E_SYM_MATS_GLSL + `uniform vec4 uSymA[12];
 uniform int uRes;
 uniform int uIsVel;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + COLOR_TWIST_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   if (uMode == 1) {
@@ -77,16 +77,14 @@ void main() {
   mat3 Mfold = mat3(1.0);
   float detSign = 1.0;
   int steps = 0;
-  ivec3 perm = ivec3(0, 1, 2);
+  ivec3 perm = inkHome();
   for (int step = 0; step < 48; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
     int best = worstWallSim(q);
     if (best < 0) break;
     if (uIsVel == 0) {
       q = overWallSim(q, best);
-      int sw = int(uWallInv0[best].w + 0.5);
-      if (sw == 1) perm = perm.yxz;
-      else if (sw == 2) perm = perm.xzy;
+      if (uColorSym != 0) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
     } else {
 ${OVER_WALL_KEPT_GLSL}
     }
@@ -95,8 +93,7 @@ ${OVER_WALL_KEPT_GLSL}
   if (uIsVel == 0) {
     if (steps == 0) { o = ${FOLD_AT_HOME_GLSL}; return; }
     vec2 uvIn = zToUv(toDisc(q), uDomCenter, uDomHalf);
-    int code = perm.x == 0 ? (perm.y == 2 ? 2 : 0) : perm.x == 1 ? (perm.y == 0 ? 1 : 3) : (perm.y == 0 ? 4 : 5);
-    o = vec4(uvIn, 0.0, float(code) / 16.0);
+    o = vec4(uvIn, 0.0, uColorSym != 0 ? float(inkCode(perm)) / 64.0 : 0.0);
     return;
   }
   if (steps == 0) {
@@ -175,7 +172,8 @@ uniform vec4 uEuclidU;
 uniform vec3 uEuclidT;
 uniform mat3 uRemapM;
 uniform mat3 uRemapInv;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + FOLD_DYE_GLSL + `
+uniform mat3 uInkAfter;                  // (from the colours of the piece before to those of this one, where walls carry any: tc-inks.js, inkBetween)
+out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
 ` + REMAP_CATMULL_GLSL + `
   return clamp(resCol, vec4(0.0), vec4(1.0));
@@ -192,30 +190,38 @@ ${REMAP_SPARKS_GLSL}
   if (uIsVel == 0) {
     if (q.z <= uOldInradiusCosh) {
       o = sampleDyeCrispClamp(uSrc, zToUv(toDisc(q), uOldDomCenter, uOldDomHalf), float(uRes));
+      o.rgb = uInkAfter * o.rgb;
       return;
     }
     vec2 uv1 = (toDisc(q) - uOldDomCenter) / (2.0 * uOldDomHalf) + 0.5;
     if (uv1.x >= 0.002 && uv1.x <= 0.998 && uv1.y >= 0.002 && uv1.y <= 0.998) {
       vec4 f = foldDye(texture(uOldFoldDye, uv1));
       o = sampleDyeCrispClamp(uSrc, f.z > 0.5 ? uv1 : f.xy, float(uRes));
+      o.rgb = uInkAfter * (uColorSym != 0 && f.z <= 0.5 ? inkTwist(o.rgb, foldCode(f)) : o.rgb);
       return;
     }
   }
   mat3 Mfold = uRemapM;
   float detSign = determinant(uRemapM) < 0.0 ? -1.0 : 1.0;
+  ivec3 perm = inkHome();
   for (int step = 0; step < 48; step++) {
     if (step >= uMaxFoldSteps || q.z <= uOldInradiusCosh) break;
     int best = worstWallSim(q);
     if (best < 0) break;
     if (uIsVel == 0) {
       q = overWallSim(q, best);
+      if (uColorSym != 0) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
     } else {
 ${OVER_WALL_KEPT_GLSL}
     }
   }
   vec2 zOld = toDisc(q);
   vec2 uvOld = zToUv(zOld, uOldDomCenter, uOldDomHalf);
-  if (uIsVel == 0) { o = sampleDyeCrispClamp(uSrc, uvOld, float(uRes)); return; }
+  if (uIsVel == 0) {
+    o = sampleDyeCrispClamp(uSrc, uvOld, float(uRes));
+    o.rgb = uInkAfter * (uColorSym != 0 ? inkTurned(o.rgb, perm) : o.rgb);
+    return;
+  }
   vec2 u = texture(uSrc, uvOld).xy;
   vec3 w1 = Mfold * e1Vec(zNew);
   vec2 cs = vec2(mdot(w1, e1Vec(zOld)), mdot(w1, e2Vec(zOld)));

@@ -9,6 +9,7 @@ import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
 import { torusUv } from './fluid-domain-flat.js';
 import { slotsFor } from './color-sym.js';
+import { onPiece, inksRound } from './tc-inks.js';
 import { TC_MAX_JETS } from './tc-kernel.js';
 import { gapOf } from './tc-group.js';
 import { JET_INKS } from './ink-palette.js';
@@ -34,7 +35,7 @@ export function buildJets(model, domain, sc = null) {
   const tc = domain.tc || null;
   const sources = jetNozzles(model, tc ? tc.base : domain, sc, tc);
   const most = budgetOf(sources, tc);
-  const nozzles = tc ? tcNozzles(tc, sources, domain.mid, most.jets) : sources;
+  const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, most.jets)) : sources;
 
   const { jets, lost } = layJets(domain, nozzles, most.jets);
   if (domain.kind === 'H' && !tc && lost.length && domain.walls && domain.walls.length) layStandIns(domain, jets, lost);
@@ -43,7 +44,7 @@ export function buildJets(model, domain, sc = null) {
   nameJets(jets, tc);
   const wells = layWells(domain, nozzles, most.wells);
   nameWells(jets, wells, own);
-  if (domain.kind === 'H' && domain.colorSym && domain.colorSym.inks) inkBySlots(domain, jets, wells);
+  if (domain.kind === 'H' && !tc && domain.colorSym && domain.colorSym.inks) inkBySlots(domain, jets, wells);
   const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
   return tc ? timedJets(domain, set, sources.length) : set;
 }
@@ -113,7 +114,7 @@ function layJets(domain, nozzles, maxJets) {
       // (under a colouring a copy out where the grid is coarse stays too: its jet is blurred there, and it is there)
       if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (!tc && cellAt(domain, z) > TUNE.coarse * (nz.base || r))) { lost.push(nz); continue; }
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
-      jets.push({ ...base, q, ahead, left, copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
+      jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
     } else if (K === 'E') {
       const na = Math.hypot(J[0], J[3]) || 1, nl = Math.hypot(J[1], J[4]) || 1;
       jets.push({ ...base, uv: torusUv(domain, J[2], J[5], 0.14), ahead: [J[0] / na, J[3] / na], left: [J[1] / nl, J[4] / nl] });
@@ -222,7 +223,7 @@ function layWell(domain, wl) {
   const K = domain.kind, J = wl.J, R = wl.radius;
   if (!(R > 0) || !(Number.isFinite(J[2]) && Number.isFinite(J[5]) && Number.isFinite(J[8]))) return null;
   if (K === 'H') {
-    const q = foldPoint(domain, [J[2], J[5], J[8]]).q, z = toDisc(q);
+    const { q, colorPerm: inkAt } = foldPoint(domain, [J[2], J[5], J[8]]), z = toDisc(q);
     if (!(z[0] * z[0] + z[1] * z[1] < 0.9955)) return null;
     // Drop shallow wells where grid cells exceed wellCoarse * R (avoids slider hopping); keep deep cusp wells.
     // (not under a colouring: there every copy of a well stays, or the copies would not be one another's images)
@@ -230,7 +231,8 @@ function layWell(domain, wl) {
     const cs = nearbySplatCopies(domain, q, [0, 0], R, MAX_SPLAT_COPIES);
     // Deep cusp wells need tiny dedup threshold so parabolic copies across the Dirichlet wall stay paired.
     const dedupR = wl.deep ? 2e-3 : R;
-    return { radius: R, deep: wl.deep || 0, tone: wl.tone || 0, copies: codeCopies(domain, distinctH(cs, dedupR, q).map((c) => ({ q: c.q, v: [0, 0] }))) };
+    const inks = domain.times ? { inkAt, round: inksRound(domain, q, 0.5 * R) } : null;
+    return { radius: R, deep: wl.deep || 0, tone: wl.tone || 0, ...inks, copies: codeCopies(domain, distinctH(cs, dedupR, q).map((c) => ({ q: c.q, v: [0, 0] }))) };
   }
   if (K === 'E') return { radius: R, deep: 0, uv: torusUv(domain, J[2], J[5], 0.02) };
   const p = [J[2], J[5], J[8]], cs = nearbySplatCopiesS(domain, p, [0, 0, 0], R, MAX_SPLAT_COPIES), home = cs.length ? cs[0].p : p;

@@ -63,9 +63,9 @@ test('each hyperbolic display blends the cusps\' ink before it lays the window o
       assert.ok(/blendCuspInkH\(|gCuspWCount = 1\.0;/.test(before), `${name}: a blend of the cusps' ink comes before the window`);
     }
   }
-  // (the two that fold a pixel themselves: the still path blends and lays the window on in two lines, one after the other)
+  // (the two that fold a pixel themselves: the still path blends and lays the window on one after the other, the ink first in the colours of its copy where walls change them, which the window's has already)
   for (const fs of [DISPLAY_H_FS, DISPLAY_H_FAST_FS]) {
-    assert.match(fs, /dye = blendCuspInkH\(sampleDyeClamped(?:Lod)?\(uDye, uvDom, float\(uDyeRes\), uFilter, mag, ppt, uSimTime(?:,\s*lod,\s*uUseMip)?\), q\);\s*dye = applyHypChild\(dye, pos, mag\);/);
+    assert.match(fs, /dye = blendCuspInkH\(sampleDyeClamped(?:Lod)?\(uDye, uvDom, float\(uDyeRes\), uFilter, mag, ppt, uSimTime(?:,\s*lod,\s*uUseMip)?\), q\);\s*if \(uColorSym != 0\) dye = inkAtRest\(dye, permRest, uvDom, lod\);\s*dye = applyHypChild\(dye, pos, mag\);/);
     // (the shutter's taps: each is blended, so each is counted; the window comes after their mean)
     const main = bodyOf(fs, 'void main()');
     const taps = main.slice(0, main.indexOf('dye = applyHypChild(dye, pos, 0.0);'));

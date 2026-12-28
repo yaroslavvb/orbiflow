@@ -112,13 +112,17 @@ test('Only reduce when the same horizontal translation is a symmetry for both sh
   assert.equal(uhpPeriodPx(domain, M, G, mul(M, [-1, 0, 0, 0, 1, 0, 0, 0, 1])), 0);
   for (const yaw of [-1e-7, 1e-7, 0.4]) assert.equal(uhpPeriodPx(domain, mul(M, rot(yaw)), G), 0);
   for (const chart of ['disc', 'klein']) assert.equal(uhpPeriodPx(domain, M, chartGeom(chart, width, height)), 0);
-  assert.equal(uhpPeriodPx({ ...domain, colorSym: true }, M, G), 0);
+  // (∗238c's inks stand in slots, and it has no cusp. Those of an assignment that the walls carry come round with its own `ends`: this view's six permutations of three
+  //  colours at two times have twelve kinds of copy, which the grid does not hold, so its walls carry the colours since Sun 27 Dec 2026)
+  assert.equal(uhpPeriodPx({ ...domain, tc: null, colorSym: { mode: 1 } }, M, G), 0);
+  assert.ok(domain.tc && domain.times && domain.colorSym.mode === 3);
   assert.equal(uhpPeriodPx({ ...domain, tc: {}, ends: [] }, M, G), 0);
 });
 
 test('The UV bake and moving Jets display receive the same period and drop it after a turn', () => {
   const { domain, M, angle } = scene(view);
   const { gl, events } = createMockGl({ shaders: [FLUID_SHADERS], uniforms: 'program' });
+  gl.generateMipmap ??= () => {};                          // (the veil over the cusps of a piece with an assignment has coarser copies: fluid-veil.js)
   const env = mountCanvas(gl);
   try {
     const fluid = createFluidGL(env.overlayCanvas);

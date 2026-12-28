@@ -8,7 +8,8 @@ import {
   anyCuspZoomed,
   anyCuspVisible,
 } from './fluid-gl-cusps.js';
-import { bindHypScreenUniforms } from './fluid-display-uniforms.js';
+import { bindHypScreenUniforms, bindInks } from './fluid-display-uniforms.js';
+import { inkCode } from './color-sym.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { UHP_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -18,7 +19,8 @@ import { UHP_ID, RADIAL_ID } from './chart-ids.js';
 // translates x by 1, including both mirrors of an ideal corner. A Time
 // + Color cover has its own (often longer) periods in kernelCusps.
 export function uhpPeriodPx(domain, M, G, before = null) {
-  if (G.deep || G.chartId !== UHP_ID || domain.colorSym) return 0;
+  // (three inks in slots have no cusp. On a wheel of inks `ends` has how often it takes to go round for the colours to come round too: tc-inks.js)
+  if (G.deep || G.chartId !== UHP_ID || (domain.colorSym && !domain.tc)) return 0;
   const ends = domain.tc ? domain.ends : domain.allCusps;
   if (!ends?.length) return 0;
   const { sinA, cosA, S, W } = G;
@@ -43,8 +45,8 @@ export function uhpPeriodPx(domain, M, G, before = null) {
   return 0;
 }
 
-// (the picture of this frame, by every number that says where its pixels fall)
-const staticUvCand = new Float64Array(29);
+// (the picture of this frame, by every number that says where its pixels fall, and in whose colours)
+const staticUvCand = new Float64Array(30);
 
 // Whether the picture stands where it stood a frame ago, by those numbers: kept in the cache's key, whose streak counts the
 // frames since it moved, and which is no longer good once it has.
@@ -64,8 +66,10 @@ function standsStill(ctx, frame, M) {
   } else {
     cand[22] = 0; cand[23] = 0; cand[24] = 0; cand[25] = 0; cand[26] = 0; cand[27] = 0; cand[28] = 0;
   }
+  const colorSym = ctx.currentDomain?.colorSym, perm = frame.picToDom?.colorPerm;
+  cand[29] = colorSym && perm ? inkCode(colorSym, perm) : 0;
   let sameKey = !frame.shut;
-  for (let i = 0; sameKey && i < 29; i++) sameKey = staticUvKey[i] === cand[i];
+  for (let i = 0; sameKey && i < 30; i++) sameKey = staticUvKey[i] === cand[i];
   if (sameKey) {
     uvCache.streak++;
   } else {
@@ -76,20 +80,20 @@ function standsStill(ctx, frame, M) {
   return sameKey;
 }
 
-// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside).
-function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
+// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside; `wide`: with those, or the copy's colours).
+function bakeDisplayUv(ctx, frame, F, fmt, cusps, wide) {
   const { wPx, hPx, G } = frame, { M } = F;
   const { gl, uvCache, cuspGL } = ctx;
-  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== cusps) {
+  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== wide) {
     if (typeof ctx.acquireUvCacheFbo === 'function') {
-      ctx.acquireUvCacheFbo(wPx, hPx, fmt, cusps);
+      ctx.acquireUvCacheFbo(wPx, hPx, fmt, wide);
     } else {
       if (uvCache.fbo) {
         gl.deleteFramebuffer(uvCache.fbo.fbo);
         gl.deleteTexture(uvCache.fbo.tex);
       }
       uvCache.fbo = ctx.createFbo(wPx, hPx, fmt.internal, fmt.format, fmt.type, gl.NEAREST);
-      uvCache.fbo.isCusp = cusps;
+      uvCache.fbo.isCusp = wide;
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
@@ -104,6 +108,7 @@ function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
   gl.uniform1i(u.uWallCount, F.wallCount);
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS);
   gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
+  bindInks(gl, u, ctx.currentDomain?.colorSym || null, frame.picToDom?.colorPerm);
   if (u.uHasFunnel != null) {
     gl.uniform1i(u.uHasFunnel, ctx.currentDomain && ctx.currentDomain.hasFunnel ? 1 : 0);
   }
@@ -135,21 +140,22 @@ export function keepStaticUv(ctx, frame, F) {
   const cuspCount = hasCusps ? ctx.cuspGL.count() : 0;
   const showCusps = hasCusps && cuspCadenceR !== 'off' && (cuspCadenceR !== 'zoom' || anyCuspZoomed(cuspState, cuspCount));
   const anyCuspVis = showCusps ? anyCuspVisible(cuspState, cuspCount) : false;
-  const hasColorSym = !!(currentDomain && currentDomain.colorSym);
-  const needCuspUv = showCusps && !!displayUvCuspFmt;
-  const canCacheUv = hasColorSym
+  // (three inks in slots: a triangle of three walls, which is folded as fast as it is kept)
+  const slots = currentDomain?.colorSym?.mode === 1, wheel = !!currentDomain?.colorSym && !slots;
+  const needCuspUv = showCusps && !!displayUvCuspFmt, wideUv = needCuspUv || wheel;
+  const canCacheUv = slots || (wheel && !displayUvCuspFmt)
     ? false
     : (!showCusps
       ? !!displayUvFmt
       : (needCuspUv || (!anyCuspVis && !!displayUvFmt)));
-  if (uvCache.fbo && uvCache.fbo.isCusp !== needCuspUv) uvCache.valid = false;
+  if (uvCache.fbo && uvCache.fbo.isCusp !== wideUv) uvCache.valid = false;
 
   const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);
   if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
     ctx.stageCorePending('H');
   }
   if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
-    bakeDisplayUv(ctx, frame, F, needCuspUv ? displayUvCuspFmt : displayUvFmt, needCuspUv);
+    bakeDisplayUv(ctx, frame, F, wideUv ? displayUvCuspFmt : displayUvFmt, needCuspUv, wideUv);
     // Pre-allocate full-size shutter FBOs while at rest so the very first fast swipe/turn
     // never stalls deleting and reallocating two full-resolution Retina textures mid-gesture.
     ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
@@ -157,5 +163,6 @@ export function keepStaticUv(ctx, frame, F) {
 
   F.showCusps = showCusps;
   F.needCuspUv = needCuspUv;
+  F.wideUv = wideUv;
   F.canCacheUv = canCacheUv;
 }

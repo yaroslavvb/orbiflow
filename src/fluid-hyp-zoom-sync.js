@@ -21,9 +21,9 @@ const EXIT_PPT = 1.22;
 /**
  * Where a window lies: its chart (`mode`: WIN_DISC, WIN_UHP or WIN_BAND, fluid-hyp-window.js), its middle and the halves of its two sides
  * there, the longer half, how wide its picture fades at the border, the side of its texel; and the piece's camera under it
- * (M and its determinant's sign) with the way from the screen back into the window's picture (Cinv).
+ * (M and its determinant's sign, and where walls change the colours those of the copy it stands on, ink) with the way from the screen back into the window's picture (Cinv).
  */
-export const newHypWin = () => ({ mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice() });
+export const newHypWin = () => ({ mode: 0, center: [0, 0], half: [0, 0], halfR: 0, feather: 0.085, pitch: 0, M: I3.slice(), MDet: 1, Cinv: I3.slice(), ink: null });
 
 const isMat3 = (m) => Array.isArray(m) && m.length === 9;
 const signOf = (M) => (hypDet(M) < 0 ? -1 : 1);
@@ -47,7 +47,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
-    domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3,
+    domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
     mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove)
     resized: false, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
@@ -100,7 +100,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085 }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -111,8 +111,14 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     f.isUhp = isUhp || shiftedDisc; f.curHalfR = win.halfR;
     f.shrink = hypWindowShrink(dev, f);
     f.isUhp = isUhp;   // (the grid's lever, in fitGrid, asks for the chart itself)
-    if (st.domainKey !== f.domain.key) walls.upload(f.domain);
-    f.M = walls.homeOf(childC === I3 ? camera.slice() : hypMul(camera, childC));
+    if (!walls.are(f.domain)) {
+      // (the window's own camera goes with the piece's frame: under a slider another middle was a leap of its picture)
+      const into = walls.upload(f.domain);
+      if (into) { win.M = hypMul(into, win.M); lastRequested &&= hypMul(into, lastRequested); }
+    }
+    const under = childC === I3 ? camera.slice() : hypMul(camera, childC);
+    f.M = walls.homeOf(under);
+    f.ink = walls.inkOf(under, perm);
     f.MDet = signOf(f.M);
 
     f.hasPrev = f.kin && win.halfR > 0;
@@ -243,7 +249,7 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       win.Cinv = hypMul(from.shiftM, f.Cinv);
     } else {
       win.halfR = f.halfR; win.mode = f.mode; win.center = f.center; win.half = [f.halfX, f.halfY]; win.feather = f.feather;
-      win.M = f.M; win.MDet = f.MDet; win.Cinv = f.Cinv;
+      win.M = f.M; win.MDet = f.MDet; win.Cinv = f.Cinv; win.ink = f.ink;
     }
     st.active = true;
     if (!f.preserve) st.pendingTransition = { kind: 'init', prevSpan: st.valid ? 2 * wasHalfR : 0, newSpan: 2 * win.halfR, abrupt: false };

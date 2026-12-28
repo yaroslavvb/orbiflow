@@ -117,7 +117,7 @@ export function createFluidHypZoomGL(
     if (u.uWinHalf != null) gl.uniform2f(u.uWinHalf, win.half[0], win.half[1]);
   }
 
-  const bindCamera = (u) => gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(win.M, mat3Scratch));
+  const bindCamera = (u) => { gl.uniformMatrix3fv(u.uMNow, false, toColMajor3(win.M, mat3Scratch)); walls.bindInks(u, win.ink); };
 
   /** The window of the tiles' ink: the camera, how far it sees, and the walls by which a place comes home. */
   function setInkWindow(u) {
@@ -323,7 +323,7 @@ export function createFluidHypZoomGL(
         laidDye = true;
       };
       // (a pure cusp well is left out)
-      const didAny = runSplatChunks(queue, 'H', MAX_PKTS, MAX_COPIES, pack.copiesOf, isPureCuspWell, cusps, pack.packCopy, pack.color, pack.range, flushChunk);
+      const didAny = runSplatChunks(walls.inOwnInks(queue), 'H', MAX_PKTS, MAX_COPIES, pack.copiesOf, isPureCuspWell, cusps, pack.packCopy, pack.color, pack.range, flushChunk);
       if (laidDye) sinceInk = 0;
       return didAny;
     },

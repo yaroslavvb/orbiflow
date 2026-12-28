@@ -10,6 +10,7 @@ import { jetWellPresets } from './jet-wells.js';
 import { turnFor, turnHues } from './tc-turn.js';
 import { tcInfo, tcTurns, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
+import { copiesOn } from './tc-inks.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
 import { JETS_PEN_LOOK } from './fluid-paint.js';
@@ -108,14 +109,15 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   }
 
   /** The engine over the Clocks, on the piece `dom`: the ink that is there stays where `preserve` says so. */
-  function activateClocksGL(dom, preserve = false, remapM = null) {
+  function activateClocksGL(dom, preserve = false, remap = null) {
     if (!dom) return;
     if (!fluidGL.isActive()) showEngine(true);
     fluidGL.setTuning(overClocks(dom));
     fluidGL.setDomain(dom, {
       jetGrid: null,
       preserve: !!(preserve && loop.hasOverlayInk),
-      remapM,
+      remapM: remap?.M ?? null,
+      remapInk: remap?.ink ?? null,
       burst: false,
       chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
     });
@@ -168,7 +170,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
     const perSource = new Map();
     for (const j of set.jets) perSource.set(j.src, (perSource.get(j.src) || 0) + 1);
-    return lawSaid(fluidDomain, [...perSource.values()].some(n => n !== tc.N) ? 'No complete loop found. Some jet copies could not be placed.' : '');
+    return lawSaid(fluidDomain, [...perSource.values()].some(n => n !== copiesOn(fluidDomain)) ? 'No complete loop found. Some jet copies could not be placed.' : '');
   }
   function loopProblem() {
     if (statusUid !== tcUid() || !loop.jetSet || deps.getPrintKind() !== 'jets') return '';

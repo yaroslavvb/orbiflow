@@ -68,7 +68,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     velFbo: undefined, windFbo: null, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
     dyeFbo: undefined, dyeTmpFbo: undefined, foldDyeFbo: undefined,
     shutSharpFbo: null, shutTmpFbo: null, shutTmpSrgb: false,
-    uvCache: { key: new Float64Array(29), uhpPeriod: 0, streak: 0, valid: false, bakedDomainSeq: -1, fbo: null },
+    uvCache: { key: new Float64Array(30), uhpPeriod: 0, streak: 0, valid: false, bakedDomainSeq: -1, fbo: null },
     curVpW: 0, curVpH: 0,                                // (the viewport as it was set last; 0: not known)
     lastWrittenFbo: null, lastWrittenIsFloat: false,
     dyeEpoch: 0,                                         // (how often the ink was begun anew)

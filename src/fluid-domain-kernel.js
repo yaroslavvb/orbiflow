@@ -12,9 +12,12 @@ import {
   Z_FAR, elementOf, clipKleinDomain, wallOwners, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius,
 } from './fluid-domain-poly.js';
 import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from './fluid-domain-ends.js';
+import { inksCanCross, timesOf, withInks } from './tc-inks.js';
 
-/** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid. */
+/** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid, where it lies round the surface's own point. */
 const KERNEL_RMAX = 0.93;
+/** And round the best point that is found, as far as a piece with a funnel may go (KERNEL_FLARE_RMAX, fluid-domain-ends.js): a texel is coarse there, and it is that or nothing. */
+const KERNEL_FAR_RMAX = 0.957;
 
 /**
  * How much farther out in a funnel the ink may be seen on a piece than on the one before it, while a slider reshapes the surface.
@@ -23,21 +26,57 @@ const KERNEL_RMAX = 0.93;
  */
 const FLARE_STEP = 0.05;
 
+/** The assignment, by its surface and its number, whose colours were carried over the walls last: a slider leaves it so, for a piece of copies and one without are not alike in their fineness, nor quite in their inks. */
+let lastInked = '';
+
 /**
  * The piece of surface of the symmetries that cost nothing (hyperbolic surfaces): the Dirichlet piece of that
  * subgroup round the same point as the surface's own. Gives the domain, or a sentence that says why not.
+ *
+ * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; and
+ * where there are no colours, or such that cannot be carried, the piece round another point.
  */
 export function kernelDomainH(base, plan) {
-  const tc = plan.tc, N = tc.N;
+  const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), wasInked = canInk && lastInked === id;
   if (!tc.walls.length) return 'This surface has no piece to copy.';
-  const copies = 'The piece of surface that ' + N + ' copies make';
-  if (base.hasFunnel || (base.allCusps && base.allCusps.length > 0)) return openDomainH(base, tc, copies);
-  const found = closedKernelPiece(tc, base.area * N);
-  if (!found) return copies + ' did not close.';
-  const walls = collectPolyWalls(found.els, found.poly, false);
+  const copies = 'The piece of surface that ' + tc.N + ' copies make', first = () => (isOpen(base) ? openDomainH(base, tc, copies) : closedDomainH(base, tc, copies));
+  let d = wasInked ? '' : first();
+  if (typeof d !== 'string') return d;
+  if (canInk) {
+    const inked = inkedDomainH(base, tc, copies);
+    lastInked = typeof inked === 'string' ? '' : id;
+    if (lastInked) return inked;
+    if (wasInked) d = first();
+  }
+  return typeof d === 'string' && !isOpen(base) ? fartherDomainH(base, tc, copies) : d;
+}
+
+/** Whether a surface has a cusp or a funnel. */
+const isOpen = (base) => base.hasFunnel || !!(base.allCusps && base.allCusps.length > 0);
+
+/** That piece with the colours of `tc` carried over its walls, or the sentence, which begins with `copies`. (A test sets it beside the piece of all the copies, where there are both.) */
+export function inkedDomainH(base, tc, copies) {
+  const times = timesOf(tc), one = times.N === 1;
+  if (!isOpen(base)) {
+    const d = one ? base : closedDomainH(base, times, copies), piece = typeof d === 'string' ? fartherDomainH(base, times, copies) : d;
+    return typeof piece === 'string' ? piece : withInks(piece, tc, times);
+  }
+  const d = openDomainH(base, times, copies);
+  if (typeof d === 'string') return d;
+  const out = withInks(d, tc, times);
+  // (how far it is round a cusp until the colours have come round too, by which the half-plane's picture is brought home: fluid-display-hyp-uv.js)
+  out.ends = kernelCusps(base, tc, out);
+  return out;
+}
+
+/** The piece of a closed surface round the surface's own point, or the sentence (`found`, `most` and `neatTo`, from where on a wall stays the product it is: fartherDomainH's). */
+function closedDomainH(base, tc, copies, found = closedKernelPiece(tc, base.area * tc.N), most = KERNEL_RMAX, neatTo = Infinity) {
+  const N = tc.N;
+  if (!found) return copies + ' is too large for the fluid.';
+  const walls = collectPolyWalls(found.els, found.poly, false, neatTo);
   if (!walls) return copies + ' has more than ' + MAX_FLUID_WALLS + ' walls.';
   const [, rMaxP] = polyMaxRadii(found.poly);
-  if (!(rMaxP < KERNEL_RMAX)) return copies + ' is too large for the fluid.';
+  if (!(rMaxP < most)) return copies + ' is too large for the fluid.';
   const rBox = gridRadius(rMaxP);
   const { domCenter, domHalf } = polyBoundingBox(found.poly, rBox, 0.98);
   return {
@@ -49,6 +88,46 @@ export function kernelDomainH(base, plan) {
 
 /** How many other middles are tried for a piece that the grid does not hold round the surface's own point. */
 const MIDDLE_TRIES = 12;
+
+/** The middle of the last piece of a closed surface that lay round another point, for the same surface reshaped by a slider: { sig, uid, S }. */
+let lastFar = null;
+
+/**
+ * The piece of a closed surface round another point than the surface's own, or the sentence. One of two copies reaches out to one side by the length of a whole
+ * surface: on oo, half a period on one generator, to 0.946 to 0.986 of the disc's radius round its own point, and to 0.911 to 0.913 round one between the copies. So from its own
+ * point a step is made towards the corner that is farthest out, and again from there, as long as that brings it nearer. While a slider moves the last middle stays for as long as the grid
+ * holds the piece round it.
+ */
+function fartherDomainH(base, tc, copies) {
+  const large = copies + ' is too large for the fluid.';
+  // (no piece is nearer round than a disc as large)
+  if (!(diskRadius(base.area * tc.N) < KERNEL_FAR_RMAX)) return large;
+  const gens = kernelGens(tc), was = lastFar && lastFar.sig === tc.sig && lastFar.uid === tc.uid ? lastFar.S : null;
+  const at = (S, more) => {
+    const found = openKernelPiece(tc, gens, base.bend * tc.N, false, S, more, FAR_ZMAX);
+    if (!found || found.far) return null;
+    const own = wallOwners(found.poly).map((i) => found.els[i].g), Si = S && inv(S), P = found.poly.P, far = P.reduce((a, p) => (Math.hypot(p[0], p[1]) > Math.hypot(a[0], a[1]) ? p : a));
+    return { S, found, far, r: Math.hypot(far[0], far[1]), sides: S ? own.map((g) => mul(mul(Si, g), S)) : own };
+  };
+  const laid = (b) => (b ? closedDomainH(base, tc, copies, b.found, KERNEL_FAR_RMAX, NEAT_Z) : large);
+  let best = was && at(was, null), d = best ? laid(best) : '';
+  if (typeof d === 'string') {
+    best = at(null, null);
+    for (let k = 0, step = 0.5; best && k < MIDDLE_TRIES && step > 0.02; k++) {
+      const [x, y] = best.far, sh = Math.sinh(step) / best.r, to = toOrigin([x * sh, y * sh, Math.cosh(step)]), next = at(best.S ? tidy(mul(to, best.S)) : to, best.sides);
+      if (next && next.r < best.r) best = next; else step *= 0.6;
+    }
+    d = laid(best);
+  }
+  lastFar = typeof d === 'string' ? null : { sig: tc.sig, uid: tc.uid, S: best.S };
+  if (!lastFar || !best.S) return d;
+  const mid = best.S, midInv = inv(mid);
+  if (tc.hold) tc.hold = tcHoldMoved(tc.hold, mid, midInv);
+  if (tc.turn) tc.turn = tcTurnMoved(tc.turn, mid, midInv);
+  return { ...d, C0: mul(mid, base.C0), C0inv: mul(base.C0inv, midInv), mid, midInv };
+}
+/** The Poincaré disc's radius of a disc of that area. */
+const diskRadius = (area) => Math.tanh(0.5 * Math.acosh(1 + area / (2 * Math.PI)));
 
 /**
  * What the last such piece had, for the same surface reshaped by a slider: its middle `S`, which is tried first (null: the
@@ -123,7 +202,9 @@ function openPieceAt(base, tc, gens, S, more, most) {
 /**
  * The elements of a closed surface's piece are found by walking over the walls of the surface's own piece, each wall
  * carrying the value of the symmetry across it (tc.walls); every element within a distance is reached by such a walk
- * through elements no farther. `area`: what the piece must have. { els, poly } or null.
+ * through elements no farther. `area`: what the piece must have. { els, poly }, or null where it is larger than the grid: the walls of one
+ * that reaches out to KERNEL_RMAX stand at twice that at the most, so when all within that have been walked to there is nothing more to look for. (Until Sun 27 Dec 2026
+ * the walk went on to 11.5 or to 60000 elements, and a press on two copies of ooo took 65 to 110 ms of a processor to be refused, where it is now 2 to 7.)
  */
 function closedKernelPiece(tc, area) {
   const N = tc.N, gw = tc.walls, nW = gw.length;
@@ -132,10 +213,12 @@ function closedKernelPiece(tc, area) {
   const seen = acquireSeen(2e-3, 4096);
   let poly = null, exact = false;
   // (a round piece of this area reaches this far; the walls stand at up to twice that, and no piece is round)
-  const round = Math.acosh(1 + area / (2 * Math.PI));
+  const round = Math.acosh(1 + area / (2 * Math.PI)), last = 4 * Math.atanh(KERNEL_RMAX);
+  if (2 * round > last) return null;
   try {
     seen.addXYZ(0, 0, 1, false);
-    for (let R = Math.max(2.2, 2 * round + 0.6); R <= 11.5 && !exact; R += 1.3) {
+    for (let R = Math.max(2.2, 2 * round + 0.6), done = false; !done && !exact; R += 1.3) {
+      done = R >= last;
       const zLim = Math.cosh(R);
       for (let h = 0; h < all.length && all.length < 60000; h++) {
         const a = all[h], g = a.g;
@@ -160,8 +243,8 @@ function closedKernelPiece(tc, area) {
   return poly && exact ? { els, poly } : null;
 }
 
-/** No wall of a piece that the fluid can hold stands farther off than this (z of the copy across it). */
-const KERNEL_ZMAX = 3000;
+/** No wall of a piece that the fluid can hold stands farther off than this (z of the copy across it); and none that is looked at round the surface's own point on the way to a better one. */
+const KERNEL_ZMAX = 3000, FAR_ZMAX = 4e4;
 
 /** A product put right (hyp.js: tidy). Far out that loses more than it mends: z⁴ roundings, where a product has z². */
 const NEAT_Z = 40, neat = (g) => (g[8] < NEAT_Z ? tidy(g) : g);
@@ -178,9 +261,9 @@ const NEAT_Z = 40, neat = (g) => (g[8] < NEAT_Z ? tidy(g) : g);
  * come to). `S`: the motion that brings the piece's middle to the origin, where that is not the surface's own point; the
  * elements are then said in the frame round it. `first`: those generators (kernelGens), and `more`: symmetries to start
  * from besides, both in the surface's frame. { els, poly, rounds }, or { far } where a wall would stand beyond
- * KERNEL_ZMAX, or null (a middle that a symmetry of the piece keeps, or all but keeps, is none).
+ * zMax, or null (a middle that a symmetry of the piece keeps, or all but keeps, is none).
  */
-function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
+function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null, zMax = KERNEL_ZMAX) {
   const els = [], seen = acquireSeen(2e-3, 1024), Si = S && inv(S);
   const into = S ? (g) => mul(mul(S, g), Si) : (g) => g;
   const zMin = S ? 1 + 1e-3 : leastStep(tc);
@@ -189,7 +272,7 @@ function openKernelPiece(tc, first, bend, hasFunnel, S = null, more = null) {
     if (!g.every(Number.isFinite)) return false;
     const h = S ? mul(mul(Si, g), S) : g;
     if (!(g[8] > zMin)) { if (S && tcLocate(tc, [h[2], h[5], h[8]]).g[8] > 1 + 1e-6) fixed = true; return false; }
-    if (g[8] > KERNEL_ZMAX) { far = true; return false; }
+    if (g[8] > zMax) { far = true; return false; }
     // (a long product has lost digits; where it puts the surface's point says which symmetry it is, and that one is
     // made again from the walls of the surface's piece)
     const at = tcLocate(tc, [h[2], h[5], h[8]]);

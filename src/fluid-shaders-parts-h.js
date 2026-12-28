@@ -4,7 +4,7 @@
 
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
+import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
 
@@ -365,19 +365,10 @@ uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
 
-// A colour symmetry: which inks change places at each wall of the way home, and the ink of a place in the colours of its copy.
-export const COLOR_SYM_H_GLSL = `
-ivec3 stepColorPerm(ivec3 perm, int wallIdx) {
-  int sw = int(uWallInv0[wallIdx].w + 0.5);
-  if (sw == 1) return perm.yxz;
-  if (sw == 2) return perm.xzy;
-  return perm;
-}
-vec4 applyColorSym3(vec4 dye, ivec3 perm) {
-  if (perm.x == 0 && perm.y == 1) return dye;
-  vec3 w = uInkInv * dye.rgb;
-  return vec4(uInk[perm.x] * w.x + uInk[perm.y] * w.y + uInk[perm.z] * w.z, dye.a);
-}
+// A colour symmetry (COLOR_TURN_GLSL): what each wall of the way home does to the copy's colours, and the ink of a place in the colours of its copy.
+export const COLOR_SYM_H_GLSL = COLOR_TURN_GLSL + `
+ivec3 stepColorPerm(ivec3 perm, int wallIdx) { return crossInk(perm, int(uWallInv0[wallIdx].w + 0.5)); }
+vec4 applyColorSym3(vec4 dye, ivec3 perm) { return vec4(inkTurned(dye.rgb, perm), dye.a); }
 vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, out ivec3 permOut) {
   vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
   vec3 q = picToDom * qPic;
@@ -386,6 +377,21 @@ vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, m
 ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
   permOut = perm;
   return q;
+}`;
+
+// The same for a picture at rest, whose pixel shows one place: its ink and the stars that lie on it (`lod`: at which of the ink's coarser copies it was read; where
+// the copies are some pixels wide the colours of all of them are seen as one).
+export const INK_AT_REST_GLSL = `
+vec4 inkAtRest(vec4 dye, ivec3 perm, vec2 uv, float lod) {
+  if (uHypSparkGain > 0.0) {
+    gHypSparkSum = hypSpark(uv);
+    gHypSparkSum.rgb = inkTurned(gHypSparkSum.rgb, perm);
+    gHypSparkCount = 1.0;
+  }
+  dye.rgb = inkTurned(dye.rgb, perm);
+  float far = smoothstep(float(uDyeRes > 512 ? 7.2 : 6.2), float(uDyeRes > 512 ? 9.4 : 8.4), lod);
+  if (far > 0.0) dye.rgb = mix(dye.rgb, inkFar(dye.rgb), far);
+  return dye;
 }`;
 
 // The levels of the ink's coarser copies from which its light is averaged (uLinMip): from the first on the average is mixed in, from the
@@ -479,7 +485,7 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
     float da = clamp(dm.a, 0.0, 1.0);
     if (da > 1e-4) {
       vec3 dInk = clamp(dm.rgb / da, 0.0, 1.0);
-      if (colorSym != 0) dInk = vec3(dot(dInk, vec3(0.3333333)));
+      if (colorSym != 0) dInk = inkFar(dInk);
       vec3 shadedInk = uDark > 0.5
         ? dInk * (1.0 + 0.18 * smoothstep(0.15, 0.75, dot(dInk, vec3(0.299, 0.587, 0.114))))
         : pow(dInk, vec3(1.18)) * 0.90;

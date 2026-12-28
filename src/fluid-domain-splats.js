@@ -3,7 +3,7 @@
 // files of their own, given out here too. Pure ES module (zero DOM/WebGL).
 
 import { I3, unitPt, mul, apply, toDisc, dist } from './hyp.js';
-import { untwistRgb } from './color-sym.js';
+import { turnInk, turnInkBack, inkOfCode, wheelCode } from './color-sym.js';
 import { sdist } from './sphere.js';
 import { sphereScaleAt } from './sphere-chart.js';
 import { scaleAt as chartScaleAt } from './chart.js';
@@ -262,7 +262,8 @@ function strokeOnHyperboloid(model, domain, p0, p1) {
     const copies = nearbySplatCopies(domain, qB, [vx, vy], rStep);
     if (sym) {
       codeCopies(domain, copies);
-      out.push({ kind: 'H', copies, color: untwistRgb(color, folded.colorPerm, sym.basis), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm });
+      const src = domain.times ? { src: { q: qB, v: [vx, vy] } } : null;   // (under an assignment there may be copies at other times: strokeEchoes)
+      out.push({ kind: 'H', copies, color: turnInkBack(sym, color, folded.colorPerm), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm, ...src });
       continue;
     }
     out.push({ kind: 'H', copies, color, radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), src: { q: qB, v: [vx, vy] } });
@@ -282,7 +283,7 @@ function strokeOnHyperboloid(model, domain, p0, p1) {
  * round: strokeEchoes): so the push is the carried one, turned round.
  */
 export function strokeEcho(domain, s, M, back = false) {
-  if (!domain || !s || !s.src || !M || domain.colorSym) return null;
+  if (!domain || !s || !s.src || !M || (domain.colorSym && !domain.times)) return null;
   if (back) s = { ...s, src: { ...s.src, v: s.src.v.map((x) => -x) } };
   if (s.kind === 'E' && domain.kind === 'E') {
     const [px, py] = s.src.p, [vx, vy] = s.src.v;
@@ -297,7 +298,7 @@ export function strokeEcho(domain, s, M, back = false) {
   if (s.kind === 'H' && domain.kind === 'H') {
     // (carried by M, then folded back into the piece: the push goes with the place both times)
     const there = pushforwardVel(M, toDisc(s.src.q), s.src.v), f = foldPoint(domain, there.qTo, 48), back = pushforwardVel(f.M, there.zTo, there.vTo);
-    return { ...s, copies: nearbySplatCopies(domain, f.q, back.vTo, s.radius), src: { q: f.q, v: back.vTo } };
+    return { ...s, copies: codeCopies(domain, nearbySplatCopies(domain, f.q, back.vTo, s.radius)), src: { q: f.q, v: back.vTo }, ...(domain.times ? { symPerm: f.colorPerm } : null) };
   }
   return null;
 }
@@ -324,20 +325,28 @@ export function strokeEchoes(domain, splats, now = 0) {
   const tc = domain && domain.tc, out = [];
   if (!tc || !(tc.N > 1) || !splats) return out;
   const N = tc.N, T = tc.period, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
+  // (where the colours are carried over the walls, tc-inks.js, the piece holds a copy for each time, and the others show the stroke by themselves: `at`, the times that have been laid)
+  const { times, colorSym: sym } = domain;
   for (const s of splats) {
     if (!s || !s.src) continue;
     // (the copies are told in the frame of the surface's own piece: fluid-domain-kernel.js, openDomainH)
     const mid = s.kind === 'H' && domain.mid ? domain.mid : null;
     const x = s.kind === 'E' ? [s.src.p[0], s.src.p[1], 1] : s.kind === 'H' ? (mid ? apply(domain.midInv, s.src.q) : s.src.q) : s.src.p;
-    const here = tcLocate(tc, x).vi;
+    const here = tcLocate(tc, x).vi, at = [tc.vals[here].t];
     for (const mv of tcMoves(tc, x)) {
       if (mv.vi === here) continue;
+      if (times) { const { t } = tc.vals[mv.vi]; if (at.includes(t)) continue; at.push(t); }
       // (the symmetry that carries the stroke's copy onto this one: the value of this copy after the inverse of that one's)
       const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
       const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M, !!rel.r);
       const lag = tc.m > 1 ? (rel.t / tc.m) * T : 0;
       if (echo && rel.r) echo.back = true;
-      if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 ? rel.p.slice() : null, s: echo });
+      if (echo && times) {
+        const there = (rgb) => rgb && turnInkBack(sym, turnInk(sym, rgb, inkOfCode(sym, wheelCode(rel.p))), echo.symPerm);
+        echo.color = there(echo.color);
+        if (echo.sparkTint) echo.sparkTint = there(echo.sparkTint);
+      }
+      if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 && !times ? rel.p.slice() : null, s: echo });
     }
   }
   return out.sort((a, b) => a.wait - b.wait);

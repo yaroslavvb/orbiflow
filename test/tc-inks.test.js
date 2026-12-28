@@ -1,0 +1,252 @@
+// "Time + Color" with the colours carried over the walls of the fluid's piece (src/tc-inks.js). His note of Sun 27 Dec 2026, 15:01, on oo in the Jets: "I just tried
+// to make a colored version of the OO, and it said, No solution found. The piece of the surface that two copies make is too large for the fluid. Maybe try to
+// solve it. I want to be able to see what it looks like."
+//
+// The class: a colouring, by an offset of one generator or of all, on every closed hyperbolic surface of the catalogue, as it opens and with a Length at either end; and
+// with a cusp or a funnel, where the piece of the copies was too large.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel, setLen, setTw, rangeOf } from '../src/model.js';
+import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, tangentBasis } from '../src/fluid-domain.js';
+import { inkedDomainH } from '../src/fluid-domain-kernel.js';
+import { tcSet, tcClear, tcInfo } from '../src/tc-store.js';
+import { tcGens, tcRows, tcLocate, tcPlan, tcViewInto } from '../src/tc-kernel.js';
+import { offsetsOpen, offsetsWith, offsetsFit } from '../src/tc-group.js';
+import { buildJets, tcInk } from '../src/jets.js';
+import { mul, apply, inv, toDisc } from '../src/hyp.js';
+import { wheelOf, wheelCode, inkHome, crossInk, inkCode, inkCodes, inkOfCode, turnInk, turnInkBack, SYM_INKS, inkBasis } from '../src/color-sym.js';
+import { copiesOn, inkBetween } from '../src/tc-inks.js';
+import { GLSL_HDR, COLOR_TWIST_GLSL } from '../src/fluid-shaders-common.js';
+import { shader } from './_glsl-card.js';
+import { dice, permOfPlace, checkPiece, checkLaw, fitting } from './_tc-piece.js';
+import { precoded } from '../tools/jets-list.mjs';
+
+tcSetRetryMs(0);
+const COUNTS = [2, 3, 4, 5, 6, 7, 8];
+const far = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+
+test('the inks of a colouring stand round a wheel: each of its turns and flips is a linear map of colours that takes every ink to another, both tones, and leaves white and black', () => {
+  for (const n of COUNTS) {
+    const sym = wheelOf(n), { inks } = sym;
+    let off = 0;
+    inks.forEach((ink, c) => {
+      const page = tcInk(n, c);
+      assert.equal(ink.name, page.name);
+      for (const tone of ['a', 'b']) { off += ink[tone].reduce((s, x, i) => s + (x - page[tone][i]) ** 2, 0); assert.ok(ink[tone].every((x) => x > -0.03 && x < 1.03), `${n} colours, ink ${c}: a colour (${ink[tone]})`); }
+    });
+    off = Math.sqrt(off / (6 * n));
+    // (as near to the page's own inks as a wheel comes: two of them are those, but for a hair in the second tones)
+    assert.ok(off < (n === 2 ? 0.02 : 0.14), `${n} colours: ${off.toFixed(3)} from the page's`);
+    if (n === 2) inks.forEach((ink, c) => assert.ok(far(ink.a, tcInk(2, c).a) < 1e-12 && far(ink.b, tcInk(2, c).b) < 0.04));
+    for (let code = 0; code < inkCodes(sym); code++) {
+      const place = inkOfCode(sym, code), perm = permOfPlace(n, place), told = wheelCode(perm);
+      assert.equal(inkCode(sym, place), code);
+      assert.deepEqual(permOfPlace(n, inkOfCode(sym, told)), perm, `${n} colours, map ${code}: known by its permutation`);
+      if (n === 2 && told !== code) continue;                                   // (of two the turn and the flip are one permutation, and the wheel has it as the flip)
+      for (const tone of ['a', 'b']) inks.forEach((ink, c) => assert.ok(far(turnInk(sym, ink[tone], place), inks[perm[c]][tone]) < 1e-9, `${n} colours, map ${code}: ink ${c} goes to ${perm[c]}`));
+      assert.ok(far(turnInk(sym, [1, 1, 1], place), [1, 1, 1]) < 1e-9 && far(turnInk(sym, [0, 0, 0], place), [0, 0, 0]) < 1e-12, 'white and black stay');
+      const mixed = [0.31, 0.52, 0.2];
+      assert.ok(far(turnInkBack(sym, turnInk(sym, mixed, place), place), mixed) < 1e-9, 'and it goes back');
+      for (let by = 0; by < inkCodes(sym); by++) {
+        const next = crossInk(sym, place, by), two = permOfPlace(n, inkOfCode(sym, by)).map((c) => perm[c]);
+        assert.deepEqual(permOfPlace(n, next), two, `${n} colours: over a wall ${by} from the copy ${code}`);
+        assert.ok(far(turnInk(sym, turnInk(sym, mixed, inkOfCode(sym, by)), place), turnInk(sym, mixed, next)) < 1e-9, 'one after another is one');
+      }
+    }
+  }
+  assert.equal(wheelCode([1, 0, 2, 3]), -1, 'two of four that change places are no turn of a wheel');
+  assert.equal(wheelCode([0, 3, 2, 1]), 4);
+});
+
+test('the shaders do with a wheel what the page does, and with the three slots of ∗238c what they did', () => {
+  const sh = shader(`${GLSL_HDR}${COLOR_TWIST_GLSL}\nout vec4 o;\nvoid main() { o = vec4(0.0); }`), cols = (m) => [0, 1, 2].map((c) => m.slice(3 * c, 3 * c + 3));
+  for (const sym of [...COUNTS.map(wheelOf), { mode: 1, inks: SYM_INKS, basis: inkBasis(SYM_INKS) }]) {
+    sh.set({ uColorSym: sym.mode, uInk: cols(sym.basis.M), uInkInv: cols(sym.basis.Minv) });
+    assert.deepEqual(sh.call('inkHome'), inkHome(sym));
+    for (let code = 0; code < inkCodes(sym); code++) {
+      const place = inkOfCode(sym, code);
+      assert.deepEqual(sh.call('inkOfCode', code), place);
+      assert.equal(sh.call('inkCode', place), code);
+      for (let by = 0; by < (sym.mode > 1 ? inkCodes(sym) : 3); by++) assert.deepEqual(sh.call('crossInk', place, by), crossInk(sym, place, by), `mode ${sym.mode}: over ${by} from ${code}`);
+      for (const rgb of [[0.2, 0.7, 0.9], [1, 1, 1], [0.9, 0.1, 0.05]]) assert.ok(far(sh.call('inkTwist', rgb, code), turnInk(sym, rgb, place)) < 2e-6, `mode ${sym.mode}, map ${code}`);
+    }
+    // (what is seen where many copies fall on a pixel is the same in every copy)
+    const seen = sh.call('inkFar', [0.2, 0.7, 0.9]);
+    for (let code = 0; code < inkCodes(sym); code++) if (sym.mode > 2 || (sym.mode === 2 && (code === 0 || code === 3))) assert.ok(far(sh.call('inkFar', sh.call('inkTwist', [0.2, 0.7, 0.9], code)), seen) < 3e-6, `mode ${sym.mode}, map ${code}: far off all copies are alike`);
+  }
+  // the table keeps the number in a part of one that no picture of two numbers has
+  assert.ok((2 * 8 - 1) / 64 < 0.5);
+});
+
+/** The closed hyperbolic surfaces of the catalogue, each as it opens and with each of its Lengths at either end: { sig, shape, m, base }. */
+function* closedOnes(ends = true) {
+  for (const sig of precoded()) {
+    const m0 = makeModel(sig);
+    if (!m0 || m0.kind !== 'H' || m0.st.elementary || m0.st.colorSym) continue;   // (∗238c has a colouring of its own)
+    tcClear();
+    const b0 = buildFluidDomain(m0);
+    if (!b0 || b0.hasFunnel || b0.allCusps?.length) continue;
+    yield { sig, shape: 'as it opens', m: m0, base: b0 };
+    if (!ends) continue;
+    const { lo, hi } = rangeOf(m0);
+    for (const id of Object.keys(m0.st.cuts)) for (const v of [lo, hi]) {
+      const m = makeModel(sig); setLen(m, Number(id), v); tcClear();
+      const base = buildFluidDomain(m);
+      if (base) yield { sig, shape: `Length ${id} at ${v}`, m, base };
+    }
+  }
+}
+/** The offsets of the card in n: the least of each generator by itself, and of all that can have one. */
+function offsetsOf(base, n) {
+  const rows = tcRows(base, 0), k = tcGens(base, 0).length, open = Array.from({ length: k }, (_, i) => offsetsOpen(rows, k, n, i)), out = [];
+  open.forEach((o, i) => { const d = o.length > 1 && offsetsWith(rows, new Array(k).fill(0), n, i, o[1]); if (d) out.push(d); });
+  const all = open.map((o) => (o.length > 1 ? o[1] : 0));
+  if (all.some(Boolean) && offsetsFit(rows, all, n)) out.push(all);
+  return [...new Map(out.map((d) => [d.join('.'), d])).values()];
+}
+const colour = (m, n, col) => { tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: 1, time: [] }); };
+const onH = (r, a) => [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)];
+
+/** Everything that the piece `d` must be whose walls carry the colours of its assignment, on the surface `m` with its own piece `base`. */
+function checkInked(m, base, d, label, rnd) {
+  const { tc, colorSym: sym } = d, n = tc.n, P = picToDomMatrix(m, d), raw = tcViewInto(tc, picToPieceRaw(m, base), m.st);
+  assert.equal(sym.mode, n);
+  assert.ok(d.cusps.length === 0 && copiesOn(d) === new Set(tc.vals.map((v) => v.t)).size, `${label}: a copy for each time (${copiesOn(d)})`);
+  // each wall's number is what its symmetry does to the colours, and a wall and its partner undo one another
+  for (const w of d.walls) assert.ok(w.colorSwap >= 0 && w.colorSwap < 2 * n, `${label}: a wall's number`);
+  // the picture: a place of it shows an ink of the piece in the colour that the assignment gives to the copy which it lies in
+  for (let i = 0; i < 12; i++) {
+    const x = onH(2.6 * rnd(), 2 * Math.PI * rnd()), f = foldPoint(d, apply(P.M, x), 400, P.colorPerm), there = tcLocate(tc, apply(raw, x)), home = tcLocate(tc, d.midInv ? apply(d.midInv, f.q) : f.q);
+    const shown = permOfPlace(n, f.colorPerm), law = tc.vals[tc.mul[there.vi * tc.N + tc.inv[home.vi]]];
+    assert.equal(law.t, 0, `${label}: what brings it home costs no time`);
+    assert.deepEqual(shown, law.p, `${label}: the colours of the copy ${i}`);
+  }
+}
+
+test('every closed surface takes every colouring by offsets, as it opens and with a Length at either end; and a place of the picture shows the colour that the assignment gives it', () => {
+  const rnd = dice(27), had = { all: 0, inked: 0 }, before = [];
+  for (const { sig, shape, m, base } of closedOnes()) {
+    // (at a Length's end two colours on the first generator and on all: the others are the same map of the walls)
+    for (const n of shape === 'as it opens' ? COUNTS : [2]) for (const col of shape === 'as it opens' ? offsetsOf(base, n) : [offsetsOf(base, n)[0], offsetsOf(base, n).at(-1)].filter(Boolean)) {
+      colour(m, n, col);
+      const d = buildFluidDomain(m), label = `${sig}, ${shape}, c${n}.${col.join('.')}`;
+      assert.ok(d.tc && !tcInfo().problem, `${label}: ${tcInfo().problem}`);
+      had.all++;
+      if (d.times) { had.inked++; checkInked(m, base, d, label, rnd); before.push(sig); }
+    }
+  }
+  tcClear();
+  assert.ok(had.all > 1200 && had.inked > 500 && new Set(before).size >= 15, `the class is swept: ${had.all} colourings, ${had.inked} of them carried over the walls, on ${new Set(before).size} surfaces`);
+});
+
+test('where the grid holds the copies too, the piece whose walls carry the colours has the same jets at the same places of the picture, each in the same colour', () => {
+  let pieces = 0, jets = 0;
+  for (const { sig, m, base } of closedOnes(false)) for (const n of [2, 3, 4]) for (const col of offsetsOf(base, n)) {
+    colour(m, n, col);
+    const many = buildFluidDomain(m);
+    if (!many.tc || many.times) continue;
+    const one = inkedDomainH(base, tcPlan(base, tcSigOf(m), null).tc, 'the piece'), label = `${sig} c${n}.${col.join('.')}`;
+    const A = buildJets(m, many), B = buildJets(m, one), toOne = many.midInv || [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    assert.equal(A.jets.length, many.tc.N * B.jets.length, `${label}: one of each`);
+    for (const j of A.jets) {
+      const f = foldPoint(one, apply(toOne, j.q), 400), hit = B.jets.find((o) => o.src === j.src && Math.hypot(o.q[0] - f.q[0], o.q[1] - f.q[1]) < 1e-4 * (1 + f.q[2]));
+      if (!hit) continue;                                                       // (one that stands on the piece's edge may be had on the other side of it)
+      assert.equal(permOfPlace(n, f.colorPerm)[hit.tccNow], j.tccNow, `${label}: the jet ${j.name} in its colour`);
+      jets++;
+    }
+    pieces++;
+  }
+  tcClear();
+  assert.ok(pieces > 150 && jets > 1500, `${pieces} pieces, ${jets} jets`);
+});
+
+test('a closed surface under parts of the period, alone or with colours: a piece round a middle of its own, or a copy for each time with the colours over its walls, and all that is laid on it by the law', () => {
+  const rnd = dice(31), had = { mid: 0, times: 0 }, on = new Set();
+  let laid = 0;
+  for (const { sig, m, base } of closedOnes(false)) {
+    const gens = tcGens(base, 0), rows = tcRows(base, 0), k = gens.length;
+    // (seven handles and four have sixteen generators and more, and of theirs no part of the period fits the grid)
+    for (const [n, q] of k > 8 ? [] : [[1, 2], [1, 3], [2, 2], [3, 2], [2, 3]]) {
+      const time = fitting(rows, k, q, 1).pop(), col = n > 1 ? fitting(rows, k, n, 3).pop() : [];
+      if (!time || !col) continue;
+      tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
+      const d = buildFluidDomain(m), label = `${sig} c${n}.${col.join('.')} t${q}.${time.join('.')}`;
+      if (!d.tc || (!d.mid && !d.times)) continue;
+      on.add(sig); if (d.mid) had.mid++; if (d.times) had.times++;
+      checkPiece(base, d, label, rnd);
+      laid += checkLaw({ m, base, d, gens, n, q, label, rnd });
+    }
+  }
+  tcClear();
+  assert.ok(had.mid >= 8 && had.times >= 25 && on.size >= 15 && laid > 40, `${had.mid} pieces with a middle of their own, ${had.times} with the colours over their walls, on ${on.size} surfaces; ${laid} copies of splats`);
+});
+
+/** Each jet of a piece: its feature, its place and a point a little ahead of it, its colour on the piece and its time. */
+const standing = (d, m) => buildJets(m, d).jets.map((j) => {
+  const { e1, e2 } = tangentBasis(toDisc(j.q)), on = [0, 1].map((i) => Math.cosh(0.25) * j.q[i] + Math.sinh(0.25) * (j.ahead[0] * e1[i] + j.ahead[1] * e2[i]));
+  return { src: j.src, o: j.q, a: [...on, Math.hypot(1, ...on)], c: j.tccNow, t: j.tph || 0 };
+});
+/** How near a jet of `old`, on the piece d, stands to the pair x and x2 of its frame, which lie in the copy `perm`: with that colour in the picture and that time, and with another. */
+function nearest(d, old, x, x2, perm, jet, n) {
+  const f = foldPoint(d, x, 400, perm), gap = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1])), out = { same: Infinity, other: Infinity };
+  for (const { M, at } of [{ M: f.M, at: f.colorPerm }, ...d.walls.map((w) => ({ M: mul(w.gInv, f.M), at: d.colorSym && crossInk(d.colorSym, f.colorPerm, w.colorSwap) }))]) {
+    const y = apply(M, x), y2 = apply(M, x2);
+    for (const o of old) if (o.src === jet.src) {
+      const what = (at ? permOfPlace(n, at)[o.c] : o.c) === jet.c && Math.abs(o.t - jet.t) < 1e-9 ? 'same' : 'other';
+      out[what] = Math.min(out[what], gap(y, o.o) + gap(y2, o.a));
+    }
+  }
+  return out;
+}
+
+test('under a slider no jet changes its colour or its time in the picture: not where the copies grow too large and the walls take the colours, nor where the piece takes another middle', () => {
+  // (each with the least offsets that fit, in n colours and q parts of the period)
+  for (const [sig, n, q, from, to, twist, steps, first] of [['2223', 2, 1, 1.1, 4.5, 0.9, 160, 'copies'], ['oo', 2, 1, 1.2, 2.8, 0, 90, 'copies'], ['oo', 1, 2, 1.6, 2.8, 0, 90, 'middle'], ['o33', 3, 2, 1.4, 2.6, 0, 60, 'inked'], ['o33', 1, 3, 1.6, 2.6, 0, 60, 'middle']]) {
+    const m = makeModel(sig), id = Object.keys(m.st.cuts)[0], kinds = new Set(), middles = new Set(), at = (s) => { setLen(m, id, from + ((to - from) * s) / steps); if (twist) setTw(m, id, (twist * s) / steps); };
+    at(0); tcClear();
+    const base = buildFluidDomain(m), col = n > 1 ? offsetsOf(base, n)[0] : [], time = q > 1 ? offsetsOf(base, q)[0] : [], law = `c${n}.${col.join('.')} t${q}.${time.join('.')}`;
+    tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
+    let d0 = buildFluidDomain(m), old = standing(d0, m), made = 0;
+    assert.ok(d0.tc, `${sig} ${law}: ${tcInfo().problem}`);
+    for (let s = 1; s <= steps; s++) {
+      at(s);
+      const P0 = picToDomMatrix(m, d0), d = buildFluidDomain(m), P = picToDomMatrix(m, d), here = standing(d, m), back = mul(P0.M, inv(P.M));
+      if (!d.tc) break;                                                         // (times may be refused farther on)
+      for (const jet of here) {
+        const got = nearest(d0, old, apply(back, jet.o), apply(back, jet.a), P0.colorPerm, { ...jet, c: P.colorPerm ? permOfPlace(n, P.colorPerm)[jet.c] : jet.c }, n);
+        assert.ok(got.same < 1.2 && got.same < got.other, `${sig} ${law}, step ${s}: a jet of the feature ${jet.src} (${got.same.toFixed(3)} from one with its colour and time, ${got.other.toFixed(3)} from another)`);
+      }
+      kinds.add(d.times ? 'inked' : 'copies'); if (d.mid) middles.add(d.mid.map((x) => x.toFixed(3)).join());
+      d0 = d; old = here; made++;
+    }
+    assert.ok(made >= steps / 2, `${sig} ${law}: ${made} of ${steps} steps`);
+    if (first === 'copies') assert.deepEqual([...kinds], ['copies', 'inked'], `${sig} ${law}: the copies, and then the walls`);
+    if (first === 'inked') assert.deepEqual([...kinds], ['inked'], `${sig} ${law}: the walls all the while`);
+    if (first === 'middle') assert.ok(middles.size >= 1, `${sig} ${law}: a middle of its own (${middles.size} of them)`);
+  }
+  tcClear();
+});
+
+test('ink that goes over from one piece to another keeps its colour at each place of the picture: from the copies to the walls and back, and from one colouring to the next', () => {
+  const rnd = dice(5), ink = [0.31, 0.62, 0.17];
+  let looked = 0;
+  for (const { sig, m, base } of closedOnes(false)) {
+    if (tcGens(base, 0).length > 8) continue;
+    const pieces = [base];
+    for (const n of [2, 3]) for (const col of offsetsOf(base, n).slice(0, 2)) { colour(m, n, col); pieces.push(buildFluidDomain(m)); const { tc } = tcPlan(base, tcSigOf(m), null); pieces.push(inkedDomainH(base, tc, 'the piece')); }
+    // (what the pass does, fluid-shaders-fold.js, REMAP_FS: a place of the new piece is looked up in the old one, whose ink there is shown in the colours of the copy that it was found in)
+    for (let i = 1; i < pieces.length; i++) for (const [a, b] of [[pieces[i - 1], pieces[i]], [pieces[i], pieces[i - 1]]]) {
+      const pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), over = mul(pa.M, inv(pb.M)), M = inkBetween(a, pa, b, pb), after = (rgb) => (M ? [0, 1, 2].map((r) => M[r] * rgb[0] + M[3 + r] * rgb[1] + M[6 + r] * rgb[2]) : rgb);
+      const seen = (d, rgb, perm) => (d.colorSym ? turnInk(d.colorSym, rgb, perm) : rgb);
+      for (let j = 0; j < 4; j++) {
+        // (a place of the picture that the new piece itself shows, not a copy of it)
+        const y = foldPoint(b, apply(pb.M, onH(1.5 * rnd(), 6.28 * rnd())), 400).q, f = foldPoint(a, apply(over, y), 400), laid = after(seen(a, ink, f.colorPerm));
+        const x = apply(inv(pb.M), y), was = seen(a, ink, foldPoint(a, apply(pa.M, x), 400, pa.colorPerm).colorPerm), is = seen(b, laid, pb.colorPerm);
+        assert.ok(far(was, is) < 1e-9, `${sig}, ${i}: ${was} and ${is}`);
+        looked++;
+      }
+    }
+  }
+  tcClear();
+  assert.ok(looked > 800, `${looked} places`);
+});

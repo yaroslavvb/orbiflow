@@ -2,7 +2,7 @@
 // group of a sphere.
 
 import { mulInto } from './hyp.js';
-import { applyColorSwap } from './tree.js';
+import { inkHome, crossInk } from './color-sym.js';
 import { dot3, norm3, det3, transpose3, apply3 } from './gl-math.js';
 
 export function bestFoldWall(walls, q0, q1, q2) {
@@ -23,7 +23,7 @@ export function foldPoint(domain, q, maxSteps = 48, colorPerm0 = null) {
   let q0 = q[0], q1 = q[1], q2 = Math.hypot(1, q0, q1);
   let flip = false;
   let steps = 0;
-  let colorPerm = domain.colorSym ? (colorPerm0 ? colorPerm0.slice() : [0, 1, 2]) : null;
+  let colorPerm = domain.colorSym ? (colorPerm0 ? colorPerm0.slice() : inkHome(domain.colorSym)) : null;
   const walls = domain.walls || [];
   let mCur = _fpM0, mNxt = _fpM1;
   mCur[0] = 1; mCur[1] = 0; mCur[2] = 0;
@@ -42,7 +42,7 @@ export function foldPoint(domain, q, maxSteps = 48, colorPerm0 = null) {
     mulInto(mNxt, gi, mCur);
     const tmp = mCur; mCur = mNxt; mNxt = tmp;
     flip = flip !== bestWall.flip;
-    if (colorPerm && bestWall.colorSwap) colorPerm = applyColorSwap(colorPerm, bestWall.colorSwap);
+    if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);
     steps++;
   }
 
