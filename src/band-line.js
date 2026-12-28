@@ -216,8 +216,8 @@ export function levelLineIs({ geo }, at, way, far) {
   return steps ? { steps, ...line } : loopThere(geo, liesSo);
 }
 /**
- * A surface that he cuts on the band stands there by the loop that it was opened on, and that is the new cut's own line in one half of the cuts. (Until Mon 28 Dec 2026 no slider held such a one: a Length of 1 more had the
- * picture of 3333 lean by 14 degrees, and a quarter of a Twist by 45.)
+ * A surface that he cuts on the band stands there by the loop that it was opened on, and in four of ten cuts that is not the new cut's line. (Not held, it has the picture of 3333 lean by 14 degrees at a Length of 1 more and by 45 at
+ * a quarter of a Twist, and Play finds no line there after whose repeat the picture is as it was. Found Mon 28 Dec 2026)
  */
 function loopThere(geo, liesSo) {
   const { y, M } = rootTile(geo);
@@ -232,7 +232,7 @@ function loopThere(geo, liesSo) {
 function loopLine(geo, round) {
   const { y, M } = rootTile(geo);
   let t = { y, par: 0, Mc: I3 };
-  for (const via of round) { const { y, par, Mc } = stepOf(geo, t.y, t.par, via); t = { y, par, Mc: mul(t.Mc, Mc) }; }
+  for (const via of round) { const next = stepOf(geo, t.y, t.par, via); t = { ...next, Mc: mul(t.Mc, next.Mc) }; }
   const axis = axisOf(t.Mc);
   return axis && apply(mul(M, geo.C[y]), axis.n);
 }
