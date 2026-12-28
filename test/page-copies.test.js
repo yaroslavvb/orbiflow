@@ -10,8 +10,8 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false }, nothing = new Proxy({}, { get: () => () => null });
-  const keys = Object.fromEntries(['print-pick', 'views-key'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, figure: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false }, nothing = new Proxy({}, { get: () => () => null });
+  const keys = Object.fromEntries(['print-pick', 'views-key', 'tab-surface'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
   let made = 0;
   t.mock.method(globalThis, 'setTimeout', (fn, ms, ...a) => { timers.push({ id: ++made, at: now + ms, fn: () => fn(...a) }); timers.sort((x, y) => x.at - y.at); return made; });
@@ -25,7 +25,7 @@ function page(t) {
     hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
-  Object.assign(parts, { play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
+  Object.assign(parts, { stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
   const copies = createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
@@ -146,6 +146,23 @@ test('beside a print that runs by itself what holds no picture of it goes on, a 
   assert.equal(p.runTo(30000), 'beside3 beside2 beside1', 'nor under Play');
   p.is.play = false;
   assert.equal(p.runTo(40000), 'beside3 beside2 beside1 beside1', 'another view may ask for others');
+});
+
+// (the card has one line for all the canvases: joined as they were, the print of the Surface was drawn with 0.4 s later than without this, and a quick press found it not there)
+test('and none of it while the Surface has programs of its own to come, or a hand is at its tab', (t) => {
+  for (const [how, waits, goes] of [
+    ['its programs', (p) => { p.is.figure = true; }, (p) => { p.is.figure = false; }],
+    ['a hand', (p) => p.hand('tab-surface', 'pointerenter'), (p) => p.hand('tab-surface', 'pointerleave')],
+  ]) {
+    const p = page(t);
+    Object.assign(p.is, { moves: true, fluid: true, beside: 2 });
+    waits(p);
+    assert.equal(p.runTo(9000), '', how);
+    assert.equal(p.copies.isNear('figure'), how === 'a hand');
+    goes(p);
+    assert.equal(p.runTo(18000), 'beside2 beside1', `${how}, and then it goes on`);
+    t.mock.restoreAll();
+  }
 });
 
 // (their first scroll under the Jets or the Clocks, where no rest comes, stood for the 23 to 49 ms of it: Sun 27 Dec 2026)

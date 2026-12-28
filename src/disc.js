@@ -1139,6 +1139,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 500)
   );
   const phoneForGlobeWarm = () => typeof window !== 'undefined' && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 500;
+  /** What the ball's targets go by where they are made ahead of its picture. */
+  const ballSize = () => ({ isPhone: phoneForGlobeDraw() });
 
   /** The row 'bad': a bad orbifold's diagram on #c2. D.draw's lines of that world as they stood. */
   function rowBad(o, f) {
@@ -2087,7 +2089,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
   /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
-  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.({ isPhone: phoneForGlobeDraw() });
+  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.(ballSize());
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => {
     if (!chainGL) return false;
@@ -2117,7 +2119,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (chainGL.warmPixelProbe) chainGL.warmPixelProbe();
     if (chainGL.warmSpherePass) {
       // (a ball is up, or the next one comes up on a flat chart)
-      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw(), onBall: D.kind === 'S' || D.sphereChart !== 'globe' });
+      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, ...ballSize(), onBall: D.kind === 'S' || D.sphereChart !== 'globe' });
     }
     if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
       chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);

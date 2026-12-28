@@ -201,7 +201,7 @@ test('past 16 times a slide beside a zoom is exposed along the way of both, as t
     const gl = card(), u = new Proxy({}, { get: (_, name) => ({ name }) }), told2 = (loc, ...v) => { if (loc?.name) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v.length === 1 ? v[0] : v; };
     for (const k of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1fv', 'uniform2fv', 'uniform4fv']) gl[k] = told2;
     const ctx = {
-      gl, dev: { gpuClass: 'desktop_high' }, hypZoomGL: null, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, displayHFastP: { prog: null, u: {} }, hasParallelCompile: false, flowFluidHP: { prog: null, u }, ensureFlowFluidHP: () => ctx.flowFluidHP, ensureDisplayHP: () => ctx.displayHFastP,
+      gl, dev: { gpuClass: 'desktop_high' }, hypZoomGL: null, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, ...ONE_SQUARE, displayHFastP: { prog: null, u: {} }, hasParallelCompile: false, flowFluidHP: { prog: null, u }, ensureFlowFluidHP: () => ctx.flowFluidHP, ensureDisplayHP: () => ctx.displayHFastP,
       ensureShutFbos: () => true, shutSharpFbo: { ...attach, fbo: 1 }, shutTmpFbo: { ...attach, fbo: 2 }, flowTapsBuf: new Float32Array(96), flowLightBuf: new Float32Array(24), syncViewport() {}, domainSeq: 1, lastHypFlow: {}, multiscale: false, simTime: 0,
       readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
     };

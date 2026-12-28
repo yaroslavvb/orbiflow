@@ -8,7 +8,7 @@
 //   scrollsWorn(px)   what the Surface's closed figure is told of the Clocks or the Scrolls, to work them out for itself
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
-//   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views'
+//   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views', or to bring the 'figure'
 
 import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
@@ -157,8 +157,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
   const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
-  /** May a press be about to choose another of these, the 'prints' or the 'views'? */
-  const isNear = (what) => hand[what] || LISTS[what]();
+  /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'? */
+  const isNear = (what) => hand[what] || !!LISTS[what]?.();
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
   const isForPress = () => loop.isActive() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
   /** One first draw more of those that a print waits for as it is pressed. True while there may be more. */

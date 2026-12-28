@@ -196,10 +196,11 @@ export function installPrograms(ctx) {
   const putOffOf = (spec, made) => { putOff.push(...firstDrawsOf(ctx, [spec], { ways: 'moved', running: true })(0, made)); };
   /**
    * One of those, where the picture stands and nothing else is to be made: one in 30 pictures, so that no two stand side by side. (On a card that
-   * links in its line only what it made before, until the scissors are on, with which the sliders come.)
+   * links in its line only what it made before, until the scissors are on, with which the sliders come. And none while a hand is at the Surface's
+   * tab: the card has one line for all the canvases, and what that figure is drawn with goes first.)
    */
   function drawPutOff() {
-    if (!putOff.length || ctx.renderCount % 30) return;
+    if (!putOff.length || ctx.renderCount % 30 || ctx.handNear('figure')) return;
     const turns = turnsOf(ctx.gl), i = theLinks.isBeside() || ctx.handNear('sliders') ? 0 : putOff.findIndex((one) => turns.isMet(one.key));
     if (i >= 0 && !turns.busy()) { turns.add(...putOff.splice(i, 1)); turns.busy(); }
   }

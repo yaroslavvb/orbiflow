@@ -365,6 +365,9 @@ test('what only a slider or a cut draws with is drawn with where the picture sta
     const slid = /^(REMAP_FS into (33325|34836)|SYNC_DYE_FS)/;
     await v.open('2345', 'disc', { load: true });
     assert.deepEqual(names(v.ahead()).filter((what) => slid.test(what)), [], 'the first picture does not wait for it');
+    v.at.near = 'figure';
+    assert.deepEqual(names(v.frames(90).flatMap(({ first }) => first)).filter((what) => slid.test(what)), [], 'nor does what the Surface is drawn with, while a hand is at its tab');
+    v.at.near = '';
     const stood = v.frames(180), at = stood.flatMap(({ first }, i) => (names(first).some((what) => slid.test(what)) ? [i] : []));
     holds('2345 at rest', stood, { still: true });
     assert.equal(at.length, 3, `at the pictures ${at}`);
