@@ -429,10 +429,13 @@ export function createTurnGL({ gl, program, createFbo }) {
     return baked || !!noRoom();
   }
 
-  /** Where the partner of a place stands: on the hyperbolic plane by its table, on the unit 2. */
-  function setPartner(u, turn, domain) {
+  /**
+   * Where the partner of a place stands: on the hyperbolic plane by its table, on the unit 2. Elsewhere none is read, and the sampler is told the unit `other`, on which the pass has a flat picture that it reads: on a unit that nobody has filled for this
+   * pass there may stand the very picture that it draws into, and a browser refuses such a draw. (A bare OpenGL lets it go by. In Chrome the ink that is going to be caught stayed black on every print that stood.)
+   */
+  function setPartner(u, turn, domain, other) {
     gl.uniform1i(u.uMode, KIND[domain.kind]);
-    gl.uniform1i(u.uLut, domain.kind === 'H' ? lutSim.attach(2) : 2);
+    gl.uniform1i(u.uLut, domain.kind === 'H' ? lutSim.attach(2) : other);
     if (domain.kind === 'E') {
       const F = turn.flat;
       gl.uniform4f(u.uGM, F.M[0], F.M[1], F.M[2], F.M[3]);
@@ -505,7 +508,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (ball) return ball.wind(p, () => setFlow(u, now, much)) || noRoom();
     if (!fitWind(ctx, wrapOf(gl, domain))) return noRoom();
     gl.useProgram(p.prog);
-    setPartner(u, turn, domain);
+    setPartner(u, turn, domain, 0);
     gl.uniform1i(u.uRes, SIM);
     gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
     setFlow(u, now, much);
@@ -605,7 +608,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     const { prog, u } = programs.get('layer');
     gl.useProgram(prog);
     const rows = setWalk(ctx, u, domain, ball, w2 ? [w1, w2] : [w1]), drawn = isCaught ? ring.drawnOn(w1) : mine;
-    setPartner(u, turn, domain);
+    setPartner(u, turn, domain, 3);
     gl.uniform1i(u.uTurned, isCaught ? 1 : 0);
     gl.uniform2f(u.uSides, into.w, into.h);
     const ia = ring.ink(w1.ink).attach(3);
