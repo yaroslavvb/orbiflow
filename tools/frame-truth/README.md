@@ -18,13 +18,37 @@ and its line loses the star: `60 fps · 3 skips` counts what the screen left out
 [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen), and remembers it until `#sync=noscreen`. The copies
 that the program serves itself, `http://127.0.0.1:8949/#sync=screen` and `/orbiflow#sync=screen`, have nothing to ask.
 
-It needs macOS 14, Node 22 and the Xcode command line tools, which build the counter at the first start. It needs no
-permission to record the screen, for it records nothing. Safari does not let a secure page reach it.
+It needs macOS 14, Node 22 and the Xcode command line tools, which build the counter at the first start. The squares need no
+permission to record the screen, for they record nothing. Safari does not let a secure page reach it.
 
 **What you see:** two see-through squares of 16 points in the bottom corners of each screen, while a page listens and for
 a quarter of a minute after. They take no click. Without a page there is nothing on the screen.
 
-## What it counts
+## The page's own picture: `--picture`
+
+The squares are windows of their own, and a browser's window loses pictures that they keep. On 28 Dec 2026 a scroll in
+Orbiflow Mini lost 43 of 539 pictures in nine seconds on the M5's panel. The page had handed over every one within 2 ms
+of its frame, and the squares saw one loss in two seconds. So with one more word the counter looks at the picture itself:
+
+```bash
+node tools/frame-truth/present-live.mjs --picture              # until you stop it
+node tools/frame-truth/present-live.mjs --install --picture    # now and at every login
+```
+
+`picture-watch.swift` asks macOS for a patch of 96 by 64 points in the middle of the page's picture, refresh by refresh.
+A refresh with no new picture there, while the picture moves, is a lost one. The patch is held against the one before
+and forgotten: nothing is kept, written down or sent. macOS wants the permission to record the screen for it (System
+Settings, Privacy & Security, Screen & System Audio Recording), and shows its sign for a recording while a page listens.
+The squares stay away then. Without the permission they count as before, and the page's line keeps its star.
+
+It speaks only of a picture that moves plainly: 9 of its last 12 changes by more than 0.2 levels of 255 at the mean. So
+ground without a print, a still picture and a creeping one tell nothing. It is silent too while another program's window lies over
+the page, or where the page stands in a frame, as on Spacesheep.
+
+`./picture-watch --selftest` runs its rule on made-up refreshes and on the ones of his recording of that day, where it
+finds all 65 that had no new picture.
+
+## What the squares count
 
 `present-times.swift` is a small Metal window that draws one frame at each refresh and asks the system when each was
 presented. `present-live.mjs` runs two of them on every screen. A refresh that both missed is the screen's, and it tells

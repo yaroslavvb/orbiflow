@@ -10,4 +10,5 @@ tmp/
 *.log
 npm-debug.log*
 tools/frame-truth/present-times
+tools/frame-truth/picture-watch
 *.trace/

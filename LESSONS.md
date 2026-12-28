@@ -482,6 +482,15 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   builds, over a whole cycle or at the same place in it. `tools/frame-truth` counts these skips with no recording
   and tells the page (`sync=screen`). It came over from the old repository that day. The recorder, which reads a
   page off the screen, and `sync-vs-screen.mjs` are still there.
+- **A window of our own does not stand for the browser's.** The squares of `tools/frame-truth` lost one picture in two
+  seconds while a page's canvas beside them lost five in one (28 Dec 2026, the M5's panel, 43 of 539), and for six days
+  the line at the top went without its star on their word. No number of the page tells a lost picture from a shown one:
+  the script had ended after 1 to 2 ms in both, and the card was through after 6 to 8 ms with most of the lost ones too.
+  Look at the picture itself (`--picture`). To check a meter against the screen, stamp the frame's number into the
+  canvas that is in question: a strip in a canvas of its own came through whole while the picture under it did not.
+- **A test window on his laptop takes the focus from his game**, also one that a script opens. `open -g`, no startup
+  window and a target made in the background keep it (28 Dec 2026). But a game that fills the screen has a Space of its
+  own, where nothing else is drawn or can be recorded: such a check waits until he is done.
 - **A stall on a beat is another clock's.** Fold the times of one browser's lost pictures by half a second, a second
   and five before you look for their cause in the page. On the M5's Chrome 14,338 of 34,297 stood within 50 ms of
   one beat of 500 ms, and for two weeks each had been read as a fault of the print it fell on. It was an extension

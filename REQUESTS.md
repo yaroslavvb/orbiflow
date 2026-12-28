@@ -33780,3 +33780,37 @@ The parts above were built in thirteen lanes, from the evening of Sunday on. Eac
 **What it costs.** The page is 136 kB longer, 2.2 %.
 
 **Not tried**, for all of it: his laptop's own card and its screen at 120, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Mon 28 Dec 2026, 13:58, typed: skips on the laptop that the line does not count, and M opens Mini · Hub #607
+
+<!-- orbiflow-report jerk 2026-12-28T13:57:34-08:00 44264 d93ca20 -->
+> there are significant skips, but they are not reflected in the telemetry, so troubleshoot this and fix it. This is on the M5.
+
+And, while it was looked into: *"I want to add a shortcut. When I press M, it should take me to Orbiflow Mini with the same screen."* Then, of a recording made with Mini in a test window: *"The last one on the Mini, I saw quite a bit of skipping, but it wasn't reporting in the telemetry."*
+
+**Telemetry.** His recording of 4.2 seconds is the end of episode 44264 (macOS 26, Chrome 159, M5 Max, build `d93ca20`, `2*2` in the Jets, stereographic, a scroll of 2.3 s). In the recording 65 of 250 refreshes have no new picture, and where one is missing the next step is twice as long. The page counted none of them: 136 wheel events, each picture 16.7 ms after the last and handed over within 1.2 ms.
+
+**Class.** Every picture that a browser takes in time and never shows, in both apps, whatever is drawn. Not the scroll of `2*2`.
+
+**Why nothing saw it.**
+
+- *Not the page.* With the frame's number stamped into the canvas and read off the screen, Mini lost 43 of 539 pictures in nine seconds on the laptop's panel. Its script had ended 1 to 2 ms into the frame for the lost and the shown ones alike. In the full app the card was through after 6, 8 and 13 ms with the three pictures that one run lost, and after 4 to 14 with the others. So no number that a page has tells them apart, and no change to a threshold would.
+- *Not the helper.* Its two squares are windows of their own. They lost about one picture in two seconds on that panel, while the canvas lost five in one. Since 22 Dec the line had gone without its star on their word.
+- *macOS knows.* For 42 of the 43 it had said that nothing was new in that place.
+
+**Built.**
+
+- [`picture-watch.swift`](tools/frame-truth/picture-watch.swift), for the helper: it looks at a patch of 96 by 64 points in the middle of the page's own picture and tells of each refresh at which that stood. Nothing is kept. It is asked for with `--picture`, for macOS wants his permission to record the screen.
+- Both pages say where their picture is, and count what is seen. A delay that the page knew of already is one delay.
+- The star stays until the picture itself is looked at. The squares alone no longer take it away.
+- **M** opens the view that is on the screen in Orbiflow Mini ([`src/mini-link.js`](src/mini-link.js)): the surface, the print, the chart, the place, the zoom, Time + Color, Play, the pause and the marks. The Back key returns. A print that Mini does not have opens there in the Jets.
+
+By principle: 0, both apps, all prints, screens of 60 and 120, and every chart of the four geometries for M. 5, the link. 8, the page asks for its place once a second. 10, his recording is the test of both meters ([`test/picture-stood.test.js`](test/picture-stood.test.js), `mini/test/skips.test.js`): 65 of 65.
+
+**On his screen.** One run of nine seconds on the laptop's panel, in a window that took no focus: his view under a scroll, the helper with `--picture`, and beside it a recorder that reads the number of each frame off the canvas. The recorder found 20 refreshes with no new picture. The helper told of the same 20, none missed and none too many, and the page counted every one that it was told of (29 with the seconds before the recording).
+
+**Not tried.** His own Chrome with the helper of every day, which he has to allow and start; Mini against the real helper (it was given a stand-in's words in a browser); a screen at 120. Spacesheep's frame does not know where it stands on the screen, and keeps the star.
+
+**Known, and left.** *Why* Chrome loses them is not mended here. It came and went between runs of one build in the same minutes, in Mini as in the full app, so no difference between the two is proven.
+
+**Waiting for his look** · the laptop in Chrome, after `node tools/frame-truth/present-live.mjs --install --picture`: [his view](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets&v=-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184&eye=-0.11_-1.356_1_-0.095), a scroll, and then M.

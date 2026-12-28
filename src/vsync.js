@@ -1028,8 +1028,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     return lose('screen', s, ms, info);
   }
 
-  function screen(t, refreshes = 1, how = 'held', displayHz = 0) {
-    if (!(t > 0) || serial < 0) return false;
+  /** The picture that was due at the refresh `t` of a screen of `displayHz`, and the beat it was drawn at: { s, T }, or null where nothing was due. */
+  function dueAt(t, displayHz) {
+    if (!(t > 0) || serial < 0) return null;
     // After a display change the pacer can still be running on the old
     // clock. Use the witness display's beat, or the beat at the frame.
     const known = displayHz > 0 ? 1000 / displayHz : 0;
@@ -1039,10 +1040,41 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       const d = Math.abs(tRaf[s % ring] - (t - SCREEN_LAG * T));
       if (d < bd) { bd = d; best = s; bestBeat = T; }
     }
-    if (best <= resetSerial || bd > SCREEN_REACH * bestBeat) return false;
+    if (best <= resetSerial || bd > SCREEN_REACH * bestBeat) return null;
     const i = best % ring;
-    if (!linked[i] || pos[i] <= GRACE_FRAMES) return false;
-    const k = Math.max(1, Math.round(refreshes) || 1);
+    return linked[i] && pos[i] > GRACE_FRAMES ? { s: best, T: bestBeat } : null;
+  }
+
+  // What the helper has said of each picture, ms: so much of what is lost there has been matched with its word.
+  const matched = new Map();
+  /**
+   * The page's own picture stood on the screen for `refreshes` longer than it was due, at the refresh `t`: somebody has looked at it
+   * (tools/frame-truth, picture-watch.swift). It is the whole truth of that moment, so what the page has counted of the same
+   * delay is a part of it. And it is timed: two in a row are two, where the squares' word is one of a run.
+   */
+  function pictureStood(t, refreshes = 1, displayHz = 0) {
+    const at = dueAt(t, displayHz);
+    if (!at) return false;
+    const { s, T } = at;
+    let ms = Math.max(1, Math.round(refreshes) || 1) * T;
+    const match = (b, x) => { matched.set(b, (matched.get(b) || 0) + x); ms -= x; };
+    for (let b = s - MERGE_FRAMES; b <= s + MERGE_FRAMES && ms > 0.01; b++) {
+      const x = has(b) ? Math.min(ms, acc.lostAt(b) - (matched.get(b) || 0)) : 0;
+      if (x > 0.01) match(b, x);
+    }
+    for (const b of matched.keys()) { if (has(b)) break; matched.delete(b); }
+    if (!(ms > 0.01)) return false;
+    const info = { why: 'its old picture was seen to stay on the screen' };
+    slip('screen', s, Math.max(1, Math.round(ms / T)), info);
+    const counted = lose('screen', s, ms, info);
+    if (counted) match(s, ms);
+    return counted;
+  }
+
+  function screen(t, refreshes = 1, how = 'held', displayHz = 0) {
+    const at = dueAt(t, displayHz);
+    if (!at) return false;
+    const { s: best, T: bestBeat } = at, k = Math.max(1, Math.round(refreshes) || 1);
     const info = { why: how === 'lost' ? 'a frame was left out on its way to the screen' : `its old picture stayed for ${k === 1 ? 'a refresh' : `${k} refreshes`}` };
     slip('screen', best, k, info);
     lose('screen', best, k * bestBeat, info, false);
@@ -1151,6 +1183,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     genHasHandover = false; genHandoverMaxMs = 0; genHasWork = false; genWorkMaxMs = 0;
     windowCheckpoints.clear();
     reopen();
+    matched.clear();
     gpuRun++; gpuRunStart = lastT; gpuQueueStreak = 0; lastGpuSkipFrame = -1e9;
     resetDragState(); lastCadenceSkipFrame = -1e9;
     latencies.clear(); answers.clear(); answerWorst = 0;
@@ -1363,7 +1396,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWaits: card.waits, noteDragFrame, screen, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),
@@ -1399,7 +1432,8 @@ function screenSentence(sc) {
   if (sc?.strip) return 'This WebKit test window is checking the frame numbers seen by the Mac compositor. Gaps in the reader are excluded.';
   if (sc && sc.asked) {
     const name = sc.display?.name || '';
-    if (sc.state === 'watching') return `The screen is watched too (sync=screen): a helper on this Mac counts the frames that this display${name ? ` (${name})` : ''} did not show, with nothing recorded. It sees two small squares of its own, not this page.`;
+    if (sc.state === 'watching' && sc.picture) return `The screen is watched too: a helper on this Mac looks at the middle of this picture${name ? ` on ${name}` : ''} and counts each refresh at which it should have changed and stood still.`;
+    if (sc.state === 'watching') return `The screen is watched too (sync=screen): a helper on this Mac counts the frames that this display${name ? ` (${name})` : ''} did not show, with nothing recorded. It sees two small squares of its own, not this page, and a browser can lose pictures that they keep (started with --picture it looks at this page).`;
     if (sc.state === 'blind') return `The screen's own count was asked for (sync=screen): the helper answers, and ${name ? `its squares on ${name} are not being shown (the screen locked or asleep, or the squares covered)` : 'it watches no display that this window is on'}, so a frame handed over in time and not shown is not counted now.`;
     return 'The screen\'s own count was asked for (sync=screen) and no helper answers on this computer (on a Mac: node tools/frame-truth/present-live.mjs), so a frame handed over in time and not shown is not counted.';
   }
@@ -1412,7 +1446,7 @@ function screenSentence(sc) {
 // actual presentation report lifts the qualification on the visible count.
 const hasPresentation = st => st.by === 'shown' && st.shown > 0;
 export function pageTimingOnly(st) {
-  return !hasPresentation(st) && st.screen?.state !== 'watching';
+  return !hasPresentation(st) && !(st.screen?.state === 'watching' && st.screen.picture);
 }
 
 export function syncTitle(st, { ahead = true } = {}) {
