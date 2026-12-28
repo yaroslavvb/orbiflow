@@ -14,9 +14,10 @@
 // unstable periodic orbits; here with the symmetry in it). The model fluid said: a strength of 0.1 to 1 a second
 // finds the film where the film is not left too fast; a much stronger hand does not settle.
 //
-// On a flat surface (the fluid's torus) a generator is a shuffle of the torus's own coordinates. On the hyperbolic
-// plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for every
-// place of the fluid's grid where g⁻¹ takes it, brought back into the fluid's piece by a symmetry that costs
+// On a flat surface a generator is a map of the fluid's piece in its own coordinates: a shuffle of the torus, or of a
+// strip, which goes round along itself alone, and on a rosette's square a turn or a mirror about its middle. On the
+// hyperbolic plane it is not: there, once for a piece of surface, a table is baked for each generator, which says for
+// every place of the fluid's grid where g⁻¹ takes it, brought back into the fluid's piece by a symmetry that costs
 // nothing, and how the flow there is turned on the way back (the form of the engine's own fold table). The flow
 // alone is held: the ink follows a flow that has the law. The sphere's fluid is another engine (a cube of six
 // faces that holds the whole sphere): there a generator is a turn or a mirror of the cube itself, and the hand has
@@ -30,7 +31,7 @@ import { createLruPool } from './gl-utils.js';
 import { toColMajor3, det3 } from './gl-math.js';
 import { buildFaceShader } from './fluid-sphere-shaders.js';
 import { HOLD_VEL_S_SPEC } from './fluid-hold-shaders.js';
-import { bankOf, freeTargets, waitedPrograms } from './fluid-kept-gl.js';
+import { bankOf, freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
 
 export { HOLD_VEL_FS, HOLD_LUT_H_FS, HOLD_VEL_H_FS, HOLD_VEL_S_SPEC, HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 
@@ -38,12 +39,17 @@ export { HOLD_VEL_FS, HOLD_LUT_H_FS, HOLD_VEL_H_FS, HOLD_VEL_S_SPEC, HOLD_PROGRA
  * How strongly the hand pulls unless told (a second⁻¹). The model fluid found its film with 0.1 to 1; in the page
  * itself, measured on the torus, `2222` and `∗632` (tools/tc-period.mjs, Thu 10 Dec 2026), the film came round
  * better the stronger the hand, up to the 1.6 that was tried. 1.2: strong, and inside what both have seen settle.
+ * On the strips (Sun 27 Dec 2026, over four periods, how far a place is from what its partner showed, of 255) 3 does more
+ * where the law holds least, 26 and 17 on ∗22∞ with half a period on every mirror, and less where it holds well, 7.6 and
+ * 8.7 on ∞∞ in two colours.
  */
 export const HOLD_RATE = 1.2;
 /**
  * ... and on the hyperbolic plane. There a stronger hand found more (the same evening, `3333`, `o2`, `2223`: the
  * law's error against the measure's floor of 4 to 5 was 13, 10, 7.5 at 1.2 a second; 8.6, 7.7, 7.4 at 2.4; 7.5, 6.4,
  * 6.9 at 4), where on the flat surfaces 2.4 and 4 found nothing more than 1.2 and made `∗632` come round less well.
+ * On a rosette, whose flow is the strongest of all, too (Sun 27 Dec 2026, read as on the strips): 6• in thirds 27 at 1.2 and
+ * 19 at 3, 5• in fifths 20 and 18, 4• in quarters 10 and 9.
  */
 export const HOLD_RATE_H = 3;
 /** ... and on the sphere (measured the same evening on `∗532`, `332`, `422`, with 1.2 and 3). */
@@ -216,14 +222,14 @@ export function setTableMotion(gl, u, G, scratch) {
  *                         [{ G, parts }] } of a hyperbolic one (tc-kernel.js), or null; `domain`: the fluid's piece.
  *   setClock(t)           the jets' clock (the period is the jets')
  *   setRate(k)            how strongly the hand pulls (a second⁻¹; 0: not at all); null: as it opens (HOLD_RATE on
- *                         a flat piece, HOLD_RATE_H on a hyperbolic one)
+ *                         a torus and a strip, HOLD_RATE_H on a rosette and a hyperbolic piece)
  *   reset()               forget the flow's past (another piece of surface, another assignment)
  */
 export function createHoldGL({ gl, program, createFbo }) {
   const free = (list) => freeTargets(gl, list), programs = waitedPrograms(program);
-  let kind = '', ringRes = 0;
-  const hand = createHand({ free, opensAt: () => (kind === 'H' ? HOLD_RATE_H : HOLD_RATE) });
-  const makePicture = (fmt) => createFbo(ringRes, ringRes, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, gl.REPEAT);
+  let kind = '', firm = false, ringRes = 0, ringWrap = gl.REPEAT;
+  const hand = createHand({ free, opensAt: () => (firm ? HOLD_RATE_H : HOLD_RATE) });
+  const makePicture = (fmt) => createFbo(ringRes, ringRes, fmt.internal, fmt.format, fmt.type, fmt.filter || gl.LINEAR, ringWrap);
   let pastBound = false;                                   // (the flat program's samplers name the pictures of a pull)
 
   // The tables of a hyperbolic piece's generators, in the order of the assignment's list.
@@ -294,7 +300,7 @@ export function createHoldGL({ gl, program, createFbo }) {
   }
 
   /** The pull. (The units: the flat one has the flow at 0 and the pasts from 1; the hyperbolic one the flow at 0, the piece's own fold at 1, the generators' tables at 2 to 4 and the pasts from 5.) */
-  function pull(ctx, { prog, u }, dt, isH) {
+  function pull(ctx, { prog, u }, dt, isH, isDisc) {
     const { SIM_RES, velFbo } = ctx;
     gl.useProgram(prog);
     if (isH) {
@@ -305,6 +311,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     } else {
       gl.uniform1i(u.uRes, SIM_RES);
       gl.uniform1i(u.uCopy, 0);
+      gl.uniform1i(u.uDisc, isDisc ? 1 : 0);
       pastBound = true;
     }
     gl.uniform1i(u.uVelocity, velFbo.read.attach(0));
@@ -325,26 +332,28 @@ export function createHoldGL({ gl, program, createFbo }) {
   }
 
   function step(ctx, dt, hold, domain = null) {
-    if (!isHold(hold)) { kind = ''; return hand.rest(); }
-    const isH = hold.kind === 'H';
+    if (!isHold(hold)) { kind = ''; firm = false; return hand.rest(); }
+    const isH = hold.kind === 'H', isDisc = !!domain?.rosette;
     kind = isH ? 'H' : 'E';
+    firm = isH || isDisc;
     if (!hand.begin(hold)) return false;
     // (each is asked for, so that the card makes them side by side)
     const flatP = programs.get('flat'), planeP = isH ? programs.get('plane') : null, tableP = isH ? programs.get('table') : null;
     // (a program the card is still making is no problem yet, and nothing is said of it: the line under the picture
     // would show for a moment at every opening; one that the card could not make is)
     if (!flatP || (isH && (!domain || !planeP || !tableP))) return hand.fail(programs.failed() || (isH && !domain) ? NO_HAND : '');
-    // (half the fluid's grid each way, at least 64 on a side)
+    // (half the fluid's grid each way, at least 64 on a side. What is read past the ends of a strip is its end, and not its other side)
     const fmt = ctx.velFmt;
     ringRes = Math.max(64, ctx.SIM_RES >> 1);
-    hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}`);
+    ringWrap = domain ? wrapOf(gl, domain) : gl.REPEAT;
+    hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}|${ringWrap}`);
     if (hand.due() && !keepFlow(ctx, flatP)) return false;
     if (hand.isOff()) return hand.fail(IS_OFF);
     if (!hand.choose(hold)) return false;
     // (the hyperbolic plane: the generators' tables, baked now that there is something to pull with, so that a
     // slider, under which the flow's past starts again with every shape, bakes none for a generator that costs time)
     if (isH && !ensureTables(ctx, hold.list, domain)) return hand.fail('No loop found. The symmetry map is unavailable.');
-    return pull(ctx, isH ? planeP : flatP, dt, isH);
+    return pull(ctx, isH ? planeP : flatP, dt, isH, isDisc);
   }
 
   const { reset, setClock, setRate, getRate } = hand;

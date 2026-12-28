@@ -3,7 +3,7 @@
 // and from which they are blended up; and a film run backwards, as the window sees it.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { deleteFbo, cleanupStagedPrograms } from './gl-utils.js';
+import { deleteFbo, cleanupStagedPrograms, isLinked } from './gl-utils.js';
 import { packHypWallBuf } from './fluid-gl-programs.js';
 import { createSquareFbo, createNearestDataTex, setUniform1fIf, parallelCompileOf } from './fluid-zoom-runtime.js';
 import { SPLAT_BLIT_FS } from './fluid-hyp-zoom-shaders.js';
@@ -93,7 +93,7 @@ export function createCoarseSplat(gl, dyeFmt) {
               pendingBlit = rt.startBatch([SPLAT_BLIT_FS])[0] || null;
               return false;
             }
-            if (!gl.getProgramParameter(pendingBlit.prog, beside.COMPLETION_STATUS_KHR)) return false;
+            if (!isLinked(gl, pendingBlit)) return false;
             blitP = rt.linkCompiledItem(pendingBlit);
             pendingBlit = null;
           } else {
@@ -131,37 +131,23 @@ export function createCoarseSplat(gl, dyeFmt) {
   };
 }
 
-/** How many cells a side the picture has of how strong the inks are round about: it is smooth. */
-const STRONG_RES = 128;
 /**
- * The ink that is going to be caught, where time runs backwards: the film's layer, and how strong the two inks are round about, brought into the
- * window's frame before every frame. The layer is of the piece's own fineness at most: the film is no finer.
+ * The ink that is going to be caught, where time runs backwards: the film's layer, brought into the window's frame before every frame. It is of the piece's own fineness at most: the
+ * film is no finer.
  */
-export function createFilmFrames(gl, dyeFmt) {
-  let layerFbo = null, layerRes = 0, strongFbo = null;
+export function createFilmFrame(gl, dyeFmt) {
+  let fbo = null, res = 0;
+  function dispose() { if (fbo) deleteFbo(gl, fbo); fbo = null; res = 0; }
   return {
-    layer: () => layerFbo,
-    strong: () => strongFbo,
-    /** The two pictures, the layer's `res` by `res`: whether they stand. */
-    make(res) {
-      try {
-        if (!strongFbo) strongFbo = createSquareFbo(gl, STRONG_RES, dyeFmt);
-        if (!layerFbo || layerRes !== res) {
-          if (layerFbo) deleteFbo(gl, layerFbo);
-          layerFbo = null; layerRes = 0;
-          layerFbo = createSquareFbo(gl, res, dyeFmt); layerRes = res;
-        }
-        return true;
-      } catch { return false; }
+    layer: () => fbo,
+    side: () => res,
+    /** The picture, `side` by `side`: whether it stands. */
+    make(side) {
+      if (fbo && res === side) return true;
+      dispose();
+      try { fbo = createSquareFbo(gl, side, dyeFmt); res = side; } catch { return false; }
+      return true;
     },
-    /** Bring the film's two pictures into the window's frame: bring(target, picture, side). */
-    bringIn(film, bring) {
-      bring(strongFbo, film.strong, STRONG_RES);
-      bring(layerFbo, film.layer, layerRes);
-    },
-    dispose() {
-      if (strongFbo) { deleteFbo(gl, strongFbo); strongFbo = null; }
-      if (layerFbo) { deleteFbo(gl, layerFbo); layerFbo = null; layerRes = 0; }
-    },
+    dispose,
   };
 }

@@ -126,8 +126,9 @@ test('what a tray of Mini is called is true of every surface that lies on it', (
     'The modular surface and the ideal triangle', 'Closed surfaces, a punctured torus and a pillow']);
 });
 
-// The full app has a colored triangle group more. What it says of the others stands here in Mini's
-// symbols, a dash where a place stays free.
+// The full app has a colored triangle group more, and since Sun 27 Dec 2026 ∗∗××, which he had
+// asked for there. What it says of the others stands here in Mini's symbols, a dash where a place
+// stays free.
 test('the catalog has the bags, the trays and the tabs of the full app', () => {
   function read(text) {
     try {
@@ -138,11 +139,11 @@ test('the catalog has the bags, the trays and the tabs of the full app', () => {
   }
   const { cats, entries } = famousTree(read);
   const symbol = (entry) => (entry?.live ? entry.text : '-');
-  // Leave out the colored one, and the places at the end of a line.
+  // Leave out the colored one and ∗∗××, and the places at the end of a line.
   const linesOf = ({ lines }) =>
     lines.map((line) =>
       line
-        .filter((entry) => entry?.id !== 'star-238c')
+        .filter((entry) => !['star-238c', 'star-star-xx'].includes(entry?.id))
         .map(symbol)
         .join(' ')
         .replace(/( -)+$/, ''),

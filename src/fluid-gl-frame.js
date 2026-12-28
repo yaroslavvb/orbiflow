@@ -36,7 +36,7 @@ export function installFrame(ctx) {
   // display's own, kept from one frame to the next.)
   const frame = {
     uhpPeriod: null, foldDomain: -1, foldDue: 0, directDue: 0,
-    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
+    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, lightDye: 1024, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
     chart: 'disc', uhpAngle: 0, zoom: 1, G: null, Ge: null, euclidChartId: 0, subtypeE: null,
     picToDom: null, dark: false, before: null, useBilinear: 0, tierR: 0, activeDrs: 1,
     zooming: false, playing: false, painting: false, movingTouch: false, overlay: false,
@@ -156,6 +156,21 @@ export function installFrame(ctx) {
     frame.movingTouch = fluidPlan.frameMovingTouch(ctx.dev, S);
     frame.overlay = !!args.overlay;
     frame.mAlphaR = S.mAlphaR; frame.fastTouchShut = S.fastTouchShut;
+  }
+
+  // By how many texels a side of the ink the average of its light is weighed (uCoarser, uFinePx): by those that it is on, so that a picture at rest has no more of the average, which is soft, than its own ink asks for.
+  // The average is the brighter of the two where the ink is thin. So where the ink goes to another grid, as a zoom ends, its share goes over in LIGHT_S of the print's own time, and not in the one picture: on 3333,
+  // ∗237 and ∗642 that was 6 to 13 % darker than the one before it until Sun 27 Dec 2026. (For some hours of that day it went by the finest grid of the card, whatever grid the ink was on. In a window under 2,500 by 1,900
+  // pixels a pattern of small tiles rests on the coarser one, sharp, and had a halo of the average round each shape: the strongest edges of ∗642 a third and more weaker than before)
+  // A lower level of the quality, whose ink is on a coarser grid, keeps the share that level 0 has in this window.
+  const LIGHT_S = 1;
+  const light = { domain: -1, chart: '', lod: 0, at: 0 };
+  function weighLight() {
+    const dye = frame.tierR > 0 ? Math.max(ctx.DYE_RES, ctx.wantAdaptiveDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
+    const lod = Math.log2(dye), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
+    light.lod = isOther ? lod : light.lod + Math.max(-may, Math.min(may, lod - light.lod));
+    light.domain = ctx.domainSeq; light.chart = frame.chart; light.at = ctx.simTime;
+    return light.lod === lod ? dye : 2 ** light.lod;
   }
 
   /** The grids that the picture wants, given to it while it rests. Gives whether there are any, with the programs to draw them. */
@@ -322,6 +337,7 @@ export function installFrame(ctx) {
       placePicture(args);
       readMotion(args);
       if (!fitGrids(args)) return false;
+      if (frame.kindNow !== 'S') frame.lightDye = weighLight();
       openShutter(args);
       countFrame();
       chooseLevels(args);

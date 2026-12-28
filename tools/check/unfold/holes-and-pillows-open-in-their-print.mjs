@@ -48,8 +48,8 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
         if (j === 1) await page.evaluate(() => { document.getElementById('c3').style.visibility = ''; });
         if (back) ok(apart(back, seen[j]) < 1, `${sig} on ${device}: on its way back the same picture stands at the same place`, String(apart(back, seen[j])));
       }
-      const words = await page.evaluate(() => [...document.querySelectorAll('#unf-pop p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.textContent.trim()));
-      ok(words.length === 2 && /cut open from its front/.test(words[0]) && /Poincaré/.test(words[1]) && !words.some((w) => /paper/.test(w)), `${sig}: what the question mark says of it is of the cut and of the hyperbolic plane`, JSON.stringify(words));
+      const told = await page.evaluate(() => window.orbiflow.unfold.state().told);
+      ok(told.fold === 'petals' && told.geo === 'h' && !told.endless && !told.far, `${sig}: the view tells the card behind the ⓘ that it is cut open, and that it is of the hyperbolic plane`, JSON.stringify(told));
       ok(!bad.length, `${sig} on ${device}: ${print} stays on the figure through the opening, the tile and its copies`, JSON.stringify(bad));
       ok(apart(seen[0.5], seen[then]) > 4 && out[2] <= 1 && out[3] > 1 && out[4] > out[3] && out[5] > out[4] && out[10] === out[4], `${sig} on ${device}: copies of the tile come one after another`, JSON.stringify([apart(seen[0.5], seen[then]), ...out]));
       // (where they are all out the pattern itself takes the picture over from the tile and its copies: a tile that wore another part of it, or lay askew, would jump there)

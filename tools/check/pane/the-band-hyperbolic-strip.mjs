@@ -8,10 +8,10 @@ const BAND_NOTE = 'his note of Sat 12 Dec 2026, 22:03, at of, from the iPad ("ma
 
 section(`${BAND_NOTE}: on the band a surface with a funnel is a frieze: the line round the waist lies level across the middle, the funnel's empty side over it and the pattern under it, and a slide by the way round lays the picture on itself`, async () => {
   const err0 = errors.length, rows = [], said = [];
-  // (a funnel and two, beside handles, beside cone points, beside a mirror (f*), and alone; and a surface with none, cut
+  // (a funnel and two, beside handles, beside cone points, beside a mirror (f*), and alone; the Moebius strip fx, and 22f with two half turns on its line; and a surface with none, cut
   // once: its line is the cut's waist. The hand slides the picture along the strip by the whole way round, in strokes that
   // stop before they let go, and then by a half, where the picture is another one)
-  for (const device of ['ipad-chrome', 'pixel-10']) for (const [sig, cut = ''] of [['of'], ['f*'], ['oof'], ['off'], ['ff'], ['23f'], ['3333', '&p=01a.a23&c=2.9_0.2_1']]) {
+  for (const device of ['ipad-chrome', 'pixel-10']) for (const [sig, cut = ''] of [['of'], ['f*'], ['oof'], ['off'], ['ff'], ['fx', '&dec=0'], ['22f'], ['23f'], ['3333', '&p=01a.a23&c=2.9_0.2_1']]) {
     const { ctx, page } = await stepped(`k=${sig}${cut}&chart=band&print=chain&marks=1`, device);
     const r = await page.evaluate(async () => {
       const S = window.__step, K = window.__ink, fn = window.orbiflow, b = fn.band ? fn.band() : null; if (!b) return { chart: fn.state().chart };
@@ -26,16 +26,16 @@ section(`${BAND_NOTE}: on the band a surface with a funnel is a frieze: the line
     await ctx.close();
     const name = `${sig} on the ${device}`; if (!r.b) { rows.push(`${name}: there is no band, it shows ${r.chart}`); continue; }
     said.push(`${name} ${r.b.len.toFixed(2)} round: ${pct(r.whole.max)}, by a half ${pct(r.half.max)}`);
-    const funnel = /f/.test(sig);
+    const funnel = /f/.test(sig), tube = ['ff', 'f*', 'fx', '22f'].includes(sig);
     if (!(r.b.kind === (funnel ? 'funnel' : 'cut') && Math.abs(r.b.depth) < 1e-6 && Math.abs(r.b1.depth) < 1e-6 && Math.abs(r.b1.len - r.b.len) < 1e-6)) rows.push(`${name}: it stands by ${JSON.stringify(r.b)}, and after the slide by ${JSON.stringify(r.b1)}`);
     if (!(r.went > 0.9 * r.b.len)) rows.push(`${name}: the hand slid the picture by ${r.went.toFixed(2)} of ${r.b.len.toFixed(2)}`);
     if (!(r.whole.max <= 0.02 && r.half.max > 0.1)) rows.push(`${name}: after a slide by the whole way round the picture is ${pct(r.whole.max)} off itself at (${r.whole.x}, ${r.whole.y}), ${r.whole.over} cells by more than 5%; after one and a half, ${pct(r.half.max)}`);
-    if (funnel && sig !== 'ff' && sig !== 'f*' && !(r.up < 0.02 && r.down > 0.1)) rows.push(`${name}: over the waist the light of a row goes up and down by ${pct(r.up)}, under it by ${pct(r.down)}`);
+    if (funnel && !tube && !(r.up < 0.02 && r.down > 0.1)) rows.push(`${name}: over the waist the light of a row goes up and down by ${pct(r.up)}, under it by ${pct(r.down)}`);
   }
-  ok(rows.length === 0 && said.length === 14, 'of, f∗, oof, off, ff, 23f and 3333 cut once, at the iPad\'s size and the phone\'s: slid by a finger along the strip by the length of its line, the picture is the one it was, no cell of 8 px off by more than 2% of white; by half of it, it is another; and over a funnel\'s waist, but where there is a second on its other side, there is the funnel\'s tint and nothing of the pattern',
+  ok(rows.length === 0 && said.length === 18, 'of, f∗, oof, off, ff, f×, 22f, 23f and 3333 cut once, at the iPad\'s size and the phone\'s: slid by a finger along the strip by the length of its line, the picture is the one it was, no cell of 8 px off by more than 2% of white; by half of it, it is another; and over a funnel\'s waist, but where there is a second on its other side, there is the funnel\'s tint and nothing of the pattern',
     rows.length ? rows.join('; ') : `(${said.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 30);
+}, 38);
 
 section(`${BAND_NOTE}: every print is drawn on the band, at rest, while the picture slides and where a hand leaves it, on his three kinds of screen, out to its two edges`, async () => {
   const err0 = errors.length, rows = [], said = [];
@@ -97,8 +97,8 @@ section(`${BAND_NOTE}: a hand on the band: the place it takes stays under it, al
     const off = async (q, at) => { const g = await P.evaluate(() => window.orbiflow.gone()), s = await P.evaluate((p) => window.orbiflow.disc.toScreen(p), by(g, q)); return Math.hypot(s[0] + r[0] - at[0], s[1] + r[1] - at[1]); };
     const down = (at) => (device.touch ? finger('touchStart', [at]) : P.mouse.move(...at).then(() => P.mouse.down())), to = (at) => (device.touch ? finger('touchMove', [at]) : P.mouse.move(...at)), up = () => (device.touch ? finger('touchEnd', []) : P.mouse.up());
     let most = 0, after = 0, tilt = 0, strokes = 0, turned = 0;
-    for (const sig of ['of', 'f*', '3333', '*642', '23i']) {
-      if (sig !== 'of') { await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=band&print=chain&marks=0`); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&'), sig, { timeout: 15000 }); await rest(P); }
+    for (const sig of ['of', 'f*', 'fx', '3333', '*642', '23i']) {
+      if (sig !== 'of') { await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=band&print=chain&marks=0&dec=0`); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&'), sig, { timeout: 15000 }); await rest(P); }
       if (!(await P.evaluate(() => !!window.orbiflow.band && !!window.orbiflow.band()))) { rows.push(`${device.id}, ${sig}: there is no band`); continue; }
       for (const path of [[[0.4, 0.7], [0.62, 0.7]], [[0.5, 0.76], [0.46, 0.57]], [[0.6, 0.34], [0.42, 0.62]], [[0.35, 0.45], [0.5, 0.45], [0.5, 0.7], [0.35, 0.7], [0.35, 0.45]]]) {
         const at = path.map(([a, b]) => [X(a), Y(b)]), q = await taken(at[0]), g0 = await P.evaluate(() => window.orbiflow.gone());
@@ -130,7 +130,7 @@ section(`${BAND_NOTE}: a hand on the band: the place it takes stays under it, al
     said.push(`${device.id}: ${strokes} strokes, ${most.toFixed(2)} px under the hand, ${after.toFixed(2)} after it, ${turned.toExponential(0)} off after a round, zoomed ${z.toFixed(2)} times ${zoomed.toFixed(2)} px`);
     await ctx.close();
   }
-  ok(rows.length === 0 && said.length === 3, 'of, f∗, 3333, ∗642 and 23∞, on the laptop under the mouse, on the iPad and the Pixel 10 under a finger: along the strip, up, down and aslant the place taken is within 0.6 px of the hand, held and let go; the line it stands by is level after every stroke; a hand that goes round and comes back leaves the picture as it was; and two fingers, or the wheel, zoom about the place they are at',
+  ok(rows.length === 0 && said.length === 3, 'of, f∗, f×, 3333, ∗642 and 23∞, on the laptop under the mouse, on the iPad and the Pixel 10 under a finger: along the strip, up, down and aslant the place taken is within 0.6 px of the hand, held and let go; the line it stands by is level after every stroke; a hand that goes round and comes back leaves the picture as it was; and two fingers, or the wheel, zoom about the place they are at',
     rows.length ? `${rows.length}: ${rows.slice(0, 6).join('; ')}` : `(${said.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 40);
@@ -198,8 +198,8 @@ section(`${BAND_NOTE}: the band in an address, beside the other charts, at Centr
   // ---- Play: a steady slide along the line, to the left, as long as the way round
   {
     const bad = [], told = [];
-    for (const sig of ['of', 'f*', 'ff', '3333', '237', '*642', '23i']) {
-      await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=band&print=chain&marks=0`); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&'), sig, { timeout: 15000 }); await rest(P);
+    for (const sig of ['of', 'f*', 'ff', 'fx', '22f', '3333', '237', '*642', '23i']) {
+      await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=band&print=chain&marks=0&dec=0`); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&'), sig, { timeout: 15000 }); await rest(P);
       const b0 = await bandOf(P); if (!b0) { bad.push(`${sig}: there is no band`); continue; }
       const g0 = await P.evaluate(() => window.orbiflow.gone()); await P.click('#go2'); await P.waitForFunction(() => { const q = window.orbiflow.play(); return !!q && q.kind === 'go' && q.done > 0.35; }, null, { timeout: 8000 }).catch(() => null);
       const q = await P.evaluate(() => ({ ...window.orbiflow.play(), g: window.orbiflow.gone(), b: window.orbiflow.band() })); await P.click('#go2'); await rest(P);
@@ -209,7 +209,7 @@ section(`${BAND_NOTE}: the band in an address, beside the other charts, at Centr
       if (!(q.kind === 'go' && q.done > 0.3 && M[2] < -0.3 && skew < 1e-6 && Math.abs(q.len - b0.len) < 1e-6 && Math.abs(q.b.depth) < 1e-6)) bad.push(`${sig}: Play is ${q.kind}, ${(q.done || 0).toFixed(2)} of ${(q.len || 0).toFixed(3)} gone; the picture went ${M[2].toFixed(2)} along, ${skew.toExponential(1)} across or round; its line is ${b0.len.toFixed(3)} round`);
       told.push(`${sig} ${q.len && q.len.toFixed(2)}`);
     }
-    ok(bad.length === 0 && told.length === 7, 'Play on of, f∗, ff, 3333, 237, ∗642 and 23∞: the sheet slides along the strip to the left, with nothing across it and no turn, and comes round after the length of its line', bad.length ? bad.join('; ') : `(${told.join(', ')})`);
+    ok(bad.length === 0 && told.length === 9, 'Play on of, f∗, ff, f×, 22f, 3333, 237, ∗642 and 23∞: the sheet slides along the strip to the left, with nothing across it and no turn, and comes round after the length of its line', bad.length ? bad.join('; ') : `(${told.join(', ')})`);
   }
   await ctx.close();
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

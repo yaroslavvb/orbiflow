@@ -19,12 +19,10 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   const pointsOf = (s) => (rosette(s) ? +(s !== '*.') : (s.match(/2/g) || []).length);
   const slow = [], slowSaid = [];
   const f = await goThroughAll(P, LIST.map((sig) => ({ sig })), async ({ sig }, r, f) => {
-    const { byLink: a, corner, note } = r, key = 'e:' + sig, still = kaleido(sig), points = pointsOf(sig);
+    const { byLink: a, corner } = r, key = 'e:' + sig, still = kaleido(sig), points = pointsOf(sig);
     if (!(a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && corner.none === '0' && (rosette(sig) ? a.copies === orderOf(sig) : a.copies >= 21) && a.print === 'plane')) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies, print ${a.print}`);
     if (!(r.at0.marks.n === points && r.tile.marks.n === points)) f.bad.push(`${sig}: ${r.at0.marks.n} marks closed and ${r.tile.marks.n} on the tile for ${points} points`);
-    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'e' && r.fold === (still ? 'disc' : 'petals') && r.runsOn === '1' && a.mirrors === (still ? 2 - +(sig === '*.') + +(sig === '*22i') : a.mirrors))) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}, runs on ${r.runsOn}, ${a.mirrors} mirrors`);
-    // (the note: the surface itself, or a tile between its mirrors, not a polygon with a mirror along every side, for it has a rim that runs on; and nothing of a globe or a disc)
-    if (!(note.length === 3 && (still ? /between mirrors/ : /cut open from its front/).test(note[0]) && note.some((t) => /runs on without end/.test(t)) && !note.some((t) => /paper|sphere|globe|hyperbolic|Poincaré|polygon/.test(t)))) f.notes.push(`${sig}: ${note.length} paragraphs, "${(note[0] || '').slice(0, 44)}"`);
+    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'e' && r.fold === (still ? 'disc' : 'petals') && r.runsOn && a.mirrors === (still ? 2 - +(sig === '*.') + +(sig === '*22i') : a.mirrors))) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}, runs on ${r.runsOn}, ${a.mirrors} mirrors`);
     // (what a picture of the way costs here: the whole of it in two hundred steps, each bent and handed to the graphics card)
     const c = await P.evaluate(() => { const U = window.orbiflow.unfold, S = window.orbiflow.stage, t0 = performance.now(); let most = 0; for (let i = 0; i <= 200; i++) { const s0 = performance.now(); U.to(i / 200); S.render(s0); most = Math.max(most, performance.now() - s0); } return { mean: (performance.now() - t0) / 201, most }; });
     slowSaid.push(`${sig} ${c.mean.toFixed(1)}/${c.most.toFixed(0)}`);
@@ -36,7 +34,6 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   ok(f.jumps.length === 0, 'the picture does not jump: not at the press, not where one part of the way gives way to the next, nor back at the figure at a stroke; and over the pattern the eye goes one way, by a tenth at a hundredth of the way at most', jumpSaid(f));
   ok(f.loose.length === 0, 'and the Surface\'s camera stands where it stood before the press, at every place', f.loose.join(' '));
   ok(f.out.length === 0, 'at the tile the marked points are in the box and above the strip, and at the pattern they are gone', f.out.join('; '));
-  ok(f.notes.length === 0, 'the question mark\'s note speaks of the surface cut open from its front, or of a tile that lies between its mirrors (not of a polygon with a mirror along every side: it has a rim that runs on), says of an edge with no colour that the surface runs on there, and nowhere speaks of a sphere, a globe or the hyperbolic plane', f.notes.join('; '));
   ok(slow.length === 0, 'a step of the way (the sheet bent, or its copies, and handed to the graphics card) takes under 6 ms on this machine, on every one of them', slow.length ? slow.join('; ') : `(ms a step, and at most: ${slowSaid.join(', ')})`);
 
   // -- a rim that the surface runs on past is cut off there, solid, and no line is drawn along it; a cut's side and a mirror have theirs.
@@ -122,14 +119,13 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   const mirrorsAllRound = (id) => /^h:[*][^*ox]*$/.test(id);
   const balls = all.filter(neckBall), plates = [...new Set([...all.filter(conePlate), '2*33', '2*222', '2*2222'])], mirrored = [['***', 'h:***'], ['*22*', 'h:*2.2*']];
   const h = await goThroughAll(P, [...new Set([...mirrored.map(([sig]) => sig), ...funnelled, ...balls, ...plates])].filter((sig) => !allFunnel.includes(sig)).map((sig) => ({ sig })), ({ sig }, r, f) => {
-    const { byLink: a, corner, note } = r, funnel = /[f|]/.test(sig), mirrors = mirrored.find(([s]) => s === sig);
+    const { byLink: a, corner } = r, funnel = /[f|]/.test(sig), mirrors = mirrored.find(([s]) => s === sig);
     if (!(corner.key === a.id && !!corner.unf && corner.unf.hit && a.copies >= 13 && r.geo === 'h' && r.fold === (mirrorsAllRound(a.id) ? 'disc' : 'petals') && r.ticks === 'surface | tile | pattern')) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies, ${r.geo}/${r.fold}, ${r.ticks}`);
     if (mirrors && !(a.id === mirrors[1] && a.copies > 40 && r.tile.mirrors >= 3 && r.tile.edges > r.tile.mirrors)) f.bad.push(`${sig}: key ${a.id}, ${a.copies} copies, ${r.tile.mirrors} mirrors of ${r.tile.edges} edges`);
-    if (funnel !== (r.runsOn === '1' && note.some((t) => /runs on without end/.test(t)))) f.notes.push(`${sig}: told that it runs on: ${r.runsOn}, ${note.length} paragraphs`);
+    if (funnel !== r.runsOn) f.bad.push(`${sig}: told that it runs on: ${r.runsOn}`);
   });
   const some = (list) => h.said.filter((t) => list.includes(t.split(' ')[0]));
   ok(h.bad.length === 0 && some(mirrored.map(([sig]) => sig)).length === 2 && some(funnelled).length >= 8, `∗∗∗ and ∗22∗ unfold, their three mirrors in red among the tile's edges; and every entry of the catalogue with a funnel or a half funnel and no handle that has an area inside its waists (${funnelled.length} of them, but for the two that are all funnel), with no bad point on the way`, `(${h.bad.length ? 'not: ' + h.bad.join('; ') : h.said.join('; ')})`);
-  ok(h.notes.length === 0, 'the note of a surface with a funnel says that it runs on without end, and no other one\'s does', h.notes.join('; '));
   ok(h.jumps.length === 0 && some(balls).length >= 9 && some(plates).length >= 6 && ['2*32', '3*4', '4*3'].every((s) => plates.includes(s)), `no ball with necks (${balls.length} in the catalogue by the page's own figure) and no plate with a cone point on it (${plates.length}, three of them typed) begins with a fade of two shapes, nor does any of the others: at the press nothing in the picture changes, nor where one part of the way gives way to the next, nor back at the figure at a stroke; and over the pattern the eye goes one way`, jumpSaid(h));
   ok(h.loose.length === 0 && h.out.length === 0, 'and the Surface\'s camera stands where it stood before the press, and the marks are in the box above the strip', [...h.loose, ...h.out].join('; '));
 

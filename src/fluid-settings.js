@@ -21,7 +21,8 @@ import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
  *
  * A symmetry that turns time round is no law that a flow can be held to, for it loses its motion to friction whichever way its film is run. The flow is
  * held to the symmetries that keep time's direction, and has the others by its jets, of which those in the copies whose value turns time round catch
- * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said, but on a strip and on a rosette, whose fluid is held to no offset.
+ * what the rest blow (fluid-turn-gl.js). Where they do, nothing need be said. ("Only the sources follow the offsets" stood on strips and rosettes,
+ * whose fluid was held to no offset until Sun 27 Dec 2026: no surface is left out now.)
  */
 export function lawSaid(domain, partial = '') {
   const { tc } = domain;
@@ -31,7 +32,6 @@ export function lawSaid(domain, partial = '') {
     if (partial) return partial;
     if (!turnFor(domain)) return 'Only the sources follow the time reversal. The fluid does not run backwards on this surface yet.';
   }
-  if (tc.unheld || !(tc.hold || tc.turns)) return 'Only the sources follow the offsets. Flow feedback is unavailable here.';
   return partial;
 }
 
@@ -72,7 +72,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
    * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
    * that edge and draw it as a line. And where time turns round it would keep all old ink as strong as that floor, where the stronger of two inks
-   * has a place for being the younger: half of the picture was both at once.
+   * has nearly all of a place for being the younger: half of the picture was both at once.
    */
   const jetEngineFor = (domain) => ({
     ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,

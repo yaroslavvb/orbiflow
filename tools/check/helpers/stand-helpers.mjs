@@ -24,7 +24,7 @@ export function standHelpers() {
     };
     addEventListener('scroll', measure, { passive: true }); addEventListener('resize', measure); measure(); setTimeout(measure, 600);
   });
-  const FLOATS = ['#print-menu', '#views-note', '#tc-pop', '#path-pop', '#key-note', '#custom-pop', '#unf-pop', '#about .about-sheet', '#famous .famous-sheet'];
+  const FLOATS = ['#print-menu', '#views-note', '#tc-pop', '#path-pop', '#key-note', '#custom-pop', '#about .about-sheet', '#famous .famous-sheet'];
   /** What is in sight and where it stands: the picture, the keys that are to hold still, everything that floats with the
    *  keys it lies on, and the keys whose middle something else lies on. A sheet over the whole page (the catalogue, the
    *  ⓘ's card) makes the page behind it deaf: what it lies on is asked all the same, whether its keys can be pressed is not. */
@@ -42,6 +42,9 @@ export function standHelpers() {
       const b = box(k), hit = document.elementFromPoint((b.l + b.r) / 2, (b.t + b.b) / 2);
       if (!hit || hit === k || k.contains(hit) || (hit.contains(k) && !hit.matches('html, body, main.app, .slot-main, .stage'))) continue;
       if (hit.closest('label, .custom-field') && hit.closest('label, .custom-field').contains(k)) continue;
+      // (in a row that slides, with a key that stays at its end over the others, what is under that key is out of sight like what is past the row's edge)
+      const end = hit.closest('button');
+      if (end && end.parentElement === k.parentElement && getComputedStyle(end).position === 'sticky') continue;
       under.push(`${name(k)} under ${name(hit)}`);
     }
     const line = q('body > [data-ss-colophon]'), c = getComputedStyle(q('.app'), '::after'), a = box(q('.app')), n = (v) => parseFloat(v) || 0;
@@ -77,7 +80,6 @@ export function standHelpers() {
     ['the views', '#views-key', (pg, press) => press('#views-key'), '#views-note'],
     ['Time + Color', '#print-tc', (pg, press) => press('#print-tc'), '#tc-pop'],
     ['Play\'s card', '#go2', (pg) => hold(pg, '#go2'), '#path-pop'],
-    ['the question mark', '.guest:not([hidden]) .jask', (pg, press) => press('.guest:not([hidden]) .jask'), '.guest:not([hidden]) > .jpop'],
     ['the ⓘ', '#info-btn', (pg, press) => press('#info-btn'), '#about .about-sheet'],
     ['the catalogue', '#famous-key', (pg, press) => press('#famous-key'), '#famous .famous-sheet'],
   ];

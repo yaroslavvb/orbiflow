@@ -20,42 +20,45 @@ section('his note of Mon 7 Dec 2026, 16:54: the key under the picture shows the 
       off: b ? Math.hypot(b.left + b.width / 2 - kb.left - kb.width / 2, b.top + b.height / 2 - kb.top - kb.height / 2) : 99,
       ink: pic ? getComputedStyle(pic).stroke : '', color: getComputedStyle(k).color,
       label: k.getAttribute('aria-label') || '', title: k.title || '',
-      names: Object.fromEntries(v.rows.map((r) => [r.id, r.name])),
+      ids: v.rows.map((r) => r.id), names: Object.fromEntries(v.rows.map((r) => [r.id, r.name])),
     };
   });
   const up = (pg) => pg.waitForFunction(() => { const v = window.orbiflow.views(); return v.open && !v.sliding; }, null, { timeout: 4000 }).catch(() => null);
   const shows = (a, id) => a.there && a.now === id && a.pic && a.pics === 1 && !a.q && a.same;
   // (the key's name was a sentence, "The views of the pattern: … is in front; choose one …", until his note of Thu 10 Dec
   //  2026, 12:44: "I just need the, labels, like Poincaré disk. Drop the description")
-  for (const [name, view, sig, ids] of [
-    ['a desk', { viewport: { width: 1280, height: 860 } }, '333', ['plane', 'proj', 'riemann']],
-    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', ['disc', 'klein', 'band']],
-    ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', ['globe', 'stereo', 'peirce']],
-    ['a phone, a frieze', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '22i', ['plane', 'ring']],
-    ['a desk, a rosette', { viewport: { width: 1280, height: 860 } }, '5.', ['plane', 'riemann']],
+  // (which views there are, and which is in front as the page opens, is the page's own list to say. Klein's disc went out of
+  //  it, to the view's card, on Sun 20 Dec 2026: his note of 11:24, "the log radial disc should replace the Klein disc". This
+  //  section went on looking for its line, and stopped there)
+  for (const [name, view, sig, least] of [
+    ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 3],
+    ['a phone of 390 by 844', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '3333', 3],
+    ['a phone of 320 by 720', { viewport: { width: 320, height: 720 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '532', 3],
+    ['a phone, a frieze', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '22i', 2],
+    ['a desk, a rosette', { viewport: { width: 1280, height: 860 } }, '5.', 2],
   ]) {
     const { ctx, page: P } = await openBare(view, 'k=' + sig + '&print=chain');
     await rest(P);
-    const a = await key(P);
-    ok(shows(a, ids[0]) && Math.abs(a.w - 21) < 0.6 && Math.abs(a.h - 21) < 0.6 && a.off < 1 && a.ink === a.color,
-      `${name}, ${sig}: as the page opens the key under the picture shows the drawing of the view in front (${ids[0]}), the one the key at the top had, and no question mark; it stands in the key's middle, in the key's ink`,
+    const a = await key(P), first = a.now;
+    ok(shows(a, first) && Math.abs(a.w - 21) < 0.6 && Math.abs(a.h - 21) < 0.6 && a.off < 1 && a.ink === a.color,
+      `${name}, ${sig}: as the page opens the key under the picture shows the drawing of the view in front, the one the key at the top had, and no question mark; it stands in the key's middle, in the key's ink`,
       `(${a.now}: ${a.pic ? Math.round(a.w) + ' px, ' + a.off.toFixed(1) + ' px off the middle' : 'no drawing'}${a.q ? '; the question mark shows' : ''}${a.same ? '' : '; not that drawing'})`);
     if (view.hasTouch) await P.tap('#views-key'); else await P.click('#views-key');
     await up(P); await waitFrames(P, 3);
-    const b = await key(P), nm = b.names[ids[0]] || '';
-    ok(b.open && nm.length > 3 && b.label === 'View: ' + nm && b.title === nm && shows(b, ids[0]),
+    const b = await key(P), nm = b.names[first] || '';
+    ok(b.open && b.ids.includes(first) && nm.length > 3 && b.label === 'View: ' + nm && b.title === nm && shows(b, first),
       `${name}: the key's name says which view is in front, and no more; a press opens the views as before`, `("${b.label}")`);
     const went = [];
-    for (const id of ids.slice(1)) {
+    for (const id of b.ids.filter((v) => v !== first)) {
       if (view.hasTouch) await P.tap(`#views-rows .views-row[data-view="${id}"]`); else await P.click(`#views-rows .views-row[data-view="${id}"]`);
       await rest(P);
       const c = await key(P);
       went.push({ id, ok: shows(c, id) && c.label === 'View: ' + (c.names[id] || '?') && Math.abs(c.w - 21) < 0.6 && c.off < 1 });
     }
     await P.keyboard.press('Escape'); await waitFrames(P, 4);
-    const d = await key(P), last = ids[ids.length - 1];
-    ok(went.every((x) => x.ok) && shows(d, last),
-      `${name}: each view put in front is the one the key shows and names (${ids.slice(1).join(', ')}), and it keeps it when the views are put away`,
+    const d = await key(P);
+    ok(b.ids.length >= least && went.length === b.ids.length - 1 && went.every((x) => x.ok) && shows(d, went[went.length - 1].id),
+      `${name}: each view of the list, put in front, is the one the key shows and names, and it keeps it when the views are put away`,
       `(${went.map((x) => x.id + (x.ok ? '' : ' NOT')).join(', ')}; shut: ${d.now})`);
     await ctx.close();
   }

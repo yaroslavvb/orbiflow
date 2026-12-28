@@ -32,6 +32,7 @@ import { buildFluidDomain, picToDomMatrix, starterSplats, strokeSplats, tcSigOf 
 import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { createMockGl } from './_gl-mock.js';
+import './_links-beside.js';
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

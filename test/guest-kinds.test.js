@@ -190,15 +190,16 @@ test('the address says his choice where it is not Unfold, and an address that na
 test('the page has one opener and a selector in fixed keyboard order, Zip then Unfold', () => {
   const html = read('src/page.template.html');
   assert.equal((html.match(/id="unf-open"/g) || []).length, 1);
-  for (const gone of ['zip-open', 'zip-back', 'zip-back-dot', 'zip-help', 'zip-pop', 'zip-more', 'btn-zip']) assert.ok(!html.includes(gone), `${gone} is gone`);
+  // (and Unfold's question mark: his note of Mon 14 Dec 2026, 21:22, "whereas unfolding doesn't need to say anything")
+  for (const gone of ['zip-open', 'zip-back', 'zip-back-dot', 'zip-help', 'zip-pop', 'zip-more', 'btn-zip', 'unf-help', 'unf-pop', 'jask', 'jpop']) assert.ok(!html.includes(gone), `${gone} is gone`);
   const key = /<button class="btn-unf"[^>]*id="unf-open"[^>]*>(.*?)<\/button>/s.exec(html);
   assert.ok(key && key[1].includes('class="ic-unf"') && key[1].includes('class="ic-zip"'), 'the key carries both pictures');
   assert.match(key[0], /data-kind="unf"/, 'and opens showing Unfold\'s');
   // Exactly one switch is shown. It is on the same side as the picture it selects.
   const ids = (s) => [...s.matchAll(/<button[^>]* id="([^"]+)"/g)].map((x) => x[1]);
-  const unf = html.slice(html.indexOf('<div class="jbar" id="unf-nav">'), html.indexOf('<div class="jpop" id="unf-pop"'));
+  const unf = html.slice(html.indexOf('<div class="jbar" id="unf-nav">'), html.indexOf('<div class="guest zipview"'));
   const zip = html.slice(html.indexOf('<div class="jbar" id="zip-nav">'), html.indexOf('<div class="guest-keys"'));
-  assert.deepEqual(ids(unf), ['unf-next', 'unf-help']);
+  assert.deepEqual(ids(unf), ['unf-next']);
   assert.deepEqual(ids(zip), ['zip-next']);
   const pair = /<div class="guest-keys"[^>]*>(.*?)<\/div>/s.exec(html)[1];
   assert.deepEqual(ids(pair), ['unf-kind', 'unf-open', 'zip-kind']);
@@ -218,7 +219,7 @@ test('Zip\'s key plays what is left with a rest after each step; the flag keeps 
   assert.ok(STEP_REST_MS >= OPEN_HOLD_MS - 1, 'no shorter than Unfold\'s wait before its first play');
   const view = read('src/zipview.js');
   assert.ok(view.includes("els.next.addEventListener('click', toggle);"), 'the one key is play and pause');
-  for (const f of ['src/zipview.js', 'src/zipview-hand.js']) assert.ok(!/els\.back\b/.test(read(f)) && !read(f).includes('createHelp'), `${f}: no key back, no question mark`);
+  for (const f of ['src/zipview.js', 'src/zipview-hand.js']) assert.ok(!/els\.back\b/.test(read(f)), `${f}: no key back`);
   assert.ok(view.includes("if (!stops()) { go(1); return; }"), 'with the flag off a press is a step');
   // a surface with nothing to zip has no Zip it up, and so no switch to it: the count the page asks
   const count = (text) => stepCountOf(patchOf(featuresOf(makeModel(parseSignature(text)))));

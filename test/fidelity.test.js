@@ -390,17 +390,21 @@ const meterMade = async () => (await import('../src/shader-compile.js')).shaderC
 test('where the browser says when a program is done, the picture that attaches the meter links nothing and waits for nothing', async () => {
   const { shaderCompile } = await import('../src/shader-compile.js');
   const gl = Object.assign(createMockWebGL2(), { blendFunc() {}, blendEquation() {} }), param = gl.getProgramParameter, ext = gl.getExtension, DONE = 0x91B1;
-  let done = false, links = 0, early = 0;
+  // (a card that links in its line: nobody waits for these, and it is given them one after another, src/card-programs.js. done: so many are through)
+  const begun = [], until = async (n) => { for (let i = 0; i < 60 && begun.length < n; i++) await new Promise((r) => setTimeout(r, 5)); return begun.length; };
+  let done = 0, early = 0;
   gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext?.(name) ?? null);
-  gl.linkProgram = () => { links++; };
-  gl.getProgramParameter = (p, key) => { if (key === DONE) return done; if (!done) early++; return param(p, key); };
+  gl.linkProgram = (p) => { begun.push(p); };
+  gl.getProgramParameter = (p, key) => { if (key === DONE) return begun.indexOf(p) < done; if (begun.length > done) early++; return param(p, key); };
   const pipe = createFidelityGL({ useSpatialStats: true });
-  assert.deepEqual([pipe.attachGL(gl, {}), pipe.attachGL(gl, {}), links, early], [false, false, 0, 0], 'two pictures of the flow');
-  for (let i = 0; i < 40 && links < 3; i++) await new Promise((r) => setTimeout(r, 5));
-  assert.deepEqual([links, early, pipe.attachGL(gl, {})], [3, 0, false], 'linked between the pictures, and not asked whether they are done');
-  done = true;
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.attachGL(gl, {}), begun.length, early], [false, false, 0, 0], 'two pictures of the flow');
+  for (const n of [1, 2, 3]) {
+    assert.ok((await until(n)) >= n, `${n} of them linked between the pictures`);
+    assert.deepEqual([early, pipe.attachGL(gl, {})], [0, false], 'and not asked whether they are done');
+    done = n;
+  }
   await shaderCompile.whenIdle();
-  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), links], [true, true, 3]);
+  assert.deepEqual([pipe.attachGL(gl, {}), pipe.isGpuReady(), begun.length], [true, true, 3]);
   pipe.disposeGL();
   assert.equal(gl.stats.programsDeleted, 3);
 });
@@ -1706,7 +1710,7 @@ test('spatialStats PBO pipeline, discMask corner exclusion, d2 zoom pops, and gh
   st = t.get();
   assert.ok(st.events.some((e) => e.kind === 'zoom-sharpen-pop'), 'd2 sharpness jump during zoom triggers zoom-sharpen-pop');
 
-  // Blank canvas after textured frames triggers content-vanished (requires >= 2 blank samples)
+  // Blank canvas after textured frames triggers content-vanished (requires >= 2 blank samples; more of one tone below)
   const w = 32, h = 32;
   const blank = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) blank[i * 4 + 3] = 255;
@@ -2808,6 +2812,37 @@ test('evaluateVisualAnomalies detects partial-blank, uhp-top-blur, and empirical
   assert.equal(tf.get().grade, 'blurry', 'fluid with severely pixelated center must downgrade even without simMismatch');
 });
 
+test('a pane is blank where it has one tone and that a ground\'s: not a small picture that is nearly nothing in the look, nor one figure that fills the pane', () => {
+  // (Sun 27 Dec 2026, by the walk over every view, tools/meter-net.mjs: the Jets on a ring at half its size at the pane's side, and a strand of the Weave forty times in)
+  const w = 32, h = 32, picture = (v) => { const p = new Uint8Array(4 * w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.set([v(x, y), v(x, y), v(x, y), 255], 4 * (y * w + x)); return p; };
+  const ring = picture((x, y) => (Math.abs(Math.hypot(x - 21, y - 16) - 3) < 0.6 && (x + y) % 2 ? 26 : 0)), black = picture(() => 0), ground = picture(() => 19), white = picture(() => 249), strand = picture(() => 94);
+  const told = (...pictures) => { let now = 1000; const t = createFidelityTracker({ nowFn: () => now }); for (const p of pictures) { now += 480; t.sampleCanvasPixels(p, w, h, { t: now, source: 'jets' }); } return t.get().anomalies.map((a) => a.kind); };
+  const s = analyzePixelGrid(ring, w, h, {});
+  assert.ok(s.lumaStd > 0.008 && s.lumaStd < 0.015 && s.flatFrac > 0.9, `the ring in the look: ${s.lumaStd}, ${s.flatFrac}`);
+  assert.deepEqual(told(ring, ring, ring, ring, ring, ring, ring), []);
+  for (const gone of [black, ground, white]) assert.deepEqual(told(ring, ring, gone, gone), ['blank-screen'], 'and as it goes, that is told');
+  assert.deepEqual(told(ring, strand, strand, strand, strand, strand, strand, strand).filter((k) => /blank|vanish/.test(k)), []);
+});
+
+test('a print with a texel to a pixel is not called blurred where its figures are large, in the middle of a disc or at the top of the half-plane; one that is stretched is, and a flow', () => {
+  // (Sun 27 Dec 2026, by the walk over every view, tools/meter-net.mjs: the Quotient on the soft disc under a zoom, the Clocks in the half-plane under a slide. His own Clocks of ∗442 far in on Riemann's sphere were told so the evening before)
+  const w = 32, h = 32, fine = (x, y) => (((x >> 1) + (y >> 1)) & 1 ? 230 : 25), picture = (v) => { const p = new Uint8Array(4 * w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) p.set([v(x, y), v(x, y), v(x, y), 255], 4 * (y * w + x)); return p; };
+  const middle = picture((x, y) => (x >= 8 && x < 24 && y >= 8 && y < 24 ? (x >> 3 & 1 ? 150 : 140) : fine(x, y))), top = picture((x, y) => (y < h / 3 ? (x >> 3 & 1 ? 132 : 128) : fine(x, y)));
+  const told = (pixels, source, ppt, meta = {}) => {
+    let now = 1000; const t = createFidelityTracker({ nowFn: () => now });
+    if (ppt) t.sampleMetrics({ ppt, simPpt: ppt, source });
+    for (let i = 0; i < 4; i++) { now += 1200; t.sampleCanvasPixels(pixels, w, h, { t: now, source, ...meta }); }
+    return t.get().anomalies.map((a) => a.kind);
+  };
+  for (const source of ['quotient', 'clocks', 'chain', 'weave']) {
+    assert.deepEqual(told(middle, source, 1), [], source);
+    for (const ppt of [1, null]) assert.deepEqual(told(top, source, ppt, { isUhPlane: true }), [], `${source}, ${ppt}`);
+    assert.ok(told(middle, source, 1.4).includes('center-pixelated'), `${source}, 1.4 pixels to a texel`);
+    assert.ok(told(top, source, 1.4, { isUhPlane: true }).includes('uhp-top-blur'), `${source}, 1.4 pixels to a texel`);
+  }
+  assert.ok(told(top, 'fluid-h', 1, { isUhPlane: true }).includes('uhp-top-blur'), 'a flow has cells of its own, and is soft where they are large');
+});
+
 test('sampleDragCadence generalizes to wheeling, playing, coasting, and sliding while guarding Play start/stop, and an uneven step is no pop', () => {
   let now = 1000;
   const t = createFidelityTracker({ nowFn: () => now });
@@ -3640,6 +3675,12 @@ test('733 Jets needs repeated central loss of detail and coarse flow at that sam
   assert.equal(t.grade(), 'sharp', 'good measured detail clears the warning despite coarse flow');
   for (let i = 0; i < 3; ++i) sample({ centerSimPpt: 3.75, simPpt: 5.5 });
   assert.equal(t.grade(), 'sharp', 'smooth dye on a fine grid is allowed');
+  // The same picture where the flow has nothing finer in it than its cells carry: broad plumes with sharp sides on much ground, as 333* has
+  // them (its middle .035 and its sides .063, in the laptop's window, Sun 27 Dec 2026). It is no soft one.
+  for (let i = 0; i < 6; ++i) sample({ flowFits: true });
+  assert.equal(t.grade(), 'sharp', 'few steps in the middle are no blur where the flow carries every jet');
+  for (let i = 0; i < 3; ++i) sample();
+  assert.equal(t.grade(), 'blurry', 'and with a nozzle too narrow for them the same picture is told again');
 });
 
 test('fidGrade vs fidPpt reconciliation: Catmull dye ppt<=1.25 stays sharp without center-pixelated spam while deep unrefined zoom still flags blur', () => {
@@ -3693,12 +3734,12 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   // 2026, 16:38 and 18:24. The finest steps are read a pixel apart: 532 read 0.150 of the coarse ones there and 0.106
   // here, under the limit of 0.11, and the top line said "blurry" at 1.32 px to a texel)
   const stats = (f) => { const a = new Uint8Array(64); for (let i = 0; i < 16; i++) { const o = i * 4; a[o] = ((i & 3) + (i >> 2)) & 1 ? 175 : 95; a[o + 1] = 100; a[o + 2] = f; a[o + 3] = 120; } return a; };
-  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f }) => {
+  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f, flowFits = false, source = 'fluid-s' }) => {
     let now = 50_000;
     const t = createFidelityTracker({ nowFn: () => now, spatialStats: true }), gl = createMockWebGL2(), tex = { id: 71 };
     assert.equal(t.attachGL(gl, { id: 1 }), true);
     for (let i = 0; i < 5; i++) {
-      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, displayFilter: 'catmull', source: 'fluid-s', canvasW: W, canvasH: H });
+      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, flowFits, displayFilter: 'catmull', source, canvasW: W, canvasH: H });
       now += 120;
       gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0, c: 0 }));
       gl.pushPboPayload(stats(f));
@@ -3718,6 +3759,20 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   assert.equal(gradeOf({ W: 1596, H: 1596, f: 11 }).grade, 'blurry');
   assert.equal(gradeOf({ W: 3410, H: 2164, f: 6 }).grade, 'blurry');
   assert.notEqual(gradeOf({ ppt: 2.11, W: 3410, H: 2164, f: 15 }).grade, 'sharp');
+  // (1 and 22 in that window have a flow of 10.6 px to a cell, for their jets are wide and need no finer one, and fine steps .05 to .10 of the coarse ones: blurry
+  //  at 29 and at 30 of 30 looks until Sun 27 Dec 2026, with ink at 1.32 px to a texel. Where the flow fits its cells the ink decides alone)
+  for (const f of [5, 7, 9]) {
+    // (with .09 the picture has the fine steps that one of its size has to have, and there a coarse flow alone is no fault of any view since the same day)
+    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f }).grade, f < 9 ? 'blurry' : 'sharp', `the flow too coarse for it, fine steps ${(f / 100).toFixed(2)}`);
+    assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f, flowFits: true }).grade, 'sharp', `fine steps ${(f / 100).toFixed(2)} of the coarse ones`);
+  }
+  assert.notEqual(gradeOf({ ppt: 2.11, simPpt: 10.6, W: 3410, H: 2164, f: 9, flowFits: true }).grade, 'sharp', 'and by the ink a coarse one is told all the same');
+  // (and a flat piece is told by the same rule. ∗•, a rosette with one mirror and six jets on black ground, was "blurry" at 1.18 px to a texel for as long as he looked at it on Sun 27 Dec 2026, 19:18 to 19:20:
+  //  fine steps .09 of the coarse ones, 7.1 px to a cell of its flow)
+  const his = { ppt: 1.18, simPpt: 7.09, W: 3434, H: 1816, f: 9, source: 'fluid-e' };
+  assert.equal(gradeOf({ ...his, flowFits: true }).grade, 'sharp', 'one mirror, few jets');
+  assert.equal(gradeOf(his).grade, 'blurry', 'and where a nozzle is too narrow for the flow\'s cells it is told');
+  assert.notEqual(gradeOf({ ...his, ppt: 2.4, flowFits: true }).grade, 'sharp', 'as an ink too coarse for the screen is');
 });
 
 test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosting source, and tablet_high 24-frame PBO throttling', async (t) => {

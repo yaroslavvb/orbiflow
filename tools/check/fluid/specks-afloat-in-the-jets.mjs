@@ -13,7 +13,7 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   const run = (pg, n) => pg.evaluate(async (n) => { for (let ran = 0; ran < n;) { const k = window.orbiflow.jetsStep(Math.min(120, n - ran)); if (!k) break; ran += k; await new Promise((r) => setTimeout(r, 0)); } }, n);
   const facts = (pg) => pg.evaluate(() => {
     const fl = window.orbiflow.fluid(), sp = window.orbiflow.specks(), j = window.orbiflow.jets(), st = window.orbiflow.state();
-    return { sig: st.sig, on: fl.specks.on, n: fl.specks.n, lit: fl.sparks.lit, alive: fl.sparks.alive, lost: fl.lost, places: sp.at.length, come: sp.at.filter((a) => a[2] > 0 && a[2] < 1e5).length, dead: sp.at.filter((a) => !(a[2] < 1e5)).length, look: sp.look, nozzle: j ? j.radius : 0, kind: sp.kind, per: window.orbiflow.jetsTune().jets.specks, zoom: st.zoom, dye: fl.dyeRes };
+    return { sig: st.sig, on: fl.specks.on, n: fl.specks.n, lit: fl.sparks.lit, alive: fl.sparks.alive, lost: fl.lost, places: sp.at.length, come: sp.at.filter((a) => a[2] > 0 && a[2] < 1e5).length, dead: sp.at.filter((a) => !(a[2] < 1e5)).length, look: sp.look, nozzle: j ? j.radius : 0, kind: sp.kind, per: window.orbiflow.jetsTune().jets.specks, zoom: st.zoom, dye: fl.dyeRes, finer: fl.hypZoomActive };
   });
   // one state of the fluid drawn twice, with the layer of the sparks and the specks and without it: where the two
   // pictures differ a speck is (the sparks are put out first). How many separate places are lighter, or darker.
@@ -161,36 +161,37 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
   ok(s2.places && s2.relaid === 0 && s2.mean < 0.05 && s2.most < 1.5, 'with the Jets running the same: under the Length slider none is laid again, and a speck moves as the flow takes it', `(a speck's way in a move ${s2.mean.toFixed(4)} on the average, ${s2.most.toFixed(3)} at the most; ${s2.relaid} laid again)`);
   await gc.close();
 
-  // --- a drag and a zoom of the picture keep them (the ink's grid is made finer, and coarser again)
+  // --- a drag and a zoom of the picture keep them. Under a zoom the ink is finer in a window that goes along with it (fluid-hyp-zoom-gl.js), and the grid
+  // of the whole piece stays as it is. Before there was one, till the days before Fri 11 Dec 2026, the piece's own was made finer, and coarser again; so it
+  // is still where there is none. Both ways here, the second with the window's switch off.
   const { ctx: zc, page: Z } = await open(night, 'k=3333&print=jets', true, true);
   await upJ(Z);
   await Z.evaluate(() => window.orbiflow.jetsTune({ jets: { speckLife: 600 } }));
   await run(Z, 300);
   await inkTo(Z, 'pan');
-  const z0 = await Z.evaluate(() => window.orbiflow.specks().at), zf0 = await facts(Z);
-  const zb = await Z.locator('#c2').boundingBox(), zx = zb.x + zb.width / 2, zy = zb.y + zb.height / 2;
+  const at = (pg) => pg.evaluate(() => window.orbiflow.specks().at), same = (a, b) => a.length === b.length && b.every((x, j) => x[3] === a[j][3] && x[2] > a[j][2]);
+  const z0 = await at(Z), zf0 = await facts(Z);
+  const { x: zx, y: zy } = await Z.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), v = window.orbiflow.paintView(); return { x: r.left + v.cx, y: r.top + v.cy }; });
   await Z.mouse.move(zx, zy);
   await Z.mouse.down();
   for (let i = 1; i <= 12; i++) { await Z.mouse.move(zx + i * 25, zy + i * 8); await waitFrames(Z, 1); }
   await Z.mouse.up();
   await rest(Z);
   await Z.mouse.move(zx, zy);
-  await Z.keyboard.down('Control');
-  for (let i = 0; i < 10; i++) { await Z.mouse.wheel(0, -60); await waitFrames(Z, 2); }
-  await Z.keyboard.up('Control');
-  await Z.waitForFunction(() => window.orbiflow.state().zoom > 2 && window.orbiflow.fluid().dyeRes > 512, null, { timeout: 15000 }).catch(() => {});
-  await rest(Z);
-  await run(Z, 30);
-  const z1 = await Z.evaluate(() => window.orbiflow.specks().at), zf1 = await facts(Z);
-  await Z.keyboard.down('Control');
-  for (let i = 0; i < 10; i++) { await Z.mouse.wheel(0, 60); await waitFrames(Z, 2); }
-  await Z.keyboard.up('Control');
-  await Z.waitForFunction(() => window.orbiflow.state().zoom < 1.5 && window.orbiflow.fluid().dyeRes <= 512, null, { timeout: 15000 }).catch(() => {});
-  await rest(Z);
-  await run(Z, 30);
-  const z2 = await Z.evaluate(() => window.orbiflow.specks().at), zf2 = await facts(Z);
-  const same = (a, b) => a.length === b.length && b.every((x, j) => x[3] === a[j][3] && x[2] > a[j][2]);
-  ok(zf0.dye === 512 && zf1.zoom > 2 && zf1.dye > 512 && same(z0, z1) && zf2.zoom < 1.5 && zf2.dye === 512 && same(z1, z2) && zf2.come === 21, 'the picture dragged a third of its width and then magnified, which makes the ink\'s grid finer, and brought back, which makes it coarse again: the same twenty-one specks all the while, none laid again', `(zoom ${zf0.zoom} → ${zf1.zoom.toFixed(2)} → ${zf2.zoom.toFixed(2)}; grid ${zf0.dye} → ${zf1.dye} → ${zf2.dye})`);
+  /** Ten notches of a pinch, in (-1) or out, until the picture has the size and the ink the grain that go with it. */
+  const pinch = async (way, finer) => {
+    await Z.keyboard.down('Control');
+    for (let i = 0; i < 10; i++) { await Z.mouse.wheel(0, 60 * way); await waitFrames(Z, 2); }
+    await Z.keyboard.up('Control');
+    await Z.waitForFunction(([finer, base]) => { const { zoom } = window.orbiflow.state(), fl = window.orbiflow.fluid(), windowed = window.orbiflow.flags.get()['fluid.hypZoom']; return finer ? zoom > 2 && (windowed ? fl.hypZoomActive : fl.dyeRes > base) : zoom < 1.5 && !fl.hypZoomActive && fl.dyeRes === base; }, [finer, zf0.dye], { timeout: 15000 }).catch(() => {});
+    await rest(Z);
+    await run(Z, 30);
+    return { specks: await at(Z), ...(await facts(Z)) };
+  };
+  const zf1 = await pinch(-1, true), zf2 = await pinch(1, false);
+  await Z.evaluate(() => window.orbiflow.flags.set({ 'fluid.hypZoom': false }));
+  const zf3 = await pinch(-1, true), zf4 = await pinch(1, false), ways = [zf1, zf2, zf3, zf4];
+  ok(!zf0.finer && zf1.zoom > 2 && zf1.finer && zf1.dye === zf0.dye && zf3.zoom > 2 && !zf3.finer && zf3.dye > zf0.dye && [zf2, zf4].every((f) => f.zoom < 1.5 && !f.finer && f.dye === zf0.dye) && ways.every((f, i) => same(i ? ways[i - 1].specks : z0, f.specks)) && zf4.come === 21, 'the picture dragged a third of its width and then magnified, which makes the ink\'s grid finer, and brought back, which makes it coarse again: the same twenty-one specks all the while, none laid again', `(zoom ${[zf0, ...ways].map((f) => f.zoom.toFixed(2)).join(' → ')}; the piece's grid ${[zf0, ...ways].map((f) => f.dye).join(' → ')}; a finer window ${[zf0, ...ways].map((f) => (f.finer ? 'yes' : 'no')).join(' → ')})`);
   await zc.close();
 
   // --- other surfaces

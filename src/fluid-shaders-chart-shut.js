@@ -3,7 +3,9 @@
 // (fluid-riemann-sheet-gl.js).
 
 import { GLSL_HDR, RIM_AHEAD_GLSL, TAP_PHASE_GLSL, SOFT_LIGHT_GLSL, EUCLID_FOLD_SEAM_GLSL, fluidGroundGLSL, inkBaseGLSL, inkOverGLSL } from './fluid-shaders-common.js';
-import { DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL } from './fluid-shaders-display.js';
+import {
+  DISPLAY_VS, SHADE_FLUID_GLSL, E_CHART_UNIFORMS_GLSL, E_CHART_SCREEN_GLSL, E_CHART_UNPROJECT_GLSL, E_CHILD_UNIFORMS_GLSL, E_CHILD_DYE_GLSL, LIN_MIP_OPTICAL_GLSL,
+} from './fluid-shaders-display.js';
 import { SRGB_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 import { BALL_AHEAD_GLSL } from './ball-near.js';
 
@@ -14,10 +16,7 @@ uniform float uOpen;
 uniform int uTaps;
 uniform float uTurn;
 uniform vec3 uRosette;
-uniform sampler2D uChildDye;
-uniform vec4 uChildRect;
-uniform float uChildDyeRes;
-uniform float uRpx;
+` + E_CHILD_UNIFORMS_GLSL + `uniform float uRpx;
 uniform float uDpr;
 uniform int uEuclidChart;
 uniform vec4 uEuclidParam;
@@ -85,12 +84,12 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
       dye += wJ * dJ;
       if (lit) {
         vec3 tapLin = srgbToLin(clamp(euclidInkBase(dJ, groundS), vec3(0.0), vec3(1.0)));
-        if (useLinMipS && lodJ > 0.0) {
+        float mipWJ = useLinMipS ? riemannLight(scaleJ / denomJ) : 0.0;
+        if (mipWJ > 0.0) {
           vec2 uvRawJ = fract(vec2(uInv.x * xmJ.x + uInv.y * xmJ.y, uInv.z * xmJ.x + uInv.w * xmJ.y));
           float sfJ = 1.0;
           vec2 bUvJ = uSkipSymFold != 0 ? uvRawJ : foldSymEWithSeam(uvRawJ, 0, sfJ);
           vec4 mJ = textureLod(uLinMip, bUvJ, max(0.0, lodJ - uLinMipShift));
-          float mipWJ = smoothstep(0.4, 1.4, lodJ);
           if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
             vec2 cUvJ = (xmJ - uChildRect.xy) * uChildRect.z;
             if (cUvJ.x > 0.004 && cUvJ.x < 0.996 && cUvJ.y > 0.004 && cUvJ.y < 0.996) {
@@ -155,12 +154,13 @@ uniform float uSheetLinear;
 uniform float uSheetStepLog;      // from one moment to the next: of a zoom its logarithm; and
 uniform mat3 uSheetStep;          // the turn as a matrix, less the point itself, px (turnWay), or by what share the zoom makes larger. (uBallTurn: the turn again, of one such step)
 uniform vec2 uSheetOff;
+uniform float uSheetMid;          // half of the exposure, in such steps
 // A point of the screen's sphere as the sheet holds it: its light over the plain ground, and the ink's share beside it.
 // zPix is the height of the pixel that asks: the one pass takes a moment's mip by its own pixel's.
 vec4 sheetLight(vec3 s, float zPix) {
   float denom;
   vec2 wp = ballPlane(s, denom);
-  float lod = uUseMip > 0.5 ? riemannLod(riemannDyeScale(zPix) / denom) : 0.0;
+  float tpp = uUseMip > 0.5 ? riemannDyeScale(zPix) / denom : 0.0, lod = riemannLod(tpp);
   vec2 xm = xmOf(uVi0, uVi1, wp);
   float fade = 1.0;
   if (uFrieze != 0) {
@@ -171,12 +171,12 @@ vec4 sheetLight(vec3 s, float zPix) {
   vec4 d = evalTapEShut(xm, uFrieze, lod) * fade;
   vec3 ground = ${fluidGroundGLSL()};
   vec3 linCol = srgbToLin(clamp(euclidInkBase(d, ground), vec3(0.0), vec3(1.0)));
-  if (uHasLinMip > 0.5 && uUseMip > 0.5 && lod > 0.4 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5) {
+  float mipWS = uHasLinMip > 0.5 && uFrieze == 0 && uRosette.x <= 0.0 && uOverlay <= 0.5 ? riemannLight(tpp) : 0.0;
+  if (mipWS > 0.0) {
     vec2 uvRawS = fract(vec2(uInv.x * xm.x + uInv.y * xm.y, uInv.z * xm.x + uInv.w * xm.y));
     float sfS = 1.0;
     vec2 bUvS = uSkipSymFold != 0 ? uvRawS : foldSymEWithSeam(uvRawS, 0, sfS);
     vec4 mS = textureLod(uLinMip, bUvS, max(0.0, lod - uLinMipShift));
-    float mipWS = smoothstep(0.4, 1.4, lod);
     if (uChildRect.w > 0.001 && uChildDyeRes > 1.0) {
       vec2 cUvS = (xm - uChildRect.xy) * uChildRect.z;
       if (cUvS.x > 0.004 && cUvS.x < 0.996 && cUvS.y > 0.004 && cUvS.y < 0.996) {
@@ -257,7 +257,8 @@ export const E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 pSheet = sheetTexel(room, up);
   // (nothing is read at the rim or past it: riemann-sheet.js, sheetZMin)
   if (room <= 0.0) discard;
-  o = sheetStored(sheetLight(pSheet, up));
+  // (how much of the plane a pixel takes in goes by how high over the rim its spot stands, and the frame shows this spot where it stood all along the exposure: by the middle of that, or where it came over the rim since)
+  o = sheetStored(sheetLight(pSheet, uZoomLogDelta != 0.0 ? up : max(0.5 * up, ballUp(turnBy(pSheet, -uSheetMid)))));
 }`;
 export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 eScreen;

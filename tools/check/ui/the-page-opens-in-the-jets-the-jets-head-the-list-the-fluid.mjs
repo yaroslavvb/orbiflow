@@ -58,8 +58,10 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
       said.push(`${sig}: ${s.print}`);
       if (!(s.sig === sig && s.print === 'jets' && j && (address === null ? /&print=jets$/.test(a) : a === address))) wrong.push(`${text}: ${s.sig}, ${s.print}, up ${j}, ${a}`);
     }
+    // (one press opens the short book since Sun 20 Dec 2026, 11:43, "the single press should just give me these three, three
+    //  tabs": the seventeen wallpapers are the first of the three, and ○ is a key there)
     await P.click('#famous-key'); await P.waitForFunction(() => window.orbiflow.famous.state().open); await waitFrames(P, 3);
-    await P.click('.famous-mini[data-id="wp-o"]'); await rest(P);
+    await P.click('.famous-tile[data-id="wp-o"]'); await P.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(P);
     const b = await state(P), bj = await jetsUp(P);
     // (and one put up from the ⓘ's sheet: a relative's card, and "Show ... on the page" on it)
     await P.click('#info-btn'); await P.waitForFunction(() => window.orbiflow.state().info === true); await aboutRest(P);

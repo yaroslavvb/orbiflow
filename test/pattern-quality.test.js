@@ -13,8 +13,8 @@ import { PATHS } from '../src/pane-painters.js';
 
 /** The pattern's quality with a pane that says what it drew. picture(path, more): one picture of a drag -> what the look at it was told. */
 function openQuality(print = 'weave') {
-  const drew = createDrew(), told = [], tiers = [], looks = [];
-  const disc = { renderPath: () => drew.renderPath, blurInfo: () => ({ drsScale: 1 }), lodInfo: () => ({ drsScale: 1, patScale: 1 }), lodState: () => lodStateOf({ drsScale: 1 }, drew) };
+  const drew = createDrew(), told = [], tiers = [], looks = [], blur = { drsScale: 1 };
+  const disc = { renderPath: () => drew.renderPath, blurInfo: () => blur, lodInfo: () => ({ drsScale: 1, patScale: 1 }), lodState: () => lodStateOf(blur, drew) };
   const fstate = { didMove: true, keepMoving: true, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false };
   const quality = createPatternQuality({
     page: { view: { m: { kind: 'H' } }, print: { kind: print } }, c2El: { width: 800, height: 600 },
@@ -31,8 +31,19 @@ function openQuality(print = 'weave') {
     quality.look(f);
     return looks.at(-1);
   };
-  return { picture, told, tiers };
+  return { picture, told, tiers, blur };
 }
+
+test('on a ball\'s map the sheet that is read is stretched more and less as the ball turns, and no scale flickers for that; a painter that takes fewer pixels is told', () => {
+  // (by the walk over every view, tools/meter-net.mjs, Sun 27 Dec 2026: Voronoi of ∗532 on Peirce's map, Play at ×16, 0.4 to 1.3 pixels to a texel and back twice a round)
+  const { picture, told, tiers, blur } = openQuality('chain'), snaps = () => told.filter(([kind]) => kind === 'drs-snap').length + tiers.filter((c) => c.kind === 'drs-snap').length;
+  for (const ppt of [0.45, 1.02, 1.32, 1.02, 0.45, 1.32, 0.6, 1.3, 1]) { blur.ppt = ppt; picture('sphere-gl'); }
+  assert.equal(snaps(), 0);
+  blur.drsScale = 0.66; picture('sphere-gl');
+  assert.equal(snaps(), 2);
+  blur.drsScale = 1; picture('sphere-gl');
+  assert.equal(snaps(), 4, 'and so is its way back');
+});
 
 test('the last picture shown again, moved, is its painter\'s still: no switch, no lower level, and no look at once', () => {
   const { picture, told, tiers } = openQuality();

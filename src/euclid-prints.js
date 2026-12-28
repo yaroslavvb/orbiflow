@@ -109,12 +109,42 @@ function directionsOf(key) {
 }
 
 /**
- * 22∗ and 22× open with the way along one side of their cell twice as long as the other, past the last band (CUT): the Weave was of bands
- * that run side by side, with nothing that crosses them. There both sides have a band as wide as the first one's (`whole`), at every
- * Length, as page-weave.js, looseWeave, takes the next line in where a hyperbolic surface shows one alone. The other wallpapers open with
- * four ways and more.
+ * The ways that make a weave of the bands, whatever the Length and the Twist. A band grows thinner as its way grows longer than the shortest (`share`, by how many times: full, and then by
+ * degrees nothing), and on a cell drawn out long all of them but the shortest were gone: bands side by side, with nothing across them. (Until Fri 25 Dec 2026 22∗ and 22× opened so; until
+ * Sun 27 Dec each of the other shapes that has a Length came to it as that was slid, 2222 from 2.6 on.)
+ *
+ * The shortest way has a full band, and so has the shortest of those that cross it: the two sides of the cell where that is a rectangle. The one that crosses it on the other side, so that
+ * the first way halves the angle between them, has as much of one as the cell leans over: none where it is upright, and all where it leans by half a step, for there the two are as long as
+ * each other. So under a Twist one of them leaves as the other comes, by degrees; and on a rhombic cell, where they are each other's mirror image, there are always both.
+ *
+ * But where a cell that can be twisted is longer than it is high, the short way leans over at each step of the slider, and what stands most nearly square to it is one way after another:
+ * seventy of them from 0 to 0.5 at Length 5. There the cut's own way crosses it (v1), which lies still: all of it where none of the others has more than half of a band.
+ *
+ * { of(a, b): the least share of a full band that the way a v1 + b v2 has, most: how large a and b are at the most in the ways that have one }
  */
-const LONG_CELLS = new Set(['22*', '22x']);
+export function waysAcross(v1, v2, share, twists = false) {
+  const dot = (p, q) => p.v[0] * q.v[0] + p.v[1] * q.v[1], less = (p, q, n) => ({ v: p.v.map((x, i) => x - n * q.v[i]), at: p.at.map((x, i) => x - n * q.at[i]) }), isCut = (p) => p.at[1] === 0;
+  const cut = { v: v1, at: [1, 0] };
+  let first = cut, across = { v: v2, at: [0, 1] }, lean = 0;                                                    // (Gauss's reduction of the lattice's two sides)
+  for (let k = 0; k < 60; k++) {
+    if (dot(first, first) > dot(across, across)) [first, across] = [across, first];
+    lean = dot(first, across) / dot(first, first);
+    const n = Math.round(lean);
+    if (!n) break;
+    across = less(across, first, n);
+  }
+  const other = less(across, first, lean < 0 ? -1 : 1), next = isCut(across) ? other : across;
+  const ways = (twists && !isCut(first) ? [[first, 1], [cut, Math.min(1, 2 - 2 * share(Math.sqrt(dot(next, next) / dot(first, first))))]] : [[first, 1], [across, 1], [other, smooth(2 * Math.abs(lean))]])
+    .filter(([, least]) => least > 0).map(([{ at: [a, b] }, least]) => ({ a, b, least }));
+  return {
+    of: (a, b) => ways.find((w) => (w.a === a && w.b === b) || (w.a === -a && w.b === -b))?.least ?? 0,
+    most: [Math.max(...ways.map((w) => Math.abs(w.a))), Math.max(...ways.map((w) => Math.abs(w.b)))],
+  };
+}
+/** The share of a full band that a way has which is x times as long as the shortest: all of it up to fade0, narrowing smoothly to nothing at cut. */
+export const shareOf = ({ cut, fade0 }, x) => 1 - smooth((x - fade0) / (cut - fade0));
+/** Half the width of the band along the way `c` of the weave W; no less than what a flat surface's weave needs of it (waysAcross). */
+export const halfOf = (W, c) => W.W0 * Math.max(c.least ?? 0, shareOf(W, c.len / W.lmin));
 
 export function weaveEuclid(st, opts = {}) {
   const m = modelOfEuclid(st);
@@ -147,19 +177,19 @@ export function weaveEuclid(st, opts = {}) {
     };
   }
 
-  const v1 = m.v1, v2 = m.v2, D = m.det;
+  const v1 = m.v1, v2 = m.v2, D = m.det, ways = waysAcross(v1, v2, (x) => shareOf({ cut: CUT, fade0: FADE0 }, x), m.dim === 2);
   const axes = m.dim ? directionsOf(m.key) : null;
   const first = Math.min(Math.hypot(v1[0], v1[1]), Math.hypot(v2[0], v2[1]));
   const far = reach * first * (1 + 1e-9);
-  const A = Math.min(12, Math.ceil((far * Math.hypot(v2[0], v2[1])) / D) + 1);
-  const B = Math.min(12, Math.ceil((far * Math.hypot(v1[0], v1[1])) / D) + 1);
+  const A = Math.max(ways.most[0], Math.min(12, Math.ceil((far * Math.hypot(v2[0], v2[1])) / D) + 1));
+  const B = Math.max(ways.most[1], Math.min(12, Math.ceil((far * Math.hypot(v1[0], v1[1])) / D) + 1));
   const list = [];
   for (let a = 0; a <= A; a++) {
     for (let b = a === 0 ? 1 : -B; b <= B; b++) {
       if (gcd(a, b) !== 1) continue;
       const v = [a * v1[0] + b * v2[0], a * v1[1] + b * v2[1]];
-      const len = Math.hypot(v[0], v[1]), whole = LONG_CELLS.has(m.key) && (a === 0 || b === 0);
-      if (len <= far || whole) {
+      const len = Math.hypot(v[0], v[1]), least = ways.of(a, b);
+      if (len <= far || least) {
         // Spacing between parallel bands in the orbifold's tiling
         const sub = m.pgOrder >= 6 ? 2 : m.pgOrder >= 4 ? 2 : 1;
         // (the glide of the Klein bottle goes half a repeat along its axis and turns the two sides over. So the bands across the
@@ -172,14 +202,14 @@ export function weaveEuclid(st, opts = {}) {
           layer: axes ? axes.findIndex(([p, q]) => (a * q - b * p) % 7 === 0) : null,
           cut: st.key === 'o' && a === 1 && b === 0 ? 1 : undefined,
           v, step: D / ((across ? 2 : sub) * len), aside,
-          born: false, lost: false, ...(whole ? { whole } : null),
+          born: false, lost: false, least,
         });
       }
     }
   }
   list.sort((p, q) => p.len - q.len);
   const lmin = list.length ? list[0].len : 1;
-  const kept = list.filter((c) => c.whole || c.len <= reach * lmin * (1 + 1e-9));
+  const kept = list.filter((c) => c.least || c.len <= reach * lmin * (1 + 1e-9));
   kept.forEach((c, idx) => { c.color = PARTS[c.layer ?? (idx % PARTS.length)]; });
   // Keep the mathematical list shortest first, independent of the painter.
   const drawOrder = axes && kept.map((_, i) => i).sort((i, j) => kept[i].layer - kept[j].layer);
@@ -201,9 +231,7 @@ export function linesWeaveEuclid(st, W, R = 4, at = [0, 0]) {
   const out = [];
 
   W.classes.forEach((_, i) => {
-    const k = W.drawOrder ? W.drawOrder[i] : i, cls = W.classes[k];
-    const x = cls.len / W.lmin;
-    const half = cls.whole ? W.W0 : W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0)));
+    const k = W.drawOrder ? W.drawOrder[i] : i, cls = W.classes[k], half = halfOf(W, cls);
     if (!(half > 0)) return;
 
     if (W.frieze) {

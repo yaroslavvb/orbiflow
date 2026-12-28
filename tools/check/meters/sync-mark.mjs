@@ -1,4 +1,5 @@
 import { base, section, browser, errors, emit, ok, open, rest, waitFrames } from '../harness.mjs';
+import { onOwnScreen } from '../helpers/on-own-screen.mjs';
 
 // ---- his ask of Fri 4 Dec 2026: "add a vsync functionality + monitoring indicator ... next to fps, it should also
 // indicate somehow if vsync has been lost. Aiming for 60 hz sync on all devices"; and: "make sure the instrumentation
@@ -88,8 +89,10 @@ section('sync mark', async () => {
   // the monitor's own measure of it, so 3 % of slack.)
   const slowByRule = (f) => f.ms > f.usualMs || f.ms > 0.97 * 0.45 * 1000 / s1.displayHz;
   // A busy renderer can miss its own deadline before the handover.
-  // Require the recorded work and budget to substantiate that cause.
-  const accounted = e => e.kinds.every(k => k === 'late' || (k === 'work' && e.budgetMs > 0 && e.workMs > e.budgetMs));
+  // Require the recorded work and budget to substantiate that cause. (The kind is 'clock' in place of 'work' where the frame
+  // went by in waiting and the draw itself was short: vsync.js, told, since Wed 16 Dec 2026. It comes on a busy machine alone,
+  // and this did not know it until Sun 27 Dec.)
+  const accounted = e => e.kinds.every(k => k === 'late' || ((k === 'work' || k === 'clock') && e.budgetMs > 0 && e.workMs > e.budgetMs));
   ok(s1.events.every(accounted) && s1.slowFrames.every(slowByRule) && Math.abs(s1.lateAfterMs - 0.32 * 1000 / s1.displayHz) < 1e-6, 'what it kept of skips and slow frames is well formed', `(${s1.events.length} skips kept, of kinds ${[...new Set(s1.events.flatMap((e) => e.kinds))].join('+') || 'none'}; ${s1.slowFrames.length} slow frames, ${s1.slowFrames.filter((f) => !(f.ms > f.usualMs)).length} of them not over the usual but over 45 % of a beat${s1.slowFrames.filter((f) => !slowByRule(f)).slice(0, 2).map((f) => ` [by neither rule: ${f.ms.toFixed(2)} ms against a usual ${f.usualMs.toFixed(2)}]`).join('')}; late after ${s1.lateAfterMs} ms at ${s1.displayHz} Hz)`);
   // the main thread held for 70 ms in the middle of Play: a skip, in red, and the tooltip says what kind
   const k0 = s1.skips;
@@ -461,41 +464,20 @@ section('sync mark', async () => {
 
   // A screen of 120 Hz (his ask of the evening of Fri 4 Dec 2026: "that indicator should also have a Hertz representing
   // the underlying screen. Which would be 120 in some situations. But I still aim to keep frames per second at 60").
-  // A clock of timers stands in for the browser's, as in tools/jitter-120hz-check.mjs: it calls the page 8.33 ms apart.
+  // The screen is the check's own (own-screen.mjs): it asks the page for a frame every 8.33 ms, by a clock that the check
+  // turns, however busy the machine is. (Until Sun 27 Dec 2026 a clock of timers stood in for the browser's. The page looks
+  // at its clock for fourteen frames as it opens, and on a busy machine those came 8, 17 and 25 ms apart: the page took it
+  // for a clock of 60 Hz until something moved.)
   {
-    const zc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    await zc.addInitScript(() => {
-      const PERIOD = 1000 / 120;
-      let nextId = 1, queue = new Map(), timer = 0, vNow = performance.now();
-      function pump() {
-        timer = 0;
-        const wall = performance.now();
-        while (vNow + PERIOD <= wall + 0.25) vNow += PERIOD;
-        const ts = vNow, batch = [...queue.entries()];
-        queue.clear();
-        for (const [, cb] of batch) { try { cb(ts); } catch (e) { console.error(e); } }
-        if (queue.size) schedule();
-      }
-      function schedule() { if (!timer) timer = setTimeout(pump, Math.max(0, (vNow + PERIOD) - performance.now())); }
-      window.requestAnimationFrame = (cb) => { const id = nextId++; queue.set(id, cb); schedule(); return id; };
-      window.cancelAnimationFrame = (id) => { queue.delete(id); };
-    });
-    const Z = await zc.newPage();
-    Z.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });
-    Z.on('pageerror', (e) => errors.push(e.message));
-    await Z.goto(base + '#' + HIS, { waitUntil: 'load' });
-    await Z.waitForFunction(() => window.orbiflow && window.orbiflow.state && window.orbiflow.sync);
-    await rest(Z);
-    await Z.waitForTimeout(700);      // (the pacer's look at the clock, and the line written after it)
+    const { ctx: zc, page: Z, go } = await onOwnScreen({ viewport: { width: 1280, height: 800 }, dpr: 1, touch: false }, HIS, { hz: 120 });
     const z0 = await Z.evaluate(() => window.orbiflow.sync.get());
-    ok(shortLine.exec(z0.mark.face)?.[3] === '0' && z0.mark.hz === '120' && z0.screenHz === 120, 'the API reports 120 Hz before motion without adding it to the line', `("${z0.mark.face}")`);
-    await Z.evaluate(() => window.orbiflow.sync.reset());
-    await Z.click('#go2');
-    await Z.waitForTimeout(3000);
+    ok(shortLine.exec(z0.mark.face)?.[3] === '0' && z0.mark.hz === '120' && z0.screenHz === 120, 'the API reports 120 Hz before motion without adding it to the line', `("${z0.mark.face}"; ${z0.mark.hz} Hz)`);
+    await Z.evaluate(() => { window.orbiflow.sync.reset(); document.getElementById('go2').click(); });
+    const z = await go({ ms: 3000 });
     const z1 = await Z.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { ...window.orbiflow.sync.get(), title: b.title }; });
     const zf = shortLine.exec(z1.mark.face);
-    ok(zf && Math.abs(Number(zf[1]) - 60) <= 4 && zf[2] === '*' && z1.mark.hz === '120' && z1.clockHz === 120 && z1.displayHz === 120 && z1.every === 2 && /The screen: 120 Hz, by the beat of the browser's frame clock; the page draws every second refresh, 60 frames a second\./.test(z1.title),
-      'and under Play there it reads 60 frames a second on 120 Hz: the page draws every second refresh, as the note says', `("${z1.mark.face}", the clock's beat ${z1.clockHz} Hz, every ${z1.every})`);
+    ok(zf && Math.abs(Number(zf[1]) - 60) <= 1 && zf[2] === '*' && z1.mark.hz === '120' && z1.clockHz === 120 && z1.displayHz === 120 && z1.every === 2 && Math.abs(z.pictures - 180) <= 3 && z.skips === 0 && /The screen: 120 Hz, by the beat of the browser's frame clock; the page draws every second refresh, 60 frames a second\./.test(z1.title),
+      'and under Play there it reads 60 frames a second on 120 Hz: the page draws every second refresh, as the note says', `("${z1.mark.face}", the clock's beat ${z1.clockHz} Hz, every ${z1.every}; ${z.pictures} pictures at the ${Math.round(3000 * 0.12)} refreshes of three seconds, ${z.skips} skips)`);
     await zc.close();
   }
 

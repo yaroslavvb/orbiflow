@@ -5,11 +5,14 @@ import { straightRim, isSheetChart } from './chart-kinds.js';
 /**
  * Whether a Pattern view draws a bounded/round picture that should center in the open space beside controls
  * rather than stretching across the full window underneath the top-right controls card.
+ * On the plane a picture is round where it is `kept` by a point that stays in its middle: a rosette. The plain plane (•) is kept by none, and has the
+ * window as a wallpaper has: his note of Sat 5 Dec 2026, 17:03, "the dot should just be an infinite Euclidean plane, not a circle". From 16 to 27 Dec
+ * it was put beside the controls with the rosettes, and the last quarter of a wide window stood bare past the end of its fluid.
  */
-export function isOpenCenteredView({ kind = 'H', chart = 'disc', sphereChart = 'globe', euclidChart = 'plane', euclidSubtype = 'wallpaper', whole = 0, cover = 0 } = {}) {
+export function isOpenCenteredView({ kind = 'H', chart = 'disc', sphereChart = 'globe', euclidChart = 'plane', kept = false } = {}) {
   if (kind === 'B') return true;
   if (kind === 'S') return sphereChart !== 'stereo' && !isSheetChart(sphereChart);
-  if (kind === 'E') return euclidChart !== 'plane' || euclidSubtype === 'rosette' || whole > 0 || cover > 0;
+  if (kind === 'E') return euclidChart !== 'plane' || kept;
   return !straightRim(chart);
 }
 

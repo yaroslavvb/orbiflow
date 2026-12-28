@@ -167,10 +167,26 @@ if (seen) fs.writeFileSync(seen + '/stepped.json', JSON.stringify({ argv: proces
 console.log('stepped-cost: a line before the JSON');
 console.log(${JSON.stringify(JSON.stringify(STEPPED))});
 `;
+// (the checks as main has them, and a ratchet that runs the sections it is given, with the records that the real one prints: of section A one check passes only at its second try, of B one fails both times)
+const FAKE_SECTIONS = [{ id: LIB.sectionIdOf('section A'), name: 'section A', weight: 10, solo: false }, { id: LIB.sectionIdOf('section B'), name: 'section B', weight: 10, solo: false }];
+const FAKE_CHECK = `if (process.argv.includes('--list-json')) console.log(${JSON.stringify(JSON.stringify(FAKE_SECTIONS))});\n`;
 const FAKE_RATCHET = `import fs from 'node:fs';
-const seen = process.env.JD_TEST_SEEN;
-if (seen) fs.writeFileSync(seen + '/ratchet.json', JSON.stringify({ argv: process.argv.slice(2), pw: process.env.PLAYWRIGHT_MJS || null }));
-console.log(${JSON.stringify(RATCHET_OUT)});
+import * as LIB from './lib/ratchet.mjs';
+const argv = process.argv.slice(2), ids = argv.filter((_, i) => argv[i - 1] === '--section-id'), seen = process.env.JD_TEST_SEEN, STATE = { 'section A': ['check one', 'check two'], 'section B': ['check three', 'check four'] };
+if (seen) fs.writeFileSync(seen + '/ratchet.json', JSON.stringify({ argv, pw: process.env.PLAYWRIGHT_MJS || null }));
+if (process.env.JD_TEST_CUT) { console.log(LIB.PLAN_MARKER + JSON.stringify({ runId: 'x', selectedSections: ids.map((id) => ({ id, name: id })) })); process.exit(124); }   // (as timeout leaves it)
+function pass(names, second) {
+  const runId = second ? 'again' : 'first', bad = (what) => what === 'check three' || (what === 'check two' && !second); let ok = 1, fail = 0;
+  console.log(LIB.PLAN_MARKER + JSON.stringify({ runId, selectedSections: names.map((name) => ({ id: LIB.sectionIdOf(name), name })) }));
+  for (const name of names) {
+    const checks = STATE[name].map((what) => ({ section: name, what, more: '', status: bad(what) ? 'FAIL' : 'ok', key: LIB.keyOf(name, what) }));
+    console.log(['# ' + name, ...checks.map((c) => (c.status === 'ok' ? 'ok   ' : 'FAIL ') + c.what), LIB.SECTION_MARKER + JSON.stringify({ runId, sectionId: LIB.sectionIdOf(name), section: name, ms: 21000, count: 2, checks, errors: [] })].join('\\n'));
+    for (const c of checks) if (c.status === 'ok') ok++; else fail++;
+  }
+  console.log(['ok   no error was logged', ok + ' of ' + (ok + fail) + ' checks passed (12.3s, 4 workers)', LIB.RUN_MARKER + JSON.stringify({ runId, exitKind: 'check_fail', totals: { total: ok + fail, passed: ok, failed: fail }, workers: { spawned: 0, completed: 0, crashed: 0, digests: [] }, globalErrors: [], allErrorFingerprints: [] })].join('\\n'));
+}
+const names = Object.keys(STATE).filter((name) => ids.includes(LIB.sectionIdOf(name)));
+pass(names, false); console.log('\\n2 new failures in 2 sections: run once more, alone'); pass(names, true); console.log('\\nratchet: 5 checks in 2 sections; 2 fail, 1 of them NEW');
 process.exit(1);
 `;
 const FAKE_TRACES = `export const TRACES = [{ id: 't-one', sig: '3333', print: 'jets', chart: 'disc' }, { id: 't-two' }];\nexport const TELEMETRY_TRACES = [];\n`;
@@ -187,11 +203,12 @@ function fakeOrbiflow(dir) {
     'tools/clocks-sweep.mjs': FAKE_CLOCKS,
     'tools/perf/stepped-cost.mjs': FAKE_STEPPED,
     'tools/perf/traces.mjs': FAKE_TRACES,
+    'tools/check.mjs': FAKE_CHECK,
     'tools/ratchet.mjs': FAKE_RATCHET,
     'test/check-baseline.json': `${JSON.stringify(BASELINE)}\n`,
   };
   for (const [f, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); }
-  for (const f of ['tools/lib/ratchet.mjs', 'tools/lib/devices.mjs']) { mkdirSync(dirname(join(dir, f)), { recursive: true }); copyFileSync(join(REPO, f), join(dir, f)); }
+  for (const f of ['tools/lib/ratchet.mjs', 'tools/lib/night-checks.mjs', 'tools/lib/devices.mjs']) { mkdirSync(dirname(join(dir, f)), { recursive: true }); copyFileSync(join(REPO, f), join(dir, f)); }
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'a fake orbiflow');
@@ -241,15 +258,18 @@ test('end to end on a fake orbiflow: its own clone at origin/main, each step in 
   assert.deepEqual(steppedSeen.argv, ['--trace', 't-one', '--repeats', '3', '--json', '--viewport', `${LAPTOP.viewport.width}x${LAPTOP.viewport.height}`, '--dpr', String(LAPTOP.dpr)]);
   assert.equal(j.stepped.summaries[0].id, 't-one');
   assert.deepEqual(j.stepped.size, { viewport: `${LAPTOP.viewport.width}x${LAPTOP.viewport.height}`, dpr: LAPTOP.dpr, profile: 'laptop' });
-  // the whole run of the checks through the ratchet, read against the clone's baseline
-  assert.deepEqual(JSON.parse(readFileSync(join(seen, 'ratchet.json'), 'utf8')).argv, ['--jobs', '4']);
+  // the night's part of the browser checks through the ratchet, by their ids, read against the clone's baseline (here both of its sections)
+  assert.deepEqual(JSON.parse(readFileSync(join(seen, 'ratchet.json'), 'utf8')).argv, ['--jobs', '4', ...FAKE_SECTIONS.flatMap((s) => ['--section-id', s.id])]);
   assert.equal(JSON.parse(readFileSync(join(seen, 'ratchet.json'), 'utf8')).pw, null, 'the ratchet runs as orbiflow runs it');
-  assert.equal(j.ratchet.complete, true);
-  assert.equal(j.ratchet.freshCount, 1);
+  assert.equal(j.ratchet.complete, true, j.ratchet.why);
+  assert.deepEqual([j.ratchet.whole, j.ratchet.sectionsRan, j.ratchet.sectionsListed, j.ratchet.freshCount], [true, 2, 2, 1]);
   assert.deepEqual(j.ratchet.fresh.map((c) => c.what), ['check three']);
-  assert.equal(j.checks.failing, 2);
-  assert.equal(j.checks.total, 5);
+  assert.deepEqual(j.ratchet.flakyOnce.map((c) => c.what), ['check two']);
+  assert.deepEqual([j.ratchet.mendedCount, j.ratchet.goneCount], [1, 1]);
+  assert.deepEqual([j.checks.failing, j.checks.total], [1, 4]);
   assert.equal(j.freeMb > 0, true);
+  const kept = () => JSON.parse(readFileSync(join(work, 'health.json'), 'utf8')).sections;
+  assert.deepEqual(FAKE_SECTIONS.map((s) => [kept()[s.id].night, kept()[s.id].sha, kept()[s.id].ms, kept()[s.id].failing]), [[NIGHT, sha, 21000, []], [NIGHT, sha, 21000, ['check three']]]);
 
   // the next night: a new commit on main, fetched and measured
   writeFileSync(join(remote, 'docs', 'index.html'), page('def5678'));
@@ -261,6 +281,23 @@ test('end to end on a fake orbiflow: its own clone at origin/main, each step in 
   assert.equal(j2.head.sha, sha2);
   assert.equal(j2.build.id, 'def5678');
   assert.equal(j2.ratchet, null, 'a step not asked for is not run');
+
+  // a night whose batch is stopped at the end of its time: what was kept stays, and the failure of the night before stands
+  const r3 = bash(['--work', work, '--remote', `file://${remote}`, '--date', '2026-12-14', '--steps', 'ratchet', ...LIGHT, '--ratchet-min', '6'], { HOME: join(dir, 'home'), JD_TEST_CUT: '1' });
+  const j3 = lastLine(r3.stdout);
+  assert.equal(j3.ratchet.complete, false);
+  assert.match(j3.ratchet.why, /a batch of 2 sections ran past its time/);
+  assert.deepEqual([kept()[FAKE_SECTIONS[1].id].night, kept()[FAKE_SECTIONS[1].id].lost], [NIGHT, 1]);
+
+  // what was kept is of another form, and then main's own part of the reading fails: the other steps' numbers are there on both nights
+  const later = (date) => lastLine(bash(['--work', work, '--remote', `file://${remote}`, '--date', date, '--steps', 'clocks,ratchet', ...LIGHT, '--ratchet-min', '6'], { HOME: join(dir, 'home') }).stdout);
+  writeFileSync(join(work, 'health.json'), JSON.stringify({ sections: Object.fromEntries(FAKE_SECTIONS.map((s) => [s.id, { night: NIGHT }])) }));
+  const j4 = later('2026-12-15');
+  assert.deepEqual([j4.reached, !!j4.clocks?.line, j4.ratchet.complete, j4.checks.failing], [true, true, true, 1]);
+  writeFileSync(join(remote, 'tools', 'lib', 'night-checks.mjs'), "export const planChecks = ({ sections }) => [{ limit: 300, ids: sections.map((s) => s.id) }], batchesOf = () => [];\nexport function healthOf() { throw new Error('another form'); }\n");
+  git(remote, 'commit', '-q', '-am', 'another reading');
+  const j5 = later('2026-12-16');
+  assert.deepEqual([j5.reached, !!j5.clocks?.line, j5.ratchet.complete, j5.ratchet.why], [true, true, false, "main's health could not be put together: another form"]);
 });
 
 test('the gates and the clone\'s guards: too little disk, a folder that is not a clone, a clone of another address, a held lock', (t) => {
@@ -386,6 +423,31 @@ test('clocks-sweep\'s output: its last line, its FAIL lines, a run cut short', (
   assert.equal(cut.failed, 1);
   assert.match(cut.why, /ran past its 8 min and was stopped after 2 cases/);
   assert.equal(R.clocksOf({}), null);
+});
+
+test('a trace that the ruler refused has a row with no cost, whose error says why, and a night of nothing else measured nothing', () => {
+  const refused = [{ id: 'jets-3333-play', label: '3333 Jets print, Play', why: 'no picture to time: the pane still waits for the first picture of its fluid' }], traces = [{ id: 'jets-3333-play', sig: '3333', print: 'jets', chart: 'disc', actions: [{ kind: 'play' }] }];
+  const files = (summaries) => ({ 'head.txt': 'f00d 1765500000\n', 'stepped.json': JSON.stringify({ ...STEPPED, ok: false, summaries, refused }), 'stepped.code': '1\n' }), of = (summaries) => R.assemble(files(summaries), { date: NIGHT, traces });
+  const [timed, not] = of(STEPPED.summaries).stepped.summaries;
+  assert.equal(timed.gpuP50, 0.5);
+  assert.deepEqual([not.id, not.scriptP50, not.gpuP50, not.act, not.print, not.errors[0]], ['jets-3333-play', null, null, 'play', 'jets', `not timed: ${refused[0].why}`]);
+  const lab = M.toLabResult(of(STEPPED.summaries), { night: NIGHT, prev: null, prevPlay: null });
+  assert.deepEqual(lab.scenarios.map((s) => s.costP50Ms), [1.734, null]);
+  assert.match(lab.scenarios[1].errors[0], /still waits for the first picture/);
+  assert.equal(of(STEPPED.summaries).reached, true);
+  assert.equal(of([]).reached, false);
+});
+
+test('what the page\'s own meters got wrong stands in the list of what broke on main, and a view that they do not look at does not', () => {
+  const rows = [{ name: 'surface/2222/clocks', found: [{ at: 'left alone', what: '6 pops (flat)' }, { at: 'turn', what: 'center-seam', known: 'a cuff' }] }, { name: 'zip/o/jets', unseen: true, found: [] }, { name: 'pattern/22i/ring/draw', note: 'takes none of turn', stands: true, found: [] },
+    { name: 'pattern/3333/disc/jets', note: 'not through after two minutes', found: [] }];
+  const files = { ...runFiles(), 'meters.json': JSON.stringify({ schema: 'orbiflow-meter-net/v1', listed: 345, build: 'abc1234', rows }), 'meters.code': '1\n', 'meters.sec': '400\n' }, j = R.assemble(files, { date: NIGHT, lib: LIB, baseline: BASELINE });
+  assert.deepEqual([j.meters.views, j.meters.listed, j.meters.known, j.meters.unseen], [4, 345, 1, ['zip/o/jets']]);
+  assert.deepEqual(j.ratchet.fresh.slice(0, 2), [{ section: 'the page\'s meters in surface/2222/clocks', what: 'left alone: 6 pops (flat)' }, { section: 'the page\'s meters in pattern/3333/disc/jets', what: 'not through after two minutes' }]);
+  assert.equal(j.ratchet.freshCount, 3);
+  assert.match(j.problems.join(' '), /the page's own meters were wrong in 2 places of 4 views: surface\/2222\/clocks › left alone: 6 pops/);
+  assert.match(R.assemble({ ...runFiles(), 'meters.code': '124\n' }, { date: NIGHT }).problems.join(' '), /the page's own meters: the walk through the views ran past its time/);
+  assert.equal(R.assemble(runFiles(), { date: NIGHT }).meters, null);
 });
 
 test('the night\'s files become one result: reached by any step that measured, the build stamped in the page, every post counted', () => {

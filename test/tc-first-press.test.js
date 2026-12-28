@@ -16,7 +16,7 @@ import { baseFluidDomain, buildFluidDomain, domainShapeKey, shapeOfKey, tcAddres
 import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { countOpen, wordText } from '../src/tc-group.js';
 import { createGenNamer, namesOf } from '../src/gen-names.js';
-import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { tcSet, tcClear, tcParse, tcRewrite } from '../src/tc-store.js';
 import { createPageState } from '../src/page-state.js';
 import { createPageTimeColor } from '../src/page-time-color.js';
 import { createPlayIso } from '../src/play-iso.js';
@@ -130,6 +130,23 @@ test('a press on a chip leaves the piece of surface as it is, and Play\'s list s
   held = null;
   assert.equal(own.tcBase(), kept);
   tcClear();
+});
+
+test('a press that puts other offsets or colors on makes another picture, and the meter counts no step of it; the same assignment said anew is none', async () => {
+  // (his view of ∗• on Sun 27 Dec 2026, 19:18: he pressed two colors, and the top line said "1 pop")
+  tcClear();
+  const m = makeModel('*•'), sig = tcSigOf(m), page = createPageState(), none = () => {}, quiet = [];
+  page.view.m = m; page.print.kind = 'jets';
+  const parts = { fluid: null, disc: null, meters: { fidelity: { suppress: (ms) => quiet.push(ms) } }, printMenu: { syncTimeColorKey: none, syncJetStyle: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } };
+  createPageTimeColor({ page, ask: { fluidy: () => false }, parts, dom: { $: () => null } });
+  tcSet({ ...tcParse('t2.r0'), sig });
+  tcSet({ ...tcParse('c2.1_t2.r0'), sig });
+  assert.deepEqual(quiet, [450, 450]);
+  tcRewrite({ sig });
+  await Promise.resolve();
+  assert.equal(quiet.length, 2);
+  tcClear();
+  assert.equal(quiet.length, 3, 'and when it is taken off');
 });
 
 test('while a slider\'s number is not in the picture yet, the piece that is given is the last one of this surface, and never another surface\'s', () => {

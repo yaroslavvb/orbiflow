@@ -22,7 +22,7 @@ import { posedAs } from '../src/gl3-model.js';
 import { printedShape } from '../src/printed-shapes.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from '../src/euclid-rosette.js';
+import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from '../src/euclid-rosette.js';
 import { euclidSubtype, isFrieze, isRosette } from '../src/euclid-chart.js';
 import { poincareOf, seenAt } from '../src/disc-pole.js';
 import { makeOpen } from '../src/open-unfold.js';
@@ -54,7 +54,7 @@ export function fitDisc(disc, m) {
   if (m.kind !== 'E') return disc;
   disc.setEuclidSubtype(euclidSubtype(m) || 'wallpaper');
   const all = isRosette(m) && rosetteWhole(m.st.rosette), det = m.euclid && !isRosette(m) && !isFrieze(m) ? modelOfEuclid(m.st).det : 0;
-  disc.setWhole(all ? ROSETTE_WHOLE : 0); disc.setCover(isRosette(m) && !all ? ROSETTE_VIEW : 0); disc.setCellScale(det > 4.01 ? 2 / Math.sqrt(det) : 1);
+  disc.setWhole(all ? ROSETTE_WHOLE : 0); disc.setCover(isRosette(m) && !all ? ROSETTE_VIEW : 0); disc.setKept(isRosette(m) && rosetteLocked(m.st.rosette)); disc.setCellScale(det > 4.01 ? 2 / Math.sqrt(det) : 1);
   return disc;
 }
 /** The Pattern itself, in a pane so large, in that chart, so near and with its middle there: as it stands at the end of Unfold. */

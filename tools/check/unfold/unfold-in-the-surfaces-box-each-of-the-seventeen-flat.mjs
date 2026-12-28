@@ -13,13 +13,12 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   // [the signature, its points, what the tile's mirrors are at the least]
   const CASES = [['2222', 4], ['xx', 0], ['*x', 0, 1], ['22x', 2], ['22*', 2, 1], ['*2222', 4, 4], ['2*22', 3, 1], ['333', 3], ['442', 3], ['632', 3], ['3*3', 2, 1], ['4*2', 2, 1], ['*333', 3, 3], ['*442', 3, 3], ['*632', 3, 3]];
   const f = await goThroughAll(P, CASES.map(([sig, points, mirrors = 0]) => ({ sig, points, mirrors })), ({ sig, points, mirrors }, r, f) => {
-    const { byLink: a, corner, note, seen } = r, kal = sig[0] === '*' && sig !== '*x';
+    const { byLink: a, corner, seen } = r, kal = sig[0] === '*' && sig !== '*x';
     if (!(a.id === sig && corner.key === sig && !!corner.unf && corner.unf.hit && a.copies >= 190 && a.copies <= 700 && a.print === 'plane' && a.mirrors >= mirrors && (mirrors > 0 || a.mirrors === 0))) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies, print ${a.print}, ${a.mirrors} mirrors`);
     if (!(r.at0.marks.n === points && r.tile.marks.n === points)) f.bad.push(`${sig}: ${r.at0.marks.n} marks closed and ${r.tile.marks.n} on the tile for ${points} points`);
-    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'e' && r.fold === (kal ? 'disc' : 'petals') && r.far !== '1' && r.runsOn !== '1')) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}`);
+    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'e' && r.fold === (kal ? 'disc' : 'petals') && !r.far && !r.runsOn)) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}`);
     // (the pattern fills the box, edge to edge, as the Pattern itself does)
     if (!(seen.end.share > 0.95)) f.lit.push(`${sig}: ${Math.round(100 * seen.end.share)} in a hundred of the box`);
-    if (!(note.length === 2 && (kal ? /polygon of mirrors/ : /cut open from its front/).test(note[0]) && /pattern/.test(note[1]) && !note.some((t) => /paper|globe|hyperbolic|Poincaré/.test(t)))) f.notes.push(`${sig}: ${note.length} paragraphs, "${(note[0] || '').slice(0, 40)}"`);
   });
   ok(f.bad.length === 0, 'each of the wallpaper groups but o and ∗∗ unfolds in the box: the page\'s own figure, its tile, the pattern, with no bad point on the way; and a mark at each of its points, closed and on the tile', `(${f.bad.length ? 'not: ' + f.bad.join('; ') : f.said.join('; ')})`);
   ok(f.kinds.length === 0, 'every one has three places, surface — tile — pattern, the tile in the middle; and all but the four kaleidoscopes, which have no seam, are cut from the middle of their front', f.kinds.join('; '));
@@ -27,7 +26,6 @@ section('Unfold in the Surface\'s box: each of the seventeen flat surfaces goes 
   ok(f.loose.length === 0, 'and the Surface\'s camera stands where it stood before the press, at every place', f.loose.join(' '));
   ok(f.out.length === 0, 'at the tile the marked points are in the box and above the strip, and at the pattern they are gone', f.out.join('; '));
   ok(f.lit.length === 0, 'at the pattern the copies fill the box', f.lit.join('; '));
-  ok(f.notes.length === 0, 'the question mark\'s note says what the key does here, and has no word of a sheet of paper, a globe or a disc', f.notes.join('; '));
   // (the first picture is another drawing's than the one that opens, so there is no asking that nothing changes at the press; but shut, the drawing is there as it was)
   const other = [];
   for (const [sig, lead, copies] of [['o', 'torus', 177], ['**', 'cylinder', 249]]) {

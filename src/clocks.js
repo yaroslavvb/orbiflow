@@ -32,6 +32,7 @@ import { TC_PERIOD } from './tc-store.js';
 import { shortestLatticePair } from './euclid-chart.js';
 import { scrollSpine, unitWay } from './motifs.js';
 import { cornerFrom, insidePoly } from './chart-common.js';
+import { radialLeast, radialLeastTo, radialR, radialRho } from './radial-chart.js';
 import { lightIn, lightOut, srgbChanToLin as toLin, combine3, smooth } from './gl-math.js';
 import { exposureShare } from './exposure.js';
 
@@ -205,16 +206,18 @@ export function clockRimCover(kind, p0, q, walls, r, fr = frameAt(kind, q)) {
  * boundary circle. The weight w(r) = 1 - shown(px(r)) is the exact complement of the discrete copy's body + dot fade,
  * ramping smoothly from 0 at rStart (where dots begin to fade) to 1 at rFull (where dots end) and holding 1 cleanly
  * to Rpx so the rim's dust merges into a smooth circle with no jagged edge and no dark strip during motion.
+ * (A radial view, `rim.view`: which of them and its number, rk and ra. It may end at its rim while the copies are large as yet, and
+ * has no ring then, or one that has only begun.)
  */
 export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
   if (!rim || !(rim.Rpx > 2) || !(reach > 0) || !(leastPx > 0) || !(dotFull > leastPx)) return null;
-  const { cx, cy, Rpx, klein } = rim;
+  const { cx, cy, Rpx, klein, view } = rim;
   const scale = reach * Rpx;
-  const radiusAt = (px) => {
+  const radiusAt = view ? (px) => { const to = radialLeastTo(view.rk, view.ra, px / scale); return to < Infinity ? Rpx * radialR(view.rk, view.ra, to) : Rpx; } : (px) => {
     const u = klein ? Math.pow(px / scale, 4 / 3) : (2 * px) / scale;
     return u >= 1 ? 0 : Rpx * Math.sqrt(Math.max(0, 1 - u));
   };
-  const pxAt = (r) => {
+  const pxAt = view ? (r) => scale * radialLeast(view.rk, view.ra, radialRho(view.rk, view.ra, r / Rpx)) : (r) => {
     const rho = Math.min(1, r / Rpx), u = Math.max(0, 1 - rho * rho);
     return klein ? scale * Math.pow(u, 0.75) : 0.5 * scale * u;
   };
@@ -225,7 +228,8 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
   };
   const pxStart = Math.min(dotFull, CLOCK_WHOLE);
   const rStart = radiusAt(pxStart);
-  const rFull = Math.max(rStart, radiusAt(leastPx));
+  if (view && rStart >= Rpx) return null;
+  const rFull = Math.max(rStart, radiusAt(leastPx)), cut = !!view && rFull >= Rpx;
   if (W > 0 && H > 0 && cornerFrom(cx, cy, W, H) < rStart - 2) return null;
   const w0 = rStart > 0 ? 0 : wAtPx(pxAt(0));
   const stops = [];
@@ -233,7 +237,7 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
     for (let i = 0; i <= RIM_RAMP_STEPS; i++) {
       const f = i / RIM_RAMP_STEPS;
       const r = rStart + f * (rFull - rStart);
-      const w = i === 0 ? w0 : i === RIM_RAMP_STEPS ? 1 : wAtPx(pxAt(r));
+      const w = i === 0 ? w0 : i === RIM_RAMP_STEPS && !cut ? 1 : wAtPx(pxAt(r));
       stops.push({ r, w });
     }
   } else if (rStart === 0 && rFull === 0) {
@@ -242,8 +246,14 @@ export function clockRimRing(rim, reach, leastPx, dotFull, W = 0, H = 0) {
     stops.push({ r: rStart, w: w0 }, { r: Math.min(Rpx, Math.max(rStart + 0.25, rFull)), w: 1 });
   }
   if (Rpx > stops[stops.length - 1].r + 1e-4) stops.push({ r: Rpx, w: 1 });
-  return { cx, cy, Rpx, rStart, stops };
+  return { cx, cy, Rpx, rStart, stops, least: view ? 0 : RIM_LEAST };
 }
+/**
+ * The least of a piece that the ring takes for covered, however little of it the scroll is: at the rim of the disc and of Klein's the ring is a strip of a few px,
+ * and one as dark as the ground was the gap that it is there to fill. A radial view's is a seventh of the radius wide on oooooo, whose scroll covers a fiftieth of its
+ * piece, and stands beside the scrolls themselves: it has what they have.
+ */
+const RIM_LEAST = 0.16;
 
 /** The stage's ground `bg` (0..255), or the theme's own where none is known; and the ink of a scroll's outline, 0..1. */
 const groundOf = (bg, dark) => (bg && bg.length >= 3 ? bg : (dark ? [19, 19, 23] : [255, 255, 255]));
@@ -263,8 +273,9 @@ export const clockStrength = (part) => CLOCK_FAINT + (1 - CLOCK_FAINT) * part;
 /**
  * Target sRGB [r, g, b] (0..255) for the merged hyperbolic rim continuum at full merge weight w = 1: optical
  * linear-light average of the classes' scrolls and dots, and of the empty ones' outlines, over the stage ground.
+ * (`cover`: how much of a piece its scroll covers; `least`: what is taken for it at the least, clockRimRing's word)
  */
-export function clockRimColor(cls, dark, bg, cover) {
+export function clockRimColor(cls, dark, bg, cover, least = RIM_LEAST) {
   if (!cls || !cls.length) return null;
   const g = groundOf(bg, dark), tint = dark ? TINT_DARK : TINT_LIGHT, outline = dark ? 0.18 : 0.27, out = [0, 0, 0];
   for (let v = 0; v < cls.length; v++) {
@@ -274,7 +285,7 @@ export function clockRimColor(cls, dark, bg, cover) {
     const wBg = Math.max(0, 1 - wInk - wTint);
     for (let c = 0; c < 3; c++) out[c] += toLin(wInk * ink[c] + wTint * tint[c] + wBg * (g[c] / 255));
   }
-  const f = Math.max(0.16, Math.min(0.45, cover || 0));
+  const f = Math.max(least, Math.min(0.45, cover || 0));
   for (let c = 0; c < 3; c++) out[c] = Math.round(255 * Math.max(0, Math.min(1, toSrgb(toLin(g[c] / 255) * (1 - f) + (out[c] / cls.length) * f))));
   return out;
 }

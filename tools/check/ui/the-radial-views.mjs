@@ -5,9 +5,9 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 //   "I want to experiment with views which make it easier to visualize orbifolds, with the central tile taking excessive
 //    space, such as oooooo, so maybe Azimuthal equidistant / log-radial disc ... Hyperbolic equal-area disc ... Soft
 //    radial pullback ... Give me an option to select some of those."
-// The class: each of the four views, on surfaces with small tiles and with large ones, for what the Jets, the marks
-// and the strands painter's prints draw, the number each view opens with on each surface, what a hand does, what the
-// address keeps, and what the prints that are not drawn in them yet do instead.
+// The class: each of the four views, on surfaces with small tiles and with large ones, for what the Jets, the marks,
+// the strands painter's prints, the Scrolls, the Clocks and the Weave draw, the number each view opens with on each
+// surface, what a hand does, what the address keeps, and that no print chosen in one brings another view.
 const RADIAL = ['equi', 'log', 'area', 'soft'];
 const NAMES = { equi: 'Equidistant disc', log: 'Log-radial disc', area: 'Equal-area disc', soft: 'Soft disc' };
 /** r = f(rho) of each view, with its number a, as radial-chart.js has it: the check's own copy, from his words. */
@@ -102,27 +102,39 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
   // 2. Where things are drawn. The marks: a point rho from the middle stands at the radius R f(rho). The print: the
   //    same picture at the same points of the plane as Poincare's disc has (the Jets held still; the view zoomed until
   //    its middle is as large as the disc's, so that a pixel there is the same piece of the plane in both). The Jets,
-  //    whose painter turns a pixel into its point, and the strands painter's prints, laid out vertex by vertex.
+  //    whose painter turns a pixel into its point, the strands painter's prints, laid out vertex by vertex, and since
+  //    Sun 27 Dec 2026 the scrolls' painter and the woven bands'. (His notes of 20 Dec, 11:24, and of 22 Dec, 11:56: the
+  //    log-radial disc is in his short list of views, the Clocks and the Weave in that of prints.)
   const drawnBad = [], drawnTold = [];
   // (the figures, Commas and Pinwheels, are drawn there too, by the same projection; in Poincaré's disc they are the
   //  pane's, another painter with its own ground, so that this comparison has nothing to set them beside)
   // (the Quotient's tiles on 3333, where the tiles round the middle differ in colour: on ∗642 they are all of one)
-  const SHOWN = [['jets', '*642'], ['jets', '3333'], ['pebbles', '*642'], ['pebbles', '3333'], ['quotient', '3333'], ['chain', '*642']];
+  const SHOWN = [['jets', '*642'], ['jets', '3333'], ['pebbles', '*642'], ['pebbles', '3333'], ['quotient', '3333'], ['chain', '*642'],
+    ['scrolls', '*642'], ['scrolls', '3333'], ['scrolls', 'oooooo'], ['clocks', '3333'], ['weave', '*642'], ['weave', '3333']];
   for (const [print, sig] of SHOWN) {
     const { ctx, page: P } = await openBare(desk, 'k=' + encodeURIComponent(sig) + '&print=' + print + '&marks=' + (print === 'jets' ? 1 : 0));
     await rest(P).catch(() => {});
-    if (print === 'jets') {
-      await P.waitForTimeout(2500);                                 // (the ink spreads)
-      await P.evaluate(() => window.orbiflow.setPrintPaused(true));
-    }
+    if (print === 'jets') await P.waitForTimeout(2500);             // (the ink spreads)
+    if (print === 'jets' || print === 'clocks') await P.evaluate(() => window.orbiflow.setPrintPaused(true));
     await waitFrames(P, 8);
-    // (points of the plane where the disc's picture is lit: from a grid near the middle)
+    // (points of the plane where the disc's picture is lit: from a grid near the middle. The page's own copy of the scrolls, which leave the ground bare, lies on white: there, where it is inked)
     const cand = [];
     for (let i = 0; i < 13; i++) for (let j = 0; j < 18; j++) cand.push(at(0.12 + 0.07 * i, 0.31 + (j * 2 * Math.PI) / 18));
     const inDisc = await inkAt(P, cand);
-    const lit = cand.map((q, i) => [q, inDisc[i]]).filter(([, c]) => c && c[0] + c[1] + c[2] > 150);
+    const lit = cand.map((q, i) => [q, inDisc[i]]).filter(([, c]) => c && c[0] + c[1] + c[2] > 150 && Math.min(...c) < 245);
     if (lit.length < 12) { drawnBad.push(`${print} ${sig}: only ${lit.length} lit points in the disc`); await ctx.close(); continue; }
     const qs = lit.map(([q]) => q), want = lit.map(([, c]) => c);
+    const off = (a, b) => (a && b ? (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3 : 255);
+    // (and other points, each farther out by a part and turned a little round: another piece of the picture, which
+    //  must not pass. Turned alone they would fall on tiles of the same colour too often: these pictures are rings
+    //  of like tiles round the middle. The scrolls are all of one ink, and on ∗642 half a radian round stands the next: so
+    //  the first way of these by which the disc's own picture is another at two points in five.)
+    let other = null;
+    for (const [far, round] of [[1.6, 0.5], [1.3, 0.26], [1.45, 0.17], [1.2, 0.35]]) {
+      other = qs.map((q) => at(Math.acosh(q[2]) * far, Math.atan2(q[1], q[0]) + round));
+      const there = await inkAt(P, other);
+      if (there.filter((c, i) => off(c, want[i]) < 42).length < 0.6 * qs.length) break;
+    }
     for (const id of RADIAL) {
       await P.evaluate((id) => window.orbiflow.setChart(id), id);
       await rest(P).catch(() => {});
@@ -143,14 +155,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       await rest(P).catch(() => {});
       await waitFrames(P, 6);
       const got = await inkAt(P, qs);
-      // (and other points, each 1.6 times as far out and half a radian round: another piece of the picture, which
-      //  must not pass. Turned alone they would fall on tiles of the same colour too often: these pictures are rings
-      //  of like tiles round the middle.)
-      const turned = await inkAt(P, qs.map((q) => {
-        const rho = Math.acosh(q[2]) * 1.6, th = Math.atan2(q[1], q[0]) + 0.5;
-        return [Math.sinh(rho) * Math.cos(th), Math.sinh(rho) * Math.sin(th), Math.cosh(rho)];
-      }));
-      const off = (a, b) => (a && b ? (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])) / 3 : 255);
+      const turned = await inkAt(P, other);
       const same = got.filter((c, i) => off(c, want[i]) < 42).length / qs.length, wrong = turned.filter((c, i) => off(c, want[i]) < 42).length / qs.length;
       // (a thin strand's edge falls on other pixels in another view: the strands of Voronoi and the figures agree less than a filled picture)
       const least = print === 'chain' ? 0.6 : 0.8;
@@ -162,7 +167,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     await ctx.close();
   }
   ok(drawnBad.length === 0 && drawnTold.length === 4 * SHOWN.length,
-    'in each radial view the pattern\'s points stand at the radius its profile gives them, and the picture is the one Poincaré\'s disc has at the same points of the plane (not the one farther out and round): the Jets\' ink, the Pebbles, the Quotient\'s tiles and Voronoi',
+    'in each radial view the pattern\'s points stand at the radius its profile gives them, and the picture is the one Poincaré\'s disc has at the same points of the plane (not the one farther out and round): the Jets\' ink, the Pebbles, the Quotient\'s tiles, Voronoi, the Scrolls, the Clocks and the Weave',
     drawnBad.length ? drawnBad.join(' | ') : '(% of lit points alike / of other points: ' + drawnTold.join(', ') + ')');
 
   // 3. The hand: a drag slides the picture as if it held the middle, wherever it begins; a zoom ends at 8; the view's
@@ -251,41 +256,27 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       JSON.stringify({ worst, n, address: s.address.slice(-70), param: c.param, anew: [s2.chart, worst2], pull: c3.param }));
   }
 
-  // 5. The prints a radial view does not draw yet: a link opens Poincare's disc; the card's four are gray and say why;
-  //    a print chosen in a radial view brings the disc.
+  // 5. Every print is drawn in them: a link opens one there, and one that is chosen in such a view keeps it. (Draw on 19 Dec 2026, the Clocks on the 20th and the Scrolls on the 22nd, each taken in the
+  //    log-radial disc, threw him back into Poincaré's, until Sun 27 Dec. A print that comes without them has the four gray, "Not with this print": page-charts.js, whyNotView, and test/plan-views.test.js.)
   {
-    const bad = [];
-    const A = await openBare(desk, 'k=*642&print=scrolls&chart=equi');
-    await rest(A.page).catch(() => {});
-    const sa = await state(A.page);
-    const keyA = await A.page.evaluate(() => document.getElementById('chart-btn').dataset.chart);
-    if (sa.chart !== 'disc' || /chart=/.test(sa.address) || keyA !== 'disc') bad.push('a link to the Scrolls in the equidistant disc: ' + JSON.stringify({ chart: sa.chart, key: keyA, address: sa.address.slice(-60) }));
-    await A.page.click('#views-key', { button: 'right' });
-    await waitFrames(A.page, 6);
-    const ca = await card(A.page);
-    if (!RADIAL.every((id) => (ca.views.find((v) => v.id === id) || {}).why === 'Not with this print') || ca.views.filter((v) => v.why).length !== 4) bad.push('the card under the Scrolls: ' + JSON.stringify(ca.views));
-    const b = await A.page.locator('#view-views .view-opt[data-view="log"]').boundingBox();
-    await A.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    await A.page.waitForTimeout(250);
-    const said = await A.page.evaluate(() => [...document.querySelectorAll('body *')].some((e) => e.children.length === 0 && (e.textContent || '').trim() === 'Not with this print' && e.getBoundingClientRect().width > 0));
-    if ((await state(A.page)).chart !== 'disc' || !said) bad.push('a press on a gray view: ' + JSON.stringify({ chart: (await state(A.page)).chart, said }));
-    await A.ctx.close();
-    const B = await openBare(desk, 'k=*642&print=jets&chart=area');
-    await rest(B.page).catch(() => {});
-    const s0 = await state(B.page);
-    for (const print of ['scrolls', 'clocks', 'weave']) {
-      await B.page.evaluate(() => window.orbiflow.setPrint('jets'));
-      await B.page.evaluate(() => window.orbiflow.setChart('area'));
-      await rest(B.page).catch(() => {});
-      await B.page.evaluate((p) => window.orbiflow.setPrint(p), print);
-      await rest(B.page).catch(() => {});
-      const s1 = await state(B.page);
-      if (s1.print !== print || s1.chart !== 'disc' || /chart=/.test(s1.address)) bad.push('the ' + print + ' chosen in the equal-area disc: ' + JSON.stringify({ print: s1.print, chart: s1.chart }));
+    const bad = [], KEEP = ['jets', 'clocks', 'weave', 'quotient', 'pebbles', 'draw', 'waves', 'kagome', 'scrolls'];
+    const { ctx, page: P } = await openBare(desk, 'k=3333&print=scrolls&chart=log');
+    await rest(P).catch(() => {});
+    const s0 = await state(P);
+    for (const print of KEEP) {
+      await P.evaluate((p) => window.orbiflow.setPrint(p), print);
+      await rest(P).catch(() => {});
+      const s1 = await state(P), lit = await P.evaluate(() => { const sh = window.orbiflow.shot(); let n = 0; for (let i = 0; i < sh.data.length; i += 4 * 97) if (sh.data[i] + sh.data[i + 1] + sh.data[i + 2] > 150) n++; return n / (sh.data.length / (4 * 97)); });
+      if (s1.print !== print || s1.chart !== 'log' || !/chart=log/.test(s1.address)) bad.push('the ' + print + ' chosen in the log-radial disc: ' + JSON.stringify({ print: s1.print, chart: s1.chart }));
+      if (!(lit > 0.004)) bad.push(`the ${print}: ${(100 * lit).toFixed(1)} % of the picture is lit`);
     }
-    await B.ctx.close();
-    ok(bad.length === 0 && s0.chart === 'area',
-      'the prints a radial view does not draw yet (the Scrolls, the Clocks, the Weave): a link that names one opens Poincaré\'s disc, the card\'s four radial views are gray and a press on one says "Not with this print" and changes nothing, and such a print chosen in a radial view brings the disc',
-      bad.join('; '));
+    await P.click('#views-key', { button: 'right' });
+    await waitFrames(P, 6);
+    const c = await card(P);
+    await ctx.close();
+    ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls' && c.views.every((v) => !v.why),
+      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw and the Ripples among them, and no view on the card is gray',
+      bad.length ? bad.join('; ') : `(${KEEP.join(', ')})`);
   }
 
   // 6. A surface with large tiles, the case he named: the tile at the middle is drawn back from the rim.

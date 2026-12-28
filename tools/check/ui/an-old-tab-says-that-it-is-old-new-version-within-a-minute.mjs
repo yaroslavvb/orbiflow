@@ -105,6 +105,8 @@ section('an old tab says that it is old: "New version" within a minute of a newe
     ok(early.length === 0, `${where}: while something moves nothing is asked, and it is asked once that has come to rest`, early.length ? early.join('; ') : `(${said.join('; ')})`);
 
     // ---- a newer build goes live
+    // (a page that no hand has touched for five minutes sleeps, and asks nothing until one does: idle-sleep.js. The laptop's four moves take longer than that, and the last two are no hand's)
+    await page.mouse.move(40, 40); await page.mouse.move(44, 42);
     const was = await places(), p1 = asked('page');
     host.live = 'B';
     const took = (await pass(70000, async () => (await markIn(app())).shown)).ms;

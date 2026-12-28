@@ -13,6 +13,7 @@ uniform vec2 uGT0, uGT1, uGT2;           // (and its shift)
 uniform vec4 uGA0, uGA1, uGA2;           // (its linear part in the plane, by rows: the flow is turned by its transpose)
 uniform int uRes;
 uniform int uCopy;
+uniform int uDisc;                       // (1: a rosette's square: its turns keep the disc in it, and past that there is no flow)
 uniform float uRate;
 out vec4 o;
 vec2 pull(sampler2D a, sampler2D b, vec2 mw, vec4 M, vec2 T, vec4 A, vec2 uv) {
@@ -23,7 +24,7 @@ vec2 pull(sampler2D a, sampler2D b, vec2 mw, vec4 M, vec2 T, vec4 A, vec2 uv) {
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec2 v = texture(uVelocity, uv).xy;
-  if (uCopy == 1) { o = vec4(v, 0.0, 1.0); return; }
+  if (uCopy == 1 || (uDisc == 1 && length(uv - 0.5) > 0.5)) { o = vec4(v, 0.0, 1.0); return; }
   vec2 sum = vec2(0.0);
   float w = 0.0;
   if (uMixW0.y > 0.0) { sum += uMixW0.y * pull(uPastA0, uPastB0, uMixW0, uGM0, uGT0, uGA0, uv); w += uMixW0.y; }

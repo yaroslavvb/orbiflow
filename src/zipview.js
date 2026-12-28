@@ -807,6 +807,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       place(from0 ?? 0);
       if (endFade) { endFade(); endFade = null; }
       els.root.hidden = false; open = true; closing = false;
+      if (!was && els.stageEl) els.stageEl.style.opacity = '0';   // (its name stands on the ground there, and comes up with the patch)
       delete els.root.dataset.closing;
       if (els.host) els.host.dataset.guest = 'zip';
       if (els.bar) els.bar.dataset.guest = 'zip';          // (the bar under the picture, as under Unfold: page.css)

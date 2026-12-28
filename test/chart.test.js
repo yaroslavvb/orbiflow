@@ -25,6 +25,7 @@ import {
   markAngleChart,
   viewRadius,
   sightOf,
+  defaultHypChart,
 } from '../src/chart.js';
 import {
   I3,
@@ -42,6 +43,9 @@ import {
 } from '../src/hyp.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { closedLines } from '../src/tree.js';
+import { bandLineOf } from '../src/band-line.js';
+import { precoded } from '../tools/jets-list.mjs';
 
 function checkSO21(S, label = '') {
   assert.ok(Math.abs(det(S) - 1) < 1e-11, `${label} det=${det(S)}`);
@@ -497,4 +501,24 @@ test('chartGeom panX/panY shifts disc and klein center while preserving projecti
   const Guhp = chartGeom('uhp', W, H, 0, 2, W, 123, -45);
   assert.equal(Guhp.cx, W / 2, 'uhp ignores disc panX');
   assert.equal(Guhp.cy, H / 2, 'uhp ignores disc panY');
+});
+
+// His note of Mon 14 Dec 2026, 15:51, at ×f: "a best view would be a conformal bend, the point-caress strip. So build this visualizer or viewer and make it wire it up where it's default for appropriate OrbiFolds, like the XF."
+test('n-1214-155117: a surface opens in the disc, and on the band where all of it goes round one closed line, which the band then has in its middle', () => {
+  // (what the field takes beside the catalogue: the tubes that it does not have, each with something more on it, and funnels beside every other kind of end)
+  const typed = ['×f', 'f×', 'f∗', 'f22', 'f××', 'f∗×', 'f∗∗', 'ff×', 'ff∗', '2f×', '2ff', 'f∗2', 'f∗22', 'f∗∞', '222f', 'of∗', '24f', '2(99)f', '33f', '∞f×', '∞f∗', '∗2|∗', '∗2|2|', '∗22|', '2∗|∗', '∗∗××'], opens = { band: [], disc: [] };
+  for (const sig of [...precoded(), ...typed]) {
+    const read = parseSignature(sig), m = read.orders && makeModel(read);
+    if (m?.kind !== 'H') continue;
+    const chart = defaultHypChart(m); opens[chart].push(sig);
+    // (asked of the lines themselves, and not of the area: how many closed lines go by near the middle, and are they one? A tube's one is told by its own list)
+    const alike = (a, b) => [1, -1].some((s) => a.every((v, i) => Math.abs(v - s * b[i]) < 1e-5 * (1 + Math.abs(v)))), lines = [];
+    if (!m.st.elementary) for (const reach of [4.4, 5.5, 7]) { for (const l of closedLines(m.geo, reach)) if (!lines.some((q) => alike(l.n, q))) lines.push(l.n); if (lines.length > 1) break; }
+    assert.equal(chart === 'band', !!m.st.elementary || lines.length === 1, `${sig} opens in the ${chart}, and has ${m.st.elementary ? 'one line' : lines.length + ' lines'}`);
+    if (chart === 'band') { const l = bandLineOf(m); assert.equal(l.kind, 'funnel', sig); assert.ok(l.off < 1e-9, `${sig}: its line is ${l.off} off the middle`); }
+  }
+  assert.deepEqual(opens.band, ['22f', 'ff', '×f', 'f×', 'f∗', 'f22']);
+  assert.ok(opens.disc.length > 95, `${opens.disc.length} surfaces open in the disc`);
+  for (const sig of ['2222', 'ii', '532', '2']) assert.equal(defaultHypChart(makeModel(parseSignature(sig))), 'disc', `${sig} has no hyperbolic chart, and the setting stays what it was`);
+  assert.equal(defaultHypChart(null), 'disc');
 });

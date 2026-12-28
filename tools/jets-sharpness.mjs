@@ -18,6 +18,7 @@ import {CHARTS} from '../src/chart.js';
 import * as fluidPlan from '../src/plan-fluid.js';
 import * as sphere from '../src/plan-fluid-sphere.js';
 import {computeViewportPptGrid, cubeStepCss} from '../src/fluid-quality.js';
+import {inkPitchH} from '../src/fluid-ppt.js';
 import {pick} from './lib/devices.mjs';
 import {precoded, ascii} from './jets-list.mjs';
 import {apply3, transpose3} from '../src/gl-math.js';
@@ -108,7 +109,8 @@ function measure(hash, chart, viewport, aim) {
   }
   const [domHx, domHy] = d.domHalf || [0.96, 0.96];
   const plan = {...base, domain: d, chart, zoom, tier: 0, displayFilter: 'catmull', stepRate: 1, powerVrD: false,
-    dyeOnlyNow: false, lastCanvasW, lastCanvasH, domHx, domHy, DYE_RES: base.DYE_RES_FLAT};
+    dyeOnlyNow: false, lastCanvasW, lastCanvasH, domHx, domHy, DYE_RES: base.DYE_RES_FLAT,
+    inkPitch: kind === 'H' ? inkPitchH(chart, lastCanvasW, lastCanvasH, zoom, Math.max(domHx, domHy), base.DYE_RES_FLAT) : 0};
   row.dyeRes = fluidPlan.dyeRes(dev, plan);
   row.simRes = fluidPlan.simRes(dev, plan);
   if (kind === 'E') Object.assign(opts, euclidOpts(m, W, H, zoom));

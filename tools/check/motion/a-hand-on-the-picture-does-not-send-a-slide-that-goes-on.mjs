@@ -23,7 +23,9 @@ section('his note of Mon 7 Dec 2026, 19:46: a hand on the picture does not send 
   const told = (v) => (typeof v === 'number' && v >= 0 ? v.toExponential(0) : 'no line found');
   /** The hand has let go and its run is over: the slide has its line again. */
   const chosen = (pg, ms = 8000) => pg.waitForFunction(() => { const p = window.orbiflow.play(); return !!p && p.kind === 'go' && !p.resync && !p.lead && !window.orbiflow.disc.moving() && !window.orbiflow.disc.hasHand(); }, null, { timeout: ms }).then(() => true, () => false);
-  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, r: Math.min(r.width, r.height) / 2 }; });
+  // (the middle of the picture, and the half of its width: on a wide window a disc stands beside the controls, and its middle beside the pane's,
+  //  since his notes of Sun 13 to Tue 15 Dec 2026, "leave the Riemann circle location original")
+  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), v = window.orbiflow.paintView(); return { cx: r.left + v.cx, cy: r.top + v.cy, r: v.Rpx / 0.94 }; });
   const start = async (hash, speed = 0, ctxOpts = desk) => {
     const r = await open(ctxOpts, hash, true, true);
     await rest(r.page);

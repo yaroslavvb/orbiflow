@@ -12,32 +12,39 @@ import { section, ok, open, state } from '../harness.mjs';
 section('Jets: flashes that fade', async () => {
   const lightOf = (pg) => pg.evaluate(() => {
     const sh = window.orbiflow.shot(), d = sh.data, w = sh.w, h = d.length / 4 / w, kind = window.orbiflow.state().kind;
-    const cx = w / 2, cy = h / 2, R = 0.44 * Math.min(w, h);
+    const cx = w / 2, cy = h / 2, R = 0.44 * Math.min(w, h), G = 24, lit = new Array(G * G).fill(0), seen = new Array(G * G).fill(0);
     let n = 0, dark = 0, bright = 0, sum = 0;
     for (let y = 2; y < h - 2; y += 3) for (let x = 2; x < w - 2; x += 3) {
       if (kind !== 'E' && (x - cx) * (x - cx) + (y - cy) * (y - cy) > R * R) continue;
-      const i = 4 * (y * w + x), mx = Math.max(d[i], d[i + 1], d[i + 2]);
+      const i = 4 * (y * w + x), mx = Math.max(d[i], d[i + 1], d[i + 2]), at = Math.floor((G * y) / h) * G + Math.floor((G * x) / w);
       n++; sum += mx; if (mx < 60) dark++; if (mx > 190) bright++;
+      lit[at] += mx; seen[at]++;
     }
-    return { dark: (100 * dark) / n, bright: (100 * bright) / n, light: sum / n };
+    return { dark: (100 * dark) / n, bright: (100 * bright) / n, light: sum / n, places: lit.map((v, k) => (seen[k] > 60 ? v / seen[k] : -1)) };
   });
-  // (fifteen seconds of the jets, then a look every half second for six more)
+  // (fifteen seconds of the jets, then a look every half second for six more. The beat is told place by place, a place being a cell of a twenty-fourth of
+  //  the picture each way: how far its light goes up and down meanwhile, `half` for the middle one of the places that are ever lit and `tenth` for the one
+  //  that a tenth of them pass. Until Sun 27 Dec 2026 it was told by how much of the whole disc is bright, and there the four jets of 3333, which are out
+  //  of step with one another so that it never goes dark, all but make up for each other: 1.18 to 1.20 times, about the 1.2 that was asked)
   const watch = async (pg) => {
     await pg.evaluate(() => window.orbiflow.jetsStep(900));
     const rows = [];
     for (let k = 0; k < 12; k++) { await pg.evaluate(() => window.orbiflow.jetsStep(30)); rows.push(await lightOf(pg)); }
-    const col = (key) => rows.map((r) => r[key]), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-    return { dark: mean(col('dark')), bright: mean(col('bright')), light: mean(col('light')), beat: Math.max(...col('bright')) / Math.max(0.01, Math.min(...col('bright'))) };
+    const mean = (key) => rows.reduce((x, r) => x + r[key], 0) / rows.length;
+    const swings = rows[0].places.map((_, i) => rows.map((r) => r.places[i])).filter((v) => v[0] >= 0 && Math.max(...v) > 60).map((v) => Math.max(...v) - Math.min(...v)).sort((x, y) => x - y);
+    const past = (part) => swings[Math.floor(part * (swings.length - 1))] || 0;
+    return { dark: mean('dark'), bright: mean('bright'), light: mean('light'), half: past(0.5), tenth: past(0.9) };
   };
+  const beats = (r) => r.half > 40 && r.tenth > 120;
   const upJ = (pg, sig) => pg.waitForFunction((sig) => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return (!sig || s.sig === sig) && s.print === 'jets' && fl.ready && fl.active && !s.moving && !!window.orbiflow.jets(); }, sig || '');
-  const says = (r) => `dark ${r.dark.toFixed(0)} %, bright ${r.bright.toFixed(0)} %, the bright part at its most ${r.beat.toFixed(2)} times its least, ${r.light.toFixed(0)} of 255 of light in all`;
+  const says = (r) => `dark ${r.dark.toFixed(0)} %, bright ${r.bright.toFixed(0)} %, the light of half of the places goes by ${r.half.toFixed(0)} of 255 and more, of a tenth by ${r.tenth.toFixed(0)}, ${r.light.toFixed(0)} of 255 of light in all`;
   const night = { viewport: { width: 1100, height: 900 }, colorScheme: 'dark' };
   const { ctx: gc, page: G } = await open(night, 'k=3333&print=jets', true, true);
   await upJ(G);
   const t0 = await G.evaluate(() => ({ look: window.orbiflow.state().jetsLook, t: window.orbiflow.jetsTune() }));
   ok(t0.look === 'glow' && t0.t.engine.dyeFade > 0.99 && t0.t.engine.dyeFade < 1 && t0.t.engine.seepCap <= 0.15 && t0.t.jets.flash === 1, 'the Jets open with ink that fades: every step leaves a little less of it, and the seep fills bare ground only to a dim floor', `(${t0.t.engine.dyeFade} of the ink is left after a step; the seep fills up to ${t0.t.engine.seepCap})`);
   const glow = await watch(G);
-  ok(glow.dark > 10 && glow.bright > 5 && glow.bright < 45 && glow.beat > 1.2, '3333 at night, from fifteen seconds in: part of the disc is dark again and part of it bright, and how much is bright rises and falls as the jets beat', `(${says(glow)})`);
+  ok(glow.dark > 10 && glow.bright > 5 && glow.bright < 45 && beats(glow), '3333 at night, from fifteen seconds in: part of the disc is dark again and part of it bright, and the light of a place rises and falls as the jets beat', `(${says(glow)})`);
   // (the even look had a key beside the pencil for an hour of Sat 5 Dec 2026; his note of 10:45: "I actually like the
   // new one, the contrast ... I can get rid of that control and just keep the new setting". It is asked for as an
   // address asks, jets=fill.)
@@ -50,7 +57,7 @@ section('Jets: flashes that fade', async () => {
   await upJ(F);
   const fill = await watch(F);
   await fc.close();
-  ok(/&print=jets&jets=fill(&|$)/.test(a1.address) && !k1.key && fill.dark < 1 && fill.bright > 55 && fill.beat < 1.12 && glow.light < 0.75 * fill.light, 'no key on the picture changes the look any more; asked for as an address asks (jets=fill), the even look: the same disc has no dark ground then, most of it is bright, and it is steady', `(${says(fill)})`);
+  ok(/&print=jets&jets=fill(&|$)/.test(a1.address) && !k1.key && fill.dark < 1 && fill.bright > 55 && fill.tenth < 40 && glow.light < 0.75 * fill.light, 'no key on the picture changes the look any more; asked for as an address asks (jets=fill), the even look: the same disc has no dark ground then, most of it is bright, and it is steady', `(${says(fill)})`);
   await G.evaluate(() => window.orbiflow.setJetsLook('glow'));
   await G.waitForFunction(() => window.orbiflow.state().jetsLook === 'glow');
   const a2 = await state(G);
@@ -71,7 +78,7 @@ section('Jets: flashes that fade', async () => {
     await upJ(G);
     const r = await watch(G), fl = await G.evaluate(() => ({ lost: window.orbiflow.fluid().lost, look: window.orbiflow.state().jetsLook }));
     list += ` ${sig}: ${says(r)};`;
-    if (!(fl.look === 'glow' && !fl.lost && r.dark > 4 && r.bright > 5 && r.bright < 50 && r.beat > 1.15)) bad += ` ${sig}: ${says(r)}, look ${fl.look}, lost ${fl.lost};`;
+    if (!(fl.look === 'glow' && !fl.lost && r.dark > 4 && r.bright > 5 && r.bright < 50 && beats(r))) bad += ` ${sig}: ${says(r)}, look ${fl.look}, lost ${fl.lost};`;
   }
   ok(!bad, 'on the flat 2222, the sphere 2∗2 and the kaleidoscope ∗632 it is the same: dark ground, bright ink, and a beat', bad || `(${list})`);
   await gc.close();
@@ -91,14 +98,18 @@ section('Jets: flashes that fade', async () => {
   });
   ok(day.look === 'glow' && day.hot === 0 && day.bare > 5 && day.ink > 15, 'by day the Jets fade too, to the white ground: some of the disc is bare, a good part of it inked, and no white is mixed into the ink', `(bare ${day.bare.toFixed(0)} %, inked ${day.ink.toFixed(0)} %)`);
   await dc.close();
-  // (a phone: the pencil is the one key on the Jets' picture, at its foot and large enough for a finger)
+  // (a phone: the pencil and the key that stops the print are the keys on the Jets' picture, side by side at its foot and large enough
+  //  for a finger. The second came with a contribution of Wed 16 Dec 2026 that he asked to be merged; until then the pencil stood alone)
   const { ctx: mc, page: M } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' }, 'k=3333&print=jets', true, true);
   await upJ(M);
   const keys = await M.evaluate(() => {
-    const b = document.getElementById('draw-btn').getBoundingClientRect(), st = document.getElementById('stage2').getBoundingClientRect();
-    const onStage = [...document.querySelectorAll('#stage2 button')].filter((e) => e.getClientRects().length > 0).map((e) => e.id);
-    return { b: [b.width, b.height], inside: b.left >= st.left && b.right <= st.right + 0.5 && b.bottom <= st.bottom + 0.5 && b.top >= st.top, onStage, glow: !!document.getElementById('glow-btn') };
+    const st = document.getElementById('stage2').getBoundingClientRect(), on = [...document.querySelectorAll('#stage2 button')].filter((e) => e.getClientRects().length > 0), at = on.map((e) => e.getBoundingClientRect());
+    return {
+      onStage: on.map((e) => e.id).sort(), least: Math.min(...at.flatMap((b) => [b.width, b.height])),
+      inside: at.every((b) => b.left >= st.left && b.right <= st.right + 0.5 && b.bottom <= st.bottom + 0.5 && b.top >= st.top + st.height / 2),
+      apart: at.every((a, i) => at.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)),
+    };
   });
-  ok(Math.min(...keys.b) >= 34 && keys.inside && !keys.glow && keys.onStage.join() === 'draw-btn', 'on a phone the pencil is the one key on the Jets\' picture, at its foot and large enough for a finger: the looks have no key, and the chart, Play and the round arrow stand over the picture', `(${keys.b.map(Math.round).join(' by ')} px; on the picture: ${keys.onStage.join(' ')})`);
+  ok(keys.least >= 34 && keys.inside && keys.apart && keys.onStage.join() === 'anim-pause,draw-btn', 'on a phone the pencil and the key that stops the print are the keys on the Jets\' picture, at its foot, clear of each other and large enough for a finger: the looks have no key, and the chart, Play and the round arrow stand over the picture', `(${Math.round(keys.least)} px at the least; on the picture: ${keys.onStage.join(' ')})`);
   await mc.close();
 }, 24);

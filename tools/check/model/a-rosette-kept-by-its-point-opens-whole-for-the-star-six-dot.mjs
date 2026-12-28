@@ -7,22 +7,24 @@ section('his note of Mon 7 Dec 2026, 21:30: a rosette kept by its point opens wh
   const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' };
   const jetsUp = (pg) => pg.waitForFunction(() => { const s = window.orbiflow.state(), fl = window.orbiflow.fluid(); return s.print === 'jets' && fl.ready && fl.active && !s.moving && !!window.orbiflow.jets(); }, null, { timeout: 20000 }).then(() => true, () => false);
   // (the picture's frame: its half-width and half-height in the plane's measure, how far its corners are from its
-  // middle, where the kept point stands in it, and the measure every other flat pattern is fitted by)
+  // middle, where the kept point stands in it, and the measure every other flat pattern is fitted by; and how far the corners are of the
+  // room that the picture has: the window, or for a rosette with a point the part of it beside the controls, since Wed 16 Dec 2026)
   const frame = (pg) => pg.evaluate(() => {
-    const h = window.orbiflow.disc.halfE(), s = window.orbiflow.state(), r = document.getElementById('c2').getBoundingClientRect(), m = window.orbiflow.model(), V = m.st.view, c = 3.2;
+    const h = window.orbiflow.disc.halfE(), s = window.orbiflow.state(), r = document.getElementById('c2').getBoundingClientRect(), m = window.orbiflow.model(), V = m.st.view, c = 3.2, pv = window.orbiflow.paintView();
     const at = m.st.rosette ? [V[0] * c + V[1] * c + V[2], V[3] * c + V[4] * c + V[5]] : [0, 0];
-    return { sig: s.sig, key: m.st.rosette || '', print: s.print, zoom: s.zoom, address: s.address, half: h, corner: Math.hypot(h[0], h[1]), at, flat: window.orbiflow.disc.Rpx() / window.orbiflow.disc.scaleE, box: [r.width, r.height] };
+    return { sig: s.sig, key: m.st.rosette || '', print: s.print, zoom: s.zoom, address: s.address, half: h, corner: Math.hypot(h[0], h[1]), room: Math.hypot(pv.fitW, pv.H) / (2 * pv.scaleE), beside: pv.fitW < pv.W - 100, at, flat: window.orbiflow.disc.Rpx() / window.orbiflow.disc.scaleE, box: [r.width, r.height] };
   });
   // (how far from the picture's middle anything is lit, in the plane's measure; how much of the picture is lit, in
-  // parts of a hundred; and how many of the pixels looked at are lit beyond the square the fluid lives on)
+  // parts of a hundred; and how many of the pixels looked at are lit beyond the square the fluid lives on. Its middle is in the
+  // middle of the room beside the controls, and not of the window, since Wed 16 Dec 2026: his notes of 13 to 15 Dec on the round pictures)
   const reach = (pg) => pg.evaluate(() => {
-    const sh = window.orbiflow.shot(), d = sh.data, w = sh.w, h = d.length / 4 / w, r = document.getElementById('c2').getBoundingClientRect();
-    const per = (w / r.width) * window.orbiflow.disc.scaleE;
+    const sh = window.orbiflow.shot(), d = sh.data, w = sh.w, h = d.length / 4 / w, pv = window.orbiflow.paintView(), k = w / pv.W;
+    const per = k * window.orbiflow.disc.scaleE, cx = k * pv.cx, cy = k * pv.cy;
     let far = 0, on = 0, n = 0, out = 0;
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
       if (x < 2 && y > h - 3) continue;                     // (the card's programs are warmed on the one pixel in the lower left corner, for a frame)
       const i = 4 * (y * w + x); n++;
-      if (Math.max(d[i], d[i + 1], d[i + 2]) > 40) { on++; const rr = Math.hypot(x - w / 2, y - h / 2) / per; if (rr > far) far = rr; if (rr > 3.2) out++; }
+      if (Math.max(d[i], d[i + 1], d[i + 2]) > 40) { on++; const rr = Math.hypot(x - cx, y - cy) / per; if (rr > far) far = rr; if (rr > 3.2) out++; }
     }
     return { far, lit: (100 * on) / n, out };
   });
@@ -72,8 +74,8 @@ section('his note of Mon 7 Dec 2026, 21:30: a rosette kept by its point opens wh
     const dot = await frame(P);
     await type(P, '*7.');
     const far = await frame(P);
-    ok(dot.key === '.' && Math.abs(dot.corner - VIEW) < 1e-6 && far.key === '*7.' && far.print !== 'jets' && Math.abs(far.corner - VIEW) < 1e-6,
-      'the plain plane (•), which has no point, and a rosette beyond the fluid (∗7•, which has its commas only), which has no pool, open as they did: a plane to the picture\'s corners, which stand 2.88 from its middle', `(•: ${sides(dot)}, corners at ${f3(dot.corner)}; ∗7•, in the ${far.print}: ${sides(far)}, corners at ${f3(far.corner)})`);
+    ok(dot.key === '.' && !dot.beside && Math.abs(dot.corner - VIEW) < 1e-6 && far.key === '*7.' && far.print !== 'jets' && far.beside && Math.abs(far.room - VIEW) < 1e-6,
+      'the plain plane (•), which has no point, and a rosette beyond the fluid (∗7•, which has its Scrolls), which has no pool, open as they did: a plane to the corners, which stand 2.88 from its middle, of the window, and for the one with a point of the room beside the controls', `(•: ${sides(dot)}, corners at ${f3(dot.corner)}; ∗7•, in the ${far.print}: corners at ${f3(far.room)}${far.beside ? ', beside the controls' : ''})`);
   }
 
   // -- what comes after it is fitted as it was, and it opens whole again

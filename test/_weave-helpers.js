@@ -89,7 +89,8 @@ export function sweep(m, id, what, { steps = 200, every = 10, th = 1 } = {}) {
       }
       assert.ok(!q.c.lost, `${tag}, step ${i}: the class ${key} is lost`);
       const dl = q.c.len - p.c.len;
-      assert.ok(Math.abs(dl) <= 4 * unit + 1e-9, `${tag}, step ${i} (${v1.toFixed(4)}): the class ${key} is ${p.c.len.toFixed(5)} then ${q.c.len.toFixed(5)} long, for a step of ${unit.toFixed(5)}`);
+      // (2222 keeps the way across its cut at every Length: 4 / L long, which goes 6.25 times as fast as the slider at its short end)
+      assert.ok(Math.abs(dl) <= (m.kind === 'E' ? 6.3 : 4) * unit + 1e-9, `${tag}, step ${i} (${v1.toFixed(4)}): the class ${key} is ${p.c.len.toFixed(5)} then ${q.c.len.toFixed(5)} long, for a step of ${unit.toFixed(5)}`);
       out.len = Math.max(out.len, Math.abs(dl) / unit);
       const sameWord = m.kind === 'H' && p.c.base.y === q.c.base.y && p.c.base.par === q.c.base.par && p.c.word.length === q.c.word.length && p.c.word.every((s, j) => s === q.c.word[j]);
       let dn = null;

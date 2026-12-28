@@ -16,12 +16,12 @@ import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from 
 import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
-import { createHypWalls, createCoarseSplat, createFilmFrames } from './fluid-hyp-zoom-parts.js';
-import { createInkGrain, shrinkAt, OWN_FADE } from './fluid-hyp-grain.js';
+import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
+import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
 import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
-import { I3 } from './fluid-hyp-window.js';
+import { I3, WIN_UHP, shrinkAt } from './fluid-hyp-window.js';
 export { HYP_ZOOM_TAU_S };
 export { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from './fluid-hyp-zoom-shaders.js';
 export {
@@ -78,7 +78,7 @@ export function createFluidHypZoomGL(
   });
   const walls = createHypWalls(gl, base.MAX_FOLD_STEPS);
   const coarse = createCoarseSplat(gl, dyeFmt);
-  const frames = createFilmFrames(gl, dyeFmt);
+  const frame = createFilmFrame(gl, dyeFmt);
   let anchorFbo = null;      // (the piece's ink in the window's frame, to which the window's is anchored)
   let projectedSize = 0;     // (the side of the picture that holds the piece's flow, where a step projected it finer than the grid)
   let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
@@ -250,8 +250,9 @@ export function createFluidHypZoomGL(
       half: win.half,
       dyeW: grid.dyeW,
       dyeH: grid.dyeH,
-      simW: grid.simW,
-      simH: grid.simH,
+      // (the grid that the ink goes by: the finer one, where the piece's flow is laid on that for a narrow nozzle)
+      simW: projectedSize || grid.simW,
+      simH: projectedSize || grid.simH,
       feather: win.feather,
     }),
     /** How many times further the window's next lay follows a stream back, and lists its copies (STREAM_INK.late). */
@@ -261,8 +262,7 @@ export function createFluidHypZoomGL(
       const { mode, center, half } = win;
       if (!(half[0] > 0 && half[1] > 0)) return 0;
       const step = Math.max((2 * half[0]) / grid.dyeW, (2 * half[1]) / grid.dyeH);
-      if (mode === 1) return 0.85 * step / Math.max(0.04, center[1] - half[1]);
-      return 0.85 * step * (2 / Math.max(0.08, 1 - (half[0] * half[0] + half[1] * half[1])));
+      return 0.85 * step / Math.max(0.04, mode === WIN_UHP ? center[1] - half[1] : shrinkAt(mode, half[0], half[1]));
     },
     childInvC: () => win.Cinv,
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
@@ -270,8 +270,8 @@ export function createFluidHypZoomGL(
     /**
      * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
      * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
-     * begun. The layer and how strong the inks are round about are pictures of the piece: each is brought into the window's frame at
-     * every call, as the piece's ink is for the anchor (plainly: neither is sharpened). Gives whether the picture was made.
+     * begun. The layer is a picture of the piece: it is brought into the window's frame at
+     * every call, as the piece's ink is for the anchor (plainly: it is not sharpened). Gives whether the picture was made.
      */
     showFilm(layer, simTime = 0, warm = false) {
       film.off();
@@ -280,16 +280,15 @@ export function createFluidHypZoomGL(
       const { dye } = rt.getFbos(), { dyeW, dyeH } = grid;
       if (!dye) return false;
       // (the layer is of the piece's fineness, and the window shows a part of the piece: twice the anchor's grid holds it)
-      if (!frames.make(Math.max(64, Math.min(2 * anchorRes, 1024, Math.max(dyeW, dyeH))))) return false;
+      if (!frame.make(Math.max(64, Math.min(2 * anchorRes, 1024, Math.max(dyeW, dyeH))))) return false;
       rt.setPassState();
-      // (these pictures are no part of the window's step: what the step wrote last stays what it wrote last)
+      // (this picture is no part of the window's step: what the step wrote last stays what it wrote last)
       const last = rt.getLastFbo();
-      frames.bringIn(layer, (target, tex, side) => fillWindow(target, tex, side, side, false, tex.w, fromPiece(), simTime, true, dye.read, 0));
+      fillWindow(frame.layer(), layer.layer, frame.side(), frame.side(), false, layer.layer.w, fromPiece(), simTime, true, dye.read, 0);
       rt.setLastFbo(last);
       return film.show(dye.read, dyeW, dyeH, (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(frames.layer(), 1));
-        gl.uniform1i(u.uStrong, rt.bindTex(frames.strong(), 2));
-        gl.uniform1f(u.uGain, layer.gain);
+        gl.uniform1i(u.uLayer, rt.bindTex(frame.layer(), 1));
+        gl.uniform2f(u.uMuch, ...layer.much);
         const cell = walls.texelOf(layer.res) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
         gl.uniform2f(u.uCell, x, y);
         gl.uniform4f(u.uGrid, 1 / (x * dyeW), 0, 0, 1 / (y * dyeH));
@@ -395,7 +394,7 @@ export function createFluidHypZoomGL(
 
     dispose() {
       const blitP = coarse.drop();
-      frames.dispose();
+      frame.dispose();
       film.dispose();
       rt.dispose([...new Set([...splats.take(), blitP, film.take()].filter(Boolean))]);
       walls.forgetTex();

@@ -44,7 +44,10 @@ section('his note of Fri 11 Dec 2026, 17:57 ("When the quality setting drops, an
     const tell = (x) => `${x.step.toFixed(2)} of ${x.motion.toFixed(1)}, ${(100 * x.sharper).toFixed(1)} %`;
     said.push(`${name}: ${at.map(tell).join(', then ')}`);
     if (alike > 0.02) rows.push(`${name}: the two pages were ${alike.toFixed(2)} apart before the step`);
-    at.forEach((x, k) => { if (!(x.motion > 0.5 && x.step <= most * x.motion && Math.abs(x.sharper) <= 0.045)) rows.push(`${name}${k ? ', the frame after it' : ''}: the step changes ${x.step.toFixed(2)} levels where the drag changes ${x.motion.toFixed(2)} in a frame, and the picture is ${(100 * x.sharper).toFixed(1)} % sharper`); });
+    // (a twentieth, as the words below have it. On Sat 19 Dec 2026 the step changed nothing in the Jets on the disc. Since Thu 24 Dec a tablet at the second quality draws
+    //  a long smear from a picture of .62 of the size, for his iPad lost 6 of a hundred pictures there under a quick finger, and 16 on the band: that is 4.2 parts in a
+    //  hundred softer, and 4.7 in the plain fluid of Sat 26 Dec. The drag itself changes the sharpness by up to 10 from one frame to the next)
+    at.forEach((x, k) => { if (!(x.motion > 0.5 && x.step <= most * x.motion && Math.abs(x.sharper) <= 0.05)) rows.push(`${name}${k ? ', the frame after it' : ''}: the step changes ${x.step.toFixed(2)} levels where the drag changes ${x.motion.toFixed(2)} in a frame, and the picture is ${(100 * x.sharper).toFixed(1)} % sharper`); });
   }
   ok(rows.length === 0 && said.length === 21, 'at the iPad\'s size and the Pixel 9\'s the frame in which the quality steps down in a drag, and the one after it, differ from the same frames without the step by a small part of what the drag itself changes, and are as sharp, within a twentieth: the Jets on each chart, on the plane and on the globe, and every print that is laid over the step of a frame',
     rows.length ? rows.join('; ') : `(levels that the step changes, of what a frame of the drag changes, and the change of sharpness: ${said.join('; ')})`);

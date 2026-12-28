@@ -13,6 +13,10 @@
 // canvas 1x1 flush). Each frame's work duration is quantized onto 60 Hz display beats to compute effective `fps`,
 // worst 1-second sliding-window `min1sFps`, `skips`, and `p95Ms`, matching src/latency.js.
 //
+// A case is timed once its pane has its picture, and fails where it has none or shows another print, chart or surface than the
+// case's: on this clock its frames are over before the page's programs are there (tools/lib/pane-ready.mjs has the story). Until
+// Sun 27 Dec 2026 nothing asked, and an empty pane ran at 60.
+//
 // Usage:
 //   node tools/webkit-fps-gate.mjs                          gate docs/index.html across all 14 laptop cases
 //   node tools/webkit-fps-gate.mjs --build                  build current src/ to a temp HTML and gate it
@@ -30,6 +34,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openWebKit, whyNoWebKit } from './lib/webkit.mjs';
 import { pick } from './lib/devices.mjs';
+import { paneReadyScript, pictureFault } from './lib/pane-ready.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -231,6 +236,7 @@ export function evaluateGateCase(sample, floors = DEFAULT_FLOORS) {
   const reasons = [];
   if (sample?.error) reasons.push(`error: ${sample.error}`);
   if (Array.isArray(sample?.said) && sample.said.length > 0) reasons.push(`console error: ${sample.said[0]}`);
+  if (sample?.fault) reasons.push(sample.fault);
   if (!(sample?.n > 0)) reasons.push('no frames measured');
   if (sample?.moved === false) reasons.push('view did not move during test');
   if (Number.isFinite(sample?.fps) && sample.fps < f.minFps) {
@@ -304,11 +310,11 @@ export function parseGateArgs(argv = []) {
   return opt;
 }
 
-const STEPPED_INIT_JS = `(() => {
-  const real = performance.now.bind(performance);
+const STEPPED_INIT_JS = `${paneReadyScript}(() => {
+  const real = performance.now.bind(performance), later = window.setTimeout.bind(window);
   const gls = [], c2ds = [];
   const RawMC = window.MessageChannel;
-  const W = (window.__w = { real, gls, c2ds, task: 0, tasks: 0 });
+  const W = (window.__w = { real, gls, c2ds, task: 0, tasks: 0, breathe: (ms) => new Promise((r) => { later(r, ms); }) });
   const origGC = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
     const c = origGC.call(this, kind, ...args);
@@ -426,6 +432,7 @@ async function runGateCase(page, baseUrl, spec, { frames = 90, warmup = 24 } = {
         await W.frame();
         if (window.orbiflow && window.orbiflow.state && window.orbiflow.state().sig) break;
       }
+      const { lacks } = await window.__untilPictured({ frame: () => W.frame(), breathe: W.breathe, real: W.real });
       for (let i = 0; i < 15; i++) await W.frame();
       const O = window.orbiflow;
       const stage = document.getElementById('c2') || document.querySelector('#p2, .stage');
@@ -484,6 +491,8 @@ async function runGateCase(page, baseUrl, spec, { frames = 90, warmup = 24 } = {
         sig: st.sig || '',
         print: st.print || '',
         chart: st.chart || '',
+        main: st.main || '',
+        lacks,
         shutter: clk.shutter || '',
         moved: (syncAfter > syncBefore) || (hashAfter !== hashBefore) || !!clk.shutter,
         cpuMs, gpuMs, c2dMs,
@@ -491,11 +500,13 @@ async function runGateCase(page, baseUrl, spec, { frames = 90, warmup = 24 } = {
     }, { mode: spec.mode, frames, warmup });
     const said = await page.said();
     const summary = summarizeFrameWork({ cpuMs: raw.cpuMs, gpuMs: raw.gpuMs, c2dMs: raw.c2dMs });
+    const asked = new URLSearchParams(spec.hash);
     return {
       id: spec.id,
       label: spec.label,
       print: raw.print || spec.print,
       chart: raw.chart || '',
+      fault: pictureFault({ sig: asked.get('k'), print: spec.print, chart: asked.get('chart'), tab: 'pattern' }, raw),
       mode: spec.mode,
       shutter: raw.shutter,
       coi: raw.coi,
@@ -542,7 +553,7 @@ export async function runWebKitFpsGate(opt = {}) {
     const baseUrl = `${srv.origin}/index.html`;
     for (const spec of cases) {
       // Fresh WebKit view per case so 3410x2164 WebGL2 contexts never pile up in one WebContent process.
-      const page = await openWebKit({ device, hosts: ['127.0.0.1'], patience: 45000 });
+      const page = await openWebKit({ device, hosts: ['127.0.0.1'], patience: 90000 });       // (half a minute of it is for its programs)
       try {
         samples.push(await runGateCase(page, baseUrl, spec, { frames: opt.frames ?? 90, warmup: opt.warmup ?? 24 }));
       } finally {

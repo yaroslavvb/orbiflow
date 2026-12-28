@@ -1,99 +1,82 @@
-import { section, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
+import { DEVICES, contextOf } from '../../lib/devices.mjs';
+import { section, errors, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
 
-// His note of Sat 12 Dec 2026, 17:28 (n-1212-172844): "In the edit box, I can type 22222 and click away. But then when
-// I click back and press backspace, it deletes the whole thing. Instead, it should, let me edit the thing I've
-// entered." The class (principle 0): every way into the field that offers its text (a tap with the pad, a tap with a
-// keyboard plugged in, a click on a desk, the Tab key on a desk) times every key that deletes (the pad's Delete,
-// Backspace, the forward Delete). His own selection still goes whole, and a sign typed still takes the offer's place.
-section('his note of Sat 12 Dec 2026, 17:28: back in the signature field, Backspace edits what he typed, one sign from its end, and never erases it whole', async () => {
-  const field = (pg) => pg.evaluate(() => { const f = document.getElementById('custom-in'); return { value: f.value, sel: [f.selectionStart, f.selectionEnd], focus: document.activeElement === f, armed: f.dataset.armed === '1' }; });
-  const leave = async (pg) => { await pg.evaluate(() => document.getElementById('custom-in').blur()); await waitFrames(pg, 2); await rest(pg); };
-  const typeIn = async (pg, text, how) => {
-    if (how === 'pad') { await pg.tap('#custom-in'); await waitFrames(pg, 3); await pg.evaluate(() => { const f = document.getElementById('custom-in'); f.setSelectionRange(0, f.value.length); }); for (const c of text) { await pg.tap(`#sig-pad [data-pad="${c}"]`); await waitFrames(pg, 2); } await pg.tap('#sig-pad [data-pad="done"]'); await waitFrames(pg, 2); await rest(pg); return; }
-    await pg.click('#custom-in'); await waitFrames(pg, 3); await pg.keyboard.type(text);
-    await rest(pg); await leave(pg);
-  };
+// His note of Sun 13 Dec 2026, 09:00 (n-1213-090043): "when I type an OrbiFault spec there, click away, and then click back at it to append, it actually replaces the whole thing. Instead, I should be able to, append to
+// it and press backspace." Until then the field offered its whole name to be typed over, by a selection on a desk (Sun 6 Dec, 16:48), dimmed on a touch screen, and since his note of Sat 12 Dec, 17:28 (n-1212-172844: "when I
+// click back and press backspace, it deletes the whole thing. Instead, it should, let me edit the thing I've entered") Backspace alone edited that offer.
+// The class: each way back into the field (a finger or a mouse, beside the name and on it; the Tab key) times what is done there next, on each of his screens. (Every way in, in the order that each browser tells of it, with what
+// one does right after it: test/name-field.test.js, on the whole page in Node.)
+section('his notes of Sat 12 Dec 2026, 17:28, and Sun 13 Dec, 09:00: back in the signature field the caret stands at the end of the name, and every key edits what is there', async () => {
+  const err0 = errors.length, bad = { came: [], edits: [], anew: [], mouse: [] }, count = { came: 0, edits: 0, anew: 0, mouse: 0 };
+  for (const device of DEVICES) {
+    const { page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&print=quotient');
+    await rest(P); await P.waitForFunction(() => performance.now() > 1200);              // (in its first 0.6 s the page takes a field that is left for a press on the pad of signs)
+    const field = () => P.evaluate(() => { const f = document.getElementById('custom-in'), b = f.getBoundingClientRect(), pad = document.getElementById('sig-pad'); return { value: f.value, sel: `${f.selectionStart},${f.selectionEnd}`, in: document.activeElement === f, dim: getComputedStyle(f).color !== getComputedStyle(document.querySelector('.top h1')).color, pad: !pad.hidden, x: b.left, y: b.top + b.height / 2, w: b.width }; });
+    const is = (kind, good, what, f) => { count[kind]++; if (!good) bad[kind].push(`${device.id}, ${what}: "${f.value}", ${f.sel}${f.in ? '' : ', not in the field'}${f.dim ? ', dimmed' : ''}`); };
+    const at = await field(), press = (x) => (device.touch ? P.touchscreen.tap(x, at.y) : P.mouse.click(x, at.y)), onName = at.x + 14, beside = at.x + 0.45 * at.w;
+    const type = async (c) => { if (device.touch) await P.tap(`#sig-pad [data-pad="${{ Backspace: 'back' }[c] ?? c}"]`); else await P.keyboard.press({ '∗': 's' }[c] ?? c); await waitFrames(P, 2); };
+    const leave = async () => { if (device.touch) await P.tap('#sig-pad [data-pad="done"]'); else await P.click('.top h1'); await waitFrames(P, 2); };
+    // (a finger is not so fine that it could mean a place between two signs: it comes to the end from the name too. A second tap puts the caret where it is)
+    const WAYS = [['beside the name', () => press(beside)], ...(device.touch ? [['on the name', () => press(onName)]] : [])];
+    for (const [what, go] of WAYS) {
+      await go(); await waitFrames(P, 4);
+      const came = await field(), name = came.value, end = `${name.length},${name.length}`;
+      is('came', came.in && came.sel === end && !came.dim && came.pad === device.touch, what, came);
+      await type('2'); const more = await field();
+      await type('Backspace'); const same = await field();
+      await type('Backspace'); await rest(P); const less = await field();
+      is('edits', more.value === `${name}2` && same.value === name && less.value === name.slice(0, -1) && (await state(P)).sig === less.value, `${what}, a 2 and Backspace twice`, less);
+      await leave(); const gone = await field();
+      is('edits', !gone.in && gone.value === less.value && !gone.pad, `${what}, and left`, gone);
+      await go(); await waitFrames(P, 4); await type('3'); await leave();
+      is('edits', (await field()).value === name, `${what}, back and a 3`, await field());
+    }
+    // the Tab key, of a keyboard that is plugged in too: it comes from the book's key, the other way round
+    await P.focus('#famous-key'); await P.keyboard.press('Shift+Tab'); await waitFrames(P, 4);
+    const tab = await field();
+    is('came', tab.in && tab.sel === '4,4' && !tab.dim, 'the Tab key', tab);
+    await P.keyboard.press('ArrowLeft'); await P.keyboard.type('2'); await waitFrames(P, 2);
+    is('edits', (await field()).value === '33323', 'the Tab key, an arrow and a 2', await field());
+    await P.keyboard.press('Backspace'); await P.keyboard.press('Escape'); await waitFrames(P, 2); await rest(P);
+    is('edits', (await field()).value === '3333' && !(await field()).in, 'Backspace, and Escape leaves it', await field());
 
-  // Touch: the pad's Delete, and Backspace of a keyboard plugged into the tablet. (The Pencil taps the pad as a finger does.)
-  for (const [name, dev] of [['a phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['a tablet upright', { viewport: { width: 820, height: 1180 }, hasTouch: true }]]) {
-    const { page: P } = await openBare(dev, 'k=3333');
+    // quite another name: on the pad with one hold of Delete, on a desk with three clicks, or with the keys that select all
+    if (device.touch) {
+      await press(beside); await waitFrames(P, 4);
+      const key = await P.locator('#sig-pad [data-pad="back"]').boundingBox(), cdp = await P.context().newCDPSession(P);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: key.x + key.width / 2, y: key.y + key.height / 2, id: 1 }] });
+      await P.waitForFunction(() => document.getElementById('custom-in').value === '', null, { timeout: 4000 }).catch(() => null);
+      const held = await field(), sig = (await state(P)).sig;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await waitFrames(P, 3);
+      const up = await field();
+      is('anew', held.value === '' && sig === '3333' && up.value === '' && up.in && up.pad, 'Delete held, and let go', up);
+      for (const c of '∗632') await type(c);
+    } else {
+      await P.mouse.click(beside, at.y, { clickCount: 3 }); await waitFrames(P, 2);
+      const all = await field();
+      is('anew', all.sel === '0,4', 'three clicks', all);
+      await P.keyboard.type('237'); await rest(P);
+      is('anew', (await field()).value === '237' && (await state(P)).sig === '237', '237 typed over it', await field());
+      await P.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+      for (const c of '∗632') await type(c);
+    }
     await rest(P);
-    await typeIn(P, '22222', 'pad');
-    ok((await state(P)).sig === '22222', `${name}: 22222 typed on the pad is up`);
-    await P.tap('#custom-in'); await waitFrames(P, 3);
-    const a0 = await field(P);
-    await P.tap('#sig-pad [data-pad="back"]'); await waitFrames(P, 2); await rest(P);
-    const a1 = await field(P), s1 = await state(P);
-    ok(a0.armed && a1.value === '2222' && a1.sel.join() === '4,4' && !a1.armed && s1.sig === '2222', `${name}: tapped back into the field, the pad's Delete takes one sign from the end, 2222, and the page shows it`, `("${a0.value}" to "${a1.value}", caret ${a1.sel.join()}, the page ${s1.sig})`);
-    await P.tap('#sig-pad [data-pad="3"]'); await waitFrames(P, 2); await rest(P);
-    const a2 = await field(P);
-    ok(a2.value === '22223', `${name}: and the next sign is added to what stands, 22223`, `("${a2.value}")`);
-    await P.tap('#sig-pad [data-pad="done"]'); await waitFrames(P, 2); await rest(P);
-    // a keyboard plugged in: the field is entered by Tab (no pad), the text armed
-    await P.focus('#custom-in'); await waitFrames(P, 2);
-    const b0 = await field(P);
-    await P.keyboard.press('Backspace'); await waitFrames(P, 2); await rest(P);
-    const b1 = await field(P);
-    await P.keyboard.press('Delete'); await waitFrames(P, 2);
-    const b2 = await field(P);
-    await P.keyboard.type('5'); await rest(P);
-    const b3 = await field(P);
-    ok(b0.armed && b1.value === b0.value.slice(0, -1) && !b1.armed && b2.value === b1.value && b3.value === b1.value + '5', `${name}, a keyboard plugged in: Backspace takes one sign from the end, then the forward Delete at the end takes nothing, and a 5 is added after`, `("${b0.value}" to "${b1.value}", "${b2.value}", "${b3.value}")`);
-    await leave(P);
-    // a sign first still takes the armed text's place (his note of Sun 6 Dec, 16:48: the offer stays)
-    await P.tap('#custom-in'); await waitFrames(P, 3);
-    await P.tap('#sig-pad [data-pad="7"]'); await waitFrames(P, 2);
-    ok((await field(P)).value === '7', `${name}: a sign pressed first still takes the whole text's place`);
+    is('anew', (await field()).value === '∗632' && (await state(P)).sig === '*632', '∗632 typed there', await field());
+    await leave();
+
+    // a mouse's caret is where it was pressed, as in any field: here between the first two signs, by the letters' own widths; a second tap of a finger does the same
+    const between = await P.evaluate(() => { const f = document.getElementById('custom-in'), c = getComputedStyle(f), g = document.createElement('canvas').getContext('2d'); g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; return f.getBoundingClientRect().left + parseFloat(c.paddingLeft) + g.measureText(f.value[0]).width; });
+    await press(between); await waitFrames(P, 4);
+    if (device.touch) { const first = await field(); is('mouse', first.sel === '4,4', 'the first tap', first); await P.waitForTimeout(400); await press(between); await waitFrames(P, 4); }
+    const there = await field();
+    is('mouse', there.in && there.sel === '1,1', device.touch ? 'a second tap between two signs' : 'a click between two signs', there);
+    await type('2'); is('mouse', (await field()).value === '∗2632', 'and a 2', await field());
     await P.context().close();
   }
-
-  // A desk: a click and the Tab key offer the whole text by a selection; Backspace on that offer edits from the end.
-  {
-    const { page: D } = await openBare({ viewport: { width: 1280, height: 800 } }, 'k=3333');
-    await rest(D);
-    await typeIn(D, '22222', 'keys');
-    ok((await state(D)).sig === '22222', 'a desk: 22222 typed is up');
-    await D.click('#custom-in'); await waitFrames(D, 3);
-    const c0 = await field(D);
-    await D.keyboard.press('Backspace'); await waitFrames(D, 2); await rest(D);
-    const c1 = await field(D), s1 = await state(D);
-    ok(c0.sel.join() === '0,5' && c1.value === '2222' && c1.sel.join() === '4,4' && s1.sig === '2222', 'a desk, clicked back into the field (his case): the click offers the whole text, and Backspace takes one sign from its end, 2222, on the page too', `(selection ${c0.sel.join('–')}, then "${c1.value}", caret ${c1.sel.join()}, the page ${s1.sig})`);
-    await D.keyboard.press('Backspace'); await D.keyboard.type('3'); await rest(D);
-    const c2 = await field(D);
-    ok(c2.value === '2223', 'and he goes on editing it: Backspace once more, then 3, makes 2223', `("${c2.value}")`);
-    await leave(D);
-    // the Tab key
-    await D.focus('#custom-in'); await waitFrames(D, 2);
-    const t0 = await field(D);
-    await D.keyboard.press('Backspace'); await waitFrames(D, 2);
-    const t1 = await field(D);
-    ok(t0.sel.join() === `0,${t0.value.length}` && t1.value === t0.value.slice(0, -1), 'a desk, the field entered by the Tab key: Backspace on the offered text takes one sign from its end', `("${t0.value}" to "${t1.value}")`);
-    await leave(D);
-    // the forward Delete on the offer is as it was (his words name Backspace; a helper's fill presses it to empty the field)
-    await D.click('#custom-in'); await waitFrames(D, 3);
-    const f0 = await field(D);
-    await D.keyboard.press('Delete'); await waitFrames(D, 2);
-    const f1 = await field(D);
-    ok(f0.sel.join() === `0,${f0.value.length}` && f1.value === '', 'a desk: the forward Delete on the offered text takes it whole, as it did (his words name Backspace)', `("${f0.value}" to "${f1.value}")`);
-    await leave(D);
-    await D.click('#custom-in'); await waitFrames(D, 3);
-    await D.keyboard.type('237'); await rest(D);
-    const g1 = await field(D);
-    ok(g1.value === '237', 'a desk: what is typed first still takes the offered text\'s place, 237', `("${g1.value}")`);
-    // his own selection (a double click on the word) is his: Backspace takes it whole
-    await D.dblclick('#custom-in'); await waitFrames(D, 2);
-    const h0 = await field(D);
-    await D.keyboard.press('Backspace'); await waitFrames(D, 2);
-    const h1 = await field(D);
-    ok(h0.sel.join() === '0,3' && h1.value === '', 'a desk: a selection of his own (a double click on the signature) goes whole under Backspace, as anywhere', `(selection ${h0.sel.join('–')}, then "${h1.value}")`);
-    await D.keyboard.type('2345'); await rest(D); await leave(D);
-    await D.click('#custom-in'); await waitFrames(D, 3);
-    const box = await D.evaluate(() => { const r = document.getElementById('custom-in').getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height }; });
-    await D.mouse.click(box.x + 6, box.y + box.h / 2); await waitFrames(D, 2);
-    const k0 = await field(D);
-    await D.keyboard.press('Delete'); await waitFrames(D, 2);
-    const k1 = await field(D);
-    ok(k0.sel[0] === k0.sel[1] && k0.sel[0] <= 1 && k1.value === (k0.sel[0] === 0 ? '345' : '245'), 'a desk: a second click puts his caret where he clicked, and the keys edit there', `(caret ${k0.sel.join()}, then "${k1.value}")`);
-    await D.context().close();
-  }
-}, 4);
+  const told = (kind) => (bad[kind].length ? `${bad[kind].length} of ${count[kind]}: ${bad[kind].slice(0, 5).join('; ')}` : `(${count[kind]} times, on ${DEVICES.length} screens)`);
+  ok(!bad.came.length && count.came >= 20, 'by a click or a tap beside the name, by a finger on the name itself and by the Tab key, he comes to the end of it: nothing is selected, and nothing is dimmed', told('came'));
+  ok(!bad.edits.length && count.edits >= 40, 'a sign is then added, Backspace takes the last, an arrow goes along the name; left and entered again, it goes on from there; and Escape leaves the field, as Enter does', told('edits'));
+  ok(!bad.anew.length && count.anew >= 14, 'quite another name is begun with one hold of the pad\'s Delete, during which the picture stands, or on a desk with three clicks or Command+A', told('anew'));
+  ok(!bad.mouse.length && count.mouse >= 14, 'a mouse has its caret where it was pressed, as in any field, and a finger with its second tap', told('mouse'));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 12, { id: 'sec:afc83a7ef4f3' });   // (the id of the name it had for the note of Sat 12 Dec alone)

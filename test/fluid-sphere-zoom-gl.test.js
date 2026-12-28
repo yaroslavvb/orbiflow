@@ -596,7 +596,7 @@ test('the window under a film: what it shows is its ink with the film in it, and
   const cube = { tex: { id: 'the ball\'s ink' } }, flow = { tex: { id: 'the ball\'s flow' } }, turned = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
   const sync = (a) => sz.syncWindow(d, { B: turned(a), wantHalfR: 0.3, zoom: 4, parentPpt: 4, parentVelTex: flow, parentDyeTex: cube, dt: 0.1 });
   const lay = () => sz.composite({ wPx: 900, hPx: 900, W: 900, H: 900, cx: 450, cy: 450, Rpx: 1600, zoom: 4, dark: true, jets: true });
-  const film = { strong: { tex: { id: 'how strong the inks are' } }, layer: { tex: { id: 'the layer' } }, res: 512, gain: 1, page: { cols: new Float32Array(9), half: [0.6, 0.5] } };
+  const film = { layer: { tex: { id: 'the layer' } }, res: 512, much: [1, 1], page: { cols: new Float32Array(9), half: [0.6, 0.5] } };
   assert.equal(sz.showFilm(film), false, 'a window that is shut has no picture of a film');
   for (let i = 0; i < 6; i++) sync(0);
   w.take();
@@ -612,7 +612,7 @@ test('the window under a film: what it shows is its ink with the film in it, and
     assert.equal(sz.showFilm(film), true);
     const [pass, ...more] = w.take();
     assert.equal(more.length, 0, 'one pass');
-    assert.deepEqual([pass.tag, pass.reads.uInk, pass.reads.uLayer, pass.reads.uStrong], ['SPHERE_ZOOM_TURN_SHOW_FS', sz.dyeTex().tex, film.layer.tex, film.strong.tex]);
+    assert.deepEqual([pass.tag, pass.reads.uInk, pass.reads.uLayer], ['SPHERE_ZOOM_TURN_SHOW_FS', sz.dyeTex().tex, film.layer.tex]);
     assert.notEqual(sz.shownTex(), sz.dyeTex());
     assert.equal(lay(), true);
     assert.deepEqual(w.take().map((x) => [x.tag, x.film]), [['SPHERE_ZOOM_COMPOSITE_FS', ['uChildDye']]], 'the window shows the picture with the film in it');
@@ -657,8 +657,8 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
   const m = makeModel(parseSignature(sig));
   tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const d = buildFluidDomain(m), jets = buildJets(m, d), back = jets.jets.map((j) => d.tc.vals[j.tcv].r), turn = turnFor(d), period = turn.period;
-  const at = { chart, zoom, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };
-  const draw = () => { fluid.render({ W, H, dpr, chart: at.chart, zoom: at.zoom, picToDom: at.view, dark: true, jets: true, tier: 0 }); return card.take(); };
+  const at = { chart, zoom, tier: 0, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };
+  const draw = () => { fluid.render({ W, H, dpr, chart: at.chart, zoom: at.zoom, picToDom: at.view, dark: true, jets: true, tier: at.tier }); return card.take(); };
   fluid.setDomain(d, { preserve: false, burst: false, chart }); draw(); fluid.setDomain(d, { preserve: false, burst: false, chart });
   return {
     at, fluid, period, draw,
@@ -668,7 +668,7 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
       jetPackets(jets, at.clock, dt, undefined, true).forEach((packet, i) => { if (!back[i]) { fluid.queueSplat(packet); at.given++; } });
       fluid.setHoldClock(at.clock);
       at.gain = fluid.turnStats().ready ? Math.min(1, at.gain + dt / TURN_SOLVE.ramp) : 0;
-      fluid.setTurn({ on: true, clock: at.clock, gain: at.gain, nozzle: jets.radius });
+      fluid.setTurn({ on: true, clock: at.clock, gain: at.gain, nozzle: jets.radius, jets });
       fluid.step(dt, { tier: 0 });
       return card.take();
     },
@@ -676,9 +676,9 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
   };
 }
 
-/** A ball's film whole and shown: a period and a tenth, and the while in which it comes in. */
+/** A ball's film whole and shown: its first three pictures, which have no ink of their own yet, a period and a tenth, and the while in which it comes in. */
 function solveOnPaper(p) {
-  for (let i = 0; i < 60 * (1.1 * p.period + TURN_SOLVE.ramp) + 6; i++) { p.step(); if (i % 8 === 0) p.draw(); }
+  for (let i = 0; i < 60 * (0.5 + 1.1 * p.period + TURN_SOLVE.ramp) + 6; i++) { p.step(); if (i % 8 === 0) p.draw(); }
   assert.equal(p.fluid.turnStats().gain, 1, 'the film is whole and shown');
 }
 const SHOWS = /^(DISPLAY_FS|TENT_PASS1_FS|TENT_PASS2_FS|SPHERE_ZOOM_COMPOSITE_FS)$/;
@@ -690,7 +690,7 @@ test('432 under his note\'s assignment, through the page\'s engine: ball and win
       const stepped = p.step(), frame = p.draw(), at = `${what}, frame ${i}: `, shows = frame.filter((x) => SHOWS.test(x.tag)), window = shows.some((x) => /COMPOSITE/.test(x.tag));
       assert.deepEqual(shows.map((x) => [x.tag, x.film]), [['DISPLAY_FS', ['uDyeCube']], ...(window ? [['SPHERE_ZOOM_COMPOSITE_FS', ['uChildDye']]] : [])], at + 'ball and window show the film');
       assert.deepEqual([...stepped, ...frame].filter((x) => x.film.length && !SHOWS.test(x.tag)).map((x) => `${x.tag} reads ${x.film}`), [], at + 'and nothing else reads it');
-      // (the side of the ink's faces is another on some charts and under a window: the picture with the film has it in the same frame)
+      // (the side of the ink's faces is another two levels down: the picture with the film has it in the same frame)
       const side = p.fluid.stats().sphereDyeFaceRes;
       assert.deepEqual([...new Set(frame.filter((x) => x.tag === 'film:ballShow3').map((x) => x.side))], [side], at + 'the cube with the film is as fine as the ink');
       assert.equal(shows[0].set.uDyeFaceRes, side, at + 'and the picture is told so');
@@ -706,6 +706,7 @@ test('432 under his note\'s assignment, through the page\'s engine: ball and win
     p.at.zoom = 1; run(60, 'and back');
     assert.ok(seen.shut >= 20, `and goes (${seen.shut} frames)`);
     for (const chart of ['stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator', 'globe']) { p.at.chart = chart; run(30, chart); }
+    p.at.tier = 2; run(20, 'two levels down'); p.at.tier = 0; run(20, 'and up again');
     assert.deepEqual([...sides].sort(), [512, 768]);
     assert.equal(p.fluid.turnStats().misses, 0);
     assert.ok(p.fluid.turnStats().ready, 'and none of it ended the film');
@@ -753,6 +754,6 @@ test('432 on the stereographic view, at home and under its window: the jets and 
     for (let i = 0; i < 90; i++) { p.step(); p.draw(); }                       // (until the window has gone)
     for (const a of [0.01, 0.02, 0.03]) { p.at.view = turned(a); const frame = p.draw(); assert.deepEqual(films(frame), []); assert.deepEqual(frame.find((x) => x.tag === 'DISPLAY_FS').film, ['uDyeCube'], 'and the ball still shows the film'); }
     p.fluid.clear();
-    assert.deepEqual(films(p.draw()), [...Array(3).fill('film:pageStrong'), 'film:ballShow3', 'film:ballShow3'], 'made empty, it is made again');
+    assert.deepEqual(films(p.draw()), ['film:ballShow3', 'film:ballShow3'], 'made empty, it is made again');
   } finally { p.restore(); }
 });

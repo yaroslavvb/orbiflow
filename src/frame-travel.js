@@ -2,6 +2,8 @@
 // that the picture ends at, the zoom and the turn in it, and the rhythm of a drag.
 
 import { computeCameraFidelityMotion, chartDiscMask, isVastBall, asideIn, seenBehind } from './fidelity.js';
+import { evenSides } from './fidelity-math.js';
+import { chartGeom } from './chart.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { roundRim } from './chart-kinds.js';
 
@@ -36,6 +38,14 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
     f.cameraStep = cameraStep; f.camMotion = camMotion; f.stepPx = Math.max(camMotion.flowPx, camMotion.zoomPx);
   }
 
+  const sidesS = { of: '', even: null };
+  /** The sides of the pane that the middle of its picture is held against (fidelity-math.js, evenSides), by the chart, the pane and the zoom. */
+  function sidesOf(chart, W, H, zoom) {
+    const of = [chart, W, H, zoom].join();
+    if (of !== sidesS.of) { sidesS.of = of; sidesS.even = evenSides(chartGeom(chart, W, H, 0, zoom), W, H); }
+    return sidesS.even;
+  }
+
   /** The chart the picture is in, and the disc it ends at: the camera's own, or a resting picture's worked out here. */
   function readChart(f) {
     const { m, disc, box, camMotion, shown2Now } = f;
@@ -53,6 +63,8 @@ export function createFrameTravel({ page, meter, tell, activeChart, isRosette, g
         ? chartDiscMask(m?.kind, chartNow, effRpx, probeBox?.width > 0 ? probeBox.width : 800, probeBox?.height > 0 ? probeBox.height : 600, disc.fitW?.(), asideIn(disc))
         : null;
     }
+    // (past 16 times a chart shows all of the pane alike, and a round one's middle is held against all that there is of its sides)
+    f.evenSides = m?.kind === 'H' && !isDeep && !isRound && box?.width > 0 && box.height > 0 ? sidesOf(chartNow, box.width, box.height, f.patZoom || 1) : null;
     f.chartNow = chartNow; f.isHyperbolicDisc = isHyperbolicDisc; f.isUhPlane = isUhPlane; f.discMask = discMask; f.isDeep = isDeep;
     f.isCircularOrRosette = isRound || (shown2Now && isRosette(m));
   }

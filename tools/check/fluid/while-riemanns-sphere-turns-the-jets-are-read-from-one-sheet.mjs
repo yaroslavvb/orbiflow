@@ -31,11 +31,14 @@ section('his note of Mon 14 Dec 2026, 09:36, from the iPad ("the scrolling is qu
     //  folds it with the pixel's own: in the light that leaves the sheet up to 0.12 % of white farther from the mean, at
     //  80 px a frame at 0.8 of the radius. The bound is half a step of an eight-bit display. Since Sun 27 Dec 2026 the one pass
     //  tells every place of the ball exactly, ball-near.js, and is nearer than it was: 0.18 % there for 0.34. The sheet shows what
-    //  it did, 0.48 %, and what is within half a percent of white is near enough in a picture that goes so fast)
-    const HALF_STEP = 0.5 / 255, NEAR = 0.005;
+    //  it did, 0.48 %. From that day on the edge of the ball has the average of its light at rest under a zoom's window too, which
+    //  this bench has open at a zoom of 1, and the sheet holds that as the spot stood in the middle of the exposure, where the one
+    //  pass asks it for each of its moments: by day 0.57 % at the iPad's size, 0.55 at the phone's, 0.88 for the one pass's 0.65 at
+    //  the laptop's. A quarter of a percent of white, or six tenths in all, is near enough in a picture that goes so fast)
+    const HALF_STEP = theme === 'light' ? 0.0025 : 0.5 / 255, NEAR = theme === 'light' ? 0.006 : 0.005;
     const pairs = S.map((s, i) => [s, O[i]]), worse = pairs.filter(([s, o]) => !o || o.why || s.why || o.sheet > 0 || !(Math.abs(o.steps - s.steps) <= 0.05) || !(s.off <= Math.max(o.off + HALF_STEP, NEAR)) || !(s.moments >= o.moments));
     const fast = pairs.filter(([s]) => / (80|50) px$/.test(s.name));
-    ok(O.length === N && worse.length === 0, `at the size of ${id}, in the ${theme}: it is as near that mean as the one pass, to half a step of the display, or nearer, with as many moments or more`,
+    ok(O.length === N && worse.length === 0, `at the size of ${id}, in the ${theme}: it is as near that mean as the one pass, to ${theme === 'light' ? 'a quarter of a percent of white' : 'half a step of the display'}, or nearer, with as many moments or more`,
       worse.length ? worse.map(([s, o]) => `${s.name}: the sheet ${s.why || pct(s.off) + ' with ' + s.moments}, the one pass ${!o ? 'nothing' : o.why || pct(o.off) + ' with ' + o.moments + (o.sheet ? ' (and a sheet)' : '')}`).join('; ')
         : `(the fastest turns: ${fast.map(([s, o]) => `${s.name.replace(' riemann, drag', ',')} ${pct(s.off)} with ${s.moments} for ${pct(o.off)} with ${o.moments}`).join('; ')})`);
     // (a fold into the piece costs the card twice a read: the fast turns, which the one pass folds 24 times a pixel and

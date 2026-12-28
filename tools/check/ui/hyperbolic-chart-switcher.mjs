@@ -79,6 +79,21 @@ section('hyperbolic chart switcher', async () => {
     return window.orbiflow.scene().cones.filter((c) => !c.port && !c.corner && c.p[2] < Math.cosh(reach)).map((c) => ({ f: c.f, p: c.p, T: c.T }));
   }, reach);
 
+  /** A hyperbolic surface as it stands in the half-plane: the line Play would go along, and the cusp that the chart has at infinity, or null. */
+  const standOf = async (pg) => {
+    const at = await pg.evaluate(() => {
+      const st = window.orbiflow.state(), sc = window.orbiflow.scene(), r = document.getElementById('c2').getBoundingClientRect(), l = window.orbiflow.goLine();
+      return { sig: st.sig, chart: st.chart, address: st.address, uhpAngle: st.uhpAngle, W: r.width, H: r.height, F: l ? l.F : null, len: l ? l.len : 0, ideal: (sc.ideal || []).concat(sc.tips || []).map((c) => c.X) };
+    });
+    const G = CHART.chartGeom('uhp', at.W, at.H, at.uhpAngle);
+    return { ...at, G, atInf: at.ideal.map((X) => CHART.projectIdeal(G, X)).find((pt) => pt.atInf) || null };
+  };
+  /** Where the two ends of that line are in the picture: the one at infinity first. */
+  const endsOf = ({ G, F }) => (F ? [1, -1].map((s) => CHART.projectIdeal(G, [s * F[0] + F[2], s * F[3] + F[5], s * F[6] + F[8]])).sort((a, b) => Number(b.atInf) - Number(a.atInf)) : []);
+  /** The place that an address says, where it says one. */
+  const placeOf = (at) => (/(?:^|&)v=([^&]*)/.exec(at.address) || [])[1] || '';
+  const onLine = (at) => { const [up, down] = endsOf(at); return at.len > 0 && !!up && up.atInf && !down.atInf && Math.abs(down.x - at.W / 2) < 0.01; };
+
   for (const [vp, hash, mobile, label] of [
     [{ width: 1280, height: 900 }, '', false, 'desktop 1280x900'],
     [{ width: 390, height: 844 }, '', true, 'phone 390x844'],
@@ -121,17 +136,24 @@ section('hyperbolic chart switcher', async () => {
   await C.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving);
   await waitFrames(C, 2);
 
+  // (a surface opens in the half-plane on the closed line that Play goes along, upright through the middle, since Tue 15 Dec
+  //  2026: "From the default starting point, I want to make sure that, in the upper half-plane view, I can zoom out forever
+  //  and zoom in forever". One end of that line is then what the chart has at infinity, where until then a cusp stood)
   await pick(C, '23∞');
   await rest(C);
-  const cuspUhp = await C.evaluate(() => {
-    const st = window.orbiflow.state(), sc = window.orbiflow.scene();
-    const r = document.getElementById('c2').getBoundingClientRect();
-    const ideal = (sc.ideal || []).concat(sc.tips || []);
-    return { sig: st.sig, chart: st.chart, uhpAngle: st.uhpAngle, W: r.width, H: r.height, ideal: ideal.map((c) => c.X) };
-  });
-  const G23 = CHART.chartGeom('uhp', cuspUhp.W, cuspUhp.H, cuspUhp.uhpAngle);
-  const infCusp = cuspUhp.ideal.map((X) => CHART.projectIdeal(G23, X)).find((pt) => pt.atInf);
-  ok(cuspUhp.sig === '23∞' && cuspUhp.chart === 'uhp' && !!infCusp && infCusp.atInf && Number.isFinite(infCusp.y) && infCusp.y > 0 && infCusp.y < G23.y0, '23∞ in uhp puts cusp at infinity with horizontal horocycle', `(y=${infCusp ? infCusp.y.toFixed(1) : 'none'}, y0=${G23.y0})`);
+  const typed = await standOf(C), [endUp, endDown] = endsOf(typed);
+  ok(typed.sig === '23∞' && typed.chart === 'uhp' && onLine(typed) && !typed.atInf, '23∞ typed in uhp stands on the closed line of Play, upright through the middle: one end of it at infinity, the other on the rim under the middle', `(the line ${typed.len.toFixed(3)} long, its ends at ${endUp && endUp.atInf ? 'infinity' : endUp ? endUp.x.toFixed(1) : '?'} and ${endDown ? endDown.x.toFixed(1) : '?'} of ${typed.W} px across; ${typed.atInf ? 'a cusp' : 'no cusp'} at infinity)`);
+
+  // (and seen on the disc then, its address says where it stands: a link opens the same picture)
+  await C.evaluate(() => window.orbiflow.setChart('disc'));
+  await rest(C);
+  const viewOf = (pg) => pg.evaluate(() => { const { root, view } = window.orbiflow.model().st; return { root, view: view.slice(), address: window.orbiflow.state().address }; });
+  const seen = await viewOf(C), { ctx: lc, page: L } = await open({ viewport: { width: 1280, height: 900 } }, seen.address, true, true);
+  await rest(L);
+  const linked = await viewOf(L), away = Math.max(...seen.view.map((v, i) => Math.abs(v - linked.view[i])));
+  ok(!/chart=/.test(seen.address) && seen.root === linked.root && away < 1e-6, '23∞, typed in uhp and then seen on the disc, is the same picture by its link', `(${away.toExponential(1)} off; ${seen.address})`);
+  await lc.close();
+  await C.evaluate(() => window.orbiflow.setChart('uhp'));
 
   await pick(C, '3333');
   await rest(C);
@@ -305,15 +327,16 @@ section('hyperbolic chart switcher', async () => {
   {
     const { ctx: r1c, page: R1 } = await open({ viewport: { width: 1280, height: 900 } }, 'k=23i&chart=uhp', true, true);
     await rest(R1);
-    const s1 = await state(R1);
+    const s1 = await standOf(R1);
     const n1 = await inked(R1, 'c2');
-    const r1Ideal = await R1.evaluate(() => {
-      const st = window.orbiflow.state(), sc = window.orbiflow.scene(), r = document.getElementById('c2').getBoundingClientRect();
-      return { uhpAngle: st.uhpAngle, W: r.width, H: r.height, ideal: (sc.ideal || []).concat(sc.tips || []).map((c) => c.X) };
-    });
-    const r1Inf = r1Ideal.ideal.map((X) => CHART.projectIdeal(CHART.chartGeom('uhp', r1Ideal.W, r1Ideal.H, r1Ideal.uhpAngle), X)).some((pt) => pt.atInf);
-    ok(s1.sig === '23∞' && s1.chart === 'uhp' && (await R1.getAttribute('#chart-btn', 'data-chart')) === 'uhp' && n1 > 12 && r1Inf, 'reloading #k=23i&chart=uhp restores uhp chart', `(${s1.address})`);
+    ok(s1.sig === '23∞' && s1.chart === 'uhp' && (await R1.getAttribute('#chart-btn', 'data-chart')) === 'uhp' && n1 > 12 && onLine(s1) && placeOf(s1) === placeOf(typed), 'reloading #k=23i&chart=uhp restores uhp chart, and the surface stands there as it did when it was typed', `(${s1.address})`);
     await r1c.close();
+    // (the place that the disc opens in, said by a link: the picture of the books, a cusp at the top of the half-plane)
+    const { ctx: r3c, page: R3 } = await open({ viewport: { width: 1280, height: 900 } }, 'k=23i&print=chain&chart=uhp&v=0_0_0.2746530722_0', true, true);
+    await rest(R3);
+    const s3 = await standOf(R3), top = s3.atInf;
+    ok(s3.sig === '23∞' && s3.chart === 'uhp' && !!top && Number.isFinite(top.y) && top.y > 0 && top.y < s3.G.y0, 'a link that says the place the disc opens in puts the cusp of 23∞ at infinity with horizontal horocycle', `(y=${top ? top.y.toFixed(1) : 'none'}, y0=${s3.G.y0})`);
+    await r3c.close();
 
     const { ctx: r2c, page: R2 } = await open({ viewport: { width: 1280, height: 900 } }, 'k=3333&chart=klein', true, true);
     await rest(R2);

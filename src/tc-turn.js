@@ -17,8 +17,8 @@
 // A fluid that never quite repeats makes the film jump where the lag comes round; the first TURN_FADE of lag after it the
 // film of one period before is shown too, less and less of it.
 //
-// The ink is of two kinds too: what the jets that blow have laid, and what will be caught, which is the film's ink at the mirrored moment. The
-// two never share a place: the stronger one has it, which is the nearer in time to its own jet (fluid-shaders-common.js, TURN_MEET_GLSL). Until Fri
+// The ink is of two kinds too: what the jets that blow have laid, and what will be caught, which is the film's ink at the mirrored moment. They
+// are two dyes in one fluid, and a place shows their mixture, nearly all of it the stronger one, which is nearer in time to its own jet (fluid-shaders-common.js, TURN_MEET_GLSL). Until Fri
 // 25 Dec 2026 the fluid ran forwards everywhere and knew nothing of the film, which was laid over it in the copies that run backwards, with
 // a soft seam between the two.
 
@@ -27,11 +27,11 @@ import { squareTo } from './tc-group.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
-/** How many pictures of the fluid are kept in a period. Between two of them the ink is carried along the film's own flow, except at a nozzle. */
+/** How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). */
 export const TURN_SHOTS = 36;
 /** How much lag the film takes to change over where its time comes round (seconds of the film). */
 export const TURN_FADE = 0.4;
-/** How far past the newest picture the film may be read: the ink is carried on along the flow (seconds). */
+/** How far past the newest picture the film may be read: the ink goes on with the wind (seconds). */
 export const TURN_AHEAD = 0.06;
 
 /** The time between two kept pictures (seconds), and how many places the ring has. */
@@ -119,17 +119,15 @@ export function turnFor(domain) {
 /** Whether the place x of the turn's surface lies past where the picture of a strip or a rosette ends. */
 export const turnPastEnds = ({ ends }, x) => !!ends && (ends.at ? Math.hypot(x[0] - ends.at[0], x[1] - ends.at[1]) > ends.r : Math.abs(x[1]) > ends.y);
 
-/** How strong an ink [r, g, b, a] is where two meet: as much as there is of it, and a black one is none. */
-export const inkStrength = ([r, g, b, a]) => Math.min(a, 4 * Math.max(r, g, b));
+/** How strong an ink [r, g, b, a] is where two meet: as much as there is of it, and a dark one by its light. */
+export const inkStrength = ([r, g, b, a]) => Math.min(a, 2 * Math.max(r, g, b)) + 1e-3 * a;
 /**
- * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there). `about`: how strong each of
- * the two is round about. `soft`: how wide the two go over into each other at the least, in strength; the wider the more there is of both. The
- * shader's rule (fluid-shaders-common.js, meet), said here for what it must keep: with nothing of the film the fluid's own; and the same picture
- * when the two change places.
+ * What a place shows of the two inks y and f (the fluid's own, and the film's by the share `g` of it that is there): their mixture. The shader's rule (fluid-shaders-common.js, meet), said
+ * here for what it must keep: with nothing of the film the fluid's own; the same picture when the two change places; and nothing but the two inks at the place itself decides.
  */
-export function turnMeet(y, f, about = [0, 0], g = 1, soft = 0.08) {
-  const film = f.map((x) => g * x), a = inkStrength(y), b = inkStrength(film), [p, q] = [about[0], g * about[1]], alike = Math.min(p, q) / Math.max(1e-4, p, q), lead = a - b + (2 + 6 * alike * alike) * (p - q), k = smooth(clamp01(0.5 + 0.5 * lead / (soft + 0.5 * Math.min(a, b))));
-  return y.map((x, i) => film[i] + (x - film[i]) * k);
+export function turnMeet(y, f, g = 1) {
+  const film = f.map((x) => g * x), s = [inkStrength(y), inkStrength(film)], most = Math.max(1e-6, ...s), [a, b] = s.map((x) => x / most), p = a ** 3, q = b ** 3, all = Math.max(1e-6, p * a + q * b);
+  return y.map((x, i) => (p * x + q * film[i]) / all);
 }
 
 // The page. The ball's fluid is kept on the six faces of a cube, and all of it is copies of one piece, that of the

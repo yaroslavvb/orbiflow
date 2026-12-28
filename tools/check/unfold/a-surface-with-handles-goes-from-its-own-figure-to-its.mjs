@@ -1,6 +1,6 @@
 import { section, errors, ok, waitFrames, baseFor, open } from '../harness.mjs';
 import { gvCorner } from '../helpers/gv-corner.mjs';
-import { goThroughAll, noteOf, seenIn, take } from '../helpers/opens.mjs';
+import { goThroughAll, seenIn, take } from '../helpers/opens.mjs';
 
 // (Until Thu 24 Dec 2026 a second drawing, a ball with bent tubes, came up over the figure: its handles were cut round their middles and drawn back, and the ball opened like a book. The page's own
 // figure opens now, handles and all, and what was asked of that drawing's frame is asked of what is seen: opens.mjs)
@@ -12,13 +12,12 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   const CASES = [['o2', 'h:o2', 1, 1], ['o33', 'h:o3.3', 1, 2], ['o2222', 'h:o2.2.2.2', 1, 4], ['oo', 'h:oo', 2, 0], ['ooo', 'h:ooo', 3, 0], ['ooooooo', 'h:ooooooo', 7, 0]];
   const shapes = [], shapeSaid = [];
   const f = await goThroughAll(P, CASES.map(([sig, key, g, k]) => ({ sig, key, g, k })), ({ sig, key, g, k }, r, f) => {
-    const { byLink: a, corner, note, seen } = r;
+    const { byLink: a, corner, seen } = r;
     // (a side for each end of a handle's two cuts and one for each cone point, at the least)
     if (!(a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.copies >= 100 && a.print === 'plane' && a.edges >= 4 * g + k && a.mirrors === 0)) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies, ${a.edges} sides, print ${a.print}`);
     if (!(r.at0.marks.n === k && r.tile.marks.n === k)) f.bad.push(`${sig}: ${r.at0.marks.n} marks closed, ${r.tile.marks.n} on the tile, for ${k} points`);
     if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'h' && r.fold === 'petals')) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}`);
     if (!(seen.end.share > 0.2)) f.lit.push(`${sig}: ${Math.round(100 * seen.end.share)} in a hundred of the box is the sheet`);
-    if (!(note.length === 2 && /edges of one colour are one cut/.test(note[0]) && /Poincaré disc/.test(note[1]) && !note.some((t) => /paper/.test(t)))) f.notes.push(`${sig}: ${note.length} paragraphs, "${(note[0] || '').slice(0, 40)}"`);
     // as it is seen: closed, teal, with a hole under each handle (seven handles: their holes are a few pixels each in this picture); the tile sand and whole
     const { closed, tile } = seen;
     if (!(closed.share > 0.1 && closed.teal > 0.7 && (g > 3 || closed.holes === g) && tile.sand > 0.8 && tile.holes === 0)) shapes.push(`${sig}: closed ${closed.holes} holes (${closed.areas.join(',')}), ${Math.round(100 * closed.teal)} % teal; tile ${Math.round(100 * tile.sand)} % sand, ${tile.holes} holes`);
@@ -31,7 +30,6 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   ok(f.out.length === 0, 'at the tile the marked points are in the box and above the strip, and at the pattern they are gone', f.out.join('; '));
   ok(f.lit.length === 0, 'at the pattern a fifth of the picture\'s box or more is the sheet', f.lit.join('; '));
   ok(shapes.length === 0, 'as it is seen: closed, it is teal and has a hole under each handle (one, one, one, two, three); and the flat tile is sand, the surface\'s inside, and has none', shapes.length ? shapes.join('; ') : `(holes when closed: ${shapeSaid.join(', ')})`);
-  ok(f.notes.length === 0, 'the question mark\'s note says what the key does here: the surface is cut from the middle of its front and opens into the Poincaré disc', f.notes.join('; '));
 
   // -- the key itself: pressed, the surface unfolds by itself to its tile; once more, to its pattern
   await P.goto(baseFor() + '#k=oo&tab=surface&coat=plane'); await P.reload();
@@ -48,18 +46,10 @@ section('his note of Wed 9 Dec 2026 ("Inspired by the unfolding example of "The 
   ok(c0.key === 'h:oo' && !!c0.unf && c0.unf.hit && c0.shut && toTile && t1.plays >= 1 && t1.nonFinite === 0 && toPattern && t2.shown === t2.copies && /(^|&)unf=1(&|$)/.test(addr) && !t3.open,
     'on oo the key is in the Surface\'s corner; pressed, the surface unfolds by itself to its flat tile; the key on once more, and its copies make the pattern, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}, ${t1.foldSeconds} s of fold; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies in ${t2.tileSeconds} s; ${addr}; open after Escape: ${t3.open})`);
-  // -- there is one way of opening, and one note about it: a ball with spikes has the words of a surface with handles
-  const words = [];
-  for (const sig of ['oo', '3333']) {
-    await P.goto(baseFor() + `#k=${sig}&tab=surface&coat=plane&unf=0.5`); await P.reload();
-    await P.waitForFunction(() => window.orbiflow && window.orbiflow.unfold && window.orbiflow.unfold.state().open && window.orbiflow.unfold.state().drawn, null, { timeout: 20000 }).catch(() => null);
-    words.push(await noteOf(P));
-  }
-  ok(words[0].length === 2 && words[0].join() === words[1].join(), 'a ball with spikes has the note of a surface with handles, word for word', `("${(words[1][0] || '').slice(0, 60)}")`);
   // -- handles with funnels (of, off, 2of): unfold from the page's figure to its pattern in the Poincaré disc, plus of's reported view
   const h = await goThroughAll(P, [['of', 'h:of', 0], ['off', 'h:off', 0], ['2of', 'h:o2f', 1]].map(([sig, key, k]) => ({ sig, key, k })), ({ sig, key, k }, r, f) => {
     const { byLink: a, corner, seen } = r;
-    if (!(a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.copies >= 100 && a.mirrors === 0 && r.at0.marks.n === k && r.tile.marks.n === k && r.geo === 'h' && r.fold === 'petals' && r.runsOn === '1')) f.bad.push(`${sig}: key ${a.id}, ${a.copies} copies, ${r.at0.marks.n} and ${r.tile.marks.n} marks, ${r.geo}/${r.fold}, runs on: ${r.runsOn}`);
+    if (!(a.id === key && corner.key === key && !!corner.unf && corner.unf.hit && a.copies >= 100 && a.mirrors === 0 && r.at0.marks.n === k && r.tile.marks.n === k && r.geo === 'h' && r.fold === 'petals' && r.runsOn)) f.bad.push(`${sig}: key ${a.id}, ${a.copies} copies, ${r.at0.marks.n} and ${r.tile.marks.n} marks, ${r.geo}/${r.fold}, runs on: ${r.runsOn}`);
     if (!(seen.closed.holes === 1 && seen.tile.holes === 0 && seen.end.share > 0.2)) f.bad.push(`${sig}: closed ${seen.closed.holes} holes, tile ${seen.tile.holes}, ${Math.round(100 * seen.end.share)} in a hundred of the box at the end`);
   }), fBad = [...h.bad, ...h.jumps, ...h.loose, ...h.out];
   await P.goto(baseFor() + '#k=of&p=aAb&c=2_0_1_o0/2.4_0_2_m0&chart=uhp&print=scrolls&marks=0&v=0_1.5707963268_0.4425222438_-3.1415926536&eye=-0.354_0.198_1_-0.942&tab=surface&coat=plane');

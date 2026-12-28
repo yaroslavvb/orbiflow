@@ -2,6 +2,7 @@
 // qualities changed since the frame before.
 
 import { regionPpt } from './fluid-ppt.js';
+import { nozzlesFit } from './jet-velocity-grid.js';
 
 /** `n` more passes of this frame, for the meter. */
 export function countPasses(ctx, n) {
@@ -19,6 +20,12 @@ export function setFidelityOut(out, grid, parentGrid, childActive, childSpan, W,
   out.fidelitySimPpt = grid.simPpt;
   out.fidelityCenterSimPpt = grid.centerSimPpt;
 }
+
+/**
+ * Whether the flow has nothing finer in it than its cells carry: no swirl is added to it, so that it has what its jets make and no more, as the Jets have been since Sat 26 Dec
+ * 2026, and it has cells enough for each of its nozzles. How wide such a cell is on the screen says nothing of the picture then.
+ */
+const flowFits = (ctx, simRes) => !(ctx.curlStrength > 0) && nozzlesFit(ctx.jetGrid, simRes);
 
 export function recordRenderTransitionsAndMetrics(
   ctx,
@@ -72,6 +79,7 @@ export function recordRenderTransitionsAndMetrics(
     worstPpt,
     parentWorstPpt: pWorst,
     simPpt: simPpt ?? effWorstForSim * (dyeRes / Math.max(32, simRes)),
+    flowFits: flowFits(ctx, simRes),
     canvasUpscale,
     simRes,
     dyeRes,

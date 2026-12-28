@@ -5,12 +5,15 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import { pick } from '../tools/lib/devices.mjs';
-import { createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
+import { BLUR_H, FS_H, createWavesGL, shortGlobeTaps, behindGlobe } from '../src/waves-gl.js';
 import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
-import { chartGeom } from '../src/chart.js';
+import { chartGeom, scalesAt, unproject } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
+import { dist, mul, rot, tx } from '../src/hyp.js';
+import { shader } from './_glsl-card.js';
 import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom, defaultRiemannView, spinRiemannView } from '../src/euclid-chart.js';
 import { swapGlobals } from './_dom.js';
@@ -412,6 +415,32 @@ test('past 16 times a moving picture of the Ripples is painted on the canvas its
       }
     }
   } finally { env.restore(); }
+});
+
+// (until Sun 27 Dec 2026 a radial view had no Ripples: their shader took each pixel to its point by Poincaré's map, and the page went back to his disc)
+test('in a radial view a ring of the Ripples stands as far from its pebble as the plane has it, and a slide is exposed along the way that it went', () => {
+  const [W, H] = [900, 640], ring = shader(FS_H), shut = shader(BLUR_H), I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], columns = (M) => [0, 1, 2].map((c) => [0, 1, 2].map((r) => M[3 * r + c]));
+  let s = 5; const R = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  for (const chart of RADIAL_CHARTS) for (const zoom of [1, 5]) {
+    const G = chartGeom(chart, W, H, 0, zoom), here = { uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uRadial: [G.rk, G.ra, G.rn, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: 1, uSize: [W, H], uInvPxScale: [1, 1] };
+    const place = (room = 5) => { for (;;) { const x = room + (W - 2 * room) * R(), y = room + (H - 2 * room) * R(), p = unproject(G, x, y)?.p; if (p && Math.min(...scalesAt(G, p)) > 14 && Math.hypot(x - G.cx, y - G.cy) < G.Rpx - room) return { x, y, p }; } };
+    ring.set({ ...here, uPicToDom: I, uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 1e9, uCount: 1, uSrcB: [[-1, 1e9, 1, 0]], uSrcC: [[1, 0, 0, 0]], uSrcD: [[0, 1, 0, 0]], uRing: [0.5, 0.12, 1, 0.7], uLook: [3.2, 0, 1, 0], uDark: 1, uInk: [[1, 1, 1]] });
+    for (let i = 0; i < 40; i++) {
+      // (the pixel on the ring itself, and then with the ring half as wide again as it is there to either side)
+      const { x, y, p } = place(), drop = place().p, far = dist(drop, p), w = Math.min(0.12, 3.2 / Math.min(...scalesAt(G, p))), seen = (at) => ring.run({ gl_FragCoord: [x, H - y, 0, 1], uSrcA: [[...drop, at]] }).o[0];
+      if (far < 0.7) continue;
+      assert.ok(seen(far) > 0.97, `${chart} at ${zoom} times, ${x.toFixed(0)}, ${y.toFixed(0)}: ${seen(far).toFixed(2)} on the ring`);
+      for (const side of [-1.5, 1.5]) assert.ok(seen(far + side * w) < 0.08, `${chart} at ${zoom} times, ${x.toFixed(0)}, ${y.toFixed(0)}: ${seen(far + side * w).toFixed(2)} beside it`);
+    }
+    // (the picture under the shutter: as light at each place as one number of the plane there says. What is seen is the mean of it along the way that the place came, all of it in the picture)
+    const light = (p) => 0.5 + 0.12 * Math.tanh(p[0]) + 0.1 * Math.tanh(p[1] - 0.4 * p[0]), step = mul(rot(0.7), mul(tx(0.09), rot(-0.65))), taps = 6;
+    shut.set({ ...here, uPrevFromNow: columns(step), uShutTex: ([u, v]) => { const q = unproject(G, u * W, (1 - v) * H)?.p, l = q ? light(q) : 0; return [l, l, l, 1]; }, uOpen: 1, uTaps: taps, uTurn: 0, uJitter: 0, uGrown: 0, uPivot: [0, 0] });
+    for (let i = 0; i < 30; i++) {
+      const { x, y, p } = place(110), was = [0, 1, 2].map((r) => step[3 * r] * p[0] + step[3 * r + 1] * p[1] + step[3 * r + 2] * p[2]);
+      const on = Array.from({ length: taps }, (_, j) => { const t = (j + 0.5) / taps, q = p.map((v, k) => v + t * (was[k] - v)); return light([q[0], q[1], Math.hypot(1, q[0], q[1])]); }), got = shut.run({ gl_FragCoord: [x, H - y, 0, 1] }).o[0];
+      assert.ok(Math.abs(got - on.reduce((a, b) => a + b, 0) / taps) < 0.006, `${chart} at ${zoom} times, ${x.toFixed(0)}, ${y.toFixed(0)}: ${got.toFixed(3)} through the shutter`);
+    }
+  }
 });
 
 // (what stands under a shutter comes out of it as it went in: the way into light and the way out are one pair, in gl-utils.js for the

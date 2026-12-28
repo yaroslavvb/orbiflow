@@ -128,6 +128,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES, contextOf } from '../lib/devices.mjs';
+import { cardAtOnce, paneLacks } from '../lib/pane-ready.mjs';
 import { loadPlaywright, resolveChromeBin, REPO_ROOT } from '../lib/playwright.mjs';
 import { decodePng, encodeGreyPng } from '../lib/png.mjs';
 import { servePage } from '../lib/serve.mjs';
@@ -844,6 +845,7 @@ async function capturePass(browser, baseUrl, { hash, drag, tap, device, dir, ref
     const logs = [];
     page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 300)); });
     page.on('pageerror', (e) => logs.push(`pageerror ${String(e).slice(0, 300)}`));
+    await page.addInitScript(cardAtOnce);
     await page.addInitScript(clockInit);
     await page.goto(`${baseUrl}#${hash}`, { waitUntil: 'load' });
     // The page comes up on the tool's clock: twelve frames, and more only if it has not read its address by then
@@ -858,6 +860,8 @@ async function capturePass(browser, baseUrl, { hash, drag, tap, device, dir, ref
     if (!up) throw new Error(`the page did not come up at #${hash} (no orbiflow.state().sig after 600 frames)${logs.length ? `: ${logs[0]}` : ''}`);
     const stepN = (n, ms) => page.evaluate(async ({ n, ms }) => { for (let i = 0; i < n; i++) await window.__gm.stepDrag(ms); }, { n, ms });
     await stepN(T.warm, FRAME_MS);
+    const lacks = await page.evaluate(paneLacks);
+    if (lacks.length) throw new Error(`no picture to compare at #${hash}: the pane still waits for ${lacks.join(' and ')}`);
     const box = await page.evaluate(() => { const c = document.getElementById('c2'); const r = (c.parentElement || c).getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; });
     const build = await page.evaluate(() => String(window.__ORBIFLOW_BUILD__ || ''));
     // the two passes' common start: every time below is counted from here

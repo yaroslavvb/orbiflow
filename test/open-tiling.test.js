@@ -14,8 +14,8 @@ import { whole } from '../src/in-steps.js';
 import { covered, opening, openedOf, restOf, shapeOf } from './_open-helpers.js';
 
 const O = [0, 0, 1];
-/** Cone points, handles, mirrors, corners, cross-caps (on xxxx more stands together at the tip of one than belongs together), a hat, two mirrors whose tile reaches far, a cusp; bent, flat and round. */
-const NAMES = ['oo', '237', '*642', 'xxx', 'xxxx', '*642*', 'x*23i', '632', '*333', '4*2', '532', '3*2'];
+/** Cone points, handles, mirrors, corners, cross-caps (on xxxx more stands together at the tip of one than belongs together), a hat, two mirrors whose tile reaches far, a cusp, two cross-caps beside two mirrors; bent, flat and round. */
+const NAMES = ['oo', '237', '*642', 'xxx', 'xxxx', '**xx', '*642*', 'x*23i', '632', '*333', '4*2', '532', '3*2'];
 /** How far from the tile's middle the copies cover the plane once all of them are at rest. */
 const coverOf = (o) => whole(o.copiesTo()).cover(1);
 function rnd(seed = 7) { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; }

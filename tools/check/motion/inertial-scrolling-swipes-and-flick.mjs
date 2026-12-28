@@ -14,10 +14,11 @@ section('inertial scrolling: swipes and flick', async () => {
   const c = await play(fling(0, -90).slice(0, 36).concat(fling(-90, 0)));
   ok(c.frames > 60 && c.lost <= 8 && c.all < 4 && c.most < 1.5, 'a strong swipe, and one across it while it still runs: the picture turns the corner and is not swung round (1230 degrees on the way before)', `(turned ${c.all.toFixed(2)} degrees on the way, ${c.most.toFixed(3)} in a frame at most; ${c.lost} not followed)`);
   await aside();
-  const flick = [{ t: ['pointerdown', 0, 0] }];
-  for (let i = 1; i <= 14; i++) flick.push({ t: ['pointermove', -22 * i, -20 * i] });
-  flick.push({ t: ['pointerup', -22 * 14, -20 * 14] });
+  // (let go two thirds of the way to the rim: a run goes by the place where the finger let go since Thu 17 Dec 2026, ed3b80fc, and by the rim itself, where this one was let go until then, a px is thirty times as much of the picture as in the middle)
+  const n = 9, ms = 1000 / 60, flick = [{ t: ['pointerdown', 0, 0, 0] }];
+  for (let i = 1; i <= n; i++) flick.push({ t: ['pointermove', -22 * i, -20 * i, i * ms] });
+  flick.push({ t: ['pointerup', -22 * n, -20 * n, (n + 0.5) * ms] });
   const d = await play(flick);
-  ok(d.frames > 40 && d.lost <= 6 && d.moved > 1 && d.all < 1.5 && d.most < 0.3, 'a finger on the glass flicks the picture and lets it run: straight too (220 degrees on the way before)', `(turned ${d.all.toFixed(2)} degrees on the way, ${d.most.toFixed(3)} in a frame at most; it went ${d.moved.toFixed(2)}; ${d.lost} not followed)`);
+  ok(d.frames > 40 && d.lost <= 6 && d.moved > 4 && d.all < 1.5 && d.most < 0.3, 'a finger on the glass flicks the picture and lets it run: straight too (220 degrees on the way before)', `(turned ${d.all.toFixed(2)} degrees on the way, ${d.most.toFixed(3)} in a frame at most; it went ${d.moved.toFixed(2)}; ${d.lost} not followed)`);
   await W.context().close();
 }, 19);

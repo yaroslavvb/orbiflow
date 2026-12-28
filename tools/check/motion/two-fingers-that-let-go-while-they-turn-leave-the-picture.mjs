@@ -20,7 +20,8 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
   const pad = { viewport: { width: 1194, height: 760 }, deviceScaleFactor: 1, hasTouch: true, colorScheme: 'dark' };
   /**
    * In the page: two fingers come down o.r px either side of the place (o.x, o.y) (px from the middle of the picture,
-   * y down) and go round it at o.w rad a ms, counter-clockwise as the screen shows it, for o.ms (220) in real time.
+   * y down: on a wide window a disc, a ball and a rosette have theirs beside the controls and not in the middle of the pane, since his notes of
+   * Sun 13 to Tue 15 Dec 2026, "I don't want it to be intersecting the dialogue box") and go round it at o.w rad a ms, counter-clockwise as the screen shows it, for o.ms (220) in real time.
    * o.pivot: the first stays at the place and the second goes round it at 2 o.r. o.grow: px a ms more between each
    * and the place; o.vx, o.vy: both slide as well, px a ms. They stand still for o.rest, and lift, the second first,
    * o.gap ms apart. The picture is then followed until it stands. o.then: a finger comes down on it 150 ms after the
@@ -28,22 +29,24 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
    * under the hand and after it: ang, its angle counter-clockwise, and at, the place it left where it was, px from the
    * middle of the picture, y down; null where the chart is not read here), early (how fast it turned over the first
    * tenth of a second after the lift, rad a ms), ms, zoom, slid (how far the picture slid after the hand, its own
-   * lengths), size (the picture's frame, px), caught (the angle turned when the finger came down), moves and taps
+   * lengths), size (the picture's frame, px), middle (where its middle stands in that), caught (the angle turned when the finger came down), moves and taps
    * (what the drawing took), mid (a rosette's centre, from the middle of the picture, at the end). And of the zoom:
    * T (how long the fingers moved, ms), zoomUp (the zoom as they let go), zEarly (how fast the logarithm of the zoom
    * went on over the first tenth of a second after, a ms), zCaught (the zoom when the finger came down), held (on the
    * flat plane: how far the place of the pattern that was between the fingers as they let go is from there at the
-   * end, px).
+   * end, px). grew: by how much the pattern is drawn larger, in logarithm, at the place of it that was between the fingers as
+   * they came down, [under them, after them]: the zoom's own number, but in the half-plane, where a pinch from a catalogue's view goes along a
+   * line of the surface and the chart keeps its size (his note of Tue 15 Dec 2026, 17:33).
    */
   const hand = (pg, o = {}) => pg.evaluate(async (o) => {
-    const c = document.getElementById('c2'), r = c.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const c = document.getElementById('c2'), r = c.getBoundingClientRect(), pv = window.orbiflow.paintView(), cx = r.left + pv.cx, cy = r.top + pv.cy;
     const el = document.elementFromPoint(cx, cy), fr = () => new Promise((res) => requestAnimationFrame(() => res(0))), wait = (ms) => new Promise((res) => setTimeout(res, ms));
     const ev = (type, id, q) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 51, clientX: cx + q[0], clientY: cy + q[1], bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
     const at = (t) => {
       const a = o.w * t, rr = o.r + (o.grow || 0) * t, sx = (o.vx || 0) * t, sy = (o.vy || 0) * t, px = (o.x || 0) + sx, py = (o.y || 0) + sy;
       return o.pivot ? [[px, py], [px + 2 * rr * Math.cos(a), py - 2 * rr * Math.sin(a)]] : [[px - rr * Math.cos(a), py + rr * Math.sin(a)], [px + rr * Math.cos(a), py - rr * Math.sin(a)]];
     };
-    const st0 = window.orbiflow.state(), kind = st0.kind, pv = window.orbiflow.paintView();
+    const st0 = window.orbiflow.state(), kind = st0.kind;
     const pose = () => (kind === 'H' ? window.orbiflow.gone() : window.orbiflow.model().st.view.slice(0, 9));
     const mul3 = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]; return C; };
     const inv = (A) => (kind === 'E' ? [A[0], A[3], -(A[0] * A[2] + A[3] * A[5]), A[1], A[4], -(A[1] * A[2] + A[4] * A[5]), 0, 0, 1]
@@ -69,7 +72,9 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
       const disc = !st0.chart || st0.chart === 'disc';
       return { ang: sgn * abs, at: disc && Number.isFinite(p[2]) ? [(p[0] / (1 + p[2])) * 2 * pv.originScale, (-p[1] / (1 + p[2])) * 2 * pv.originScale] : null };
     };
-    const ink0 = window.orbiflow.disc.painted(), trip0 = window.orbiflow.trip(), P0 = pose();
+    const ink0 = window.orbiflow.disc.painted(), P0 = pose();
+    const by = (A, p) => [0, 3, 6].map((i) => A[i] * p[0] + A[i + 1] * p[1] + A[i + 2] * p[2]), place = kind === 'E' ? null : by(inv(P0), window.orbiflow.disc.toPoint(pv.cx + (o.x || 0), pv.cy + (o.y || 0)).p);
+    const sizeNow = () => { const v = window.orbiflow.paintView(); return place ? v.scaleAt(by(pose(), place)) : v.scaleE; }, sizes = [sizeNow()];
     ev('pointerdown', 51, at(0)[0]); ev('pointerdown', 52, at(0)[1]);
     const t0 = performance.now();
     let t = 0;
@@ -80,8 +85,9 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     if (o.gap) await wait(o.gap);
     ev('pointerup', 51, q[0]);
     const P1 = pose(), tripUp = window.orbiflow.trip(), tUp = performance.now(), zoomUp = window.orbiflow.state().zoom;
+    sizes.push(sizeNow());
     // (the place of the flat pattern, in its own coordinates, that is under a place of the screen)
-    const spot = (x, y) => { if (kind !== 'E') return null; const w = window.orbiflow.disc.toPoint(r.width / 2 + x, r.height / 2 + y); if (!w) return null; const I = inv(pose()); return [I[0] * w.z[0] + I[1] * w.z[1] + I[2], I[3] * w.z[0] + I[4] * w.z[1] + I[5]]; };
+    const spot = (x, y) => { if (kind !== 'E') return null; const w = window.orbiflow.disc.toPoint(pv.cx + x, pv.cy + y); if (!w) return null; const I = inv(pose()); return [I[0] * w.z[0] + I[1] * w.z[1] + I[2], I[3] * w.z[0] + I[4] * w.z[1] + I[5]]; };
     const between = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], spot0 = spot(between[0], between[1]);
     let early = null, caught = null, zEarly = null, zCaught = null;
     for (let i = 0; i < 2400 && (window.orbiflow.state().moving || i < 8); i++) {
@@ -98,15 +104,18 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     }
     const P2 = pose(), ink1 = window.orbiflow.disc.painted(), V = window.orbiflow.model().st.view, cc = 3.2;
     const spot1 = spot(between[0], between[1]);
+    sizes.push(sizeNow());
     return {
       T: t, zoomUp, zEarly: zEarly || 0, zCaught, held: spot0 && spot1 ? Math.hypot(spot1[0] - spot0[0], spot1[1] - spot0[1]) * window.orbiflow.paintView().scaleE : null,
       A: o.w * t, under: motion(P0, P1), after: motion(P1, P2), early: early || 0, ms: Math.round(performance.now() - tUp), zoom: window.orbiflow.state().zoom, kind,
-      slid: window.orbiflow.trip() - tripUp, size: [r.width, r.height], caught, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps,
+      slid: window.orbiflow.trip() - tripUp, size: [r.width, r.height], middle: [pv.cx, pv.cy], grew: [Math.log(sizes[1] / sizes[0]), Math.log(sizes[2] / sizes[1])], caught, moves: ink1.moves - ink0.moves, taps: ink1.taps - ink0.taps,
       mid: kind === 'E' && V ? Math.hypot(V[0] * cc + V[1] * cc + V[2], V[3] * cc + V[4] * cc + V[5]) : null,
     };
   }, o);
-  /** How far a turn that begins at w goes about the place (x, y) of a frame of that size: until no place in the frame moves faster than RUN_END. */
-  const due = (r, w = W0, x = 0, y = 0) => { const [W, H] = r.size, px = W / 2 + x, py = H / 2 + y; return TAU * (Math.abs(w) - END / Math.max(Math.hypot(px, py), Math.hypot(W - px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py))); };
+  /** How far the furthest corner of the frame is from the place (x, y) of the picture, px. */
+  const reach = (r, x = 0, y = 0) => { const [W, H] = r.size, px = r.middle[0] + x, py = r.middle[1] + y; return Math.max(Math.hypot(px, py), Math.hypot(W - px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py)); };
+  /** How far a turn that begins at w goes about the place (x, y) of the picture: until no place in the frame moves faster than RUN_END. */
+  const due = (r, w = W0, x = 0, y = 0) => TAU * (Math.abs(w) - END / reach(r, x, y));
   const pc = (x) => `${(100 * x).toFixed(1)}%`;
   const off = (r, x = 0, y = 0) => (r.after.at ? Math.hypot(r.after.at[0] - x, r.after.at[1] - y) : NaN);
   const opened = async (hash, ctxOpts = pad) => {
@@ -150,8 +159,8 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     const ZTAU = 250, ZMAX = Math.LN2 / ZTAU;                               // (release.js: ZOOM_RUN_TAU, ZOOM_RUN_MAX)
     /** The rate the fingers of `hand` part at as they let go: of the logarithm of how far apart they are, over their last 90 ms. */
     const rate = (o, r) => Math.log((o.r + o.grow * r.T) / (o.r + o.grow * (r.T - 90))) / 90;
-    /** How far a zoom that begins at the rate z goes on (the logarithm of it) about the place (x, y) of a frame of that size: until no place in the frame moves faster than RUN_END. */
-    const dueZ = (r, z, x = 0, y = 0) => { const [W, H] = r.size, px = W / 2 + x, py = H / 2 + y; return Math.sign(z) * ZTAU * (Math.min(Math.abs(z), ZMAX) - END / Math.max(Math.hypot(px, py), Math.hypot(W - px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py))); };
+    /** How far a zoom that begins at the rate z goes on (the logarithm of it) about the place (x, y) of the picture: until no place in the frame moves faster than RUN_END. */
+    const dueZ = (r, z, x = 0, y = 0) => Math.sign(z) * ZTAU * (Math.min(Math.abs(z), ZMAX) - END / reach(r, x, y));
     const grew = (r) => Math.log(r.zoom / r.zoomUp);
     const zoomTo = async (pg, z) => { await pg.evaluate((z) => window.orbiflow.setZoom(z), z); await rest(pg); };
     const oOut = { r: 50, w: 0, grow: 0.15 };
@@ -241,12 +250,12 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     for (const [what, hash] of [['3333 in the disc', 'k=3333&print=chain'], ['3333 in the half-plane', 'k=3333&print=jets&chart=uhp'], ['23∞', 'k=23i&print=jets'], ['532, a sphere', 'k=532&print=chain'], ['22∞, a frieze', 'k=22i&print=jets']]) {
       const { ctx, page: T } = await opened(hash);
       const r = await hand(T, oZ);
-      grown.push({ what, r, by: Math.log(r.zoom / r.zoomUp), want: ZT * (Math.min(Math.log((oZ.r + oZ.grow * r.T) / (oZ.r + oZ.grow * (r.T - 90))) / 90, Math.LN2 / ZT) - END / Math.hypot(r.size[0] / 2, r.size[1] / 2)) });
+      grown.push({ what, r, by: r.grew[1], want: ZT * (Math.min(Math.log((oZ.r + oZ.grow * r.T) / (oZ.r + oZ.grow * (r.T - 90))) / 90, Math.LN2 / ZT) - END / reach(r)) });
       await ctx.close();
     }
-    ok(grown.every((x) => x.r.zoomUp > 1.4 && Math.abs(x.by / x.want - 1) < 0.1 && x.r.ms > 300),
+    ok(grown.every((x) => x.r.grew[0] > Math.log(1.4) && Math.abs(x.by / x.want - 1) < 0.1 && x.r.ms > 300),
       'and a zoom that is let go: on the hyperbolic plane in the disc and in the half-plane, at a cusp, on a sphere and on a frieze the picture grows on as far',
-      `(${grown.map((x) => `${x.what}: by ${Math.exp(x.by).toFixed(3)} after the hand, where ${Math.exp(x.want).toFixed(3)} is due`).join('; ')})`);
+      `(${grown.map((x) => `${x.what}: by ${Math.exp(x.r.grew[0]).toFixed(3)} under the hand and ${Math.exp(x.by).toFixed(3)} after it, where ${Math.exp(x.want).toFixed(3)} is due`).join('; ')})`);
     const { ctx: hc, page: H } = await opened('k=3333&print=chain');
     const p = await hand(H, { r: 45, w: W0, x: -70, y: 30, pivot: true });
     ok(Math.abs(p.after.ang / due(p, W0, -70, 30) - 1) < 0.06 && off(p, -70, 30) < 5, 'in the disc too a finger that goes round another leaves the picture turning about the one that stayed', `(${p.after.ang.toFixed(3)} after the hand; about a place ${off(p, -70, 30).toFixed(2)} px from that finger)`);
@@ -274,7 +283,7 @@ section('his notes of Sat 5 Dec 2026, 22:46, and Sun 6 Dec 2026, 16:09: two fing
     // (a zoom that is let go off the middle: the rosette grows on about its point)
     const oR = { r: 50, w: 0, grow: 0.15, x: 90, y: -50 };
     const g = await hand(R, oR);
-    const wantG = 250 * (Math.min(Math.log((oR.r + oR.grow * g.T) / (oR.r + oR.grow * (g.T - 90))) / 90, Math.LN2 / 250) - END / Math.max(...[[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => Math.hypot(i * g.size[0] - (g.size[0] / 2 + 90), j * g.size[1] - (g.size[1] / 2 - 50)))));
+    const wantG = 250 * (Math.min(Math.log((oR.r + oR.grow * g.T) / (oR.r + oR.grow * (g.T - 90))) / 90, Math.LN2 / 250) - END / reach(g, 90, -50));
     ok(g.zoomUp > 1.4 && Math.abs(Math.log(g.zoom / g.zoomUp) / wantG - 1) < 0.1 && g.mid < 1e-9 && Math.abs(g.after.ang) < 1e-9,
       'two fingers that part off the middle and let go leave the rosette growing on about its point: the point stays in the middle', `(grew to ${g.zoomUp.toFixed(3)} under the fingers and by ${(g.zoom / g.zoomUp).toFixed(3)} after, where ${Math.exp(wantG).toFixed(3)} is due; the point ${g.mid.toExponential(1)} from the middle)`);
     await ctx.close();

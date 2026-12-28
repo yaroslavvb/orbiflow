@@ -11,7 +11,7 @@
 // [dx, dy, 0]). A symmetry is a 3×3 matrix, and carries points and headings alike.
 // Pure: no DOM, no WebGL.
 
-import { mdot as mink } from './hyp.js';
+import { mdot as mink, tidyHigh } from './hyp.js';
 import { I3, dot3, cross3, apply3, mul3, invIso } from './tc-group.js';
 import { combine3 } from './gl-math.js';
 
@@ -308,13 +308,14 @@ export function extendLine(line, P, expect = null) {
   if (!(best > 1e-12)) return false;
   const to = toward(kind, line.q, t);
   if (!to.d) return false;
-  // (the point not folded: where the part the stroke's end is in was drawn, and the point as that part has it)
-  const U = fixPoint(kind, apply3(line.h, t));
+  // (the point not folded: by the way it is taken, and not by the symmetry that the parts have come to, a product of as many as the line has gone through walls)
+  const U = fixPoint(kind, apply3(line.A, P));
   line.raw.push(U[0], U[1], U[2]);
   const legs = flight(set, line.q, to.d, to.s, { most: 64, h0: line.h, hv0: line.hv });
   line.q = addLegs(kind, legs, line.parts);
   const last = legs[legs.length - 1];
-  line.h = last.h; line.hv = last.hv; line.len += best;
+  // (that product is put right at every step. Far out in a radial view a hand's stroke goes hundreds of units round the middle, and on oooooo, whose symmetries are true to ten places, the ink had left the pointer by 14 px)
+  line.h = kind === 'H' ? tidyHigh(last.h) : last.h; line.hv = last.hv; line.len += best;
   return true;
 }
 

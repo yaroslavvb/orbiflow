@@ -139,7 +139,9 @@ function createMockWebGL2() {
 
 test('band Play spreads the cusp pressure solves across four ticks without losing dye updates', () => {
   const [{ viewport: { width: W, height: H }, dpr }] = pick('laptop');
-  for (const sig of ['24i', 'iif', 'iii', '*iii', 'iiii']) {
+  // (each with its window of finer ink open. 24i stood here for one cusp: since Sun 27 Dec 2026 its ink is sharp on the band with no
+  // window, and its cusp goes at every tick, as in the disc)
+  for (const sig of ['222i', 'iif', 'iii', '*iii', 'iiii']) {
     const env = createMockWebGL2();
     try {
       const f = createFluidGL(env.overlayCanvas);

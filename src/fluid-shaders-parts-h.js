@@ -6,6 +6,7 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
+import { starsAtGLSL } from './fluid-shaders-sparks.js';
 
 // (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
 // says how much of the ink is shown at each place of its box: fluid-veil.js)
@@ -308,27 +309,7 @@ export const HYP_CHILD_SAMPLE_GLSL = `
 vec2 gHypSparkUv = vec2(0.0);
 vec4 gHypSparkSum = vec4(0.0);
 float gHypSparkCount = 0.0;
-vec4 hypSpark(vec2 uv) {
-  vec2 sz = vec2(textureSize(uHypSpark, 0));
-  if (sz.x < 4.0 || sz.y < 4.0) return vec4(0.0);
-  vec2 p = uv * sz - 0.5;
-  vec2 i = floor(p);
-  vec2 f = p - i;
-  vec2 f2 = f * f, f3 = f2 * f;
-  vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) * (1.0 / 6.0);
-  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) * (1.0 / 6.0);
-  vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) * (1.0 / 6.0);
-  vec2 w3 = f3 * (1.0 / 6.0);
-  vec2 g0 = w0 + w1, g1 = w2 + w3;
-  vec2 eps = 0.5 / sz;
-  vec2 h0 = clamp((i - 0.5 + w1 / max(vec2(1e-5), g0)) / sz, eps, 1.0 - eps);
-  vec2 h1 = clamp((i + 1.5 + w3 / max(vec2(1e-5), g1)) / sz, eps, 1.0 - eps);
-  vec4 c = g0.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h0.y), 0.0)
-                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h0.y), 0.0))
-         + g1.y * (g0.x * textureLod(uHypSpark, vec2(h0.x, h1.y), 0.0)
-                 + g1.x * textureLod(uHypSpark, vec2(h1.x, h1.y), 0.0));
-  return clamp(c, vec4(0.0), vec4(1.0)) * uHypSparkGain;
-}
+${starsAtGLSL('hypSpark', 'uHypSpark', 'uHypSparkGain', (at) => `clamp(${at}, 0.5 / sz, 1.0 - 0.5 / sz)`)}
 // (the pixel's place in the window's frame. Past 16 times it is told from the picture's middle, near which a texel of the window has digits left)
 vec3 screenToWindowH(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   return uHypChildInvC * (uDeepAxis.z > 0.5 ? deepScreenToQBy(pos, uSize, uHypChildNear) : screenToQPic(pos, chart, uhpParam, center, rpx));
@@ -338,6 +319,7 @@ vec2 hypToLocalUhpH(vec3 q) {
   den = max(1e-6, den);
   return vec2(q.x / den, 1.0 / den);
 }
+vec2 hypToLocalBandH(vec3 q) { return vec2(asinh(q.x / sqrt(1.0 + q.y * q.y)), atan(q.y)); }
 vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
   if (uHypChildParams.y > 0.001 && uHypChildParams.x > 0.0 && uHypChildDyeRes > 1.0) {
     // Yield to cusp shader ink inside cusps so parent-fed zoom window stays invisible above cusp blend seam.
@@ -345,8 +327,8 @@ vec4 applyHypChild(vec4 baseDye, vec2 pos, float mag) {
     if (keep <= 0.002) return baseDye;
     vec2 cUv;
     vec3 qChild = screenToWindowH(pos, uChart, uUhp, uCenter, uRpx);
-    if (uHypChildMode == 1) {
-      cUv = (hypToLocalUhpH(qChild) - uHypChildCenter) * uHypChildInv2Half + 0.5;
+    if (uHypChildMode != 0) {
+      cUv = ((uHypChildMode == 1 ? hypToLocalUhpH(qChild) : hypToLocalBandH(qChild)) - uHypChildCenter) * uHypChildInv2Half + 0.5;
     } else {
       vec2 zChild = qChild.xy / max(1.0, 1.0 + qChild.z);
       vec2 inv2H = uHypChildInv2Half.x > 0.0 ? uHypChildInv2Half : vec2(uHypChildParams.x);
@@ -464,8 +446,8 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
 // pixels in four. (The relief goes by the ink's slope from a pixel to the next, so none is left out beside one that is seen.)
 //
 // The average is the brighter of the two where the ink is thin: it lays the ink over the ground as light, and the ink itself is laid
-// as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would (uCoarser: by how many levels
-// its pixels are larger). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
+// as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would, and one whose ink has just gone to
+// another grid as much as before, and goes over by degrees (uCoarser: by how many levels the picture's pixels are larger, less those that the ink's texels are for that second). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
 // up to 13 %.
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 uniform float uCoarser;

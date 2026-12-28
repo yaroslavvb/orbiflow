@@ -682,7 +682,8 @@ export function kagomeOf(W, lines, pts, nF, memo, opts = {}) {
   out.status = noKagome('no-simple');
   if (!(W.lmin > 0)) return out;
   const cut = W.cut > 1 ? W.cut : W.CUT || 1.9, f0 = 1 + (cut - 1) * K.FULL;
-  const fadeOf = (c) => { const x = c.len / W.lmin; return 1 - smooth((x - f0) / (cut - f0)); };
+  // (`least`: what a flat weave needs to cross itself, however long its cell is drawn: euclid-prints.js, waysAcross)
+  const fadeOf = (c) => { const x = c.len / W.lmin; return Math.max(c.least ?? 0, 1 - smooth((x - f0) / (cut - f0))); };
   // every class with a colour, by colour (a class not yet told stays out until it is), in sight or not where it was told before: which bands are drawn may not go by what a window shows. (Until Fri 25 Dec 2026
   // it did. Far into a zoom a band came that is hidden by another one of its colour, which does not run through the window, and with one band in sight the page said that there is no Kagome.)
   const seenK = new Set();

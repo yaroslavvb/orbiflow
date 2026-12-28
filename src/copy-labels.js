@@ -177,26 +177,28 @@ export function drawNames(ctx, names, plate, widthCache, tracker = null) {
   for (const t of seen) if (!still || still.has(t)) drawNamePill(ctx, t.text, t.x, t.y, plate, t.color, widthCache, tracker, t.f, t.alpha); else tracker?.place(t.f, t.text, t.x, t.y);
 }
 
-// What a motion asks for a name is made while the page rests, a name at a time (disc.js, firstDraw): its letters, read as they stand at each quarter of a pixel (smear.js). Read in the first picture of a scroll, with none of it ever run
-// before, they took 19 to 37 ms of that picture on a fresh page and some 5 of each of the next five, where sharp names had taken 4 and 1 (found before the release of Sun 27 Dec 2026).
+// What a motion asks for a name is made before it, a little between two pictures (page-copies.js, lookAhead): its letters, read as they stand at each quarter of a pixel (smear.js). Read in the first picture of a scroll, with none of
+// it ever run before, they took 19 to 37 ms of that picture on a fresh page and some 5 of each of the next five, where sharp names had taken 4 and 1 (found before the release of Sun 27 Dec 2026). It is the page's own work and no
+// question to the card, and waits for no rest: under the Jets and the Clocks none comes.
 const toCome = [], knownNames = new Set();
 function lookAhead({ text, color }, plate, font) {
   const key = `${text}|${color}|${plate}|${font}|${density()}`;
   if (knownNames.has(key)) return;
   if (knownNames.size > 100) knownNames.clear();                    // (no more are kept for long there either)
-  knownNames.add(key); toCome.push({ text, color, plate, font });
+  knownNames.add(key); toCome.push({ text, color, plate, font, quarter: 0 });
 }
 /** Is a name up that no motion has been made ready for? */
 export const hasNamesToCome = () => toCome.length > 0;
 let unseen = null;
-/** One of them is laid as in motion, where nobody sees it. True while there may be more. */
+/** One of them is laid as in motion, where nobody sees it, at the next quarter of a pixel. True while there may be more. */
 export function nameAhead() {
-  const next = toCome.shift();
+  const [next] = toCome;
   if (!next) return false;
-  const { text, color, plate, font } = next, dpr = density();
+  const { text, color, plate, font } = next, dpr = density(), i = next.quarter++, x = 64 + i / (4 * dpr);
+  if (next.quarter === 4) toCome.shift();
   if (!unseen) { unseen = document.createElement('canvas').getContext('2d'); unseen.canvas.width = 128; unseen.canvas.height = 64; }
   rehearseOn(unseen, dpr); unseen.font = font;
-  for (let i = 0; i < 4; i++) { const x = 64 + i / (4 * dpr); drawNames(unseen, [{ f: 0, text, x, y: 32, color, alpha: 1, v: Object.assign([x, 32], { back: [-9, 2 * i] }) }], plate); }
+  drawNames(unseen, [{ f: 0, text, x, y: 32, color, alpha: 1, v: Object.assign([x, 32], { back: [-9, 2 * i] }) }], plate);
   return true;
 }
 

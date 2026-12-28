@@ -6,17 +6,21 @@ const USER_PAUSED_HASH = 'k=*642&p=k0-k1-k2&c=&print=jets&marks=1&v=0_1.81012621
 section('shock filter sharpens paused zoomed Jets across geometries with zero live overhead', async () => {
   const err0 = errors.length;
 
-  // 1. Exact user URL in dark and light themes: compare p99 edge gradient ON vs OFF, and verify light ground.
+  // 1. Exact user URL in dark and light themes: compare the edges ON vs OFF, and verify light ground.
   const { ctx, page } = await stepped(USER_PAUSED_HASH, 'laptop');
+  const sharper = (on, off) => on.p999 > 1.2 * off.p999 && on.half < 0.9 * off.half && on.p95 <= 1.02 * off.p95;
   try {
     const res = await page.evaluate(async () => {
       const app = window.orbiflow, K = window.__ink;
       await window.__step.made();               // (whoever waits for programs turns the clock meanwhile: at rest more are made ahead)
 
+      // (`p999`: how steep the steepest thousandth of the picture is; `p95`: how even all but its edges are; `half`: in how few pixels, of a thousand, half of all
+      //  its steps stand, for that is what the filter does: it brings the steps of an edge together. How many of the pixels are an edge is the picture's own. His view
+      //  had many threads and has two plumes with one long side since the plain fluid of Sat 26 Dec 2026, and the steepest two hundredth, by which this went, is past it)
       function edgeGradStats(img) {
         const { w, h, o } = img;
         const grads = [];
-        let maxGrad = 0;
+        let maxGrad = 0, sum = 0;
         for (let y = 2; y < h - 2; y++) {
           for (let x = 2; x < w - 2; x++) {
             const p = (y * w + x) * 3;
@@ -25,16 +29,16 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
             const dx = Math.hypot(o[px] - o[p], o[px + 1] - o[p + 1], o[px + 2] - o[p + 2]);
             const dy = Math.hypot(o[py] - o[p], o[py + 1] - o[p + 1], o[py + 2] - o[p + 2]);
             const g = Math.hypot(dx, dy);
-            grads.push(g);
+            grads.push(g); sum += g;
             if (g > maxGrad) maxGrad = g;
           }
         }
         grads.sort((a, b) => a - b);
         const p999 = grads[Math.floor(0.999 * (grads.length - 1))] || 0;
-        const p995 = grads[Math.floor(0.995 * (grads.length - 1))] || 0;
-        const p99 = grads[Math.floor(0.99 * (grads.length - 1))] || 0;
         const p95 = grads[Math.floor(0.95 * (grads.length - 1))] || 0;
-        return { p95, p99, p995, p999, maxGrad, focusRatio: p995 / Math.max(1e-5, p95) };
+        let n = 0;
+        for (let run = 0; n < grads.length && run < sum / 2; n++) run += grads[grads.length - 1 - n];
+        return { p95, p999, maxGrad, half: (1000 * n) / grads.length };
       }
 
       const flOn = app.fluid();
@@ -83,8 +87,8 @@ section('shock filter sharpens paused zoomed Jets across geometries with zero li
     const detail = JSON.stringify(res);
     ok(res.flOn.shockActive && res.flOn.shockStrength > 0.9, 'shock filter active at full strength on paused zoomed Jets', detail);
     ok(!res.flOff.shockActive && res.flOff.shockStrength === 0, 'shockFilter flag cleanly disables filter', detail);
-    ok(res.darkOn.p995 > res.darkOff.p995 * 1.03 && res.darkOn.p999 > res.darkOff.p999 * 1.20 && res.darkOn.focusRatio > res.darkOff.focusRatio * 1.10, 'shock filter strictly sharpens dark-mode edges while keeping interiors smooth', detail);
-    ok(res.lightFl.shockActive && res.lightOn.p995 > res.lightOff.p995 * 1.08 && res.lightOn.focusRatio > res.lightOff.focusRatio * 1.15, 'shock filter strictly sharpens light-mode edges while keeping interiors smooth', detail);
+    ok(sharper(res.darkOn, res.darkOff), 'shock filter strictly sharpens dark-mode edges while keeping interiors smooth', detail);
+    ok(res.lightFl.shockActive && sharper(res.lightOn, res.lightOff), 'shock filter strictly sharpens light-mode edges while keeping interiors smooth', detail);
     ok(
       Math.abs(res.lightCorner[0] - 0.953) < 0.03
       && Math.abs(res.lightCorner[1] - 0.980) < 0.03
