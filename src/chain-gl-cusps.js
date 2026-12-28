@@ -6,10 +6,11 @@
 //
 //   drawStoneDiscs   the discs of the Pebbles' stones, in one ink
 //   drawTileDiscs    those of the tiles. Side by side up a cusp stand strips and the lines between them, and one turn of it is like the next (turnOf). So a pixel is told by how far along the cusp's horocycles it lies, and has as much
-//                    of each strip as it covers: where they are narrower than a pixel, their mean. The lines go out as they close in on one another, as the mirrors do that run up a cusp (chain-gl-lines.js, makeTip).
+//                    of each strip as it covers: where they are narrower than a pixel, their mean. The lines are let go of as they close in on one another, so that they cover no more and no more of it: it ends in one tone.
 // Both are one program, CUSP_FILL (chain-gl-shaders.js).
 
 import { deepSquare, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
+import { straightRim } from './chart-kinds.js';
 import { apply, det } from './hyp.js';
 import { rimRgb } from './chain-gl-geom.js';
 import { lightIn, parseHexRgb } from './gl-math.js';
@@ -53,9 +54,9 @@ function putDisc(buf, n, G, x, y, z, [r, g, b], along = null, long = 1) {
     writeDeepNormal(buf, o, G.deep, x, y, z);
     if (along) writeDeepNormal(buf, o + 4, G.deep, along[0], along[1], along[2]);
     buf[o + 7] = seen[0]; buf[o + 10] = seen[1]; buf[o + 11] = seen[2];
-  } else if (along && (G.chart === 'uhp' || G.chart === 'band')) {
+  } else if (along && straightRim(G.chart)) {
     // (on a half-plane from the cusp's foot, or from the picture's own middle where the cusp is its top. The band is a half-plane turned by a quarter. In doubles: near the top the foot is far out, and the card's seven digits lost a tenth of a turn)
-    const [c, s] = G.chart === 'uhp' ? [G.cosA, G.sinA] : [0, 1], over = (v) => c * v[0] - s * v[1], up = (v) => s * v[0] + c * v[1], X = [x, y, z], a = z - up(X), b = z + up(X), foot = over(X) / a;
+    const { cosA: c, sinA: s } = G, over = (v) => c * v[0] - s * v[1], up = (v) => s * v[0] + c * v[1], X = [x, y, z], a = z - up(X), b = z + up(X), foot = over(X) / a;
     if (a > 1e-5) { const d = along[2] - up(along); buf[o + 4] = -d / (a * long); buf[o + 5] = (2 * (over(along) - d * foot)) / (a * long); buf[o + 8] = foot; buf[o + 9] = a; }
     else { buf[o + 4] = -(along[2] + up(along)) / (b * long); buf[o + 5] = (2 * over(along)) / (b * long); }
   } else if (along) {
@@ -94,7 +95,8 @@ const TILES_LONG = 0.5, LEAST_PX = 1;
 
 /**
  * One turn of the i-th cusp that a tile runs into, from its own arm, half of the turn, and that of the tile beside it, its mirror image, which is the other half the other way round. front, back: the sheets of the two (tile-sheet.js; one and the
- * same but for a print with a tone of its own for the back of a pair of pants). -> { strips: [{ to, ink }], lines: [{ at, look, ink }] }, in turns of the cusp and in the order round it; null where nothing runs up it.
+ * same but for a print with a tone of its own for the back of a pair of pants). -> { strips: [{ to, ink }], lines: [{ at, look, ink, twice }] }, in turns of the cusp and in the order round it; null where nothing runs up it.
+ * twice: the two tiles beside a line both have it, and lay it one over the other.
  */
 export function turnOf(front, back, i) {
   const a = front.cusps[i], b = back.cusps[i], strips = [], lines = [];
@@ -105,13 +107,13 @@ export function turnOf(front, back, i) {
     if (last && last.ink.hex === ink.hex) last.to = to; else strips.push({ to, ink });
   });
   for (const line of [...a.lines.map(({ at, look, ink }) => ({ at, look: front.looks[look], ink: front.inks[ink] })), ...b.lines.map(({ at, look, flip }) => ({ at: 1 - at, look: back.looks[look], ink: back.inks[flip] }))]) {
-    // (the two tiles beside a line both have it)
-    if (!lines.some(({ at }) => Math.abs(line.at - at - Math.round(line.at - at)) < 1e-4)) lines.push(line);
+    const had = lines.find(({ at }) => Math.abs(line.at - at - Math.round(line.at - at)) < 1e-4);
+    if (had) had.twice = true; else lines.push(line);
   }
   return { strips, lines };
 }
 
-const strips = new Float32Array(4 * CUSP_STRIPS), seams = new Float32Array(4 * CUSP_STRIPS), laws = new Float32Array(2 * CUSP_STRIPS);
+const strips = new Float32Array(4 * CUSP_STRIPS), seams = new Float32Array(4 * CUSP_STRIPS), laws = new Float32Array(3 * CUSP_STRIPS);
 /** Tells the program of a turn. Its strips are mixed as light, and the lines laid over them in whatever the picture keeps, as those of the sheets are. */
 function tellTurn(ctx, frame, turn) {
   const { gl, cuspFillP: { u } } = ctx, { sharpLinear, edgeRgb, ribbon, zWmax } = frame, light = ({ hex }) => parseHexRgb(hex).map(lightIn), few = turn.strips.length <= CUSP_STRIPS;
@@ -119,13 +121,13 @@ function tellTurn(ctx, frame, turn) {
   if (few) turn.strips.forEach(({ to, ink }, k) => strips.set([...light(ink), to], 4 * k));
   else strips.set([...turn.strips.reduce((sum, { to, ink }, k) => { const wide = to - (k ? turn.strips[k - 1].to : 0); return light(ink).map((v, c) => sum[c] + wide * v); }, [0, 0, 0]), 1]);
   const lines = frame.noLines ? [] : turn.lines.slice(0, CUSP_STRIPS);
-  lines.forEach(({ at, look, ink }, k) => {
+  lines.forEach(({ at, look, ink, twice }, k) => {
     const rgb = parseHexRgb(ink.hex);
     seams.set([...toColor3(ink.kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb, sharpLinear), at], 4 * k);
-    laws.set([2 * (look.rib || ribbon), ctx.ribbonWmax(look, zWmax)], 2 * k);
+    laws.set([2 * (look.rib || ribbon), ctx.ribbonWmax(look, zWmax), twice ? 1 : 0], 3 * k);
   });
   gl.uniform1i(u.uStrips, few ? turn.strips.length : 1); gl.uniform1i(u.uSeams, lines.length); gl.uniform1f(u.uShown, sharpLinear ? 0 : 1);
-  gl.uniform4fv(u.uStrip, strips); gl.uniform4fv(u.uSeam, seams); gl.uniform2fv(u.uSeamLaw, laws);
+  gl.uniform4fv(u.uStrip, strips); gl.uniform4fv(u.uSeam, seams); gl.uniform3fv(u.uSeamLaw, laws);
 }
 
 /**

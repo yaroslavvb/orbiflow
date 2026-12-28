@@ -77,7 +77,7 @@ const frameOf = (G, model, collar) => ({
 /** The discs that the painter lays over one copy of a sheet, each { u, inst }: what the program is told of it. */
 function discsOf(frame, sheet, T, beside) {
   const { u, gl: said, names } = listener(), laid = [], rows = (v, n) => Array.from({ length: v.length / n }, (_, i) => [...v.slice(n * i, n * i + n)]); let held = null;
-  const tell = (n) => { for (let i = 0; i < n; i++) laid.push({ u: { ...u, uStrip: rows(u.uStrip, 4), uSeam: rows(u.uSeam, 4), uSeamLaw: rows(u.uSeamLaw, 2) }, inst: { aNorm: [...held.slice(16 * i, 16 * i + 4)], aCol: [...held.slice(16 * i + 4, 16 * i + 8)], aMeta: [...held.slice(16 * i + 8, 16 * i + 12)], aTint: [...held.slice(16 * i + 12, 16 * i + 16)] } }); };
+  const tell = (n) => { for (let i = 0; i < n; i++) laid.push({ u: { ...u, uStrip: rows(u.uStrip, 4), uSeam: rows(u.uSeam, 4), uSeamLaw: rows(u.uSeamLaw, 3) }, inst: { aNorm: [...held.slice(16 * i, 16 * i + 4)], aCol: [...held.slice(16 * i + 4, 16 * i + 8)], aMeta: [...held.slice(16 * i + 8, 16 * i + 12)], aTint: [...held.slice(16 * i + 12, 16 * i + 16)] } }); };
   const gl = new Proxy(said, { get: (t, k) => (k === 'bufferSubData' ? (_w, _o, v) => { held = Float32Array.from(v); } : k === 'drawArraysInstanced' ? (_m, _f, _c, n) => tell(n) : t[k]) });
   drawTileDiscs({ gl, cuspFillP: { prog: 1, u: names }, cuspBuf: new Float32Array(16 * 64), ensureCuspCap() {}, setChartUniforms: chartUniforms(gl), ribbonWmax: (look, z) => (look.wmax || 11) * z }, frame, (visit) => visit(sheet, T), beside);
   return laid;

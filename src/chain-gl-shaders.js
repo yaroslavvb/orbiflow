@@ -842,7 +842,7 @@ uniform int uStrips;                        // how many strips lie side by side 
 uniform vec4 uStrip[${CUSP_STRIPS}];        // of each: its ink, as light, and how far in the turn it goes
 uniform int uSeams;                         // how many lines stand between them
 uniform vec4 uSeam[${CUSP_STRIPS}];         // of each: its ink, as the picture keeps it, and where it stands in the turn
-uniform vec2 uSeamLaw[${CUSP_STRIPS}];      // … twice half its width in the plane's unit, and the widest it is, px
+uniform vec3 uSeamLaw[${CUSP_STRIPS}];      // … twice half its width in the plane's unit, the widest it is, px, and 1 where two tiles lay it one over the other
 uniform float uShown;                       // 1: the picture keeps the values of the screen, 0: light
 out vec4 o;
 ${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}${SHUTTER_LIGHT_GLSL}${LAW_INK_GLSL}
@@ -850,6 +850,8 @@ float uRib2, uWmax;
 const float uThin = 3.0;
 const vec2 uPass = vec2(0.0);
 ${RIBBON_WIDTH_GLSL}
+// How long the horocycle through the place q of a radial view is, for the cusp the way n: q.z - dot(q.xy, n), but in numbers that do not cancel out far from the middle.
+float lowOf(vec3 q, vec2 n) { float sh = length(q.xy); vec2 d = q.xy / max(1e-9, sh) - n; return 1.0 / (q.z + sh) + 0.5 * sh * dot(d, d); }
 // Where a place of the picture lies by the cusp: how far along its horocycles, in turns, and how long the one through it is, beside the disc's own. (n: the way to the cusp, a unit vector, and at: the place from the cusp's own point on.)
 vec2 turnsAt(vec2 css) {
   if (uDeepAxis.z > 0.5) { float l = max(1e-12, -deepBeside(css, vNorm.xyz)); return vec2(deepBeside(css, vTurn) / (l * vNorm.w), l); }
@@ -863,12 +865,12 @@ vec2 turnsAt(vec2 css) {
     return vec2(vTurn.x + vTurn.y * at.x / r2, 0.5 * vFoot.y * r2 / high);
   }
   vec2 n = vNorm.xy / vNorm.z, at = vec2(css.x - uCenter.x, uCenter.y - css.y) / uRpx, t = vec2(-n.y, n.x);
-  if (uChart == 5) { vec3 q = radialToQ(at); float d = max(1e-9, q.z - dot(q.xy, n)); return vec2(vTurn.x + vTurn.y * dot(q.xy, t) / d, vNorm.z * d); }
+  if (uChart == 5) { vec3 q = radialToQ(at); float d = lowOf(q, n); return vec2(vTurn.x + vTurn.y * dot(q.xy, t) / d, vNorm.z * d); }
   at -= n;
   float r2 = max(1e-18, dot(at, at)), nearer = max(1e-9, -dot(at, n)), within = max(1e-12, 2.0 * nearer - r2);
   return uChart == 2 ? vec2(vTurn.x + vTurn.y * dot(at, t) / nearer, vNorm.z * nearer * inversesqrt(within)) : vec2(vTurn.x + 2.0 * vTurn.y * dot(at, t) / r2, vNorm.z * r2 / within);
 }
-// The strips and the lines at a place: as much of each strip as a pixel covers of it, and where a pixel has a whole turn and more, their mean.
+// The strips and the lines at a place: as much of each strip as a pixel covers of it. Where two strips together are four pixels wide they begin to go over to their mean, for through finer ones the rows of the pixels show, as stars.
 vec3 stripsAt(vec2 css) {
   const vec2 e = vec2(0.5, 0.0);
   vec2 here = turnsAt(css);
@@ -876,22 +878,31 @@ vec3 stripsAt(vec2 css) {
   float turn = 1.0 / max(1e-9, length(vec2(turnsAt(css + e.xy).x - turnsAt(css - e.xy).x, turnsAt(css + e.yx).x - turnsAt(css - e.yx).x))), g = 1.0 / (turn * uDpr);
   float a = here.x - 0.5 * g, b, from = 0.0;
   a -= floor(a); b = a + min(1.0, g);
-  vec3 c = vec3(0.0);
+  vec3 c = vec3(0.0), mean = vec3(0.0);
   for (int i = 0; i < ${CUSP_STRIPS}; i++) {
     if (i >= uStrips) break;
     float to = uStrip[i].w;
     c += uStrip[i].rgb * (clamp(b, from, to) - clamp(a, from, to) + clamp(b - 1.0, from, to) - from);
+    mean += uStrip[i].rgb * (to - from);
     from = to;
   }
-  c /= b - a;
+  c = mix(mean, c / (b - a), clamp(turn * uDpr / float(max(1, uStrips)) - 1.0, 0.0, 1.0));
   if (uShown > 0.5) c = lightOut(c);
-  float apart = turn / float(max(1, uSeams)), seen = clamp((apart - 1.0) / 2.2, 0.0, 1.0);
+  // (the lines keep their width as they close in: all together they would cover the end of the cusp, a dark spot. They cover a sixth of it at the most, or where the disc begins as much as beside it, up to twice that: so the strips end
+  //  in one tone. told: how far each line is seen by itself, and not as its share in that tone)
+  float halfW[${CUSP_STRIPS}], ink[${CUSP_STRIPS}], pad, cover = 0.0;
   for (int i = 0; i < ${CUSP_STRIPS}; i++) {
-    if (i >= uSeams || seen <= 0.0) break;
-    float halfW, pad, vis;
+    if (i >= uSeams) break;
     uRib2 = uSeamLaw[i].x; uWmax = uSeamLaw[i].y;
-    ribbonWidthAndVis(turn / (here.y * vNorm.w), 1.0, halfW, pad, vis);
-    c = mix(c, uSeam[i].rgb, seen * vis * lawInk(here.x - uSeam[i].w, 2.0 * halfW / turn, g));
+    ribbonWidthAndVis(max(1.3, turn / (here.y * vNorm.w)), 1.0, halfW[i], pad, ink[i]);
+    cover += 2.0 * halfW[i] * ink[i] / turn;
+  }
+  float seen = min(1.0, max(0.167, min(0.333, here.y * cover)) / max(1e-6, cover)), told = clamp(turn * uDpr / (2.0 * float(max(1, uSeams))) - 1.0, 0.0, 1.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams) break;
+    float wide = 2.0 * halfW[i] / turn;
+    float on = min(1.0, seen * ink[i] * mix(wide, lawInk(here.x - uSeam[i].w, wide, g), told));
+    c = mix(c, uSeam[i].rgb, on * (1.0 + uSeamLaw[i].z * (1.0 - on) * told));
   }
   return c;
 }
@@ -906,7 +917,7 @@ void main() {
   } else if (uChart == 5) {
     vec3 q = radialToQ(uv);
     vec4 way = radialWay(q, vNorm.xyz);
-    sd = -log(max(1e-9, vNorm.z * q.z - dot(vNorm.xy, q.xy))) / length(way.zw / way.xy);
+    sd = -log(vNorm.z * lowOf(q, vNorm.xy / vNorm.z)) / length(way.zw / way.xy);
   } else if (uChart == 1 || uChart == 4) {
     float rx = uChart == 4 ? -vNorm.y : (uUhp.z * vNorm.x - uUhp.w * vNorm.y);
     float ry = uChart == 4 ? vNorm.x : (uUhp.w * vNorm.x + uUhp.z * vNorm.y);
@@ -926,7 +937,8 @@ void main() {
     sd = rc - length(vUv - vNorm.xy * rc);
   }
   float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
-  float a = areaCov * rimCov * vTint.a * hypEdgeFade();
+  // (a stone goes out by the rim with all that is listed. The strips are of no list: they go up to the cusp)
+  float a = areaCov * rimCov * vTint.a * (uStrips > 0 ? 1.0 : hypEdgeFade());
   if (a <= 0.002) discard;
   o = vec4((uStrips > 0 ? stripsAt(vCssPos) : vTint.rgb) * a, a);
 }`;

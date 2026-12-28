@@ -446,7 +446,7 @@ export function createTileSheets() {
       gl.uniform3fv(u.uInk, ink);
     };
     bindChartProgram(ctx, frame, sheetFillP);
-    if (ground(ctx, frame)) gl.uniform2f(sheetFillP.u.uFadeZ, LINES_OUT[0], LINES_OUT[1]);
+    if ((frame.isUhp || frame.isBand) && ground(ctx, frame)) gl.uniform2f(sheetFillP.u.uFadeZ, LINES_OUT[0], LINES_OUT[1]);
     drawPart(ctx, frame, layer, 0, inksOf(sheetFillP.u));
     if (!frame.noLines) {
       bindChartProgram(ctx, frame, sheetLineP);
@@ -465,11 +465,12 @@ export function createTileSheets() {
 
   /**
    * The ground of the half-plane's picture and of the band's: whatever list the tiles come from, along the edge it ends in pieces too small to be
-   * told apart, and what lies under them there is their own colour. null: the page's ground, which an open end parts the tiles to show.
+   * told apart, and what lies under them there is their own colour. So it is in every chart where the surface has cusps: the smallest are as many as the
+   * tiles, and have no disc of their own. null: the page's ground, which an open end parts the tiles to show.
    */
   function ground(ctx, frame) {
     const { collar, model, isUhp, isBand, sharpLinear } = frame;
-    if (!(isUhp || isBand) || !collar || !collar.byTile || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
+    if (!collar || !collar.byTile || !(isUhp || isBand || collar.some((e) => e?.cusps?.length)) || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
     let made = means.get(collar);
     const lines = frame.drawLines && frame.segs && frame.segs.length ? frame.mirrorInk || 'plain' : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
     if (!made || made.key !== key) {
