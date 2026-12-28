@@ -92,7 +92,8 @@ section('an old tab says that it is old: "New version" within a minute of a newe
       await pass(55000);
       const n1 = asked('beside');
       await app().evaluate(begin, arg);
-      // (ooo is open in 7 to 8 s, and is at rest then. Until Thu 24 Dec 2026 its sheet of paper took longer: it began at a fifth of the way, and was looked at for 10 s as the others are)
+      // (ooo is open in 7 to 8 s, and is at rest then. Until Thu 24 Dec 2026 its sheet of paper took longer: it began at a fifth of the way, and was looked at for 10 s as the others are. And since Sun 27 Dec 2026 it opens in
+      // the Quotient, which stands still until the figure sets out: 117 pictures in 130 steps, where the Jets had one in each)
       const s = await app().evaluate((ms) => window.__screen.go({ P: 50, ms }), what === 'Unfold' ? 6500 : 10000);
       await answered();
       const under = asked('beside') - n1;
@@ -100,7 +101,7 @@ section('an old tab says that it is old: "New version" within a minute of a newe
       let rested = 0;                                          // (a swipe runs on by itself after the hand)
       while (rested < 12 && asked('beside') === n1) { await app().evaluate(() => window.__screen.go({ P: 50, ms: 1000 })); rested++; await answered(); }
       said.push(`${what}: ${s.pictures} pictures, then asked within ${rested} s`);
-      if (!(n1 === n0 + 1 && s.pictures > 120 && under === 0 && asked('beside') === n1 + 1)) early.push(`${what}: ${s.pictures} pictures, asked ${under} times under way and ${asked('beside') - n1 - under} after it`);
+      if (!(n1 === n0 + 1 && s.pictures > 100 && under === 0 && asked('beside') === n1 + 1)) early.push(`${what}: ${s.pictures} pictures, asked ${under} times under way and ${asked('beside') - n1 - under} after it`);
     }
     ok(early.length === 0, `${where}: while something moves nothing is asked, and it is asked once that has come to rest`, early.length ? early.join('; ') : `(${said.join('; ')})`);
 
