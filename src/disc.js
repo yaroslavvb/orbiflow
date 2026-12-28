@@ -36,7 +36,7 @@ import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
-import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress } from './plan-pane.js';
+import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress, listedOf } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
@@ -110,7 +110,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });
   let drawn = { zoom: 0, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom;
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
-  let domainGLPass = null, foldingAsked = false, glTask = null;
+  let domainGLPass = null, foldingAsked = false, glTask = null, isTold = false;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
   function uploadEuclidCanvas(gl, srcCanvas) {
     if (!gl || typeof gl.createTexture !== 'function' || !srcCanvas) return null;
@@ -187,16 +187,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     begin();
   }
   /**
-   * While chain-gl's programs are being made it is told what this picture would be drawn with: those have their first draws first, and
-   * the painter is ready with them (chain-gl.js, foresee). Of a sphere, and of a fluid without marks, it draws nothing. `folds`: one that
+   * While chain-gl has programs to be made it is told what this picture would be drawn with: those come first, and the painter is ready
+   * for the picture with them (chain-gl-programs.js, foresee). Of a sphere, and of a fluid without marks, it draws nothing. `folds`: one that
    * the folding painter has, once it is there (plan-pattern.js, planPainter: none of whole pieces side by side, no weave and no marks over
    * another painter's print): 'after' the painter of the strands, or 'first' in a chart of the whole flat plane, which nobody else draws
    * on the card (planFlat).
    */
   function tellChain(o, f) {
     if (!chainGL || (chainGL.isInitialized() && !chainGL.hasFirstDraws())) return;
-    const alone = !!o.fluid, isBall = o.kind === 'S';
-    if (isBall || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, isBall }); return; }
+    isTold = true;
+    const alone = !!o.fluid;
+    if (o.kind === 'S' || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, on: o.kind }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
       && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
@@ -999,6 +1000,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
     // which world draws, and the bad orbifold's and the sphere's painters in turn (src/plan-pane.js planPane)
     view.kind = o.kind; view.euclidChart = D.euclidChart; view.isFluid = isFluid; view.sphereCanonScene = !!o.sphereCanonScene;
+    if (o.kind === 'S') tellChain(o, f);
     view.chainReady = !!(chainGL && chainGL.isReady()); view.rendersSphere = !!(chainGL && typeof chainGL.renderSphere === 'function');
     const plan = planPane(view);
     f.world = plan.world;
@@ -1007,7 +1009,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (plan.world === 'bad') return walk(o, f, plan);
 
     // ---- Spherical orbifolds ('S'): 3D globe (orthographic), Stereographic, or Peirce Quincuncial
-    if (plan.world === 'sphere') { tellChain(o, f); return drawSphere(o, f, plan); }
+    if (plan.world === 'sphere') return drawSphere(o, f, plan);
 
     // o.underPaint(ctx): a print that has a canvas of its own under this one, and no fluid (the Clocks,
     // clocks-view.js). While the picture moves it is asked to draw itself onto the pattern's canvas here, so that it
@@ -1053,6 +1055,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.chosen = chosen; f.conesShown = conesShown; f.linesShown = linesShown; f.segsShown = segsShown;
     f.glidesShown = glidesShown; f.idealShown = idealShown; f.RIB = RIB;
     tellChain(o, f);
+    view.chainReady = !!(chainGL && chainGL.isReady());                  // (for this picture, now that it has been told of it)
 
     if (plan.world === 'projected') return drawProjected(o, f);
     return drawPlane(o, f);
@@ -2026,7 +2029,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** The context and the programs, now, where they are still to be begun (glSoon). The ball has no folding pass. */
   D.prepareGL = () => {
     // (the canvas has its size before its context: given after, it waits until the card is through with all it was sent)
-    if (chainGL && !chainGL.isInitialized()) { ensureSize(); if (W > 0 && H > 0) syncChainGLSize(); }
+    if (chainGL && !chainGL.isInitialized()) {
+      ensureSize();
+      if (W > 0 && H > 0) syncChainGLSize();
+      if (!isTold) tellChain({ kind: D.kind, fluid: true }, { marksOff: true });     // (ahead of any picture of the pane's own, under a fluid that is up alone)
+    }
     if (!chainGL || !chainGL.open(D.kind === 'S') || domainGLPass || !(foldingAsked || D.kind !== 'S')) return;
     domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
   };
@@ -2039,11 +2046,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
-  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  D.firstDraw = () => !!chainGL && (chainGL.firstDraw() || (chainGL.isInitialized() && !!domainGLPass?.prepareOther?.()));
   /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
   D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }));
-  /** May its painter be made under a picture that moves, for a press that is near? (chain-gl.js) */
-  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead();
+  /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
+  D.prepareAside = () => !!chainGL && theLinks.isBeside() && (chainGL.isInitialized() ? chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), true) : (D.prepareGL(), true));
+  /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(listedOf(D.kind));
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */
@@ -2190,7 +2199,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   P.add({ ...ROWS['flat-2d'], caps: always, draw: rowFlat2D, drew: null, warm: null, release: null });
   P.add({ ...ROWS.pool, caps: always, draw: byWorld(poolProjected, poolPlane), drew: null, warm: null, release: null });
   P.add({ ...ROWS['sphere-gl'], caps: () => !!(chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function'), draw: rowSphereGL, drew: chainTold, warm: D.warmSphereMarks, release: null });
-  P.add({ ...ROWS.folding, caps: () => !!(domainGLPass && domainGLPass.render && (!domainGLPass.isReady || domainGLPass.isReady())), draw: byWorld(foldingProjected, foldingPlane), drew: () => drew.domainInfo, warm: D.warmDomainGL, release: null });
+  P.add({ ...ROWS.folding, caps: () => !!(domainGLPass && domainGLPass.render && (!domainGLPass.isReady || domainGLPass.isReady(D.kind))), draw: byWorld(foldingProjected, foldingPlane), drew: () => drew.domainInfo, warm: D.warmDomainGL, release: null });
   P.add({ ...ROWS['strands-gl'], caps: chainReady, draw: rowStrands, drew: chainTold, warm: null, release: null });
   P.add({ ...ROWS.mesh, caps: chainReady, draw: byWorld(meshRing, meshPlane), drew: chainTold, warm: null, release: null });
   P.add({ ...ROWS['2d-blur'], caps: chainReady, draw: byWorld(blurRing, blurPlane), drew: chainTold, warm: null, release: null });

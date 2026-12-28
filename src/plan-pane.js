@@ -182,6 +182,17 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
 }
 /** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
 const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
+export const listedOf = (kind) => LISTED[kind] || [];
+/** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
+const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
+/**
+ * The strands' programs (chain-gl-programs.js) in the order in which a hand is likely to ask for them where a picture stands: what that one needs as it moves; another print of the short list; the marks, and
+ * another chart. (The rest, behind these, are what a print of the long list, another surface or a cusp brings.) on: the kind of surface, whoever draws it; kind, chart, names: the picture, where this painter does.
+ */
+export function likelyNext({ on = 'H', kind = '', chart = '', names = [] }) {
+  const plane = on === 'E' ? 'E' : 'H';
+  return [...names, ...[strandsShutter(kind, chart)].filter(Boolean), ...(kind ? COPIES : []), ...LISTED[plane], ...MARKS, ...COPIES, ...SHUTTERS[plane]];
+}
 /** The first draws of the others, which the folding painter has, and its picture of one piece. */
 const FOLDED = ['canvas', 'light'], PIECE = ['ground', 'ribbon', 'comma'];
 /**
