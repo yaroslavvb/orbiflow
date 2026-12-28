@@ -64,3 +64,16 @@ test('stopped, and as the Scrolls, they are worked out as well, with nothing pai
   assert.deepEqual([got['the Scrolls'].told.at(-1), got['the Scrolls'].coat], ['closed, shut, stands', 0]);
   assert.ok(got['the Chain'].told.at(-1) === 'closed, shut, a picture' && got['the Chain'].coat > 0, 'another print has its picture, and its sharp ones');
 });
+
+test('the Scrolls taken where the Clocks stand stopped are full in every copy, whatever its offset in time, and the Clocks taken again stand as they did', async () => {
+  // (both stand at half a period in a stopped link that names no time. The figure went on showing what it had been told of the Clocks there, with half of the copies empty: found on the joined tree of Sun 27 Dec 2026)
+  const SHOWS = run('const s = window.last.scrolls; return JSON.stringify({ print: o.state().print, full: s.kinds.map((k) => k.part > 0.999) })');
+  const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk: { id: 'the Scrolls after stopped Clocks', device: 'laptop', address: '#k=2222&print=clocks&tab=surface&paused=1&tc=c2.1.0.0_t2.0.0.1', theme: 'dark', brief: true, steps: [
+    ...rest(40), run('const S = o.stage, tell = S.setTorusUnfold; S.setTorusUnfold = (f, q) => { window.last = f; return tell(f, q); }; o.setTheme("light")'), ...rest(20), SHOWS, run('o.setPrint("scrolls")'), ...rest(40), SHOWS, run('o.setPrint("clocks")'), ...rest(40), SHOWS] } });
+  assert.equal(fell, undefined);
+  const said = lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
+  assert.deepEqual(said.map((x) => x.print), ['clocks', 'scrolls', 'clocks'], lines.filter((l) => /threw|ERROR/.test(l)).join());
+  assert.ok(said[0].full.includes(false), 'an offset of half a period: some copies are empty as the others are full');
+  assert.ok(said[1].full.every(Boolean), JSON.stringify(said[1]));
+  assert.deepEqual(said[2].full, said[0].full);
+});
