@@ -3,9 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
+import { glsl } from './_glsl-lines.js';
 import { createTape, createTapeGL } from '../tools/lib/gl-tape.mjs';
 import { pick } from '../tools/lib/devices.mjs';
 import { createSphereCubemapPass } from '../src/sphere-gl.js';
+import { GLOBE_LIGHT_GLSL } from '../src/sphere-gl-shaders.js';
+import { globeLightInk } from '../src/marks.js';
 import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
 import { SPHERE_CHARTS, sphereChartGeom, unprojectSphere, sheetOf, sheetScreen } from '../src/sphere-chart.js';
@@ -15,7 +18,7 @@ import { sceneSphere } from '../src/sphere.js';
 import { collars } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { weave } from '../src/weave.js';
-import { I3, apply3, dot3, transpose3, cross3, norm3, sub3, combine3 } from '../src/gl-math.js';
+import { I3, apply3, dot3, transpose3, cross3, norm3, sub3, combine3, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9'], GROUND = '#000000', EDGE = '#070b0b';
 
@@ -108,7 +111,7 @@ for (const chart of SPHERE_CHARTS) test(`${chart}: the canvas lays the bands of 
       const r = compared(sig, print, chart, screen, zoom);
       if (process.env.TOLD) t.diagnostic(`${sig} ${print} on ${screen.id} at ${zoom}: ${told(r)}`);
       if (sig === '33' && zoom > 1) continue;                                          // (so near by there is hardly a band in sight)
-      assert.ok(r.card > 0.005 && r.other < 0.045 && Math.abs(r.canvas - r.card) < 0.06 * r.card + 0.004, `${chart}, ${sig} ${print} on ${screen.id} at zoom ${zoom}: ${told(r)}`);
+      assert.ok(r.card > 0.005 && r.other < 0.03 && Math.abs(r.canvas - r.card) < 0.04 * r.card + 0.003, `${chart}, ${sig} ${print} on ${screen.id} at zoom ${zoom}: ${told(r)}`);
     }
   }
 });
@@ -130,6 +133,34 @@ for (const chart of SPHERE_CHARTS.filter(sheetOf)) test(`${chart}: a band that g
     const r = compared('*532', print, chart, screen, zoom, { turned: (m) => goingBy(m, knot, off(m), heading), ...(at ? { box: [at[0] - 54, at[1] - 54, 108, 108] } : {}) });
     if (process.env.TOLD) t.diagnostic(`knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
     assert.ok(r.card > 0.05 && r.other < 0.008, `${chart}, knot ${k}, ${print}, ${part} of the band's half to its side, heading ${heading}: ${told(r)}`);
+  }
+});
+
+// The card's globe is lit, from the upper left. The canvas's had a shade round another place, darkest at that side of the rim too, and a green gleam on its ground, until Sun 27 Dec 2026: a print pressed on the globe stood flat for 0.2 s and then
+// came into relief, its bands at the upper left with 20 % of white where they had 10.
+test('globe: the canvas lays on its bands the light that the card does, by night and by day, on a ground of one colour', () => {
+  const card = glsl(GLOBE_LIGHT_GLSL, {}), R = 400, m = makeModel(parseSignature('*532')), scene = sceneSphere(m.st);
+  for (const dark of [true, false]) {
+    const laid = [], fills = [], ways = [], state = {
+      globalCompositeOperation: 'source-over', fillStyle: '', save: () => ways.push(state.globalCompositeOperation), restore: () => { state.globalCompositeOperation = ways.pop(); }, fill: () => fills.push(state.fillStyle),
+      createRadialGradient: (...at) => ({ at, stops: [], addColorStop(t, ink) { this.stops.push([t, ink.match(/[\d.]+/g).map(Number)]); } }), fillRect: () => laid.push({ way: state.globalCompositeOperation, ...state.fillStyle }),
+    }, ctx = new Proxy(state, { get: (o, k) => (k in o ? o[k] : () => {}) });
+    createSpherePainter(null).paintSphereGlobe(ctx, { o: { kind: 'S', dark, colors: COLORS, collar: [], names: null, marks: false, sel: { cones: new Set() }, zoom: 1, scene }, scS: scene, viewS: m.st.view, nS: 0, W: 900, H: 900, cx: 450, cy: 450, Rpx: R, dark, ground: GROUND, edge: EDGE, ink: '#eef7f4', isFluid: false, marksOff: true });
+    assert.deepEqual([fills, laid.map((l) => l.way)], [[GROUND], ['color-dodge', 'source-over']]);
+    // (what the canvas makes of a colour of the screen there: the shine divides it by what is left of one, the shade is so much black)
+    const canvas = (rgb, x, y) => laid.reduce((c, { way, at, stops }) => {
+      const t = Math.min(1, Math.hypot(450 + R * x - at[0], 450 - R * y - at[1]) / at[5]), i = Math.max(1, stops.findIndex(([s]) => s >= t)), [[a, was], [b, is]] = t > stops.at(-1)[0] ? [stops.at(-1), [2, stops.at(-1)[1]]] : [stops[i - 1], stops[i]];
+      const much = was.map((v, k) => v + ((is[k] - v) * Math.max(0, t - a)) / (b - a)); return way === 'source-over' ? c.map((v) => v * (1 - much[3])) : c.map((v) => Math.min(1, v / (1 - much[0] / 255)));
+    }, rgb);
+    for (const ink of COLORS) {
+      const rgb = parseHexRgb(ink); let n = 0, all = 0;
+      for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+        const x = i / 12.3, y = j / 12.3; if (Math.hypot(x, y) > 0.985) continue;
+        const a = rgbToLin(canvas(rgb, x, y)), b = card('applyGlobeLighting', rgbToLin(rgb), [R * x, R * y], [0, 0], R, rgbToLin(parseHexRgb(globeLightInk(dark))), dark ? 1 : 0), far = a.reduce((sum, v, k) => sum + Math.abs(v - b[k]) / 3, 0);
+        n++; all += far; assert.ok(far < 0.045, `${ink}, ${dark ? 'night' : 'day'}, at ${x.toFixed(2)}, ${y.toFixed(2)}: ${a.map((v) => v.toFixed(3))} on the canvas and ${b.map((v) => v.toFixed(3))} by the card`);
+      }
+      assert.ok(all / n < 0.02, `${ink}, ${dark ? 'night' : 'day'}: ${((100 * all) / n).toFixed(1)} % of white apart on the average`);
+    }
   }
 });
 

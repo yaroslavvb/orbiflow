@@ -346,9 +346,9 @@ export function clipS2Runs(w, closed, zCut = 0) {
   return runs;
 }
 
-// Subdivide long geodesic steps on S^2 (e.g. 2-point mirror segments) so curves render smoothly in conformal charts. And none is longer than a
-// quarter of the way from there to the point behind, where a flat chart grows without end or goes round its whole rim: on the equal-area disc a
-// line that passes near it had its two halves apart.
+// Subdivide long geodesic steps on S^2 (e.g. 2-point mirror segments) so curves render smoothly in conformal charts. And none is longer than an
+// eighth of the way from there to the point behind, where a flat chart grows without end or goes round its whole rim: on the equal-area disc a
+// line that passes near it had its two halves apart, and at a quarter a band along the rim still lay 3 px inside its arc.
 function refineS2(pts, M, closed, maxCos = 0.992) {
   const m = pts.length;
   const src = new Array(m);
@@ -357,7 +357,7 @@ function refineS2(pts, M, closed, maxCos = 0.992) {
   const total = closed ? m : m - 1;
   const emit = (a, b, depth) => {
     const dp = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    if (dp > -0.999 && ((depth < 4 && dp < maxCos) || (depth < 8 && 16 * (1 - dp) > 1 + Math.min(a[2], b[2])))) {
+    if (dp > -0.999 && ((depth < 4 && dp < maxCos) || (depth < 8 && 64 * (1 - dp) > 1 + Math.min(a[2], b[2])))) {
       const mid = norm3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
       emit(a, mid, depth + 1);
       emit(mid, b, depth + 1);
@@ -516,9 +516,11 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
 /**
  * The coats of a strand (sphere-bands.js) along its runs, on a chart that shows the ball as it lies: the globe, the stereographic one and the two discs. The two sides of a
  * coat are lines of the ball beside the strand, and go where the chart has them. (What of a side lies behind the globe goes along its rim.) Was any laid?
+ * On the equal-area disc a run ends by the point behind, which is all of the rim: the way across its end goes along the rim there, in as many steps, and not straight through the picture.
  */
 export function layCoats(runs, G, coats, paths) {
   let drew = false;
+  const steps = G.chartId === LAMBERT_ID ? 12 : 1;
   const side = (p, across, c, s, xs, ys, i) => {
     const q = combine3(c, p, s, across);
     projectSphereCompat(G, G.chartId === GLOBE_ID && q[2] < 0 ? norm3([q[0], q[1], 0]) : q, _projTmp);
@@ -527,13 +529,16 @@ export function layCoats(runs, G, coats, paths) {
   for (const { pts, closed } of runs) {
     const n = pts ? pts.length : 0;
     if (n < 2) continue;
-    ensureScratch(n);
+    ensureScratch(n + 2 * steps);
     const across = pts.map((p, i) => norm3(cross3(p, sub3(pts[i + 1 < n ? i + 1 : closed ? 0 : i], pts[i ? i - 1 : closed ? n - 1 : 0]))));
     for (const coat of Object.keys(paths)) {
       if (!paths[coat] || !(coats[coat] > 0)) continue;
-      const c = Math.cos(coats[coat]), s = Math.sin(coats[coat]);
-      for (let i = 0; i < n; i++) { side(pts[i], across[i], c, s, rbLx, rbLy, i); side(pts[i], across[i], c, -s, rbRx, rbRy, i); }
-      traceSides(paths[coat], n, n, closed);
+      const half = coats[coat], c = Math.cos(half), s = Math.sin(half); let nL = 0;
+      const end = (i, way) => { for (let j = 1; j < steps && !closed; j++) { const a = way * half * (1 - (2 * j) / steps); side(pts[i], across[i], Math.cos(a), Math.sin(a), rbLx, rbLy, nL++); } };
+      end(0, -1);
+      for (let i = 0; i < n; i++) { side(pts[i], across[i], c, s, rbLx, rbLy, nL++); side(pts[i], across[i], c, -s, rbRx, rbRy, i); }
+      end(n - 1, 1);
+      traceSides(paths[coat], nL, n, closed);
     }
     drew = true;
   }

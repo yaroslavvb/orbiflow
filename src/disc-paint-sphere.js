@@ -4,10 +4,10 @@
 import { sheetOf, sheetCopies, onKnot } from './sphere-chart.js';
 import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb } from './sphere-draw.js';
 import { GLOBE_ID } from './chart-ids.js';
-import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk, globeLightInk } from './marks.js';
+import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
-import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim, shadeLimb } from './paint-2d.js';
+import { roundOutline, noteSpan, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim } from './paint-2d.js';
 import { createCopyLabelChooser } from './copy-labels.js';
 import { apply3, mul3 } from './gl-math.js';
 import { sphereSceneWithout } from './gen-omit.js';
@@ -171,6 +171,24 @@ function strokeGlobeLines(ctx, sc, view, o, { W, H, cx, cy, Rpx, dark, isFluid }
     any = true;
   }
   return any;
+}
+
+/**
+ * The light on the globe, over what is painted there, as the card's picture has it (sphere-gl-shaders.js, GLOBE_LIGHT_GLSL). It falls on one place, LIT, and by the distance from that, in the ball's radii, an ink is brighter than its own (SHINE: laid
+ * by 'color-dodge', which divides by what is left of one) or has black over it (SHADE). These are of the night; by day there is less of both.
+ */
+const LIT = [-0.184, 0.211], SHINE = [[0, 0.09], [0.2, 0.075], [0.4, 0.047], [0.7, 0]], SHADE = [[0.6, 0], [0.7, 0.015], [0.85, 0.106], [1, 0.246], [1.15, 0.298]];
+function lightGlobe(ctx, cx, cy, Rpx, dark) {
+  const x = cx + LIT[0] * Rpx, y = cy - LIT[1] * Rpx, far = SHADE.at(-1)[0];
+  const lay = (stops, byDay, ink) => {
+    const light = ctx.createRadialGradient(x, y, 0, x, y, far * Rpx);
+    for (const [r, much] of stops) light.addColorStop(r / far, ink(dark ? much : byDay * much));
+    ctx.fillStyle = light; ctx.fillRect(cx - Rpx, cy - Rpx, 2 * Rpx, 2 * Rpx);
+  };
+  ctx.save(); ctx.globalCompositeOperation = 'color-dodge';
+  lay(SHINE, 0.7, (much) => { const g = Math.round(255 * much); return `rgb(${g},${g},${g})`; });
+  ctx.restore();
+  lay(SHADE, 0.47, (much) => `rgba(0,0,0,${much.toFixed(3)})`);
 }
 
 /**
@@ -367,13 +385,7 @@ export function createSpherePainter(labelTracker) {
 
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU);
-    const globeGrad = isFluid ? null : ctx.createRadialGradient(cx - 0.30 * Rpx, cy - 0.30 * Rpx, 0.06 * Rpx, cx, cy, Rpx * 1.04);
-    if (globeGrad) {
-      globeGrad.addColorStop(0, globeLightInk(dark));
-      globeGrad.addColorStop(0.76, ground);
-      globeGrad.addColorStop(1, dark ? '#101817' : '#d8e7e3');
-      ctx.fillStyle = globeGrad; ctx.fill();
-    }
+    if (!isFluid) { ctx.fillStyle = ground; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
@@ -412,11 +424,12 @@ export function createSpherePainter(labelTracker) {
     }
     };
 
-    // (the bands of the weave and of the features' strands as the flat charts lay them: this one has all of the ball in front, up to its rim, and the ground of a globe)
+    // (the bands of the weave and of the features' strands as the flat charts lay them: this one has all of the ball in front, up to its rim. The light lies on them, and not on the marks, which the card's picture has over it)
     if (!isFluid) {
-      const p = { G: { chartId: GLOBE_ID, W, H, cx, cy, Rpx, RpxBase: rpxBaseOf(W, H, Rpx, o.zoom) }, o, ground: globeGrad, edge, dark, viewS, isDisc: true, zCut: -0.02, scS, nS, selCS, fillOf: (path, poly, c) => traceS2(path, poly, c.T) };
+      const p = { G: { chartId: GLOBE_ID, W, H, cx, cy, Rpx, RpxBase: rpxBaseOf(W, H, Rpx, o.zoom) }, o, ground, edge, dark, viewS, isDisc: true, zCut: -0.02, scS, nS, selCS, fillOf: (path, poly, c) => traceS2(path, poly, c.T) };
       paintStereoWeave(ctx, p);
       inOrder(o, paintSphereCommas2D, () => paintStereoCollars(ctx, p, byFS));
+      lightGlobe(ctx, cx, cy, Rpx, dark);
     }
 
     // 4. Spherical mirror arcs & antipodal glides
@@ -437,8 +450,6 @@ export function createSpherePainter(labelTracker) {
       chart: 'globe', G: null, W, H, cx, cy, Rpx, viewS, o, nS, selCS, dark, ink, byFS,
     });
 
-    // 6. Subtle 3D rim shading overlay (skipped in fluid mode so WebGL2 shows through cleanly)
-    if (!isFluid) shadeLimb(ctx, cx, cy, Rpx, dark);
     ctx.restore();
     if (rim) strokeRim(ctx, cx, cy, Rpx, 1.3, dark);
   }
