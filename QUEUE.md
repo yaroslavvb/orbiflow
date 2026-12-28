@@ -14,11 +14,11 @@ How to use it:
 - If you find work that keeps him out of the loop and is not here, add it, with its reason and its "Done when".
 - "Waits on his word" is his. Do not settle one of those by guessing; when he answers, move it up with his
   words and the date.
-- Since Sun 13 Dec 2026 fifteen requests on the board take up the systemic items below, each with its spec in
+- From Sun 13 to Mon 28 Dec 2026 fifteen requests on the board took up the systemic items below, each with its spec in
   [Why each day brings more skips](docs/reports/skips-ghosts-refactors/report.md) (his typed ask of that day, in
-  `REQUESTS.md`): item 5's grid runner is r3, r5 and r9 there; items 9, 18 and 24 are r5, r12 and r13; items 16 and
-  17 are r6; item 26 is r8; the verdict of item 2's run is r10. Claim the request on the board, not the item, and
-  move the item to "Done" with it.
+  `REQUESTS.md`). They are built or overtaken and have left his page, at his ask of Mon 28 Dec: *"remove any that are
+  irrelevant, it seems some of them are pretty old"*. What they left is item 67, and items 5, 9, 18, 24 and 26 are free
+  to take again from here.
 
 [report]: docs/reports/why-you-find-problems-first/
 
@@ -935,7 +935,7 @@ What level 2 takes off, on the mini's M4 at the iPad's size, by turns:
 | 432 on the globe, at rest | 7.3 ms | 5.6 ms |
 | ∗642 and 433 on the disc, under a hand | 7.9 and 10.0 ms | 8.4 and 7.7 ms |
 
-(Means, with other work on the machine.) It helps on the band and hardly on the disc, and it is seen: 1594 by 1035 pixels in place of 2237 by 1453, for as long as the view is up. So it waits on his word (`DESIGN_PRINCIPLES.md`, "His to decide"). If yes: `winLost / (winFrames + winLost)` in `tierCeiling` (`src/plan-governor.js`) in place of the share of runs, on the charts where it helps.
+(Means, with other work on the machine.) It helps on the band and hardly on the disc, and it is seen: 1594 by 1035 pixels in place of 2237 by 1453, for as long as the view is up. He said yes on Fri 25 Dec 2026, about 14:20, to an iPad that goes softer when its card cannot keep up (`REQUESTS.md`, that day; Hub #574). Mini has it. The full app's half is begun and not committed: 21 files and two tests in `~/git/orbiflow-softer-ipad` on the Intel. Claim it on the board, `p-a6cafad3-1225-1420`. The rule: `winLost / (winFrames + winLost)` in `tierCeiling` (`src/plan-governor.js`) in place of the share of runs, on the charts where it helps.
 
 ### 43. In WebKit a fence waits for the card
 
@@ -1254,6 +1254,33 @@ later, so that the window server has the card first. No screen of 120 refreshes 
 window in front and nobody at the laptop.
 
 **Done when** one way has lost clearly fewer there and is the rule on a screen of 120, or none has and the switch is gone.
+
+### 67. What the structural requests left
+
+Fifteen requests of Sun 13 Dec 2026 left his page on Mon 28 Dec. Seven readers and two skeptics looked in the code for what they had built. This is what nobody has built, or looked into:
+
+- **Four places where the night's walk over the views and the picture do not agree** (r5; the night of 28 Dec, 69 views). A picture not drawn goes untold on `3333` as it opens in the Voronoi under a turn. An empty pane goes untold on `fff`'s Surface in the Scrolls under a zoom. Seven pops are counted among Unfold's copies of `fff` in the Pants as the whole picture is moved. And there is an alarm on `2224`, twelve times in at the rim, left alone. Whether the meter is wrong there or the page, nobody has looked (`tools/meter-net.mjs`).
+- **An iPad that a quick drag has lowered does not come back by resting** (r7). The page asks once, 680 ms after the motion, and the governor answers after 4 s. From 14 to 27 Dec none of 113 lowered stretches on his iPads ended by resting. The mend is qc-1 of `docs/reports/fixes-that-wait/quality-controllers.md`, never without qc-2 and qc-9, for a sudden return is itself seen. It goes with item 42.
+- **Pictures lost while the card's targets are made** (r8). From 24 to 27 Dec his iPads booked 106 of 1,486 lost pictures to that, his phones 78 of 939 and his laptop 26 of 3,675. The label covers three things, so the cause is not settled: T1 to T12 of `docs/reports/fixes-that-wait/gpu-targets-pools.md`.
+- **One record of each frame in the full app** (r4). Each painter files what it drew, and the meters read nothing else. Mini has it (`mini/frame.js`), at his words of Sun 20 Dec: *"One record of each frame, one count, one shutter"*. The plan is whole in `docs/reports/refactor/design/spec-meters.md`.
+- **Some 540 of the 6,447 cells of the frame budget do not hold what their name says** (r9). The head of `tools/perf/budget.mjs` tells which, once `4caaf859a` is on `main`. A mend that nobody has run yet is `62af5ed31`, branch `claude/req26-l-budget-hands` on the Intel.
+- **The Clocks and Draw as rows of the pane** (r3): `docs/reports/refactor/README.md`, "What is left".
+
+**Done when** each of these is an item of its own, or built.
+
+### 68. Rows of the board that say built, with a part that is not
+
+Found on Mon 28 Dec 2026, when 330 built rows were read before they left the list that waits for his look. None of them is on his page any more, and he has not named one of them again.
+
+- `n-1214-141312`: in Safari the picture drifts when ∗732's Jets are scrolled quickly. The measuring was built, and the entry says that the complaint stays open. The wheel was smoothed later (Hub #418) and not tried in Safari.
+- `n-1214-204726`: on the Pixel 10 the Scrolls of `442` jerk about once a second under Play at ×16. The cause was never found.
+- `n-1214-143224`: a mouse on the iPad drags `642` visibly slowly. Only what the telemetry records was changed.
+- `n-1212-195231`: `npm run gate:webkit` holds the laptop's frame rate in Safari's engine, and neither the gate nor a night runs it.
+- `n-1219-162710`: `src/ghost-model.js` takes the share of a turn, `rotShare`, and its one caller, in `src/fidelity-math.js`, does not hand it over.
+- `n-1212-174403`: nothing compares the build that a note was spoken on with the build that was live then.
+- `n-1223-110225` and `n-1223-172506`, Mini: `ooo` has no figure that turns, and nobody has asked him whether the marks are large enough away from the middle and the thin mirror lines strong enough.
+
+**Done when** each is mended, or tried and found right.
 
 ## Waits on his word
 
