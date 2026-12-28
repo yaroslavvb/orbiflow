@@ -127,8 +127,8 @@ const ROOM = 0.35;
 const slackOf = (D) => Math.min(0.3, 0.2 * D);
 /** So long the stage's last picture takes to go, ms; and where the Pattern stands in another chart than the one it unfolded onto, so long it first stands there while that comes up round it. */
 const GOES = 420, COMES = 150;
-/** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. */
-const REST = 600, WARM = 2;
+/** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. And so long after it was last asked for them nothing else moves (warms). */
+const REST = 600, WARM = 2, HELD = 500;
 /** So little of the copies' way is behind the tile where a hand has moved it, before any of them comes. */
 const FIRST = 1e-9;
 /** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
@@ -240,26 +240,39 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // a rule nothing has been painted by then. So they are, once for a surface and a print, when all of the page has stood still for a
   // while, and each only if it does then. (Until Wed 23 Dec 2026 it drew for 700 ms, and asked the figure alone whether it stood
   // still: under an Unfold that played, at 44 ms a picture, his phone lost 60 pictures in two seconds)
-  // Where the key was pressed before that they are drawn while the tile rests on its way, and nothing moves then either.
-  let warmed = '', toWarm = 0, due = false, timer = 0, lastFrame = 0;
-  const resting = () => journey?.t === 0 && journey.tile === 0 && !disc.hasHand?.() && !disc.moving?.(), still = () => resting() || !busy();
+  // Where the key was pressed before that they are drawn while the tile rests on its way, and nothing moves then either. A surface
+  // that is its own tile has no such rest, and sets out when they are drawn: warms.
+  let warmed = '', toWarm = 0, due = false, timer = 0, lastFrame = 0, heldTill = 0;
+  const isHeld = () => nowMs() < heldTill, resting = () => journey?.t === 0 && journey.tile === 0 && !disc.hasHand?.() && !disc.moving?.(), still = () => isHeld() || resting() || !busy();
   const warmIn = () => { timer = setTimeout(warm, REST); timer.unref?.(); };
   function warmLater() {
     lastFrame = nowMs();
     if (warmed !== rule.key) { warmed = rule.key; toWarm = WARM; due = false; }
-    if (due) due = still() && --toWarm > 0;
+    // (in a hold the next one waits for the painter's programs, and does not stand on the 2D canvas too)
+    if (due) due = still() && --toWarm > 0 && !(isHeld() && disc.awaitsPainter?.());
     if (due) onCellChange?.(); else if (toWarm && !timer) warmIn();
   }
   function warm() {
     clearTimeout(timer);
     timer = 0;
     if (!rule || page.print.torusMode !== 'paint') return;
-    if (!resting() && (nowMs() - lastFrame < REST || busy())) { warmIn(); return; }
+    if (!isHeld() && !resting() && (nowMs() - lastFrame < REST || busy())) { warmIn(); return; }
     due = true;
     onCellChange?.();
   }
+  /**
+   * Unfold's key has been pressed, and the closed figure stands there for the eye (unfoldview.js, holdOn): is there anything still to be drawn for the Pattern's painter to be warm? Then it is, and the hold goes on. By a
+   * press the figure is in the Quotient, whatever it wore before, and the painter may never have drawn that: the Jets up and ∗642 opened, 0.2 s of it stood in the middle of the way and as much at its end (Sun 27 Dec 2026).
+   */
+  function warms() {
+    const waits = !!disc.awaitsPainter?.(), more = !!rule && page.print.torusMode === 'paint' && (warmed !== rule.key || toWarm > 0 || due || waits);
+    heldTill = more ? nowMs() + HELD : 0;
+    if (more && !waits && !due && toWarm > 0) warm();
+    return more;
+  }
   /** The Pattern's painter has got its programs (page-disc.js). The pictures it was warmed by are what began them, and stood on the 2D canvas until they came: one more picture, with them, at the next rest. */
   function painterCame() {
+    if (isHeld()) toWarm = WARM;
     if (!rule || toWarm > 0) return;
     toWarm = 1;
     if (resting()) warm(); else if (!timer) warmIn();
@@ -1030,7 +1043,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return laid?.chart ?? '';
   }
   return {
-    reset, paint, unfold, changes, chart, through, painterCame,
+    reset, paint, unfold, changes, chart, through, painterCame, warms,
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     px: () => (cell && !rule && page.print.torusMode === 'paint' && laid?.pen) || null,
     /** For the checks: the sharp pictures of a rest. */
