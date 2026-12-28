@@ -149,6 +149,14 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     velCube.swap();
   }
 
+  /** What lies on the double cube of ink `was` goes over to `now`, whose faces have another side: by the ink's own step, for no time at all. (`ball.dyeRes` is the side of the second.) */
+  function moveInk(was, now) {
+    const dyeMrtW = formats.dyeMrtWidth(formats.mrtWidth()), { advectDyeP } = programs.dye(dyeMrtW);
+    stepper.bindAdvectDye(advectDyeP, was, 0.0, 1.0, 0, 0.0, 1.0, 0.0);
+    targets.blitCube(now.write, advectDyeP, dyeMrtW);
+    now.swap();
+  }
+
   /** The ink given another side of a face, and carried over to it. */
   function setDyeRes(wantRes) {
     const was = ball.dyeCube;
@@ -161,10 +169,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     folds.bake(ball.domain, mrtW);
     if (dyeMrtW === 1 && mrtW > 1) folds.bake(ball.domain, 1);
     setPassState();
-    const { advectDyeP } = programs.dye(dyeMrtW);
-    stepper.bindAdvectDye(advectDyeP, was, 0.0, 1.0, 0, 0.0, 1.0, 0.0);
-    targets.blitCube(ball.dyeCube.write, advectDyeP, dyeMrtW);
-    ball.dyeCube.swap();
+    moveInk(was, ball.dyeCube);
   }
 
   function clearAll() {
@@ -261,7 +266,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     /** The far part of the pressure on the ball (fluid-gl-far.js). */
     far,
     /** Time that runs backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
-    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState }),
+    film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, moveInk }),
     /** The ink given the side that a picture in the chart `Gs`, of that width, at that level wants: ahead of render(), for a film is laid over it before the scene is opened. */
     fitInk(Gs, wPx, tier) {
       if (!programs.isReady() || !ball.domain) return;

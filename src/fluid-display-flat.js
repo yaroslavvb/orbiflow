@@ -178,8 +178,11 @@ function exposeFlatOnce(ctx, frame, F, isGoing) {
 }
 
 const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
-/** Where time runs backwards both inks are a film's (fluid-turn-gl.js), and a zoom's window has them no finer. None opens until a texel of the film is so many pixels wide: from there on it makes the film's edges short (fluid-shaders-common.js, STEEPEN_GLSL). */
-const FILM_SOFT_PX = 2.5;
+/**
+ * Where time runs backwards both inks are a film's (fluid-turn-gl.js), and a zoom's window has the same two, with shorter edges. None opens until a texel of the film is so many pixels wide, and one that is open stays down to the second of these. They stand to one another as the two
+ * zooms at which a window opens and shuts where there is no film (plan-fluid-render.js, euclidChildEnter): so a hand that rests there does not open and shut it.
+ */
+const FILM_SOFT_PX = 2.5, FILM_STAYS_PX = (FILM_SOFT_PX * 1.08) / 1.25;
 /** An edge in the film's ink is two and a half of its texels wide in the middle, and one in the fluid's own, which goes from cell to cell at every step, four and more (his strip and 442 at one to four times, Mon 28 Dec 2026). So a texel of the film counts for so much of one of the fluid's in the page's measure of sharpness. */
 const FILM_EDGE = 2.5 / 4;
 
@@ -204,7 +207,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   };
   const parentGridE = computeViewportPptGrid(currentDomain, chart, pptGridOptsE);
   const isPlane = euclidChartId === PLANE_ID, px = scaleE * curDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
-  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, grain > 0 && px < FILM_SOFT_PX * grain);
+  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain);
   const zoomGL = ctx.zoomGL;
   // (a film is shown on a picture with a texel to a pixel of the plane; in a chart of it that has as many as the ink)
   const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });
