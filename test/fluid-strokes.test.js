@@ -358,6 +358,8 @@ test('the engine makes a film as fine as the view that the display tells it, and
   const kept = (e) => { const at = new Set(); for (let k = 0; k < 400; k++) { e.step(); for (const { tag, reads } of e.frame()) if (tag === 'film layer') at.add(reads.uIA.w); } return [...at]; };
   with_(STRIP, LAPTOP, (e) => { assert.deepEqual(sizes(e.solve()), ['1360 by 2048', '1366 by 2048']); assert.deepEqual(kept(e), [1360], 'every picture of it'); });
   with_(STRIP, M4, (e) => { assert.deepEqual(sizes(e.solve()), ['1072 by 1616', '1066 by 1600'], 'near: the film is the only bound'); assert.deepEqual(kept(e), [1072]); });
+  // (and while it is solved, when no frame shows anything of it yet)
+  with_(['442', 't2.r0.0', 'plane', 1], M4, (e) => { e.films = true; for (let k = 0; k < 120; k++) { e.step(); if (k % 30 === 29) e.frame(); } assert.deepEqual([e.f.turnStats().shown, e.f.turnStats().inkSides], [0, [816, 816]], 'a film that is not shown yet is told the view'); });
   // (a still is made in one go: all its steps, and then the one frame)
   with_(STRIP, M4, (e) => { e.films = true; for (let k = 0; k < turnSolveSteps(6) + 60; k++) e.step(); e.frame(); assert.deepEqual(sizes(e), ['1088 by 1632', '1066 by 1600'], 'a still made before any frame has asked: as fine as the class allows'); });
   with_(['*642', 't2.r0.0.0', 'disc'], TABLET, (e) => {
