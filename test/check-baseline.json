@@ -2,6 +2,5 @@
  "about": "The checks of tools/check.mjs that fail on main, each by its section and its words. tools/ratchet.mjs refuses a failure that is not named here. An entry leaves when its check passes (--tighten); one is put in only on purpose, with its reason (--accept). \"flaky\" marks a check that fails by turns: it stays in while it passes.",
  "recorded": {"at":"2026-12-11","build":"0249308","on":"the mini, headless Chrome, four workers","checks":2185,"failed":96},
  "failing": [
-  {"section":"his note of Wed 23 Dec 2026, 10:54: a path chosen in Play's card starts at once, the lit one too, and Play's key then puts the card away and lets it go on","what":"the section threw","since":"2026-12-28","flaky":true,"why":"main's own, by turns: on a build of clean main (ce164dc7) 2 runs of 2, on the build that goes out 1 of 2, on the mini. A generator that is lit costs some 60 ms a picture where it is the glide of *642, on every build: its line has 207 arrowheads, and each is laid at every moment of the shutter (src/tc-over.js, src/lit-exposure.js). Under Play a click then waits its 30 s out. To be mended: QUEUE.md, item 65"}
  ]
 }
