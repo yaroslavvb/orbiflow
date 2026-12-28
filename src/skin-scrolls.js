@@ -1,7 +1,7 @@
 // skin-scrolls.js — the Clocks and the Scrolls on a closed figure, worked out at every pixel of it.
 //
 // A print that is a picture is painted off the screen, and the figure is read off that (torus-print.js). At rest it is read off several, each as fine as it is seen (fine-coat.js). But the Clocks run, and while they did
-// there was one picture for all of the figure: on his laptop two to five px of the screen to one of the picture's, on an iPad nearly twice as many, and the outlines were soft and had teeth. The Quotient beside it is a rule
+// there was one picture for all of the figure: on his laptop two to six px of the screen to one of the picture's, on an iPad half as many again, and the outlines were soft and had teeth. The Quotient beside it is a rule
 // (skin-print.js), and sharp at any size.
 //
 // The Clocks are one too. Every copy of the surface's piece has the one scroll, at a time and in a colour of its own (clocks.js), and a closed figure is as large as one piece. So each pixel is folded home into the piece, over the

@@ -76,7 +76,7 @@ function reader({ shape, near, view, cell }, size, uv, fine) {
 function take({ frame, size, fine }) {
   const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), out = [];
   const add = (list, i, base, M, lens) => { const c = [list[i], list[i + 1], list[i + 2]]; out.push(...c, ...c.flatMap((j) => at(j, base + 3 * j, M, lens))); };
-  // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves, and was blurry by the page's count where it was sharp: oo in the Chain 2.7 px to a texel for 1.2)
+  // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves: oo in the Chain was blurry by the page's count, at 2.7 px to a texel, where the four that it wears are laid for 1.15, fine-coat.js)
   if (fine) for (const p of fine.parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens);
   else if (near) for (const p of near.parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M); }
   else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null);
