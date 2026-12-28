@@ -41,7 +41,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, createKeptPictures } from './chain-gl-kept.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
@@ -651,14 +651,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // further back along the same map. The step's box is averaged once more over soft / taps1 of a step: a trapezoid,
   // a tent of two steps when soft is taps1, and still nothing ahead of the pose.
   //
-  // A flick over the hyperbolic plane is averaged from the two pictures before it too (chain-gl-kept.js; `seen`: what the picture shows). There the first
-  // pass draws the picture out over the part of the way that one moment stands for, from its beginning on, and the last lays the moments of the whole.
+  // A flick over the hyperbolic plane is averaged from the two pictures before it too (chain-gl-kept.js; `seen`: what the picture shows). There this picture
+  // and the one before it are first drawn out over the part of the way that one moment stands for, and the last pass lays the moments of the whole.
   function runPlannedBlur(runPass, srcTex, dstFbo, dstW, dstH, tmp, baseArgs, plan) {
     const { G, gW, gH, srcFlipY, srcLinear, dstLinear, reprojPsu, srcRect, motion, seen } = baseArgs;
     const T = plan.span;
     const stepPart = motion && motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
-    const flick = seen && plan.passes === 2 && plan.stepPx >= FLICK_PX && motion.step > 1e-6 && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isReady();
+    const flick = seen && plan.passes === 2 && stepAtMiddle(G, motion) >= FLICK_PX && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isReady();
     if (!flick) kept.forget();
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {
@@ -669,12 +669,13 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (flick) {
       const picture = { ...seen, G, W: gW, H: gH }, steps = plan.steps || 1, part = T * steps / KEPT_MOMENTS, most = isTouchDevice ? 24 : FLOW_MAX_TAPS;
       const taps = Math.max(4, Math.min(most, Math.ceil(plan.stepPx * steps / KEPT_MOMENTS / TAP_PITCH_PX))), moments = KEPT_MOMENTS * taps;
-      runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
+      const drawOut = (tex, to, flip = 0) => runPass(tex, to.fbo, to.w, to.h, {
         ...baseArgs, tau0: -part, tau1: 0, z0: 0, z1: 0, zAll: 0, taps, phase: 0.5,
-        srcFlipY, srcLinear, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+        srcFlipY: flip, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
       });
-      kept.expose({ fbo: null, w: dstW, h: dstH }, tmp.tex, picture, motion, plan, baseArgs.dpr);
-      kept.keep(tmp.tex, picture, motion, plan, dstW, dstH);
+      drawOut(srcTex, tmp, srcFlipY);
+      kept.expose({ fbo: null, w: dstW, h: dstH }, tmp.tex, picture, motion, plan, baseArgs.dpr, drawOut);
+      kept.keep(srcTex, srcFlipY, tmp.tex, picture, motion, dstW, dstH);
       return { passes: 2, taps: Math.max(KEPT_MOMENTS, taps), effective: Math.floor(moments / steps), jitter: false, span: T, moments, steps };
     }
     const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0), zAll = zLog * parts;
