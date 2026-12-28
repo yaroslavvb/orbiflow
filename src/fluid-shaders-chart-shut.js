@@ -154,6 +154,7 @@ uniform float uSheetLinear;
 uniform float uSheetStepLog;      // from one moment to the next: of a zoom its logarithm; and
 uniform mat3 uSheetStep;          // the turn as a matrix, less the point itself, px (turnWay), or by what share the zoom makes larger. (uBallTurn: the turn again, of one such step)
 uniform vec2 uSheetOff;
+uniform float uSheetMid;          // half of the exposure, in such steps
 // A point of the screen's sphere as the sheet holds it: its light over the plain ground, and the ink's share beside it.
 // zPix is the height of the pixel that asks: the one pass takes a moment's mip by its own pixel's.
 vec4 sheetLight(vec3 s, float zPix) {
@@ -256,7 +257,8 @@ export const E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 pSheet = sheetTexel(room, up);
   // (nothing is read at the rim or past it: riemann-sheet.js, sheetZMin)
   if (room <= 0.0) discard;
-  o = sheetStored(sheetLight(pSheet, up));
+  // (how much of the plane a pixel takes in goes by how high over the rim its spot stands, and the frame shows this spot where it stood all along the exposure: by the middle of that, or where it came over the rim since)
+  o = sheetStored(sheetLight(pSheet, uZoomLogDelta != 0.0 ? up : max(0.5 * up, ballUp(turnBy(pSheet, -uSheetMid)))));
 }`;
 export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 eScreen;
