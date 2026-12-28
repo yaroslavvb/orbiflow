@@ -166,15 +166,19 @@ void lay(vec2 m, int i, int row, float part, float left, inout vec4 ink, inout f
 vec2 windOf(sampler2D a, sampler2D b, vec2 x, float k) { return mix(textureLod(a, x, 0.0).xy, textureLod(b, x, 0.0).xy, k); }
 // A walk from x back to the picture before: a and b, the wind at that picture and at the next one, \`whole\` seconds later; \`since\`: the seconds from that picture to now;
 // \`fade\`: what is left of an ink after a second of that time. It ends at p. Gives what was laid on the way; \`bare\`: how much of the place that leaves to the picture.
+// The wind of a stretch is asked for once, in its middle, and where that is the stretch before tells; the first has none before it, and one that begins where the walk has just come home. (Asked for at
+// the beginning of every stretch as well it gave the same ink to 0.1 of 255 in the mean, and a frame that shows two films took 3.5 ms for these 2.0 on a tablet's grid)
 vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade, int row, out vec2 p, out float bare) {
-  vec4 ink = vec4(0.0); float old = 0.0; bare = 1.0; p = x;
+  vec4 ink = vec4(0.0); float old = 0.0; vec2 v = vec2(0.0); bool asks = true; bare = 1.0; p = x;
   for (int i = STRETCHES - 1; i >= 0; i--) {
     float part = min(uStretch, since - float(i) * uStretch);
     if (part <= 1e-6) continue;
     float k = min(1.0, (float(i) + 0.5) * uStretch / whole);
-    vec2 m = carried(p, -0.5 * part, p, windOf(a, b, p, k)), v = windOf(a, b, m, k);
+    if (asks) v = windOf(a, b, p, k);
+    vec2 m = carried(p, -0.5 * part, p, v), q;
+    v = windOf(a, b, m, k);
     lay(carried(m, -${HALF_STEP.toFixed(8)}, m, v), i, row, part, pow(fade, old + 0.5 * part), ink, bare);
-    p = home(carried(p, -part, m, v));
+    q = carried(p, -part, m, v); p = home(q); asks = p != q;
     old += part;
   }
   bare *= pow(fade, since);
