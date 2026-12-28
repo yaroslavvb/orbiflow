@@ -137,7 +137,7 @@ export function dial(id, title, face, read, move, relative = false) {
     live,
     role: 'slider',
     tabIndex: 0,
-    ariaLabel: title,
+    label: title,
     ariaValueMin: 0,
     ariaValueMax: 359,
     onpointerdown(e) {

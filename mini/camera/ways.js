@@ -38,10 +38,11 @@ export function waysOf({ G }, { matrix }, place) {
   });
 }
 
-// The dial is about the center that is nearest to the middle. While Play goes on it stays with the one that the
-// path is about, or with the highest.
-export function centerOf({ scene: { G, places }, path, playing }, { matrix }) {
+// The dial is about the center that is nearest to the middle. While Play goes on it stays with the one where the
+// view was sent, or that the path is about, or with the highest.
+export function centerOf({ scene: { G, places }, place, path, playing }, { matrix }) {
   const all = places.filter((p) => p.order < Infinity);
-  if (playing) return all.includes(path.place) ? path.place : nearest(all, (p) => -p.order);
+  const chosen = [place, path.place].find((p) => all.includes(p));
+  if (playing) return chosen ?? nearest(all, (p) => -p.order);
   return nearest(all, ({ copies }) => Math.min(...copies().map((p) => G.dist(placeOf(matrix), p))));
 }

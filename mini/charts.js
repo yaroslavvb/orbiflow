@@ -23,7 +23,7 @@
 //   aside      no place in the menu, only in the card
 //   opposite   surfaces only with, or only without, a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
-// A surface opens in the first chart of its geometry.
+// A surface opens in the first chart of its kind.
 import * as lee from './charts/lee.js';
 import * as peirce from './charts/peirce.js';
 import { apply, clamp, compose, horo, mix, mul, rotation, spaces, times, transpose } from './math.js';

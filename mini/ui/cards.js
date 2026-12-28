@@ -3,7 +3,7 @@
 // view. All are made when they open. What can change while one is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
-import { degrees, shortest } from '../math.js';
+import { shortest } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
 import { compass, dial, knob, slider } from './controls.js';
@@ -59,8 +59,8 @@ function paceRow({ state, change }) {
   return slider('pace', read, update, paceStops);
 }
 
-// The dial shows the bearing of the selected path, and can set any other. The rim has the compass and,
-// in larger dots, the ways to the next centers.
+// The dial shows the bearing of the selected path, and can set another. The rim has the ways to the next centers
+// in light dots, and the compass where there is room beside them.
 function directionDial({ state, eye, go }) {
   function read() {
     const ways = eye.ways().map(({ angle }) => angle);
@@ -68,11 +68,13 @@ function directionDial({ state, eye, go }) {
     const ticks = [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)];
     return { angle: eye.bearing(), inherited: state.dir == null, ticks, ways };
   }
+  // A flick can have left a plain way with the angle of a dot.
   function aim(angle) {
-    const dir = String(degrees(angle));
-    if (dir !== state.dir || !state.playing) go(dir);
+    const { path, playing } = state;
+    const isOn = angle === (read().ways.includes(angle) ? path.angle : path.bearing);
+    if (!isOn || !playing) go(String(angle));
   }
-  return dial('direction', 'Direction', compass, read, aim);
+  return dial('direction', 'Direction of Play. Light dots lead to the next centers.', compass, read, aim);
 }
 // The named motions to follow. Only a sphere spins as a whole. A press on the one that is
 // chosen lets it go while Play runs, and starts Play while it stands.
@@ -94,8 +96,9 @@ function pathList(viewer) {
 }
 export function playCard(viewer) {
   const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
-  const more = ' A large dot leads to the next center. Press a motion again to let it go.';
-  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? more : '');
+  const dots =
+    ' A light dot leads to the next center of its kind in one period. Press a name again to let it go.';
+  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? dots : '');
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim.line', ...dial, pathList(viewer));
