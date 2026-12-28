@@ -410,14 +410,13 @@ export function deepSquare(d, W, H, u, up, r, out) {
   return x1 > x0 && y1 > y0;
 }
 
-/** The plane's side of the horizon in a window W x H, as a closed path: by the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
-export function layDeepSide(ctx, d, W, H) {
+/** Does the rim run through a window W x H, or by it? (Far inside, mode 2, it is sixteen windows off at the least.) */
+export const deepRimInSight = (d, W, H) => d.mode !== 2 && d.h0Px < 0.5 * Math.hypot(W, H) + 2;
+/** The horizon in a window W x H, as a path: the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
+export function layDeepRim(ctx, d, W, H) {
   const { nx, ny, h0Px, kap } = d, span = Math.hypot(W, H) + 8;
   const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
   const tx0 = ny, ty0 = -nx; // tangent along rim
-  // (in from the rim as far as the window's far side, however far away the rim is: from the middle of the disc it is 8,400 px at 16.5 times. Until Fri 25 Dec 2026 it was two windows wide
-  // from there, and past 16 times this lay outside of the picture: no line, no mark and no name was seen under it)
-  const inward = Math.max(0, h0Px) + 2 * span;
   const steps = 24;
   for (let i = 0; i <= steps; i++) {
     const s = -span + (2 * span * i) / steps;
@@ -427,6 +426,14 @@ export function layDeepSide(ctx, d, W, H) {
     const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
+}
+/** The plane's side of it, as a closed path. */
+export function layDeepSide(ctx, d, W, H) {
+  const { nx, ny, h0Px } = d, span = Math.hypot(W, H) + 8, hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px, tx0 = ny, ty0 = -nx;
+  // (in from the rim as far as the window's far side, however far away the rim is: from the middle of the disc it is 8,400 px at 16.5 times. Until Fri 25 Dec 2026 it was two windows wide
+  // from there, and past 16 times this lay outside of the picture: no line, no mark and no name was seen under it)
+  const inward = Math.max(0, h0Px) + 2 * span;
+  layDeepRim(ctx, d, W, H);
   ctx.lineTo(hcx + tx0 * span - nx * inward, hcy + ty0 * span - ny * inward);
   ctx.lineTo(hcx - tx0 * span - nx * inward, hcy - ty0 * span - ny * inward);
   ctx.closePath();

@@ -104,14 +104,16 @@ export function strokeBy(ctx, traces, { width, edge = 0, dash = [], from = null,
 /** The shutter that is open on ctx's canvas, where the chart itself went since the picture before: a hand zooms. (The half-plane's rim is at the foot of the window or below it at every zoom.) */
 export function chartWent(ctx) {
   const shut = shutterOn(ctx), { kind, G, was } = shut || {};
+  // (past 16 times, and in the picture that comes out of there, a chart's middle and radius say nothing of it, and the place does that the zoom left where it was: disc.js, hypGeom)
+  if (shut && (G.came || G.deep || was.deep)) return G.came ? shut : null;
   return shut && !(kind === 'H' && G.chartId === UHP_ID) && Math.hypot(was.cx - G.cx, was.cy - G.cy) + Math.abs(was.Rpx - G.Rpx) > 0.5 ? shut : null;
 }
 /** What goes with the chart, and with no point of the picture: the rim and what is on it, `trace`, in one ink. (It lies at the edge of the picture, on the page's own ground, and not on the print's.) */
 export function strokeWithChart(ctx, trace, width, ink) {
   const shut = chartWent(ctx);
   if (!shut) { ctx.beginPath(); trace(ctx); ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(); return; }
-  const { G, was } = shut, k = was.Rpx / G.Rpx;
-  shut.stroke(ctx, cameBy(rowsBy(trace), ([x, y]) => [was.cx + k * (x - G.cx) - x, was.cy + k * (y - G.cy) - y]), { width, core: ink, ground: shut.beside });
+  const { G, was } = shut, { came } = G, k = came ? came.by : was.Rpx / G.Rpx, [now, then] = came ? [[came.x, came.y], [came.x, came.y]] : [[G.cx, G.cy], [was.cx, was.cy]];
+  shut.stroke(ctx, cameBy(rowsBy(trace), ([x, y]) => [then[0] + k * (x - now[0]) - x, then[1] + k * (y - now[1]) - y]), { width, core: ink, ground: shut.beside });
 }
 
 // ---- marks

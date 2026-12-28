@@ -17,7 +17,7 @@ import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './s
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
+import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
@@ -1604,7 +1604,8 @@ export function createDiscPaint2D() {
   function paintRimAndCusps(ctx, p, ideal) {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, ink, over, marksOff, selC, glDrewIdeal } = p;
     ctx.restore();
-    if (o.kind === 'H' && !over && !(G && G.deep)) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
+    if (o.kind === 'H' && !over && G?.deep) strokeDeepRim(ctx, G, 1.2, dark);
+    else if (o.kind === 'H' && !over) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
     // (and the cusps themselves: a dot on the rim for each whose horocycle is a few pixels across, in its colour when chosen)
     if ((!glDrewIdeal || (p.isDomainGL && selC.size > 0)) && ideal.length) {
       const selOnly = glDrewIdeal && p.isDomainGL;

@@ -1403,6 +1403,15 @@ uniform vec2 uJit;
 uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
 `;
 
+/**
+ * The rim of a picture that is zoomed, or taken along whole by a hand, goes with the pattern inside: a place that it has crossed since the picture before has as much of the plane as it had for as long as it had it, and nothing for the
+ * rest. The sharp picture has nothing there, so a moment that stands outside of the rim is one with no light in it, and it counts. Past 16 times it is so by itself (chain-gl-deep.js). Until Mon 28 Dec 2026 such moments were left out below,
+ * and the picture was cut where the rim stands now: that edge stood sharp in a smeared picture, 10 to 16 px from the last one at 2.5 % a picture. hasPlane: does the place q, in the rim's radii from the middle, stand inside, by half a px?
+ */
+const RIM_GOES_GLSL = `
+bool hasPlane(vec2 q, float rimPx) { return dot(q, q) < 1.0 - min(0.0005, 1.0 / rimPx); }
+`;
+
 export const FLOW_CHART_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;
 uniform float uDpr;
 uniform int uChart;
@@ -1417,7 +1426,7 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${RIM_GOES_GLSL}
 // (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
 //  returned are in the rim's radii)
 vec2 roundToW(vec2 q, float r2) {
@@ -1450,6 +1459,7 @@ vec2 bandFromW(vec2 w, float zs) {
   vec2 z = vec2(0.5 * log(max(1e-20, dot(w, w))), atan(-w.x, w.y)) * (zs * uUhp.y);
   return uRect.xy + (uCssSize.y > uCssSize.x ? vec2(-z.y, z.x) : z);
 }
+bool inBand(vec2 css) { return abs(uCssSize.y > uCssSize.x ? css.x - uRect.x : css.y - uRect.y) < 1.5706 * uUhp.y; }
 /** The place on the band, css px, of the pass's moment j. */
 vec2 bandAt(int j, vec2 w, float ph, float invN) {
   return bandFromW(uhpMobApply(uTapsMat[j], w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
@@ -1476,15 +1486,16 @@ void main() {
 
   if (uFast == 1 && uLabGate.y <= 0.0) {
     vec2 invCss = 1.0 / uCssSize;
+    bool zooms = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;     // (which takes the rim along: RIM_GOES_GLSL)
     if (uChart == 4) {
       bool bandUpright = uCssSize.y > uCssSize.x;
-      if (abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) >= 1.5706 * uUhp.y) { o = encodeOut(sampleLin(uv0)); return; }
+      if (!zooms && abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) >= 1.5706 * uUhp.y) { o = encodeOut(sampleLin(uv0)); return; }
       vec2 w = bandToW(cssPos);
       if (uJit.x > 0.5) {
         vec4 gs = labExp((uLabSpan.y - uLabSpan.x) * ph * invN);
         w = uhpMobApply(vec4(gs.x + gs.z, gs.y - gs.w, -gs.y - gs.w, gs.x - gs.z), w);
       }
-      bool plain = uJit.x <= 0.5 && abs(uZoomSpan.x) + abs(uZoomSpan.y) <= 1e-6;
+      bool plain = uJit.x <= 0.5 && !zooms;
       vec4 acc = vec4(0.0);
       float wSum = 0.0;
       if (uJit.x <= 0.5 && uTaps > 7) {
@@ -1502,7 +1513,7 @@ void main() {
           float s = float(j);
           vec2 posj = p0 + s * (a + (s - s1) * (ab + (s - s2) * (abc + (s - s3) * abcd)));
           if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-            acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+            if (!zooms || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
             wSum += 1.0;
           }
         }
@@ -1517,7 +1528,7 @@ void main() {
         vec2 posj = plain && abs(m.y) + abs(m.z) < 1e-6 ? cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0))
           : bandFromW(uhpMobApply(m, w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
         if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-          acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+          if (!zooms || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1526,7 +1537,7 @@ void main() {
     }
     if (uChart == 1) {
       vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
-      if (uhp.y <= 0.0001) { o = encodeOut(sampleLin(uv0)); return; }
+      if (uhp.y <= 0.0001 && !zooms) { o = encodeOut(sampleLin(uv0)); return; }
       if (uJit.x > 0.5) {
         vec4 gs = labExp((uLabSpan.y - uLabSpan.x) * ph * invN);
         float pr = uUhp.z * gs.z - uUhp.w * gs.w, pi = uUhp.w * gs.z + uUhp.z * gs.w;
@@ -1535,18 +1546,16 @@ void main() {
       vec4 acc = vec4(0.0);
       float wSum = 0.0;
       vec2 origin = vec2(uRect.x, uUhp.x);
-      bool hasZoomU = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         vec2 uhpj = uhpMobApply(uTapsMat[j], uhp);
-        if (hasZoomU) {
+        if (zooms) {
           float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
           uhpj = vec2(uhpj.x * zScale, 1.0 - (1.0 - uhpj.y) * zScale);
         }
-        if (uhpj.y <= 0.0001) continue;
         vec2 posj = origin + uhpj * uUhp.y;
-        if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= uUhp.x && posj.y <= uCssSize.y) {
-          acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+        if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
+          if (uhpj.y > 0.0001) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1554,22 +1563,21 @@ void main() {
       return;
     }
     vec2 q = (cssPos - uRect.xy) / uRect.z;
-    float rimCov = uApplyRim > 0.5 ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
-    if (uApplyRim > 0.5 && rimCov <= 0.002) { o = vec4(0.0); return; }
+    float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
+    if (rimCov <= 0.002) { o = vec4(0.0); return; }
     float r2 = dot(q, q);
-    if (r2 >= 0.9999) {
+    if (r2 >= 0.9999 && !zooms) {
       if (uApplyRim <= 0.5) { o = uSrcRect.w > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
       q *= inversesqrt(r2) * 0.999;
       r2 = dot(q, q);
     }
-    vec2 w = roundToW(q, r2);
+    vec2 w = zooms ? q : roundToW(q, r2);
     vec4 own = uJit.x > 0.5 ? labExp((uLabSpan.y - uLabSpan.x) * ph * invN) : vec4(1.0, 0.0, 0.0, 0.0);
     if (uJit.x > 0.5) w = labApply(own, w);
     vec2 srcCenter = uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy;
     float srcR = uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z;
     vec4 acc = vec4(0.0);
-    bool hasZoomK = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
-    if (!hasZoomK) {
+    if (!zooms) {
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         vec2 wj = labApply(uTapsMat[j], w);
@@ -1580,23 +1588,18 @@ void main() {
       o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
       return;
     }
-    float wSumK = 0.0;
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       // (a hand zooms first, about the place that it leaves where it is, and slides and turns then)
       vec2 qj = mix(uZoomPivot, q, zScale);
-      float rj = dot(qj, qj);
-      if (rj < 0.9995) {
-        vec2 wj = roundToW(qj, rj);
-        if (uJit.x > 0.5) wj = labApply(own, wj);
-        vec2 posj = srcCenter + roundFromW(labApply(uTapsMat[j], wj)) * srcR;
-        acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
-        wSumK += 1.0;
-      }
+      if (!hasPlane(qj, uRect.z)) continue;
+      vec2 wj = roundToW(qj, dot(qj, qj));
+      if (uJit.x > 0.5) wj = labApply(own, wj);
+      vec2 posj = srcCenter + roundFromW(labApply(uTapsMat[j], wj)) * srcR;
+      acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
     }
-    vec4 outCol = wSumK > 0.0 ? encodeOut(acc / wSumK) : encodeOut(sampleLin(uv0));
-    o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
+    o = encodeOut(acc * invN);
     return;
   }
 
@@ -1656,15 +1659,17 @@ uniform vec2 uZoomSpan;
 uniform vec2 uZoomPivot;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RIM_GOES_GLSL}
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
-  float rimCov = uApplyRim > 0.5 ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
-  if (uApplyRim > 0.5 && rimCov <= 0.002) { o = vec4(0.0); return; }
-  vec2 w = (cssPos - uRect.xy) / uRect.z;
+  // (a zoom takes the rim along: RIM_GOES_GLSL)
+  bool zooms = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
+  float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
+  if (rimCov <= 0.002) { o = vec4(0.0); return; }
+  vec2 w = (cssPos - uRect.xy) / uRect.z, q = w;
   float wR2 = dot(w, w), rimAlpha = 1.0;
-  if (wR2 >= 0.9999) {
+  if (wR2 >= 0.9999 && !zooms) {
     if (uApplyRim <= 0.5) {
       if (wR2 >= 1.04) { o = uSrcRect.w > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
       rimAlpha = 1.0 - smoothstep(0.9999, 1.04, wR2);
@@ -1673,7 +1678,6 @@ void main() {
   }
   float invN = 1.0 / float(uTaps);
   float ph = uTapPhase;
-  vec2 q = w;
   vec4 own = vec4(1.0, 0.0, 0.0, 0.0);
   if (uJit.x > 0.5) {
     ph = ${tapNoiseGlsl('uJit.y')};
@@ -1685,25 +1689,22 @@ void main() {
   vec2 uvScale = vec2(uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z) * invCss;
   vec4 acc = vec4(0.0);
   vec4 blurLin;
-  if (abs(uZoomSpan.x) + abs(uZoomSpan.y) <= 1e-6) {
+  if (!zooms) {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], w) * uvScale, vec2(0.0), vec2(1.0)));
     }
     blurLin = acc * invN;
   } else {
-    float wSumZ = 0.0;
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       vec2 wj = mix(uZoomPivot, q, zScale);              // (the zoom first, as in the chart's pass)
-      if (dot(wj, wj) < 0.9995) {
-        if (uJit.x > 0.5) wj = labApply(own, wj);
-        acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
-        wSumZ += 1.0;
-      }
+      if (!hasPlane(wj, uRect.z)) continue;
+      if (uJit.x > 0.5) wj = labApply(own, wj);
+      acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
     }
-    blurLin = wSumZ > 0.0 ? (acc / wSumZ) : sampleLin(uv0);
+    blurLin = acc * invN;
   }
   vec4 outCol = (uApplyRim <= 0.5 && rimAlpha < 0.999)
     ? encodeOut(mix(uSrcRect.w > 0.5 ? vec4(0.0) : sampleLin(uv0), blurLin, rimAlpha))

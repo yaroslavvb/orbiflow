@@ -5,13 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { createHandChart } from '../src/hand-chart.js';
+import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPanDrift } from '../src/pan-drift.js';
 import { featuresOf, isCorner, makeModel, refreshView, settle, shift } from '../src/model.js';
 import { protoStats, scene, setUhpCollarForTiles } from '../src/pattern.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { uhpCollarInfo } from '../src/disc-uhp-collar.js';
-import { cornerRadius, defaultUhpAngle, unproject, viewRadius } from '../src/chart.js';
+import { cornerRadius, defaultUhpAngle, projectInto, toBand, unproject, viewRadius } from '../src/chart.js';
 import { ORIGIN, apply, dist, inv, mcross, mdot, mul, rot, tidyHigh, tx } from '../src/hyp.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { createSceneHelper } from '../src/page-scene.js';
@@ -649,23 +650,43 @@ test('a window that is held or fades keeps its place on the surface as the zoom 
 });
 
 // The picture in which a zoom came out of that camera was drawn sharp between two that are smeared: the shutter had been told of a part of its way alone. (As the lines above, Hub #570.)
-test('the picture in which a zoom comes out of the deep camera is exposed as the ones beside it, about the place under the pointer', () => {
-  const [W, H] = [1200, 800], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 };
-  for (const chart of ['disc', 'klein']) for (const [x, y] of [[0.5, 0.5], [0.3, 0.7]]) {
-    let zoomed = [0, 0, 0]; const pic = picture('*642', chart, W, H, 0, { addZoom: (...by) => { zoomed = zoomed.map((v, i) => v + by[i]); }, addH: noop, reframe: noop });
-    const domain = buildFluidDomain(pic.m), disc = { get zoom() { return pic.disc.zoom; }, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep };
+// The Jets and the Ripples hear of a hand from the page's account of the frame (camera-accumulator.js), and their shutter says from it where each place came from (fluid-shutter.js). Until Mon 28 Dec 2026 a slide beside a zoom was not in it past 16
+// times, two turns of the wheel in one picture were told as one about another place, and on the band and in the half-plane the picture in which a zoom came out stood sharp among smeared ones.
+test('a zoom through 16 times and back, with a slide beside it and one or two turns of the wheel to a picture: the shutter of the Jets is told where every place came from, in every chart', () => {
+  const [W, H] = [1200, 800], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 }, places = [[0.5, 0.5], [0.12, 0.2], [0.88, 0.25], [0.2, 0.85], [0.8, 0.8]].map(([x, y]) => [x * W, y * H]);
+  for (const chart of ['disc', 'klein', 'band', 'uhp']) for (const [x, y] of [[0.5, 0.5], [0.3, 0.7]]) for (const slides of [false, true]) {
+    const acc = createCameraAccumulator(), pic = picture('*642', chart, W, H, 0, acc), domain = buildFluidDomain(pic.m), { disc } = pic, straight = chart === 'band' || chart === 'uhp';
     try {
-      while (pic.z() < 17) pic.camera.zoomPattern(1.05, x * W, y * H, Math.log(1.05));
+      while (pic.z() < 14.6) pic.camera.zoomPattern(1.05, x * W, y * H, Math.log(1.05));
       const shutter = createFluidShutter({ deps: { getChartKind: () => chart, getUhpAngle: () => 0, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: domain }, isWaves: () => false, devLoop: { isPhone: false } });
-      const next = () => { const [by, dx, dy] = zoomed; zoomed = [0, 0, 0]; return shutter.expose({ kind: 'H', M: picToDomMatrix(pic.m, domain).M }, pace, W, H, { deltaH: [1, 0, 0, 0, 0], ...(by && { zoomLogDelta: by, zoomDx: dx, zoomDy: dy }) }); };
-      zoomed = [0, 0, 0]; next(); let out = 0; const ways = [];
-      while (pic.z() > 14.5) {
-        const was = pic.mode(); pic.camera.zoomPattern(Math.exp(-0.03), x * W, y * H, -0.03);
-        const open = next(), at = `${chart}, about ${x}, ${y}, at ${pic.z().toFixed(2)} times (camera ${was} to ${pic.mode()})`;
-        assert.ok(open, `${at}: drawn sharp`); assert.ok(Math.abs(open.before.zoomLogDelta + 0.03) < 1e-6, at); ways.push(shutter.framePx());
-        if (was && !pic.mode()) { out++; assert.ok(Math.hypot(pic.disc.cx() - open.before.zoomOffsetX - x * W, pic.disc.cy() - open.before.zoomOffsetY - y * H) < 0.02, `${at}: about ${pic.disc.cx() - open.before.zoomOffsetX}, ${pic.disc.cy() - open.before.zoomOffsetY}`); }
+      const M = () => picToDomMatrix(pic.m, domain).M, screen = (G, p) => projectInto(G, p, [0, 0, 0]).slice(0, 2);
+      /** The next picture, as the Jets take it: what the hand has done since the last one. */
+      const next = () => {
+        const { H: deltaH, zoomLogDelta, zoomDx, zoomDy } = acc.frame, open = shutter.expose({ kind: 'H', M: M() }, pace, W, H, { deltaH, ...((zoomLogDelta || zoomDx || zoomDy) && { zoomLogDelta, zoomDx, zoomDy }) });
+        acc.beginFrame({}); acc.beforePan({}); return open;
+      };
+      /** Where what stood at (a, b) a picture ago stands now, as that shutter has it. (Past 16 times and on a round chart the zoom is made first, about its place; on a straight one the slide, and then the zoom about the chart's own middle.) */
+      const told = (before, G, a, b) => {
+        const f = Math.exp(before.zoomLogDelta || 0), S = mul(inv(M()), before.M), slid = (u, v) => screen(G, apply(S, unproject(G, u, v).p)), about = ([u, v], [mx, my]) => [mx + f * (u - mx), my + f * (v - my)];
+        if (straight && !G.deep) return about(slid(a, b), chart === 'uhp' ? [G.cx, G.y0 - G.S] : [G.cx, G.cy]);
+        const [cx, cy] = G.deep ? [W / 2, H / 2] : [G.cx, G.cy]; return slid(...about([a, b], [cx - (before.zoomOffsetX || 0), cy - (before.zoomOffsetY || 0)]));
+      };
+      next(); next(); let most = 0; const passed = [], ways = [];
+      for (let k = 0; k < 24; k++) {
+        const by = k < 12 ? 0.03 : -0.03, G0 = disc.hypGeom(), were = places.map(([a, b]) => unproject(G0, a, b)?.p), mode = pic.mode(); pic.mark();
+        for (const part of k % 3 ? [by] : [0.4 * by, 0.6 * by]) pic.camera.zoomPattern(Math.exp(part), x * W, y * H, part);
+        if (slides) { const at = (u, v) => (disc.deep() || !straight ? disc.toPoint(u, v).z : chart === 'uhp' ? [(u - disc.hypGeom().cx) / disc.hypGeom().S, (disc.hypGeom().y0 - v) / disc.hypGeom().S] : toBand(disc.toPoint(u, v).p)); pic.camera.movePattern(at(W / 2, H / 2), at(W / 2 + 9, H / 2 - 5), true, true); }
+        // (the half-plane's own zoom is a little more or less than the hand's, whose place stands as high over the rim: uhpAnchorZoom)
+        const G = disc.hypGeom(), open = next(), says = `${chart}, about ${x}, ${y}, at ${pic.z().toFixed(2)} times (camera ${mode} to ${pic.mode()})${slides ? ', with a slide' : ''}${k % 3 ? '' : ', two turns of the wheel'}`;
+        assert.ok(open, `${says}: drawn sharp`); assert.ok(Math.abs(open.before.zoomLogDelta - by) < (chart === 'uhp' ? 0.01 : 1e-6), `${says}: a zoom by ${by} is told as one by ${open.before.zoomLogDelta}`); ways.push(shutter.framePx());
+        if (!!mode !== !!pic.mode()) passed.push(says);
+        places.forEach(([a, b], i) => {
+          if (!were[i]) return;
+          const now = screen(G, pic.carried(were[i])), is = told(open.before, G, a, b), off = Math.hypot(now[0] - is[0], now[1] - is[1]); most = Math.max(most, off);
+          assert.ok(off < 1.2, `${says}: what stood at ${a}, ${b} stands at ${now.map((v) => v.toFixed(1))}, and the shutter has it at ${is.map((v) => v.toFixed(1))}, ${off.toFixed(2)} px off`);
+        });
       }
-      assert.equal(out, 1); assert.ok(Math.max(...ways) < 1.35 * Math.min(...ways), `${chart}, about ${x}, ${y}: the ways of the pictures are ${ways.map((w) => w.toFixed(0))} px`);
+      assert.equal(passed.length, 2, `${chart}: in and out`);
     } finally { pic.end(); }
   }
 });
