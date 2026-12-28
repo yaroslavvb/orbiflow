@@ -128,6 +128,7 @@ export function createFluidLoop(deps) {
       if (isPrintPaused()) loop.needsSeed = true;
     },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
+    isKept: () => !!aside,
     handNear: deps.handNear,
   });
   const wavesGL = createWavesGL(deps.canvas, {
@@ -316,7 +317,7 @@ export function createFluidLoop(deps) {
   // how fast the picture moves, the engine's step by all of that, and the picture.
   function renderFluid(stepSec, pace, frameMotion, clocksOver) {
     if (fluidGL.isShadersReady && !fluidGL.isShadersReady()) {
-      if (loop.awaited && !fluidGL.isCompiling()) arrive();                 // (the card would not have them: there will be no picture)
+      if (!fluidGL.isCompiling() && !fluidGL.isComing?.() && loop.awaited) arrive();   // (the card would not have them: there will be no picture)
       loop.fluidNeedsRender = true;
       return false;
     }
@@ -502,7 +503,7 @@ export function createFluidLoop(deps) {
     const dom = ensureFluidDomain(false);
     if (isPrintPaused() && loop.jetSet?.waves) loop.jetSet.t = (time ?? 0.75) % loop.jetSet.loop;
     showEngine(!!dom);
-    if (loop.awaited && !(dom && engineLive())) arrive(!!dom);
+    if (loop.awaited && !(dom && (engineLive() || fluidGL.isComing?.()))) arrive(!!dom);
     enterIn.dom = dom; enterIn.kind = kind;
     if (enterBurst(devLoop, enterIn)) feed.seedBurst(4);
     ui.sync();

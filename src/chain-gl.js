@@ -15,10 +15,11 @@ import { nowMs, touchScreen } from './browser.js';
 import { createKagomeCells } from './kagome-geom.js';
 import {
   SRGB_GLSL, QUAD_VS, compileProgramBatch, createGlBuffer, createColorTex, uploadCanvasTex, attachTex2D, clearTarget, createLruPool,
-  probeFormat, safeDel, sizeCanvas, askAhead
+  probeFormat, safeDel, sizeCanvas
 } from './gl-utils.js';
+import { askBack, openContext as openRoom } from './rooms.js';
 import { shaderCompile } from './shader-compile.js';
-import { drawFirst, forgetTurns, nameOfTexts, turnsOf } from './first-draw.js';
+import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { strandsShutter, moversOf } from './plan-pane.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
@@ -101,7 +102,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
 
   const openContext = () => {
     try {
-      return askAhead(glCanvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }));
+      return openRoom(glCanvas, 'pattern', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false }, { isUsed: () => active, isDear: true, lost: contextLost, back: contextBack, again: opts.onAway });
     } catch {
       return null;
     }
@@ -1075,33 +1076,27 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return done;
   }
 
-  let listenersBound = false;
-  function bindContextListeners() {
-    if (listenersBound) return;
-    listenersBound = true;
-    glCanvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      cancelAsyncJobs();
-      forgetTurns(gl);
-      lost = true; ready = false; active = false;
-      srgbLinSlot = shownTarget = externalTmpSlot = null;
-      clearAnchor();
-      clearRingAnchor();
-      resetPixelProbe();
-      gpuTimer.onContextLost();
-      glCanvas.style.visibility = 'hidden';
-      spherePass?.dispose(); spherePass = null;  // (now, and not once the context is back: then it refuses even to delete what was made before)
-    });
-    glCanvas.addEventListener('webglcontextrestored', () => {
-      lost = false;
-      resetPixelProbe();
-      gpuTimer.resetTimer();
-      try { initResources(); } catch { ready = false; }
-    });
+  function contextLost() {
+    cancelAsyncJobs();
+    lost = true; ready = false; active = false;
+    srgbLinSlot = shownTarget = externalTmpSlot = null;
+    clearAnchor();
+    clearRingAnchor();
+    resetPixelProbe();
+    gpuTimer.onContextLost();
+    glCanvas.style.visibility = 'hidden';
+    spherePass?.dispose(); spherePass = null;  // (now, and not once the context is back: then it refuses even to delete what was made before)
+  }
+  function contextBack() {
+    lost = false;
+    resetPixelProbe();
+    gpuTimer.resetTimer();
+    try { initResources(); } catch { ready = false; }
   }
 
   function ensureReady(now = !tellWanted) {
     if (ready && !lost) return true;
+    if (lost) askBack(gl);
     if (failed || lost) return false;
     if (inited) return true;
     if (!now) { tellWanted(); return false; }
@@ -1119,7 +1114,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
       layerCtx.gl = gl;
       initGpuTimer();
     }
-    bindContextListeners();
     try {
       perf.registerGl('chain', gl);
     } catch { /* ignore */ }

@@ -53,6 +53,7 @@ import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
 import { flatSphereDisc } from './chart-kinds.js';
+import { hasRoomForAll } from './rooms.js';
 
 /**
  * deps: { canvas, getModel(), getBase() (the surface's own piece), getPlan(model, base) → { tc } | null (the
@@ -423,7 +424,7 @@ export function createClocksView(deps) {
     const source = sphere ? canvas : disc.canvas;
     const { width, height } = source;
     const mesh = !sphere || width * height >= 1_000_000;
-    const scene = [width, height, disc.chart, disc.sphereChart, disc.euclidChart].join('|');
+    const scene = [width, height, disc.chart, disc.sphereChart, disc.euclidChart, sphere ? shutter.makings() : 0].join('|');
     const size = paneSize();
     function warm(step) {
       warmTimer = 0;
@@ -517,9 +518,9 @@ export function createClocksView(deps) {
     prepareAhead(laid) {
       const disc = deps.getDisc();
       if (disc.kind !== 'S') clockMesh(disc.getChainGL?.()?.peekGL?.(), redrawn);
-      // (each of the three below has a WebGL context of its own. Chrome on Android keeps eight, and for a ninth it takes away the one drawn
-      // with longest ago: that was the Jets', dead until a reload. There each is opened by the first picture that asks for it)
-      if (/Android/i.test(globalThis.navigator?.userAgent)) return;
+      // (each of the three below has a WebGL context of its own. Where the browser has no room for every painter's, one that came too early would push out one that is used: there each is opened by the first
+      // picture that asks for it. rooms.js)
+      if (!hasRoomForAll()) return;
       if (disc.kind === 'S') shutter.prepare(meshOf(disc.canvas), disc.sphereChart);   // (the canvas here has no size before its first picture)
       else if (disc.kind === 'H') fold.prepare(disc);
       else if (disc.euclidSubtype !== 'frieze' && (laid || disc.euclidChart !== 'plane')) ball.prepare();

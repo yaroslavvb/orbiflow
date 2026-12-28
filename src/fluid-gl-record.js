@@ -46,6 +46,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', or at the 'sliders')
     handNear: opts && typeof opts.handNear === 'function' ? opts.handNear : () => false,
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,
+    isKept: opts && typeof opts.isKept === 'function' ? opts.isKept : () => false,    // (whether its ink waits out of sight for its print to come back)
     knobsGetter: opts && typeof opts.getKnob === 'function' ? opts.getKnob : null,
     perfHooks: opts && opts.perf ? opts.perf : null,
     spanSplat: -1, spanPressure: -1, spanAdvect: -1, spanRender: -1,

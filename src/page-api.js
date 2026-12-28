@@ -35,6 +35,7 @@ import { subtilingInfo } from './subtiling.js';
 import { PRINTS, figured } from './print-kinds.js';
 import { pantsInfo } from './pants-print.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
+import { roomsNow } from './rooms.js';
 
 /** A call that asks when it is given nothing, and sets when it is given something. */
 const askOrSet = (ask, set) => (v) => (v === undefined ? ask() : set(v));
@@ -70,6 +71,7 @@ const engineApi = ({ parts: { meters: { governor, holdTier } } }) => ({
     knob,
     define: defineKnob,
   },
+  rooms: () => roomsNow(),                                                       // (whose drawing contexts are open, away or asked for)
   loop: {
     stats: () => loop.stats(),
     stages: () => loop.stageNames(),
@@ -144,7 +146,7 @@ function drawDoings(view, ui) {
     hit: at((x, y) => ui.hitAt(x, y)),     // (the ids of the things of the tool in hand that it would be on: what a tap there chooses)
     copy: at((x, y) => ui.copyAt(x, y)),   // (the middle of the copy that a tap there would put the two places on)
     // (for a check, draw-view.js. 'tiles': which way the strokes are laid, 'auto', 'on' or 'off'; 'lose' takes the chip's
-    // pictures away as a browser does and gives them back. 'mesh': whether a moving frame is laid by the chip, 'auto' or
+    // pictures away as a browser does. 'mesh': whether a moving frame is laid by the chip, 'auto' or
     // 'off'. 'beside': a promise of this moment's frame laid by the canvas and by the chip, and how far apart the two are)
     tiles: (way) => view.setTiles(String(way)),
     mesh: (way) => view.setMesh(String(way)),

@@ -56,8 +56,8 @@
 //     no quality is lowered for the machine's sake. Frames are late only in the walks that stumble. What a change costs is
 //     not here;
 //   what the stand-in leaves out: the style sheet's animations and transitions (their events never come: the relay of
-//     src/frame-clock.js in a WebKit frame among them), a lost context, a shader that fails, a service worker, a network that
-//     fails half-way;
+//     src/frame-clock.js in a WebKit frame among them), a shader that fails, a service worker, a network that fails half-way,
+//     and a context that the browser takes: one is lost only where somebody has it lost (test/rooms-page.test.js does);
 //   a limit that is moved (a distance, a wait, a share) where no walk falls between the old one and the new;
 //   two listeners alike, on one thing, that changed places, but by what they do;
 //   what no walk does: ask --coverage.

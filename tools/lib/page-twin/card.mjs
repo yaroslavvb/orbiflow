@@ -1,10 +1,13 @@
 // card.mjs — a graphics card that draws nothing: a WebGL2 context with every method and every constant of the real one, a
 // tally of what it is told (tally.mjs), and the answers of a card of his device's kind. No shader is compiled: what a
-// shader declares is read from its text, and every program links. A context is never lost.
+// shader declares is read from its text, and every program links. A context is lost where somebody has it lost (WEBGL_lose_context),
+// and comes back where the page wanted it kept and somebody asks for it: the events come in a later task, as a browser's do.
 import { world } from './world.mjs';
 import { SEED, hashNumber, hashText, looked, say } from './log.mjs';
 import { Tally } from './tally.mjs';
 import { fillPixels } from './canvas2d.mjs';
+import { putTask } from './clock.mjs';
+import { Event, tell } from './events.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
 import { WEBGL2_METHODS } from '../gl-tape.mjs';
 
@@ -81,10 +84,27 @@ function has(name) {
   return name in EXTENSION_CONSTANTS || name === 'WEBGL_lose_context';
 }
 
+/** By which a context is lost and had back (the object stays through a loss, unlike the other extensions'). */
+function loserOf(context) {
+  let mayCome = false;
+  const hear = (type) => { const e = new Event(type, { cancelable: true }); tell(context.canvas, e); return e.defaultPrevented; };
+  return {
+    loseContext() {
+      if (context.isLost_) return;
+      say('a context is lost');
+      context.isLost_ = true; mayCome = false;
+      putTask(() => { mayCome = hear('webglcontextlost'); });
+    },
+    restoreContext() {
+      if (!context.isLost_ || !mayCome) return;
+      putTask(() => { if (!context.isLost_) return; say('a context is there again'); context.isLost_ = false; hear('webglcontextrestored'); });
+    },
+  };
+}
 /** What the card answers. A method that is not here answers nothing. The first list only asks: it is not in the tally. */
 const QUESTIONS = {
   getError: () => GL.NO_ERROR,
-  isContextLost: () => false,
+  isContextLost() { return this.isLost_; },
   getContextAttributes() {
     return {
       alpha: true, antialias: true, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false,
@@ -95,7 +115,7 @@ const QUESTIONS = {
   getExtension(name) {
     say(`extension ${name}`);
     if (!has(name)) return null;
-    if (name === 'WEBGL_lose_context') return { loseContext: () => say('the page lets its context go'), restoreContext() {} };
+    if (name === 'WEBGL_lose_context') return (this.loser_ ||= loserOf(this));
     return { ...EXTENSION_CONSTANTS[name] };
   },
   getParameter(name) {
@@ -169,7 +189,7 @@ export class WebGL2RenderingContext {
     this.canvas = canvas;
     const inner = {
       options_: options, tally_: new Tally(canvas), made_: {}, viewport_: [0, 0, canvas.width, canvas.height], target_: null,
-      program_: null, query_: null, spaces_: {},
+      program_: null, query_: null, spaces_: {}, isLost_: false, loser_: null,
     };
     for (const [name, value] of Object.entries(inner)) Object.defineProperty(this, name, { value, writable: true });
   }

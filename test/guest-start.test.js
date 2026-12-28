@@ -105,10 +105,33 @@ test('a lost context begins them again', (t) => {
   const card = cardOf(), R = createRenderer(card.canvas, {});
   card.made = true; R.ready();
   for (const f of card.canvas.heard.webglcontextlost) f({ preventDefault() {} });
-  assert.equal(R.ready(), true, 'nothing to wait for while there is no context');
+  assert.deepEqual([R.ready(), R.ready(true)], [false, true], 'who waits goes on waiting, for it is on its way back; and who cannot wait goes on without it');
   card.log.length = 0;
   for (const f of card.canvas.heard.webglcontextrestored) f({});
   assert.deepEqual([card.calls('linkProgram'), R.ok, R.stats.frames], [10, true, 1]);
+});
+
+// (Mon 28 Dec 2026: of 226 pictures of a visit three stood empty, Zip it up opened a second time at a place on its way)
+test('a guest whose context was let go of while it was shut is drawn once its programs are there again, however soon it was opened', async (t) => {
+  const frame = frames(t), card = cardOf();
+  let isOpen = true;
+  const R = createRenderer(card.canvas, { isUsed: () => isOpen });
+  card.made = true; R.render();
+  isOpen = false;
+  for (const f of card.canvas.heard.webglcontextlost) f({ preventDefault() {} });
+  isOpen = true; card.made = false;
+  assert.equal(R.ready(true), true, 'it is opened at once, and has no picture yet');
+  R.setMarkers([]); frame();
+  card.log.length = 0;
+  for (const f of card.canvas.heard.webglcontextrestored) f({});
+  for (let i = 0; i < 3; i++) frame();
+  // (whether a context is lost the browser knows by itself)
+  assert.deepEqual([R.stats.frames, card.askedSince().filter((q) => q !== 'isContextLost')], [0, []], 'the card is not waited for');
+  card.made = true;
+  // (a caller that draws by himself, as this one did above, is left to it for a few pictures)
+  await new Promise((ok) => { setTimeout(ok, 200); });
+  for (let i = 0; i < 3; i++) frame();
+  assert.equal(R.stats.frames, 1);
 });
 
 test('the program that lays the figure\'s print on the sheet is begun with its maker, and waited for by the first who needs it', (t) => {

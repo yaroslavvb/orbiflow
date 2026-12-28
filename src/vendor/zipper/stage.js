@@ -1,6 +1,6 @@
 // stage.js — Zip it up's 3D pane: the renderer (render3d.js) and the Scene on it (geo/scene.js).
 //
-//   const stage = createStage(canvas, labelLayer);
+//   const stage = createStage(canvas, labelLayer, isUsed);
 //   stage.setScene(scene, frame, immediate)   a new surface (its topology), framed: at once, or by an eased step
 //   stage.refresh()                  the scene's state changed: new positions, holes, lines and markers, one draw
 //   stage.scene                      the Scene on it, null before the first (the view's state() reads its lines, for the checks)
@@ -11,8 +11,8 @@ import { createRenderer } from './render3d.js';
 import { THEME, setDark } from './theme.js';
 import { createTurning } from './turning.js';
 
-export function createStage(canvas, labelLayer) {
-  const R = createRenderer(canvas, { labelLayer, cuts: true });
+export function createStage(canvas, labelLayer, isUsed) {
+  const R = createRenderer(canvas, { labelLayer, cuts: true, isUsed });
   const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   const stage = { R, scene: null, extraMarkers: null };
   function applyTheme() {

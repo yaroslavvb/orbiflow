@@ -28,7 +28,8 @@
 import { SCROLLS, SCROLL, clockCopies, cellOn, cellOfCopies, copiesInCell, placeIn, fillSpan, CLOCK_FAINT } from './clocks.js';
 import { apply3, invIso } from './tc-group.js';
 import { unitWay } from './motifs.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, bindTex2D, setTexParams, setAnisotropy, attachTex2D, probeFormat, sizeCanvas } from './gl-utils.js';
+import { askBack, noteUse, openContext } from './rooms.js';
 import { programsAhead } from './programs-ahead.js';
 import { I3 } from './hyp.js';
 import { radialTravelPx, softEnd } from './exposure.js';
@@ -562,18 +563,18 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
       return [bakeStep, furnish, ...rehearsals.map(rehearse)];
     },
   });
+  const anew = () => { cellOf = cellStamp = was = null; made.forget(); };
+  /** The canvas and its context are let go of (rooms.js): the next picture opens others. */
+  function letGo() { anew(); cv.remove(); cv = gl = P = T = fence = null; side = 0; shown = false; }
   function open() {
-    if (gl) return gl.isContextLost() ? null : gl;
+    if (gl) return askBack(gl);
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl clocks-ball'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    gl = askAhead(cv.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
-    if (!gl) return null;
-    // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the scrolls
-    // are laid until it is given back)
-    const anew = () => { cellOf = cellStamp = was = null; made.forget(); if (ready) ready(); };
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; if (fence) fence.onContextLost(); anew(); });
-    cv.addEventListener('webglcontextrestored', anew);
+    // (kept between pictures: the page's probe of what is shown looks when it has time. Where it is taken, as an iPad does with a page that was put away, the scrolls are laid until it is given back)
+    gl = openContext(cv, 'clocks ball', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
+      isUsed: () => shown, letGo, again: ready, lost() { shown = false; cv.hidden = true; if (fence) fence.onContextLost(); anew(); }, back: anew,
+    });
     return gl;
   }
   function furnish() {
@@ -751,7 +752,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     }
     for (let j = 0; j < 3; j++) { Ts[2 * j] = pRaw[2 * j] - fx; Ts[2 * j + 1] = pRaw[2 * j + 1] - fy; }
   }
-  const canDraw = (now = false) => !!made.ask(ready, now === true) && !gl.isContextLost();
+  const canDraw = (now = false) => { noteUse(gl); return !!made.ask(ready, now === true) && !gl.isContextLost(); };
   function draw(o) {
     const { W, H, dpr, G } = o, w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (!G || (G.chartId !== PROJ_ID && G.chartId !== RIEMANN_ID) || !(w > 2 && h > 2) || !canDraw() || !lay(o.set)) return false;
