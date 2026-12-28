@@ -32419,3 +32419,9 @@ His words (typed to session `5a5b2e5c`): "Use a pattern like swirls, like the cl
 **His to say:** whether mirrored and cross-capped surfaces should carry an arrow too.
 
 **Not tried:** his devices; the links not each pressed on the live app.
+
+## Mon 28 Dec 2026, typed: no turning arrows in the table
+
+His words (typed to session `5a5b2e5c`): "Get rid of circular rotating arrows."
+
+**Built:** the arrows over the surface pictures of the orbifold table are gone, with their line in the head; republished, private. This answers the question of the entry above. No change to the app.

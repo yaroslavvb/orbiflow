@@ -21,7 +21,7 @@ if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = 'https://yaroslavvb.github.io/orbiflow/';
-const CWEBP = '/opt/homebrew/bin/cwebp', DWEBP = '/opt/homebrew/bin/dwebp';
+const CWEBP = '/opt/homebrew/bin/cwebp';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const argv = process.argv.slice(2);
@@ -47,7 +47,7 @@ function entries() {
     const [n, d] = costOf(s).map(Number), cost = formatConwayCost(s);
     list.push({
       id: e.id, sig: e.sig, token, name: e.name, cat: e.cat, value: n / d, cost: cost.text, exact: cost.exact,
-      features: featureCount(s), oriented: !s.cross && !(s.mirrors?.length) && !s.halfFunnels, figure: figureName(s), drawings: drawingsOf(s),
+      features: featureCount(s), figure: figureName(s), drawings: drawingsOf(s),
     });
   }
   return list.sort((a, b) => a.value - b.value || a.features - b.features || a.token.localeCompare(b.token));
@@ -136,46 +136,13 @@ async function capture(list) {
   }
 }
 
-/**
- * A faint turning arrow to lie over a surface's picture: an svg, its circle in the widest round part of what is drawn.
- * His word, Mon 28 Dec 2026: "maybe with a faint circular arrow suggesting orientation". It goes only on an orbifold with
- * no mirror and no cross-cap: with either there is no way round that holds everywhere.
- */
-function turnArrow(file) {
-  const ppm = execFileSync(DWEBP, ['-quiet', file, '-ppm', '-o', '-'], { maxBuffer: 1 << 25 });
-  const head = /^P6\s+(\d+)\s+(\d+)\s+\d+\s/.exec(ppm.subarray(0, 40).toString('latin1'));
-  const w = Number(head[1]), h = Number(head[2]), dist = new Float32Array(w * h);
-  for (let i = 0, o = head[0].length; i < w * h; i++, o += 3) dist[i] = Math.min(ppm[o], ppm[o + 1], ppm[o + 2]) < 232 ? 1e9 : 0;
-  // (how far each drawn pixel is from the paper, by two passes over the picture)
-  for (const dir of [1, -1]) {
-    for (let k = 0; k < w * h; k++) {
-      const i = dir > 0 ? k : w * h - 1 - k, x = i % w, y = (i / w) | 0;
-      if (!dist[i]) continue;
-      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { dist[i] = 1; continue; }
-      const a = i - dir, b = i - dir * w;
-      dist[i] = Math.min(dist[i], dist[a] + 1, dist[b] + 1, dist[b - 1] + 1.414, dist[b + 1] + 1.414);
-    }
-  }
-  // (the widest place, and of places as wide the one nearest the middle)
-  const score = (i) => dist[i] - 0.08 * Math.hypot((i % w) - w / 2, ((i / w) | 0) - h / 2);
-  let best = 0;
-  for (let i = 1; i < w * h; i++) if (dist[i] && (!dist[best] || score(i) > score(best))) best = i;
-  const r = Math.min(46, dist[best] * 0.66);
-  if (r < 7) return '';
-  const cx = best % w, cy = (best / w) | 0, rad = (deg) => (deg * Math.PI) / 180, f = (v) => v.toFixed(1);
-  const at = (deg) => [cx + r * Math.cos(rad(deg)), cy - r * Math.sin(rad(deg))];
-  const [x0, y0] = at(60), [x1, y1] = at(350), d = [-Math.sin(rad(350)), -Math.cos(rad(350))], n = [Math.cos(rad(350)), -Math.sin(rad(350))], l = r * 0.42;
-  const wing = (side) => `${f(x1 - d[0] * l * 0.5 + side * n[0] * l * 0.6)} ${f(y1 - d[1] * l * 0.5 + side * n[1] * l * 0.6)}`;
-  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="M${f(x0)} ${f(y0)}A${f(r)} ${f(r)} 0 1 0 ${f(x1)} ${f(y1)}M${wing(1)}L${f(x1 + d[0] * l * 0.6)} ${f(y1 + d[1] * l * 0.6)}L${wing(-1)}" stroke-width="${f(Math.max(2, r * 0.1))}"/></svg>`;
-}
-
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function build(list) {
   const known = Object.fromEntries(JSON.parse(fs.readFileSync(dataFile, 'utf8')).map((e) => [e.id, e]));
   const tile = (e, shot, extra, label) => (!shot || !shot.img
     ? `<span class="tile none">${shot?.none === 'no zips' ? 'no zips' : 'no picture'}</span>`
-    : `<a class="tile" target="_blank" rel="noopener" href="${esc(APP + '#' + hashOf(e, extra))}"><img src="${shot.img}" loading="lazy" width="420" height="369" alt="${esc(`${e.sig}: ${label}`)}">${e.oriented && extra.includes('tab=surface') && !extra.includes('zip=') ? turnArrow(path.join(out, shot.img)) : ''}<span>${esc(label)}</span></a>`);
+    : `<a class="tile" target="_blank" rel="noopener" href="${esc(APP + '#' + hashOf(e, extra))}"><img src="${shot.img}" loading="lazy" width="420" height="369" alt="${esc(`${e.sig}: ${label}`)}"><span>${esc(label)}</span></a>`);
   const groups = [['Cost under $2: spherical', (e) => e.value < 2], ['Cost $2 exactly: flat patterns', (e) => e.value === 2], ['Cost over $2: hyperbolic', (e) => e.value > 2]];
   let rank = 0;
   // (a drawing that is the page's own figure over again, as the torus of o is, stands once)
@@ -197,14 +164,13 @@ h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:34px 0 4px}p{margin:0;
 .who{display:flex;flex-direction:column}.who b{font-size:24px;line-height:1.2;overflow-wrap:anywhere}.rank,.cost{color:#596579;font-size:13px}
 .surf{display:flex;flex-wrap:wrap;gap:12px}
 .tile{display:block;width:190px;text-decoration:none;color:#4a5568;font-size:12px;line-height:1.3}
-.tile{position:relative}.tile svg{position:absolute;left:0;top:0;width:100%;aspect-ratio:420/369;fill:none;stroke:#fff;stroke-linecap:round;stroke-linejoin:round;opacity:.6;pointer-events:none}
 .tile img{display:block;width:100%;height:auto;border:1px solid #d9e0ed;border-radius:8px;box-sizing:border-box}
 a.tile:hover img,a.tile:focus-visible img{border-color:#1649c4;box-shadow:0 0 0 1px #1649c4}
 .none{height:167px;border:1px dashed #d9e0ed;border-radius:8px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 @media(max-width:820px){.head{display:none}.row{grid-template-columns:1fr 1fr}.who{grid-column:1/-1;flex-direction:row;gap:10px;align-items:baseline;flex-wrap:wrap}.surf{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.tile{width:auto}.none{height:auto;aspect-ratio:420/369}}
 </style></head><body>
 <h1>Orbifolds in Orbiflow</h1>
-<p>${list.length} orbifolds from the <a href="${APP}">Orbiflow</a> catalogue, simplest first by Conway’s cost, the price the app writes beside each name, 2 − χ: under $2 the pattern lies on a sphere, at $2 on the flat plane, over $2 on the hyperbolic plane. Equal costs go by the number of features in the name. Every picture opens that view. A faint turning arrow on a surface says it has one way round: no mirror and no cross-cap.</p>
+<p>${list.length} orbifolds from the <a href="${APP}">Orbiflow</a> catalogue, simplest first by Conway’s cost, the price the app writes beside each name, 2 − χ: under $2 the pattern lies on a sphere, at $2 on the flat plane, over $2 on the hyperbolic plane. Equal costs go by the number of features in the name. Every picture opens that view.</p>
 <div class="head"><span>Orbifold</span><span>Pattern</span><span>Zip proof</span><span>Surfaces</span></div>
 ${body}
 </body></html>
