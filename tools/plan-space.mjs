@@ -10,6 +10,9 @@
 // It finds the plan modules by their names (plan-*.js in src/), so a new one is listed with no change here. A module
 // that has LEVERS is listed by its levers; one that has none (src/plan-pattern.js) by its exports.
 //
+// Who draws a view, where another painter takes over in it, and which views a commit moves is no table of the source's
+// yet: a page that runs says it, for every view of its lists (node tools/perf/budget.mjs --painters, --against <commit>).
+//
 //   node tools/plan-space.mjs                   a line a module: its levers, how many are asked at load, at a view,
 //                                               in a frame and at an event, how many are odd; the sum; and the
 //                                               plan's share of the by-case census (tools/by-case.mjs)
