@@ -267,8 +267,9 @@ function speckOff(sig, { way, tc = '', at, twist }) {
   return most;
 }
 test('a speck of ink stays on its place of the pattern while its piece is made anew under a slider: alone, under Play, on the band, which turns the picture, and as the slider is let go of in a picture that is zoomed in', () => {
-  // (each new piece took the ink as it had lain nine pictures before: under Play it fell back by 0.27 of the plane's unit in 24 pictures, and on the band it was not turned with its line. And let go of it lay up to 0.4 aside until the
-  // next piece came, for the page has the picture told from the tile at its own middle then, and not the pane's. Found Sun 27 Dec 2026)
+  // (let go of it lay up to 0.44 of the plane's unit aside until the next piece came, for the page has the picture told from the tile at its own middle then, and not the pane's; and 0.1 to 1.0 as a hand slid the picture at once. Each new
+  // piece took the ink as it had lain nine pictures before, so on the band it was not turned with its line. Found Sun 27 Dec 2026. Play rests on the page while the scissors are on, and the sliders are there under them alone: here it
+  // stands for whoever else may move the picture under a slider)
   tcSetRetryMs(0);
   let n = 0; const at = [1.1, 0.7];
   for (const twist of [true, false]) for (const tc of ['', 'c2.1.0.0']) for (const way of ['alone', 'play', 'band', 'let', 'hand']) for (const sig of twist ? ['oo', 'xxx', '3333', 'x*23', '22xx'] : ['oo', 'xxx', '3333', 'x*23', '***', 'ff']) {
@@ -282,7 +283,8 @@ test('a speck of ink stays on its place of the pattern while its piece is made a
   assert.ok(n > 50, `${n} runs`);
 });
 test('and it goes on with the picture as Play does after the slider\'s last step, as Play tries its way on the surface itself and takes it back, and as a step that led too deep into a cusp is taken back', () => {
-  // (Play puts the picture on its line anew as it goes, and by that the slider's hold no longer knew it: till the next piece came, a picture or two, the ink stood aside by up to 0.1. Found Sun 27 Dec 2026)
+  // (Play stands for whoever moves the picture, as above. These are the ways in which the page puts its view, and by each of them the slider's hold had lost the picture: till the next piece came the ink stood aside by up to 0.12. A step into a cusp is
+  // taken back under a hand too. Found Sun 27 Dec 2026)
   let n = 0, short = 0;
   for (const [sig, chart] of [['oo', 'disc'], ['ooi', 'disc'], ['o3i', 'soft'], ['x*23', 'band'], ['2i3i', 'klein'], ['oi', 'uhp'], ['3333', 'disc']]) {
     const model = makeModel(parseSignature(sig)); if (!cutsOf(model).length) doCut(model, { f: 0 }, { f: 1 });
