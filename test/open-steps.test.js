@@ -62,16 +62,19 @@ test('a sheet that is unrolled keeps its size on the way, and has turned half as
 
 test('no piece of the making goes on for long: a rest comes before the next picture is due', () => {
   for (const name of ['oo', 'xx', '632']) {
-    // (what lies between two rests is the same each time: the shortest of three runs is its own work, and not what else the machine does)
-    const runs = [0, 1, 2].map(() => {
+    // (what lies between two rests is the same each time: the shortest of as many runs as it takes is its own work, and not what else the machine does. A piece that is long is so in
+    // each of them, and the longest is about a hundredth of the whole. Three runs were too few where the machine had no memory left: one piece of 632 was held up in all three)
+    const own = [];
+    let most = Infinity, all = 0;
+    for (let run = 0; run < 3 || (run < 12 && most >= 0.08 * all); run++) {
       const figure = paperOf(printedUnfold(makeModel(parseSignature(name)), { inverse: [1, 0, 0, 1] })), took = [];
       let last = worked();
       const rest = function* () { took.push(worked() - last); last = worked(); };
       whole(openParts(figure, { rest }));
-      return took;
-    });
-    assert.equal(new Set(runs.map((r) => r.length)).size, 1);
-    const own = runs[0].map((_, i) => Math.min(...runs.map((r) => r[i]))), all = own.reduce((s, v) => s + v, 0), most = Math.max(...own);
+      assert.equal(took.length, run ? own.length : took.length);
+      took.forEach((ms, i) => { own[i] = Math.min(own[i] ?? ms, ms); });
+      all = own.reduce((s, v) => s + v, 0); most = Math.max(...own);
+    }
     assert.ok(own.length > 200, `${name}: ${own.length} rests`);
     assert.ok(most < 0.08 * all, `${name}: one of ${own.length} pieces takes ${most.toFixed(1)} of ${all.toFixed(1)} ms`);
   }

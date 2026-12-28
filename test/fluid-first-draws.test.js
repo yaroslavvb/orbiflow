@@ -582,11 +582,14 @@ test('where the card has no room for the film\'s own ink, the film is given back
       await v.open(sig, chart, { tc, load: true });
       v.frames(1);
       await new Promise((done) => setTimeout(done, 400));
-      // (until the solve's last part, in which the ink moves again and the film begins to have one of its own)
+      // (until the film has a picture for each of its places and the solve is past its middle: the ink stands still yet)
       let i = 0;
       for (; i < 3000; i++) { v.frames(1, { playing: true }); const { solve, kept, slots } = v.loop.jetsTurn(); if (solve.total && kept === slots && solve.left < solve.total / 2) break; }
-      assert.ok(i < 3000, `${sig}: the solve is at its last part`);
+      assert.ok(i < 3000 && v.loop.jetsTurn().bytes > 0, `${sig}: the film is there, and the solve is past its middle`);
       room = false;
+      // (and on into the solve's last part, in which the ink moves again and the film begins to have one of its own. A frame takes as many of the solve's steps as
+      //  this machine has time for: a dozen frames, which were counted here until Sun 27 Dec 2026, came that far on a quiet one, and on a busy one they did not)
+      for (; i < 3000 && v.loop.jetsTurn().solve.left; i++) v.frames(1, { playing: true });
       v.frames(12, { playing: true });
       const { stuck, bytes } = v.loop.jetsTurn();
       assert.deepEqual([stuck, bytes], [true, 0], `${sig}: the film is given back`);
