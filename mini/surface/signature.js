@@ -30,40 +30,35 @@ export function parseSignature(text) {
     .replace(/[×✕]/g, 'x')
     .replace(/∞/g, 'i')
     .replace(/[•·]$/, '.')
-    .replace(/^(\*?)1\.$/, '$1.')
-    .replace(/\|/g, '_');
+    .replace(/^(\*?)1\.$/, '$1.');
   if (s.length > 320) throw Error('Signature is too long.');
-  if (s === '*238c') throw Error('Special colorings are available in the full Orbiflow viewer.');
+  if (/^\*238c$|[|_]/.test(s))
+    throw Error('Special colorings and interrupted mirrors are available in the full Orbiflow.');
   const [handles, cross, funnels] = ['o', 'x', 'f'].map((letter) => s.split(letter).length - 1);
   // A dot at the end makes a rosette.
   const [, body, dot] = s.match(/^(.*?)(\.?)$/);
   const [prefix, ...chunks] = body.replace(/[ox]/g, '').split('*');
   const orders = ordersOf(s === '1' ? '' : prefix.replaceAll('f', ''));
-  const interrupted = s.includes('_');
-  if (interrupted && (!chunks.length || chunks.slice(0, -1).some((t) => !t.endsWith('_'))))
-    throw Error('Separate mirror segments with | followed by *.');
-  const segments = chunks.map((t) => ordersOf(t.replace(/_$/, '')));
+  const segments = chunks.map(ordersOf); // the corners of each mirror
   const corners = segments.flat();
-  const mirrors = interrupted ? 1 : segments.length;
-  const halfFunnels = interrupted ? segments.length : 0;
+  const mirrors = segments.length;
   const spell = (word) =>
     'o'.repeat(handles) +
       word(orders) +
       'f'.repeat(funnels) +
-      segments.map((m) => '*' + word(m)).join(interrupted ? '_' : '') +
+      segments.map((m) => '*' + word(m)).join('') +
       'x'.repeat(cross) +
       dot || '1';
   const sig = spell(token);
   const type = spell((ns) => 'n'.repeat(ns.length));
-  const cost =
-    2 * handles + cross + funnels + mirrors + halfFunnels / 2 + defect(orders) + defect(corners) / 2;
+  const cost = 2 * handles + cross + funnels + mirrors + defect(orders) + defect(corners) / 2;
   const kind = !funnels && Math.abs(cost - 2) < 1e-10 ? 'E' : cost < 2 ? 'S' : 'H';
-  if (kind !== 'H' && (halfFunnels || funnels)) throw Error('Funnels require a hyperbolic surface.');
+  if (kind !== 'H' && funnels) throw Error('Funnels require a hyperbolic surface.');
   if (sig === 'if') throw Error('A tube from a cusp to a funnel is not available.');
   // A sphere or a disc cannot have one special point, or two unequal ones. A rosette has one at most.
   const points = [...orders, ...corners];
   if (dot && !/^\*?(\.\d)?\d?\.$/.test(sig)) throw Error('Only symbols like 5• and ∗5• end in a dot.');
   if (kind === 'S' && /^\*?nn?$/.test(type) && points[0] !== points[1])
     throw Error('This orbifold has no constant-curvature tiling.');
-  return { sig, type, kind, cost, orders, corners, segments, mirrors, handles, cross, funnels, halfFunnels };
+  return { sig, type, kind, cost, orders, corners, segments, mirrors, handles, cross, funnels };
 }

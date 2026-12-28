@@ -1,11 +1,11 @@
 // How a hyperbolic surface is cut into pairs of pants. Each has three ends. An end is
 // a cone point f0, a mirror corner k0 or a side of a cut. The name of a cut says
 // what it bounds. o0 is the waist of a handle, with its ports o0m and o0p, u0 that of a
-// funnel, h0 of half a funnel, m0 a plain mirror and x0 a crosscap. Other cuts have no name.
+// funnel, m0 a plain mirror and x0 a crosscap. Other cuts have no name.
 // A t marks the reflected end of a doubled collar.
 import { range } from '../../math.js';
 
-const kinds = { o: 'port', u: 'funnel', h: 'halfFunnel', m: 'mirror', x: 'cross' };
+const kinds = { o: 'port', u: 'funnel', m: 'mirror', x: 'cross' };
 const points = (letter, kind, orders) =>
   orders.map((order, i) => ({ name: letter + i, kind, order, cusp: order === Infinity }));
 const sideOf = (end, side, kind = end.kind) => ({ ...end, name: end.name + side, side, kind });
@@ -60,14 +60,14 @@ function workshop() {
 }
 
 export function planFor(signature) {
-  const { orders, corners, segments, mirrors, handles, cross, funnels, halfFunnels } = signature;
+  const { orders, corners, segments, mirrors, handles, cross, funnels } = signature;
   const units = orders.length + mirrors + handles + cross + funnels;
   // One polygon, or a crown around one other end, is half of its double.
-  const doubled = halfFunnels > 0 || (corners.length > 0 && units + handles < 3);
+  const doubled = corners.length > 0 && units + handles < 3;
   const { parts, cuts, cut, joiner, partition } = workshop();
   const cones = points('f', 'cone', orders);
   const turns = points('k', 'corner', corners);
-  // The corners along each funnel, which has none, and each segment of a mirror.
+  // The corners along each funnel, which has none, and each mirror.
   const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
   // A rim without corners is the cut of a funnel or of a plain mirror.
   const names = rims.map((rim, i) => (rim.length ? '' : (i < funnels ? 'u' : 'm') + i));
@@ -84,11 +84,7 @@ export function planFor(signature) {
   // In a larger surface the corners along one mirror do. A handle shows both its ports.
   const alone = (ends) => ends.map((end) => [end]);
 
-  if (halfFunnels) {
-    if (units !== 1) throw Error('Interrupted mirrors require one polygon.');
-    const ends = rims.flatMap((rim, i) => [...rim, cut('h' + i)]);
-    partition(ends, () => 2.4, Infinity);
-  } else if (units === 1) {
+  if (units === 1) {
     plan.polygon = true;
     partition(rims[0], polygonLengths(corners), 8);
   } else if (units === cones.length) {

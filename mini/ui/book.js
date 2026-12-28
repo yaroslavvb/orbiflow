@@ -11,7 +11,7 @@ import { icon } from './icons.js';
 import { sign } from './signs.js';
 
 // How wide a symbol is, in digits.
-const widths = { '∞': 1.55, '○': 1.4, '∗': 0.9, f: 0.7, ',': 0.5, '|': 0.5 };
+const widths = { '∞': 1.55, '○': 1.4, '∗': 0.9, f: 0.7, ',': 0.5 };
 const widthOf = (text) => total([...text].map((letter) => widths[letter] ?? 1));
 
 export function book({ state }, choose, dismiss) {

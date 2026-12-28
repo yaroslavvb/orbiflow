@@ -88,7 +88,6 @@ export function marksOf(scene) {
       G.curvature || flip ? [center] : sig === 'o' ? vertices : [rims ? ORIGIN : G.middle(vertices)];
     for (const center of from) draw(axisFrame({ G, center }, generator), length, i + 1, flip);
   });
-  for (const { kind, frame, length } of features)
-    if (['funnel', 'halfFunnel'].includes(kind)) draw(frame, length);
+  for (const { kind, frame, length } of features) if (kind === 'funnel') draw(frame, length);
   return { points: pointsOf(scene, numbers), cusps: cuspsOf(scene), lines };
 }

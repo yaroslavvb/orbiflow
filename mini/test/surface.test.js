@@ -64,7 +64,7 @@ test('the tabs show famous surfaces of one geometry each, and a bag shows eight 
 });
 
 test('a symbol is set in type as the parser reads it', () => {
-  const samples = { '*23i': '∗23∞', '22x': '22×', o: '○', oo: 'oo', '2.3.30': '2,3,30', '*_*_*': '∗|∗|∗' };
+  const samples = { '*23i': '∗23∞', '22x': '22×', o: '○', oo: 'oo', '2.3.30': '2,3,30' };
   for (const [sig, text] of Object.entries(samples)) assert.equal(typeset(sig), text);
   for (const sig of catalog) assert.equal(surface(typeset(sig)).sig, sig);
 });

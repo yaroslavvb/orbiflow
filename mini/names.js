@@ -4,13 +4,13 @@
 import { keeps } from './motions.js';
 
 // A symbol as it is set. The field reads it back.
-const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
+const signs = { '*': '∗', x: '×', i: '∞', '.': ',' };
 export const typeset = (sig) =>
   sig
     .replace(/^o$/, '○')
     .replace(/\.$/, '•')
     .replace(/(?<![\di])\.(\d+)/g, '($1)')
-    .replace(/[*xi._]/g, (letter) => signs[letter]);
+    .replace(/[*xi.]/g, (letter) => signs[letter]);
 
 // One word for each kind of motion, that of the full app, wherever a motion is named.
 const kinds = {

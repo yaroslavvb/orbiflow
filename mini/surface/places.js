@@ -5,7 +5,7 @@ import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
 
-const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f', halfFunnel: '|' };
+const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f' };
 const orderText = (n) => (n === Infinity ? '∞' : n);
 const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅₆₇₈₉'[digit]);
 
