@@ -170,7 +170,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= CALM_MS;
   /** A step of what goes on beside it: how long until the next, ms. */
   function goBeside() {
-    const isMaking = shaderCompile.getState().active;
+    // (the Surface's own go first: they are finished one after another between the pictures, and each waits for whatever is being linked. Joined as they were, the print of the Surface was drawn with 0.6 s after a mouse had come to its tab, for 0.2)
+    const isMaking = shaderCompile.getState().active || parts.stage.isComing(page.view.m?.st?.key === 'o');
     if (isMaking && beside.is === 'soon') beside.from = performance.now();
     // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
     if (isMaking || hand.figure || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;

@@ -26,7 +26,7 @@
 //   S.slid()                  how a hand has what lies open, and how far it took it in that frame; null: nothing lies open there
 //   S.edges()                 how the edges of the tiles went through their shutter in that frame, where the stage has these alone, over the Pattern at the end of Unfold; null: it has none there
 //   S.warm(torus, free)       a little of what the stage is made of, ahead of its first figure (page-boot.js); true while there may be more. free: also what would hold a card that links in its line longer
-//                             than a picture;  S.isHeld(torus)  some of that is left;  S.near()  a hand is about to press the tab: all of it is begun
+//                             than a picture;  S.isHeld(torus)  some of that is left;  S.isComing(torus)  some of its programs are not there yet;  S.near()  a hand is about to press the tab: all of it is begun
 //   S.awaiting()              the figure to be drawn waits for its programs, and the canvas shows what it showed
 //   S.parting()               the pieces of a shape that is cut go apart, or together, in the picture that is shown
 //   S.canOpen()               is the program there that a surface opens with (it is asked for where it is not)
@@ -254,7 +254,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (nor had it cuffs to set: there a press of the scissors threw, before the pattern was drawn anew and the address
   //  written, and so did an address with the scissors on, as the page opened: found on Sat 12 Dec 2026)
   S.setCuff = () => {}; S.cuff = () => ({ at: 0, to: 0, ms: CUFF_MS });
-  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.hasFirstDraws = () => false; return S; };
+  const blind = () => { S.setPose = S.frame = S.render = S.resetView = S.near = () => {}; S.pick = () => null; S.warm = S.firstDraw = S.isHeld = S.isComing = S.hasFirstDraws = () => false; return S; };
   if (!gl) return blind();
   const IDENT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /** The picture's own places, and its middle: for what is drawn on it and not in the figure's space. */
@@ -2171,6 +2171,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
     || progsOf(torus).some((p) => p.linking()) || progsOf(torus).some((p) => p.finish())));
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
+  S.isComing = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isThere()));
   // (none is made where the browser cannot say when a program is linked, for then none is taken before a figure is to be seen; nor while the figure does not stand as it was drawn last)
   S.firstDraw = (torus = false, free = true) => inTurn(() => {
     if (!ball || (S.pose && !settled())) return false;
