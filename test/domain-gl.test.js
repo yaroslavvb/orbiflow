@@ -732,9 +732,11 @@ test('the line at a funnel\'s waist lies over the bands wherever those come from
     const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, prepareFields: () => there, renderToFbo: (_fbo, _w, _h, opts) => { if (!opts.bandField && opts.clear !== false) baked.push(opts); return true; } });
     // (marks: true asks for no field, so the first picture may be drawn before its programs are there. It has the line from its atlas then, over the bands of that)
     const draw = (zoom) => { told = {}; const got = pass.render({ kind: 'H', model: m, W: 443, H: 700, dpr: 2, dark: true, chart: 'disc', marks, cones: [], lines: [], segs: [], ideal: [], commas: {}, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 208 * zoom }); return got.rendered ? told : null; };
-    const early = draw(2.2); if (early) assert.deepEqual([early.uBands, early.uCuffs], [0, 0], `${sig}: from the atlas, as long as there is no field`); else assert.equal(marks, false, sig); there = true;
-    for (const zoom of [0.6, 1, 1.5, 2.2, 2.7]) { const { uBands, uCuffs, uCuff } = draw(zoom); assert.equal(uCuffs > 0, uBands > 0, `${sig}${marks ? ' with its marks' : ''} at ${zoom} times: ${uBands} bands from the field, and ${uCuffs} lines over them`); if (uBands) { from++; assert.ok(uCuff.slice(0, 3).some((v) => v !== 0)); } else before++; }
-    assert.ok(baked.every((o) => o.funnels.length && !o.noCuffs && o.collar.length), `${sig}: the atlas is as it was, with the line and the bands, for where the field is not seen`); pass.destroy();
+    const early = draw(2.2); if (early) assert.deepEqual([early.uBands, early.uCuffs], [0, 0], `${sig}: from the atlas, as long as there is no field`); else assert.equal(marks, false, sig); there = true; let own = 0;
+    for (const zoom of [0.6, 1, 1.5, 2.2, 2.7]) { const { uBands, uCuffs, uCuff } = draw(zoom); assert.equal(uCuffs > 0, uBands > 0, `${sig}${marks ? ' with its marks' : ''} at ${zoom} times: ${uBands} bands from the field, and ${uCuffs} lines over them`); if (uBands) { from++; own = 1; assert.ok(uCuff.slice(0, 3).some((v) => v !== 0)); } else before++; }
+    // (its own bands looked out from under any of the field's that were thinner, and beside them its line kept its own width, until Sun 27 Dec 2026)
+    const bare = baked.filter((o) => o.noCuffs), whole = baked.filter((o) => !o.noCuffs);
+    assert.ok(whole.length && whole.every((o) => o.funnels.length && o.collar.length) && bare.length === own && bare.every((o) => o.funnels.length && !o.collar.length), `${sig}: the atlas is as it was, with the line and the bands, until the widths go over; then it has the tint alone`); pass.destroy();
   }
   assert.ok(from > 20 && before > 15, `${from} pictures with the field, ${before} without`);
 });
@@ -747,11 +749,11 @@ test('and in a finer part of a picture that the Surface wears it does so too, in
     const ext = gl.getExtension, link = gl.linkProgram; gl.getExtension = (name) => (name === 'EXT_color_buffer_float' ? {} : ext(name)); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver', 'uCuffs', 'uCuff', 'uCuffInk'); };
     const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, _w, _h, opts) => { if (!opts.bandField) baked.push(opts); return true; } }), base = { kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, collar, colors: featuresOf(m).map((_, i) => ['#e06040', '#40a0e0', '#60c060', '#c0a040'][i % 4]) };
     const draw = (more) => { told = {}; assert.equal(pass.render({ ...base, ...more }).rendered, true, sig); return told; };
-    // (ff's cell is coarse at its ends at any zoom, and its bands are the field's from the first)
-    const itself = () => { const { uCuffs, uBands } = draw({ zoom: 0.6, Rpx: 200 }); assert.equal(uCuffs > 0, uBands > 0, `${sig}: the picture itself has it from the atlas, where the bands are that's too`); }; itself(); assert.ok(baked.at(-1).funnels.length && !baked.at(-1).noCuffs);
+    // (ff's cell is coarse at its ends at any zoom, and its bands are the field's from the first, from an atlas that has neither them nor the line)
+    const itself = () => { const { uCuffs, uBands } = draw({ zoom: 0.6, Rpx: 200 }); assert.equal(uCuffs > 0, uBands > 0, `${sig}: the picture itself has it from the atlas, where the bands are that's too`); return uBands > 0; }, isBare = itself(); assert.ok(baked.at(-1).funnels.length && !!baked.at(-1).noCuffs === isBare && isBare === (sig === 'ff'), sig);
     const part = draw({ finer: 6, zoom: 6, Rpx: 329 * 6 }), { funnels, colors } = baked.at(-1); assert.ok(baked.at(-1).noCuffs && baked.length === 2, `${sig}: an atlas of its own`);
     // (nor has that the bands, for they lie over it: stretched nine times they looked out from under those, a saw along every edge of 33f. Found Fri 25 Dec 2026)
-    assert.ok(baked[0].collar.length && !baked[1].collar.length && part.uBands > 0, `${sig}: ${baked[1].collar.length} strands in the atlas, and ${part.uBands} in the field`); assert.ok(part.uCuffs > 0 && part.uCuffs <= CUFF_MOST, `${sig}: ${part.uCuffs} lines`);
+    assert.ok((isBare || baked[0].collar.length) && !baked.at(-1).collar.length && part.uBands > 0, `${sig}: ${baked.at(-1).collar.length} strands in the atlas, and ${part.uBands} in the field`); assert.ok(part.uCuffs > 0 && part.uCuffs <= CUFF_MOST, `${sig}: ${part.uCuffs} lines`);
     // (each is a funnel's own: nothing of the pattern lies beyond it, and the domain's middle lies on the near side. They are the nearest there are)
     const ways = Array.from({ length: part.uCuffs }, (_, i) => part.uCuff.slice(3 * i, 3 * i + 3)), off = (n) => Math.asinh(Math.abs(n[2]));
     ways.forEach((w, i) => { const l = funnels.find(({ n }) => n.slice(0, 3).every((v, c) => Math.abs(v - w[c]) < 1e-5)); assert.ok(l, `${sig}: line ${i}`); const hex = colors[l.f].match(/\w\w/g).map((x) => parseInt(x, 16) / 255); assert.ok(part.uCuffInk.slice(3 * i, 3 * i + 3).every((v, c) => Math.abs(v - hex[c]) < 1e-2 || Math.abs(v - hex[c] ** 2.2) < 0.03), `${sig}: in the ink of its end`); });
@@ -768,7 +770,7 @@ test('the bands\' field: the half-plane has it beside an atlas of its own, the d
   const bench = ({ floats = true, fails = false } = {}) => {
     resetFlags();
     const gl = createMockGL(), baked = [], ints = [], laws = [], made = { n: 0 }, chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, opts) => { if (opts.clear === false) return true; baked.push({ w, field: opts.bandField ? opts.bandField.length : 0, whole: !!opts.wholeBands, reach: opts.bandField ? opts.bandField[0].reach : 0 }); return !(fails && opts.bandField); } };
-    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform2fv() {}, uniform3fv() {}, uniform4fv: (loc, v) => { if (loc && loc.name === 'uBandLaw') laws.push(v.map((x) => +x.toFixed(2))); }, uniform1i: (loc, v) => { if (loc && loc.name === 'uBands') ints.push(v); } });
+    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, uniform2fv() {}, uniform3fv() {}, uniform4fv: (loc, v) => { if (loc && loc.name === 'uBandLaw' && v[1] > 0) laws.push(v.map((x) => +x.toFixed(2))); }, uniform1i: (loc, v) => { if (loc && loc.name === 'uBands') ints.push(v); } });
     const ext = gl.getExtension, link = gl.linkProgram, tex = gl.createTexture; gl.createTexture = () => { made.n++; return tex(); }; gl.getExtension = (name) => (floats && name === 'EXT_color_buffer_float' ? {} : ext(name));
     gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBands', 'uField', 'uField2', 'uBand', 'uBandInk', 'uBandLeast', 'uBandLaw', 'uBandOver'); };
     const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (o) => assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, colors, collar, commas: {}, marks: false, ...o }).rendered, true);
@@ -801,7 +803,7 @@ test('the bands\' field: the half-plane has it beside an atlas of its own, the d
   a.draw({ chart: 'disc', ...tinted });
   assert.deepEqual(a.baked.slice(9).map((b) => [b.field, b.whole]), [[3, false], [0, false]], 'and the field on the disc');
   const n = a.ints.length; a.draw({ chart: 'disc', zoom: 1.3, ...tinted }); a.draw({ chart: 'klein', zoom: 1.3, ...tinted });
-  assert.deepEqual(a.ints.slice(n), [3, 0], 'laid over the tint on the way on the disc; on Klein\'s chart, where the atlas\'s bands are the wider ones, not');
+  assert.deepEqual(a.ints.slice(n), [3, 3], 'laid over the tint on the way, on both, where the atlas has none of them'); assert.ok(a.baked.at(-1).field === 0 && a.baked.at(-2).field === 3, 'an atlas of its own, for both');
   a.pass.destroy();
   assert.ok(a.made.n >= 6 + 5, `the six atlases and the five fields: ${a.made.n}`);
   assert.equal(new Set(a.gl._stats().deletedTextures).size, a.made.n, 'every texture made is freed');
@@ -978,15 +980,15 @@ test('fieldLinesOf takes the faint outlines and the pebbles\' rims of every hype
 test('the thin lines\' field: beside the half-plane\'s atlas, which then goes without them, and without its ground where they lie under the figures; baked once, as wide as the still picture has them at every zoom, freed with it, and done without where the card cannot draw it', () => {
   const bench = ({ floats = true, whole = true } = {}) => {
     resetFlags();
-    const gl = createMockGL(), baked = [], told = [], made = { tex: 0, deep: [] };
+    const gl = createMockGL(), baked = [], told = [], laws = [], made = { tex: 0, deep: [] };
     const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, o) => { baked.push(o.lineField ? `${w} ${o.lineField.ink ? 'ink' : 'way'}` : `${w}${o.noLines ? ' bare' : ''}${o.drawGround === false ? ' no ground' : ''}`); return true; } };
-    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, RG16F: 0x822f, RG: 0x8227, HALF_FLOAT: 0x140b, RENDERBUFFER: 0x8d41, DEPTH_ATTACHMENT: 0x8d00, DEPTH_COMPONENT24: 0x81a6, bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, createRenderbuffer: () => { const r = {}; made.deep.push(r); return r; }, deleteRenderbuffer: (r) => { made.deep = made.deep.filter((x) => x !== r); }, uniform2f: (at, ...v) => { if (at && at.name === 'uLineLaw') told.push(v.map((x) => +x.toFixed(3))); }, uniform1i: (at, v) => { if (at && at.name === 'uLines') told.push(v); } });
+    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, RG16F: 0x822f, RG: 0x8227, HALF_FLOAT: 0x140b, RENDERBUFFER: 0x8d41, DEPTH_ATTACHMENT: 0x8d00, DEPTH_COMPONENT24: 0x81a6, bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, createRenderbuffer: () => { const r = {}; made.deep.push(r); return r; }, deleteRenderbuffer: (r) => { made.deep = made.deep.filter((x) => x !== r); }, uniform2f: (at, ...v) => { if (at && at.name === 'uLineLaw') told.push(v.map((x) => +x.toFixed(3))); }, uniform1i: (at, v) => { if (at && at.name === 'uLines') told.push(v); }, uniform4fv: (at, v) => { if (at && at.name === 'uBandLaw' && v[0] < 1) laws.push([...v]); } });
     const ext = gl.getExtension, link = gl.linkProgram, tex = gl.createTexture, status = gl.checkFramebufferStatus; let last = 0;
     gl.createTexture = () => { made.tex++; return tex(); }; gl.getExtension = (name) => (floats && name === 'EXT_color_buffer_half_float' ? {} : ext(name));
     const image = gl.texImage2D; gl.texImage2D = (...a) => { last = a[2]; return image(...a); }; gl.checkFramebufferStatus = (t) => (!whole && last === gl.RG16F ? 0 : status(t));
-    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uLines', 'uLineWay', 'uLineInk', 'uLineLaw'); };
+    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uLines', 'uLineWay', 'uLineInk', 'uLineLaw', 'uBandLaw'); };
     const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (o) => assert.equal(pass.render({ kind: 'H', W: 900, H: 700, dpr: 2, dark: true, chart: 'uhp', commas: {}, marks: false, ...o }).rendered, true);
-    return { gl, baked, told, made, pass, draw };
+    return { gl, baked, told, laws, made, pass, draw };
   };
   const outlines = lined('3333', 'outlines'), figures = { model: outlines.m, collar: outlines.collar, colors: outlines.colors }, p = lined('3333', 'pebbles'), pebbles = { model: p.m, collar: p.collar, colors: p.colors };
   const a = bench();
@@ -998,6 +1000,16 @@ test('the thin lines\' field: beside the half-plane\'s atlas, which then goes wi
   assert.deepEqual([a.baked.slice(3), a.told.slice(6)], [['1024 way', '1024 ink', '2048 bare'], [2, [0.028, 1.5]]], 'the rims lie over their pebbles');
   a.draw({ ...figures, chart: 'disc' });
   assert.deepEqual([a.baked.slice(6), a.told.slice(8)], [['2048'], [0]], 'the disc\'s atlas is the still picture too, and has them as it had');
+  // (on the way to the zoom at which the other painter takes over they go over to that one's width, as the bands do, and the shader lays them. Until Sun 27 Dec 2026 all of the Pebbles' rims changed there in one frame, on Klein's chart by up to 7 px)
+  a.draw({ ...pebbles, chart: 'disc', zoom: 2 }); a.draw({ ...pebbles, chart: 'klein', zoom: 2 }); a.draw({ ...pebbles, chart: 'disc', zoom: 2, marks: true, cones: [{}] });
+  assert.deepEqual([a.baked.slice(7), a.told.slice(9)], [['1800 no ground'], [2, [0.028, 3], 2, [0.028, 3], 2, [0.028, 3]]], 'from the picture without them that the half-plane has, under the marks too, which alone are drawn anew');
+  assert.ok(a.laws.length > 3 && a.laws.slice(-3).every(([gone, , most]) => gone > 0.3 && gone < 0.95 && most === 2), `half way there: ${a.laws.join('; ')}`);
+  const c = bench(); c.draw({ ...pebbles, chart: 'disc' });
+  assert.deepEqual([c.baked, c.told], [['2048'], [0]]);
+  c.pass.warm({ kind: 'H', W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', commas: {}, marks: false, ...pebbles });
+  assert.deepEqual(c.baked.slice(1), ['1024 way', '1024 ink', '2048 bare'], 'that one is made while the picture rests');
+  c.draw({ ...pebbles, chart: 'disc', zoom: 2 });
+  assert.deepEqual([c.baked.length, c.told.slice(1)], [4, [2, [0.028, 3]]], 'and the zoom finds it');
   a.pass.destroy();
   assert.equal(new Set(a.gl._stats().deletedTextures).size, a.made.tex, 'every texture is freed'); assert.equal(a.made.deep.length, 0, 'and the depth buffer, at once');
   for (const [what, o] of [['no half floats', { floats: false }], ['a card that refuses the two channels', { whole: false }]]) { const b = bench(o); b.draw(figures); assert.deepEqual([b.baked, b.told], [['2048'], [0]], `${what}: the atlas alone, as before`); }

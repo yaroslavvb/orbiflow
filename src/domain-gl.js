@@ -51,12 +51,14 @@ const dprOf = (opts) => opts.dpr || density();
 
 defineFlag('domain.gl', true, { desc: 'GPU Dirichlet fundamental-domain folding + mipmapped atlas renderer' });
 defineFlag('domain.gl.aniso', true, { desc: 'Use EXT_texture_filter_anisotropic (up to 8x) for fundamental-domain atlas sampling' });
-defineFlag('domain.gl.bands', true, { desc: 'Voronoi\'s bands from a field of distances: in the half-plane\'s moving picture, and on the disc and Klein\'s chart as a zoom comes to where the other painter takes over; and in the moving half-plane the pieces\' faint outlines and the Pebbles\' rims' });
+defineFlag('domain.gl.bands', true, { desc: 'Voronoi\'s bands from a field of distances: in the half-plane\'s moving picture, and on the disc and Klein\'s chart as a zoom comes to where the other painter takes over; and so the pieces\' faint outlines and the Pebbles\' rims' });
 defineFlag('domain.gl.bakeSize', 2048, { type: 'number', min: 256, max: 2048, desc: 'Canonical fundamental-domain atlas resolution (px)' });
 
 /** The side of the cell's small picture, by which the pattern goes on to the plane's infinity (bakeFar). */
 const FAR_SIZE = 256;
 const NO_GROUND = [0, 0, 0];
+/** The widths are all the atlas's own (bandLaw). */
+const AS_BAKED = [0, 0, 1, 1];
 /**
  * What the flat shader is told of a frame's exposure, where it exposes by itself (exposedWay): the ball's turn over the open time (near: the ball's record, ball-near.js; null on the projective disc), what the plane's own
  * motion adds to a place, by how much larger a zoom has made the picture, less one, and the place that the zoom goes about. As chain-gl's shutter reads a motion (runEChartBlurPass, runPlannedBlur). null where nothing is open.
@@ -366,6 +368,12 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   const hasField = (opts, domain, { chartId }) => !!domain && mayField(opts, domain) && !(domain.hasFunnel && chartId === KLEIN_ID) && !!fieldBandsOf({ ...opts, cones: null }, true, true) && canRenderField();
   /** Are the fields' programs still in the making? (The pane is told when they are there.) */
   const fieldsToCome = () => !!chainGL && !!chainGL.prepareFields && canRenderField() && chainGL.prepareFields(onShadersReady) === null;
+  /**
+   * Is the atlas to go without what the shader lays, on the disc or Klein's chart: has a zoom come to where widths go over to the other painter's (bandLaw)? The atlas has a line as wide as the cell has it in its middle and thinner in every
+   * copy farther out, on Klein's chart twice as wide in the middle of the picture; the other painter as wide as its pen wherever there is the room. Voronoi's field stands for the atlas there. Two kinds have to leave it for that: the thin
+   * lines of a print of figures (the Pebbles' rims changed by 2 to 7 px in one frame until Sun 27 Dec 2026); and the bands beside a funnel's tint with the lines at the waists, for there the shader's are laid over the atlas, and its own looked out from under any that were thinner.
+   */
+  const goesOver = (opts, domain, widths) => !!widths && widths[0] > 0 && !straightRim(opts.chart) && !!(fieldLinesOf(opts) || (domain.hasFunnel && fieldBandsOf({ ...opts, cones: null }, true))) && canRenderField() && !fieldsToCome();
   const awaitsField = (opts, domain) => mayField(opts, domain) && fieldsToCome();
   const canDraw = (opts, domain) => canRenderDomainGL(opts, { gl, chainGL, domain }) && (opts.kind !== 'H' || !awaitsField(opts, domain));
 
@@ -469,16 +477,17 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    * (flat-law.js) and the marks alone have none. On the two charts that show a flat surface's whole plane the marks are not
    * in it either: the shader draws them (flat-marks.js), and there the picture has the cell once more, for infinity.
    * Of a hyperbolic one with marks (`where`: marksOf) it is the picture without them as soon as any are laid over it, and `marked`, the one that has them, as long as it is seen still.
+   * `apart`: that one goes without what the shader lays itself (goesOver).
    */
-  function entryFor(opts, domain, bakeSize, law, where = null) {
+  function entryFor(opts, domain, bakeSize, law, where = null, apart = false) {
     if (law || opts.marksAlone) return { entry: bareEntry(), cacheHit: true };
     if (where) {
       const marked = where.gone < 1 ? getOrBakeEntry(where.up ? { ...opts, mirrors: false } : opts, domain, bakeSize) : null;
       if (!(where.gone > 0)) return marked;
-      const plain = getOrBakeEntry({ ...opts, marks: false }, domain, bakeSize);
+      const plain = getOrBakeEntry({ ...opts, marks: false, apart }, domain, bakeSize);
       return plain && { entry: plain.entry, cacheHit: plain.cacheHit && (!marked || marked.cacheHit), marked: marked && marked.entry };
     }
-    if (!wholePlane(opts)) return getOrBakeEntry(opts, domain, bakeSize);
+    if (!wholePlane(opts)) return getOrBakeEntry(apart ? { ...opts, apart } : opts, domain, bakeSize);
     const cell = printCell(opts, domain), baked = getOrBakeEntry({ ...opts, marks: false }, cell, bakeSize);
     if (baked && !(baked.entry.far && baked.cacheHit)) baked.entry.far = bakeFar(baked.entry, cell);
     return baked;
@@ -526,10 +535,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // (the Rings' too in the half-plane, which rests with the other painter, and for a finer part of a picture that the Surface wears. The band rests with this one, from the atlas)
     const rings = isHalfPlane(bakeInputOpts.chart) || opts.finer > 1, bandsIn = (o) => fieldBandsOf(o, !uhp, rings);
     const wantBands = fields && !!bandsIn({ ...bakeInputOpts, cones: null }) && canRenderField();
-    // (and the half-plane's thin lines: the atlas then goes without them)
-    const wantLines = fields && uhp && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
-    // (and in a finer part the atlas has the lines at the funnels' waists no more: the shader's are all there are)
-    const wantCuffs = wantBands && opts.finer > 1 && domain.hasFunnel;
+    // (and the half-plane's thin lines: the atlas then goes without them. The disc's and Klein's once their width goes over to the other painter's: goesOver)
+    const wantLines = fields && (uhp || !!opts.apart) && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
+    // (and in a finer part the atlas has the lines at the funnels' waists no more: the shader's are all there are. So too once widths go over)
+    const wantCuffs = wantBands && (opts.finer > 1 || !!opts.apart) && domain.hasFunnel;
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '') + (wantCuffs ? '|waists' : '');
     const layField = (entry, bakeOpts, bands) => {
       entry.fields = bakeField(bakeOpts, bands);
@@ -698,7 +707,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
-    const bands = p.bandLaw ? entry.bands : null;
+    if (u.uBandLaw !== undefined && u.uBandLaw !== null) gl.uniform4fv(u.uBandLaw, p.widths || AS_BAKED);
+    const { bands, lines } = p;
     if (u.uCuffs !== undefined && u.uCuffs !== null) gl.uniform1i(u.uCuffs, bands && entry.cuffs ? entry.cuffs.n : 0);
     if (u.uBands !== undefined && u.uBands !== null) {
       gl.uniform1i(u.uBands, bands ? bands.n : 0);
@@ -709,11 +719,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.uniform3fv(u.uBand, bands.law);
       gl.uniform3fv(u.uBandInk, bands.ink);
       gl.uniform1f(u.uBandLeast, bands.least);
-      gl.uniform4fv(u.uBandLaw, p.bandLaw);
-      gl.uniform1f(u.uBandOver, entry.tinted ? 1 : 0);
+      gl.uniform1f(u.uBandOver, p.over);
       if (entry.cuffs) { gl.uniform3fv(u.uCuff, entry.cuffs.way); gl.uniform3fv(u.uCuffInk, entry.cuffs.ink); }
     }
-    const lines = straightId(p.chartId) ? entry.lines : null, held = bands ? entry.fields.slice() : lines ? [lines.way, lines.ink] : [];
+    const held = bands ? entry.fields.slice() : lines ? [lines.way, lines.ink] : [];
     if (p.marked) held.push(p.marked.tex);
     if (u.uMarked !== undefined && u.uMarked !== null) { gl.uniform1f(u.uMarked, p.marked ? p.markedSeen : 0); gl.uniform1i(u.uMarkedTex, p.marked ? held.length : 0); }
     if (u.uLines !== undefined && u.uLines !== null) {
@@ -917,7 +926,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const effTravel = travel * blurRamp;
 
     const bakeSize = resolvedBakeSize(opts), law = domain.kind === 'E' && !alone ? lawOf(opts) : null, whole = wholePlane(opts);
-    const where = marksOf(opts, domain), baked = entryFor(opts, domain, bakeSize, law, where), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
+    const widths = domain.kind === 'H' ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, finer: opts.finer, dpr, bakeSize, bakeZoom: computeHypBakeZoom(domain), atlasRpx: resolveHypTargetRpx(opts, domain), domain }) : null;
+    const where = marksOf(opts, domain), apart = goesOver(opts, domain, widths), baked = entryFor(opts, domain, bakeSize, law, where, apart), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
     if (!baked) return fail('bake-failed');
     const { entry, cacheHit } = baked;
 
@@ -995,7 +1005,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         }
         toColMajor3(M, mat3Buf);
         // (a mirror that the shader draws at every zoom is as the atlas would have it until the marks have gone over; the others come in as those over the picture do)
-        const folds = !!where && where.folds, ink = folds || (straightId(G.chartId) && where) ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null;
+        const isBare = apart && domain.hasFunnel && !!entry.fields, folds = !!where && where.folds, ink = folds || (straightId(G.chartId) && where) ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null;
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
@@ -1004,9 +1014,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],
           folds, lays: laysOf(opts.model), gone: folds && !where.up ? 1 : where ? where.gone : 1, atlasRpx: resolveHypTargetRpx(opts, domain), marked: baked.marked || null, markedSeen: where ? 1 - where.gone : 0,
-          // (a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
-          // bands are the wider ones, and nothing laid over them would hide them)
-          bandLaw: entry.fields && !(entry.tinted && G.chartId === KLEIN_ID) ? bandLaw({ chartId: G.chartId, Rpx: G.Rpx, zoom: G.zoom, finer: opts.finer, dpr, bakeSize, bakeZoom: entry.bakeZoom, atlasRpx: entry.atlasRpx, domain }) : null,
+          // (an atlas with its bands under a tint goes with the disc alone: Klein's chart is twice as large in the middle, so that there the atlas's
+          // are the wider ones, and nothing laid over them would hide them. One that has none has the field's from the first on)
+          widths: isBare ? [widths[0], 1, widths[2], widths[3]] : widths, over: isBare ? 2 : entry.tinted ? 1 : 0,
+          bands: widths && entry.fields && (isBare || !(entry.tinted && G.chartId === KLEIN_ID)) ? entry.bands : null, lines: (widths && entry.lines) || null,
         });
         if (!targetFbo) psoWarmedH = true;
       }
@@ -1161,6 +1172,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (!baked || !baked.entry) return false;
     // (and its other picture, that without the marks or that with them, which a zoom goes over to: made in the zoom's own frame it took 23 to 70 ms)
     if (where && !straightRim(opts.chart)) entryFor(opts, domain, bakeSize, null, { ...where, gone: where.gone > 0 ? 0 : 1 });
+    // (and the one without what the shader lays, from two thirds of the zoom on at which the other painter takes over)
+    if (domain.kind === 'H' && isCrisp(opts) && goesOver(opts, domain, [1])) entryFor(opts, domain, bakeSize, null, where && { ...where, gone: 1 }, true);
     const emptyVao = chainGL && typeof chainGL.getEmptyVao === 'function' ? chainGL.getEmptyVao() : null;
     warmScreenPso(domain, baked.entry, emptyVao);
     return true;

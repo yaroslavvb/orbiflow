@@ -104,7 +104,8 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
  * frame, on two surfaces in three by more than 5 % of white at the iPad's size: the atlas has a band as wide as the
  * domain in the middle has it, smaller in every copy further out, and the other painter 11 px wherever there is the room
  * (his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears"). So
- * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes.
+ * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes. So do the thin
+ * lines of a print of figures (fieldLinesOf; domain-gl.js, goesOver), and all of the picture by the rim, where the other painter's ends.
  * finer: a part of a picture that the Surface wears, painted so many times as large (disc.js, setPart). That one is drawn at
  * zoom 1, so here too the bands are as wide as the atlas has them, and all from the field, whose edges are sharp at any size.
  */
@@ -223,7 +224,7 @@ export function fieldBandsOf(o, tinted = false, rings = false) {
 }
 
 /**
- * The thin lines of a picture of figures, for the field of the moving half-plane, or null where it has none or not of one
+ * The thin lines of a picture of figures, for the field that the shader lays them from (domain-gl.js, bakeLines), or null where it has none or not of one
  * width: { rib (half the width, the plane's unit), wmax (the widest, CSS px), under (they lie under the figures) }. The
  * faint outlines of the pieces under the Scrolls, the Commas and the Pinwheels, and the rims of the Pebbles.
  */

@@ -50,7 +50,7 @@ export function createSceneHelper(deps) {
     page, ensureGeoFresh, getDisc, getFluid, getLodGov, getGovernor, isPaneOn, isInLodStill, fluidy, figured, styleOf, figureTheta,
     ensureCommas, layCorners, setSceneState,
   } = deps;
-  const { sceneRadius, walkOf } = createPageSceneReach(deps);
+  const { sceneRadius, sceneEnd, walkOf } = createPageSceneReach(deps);
   const marksScene = createKeptMarks(), starsNow = createKeptStars();
   const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
 
@@ -159,6 +159,6 @@ export function createSceneHelper(deps) {
 
   return {
     wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf,
-    chainOf, sceneRadius, buildSceneForCurrent, ensureScene, sceneRound, wovenKind,
+    chainOf, sceneRadius, sceneEnd, buildSceneForCurrent, ensureScene, sceneRound, wovenKind,
   };
 }

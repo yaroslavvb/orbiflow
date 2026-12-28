@@ -2,7 +2,7 @@
 // copies are left out, because the picture does not show them.
 //
 //   sceneRadius()   how far out the list of what is printed goes; the weave's bands (page-weave.js) and the list of tiles
-//                   (page-tiler.js) go as far
+//                   (page-tiler.js) go as far; and sceneEnd(), how far in the pane as it stands, where the painters let their picture go
 //   walkOf(want)    the walk for a scene that is wanted (page-scene.js, buildSceneForCurrent): its radius (rBase), where its
 //                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, whether there is
 //                   nothing to walk for (empty), and what the kept tiles of a print laid by them are told, where they serve (stars)
@@ -135,6 +135,12 @@ export function createPageSceneReach({
     return Math.min(7.4, Math.max(whole, cuff, before, cut, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
+  /** (a small pane beside the figure needs no more than this; where it paints the surface, what it leaves out is black on a handle) */
+  function sceneEnd() {
+    const r = sceneRadius(), isSmall = both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint';
+    return isSmall && !(page.view.m.kind === 'H' && isRadialChart(page.view.chartKind)) ? Math.min(r, 3.6) : r;
+  }
+
   /**
    * Is something of the window told by what may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js, deepViewRadius), and for
    * this it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
@@ -182,9 +188,7 @@ export function createPageSceneReach({
   /** (what stands in `want`: the model, buildSceneForCurrent's arguments by their names, and the page's parts as it found them) */
   function walkOf(want) {
     const { m, preRaw, disc, lodGov, governor } = want, radial = m.kind === 'H' && isRadialChart(page.view.chartKind) ? radialReach() : null;
-    let rBase = radial ? radial.walk : sceneRadius();
-    // (a small pane beside the figure needs no more; where it paints the surface, what it leaves out is black on a handle)
-    if (both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint' && !radial) rBase = Math.min(rBase, 3.6);
+    let rBase = radial ? radial.walk : sceneEnd();
     const fluidOn = fluidy() && want.fluid.hasDomain();
     const slimFluid = !want.inLodStill && fluidOn && flowAlone(m);
     const onlyLines = !!(want.allowOnlyLines && slimFluid && !preRaw);
@@ -353,5 +357,5 @@ export function createPageSceneReach({
     return { Rpx, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 };
   }
 
-  return { sceneRadius, walkOf };
+  return { sceneRadius, sceneEnd, walkOf };
 }
