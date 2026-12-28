@@ -244,7 +244,7 @@ test('on the way home each picture is where it should be, to the last, from as f
     const page = createPageState(), st = { view: [1, 0, 0, 0, 1, 0, 0, 0, 1], root: 0 }, print = { flat: true, isLaidOpen: true, hand: null, movedBy(M, was, left = null) { print.hand = left ? { ...print.hand, by: left } : moved(print.hand, M ?? turn(0), { ...was, goes: turn(0) }); }, stoodAnew() {}, letGo() { print.hand = null; }, layAnew() {}, unfold() {} };
     page.view.m = { kind, st };
     const parts = {
-      loop: { torusPrint: print }, disc: { placed: () => ({ off: [0, 0] }), seenAs: (_, act) => act(), step: () => false, hasHand: () => false, moving: () => false, stop() {}, letGo() {} }, stage: { sheetSeen: () => ({}) }, pane: { nameAgain() {} }, url: { touch() {} }, print: { lent: () => false },
+      loop: { torusPrint: print }, disc: { placed: () => ({ off: [0, 0] }), seenAs: (_, act) => act(), isElsewhere: () => false, step: () => false, hasHand: () => false, moving: () => false, stop() {}, letGo() {} }, stage: { sheetSeen: () => ({}) }, pane: { nameAgain() {} }, url: { touch() {} }, print: { lent: () => false },
       camera: { carryBy(M) { st.view = mul(M, st.view); open.moved(M); }, placeAt() {} },
     };
     const open = createPageOpenHand({ page, ask: {}, parts, dom: { $: () => ({}), stage3El: { addEventListener() {} } } });

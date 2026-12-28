@@ -28,8 +28,8 @@ export function drawnBack({ front, own, nearer, made, by, aside }) {
   const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2; let ahead = Math.max(0, by[8]) ** 2, still = 0;
   if (nearer > 1) {
     // (what he has brought nearer goes back as far as it must: he looks at the corners of a large tile with next to no change, for the more of a zoom it is the more the turn is counted from where the pane's middle leaves what is open. And on
-    // its far side, where some of that is in the pane again, the ball is as much larger as he has it)
-    const tilt = Math.acos(Math.max(-1, Math.min(1, by[8]))), seen = (away, turned) => Math.max(0, Math.cos(FARTHER * away + Math.max(0, turned - FARTHER * away) / nearer ** 4)) ** 2;
+    // its far side, where some of that is in the pane again, the ball is as much larger as he has it. No turn is counted for more than it is, or the ball would get smaller as he brings it nearer)
+    const tilt = Math.acos(Math.max(-1, Math.min(1, by[8]))), seen = (away, turned) => Math.max(0, Math.cos(turned - Math.max(0, turned - FARTHER * away) * (1 - nearer ** -4))) ** 2;
     ahead = seen(aside(1), tilt); still = seen(aside(-1), Math.PI - tilt) * part(Math.min(front, nearer * own));
   }
   return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: smoothstep(...LARGER, front / own) * (1 - ahead), own };
@@ -43,23 +43,30 @@ export function turnTo(a, b) {
 
 /** The rim itself has no place that can be told: so much of the radius out it is held. And so near is near enough, px; it takes three tries, mostly. */
 const RIM = 0.999, NEAR = 0.005, TRIES = 8;
-/** What the turn asks of the size, and the size of the turn again, is made up for as long as each asks for no more than so much of the last: a turn goes two and a half times as far for it at the most. */
-const ASKS = 0.6;
+/** What the turn asks of the size, and the size of the turn again, is made up for: a turn goes two and a half times as far for it at the most as the hand's px make on the ball as it is, and less where the hand is beyond the whole ball's rim. */
+const ASKS = 0.6, SURELY = 0.9;
+/** By how much two directions differ, an angle; and the one that lies so far from a on the way to b. */
+const apartBy = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(...a.map((v, i) => v - b[i])) / 2));
+function onTheWay(a, b, angle) {
+  const c = dot3(a, b), side = b.map((v, i) => v - c * a[i]), l = Math.hypot(...side);
+  return l ? a.map((v, i) => v * Math.cos(angle) + (side[i] / l) * Math.sin(angle)) : a;
+}
 /**
  * The ball gets smaller as it turns, and what was under the finger lies nearer to its middle then: so it turns a little farther. For every place that the whole ball reaches to there is such a turn (the ellipse sees to it: less than one more is asked
  * for each time). But by the whole ball's rim it asks for nearly that, and the ball whirled there under a finger that hardly moved; and beyond it the rim comes in, and nothing can be held. So there some of it is left, and the place slips a little
  */
 export function heldAt(from, [x, y], after, { r, own }) {
-  const far = Math.hypot(x, y), most = ASKS * Math.min(1, (own / far) ** 2); let up = 0;
+  const far = Math.hypot(x, y); let up = 0;
   const on = (size) => { const k = Math.min(1 / size, RIM / Math.hypot(x, y - up)), u = x * k, v = (y - up) * k; return [u, v, Math.sqrt(1 - u * u - v * v)]; };
   // (one number is looked for: the size that the ball has once it has turned as that very size asks. Its middle goes up or down by a few px with that, and comes along)
   const off = (size) => { const then = after(turnTo(from, on(size))); up = then.up; return then.r - size; };
   let was = r, wasOff = off(was), size = was + wasOff;
+  const most = apartBy(from, on(r)) / (1 - ASKS * Math.min(1, (own / far) ** 2));
   for (let i = 0; i < TRIES && Math.abs(size - was) > NEAR; i++) {
-    const now = off(size), asks = 1 + (now - wasOff) / (size - was), next = size + now / (1 - Math.min(asks, most));
-    [was, wasOff, size] = [size, now, Math.max(0.5 * r, Math.min(2 * r, next))];
-    if (asks > most) break;
+    const now = off(size), asks = 1 + (now - wasOff) / (size - was);
+    [was, wasOff, size] = [size, now, Math.max(0.5 * r, Math.min(2 * r, size + now / (1 - Math.min(asks, SURELY))))];
   }
-  const to = on(size), then = after(turnTo(from, to));
+  let to = on(size); if (apartBy(from, to) > most) to = onTheWay(from, to, most);
+  const then = after(turnTo(from, to));
   return { to, then, off: Math.hypot(then.r * to[0] - x, then.r * to[1] + then.up - y) };
 }

@@ -134,6 +134,38 @@ test('what he has brought nearer himself stays as near while what is open is in 
   }
 });
 
+test('a pinch brings it nearer from its first px on, however far it is turned: it never gets smaller by that, and never leaps; and the tile that he pinches stays by the fingers', () => {
+  // (the law under a zoom of his was another than the one without: at a hundredth of a zoom the ball of ∗532, turned by 30 degrees, went from 703 px to 478 in one picture, and round by 15 degrees. Found by a pinch on the tile, Mon 28 Dec 2026)
+  for (const sig of FAMILIES) { const S = ballAt(sig); for (const tile of [0, 0.22, 0.5]) for (const way of WAYS) for (let deg = 0; deg <= 180; deg += 15) {
+    let was = lies(S, over(way, deg), { tile }).r;
+    for (const [zoom, most] of [[1.001, 1.003], [1.05, 1.11], [1.2, 1.3], [1.5, 1.4], [2, 1.5], [3, 1.6], [8, 2.7]]) { const { r } = lies(S, over(way, deg), { tile, zoom }); assert.ok(r > was * (1 - 1e-9) && r < was * most, `${sig} at ${tile}, turned ${deg} degrees by ${(way / DEG).toFixed(0)}, brought nearer to ${zoom}: from ${was.toFixed(1)} to ${r.toFixed(1)} px`); was = r; }
+  } }
+  for (const sig of [...LARGE, '33']) for (const deg of [20, 35, 50, 65]) {
+    const S = ballAt(sig, { by: over(1.7, deg) }), at = S.at([0, 0, 1]), p = S.under(at); let r = sizeOf(S), by = byOf(S);
+    if (at[1] < 8 || at[1] > 830) continue;
+    for (let i = 1; i <= 30; i++) { S.say('wheel', 0, at, { deltaX: 0, deltaY: -3, deltaMode: 0, ctrlKey: true }); S.frames(); const now = sizeOf(S), turn = byOf(S); assert.ok(now > r * (1 - 1e-6) && now < 1.17 * r && turned(turn, by) < 5.5, `${sig}, turned ${deg}, picture ${i}: from ${r.toFixed(0)} to ${now.toFixed(0)} px and round by ${turned(turn, by).toFixed(1)} degrees`); r = now; by = turn; }
+    // (by the whole ball's rim it cannot be held: what comes nearer so fast from there is beside the fingers then)
+    const { x, y, own } = S.parts.stage.sheetSeen(), far = apart(at, [x, y]) / own, off = apart(S.at(p), at); assert.ok(far > 0.98 || off < (far < 0.75 ? 1 : 150), `${sig}, turned ${deg}: ${off.toFixed(1)} px beside the fingers, ${far.toFixed(2)} of the way to the whole ball's rim`);
+  }
+});
+
+test('two fingers that slide it, part and turn at once, and a ball put aside with Alt and turned with Shift: in no picture does it leap from one size to another', () => {
+  // (each of the three things that two fingers do in one picture went by the size that the ball had before the first: the place between them was another at the second, and that was brought under them. Of ∗532, 1.65 times nearer, the ball went from
+  // 723 px to 314 in one picture. And with its middle out of the pane it was turned about the pane's, drew back from under that, and the drag went on from where it had begun. Both found by hands by lot, Mon 28 Dec 2026)
+  const [W, H] = PANES['iPad, in the frame']; let most = 0, n = 0;
+  for (const sig of [...LARGE, '*44']) for (const nearer of [1, 1.65, 3]) for (const [from, to, wide, turn] of [[[0.4, 0.5], [0.62, 0.3], 1.3, 0.4], [[0.7, 0.35], [0.45, 0.65], 0.8, -0.5], [[0.35, 0.3], [0.5, 0.12], 1.6, 0.2]]) {
+    if (n++ % 2) continue;
+    const S = ballAt(sig, { size: [W, H] }); if (nearer > 1) { S.parts.openHand.zoomBy(Math.log(nearer)); S.frames(60); }
+    const fingers = (s) => [1, -1].map((e) => { const a = 0.6 + turn * s, l = 90 * e * (1 + (wide - 1) * s); return [W * (from[0] + (to[0] - from[0]) * s) + l * Math.cos(a), H * (from[1] + (to[1] - from[1]) * s) + l * Math.sin(a)]; });
+    fingers(0).forEach((p, i) => S.say('pointerdown', i + 1, p)); S.frames(); let r = sizeOf(S), by = byOf(S);
+    for (let i = 1; i <= 20; i++) { fingers(i / 20).forEach((p, k) => S.say('pointermove', k + 1, p)); S.frames(); const now = sizeOf(S), step = Math.abs(Math.log(now / r)), round = turned(byOf(S), by); most = Math.max(most, step); assert.ok(step < 0.16 && round < 11, `${sig}, ${nearer} times nearer, picture ${i}: from ${r.toFixed(0)} to ${now.toFixed(0)} px and round by ${round.toFixed(1)} degrees`); r = now; by = byOf(S); }
+  }
+  for (const sig of ['*532', '33', '432']) {
+    const S = ballAt(sig, { by: over(0.3, 40) }); S.parts.openHand.zoomBy(Math.log(2)); S.frames(60); drag(S, [500, 400], [1250, 430], { moves: 20, stay: 30, pointerType: 'mouse', altKey: true })(); S.frames(30); const { r, x, y } = S.parts.stage.sheetSeen();
+    const hold = { pointerType: 'mouse', shiftKey: true }; S.say('pointerdown', 1, [300, 200], hold); for (let i = 1; i <= 24; i++) { S.say('pointermove', 1, [300 + 12 * i, 200 + 18 * i], hold); S.frames(); const now = S.parts.stage.sheetSeen(); assert.ok(Math.abs(now.r / r - 1) < 1e-9 && apart([now.x, now.y], [x, y]) < 1e-6, `${sig}, its middle at ${x.toFixed(0)}, ${y.toFixed(0)}, picture ${i}: ${now.r.toFixed(0)} px for ${r.toFixed(0)}`); }
+  }
+});
+
 test('Alt takes the ball along px for px whatever its size is, and it stays there as it comes near again; Shift turns it about its middle at one size, with the stops that it had', () => {
   for (const sig of ['*532', '*332']) for (const deg of [0, 120]) {
     const S = ballAt(sig, { by: over(0.4, deg + 1e-3) }), was = S.parts.stage.sheetSeen(), hold = { pointerType: 'mouse', altKey: true }; drag(S, [700, 400], [790, 340], { moves: 12, stay: 30, ...hold })(); S.frames(30);
@@ -160,8 +192,8 @@ test('as Unfold goes on with the ball turned away, and back, its size goes with 
 test('the shutter has the ball as large as it was at each moment of a picture: a step ago as in the picture before, and on the way there between the two', () => {
   for (const sig of ['*532', '432']) for (const [a, b] of [[20, 26], [60, 71], [100, 80]]) {
     const S = ballAt(sig), [W, H] = S.pane.size, frame = (deg) => ({ ...S.told, tile: 1e-9, zoom: 1, off: [0, 0], hand: { by: over(0.5, deg), zoom: 1, off: [0, 0], goes: I3 } }), was = frame(a), now = frame(b), moves = between(was, now, -1), size = (x) => printFrame({ ...now, ...moves(x) }, W, H, W).x;
-    const [r0, r1] = [was, now].map((f) => printFrame(f, W, H, W).x); assert.ok(Math.abs(size(1) - r0) < 1e-12 && Math.abs(size(0) - r1) < 1e-12);
-    if (r0 !== r1) for (const x of [0.25, 0.5, 0.75]) assert.ok((size(x) - r0) * (size(x) - r1) <= 0, `${sig}, ${a} to ${b} degrees, ${x} of a step ago: ${size(x)}, and not between ${r0} and ${r1}`);
+    const [r0, r1] = [was, now].map((f) => printFrame(f, W, H, W).x); assert.ok(r0 !== r1 && Math.abs(size(1) - r0) < 1e-12 && Math.abs(size(0) - r1) < 1e-12, `${sig}, ${a} to ${b} degrees: ${size(1)} for ${r0}, and ${size(0)} for ${r1}`);
+    for (const x of [0.25, 0.5, 0.75]) assert.ok((size(x) - r0) * (size(x) - r1) <= 0, `${sig}, ${a} to ${b} degrees, ${x} of a step ago: ${size(x)}, and not between ${r0} and ${r1}`);
   }
 });
 

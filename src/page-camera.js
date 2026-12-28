@@ -127,12 +127,12 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- the sphere
 
-  /** (anchor: `to` is where the hand is, and not a step from where it was. What Unfold has laid open may be a ball that draws back as it turns, and then the place goes to where it is under the hand after that: page-open-hand.js, lands) */
-  function slideSphere(from, to, anchor = false, held = true, sample = null) {
+  /** (What Unfold has laid open may be a ball that draws back as it turns: then a place that is held goes to where it is under the hand after that. page-open-hand.js, lands) */
+  function slideSphere(from, to, held = true, sample = null) {
     const st = page.view.m.st, dx = to[0] - from[0], dy = to[1] - from[1];
     if (isSheetChart(activeSphereChart())) { panPeirce(st, dx, dy); disc.setPeircePan(st.peircePan); }
     else {
-      const was = st.view.slice(), own = disc.ownBall?.(), at = own && held ? parts.openHand.lands(from, to, anchor) : null;
+      const was = st.view.slice(), own = disc.ownBall?.(), at = own && held ? parts.openHand.lands(from, to) : null;
       // (the meter of the drift asks where the place is seen by then. What no hand holds, or no farther than so, it does not judge)
       if (sample && own) { if (at && at.off < HELD_PX) { sample.then = at.then; sample.radius = disc.Rpx(); } else sample.excluded = true; }
       pan(page.view.m, from, at?.to ?? to); tell(mul(st.view, transpose3(was)));
@@ -310,7 +310,7 @@ export function createPageCamera({ page, ask, parts }) {
     const kind = page.view.m.kind;
     if (kind === 'B') return;
     page.hand.probedSlideId = null;
-    if (kind === 'S') return slideSphere(from, to, anchor, held, sample);
+    if (kind === 'S') return slideSphere(from, to, held, sample);
     if (kind === 'E') return slideFlat(from, to);
     if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
     if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
@@ -323,7 +323,12 @@ export function createPageCamera({ page, ask, parts }) {
     const kind = page.view.m.kind;
     if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || kind === 'B') return;
     page.hand.probedSlideId = null;
-    if (kind === 'S') { const { st } = page.view.m, was = st.view.slice(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove(); if (!free && disc.ownBall?.()) slideSphere(p, p, true); return; }
+    if (kind === 'S') {
+      const { st } = page.view.m, was = st.view.slice(), r = disc.Rpx(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove();
+      // (and where that is a ball that has another size by it, the place about which it was turned stays where it was)
+      if (!free && disc.ownBall?.()) slideSphere(p, p.map((v) => (v * r) / disc.Rpx()));
+      return;
+    }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
     if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
@@ -672,6 +677,7 @@ export function createPageCamera({ page, ask, parts }) {
       page.pane.sharpAnchor = null;
       disc.invalidateSharpAnchor();
     } else disc.setZoomAbout(next);
+    if (m?.kind === 'S' && onSheet()) parts.openHand.resized();
     // Only the displacement caused by this gesture can be exposed.
     // A layout change or a recentre between draws must stay sharp.
     const dx = disc.cx() - cx, dy = disc.cy() - cy;

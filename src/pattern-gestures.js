@@ -1131,11 +1131,11 @@ export function attachPatternGestures(
   /**
    * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift, the wheel of the
    * view's card): the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
-   * out of sight, as a ball's is that was zoomed in about a pointer.
+   * out of sight, as a ball's is that was zoomed in about a pointer. (One that has another size once it is turned aside, open-ball.js, always by its own: that leaves it as large as it is. About the pane's it drew back, and from under that)
    */
   const turnMiddle = () => {
     const own = [getCx(), getCy()], { width, height } = getRect(), mid = D.middle();
-    return onRing() || (own[0] > 0 && own[0] < width && own[1] > 0 && own[1] < height) || !D.toPoint(...mid) ? own : mid;
+    return onRing() || ownBall() || (own[0] > 0 && own[0] < width && own[1] > 0 && own[1] < height) || !D.toPoint(...mid) ? own : mid;
   };
   /** The place that a turn about (x, y) of the pane is told by. (A frieze's ring goes round and no other way, and in its middle there is no place of the strip) */
   const turnsAt = (x, y) => (onRing() ? RING_MIDDLE : D.toPoint(x, y));

@@ -609,7 +609,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
     syncCenter();
     try { return act(); } finally {
-      const { own } = elsewhere, off = [viewOffX, viewOffY].map((v, i) => (own ? at.off[i] + ((v - at.off[i]) * seen.r) / seen.front : v)), nearer = D.zoom, put = byHand;
+      // (px: so far a hand has taken the ball aside in this call. That is told by the size that it has in front)
+      const { own } = elsewhere, px = [viewOffX, viewOffY].map((v, i) => v * RpxBase - (at.off[i] * seen.r) / seen.zoom), off = [viewOffX, viewOffY].map((v, i) => (!own ? v : Math.abs(px[i]) < 1e-6 ? at.off[i] : at.off[i] + (px[i] * seen.zoom) / seen.front)), nearer = D.zoom, put = byHand;
       ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
       Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
       elsewhere = null;
@@ -621,6 +622,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.isElsewhere = () => !!elsewhere;
   /** And is that a ball that is drawn larger than all of it has room for, and draws back as it turns? The radius of all of it, px; else 0. */
   D.ownBall = () => elsewhere?.own ?? 0;
+  /** Such a ball has turned, or was brought nearer, and is another by that: its radius, px, how much higher its middle stands, and the radius of all of it. So what the hand does next in the same call finds it as it is. (Two fingers slide, part and turn in one call: by the size of before the first the place
+   * between them was another at the second, and the ball leapt from one end of its way to the other) */
+  D.ballIs = ({ r, up, own }) => {
+    if (!elsewhere || !(r > 0)) return;
+    const base = r / D.zoom;
+    viewOffX *= RpxBase / base; viewOffY *= RpxBase / base;
+    Object.assign(elsewhere, { r: base, y: elsewhere.y - up, own });
+    syncCenter();
+  };
   // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)
   D.setViewOffset = (ox = 0, oy = 0, linked = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }

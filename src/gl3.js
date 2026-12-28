@@ -506,7 +506,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * front, own: of a ball the radius that it has where nobody has turned it, and that of all of it as it has room in the pane, 0 where it is no larger (open-ball.js)
+   * front, own: of a ball the radius that it has where nobody has turned it, and that of all of it as it has room in the pane, 0 where it is no larger (open-ball.js);  up: how high the picture's middle is above the pane's
    * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it, and on a ball
    */
   S.sheetSeen = (given) => {
@@ -514,10 +514,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const f = liesSeen(), hand = f && torusUnfold.hand;
     // (what is clear of the pane: neither the panel stands there, nor the strip of keys)
     const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { ...clearOfPane(rectW, openW, torusUnfold.foot), px: rectW / 2 }, given) : null;
-    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, front: (f.front * rectW) / 2, own: (f.own * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
+    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, front: (f.front * rectW) / 2, own: (f.own * rectW) / 2, up: (f.shift[1] * rectH) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
-  /** Of a ball that lies open there, with a hand's part and a zoom as `so` has them: its radius, and how high its middle is, px. null: none does */
-  S.ballSeen = (so) => { const f = liesSeen(so); return f?.ball ? { r: (f.x * rectW) / 2, up: (f.shift[1] * rectH) / 2 } : null; };
+  /** Of a ball that lies open there, with a hand's part and a zoom as `so` has them: its radius, how high its middle is, and `own` as above, px. null: none does */
+  S.ballSeen = (so) => { const f = liesSeen(so); return f?.ball ? { r: (f.x * rectW) / 2, up: (f.shift[1] * rectH) / 2, own: (f.own * rectW) / 2 } : null; };
   /**
    * What stands upright under a hand that turns what lies open, to be shown for as long as that is down (page-open-hand.js): { rings, rows, glow }, by px of the pane as it lies there now; null: nothing. It goes with the picture from there on
    * (open-upright.js)
