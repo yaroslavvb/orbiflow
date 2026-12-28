@@ -182,9 +182,10 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
 }
 /** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
 const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
-export const listedOf = (kind) => LISTED[kind] || [];
 /** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
 const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
+/** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. */
+export const linkedForPress = (kind, chart) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES] : []);
 /**
  * The strands' programs (chain-gl-programs.js) in the order in which a hand is likely to ask for them where a picture stands: what that one needs as it moves; another print of the short list; the marks, and
  * another chart. (The rest, behind these, are what a print of the long list, another surface or a cusp brings.) on: the kind of surface, whoever draws it; kind, chart, names: the picture, where this painter does.

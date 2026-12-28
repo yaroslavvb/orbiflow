@@ -237,15 +237,15 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
    * chart or print has for a picture that moves, the shutters' and then the folding painter's: it is a hand's first move there that would wait, 130 to 290 ms.
    * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas. What a picture at rest draws with has
    * its first draw there in one, as it is pressed. With a shutter none such draws: so the page paints its picture again, over that draw.)
-   * `wanted`: these and no other, the first of them first ('program picture', by the names and the ways above). isAside: beside a print that runs by itself, and may not hold it up: one program after
-   * another, on a card that links beside its line, and of the first draws those that it built on an earlier visit.
+   * `wanted`: these and no other, the first of them first ('program picture', by the names and the ways above). `links`: programs that are linked with theirs before that, and not drawn with.
+   * isAside: beside a print that runs by itself, and may not hold it up: one program after another, on a card that links beside its line, and of the first draws those that it built on an earlier visit.
    */
-  function firstDraw(wanted = null, isAside = false) {
+  function firstDraw(wanted = null, { links = [], isAside = false } = {}) {
     if (!hasStood) return false;
     const turns = turnsOf(contextOf());
     if (isUnderHand() || job || turns.busy()) return true;
     // (for a press that is near all of them at once, for that comes within the second)
-    const lacks = (wanted ? [...new Set(wanted.map(nameOfKey))].filter((name) => name in TEXTS) : [...likelyNext(told || {}), ...STRAND_PROGRAMS]).filter((name) => !isThere(name) && (!isAside || theLinks.mayBeAhead(...TEXTS[name])));
+    const lacks = (wanted ? [...new Set([...wanted.map(nameOfKey), ...links])].filter((name) => name in TEXTS) : [...likelyNext(told || {}), ...STRAND_PROGRAMS]).filter((name) => !isThere(name) && (!isAside || theLinks.mayBeAhead(...TEXTS[name])));
     if (lacks.length) { begin(wanted && !isAside ? lacks : lacks.slice(0, 1), true); return true; }
     const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isMet(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
     const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name));

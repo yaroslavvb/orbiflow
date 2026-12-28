@@ -36,7 +36,7 @@ import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
-import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress, listedOf } from './plan-pane.js';
+import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress, linkedForPress } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
@@ -2048,11 +2048,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => !!chainGL && (chainGL.firstDraw() || (chainGL.isInitialized() && !!domainGLPass?.prepareOther?.()));
   /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
-  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }));
+  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linkedForPress(D.kind, D.chart) });
   /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
-  D.prepareAside = () => !!chainGL && theLinks.isBeside() && (chainGL.isInitialized() ? chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), true) : (D.prepareGL(), true));
+  D.prepareAside = () => !!chainGL && theLinks.isBeside() && (chainGL.isInitialized() ? chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), { links: linkedForPress(D.kind, D.chart), isAside: true }) : (D.prepareGL(), true));
   /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */
-  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(listedOf(D.kind));
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linkedForPress(D.kind, D.chart));
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */

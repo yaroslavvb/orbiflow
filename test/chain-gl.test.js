@@ -935,6 +935,23 @@ test('for a press that is near only what a print at rest waits for is drawn with
   assert.ok(chain.hasFirstDraws(), 'and the rest is for a page that rests');
 });
 
+// (Mon 28 Dec 2026: with the list open the marks' two programs and the shutter were linked by the press itself, and the canvas's painter had the picture for 0.15 s more)
+test('where a press may be near the card links all that a print of the short list is drawn with, and draws with no more than one at rest is; beside a print that runs by itself one program to a step, and draws with none', async (t) => {
+  const { firstOfPress, linkedForPress } = await import('../src/plan-pane.js'), { theLinks } = await import('../src/card-programs.js');
+  t.mock.method(theLinks, 'mayBeAhead', () => true);
+  const { links, turns, next, chain } = onColdCard(t, { onWanted() {} }), asked = [firstOfPress({ kind: 'H', chart: 'disc' }), { links: linkedForPress('H', 'disc') }], most = [];
+  chain.foresee({ kind: '', on: 'H', alone: true });
+  chain.open();
+  await isMade(chain);
+  for (const until = Date.now() + 5000; chain.firstDraw(asked[0], { ...asked[1], isAside: true }) && Date.now() < until;) { const n = links.length; await new Promise((r) => setTimeout(r, 4)); most.push(links.length - n); }
+  next();
+  assert.deepEqual(links, ['ground', 'weave', 'kagome_poly', 'sheet_fill', 'sheet_line', 'cone', 'line', 'flow_disc_fast', 'copy', 'copy']);
+  assert.deepEqual([Math.max(...most), turns.length], [1, 0], 'one to a step, and nothing is drawn with');
+  for (const until = Date.now() + 5000; chain.firstDraw(...asked) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4));
+  next();
+  assert.deepEqual([links.length, turns.flatMap(({ drew }) => drew).map(({ into }) => into)], [10, Array(5).fill('canvas')]);
+});
+
 // (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
 test('what only the folding painter needs is not made under a hand that moves the picture, but when it lets go', async (t) => {
   let hand = true;
