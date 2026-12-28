@@ -329,9 +329,11 @@ export function createTurnGL({ gl, program, createFbo }) {
   /** A picture of the piece, `w` by `h`, read smoothly. */
   const pictureOf = ([w, h], { internal, format, type }, wrap) => attempt(() => createFbo(w, h, internal, format, type, gl.LINEAR, wrap));
 
+  /** Where the mouths of a ball stand by which its page is laid out: all of them where that is the whole ball (tc-turn.js, turnPage). */
+  const mouthsOn = ({ group }) => (group.length > 1 ? [] : (jets.jets || []).map((j) => j.copies?.[0]?.p).filter(Boolean));
   /** What of the fluid's piece the film and the table are of. (On the ball a page, whose margin goes by the nozzles' size.) */
   function pieceKey(ctx, domain) {
-    if (domain.kind === 'S') return `S|${domain.key}|${nozzle.toFixed(5)}`;
+    if (domain.kind === 'S') return `S|${domain.key}|${nozzle.toFixed(5)}|${mouthsOn(domain)}`;
     if (domain.kind === 'E') return `E|${domain.e1[0]},${domain.e1[1]}|${domain.e2[0]},${domain.e2[1]}`;
     const box = ctx.domainBox(domain), walls = Array.isArray(domain.walls) ? domain.walls.length : 0;
     return `H|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}`;
@@ -418,7 +420,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     // (one that the card refuses a ball is no loss to a wallpaper, whose own are still being made)
     if (!made) return programs.failed(names) ? !!noRoom() : fail('');
     // (the ball's own passes set the viewport themselves, and the engine's account of it is no longer so)
-    if (ball) { ctx.setVp(0, 0); ball.fitPage(turn, domain, nozzle); ballHeld = ball; }
+    if (ball) { ctx.setVp(0, 0); ball.fitPage(turn, domain, nozzle, mouthsOn(domain)); ballHeld = ball; }
     ring.fit(ctx, turn, wrapOf(gl, domain), { long: longOf(ctx, domain, ball), flow: ball ? ball.flowSide() : ctx.SIM_RES });
     problem = '';
     // (the tables are baked once the film has run a while: under a slider the piece is another at every
