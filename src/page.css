@@ -1040,13 +1040,14 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-who .ab-chip { min-height: 40px; }
 .ab-who .ab-face { width: 30px; height: 30px; font-size: 11.5px; }
 .ab-kindstory { opacity: 0.96; }
-.ab-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
-.ab-mods > li { display: grid; }
+/* (a story takes a whole row of its own, right under its picture's: the pictures after it fill that row up first) */
+.ab-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-auto-flow: row dense; gap: 6px; }
+.ab-mods > li:not(.ab-modtold) { display: grid; }
 .ab-modkey { display: grid; align-content: start; justify-items: center; gap: 4px; min-height: 92px; padding: 7px 4px 8px; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); text-align: center; cursor: pointer; }
 .ab-modkey b { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 .ab-modkey[aria-expanded="true"] { background: var(--a-soft); box-shadow: inset 0 0 0 1.5px var(--a-dot); }
 .ab-modpic { display: block; width: 56px; height: 56px; background: center / contain no-repeat; pointer-events: none; }
-.ab-modtold { margin-top: 10px; padding: 11px 14px 6px; border-radius: 16px; background: var(--a-soft); }
+.ab-modtold { grid-column: 1 / -1; margin: 2px 0 4px; padding: 11px 14px 6px; border-radius: 16px; background: var(--a-soft); }
 .ab-modwhen { margin-right: 3px; color: var(--a-ink); font-weight: 750; font-variant-numeric: tabular-nums; }
 .ab-more > .ab-modcopies { margin-top: -3px !important; color: var(--a-ink); font-size: 13.5px; font-weight: 600; }
 .ab-modend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }

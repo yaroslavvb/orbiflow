@@ -6,7 +6,7 @@
 // `unf=` in it opened ∗642 without a word, and 40 files of unit tests passed.) It reads the text with the parser that Node has for itself, which needs that flag, and knows nothing of types.
 const fs = require('fs');
 const acorn = require('internal/deps/acorn/acorn/dist/acorn');
-const KNOWN = new Set(('globalThis window document console Math Number String Boolean Object Array Map Set WeakMap WeakSet WeakRef Symbol Promise Proxy Reflect JSON Date RegExp Error TypeError RangeError Infinity NaN undefined isNaN isFinite parseInt parseFloat ' +
+const KNOWN = new Set(('globalThis window document console Math Number String Boolean Object Function Array Map Set WeakMap WeakSet WeakRef Symbol Promise Proxy Reflect JSON Date RegExp Error TypeError RangeError Infinity NaN undefined isNaN isFinite parseInt parseFloat ' +
   'Float32Array Float64Array Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array DataView ArrayBuffer SharedArrayBuffer Atomics BigInt encodeURIComponent decodeURIComponent encodeURI decodeURI escape unescape ' +
   'setTimeout clearTimeout setInterval clearInterval queueMicrotask requestAnimationFrame cancelAnimationFrame performance navigator location history localStorage sessionStorage fetch URL URLSearchParams Blob File FileReader Image Path2D DOMMatrix DOMMatrixReadOnly DOMPoint DOMRect ' +
   'getComputedStyle matchMedia addEventListener removeEventListener dispatchEvent Event CustomEvent MouseEvent PointerEvent KeyboardEvent TouchEvent WheelEvent MessageChannel Worker OffscreenCanvas createImageBitmap ImageBitmap ImageData HTMLElement HTMLCanvasElement HTMLInputElement Element Node SVGElement ' +
@@ -22,7 +22,7 @@ function names(p, out) { // the names that a pattern binds
 let bad = 0;
 const path = require('path'), SRC = path.join(__dirname, '..', 'src');
 // (the four that tools/build.mjs writes itself: tools/lib/by-case.mjs, GENERATED)
-const WRITTEN = ['cards-data.js', 'famous-data.js', 'geo-worker-data.js', 'play-cache-data.js'];
+const WRITTEN = ['cards-data.js', 'famous-data.js', 'geo-worker-data.js', 'surface-worker-data.js', 'play-cache-data.js'];
 const ours = () => fs.readdirSync(SRC).filter((f) => f.endsWith('.js') && !WRITTEN.includes(f)).map((f) => path.join(SRC, f));
 for (const f of process.argv.length > 2 ? process.argv.slice(2) : ours()) {
   let ast; const src = fs.readFileSync(f, 'utf8');

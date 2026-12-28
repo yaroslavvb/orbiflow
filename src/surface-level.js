@@ -63,11 +63,14 @@ export function levelMesh({ f, box: [lo, hi], cells = 48, keep = null, rounds = 
   const o = [0, 1, 2].map((k) => (lo[k] + hi[k] - N[k] * h) / 2);           // (the lattice stands in the middle of the box)
   const at = (i, j, k) => (k * sy + j) * sx + i, val = new Float64Array(sx * sy * (nz + 1)).fill(NaN);
   const ask = (i, j, k) => { const q = at(i, j, k); let v = val[q]; if (v !== v) { v = f(o[0] + i * h, o[1] + j * h, o[2] + k * h); val[q] = v = v === 0 ? 1e-12 : v; } return v; };
-  // the blocks of S x S x S cells that the surface may go through: f changes its sign there, or comes nearer to 0 than it changes over the block
+  // the blocks of S x S x S cells that the surface may go through: f changes its sign there, or comes nearer to 0 than it changes over the block, its middle asked too (a thin plate between two layers of
+  // corners has the same number at all eight of them)
   const bx = nx / S, by = ny / S, bz = nz / S, hot = new Uint8Array(bx * by * bz);
   for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
     let a = Infinity, b = -Infinity;
     for (let q = 0; q < 8; q++) { const v = ask(S * (i + (q & 1)), S * (j + ((q >> 1) & 1)), S * (k + (q >> 2))); if (v < a) a = v; if (v > b) b = v; }
+    const c0 = ask(S * i + S / 2, S * j + S / 2, S * k + S / 2);
+    if (c0 < a) a = c0; if (c0 > b) b = c0;
     if (a < 0 === b < 0 && Math.min(Math.abs(a), Math.abs(b)) > b - a) continue;
     for (let c = Math.max(0, k - 1); c <= Math.min(bz - 1, k + 1); c++) for (let d = Math.max(0, j - 1); d <= Math.min(by - 1, j + 1); d++) for (let e = Math.max(0, i - 1); e <= Math.min(bx - 1, i + 1); e++) hot[(c * by + d) * bx + e] = 1;
   }

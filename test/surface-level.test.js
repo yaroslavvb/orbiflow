@@ -47,6 +47,14 @@ test('an equation: the surface has the handles that the books give it', () => {
   assert.equal(new Set([...from.keys()].map(top)).size, 2, 'the outer wall and the inner one share no point');
 });
 
+test('an equation: a plate thinner than a layer of the blocks that are asked first is not passed over', () => {
+  // (a disc 0.1 thick half way between two layers of their corners: each corner of a block says the same number. It came out as a ring until Mon 28 Dec 2026)
+  for (const [half, cells] of [[0.05, 24], [0.08, 24], [0.05, 32]]) {
+    const plate = { id: `plate-${half}-${cells}`, closed: true, mesh: () => levelMesh({ f: (x, y, z) => Math.max(Math.abs(z) - half, Math.hypot(x, y) - 1), box: [[-1.2, -1.2, -0.2], [1.2, 1.2, 0.2]], cells }) }, k = kindOf(meshOf(plate));
+    assert.deepEqual([k.handles, k.rims, k.cross], [0, 0, 0], plate.id);
+  }
+});
+
 test('an equation cut off: it ends on clean lines, and there', () => {
   // Schwarz's P in its cube: a sphere with six rims, each on a face of the cube
   const wall = cube(Math.PI), P = levelMesh({ f: (x, y, z) => -(Math.cos(x) + Math.cos(y) + Math.cos(z)), box: cube(1.12 * Math.PI), cells: 40, keep: within(wall) });

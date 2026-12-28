@@ -118,7 +118,7 @@ function peopleOn(id, open) {
     + '</div></section>';
 }
 /**
- * The surface as others have built it: a small picture and a name for each of its models, and under them the story of the one that is open. (One at a time: a press on
+ * The surface as others have built it: a small picture and a name for each of its models, and the story of the one that is open under the row that it stands in. (One at a time: a press on
  * another's picture puts the first one's story away.) The pictures are painted once the card stands (about.js): `data-drawing` says of what. His ask of Mon 28 Dec 2026:
  * "maybe the information card should also include this extra information". front: the one that the Surface has in front; canPut: the page can put them there. Of a cover it is said how many copies of the
  * surface (`sigText`) make it up: counted, and never typed.
@@ -126,13 +126,13 @@ function peopleOn(id, open) {
 function modelsOn(id, sig, open, { front = '', canPut = true, sigText = '' } = {}) {
   const all = modelsOf(sig), group = `${id}:models:`;
   if (!all.length) return '';
-  const keys = all.map((m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"><span class="ab-modpic" data-drawing="${esc(m.id)}"${m.cords ? ' data-cords' : ''} aria-hidden="true"></span><b>${esc(brokenName(m.name))}</b></button></li>`).join('');
-  const told = all.map((m) => {
+  const key = (m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"><span class="ab-modpic" data-drawing="${esc(m.id)}"${m.cords ? ' data-cords' : ''} aria-hidden="true"></span><b>${esc(brokenName(m.name))}</b></button></li>`;
+  const told = (m) => {
     const when = whenOf(m), read = m.sources.map((s) => `<a class="ab-quiet" href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}${OUT}</a>`).join('');
     const put = canPut && m.id !== front ? `<button class="ab-show ab-show-s" type="button" data-model="${esc(m.id)}">Show it in 3D</button>` : '';
-    return `<div class="ab-more ab-modtold" data-item="${esc(group + m.id)}"${open.has(group + m.id) ? '' : ' hidden'}><p>${when ? `<b class="ab-modwhen">${esc(when)}</b> ` : ''}${esc(m.text)}</p>${m.base && sigText ? `<p class="ab-modcopies">${m.copies ? `${m.copies} copies of ${esc(sigText)} make it up.` : `It is laid with copies of ${esc(sigText)}, without end.`}</p>` : ''}${m.who.length ? `<p class="ab-who">${namedIn(m)}</p>` : ''}<p class="ab-modend">${put}${read}</p></div>`;
-  }).join('');
-  return section('Models', `<ul class="ab-mods">${keys}</ul>${told}`, ' ab-models');
+    return `<li class="ab-more ab-modtold" data-item="${esc(group + m.id)}"${open.has(group + m.id) ? '' : ' hidden'}><p>${when ? `<b class="ab-modwhen">${esc(when)}</b> ` : ''}${esc(m.text)}</p>${m.base && sigText ? `<p class="ab-modcopies">${m.copies ? `${m.copies} copies of ${esc(sigText)} make it up.` : `It is laid with copies of ${esc(sigText)}, without end.`}</p>` : ''}${m.who.length ? `<p class="ab-who">${namedIn(m)}</p>` : ''}<p class="ab-modend">${put}${read}</p></li>`;
+  };
+  return section('Models', `<ul class="ab-mods">${all.map((m) => key(m) + told(m)).join('')}</ul>`, ' ab-models');
 }
 /** How the surface on the page comes apart, and whose names stand in its pictures: only while the scissors are on. */
 function cutOn(now) {

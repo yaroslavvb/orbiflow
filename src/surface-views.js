@@ -3,19 +3,19 @@
 // The Surface pane draws every surface in one manner: a sphere with handles, cross-caps and mirrors on it. Some
 // surfaces have a famous drawing of their own. His ask, Sat 12 Dec 2026, 21:33: "I want to have a button in the surface
 // view which ... if it's a famous surface ... tries to give me a choice among other known representations", and Sun
-// 13 Dec, 08:44: "additional surface views and then keep filling them out."
+// 13 Dec, 08:44: "additional surface views and then keep filling them out." And Mon 28 Dec: "add more choices of surfaces
+// ... I want to find interesting homeomorphic examples of surfaces which are famous or have literature covering it."
 //
-// To fill out: write the drawing's charts (surface-shapes.js), list it here under the surface it is a drawing of, and
-// name it. test/surface-views.test.js counts every drawing's handles, cross-caps and rims on its mesh and holds it to
-// the line it is listed on: a drawing cannot be listed under a surface it is not.
+// To fill out: write the drawing in the file of its family (surface-shapes-*.js), list it here under the surface it is a
+// drawing of, name it, and tell its story (cards/models-*.json). test/_surface-models.js counts every drawing's handles,
+// cross-caps and rims on its mesh and holds it to the line it is listed on: a drawing cannot be listed under a surface it is not.
 
 import { chiOf, parseSignature } from './signature.js';
 
 /**
  * The drawings of each surface, in the order the board shows them. A surface is written as one types it; however it is typed on the page, its drawings are found (surfaceKey).
  * Each is a model of the surface itself: it has as many handles, cross-caps and rims, where a mirror is a rim, and so is a cusp and a funnel, each cut off. (Cone points and
- * corners are not marked on a drawing: QUEUE.md, item 30.)
- * Not here: * and **. The page's own figure of each already is its familiar drawing, a dome and a cylinder (round-plate.js, tube.js).
+ * corners are not marked on a drawing: QUEUE.md, item 30.) The disc and the cylinder themselves are not here: the page's own figures of * and ** are those (round-plate.js, tube.js).
  */
 const MODELS = {
   1: ['morin', 'horned_sphere', 'fox_artin', 'great_icosahedron', 'great_stellated'],
@@ -84,6 +84,10 @@ const ENDLESS = 'endless';
  * The covers that stand for a surface in the books: a solid, or a map on a surface with handles, whose own symmetries are the ones that the signature names. So many copies
  * of the surface make it up: 120 of ∗532 the icosahedron. How many is worked out from what it is a surface of itself, which is typed before it; only where that is flat, and its Euler number 0, the
  * number is typed too ('o:48'), as for the plane with its middle kept, a rosette's ('.:3').
+ *
+ * That a map has such a quotient is no matter of the Euler numbers alone. For the regular maps here (Klein's, Dyck's, Bring's, Boole Stott's, the great dodecahedron, Lawson's surface, the cell of the P
+ * surface, the octahemioctahedron) every kind of subgroup of all their symmetries was run through on Mon 28 Dec 2026, its quotient read off from how the small triangles are glued, and these lines are among
+ * what came out: 131 kinds for the P surface, as Robins, Ramsden and Hyde count them. For the surfaces with ends the groups act on a sphere less a few points, and were let act on those.
  */
 const COVERS = {
   '*532': { 1: ['icosahedron', 'dodecahedron', 'soccer_ball', 'great_icosahedron', 'great_stellated'] },

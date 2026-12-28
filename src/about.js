@@ -114,15 +114,23 @@ export function createAbout(els, { current, canShow, onShow, onTry, onModel = ()
     render();
   }
 
+  /** The picture that was pressed stays where it was (`was`), though a story above it went; and its own, `told`, comes into sight, as far as the picture may still be seen over it. */
+  function keepInSight(tog, was, told) {
+    body.scrollTop += tog.getBoundingClientRect().top - was;
+    if (!told) return;
+    const view = body.getBoundingClientRect(), by = Math.min(told.getBoundingClientRect().bottom + 12 - view.bottom, tog.getBoundingClientRect().top - 8 - view.top);
+    if (by > 0) body.scrollBy({ top: by, behavior: calmMotion() ? 'auto' : 'smooth' });
+  }
   /** A line of the card opens, or shuts: `tog` is its key. */
   function toggle(tog) {
-    const key = tog.dataset.toggle, p = top(), on = !p.open.has(key), one = tog.dataset.one;
+    const key = tog.dataset.toggle, p = top(), on = !p.open.has(key), one = tog.dataset.one, was = one ? tog.getBoundingClientRect().top : 0;
     // (of the models one story is open at a time)
     if (on && one) for (const other of [...p.open].filter((k) => k.startsWith(one))) { p.open.delete(other); for (const el of body.querySelectorAll('[data-toggle], [data-item]')) if (el.dataset.toggle === other) el.setAttribute('aria-expanded', 'false'); else if (el.dataset.item === other) el.hidden = true; }
     if (on) p.open.add(key); else p.open.delete(key);
     tog.setAttribute('aria-expanded', String(on));
     const box = body.querySelector(`[data-item="${CSS.escape(key)}"]`), more = box ? (box.classList.contains('ab-more') ? box : box.querySelector('.ab-more')) : null;
     if (more) more.hidden = !on;
+    if (one) keepInSight(tog, was, on ? more : null);
     // (the key that brought more people goes, and the first of them is where the keys stand)
     if (on && tog.classList.contains('ab-chip-more') && more) focusQuiet(more.querySelector('.ab-chip'));
   }
