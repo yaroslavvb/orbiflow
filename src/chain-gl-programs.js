@@ -173,7 +173,8 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     const lacks = STRAND_PROGRAMS.filter((name) => !isThere(name) && !begun.has(name) && isAwaited(name));
     isReady = !lacks.length && ![...begun].some(isAwaited) && ![...owed].some(isDue);
     if (isReady && !was) { const isFirst = !hasStood; hasStood = true; if (isFirst || !isDrawn) onReady(); if (isFirst) linkNext(); }
-    if (lacks.length) begin(lacks); else if (owed.size && !jobs.size) wait();
+    // (a picture begins none itself: they are given to the card in the turn after it, for on one that links in its line whoever draws next waits for them)
+    if (lacks.length) { if (isDrawn) soon('chain-gl.lacks', () => { bring(); return false; }); else begin(lacks); } else if (owed.size && !jobs.size) wait();
   }
   /**
    * The first picture stands, and a press may come within the second. On a card that links beside its line no picture waits for a link, so what the prints of the short list, the marks and the other charts are
