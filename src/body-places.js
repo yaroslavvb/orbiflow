@@ -5,6 +5,7 @@
 //
 //   placesOf, standOn, inHexagons, fits, asItStands, pointsOn     as body-map.js has them in its list, and hands them on
 //   worthBy(tc, model), tieFor(body, model, worth, x, vi)         under "Time + Color": what a place has of the colours and the times, and by which copy the sheet is tied to the model
+//   nearAlike(body, model, worth)                                 and whether the sheet looks the same with each hexagon told by its nearest copy
 //   weighed(body, P, tile)     how points go with their hexagons
 //   hexagonsOf(body, model)    each hexagon of the reference beside the model's: what pointIn asks for
 //   endsNear, stoodBy          the surface's own ends near a middle, and how a hexagon stands by them: what is known to the last digit
@@ -234,16 +235,17 @@ export function standOn(body, model, whole = false, worth = null) {
   // (the sheet's own root is where the model's tree of pants has that hexagon. The model itself goes on to stand on another one as the pattern is moved, reroot: st.root is
   // the one under the middle of the picture now, and no longer the one that this tile was laid for)
   const homeBy = (t) => mul(fromRoot(geo, st, list[t].y), inv(word(t))), home = homeBy(root);
-  const has = (t) => { if (!values.has(t)) values.set(t, worth(apply(mul(home, mid(t)), SPOT))); return values.get(t); };
+  const has = (t) => { if (!values.has(t)) values.set(t, worth(apply(mul(home, mid(t)), SPOT))); return values.get(t); }, keyOfTile = (t) => 2 * list[t].y + list[t].par;
+  const nearest = (t) => (near.get(keyOfTile(t)) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a));
   function told(t) {
-    const { y, par } = list[t], key = 2 * y + par, name = worth ? t : key;
-    if (!best.has(name)) best.set(name, word(worth
-      ? [t, ...(moreOf(tiles).get(key) ?? [])].sort((a, b) => mid(a)[8] - mid(b)[8]).find((b) => has(b) === has(t))
-      : (near.get(key) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a))));
+    const key = keyOfTile(t), name = worth ? t : key;
+    if (!best.has(name)) best.set(name, word(worth ? [t, ...(moreOf(tiles).get(key) ?? [])].sort((a, b) => mid(a)[8] - mid(b)[8]).find((b) => has(b) === has(t)) : nearest(t)));
     return best.get(name);
   }
-  return { at: whole ? word : told, home, homeBy };
+  return { at: whole ? word : told, home, homeBy, alike: (t) => has(nearest(t)) === has(t) };
 }
+/** Does the sheet have the same colours and times with each hexagon told by its nearest copy as it has in its one lift? */
+export const nearAlike = (body, model, worth) => [...new Set(body.tile)].every(standOn(body, model, false, worth).alike);
 /** The tile by which the sheet is to be tied to the model for the pattern to have the value `vi` at the place x of it, about its middle, where the assignment has that on some copy near by; else the one that it is tied by. */
 export function tieFor(body, model, worth, x, vi) {
   const { tiles, root } = body, { y, par } = tiles.list[root], { home, homeBy } = standOn(body, model);

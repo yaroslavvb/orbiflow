@@ -129,7 +129,7 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
   // for this surface. tc-store.js, tcText)
   if (takesTc(print.kind) && tc) words.push('tc=' + tc);
   if (takesTc(print.kind) && tc && each) words.push('each=' + each);         // (and what each jet has of it, where a cut or a slider has left them otherwise than the surface opens with it: jet-copies.js, tcEachWord)
-  if (takesTc(print.kind) && tc && fig) words.push('fig=' + fig);            // (and on which copy of the pattern the shape lies that the scissors cut, where that is not the first: body-figure.js, copyWord)
+  if (takesTc(print.kind) && tc && fig) words.push('fig=' + fig);            // (and on which copy of the pattern the shape lies that the scissors cut, once it is there: body-figure.js, copyWord. A link that does not say it shows the shape as it was until Sun 27 Dec 2026)
   // (the Ripples' colours: said only where every feature has its own. They open with one colour for each kind.)
   if (print.kind === 'waves' && waveInks === 'own') words.push('inks=own');
   // (the Pants layer's cut: said only where it is one of the ready-made ones, by its name. pants-cuts.js)

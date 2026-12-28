@@ -6,11 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baseFluidDomain, domainShapeKey, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { cutsOf, decode, encode, makeModel, pan, piecesOf, setLen, setTw, sigOf, viewToken } from '../src/model.js';
+import { cutsOf, decode, encode, makeModel, pan, piecesOf, refresh, setLen, setTw, sigOf, viewToken } from '../src/model.js';
 import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
 import { planeSublatticeVectors } from '../src/plane-sublattice.js';
 import { createBodyFigure, figureAhead } from '../src/body-figure.js';
+import { placesOf } from '../src/body-places.js';
 import { makeUnfold, printedUnfold } from '../src/printed-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
@@ -322,10 +323,10 @@ test('2222: the shape that is made after a cut has each colour and each time whe
   assert.ok(said > 30 && silent > 0, `${said} links say how it was told, and for ${silent} it goes without saying`);
 });
 
-/** What a closed figure shows in the middle of each of its triangles: where that is on the shape, and the value of the copy that is seen there. */
-function shownOn({ m, piece, planOn }, figure) {
+/** What a closed figure shows in the middle of each of its triangles, or of one in so many: where that is on the shape, and the value of the copy that is seen there. */
+function shownOn({ m, piece, planOn }, figure, one = 1) {
   const { view, mesh } = figure.record(m), { pos, uv, tri } = mesh.at(1), base = piece(), { tc } = planOn(base), V = mul(pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM, view), out = [];
-  for (let j = 0; j < tri.length; j += 3) {
+  for (let j = 0; j < tri.length; j += 3 * one) {
     const ends = [0, 1, 2].map((k) => tri[j + k]), at = [0, 1, 2].map((k) => ends.reduce((s, i) => s + pos[3 * i + k] / 3, 0)), [x, y] = [0, 1].map((k) => ends.reduce((s, i) => s + uv[2 * i + k] / 3, 0)), q = 1 / (1 - x * x - y * y);
     out.push({ at, has: valKey(tc.vals[tcLocate(tc, apply(V, [2 * x * q, 2 * y * q, (1 + x * x + y * y) * q])).vi]) });
   }
@@ -342,10 +343,45 @@ test('the closed figure has the colours and the times that it has without the sc
     it.figure = createBodyFigure(m); same(shownOn(it, it.figure), 'with the scissors on');
     const st = m.st; it.cutRound(...pair.map((f) => ({ f }))); assert.notEqual(m.st, st, says); cuts++;
     same(shownOn(it, it.figure), 'after the cut');
-    const link = openedAt(t, linkOf(it)); link.figure = createBodyFigure(link.m); link.figure.lieOn(link.said.fig);
-    same(shownOn(link, link.figure), `by its link ${linkOf(it)}`); assert.equal(link.figure.copyWord(), link.said.fig, `${says}: which says the same again`);
+    const words = linkOf(it), link = openedAt(t, words); link.figure = createBodyFigure(link.m); link.figure.lieOn(link.said.fig);
+    same(shownOn(link, link.figure), `by its link ${words}`); assert.ok(link.said.fig, `${says}: which says on which copy it lies`); assert.equal(link.figure.copyWord(), link.said.fig, `${says}: and says the same again`);
   }
   assert.equal(cuts, 6);
+});
+
+test('and so it has them under another assignment that he sets while the scissors are on', (t) => {
+  // (it went on lying on the copy that it was laid on by the first: under the second, 97 of 100 places changed their colours as the scissors were put away)
+  for (const [sig, ...laws] of [['222∞', 'c2.0.0.1', 'c2.1.0.0'], ['*22*', 'c2.1.0.0.0', 'c2.0.0.0.1', 'c3.0.0.0.1'], ['3333', 'c3.1.0.0', 'c3.0.1.2']]) {
+    const it = pageOf(t, sig, laws[0], false, true), { m } = it; it.wear('scrolls'); whole(makeUnfold(m)); it.figure = createBodyFigure(m);
+    for (const law of laws) {
+      tcSet({ ...tcParse(law), sig: tcSigOf(m) }); it.look();
+      const bare = shownOn(it, { record: printedUnfold }, 23), on = shownOn(it, it.figure, 3), other = bare.filter(({ at, has }) => on.reduce((best, q) => { const d = Math.hypot(...q.at.map((v, k) => v - at[k])); return d < best.d ? { d, has: q.has } : best; }, { d: Infinity }).has !== has);
+      assert.ok(other.length <= 0.1 * bare.length, `${sig} under ${law}, after ${laws[0]}: ${other.length} of ${bare.length} places show another copy`);
+    }
+  }
+});
+
+test('a link that says nothing of it shows the closed figure as it always did, each hexagon by its nearest copy, patches and all; and one of now says on which copy it lies, and brings that back', (t) => {
+  // (the first form of the mend laid every such link on the first copy: of 687 links on 22 surfaces and more, as they open, cut and slid, 130 opened in other colours than before, by a tenth to all of the places)
+  let patched = 0;
+  for (const [sig, law, ...states] of [['3333', 'c3.0.1.2', 'as it opens', 'cut', 'cut and slid'], ['222∞', 'c2.1.0.0', 'as it opens', 'cut'], ['*22*', 'c2.0.0.0.1', 'as it opens']]) for (const [k, state] of states.entries()) {
+    const it = pageOf(t, sig, law, false, true), { m } = it, says = `${sig} under ${law}, ${state}`; it.wear('scrolls');
+    if (k > 0) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); it.cutRound(ends[0], ends[2]); }
+    if (k > 1) { const c = cutsOf(m).at(-1); it.slider(1.35 * c.len, 4); setTw(m, c.id, 0.23); refresh(m); it.look(); }
+    // the page's own shape, and what its link says of it
+    it.figure = createBodyFigure(m); it.figure.lieOn(''); const link = linkOf(it).replace(/&fig=[^&]*/, ''), of = openedAt(t, link), { m: n } = of, f = createBodyFigure(n);
+    // (by the nearest copies, which nobody has told anything of the colours)
+    const uv = placesOf(f.cut, n, { uv: new Float32Array(2 * f.cut.n) }), was = shownOn(of, { record: () => ({ view: mul(n.st.view, uv.home), mesh: { at: () => ({ pos: f.cut.X, uv: uv.uv, tri: f.cut.tri }) } }) }, 7);
+    f.lieOn(''); const now = (figure) => shownOn(of, figure, 7), others = (a, b) => a.filter((x, i) => x.has !== b[i].has).length; assert.equal(others(now(f), was), 0, `${says}: by ${link}`);
+    // the link of that page: it says the copy where the shape is of one, and nothing where it is in patches, and either brings the same back
+    const again = (word) => { const g = createBodyFigure(n); g.lieOn(word); const shows = now(g); assert.equal(g.copyWord(), word, says); return shows; };
+    if (f.copyWord()) assert.equal(others(again(f.copyWord()), was), 0, `${says}: ${f.copyWord()}`); else patched++;
+    // a shape that the scissors have just made is of one copy, and says so
+    const own = createBodyFigure(n), right = now(own); assert.ok(own.copyWord(), says); assert.equal(others(again(own.copyWord()), right), 0, `${says}: ${own.copyWord()} brings it back`);
+    // (and one in patches is of one copy too as soon as he sets another assignment)
+    if (!f.copyWord()) { assert.ok(others(right, was), says); tcSet({ ...tcParse(law), sig: tcSigOf(n) }); of.look(); now(f); assert.ok(f.copyWord(), `${says}: the same assignment, set anew`); }
+  }
+  assert.ok(patched > 2, `${patched} in patches`);
 });
 
 test('2222: six numbers in an address that are of no pillow, or of one that is told from other points, change nothing', () => {

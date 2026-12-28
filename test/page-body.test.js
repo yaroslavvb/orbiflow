@@ -11,11 +11,12 @@ import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen, se
 import { parseSignature } from '../src/signature.js';
 import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
+import { pageOf as tcPageOf } from './_tc-page.js';
 
 const model = (name) => makeModel(parseSignature(name));
 /** The page as far as it is asked here. still: motion is to be reduced. */
-function pageOf(m, layout = {}, still = false) {
-  const page = { view: { m }, layout: { mainTab: 'surface', decomposing: true, ...layout }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } };
+function pageOf(m, layout = {}, still = false, page = { view: { m }, layout: {}, figure: { phases: [] }, choice: { sel: [], pv: null, active: null } }) {
+  Object.assign(page.layout, { mainTab: 'surface', decomposing: true, ...layout });
   let both = false;
   const body = createPageBody({ page, parts: { layout: { both: () => both }, surfaceViews: { drawn() {} } }, dom: { still } });
   return { page, body, wide: (on) => { both = on; } };
@@ -125,6 +126,25 @@ test('beside the Pattern the figure is made only where there is room for the two
   const m = model('o33'), it = pageOf(m, { mainTab: 'pattern' });
   it.body.take(); assert.equal(it.body.has(), false);
   it.wide(true); it.body.take(); assert.equal(it.body.has(), true);
+});
+
+test('an address says on which copy of the pattern the shape lies, for whenever it is made; one with "Time + Color" that says nothing of it is an old one, and opens as it did', (t) => {
+  // (on this surface, under this assignment, an old one shows patches of three colours: body-figure.js, inPatches. In a page that is only put under it later the shape is of one copy)
+  const at = (look, layout = {}) => {
+    const it = tcPageOf(t, '3333', 'c3.0.1.2', false, true); it.wear('scrolls');
+    const { page, body } = pageOf(it.m, layout, false, it.page); body.take({ tab: page.layout.mainTab, dec: true, tc: '', fig: '', ...look });
+    const says = () => { it.look(); figureOf(it.m).record(it.m); return body.copyWord(); };
+    return { page, body, says };
+  };
+  const own = at({}).says(), other = ['0.1.2_0', '1.2.0_0', '2.0.1_0'].find((word) => word !== own);
+  assert.match(own, /^\d\.\d\.\d_0$/);
+  assert.equal(at({ tc: 'c3.0.1.2' }).says(), '', 'an old one');
+  assert.equal(at({ tc: 'c3.0.1.2', fig: other }).says(), other);
+  // (with the Pattern in front it is made when the Surface is asked for)
+  for (const [look, word] of [[{ fig: other }, other], [{}, own]]) {
+    const { page, body, says } = at({ tc: 'c3.0.1.2', ...look }, { mainTab: 'pattern' }); assert.equal(body.has(), false);
+    page.layout.mainTab = 'surface'; body.take(); assert.equal(says(), word);
+  }
 });
 
 test('where the figure cannot be made the page says so and goes on, and does not try again at each picture', (t) => {

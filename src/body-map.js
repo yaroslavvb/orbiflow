@@ -23,7 +23,7 @@
 //   pointsOn(home, P, centre, model, pause)      -> what placesOf asks of a body, for points of a figure that is not cut (skin-cross.js). In steps
 //   inHexagons(body, model)         -> the places again, each in the frame of its own hexagon, where no number is long
 //   standOn(body, model, whole)     -> { at(t), home }     where the tiles of the sheet stand in the model's pattern
-//   placeOn(body, model, k)         the place in the model's pattern of one point of that mesh, by its number
+//   placeOn(body, model, k, near)   the place in the model's pattern of one point of that mesh, by its number; near: on the nearest copy of its hexagon
 //   tieTo(body, t)                  the sheet lies on another copy of the pattern: the tile t, another image of its root, ties it to the model from now on (body-places.js, tieFor)
 //   foundOn(body)                   the mesh of the shape that the surface opens with, on this body, whatever he has cut it by since: what Unfold opens (body-open.js). In steps
 //   foundFor(body, model)           that mesh as a model's print asks for it, finer beside a cut that he has slid far, and the places of its points there. In steps
@@ -55,7 +55,7 @@ import { tcEachNow } from './tc-kernel.js';
 import { createRest, whole } from './in-steps.js';
 export { createTiles };
 // (the map itself, which a painted figure asks for too)
-export { roomAt, straightAt, isJoint, isRound, trueMotion, ON_LINE, pointsOn, asItStands, fits, standOn, inHexagons, placesOf, worthBy, tieFor } from './body-places.js';
+export { roomAt, straightAt, isJoint, isRound, trueMotion, ON_LINE, pointsOn, asItStands, fits, standOn, inHexagons, placesOf, worthBy, tieFor, nearAlike } from './body-places.js';
 
 // ---- the body on its reference ------------------------------------------------------------------------------------------
 
@@ -216,10 +216,10 @@ export function* foundOn(body) {
   sheets.set(body, found);
   return found;
 }
-/** Where the point k of that mesh lies in the model's pattern, about the middle of the sheet and in its one lift. (One point costs next to nothing, all of them do not) */
-export function placeOn(body, model, k) {
+/** Where the point k of that mesh lies in the model's pattern, about the middle of the sheet and in its one lift, or on the nearest copy of its hexagon (`near`). (One point costs next to nothing, all of them do not) */
+export function placeOn(body, model, k, near = false) {
   const P = (body.base.own ?? body.base).P.slice(3 * k, 3 * k + 3), tile = [body.tiles.find(P)];
-  return placesOf({ ...body, n: 1, tile, kept: undefined, ...weighed(body, P, tile) }, model, { places: new Float64Array(3), whole: true }).places;
+  return placesOf({ ...body, n: 1, tile, kept: undefined, ...weighed(body, P, tile) }, model, { places: new Float64Array(3), whole: !near }).places;
 }
 export function tieTo(body, t) { body.root = t; const found = sheets.get(body); if (found) found.root = t; }
 /** The number of an edge of the closed body: the same on every side of a sewn edge and of a cut. */
