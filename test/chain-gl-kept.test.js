@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures, layMoments, tapsOut } from '../src/chain-gl-kept.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures, layMoments, stepAtMiddle, tapsOut } from '../src/chain-gl-kept.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { bandMotion, chartGeomAt, projectInto, uhpBorelMotion, unproject } from '../src/chart.js';
 import { UHP_ID, BAND_ID } from '../src/chart-ids.js';
@@ -241,6 +241,33 @@ test('the pane reads the pictures before it in a flick over the hyperbolic plane
     assert.equal(frame(300, { key: '' }).ways, OWN, 'a picture that nobody named is not kept');
     assert.equal(frame(300, { more: { kind: 'E', chart: 'plane', scaleE: 200 } }).ways, OWN, 'nor is the flat plane\'s');
     assert.equal(pane.made(), before, 'no moving frame made a picture');
+  } finally { pane.restore(); }
+});
+
+// (Mon 28 Dec 2026: it went by the disc's own middle, which is out of the window as one looks at the rim from near by and goes ten and thirty times as far as what is seen. A hand of two px a picture was a flick there.)
+test('a hand is a flick\'s by how far the middle of the window goes, wherever a round chart that is zoomed into lies', () => {
+  /** The chart so many times as large, with that place of it, in its radii, in the window's middle. */
+  const aside = (chart, zoom, [x, y], W = 900, H = 700) => { const G = geomOf({ chart, W, H, zoom }); return { ...G, cx: W / 2 - x * G.Rpx, cy: H / 2 + y * G.Rpx }; };
+  /** How far a motion takes what is shown there, by the chart itself, px a step. */
+  const goes = (G, motion) => { const at = [G.W / 2, G.H / 2], t = 1e-4 * STEP, p = projectInto(G, apply3(along(motion, t), unproject(G, ...at).p), [0, 0, 0]); return 1e4 * Math.hypot(p[0] - at[0], p[1] - at[1]); };
+  let most = 0;
+  for (const chart of ['disc', 'klein', 'log']) for (const place of [[0, 0], [0.3, -0.2], [-0.5, 0.75], [0.96, 0.05]]) for (const [a, k] of [[0, 0], [1.3, 0], [2.4, 0.05], [0.4, -0.2]]) {
+    const G = aside(chart, 10, place), motion = motionOf(G, 60, a, k), told = stepAtMiddle(G, motion), want = goes(G, motion);
+    assert.ok(Math.abs(told - want) < 1e-3 * Math.max(1, want), `${chart} at ${place}: ${told} px a step, for ${want}`);
+    most = Math.max(most, 60 / told);
+  }
+  assert.ok(most > 10, `what is seen by the rim goes ${most.toFixed(1)} times less far than the disc's middle`);
+  assert.ok(stepAtMiddle(aside('disc', 10, [1.02, 0]), motionOf(aside('disc', 10, [0, 0]), 60)) < 12, 'and where the window\'s middle lies beside the disc, by what is nearest to it');
+
+  const pane = paneOf(900, 700);
+  try {
+    pane.chain.prepareShutter('H', 'disc');
+    const G = aside('disc', 10, [0.96, 0.05]), frame = (px) => {
+      const own = motionOf(G, 100), motion = motionOf(G, 100 * px / stepAtMiddle(G, own));
+      pane.draw(() => 0.5, { chart: 'disc', cx: G.cx, cy: G.cy, Rpx: G.Rpx, zoom: 10, motion, travelPx: 2 * px, pictureKey: 'a print' });
+      return pane.passes.some((p) => 'uPictures' in p.u);
+    };
+    assert.deepEqual([4, 14, STAYS_PX - 1, FLICK_PX + 1, 60].map(frame), [false, false, false, true, true], 'a slow hand by the rim has the shutter of a slow picture');
   } finally { pane.restore(); }
 });
 

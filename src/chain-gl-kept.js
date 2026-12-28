@@ -48,7 +48,7 @@ import { exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { fadeZ } from './chain-gl-insts.js';
-import { genExp4, uhpMob4 } from './chain-gl-geom.js';
+import { discTravelAt, genExp4, uhpMob4 } from './chain-gl-geom.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { DEEP_PLACES_GLSL, bindDeepPlaces, deepMotion } from './chain-gl-deep.js';
 
@@ -59,8 +59,17 @@ import { DEEP_PLACES_GLSL, bindDeepPlaces, deepMotion } from './chain-gl-deep.js
  * window's edges would be sharp for three pictures, until there are two before the one in hand again.
  */
 export const FLICK_PX = 24, STAYS_PX = 16;
-/** How far a step takes the middle of the picture, css px. */
-export const stepAtMiddle = (G, { X, step }) => 2 * Math.hypot(X.br, X.bi) * step * G.originScale;
+/**
+ * How far a step takes the middle of the picture, css px. A disc that is zoomed into by its rim has its own middle out of the window, and that goes ten and thirty times as far as what is seen: there it is the place in the window's middle, or the
+ * one nearest to it. (By the disc's own a hand of two px a picture was a flick there, and each of its pictures a css px softer for it. The Weave of 3333 at 10 times, 14 px a picture: 0.95 off its truth in L*, for 0.15 by the shutter of a slow one.)
+ */
+export function stepAtMiddle(G, { X, step }) {
+  const own = 2 * Math.hypot(X.br, X.bi) * step * G.originScale;
+  if (G.deep || G.chartId === UHP_ID || G.chartId === BAND_ID) return own;
+  const x = (0.5 * G.W - G.cx) / G.Rpx, y = (G.cy - 0.5 * G.H) / G.Rpx, far = Math.hypot(x, y), k = Math.min(1, 0.995 / far);
+  // (as fast as it goes there: a long step leads a place round, and the middle of a long one comes less far than it went)
+  return far > 0.1 ? 1e3 * discTravelAt(G, genExp4(X, 1e-3 * step), k * x, k * y) : own;
+}
 /** The moments that are laid over the exposure, each picture drawn out over what lies between two of them. (An even number: exposure.js, exposureWeights.) */
 export const KEPT_MOMENTS = 16;
 

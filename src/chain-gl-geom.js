@@ -451,6 +451,34 @@ export function uhpMaxTravelPx(G, gW, gH, X, open) {
   return best;
 }
 
+/** How far the motion g (genExp4) takes the place (qx, qy) of the disc, of Klein's chart or of a radial view, in its radii, y up: CSS px. */
+export function discTravelAt(G, g, qx, qy) {
+  const isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID, r2 = qx * qx + qy * qy;
+  let u = qx, v = qy;
+  if (isKlein && r2 > 0) {
+    const s = 1 / (1 + Math.sqrt(Math.max(1e-6, 1 - r2)));
+    u *= s; v *= s;
+  } else if (isRadial && r2 > 0) {
+    const r = Math.sqrt(r2), s = Math.tanh(radialRho(G.rk, G.ra, r) / 2) / r;
+    u *= s; v *= s;
+  }
+  const nr = g[0] * u - g[1] * v + g[2], ni = g[0] * v + g[1] * u + g[3];
+  const dr = g[2] * u + g[3] * v + g[0], di = g[2] * v - g[3] * u - g[1];
+  const d2 = dr * dr + di * di;
+  if (!(d2 > 1e-12)) return 0;
+  const u2 = (nr * dr + ni * di) / d2, v2 = (ni * dr - nr * di) / d2;
+  let x2 = u2, y2 = v2;
+  if (isKlein) {
+    const k2 = 2 / (1 + u2 * u2 + v2 * v2);
+    x2 *= k2; y2 *= k2;
+  } else if (isRadial) {
+    const w = Math.hypot(u2, v2), k2 = w > 1e-9 ? Math.min(1, radialR(G.rk, G.ra, 2 * Math.atanh(Math.min(w, 1 - 1e-12)))) / w : 0;
+    x2 *= k2; y2 *= k2;
+  }
+  const dist = Math.hypot(x2 - qx, y2 - qy) * G.Rpx;
+  return Number.isFinite(dist) ? dist : 0;
+}
+
 /**
  * Max screen travel (in CSS pixels) across the visible portion of the disc, of Klein's chart or of a radial view over `open`.
  * Clips probe points to `[0, gW] x [0, gH]` so deep zoom (`Rpx >> W`) never measures off-screen rotation travel.
@@ -469,35 +497,8 @@ export function discMaxTravelPx(G, gW, gH, X, open) {
   const ay0 = Math.max(-0.96, qy0), ay1 = Math.min(0.96, qy1);
   if (ax0 > ax1 || ay0 > ay1) return 0;
   const g = genExp4(X, open);
-  const isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID;
   let best = 0;
-  const probe = (qx, qy) => {
-    const r2 = qx * qx + qy * qy;
-    if (r2 > 0.921601) return;
-    let u = qx, v = qy;
-    if (isKlein && r2 > 0) {
-      const s = 1 / (1 + Math.sqrt(Math.max(1e-6, 1 - r2)));
-      u *= s; v *= s;
-    } else if (isRadial && r2 > 0) {
-      const r = Math.sqrt(r2), s = Math.tanh(radialRho(G.rk, G.ra, r) / 2) / r;
-      u *= s; v *= s;
-    }
-    const nr = g[0] * u - g[1] * v + g[2], ni = g[0] * v + g[1] * u + g[3];
-    const dr = g[2] * u + g[3] * v + g[0], di = g[2] * v - g[3] * u - g[1];
-    const d2 = dr * dr + di * di;
-    if (!(d2 > 1e-12)) return;
-    const u2 = (nr * dr + ni * di) / d2, v2 = (ni * dr - nr * di) / d2;
-    let x2 = u2, y2 = v2;
-    if (isKlein) {
-      const k2 = 2 / (1 + u2 * u2 + v2 * v2);
-      x2 *= k2; y2 *= k2;
-    } else if (isRadial) {
-      const w = Math.hypot(u2, v2), k2 = w > 1e-9 ? Math.min(1, radialR(G.rk, G.ra, 2 * Math.atanh(Math.min(w, 1 - 1e-12)))) / w : 0;
-      x2 *= k2; y2 *= k2;
-    }
-    const dist = Math.hypot(x2 - qx, y2 - qy) * G.Rpx;
-    if (dist > best && Number.isFinite(dist)) best = dist;
-  };
+  const probe = (qx, qy) => { if (qx * qx + qy * qy <= 0.921601) best = Math.max(best, discTravelAt(G, g, qx, qy)); };
   for (let i = 0; i < PROBE_DISC_PTS.length; i++) {
     const [px, py] = PROBE_DISC_PTS[i];
     if (px >= qx0 && px <= qx1 && py >= qy0 && py <= qy1) probe(px, py);
