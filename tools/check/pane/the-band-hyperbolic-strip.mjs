@@ -164,20 +164,31 @@ section(`${BAND_NOTE}: the band in an address, beside the other charts, at Centr
   }
   ok(rows.length === 0 && said.length === 9, 'of, f∗, oof, 22f, 3333, 237, ∗642, 23∞ and oo: put on the band from the disc each stands with its line level in the middle; the address says chart=band, and a view once a hand has moved it; opened anew it is the same picture; Centre takes it back to its first place, with no view in the address; and the other charts show the same each time they are gone to',
     rows.length ? `${rows.length}: ${rows.slice(0, 5).join('; ')}` : `(${said.join(', ')})`);
-  // ---- a cut's sliders: the surface changes, the line stays where it lay
+  // ---- a cut's sliders: the line that the picture stands by lies level, and in the middle where it lay there; and a slider that is taken back brings back the very picture
+  // (his rule of Mon 30 Nov 2026, DESIGN_PRINCIPLES.md: what stands in the middle of the picture stays there. test/slider-hold.test.js has it for all charts. Until Sun 27 Dec 2026 the line was held at its depth wherever it lay,
+  // and the picture came back slid along it, at 57 sliders of 66)
   {
-    const bad = [], told = [];
-    for (const [sig, depth] of [['of', 0], ['of', 1], ['oo', 0]]) {
+    const bad = [], told = []; let most = 0;
+    /** The lines of its cuts that pass by the middle: each one's cut, and its place that is nearest to the middle, px. */
+    const lines = () => P.evaluate(() => { const o = window.orbiflow; return o.scene().lines.filter((l) => Math.abs(l.n[2]) < 3).map(({ c, n: [a, b, z] }) => [String(c), ...o.disc.toScreen([z * a, z * b, 1 + z * z].map((v) => v / Math.hypot(1, z)))]); });
+    const put = (i, v, type) => P.evaluate(([i, v, type]) => { const e = document.querySelectorAll('#cards input[type="range"]')[i]; e.value = v; e.dispatchEvent(new Event(type, { bubbles: true })); }, [i, v, type]);
+    for (const [sig, depth] of [['of', 0], ['of', 1], ['oo', 0], ['oo', 1]]) {
       await P.evaluate((h) => { location.hash = h; }, `k=${sig}&chart=band&print=chain&marks=0&dec=1`); await P.waitForFunction((s) => window.orbiflow.state().address.startsWith('k=' + s + '&') && window.orbiflow.state().dec, sig, { timeout: 15000 }).catch(() => null); await P.click('#reset2'); await rest(P);
       if (depth) await drag([400, 500], [400, 420]);
-      const n = await P.evaluate(() => document.querySelectorAll('#cards input[type="range"]').length), b0 = await bandOf(P); if (!b0) { bad.push(`${sig}: there is no band`); continue; }
-      for (let i = 0; i < n; i++) for (const f of [0.35, 0.6, 0.5]) {
-        await P.evaluate(([i, f]) => { const e = document.querySelectorAll('#cards input[type="range"]')[i]; e.value = String(Number(e.min) + f * (Number(e.max) - Number(e.min))); e.dispatchEvent(new Event('input', { bubbles: true })); }, [i, f]); await waitFrames(P, 4);
-        const b = await bandOf(P); if (!(Math.abs(b.depth - b0.depth) < 1e-6 && b.off < 1e-6)) bad.push(`${sig}, slider ${i} at ${f}: ${b.depth.toFixed(4)} over its line, which is ${b.off.toExponential(1)} off; before ${b0.depth.toFixed(4)}`);
-        if (f === 0.5) { await P.evaluate((i) => document.querySelectorAll('#cards input[type="range"]')[i].dispatchEvent(new Event('change', { bubbles: true })), i); await rest(P); told.push(b.len.toFixed(2)); }
+      const all = await P.evaluate(() => [...document.querySelectorAll('#cards input[type="range"]')].map((e) => ({ v: e.value, lo: Number(e.min), hi: Number(e.max) }))), b0 = await bandOf(P); if (!b0) { bad.push(`${sig}: there is no band`); continue; }
+      for (const [i, { v, lo, hi }] of all.entries()) {
+        const was = await lines(), says = `${sig}, its line ${b0.depth.toFixed(2)} under the middle, slider ${i}`;
+        for (const f of [0.35, 0.6, 0.5, null]) {
+          const to = f === null ? v : String(lo + f * (hi - lo)); await put(i, to, 'input'); await waitFrames(P, 4);
+          const b = await bandOf(P); if (!(b.off < 1e-6 && (depth || Math.abs(b.depth) < 1e-6))) bad.push(`${says} at ${to}: ${b.depth.toFixed(4)} over its line, which is ${b.off.toExponential(1)} off`);
+          if (f === 0.5 || f === null) { await put(i, to, 'change'); await rest(P); }
+          if (f === 0.5) told.push(b.len.toFixed(2));
+        }
+        const now = await lines(), off = Math.max(...was.map(([c, x, y]) => Math.min(...now.filter((l) => l[0] === c).map((l) => Math.hypot(l[1] - x, l[2] - y))))); most = Math.max(most, off);
+        if (!(was.length > 0 && off < 0.01)) bad.push(`${says}, taken back: of the ${was.length} lines by the middle one is ${off.toFixed(2)} px from where it was`);
       }
     }
-    ok(bad.length === 0 && told.length >= 9, 'every slider of of, with its waist in the middle and with it moved up, and of oo: the line the picture stands by stays level where it lay while its length changes', bad.length ? `${bad.length}: ${bad.slice(0, 4).join('; ')}` : `(round after: ${told.join(', ')})`);
+    ok(bad.length === 0 && told.length === 14, 'every slider of of and of oo, with its waist in the middle and with it moved up: the line that the picture stands by lies level while its length changes, and in the middle where it lay there; and the slider let go of and taken back brings its lines back to a hundredth of a px', bad.length ? `${bad.length}: ${bad.slice(0, 4).join('; ')}` : `(${told.length} sliders, ${most.toExponential(1)} px off at the most; round after: ${told.join(', ')})`);
   }
   // ---- a cut's target: that cut's waist comes to lie level in the middle, and Play goes round it
   {

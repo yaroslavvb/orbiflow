@@ -7,11 +7,11 @@
 // (they have no geometry, so no fluid and no jets), so BAD keeps them under test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, featuresOf, setLen, setTw } from '../src/model.js';
+import { makeModel, parseSignature, featuresOf, setLen, setTw, shift } from '../src/model.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix, tcSigOf, MAX_SPLAT_COPIES } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { scene } from '../src/pattern.js';
-import { apply, inv, mul, mdot } from '../src/hyp.js';
+import { apply, inv, mul, mdot, tx } from '../src/hyp.js';
 import * as hypMod from '../src/hyp.js';
 import { FAMOUS } from '../src/famous-data.js';
 import {
@@ -373,8 +373,9 @@ test('a long drag of a slider does not shrink a cone point\'s jet', () => {
 });
 
 // One Length through a list of values; at every step each jet that keeps its name keeps its width to within `tol`.
-const widthsHold = (sig, id, values, tol, from = -Infinity) => {
+const widthsHold = (sig, id, values, tol, from = -Infinity, slid = 0) => {
   const m = makeModel(parseSignature(sig));
+  if (slid) shift(m, tx(slid));
   let prev = null, steps = 0;
   for (const v of values) {
     setLen(m, id, v);
@@ -403,10 +404,11 @@ test('a far corner keeps its width while a Length runs: 33*23 from 3.8 to 4.7', 
   // (4 Dec 2026, the same sweep: the scene was listed only as far out as held every feature, and the corner of
   // order 3 stood by the edge of that list. Its nearest neighbour, 1.37 off, was in the list up to Length 4.26 and
   // from 4.52, and not in between, where the next one, 2.71 off, was taken for it: the jet went a third wider at
-  // a stroke, and back. The list one step further out has the neighbour throughout.)
+  // a stroke, and back. The list one step further out has the neighbour throughout. The picture is slid aside first, for the corner to
+  // come by that edge. Until Sun 27 Dec 2026 the Length carried it there by itself: slider-hold.js)
   const v0 = makeModel(parseSignature('33*23')).st.cuts[1].len, values = [];
   for (let v = v0; v < 4.7 + 1e-9; v += 0.02) values.push(v);
-  const { m, steps } = widthsHold('33*23', 1, values, 0.05, 3.8);
+  const { m, steps } = widthsHold('33*23', 1, values, 0.05, 3.8, -0.3);
   assert.ok(steps > 40);
   // (and the short list still shows the fault, so this test would catch its return)
   const short = (len) => { setLen(m, 1, len); return jetAnchors(m, scene(m, 3.0, { cache: false })).find((x) => x.kind === 'corner' && x.sub === 1).room; };

@@ -58,11 +58,17 @@ function dotsHtml(c, featAt, used) {
 const sliderRow = (id, word, min, max, step, value, shown) => `
 <div class="row"><label for="${id}">${word}</label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${shown}</output></div>`;
 
+/**
+ * What a slider asks for. Its knob goes by hundredths, and a Length that came out of a cut is seldom a whole number of them: where the knob stands again as it did when the card was made, the number is the one that the cut had then,
+ * to the last digit, and so the picture is the one that was there (slider-hold.js). (Until Sun 27 Dec 2026 a cut of 3.0571 that was slid there and back was 3.06.)
+ */
+const askedOf = (el, was) => { const stood = el.value; return () => (el.value === stood ? was : Number(el.value)); };
 /** The slider of the length: the cut may not go as far as it is asked, and the slider goes back to where it is. */
 function hearLength(deps, c, len, out) {
+  const asks = askedOf(len, c.len);
   let shown = out.textContent;
   len.addEventListener('input', () => {
-    const asked = Number(len.value), m = deps.page.view.m;
+    const asked = asks(), m = deps.page.view.m;
     deps.slide((at) => setLen(m, c.id, asked, true, at), c.id);
     const now = (cutsOf(m).find((q) => q.id === c.id) || c).len, stands = String(now), text = now.toFixed(2);
     if (Math.abs(now - asked) > 0.006 && len.value !== stands) len.value = stands;
@@ -70,10 +76,11 @@ function hearLength(deps, c, len, out) {
   });
 }
 function hearTwist(deps, c, tw, out) {
+  const asks = askedOf(tw, c.tw);
   let shown = out.textContent;
   tw.addEventListener('input', () => {
     deps.onTwistInput(c.id);
-    const asked = Number(tw.value), m = deps.page.view.m, text = fmtTw(asked);
+    const asked = asks(), m = deps.page.view.m, text = fmtTw(asked);
     deps.slide((at) => setTw(m, c.id, asked, true, at), c.id);
     if (text !== shown) { shown = text; out.textContent = text; }
   });

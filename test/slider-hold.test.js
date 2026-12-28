@@ -159,12 +159,17 @@ test('on the page: on the band the line that the picture stands by lies level un
   assert.ok(n > 60, `${n} sliders`);
 });
 
+/** Riemann's sphere with the plane's far side in front, and a place there beside its infinity, which is at 600, 335.8: the nearer to that, the farther one can go in. (The plane, and the sphere elsewhere, end at 8 times) */
+const FAR_SIDE = [1, 0, 0, 0, Math.cos(2.97), -Math.sin(2.97), 0, Math.sin(2.97), Math.cos(2.97)], farOut = (zoom) => [600 + 700 / Math.sqrt(zoom), 335.8 + 380 / Math.sqrt(zoom)];
+
 test('on the page: a flat surface keeps the place in the middle of the pane itself, in the plane and on its two globes, near and far', () => {
   let n = 0;
-  for (const sig of FLAT) for (const chart of EUCLID_WALLPAPER_CHARTS) for (const zoom of [1, 4, 30]) {
+  for (const sig of FLAT) for (const chart of EUCLID_WALLPAPER_CHARTS) for (const zoom of chart === 'riemann' ? [1, 4, 8, 1e3, 1e6] : [1, 4, 8]) {
     const S = patternUnder(sig, { chart, slides: true, model: flat(sig) }), { m } = S;
+    if (zoom > 8) S.page.view.riemannView = FAR_SIDE;
     pan(m, [0, 0], [3.7, -2.2]); S.frames();
-    if (zoom > 1) nearer(S, [760, 300], zoom);
+    if (zoom > 1) nearer(S, zoom > 8 ? farOut(zoom) : [760, 300], zoom);
+    assert.ok(S.page.view.patZoom > 0.95 * zoom, `${sig}, ${chart}: it comes to ${S.page.view.patZoom} times`);
     /** The place in the middle, in steps along the lattice. */
     const steps = (p) => { const V = m.st.view, d = V[0] * V[4] - V[1] * V[3], x = (V[4] * (p[0] - V[2]) - V[1] * (p[1] - V[5])) / d, y = (V[0] * (p[1] - V[5]) - V[3] * (p[0] - V[2])) / d, { v1, v2 } = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st), e = v1[0] * v2[1] - v1[1] * v2[0]; return [(x * v2[1] - y * v2[0]) / e, (v1[0] * y - v1[1] * x) / e]; };
     for (const [what, id, v, step] of S.sliders()) {

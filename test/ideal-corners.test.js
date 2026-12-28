@@ -6,7 +6,7 @@
 // it), what is refused and why, and that a Cut, a slider, a tap and the picture's wall know the corner.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mul, apply, inv, dist, mdot, mcross, unitLn, fromDisc, reflect, rot, tx, horoDist, ORIGIN, TAU } from '../src/hyp.js';
+import { mul, apply, inv, dist, mdot, mcross, unitLn, fromDisc, reflect, rot, tx, horoDist, footOn, toOrigin, ORIGIN, TAU } from '../src/hyp.js';
 import { defaultState, geometry, checkState, pieces, reroot, keyOf, cusped } from '../src/tree.js';
 import { locate } from '../src/tile-locate.js';
 import { TileSet } from '../src/tile-set.js';
@@ -123,9 +123,12 @@ test('a crown whose one corner is at infinity has no number of its own: its mirr
       const m = makeModel(parseSignature(text)), neck = cutsOf(m).find((c) => c.crown !== undefined).id;
       assert.ok(Object.values(m.st.cuts).every((c) => c.arc === undefined), text + ': no arc is held still behind the neck');
       setLen(m, neck, L);
+      // (the neck is brought to the middle, and its mirror with it. Until Sun 27 Dec 2026 a Length held its own cut's line where that was: slider-hold.js)
+      const necksOf = (sc) => sc.lines.filter((l) => String(l.c) === String(neck)), { n: near } = necksOf(scene(m, 5)).reduce((a, b) => (Math.abs(b.n[2]) < Math.abs(a.n[2]) ? b : a));
+      shift(m, toOrigin(footOn(ORIGIN, near)));
       const len = cutsOf(m).find((c) => c.id === neck).len, sc = scene(m, 5), want = Math.asinh(1 / Math.sinh(len / 2));
       assert.ok(Math.abs(len - L) < 1e-12);
-      const necks = sc.lines.filter((l) => String(l.c) === String(neck));
+      const necks = necksOf(sc);
       let n = 0;
       for (const [a, b, spread] of sc.segs) {
         if (Math.min(a[2], b[2]) > Math.cosh(2.6)) continue;
