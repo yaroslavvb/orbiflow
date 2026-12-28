@@ -72,7 +72,7 @@ test('open, its two rims stand as far apart everywhere as a handle\'s, the cuffs
   assert.ok(Math.abs(most - (GAP * MODEL_R) / 2) < 1e-6);
   f.stand(0.5); assert.ok(Math.abs(far(at(one.rim[0]), at(two.rim[0])) - (GAP * MODEL_R) / 2) < 1e-6);
   const was = f.step; f.stand(0.5); assert.equal(f.step, was, 'nothing has moved');
-  f.stand(0); assert.deepEqual(Array.from(pos), Array.from(closed));
+  f.stand(0); assert.ok(pos.every((v, i) => v === closed[i]), 'and closed again each point is where it was');
 });
 
 test('it is cut where the ring comes nearest to the home eye, and there the gap is bare from rim to rim', () => {
@@ -134,7 +134,7 @@ test('under a slider the line and the beads alone are laid anew, and come last i
   const next = show(), its = next.mesh.at(1);
   assert.ok(its.body === body && its.step === step && its.pos === pos, 'the shape stays on the card as it is');
   assert.ok(mesh.again(deco(1), th, { printed: next }) && before.some((v, i) => i >= 12 * from.pn && Math.abs(v - mesh.pverts[i]) > 1e-3), 'the slider goes on, and the line goes along');
-  assert.deepEqual(mesh.pverts.slice(0, hull.length), hull);
+  assert.ok(hull.every((v, i) => v === mesh.pverts[i]), 'and nothing of the shape is laid anew');
   assert.ok(many - from.pn < 1700, `a handful of points: ${many - from.pn}`);
   const stood = f.twists(null).beads.map((b) => b.at), { uv } = next.mesh.at(1), was = uv.slice();
   setLen(m, 1, 3);

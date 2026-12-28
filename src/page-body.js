@@ -115,7 +115,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
       const figure = figureFor(m);
       if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
-    // (the donut's is lent it for the scissors, and once its rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
+    // (the donut is lent its one for the scissors, and once the rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
     if (!dec && figureOf(m)?.isLent && !figureOf(m).apart) { letGo(); shown = null; return true; }
     const figure = figureOf(m);
     if (figure && dec) tried(null, () => { figure.cutAs(m); atOnce(figure); });
