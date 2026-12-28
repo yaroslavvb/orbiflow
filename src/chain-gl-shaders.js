@@ -891,7 +891,7 @@ vec3 stripsAt(vec2 css) {
     ribbonWidthAndVis(max(1.3, turn / (here.y * vNorm.w)), 1.0, halfW[i], pad, ink[i]);
     cover += 2.0 * halfW[i] * ink[i] / turn;
   }
-  float seen = min(1.0, max(0.167, min(0.333, here.y * cover)) / max(1e-6, cover)), told = clamp(turn * uDpr / (2.0 * float(max(1, uSeams))) - 1.0, 0.0, 1.0);
+  float seen = min(1.0, max(0.167, min(0.333, cover) * smoothstep(0.4, 1.0, here.y)) / max(1e-6, cover)), told = clamp(turn * uDpr / (2.0 * float(max(1, uSeams))) - 1.0, 0.0, 1.0);
   for (int i = 0; i < ${CUSP_STRIPS}; i++) {
     if (i >= uSeams) break;
     float wide = 2.0 * halfW[i] / turn;

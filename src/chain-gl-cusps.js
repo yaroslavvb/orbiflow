@@ -8,12 +8,14 @@
 //   drawTileDiscs    those of the tiles. Side by side up a cusp stand strips and the lines between them, and one turn of it is like the next (turnOf). So a pixel is told by how far along the cusp's horocycles it lies, and has as much
 //                    of each strip as it covers: where they are narrower than a pixel, their mean. The lines are let go of as they close in on one another, so that they cover no more and no more of it: it ends in one tone.
 // Both are one program, CUSP_FILL (chain-gl-shaders.js).
+//   eachCuspEnd      the same cusps for the 2D painter, which lays the tiles' arms themselves: the colour in which the strips up each end
 
 import { deepSquare, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
 import { straightRim } from './chart-kinds.js';
 import { apply, det } from './hyp.js';
 import { rimRgb } from './chain-gl-geom.js';
-import { lightIn, parseHexRgb } from './gl-math.js';
+import { lightIn, lightOut, parseHexRgb } from './gl-math.js';
+import { sheetOf } from './tile-sheet.js';
 import { toColor3, bindChartProgram, uploadSubBuf } from './chain-gl-insts.js';
 import { CUSP_STRIPS } from './chain-gl-shaders.js';
 
@@ -170,4 +172,23 @@ export function drawTileDiscs(ctx, frame, each, backOf) {
     laid += discs.length;
   }
   return laid;
+}
+
+/** The colour, [r, g, b], in which the strips of a turn end: their mean as light, and a sixth of it their lines (CUSP_FILL_FS, stripsAt). */
+function endOf({ strips, lines }, edgeRgb) {
+  const mean = [0, 1, 2].map((c) => lightOut(strips.reduce((sum, { to, ink }, k) => sum + (to - (k ? strips[k - 1].to : 0)) * lightIn(parseHexRgb(ink.hex)[c]), 0)));
+  if (!lines.length) return mean;
+  const [{ ink }] = lines, rgb = parseHexRgb(ink.hex), line = ink.kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb;
+  return mean.map((v, c) => v + (line[c] - v) / 6);
+}
+/** Calls visit(X, rgb) once for every cusp that a tile of the print `collar` runs into, X its null vector in the picture. copies: of each kind of tile where it stands, [{ T }] (disc.js, copiesByTile). */
+export function eachCuspEnd(collar, copies, edgeRgb, visit) {
+  const back = collar.byPar | 0, sheets = Array.from(collar, (e) => (e && e.cusps && e.cusps.length ? sheetOf(e) : null)), told = new Set();
+  sheets.forEach((sheet, k) => sheet && sheet.cusps.forEach(({ X }, i) => {
+    const turn = turnOf(sheet, (back && sheets[(k + back) % (2 * back)]) || sheet, i), rgb = turn && endOf(turn, edgeRgb);
+    for (const { T } of (turn && copies[k]) || []) {
+      const at = apply(T, X), key = `${Math.round((2e5 * at[0]) / at[2])} ${Math.round((2e5 * at[1]) / at[2])}`;
+      if (!told.has(key)) { told.add(key); visit(at, rgb); }
+    }
+  }));
 }

@@ -10,7 +10,7 @@ import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { turnsUp } from '../src/hyp-pieces.js';
 import { sheetOf } from '../src/tile-sheet.js';
-import { drawTileDiscs, turnOf } from '../src/chain-gl-cusps.js';
+import { drawTileDiscs, eachCuspEnd, turnOf } from '../src/chain-gl-cusps.js';
 import { CUSP_FILL_FS, CUSP_FILL_VS } from '../src/chain-gl-shaders.js';
 import { chartGeom, project, unproject, scaleAt } from '../src/chart.js';
 import { deepProjectInto, deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
@@ -117,4 +117,21 @@ test('a pixel up a cusp has the ink of the piece that it lies in, on every chart
     }
   }
   for (const [[chart, zoom], n] of asked) assert.ok(n > 25, `${chart} at ${zoom}: ${n} places asked`);
+});
+
+// (The first pictures of a visit are the 2D painter's, until the programs are there: it lays the arms of the tiles themselves, and past the last of them that colour)
+test('the strips up a cusp end in one colour, and the 2D painter is told the same one, for each cusp once', () => {
+  const G = chartGeom('disc', W, H, 0, 1), turned = [1, 0, 0, 0, -1, 0, 0, 0, 1];
+  for (const [name, sig, print] of LAYERS) {
+    const { m, collar, beside, cusps } = layerOf(sig, print);
+    for (const c of cusps.slice(0, 4)) for (const flip of [[1, 0, 0, 0, 1, 0, 0, 0, 1], turned]) {
+      // (the picture's middle is three up the cusp, and the place asked a few px from the cusp's own point)
+      const T = mul(rot(0.7), mul(flip, toOrigin(placeAt(c, 0.2, 0.05)))), X = apply(T, c.X), k = (G.Rpx - 5) / Math.hypot(X[0], X[1]), [x, y] = [G.cx + k * X[0], G.cy - k * X[1]];
+      const own = discsOf({ ...frameOf(G, m, collar), sharpLinear: false }, c.sheet, T, beside).map((d) => shown(d, G, x, y)).find((s) => s && s[3] > 0.99), copies = Array.from(collar, () => []), told = [];
+      copies[Array.from(collar, (e) => (e && e.length ? sheetOf(e) : null)).indexOf(c.sheet)].push({ T }, { T });
+      eachCuspEnd(collar, copies, [0.07, 0.09, 0.09], (at, rgb) => { if (Math.hypot(...at.map((v, i) => v - X[i])) < 1e-6 * X[2]) told.push(rgb); });
+      assert.equal(told.length, 1, `${name}: told ${told.length} times`);
+      assert.ok(own && own.slice(0, 3).every((v, i) => Math.abs(v - told[0][i]) < 0.02), `${name}: ${own?.map((v) => v.toFixed(3))} on the card, ${told[0].map((v) => v.toFixed(3))} on the canvas`);
+    }
+  }
 });

@@ -13,10 +13,11 @@ import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReac
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
+import { eachCuspEnd } from './chain-gl-cusps.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, density } from './browser.js';
-import { clamp01, mod, wrapTurn } from './gl-math.js';
+import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { MOST_MARKS, shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -25,6 +26,8 @@ import { MOST_MARKS, shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
 /** A cusp so far beside the pane, px, may still reach into it with the arc about it. And a small one of these arcs as a speck: how far in from the cusp its middle lies, and the radius of a dot with as much ink, px. */
 const OUT_PX = 32, ARROW_IN = 6, ARROW_DOT = 2.3;
+/** The end of the arms up a cusp: where two arms are so many px apart, how much more of its one colour is laid. */
+const CUSP_ENDS = [[5, 0.25], [4, 0.34], [3, 0.5], [2.2, 1]];
 /**
  * Past 16 times the camera's own middle may lie outside of the picture, by the rim, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
  * two are one. (Until Fri 25 Dec 2026 the names went by the camera's: none was left in the picture as the zoom passed 16.)
@@ -1298,6 +1301,22 @@ export function createDiscPaint2D() {
     }
   }
 
+  /**
+   * Where the arms of the tiles round a cusp close in on one another and end: one colour, as the painter on the card has it (chain-gl-cusps.js). Until Mon 28 Dec 2026 the first pictures of the Quotient and of the Pants, before that one has its
+   * programs, had a dark spot there with two black half discs in it, past the last of the arms. (In the disc and on the half-plane as many px lie between two arms all along a circle about the cusp's own place: layHypSegs, chain-gl-lines.js)
+   */
+  function paintCuspEnds(ctx, p) {
+    const { o, G, W, H, Rpx, isDisc, edge, usedGL, isFluid, collarByF } = p;
+    if (usedGL || isFluid || !collarByF || !o.collar || !o.collar.byTile || G.deep) return;
+    eachCuspEnd(o.collar, collarByF, parseHexRgb(edge), (X, rgb) => {
+      const pt = projectIdeal(G, X), r = (px) => Math.sqrt(4 * (isDisc ? Rpx / X[2] : pt.rad) * px), far = r(CUSP_ENDS[0][0]);
+      if (pt.atInf || far < 1.5 || pt.x < -far || pt.x > W + far || pt.y < -far || pt.y > H + far) return;
+      ctx.fillStyle = `rgb(${rgb.map((v) => Math.round(255 * v)).join(',')})`;
+      for (const [px, k] of CUSP_ENDS) { ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(pt.x, pt.y, r(px), 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    });
+  }
+
   // (the mirror of a crown: stretches of line from corner to corner)
   function paintCrownMirrors(ctx, p, sample) {
     const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, isKlein, isRadial, isDisc, chartScale, dark, isFluid, fastLod, segsShown } = p;
@@ -1675,6 +1694,7 @@ export function createDiscPaint2D() {
     paintCommas(ctx, laid);
     if (!deep) paintWeave(ctx, p);
     if (!outlineFirst) paintCollars(ctx, laid);
+    paintCuspEnds(ctx, p);
     paintCones(ctx, p);
     paintFunnelCuffs(ctx, p, funnelArt);
     paintLinesAndRungs(ctx, p);
