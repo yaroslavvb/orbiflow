@@ -440,7 +440,7 @@ function account({ d, turn }) {
 
 test('each picture of the film, and both inks of each frame, are told what stands round their time: the picture before, the winds since that one, how long ago it was, how fast an ink fades, what the mouths of that time laid after it and how often, and a hand\'s stroke; and the same of the film a period before', () => {
   for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0']]) {
-    const s = lay(sig, text), { d, turn, set } = s, T = turn.period, EVERY = T / TURN_SHOTS, tau = turn.at * turn.part, p = account(s), { ctx } = p, box = ctx.domainBox(), isH = d.kind === 'H', name = `${sig} ${text}`;
+    const s = lay(sig, text), { d, turn, set } = s, T = turn.period, EVERY = T / TURN_SHOTS, EARLIER = 1 / 120, tau = turn.at * turn.part, p = account(s), { ctx } = p, box = ctx.domainBox(), isH = d.kind === 'H', name = `${sig} ${text}`;
     const alike = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 3e-5), turned = Array.from(toColMajor3(turn.G, new Float32Array(9)));
     // (some steps are longer than others, as on a busy machine. In the middle a hand draws; then the first well goes, and the Trail slider is moved)
     const wells = inkMouths(set).filter((m) => m.well).map((m) => m.o), others = { ...set, wells: wells.slice(1) }, was = inkMouths(set), now = inkMouths(others), rows = [...now, was.find((m) => m.o === wells[0])], STROKE = 750, CHANGE = 850;
@@ -482,21 +482,21 @@ test('each picture of the film, and both inks of each frame, are told what stand
           fade.set(last, left);
           // (nothing of the fluid's own ink is in it, but what a hand has drawn since)
           assert.deepEqual([reads.uWas, told.uDrawn, reads.uInk], [{ of: 'grow', at: last }, isDrawn ? 1 : 0, isDrawn ? { of: 'strokes', at: clock } : { of: 'grow', at: last }], `${name}: the picture at ${clock.toFixed(3)}`);
-          assert.ok(alike([told.uDt, told.uFade, told.uStretch, told.uSpots[0]], [clock - last, left, EVERY / STRETCH, pace(last, clock)]) && laid(reads.uLaid, last, 0), `${name}: and the way to it at ${clock.toFixed(3)}`);
-          blew(grow, last, 0, clock);
+          assert.ok(alike([told.uDt, told.uFade, told.uStretch, told.uSpots[0]], [clock - last, left, EVERY / STRETCH, pace(last, clock)]) && laid(reads.uLaid, last - EARLIER, 0), `${name}: and the way to it at ${clock.toFixed(3)}`);
+          blew(grow, last - EARLIER, 0, clock);
         } else assert.deepEqual(reads.uInk, { of: 'the fluid', at: clock }, `${name}: the first is the fluid's`);
       }
       if (!caught || clock < 2.4 * T) continue;
       const { at, at2, w2 } = turnTimes(clock, tau, T);
       assert.deepEqual([show.told.uMuch, show.told.uGain, show.reads.uBlown, show.reads.uCaught, show.reads.uOwn], [[1, 1], gain, { of: 'blown', at: clock }, { of: 'caught', at: clock }, { of: 'the fluid', at: clock }], `${name}: how much of the film is shown at ${clock.toFixed(3)}`);
-      // (the ink that was blown is the film's of now. No frame is a plain copy of a picture: at a picture's own moment it goes to the one before)
+      // (the ink that was blown is the film's of now. A picture is of half a step before the end of the step that makes it, so no frame is a plain copy of one, and the frame of that very step has the shortest way of all)
       for (const [pass, s, ink, way, n, spots] of [[blown, clock, 'uIA', blown.told.uT1, 0, 0], [caught, at, 'uIA', caught.told.uT1, 0, 0], ...(w2 > 0 ? [[caught, at2, 'uIA2', caught.told.uT2, 1, 1]] : [])]) {
-        const { told, reads } = pass, before = kept.filter((t) => t < s - 1e-5).at(-1), next = kept.find((t) => t > before), end = next ?? flows.filter((t) => t > before)[TURN_FLOWS - 1] ?? clock;
+        const { told, reads } = pass, before = kept.filter((t) => t - EARLIER < s).at(-1), next = kept.find((t) => t > before), end = next ?? flows.filter((t) => t > before)[TURN_FLOWS - 1] ?? clock, begin = end > before ? before : flows.filter((t) => t < before).at(-1);
         assert.deepEqual(reads[ink], { of: 'keep', at: before }, `${name}: the film of ${s.toFixed(3)} in the frame at ${clock.toFixed(3)}`);
-        assert.ok(alike([...(next ? way : way.slice(1)), told.uSpots[spots]], [...(next ? [next - before] : []), s - before, fade.get(before), pace(before, end)]) && laid(reads.uLaid, before, n ? told.uRow2 : 0), `${name}: and the way to it, in the frame at ${clock.toFixed(3)}`);
-        blew(pass, before, n, clock);
-        // (in every frame since it was drawn until the film has it, and in the frame of that very step, which goes back to the picture before. Until Mon 28 Dec 2026 that one had none of it: a stroke went out four times a second)
-        if (pass === blown) { const seen = fresh || drawn.at(-1) === clock; assert.deepEqual([told.uDrawn, seen && reads.uIB], [seen ? 2 : 0, seen && { of: 'strokes', at: clock }], `${name}: a stroke of now, in the frame at ${clock.toFixed(3)}`); over += seen; }
+        assert.ok(alike([...(next ? way : way.slice(1)), told.uSpots[spots]], [...(next ? [next - before] : []), s - before + EARLIER, fade.get(before), pace(begin, end)]) && laid(reads.uLaid, before - EARLIER, n ? told.uRow2 : 0), `${name}: and the way to it, in the frame at ${clock.toFixed(3)}`);
+        blew(pass, before - EARLIER, n, clock);
+        // (in every frame since it was drawn until the film has it: the frame of that very step goes back to the new picture, and has it from there)
+        if (pass === blown) { const seen = fresh; assert.deepEqual([told.uDrawn, seen && reads.uIB], [seen ? 2 : 0, seen && { of: 'strokes', at: clock }], `${name}: a stroke of now, in the frame at ${clock.toFixed(3)}`); over += seen; }
         else if (!n) { const has = drawn.includes(next); assert.deepEqual([told.uDrawn, has && reads.uIB], [has ? 1 : 0, has && { of: 'keep', at: next }], `${name}: a stroke, in the frame at ${clock.toFixed(3)}`); strokes += has; }
         assert.equal(told.uHueN > 0, pass === caught && !!turn.hues, `${name}: the colours are turned in the ink that is going to be caught alone`);
         frames++; seconds += n;

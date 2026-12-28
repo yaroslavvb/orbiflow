@@ -101,6 +101,13 @@ test('ink that fades fades in the film as in the fluid, and a film that has only
   assert.ok(Math.max(...was.cells.map((c, i) => apart(c, fluid(5).cells[i]))) < 1e-3);
 });
 
+test('a picture is of half a step before the end of the step that makes it: what the fluid has then, at a film\'s beginning, and what a hand has drawn are taken back by that much', () => {
+  // (a frame at a picture's own moment would be a plain copy of it, or have the longest walk of all: fluid-turn-gl.js, EARLIER)
+  const n = 24, v = [0.6, -0.35], of = ([x, y]) => { const a = 0.5 + 0.4 * Math.sin(2 * Math.PI * x) * Math.cos(2 * Math.PI * y); return INK.map((c) => a * c); }, ink = { size: [n, n], at: of };
+  const first = next(n, { now: ink, wind: () => v, dt: 0 }), drawn = next(n, { was: { size: [n, n], at: () => [0, 0, 0, 0] }, wind: () => v, strokes: ink });
+  for (const p of [first, drawn]) p.cells.forEach((c, i) => { const x = [(i % n + 0.5) / n, (Math.floor(i / n) + 0.5) / n]; assert.ok(apart(c, of(x.map((a, k) => a + v[k] * HALF_STEP))) < 1e-9, `the cell ${i}`); });
+});
+
 test('what a hand has drawn since the last picture lies over the film\'s own ink, and nothing else of the picture changes', () => {
   // (until Mon 28 Dec 2026 the fluid\'s ink was taken wherever it was far from the film\'s. That is at every edge, where the one ink is sharper than the other: all of the picture went soft while a hand drew)
   const n = 28, still = () => [0, 0], line = (x) => Math.max(0, 1 - ((x[1] - 0.7) * n / 1.6) ** 2), film = picture(n, blot(n, 1.1)), COLOUR = [0.9, 0.3, 0.6, 1];

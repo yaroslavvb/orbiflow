@@ -39,7 +39,7 @@ import { I3, toColMajor3, clamp01 } from './gl-math.js';
 import { TURN_SOLVE, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnTimes, turnBracket } from './tc-turn.js';
 import { filmDev, filmSides, filmFlowMost, shownSides } from './plan-film.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
-import { STRETCH, STRETCHES } from './fluid-walk-shaders.js';
+import { STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
@@ -49,8 +49,11 @@ import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 const FLOW_AHEAD = 0.1;
 /** The list of the mouths near a place, and on the ball the table by which a place comes home, have so many cells a side. */
 const NEAR_RES = 192;
-/** The ink of a moment is found by a walk of so many seconds at the least: a frame at a picture's own moment goes to the picture before it, as the frame ahead of it did. */
-const LEAST_WAY = 1e-5;
+/**
+ * A picture of the ink is of a moment half a step before the end of the step that makes it. A frame is drawn at a step's end, so none is ever at a picture's own moment: it would be a plain copy of that picture, and sharper than the frames about it. And sent back to the picture before instead,
+ * as it was until Mon 28 Dec 2026, it had the longest walk of all to go, for both inks, in the very step that had the new picture to make: four times a second a frame took an iPad's card a third longer than the others. Now the picture that is dear is made where the frame is cheap.
+ */
+const EARLIER = HALF_STEP;
 /**
  * A walk goes back over so many of the times between two pictures of the ink at the most: over two, for it has that many stretches. Two pictures that follow each other never stand farther apart, however long the fluid's steps are, up to a sixth of a second: each of the TURN_FLOWS
  * pictures of the flow between them waits for the first step at which its third of that time has gone by.
@@ -172,14 +175,16 @@ function createRing({ gl, createFbo, forgotten }) {
     out[at] = a; out[at + 1] = b; out[at + 2] = span > 1e-9 ? clamp01((t - times[a]) / span) : 1;
     return a;
   }
+  /** The moment that the ink of the picture i is of. */
+  const inkTime = (i) => times[i] - EARLIER;
   /** The way to the time `at` from the last picture before it that has its ink, or null; `ahead`: how far past the newest it may be asked. */
   function wayTo(at, ahead) {
-    const b = turnBracket(times, newest, count, at - LEAST_WAY, ahead);
+    const b = turnBracket(times, newest, count, at + EARLIER, ahead);
     if (!b) return null;
-    const i = b.a - (b.a % TURN_FLOWS);
+    const a = inked[newest] && at >= inkTime(newest) ? newest : b.a, i = a - (a % TURN_FLOWS);
     if (behind(i) >= count || !inked[i] || !laid[i]) return null;
     const next = (i + TURN_FLOWS) % slots;
-    return { ink: i, since: at - times[i], next: behind(next) < behind(i) && inked[next] ? next : -1 };
+    return { ink: i, since: at - inkTime(i), next: behind(next) < behind(i) && inked[next] ? next : -1 };
   }
   return {
     forget, drop, onPage,
@@ -262,11 +267,11 @@ function createRing({ gl, createFbo, forgotten }) {
       gl.uniform1i(keep.u.uSrc, own[1].attach(0));
       ctx.blit(ink[newest].fbo, ...inkSides);
       inked[newest] = 1; drawn[newest] = on && strokes ? 1 : 0;
-      laid[newest] = laidAfter(times[newest], every, laid[newest]);
+      laid[newest] = laidAfter(inkTime(newest), every, laid[newest]);
       return true;
     },
     /** The mouths have other numbers now: the tables of what they laid are told by these (`moved(table)`; null: there were none), but the newest picture's, after which these lay. */
-    relay(moved, laidAfter) { for (let i = 0; i < slots; i++) if (inked[i]) laid[i] = moved && i !== newest ? moved(laid[i]) : laidAfter(times[i], every); },
+    relay(moved, laidAfter) { for (let i = 0; i < slots; i++) if (inked[i]) laid[i] = moved && i !== newest ? moved(laid[i]) : laidAfter(inkTime(i), every); },
 
     /** The film's flow at the mirrored moment of the clock's: the pictures round it, or null where the ring does not hold them yet: { b1, b2 (of the film a period before, or null), w2 (how much of that) }. `ahead`: how far past the newest it may be asked. */
     flowAt(turn, clock, ahead) {
@@ -284,12 +289,12 @@ function createRing({ gl, createFbo, forgotten }) {
     flows: () => flows,
     winds: () => winds,
     /** What a walk is told of a way: how long it is to the next picture that has its ink (seconds), how long to its end, and what is left of an ink after a second of that time. */
-    timesOf: ({ ink: i, since, next }) => [next >= 0 ? times[next] - times[i] : Math.max(since, LEAST_WAY), Math.max(since, LEAST_WAY), fades[i]],
-    /** How often a second the jets laid their ink on the way. */
-    paceOf: ({ ink: i }) => { const n = Math.min(TURN_FLOWS, behind(i)); return n > 0 ? pace(i, (i + n) % slots) : 60; },
+    timesOf: ({ ink: i, since, next }) => [next >= 0 ? times[next] - times[i] : since, since, fades[i]],
+    /** How often a second the jets laid their ink on the way; and on one from the picture of this very step, as often as on the last there was. */
+    paceOf({ ink: i }) { const n = Math.min(TURN_FLOWS, behind(i)); return n > 0 ? pace(i, (i + n) % slots) : count > 1 ? pace((i - 1 + slots) % slots, i) : 60; },
     /** The winds of the stretches of one or two ways (windAt). */
     windsOf(ways) {
-      ways.forEach((w, k) => { let a = w.ink; for (let i = 0; i < STRETCHES; i++) a = between(times[w.ink] + ((i + 0.5) * every) / STRETCH, a, windAt, 3 * (STRETCHES * k + i)); });
+      ways.forEach((w, k) => { let a = w.ink; for (let i = 0; i < STRETCHES; i++) a = between(inkTime(w.ink) + ((i + 0.5) * every) / STRETCH, a, windAt, 3 * (STRETCHES * k + i)); });
       return windAt;
     },
     /** The next picture on a way, where a hand has drawn before it and it has it; or null. */
@@ -584,7 +589,7 @@ export function createTurnGL({ gl, program, createFbo }) {
    * What a hand draws while there is a film, on a picture of its own besides the fluid's: the step lays it there too, and carries it as it does the ink (fluid-gl-step.js, onStrokes). It is as large as the fluid's ink, and goes over to another grid with that.
    * `begins`: a hand draws in this step. Null: there is nothing to carry, or no film that would miss it. (The film's own ink and the fluid's are not alike, so a stroke cannot be told by where the two are apart: the whole picture went soft while a hand drew.)
    *
-   * The film has all of it from its next picture on. But a frame of that very moment is found from the picture before, as every frame is, and shows the hand's from here; and where the print stops at that moment the film's picture is made again at every step of the hand, of all that lies here. So this is
+   * The film has all of it from its next picture on, and the frame of that very step is found from there. But where the print stops at that moment the film's picture is made again at every step of the hand, of all that lies here. So this is
    * wiped by the first step after that moment, and not as the film takes it. (Until Mon 28 Dec 2026 it was: a stroke went out for one frame in fifteen, and of one that was drawn on a print which had stopped there the last dab alone was left.)
    */
   function strokesOf(ctx, turn, domain, begins) {
@@ -676,8 +681,8 @@ export function createTurnGL({ gl, program, createFbo }) {
     const now = ring.now(clock), then = ring.inkAt(turn, clock);
     if (!now || !then) { misses++; return false; }
     if (ball) ctx.setVp(0, 0);
-    // (what a hand has drawn lies over the ink that was blown. No frame goes back to a picture of the film before a step has been taken after that one, and the first such step wipes what the picture has: strokesOf. So none of it is laid twice)
-    const mine = drew ? attempt(() => ring.onPage(ctx, programFor('shot', ball), strokes.read, wrapOf(gl, domain), ball ? ball.source().aim : null)) : null;
+    // (what a hand has drawn lies over the ink that was blown, until the newest picture of the film has all of it: from there on every frame of now goes back to that one)
+    const mine = drew && clock < hadAt ? attempt(() => ring.onPage(ctx, programFor('shot', ball), strokes.read, wrapOf(gl, domain), ball ? ball.source().aim : null)) : null;
     drawLayer(ctx, turn, domain, ball, blownFbo, now, false, mine);
     drawLayer(ctx, turn, domain, ball, caughtFbo, then, true);
     shownOk = true; shownOf = moment; shown++;
