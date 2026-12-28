@@ -22,7 +22,7 @@ import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
 import { createGlBuffer } from './gl-utils.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
-import { twistRgb, permOf } from './color-sym.js';
+import { turnInk, inkCodes, inkOfCode } from './color-sym.js';
 import { packInkWas } from './fluid-zoom-core.js';
 
 defineFlag('fluid.inkTiles', true, {
@@ -373,7 +373,7 @@ export function createFluidInk(gl) {
   }
 
   function packH(queue, domain, cusps, least, late) {
-    const basis = domain.colorSym ? domain.colorSym.basis : null;
+    const sym = domain.colorSym || null, codes = sym ? inkCodes(sym) : 1;
     for (let qi = 0; qi < queue.length; qi++) {
       const pkt = queue[qi];
       if (!pkt || pkt.kind !== 'H') continue;
@@ -385,17 +385,17 @@ export function createFluidInk(gl) {
       const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly, pkt.stream ? late : 1);
       const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
       // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
-      for (let code = 0; code < (basis ? 6 : 1); code++) {
+      for (let code = 0; code < codes; code++) {
         keepH.length = 0;
         for (let i = 0; i < n; i++) {
           const c = copies[i];
-          if (basis && Math.max(0, Math.min(5, Math.round(c.c || 0))) !== code) continue;
+          if (sym && Math.max(0, Math.min(codes - 1, Math.round(c.c || 0))) !== code) continue;
           if (!nearPiece(domain.walls, c.q, reach)) continue;
           keepH.push(c);
         }
         if (!keepH.length) continue;
-        const rgb = code ? twistRgb(col, permOf(code), basis) : col;
-        const was = code && pkt.colorWas ? twistRgb(pkt.colorWas, permOf(code), basis) : pkt.colorWas;
+        const rgb = code ? turnInk(sym, col, inkOfCode(sym, code)) : col;
+        const was = code && pkt.colorWas ? turnInk(sym, pkt.colorWas, inkOfCode(sym, code)) : pkt.colorWas;
         const ink = openInk(keepH.length, rgb[0], rgb[1], rgb[2], gain, radius, !!pkt.stream, packInkWas(rgb, was));
         for (let i = 0; i < keepH.length; i++) {
           const c = keepH[i];

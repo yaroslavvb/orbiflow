@@ -6,6 +6,7 @@ import { tcColorOf, tcMoves, tcLocate, tcDepth, tcMirrorBeside } from './tc-kern
 import { gapOf } from './tc-group.js';
 import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
+import { colorAtHome, copiesOn } from './tc-inks.js';
 
 /** How far apart two frames stand (a nozzle's place and heading): { pos, dir }, their own points and a point `s` ahead of each. */
 function frameGap(kind, F, G, s) {
@@ -115,14 +116,23 @@ export function tcNozzles(tc, nozzles, mid, budget) {
  * (The nozzle's own time at home, `tct` and `tcr`, is a motion of the period's circle too, taken over from the last
  *  piece under a slider: the copy's time is the value's motion after the nozzle's.)
  */
-function timeCopies(tc, list, colored) {
+function timeCopies(domain, list, colored) {
+  const { tc } = domain;
   for (const o of list) {
     const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
     o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
     o.tback = !!v.r !== !!o.tcr;
     o.tfwd = !v.r;       // (its copy's own time runs forwards: where the others' jets catch, only such a copy's lay anything)
-    if (colored) { o.tccNow = tcColorOf(tc, o.tcv, o.tcc); o.hue = tcInk(tc.n, o.tccNow); }
+    if (colored) inkCopy(domain, o);
   }
+}
+
+/** The colour number of the copy `o` and its ink. Where the colours are carried over the walls (tc-inks.js) both are what the piece has at home; and a well round which the copies have different ones (`round`: a cone point, a corner) is of none of them. */
+function inkCopy(domain, o) {
+  const { tc, times, colorSym } = domain, c = tcColorOf(tc, o.tcv, o.tcc);
+  o.tccNow = times ? colorAtHome(domain, o.inkAt, c) : c;
+  o.hue = times ? colorSym.inks[o.tccNow] : tcInk(tc.n, c);
+  if (o.round?.some((perm) => colorAtHome(domain, perm, o.tccNow) !== o.tccNow)) o.mixedTc = true;
 }
 
 /** Whether two wells of one feature stand on one place of the fluid's piece. */
@@ -197,10 +207,10 @@ export function timedJets(domain, { kind, key, radius, jets, wells }, sources) {
   const tc = domain.tc;
   // (colours that no generator moves are no colouring: the jets keep their features' own inks, as under a timing alone)
   const colored = tc.n > 1 && tc.vals.some((v) => v.p.some((x, c) => x !== c));
-  timeCopies(tc, [...jets, ...wells], colored);
+  timeCopies(domain, [...jets, ...wells], colored);
   const sites = sharedSites(domain, wells, colored);
   if (tc.vals.some((v) => v.r)) forwardSites(sites);
   tc.jetPacketsPerStep = jets.length + sites.length;
-  const coverage = { sources, copies: tc.N, expected: sources * tc.N, placed: jets.length };
+  const copies = copiesOn(domain), coverage = { sources, copies, expected: sources * copies, placed: jets.length };
   return { kind, key, radius, jets, wells: sites, tc: { period: tc.period, n: tc.n, m: tc.m, N: tc.N, text: tc.text, coverage } };
 }

@@ -2,11 +2,11 @@
 // (DISPLAY_H_FS); the quick one of a moving frame (DISPLAY_H_FAST_FS); and the two passes that keep every pixel's place while
 // the camera rests (BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS). Their pieces are fluid-shaders-parts-h.js's.
 
-import { GLSL_HDR, TAP_PHASE_GLSL, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, TAP_PHASE_GLSL, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import {
   CUSP_DISPLAY_UNIFORMS_GLSL, BEST_CUSP_SEARCH_GLSL, CUSP_DISPLAY_GLSL, SAMPLE_CLAMPED_GLSL, SCREEN_TO_QPIC_GLSL,
   FOLD_H_DISPLAY_GLSL, foldHomeGLSL, HYP_CHILD_UNIFORMS_GLSL, HYP_CHILD_SAMPLE_GLSL, H_SCREEN_UNIFORMS_GLSL, COLOR_SYM_H_GLSL,
-  SAMPLE_TAP_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL,
+  SAMPLE_TAP_H_GLSL, MOBIUS_H_APPLY_GLSL, rimSetupH, HYP_RIM_FINISH_GLSL, INK_AT_REST_GLSL,
 } from './fluid-shaders-parts-h.js';
 import { SHADE_FLUID_H_GLSL } from './fluid-shaders-shade.js';
 
@@ -29,11 +29,8 @@ uniform int uDyeRes;
 uniform int uFilter;
 uniform float uSimTime;
 uniform float uUseMip;
-uniform int uColorSym;
 uniform vec3 uColorPerm0;
-uniform mat3 uInk;
-uniform mat3 uInkInv;
-` + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL;
+` + COLOR_SYM_UNIFORMS_GLSL + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL;
 
 // One moment's ink, at a place that is home, added to `dye` with the cusps' and in the colours of its copy.
 const blendTapH = (qExpr, permExpr) =>
@@ -41,7 +38,7 @@ const blendTapH = (qExpr, permExpr) =>
       vec4 tapInk = blendCuspInkH(tapRaw, ${qExpr});
       dye += uColorSym != 0 ? applyColorSym3(tapInk, ${permExpr}) : tapInk;`;
 
-const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
+const DISPLAY_H_COMMON_GLSL = HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + INK_AT_REST_GLSL + TAP_PHASE_GLSL + HYP_RIM_FINISH_GLSL + SAMPLE_TAP_H_GLSL + MOBIUS_H_APPLY_GLSL;
 
 // Where a point q that is home lies in the piece's pictures; a funnel's ends beyond them.
 const DOM_UV_OF_Q = 'uHasFunnel != 0 ? ((toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(toDisc(q), uDomCenter, uDomHalf)';
@@ -55,14 +52,11 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     float ppt = uFilter == 0 ? viewPptFromUv(uvDom, float(uDyeRes)) : 0.0;
     float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvDom, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
     gHypSparkUv = uvDom;
-    if (!(onlyLightH(lod) && uCuspCount == 0 && uColorSym == 0)) {
+    if (uColorSym != 0) inkIs(permRest, lod);
+    if (!(onlyLightH(lod) && uCuspCount == 0 && uColorSym != 1)) {
       dye = blendCuspInkH(sampleDyeClampedLod(uDye, uvDom, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip), q);
+      if (uColorSym != 0) dye = inkAtRest(dye, uvDom);
       dye = applyHypChild(dye, pos, mag);
-    }
-    if (uColorSym != 0) {
-      dye = applyColorSym3(dye, permRest);
-      float symHorizon = smoothstep(float(uDyeRes > 512 ? 7.2 : 6.2), float(uDyeRes > 512 ? 9.4 : 8.4), lod);
-      if (symHorizon > 0.0) dye.rgb = mix(dye.rgb, vec3(dot(dye.rgb, vec3(0.3333333))), symHorizon);
     }
     float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
     float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
@@ -267,7 +261,8 @@ ${SHUT_LIGHT_GLSL}
   o = maybeLinearOut(applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, 0.0, shutLod), vec2(0.5), 0.0, distRim, rimCov, 0.0, uColorSym, uOpaqueRim > 0.5 ? 1 : 0), uDstLinear);
 }`;
 
-// Where every pixel's place lies in the piece's pictures, and in which cusp: kept while the camera rests.
+// Where every pixel's place lies in the piece's pictures, and in which cusp, or on a piece with a colour symmetry (none of whose cusps has a picture of its own)
+// which copy's colours it has: kept while the camera rests.
 export const BAKE_DISPLAY_UV_FS = GLSL_HDR + WALL_UBO_GLSL + `
 ` + H_SCREEN_UNIFORMS_GLSL + `
 uniform mat3 uPicToDom;
@@ -277,10 +272,13 @@ uniform float uInradiusCosh;
 uniform int uCuspCount;
 uniform mat3 uCuspInv[4];
 uniform int uHasFunnel;
+uniform vec3 uColorPerm0;
+` + COLOR_SYM_UNIFORMS_GLSL + `
 out vec4 o;
-` + HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + `
+` + HYP_MINKOWSKI_GLSL + FOLD_H_DISPLAY_GLSL + COLOR_SYM_H_GLSL + `
 void main() {` + rimSetupH(false, false) + `
-  vec3 q = foldHypQ(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh);
+  ivec3 perm = ivec3(0);
+  vec3 q = foldHypQColor(pos, uChart, uUhp, uCenter, uRpx, uPicToDom, uWallCount, uMaxFoldSteps, uInradiusCosh, perm);
   vec2 uvDom = ${DOM_UV_OF_Q};
   float cuspPacked = -1.0;
   float cuspS = 0.0;
@@ -290,6 +288,7 @@ void main() {` + rimSetupH(false, false) + `
       cuspS = bestS;
     }
   }
+  if (uColorSym != 0) cuspPacked = float(inkCode(perm));
   o = vec4(uvDom, cuspPacked, cuspS);
 }`;
 
@@ -303,15 +302,16 @@ uniform int uDyeRes;
 uniform int uFilter;
 uniform float uSimTime;
 uniform float uUseMip;
-` + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL + `
+` + COLOR_SYM_UNIFORMS_GLSL + CUSP_DISPLAY_UNIFORMS_GLSL + HYP_CHILD_UNIFORMS_GLSL + `
 out vec4 o;
-` + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + HYP_RIM_FINISH_GLSL + `
+` + COLOR_TURN_GLSL + SCREEN_TO_QPIC_GLSL + SHADE_FLUID_H_GLSL + SAMPLE_CLAMPED_GLSL + CUSP_DISPLAY_GLSL + HYP_CHILD_SAMPLE_GLSL + INK_AT_REST_GLSL + HYP_RIM_FINISH_GLSL + `
 void main() {` + rimSetupH(false, true) + `
   vec4 uvRec = texelFetch(uDisplayUv, ivec2(gl_FragCoord.xy), 0);
   float mag = uFilter == 0 ? viewMagFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
   float ppt = uFilter == 0 ? viewPptFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
   float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvRec.xy, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
   vec4 dye = vec4(0.0);
+  if (uColorSym != 0) inkIs(inkOfCode(int(uvRec.z + 0.5)), lod);
   bool farInk = onlyLightH(lod) && (uCuspCount == 0 || (uCuspCount > 0 && uvRec.z < 0.0));
   if (farInk) {
     // (nothing of it is seen: applyHyperbolicRimAndMip)
@@ -337,10 +337,11 @@ void main() {` + rimSetupH(false, true) + `
   } else {
     dye = sampleDyeClampedLod(uDye, uvRec.xy, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip);
     if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, uvRec.xy); }
+    if (uColorSym != 0) dye = inkAtRest(dye, uvRec.xy);
   }
   gHypSparkUv = uvRec.xy;
   if (!farInk) dye = applyHypChild(dye, pos, mag);
   float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
   float cuspShare = gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
-  o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvRec.xy, lod, distRim, rimCov, cuspShare, 0, 0);
+  o = applyHyperbolicRimAndMip(shadeFluidLod(dye, uDark, rimCov, rimSoft, 1.0, specMask, mag, lod), uvRec.xy, lod, distRim, rimCov, cuspShare, uColorSym, 0);
 }`;

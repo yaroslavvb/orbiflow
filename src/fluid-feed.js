@@ -7,6 +7,7 @@ import { easeJets, jetPackets, jetRadius, TUNE as JET_TUNE } from './jets.js';
 import { stepWaves } from './waves.js';
 import { fromDisc, inv, apply, dist } from './hyp.js';
 import { specksOn, sparkOff } from './plan-fluid-loop.js';
+import { copiesOn } from './tc-inks.js';
 
 const NOOP_GPU = () => {};
 const JET_HOT = JET_TUNE.hot;      // (how white the ink of a jet's flash is on a dark ground: jet-look.js, TUNE.hot)
@@ -26,7 +27,7 @@ export function speckCount(domain, perArea = JET_TUNE.specks) {
   if (!domain || domain.kind === 'S' || !(perArea > 0)) return 0;
   // (a colouring or a timing is on, tc-kernel.js: the ink is kept on several copies of the surface's own piece, and
   // the specks are as many to a unit of area as without it)
-  if (domain.tc && domain.tc.base) return Math.min(SPECK_N, speckCount(domain.tc.base, perArea) * (domain.kind === 'E' ? domain.tcCells || 1 : domain.tc.N));
+  if (domain.tc && domain.tc.base) return Math.min(SPECK_N, speckCount(domain.tc.base, perArea) * (domain.kind === 'E' ? domain.tcCells || 1 : copiesOn(domain)));
   let area = Number.isFinite(domain.area) && domain.area > 0 ? domain.area : 2.5;
   if (domain.kind === 'E') {
     // (a rosette's fluid is the round middle of its square)

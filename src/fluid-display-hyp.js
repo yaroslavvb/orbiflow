@@ -8,7 +8,7 @@ import { fluidDarkMode } from './fluid-shaders-common.js';
 import { computeViewportPptGrid, sampleUhpFold } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { I3 } from './gl-math.js';
-import { COS_PI_12, bindHypChildDisplay } from './fluid-display-uniforms.js';
+import { COS_PI_12, bindHypChildDisplay, bindInks } from './fluid-display-uniforms.js';
 import { syncHyperbolicChild } from './fluid-display-hyp-child.js';
 import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
@@ -26,12 +26,13 @@ import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
  *   hypChildOn    the fine window is shown                         mainOutFbo    where the frame is painted (null: the canvas)
  *   hasCusps, showCusps         the piece has inks of its cusps' own, and this frame shows them
  *   canCacheUv, needCuspUv      the places of a picture that stands still can be kept, and with the cusps' beside them
+ *   wideUv        what is kept has four numbers to a pixel: the cusps' places, or the colours of the copy (a colour symmetry)
  *   shownDyeFbo, linMipObjH     the ink that is shown, and the small picture of its light, or null
  *   didMip        coarser copies of the one or the other are read
  */
 const hypFrame = {
   M: I3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
-  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false,
+  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false, wideUv: false,
   shownDyeFbo: null, linMipObjH: null, didMip: false,
 };
 
@@ -81,8 +82,8 @@ function mipHypDye(ctx, frame, F) {
   // half-plane horizon still need the parent pyramid, especially when
   // the shutter's active resolution falls during a fast touch.
   const canMip = !!(gl.LINEAR_MIPMAP_LINEAR && typeof gl.generateMipmap === 'function');
-  const hasColorSymH = !!(currentDomain && currentDomain.colorSym);
-  const linMipObjH = F.linMipObjH = canMip && !frame.overlay && !hasColorSymH && !currentDomain.hasFunnel
+  // (three inks in slots have none: ∗238c. A wheel's light is turned as its ink is, fluid-shaders-parts-h.js, HYP_RIM_FINISH_GLSL)
+  const linMipObjH = F.linMipObjH = canMip && !frame.overlay && currentDomain.colorSym?.mode !== 1 && !currentDomain.hasFunnel
     ? prepareLinMip(ctx, shownDyeFbo, fluidDarkMode(frame.dark, frame.args?.jets), gl.CLAMP_TO_EDGE)
     : null;
   F.didMip = canMip && (linMipObjH ? true : setMipFilter(gl, shownDyeFbo, true));
@@ -94,12 +95,13 @@ function paintHypPicture(ctx, frame, F) {
   const { wPx, hPx, useBilinear, shut } = frame;
   const { gl, uvCache } = ctx;
   try {
-    if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
+    if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.wideUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);
       bindCommonDisplayHUniforms(ctx, frame, F, u, wPx, hPx, useBilinear, F.needCuspUv);
       bindHypChildDisplay(ctx, frame, u, F.hypChildOn, 0, 0, false);
+      bindInks(gl, u, ctx.currentDomain.colorSym || null, null);
       gl.uniform1i(u.uDisplayUv, uvCache.fbo.attach(5));
       gl.bindVertexArray(ctx.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);

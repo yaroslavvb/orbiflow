@@ -6,6 +6,7 @@ import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatr
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
+import { inkBetween } from './tc-inks.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
@@ -31,10 +32,11 @@ function domainTopologyKey(m, shapeKey) {
 
 /** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
 const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && shapeOfKey(a.key) === shapeOfKey(b.key));
+// (how the ink goes over from the one to the other: from the new piece's frame to the old one's, and from the old one's colours to the new one's)
 const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
   if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
   const np = newPic || (m ? picToDomMatrix(m, nextDom) : null);
-  return np && np.M ? mul(oldPic.M, inv(np.M)) : null;
+  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ink: inkBetween(prevDom, oldPic, nextDom, np) } : null;
 };
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
@@ -89,7 +91,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   // ---- a piece takes the place of the one before
 
   const burstIn = { printKind: '' };
-  function commitDomain(m, next, nextKey, nextTopo, preserve, remapM, prebuiltJets = null) {
+  function commitDomain(m, next, nextKey, nextTopo, preserve, remap, prebuiltJets = null) {
     strokeRound.clear();                                        // (they were laid out in the piece that goes)
     loop.fluidDomain = next;
     loop.fluidDomainKey = nextKey;
@@ -98,7 +100,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const printKind = deps.getPrintKind();
     settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null);
     if (printKind === 'clocks') {
-      if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remapM);
+      if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remap);
       loop.needsSeed = false;
       loop.seedRemaining = 0;
     } else if (!isWaves()) {
@@ -107,7 +109,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       fluidGL.setDomain(next, {
         jetGrid: jetVelocityGrid(next, loop.jetSet),
         preserve,
-        remapM,
+        remapM: remap?.M ?? null,
+        remapInk: remap?.ink ?? null,
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
       });
@@ -160,8 +163,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const staged = stagedRebuild;
     stagedRebuild = null;
     if (!loop.fluidDomain || loop.fluidDomain.kind !== staged.domain.kind || fluidDomainTopo !== staged.topo) return;
-    const remapM = computeRemapH(loop.fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
-    commitDomain(m, staged.domain, staged.key, staged.topo, true, remapM, staged.jets);
+    const remap = computeRemapH(loop.fluidDomain, staged.domain, pendingOldPicToDom, staged.newPicToDom);
+    commitDomain(m, staged.domain, staged.key, staged.topo, true, remap, staged.jets);
     if (ui.isStale()) ui.sync();
 
     if (domainShapeKey(m) !== staged.key) {
@@ -267,10 +270,10 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
       const stood = effectiveOldPicToDom || (keep && sameShapeH(prev, next) ? picToDomMatrix(m, prev) : null);
-      const remapM = keep ? computeRemapH(prev, next, stood, null, m) : null;
+      const remap = keep ? computeRemapH(prev, next, stood, null, m) : null;
       const engage = !isClocksOverlay() || overlayEngaged();
       if (engage && !engineLive()) showEngine(true);
-      commitDomain(m, next, nextKey, nextTopo, keep, remapM);
+      commitDomain(m, next, nextKey, nextTopo, keep, remap);
       ui.sync();
       return next;
     } finally {

@@ -53,11 +53,11 @@ export function buildZoomCurlDiffGLSL(fnCallPrefix, coordVar, epsExpr, argSuffix
 // has `cell` and `back2`, and the nozzle's `inv` and `cut`; `streamVars`: what that statement keeps of the copy that
 // gives most of the level, declared; `streamMid`: where that copy stands in the flow's square, from it; `streamWide`:
 // the window's coarsest texel, in the length the radius is in (zStreamCoarse).
-export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell' }) {
+export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell', tint = '' }) {
   return `  ${stream ? 'vec2 rank = vec2(0.0);\n  ' : ''}for (int p = 0; p < ${maxPkt}; p++) {
     if (p >= uPktCount) break;
     vec2 rng = uPktRange[p]; int i0 = int(rng.x + 0.5), i1 = int(rng.y + 0.5);
-    vec4 colH = uPktColor[p];
+    vec4 colH = uPktColor[p];${tint ? `\n    ${tint}` : ''}
     float isHard = colH.w >= 0.5 ? 1.0 : 0.0, wSum = 0.0;
     int iStart = max(i0, 0), iEnd = min(i1, min(uCopyCount, ${maxCopy}));
     if (iStart >= iEnd) continue;

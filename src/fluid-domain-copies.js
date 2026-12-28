@@ -3,7 +3,7 @@
 
 import { I3, mdot, mul, apply, toDisc, fromDisc } from './hyp.js';
 import { dot3, norm3, det3, apply3 } from './gl-math.js';
-import { permCode } from './color-sym.js';
+import { inkCode } from './color-sym.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 
@@ -406,8 +406,8 @@ export function nearbySplatCopies2(domain, qIn, vA, vB, rHyp, maxCopies = MAX_SP
   return nearbySplatCopiesImpl(domain, qIn, vA, vB, rHyp, maxCopies);
 }
 
-/** Each copy told by the order in which the three inks stand where it is (`c`; color-sym.js), on a piece whose walls permute them. */
+/** Each copy told by the colours that the piece has where it stands (`c`, a number: color-sym.js, inkCode), on a piece whose walls change them. */
 export function codeCopies(domain, copies) {
-  if (domain.colorSym) for (const c of copies) c.c = permCode(foldPoint(domain, c.q).colorPerm);
+  if (domain.colorSym) for (const c of copies) c.c = inkCode(domain.colorSym, foldPoint(domain, c.q).colorPerm);
   return copies;
 }

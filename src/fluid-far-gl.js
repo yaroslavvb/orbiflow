@@ -19,6 +19,7 @@
 
 import { freeTargets, wrapOf } from './fluid-kept-gl.js';
 import { FAR_PLACES, FAR_REACH } from './fluid-far-shaders.js';
+import { copiesOn } from './tc-inks.js';
 
 /** A texel of the sheet is so much of the side of a square as large as the surface's own piece, and so many of the flow's at least. `long`: how much longer than high it may be, where a long piece has too few of the flow's. */
 export const FAR_GRID = Object.freeze({ across: 16, texels: 4, least: 12, long: 1.5 });
@@ -62,7 +63,7 @@ export function createFarGL({ gl, createFbo }) {
 
   function drop() { freeTargets(gl, [surplus, far, places]); surplus = far = places = placesOf = null; dims = ''; }
   function fit(ctx, domain, sides, half) {
-    const flat = domain.kind === 'E', res = ctx.SIM_RES, N = domain.tc?.N || 1, { scalarFmt: f } = ctx;
+    const flat = domain.kind === 'E', res = ctx.SIM_RES, N = copiesOn(domain), { scalarFmt: f } = ctx;
     // (the side of the piece's grid, beside that of a square as large as one of the copies on it: on the disc by its measure where a round piece of that area ends,
     //  1 + area / 4π of the one at the middle, for there most of a large piece lies)
     const area = domain.area > 0 ? domain.area : 2.5;

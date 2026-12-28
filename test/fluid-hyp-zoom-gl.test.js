@@ -374,6 +374,27 @@ test('createFluidHypZoomGL preserves fluid across sameFamily slider rebuilds and
   hz.dispose();
 });
 
+test('where a slider gives the piece another middle the window stays under the picture; and a piece of the same key that is another has its own walls', () => {
+  resetFlags();
+  const env = createMockWebGL2(), shifts = [], uploads = [];
+  env.gl.uniformMatrix3fv = (at, _, m) => { if (at?.name === 'uShiftM') shifts.push(Array.from(m)); };
+  const put = env.gl.texSubImage2D; env.gl.texSubImage2D = (...a) => { uploads.push(a); return put?.(...a); };
+  const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR }, tex = { attach: (u) => u };
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt }), own = buildFluidDomain(makeModel(parseSignature('2223')));
+  // (the same piece told round another middle: fluid-domain-kernel.js, fartherDomainH)
+  const round = (S, key) => { const Si = inv(S), into = (g) => mul(mul(S, g), Si); return { ...own, key, mid: S, midInv: Si, walls: own.walls.map((w) => { const g = into(w.g); return { ...w, g, gInv: into(w.gInv), w: [g[2], g[5], g[8]] }; }) }; };
+  const one = round(mul(tx(0.25), rot(0.3)), own.key), other = round(mul(rot(-0.7), tx(0.4)), own.key + '9'), view = tx(0.1), at = (d, more) => hz.syncWindow(d, { M: mul(d.mid, view), wantHalfR: 0.34, zoom: 3, parentPpt: 2.5, parentVelTex: tex, parentDyeTex: tex, dt: 0.1, ...more });
+  assert.equal(at(one), true); at(one);
+  shifts.length = 0;
+  at(other);
+  const off = (m) => Math.max(...m.map((x, i) => Math.abs(x - (i % 4 ? 0 : 1))));
+  assert.ok(shifts.every((m) => off(m) < 1e-6), `the picture stood still, and the window with it (${shifts.map((m) => off(m).toFixed(3)).join(' ')})`);
+  uploads.length = 0;
+  at(other); assert.equal(uploads.length, 0, 'the same piece: its walls are here');
+  at({ ...one, key: other.key }); assert.ok(uploads.length > 0, 'another piece by that key: its walls are told anew');
+  hz.dispose();
+});
+
 // His note of Tue 8 Dec 2026: "when I uncheck the checkbox it uses a single scale, and when I zoom in, instead of
 // adding more turbulence, I just get nice flowing lines" (fluid-quality.js, ONE_SCALE).
 test('one scale: with multiscale off the hyperbolic window takes the parent\'s flow at every step and runs none of its own', async () => {

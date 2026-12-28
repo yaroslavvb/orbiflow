@@ -4,7 +4,7 @@
 
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
+import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
 
@@ -365,19 +365,10 @@ uniform vec2 uInvPxScale;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL;
 
-// A colour symmetry: which inks change places at each wall of the way home, and the ink of a place in the colours of its copy.
-export const COLOR_SYM_H_GLSL = `
-ivec3 stepColorPerm(ivec3 perm, int wallIdx) {
-  int sw = int(uWallInv0[wallIdx].w + 0.5);
-  if (sw == 1) return perm.yxz;
-  if (sw == 2) return perm.xzy;
-  return perm;
-}
-vec4 applyColorSym3(vec4 dye, ivec3 perm) {
-  if (perm.x == 0 && perm.y == 1) return dye;
-  vec3 w = uInkInv * dye.rgb;
-  return vec4(uInk[perm.x] * w.x + uInk[perm.y] * w.y + uInk[perm.z] * w.z, dye.a);
-}
+// A colour symmetry (COLOR_TURN_GLSL): what each wall of the way home does to the copy's colours, and the ink of a place in the colours of its copy.
+export const COLOR_SYM_H_GLSL = COLOR_TURN_GLSL + `
+ivec3 stepColorPerm(ivec3 perm, int wallIdx) { return crossInk(perm, int(uWallInv0[wallIdx].w + 0.5)); }
+vec4 applyColorSym3(vec4 dye, ivec3 perm) { return vec4(inkTurned(dye.rgb, perm), dye.a); }
 vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, out ivec3 permOut) {
   vec3 qPic = screenToFoldQ(pos, chart, uhpParam, center, rpx);
   vec3 q = picToDom * qPic;
@@ -386,6 +377,28 @@ vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, m
 ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
   permOut = perm;
   return q;
+}`;
+
+// The same for a picture at rest, whose pixel shows one place: what the copy has that it lies in (inkIs, first of all; `lod`: at which of the ink's coarser copies it is
+// read, for where the copies are some pixels wide the colours of all of them are seen as one), then its ink with the stars that lie on it.
+export const INK_AT_REST_GLSL = `
+ivec3 gInkHere = ivec3(0);
+float gInksAsOne = 0.0;
+void inkIs(ivec3 perm, float lod) {
+  gInkHere = perm;
+  gInksAsOne = smoothstep(float(uDyeRes > 512 ? 7.2 : 6.2), float(uDyeRes > 512 ? 9.4 : 8.4), lod);
+}
+vec3 inkHere(vec3 rgb) {
+  vec3 c = inkTurned(rgb, gInkHere);
+  return gInksAsOne > 0.0 ? mix(c, inkFar(c), gInksAsOne) : c;
+}
+vec4 inkAtRest(vec4 dye, vec2 uv) {
+  if (uHypSparkGain > 0.0) {
+    gHypSparkSum = hypSpark(uv);
+    gHypSparkSum.rgb = inkTurned(gHypSparkSum.rgb, gInkHere);
+    gHypSparkCount = 1.0;
+  }
+  return vec4(inkHere(dye.rgb), dye.a);
 }`;
 
 // The levels of the ink's coarser copies from which its light is averaged (uLinMip): from the first on the average is mixed in, from the
@@ -403,7 +416,7 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
     gHypSparkCount += 1.0;
   }
   float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
-  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym == 0 && uHasFunnel == 0 && lodTap > ${LIGHT_FROM}) {
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym != 1 && uHasFunnel == 0 && lodTap > ${LIGHT_FROM}) {
     float topLod = log2(max(2.0, float(uDyeRes)));
     float topLinLod = max(2.0, topLod - uLinMipShift);
     vec4 m = textureLod(uLinMip, clamp(uvTap, vec2(0.002), vec2(0.998)), max(0.0, lodTap - uLinMipShift));
@@ -449,8 +462,17 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
 // as color. So a moving frame's smaller picture takes as much of it as the window's own pixels would, and one whose ink has just gone to
 // another grid as much as before, and goes over by degrees (uCoarser: by how many levels the picture's pixels are larger, less those that the ink's texels are for that second). Until Thu 24 Dec 2026 it went by its own pixels, and the moving Jets were 4 to 7 % too bright, on a phone
 // up to 13 %.
+//
+// On a wheel of inks (COLOR_TURN_GLSL) the average is of the light of the ink at home. Each copy has another, but no more than an ink has: it is taken for an ink of that light, and turned as one. (∗238c's
+// three inks in slots have no such average. By the mean of the ink itself, as there, the rim of 3333 in three colours had a third of its light: Sun 27 Dec 2026.)
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 uniform float uCoarser;
+vec4 lightAsInk(vec4 m, bool ofAll) {
+  float a = clamp(m.a, 0.0, 1.0);
+  if (a <= 1e-4) return m;
+  vec3 ink = linToSrgb(clamp(m.rgb / a, 0.0, 1.0));
+  return vec4(a * srgbToLin(clamp(ofAll ? inkFar(ink) : inkHere(ink), 0.0, 1.0)), m.a);
+}
 bool onlyLightH(float lod) {
   return lod - uCoarser - fwidth(lod) >= ${LIGHT_ALONE} && uHasLinMip > 0.5 && uUseMip > 0.5 && uOverlay <= 0.5 && uHasFunnel == 0;
 }
@@ -463,23 +485,25 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
   vec3 colLin = srgbToLin(clamp(shaded.rgb / max(1e-4, rimCov), 0.0, 1.0));
   vec4 infMean = vec4(0.0);
   bool haveInf = false;
-  if (uHasLinMip > 0.5 && uUseMip > 0.5 && colorSym == 0) {
+  if (uHasLinMip > 0.5 && uUseMip > 0.5 && colorSym != 1) {
     float topLinLod = max(2.0, topLod - uLinMipShift);
     infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
     haveInf = true;
     if (lod - uCoarser > ${LIGHT_FROM} && (1.0 - cuspShare) > 0.01) {
       vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
       if (lod > topLod - 3.2) m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lod));
+      if (colorSym != 0) m = lightAsInk(m, false);
       vec3 mipLin = linMipOpticalLin(m, groundShaded);
       float lodW = smoothstep(${LIGHT_FROM}, ${LIGHT_ALONE}, lod - uCoarser) * (1.0 - cuspShare * (1.0 - smoothstep(topLod - 2.5, topLod - 0.5, lod)));
       colLin = mix(colLin, mipLin, lodW);
     }
+    if (colorSym != 0) infMean = lightAsInk(infMean, true);
   } else if (isDiscRim && uUseMip > 0.5) {
     vec4 dm = sampleDomainInteriorMean(uDye, max(2.0, topLod - 2.5));
     float da = clamp(dm.a, 0.0, 1.0);
     if (da > 1e-4) {
       vec3 dInk = clamp(dm.rgb / da, 0.0, 1.0);
-      if (colorSym != 0) dInk = vec3(dot(dInk, vec3(0.3333333)));
+      if (colorSym != 0) dInk = inkFar(dInk);
       vec3 shadedInk = uDark > 0.5
         ? dInk * (1.0 + 0.18 * smoothstep(0.15, 0.75, dot(dInk, vec3(0.299, 0.587, 0.114))))
         : pow(dInk, vec3(1.18)) * 0.90;

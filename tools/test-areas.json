@@ -683,6 +683,7 @@
     "src/tc-edit.js": "model",
     "src/tc-group.js": "model",
     "src/tc-hover.js": "model",
+    "src/tc-inks.js": "model",
     "src/tc-kernel.js": "model",
     "src/tc-key.js": "ui",
     "src/tc-look.js": "model",

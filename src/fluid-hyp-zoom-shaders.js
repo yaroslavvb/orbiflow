@@ -5,7 +5,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL, STEEPEN_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL, STEEPEN_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -94,8 +94,12 @@ vec2 pullBackVel(mat3 M, float detM, vec2 zSrc, vec2 zDst, vec2 vDst) {
 const SAMPLE_CRISP_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrisp2', resType: 'vec2' });
 
 // A place brought home over the walls: with the whole matrix of the way where a flow is to be turned (needMat), and with how far it
-// then is from the nearest wall (needWallDist).
-const WALL_FOLD_GLSL = `
+// then is from the nearest wall (needWallDist). gInk is then what the copy has that it lay in, where walls change the colours (COLOR_TURN_GLSL): the window's own ink lies
+// in the colours of the picture, and those of the copy that its camera stands on are uInkFrom.
+const WALL_FOLD_GLSL = COLOR_SYM_UNIFORMS_GLSL + COLOR_TURN_GLSL + `
+uniform vec3 uInkFrom;
+ivec3 gInk = ivec3(0);
+vec4 inPictureInk(vec4 ink) { return uColorSym != 0 ? vec4(inkTurned(ink.rgb, gInk), ink.a) : ink; }
 void foldHypDomain(
   vec3 pDom,
   sampler2D wallTex,
@@ -113,6 +117,7 @@ void foldHypDomain(
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   mat3 Mfold = mat3(1.0);
   float detSign = 1.0;
+  gInk = ivec3(uInkFrom + 0.5);
   for (int step = 0; step < 48; step++) {
     if (step >= maxFoldSteps || q.z <= inradiusCosh) break;
     float bestZn = q.z * (1.0 - 1e-5);
@@ -132,6 +137,7 @@ void foldHypDomain(
     vec4 c0 = texelFetch(wallTex, ivec2(best, 1), 0);
     vec4 c1 = texelFetch(wallTex, ivec2(best, 2), 0);
     vec4 c2 = texelFetch(wallTex, ivec2(best, 3), 0);
+    if (uColorSym != 0) gInk = crossInk(gInk, int(c0.w + 0.5));
     if (!needMat) {
       vec2 qxy = c0.xy * q.x + c1.xy * q.y + c2.xy * q.z;
       q = vec3(qxy, sqrt(1.0 + dot(qxy, qxy)));
@@ -303,7 +309,7 @@ ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), 
     o = vec4(v, 0.0, 1.0);
     return;
   }
-  o = mix(sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp), ownInk, own);
+  o = mix(inPictureInk(sampleDyeCrisp2(uParent, pUv, vec2(uParentRes), uParentCrisp)), ownInk, own);
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
@@ -482,6 +488,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   streamVars: 'vec3 domAt = vec3(0.0, 0.0, 1.0);',
   streamMid: 'hStreamUv(homeWin, domAt)',
   streamWide: 'hStreamWide(resF)',
+  tint: 'colH = inPictureInk(colH);',
 }) + `
   o = cur;
 }`;
@@ -497,6 +504,7 @@ const HYP_ZOOM_INK_VS = GLSL_HDR + INK_BLOCK_GLSL + `
 uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
 ${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uInkLate;
 flat out mat3 vHome;
+flat out ivec3 vInk;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
 // (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
 void nameNearP(vec3 q, float circle, float minR) {
@@ -537,6 +545,7 @@ void main() {
   vec3 q; mat3 home; float flip, inside;
   foldHypDomain(uMNow * pMid, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, true, q, home, flip, inside);
   vHome = home * uMNow;
+  vInk = gInk;
   bool overWall = inside <= sqrt(circle * (circle + 2.0)) * 1.02 + 1e-4;
   if (!overWall) nameNearP(q, circle, 0.85 * ${TEXEL_SIDE} * maxLam);
   vList = tileList;
@@ -550,6 +559,7 @@ void main() {
 // … and the ink at a texel of such a tile, of the few copies that its corners named.
 const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
 ${WINDOW_UNIFORMS}${STREAM_INK_UNIFORMS}flat in mat3 vHome;
+flat in ivec3 vInk;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {
   vec2 resF = vec2(max(ivec2(1), uRes2));
@@ -566,6 +576,7 @@ void main() {
   } else {
     q = vHome * pNow;
     q.z = sqrt(1.0 + dot(q.xy, q.xy));
+    gInk = vInk;
   }
   float lam = lamWin(wNow, uWinMode);
   float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
@@ -579,7 +590,7 @@ void main() {
   },
   lay: '          cur = uInkHow[ink].z > 0.5 ? zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, hStreamUv(home, domAt), 1.0, uInkCol[ink].rgb, uInkHow[ink].w) : zBlendSplatInk(cur, min(1.2, wSum), uInkCol[ink], 1.05, 0.50);',
 }) + `
-  o = cur;
+  o = inPictureInk(cur);
 }`;
 export const HYP_ZOOM_INK = { vs: HYP_ZOOM_INK_VS, fs: HYP_ZOOM_INK_FS };
 export const HYP_ZOOM_INK_SHADERS = Object.freeze({ HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS });

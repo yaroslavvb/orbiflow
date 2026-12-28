@@ -254,21 +254,29 @@ test('through the picture: what stands at a place of the screen keeps its colour
   }
 });
 
-test('another shape of the surface altogether: the offsets stay with the places in the list', () => {
-  const mdl = makeModel('2223'), id = Object.keys(mdl.st.cuts)[0];
-  setLen(mdl, id, 1.1); tcClear();
-  const base = baseFluidDomain(mdl), k = tcGroup(base).std.length, rows = tcRows(base, 0);
-  let col = new Array(k).fill(0);
-  for (let i = 0; i < k; i++) if (offsetsOpen(rows, k, 2, i).length > 1) { col = offsetsWith(rows, col, 2, i, 1); break; }
-  tcSet({ sig: tcSigOf(mdl), set: 0, n: 2, generic: false, col, perms: [], m: 1, time: [] });
-  const d1 = buildFluidDomain(mdl);
-  assert.ok(d1.tc && !d1.tc.prev, 'the first piece follows nothing');
+test('another shape of the surface altogether, at a stroke: the offsets are those that the small steps of a slider lead to', () => {
+  // (until Sun 27 Dec 2026 the two copies of this one were too large for the fluid, and so nothing was laid over the last piece. Now its walls carry the colours: tc-inks.js)
+  const start = () => {
+    const mdl = makeModel('2223'), id = Object.keys(mdl.st.cuts)[0];
+    setLen(mdl, id, 1.1); tcClear();
+    const base = baseFluidDomain(mdl), k = tcGroup(base).std.length, rows = tcRows(base, 0);
+    let col = new Array(k).fill(0);
+    for (let i = 0; i < k; i++) if (offsetsOpen(rows, k, 2, i).length > 1) { col = offsetsWith(rows, col, 2, i, 1); break; }
+    tcSet({ sig: tcSigOf(mdl), set: 0, n: 2, generic: false, col, perms: [], m: 1, time: [] });
+    return { mdl, id, first: buildFluidDomain(mdl) };
+  };
+  const { mdl, id, first } = start();
+  assert.ok(first.tc && !first.tc.prev, 'the first piece follows nothing');
   setLen(mdl, id, 1.12);
   const d2 = buildFluidDomain(mdl);
   assert.ok(d2.tc && d2.tc.prev, 'a little reshaped: the piece is laid over the last one');
   setLen(mdl, id, 4.5); setTw(mdl, id, 0.9);
-  const d3 = buildFluidDomain(mdl);
-  assert.ok(!d3.tc || !d3.tc.prev, 'reshaped a great deal at once: not laid over the last one');
+  const d3 = buildFluidDomain(mdl), said = tcText();
+  assert.ok(d3.tc && d3.tc.prev && d3.times, 'reshaped a great deal at once: laid over the last one too, with the colours over its walls');
+  const slow = start();
+  for (let i = 1; i <= 120; i++) { setLen(slow.mdl, slow.id, 1.1 + (3.4 * i) / 120); setTw(slow.mdl, slow.id, (0.9 * i) / 120); assert.ok(buildFluidDomain(slow.mdl).tc, `step ${i}`); }
+  assert.equal(tcText(), said);
+  tcClear();
 });
 
 test('the same assignment said anew keeps its number, and the listeners hear of it a moment later', async () => {

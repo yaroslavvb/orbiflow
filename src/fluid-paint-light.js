@@ -3,7 +3,7 @@
 
 import { SPARK_EMITTERS } from './fluid-gl.js';
 import { BRUSH_SLOTS } from './stroke-round.js';
-import { untwistRgb } from './color-sym.js';
+import { turnInkBack } from './color-sym.js';
 import { readRealNow } from './perf.js';
 import { sparkShare, sparkTint } from './paint-pick.js';
 import { brushSparksOff } from './plan-fluid-loop.js';
@@ -72,7 +72,7 @@ export function createBrushSparks({ deps, loop, strokeRound, devLoop }) {
     if (!pk || pk.kind === 'S') return;
     const colorSym = loop.fluidDomain && loop.fluidDomain.colorSym;
     // (a colour symmetry: the sparks are kept as the fluid's home triangle shows them, as the stroke's ink is)
-    const laid = pk.symPerm && colorSym && colorSym.basis ? untwistRgb(tint, pk.symPerm, colorSym.basis) : tint;
+    const laid = pk.symPerm && colorSym && colorSym.basis ? turnInkBack(colorSym, tint, pk.symPerm) : tint;
     let spd = 0;
     if (pk.kind === 'E' && pk.v) spd = Math.hypot(pk.v[0], pk.v[1]);
     else if (pk.kind === 'H' && pk.copies && pk.copies[0] && pk.copies[0].v) {

@@ -15,6 +15,7 @@ import { pieceFrames } from '../src/print-canvas.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
+import { crossInk, wheelCode } from '../src/color-sym.js';
 import { I3 } from '../src/gl-math.js';
 import { whole } from '../src/in-steps.js';
 import { makeOpen, openShape } from '../src/open-unfold.js';
@@ -33,6 +34,9 @@ import { swapGlobals } from './_dom.js';
 tcSetRetryMs(0);
 const slideBy = (d, a) => mul(rot(a), mul(tx(d), rot(-a))), onH = (x, y) => [x, y, Math.hypot(1, x, y)];
 
+/** The value v of a copy as the picture shows it, on a piece `d` whose walls carry the colours (src/tc-inks.js): in those of the copy that the picture stands on, `perm`. */
+const shownAs = (d, perm, v) => { const [k, flip] = crossInk(d.colorSym, perm, wheelCode(v.p)), n = v.p.length; return { ...v, p: v.p.map((_, c) => (((flip ? k - c : c + k) % n) + n) % n) }; };
+
 /** The surface `sig` under the assignment `law`, with a place marked on its pattern. The Jets' own piece has the plan, or, where that has too many copies for a fluid, the Clocks' */
 function under(sig, law) {
   const m = decode('k=' + sig);
@@ -46,9 +50,9 @@ function under(sig, law) {
     slide(d, a, steps) { for (let k = 0; k < steps; k++) it.move(slideBy(d / steps, a)); },
     /** The copy that the place `x` of the picture lies on, by its value, and where it lies in the surface's own piece. */
     look(x = it.at) {
-      const { jets, base, tc } = it, T = jets.tc ? mul(jets.midInv || I3, picToDomMatrix(m, jets).M) : pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM;
+      const { jets, base, tc } = it, P = jets.tc && picToDomMatrix(m, jets), T = P ? mul(jets.midInv || I3, P.M) : pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM;
       const y = apply(T, x), { vi, f } = tcLocate(tc, y), p = apply(f, y);
-      return { value: valKey(tc.vals[vi]), x: p[0], y: p[1] };
+      return { value: valKey(jets.times ? shownAs(jets, P.colorPerm, tc.vals[vi]) : tc.vals[vi]), x: p[0], y: p[1] };
     },
     /** And as it is seen from `from` for a moment: torus-print.js, through. */
     from(from) { const was = m.st.view; m.st.view = from; refreshView(m); try { return it.look(apply(mul(from, inv(was)), it.at)); } finally { m.st.view = was; refreshView(m); } },

@@ -2,7 +2,7 @@
 // pass (SPLAT_VEL_FS, SPLAT_DYE_FS), or all of a step's jets in one (BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS).
 
 import {
-  GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL,
+  GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL, INK_CODES,
   FOLD_DYE_GLSL, SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 
@@ -225,14 +225,14 @@ void main() {
 ${JET_OF_BATCH_GLSL}
       float isHard = uJetColor[j].w;
       if (uColorSym != 0) {
-        float wOf[6];
-        for (int c = 0; c < 6; c++) wOf[c] = 0.0;
+        float wOf[${INK_CODES}];
+        for (int c = 0; c < ${INK_CODES}; c++) wOf[c] = 0.0;
         for (int i = iStart; i < iEnd && i < ${MAX_BATCH_COPIES}; i++) {
           vec3 qk = uBatchQ[i].xyz;
           float arg = 2.0 * max(0.0, q.z * qk.z - q.x * qk.x - q.y * qk.y - 1.0) * r2Inv;
-          wOf[clamp(int(uBatchV[i].w + 0.5), 0, 5)] += batchSplatW(arg, isHard);
+          wOf[clamp(int(uBatchV[i].w + 0.5), 0, ${INK_CODES - 1})] += batchSplatW(arg, isHard);
         }
-        for (int c = 0; c < 6; c++) {
+        for (int c = 0; c < ${INK_CODES}; c++) {
           if (wOf[c] > 1e-5) {
 ` + blendInkIntoCurGLSL('min(1.2, wOf[c])', 'inkTwist(uJetColor[j].rgb, c)', 'isHard') + `
           }

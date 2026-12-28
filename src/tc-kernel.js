@@ -160,15 +160,19 @@ const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value:
  * walked over, the nearest words first, and the walk ends as soon as it has the walls. Where it has not within 2000
  * elements, a wall is a product of two that it came to, which is twice as many letters as it has walked: on `oof`, two
  * handles and a funnel, and here and there along a slider of ∞∞∞∞, oo or o2222, the last wall did not come within 8000,
- * and the card then said that the generators did not reach every wall. In steps.
+ * and the card then said that the generators did not reach every wall. It said so too of oooo and of seven handles with a
+ * Length at its end, until Sun 27 Dec 2026: there a wall is up to 13.9 away and the walk ended at 13, so one more goes as
+ * far as the walls are. In steps.
  */
 function* wallWordsBy(grp) {
+  const far = Math.max(...grp.faces.map((M) => moveOf(grp.kind, M, grp.p0))) + 0.1, tries = [[2000, grp.reach], [8000, grp.reach], ...(far > grp.reach ? [[8000, far]] : [])];
   let words = grp.words;
-  for (const most of words ? [] : [2000, 8000]) {
-    const ball = yield* cayleyBallBy(grp.kind, grp.p0, grp.std.map((g) => g.M), {
-      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach: grp.reach, scale: grp.scale, want: grp.faces,
+  for (const [most, reach] of words ? [] : tries) {
+    const had = words, ball = yield* cayleyBallBy(grp.kind, grp.p0, grp.std.map((g) => g.M), {
+      maxDepth: grp.kind === 'S' ? 60 : 12, maxCount: most, reach, scale: grp.scale, want: grp.faces,
     });
     words = grp.faces.map((M, i) => {
+      if (had && had[i]) return had[i];
       if (ball.wantIdx[i] >= 0) return wordOf(ball, ball.wantIdx[i]);
       for (let e = 1; e < ball.list.length; e++) {
         const rest = ball.find(mul3(invIso(grp.kind, ball.list[e].M), M));

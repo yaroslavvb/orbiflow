@@ -7,9 +7,11 @@ import { deleteFbo, cleanupStagedPrograms, isLinked } from './gl-utils.js';
 import { packHypWallBuf } from './fluid-gl-programs.js';
 import { createSquareFbo, createNearestDataTex, setUniform1fIf, parallelCompileOf } from './fluid-zoom-runtime.js';
 import { SPLAT_BLIT_FS } from './fluid-hyp-zoom-shaders.js';
-import { findBestHypShift } from './fluid-hyp-window.js';
+import { I3, findBestHypShift } from './fluid-hyp-window.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
 import { mul as hypMul } from './hyp.js';
+import { inkHome, crossInk, inkOfCode, turnInk } from './color-sym.js';
+import { bindInks } from './fluid-display-uniforms.js';
 
 const WALL_TEX_W = MAX_FLUID_WALLS;
 const WALL_TEX_H = 4;
@@ -18,7 +20,7 @@ const WALL_TEX_H = 4;
 export function createHypWalls(gl, maxFoldSteps) {
   const wallData = new Float32Array(WALL_TEX_W * WALL_TEX_H * 4);
   let wallTex = null;
-  let walls = [], wallCount = 0, inradiusCosh = 1.0, domCenter = [0, 0], domHalf = [0.96, 0.96];
+  let walls = [], wallCount = 0, inradiusCosh = 1.0, domCenter = [0, 0], domHalf = [0.96, 0.96], sym = null, piece = null;
   return {
     makeTex() { wallTex = createNearestDataTex(gl, WALL_TEX_W, WALL_TEX_H, wallData); return wallTex; },
     forgetTex() { wallTex = null; },
@@ -43,8 +45,34 @@ export function createHypWalls(gl, maxFoldSteps) {
       return M;
     },
 
+    /** The colours of the copy that such a camera stood on, where walls change them: `perm`, those of the picture's own (picToDomMatrix). */
+    inkOf(M, perm) {
+      if (!sym) return null;
+      let at = perm || inkHome(sym);
+      for (let i = 0; i < 64; i++) {
+        const wall = bestFoldWall(walls, M[2], M[5], M[8]);
+        if (!wall) break;
+        M = hypMul(wall.gInv, M);
+        at = crossInk(sym, at, wall.colorSwap);
+      }
+      return at;
+    },
+    /** The packets of a queue with each copy in the colours of its own place: a packet goes in as many parts as its copies have. */
+    inOwnInks: (queue) => (sym ? queue.flatMap((pkt) => ownInks(sym, pkt)) : queue),
+    bindInks(u, ink) {
+      bindInks(gl, u, sym, null);
+      if (sym && u.uInkFrom != null) gl.uniform3f(u.uInkFrom, ...(ink || inkHome(sym)));
+    },
+
+    /** Whether these are the walls of that piece. (By the piece and not by its key: back at a Length that a slider had left, the same assignment may lie on another piece.) */
+    are: (domain) => piece === domain,
+
+    /** The walls of the piece from now on; and the way from the last one's frame to its own where the one or the other lies round a middle of its own (fluid-domain-kernel.js), else null. */
     upload(domain) {
+      const into = piece?.mid || domain.mid ? hypMul(domain.mid || I3, piece?.midInv || I3) : null;
+      piece = domain;
       walls = Array.isArray(domain.walls) ? domain.walls : [];
+      sym = domain.colorSym || null;
       ({ count: wallCount, inradiusCosh } = packHypWallBuf(walls, MAX_FLUID_WALLS, WALL_TEX_W * 4, wallData));
       const r = domain.rBox || 0.96;
       domCenter = domain.domCenter ? [domain.domCenter[0], domain.domCenter[1]] : [0, 0];
@@ -54,6 +82,7 @@ export function createHypWalls(gl, maxFoldSteps) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WALL_TEX_W, WALL_TEX_H, gl.RGBA, gl.FLOAT, wallData);
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
+      return into;
     },
 
     bind(rt, u, unit) {
@@ -65,6 +94,13 @@ export function createHypWalls(gl, maxFoldSteps) {
       if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, domHalf[0], domHalf[1]);
     },
   };
+}
+
+function ownInks(sym, pkt) {
+  const parts = new Map();
+  for (const c of pkt.copies || []) { const code = c.c || 0; if (!parts.has(code)) parts.set(code, []); parts.get(code).push(c); }
+  const seen = (rgb, code) => (rgb && code ? turnInk(sym, rgb, inkOfCode(sym, code)) : rgb);
+  return [...parts].map(([code, copies]) => ({ ...pkt, copies, color: seen(pkt.color, code), colorWas: seen(pkt.colorWas, code) }));
 }
 
 /**

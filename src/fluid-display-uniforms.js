@@ -7,6 +7,7 @@ import { ballOf, fromAnchor, setBall, turnFrom, turnPx } from './ball-near.js';
 import { I3, mul3 } from './gl-math.js';
 import { toColMajor3 } from './fluid-gl-programs.js';
 import { stepShutFade } from './fluid-zoom-core.js';
+import { inkHome } from './color-sym.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 export const COS_PI_12 = 0.9659258262890683;
@@ -103,11 +104,13 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }
 
-/** A colour symmetry's three inks for the painter (color-sym.js, inkBasis): what its applyColorSym3 permutes. */
-export function bindInkBasis(gl, u, basis) {
-  if (!basis) return;
-  if (u.uInk != null) gl.uniformMatrix3fv(u.uInk, false, basis.M);
-  if (u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, basis.Minv);
+/** A colour symmetry's inks for the painter (COLOR_TURN_GLSL), `sym` the piece's (none: null), and the colours `perm` of the copy that the picture stands on (picToDomMatrix). */
+export function bindInks(gl, u, sym, perm) {
+  if (u.uColorSym != null) gl.uniform1i(u.uColorSym, sym ? sym.mode || 1 : 0);
+  if (u.uColorPerm0 != null) gl.uniform3f(u.uColorPerm0, ...(perm || inkHome(sym)));
+  if (!sym) return;
+  if (u.uInk != null) gl.uniformMatrix3fv(u.uInk, false, sym.basis.M);
+  if (u.uInkInv != null) gl.uniformMatrix3fv(u.uInkInv, false, sym.basis.Minv);
 }
 
 /** The cusps' own inks where they are shown; else none, and the veil in their place where the piece has one. */

@@ -4,7 +4,8 @@
 import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
 import { twistAnchorShift } from './flat.js';
 import { invE } from './euclid-model.js';
-import { geometry, applyColorSwap } from './tree.js';
+import { geometry } from './tree.js';
+import { inkHome, crossInk } from './color-sym.js';
 import { sheetStep } from './sphere-chart.js';
 import { tcViewInto } from './tc-kernel.js';
 import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
@@ -38,12 +39,13 @@ export function picToDomMatrix(model, domain) {
   // of its own, fluid-domain-kernel.js, openDomainH)
   if (domain.tc) { T = tcViewInto(domain.tc, T, model.st); if (domain.mid) T = mul(domain.mid, T); }
   const walls = domain.walls || [];
-  let colorPerm = domain.colorSym ? ((model.st && model.st.colorPerm) || [0, 1, 2]).slice() : null;
+  // (∗238c keeps the colours of its tile with its state. Under an assignment tcViewInto has gone to the copy already, whose colours are told from the piece's own: tc-inks.js)
+  let colorPerm = domain.colorSym ? ((!domain.tc && model.st && model.st.colorPerm) || inkHome(domain.colorSym)).slice() : null;
   for (let s = 0; s < 64; s++) {
     const bestWall = bestFoldWall(walls, T[2], T[5], T[8]);
     if (!bestWall) break;
     T = tidy(mul(bestWall.gInv, T));
-    if (colorPerm && bestWall.colorSwap) colorPerm = applyColorSwap(colorPerm, bestWall.colorSwap);
+    if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);
   }
   T = tidy(T);
   return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };

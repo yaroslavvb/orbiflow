@@ -8,7 +8,7 @@ import { psuToSO21Mat } from './fidelity-math.js';
 import { genExp } from './vendor/motion/motion-60hz.js';
 import { psuMul4 } from './chain-gl-geom.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
-import { applyColorSwap } from './tree.js';
+import { crossInk } from './color-sym.js';
 import { I3, mul3 } from './gl-math.js';
 import { BAND_ID } from './chart-ids.js';
 
@@ -97,11 +97,11 @@ const source = { back: 0, E: I3, M: I3, perm: null, l: 0, t: 0, W: 0, H: 0, wide
 const poseA = new Float64Array(9), poseB = new Float64Array(9);
 
 /**
- * The sharp picture of a frame whose pose is M, in the piece with these `walls` (its colours turned by `perm`): the one
+ * The sharp picture of a frame whose pose is M, in the piece with these `walls` (its colours turned by `perm`, of the colour symmetry `sym`): the one
  * that stood in the window, W by H, `back` steps ago, on the way of the flows X and `before` (wayBack). `half`: how many steps
  * of that way are read on either side of it, 0 where it shows the window alone.
  */
-export function sourceAt(G, W, H, walls, M, perm, X, back, half, before = null) {
+export function sourceAt(G, W, H, walls, M, perm, X, back, half, before = null, sym = null) {
   const s = source;
   s.back = back; s.l = s.t = 0; s.W = W; s.H = H; s.wide = false;
   s.E = I3; s.M = M; s.perm = perm;
@@ -113,7 +113,7 @@ export function sourceAt(G, W, H, walls, M, perm, X, back, half, before = null) 
     if (!wall) break;
     mul3(wall.gInv, pose, next);
     [pose, next] = [next, pose];
-    if (perm && wall.colorSwap) s.perm = applyColorSwap(s.perm, wall.colorSwap);
+    if (perm && wall.colorSwap) s.perm = crossInk(sym, s.perm, wall.colorSwap);
   }
   s.M = pose;
   if (half > 0) widen(G, W, H, X, half, s, before);

@@ -13,6 +13,7 @@ import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, f
 import { UHP_ID, PLANE_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
+import { copiesOn } from './tc-inks.js';
 
 /** A caller that has placed the picture itself says where: its centre and its radius. */
 function placeAsAsked(G, args) {
@@ -189,7 +190,7 @@ export function installFrame(ctx) {
     S.childActiveNow = !!(child && child.isActive() && child.blendWeight() > 0.15);
     // (the ink grid while a zoom window is shown: src/plan-fluid.js, `dyeResUnderChild`)
     S.wantDyeRes = wantDyeRes; S.DYE_RES = prevDye;
-    if (!(kind === 'H' && (chart === 'uhp' || currentDomain.tc?.N >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
+    if (!(kind === 'H' && (chart === 'uhp' || copiesOn(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
     if (simAnew) ctx.setSimGrid(wantSimRes, true);
     if (dyeAnew) {

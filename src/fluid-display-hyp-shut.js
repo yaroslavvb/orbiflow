@@ -21,7 +21,7 @@ import {
   hypFlowTravelPx,
 } from './fluid-gl-programs.js';
 import * as plan from './plan-fluid-render.js';
-import { COS_PI_12, setMeshUniforms, bindHypChildDisplay, bindHypScreenUniforms, bindInkBasis, bindCuspDisplay } from './fluid-display-uniforms.js';
+import { COS_PI_12, setMeshUniforms, bindHypChildDisplay, bindHypScreenUniforms, bindInks, bindCuspDisplay } from './fluid-display-uniforms.js';
 import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
@@ -96,11 +96,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
       gl.uniform4f(u.uFlowGen, flowX.k || 0, flowX.br || 0, flowX.bi || 0, fd);
     } else gl.uniform4f(u.uFlowGen, 0, 0, 0, 0);
   }
-  const hasColorSym = !!(currentDomain && currentDomain.colorSym);
-  const perm = (source ? source.perm : frame.picToDom && frame.picToDom.colorPerm) || [0, 1, 2];
-  if (u.uColorSym != null) gl.uniform1i(u.uColorSym, hasColorSym ? 1 : 0);
-  if (u.uColorPerm0 != null) gl.uniform3f(u.uColorPerm0, perm[0], perm[1], perm[2]);
-  bindInkBasis(gl, u, hasColorSym ? currentDomain.colorSym.basis : null);
+  bindInks(gl, u, currentDomain?.colorSym || null, source ? source.perm : frame.picToDom?.colorPerm);
   gl.bindVertexArray(ctx.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
 }
@@ -392,7 +388,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
 function sourceOf(ctx, frame, F, f, p) {
   const { W, H, G, camera } = frame, { flowX } = f, half = p.reachT / 2;
   const own = !!camera || Math.abs(flowX.bi) + Math.abs(flowX.k) <= 1e-12 && (Math.abs(flowX.br) <= 1e-12 || (G.chartId === BAND_ID && !(p.soft > 0)));
-  return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before);
+  return sourceAt(G, W, H, ctx.currentDomain.walls || [], F.M, frame.picToDom?.colorPerm || null, flowX, own ? 0 : half, own ? 0 : half * (1 - 0.15 * p.soft), f.before, ctx.currentDomain.colorSym);
 }
 
 // The frame, by the passes along its flow (`seen`: the frame as that is told, flowFrameOf).

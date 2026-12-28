@@ -3,6 +3,9 @@
 
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
+import { bindInks } from './fluid-display-uniforms.js';
+
+const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /** Begin a pass over a grid of `res` cells: the program, its grid and (unless told not to) the piece. Gives its uniforms. */
 export function prep2D(ctx, p, res, setMode = true) {
@@ -73,7 +76,8 @@ function carryField(ctx, u, field, res, isVel) {
   blitSwap(ctx, field, res);
 }
 
-export function runRemap(ctx, oldDomain, newDomain, remapM) {
+/** `remapM`: from the new piece's frame to the old one's; `remapInk`: from the old one's colours to the new one's, where walls carry any (tc-inks.js, inkBetween). */
+export function runRemap(ctx, oldDomain, newDomain, remapM, remapInk = null) {
   const { gl } = ctx, { prog, u } = ctx.ensureRemapP();
   const oldBox = ctx.domainBox(oldDomain), newBox = ctx.domainBox(newDomain);
   gl.useProgram(prog);
@@ -87,6 +91,8 @@ export function runRemap(ctx, oldDomain, newDomain, remapM) {
   gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
   gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
   gl.uniformMatrix3fv(u.uRemapM, false, toColMajor3(remapM || [1, 0, 0, 0, 1, 0, 0, 0, 1], ctx.mat3Scratch));
+  bindInks(gl, u, oldDomain.colorSym || null, null);
+  if (u.uInkAfter != null) gl.uniformMatrix3fv(u.uInkAfter, false, remapInk || SAME_INK);
 
   carryField(ctx, u, ctx.velFbo, ctx.SIM_RES, 1);
   carryField(ctx, u, ctx.dyeFbo, ctx.DYE_RES, 0);
