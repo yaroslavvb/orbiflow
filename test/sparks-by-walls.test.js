@@ -16,7 +16,7 @@ import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { packDomainWalls } from '../src/domain-bake.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { SPARK_SHADERS, SPARK_N, SPARK_EMITTERS } from '../src/fluid-gl.js';
-import { twistRgb } from '../src/color-sym.js';
+import { twistRgb, turnInk, inkOfCode } from '../src/color-sym.js';
 import { shader } from './_glsl-card.js';
 
 const RES = 1024;
@@ -50,7 +50,7 @@ function programsOf(d, rho) {
     uScale: 1, uGain: 1, uSpecks: 1, uSpeckLife: 40, uSpeckHalo: 0, uSpeckRad: rho, uTime: 0, uRosette: d.rosette ? [0.5 * d.rosette.rim, 0.5 * d.rosette.fade, 0.03] : [0, 0, 0], uFrieze: d.frieze ? 1 : 0,
     uSymCount: syms.length, uSymM: syms.map((y) => [...y.M]), uSymT: syms.map((y) => [...y.t]), uTint: Array.from({ length: SPARK_EMITTERS }, () => [1, 1, 1, 1]), uRad: new Array(SPARK_EMITTERS).fill(rho), uLife: 1,
     ...(walls ? { uWallW: four(walls, 0), uWallInv0: four(walls, 1), uWallInv1: four(walls, 2), uWallInv2: four(walls, 3) } : null),
-    uColorSym: H && basis ? 1 : 0, ...(H && basis ? { uInk: cols(basis.M), uInkInv: cols(basis.Minv) } : null),
+    uColorSym: H && basis ? d.colorSym.mode : 0, ...(H && basis ? { uInk: cols(basis.M), uInkInv: cols(basis.Minv) } : null),
   };
   const vs = shader(SPARK_SHADERS.SPARK_DRAW_VS), fs = shader(SPARK_SHADERS.SPARK_DRAW_FS);
   vs.set(said); fs.set(said);
@@ -170,6 +170,70 @@ test('over a wall that changes the inks a spark has the colour that its copy has
     seen++;
   });
   assert.ok(seen >= 2, `${seen} walls`);
+});
+
+// The colours of an assignment stand round a wheel, and the walls of the piece turn it (tc-inks.js, since Sun 27 Dec 2026). A wall that goes a third of the way on has a way back that goes a third back, where ∗238c's mirrors are each
+// their own way back: so of three colours and more the half of a star that lay over a wall was in the third colour, neither the star's nor its copy's.
+const TURNED = [['oo', 'c2.1.0.0.0'], ['oo', 'c3.1.0.0.0'], ['oo', 'c5.0.1.0.0'], ['o33', 'c3.1.0.0'], ['∞∞∞∞', 'c4.1.0.0'], ['o∗', 'c3.0.1.0']];
+const near3 = (a, b, eps = 2e-3) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+/** A place a little inside the wall's own middle, `by` from it (less: past it). */
+const byWall = ({ w }, by) => { const t = Math.tanh((Math.acosh(w[2]) / 2 - by) / 2), k = t / Math.hypot(w[0], w[1]); return onH([k * w[0], k * w[1]]); };
+
+test('over a wall that turns a wheel of inks the light of a star is in the colour of the copy it falls on, whichever way the wall turns', () => {
+  tcSetRetryMs(0);
+  try {
+    for (const [sig, tc] of TURNED) {
+      const d = pieceOf(sig, tc), P = programsOf(d, 0.02), tint = [0.9, 0.4, 0.2], name = `${sig} ${tc}`;
+      assert.ok(d.times && d.colorSym.mode === d.tc.n, `${name}: its walls carry the colours`);
+      let seen = 0, turns = 0;
+      d.walls.forEach((wall, i) => {
+        const q = byWall(wall, 0.004);
+        if (foldPoint(d, q).steps) return;
+        const uv = inDisc(q).map((v, k) => (v - d.domCenter[k]) / (2 * d.domHalf[k]) + 0.5), over = squaresOf(P, uv, tint).find((s) => s.image === i + 1);
+        if (!over) return;                                                     // (out by the rim the box of the grid ends)
+        // where the light falls over the wall, a place that is the piece's own again: its copy's colours there are what the light is shown in, and that must be the star's
+        const at = apply(wall.gInv, q), want = turnInk(d.colorSym, tint, foldPoint(d, at).colorPerm), got = over.corner.vCol.slice(0, 3).map((v) => v / over.corner.vCol[3]);
+        assert.ok(near3(got, want), `${name}: over the wall ${i} ${got} for ${want}`);
+        seen++; if (wall.colorSwap) turns++;
+      });
+      assert.ok(seen >= 4 && turns >= 1, `${name}: ${seen} walls, ${turns} of them in another colour`);
+    }
+  } finally { tcClear(); tcSetRetryMs(400); }
+});
+
+test('a spark that goes over a wall goes on in the colour that it has', () => {
+  tcSetRetryMs(0);
+  try {
+    for (const [sig, tc] of [...TURNED, ['3333', ''], ['3333', 'c3.1.0.0']]) {
+      const d = pieceOf(sig, tc), sym = d.colorSym, name = `${sig} ${tc}`, up = shader(SPARK_SHADERS.SPARK_UPDATE_FS), P = programsOf(d, 0.02), tint = [0.9, 0.4, 0.2];
+      const uvOf = (q) => inDisc(q).map((v, k) => (v - d.domCenter[k]) / (2 * d.domHalf[k]) + 0.5), codeOf = (perm) => (sym ? perm[0] + sym.mode * perm[1] : 0);
+      // (the table of the fold: what each texel of the ink is at home, and in whose colours; BAKE_FOLD_LUT_FS)
+      const table = (ij) => { const z = [0, 1].map((k) => d.domCenter[k] + (2 * ((ij[k] + 0.5) / RES) - 1) * d.domHalf[k]), f = foldPoint(d, onH(z)); return f.steps ? [...uvOf(f.q), 0, sym ? codeOf(f.colorPerm) / 64 : 0] : [-1000, 0, 1, 0]; };
+      const said = { uMode: 0, uRes: RES, uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDt: 1 / 60, uLife: 5, uKickTau: 0.25, uKick: new Array(SPARK_EMITTERS).fill(0), uSpeckFrom: SPARK_N, uVelocity: () => [0, 0, 0, 0], uFoldSim: () => [1, 0, 0, 0], uFoldDye: table, uColorSym: sym ? sym.mode : 0 };
+      P.vs.set({ uSpeckFrom: SPARK_N, uFirst: 0, uMany: 1, uTint: Array.from({ length: SPARK_EMITTERS }, () => [...tint, 1]), uLife: 5 });
+      const shown = (state) => { P.vs.set({ uState: () => state }); const v = P.vs.run({ gl_VertexID: 0 }); return v.vCol.slice(0, 3).map((x) => x / v.vCol[3]); };
+      let seen = 0;
+      for (const wall of d.walls) for (const heading of [0.4, 5.9]) {
+        const q = byWall(wall, -0.03), f = foldPoint(d, q), uv = uvOf(q);
+        if (f.steps !== 1 || !uv.every((v) => v > 0.01 && v < 0.99)) continue;
+        // a spark of the emitter 3 that has gone over the wall in this step, in its emitter's own colour, or in that of a wall that it went over before
+        for (const was of sym ? [0, 1, 2 * sym.mode - 1] : [0]) {
+          const before = 1024 * was + 8 * 3 + heading;
+          up.set({ ...said, uState: () => [...uv, 0.5, before] });
+          const s = up.run({ gl_FragCoord: [7.5, 0.5, 0, 1] }).o, look = [s[0], s[1], s[2], s[3]];
+          assert.ok(Math.hypot(...uvOf(f.q).map((v, k) => v - s[k])) < 3 / RES, `${name}: it is at home`);
+          assert.equal(Math.floor(s[3] / 8) % 64, 3, `${name}: it keeps its emitter`);
+          assert.ok(Math.abs((s[3] % 8) - heading) < 2e-3 || Math.floor(s[3] / 8) % 128 >= 64, `${name}: and its heading, where it has one still`);
+          if (!sym) { assert.ok(s[3] < 1024, `${name}: a piece without colours has none beside it`); continue; }
+          const inked = turnInk(sym, tint, inkOfCode(sym, was)), now = turnInk(sym, shown(look), f.colorPerm);
+          assert.ok(near3(shown([...uv, 0.5, before]), inked), `${name}: the colour that its number says`);
+          assert.ok(near3(now, inked), `${name}: over the wall it is seen as ${now}, and it was ${inked}`);
+        }
+        seen++;
+      }
+      assert.ok(seen >= 6, `${name}: ${seen} places`);
+    }
+  } finally { tcClear(); tcSetRetryMs(400); }
 });
 
 test('a star smaller than a texel is drawn at a texel\'s size, and by that size over the wall too', () => {

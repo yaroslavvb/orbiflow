@@ -49,7 +49,8 @@ export function kernelDomainH(base, plan) {
   return typeof colours === 'string' ? inked : { ...colours, lacks: 'The colors are shown without the times. ' + inked };
 }
 
-const madeOf = (tc) => 'The piece of surface that ' + tc.N + ' copies make';
+/** What the piece of `tc` is called where it cannot be had: its copies, or where the walls carry the colours the surface's own, which then has no picture of its cusps beside it. */
+const madeOf = (tc) => (tc.N > 1 ? 'The piece of surface that ' + tc.N + ' copies make' : "In colors the surface's own piece");
 /** Whether a surface has a cusp or a funnel. */
 const isOpen = (base) => base.hasFunnel || !!(base.allCusps && base.allCusps.length > 0);
 

@@ -402,8 +402,8 @@ float rosetteInk(vec2 uv) {
 /**
  * A colour symmetry (color-sym.js), what the passes and the pictures ask of it. uColorSym: 0 where a piece has none, 1 where its three inks stand in slots that the
  * walls permute, n where the inks of a colouring stand round a wheel of n that they turn; uInk and uInkInv: its inks, or the wheel's white and two directions, and back.
- * What the copy of a place has is three numbers (inkHome, crossInk) and in a table one (inkCode), as color-sym.js has them; inkTurned is an ink of the piece itself in the
- * colours of such a copy, and inkFar what is seen of it where so many copies fall on a pixel that their colours are one.
+ * What the copy of a place has is three numbers (inkHome, crossInk) and in a table one (inkCode), as color-sym.js has them, and inkBack is that of the way back; inkTurned is an ink of the piece
+ * itself in the colours of such a copy, and inkFar what is seen of it where so many copies fall on a pixel that their colours are one.
  */
 export const COLOR_SYM_UNIFORMS_GLSL = `
 uniform int uColorSym;
@@ -420,6 +420,10 @@ ivec3 crossInk(ivec3 perm, int sw) {
   if (sw == 1) return perm.yxz;
   if (sw == 2) return perm.xzy;
   return perm;
+}
+ivec3 inkBack(ivec3 perm) {
+  if (uColorSym > 1) return perm.y == 0 ? ivec3((uColorSym - perm.x) % uColorSym, 0, 0) : perm;
+  return perm.x == 1 && perm.y == 2 ? ivec3(2, 0, 1) : perm.x == 2 && perm.y == 0 ? ivec3(1, 2, 0) : perm;
 }
 int inkCode(ivec3 perm) {
   if (uColorSym > 1) return perm.x + uColorSym * perm.y;

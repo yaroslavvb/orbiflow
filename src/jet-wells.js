@@ -1,18 +1,19 @@
 // The slider chooses dye sources only. Keep the velocity jets, the order of
 // their packets and the phase/index of every retained well exactly as built.
 import { extraJetWells, widerWell } from './jet-well-sites.js';
+import { copiesOn } from './tc-inks.js';
 
 // The catalogue mostly has 0–4 wells. Give even a bare torus a few useful
 // densities. On *2223 the four-colour, half-period assignment has a bright
 // family of 8 (four hues in each phase) and three mixed families of 12.
 // Keep those stops available on the simpler assignments of that surface too.
-function stops(set, star) {
+function stops(set, star, copies) {
   const n = set.wells.length;
   const sources = set.tc?.coverage?.sources || set.jets.length;
   const limit = Math.max(n, star ? 44 : Math.min(8, Math.max(4, 2 * sources)));
   const choices = star ? [0, 4, 8, 20, 32, 44] : [0, 1, 2, 4, 8, 16, 32];
   // Always offer at least one full set of extra copies when it fits.
-  if (set.tc && n + set.tc.N <= limit) choices.push(n + set.tc.N);
+  if (set.tc && n + copies <= limit) choices.push(n + copies);
   const bright = set.wells.filter(w => !w.mixedTc).length;
   return [...new Set([...choices, n, bright, limit])].filter(k => k <= limit).sort((a, b) => a - b);
 }
@@ -54,7 +55,9 @@ export function jetWellPresets(set, domain, signature) {
   if (!set || set.waves || !set.jets.length) return null;
   const native = set.wells;
   const natural = native.length;
-  let counts = stops(set, signature === '*2223');
+  // (a family is a well in every copy of the surface's own piece that the fluid's has: one, where its walls carry the colours. By the number of kinds, until Sun 27 Dec 2026, no family of a coloured oo was ever whole)
+  const copies = copiesOn(domain);
+  let counts = stops(set, signature === '*2223', copies);
   const layouts = new Map([[natural, native]]);
   // For fewer wells, keep a similar total footprint up to three times
   // the native radius. Prepare once, only for an explicitly chosen stop.
@@ -62,7 +65,7 @@ export function jetWellPresets(set, domain, signature) {
   const partial = new Set();
   function select(pool, n, extra = false) {
     if (set.tc && n) {
-      const complete = wholeFamilies(pool, n, set.tc.N, extra);
+      const complete = wholeFamilies(pool, n, copies, extra);
       if (complete) return complete;
       // Retain explicit artistic counts and old links (including ∗2223 at 4).
       partial.add((extra ? natural : 0) + n);
@@ -74,7 +77,7 @@ export function jetWellPresets(set, domain, signature) {
     // Larger layouts are planned together on demand. Prefer a complete
     // nonzero stop, even on a surface with no native wells.
     const valid = counts.filter(k => k > 0 && !partial.has(k) &&
-      (layouts.has(k) || (k < natural && wholeFamilies(ordered, k, set.tc.N, false))));
+      (layouts.has(k) || (k < natural && wholeFamilies(ordered, k, copies, false))));
     const next = valid.find(k => k > wells.length) ?? valid.at(-1);
     return `No symmetric layout found for ${wells.length} ${wells.length === 1 ? 'well' : 'wells'}. Try ${next ?? natural}.`;
   }

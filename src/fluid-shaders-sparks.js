@@ -10,6 +10,8 @@ import {
 export const SPARK_N = 512;
 export const SPARK_EMITTERS = 40;
 export const SPECK_N = 48;
+/** Of a spark's last number, how much stands for the number of the colours that it has (color-sym.js, inkCode): its emitter's own turned by the walls that it has gone over. Below it are its emitter, eight to each, and its heading. */
+const SPARK_INK = 1024;
 
 // A step of every particle: a spark goes with the flow and its own kick until its life is over; a speck is laid again at
 // another place when its is.
@@ -36,7 +38,7 @@ uniform float uSeed;
 uniform int uWallCount;
 uniform int uHasFunnel;
 out vec4 o;
-` + WALL_UBO_GLSL + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallSpark') + overWallXYGLSL('overWallSpark') + FOLD_DYE_GLSL + `
+` + WALL_UBO_GLSL + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallSpark') + overWallXYGLSL('overWallSpark') + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 // Evenly spaced quasi-random seed placement in [0, 1]^2 (Roberts R2 low-discrepancy sequence).
 vec2 speckSeat(float k, float g) {
   float n = k + 1.0 + ${SPECK_N}.0 * g;
@@ -119,8 +121,10 @@ void main() {
   float life = uLife * (0.55 + 0.9 * fract(slot * 0.6180339887));
   float age = s.z + uDt;
   if (age >= life) { o = vec4(s.xy, 1.0e6, s.w); return; }
-  float ef = floor(s.w / 8.0);
-  float th = s.w - 8.0 * ef;
+  // (the last number has the heading, from 0 to 8 the emitter, and from 1024 on in whose colours it is, where walls turn the inks: SPARK_INK)
+  float ink = floor(s.w / ${SPARK_INK}.0);
+  float ef = floor(s.w / 8.0) - ${SPARK_INK / 8}.0 * ink;
+  float th = s.w - 8.0 * floor(s.w / 8.0);
   vec2 uv = s.xy;
   vec2 vel = texture(uVelocity, uv).xy;
   bool kicking = ef < 63.5;
@@ -136,6 +140,9 @@ void main() {
     // and what is left of its push is turned as the surface is (the table of the flow's images says how)
     vec4 g = texture(uFoldSim, uv);
     uv = f.xy;
+    // (and its colour is told anew where the walls turn the inks: on the screen it is over the wall in the colour that it came in, as the ink is that it swims in. ∗238c's walls are mirrors, where one that goes over
+    // and its image that comes the other way are the same picture as two that turn back)
+    if (uColorSym > 1) ink = float(inkCode(crossInk(inkBack(inkOfCode(foldCode(f))), int(ink + 0.5))));
     if (kicking) {
       if (dot(g.zw, g.zw) >= 0.25) {
         float ph = atan(g.w, g.z);
@@ -145,7 +152,7 @@ void main() {
       }
     }
   }
-  o = vec4(uv, age, 8.0 * ef + th);
+  o = vec4(uv, age, ${SPARK_INK}.0 * ink + 8.0 * ef + th);
 }`;
 
 // A particle as a square on the piece's picture: its size, its colour and how bright it is at its age. Its light is seen on
@@ -192,7 +199,8 @@ bool imageAt(int i, float rho, inout vec2 uv, inout vec3 rgb) {
     // (how far the particle is from the wall: its sinh)
     if ((q.z * w.z - q.x * w.x - q.y * w.y - q.z) * inversesqrt(2.0 * max(1e-6, w.z - 1.0)) > 1.1 * rho) return false;
     uv = (toDisc(overWallSpark(q, i - 1)) - uDomCenter) / (2.0 * uDomHalf) + 0.5;
-    if (uColorSym != 0) rgb = inkTwist(rgb, int(uWallInv0[i - 1].w + 0.5));
+    // (it stands where the wall's own way back takes it, and has the colours of that place: a third of the wheel on over the wall is a third back there)
+    if (uColorSym != 0) rgb = inkTurned(rgb, inkBack(inkOfCode(int(uWallInv0[i - 1].w + 0.5))));
     return true;
   }
   int k = i / 4;
@@ -264,7 +272,8 @@ void main() {
   float a = s.z / life, r3 = fract(slot * 0.5698402910);
   float b = smoothstep(0.0, 0.04, a) * pow(1.0 - a, 1.25) * (0.78 + 0.22 * sin(31.0 * s.z + 40.0 * r3));
   float tone = (brush ? 0.38 : 0.55) * uGain * b;
-  emitParticle(uRad[e] * uScale * (brush ? 0.78 : 1.0) * (0.75 + 0.6 * r3), s.xy, vec4(uTint[e].rgb, 1.0) * tone);
+  vec3 rgb = uColorSym > 1 ? inkTwist(uTint[e].rgb, int(s.w / ${SPARK_INK}.0)) : uTint[e].rgb;
+  emitParticle(uRad[e] * uScale * (brush ? 0.78 : 1.0) * (0.75 + 0.6 * r3), s.xy, vec4(rgb, 1.0) * tone);
 }`;
 
 // The point itself, round on the surface, with a soft side.
