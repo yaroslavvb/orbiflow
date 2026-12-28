@@ -385,7 +385,7 @@ test('a look asks nothing of the walls while the view is told from one tile, and
   assert.equal(made, 0);
 });
 
-test('whoever takes a view away and puts it back by its tile puts back what it stood on', () => {
+test('whoever takes a view away and puts it back by its tile puts back what it stood on, and what a slider held of it', () => {
   // (tree.js tells model.js, which counts; and these have a state of their own, which nobody looks at the pattern by)
   const own = new Set(['tree.js', 'pants-cuts.js', 'famous-shapes.js', 'printed-unfold.js', 'carve.js', 'body-chain.js', 'body-map.js', 'body-places.js']);
   const dir = new URL('../src/', import.meta.url), tells = [];
@@ -395,6 +395,7 @@ test('whoever takes a view away and puts it back by its tile puts back what it s
     if (!/\bst\.root = /.test(text)) continue;
     tells.push(f);
     assert.match(text, /\btcStandAgain\(/, `src/${f} writes st.root: a view told from another tile stands on another copy (tc-kernel.js, tcStanding)`);
+    assert.match(text, /\bst\._held = /, `src/${f} writes st.root: the ink of a piece that a slider has left behind goes by what that holds (slider-hold.js)`);
   }
   assert.ok(tells.includes('model.js') && tells.length >= 4, tells.join(', '));
 });

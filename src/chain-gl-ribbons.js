@@ -452,14 +452,14 @@ export function drawBandField(ctx, frame, feats) {
 /**
  * The thin lines of a print (the pieces' faint outlines, the pebbles' rims) as a field: the way to the nearest of them
  * (LINE_FIELD_FS), or with `ink` the colour they have there, laid in the order and at the strength drawRibbonsLayer has.
- * Into a picture with a depth buffer, which the first of the two passes leaves for the second.
+ * Into a picture with a depth buffer. The second of the two passes is handed what the first one laid, `way`.
  */
-export function drawLineField(ctx, frame, { reach, ink }) {
+export function drawLineField(ctx, frame, { reach, ink, way = null }) {
   const { gl, lineFieldP } = ctx, { collar, n, colors, edgeRgb, sharpLinear } = frame;
   gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(ink ? gl.LEQUAL : gl.LESS);
-  gl.depthMask(!ink);
+  let turn = 0;
   if (ink) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ink ? way : null);
   for (let f = n - 1; f >= 0; f--) {
     const got = collar[f];
     if (!got) continue;
@@ -467,8 +467,9 @@ export function drawLineField(ctx, frame, { reach, ink }) {
     const cosetCols = cosetColsOf(got);
     const runEdge = (poly, hex, flipFilter, cosetFilter) => {
       const c = ink ? toColor3(rimRgb(parseHexRgb(hex), edgeRgb), sharpLinear) : [0, 0, 0];
-      const progs = { strip: lineFieldP, tell: ({ u }) => { gl.uniform4f(u.uInk, a * c[0], a * c[1], a * c[2], ink ? a : 0); gl.uniform1f(u.uNear, ink ? LINE_NEAR : 0); } };
+      const progs = { strip: lineFieldP, tell: ({ u }) => { gl.uniform4f(u.uInk, a * c[0], a * c[1], a * c[2], ink ? a : 0); gl.uniform1f(u.uNear, LINE_NEAR); gl.uniform1f(u.uTurn, turn); gl.uniform1i(u.uWay, 0); } };
       layFieldStrips(ctx, frame, progs, f, poly, reach, flipFilter, cosetFilter);
+      turn++;
     };
     for (const poly of strandsOf(got)) {
       if (!poly || poly.look !== 'edge') continue;
@@ -486,7 +487,6 @@ export function drawLineField(ctx, frame, { reach, ink }) {
       }
     }
   }
-  gl.depthMask(true);
-  gl.depthFunc(gl.LESS);
+  gl.bindTexture(gl.TEXTURE_2D, null);
   gl.disable(gl.DEPTH_TEST);
 }

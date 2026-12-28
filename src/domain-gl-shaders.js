@@ -149,7 +149,7 @@ uniform highp sampler2D uField4;
 uniform vec3 uBand[${BAND_MOST}];       // of each: half its width in the plane's unit, and the widest and the least it is drawn, CSS px
 uniform vec3 uBandInk[${2 * BAND_MOST}];   // of each: its colour and its border's, in the atlas's light
 uniform float uBandLeast;  // the thinnest half width
-uniform float uBandOver;   // 0: the bands stand for the atlas's picture; 1: they are laid over it, which has something beside them; 2: and it has none of them, nor the lines at the waists
+uniform float uBandOver;   // 0: the bands stand for the atlas's picture; 1: they are laid over it, which has something beside them; 2: and it has none of them, nor the lines at the waists (nor bands, where uBands is 0: beside the Pebbles)
 uniform int uCuffs;        // the lines at the funnels' waists, that lie over the bands (domain-cell.js, packCuffs), and of each the line, as funnelDist has it, and its ink, in the atlas's light
 uniform vec3 uCuff[${CUFF_MOST}], uCuffInk[${CUFF_MOST}];
 uniform vec4 uMirror;      // the mirrors' ink in the atlas's light and its strength, where their lines are drawn here (0: they are not)
@@ -159,7 +159,7 @@ uniform vec2 uFadeZ;       // where those lines begin to go out toward the rim, 
 uniform sampler2D uMarkedTex;   // the same piece's picture with its marks in it, where a zoom goes over from that to the marks that are laid over the picture (domain-cell.js, marksLook)
 uniform float uMarked;          // and how much of it is seen: 0, it is not read
 uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under the atlas's picture, 2 over it
-uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
+uniform highp sampler2D uLineWay;   // of the nearest line the way to it, in the atlas's disc, and its own way there (chain-gl-shaders.js, LINE_FIELD_FS; its y goes down)
 uniform sampler2D uLineInk;         // and its ink, as the atlas has its own
 uniform vec2 uLineLaw;     // twice half their width in the plane's unit, and the widest they are drawn, CSS px
 uniform vec4 uPrintMean;   // what the print comes to by the disc's rim, the atlas's light over nothing (chain-gl-rim.js), where the other painter has that. 0: its ground is bare there
@@ -175,13 +175,20 @@ vec2 bandWide(float w0, float most, float least) {
   float w = clamp(w0, least, most);
   return vec2(w, max(0.34 * max(0.5, w), least > 0.0 ? 1.1 : min(1.1, 0.55 * w0)));
 }
-// How far the nearest thin line lies, in the atlas's disc. Half way between two lines that run side by side the way to the
-// nearest turns round, from one texel to the next, and comes down to nothing between them, where no line is. So it is
-// never taken for less than the nearest texel has it, short of the step to that texel.
-float lineOff(vec2 uv) {
-  vec2 at = uv * ${BAND_FIELD_SIZE}.0;
-  ivec2 i = ivec2(at);
-  return max(length(texture(uLineWay, uv).rg), length(texelFetch(uLineWay, i, 0).rg) - length(at - vec2(i) - 0.5) * 2.0 / (${BAND_FIELD_SIZE}.0 * uBakeZoom));
+// How far the nearest thin line lies, in the atlas's disc, and the way across it. Of the four texels about the pixel each has the line nearest to itself, and there that is a straight one: the nearest of the four is taken. (Until Mon 28 Dec 2026
+// the way to the line was read between the texels. Half way between two lines it turns round from one texel to the next, and where the outlines of six pieces come together the picture had a ragged star.)
+float lineOff(vec2 uv, out vec2 across) {
+  vec2 at = uv * ${BAND_FIELD_SIZE}.0 - 0.5;
+  ivec2 from = ivec2(floor(at));
+  float least = 1e9;
+  for (int i = 0; i < 4; i++) {
+    ivec2 t = clamp(from + ivec2(i & 1, i >> 1), ivec2(0), ivec2(${BAND_FIELD_SIZE - 1}));
+    vec4 line = texelFetch(uLineWay, t, 0) * vec4(1.0, -1.0, 1.0, -1.0);
+    vec2 to = (at - vec2(t)) * 2.0 / (${BAND_FIELD_SIZE}.0 * uBakeZoom) - line.xy, n = vec2(-line.w, line.z);
+    float off = abs(dot(n, n) - 1.0) < 0.5 ? abs(dot(to, n)) : length(to);   // (where none is within reach the field is 9 all over)
+    if (off < least) { least = off; across = n; }
+  }
+  return least;
 }
 float lorentz(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 float fieldAt(vec2 uv, int i) {
@@ -310,12 +317,13 @@ void main() {
   if (uLines > 0) {
     // (as the other painter has them, chain-gl-shaders.js, RIBBON_WIDTH_GLSL with uThin 3; and on the disc and Klein's chart first as wide as the atlas has them, as the bands: bandsAt. Where a copy of the plane's
     // unit has few pixels they go, and lie by then too close to be told apart)
-    float k = uChart == 2 ? acrossKlein(texture(uLineWay, uv).rg, 0.0, qPic, dzDx, dzDy, pos, kPic).x : kPic, kAtlas = uBandLaw.w / (1.0 + q.z), w0 = uLineLaw.x * k, off = lineOff(uv) * (1.0 + q.z) * k;
+    vec2 across;
+    float off = lineOff(uv, across) * (1.0 + q.z), k = uChart == 2 ? acrossKlein(across, 0.0, qPic, dzDx, dzDy, pos, kPic).x : kPic, kAtlas = uBandLaw.w / (1.0 + q.z), w0 = uLineLaw.x * k;
     float wide = mix(clamp(uLineLaw.x * kAtlas, 0.8, uLineLaw.y / uBandLaw.z) * k / kAtlas, clamp(w0, 0.8, uLineLaw.y), uBandLaw.x), ink = mix(1.0, min(1.0, max(0.2, w0) / 0.8), uBandLaw.x) * min(1.0, 2.0 * wide);
-    vec4 l = texture(uLineInk, uv) * (clamp(0.5 + (0.5 * max(0.5, wide) - off) * uDpr, 0.0, 1.0) * ink * (isFlatRim ? smoothstep(3.0, 9.0, k) : smoothstep(1.5, 3.0, k)));
+    vec4 l = texture(uLineInk, uv) * (clamp(0.5 + (0.5 * max(0.5, wide) - off * k) * uDpr, 0.0, 1.0) * ink * (isFlatRim ? smoothstep(3.0, 9.0, k) : smoothstep(1.5, 3.0, k)));
     c = uLines == 1 ? c + l * (1.0 - c.a) : l + c * (1.0 - l.a);
   }
-  if (uBands > 0) {
+  if (uBands > 0 || uCuffs > 0) {
     // (where many copies lie in a pixel the atlas has the mean of them, which no distance can tell: in the half-plane,
     // whose atlas has the bands at their whole width, from where the thinnest is under a pixel; on the disc, whose
     // atlas has them too thin out there, in the last pixels before the rim; on Klein's chart, where the copies are flat
@@ -336,7 +344,7 @@ void main() {
   // goes over to that there. Until Sun 27 Dec 2026 a ring of stones or of bands went, or came, in the one picture in which the two changed places: chain-gl-rim.js)
   if (uBandLaw.x > 0.0 && uFadeZ.y > uFadeZ.x) {
     float has = 1.0 - uGoes * (1.0 - listedAt(qPic.z, uPast.xyz, uFadeZ, uPast.w > 0.5));
-    if (uPrintMean.a > 0.0) has *= smoothstep(1.5, 3.0, kPic);   // (in the last pixels the atlas has less light than the print)
+    if (uPrintMean.a > 0.0 || uPast.w > 0.5) has *= smoothstep(1.5, 3.0, kPic);   // (in the last pixels the atlas has less light than the print; and there the other one lays no band at all)
     c = mix(uPrintMean, c, mix(1.0, has, uBandLaw.x));
   }
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;
