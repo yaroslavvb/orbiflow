@@ -3,7 +3,7 @@
 // take over from its last position. The picture should feel the same as in the full app,
 // so the numbers here are those of its src/pattern-gestures.js.
 import { minus, mix, sum } from '../math.js';
-import { glide, isPair, throwOf, wayOf, whole } from './release.js';
+import { glide, throwOf, wayOf, whole } from './release.js';
 import { follower, none, pixels, trail } from './trail.js';
 
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -107,8 +107,7 @@ export function contacts(canvas, emit) {
     points.delete(e.pointerId);
     heard = e.timeStamp;
     if (!counts) return;
-    const lets = !taps && e.type === 'pointerup';
-    const motion = lets ? throwOf(next ?? path, heard, point.type === 'pen') : null;
+    const motion = e.type === 'pointerup' ? throwOf(next ?? path, heard, point.type === 'pen') : null;
     if (!points.size) {
       if (heard - lifted > 70) release(motion);
       else if (!next) release(thrown);

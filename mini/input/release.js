@@ -9,7 +9,7 @@ const decay = [500, 500, 500, 250]; // the ms in which each part of it fades
 
 // A grip is the places of two fingers, or twice the place of one. As a whole it is their
 // middle, half their distance and the direction from one to the other.
-export const isPair = ([x, y, u, v]) => x !== u || y !== v;
+const isPair = ([x, y, u, v]) => x !== u || y !== v;
 export function whole([x, y, u, v]) {
   const [dx, dy] = [(u - x) / 2, (v - y) / 2];
   return [x + dx, y + dy, Math.hypot(dx, dy), Math.atan2(dy, dx)];
@@ -45,10 +45,7 @@ export function throwOf(path, t, pen) {
   const marks = path.marks().filter(({ place, t: at }) => !isPair(place) || at < t);
   if (marks.length < 2) return null;
   const { place, t: last } = marks.at(-1);
-  function lately(ms) {
-    const from = marks.findIndex((mark) => last - mark.t <= ms);
-    return marks.slice(Math.min(from, marks.length - 2));
-  }
+  const lately = (ms) => marks.filter((mark, i) => last - mark.t <= ms || i >= marks.length - 2);
   const speedOf = ([first]) => times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
   const stroke = lately(90);
   const usual = speedOf(stroke);

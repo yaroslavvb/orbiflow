@@ -36,21 +36,13 @@ function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, 
 }
 
 const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n);
-// The slider is logarithmic. Its unit is a factor of four.
-const paceAt = (n) => Math.log2(exactRate(n)) / 2;
-const paceStops = [0.33, 0.5, 1, 4, 8].map((n) => [paceAt(n), paceText(n)]);
+// A value of the slider and its text. The slider is logarithmic. Its unit is a factor of four.
+const paceMark = (n) => [Math.log2(exactRate(n)) / 2, paceText(n)];
+const paceStops = [0.33, 0.5, 1, 4, 8].map(paceMark);
 function paceRow({ state, change }) {
   function read() {
-    const pace = Math.abs(state.rate);
-    return {
-      name: 'Pace',
-      min: -1,
-      max: 2,
-      step: 0.01,
-      value: paceAt(pace),
-      text: paceText(pace),
-      near: 0.07,
-    };
+    const [value, text] = paceMark(Math.abs(state.rate));
+    return { name: 'Pace', min: -1, max: 2, step: 0.01, value, text, near: 0.07 };
   }
   function update(x) {
     const rate = roundRate(4 ** x * Math.sign(state.rate));
@@ -122,16 +114,16 @@ export function placeList(viewer, choose, home) {
 }
 
 const zoomText = (z) => (z === 0.5 ? '½' : String(+z.toPrecision(2)));
-const zoomStops = [0.5, 1, 2, 4, 8].map((z) => [Math.log2(z), zoomText(z)]);
+const zoomMark = (z) => [+Math.log2(z).toFixed(6), zoomText(z)];
+const zoomStops = [0.5, 1, 2, 4, 8].map(zoomMark);
 function zoomRow({ state, hand }) {
   // The slider has room for wherever the hand has gone.
   function read() {
-    const { zoom } = hand.goal();
-    const value = +Math.log2(zoom).toFixed(6);
+    const [value, text] = zoomMark(hand.goal().zoom);
     const [least, most] = (state.chart.zoom ?? [0.35, 128]).map(Math.log2);
     const min = Math.min(least, Math.floor(value));
     const max = Math.min(most, Math.max(3, Math.ceil(value)));
-    return { name: 'Zoom', min, max, step: 0.01, value, text: zoomText(zoom), near: 0.072 };
+    return { name: 'Zoom', min, max, step: 0.01, value, text, near: 0.072 };
   }
   function update(x) {
     hand.zoomTo(2 ** x);

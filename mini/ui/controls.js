@@ -1,7 +1,7 @@
 // The two controls of the cards, a slider and a dial.
 import { bearingOf, clamp, degrees, mod, range, shortest } from '../math.js';
 import { el } from './elements.js';
-import { draw } from './icons.js';
+import { dot, draw } from './icons.js';
 
 // One mouse notch, or enough accumulated trackpad travel, moves one step. A
 // side-to-side slide moves in the direction of the thumb.
@@ -78,7 +78,6 @@ export function slider(id, read, update, stops = []) {
 // small arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The knob has
 // the marks of a clock and begins at the top.
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
-const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
 const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
 export function compass({ angle, inherited, lit, ticks, ways }) {
   const dots = ticks.map((tick) => {
@@ -86,7 +85,7 @@ export function compass({ angle, inherited, lit, ticks, ways }) {
     const color = tick === lit ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
     const r = tick === lit ? 4.6 : isWay ? 3.2 : 1.8;
     const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
-    return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
+    return turned(tick, `<g color="${color}">${dot(40, 0, r)}${outside}</g>`);
   });
   const look = inherited ? 'stroke="currentColor" stroke-dasharray="1 6"' : 'stroke="var(--accent)"';
   const arrow = angle == null ? 'M0-22A22 22 0 1 0 19 11M23.5 3.5 19 11 12 8' : 'M-22 0H26M17-6l9 6-9 6';
@@ -94,7 +93,7 @@ export function compass({ angle, inherited, lit, ticks, ways }) {
 }
 export function knob({ angle }) {
   const marks = range(12).map((i) => turned(30 * i, `<path d="M${i % 3 ? 35 : 32} 0H38"/>`));
-  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${spot(6.5)}</g>`;
+  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${dot(40, 0, 6.5)}</g>`;
   return rim + marks.join('') + turned(angle + 90, hand);
 }
 

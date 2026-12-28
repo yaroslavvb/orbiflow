@@ -53,31 +53,21 @@ function polyhedral(orders, mirrors) {
 
 // The plane of a rosette is a ball too, seen from its south pole. That one is infinitely far on the plane and
 // no point of the surface, but its end. Streams come in from there, off a ring around the middle.
-function rosette(kind, order) {
-  const wedge = PI / (order ?? 1);
-  const upright = PI / 2;
-  const mirrors = [upright, upright + wedge].map(meridian); // one and the same without an order
-  // The steps, how far the observer stands from the upright, and the angles of the streams. As in the
-  // full app the upright mirror comes first for ∗2• and ∗3• alone. A hair puts it there.
-  const [steps, off, ring] = {
-    free: [[]],
-    mirror: [mirrors, wedge / 2, [1.77, -1.3]],
-    cone: [[rotation(2 * wedge)], 0, [1.25 * wedge]],
-    corner: [mirrors, wedge / (order < 4 ? 2.0001 : 1.9999), [upright + 0.75 * wedge]],
-  }[kind];
-  const end = ring && { kind: 'end', frame: I3, ring, tilt: kind === 'cone' ? 0.8 : 0.3 };
-  return {
-    figure: 'rosette',
-    opening: I3,
-    center: kind === 'free' ? north : S.polar(0.95, upright + off),
-    steps,
-    features: [feature(kind, north, order), end].filter(Boolean),
-    tiles: order ? lune(order, upright) : cube,
-    // The full app saves the turn of a plane on which the middle stands at (3.2, 3.2).
-    savedView: ([, , a]) => (isFinite(a) ? rotation(-a) : undefined),
-    viewOf: ([c, , , s]) => ({ numbers: [...times(-3.2, [c + s, c - s]), -Math.atan2(s, c)] }),
-  };
-}
+const upright = PI / 2;
+const end = (ring, tilt = 0.3) => ({ kind: 'end', frame: I3, ring, tilt });
+// A row has the steps, how far the observer stands from the upright, the middle, and the end with the angles
+// of its streams.
+const rosette = (steps, off, middle, ...ends) => ({
+  figure: 'rosette',
+  opening: I3,
+  center: S.polar(steps.length ? 0.95 : 0, upright + off),
+  steps,
+  features: [middle, ...ends],
+  tiles: middle.order ? lune(middle.order, upright) : cube,
+  // The full app saves the turn of a plane on which the middle stands at (3.2, 3.2).
+  savedView: ([, , a]) => (isFinite(a) ? rotation(-a) : undefined),
+  viewOf: ([c, , , s]) => ({ numbers: [...times(-3.2, [c + s, c - s]), -Math.atan2(s, c)] }),
+});
 
 // A row has the observer, the steps, the features and the tiles.
 const row = (center, steps, features, tiles) => ({ center, steps, features, tiles });
@@ -115,10 +105,16 @@ const families = {
       tiles: mirrored(S, dual),
     };
   },
-  '.': () => rosette('free'),
-  '*.': () => rosette('mirror'),
-  'n.': (n) => rosette('cone', n),
-  '*n.': (n) => rosette('corner', n),
+  '.': () => rosette([], 0, feature('free', north)),
+  '*.': () => rosette([meridian(upright)], PI / 2, feature('mirror', north), end([1.77, -1.3])),
+  'n.': (n) => rosette([rotation(TAU / n)], 0, feature('cone', north, n), end([(1.25 * PI) / n], 0.8)),
+  '*n.'(n) {
+    const wedge = PI / n;
+    // As in the full app the upright mirror comes first for ∗2• and ∗3• alone. A hair puts it there.
+    const off = wedge / (n < 4 ? 2.0001 : 1.9999);
+    const mirrors = [meridian(upright), meridian(upright + wedge)];
+    return rosette(mirrors, off, feature('corner', north, n), end([upright + 0.75 * wedge]));
+  },
   nnn: (...orders) => polyhedral(orders, false),
   '*nnn': (...orders) => polyhedral(orders, true),
 };

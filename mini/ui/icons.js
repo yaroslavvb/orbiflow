@@ -7,7 +7,7 @@ const line = (d) => `<path d="${d}"/>`;
 export const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
 const flat = (d) => `<path fill="currentColor" stroke="none" d="${d}"/>`;
 const circle = (r, y = 10) => `<circle cx="10" cy="${y}" r="${r}"/>`;
-const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
+export const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 export const draw = (body, size = 20, grid = 20, pen = 1.6) =>
   document
     .createRange()

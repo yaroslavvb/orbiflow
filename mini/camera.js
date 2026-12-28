@@ -96,8 +96,7 @@ export function camera(canvas, state, changed) {
     move = null;
     const { G, figure } = state.scene;
     // No hand could bring the point of a rosette back to the middle of its plane.
-    if (last && figure === 'rosette')
-      pose = carry(pose, G.translate(ORIGIN, apply(G.inverse(pose.matrix), ORIGIN)));
+    if (last && figure === 'rosette') pose = carry(pose, G.lift(placeOf(G.inverse(pose.matrix))));
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
     if ((last?.pans && !state.chart.pans) || (last?.fits && !state.chart.fits)) {

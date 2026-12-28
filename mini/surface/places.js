@@ -1,20 +1,9 @@
 // The points and cuts of a surface that the camera can go to.
-import { copiesOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, flip, mul, placeOf } from '../math.js';
+import { copiesOf, homeOf } from '../fold.js';
+import { I3, ORIGIN, TIP, apply, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
-
-// Fold a point into the cell. The ideal point of a cusp can lie outside while its frame
-// stands inside. To fold the frame once more would round it, and move a far point.
-function inside(point, walls) {
-  for (let i = 0; i < 96; i++) {
-    const wall = walls.find((w) => dot(w.normal, point) > 1e-6);
-    if (!wall) break;
-    point = apply(wall.inward, point);
-  }
-  return point;
-}
 
 const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f', halfFunnel: '|' };
 const orderText = (n) => (n === Infinity ? '∞' : n);
@@ -44,7 +33,10 @@ export function placesOf(scene) {
     .map((f) => {
       const { kind, order, number, home } = f;
       const [id, label] = idAndLabel(f);
-      const point = inside(apply(home, order === Infinity ? TIP : ORIGIN), scene.walls);
+      // The ideal point of a cusp can lie outside the cell while its frame stands inside. To fold the
+      // frame once more would round it, and move a far point.
+      const at = apply(home, order === Infinity ? TIP : ORIGIN);
+      const point = apply(homeOf(scene, I3, at), at);
       // Only a cone and a corner have an order. See one from inside the cell. Flipping the heading
       // rather than the normal keeps a cusp on the right of its horocycle. A strip stays level.
       const seen = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
