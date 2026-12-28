@@ -8,7 +8,9 @@
 // ball's radius long, the leaves stopped short of the ball's rim or stood past it, a seam broke in the middle of its
 // leaf, and on the sphere the tile's pieces had cracks between them. The class is every ball the sheet stands on: the
 // pillows of the sphere, the plane and the hyperbolic plane, the balls with necks and crowns, the spindles and the ones
-// with pinched caps. (A ball with handles is laid by unfold-handle.js, by rings of its own.)
+// with pinched caps. (A ball with handles is laid by unfold-handle.js, by rings of its own. So is ×××, whose sheet came on
+// Wed 16 Dec 2026, 87e93242: its three caps are cut as handles are, and it lies up to 2 % of the radius under the ball round
+// their feet. Nobody sees it do that: since Thu 24 Dec the page's own painted figure opens there, open-unfold.js.)
 //
 // When he spoke his iPad had two other balls of 532 up, by the telemetry: the globe of copies near the end of Unfold
 // (unf=0.973, until 20:34:18), and the closed ball of Zip it up (zip=4, from 20:34:39 to 20:35:29). The last two tests
@@ -27,11 +29,18 @@ import { buildScene, ballOf, slots } from '../src/vendor/zipper/zipper/view.js';
 import { CATALOGUE, keptSurface, sheetAt, sub, dot, cross, len, unit } from './_unfold-start-helpers.js';
 
 const DEG = 180 / Math.PI;
-/** Every figure that is one ball, whose sheet has a start on it: the catalogue's, and some that are typed. */
+/** Every figure that is one ball, whose sheet has a start on it by unfold-lead.js or by the ball's own spikes: the catalogue's, and some that are typed. */
 const BALLS = [...CATALOGUE, '44', '77', '22*2', '23*3', '22*ii', '2i*i', 'ff*22', '222*2i'].map((s) => keptSurface(s))
-  .filter((o) => o.S && o.pl.sets && !o.endless && o.fig.pose.pieces.length === 1 && !o.fig.pose.pieces[0].shape && !(o.fig.pose.tubes || []).length);
+  .filter((o) => o.S && o.pl.sets && o.pl.kind !== 'fade' && !o.endless && o.fig.pose.pieces.length === 1 && !o.fig.pose.pieces[0].shape && !(o.fig.pose.tubes || []).length);
 /** The direction d is on the round part of a ball: k times as far from every end's axis as the foot of that end, at least. */
 const onRound = (ball, k) => (d) => (ball.ends || []).every((e) => dot(d, e.dir) < Math.cos((e.kind === 'spike' ? e.th0 : e.thB) * k));
+/** What part of a ball that is, by ten thousand directions spread evenly over it. */
+function roundShare(ball, k, N = 10000) {
+  const free = onRound(ball, k);
+  let n = 0;
+  for (let i = 0; i < N; i++) { const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = 2.399963229728653 * i; if (free([r * Math.cos(a), r * Math.sin(a), z])) n++; }
+  return n / N;
+}
 
 /**
  * How even the sheet is on the round part of its ball: the angle between the normal it is shaded by and the ball's own,
@@ -65,7 +74,9 @@ test('the sheet is as even as the ball it stands on, whatever way that is turned
   assert.ok(BALLS.length > 60 && ['532', '432', '332', '632', '2222', '237', '23i', '22', '22x', 'xx', '23*', '22*i'].every((s) => BALLS.some((o) => o.sig === s)), `balls: ${BALLS.length}`);
   for (const o of BALLS) {
     const e = evenness(o), pillow = o.pl.kind === 'morph' || o.pl.kind === 'spindle', says = `${o.sig} (${o.pl.kind})`;
-    assert.ok(e.share > 0.5, `${says}: ${(100 * e.share).toFixed(0)} % of the ball looked at`);
+    // (all of its round part but the triangles at a foot's edge. Until Sun 27 Dec 2026 half of the ball was enough, and a sheet that left a tenth of it bare would have passed)
+    const round = roundShare(o.fig.pose.pieces[0], 1.12);
+    assert.ok(e.share > 0.91 * round, `${says}: ${(100 * e.share).toFixed(0)} % of the ball looked at, of ${(100 * round).toFixed(0)} % that is round`);
     assert.ok(e.mean < (pillow ? 0.45 : 0.7), `${says}: the light is ${e.mean.toFixed(2)} degrees off the ball's on the mean`);
     assert.ok(e.most < (pillow ? 2.2 : o.pl.kind === 'crosscap' ? 4.5 : 3), `${says}: 99 % of the light is within ${e.most.toFixed(2)} degrees of the ball's`);
     assert.ok(e.longest < (pillow ? 0.19 : 0.3), `${says}: an edge ${e.longest.toFixed(3)} of the ball's radius long`);

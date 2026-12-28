@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { apply, inv } from '../src/hyp.js';
+import { WHEEL } from '../src/wheel-kind.js';
 import { along, apart, clock, line, patternUnder, round } from './_pattern-hand.js';
 import { notches, openSheet, twoFingers } from './_open-hand-helpers.js';
 
@@ -262,6 +263,33 @@ test('a zoom in about one place and out again about another, three times, leaves
       assert.ok(apart(P(), at) < 0.1, `${name}: the place under the hand at ${at.map(Math.round)} slips by ${apart(P(), at).toFixed(2)} px at zoom ${S.page.view.patZoom.toFixed(2)}`);
       zoom(S, [600 + 300 * by(), 400], 1 / 1.6);
     }
+  }
+});
+
+// (until Sun 27 Dec 2026 this was looked for in the text of the page's zoom, by test/wheel-zoom.test.js; on Mon 21 Dec that text had become three functions)
+test('the half-plane as a catalogue opens it, at 1 times, is zoomed along its closed line, which has no end; nearer, slid aside or under Play a wheel zooms it as any picture', () => {
+  const at = [850, 300], opened = () => { const S = patternUnder('3333', { chart: 'uhp' }); S.parts.charts.openAxis(false); assert.ok(S.page.view.zoomAxis, 'it has a line'); return S; };
+  // every place goes from the line's foot in the rim by what the wheel says, and the picture is no larger
+  const S = opened(), { cx, y0 } = S.disc.hypGeom(), places = [at, [430, 520]], where = places.map(S.hold), k = Math.exp(3 * WHEEL.zoom);
+  notches(S, 3, at);
+  places.forEach(([x, y], i) => { const want = [cx + k * (x - cx), y0 + k * (y - y0)]; assert.ok(apart(where[i](), want) < 0.01, `${x}, ${y} goes to ${where[i]()}, and not to ${want}`); });
+  for (const n of [70, -140, 70]) { notches(S, n, at); assert.ok(S.page.view.zoomAxis && S.page.view.patZoom === 1, `${n} notches on it is on its line, at ${S.page.view.patZoom} times`); }
+  const others = { nearer: (c) => c.parts.camera.setZoom(1.4), 'slid aside': (c) => along(c, line([500, 400], [580, 390]), { type: 'mouse' })(), 'under Play': (c) => { c.parts.play.getPlay = () => ({ kind: 'go' }); } };
+  for (const [how, first] of Object.entries(others)) {
+    const c = opened(); first(c); c.frames(30);
+    const z = c.page.view.patZoom, held = c.hold(at); notches(c, 3, at);
+    assert.ok(c.page.view.patZoom > 1.2 * z, `${how}: from ${z} to ${c.page.view.patZoom} times`);
+    // (Play has the picture by its middle)
+    if (how !== 'under Play') assert.ok(apart(held(), at) < 0.1, `${how}: the place under the pointer slips by ${apart(held(), at).toFixed(2)} px`);
+  }
+});
+
+test('a wheel over a disc makes the picture larger, and rolls none of its tiles', () => {
+  for (const [sig, chart] of [['3333', 'disc'], ['23i', 'disc'], ['*642', 'klein']]) {
+    const S = patternUnder(sig, { chart }), stood = S.m.st.view.slice();
+    notches(S, 4, [700, 330]);
+    assert.ok(S.page.view.patZoom > 1.5, `${sig} in ${chart}: ${S.page.view.patZoom} times`);
+    assert.deepEqual(S.m.st.view, stood, `${sig} in ${chart}: the pattern has moved on the plane`);
   }
 });
 

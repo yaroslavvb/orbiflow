@@ -23,6 +23,8 @@ export function sitesOf(m2, R) {
   const sc = scene(m2, R), P = [], L = [];
   for (const c of sc.cones) if (c.p[2] > 1 + 1e-9) P.push({ p: c.p, key: 'f' + c.f });
   for (const l of sc.lines) {
+    // (the closed line of a handle, which the marks show since Tue 15 Dec 2026, is of no cut, and no rim keeps off it)
+    if (l.loop) continue;
     const cut = m2.st.cuts[l.c];
     if (cut.o === undefined && cut.mir === undefined && cut.crown === undefined) continue;
     if (Math.abs(l.n[2]) < 1e-7) continue;
