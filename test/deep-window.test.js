@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deviceView } from '../src/device-profile.js';
 import { syncHyperbolicChild } from '../src/fluid-display-hyp-child.js';
-import { drawHypPicture } from '../src/fluid-display-hyp-shut.js';
+import { drawHypPicture, prepareDeepSlide } from '../src/fluid-display-hyp-shut.js';
 import '../src/fluid-hyp-zoom-gl.js';   // (the window's flag)
 import { stepHypWindow } from '../src/fluid-gl-child-step.js';
 import { I3 } from '../src/gl-math.js';
@@ -26,8 +26,8 @@ const columns = (m) => [0, 1, 2].map((c) => [m[c], m[3 + c], m[6 + c]]);
 const card = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => null)) });
 const attach = { attach: () => 0 };
 
-/** The display and its fine window in a slide at `zoom` times: each frame is exposed over `taps` moments and goes at the pace `mAlphaR`, and, where the shutter has its passes, `flow`, by `px` px; or it is drawn sharp, `shut` false. Gives what a frame shows of the window, how often the window's flow stood still, the last frame's `passes`, the `poses` that its pictures were drawn at, and the `asked`: how often the display was asked for that takes several moments itself. */
-function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = true }) {
+/** The display and its fine window in a slide at `zoom` times: each frame is exposed over `taps` moments and goes at the pace `mAlphaR`, and, where the shutter has its passes, `flow`, by `px` px; or it is drawn sharp, `shut` false. Gives what a frame shows of the window, how often the window's flow stood still, the last frame's `passes`, the `poses` that its pictures were drawn at, and the `asked`: how often the display was asked for that takes several moments itself. `beyond`: by the rim, and deeper than any chart can tell the slide. */
+function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = true, beyond = false }) {
   let steps = 0, asked = 0; const poses = [];
   const window = { isActive: () => true, halfR: () => 1, blendWeight: () => 1, shownTex: () => attach, dyeRes: 512, step: () => { steps++; return true; }, needsStep: () => false, lastWrittenFbo: () => null, clear() {} };
   const ctx = {
@@ -36,14 +36,14 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
     readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, skippedHypChildDt: 0, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
   };
   ctx.gl.uniformMatrix3fv = (at, _, m) => { if (at === 'pose') poses.push([...m]); };
-  const devNow = ctx.dev, G = { deep: deep ? { mode: 2, nx: 1, ny: 0, h0Px: 17000, kap: 4e-5, vRefPx: 376, logScalePx: 9.3, scalePx: 10800 } : null, chartId: 0, Rpx: 400, cx: 600, cy: 400, S: 400, y0: 800, cosA: 1, sinA: 0, originScale: 200 };
+  const devNow = ctx.dev, G = { deep: deep ? { mode: 2, nx: 1, ny: 0, h0Px: 17000, kap: 4e-5, vRefPx: 376, logScalePx: 9.3, scalePx: 10800, ...(beyond && { mode: 1, chartId: 0, kap: 5e-7, logZ: 9.6 }) } : null, chartId: 0, Rpx: 400, cx: 600, cy: 400, S: 400, y0: 800, cosA: 1, sinA: 0, originScale: 200 };
   const frame = { devNow, G, W: 1200, H: 800, wPx: 1200, hPx: 800, cx: 600, cy: 400, Rpx: 400, curDpr: 1, args: {}, dark: true, chart: 'disc', uhpAngle: 0, before: { M: tx(px / 10800), travel: 0.001 }, shut, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: taps, tierR: 0, mAlphaR, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
   const F = { M: I3, hypChildOn: true, shownDyeFbo: attach, linMipObjH: null, didMip: false, showCusps: false, wallCount: 0, drawVerts: 3, meshMode: 0, meshR: 0, meshYMax: 800, mainOutFbo: null };
   const shown = [];
   for (let i = 0; i < frames; i++) {
     ctx.lastShut = { taps, open: 2 };
     stepHypWindow(ctx, null, { devNow, childDt: 1 / 60, tierNow: 0, mAlpha: mAlphaR, playOrPaint: false, velOnly: false, cuspsOn: false, cuspCount: 0, forceStep: false, dyeOnly: false, kIters: 10, childIters: 10, parts: 1 });
-    drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
+    prepareDeepSlide(ctx, frame); drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
   }
   return { shown, stood: frames - steps, passes: ctx.lastFlowTaps, poses, asked };
 }
@@ -156,6 +156,11 @@ test('a step of less than a pixel can show is drawn sharp, without the passes an
     const { asked, passes } = slide({ deep: true, taps: 8, mAlphaR: 0, flow, px });
     assert.deepEqual([asked > 0, passes.effective > 1], [isSeen && !flow, isSeen], `${px} px, ${flow ? 'with' : 'without'} the passes: ${JSON.stringify(passes)}`);
   }
+});
+
+// (Mon 28 Dec 2026: at 15,000 times by the rim the first drag of a visit had 40 pictures of one moment each, and then a stand of 333 ms, for that display's program was made by the hand that asked for it)
+test('deeper than any chart can tell a slide to the passes, the display that takes the moments itself is asked for while the picture still stands; where the passes have it, and above 16 times, nobody asks', () => {
+  assert.deepEqual([{ beyond: true }, {}, { deep: false }].map((how) => slide({ deep: true, taps: 0, mAlphaR: 0, shut: false, flow: true, ...how }).asked), [20, 0, 0]);
 });
 
 test('a picture that is drawn sharp keeps the fine window whole, at whatever pace the hand goes', () => {
