@@ -8,6 +8,7 @@ import { ORIGIN } from './hyp.js';
 import { deepTurn } from './hyp-deep-zoom.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
 import { createPlayController } from './play-controller.js';
+import { createPageTact } from './page-tact.js';
 import { WEAVE } from './page-scene.js';
 
 export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
@@ -45,6 +46,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     },
     orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
     getPageBase: () => parts.timeColor.tcBase(),
+    ...createPageTact({ page, ask, parts }),
     fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
     clearGlide: () => { page.hand.glide = null; }, unslide, finishMoves, looseWeave: () => parts.scene.looseWeave(),
     onPlayDirFlip: (d) => {

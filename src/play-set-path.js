@@ -41,6 +41,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
         else if (Math.abs(exactRate(prevRate)) > 0 && q.v > 0) q.v = q.v * (Math.abs(exactRate(next.rate)) / Math.abs(exactRate(prevRate)));
       }
       goAlong(q, deps.page.view.m, turned, aimed);
+      if (turned) view.forgetLegs(q);
     }
     syncGo();
     if (!quiet) { deps.address(); deps.request(); }

@@ -1,0 +1,222 @@
+// play-legs.js — the legs of a way of Play, each from one place to the next one like it, and in what time Play goes there: so that
+// the print is there as it was here.
+//
+// His note of Sun 27 Dec 2026, 20:27, of ∗642's Jets: "If I go at speed one and I select the dot to go to the next six center, the
+// time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it
+// switches from one to another, and they both bloom in the center of the screen".
+//
+//   createPlayLegs(…) → { paceOf, keepStep, forget }
+//     paceOf(line)     the pace of the leg that the way is on, at speed 1; 0 where it has no next place. The legs are kept with the line, `legs`:
+//                        list       those of one round, in their order: { way, time }, the way in the slide's own units, the time in seconds at speed 1; null: it has none
+//                        k, left    which of them the picture is on, and how much of its way is left
+//                        every      how often the print is in bloom at such a place, seconds
+//                        bloom      a time of the print's own clock at which it is so at the end of this leg; NaN: nothing opens there
+//     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
+//     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
+//
+// The places are the points of one kind that the way leads over: those of the point in the middle, or of the one of the highest
+// order. Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a mirror meets a seven twice in its
+// length. Where it leads over none, the leg is the way's own length. A turn's leg is the angle after which the picture is itself.
+//
+// The time is a period of the print, by its own account of when it is in bloom at each of the two places (page-tact.js), and so
+// with the offset between them that "Time + Color" gives them: half a period, where the next flower opens half a period after this
+// one, and between a half and one and a half whatever it is. Where the way leads over the places at two distances by turns, as at a
+// mirror's corner of odd order, the shorter one takes a period, and the longer one as many as bring the pace nearest to the same. And
+// a dot that leads far, or over no point at all, takes some whole periods more, so that Play does not race.
+
+import { apply, ORIGIN } from './hyp.js';
+import { apply3, clamp, combine3, cross3, dot3, mod, norm3, rodrigues, wrapPi } from './gl-math.js';
+import { sheetCopies, sheetOf } from './sphere-chart.js';
+import { rosetteMiddle } from './euclid-rosette.js';
+import { picToDomMatrix, tcPlaceOf } from './fluid-domain.js';
+import { tcLocate } from './tc-kernel.js';
+import { flipsIso } from './tc-group.js';
+import { TC_PERIOD } from './tc-store.js';
+import { PLAY_RISE_MS } from './play.js';
+import { PLAY } from './play-numbers.js';
+import { motionOf } from './play-ride.js';
+import { toPicIso } from './play-iso.js';
+import { pointsIn } from './play-way-near.js';
+
+const TURN = 2 * Math.PI;
+/** A way that passes this near a point, in the surface's units, leads over it; and a point this near the middle, some five pixels, stands in it. */
+const NEAR = 0.15, MIDDLE = 0.03;
+/** Two places are as far beside the way as each other, and a leg is no leg, within this. */
+const SAME = 1e-4;
+/** So far a hyperbolic picture is looked over for the next place, at the most, and no farther once it holds so many points: it holds three times as many with each unit. */
+const REACH = 6, MANY = 400;
+/** A way that is no generator of the surface goes to the next point in a period up to one and a half times so many units a second, and in as many whole ones as keep it under that. */
+const FAST = 1.1;
+/** This far beside a point one copy of the pattern lies and no other: it is asked for its time. */
+const BESIDE = 0.004;
+/** So much faster or slower than its own pace, at the most, a slide goes until it is in step: by the third place, at whatever moment it set out. (By a seventh of it his view of 27 Dec was in step at the fifth.) */
+const PULL = 1 / 3;
+/** ms in which it goes over to another pace. */
+const EASE = 700;
+
+const least = (list, of) => list.reduce((best, x) => (best === null || of(x) < of(best) ? x : best), null);
+
+/** Where the points of the picture stand by a way: p → [{ at, off }…], how far the picture goes until p is in the middle, and how far beside it it is then. (A sheet shows a point of the ball over and over. `G`: its geometry.) */
+function byWay(m, line, G) {
+  if (m.kind === 'H') {
+    const o = apply(line.Fi, ORIGIN), from = Math.atanh(o[0] / o[2]);
+    return (p) => { const y = apply(line.Fi, p); return [{ at: from - Math.atanh(y[0] / y[2]), off: Math.asinh(y[1]) }]; };
+  }
+  const flat = (x, y) => ({ at: -(x * line.t[0] + y * line.t[1]), off: x * line.t[1] - y * line.t[0] });
+  if (m.kind === 'E') return (p) => [flat(p[0], p[1])];
+  if (line.pan) {
+    const copies = sheetCopies(G, line.len), { fromBall } = sheetOf(G.chartId);
+    return (p) => { const [x, y] = fromBall(p); return copies.map(({ s, u, v }) => flat(s * x + u + G.ox, s * y + v + G.oy)); };
+  }
+  const a = line.axis, from = norm3(combine3(1, ORIGIN, -a[2], a)), side = cross3(a, from);
+  return (p) => [{ at: wrapPi(-Math.atan2(dot3(p, side), dot3(p, from))), off: Math.asin(clamp(dot3(p, a), -1, 1)) - Math.asin(a[2]) }];
+}
+
+/** Where the point p of the picture is seen in a mirror that stands along the way: the way's glide takes it there, and on. (`p` of a flat way: a point of its axis. It has none where that goes through the middle.) */
+function acrossWay(m, line, p) {
+  if (m.kind === 'H') { const [x, y, z] = apply(line.Fi, p); return apply(line.F, [x, -y, z]); }
+  const [tx, ty] = line.t, [ax, ay] = line.p || ORIGIN, off = 2 * ((p[1] - ay) * tx - (p[0] - ax) * ty);
+  return [p[0] + off * ty, p[1] - off * tx, 1];
+}
+
+/** Where the point p of the picture is once that has gone `s` of the way (not on a sheet, whose picture is no motion of the ball). */
+function gone(m, line, s, p) {
+  if (m.kind === 'H') return apply(motionOf(line, s), p);
+  if (m.kind === 'S') return apply3(rodrigues(line.axis[0] * s, line.axis[1] * s, line.axis[2] * s), p);
+  const about = line.orbit ? line.orbitAt : line.spin ? rosetteMiddle(m.st.view) : null;
+  if (!about) return [p[0] + s * line.t[0], p[1] + s * line.t[1], 1];
+  const a = s * (line.sense || 1), c = Math.cos(a), n = Math.sin(a), x = p[0] - about[0], y = p[1] - about[1];
+  return [about[0] + c * x - n * y, about[1] + n * x + c * y, 1];
+}
+
+/** A point close beside p, on no line of the pattern. */
+function beside(m, p) {
+  const x = p[0] + 0.8 * BESIDE, y = p[1] + 0.6 * BESIDE;
+  return m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : m.kind === 'S' ? norm3([x, y, p[2] + 0.3 * BESIDE]) : [x, y, 1];
+}
+
+/** Is the way a turn, about a point or about the picture's own middle, by a part of a round after which the picture is itself? Then no place comes to where another one was. */
+const isTurn = ({ horo, orbit, spin, axis, len }) => !!(horo || orbit || spin) || (!!axis && (len < TURN - SAME || Math.hypot(axis[0], axis[1]) < SAME));
+
+/** The time from one place to the next, in periods: the offset `late` between the two and whole ones, from a half under `want` to a half over it, and no less than a half. (A half is a half, whatever its last digit says.) */
+const timeOf = (late, want) => late + Math.ceil(Math.max(want, 1) - late - 0.5 - 1e-6);
+
+const waysOf = (on) => on.map(({ d }, i) => d - (i ? on[i - 1].d : 0));
+/**
+ * The legs, by when the print is in bloom at each of the places `on`: the shortest one in a period, and in what is due of the next. most: the pace, in units a second, over which that is made up by whole periods (Infinity for a generator of
+ * the surface: it is gone through once in a period, his note of 16 Dec). isTurned: no time puts the places in step, and what counts is the pace alone.
+ */
+function legsBy(on, times, every, most, isTurned) {
+  const ways = waysOf(on), short = Math.min(...ways), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), one = timeOf(late[ways.indexOf(short)], short / (every * most));
+  return ways.map((way, i) => ({ way, time: every * (isTurned ? (one * way) / short : way === short ? one : timeOf(late[i], (one * way) / short)) }));
+}
+
+export function createPlayLegs({ deps, state, onBall, getTcBase }) {
+  /** Of the points of the picture those that the way leads over: { p, at, off, order, id, f, k }. */
+  const over = (points, stands) => points.flatMap((c) => stands(c.p).filter(({ off }) => Math.abs(off) < NEAR).map(({ at, off }) => ({ ...c, at, off })));
+
+  const inMiddle = (c) => Math.hypot(c.at, c.off) < MIDDLE;
+  /** The point whose likes are the places of the way: the one that stands in the middle, or of those that it leads over the one of the highest order, the nearest. (His view of 27 Dec stood 0.10 from a 2-center: he speaks of the 6-centers.) */
+  const markOf = (points) => least(points.filter(inMiddle), (c) => Math.hypot(c.at, c.off)) || least(points, (c) => Math.abs(c.off) + 1e-3 * Math.abs(c.at) - c.order);
+
+  /** The places that come after it, as far as `whole`, where it comes again itself: { d, p }, d how far on. */
+  function likesOf(m, line, points, mark, whole) {
+    const round = m.kind === 'S' && !line.pan, like = points.filter((c) => c.id === mark.id && Math.abs(c.off - mark.off) < SAME);
+    const on = like.map((c) => ({ p: c.p, d: round ? mod(c.at - mark.at, TURN) : c.at - mark.at })).filter(({ d }) => d > SAME && d < whole - SAME);
+    return on.sort((a, b) => a.d - b.d).filter(({ d }, i) => !i || d - on[i - 1].d > SAME);
+  }
+
+  /** The place that is counted from, `mark`, and those that come after it, the last of them itself again. */
+  function placesOn(m, line, G) {
+    const stands = byWay(m, line, G), most = Math.min(REACH, line.len + 1);
+    for (let R = m.kind === 'H' ? 2 : line.len + 1, mark = null; ; R++) {
+      const all = pointsIn(m, R, deps.orderAt), points = over(all, stands);
+      mark = mark || markOf(points);
+      const whole = roundOf(m, line, mark), on = mark ? likesOf(m, line, points, mark, whole.d) : [], isFull = m.kind === 'H' && all.length > MANY;
+      if (R >= most || isFull || (on.length && mark.at + on[0].d < R - 0.5)) return { mark, on: [...on, { ...whole, p: mark?.p }] };
+    }
+  }
+
+  /**
+   * How far the way goes until the pattern lies as it lay, or as it is seen in a mirror along the way: { d, isGlide }. A hyperbolic line says it itself; so does a flat one that leads over a point. Else it is the least of the flat
+   * group's own: along the axis of the glide that the path names, or from the middle.
+   */
+  function roundOf(m, line, mark) {
+    const { len, genLen } = line, isNamed = genLen > 0;
+    if (m.kind === 'H') return isNamed && Math.abs(2 * genLen - len) < SAME ? { d: genLen, isGlide: true } : { d: len };
+    const steps = m.kind === 'E' && (isNamed || !mark) ? stepsAlong(m, line).filter(({ isGlide }) => isGlide || !isNamed) : [];
+    return least(steps, ({ d }) => d) ?? { d: isNamed ? genLen : len, isGlide: isNamed };
+  }
+
+  /** The slides and the glides of a flat surface that go along the way, the glides whose axis it is: { d, isGlide }. */
+  function stepsAlong(m, { t, p }) {
+    const { base, grp } = getTcBase(m), P = grp && picToDomMatrix(m, base), [x, y] = p || ORIGIN;
+    return (grp?.els ?? []).map((el) => {
+      const M = toPicIso(m, P, el), dx = M[0] * x + M[1] * y + M[2] - x, dy = M[3] * x + M[4] * y + M[5] - y;
+      const keeps = Math.hypot(M[0] * t[0] + M[1] * t[1] - t[0], M[3] * t[0] + M[4] * t[1] - t[1], dx * t[1] - dy * t[0]) < SAME;
+      return { d: keeps ? Math.abs(dx * t[0] + dy * t[1]) : 0, isGlide: flipsIso('E', M) };
+    }).filter(({ d }) => d > SAME);
+  }
+
+  /** After how much of a turn the picture is itself: as the way says it; and the ball's, which is turned about what faces the eye, by the point there. */
+  const partOf = (m, { len }) => (m.kind === 'S' && len > TURN - SAME ? TURN / (pointsIn(m, 2, deps.orderAt).find(({ p }) => Math.hypot(p[0], p[1]) < SAME && p[2] > 0)?.order ?? 1) : len);
+
+  /** The legs of a way from where the picture stands (paceOf's), or null where it has no next place. */
+  function legsOf(line) {
+    const m = deps.page.view.m, G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
+    if (!m || m.kind === 'B' || onBall() || !(line.len > 0) || (line.pan && !G)) return null;
+    const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
+    // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line)
+    if ((m.kind === 'S' && !line.pan) || line.spin ? on[0].d > (typeof state.path.dir === 'number' ? TURN / 2 : TURN) - SAME : false) return null;
+    const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, from = beside(m, mark ? mark.p : ORIGIN);
+    const placeAt = ({ d, p, isGlide }) => (line.pan ? beside(m, p) : gone(m, line, -d, isGlide ? acrossWay(m, line, from) : from)), valueAt = (y) => tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, y)).vi];
+    const values = [{ d: 0, p: mark?.p }, ...on].map((x) => valueAt(placeAt(x))), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
+    const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
+    // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. A dot whose line leads over no point goes about as fast as the page's own line)
+    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, typeof state.path.dir === 'string' ? Infinity : mark ? FAST : PLAY.V, isTurned);
+    // (the point may be ahead of the middle: the picture is then on the round before)
+    const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
+    let k = 0, left = list[0].way - (past - rounds * whole);
+    while (left < SAME && k < list.length - 1) left += list[++k].way;
+    return { list, k, left, every, bloom: blooms[0] && !isTurned ? times[k + 1] + rounds * round : NaN };
+  }
+
+  const forget = (q) => { if (q) q.legs = null; };
+  /** The legs of a line or of a slide, kept with it, and what the print was by which they were told (tactMark). */
+  const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null }, { mark: deps.tactMark?.() ?? null }));
+  const pace = ({ list, k }) => (list ? list[k].way / list[k].time : 0);
+
+  /** It is on the leg that ends at `end` of its way. When the print is in bloom there, by the time at which it would come there by itself: `due`, NaN where it cannot be in step, or the print stands. */
+  function aim(q, L, end, rate) {
+    const { now } = deps.getTact?.() ?? {}, meets = Number.isFinite(now) && L.list.every(({ time }) => { const n = (time / rate - time) / L.every; return Math.abs(n - Math.round(n)) < 1e-6; });
+    if (Number.isFinite(now)) L.now = now;
+    const own = L.now + (end - q.done) / (rate * pace(L)) + (q.rise < PLAY_RISE_MS ? PLAY_RISE_MS / 2000 : 0);
+    // (to the bloom that it is in step with the sooner: going slower it gains more on a leg than going faster)
+    Object.assign(L, { end, rate, isSet: false, due: meets ? L.bloom + L.every * Math.ceil((own - L.bloom) / L.every - (1 - PULL) / 2) : NaN });
+  }
+
+  /**
+   * The pace of the slide q in a frame of `dt` ms, at `rate` times speed 1; undefined where its way has no legs. In step it is the leg's own, and the same in every frame. Out of step, as after a start, a hand or another pace, it is
+   * faster or slower by PULL at the most, until the slide comes to each place as the print is in bloom there: the way that is left over the time that is left. `share`: what of the pace is left far in, where nothing is met.
+   */
+  function keepStep(q, dt, free, rate, share) {
+    // (a hand is at the picture, or the slide goes over to another line: the legs are told from where that ends)
+    if (!free && (!q.legs || q.legs.list)) { if (q.legs) q.legs.isOld = true; return q.v; }
+    if (q.legs && (q.legs.isOld || q.legs.mark !== (deps.tactMark?.() ?? null))) forget(q);
+    const L = kept(q);
+    if (!L.list) return undefined;
+    if (L.end === undefined) { L.now = 0; aim(q, L, q.done + L.left, rate); }
+    else if (q.done >= L.end) { L.k = (L.k + 1) % L.list.length; L.bloom += L.list[L.k].time; aim(q, L, L.end + L.list[L.k].way, rate); }
+    else if (rate !== L.rate) aim(q, L, L.end, rate);
+    const part = share(), own = rate * pace(L) * part, left = part < 1 ? NaN : L.due - L.now;
+    L.now += dt / 1000;
+    if (L.isSet && part === 1) return q.v;
+    // (in the last moments of a leg the way and the time that are left are too short to tell a pace by)
+    if (left > 0 && left < EASE / 1000) return q.v;
+    const met = (L.end - q.done) / left, to = left > 0 ? clamp(met, own * (1 - PULL), own * (1 + PULL)) : own, near = Math.abs(to / q.v - 1) < 1e-4;
+    L.isSet = near && to === met && !(q.rise < PLAY_RISE_MS);
+    return near ? (L.isSet ? to : q.v) : q.v + (to - q.v) * Math.min(1, dt / EASE);
+  }
+
+  return { paceOf: (line) => pace(kept(line)), keepStep, forget };
+}

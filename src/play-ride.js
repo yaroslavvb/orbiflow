@@ -15,8 +15,9 @@
 // and of what it goes along:
 //   sense            1, or -1 the other way about (horo, orbit and spin; else F, t or axis is turned round itself)
 //   len              how far it is until the pattern stands as it stood; 0 where it never does, or nobody has looked
-//   genLen           how far the generator goes that the path names, once: the pace is made from it (play-view.js, goSpeed). 0: none is named
+//   genLen           how far the generator goes that the path names, once, or a line's glide. 0: `len` says it
 //   lockKind         'mirror' or 'cut' where the line is one of the pattern's own: the picture is then held to it (play-line.js); null
+//   legs             the ways from one place to the next one like it, and where it is on them: the pace is made from it where the path names a way or an angle (play-legs.js); null: still to be looked for
 //
 // Its pace, and how far it is:
 //   v, customV       units a second; customV: that very pace was asked for (goOn's speed), and it stays
@@ -77,6 +78,7 @@ export const rideLine = (line) => ({
   len: line.len,
   genLen: line.genLen > 0 ? line.genLen : 0,
   lockKind: line.lockKind || null,
+  legs: line.legs ? { ...line.legs } : null,
 });
 
 /** A slide along `line` that sets out now. riemannView: how Riemann's sphere is turned, where the pattern is on it. */
@@ -148,6 +150,8 @@ export const rideSummary = (q, kind) => ({
   p: q.p ? q.p.slice() : null,
   orbitAt: q.orbitAt ? q.orbitAt.slice() : null,
   sense: q.sense || 1,
+  // (from one place to the next one like it: how far that is, in how many seconds at speed 1, and how far Play has gone when it is there. play-legs.js)
+  leg: q.legs?.list ? { ...q.legs.list[q.legs.k], end: q.legs.end ?? null } : null,
   resync: !!q.resync,
   blocked: q.blocked || 0,
   avoiding: !!q.blend,

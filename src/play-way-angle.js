@@ -8,8 +8,9 @@ import { isHalfPlane } from './plan-pattern.js';
 import { sheetOf } from './sphere-chart.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
 import { pickDir } from './play-path.js';
-import { reversed, inSenseOf, lineAt, flowAt } from './play-keep.js';
-import { inv, frameAt, ORIGIN } from './hyp.js';
+import { reversed, inSenseOf, lineAt, flowAt, headingAt } from './play-keep.js';
+import { inv, frameAt, apply, dist, mcross, unitLn, ORIGIN } from './hyp.js';
+import { horoStep, pointsIn } from './play-way-near.js';
 import { tiltOf, turnOf } from './play-view.js';
 import { bandPlayLine } from './band-line.js';
 import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
@@ -18,6 +19,8 @@ import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 const COS_NEAR = Math.cos((1.5 * Math.PI) / 180);
 /** and passes near the middle if it is no further from it than this. */
 const NEAR = 0.15;
+/** Two points are looked for so far from the middle, one on either side, for a line from the one to the other. */
+const AHEAD = 4.2;
 
 export const horoUp = (angle, sense = 1) => ({ horo: true, X: [Math.sin(angle), Math.cos(angle), 1], sense, len: 0 });
 
@@ -35,21 +38,50 @@ export function createWayAngle({ deps, view, weaves, picks }) {
 
   function onHalfPlane(m, ux, uy) {
     const angle = tiltOf(deps);
-    if (Math.abs(uy) < 0.15) return horoUp(angle, ux >= 0 ? 1 : -1);
+    if (Math.abs(uy) < 0.15) { const level = horoUp(angle, ux >= 0 ? 1 : -1); return { ...level, len: horoStep(m, level.X) }; }
     const cosA = Math.cos(angle), sinA = Math.sin(angle);
     const F = frameAt(ORIGIN, [cosA * ux + sinA * uy, -sinA * ux + cosA * uy, 0]);
     return { F, Fi: inv(F), len: Math.abs(ux) < 1e-3 ? verticalPeriodAtOrigin(m, angle) : 0 };
   }
 
   function onDisc(m, ux, uy) {
-    let best = null;
+    let best = null, isDot = false;
     for (const d of weaves.hypLineDirs(m)) {
-      if (d.d > NEAR || !(d.t[0] * ux + d.t[1] * uy >= COS_NEAR)) continue;
+      if (!(d.t[0] * ux + d.t[1] * uy >= COS_NEAR)) continue;
+      isDot = true;                                                          // (the dial has one there, for a line that runs beside the middle it may be: play-dial.js)
+      if (d.d > NEAR) continue;
       if (!best || d.d < best.d - 1e-6 || (Math.abs(d.d - best.d) <= 1e-6 && d.len < best.len)) best = d;
     }
-    if (best) return { F: best.F.slice(), Fi: best.Fi.slice(), len: best.len };
+    if (best) return { F: best.F.slice(), Fi: best.Fi.slice(), len: best.len, genLen: best.genLen };
     const F = frameAt(ORIGIN, [ux, uy, 0]), Fi = inv(F);
-    return alongPattern(m, F, Fi, ux, uy) || { F, Fi, len: 0 };
+    return alongPattern(m, F, Fi, ux, uy) || (isDot && fromLikeToLike(m, F, Fi, ux, uy)) || { F, Fi, len: 0 };
+  }
+
+  /**
+   * The closed line that leads from a point near the middle to the next one like it. The weave knows the shorter lines of a surface, and those that run to and fro between two points only here and there: with a center in the middle a fifth of
+   * the dial's dots led straight on, past the next center by a little, and never came back to one. (His note of Sun 27 Dec 2026, 20:27: "I select the dot to go to the next six center".)
+   */
+  function fromLikeToLike(m, F, Fi, ux, uy) {
+    const key = `${view.playPoseSig(m)}|${ux}|${uy}`;
+    if (between.key !== key) between = { key, line: lookBetween(m, F, Fi, ux, uy) };
+    return between.line && { ...between.line };
+  }
+  let between = { key: '', line: null };
+
+  function lookBetween(m, F, Fi, ux, uy) {
+    // (the points that a line within these bounds may lead over: it leaves F the more, the farther it is gone)
+    const points = pointsIn(m, AHEAD, deps.orderAt).map((c) => { const y = apply(Fi, c.p), s = Math.atanh(y[0] / y[2]); return { ...c, s, off: Math.abs(y[1]) - (NEAR * Math.cosh(s) + 0.03 * Math.sinh(Math.abs(s))) }; }).filter(({ off }) => off < 0);
+    const lines = [];
+    for (const a of points) for (const b of points) {
+      if (a.id !== b.id || !(a.s < NEAR && b.s > -NEAR && b.s - a.s > 2 * NEAR)) continue;
+      const own = inSenseOf(frameOfLine(unitLn(mcross(a.p, b.p))), F), t = headingAt(own.F, own.Fi), { d } = lineAt(own.F, own.Fi);
+      if (t && d <= NEAR && t[0] * ux + t[1] * uy >= COS_NEAR) lines.push({ ...own, far: Math.round(d * 1e3) + 1e-2 * dist(a.p, b.p) });
+    }
+    for (const { F: G, Fi: Gi } of lines.sort((x, y) => x.far - y.far).slice(0, 3)) {
+      const len = picks.cachedGeodesicPeriod(m, G, null);
+      if (len > 0) return { F: G, Fi: Gi, len };
+    }
+    return null;
   }
 
   /** The mirror or the cut that F lies along, or nearly, held to the pattern's own numbers. Null if there is none. */

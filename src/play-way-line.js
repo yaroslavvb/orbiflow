@@ -15,7 +15,7 @@ import { picToDomMatrix } from './fluid-domain.js';
 import { describeIso } from './tc-group.js';
 import { rosetteLap } from './play-own-line.js';
 import { seenIso, toPicIso } from './play-iso.js';
-import { cuspNear, horoFeature, itemOf, mirrorNear, refineFrameToPatternLine } from './play-way-near.js';
+import { cuspNear, horoFeature, horoStep, itemOf, mirrorNear, refineFrameToPatternLine } from './play-way-near.js';
 import { createWayAngle, horoUp } from './play-way-angle.js';
 
 const TURN = 2 * Math.PI;
@@ -23,25 +23,6 @@ const TURN = 2 * Math.PI;
 function normVec3(v) {
   const l = Math.hypot(v[0], v[1], v[2]);
   return l > 1e-9 && Number.isFinite(l) ? [v[0] / l, v[1] / l, v[2] / l] : [0, 0, 1];
-}
-
-/** How far a slide goes round the ideal point X until the pattern stands as it stood: the least step of the cusp there; 1 where none is found. */
-function horoPeriod(m, X) {
-  if (!m || m.kind !== 'H' || !m.geo || m.st.elementary || !X || !(X[2] > 1e-9)) return 1;
-  const Mi = inv(m.st.view);
-  let best = Infinity;
-  for (const t of tilesWithin(m.geo, 4.5)) {
-    if (t.y !== m.st.root || t.par !== 0) continue;
-    const G = mul(t.M, Mi);
-    if (Math.abs(G[0] + G[4] + G[8] - 3) > 1e-4) continue;
-    const gx = apply(G, X);
-    const k = gx[2] / X[2];
-    if (!(k > 0.5 && k < 2)) continue;
-    if (Math.hypot(gx[0] - k * X[0], gx[1] - k * X[1]) > 1e-3 * (1 + Math.abs(gx[2]))) continue;
-    const s = Math.sqrt(Math.max(0, 2 * (G[8] - 1))) / X[2];
-    if (s > 0.05 && s < best) best = s;
-  }
-  return Number.isFinite(best) ? best : 1;
 }
 
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
@@ -80,7 +61,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     const level = onHalfPlane(m) ? horoUp(tiltOf(deps)) : null;
     if (level && !cusped(m.st)) return level;
     const cusp = cuspNear(m, f) || (f !== null && cuspNear(m, null));
-    return cusp ? { horo: true, X: cusp.X.slice(), sense: 1, len: horoPeriod(m, cusp.X) } : level;
+    return cusp ? { horo: true, X: cusp.X.slice(), sense: 1, len: horoStep(m, cusp.X) || 1 } : level;
   }
 
   function lineOfOrbit(m, target) {
@@ -131,13 +112,13 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     if (what && what.type === 'glide') {
       const step = what.length || 0;
       if (m.kind === 'H') return { ...frameOfLine(what.axis), len: 2 * step, genLen: step };
-      if (m.kind === 'E') { const t = what.axis.dir; return { t: [t[0], t[1]], len: lenAlong(m, t, 2 * step), genLen: step }; }
+      if (m.kind === 'E') { const { dir: t, at } = what.axis; return { t: [t[0], t[1]], p: at, len: lenAlong(m, t, 2 * step), genLen: step }; }
     }
     const near = glideNear(m, item);
     if (!near) return null;
     if (m.kind === 'H') return { ...frameOfLine(near.n), len: 2 * near.len, genLen: near.len };
     const len = baseLine?.len || 0;
-    return { t: near.t, len, genLen: near.step || (len > 0 ? len / 2 : 0) };
+    return { t: near.t, p: near.p, len, genLen: near.step || (len > 0 ? len / 2 : 0) };
   }
 
   /** Turned about the middle, or a frieze along its strip: 'spin', 'cw' and 'ccw'. */

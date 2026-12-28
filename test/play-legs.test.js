@@ -1,0 +1,323 @@
+// The legs of a way of Play (src/play-legs.js): at speed 1 Play goes from one place to the next one like it in a period of the print, and is there as the print is in bloom.
+//
+// His note of Sun 27 Dec 2026, 20:27, of ∗642's Jets: "If I go at speed one and I select the dot to go to the next six center, the time to get to it at speed one should be exactly one period … when I have the
+// flower blooming, I want every time I switch, it switches from one to another, and they both bloom in the center of the screen". And before that, 16 Dec: "1x means the period of the animation would also
+// correspond to the period of traversing the generator fully", and 17 Dec: "it should rotate at the same speed regardless of zoom".
+//
+// The class (principle 0): every way that Play can be given and that comes back on itself, each dot of the dial that lies on a line and each way of the list, over the surfaces of the catalogue, from each kind of
+// point in the middle; with no assignment of "Time + Color", with halves, thirds, quarters and sixths of the period, and with time turned round.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPlayRig, pointsOf, kindsOf, bring, far } from './support/play-rig.js';
+import { precoded } from '../tools/jets-list.mjs';
+import { applyView } from '../src/model.js';
+import { ORIGIN, apply, slide } from '../src/hyp.js';
+import { norm3 } from '../src/gl-math.js';
+import { baseFluidDomain, buildFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { offsetsNear, offsetsWith } from '../src/tc-group.js';
+import { TC_PERIOD, tcClear, tcFresh, tcParse, tcSet } from '../src/tc-store.js';
+import { buildJets, jetLook, setJetLook } from '../src/jets.js';
+import { jetBloom, jetFlash, jetPackets } from '../src/jet-packets.js';
+import { createPageTact } from '../src/page-tact.js';
+import { PLAY } from '../src/play-numbers.js';
+
+/** Every so many of a list. */
+const some = (list, n) => list.filter((_, i) => i % n === 0);
+const mod1 = (x) => x - Math.floor(x);
+/** How far a time is from the nearest of a round of `every`, with its sign. */
+const off = (x, every = TC_PERIOD) => every * (mod1(x / every + 0.5) - 0.5);
+
+/** The part of its round in which the print of these tests is in bloom at home. */
+const FULL = 0.2;
+/** A surface with the assignment `text` on, and a print beside it that is in bloom by it, on a clock that the test turns. */
+function withTime(sig, text = '', more = {}) {
+  const now = { t: 0 }, print = { tc: null, mark: 0 };
+  const getTact = () => ({ tc: print.tc, now: now.t, bloomAt: (_, v) => ({ every: TC_PERIOD, at: TC_PERIOD * (v ? v.t / print.tc.m + (v.r ? -FULL : FULL) : FULL) }) });
+  const rig = createPlayRig(sig, { ...more, deps: { getTact, tactMark: () => print.mark, getPageBase: () => baseFluidDomain(rig.m), ...more.deps } });
+  const put = (next) => {
+    tcClear();
+    if (next) tcSet({ ...tcFresh(), sig: tcSigOf(rig.m), ...tcParse(next) });
+    print.tc = next ? tcPlanOn(rig.m, baseFluidDomain(rig.m))?.tc ?? null : null; print.mark++;
+    if (next) assert.ok(print.tc, `${sig} takes ${next}`);
+  };
+  put(text);
+  return { ...rig, sig, now, put, plan: () => print.tc };
+}
+
+/** Assignments of time that fit the surface: halves, thirds, quarters and sixths of the period, each with the first generator that can have one, and one that turns time round. */
+function timesOf(m) {
+  const base = baseFluidDomain(m), k = tcGens(base, 0)?.length ?? 0, none = new Array(k).fill(0), out = [], letters = [...none.keys()];
+  for (const n of k ? [2, 3, 4, 6] : []) { const d = letters.map((i) => offsetsWith(tcRows(base), none, n, i, 1)).find((x) => x?.some(Boolean)); if (d) out.push(`t${n}.${d.join('.')}`); }
+  const rev = k && tcTurnings(base).list[1], d = rev && offsetsNear(tcRows(base, 0, rev), none, 2);
+  if (d) out.push(`t2.${letters.map((i) => (rev[i] ? 'r' : '') + d[i]).join('.')}`);
+  return out;
+}
+
+const go = ({ ctrl }, dir, rate = 1) => { ctrl.setPath({ rate, dir }, true); assert.equal(ctrl.goOn(true), true); return ctrl.getPlay(); };
+/** The ways of a view: the dots that lie on a line, and the list. */
+const waysOf = ({ ctrl }) => [...ctrl.pathLineTicks(), ...ctrl.pathWays().map((w) => w.id)];
+/** A turn, after which the picture stands as it stood. */
+const isTurning = (q) => !!(q.horo || q.orbit || q.spin || (q.axis && (q.len < 6.28 || Math.hypot(q.axis[0], q.axis[1]) < 1e-6)));
+/** The middle of the picture stands on the way itself, so that a point there is one of its places. */
+const isOnWay = (q) => Math.abs(q.F ? apply(q.Fi, ORIGIN)[1] : q.axis ? q.axis[2] : 0) < 1e-6;
+
+/** A glide of a flat surface whose axis runs beside the middle: it takes the point there to the other side of it. */
+const isBeside = ({ t, p, genLen }) => !!(t && p && genLen > 0) && Math.abs(p[0] * t[1] - p[1] * t[0]) > 1e-6;
+
+test('a leg ends at the next point like the one in the middle, and at none before it: along the dots and the ways of the list, over the catalogue', () => {
+  const seen = { H: 0, E: 0, S: 0 }; let uneven = 0, h = 0;
+  for (const sig of precoded()) for (const { id } of kindsOf(createPlayRig(sig).m).slice(0, 3)) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig;
+    if (m.kind === 'H' && h++ % 4) continue;
+    bring(m, kindsOf(m).find((x) => x.id === id).p);
+    for (const dir of some(waysOf(rig), 2)) {
+      const q = go(rig, dir), L = q.legs, what = `${sig}, ${id} in the middle, ${dir}`, isThere = () => pointsOf(m, 1).some((c) => c.id === id && far(m, c.p) < 2e-3);
+      if (!L.list || isTurning(q) || !isOnWay(q) || isBeside(q) || L.left > 4 || !isThere()) continue;
+      const n = Math.ceil(L.left / 0.03);
+      for (let k = 1; k <= n; k++) { ctrl.playStep(q, L.left / n); if (k > 1 && k < n - 1) assert.ok(!isThere(), `${what}: one was there after ${((k * L.left) / n).toFixed(3)} of ${L.left.toFixed(3)}`); }
+      assert.ok(isThere(), `${what}: none is there after ${L.left}`);
+      seen[m.kind]++; if (L.list.length > 1 && Math.abs(L.list[0].way - L.list[1].way) > 1e-3) uneven++;
+      ctrl.stopPlay(); bring(m, kindsOf(m).find((x) => x.id === id).p);
+    }
+  }
+  assert.ok(seen.H > 40 && seen.E > 100 && seen.S > 10 && uneven > 0, `${JSON.stringify(seen)} legs, ${uneven} of them where two distances come by turns`);
+});
+
+/** The parts of the period by which the copies round the middle are late, at so many places of a ring, each as `t` or `tr`; and `by` later. */
+function ringOf(rig, by = 0, n = 180, r = 0.07) {
+  const tc = rig.plan(), { m } = rig;
+  return Array.from({ length: n }, (_, k) => {
+    const a = (2 * Math.PI * (k + 0.37)) / n, x = r * Math.cos(a), y = r * Math.sin(a), p = m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : m.kind === 'S' ? norm3([x, y, 1]) : [x, y, 1];
+    const v = tc.vals[tcLocate(tc, tcPlaceOf(m, tc, p)).vi], late = (v.t + by) % tc.m;
+    return late + (v.r ? 'r' : '');
+  });
+}
+/** That ring as its parts in order, and whether two of them are one ring that is turned, or seen in a mirror. */
+const partsOf = (ring) => ring.filter((x, i) => x !== ring[(i + ring.length - 1) % ring.length]);
+function sameRing(a, b) {
+  const A = partsOf(a), B = partsOf(b), n = A.length;
+  if (!n || !B.length) return n === B.length && a[0] === b[0];
+  return n === B.length && [B, B.slice().reverse()].some((R) => R.some((_, s) => A.every((x, i) => x === R[(i + s) % n])));
+}
+
+test('after the time of a leg the print round the middle is what it was before: halves, thirds, quarters and sixths of the period and time turned round, by the group\'s own account', () => {
+  const seen = { slides: 0, turns: 0, turned: 0, late: 0 };
+  for (const sig of some(precoded(), 6)) {
+    const plain = createPlayRig(sig).m;
+    if (plain.kind === 'B') continue;
+    for (const text of timesOf(plain)) for (const { id } of kindsOf(plain).slice(0, 2)) {
+      const rig = withTime(sig, text), { m, ctrl } = rig;
+      bring(m, kindsOf(m).find((x) => x.id === id).p);
+      for (const dir of some(waysOf(rig), 4)) {
+        const q = go(rig, dir), L = q.legs, what = `${sig} ${text}, ${id} in the middle, ${dir}`;
+        if (!L.list || (!isTurning(q) && !isOnWay(q)) || L.left > 4) { ctrl.stopPlay(); continue; }
+        const was = ringOf(rig), { time } = L.list[L.k], shortest = L.list.every(({ way }) => way >= L.list[L.k].way - 1e-6), parts = (time * rig.plan().m) / TC_PERIOD;
+        for (let k = 0, n = Math.ceil(L.left / 0.1); k < n; k++) ctrl.playStep(q, L.left / n);
+        if (shortest) assert.ok(time > TC_PERIOD / 2 - 1e-6 && time < 1.5 * TC_PERIOD - 1e-6, `${what}: ${time} s`);
+        if (isTurning(q) && text.includes('r') && ringOf(rig).some((x, i) => x.includes('r') !== was[i].includes('r'))) { assert.ok(Math.abs(time - TC_PERIOD) < 1e-6, what); seen.turned++; } else if (isTurning(q)) {
+          // (the picture stands as it stood: each place of it is compared with itself, but for those that lie on a line)
+          const is = ringOf(rig), by = ringOf(rig, 0).map((x, i) => { const v = (parseInt(was[i], 10) + parts) % rig.plan().m; return (Math.round(v) % rig.plan().m) + (was[i].includes('r') ? 'r' : ''); });
+          assert.ok(is.filter((x, i) => x !== by[i]).length <= 24, `${what}: after ${time} s a turn finds ${partsOf(is)} for ${partsOf(by)}`); seen.turns++;
+        } else {
+          const later = was.map((x) => ((Math.round(parseInt(x, 10) + parts)) % rig.plan().m) + (x.includes('r') ? 'r' : ''));
+          if (sameRing(ringOf(rig), later)) seen.slides++;
+          else {
+            // (no time puts the two in step: the way there turns time round)
+            assert.ok(text.includes('r') && Math.abs(time - TC_PERIOD) < 1e-6 && Number.isNaN(L.bloom), `${what}: after ${time} s it finds ${partsOf(ringOf(rig))} for ${partsOf(later)}`); seen.turned++;
+          }
+        }
+        if (Math.abs(parts % rig.plan().m) > 1e-6) seen.late++;
+        ctrl.stopPlay(); bring(m, kindsOf(m).find((x) => x.id === id).p);
+      }
+    }
+  }
+  assert.ok(seen.slides > 60 && seen.turns > 20 && seen.turned > 5 && seen.late > 30, JSON.stringify(seen));
+});
+
+test('a way that leads over no point goes by its own slide, or by its glide, which leaves the picture as in a mirror: the print is as it was at every place of it after the time of a leg', () => {
+  const seen = { slides: 0, glides: 0, late: 0 };
+  for (const sig of ['o', 'oo', 'xx', '*x', 'ix', '2*i', '22x', '4*2', '22*', 'xxx', '3x', 'o3']) for (const text of ['', ...timesOf(createPlayRig(sig).m).filter((x) => !x.includes('r'))]) {
+    const rig = withTime(sig, text), { m, ctrl } = rig, tc = rig.plan(), parts = ({ time }) => (tc ? Math.round((time * tc.m) / TC_PERIOD) : 0);
+    const lateAt = (p) => (tc ? tc.vals[tcLocate(tc, tcPlaceOf(m, tc, p)).vi].t : 0), at = (x, y) => (m.kind === 'H' ? [x, y, Math.hypot(1, x, y)] : [x, y, 1]);
+    for (const dir of waysOf(rig)) {
+      const q = go(rig, dir), L = q.legs, what = `${sig} ${text} ${dir}`;
+      if (!L.list || isTurning(q) || Number.isFinite(L.bloom) || L.list[0].way > 5) { ctrl.stopPlay(); continue; }
+      const places = Array.from({ length: 40 }, (_, i) => at(0.5 * Math.sin(2.4 * i) * Math.sqrt((i + 1) / 40), 0.5 * Math.cos(2.4 * i) * Math.sqrt((i + 1) / 40))), was = places.map(lateAt), { way, time } = L.list[0];
+      const mirrored = (p) => { if (q.F) { const [x, y, z] = apply(q.Fi, p); return apply(q.F, [x, -y, z]); } const [tx, ty] = q.t, [ax, ay] = q.p || ORIGIN, off = 2 * ((p[1] - ay) * tx - (p[0] - ax) * ty); return at(p[0] + off * ty, p[1] - off * tx); };
+      for (let k = 0, n = Math.ceil(way / 0.1); k < n; k++) ctrl.playStep(q, way / n);
+      const wrong = (seenAt) => places.filter((p, i) => tc && lateAt(seenAt(p)) !== (was[i] + parts(L.list[0])) % tc.m).length, isSlide = pointsOf(m, 1).length === 0 || Math.abs(way - q.len) < 1e-6;
+      assert.ok(Math.min(wrong((p) => p), wrong(mirrored)) <= 2, `${what}: after ${way} in ${time} s ${wrong((p) => p)} of 40 places are wrong, and ${wrong(mirrored)} seen in a mirror`);
+      if (wrong((p) => p) > 2) seen.glides++; else if (isSlide) seen.slides++;
+      if (tc && parts(L.list[0]) % tc.m) seen.late++;
+      ctrl.stopPlay();
+    }
+  }
+  assert.ok(seen.slides > 40 && seen.glides > 5 && seen.late > 20, JSON.stringify(seen));
+});
+
+/**
+ * Play goes `secs` seconds along `dir`, and the print's clock with it. → { comes, paces }: each time that a point like the first one stands in the middle, found on the picture itself and not told by Play, { t, at (its place), late: how
+ * long after the bloom of its own copy }; and Play's pace in every frame.
+ */
+function film(rig, dir, { secs = 40, rate = 1, id, before = null } = {}) {
+  const q = go(rig, dir, rate), { m, now } = rig, comes = [], paces = [], EVERY = 6;
+  let last = [];
+  rig.run(Math.round(secs * 60), (i) => {
+    before?.(i);
+    if (i % EVERY === 0) {
+      const near = pointsOf(m, 1).filter((c) => c.id === id).map((c) => ({ c, d: far(m, c.p) })).sort((a, b) => a.d - b.d)[0];
+      last = [...last.slice(-2), { t: now.t, d: near?.d ?? 9, p: near?.c.p }];
+      const [a, b, c] = last;
+      if (c && b.d < 0.5 && b.d <= a.d && b.d < c.d) {
+        // (it goes straight through the middle: the two distances on either side say when)
+        const t = (a.t * c.d + c.t * a.d) / (a.d + c.d), tc = rig.plan(), y = [c.p[0] + 0.004, c.p[1] + 0.003], v = tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, m.kind === 'H' ? [...y, Math.hypot(1, ...y)] : [...y, 1])).vi];
+        comes.push({ t, late: off(t - TC_PERIOD * (v ? v.t / tc.m + (v.r ? -FULL : FULL) : FULL)) });
+      }
+    }
+    now.t += 1 / 60; paces.push(q.v);
+  });
+  return { q, comes, paces };
+}
+const HIS = '0_-1.1874803101_1.5144306439_-0.2689554741', HIS_TIME = 'c2.0.0.1_t2.0.0.1';
+
+test('Sun 27 Dec 2026, 20:27, ∗642 at speed 1: each six-center comes to the middle as it is in bloom there, a period after the last one, or half a period where "Time + Color" has it bloom by halves', () => {
+  for (const [sig, text, dir, id, { view = '', every, secs = 60, start = 0, rate = 1 }] of [
+    ['*642', HIS_TIME, 300, 'k0', { view: HIS, every: 3 }], ['*642', HIS_TIME, 300, 'k0', { every: 3, start: 2 }], ['*642', '', 300, 'k0', { every: 6 }], ['*642', '', 'mirror.0', 'k0', { every: 6, start: 4 }],
+    ['632', 't3.1.2', 0, 'f0', { start: 5 }], ['333', 't3.1.0', 30, 'f0', { start: 1 }], ['*632', '', 30, 'f0', { every: 6 }], ['442', 't4.1.1', 45, 'f0', { start: 1 }], ['2*i', 't2.1.0', 0, 'f0', {}], ['*642', '', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
+  ]) {
+    const rig = withTime(sig, text), what = `${sig} ${text} ${dir} at ${rate}`;
+    if (view) applyView(rig.m, view); else bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p);
+    rig.now.t = start;
+    const { q, comes, paces } = film(rig, dir, { id, secs, rate }), own = (q.legs.list[0].way / q.legs.list[0].time) * rate, later = comes.slice(3), told = comes.map(({ t, late }) => `${t.toFixed(2)} (${late.toFixed(2)})`).join(' ');
+    assert.ok(later.length >= 3, `${what}: ${told}`);
+    for (const { late } of later) assert.ok(Math.abs(late) < 0.03, `${what}: in bloom as it comes, from the fourth on: ${told}`);
+    for (let i = 1; i < later.length; i++) { const gap = later[i].t - later[i - 1].t; assert.ok(Math.abs(every ? gap - every : off(gap, (q.legs.list[0].time / rate))) < 0.03, `${what}: ${gap} s apart; ${told}`); }
+    // (faster or slower by no more than a third on the way there, with no jump, and then as even as can be)
+    const going = paces.slice(1);
+    assert.ok(Math.min(...going) > 0.666 * own && Math.max(...going) < 1.334 * own, `${what}: ${Math.min(...going) / own} to ${Math.max(...going) / own} of its own pace`);
+    assert.ok(going.every((v, i) => !i || Math.abs(v / going[i - 1] - 1) < 0.02), `${what}: a jump of its pace`);
+    const end = going.slice(-600); assert.ok(end.every((v) => Math.abs(v / own - 1) < 2e-3), `${what}: ${Math.min(...end) / own} to ${Math.max(...end) / own} at the end`);
+  }
+});
+
+test('where two distances come by turns, as at the mirror\'s corner of odd order, the shorter takes a period and the longer as many as keep the pace most even: each is in bloom as it comes', () => {
+  const rig = withTime('*732'); bring(rig.m, kindsOf(rig.m).find((x) => x.id === 'k0').p); rig.now.t = 1;
+  const { q, comes } = film(rig, 90, { id: 'k0', secs: 150 }), { list } = q.legs, [a, b] = list.slice().sort((x, y) => x.way - y.way);
+  assert.equal(list.length, 2);
+  assert.ok(Math.abs(a.time - 6) < 1e-6 && Math.abs(b.time - 12) < 1e-6 && b.way / a.way > 1.5 && b.way / a.way < 2, JSON.stringify(list));
+  assert.ok(comes.length > 10 && comes.slice(5).every(({ late }) => Math.abs(late) < 0.05), JSON.stringify(comes));
+});
+
+test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {
+  let dots = 0, lines = 0;
+  for (const [sig, id] of [['334', 'f2'], ['3333', 'f0'], ['732', 'f0'], ['2223', 'f3'], ['22222', 'f0'], ['248', 'f1'], ['3*4', 'k0'], ['23x', 'f0'], ['*245', 'k2']]) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig, home = () => bring(m, kindsOf(m).find((x) => x.id === id).p);
+    home();
+    for (const dir of some(ctrl.pathLineTicks(), 2)) {
+      const q = go(rig, dir), L = q.legs; dots++;
+      if (L?.list && L.left < 6) {
+        for (let k = 0, n = Math.ceil(L.left / 0.1); k < n; k++) ctrl.playStep(q, L.left / n);
+        assert.ok(pointsOf(m, 1).some((c) => c.id === id && far(m, c.p) < 2e-3), `${sig} ${dir}: none is there after ${L.left}`); lines++;
+      }
+      ctrl.stopPlay(); home();
+    }
+  }
+  // (over half the catalogue, with a center in the middle, 421 of 977 dots led along a line before that note, and 897 do since)
+  assert.ok(lines > 0.7 * dots, `${lines} of ${dots} dots`);
+});
+
+test('speed 1 is by the period at any zoom, and by the pixels where nothing comes next: the page\'s own line, an angle on no line, Riemann\'s ball; far in the picture never races', () => {
+  for (const [sig, dir, kind] of [['*642', 300, 'k0'], ['*642', 'mirror.0', 'k0'], ['*632', 0, 'f0'], ['2222', 0, 'f0'], ['2*i', 0, null], ['xx', 0, null]]) {
+    const rig = createPlayRig(sig); if (kind) bring(rig.m, kindsOf(rig.m).find((x) => x.id === kind)?.p ?? ORIGIN);
+    const at = (zoom) => { rig.setZoom(zoom); const { v, legs } = go(rig, dir); return { v, legs }; }, { v, legs } = at(1), { way, time } = legs.list[legs.k];
+    assert.ok(Math.abs(v - way / time) < 1e-9 && Math.abs(time - TC_PERIOD) < 1e-9, `${sig} ${dir}: ${way} in ${time} s, ${v}`);
+    for (const zoom of [0.6, 3, 8]) assert.ok(Math.abs(at(zoom).v - v) < 1e-9, `${sig} ${dir}: ${v}, and ${at(zoom).v} at ${zoom}`);
+  }
+  // (in the half-plane, level round the cusp at its infinity, by one step of the cusp; and where the dial's dot leads to the next center though the weave knows no line there)
+  const level = createPlayRig('23i', { chart: 'uhp' }), slid = go(level, 0);
+  assert.ok(slid.horo && slid.len > 0 && Math.abs(slid.v - slid.len / TC_PERIOD) < 1e-9, `${slid.len} in a period, ${slid.v}`);
+  // (how many pixels that is: test/play-pace.test.js)
+  const px = (rig) => rig.ctrl.getPlay().v * rig.paintView().originScale;
+  for (const [sig, dir, chart] of [['*642', null], ['*642', 17], ['*632', null], ['532', null], ['532', 45], ['442', 0, 'riemann'], ['3333', 7]]) {
+    const at = (zoom) => { const rig = createPlayRig(sig, { chart }); rig.setZoom(zoom); return go(rig, dir); }, one = at(1);
+    assert.ok(!one.legs?.list && Math.abs(at(4).v / one.v - 0.25) < 1e-9, `${sig} ${dir}: ${one.v}, and at 4 ${at(4).v}`);
+  }
+  for (const zoom of [8, 100, 1e5]) { const rig = createPlayRig('*642'); rig.setZoom(zoom); go(rig, 300); assert.ok(px(rig) < 1000, `${zoom} times in: ${px(rig)} px a second`); }
+});
+
+test('Play goes on at the pace of what is on: another assignment, another speed, a hand that has moved the picture; and time turned round has a period, and no bloom to meet', () => {
+  const rig = withTime('*642'), own = () => { const { list, k } = rig.ctrl.getPlay().legs; return list[k].way / list[k].time; };
+  go(rig, 300);
+  const step = 2 * Math.acosh(Math.cos(Math.PI / 4) / Math.sin(Math.PI / 6)), secs = (n) => rig.run(60 * n, () => { rig.now.t += 1 / 60; });
+  assert.ok(Math.abs(rig.ctrl.getPlay().v - step / 6) < 1e-6, `${rig.ctrl.getPlay().v}`);
+  secs(2); rig.put(HIS_TIME); secs(3);
+  assert.ok(Math.abs(own() - step / 3) < 1e-6 && Math.abs(rig.ctrl.getPlay().v / own() - 1) < 0.34, `with his halves ${own()}, it goes ${rig.ctrl.getPlay().v}`);
+  rig.put('t2.r1.0.0'); secs(1);
+  assert.ok(Math.abs(own() - step / 6) < 1e-6 && Number.isNaN(rig.ctrl.getPlay().legs.bloom), 'a mirror that turns time round');
+  secs(8); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3);
+  rig.put(''); secs(1); rig.ctrl.setPath({ rate: 2, dir: 300 }, true);
+  secs(1); assert.ok(Math.abs(rig.ctrl.getPlay().v / (2 * own()) - 1) < 0.34, 'twice as fast at once');
+  rig.ctrl.setPath({ rate: 1, dir: 300 }, true); secs(1);
+  // (a hand has pulled it a little further along its line: it is in step again, from one bloom to the next)
+  rig.pull(slide(ORIGIN, [0.2, -0.3464101615, Math.hypot(1, 0.2, 0.3464101615)]));
+  const { comes } = film(rig, 300, { id: 'k0', secs: 60 });
+  assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
+});
+
+/** The jets of a surface as the page lays them, with an assignment or none. */
+function jetsOf(sig, text) { const rig = withTime(sig, text), { m } = rig, domain = buildFluidDomain(m), set = buildJets(m, domain); assert.equal(!!set.tc, !!text, `${sig} ${text}`); return { m, set, tc: rig.plan() }; }
+
+test('the Jets say when a flower is full: by the flash of its own jet, in each copy at the time that the assignment gives it', () => {
+  const was = jetLook();
+  try {
+    setJetLook('glow');
+    // (with no assignment each jet has a round of its own)
+    for (const sig of ['*642', '642', '442', '*532']) {
+      const { set } = jetsOf(sig, '');
+      for (const j of set.jets) {
+        const { every, at } = jetBloom(set, j), flash = (t) => jetFlash(j.index, t);
+        assert.ok(Math.abs(flash(at) - flash(at + every)) < 1e-9 && flash(at) > 0.45 && flash(at - 0.13 * every) > 0.99 && flash(at + 0.5 * every) < 0.1, `${sig}, jet ${j.index}: ${at} of ${every}`);
+      }
+    }
+    // (with one, the jet of each copy throws its brightest ink a little before it: jetPackets, by the copy's own time)
+    let copies = 0;
+    for (const [sig, text] of [['*642', HIS_TIME], ['632', 't3.1.2'], ['442', 't4.1.1'], ['2222', 't2.1.0.0'], ['*642', 't2.r0.0.0'], ['3333', 't3.1.0.0']]) {
+      const { set, tc } = jetsOf(sig, text);
+      set.jets.forEach((j, ji) => {
+        const { every, at } = jetBloom(set, j, tc.vals[j.tcv]), wide = (t) => jetPackets(set, t)[ji].dyeRadius, peak = at + (j.tback ? 0.13 : -0.13) * every;
+        assert.equal(every, TC_PERIOD);
+        assert.ok(wide(peak) >= Math.max(...[0.2, 0.4, 0.6, 0.8].map((x) => wide(peak + x * every))), `${sig} ${text}, the copy ${j.tcv} of the jet ${j.src}: ${wide(peak)} at ${peak}`);
+        copies++;
+      });
+    }
+    assert.ok(copies > 30, `${copies} copies`);
+  } finally { setJetLook(was); }
+});
+
+test('the page tells Play of the print in front: the Jets by the flower at the point, the scrolls and the drawing half way through their round, the Ripples a quarter of a second after the pebble; no clock while it stands', () => {
+  const was = jetLook();
+  try {
+    setJetLook('glow');
+    const { m, set, tc } = jetsOf('*642', HIS_TIME), kinds = kindsOf(m);
+    let kind = 'jets', isStill = false, jets = set;
+    const page = { print: { get kind() { return kind; } }, view: { m } }, fluidy = () => ['jets', 'waves'].includes(kind);
+    const parts = { fluid: { getJetSet: () => jets, getJetClock: () => 7 }, timeColor: { planNow: () => tc }, play: { isPrintPaused: () => isStill }, copies: { clocksView: { time: () => 8 }, drawView: { time: () => 9 } } };
+    const { getTact, tactMark } = createPageTact({ page, ask: { fluidy }, parts }), point = (id) => ({ k: +kinds.find((x) => x.id === id).id.slice(1) });
+    // (his flowers: at each of the two corners the ones of a copy and of its mirror image are full half a period apart)
+    for (const id of ['k0', 'k1']) {
+      const own = tc.vals.map((v) => getTact().bloomAt(point(id), v)), j = set.jets.find((x) => Math.abs(off(jetBloom(set, x, tc.vals[0]).at - own[0].at)) < 1e-9);
+      assert.ok(j && own.every(({ every }) => every === TC_PERIOD), id);
+      assert.ok(tc.vals.every((v, i) => Math.abs(off(own[i].at - own[0].at - (TC_PERIOD * (v.t - tc.vals[0].t)) / tc.m)) < 1e-9), JSON.stringify(own));
+    }
+    assert.deepEqual([getTact().now, getTact().tc, tactMark()], [7, tc, set]);
+    isStill = true; assert.ok(Number.isNaN(getTact().now)); isStill = false;
+    kind = 'clocks'; assert.equal(getTact().now, 8); assert.equal(off(getTact().bloomAt(point('k0'), { t: 1 }).at - 6), 0);
+    kind = 'draw'; assert.equal(getTact().now, 9); assert.notEqual(tactMark(), set);
+    kind = 'waves'; jets = { waves: true, loop: 5, t: 6, sites: set.jets.filter((j) => j.tcv === 0).map(({ fi, part }, i) => ({ fi, part, t0: i })) };
+    // (the clock is at 7, the round at 6: the pebble of the third corner falls at 2 of it, and at 3 of the clock)
+    for (const id of ['k0', 'k1', 'k2']) { const { every, at } = getTact().bloomAt(point(id), null); assert.equal(every, 5); assert.ok([0, 1, 2].some((t0) => Math.abs(at - (1 + t0 + 0.25)) < 1e-9), `${id}: ${at}`); }
+    kind = 'chain'; assert.equal(getTact(), null);
+    jets = null; kind = 'jets'; assert.equal(getTact().bloomAt(point('k0'), null), null);
+  } finally { setJetLook(was); }
+});
