@@ -84,6 +84,30 @@ test('a leg ends at the next point like the one in the middle, and at none befor
   assert.ok(seen.H > 40 && seen.E > 100 && seen.S > 10 && uneven > 0, `${JSON.stringify(seen)} legs, ${uneven} of them where two distances come by turns`);
 });
 
+test('there is a leg to each place like the first in the whole length of a way, however long that is: as a surface opens, and with a point in the middle', () => {
+  // (until the night of 27 Dec the next place was looked for in one picture, as wide as 400 points, and no farther than the first that was found: of 783 dots, as the surfaces open, 80 led over a six-center or its like between two legs, with its flower shut)
+  const mod = (x, len) => ((x % len) + len) % len, seen = { dots: 0, long: 0, past: 0 };
+  for (const [sig, mid] of [['642'], ['245'], ['552'], ['237'], ['335'], ['337'], ['2*22'], ['22*'], ['3*3'], ['*632'], ['*237', 'k1'], ['*335', 'k1'], ['*433', 'k2'], ['3333', 'f0'], ['23i', 'f0']]) {
+    const make = () => { const rig = createPlayRig(sig); if (mid) bring(rig.m, kindsOf(rig.m).find((x) => x.id === mid).p); return rig; };
+    for (const dir of make().ctrl.pathLineTicks()) {
+      const rig = make(), { m, ctrl } = rig, q = go(rig, dir), L = q.legs, what = `${sig}, ${mid || 'as it opens'}, ${dir}`;
+      if (!L.list || !Number.isFinite(q.legs.left)) continue;
+      // every point beside the way, by how far on it comes (the length of the way, in steps), and how far beside the way it lies
+      const place = (c) => { if (!q.F) return { at: -(c.p[0] * q.t[0] + c.p[1] * q.t[1]), off: c.p[0] * q.t[1] - c.p[1] * q.t[0] }; const o = apply(q.Fi, ORIGIN), y = apply(q.Fi, c.p); return { at: Math.atanh(o[0] / o[2]) - Math.atanh(y[0] / y[2]), off: Math.asinh(y[1]) }; };
+      const all = [], n = Math.ceil(q.len / 0.8); for (let k = 0; k <= n; k++) { for (const c of pointsOf(m, 1.55)) { const { at, off } = place(c); if (Math.abs(at) < 0.5 && Math.abs(off) < 0.99) all.push({ id: c.id, off, at: mod(at + k * (q.len / n), q.len) }); } ctrl.playStep(q, q.len / n); }
+      let to = L.left; const ends = L.list.map((_, i) => { if (i) to += L.list[(L.k + i) % L.list.length].way; return mod(to, q.len); }), near = (a, b) => Math.min(mod(a - b, q.len), mod(b - a, q.len)) < 5e-3;
+      const first = all.filter((c) => near(c.at, ends[0])).sort((a, b) => Math.abs(a.off) - Math.abs(b.off));
+      if (!first.length || q.genLen > 0) continue;
+      // (it is told by the first leg which point it goes by: then there is a leg to each of its kind that is as far beside the way, on that side)
+      const like = (c, d) => c.id === d.id && Math.abs(c.off - d.off) < 2e-4;
+      const fits = first.some((d) => { const on = all.filter((c) => like(c, d)); return on.every((c) => ends.some((e) => near(e, c.at))) && ends.every((e) => on.some((c) => near(e, c.at))); });
+      assert.ok(fits, `${what}, ${q.len.toFixed(2)} long: legs to ${ends.map((x) => x.toFixed(2)).join(' ')}, and ${first.map((d) => `${d.id} at ${all.filter((c) => like(c, d)).map((c) => c.at.toFixed(2)).sort().join(' ')}`).join('; ')}`);
+      seen.dots++; if (q.len > 8) seen.long++; if (Math.abs(first[0].off) > 0.15) seen.past++;
+    }
+  }
+  assert.ok(seen.dots > 150 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
+});
+
 /** The parts of the period by which the copies round the middle are late, at so many places of a ring, each as `t` or `tr`; and `by` later. */
 function ringOf(rig, by = 0, n = 180, r = 0.07) {
   const tc = rig.plan(), { m } = rig;

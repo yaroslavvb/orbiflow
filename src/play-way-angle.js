@@ -62,7 +62,7 @@ export function createWayAngle({ deps, view, weaves, picks }) {
    * the dial's dots led straight on, past the next center by a little, and never came back to one. (His note of Sun 27 Dec 2026, 20:27: "I select the dot to go to the next six center".)
    */
   function fromLikeToLike(m, F, Fi, ux, uy) {
-    const key = `${view.playPoseSig(m)}|${ux}|${uy}`;
+    const key = `${view.playViewKey(m)}|${view.playPoseSig(m)}|${ux}|${uy}`;
     if (between.key !== key) between = { key, line: lookBetween(m, F, Fi, ux, uy, AHEAD[0]) || lookBetween(m, F, Fi, ux, uy, AHEAD[1]) };
     return between.line && { ...between.line };
   }
