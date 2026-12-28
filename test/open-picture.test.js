@@ -8,6 +8,7 @@ import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../sr
 import { createPrintMeter } from '../src/fidelity-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { rot, tx } from '../src/hyp.js';
+import { inv3 } from '../src/gl-math.js';
 import { moved } from '../src/open-hand.js';
 import { whole } from '../src/in-steps.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
@@ -100,6 +101,29 @@ test('where a hand has slid the open tile, the picture holds all the copies that
   assert.ok(asked > 25, `${asked} places in the middle of the pane`);
 });
 
+test('where a hand has turned an open ball, its picture holds all the copies that are out, and is torn where nobody sees it, in front or within; where only the outside is seen it has in its middle what the eye has; and of the tile alone and the first few copies it is as with no hand', () => {
+  // (round the place opposite to its middle the picture is torn, and that lay behind what the pane has in its middle, whatever is seen there. A ball stopped before that came in sight, or nearly so: open-wall.js, until his note of Sun 27 Dec 2026.
+  // Of ∗332 at 0.76 of the copies' way, turned anyhow, a seventh of all that is seen would be a smear)
+  const { unit, dist, inv } = PLANES[-1], TORN = 0.35, spin = (axis, a) => { const [x, y, z] = unit(axis), c = Math.cos(a), s = Math.sin(a), k = 1 - c; return [c + k * x * x, k * x * y - s * z, k * x * z + s * y, k * x * y + s * z, c + k * y * y, k * y * z - s * x, k * x * z - s * y, k * y * z + s * x, c + k * z * z]; };
+  const over = Array.from({ length: 256 }, (_, i) => [((i % 16) + 0.5) / 8 - 1, (Math.floor(i / 16) + 0.5) / 8 - 1]).filter(([x, y]) => Math.hypot(x, y) < 0.98).map(([x, y]) => [x, y, Math.sqrt(1 - x * x - y * y)]);
+  let near = 0, all = 0, outside = 0;
+  for (const name of ['532', '*532', '332', '*332', '3*2', '2x']) for (const tile of [0.1, 0.35, 0.76, 0.88]) for (const axis of [[1, 0, 0], [0.3, 1, 0], [-0.7, 0.4, 0.6]]) {
+    const { o, shape } = shapes.get(name), { copies } = shape, ring = o.ring.map((p) => PLANES[-1].flat(p)), reach = Math.max(...o.ring.map((p) => dist(p, [0, 0, 1]))), made = share(-1, tile), out = Array.from({ length: copies.count }, (_, i) => ({ i, M: copies.at(i, made) })).filter(({ M }) => M).map(({ i, M }) => ({ i, back: inv3(M), mid: unit(apply(M, [0, 0, 1])) }));
+    /** What the copy that lies there shows, at rest or on its way: a place of the pattern. */
+    const shownAt = (p) => { for (const { i, back, mid } of out) { if (dist(mid, p) > reach + 1e-3) continue; const q = unit(apply(back, p)), [x, y] = PLANES[-1].flat(q); let is = false; ring.forEach(([a, b], k) => { const [c, d] = ring.at(k - 1); if ((b > y) !== (d > y) && x < a + ((c - a) * (y - b)) / (d - b)) is = !is; }); if (is) return apply(copies.at(i, 1), q); } return null; };
+    for (let deg = 0; deg < 360; deg += 24) {
+      const by = spin(axis, ((deg + 1) * Math.PI) / 180), { cell } = roundPicture(shape, tile, by), says = `${name} at ${tile}, ${deg + 1} degrees about ${axis}`, back = inv(mul(by, shape.camera(tile))), torn = [6, 7, 8].map((k) => -cell.seen[k]);
+      for (let i = 0; i < copies.count; i++) if (copies.at(i, share(-1, tile, SOON))) for (const p of o.ring) assert.ok(Math.sqrt(Math.max(0, 1 - unit(apply(mul(cell.seen, copies.at(i, 1)), p))[2]) / 2) * cell.lens <= 1.0001, `${says}: copy ${i} lies in the picture`);
+      const front = over.map(([x, y, z]) => shownAt(apply(back, [x, y, z]))), seen = front.map((p, k) => p ?? shownAt(apply(back, over[k].map((v, c) => (c < 2 ? v : -v))))).filter(Boolean), smeared = seen.filter((p) => dist(p, torn) < TORN).length;
+      assert.ok(smeared <= 1 + 0.05 * seen.length, `${says}: ${smeared} of the ${seen.length} places that are seen lie within ${TORN} of where the picture is torn`);
+      near += smeared; all += seen.length; if (front.every(Boolean)) { outside++; mul(by, shape.camera(tile)).forEach((v, k) => assert.ok(Math.abs(v - cell.seen[k]) < 1e-9, `${says}: seen from without, and another place is in the middle of its picture`)); }
+    }
+  }
+  assert.ok(near < 0.004 * all, `${near} of ${all} places that are seen lie near where the picture is torn`);
+  assert.ok(outside > 20, `${outside} of them are seen from without alone`);
+  for (const name of ['532', '*332', '3*2']) for (const tile of [0, 0.2]) assert.deepEqual(roundPicture(shapes.get(name).shape, tile, spin([1, 2, 0.4], 2)), roundPicture(shapes.get(name).shape, tile), `${name} at ${tile}: as with no hand`);
+});
+
 // ---- the finer parts of a picture that a hand has brought nearer
 const SIZE = 2048, PANE = { width: 1200, height: 800, openW: 1200, density: 2 };
 /** A surface laid open under a hand, with its picture painted once. */
@@ -171,10 +195,10 @@ test('what the card shows at a place of the pane is what the page takes it to, b
   // (In the disc the copies at rest are one mesh from 0.56 of the way on, read where it lies, and until Fri 25 Dec 2026 they were taken to be read off the tile: the parts were painted for that place, and at eight times an edge was as soft with
   // them as without. The copies on their way are read off the one nearest the picture's middle. On the plane, slid by nine repeats, the card gave no part a share of anything; and where two of them lie over one another it had the first in the list,
   // and the page the finest)
-  // (once all of the plane is there a hand may slide it as far as it likes)
+  // (once all of the plane is there a hand may slide it as far as it likes. And a ball goes round as far as it is turned: the tile of 532 is out of the pane after three strokes as long as the others')
   const FAR = { fenced: false }; let parted = 0, laid = 0;
   for (const [sig, how, tiles] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]], ['23f', {}, [0.4, 0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
-    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
+    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : S.told.shape.kappa < 0 ? [236, 445] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
     notches(S, 5, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
     // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
     for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[0, 0], [0, 20], [-20, 0], [0, 24]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {

@@ -73,7 +73,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   /**
    * What lies open stays in sight (open-wall.js): what is thrown, or slid on a trackpad, goes no farther, and what stood beyond already (`given`) is no farther then. But what a hand has hold of stays under it, wherever
-   * that is, and comes in once it is let go of (stepIn). (A rosette stands about its point, which nothing slides)
+   * that is, and comes in once it is let go of (stepIn). (A rosette stands about its point, which nothing slides. And a ball goes all the way round, as the Pattern's does, stays where it is let go of, and has no wall)
    */
   let walls = 0;
   function keepIn(given) { const back = !disc.hasHand() && wall(given)?.back; if (back) { walls++; inward = true; try { parts.camera.carryBy(back); } finally { inward = false; } } }

@@ -212,10 +212,11 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     for (let i = 0; i < parts; i++) onPan([0, 0], [sx / parts, sy / parts], i + 1 < parts, false, source);
   };
   /**
-   * By the rim a px is many units, and a slide there takes the whole picture along by hundreds of px. What Unfold has laid open has places that it goes no farther than, and leapt from the one to the other. So in the last
-   * fifteenth of the way to the rim it goes no more than eight times as far as it would in the middle, and nowhere more than a unit in one picture. (x, y): the step as it would be in the middle
+   * By the rim of a disc a px is many units, and a slide there takes the whole picture along by hundreds of px. What Unfold has laid open has places that it goes no farther than, and leapt from the one to the other. So in the last
+   * fifteenth of the way to the rim it goes no more than eight times as far as it would in the middle, and nowhere more than a unit in one picture. (x, y): the step as it would be in the middle. (On a ball it has no such places, and
+   * goes by its rim as the Pattern does: open-wall.js)
    */
-  const mostOf = (x, y, free) => (D.wall ? Math.min(1, 8 * Math.hypot(x, y)) : free);
+  const mostOf = (x, y) => (D.wall ? Math.min(1, 8 * Math.hypot(x, y)) : 12);
   /**
    * Shared pointer-anchored hyperbolic step used by both trackpad wheel (`stepWheel`) and
    * touch/pen/mouse drag inertia (`stepRun`) so both produce identical rim speed & direction.
@@ -264,7 +265,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       const u = (ax - cx) / Rpx, v = -(ay - cy) / Rpx;
       const atCenter = Math.hypot(u, v) < 1e-6;
       if (freshReset && !atCenter) onPan([0, 0], [0, 0], true, true, source);
-      const step = hypWheelStep(chart, u, v, sx, sy, mostOf(sx, sy, 12));
+      const step = hypWheelStep(chart, u, v, sx, sy, mostOf(sx, sy));
       if (!step) return true;
       const parts = Math.max(1, Math.ceil(step.d));
       const subD = step.d / parts;
@@ -315,7 +316,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           }
           const rawAng = Math.hypot(dp[0], dp[1], dp[2]);
           if (!(rawAng > 0)) return;
-          const ang = Math.min(mostOf(du, dv, Math.PI), rawAng), scale = ang / rawAng;
+          const ang = Math.min(Math.PI, rawAng), scale = ang / rawAng;
           const parts = Math.max(1, Math.ceil(ang / 0.25)), subAng = ang / parts;
           const c = Math.cos(subAng), s = (Math.sin(subAng) / ang) * scale;
           const q = combine3(c, p, s, dp);
