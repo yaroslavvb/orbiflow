@@ -19,7 +19,7 @@ import { euclidSymDist } from './jet-nozzles.js';
 import { shapeOfKey } from './fluid-domain-key.js';
 import { colorAtHome, copiesOn } from './tc-inks.js';
 
-/** How far the nozzle J stands from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. (`most`: more than that is no answer) */
+/** How far the frame J is from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. (`most`: more than that is no answer) */
 function farFrom(kind, F, J, s, most) {
   const off = gapOf(kind, placeOf(F), placeOf(J));
   if (off > most) return Infinity;
@@ -60,19 +60,20 @@ function* imagesOf(old, Y, reach, use) {
 /**
  * What a nozzle had on the last piece of surface, for the piece that is that one after a Cut (tc.prev, tc-kernel.js): { c, t, r }, or null where that had no such nozzle.
  *
- * The nozzle's home frame J0 is laid over the last piece, and of all the images of the old nozzle round it there the nearest is taken, by its place and its heading. For a cut leaves a nozzle where it is on some features alone: its frame
- * is that of its pair of pants, and round a cone point it is turned by up to half of the way to the next one then, along a mirror or a handle it goes by up to half of its length.
- * A place between the features that the cut has made (`share`: how much of a nozzle it has) is no such nozzle: it has what the nearest of all there had.
+ * Its feature's frame (`on`, in the home copy) is laid over the last piece, and of all the images of that of the old nozzle round it there the nearest is taken, by its place and its heading. For a cut leaves a nozzle where it is on some features alone: that
+ * frame goes by its pair of pants, and round a cone point it is turned by up to half of the way to the next one then, along a mirror or a handle it goes by up to half of its length. Just half is common, and then the side decides (farFrom). By the nozzle's own frame
+ * it was its width that did, which another piece has otherwise: on o33 and 33333 it came to other colours when the cut had been made in the Scrolls.
+ * A place between the features that the cut has made (`share`: how much of a nozzle it has) is no such nozzle: it has what the nearest of all there had, by its own place J0.
  */
-function carriedLabel({ kind, scale, prev }, { id, share }, J0) {
+function carriedLabel({ kind, scale, prev }, { id, share }, on, J0) {
   const old = prev?.tc, laid = old?.laid ?? [], own = laid.find(({ key }) => key === id), those = own ? [own] : share === undefined ? [] : laid.filter(({ blows }) => blows);
   if (!those.length) return null;
-  // (they stand no farther than `out` from the piece's point, and so an image that is farther than that and `least` is farther than `least` from each)
-  const out = Math.max(...those.map(({ J }) => gapOf(kind, placeOf(J), old.p0)));
+  // (these are no farther than `out` from the piece's point, and so an image that is farther than that and `least` is farther than `least` from each)
+  const at = own ? 'on' : 'J', out = Math.max(...those.map((nz) => gapOf(kind, placeOf(nz[at]), old.p0)));
   let best = null, least = Infinity;
-  for (const { F, vi } of imagesOf(old, mul3(prev.A, J0), (own ? REACH : NEAR) * scale, () => out + 1.001 * least)) {
+  for (const { F, vi } of imagesOf(old, mul3(prev.A, own ? on : J0), (own ? REACH : NEAR) * scale, () => out + 1.001 * least)) {
     for (const nz of those) {
-      const far = own ? farFrom(kind, F, nz.J, 0.3 * scale, least) : besideOf(kind, F, nz.J);
+      const far = own ? farFrom(kind, F, nz.on, 0.3 * scale, least) : besideOf(kind, F, nz.J);
       if (far < least) { least = far; best = { nz, vi }; }
     }
     if (least < 1e-3 * scale) break;                      // (it stands there: the cut has left its pair of pants)
@@ -131,13 +132,13 @@ export function tellNozzles(tc, nozzles, most = Infinity) {
   for (const nz of nozzles) {
     const J = nz.J;
     if (!J.every(Number.isFinite)) continue;
-    const at = [J[2], J[5], J[8]], { vi } = tcLocate(tc, at), moves = tcMoves(tc, at), J0 = mul(moves[0].M, J), way = homeward(tc, nz, vi), to = (x) => (way ? had(tc, way, x) : x), from = (x) => (way ? had(tc, valInv(way, tc.m), x) : x);
+    const at = [J[2], J[5], J[8]], { vi } = tcLocate(tc, at), moves = tcMoves(tc, at), J0 = mul(moves[0].M, J), on = mul(moves[0].M, nz.on), way = homeward(tc, nz, vi), to = (x) => (way ? had(tc, way, x) : x), from = (x) => (way ? had(tc, valInv(way, tc.m), x) : x);
     const key = nz.id, first = firstOf(tc, nz, J0);
-    if (!each.of.has(key)) { const was = carriedLabel(tc, nz, J0); each.of.set(key, said ? said(out.length) : was ? from(was) : sharing(each, key, from(first))); }
+    if (!each.of.has(key)) { const was = carriedLabel(tc, nz, on, J0); each.of.set(key, said ? said(out.length) : was ? from(was) : sharing(each, key, from(first))); }
     const its = to(each.of.get(key));
     // (what is not laid is not seen: a place that has no nozzle just now, or one more than there is room for)
     if (nz.share !== 0 && out.length < most) plain &&= alike(its, first);
-    laid.push({ key, J: J0, its, blows: nz.share !== 0 });
+    laid.push({ key, J: J0, on, its, blows: nz.share !== 0 });
     out.push({ nz, moves, its });
   }
   tc.laid = laid;

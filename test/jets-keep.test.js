@@ -65,6 +65,14 @@ test('a jet that a cut puts between the features has the colour and the time tha
   assert.ok(anew > 60 && stay > 5 && said > 8, `${anew} new ones, ${stay} that stay, ${said} links that say what each has`);
 });
 
+test('a cut that turns a jet by just half of the way to the next leaves it the same one\'s colour whichever print it is made in', (t) => {
+  // (33333 has five such points of order 3, and a second cut turns some of them by a sixth of a round. Which of the two it was then went by the jet's own place, and so by its width, which is another on another piece: 13 of 60 pairs of cuts gave one of the five other colours when they were made in the Scrolls)
+  for (const [i, j] of [[5, 0], [6, 3], [7, 2], [0, 1]]) {
+    const after = (print) => { const it = inJets(t, '33333', 'c3.1.0.0.0'); it.wear(print); it.cutRound(...cuttable(it.m)[i]); it.cutRound(...cuttable(it.m)[j]); it.wear('jets'); return it; }, right = after('jets').jets(1.8);
+    for (const print of ['scrolls', 'weave']) { const it = after(print); same(right, { m: it.m, jets: () => it.jets(1.8) }, `33333, the cuts ${i} and ${j} made in the ${print}`); }
+  }
+});
+
 /** A few things that somebody does, by lot: cuts, Joins, sliders, drags and turns, in the Jets or in one of the prints `kinds`. The same lot does the same. */
 function walk(it, lot, kinds) {
   const { m } = it, did = [], act = {

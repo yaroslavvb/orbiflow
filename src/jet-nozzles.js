@@ -193,8 +193,8 @@ export function jetFrames(model, domain, sc = null) {
  * { kind, fi, J, sway, tilt, gain } with J the frame (origin where the ink enters, x axis the way it blows).
  * Those at the features come first, and after them those between (jet-between.js), each with the `share` of a nozzle that it
  * has. Under an assignment (`tc`) that may be 0: the place has none just now, and what it would have is told all the same.
- * Under an assignment each has a name besides, `id`, its feature's and its place among that one's nozzles, or its own (jet-between.js), and `way`: the symmetry that has carried it here from
- * the copy of its feature that is the feature's own (jet-anchors.js, homesOf; none where that has none).
+ * Under an assignment each has a name besides, `id`, its feature's and its place among that one's nozzles, or its own (jet-between.js); `on`, the frame of its feature, which it stands beside, the farther the wider it is; and `way`: the symmetry that
+ * has carried it here from the copy of its feature that is the feature's own (jet-anchors.js, homesOf; none where that has none).
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
@@ -234,7 +234,7 @@ function nozzlesAt(model, domain, { anchors: features, P2D }, tc, between) {
     const lay = LAY[a.kind], first = out.length;
     if (lay) lay({ ...all, a, D, r, r0, out, push });
     const F = home?.(a, D), way = F ? mul(D, invIso(K, F)) : null;
-    if (home) for (let i = first; i < out.length; i++) Object.assign(out[i], { id: a.id ?? `${a.fi}.${a.sub || 0}.${i - first}`, way });
+    if (home) for (let i = first; i < out.length; i++) Object.assign(out[i], { id: a.id ?? `${a.fi}.${a.sub || 0}.${i - first}`, on: D, way });
   }
   return out;
 }
