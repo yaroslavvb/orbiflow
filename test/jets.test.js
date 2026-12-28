@@ -20,6 +20,8 @@ import {
   JET_LOOKS, setJetLook, jetLook, jetFlash, jetDarkMix, wellPhase, FLASH_SEC, FLASH_UP, FLASH_DOWN, WELL_FLASH_SEC, WELL_ON,
   sparkTint, SPARK_WELL_ON, SPARK_EMITTERS,
 } from '../src/jets.js';
+import { gridCarries } from '../src/jet-nozzles.js';
+import { MAX_BETWEEN } from '../src/jet-between.js';
 
 const CHIPS = ['3333', '2222', '2223', '2345', '22222', '33333', '222222', '234567', '23∞', '∞∞∞∞', 'o33', 'oo', 'o2222', '333*', 'o*', '33*23', '22*∞', '22f', 'of', '222f'];
 const ALL = [...new Set([...CHIPS, ...FAMOUS.entries.map((e) => e.ascii)])];
@@ -32,7 +34,10 @@ const of = (sig) => {
   }
   return cache.get(sig);
 };
-const kindsOf = (sig) => of(sig).set.jets.map((j) => j.kind + (Number.isFinite(j.order) && j.order > 1 ? j.order : '')).join(' ');
+/** The jets at the surface's features. (Those between them, by how much room there is: test/jets-between.test.js.) */
+const isBetween = (j) => j.kind === 'cut' || j.kind === 'middle' || j.kind === 'flare';
+const atFeatures = (set) => set.jets.filter((j) => !isBetween(j));
+const kindsOf = (sig) => atFeatures(of(sig).set).map((j) => j.kind + (Number.isFinite(j.order) && j.order > 1 ? j.order : '')).join(' ');
 const finite = (x) => (Array.isArray(x) ? x.every(finite) : Number.isFinite(x));
 const BAD = ['3', '23', '*3', '*23'];
 const GEOMETRIC = ALL.filter((sig) => of(sig).m.kind !== 'B' && of(sig).d !== null);
@@ -56,20 +61,20 @@ test('every pre-coded surface with a geometry has jets (where fluid runs), and a
     }
     assert.ok(d, `${sig}: a fluid domain`);
     assert.equal(set.kind, m.kind, `${sig}: the jets' geometry is the surface's`);
-    assert.ok(set.jets.length >= 2 && set.jets.length <= MAX_JETS, `${sig}: ${set.jets.length} jets`);
-    set.jets.forEach((j, i) => assert.equal(j.index, i, `${sig}: jets are numbered in order`));
+    const own = atFeatures(set);
+    assert.ok(own.length >= 2 && set.jets.length <= MAX_JETS + MAX_BETWEEN, `${sig}: ${set.jets.length} jets`);
+    set.jets.forEach((j, i) => assert.ok(i < own.length ? j.index === i : j.index >= own.length && j.index > set.jets[i - 1].index, `${sig}: jet ${i} of ${own.length} at the features has the number ${j.index}`));
   }
 });
 
 test('every feature carries a jet in its own colour', () => {
   for (const sig of GEOMETRIC) {
     const { m, set } = of(sig);
-    const feats = featuresOf(m);
-    // (more features than there are inks, and most of them out by the rim: ooooooo is the one such surface)
-    if (feats.length > JET_INKS.length) { assert.equal(set.jets.length, 8, `${sig}: eight jets stand for its ${feats.length} features`); continue; }
-    const first = new Map();
+    const feats = featuresOf(m), first = new Map();
     for (const j of set.jets) if (!first.has(j.fi)) first.set(j.fi, j);
     for (const x of feats) {
+      // (of the fourteen sides of the handles of ooooooo one or two stand out where the grid carries no stream: the test after the next)
+      if (feats.length > JET_INKS.length && !first.has(x.i)) continue;
       assert.ok(first.has(x.i), `${sig}: feature ${x.i} (${x.kind}) has a jet`);
       assert.equal(first.get(x.i).ink, x.i % JET_INKS.length, `${sig}: feature ${x.i} blows its own colour`);
     }
@@ -101,38 +106,30 @@ test('the rules, on the surfaces that show them', () => {
   };
   for (const [sig, want] of Object.entries(rules)) assert.equal(kindsOf(sig), want, sig);
   // the second jet of a cusp is its first one's colour, and so is a funnel's; the corners of one crown are told apart
-  assert.deepEqual(of('23i').set.jets.map((j) => j.ink), [0, 1, 2, 2]);
-  assert.deepEqual(of('23f').set.jets.map((j) => j.ink), [0, 1, 2, 2]);
-  assert.deepEqual(of('*|*|*').set.jets.map((j) => j.ink), [0, 0, 1, 1, 2, 2]);
-  assert.deepEqual(of('33*23').set.jets.map((j) => j.ink), [0, 1, 2, 3]);
-  assert.deepEqual(of('*').set.jets.map((j) => j.ink), [0, 1, 2]);
+  const inksOf = (sig) => atFeatures(of(sig).set).map((j) => j.ink);
+  assert.deepEqual(inksOf('23i'), [0, 1, 2, 2]);
+  assert.deepEqual(inksOf('23f'), [0, 1, 2, 2]);
+  assert.deepEqual(inksOf('*|*|*'), [0, 0, 1, 1, 2, 2]);
+  assert.deepEqual(inksOf('33*23'), [0, 1, 2, 3]);
+  assert.deepEqual(inksOf('*'), [0, 1, 2]);
   // a cusp's first jet blows up the cusp, and no slower than TUNE.up however small the surface
   const up = of('23i').set.jets.filter((j) => j.up);
   assert.equal(up.length, 1);
   assert.ok(TUNE.speed * up[0].base < TUNE.up, 'on 23i the surface\'s own speed is the smaller');
 });
 
-test('a jet that stands in for a feature out by the rim keeps that feature\'s colour', () => {
-  for (const sig of ['∞∞∞∞', 'oooo']) {
-    const { set, d } = of(sig);
-    const moved = set.jets.filter((j) => j.moved);
-    assert.ok(moved.length > 0, `${sig}: some features stand where the grid is too coarse`);
-    for (const j of moved) {
-      assert.equal(j.ink, j.fi % JET_INKS.length, `${sig}: stand-in of feature ${j.fi}`);
-      // (a stand-in is well inside the fluid's domain, where the grid is fine)
-      const z = [j.q[0] / (1 + j.q[2]), j.q[1] / (1 + j.q[2])];
-      assert.ok(cellAt(d, z) <= TUNE.coarse * j.base, `${sig}: the grid carries the stand-in`);
-    }
-  }
-  // ...and no jet at all stands where the grid cannot carry it
-  for (const sig of GEOMETRIC) {
-    const { set, d } = of(sig);
+test('no jet stands where the flow\'s grid cannot carry it, and a feature out there has none', () => {
+  // (until Sun 27 Dec 2026 that went by the nozzle's own width, a cell for a radius, and eight jets at the most stood for all the handles of a large surface, on a
+  // ring round the middle: the farther handles of ooooooo had none. How wide a cell may be is the same on every surface now, and the rest is filled from between)
+  for (const sig of [...GEOMETRIC, 'oooooooo']) {
+    const { set, d, m } = of(sig);
     if (set.kind !== 'H') continue;
     for (const j of set.jets) {
       const z = [j.q[0] / (1 + j.q[2]), j.q[1] / (1 + j.q[2])];
-      assert.ok(z[0] * z[0] + z[1] * z[1] < 0.985, `${sig}: jet ${j.index} is inside the grid`);
-      assert.ok(cellAt(d, z) <= TUNE.coarse * j.base * (1 + 1e-9), `${sig}: jet ${j.index} is where the grid is fine enough`);
+      assert.ok(z[0] * z[0] + z[1] * z[1] < 0.985 && cellAt(d, z) <= TUNE.coarse, `${sig}: ${j.name} stands where a cell of the grid is ${cellAt(d, z).toFixed(2)} wide`);
     }
+    const all = jetNozzles(m, d), carried = all.filter((nz) => gridCarries(d, hypMod.toDisc(foldPoint(d, [nz.J[2], nz.J[5], nz.J[8]]).q)));
+    assert.equal(set.jets.length, Math.min(carried.length, MAX_JETS + MAX_BETWEEN), `${sig}: ${all.length} nozzles, of which the grid carries ${carried.length}`);
   }
 });
 
@@ -336,16 +333,21 @@ test('the jets follow a Length and a Twist slider without a jump', () => {
       for (let k = 0; k <= N; k++) {
         const v = lo + ((hi - lo) * k) / N;
         if (what === 'len') setLen(m, id, v); else setTw(m, id, v);
-        const next = laid(m);
-        assert.deepEqual(next.set.jets.map((j) => j.name), prev.set.jets.map((j) => j.name), `${sig} ${what}=${v.toFixed(3)}: the same jets`);
+        const next = laid(m), full = next.set.jets[0].base;
+        assert.deepEqual(atFeatures(next.set).map((j) => j.name), atFeatures(prev.set).map((j) => j.name), `${sig} ${what}=${v.toFixed(3)}: the same jets`);
         if (k > 0) {
-          const T = mul(prev.P, next.Q);
-          next.set.jets.forEach((j, i) => {
-            const o = prev.set.jets[i], q = foldPoint(prev.d, apply(T, j.q)).q;
+          const T = mul(prev.P, next.Q), were = new Map(prev.set.jets.map((j) => [j.name, j])), are = new Set(next.set.jets.map((j) => j.name));
+          // (one between the features comes and goes, by degrees: it is a small one that does. And the more of them there are the narrower are the others)
+          for (const j of [...prev.set.jets.filter((j) => !are.has(j.name)), ...next.set.jets.filter((j) => !were.has(j.name))]) assert.ok(isBetween(j) && j.base < 0.4 * full, `${sig} ${what}=${v.toFixed(3)}: jet ${j.name} comes or goes at ${(j.base / full).toFixed(2)} of a nozzle`);
+          next.set.jets.forEach((j) => {
+            const o = were.get(j.name);
+            if (!o) return;
+            const q = foldPoint(prev.d, apply(T, j.q)).q;
             let best = Infinity;
             for (const c of o.copies) best = Math.min(best, hdist(q, c.q));
-            worst = Math.max(worst, best / o.radius);
-            assert.ok(Math.abs(j.radius - o.radius) < 0.02 * o.radius, `${sig} ${what}=${v.toFixed(3)}: jet ${j.name} changes width by ${(100 * Math.abs(j.radius - o.radius) / o.radius).toFixed(1)}% in one step`);
+            // (as large as it looks: toward the rim of the picture all is smaller, and out on a flare goes the faster for it)
+            worst = Math.max(worst, (best * 2 / (1 + q[2])) / Math.max(full, o.radius));
+            assert.ok(Math.abs(j.radius - o.radius) < (isBetween(j) ? 0.25 * full : 0.03 * o.radius), `${sig} ${what}=${v.toFixed(3)}: jet ${j.name} changes width by ${(100 * Math.abs(j.radius - o.radius) / o.radius).toFixed(1)}% in one step`);
           });
         }
         prev = next;
@@ -372,14 +374,14 @@ test('a long drag of a slider does not shrink a cone point\'s jet', () => {
   after.forEach((r, i) => assert.ok(Math.abs(r - fresh[i]) < 1e-6 * fresh[i], `jet ${i}: ${r} against ${fresh[i]}`));
 });
 
-// One Length through a list of values; at every step each jet that keeps its name keeps its width to within `tol`.
+// One Length through a list of values; at every step each feature's jet that keeps its name keeps its width to within `tol`.
 const widthsHold = (sig, id, values, tol, from = -Infinity) => {
   const m = makeModel(parseSignature(sig));
   let prev = null, steps = 0;
   for (const v of values) {
     setLen(m, id, v);
     if (v < from) continue;
-    const now = new Map(laid(m).set.jets.map((j) => [j.name, j.radius]));
+    const now = new Map(atFeatures(laid(m).set).map((j) => [j.name, j.radius]));
     if (prev) for (const [name, r] of now) if (prev.has(name)) assert.ok(Math.abs(r - prev.get(name)) < tol * prev.get(name), `${sig}, Length ${v.toFixed(3)}: jet ${name} goes from ${prev.get(name).toFixed(4)} to ${r.toFixed(4)} wide in one step`);
     prev = now; steps++;
   }
@@ -414,11 +416,11 @@ test('a far corner keeps its width while a Length runs: 33*23 from 3.8 to 4.7', 
 });
 
 test('the two corners of a crown keep names of their own', () => {
-  const names = of('33*23').set.jets.map((j) => j.name);
+  const names = atFeatures(of('33*23').set).map((j) => j.name);
   assert.deepEqual(names, ['cone:0::0', 'cone:1::0', 'corner:2::0', 'corner:2:c1:0']);
   // (a cusp's two jets, and a handle's: the second is told by its own mark or its own kind)
   assert.deepEqual(of('23i').set.jets.map((j) => j.name), ['cone:0::0', 'cone:1::0', 'cusp:2::0', 'cusp:2:s:0']);
-  assert.deepEqual(of('oo').set.jets.map((j) => j.name.split(':')[0]), ['port', 'round', 'port', 'round']);
+  assert.deepEqual(atFeatures(of('oo').set).map((j) => j.name.split(':')[0]), ['port', 'round', 'port', 'round']);
 });
 
 test('a jet that appears comes up from nothing, and one that was streaming goes on as it was', () => {
@@ -447,7 +449,7 @@ test('a jet that appears comes up from nothing, and one that was streaming goes 
   // a jet that was not there starts from nothing, beside the others at full strength
   const fewer = { ...first, jets: first.jets.slice(1) };
   const back = carryJets(fewer, buildJets(m, d));
-  assert.deepEqual(back.jets.map((j) => j.live), [0, 1, 1, 1]);
+  assert.deepEqual(back.jets.map((j) => j.live), back.jets.map((j, i) => (i ? 1 : 0)));
   // a width that changed is followed, not jumped to
   const wider = buildJets(m, d);
   wider.jets[0].radius *= 2;
@@ -503,7 +505,7 @@ test('every cone point and corner has a well on it: at the middle of the ring of
       assert.ok(w.name.startsWith('well:' + w.key + ':'), `${sig}: ${w.name}`);
     });
     for (const j of set.jets) {
-      if ((j.kind !== 'cone' && j.kind !== 'corner') || j.moved) continue;
+      if (j.kind !== 'cone' && j.kind !== 'corner') continue;
       const where = `${sig}: ${j.name}`, mine = set.wells.filter((w) => w.key === keyOf(j));
       assert.equal(mine.length, 1, `${where}: one well`);
       const w = mine[0];
@@ -560,8 +562,6 @@ test('no well on a point out by the rim, where the grid cannot show it: 234567 w
         assert.ok(cellAt(d, z) <= TUNE.wellCoarse * w.radius + 1e-9, `cut ${cut} at ${v.toFixed(3)}: ${w.name} stands where a cell is ${(cellAt(d, z) / w.radius).toFixed(1)} of its radii wide`);
         kept++;
       }
-      // (every cone point has its jet or a stand-in for it all the same)
-      assert.equal(set.jets.length, 6, `cut ${cut} at ${v.toFixed(3)}: ${set.jets.length} jets`);
       left += 6 - set.wells.length;
     }
   }
@@ -702,7 +702,7 @@ test('a funnel that has a body has two jets: one blows into the body, one out al
   }
   // (TUNE.out off: one jet a funnel, as before)
   const m = makeModel(parseSignature('23f')), d = buildFluidDomain(m), was = TUNE.out;
-  try { TUNE.out = 0; assert.equal(buildJets(m, d).jets.length, 3); } finally { TUNE.out = was; }
+  try { TUNE.out = 0; assert.equal(atFeatures(buildJets(m, d)).length, 3); } finally { TUNE.out = was; }
 });
 
 test('a well gives ink and no push, once in TUNE.every frames, and comes up from nothing', () => {
@@ -1049,9 +1049,10 @@ test('cross-orbifold default-view speed normalization keeps spheres, wallpapers,
   };
   const base2222 = speedOf('2222');
   assert.ok(Math.abs(base2222.gain - 1) < 1e-9, `2222 baseline gain stays 1 (${base2222.gain})`);
-  for (const sig of ['2*2', '*22', 'x', '22', '1', 'oo']) {
+  // (oo has more jets, and so smaller ones, since Sun 27 Dec 2026: there is less to damp)
+  for (const [sig, most] of [['2*2', 0.75], ['*22', 0.75], ['x', 0.75], ['22', 0.75], ['1', 0.75], ['oo', 1]]) {
     const s = speedOf(sig);
-    assert.ok(s.gain < 0.75, `${sig}: expected damped gain, got ${s.gain.toFixed(3)}`);
+    assert.ok(s.gain < most, `${sig}: expected damped gain, got ${s.gain.toFixed(3)}`);
   }
   for (const sig of ['2*2', '*432', '*532', '532', '332', '*22', 'x', '22', '1', 'oo']) {
     const s = speedOf(sig);
@@ -1070,40 +1071,34 @@ test('cross-orbifold default-view speed normalization keeps spheres, wallpapers,
   assert.ok(speedOf('*642').gain > 1.3 && speedOf('*642').gain <= 1.85);
 });
 
-test('handle jets on oo and multi-handle peers stand inside the pants body so separate handles interact', () => {
-  // His note of Tue 15 Dec 2026, 12:31 (n-1215-123140): "The jets are very far apart, like they don't interact at all."
-  const minCopyDist = (a, b) => {
-    let best = Infinity;
-    for (const ca of a.copies) for (const cb of b.copies) best = Math.min(best, hdist(ca.q, cb.q));
-    return best;
+test('the jets of oo and its kin are near one another: one gets from any of them to any other by steps no longer than on 3333', () => {
+  // His note of Tue 15 Dec 2026, 12:31 (n-1215-123140), of oo: "The jets are very far apart, like they don't interact at all." (Then the four at its handles were
+  // drawn together until those of one handle came within 1.4 of the other's; since Sun 27 Dec 2026 they stand on all sides of the waists, with others between.)
+  const near = (a, b) => Math.min(...a.copies.flatMap((x) => b.copies.map((y) => hdist(x.q, y.q))));
+  /** The longest step that one has to go, from jet to jet, to reach them all. */
+  const longest = ({ jets }) => {
+    const left = new Set(jets.slice(1)), way = new Map(jets.map((j) => [j, near(j, jets[0])]));
+    let most = 0;
+    while (left.size) {
+      const next = [...left].reduce((a, b) => (way.get(b) < way.get(a) ? b : a));
+      most = Math.max(most, way.get(next));
+      left.delete(next);
+      for (const j of left) way.set(j, Math.min(way.get(j), near(j, next)));
+    }
+    return most;
   };
-  // On oo, jets from handle 1 (fi 0,1) and handle 2 (fi 2,3) come within ~1.4 hyperbolic units (comparable to 3333)
-  const oo = of('oo').set.jets;
-  let interOo = Infinity;
-  for (let i = 0; i < 2; i++) for (let k = 2; k < 4; k++) interOo = Math.min(interOo, minCopyDist(oo[i], oo[k]));
-  assert.ok(interOo < 1.5, `oo inter-handle jet distance ${interOo.toFixed(2)} < 1.5`);
-  assert.ok(interOo > 6 * oo[0].radius, `oo handles remain well separated (${(interOo / oo[0].radius).toFixed(1)}r)`);
+  const good = longest(of('3333').set);
+  assert.ok(good > 1.4 && good < 1.6, `3333: ${good.toFixed(2)}`);
+  for (const sig of ['oo', 'ooo', 'oooo', 'ooooooo']) assert.ok(longest(of(sig).set) < good, `${sig}: a step of ${longest(of(sig).set).toFixed(2)}`);
 
-  // On ooo and oooo, unmoved handle jets stay inside the body rather than stranded out beyond 2.1 hyp units
-  for (const sig of ['ooo', 'oooo']) {
-    const jets = of(sig).set.jets.filter((j) => !j.moved);
-    const maxR = Math.max(...jets.map((j) => Math.acosh(Math.max(1, j.q[2]))));
-    const lim = sig === 'ooo' ? 1.8 : 2.9;
-    assert.ok(maxR < lim, `${sig}: max handle jet hypR ${maxR.toFixed(2)} < ${lim}`);
-  }
-
-  // Across extreme Length values on oo (both waist c1 and separating cuff c3), jets stay clear of copies and each other
+  // At the ends of the Lengths of oo, its waist's and its neck's, the jets at the waists stay clear of one another
   for (const [cut, len] of [[1, 0.6], [1, 7.0], [3, 0.6], [3, 7.0]]) {
     const m = makeModel(parseSignature('oo'));
     setLen(m, cut, len);
-    const d = buildFluidDomain(m), set = buildJets(m, d);
-    assert.equal(set.jets.length, 4, `oo cut ${cut}=${len}: 4 jets`);
-    for (let i = 0; i < set.jets.length; i++) {
-      for (let k = i + 1; k < set.jets.length; k++) {
-        const dd = minCopyDist(set.jets[i], set.jets[k]);
-        assert.ok(dd > 4 * set.jets[i].radius, `oo cut ${cut}=${len}: jets ${i},${k} separated (${(dd / set.jets[i].radius).toFixed(1)}r)`);
-      }
-    }
+    const jets = atFeatures(buildJets(m, buildFluidDomain(m)));
+    // (beyond a neck .6 round one of the farther handle's two is out where the grid carries no stream)
+    assert.ok(jets.length === 4 || (jets.length === 3 && cut === 3 && len === 0.6), `oo cut ${cut}=${len}: ${jets.length} jets at the waists`);
+    jets.forEach((a, i) => jets.slice(i + 1).forEach((b) => assert.ok(near(a, b) > 4 * a.radius, `oo cut ${cut}=${len}: ${a.name} and ${b.name} are ${(near(a, b) / a.radius).toFixed(1)} radii apart`)));
   }
 });
 

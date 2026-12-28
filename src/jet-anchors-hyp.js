@@ -8,6 +8,7 @@ import { coshGap } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
 import { acquireTileSet, releaseTileSet } from './fluid-domain-seen.js';
 import { featuresOf } from './model.js';
+import { TUNE } from './jet-look.js';
 
 /** How far out the scene is listed, in turn, until it holds every feature (hyperbolic surfaces). */
 export const SCENE_REACH = [3.0, 4.4, 5.8, 7.2];
@@ -58,6 +59,9 @@ export function handleRoom(H, end, along) {
   return room;
 }
 
+/** That where a nozzle stands beside a cut, on the side of the hexagon `H` that has it for its end `i`: `part` of the cut's length from the seam that arrives there. */
+export const roomBeside = (H, i, part = TUNE.beside) => handleRoom(H, H.end[i], part * H.end[i].len);
+
 // What a tile holds that may carry a jet (getJetMeta's `kind`): a cone point, a cusp, a corner, a corner at infinity, a side of
 // a cut handle, a mirror's or a crosscap's or a funnel's edge.
 const CONE = 1, CUSP = 2, CORNER = 3, IDEAL = 4, ROW = 5, EDGE = 6;
@@ -104,8 +108,7 @@ function getJetMeta(geo, st) {
         const addCone = (F, P) => { const p = apply(F, P); byPar[par].push({ kind: CONE, f: e.f, F, p0: p[0], p1: p[1], p2: p[2] }); };
         if (cornerF) { addF(atInfinity ? IDEAL : CORNER, mul(top ? evenM : Ci, cornerF), { k: e.k }); continue; }
         if (e.s !== undefined) {
-          const room = e.s === 0 && cut ? handleRoom(H, end, 0.16 * (cut.len || 2)) : Infinity;
-          addF(ROW, mul(evenM, end.K), { ...line, s: e.s, halfLenLim, room });
+          addF(ROW, mul(evenM, end.K), { ...line, s: e.s, halfLenLim });
         } else if (isEdge) {
           // As in pattern.js, the twin must carry the first cuff's marked origin.
           const K = twinBorder ? mul(FLIP_X, H.end[0].K) : end.K;
@@ -141,7 +144,7 @@ function slotsOf({ st, geo }, feats) {
   const addTo = (map, key, idx) => { const prev = map.get(key); if (prev) prev.push(idx); else map.set(key, [idx]); };
   const addLine = (map, x, kind, more) => {
     const { c } = x.end || {}, cut = st.cuts && st.cuts[c], cStr = String(c);
-    addTo(map, cStr, add({ x, kind, cStr, fi: x.i, len: cut ? cut.len : 0, ...more }));
+    addTo(map, cStr, add({ x, kind, cStr, fi: x.i, len: cut ? cut.len : 0, tw: cut?.tw || 0, ...more }));
   };
   for (const x of feats) {
     const e = x.end || {};
@@ -341,7 +344,10 @@ function createAnchorWalk(geo, meta, start, { slots, coneSlot, cuspSlot, rowSlot
     const F = mul(Array.from(_jwMc.subarray(off, off + 9)), it.F);
     if (s.kind === 'cone') return { kind: 'cone', order: s.order, B: mul(F, s.cf), fi: s.fi, room: roomOf(sl) };
     if (s.kind === 'cusp') return { kind: 'cusp', order: Infinity, B: F, fi: s.fi };
-    if (s.kind === 'port' || s.kind === 'round') return { kind: s.kind, B: F, fi: s.fi, len: s.len, room: it.room };
+    if (s.kind === 'port' || s.kind === 'round') {
+      const { y, i } = geo.sides[s.cStr][s.x.end.s];
+      return { kind: s.kind, B: F, fi: s.fi, len: s.len, tw: s.tw, room: roomBeside(geo.hex[y], i) };
+    }
     if (s.kind === 'corner') {
       const ideal = !!bestIdeal[sl];
       const rec = { kind: ideal ? 'ideal-corner' : 'corner', order: ideal ? Infinity : s.ord, B: F, fi: s.fi, room: ideal ? Infinity : roomOf(sl) };

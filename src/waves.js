@@ -3,7 +3,7 @@
 //   buildWaves(model, domain, sc, prev) -> wave set with sites & copies
 //   stepWaves(set, dt), dropsAt(set, t), packWaves(set, t, A, B, C, D), waveAt(set, t, x), WAVE_TUNE
 
-import { jetNozzles, jetFrames, jetRadius, JET_INKS } from './jets.js';
+import { featureNozzles, jetFrames, jetRadius, JET_INKS } from './jets.js';
 import { rippleStep, RIPPLES } from './prints.js';
 import { sigText } from './model.js';
 import { rotY } from './sphere.js';
@@ -461,7 +461,7 @@ export function buildWaves(model, domain, sc = null, prev = null) {
   if (!model || !domain || model.kind === 'B') return none;
   const K = domain.kind, step = STEP[K];
   let nozzles, frames;
-  try { nozzles = jetNozzles(model, domain, sc) || []; } catch { nozzles = []; }
+  try { nozzles = featureNozzles(model, domain, sc) || []; } catch { nozzles = []; }
   try { frames = jetFrames(model, domain, sc) || []; } catch { frames = []; }
   const ripple = rippleStep(model);
   if (!(ripple > 0) || !nozzles.length) return none;

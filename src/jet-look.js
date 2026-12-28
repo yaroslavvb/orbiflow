@@ -3,7 +3,7 @@
 
 import { JETS_VISCOSITY } from './viscosity.js';
 
-/** Source budgets for one piece, before symmetry copies. */
+/** Source budgets for one piece, before symmetry copies. (The nozzles between the features have one of their own: jet-between.js.) */
 export const MAX_JETS = 12;
 export const MAX_WELLS = 24;
 /** The total budget of wells for Time + Color flows with no cone or corner sources (of jets: tc-kernel.js, TC_MAX_JETS). */
@@ -26,7 +26,7 @@ export const TUNE = {
   few: 3,         // a surface of one line and nothing else gets this many jets along it
   up: 1.5,        // a jet that blows up a cusp is at least this fast (the surface's units a second): a cusp is as
                   // deep on a small surface as on a large one
-  coarse: 1.0,    // no nozzle where the fluid's grid is coarser than this many nozzle radii
+  coarse: 0.6,    // no nozzle where a cell of the flow's grid is wider than this (the surface's units): out at the rim of a large piece a point does not fold to one place any more
   flare: 1.0,     // how far out from its cuff a funnel counts as room for the jets (the surface's units)
   well: 1.5,      // the well of ink on a point feature: its radius, in nozzle radii (0: no wells)
   wellCoarse: 2,  // no well on a point where a cell of the fluid's grid is wider than this many of the well's radii
@@ -40,6 +40,15 @@ export const TUNE = {
   brim: 6,        // and where the lowest of them begins: where the cusp is this many nozzle radii round
   out: 1,         // whether a funnel has a second jet, out along its flare
   splay: 0.75,    // on a surface that is all funnel: how far the jets are turned from along the core, out into the flare (radians)
+  beside: 0.04,   // a nozzle beside a cut (one of a handle's two, on either side of its waist, or one between the features: jet-between.js) stands this part of the cut's length from the seam that arrives there,
+  away: 0.3,      // and this part of the room there off the cut
+  full: 0.9,      // a place between the features has no nozzle where one of theirs is this near (halves of the picture's radius in its middle: a unit of the hyperbolic plane),
+  bare: 1.05,     // and a whole one where none is within this
+  each: 1.5,      // a pair of pants with more area than this to each of the features' nozzles in it (3333 has 1.05 to each, oo had 3.14)
+  near: 0.45,     // has one at a place that is so much nearer to them too
+  twins: 0.8,     // and one that has another place this much nearer still (two nozzles in one: on a long thin neck) has none of its own
+  ring: 1.1,      // how far beyond a funnel's cuff the first ring of places stands on its flare, and how far beyond that the second
+  ball: 0.85,     // on a ball a place is where the nearest nozzle is farther than this (radians: 222, which is well filled with twelve nozzles in all, has a spot 0.81 from them)
   flash: 0,       // the look: 0 the streams are even (`fill`), 1 they come in flashes (`glow`); setJetLook sets it
   hot: 0.6,       // how white the ink of a flash is at its peak (0: its own colour; the page sets 0 on a light ground)
   sparks: 60,     // in a flash a jet throws off sparks: this many a second at the peak (0: none). The `glow` look only

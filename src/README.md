@@ -110,7 +110,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | "Time + Color" on the fluid | a hand on the film `fluid-hold-gl.js`; one flow for both directions of time, in which some jets blow and the others catch, `fluid-turn-gl.js`: the film it is caught by, its times, where two inks meet and the page a ball's film is kept on `tc-turn.js`, what of it touches the ball's cubes `fluid-sphere-turn.js`, the solve `fluid-turn-solve.js`; how much ink shows on a copied piece `fluid-veil.js` |
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
 | The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
-| The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-packets.js`; their inks `ink-palette.js`, `stream-ink.js` |
+| The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-between.js` (where a surface has room for more than those at its features), `jet-packets.js`; their inks `ink-palette.js`, `stream-ink.js` |
 | How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js`; what a card that stays late is given past its class, `plan-late.js` |
 
 ## Where a change goes

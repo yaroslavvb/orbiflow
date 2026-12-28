@@ -29,6 +29,8 @@ function checkStep(sig, id, end, fromScene = false) {
       if (m.st.mirrorDouble === 'two-border') {
         for (const j of jets) {
           const old = prev.jets.find(o => o.name === j.name);
+          // (one between the features comes and goes by degrees, a small one: jet-between.js)
+          if (!old && (j.kind === 'middle' || j.kind === 'cut') && j.base < 0.4 * jets[0].base) continue;
           assert.ok(old, `${sig} keeps ${j.name}`);
           near(j.name, carry(j.q), old.copies.map(c => c.q), old.radius);
         }

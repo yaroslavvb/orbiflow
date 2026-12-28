@@ -373,6 +373,7 @@
     "src/jet-anchors-hyp.js": "fluid",
     "src/jet-anchors.js": "fluid",
     "src/jet-bands.js": "meters",
+    "src/jet-between.js": "fluid",
     "src/jet-copies.js": "fluid",
     "src/jet-look.js": "fluid",
     "src/jet-motion.js": "meters",

@@ -35,15 +35,16 @@ import { nowMs } from './browser.js';
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
 export const TC_MAX_INDEX = 24;
 // Bound the index of a wallpaper kernel, e.g. six permutations at six times.
-// jets.js budgets each cone and corner separately within an admitted kernel.
-export const TC_MAX_JETS = 36;
+const FLAT_MAX_INDEX = 36;
+/** So many jets the piece has room for, all copies together, before jets.js leaves out some of those between the features. */
+export const TC_MAX_JETS = 288;
 // A compact hyperbolic piece can carry all 24 permutations of four
 // colours at two independent times. The constructed piece still has
 // to close and fit both the fluid grid and the wall table.
 const COMPACT_H_MAX_INDEX = 48;
 export function tcFluidLimit(base) {
   if (base.kind === 'H' && !base.hasFunnel && !base.allCusps?.length) return COMPACT_H_MAX_INDEX;
-  return base.kind === 'E' && !base.frieze && !base.rosette ? TC_MAX_JETS : TC_MAX_INDEX;
+  return base.kind === 'E' && !base.frieze && !base.rosette ? FLAT_MAX_INDEX : TC_MAX_INDEX;
 }
 // Clocks count copies without simulating the fluid on each one. Allow
 // the 60 rotations of 532 and the order-168 action of 237 on seven

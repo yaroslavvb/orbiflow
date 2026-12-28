@@ -1,9 +1,11 @@
 // jet-nozzles.js — where a surface's nozzles stand and which way they blow, by the kind of feature (cones, corners, cusps, handles,
 // mirrors, crosscaps, funnels, rosette dots, bare surfaces), aiming asymmetrically; and how wide they are.
 
-import { mul, apply, toDisc, horo, rot, coordOn, tx, TAU } from './hyp.js';
+import { mul, apply, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
 import { clamp, det3 } from './gl-math.js';
 import { sigOf } from './model.js';
+import { awayFrom, countOf, placesBetween } from './jet-between.js';
+import { nearbySplatCopies } from './fluid-domain-copies.js';
 import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { wrap01 } from './fluid-domain-flat.js';
@@ -26,6 +28,9 @@ export const cellAt = (domain, z) => {
   const h = domain.domHalf || [domain.rBox || 0.9, domain.rBox || 0.9];
   return ((h[0] + h[1]) / GRID) * (2 / (1 - Math.min(0.985, z[0] * z[0] + z[1] * z[1])));
 };
+
+/** Whether that grid can carry a stream from the point z of the domain's disc. */
+export const gridCarries = (domain, z) => z[0] * z[0] + z[1] * z[1] < 0.985 && cellAt(domain, z) <= TUNE.coarse;
 
 /** Rosette nozzle radius and dot-ring distance on the 6-unit open square. */
 export const ROSETTE_NOZZLE = 0.13, ROSETTE_RING = 1.6;
@@ -80,6 +85,20 @@ function sameOrbit(domain, a, b) {
   }
   const ua = toEuclidUV(domain, a), ub = toEuclidUV(domain, b);
   return (domain.syms || []).some((s) => euclidSymDist(domain, ua, ub, s) < 2e-5);
+}
+
+/**
+ * How far a point of the fluid's ground, a plane, is from the nearest image of any of `points`: as a function of it, in the surface's units. (On the hyperbolic plane that is right up to TUNE.bare, and is
+ * more than it wherever it ought to be, for every image that is so near to the piece is among those that are listed.)
+ */
+function nearestOf(domain, points) {
+  const least = (list, way) => (p) => list.reduce((d, q) => Math.min(d, way(p, q)), Infinity);
+  if (domain.kind === 'E') {
+    const f = least(points.map((q) => toEuclidUV(domain, q)), (a, b) => domain.syms.reduce((d, s) => Math.min(d, euclidSymDist(domain, a, b, s)), Infinity));
+    return (p) => f(toEuclidUV(domain, p));
+  }
+  const f = least(points.flatMap((q) => nearbySplatCopies(domain, foldPoint(domain, q).q, [0, 0], TUNE.bare / 2.2, 600).map((c) => c.q)), dist);
+  return (p) => f(foldPoint(domain, p).q);
 }
 
 /** Whether x lies in a mirror-flipped image of the home fundamental domain. */
@@ -163,14 +182,28 @@ export function jetFrames(model, domain, sc = null) {
 /**
  * The nozzles of a surface, as frames in the plane the fluid's domain is drawn in (before folding): each
  * { kind, fi, J, sway, tilt, gain } with J the frame (origin where the ink enters, x axis the way it blows).
+ * Those at the features come first, and after them those between (jet-between.js), each with the `share` of a nozzle that it
+ * has. Under an assignment (`tc`) that may be 0: the place has none just now, and what it would have is told all the same.
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
-  const K = domain.kind;
-  const { anchors, P2D } = anchorsIn(model, domain, sc);
+  const found = anchorsIn(model, domain, sc), own = nozzlesAt(model, domain, found, tc, []);
+  // (the features' nozzles as they stand alone say where there is room for more; and with more of them all are smaller)
+  const between = placesBetween(model, domain, found.P2D, own, { nearest: nearestOf, carries: (d, p) => gridCarries(d, toDisc(foldPoint(d, p).q)) }, !!tc);
+  return between.length ? nozzlesAt(model, domain, found, tc, between) : own;
+}
+
+/** Those at the features alone (the Ripples' pebbles fall there: waves.js). */
+export function featureNozzles(model, domain, sc = null) {
+  return !model || !domain || model.kind === 'B' ? [] : nozzlesAt(model, domain, anchorsIn(model, domain, sc), null, []);
+}
+
+/** The nozzles at the features, whose anchors were found, and at the places `between` them. */
+function nozzlesAt(model, domain, { anchors: features, P2D }, tc, between) {
+  const K = domain.kind, anchors = [...features, ...between];
   const bodiless = K === 'H' && ((model.st && !!model.st.elementary) || !(bodyArea(model) > 0.01));
-  const all = { K, domain, tc, anchors, P2D, bodiless, ...framesIn(K) };
-  const count = anchors.reduce((n, a) => n + (a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(all, a) ? 2 : onLine(all, a)), 0);
+  const all = { K, domain, tc, anchors: features, P2D, bodiless, ...framesIn(K) };
+  const count = anchors.reduce((n, a) => n + (a.share !== undefined ? (a.kind === 'flare' ? 0 : countOf(a.share)) : a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(all, a) ? 2 : onLine(all, a)), 0);
   const flare = K !== 'H' ? 0 : anchors.reduce((s, a) => s + (isFunnel(a) && a.len > 0 ? (a.kind === 'halfFunnel' ? 0.5 : 1) * a.len * Math.sinh(TUNE.flare) : 0), 0);
   const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [];
   for (const a of anchors) {
@@ -230,6 +263,7 @@ const LAY = {
   cone: coneNozzle, corner: cornerNozzle, cusp: cuspNozzles, 'ideal-corner': idealCornerNozzles,
   port: handleNozzle, round: handleNozzle, mirror: lineNozzles, cross: lineNozzles,
   funnel: funnelNozzles, halfFunnel: halfFunnelNozzles, dot: dotNozzles, end: endNozzle, free: freeNozzles,
+  cut: betweenNozzle, middle: betweenNozzle, flare: betweenNozzle,
 };
 
 /**
@@ -308,12 +342,20 @@ function idealCornerNozzles(s) {
   if (TUNE.cusp !== 'in') push(mul(D, mul(horo(0.25), mul(rot(Math.PI / 2), step(h + Math.max(0.3, 5 * r))))), { sway: 0.3, gain: 0.85, sub: 1 });
 }
 
-/** One end of a handle: a port blows to one side of the waist, a round one to the other. */
+/** The nozzle of a place between the features, whose own frame that is, as large as its share of one. (Its number is its own whatever others there are, for its beat goes by it.) */
+function betweenNozzle({ a, D, r, r0, push }) {
+  push(D, { radius: r * a.share, base: r0 * a.share, gain: a.gain, share: a.share, index: a.index, ink: a.ink });
+}
+
+/**
+ * A handle: a nozzle on either side of its waist, each beside the seam that arrives there, a port's on the one side and a round one on the other. They stand on two seams of their pair of
+ * pants and so by both of its hexagons, however long the waist is, and keep their places in it under a Twist. (Until Sun 27 Dec 2026 both stood in the one hexagon, and the other was black: half of the
+ * picture of oo, and the more the longer the waist.)
+ */
 function handleNozzle({ a, D, push, beside }) {
-  const L = a.len || 2;
-  const room = Number.isFinite(a.room) ? a.room : 1.5;
-  if (a.kind === 'port') push(beside(D, 0.14 * L, clamp(0.54 * room, 0.22, 0.82), 0.35), { sway: 0.45, gain: 1.25 });
-  else push(beside(D, 0.20 * L, -clamp(0.46 * room, 0.20, 0.70), 0.42), { sway: 0.45, gain: 1.25 });
+  const L = a.len || 2, off = awayFrom(Number.isFinite(a.room) ? a.room : 1.5);
+  if (a.kind === 'port') push(beside(D, TUNE.beside * L, off, 0.35), { sway: 0.45, gain: 1.25 });
+  else push(beside(D, (0.5 + (a.tw || 0) - TUNE.beside) * L, -off, 0.42), { sway: 0.45, gain: 1.25 });
 }
 
 /** A mirror or a crosscap: one jet beside it, or where the surface has nothing else a row of them. */

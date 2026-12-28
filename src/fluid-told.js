@@ -37,7 +37,7 @@ export function createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPau
         name: j.name, kind: j.kind, order: j.order === Infinity ? 'inf' : j.order || 0, f: j.fi, ink: j.ink,
         ...(j.hue ? { slot: j.cslot, hue: j.hue.name, beside: j.beside } : null),
         radius: j.radius, wide: j.wide === undefined ? j.radius : j.wide, live: j.live === undefined ? 1 : j.live,
-        moved: !!j.moved, copies: j.copies ? j.copies.length : 0,
+        copies: j.copies ? j.copies.length : 0,
         // (under "Time + Color": the part of the period it runs behind; on a flat piece, where it stands, in the piece's own sides)
         ...(j.tph !== undefined ? { part: j.tph } : null), ...(j.tback ? { back: true } : null), ...(j.uv ? { uv: [j.uv[0], j.uv[1]] } : null),
       })),
