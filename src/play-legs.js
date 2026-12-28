@@ -229,15 +229,20 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   }
 
   /**
-   * The pace of the slide q in a frame of `dt` ms, at `rate` times speed 1; undefined where its way has no legs. In step it is the leg's own, and the same in every frame. Out of step, as after a start, a hand or another pace, it is
+   * The pace of the slide q in a frame of `dt` ms, at `rate` times speed 1; `byPixels`, where its way has no legs. In step it is the leg's own, and the same in every frame. Out of step, as after a start, a hand or another pace, it is
    * faster or slower by PULL at the most, until the slide comes to each place as the print is in bloom there: the way that is left over the time that is left. `share`: what of the pace is left far in, where it is in step with nothing.
    */
-  function keepStep(q, dt, free, rate, share) {
+  function keepStep(q, dt, free, rate, share, byPixels) {
     // (a hand is at the picture, or the slide goes over to another line: the legs are told from where that ends)
     if (!free && (!q.legs || q.legs.list)) { if (q.legs) q.legs.isOld = true; return q.v; }
     if (q.legs && (q.legs.isOld || q.legs.mark !== (deps.tactMark?.() ?? null))) forget(q);
     const L = kept(q);
-    if (!L.list) return undefined;
+    if (!L.list) {
+      // (a swipe has turned it off its line, say: it goes over to that pace by and by, and what the zoom does to it is done at once)
+      const own = byPixels();
+      L.more = (L.more ?? q.v / own - 1) * (1 - Math.min(1, dt / EASE));
+      return Math.abs(L.more) > 1e-3 ? own * (1 + L.more) : own;
+    }
     if (L.end === undefined) { L.now = 0; aim(q, L, q.done + L.left, rate); }
     else if (q.done >= L.end) { L.k = (L.k + 1) % L.list.length; L.bloom += L.list[L.k].time; aim(q, L, L.end + L.list[L.k].way, rate); }
     else if (rate !== L.rate) aim(q, L, L.end, rate);

@@ -194,7 +194,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   };
 
   /** The pace of the slide q in a frame of `dt` ms. free: no hand is at the picture, and the slide is on its line. */
-  const paceNow = (q, dt, free) => (state.path.dir === null ? goSpeed(q) : legs.keepStep(q, dt, free, rateNow(), () => shareDeep(q)) ?? goSpeed(q));
+  const paceNow = (q, dt, free) => (state.path.dir === null ? goSpeed(q) : legs.keepStep(q, dt, free, rateNow(), () => shareDeep(q), () => goSpeed(q)));
 
   /** What the pace is multiplied by on each chart, where the picture cannot say its pixels. */
   function chartPace(m) {

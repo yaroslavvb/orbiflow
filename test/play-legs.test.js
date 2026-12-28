@@ -310,6 +310,21 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
 });
 
+test('a swipe turns the plane off its line, and Play goes over to the pace by the pixels with no jump', () => {
+  // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
+  for (const [sig, dir] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30]]) {
+    let hand = false, swipe = null;
+    const rig = withTime(sig, '', { deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
+    bring(m, kindsOf(m)[0].p);
+    const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * rig.paintView().originScale); });
+    secs(4); const was = q.v; px.length = 0;
+    hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
+    assert.ok(q.legs && !q.legs.list && Math.abs(px.at(-1) - PLAY.PX_PER_SEC) < 0.5, `${sig} ${dir}: ${px.at(-1)} px a second at the end`);
+    const most = Math.max(...px.slice(1).map((v, i) => Math.abs(v / px[i] - 1)));
+    assert.ok(Math.abs((was * rig.paintView().originScale) / PLAY.PX_PER_SEC - 1) > 0.05 && most < 0.04, `${sig} ${dir}: from ${px[0]} px a second, by ${most} from one picture to the next at the most`);
+  }
+});
+
 /** The jets of a surface as the page lays them, with an assignment or none. */
 function jetsOf(sig, text) { const rig = withTime(sig, text), { m } = rig, domain = buildFluidDomain(m), set = buildJets(m, domain); assert.equal(!!set.tc, !!text, `${sig} ${text}`); return { m, set, tc: rig.plan() }; }
 
