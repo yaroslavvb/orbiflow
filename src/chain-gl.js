@@ -538,7 +538,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runDeepBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { gW, gH, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, phase = 0.5 } = opts;
     const u = beginBlurPass(flowDeepP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    bindDeepWay(gl, u, opts);
+    bindDeepWay(gl, u, { ...opts, dpr: dstW / Math.max(1, gW) });
     gl.uniform1i(u.uTaps, taps);
     setJitter(u, jit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -682,7 +682,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (flick) {
       const { moments, taps } = kept.expose({ fbo: null, w: dstW, h: dstH }, { tex: srcTex, flip: srcFlipY }, { ...seen, G, W: gW, H: gH }, motion, plan, baseArgs.dpr, (tex, to, back, taps, phase) => runPass(tex, to.fbo, to.w, to.h, {
         ...baseArgs, tau0: 0, tau1: -back, z0: 0, z1: 0, zAll: 0, taps, phase,
-        srcFlipY: 0, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+        srcFlipY: 0, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0, averaged: true,     // (the last of its passes cuts it at the rim)
       }));
       return { passes: 2, taps, effective: Math.floor(moments / (plan.steps || 1)), jitter: false, span: T, moments, steps: plan.steps || 1 };
     }

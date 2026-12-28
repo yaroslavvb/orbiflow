@@ -90,6 +90,8 @@ uniform vec2 uPivot;
 uniform float uSlides;
 uniform float uZooms;
 uniform float uGrownAll;    // by how much the zoom of the whole exposure makes larger, less one; 0: there is none
+uniform float uFromSharp;   // 1 in the pass that reads the sharp picture itself: its ground goes a few px past the rim (chain-gl-layers.js, drawGroundLayer), and is cut there
+uniform float uDpr;
 uniform float uTapPhase;
 out vec4 o;
 ${SRGB_LINEAR_GLSL}${DEEP_PLACES_GLSL}
@@ -105,28 +107,37 @@ vec2 wayTo(vec4 m, float grown, vec2 css, vec2 p, vec2 here) {
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv, css = vec2(uv0.x, 1.0 - uv0.y) * uCssSize;
   // (a pixel that no moment has brought to the rim has nothing in it)
-  if (deepDistRimAt(css, uCssSize) > uGrownAll * length(css - uPivot) + 2.0) { o = vec4(0.0); return; }
+  float rim = deepDistRimAt(css, uCssSize), goes = uGrownAll * length(css - uPivot) + 2.0;
+  if (rim > goes) { o = vec4(0.0); return; }
   vec2 p = deepPlaceAt(asRim(css));
   float size, part = 1.0 / float(uTaps), ph = uJit.x > 0.5 ? ${tapNoiseGlsl('uJit.y')} : uTapPhase;
   vec2 here = deepShownAt(p, size), ${K.map((i) => `e${i} = wayTo(uWay[${i}], uGrown[${i}], css, p, here)`).join(', ')};
   vec2 ${K.map((k) => `a${k} = ${K.map((i) => `(${WAY_FIT[i][k].toFixed(6)}) * e${i}`).join(' + ')}`).join(',\n    ')};
+  // (how far outside of the rim it is read, moment by moment: by the first, the middle and the last)
+  vec3 off = vec3(-1e3, 0.0, 0.0);
+  if (uFromSharp > 0.5 && rim > -goes) {
+    vec3 at = vec3(deepDistRimAt(css + a0, uCssSize), deepDistRimAt(css + a0 + 0.5 * (a1 + 0.5 * (a2 + 0.5 * (a3 + 0.5 * a4))), uCssSize), deepDistRimAt(css + a0 + a1 + a2 + a3 + a4, uCssSize));
+    off = vec3(at.x, 4.0 * at.y - 3.0 * at.x - at.z, 2.0 * (at.x + at.z) - 4.0 * at.y);
+  }
   vec4 sum = vec4(0.0);
   for (int j = 0; j < uTaps; j++) {
     float s = (float(j) + ph) * part;
     vec2 at = (css + a0 + s * (a1 + s * (a2 + s * (a3 + s * a4)))) / uCssSize;
-    sum += sampleLin(clamp(vec2(at.x, 1.0 - at.y), vec2(0.0), vec2(1.0)));
+    sum += clamp(0.5 - (off.x + s * (off.y + s * off.z)) * uDpr, 0.0, 1.0) * sampleLin(clamp(vec2(at.x, 1.0 - at.y), vec2(0.0), vec2(1.0)));
   }
   o = encodeOut(sum * part);
 }`;
 
 const way = new Float32Array(4 * WAY_PARTS), grown = new Float32Array(WAY_PARTS);
-/** What a pass of it is told besides what every pass is: its span of the motion, from tau0 to tau1, and of the zoom beside that, from z0 to z1 (chain-gl.js, runPlannedBlur). */
-export function bindDeepWay(gl, u, { G, gW, gH, motion, tau0, tau1, z0 = 0, z1 = 0, zAll = z1 }) {
+/** What a pass of it is told besides what every pass is: its span of the motion, from tau0 to tau1, and of the zoom beside that, from z0 to z1 (chain-gl.js, runPlannedBlur); averaged: it reads what an earlier pass has laid; dpr: its px to a css px. */
+export function bindDeepWay(gl, u, { G, gW, gH, motion, tau0, tau1, z0 = 0, z1 = 0, zAll = z1, averaged = false, dpr = 1 }) {
   const { X, zoomAbout } = motion, slides = !!X && Math.abs(X.k || 0) + Math.abs(X.br || 0) + Math.abs(X.bi || 0) > 0, zooms = Math.abs(z0) + Math.abs(z1) > 0;
   bindDeepPlaces(gl, u, G);
   gl.uniform1f(u.uSlides, slides ? 1 : 0);
   gl.uniform1f(u.uZooms, zooms ? 1 : 0);
   gl.uniform1f(u.uGrownAll, zooms ? Math.expm1(Math.abs(zAll)) : 0);
+  gl.uniform1f(u.uFromSharp, averaged ? 0 : 1);
+  gl.uniform1f(u.uDpr, dpr);
   gl.uniform2f(u.uPivot, 0.5 * gW + (zoomAbout ? zoomAbout[0] : 0), 0.5 * gH + (zoomAbout ? zoomAbout[1] : 0));
   gl.uniform1fv(u.uGrown, zoomGrowth(z0, z1, grown));
   if (slides) gl.uniform4fv(u.uWay, deepWay(G.deep, X, tau0, tau1, way));
