@@ -18,7 +18,7 @@ export default function mount(node, { reduced }) {
   right.append(el('p', { class: 'fig-label' }, 'How much the recording still changed in each round. Press a round to see the film as it was after it.'));
   const chart = right.appendChild(el('canvas', { class: 'chart', role: 'img' })), g = chart.getContext('2d'), keys = right.appendChild(el('div', { class: 'round-keys', role: 'group', 'aria-label': 'Round' }));
   const buttons = Array.from({ length: of }, (_, i) => { const b = el('button', { type: 'button', class: 'fig-chip', onclick: () => pick(i + 1) }, String(i + 1)); keys.append(b); return b; });
-  const line = readout(node);
+  const line = readout(node); chart.addEventListener('contextrestored', () => draw());
   function draw() {
     const w = chart.clientWidth, h = 210, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w) return;
     if (chart.width !== Math.round(w * dpr) || chart.height !== Math.round(h * dpr)) { chart.width = Math.round(w * dpr); chart.height = Math.round(h * dpr); }

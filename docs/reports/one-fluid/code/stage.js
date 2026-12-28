@@ -89,11 +89,13 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     }
   }
 
+  const again = () => draw(last);
+  canvas.addEventListener('contextrestored', again);
   function draw(t) {
     last = t;
     if (!w) return;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
-    const P = film && painter(), [a, b] = half();
+    const P = film && painter(), [a, b] = half(); P?.hear.add(again);
     if (film && P && !(o.much && !o.much[0] && !o.much[1])) {
       const k = resting ? 1 : Math.min(1, fineness), // (a picture that stands still is as fine as the screen)
          W = Math.max(8, Math.round(canvas.width * k)), H = Math.max(8, Math.round(canvas.height * k));
@@ -209,7 +211,7 @@ export function timeBar(parent, c, { film = () => null, mirrored = true } = {}) 
   bar.addEventListener('pointermove', (e) => { if (held) take(e); });
   for (const kind of ['pointerup', 'pointercancel']) bar.addEventListener(kind, () => { if (held) { held = false; c.play(was && kind === 'pointercancel'); } });
   bar.addEventListener('keydown', (e) => { const by = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05, PageUp: 0.5, PageDown: -0.5 }[e.key]; if (by) { e.preventDefault(); c.play(false); c.set(c.get() + by); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); c.play(false); c.set(e.key === 'Home' ? 0 : c.T / 2); } else if (e.key === ' ') { e.preventDefault(); c.play(!c.playing); } });
-  c.hear.add(draw);
+  c.hear.add(draw); bar.addEventListener('contextrestored', draw);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(bar);
   onDensity(() => requestAnimationFrame(fit)); fit();
   return { node: row, draw, /** One of the two hands is spoken of: `which` 'now' or 'mirrored', or null. */ point(which, k = 0) { if (which || points) { points = which; beat = k; draw(); } }, theme() { dark = null; draw(); }, bar, play };

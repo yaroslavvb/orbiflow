@@ -14,7 +14,7 @@ export default function mount(node, { reduced }) {
   const line = readout(node);
   let data = null, wanted = '', at = 0, playing = !reduced, live = false, id = 0, before = 0, rest = 0;
   const last = () => Math.round((FROM - TO) / data.dt);
-  const pics = sides.map((c) => { const g = c.getContext('2d'); return { c, g, img: null }; });
+  const pics = sides.map((c) => { const g = c.getContext('2d'); c.addEventListener('contextrestored', () => show()); return { c, g, img: null }; });
   function show() {
     if (!data) return;
     const i = Math.min(last(), Math.round(at)), { nx, ny, told, run, off, dt, from } = data, C = nx * ny;

@@ -100,7 +100,7 @@ let one = null;
 /** The page's painter, or null where there is no card for it. */
 export function painter() {
   if (one) return one.gl ? one : null;
-  one = { gl: null };
+  one = { gl: null, hear: new Set() };                            // (`hear`: who is to draw again when a context that was lost has come back)
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) return null;
@@ -108,7 +108,7 @@ export function painter() {
   const begin = () => { shader = program(gl, FS); even = program(gl, EVEN); vao = gl.createVertexArray(); frame = laid = null; films = new Map(); };
   begin();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shader = null; });
-  canvas.addEventListener('webglcontextrestored', begin);
+  canvas.addEventListener('webglcontextrestored', () => { begin(); for (const f of one.hear) f(); });
 
   /** The picture that the ink is painted on first, at least so large. */
   function fit(w, h) {
@@ -165,7 +165,11 @@ export function painter() {
     jets.slice(0, n).forEach(({ x, y, r }, j) => J.set([x, y, r], 3 * j));
     gl.uniform1i(of.count, n); gl.uniform3fv(of.jets, J); gl.activeTexture(gl.TEXTURE3); gl.uniform1i(of.laid, 3); table(jets, T, inks);
     gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.lift, lift); gl.uniform2f(of.much, ...much);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // (a large picture goes to the card in parts: a slow card that is held for too long by one of them is taken away from the page)
+    const parts = w * h > 4e5 ? 6 : 1;
+    if (parts > 1) gl.enable(gl.SCISSOR_TEST);
+    for (let k = 0; k < parts; k++) { const from = Math.floor(k * h / parts); gl.scissor(0, from, w, Math.floor((k + 1) * h / parts) - from); gl.drawArrays(gl.TRIANGLES, 0, 3); if (parts > 1) gl.flush(); }
+    gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(even.p);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, frame.t); gl.uniform1i(even.of.ink, 2);
     gl.uniform2f(even.of.part, w / frame.w, h / frame.h); gl.uniform2f(even.of.px, 1 / frame.w, 1 / frame.h);
