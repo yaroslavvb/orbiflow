@@ -29,8 +29,7 @@ export function hyperbolicDomain(model, key, frame) {
   if (st.elementary) return tubeDomain(st, key);
   if (!st.pants || !st.pants.length) return null;
 
-  const measure = areasOf(st), fits = measure.compact && mayFit(st);
-  const domPants = homePants(st, geo, fits && measure.bend > SIX_HANDLES && measure.bend < NINE_HANDLES && !!(st.H || st.X || st.B));
+  const measure = areasOf(st), fits = measure.compact && mayFit(st), domPants = homeOfPiece(st, geo, measure);
   let p0 = ownPoint(geo.hex[domPants]);
   const C0 = frame ? tidy(mul(scrollIsometry(frame), toOrigin(p0))) : toOrigin(p0);
   const C0inv = inv(C0);
@@ -196,6 +195,11 @@ function homePants(st, geo, large) {
   if (home < 0) home = geo.hex.findIndex((_, y) => !inCollar(st.pants[y]));
   if (home < 0) home = geo.hex.findIndex((h) => !h.flat);
   return home < 0 ? 0 : home;
+}
+
+/** That pair, by its number. */
+export function homeOfPiece(st, geo, { compact, bend } = areasOf(st)) {
+  return homePants(st, geo, compact && mayFit(st) && bend > SIX_HANDLES && bend < NINE_HANDLES && !!(st.H || st.X || st.B));
 }
 
 /** The point the piece is laid round: inside the hexagon `H`, strictly off all symmetry axes and fixed points. */
