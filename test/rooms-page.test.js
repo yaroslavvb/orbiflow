@@ -2,7 +2,7 @@
 // Zip it up on surfaces of five kinds. The page has never more than seven at a time, the browser has none to take, and each painter that is in front has its own.
 //
 // And what the browser takes all the same comes back by itself. A new painter that opens a context without rooms.js, or that does not find its way back once it was let go of, fails here. (Until Mon 28 Dec 2026 the page had eight of them on
-// this visit, its browser took the Commas' and the Clocks', and nothing that was taken from under a picture ever came back.)
+// this visit, its browser took four, the Commas', the mirrors' under a drawing and both of the Clocks', and nothing that was taken from under a picture ever came back.)
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
