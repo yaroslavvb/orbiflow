@@ -262,7 +262,7 @@ function planFlatPasses(ctx, frame, lowTierE, f) {
     ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravelE * (1 + soft), fTaps.few));
   }
   // (as on the hyperbolic plane; and moments that stand so near want no jitter)
-  const one = fTaps.few || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravelE * (1 + soft) * frame.curDpr, soft);
+  const one = fTaps.few || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravelE * (1 + soft) * frame.curDpr, soft, FLOW_MAX_TAPS);
   if (one) { n0 = n1 = 1; n2 = one; }
   const passesE = n0 > 1 ? 3 : n1 > 1 ? 2 : 1, momentsE = n0 * n1 * n2;
   // (the plan's jitter is of its n1 * n2 moments; where the soft end changed them, the same rule of the moments taken)
