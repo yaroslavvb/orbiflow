@@ -133,9 +133,11 @@ export default {
       float seen = 1.-smoothstep(3.9,5.,length(fromPage(s.uv)));
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
+      // In small copies take a softer one, or thin ribbons would twinkle.
       float width = inradius*s.pixel / conformal(fromPage(s.uv));
       vec2 texels = vec2(textureSize(dye,0))/(side*span);
       float lod = log2(max(1.,width*sqrt(texels.x*texels.y)));
+      lod += min(.25,lod);
       // Every page holds the same amount. Add their colors and keep one amount.
       vec4 sum = vec4(0.);
       for (int i = 0; i < planes; i++) {
