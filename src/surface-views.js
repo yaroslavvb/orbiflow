@@ -10,59 +10,46 @@
 // the line it is listed on: a drawing cannot be listed under a surface it is not.
 
 import { SHAPES } from './surface-shapes.js';
+import { parseSignature } from './signature.js';
 
 /**
- * The drawings of each surface, by its handles (o), rims (*) and cross-caps (x), in the order the board shows them.
- * Not here: *, ** and *x. The page's own figure of each already is its familiar drawing (a dome, a cylinder, a Möbius
- * band: round-plate.js, tube.js), and a second one beside it would be the same thing twice. (surface-shapes.js has a
- * disc, an annulus and a Möbius band all the same: the mesh's counting is tried on them.)
+ * The drawings of each surface, in the order the board shows them. A surface is written as one types it; however it is typed on the page, its drawings are found (surfaceKey).
+ * Each is a model of the surface itself: it has as many handles, cross-caps and rims, where a mirror is a rim, and so is a cusp and a funnel, each cut off. (Cone points and
+ * corners are not marked on a drawing: QUEUE.md, item 30.)
+ * Not here: * and **. The page's own figure of each already is its familiar drawing, a dome and a cylinder (round-plate.js, tube.js).
  */
-const DRAWINGS = {
-  'o0*0x1': ['boy', 'roman', 'crosscap'],      // x, the projective plane
-  'o0*0x2': ['bottle', 'fig8'],                 // xx, the Klein bottle
-  'o1*0x0': ['torus', 'knotted', 'clifford'],   // o, the torus
-  'o0*1x1': ['sudanese'],                       // *x, the Möbius band
-  'o2*0x0': ['theta2'],                         // oo, genus-2 surface (Bolza)
-  'o3*0x0': ['triple3', 'tetra3'],              // ooo, genus-3 surface (Klein quartic)
-  'o4*0x0': ['great_dodecahedron', 'prism4'],   // oooo, genus-4 surface (Bring's curve)
-  'o7*0x0': ['octa7'],                          // ooooooo, genus-7 surface (Fricke–Macbeath)
-  'o1*2x0': ['strange'],                        // o**: "the following strange surface", The Symmetries of Things, p. 104
-  'o0*2x1': ['eight'],                          // **x: "this strange-looking surface", p. 106
+const MODELS = {
+  x: ['boy', 'roman', 'crosscap'],
+  xx: ['bottle', 'fig8'],
+  o: ['torus', 'knotted', 'clifford'],
+  '*x': ['sudanese'],
+  oo: ['theta2'],
+  ooo: ['triple3', 'tetra3'],
+  oooo: ['great_dodecahedron', 'prism4'],
+  ooooooo: ['octa7'],
+  'o**': ['strange'],                          // "the following strange surface", The Symmetries of Things, p. 104
+  '**x': ['eight'],                            // "this strange-looking surface", p. 106
+  oiii: ['costa'],
+  oi: ['torus_cusp'],
+  oii: ['torus_2cusp'],
+  iii: ['trinoid'],
+  '23i': ['pseudosphere'],
+  '222i': ['pillow_horn'],
 };
-
 /**
- * Drawings tied to specific orbifolds with cone points, mirror corners, or cusps, keyed by `orbifoldKey(sig)`.
- * Each shape's own topological mesh key (for `listed()` / `kindOf` verification) is given in `SHAPE_TOPOLOGY`.
+ * The covers that stand for a surface in the books: a solid, or a map on a surface with handles, whose own symmetries are the ones that the signature names. So many copies
+ * of the surface make it up: 120 of ∗532 the icosahedron.
  */
-const ORBIFOLD_DRAWINGS = {
-  'o1*x0:i,i,i': ['costa'],                    // o∞∞∞, Costa's minimal surface
-  'o1*x0:i': ['torus_cusp'],                    // o∞, once-punctured torus
-  'o1*x0:i,i': ['torus_2cusp'],                 // o∞∞, twice-punctured torus
-  'o0*x0:i,i,i': ['trinoid'],                   // ∞∞∞, thrice-punctured sphere
-  'o0*x0:2,3,i': ['pseudosphere'],              // 23∞, modular orbifold
-  'o0*x0:2,2,2,i': ['pillow_horn'],             // 222∞, once-punctured pillow
-  'o0*2,3,5x0:': ['icosahedron', 'dodecahedron'], // ∗532, icosahedral mirrors
-  'o0*x0:2,3,5': ['icosahedron', 'dodecahedron'], // 532, icosahedral rotations
-  'o0*2,3,4x0:': ['cube', 'octahedron'],          // ∗432, octahedral mirrors
-  'o0*x0:2,3,4': ['cube', 'octahedron'],          // 432, octahedral rotations
-  'o0*2,3,3x0:': ['tetrahedron', 'trunc_tetra'],  // ∗332, tetrahedral mirrors
-  'o0*x0:2,3,3': ['tetrahedron', 'trunc_tetra'],  // 332, tetrahedral rotations
+const COVERS = {
+  '*532': ['icosahedron', 'dodecahedron'],
+  532: ['icosahedron', 'dodecahedron'],
+  '*432': ['cube', 'octahedron'],
+  432: ['cube', 'octahedron'],
+  '*332': ['tetrahedron', 'trunc_tetra'],
+  332: ['tetrahedron', 'trunc_tetra'],
 };
-
-const SHAPE_TOPOLOGY = {
-  costa: 'o1*3x0',
-  torus_cusp: 'o1*1x0',
-  torus_2cusp: 'o1*2x0',
-  trinoid: 'o0*3x0',
-  pseudosphere: 'o0*1x0',
-  pillow_horn: 'o0*1x0',
-  icosahedron: 'o0*0x0',
-  dodecahedron: 'o0*0x0',
-  cube: 'o0*0x0',
-  octahedron: 'o0*0x0',
-  tetrahedron: 'o0*0x0',
-  trunc_tetra: 'o0*0x0',
-};
+/** What a drawing that an old link names is called now, or the one that took its place. */
+export const RENAMED = {};
 
 /** What each drawing is called. */
 export const DRAWING_NAMES = {
@@ -131,27 +118,33 @@ export function orbifoldKey(sig) {
   return `o${handles}*${mKey}x${cross}:${ordersKey(orders)}`;
 }
 
+/** By which a surface has its drawings: its handles, rims and cross-caps, and where anything lies on it that too. */
+export const surfaceKey = (sig) => { const s = surfaceOf(sig); return !s ? '' : s.bare ? s.key : orbifoldKey(sig); };
+let found = null;
+/** The lists above by that key: { key -> [ids] }. */
+function byKey() {
+  if (found) return found;
+  found = new Map();
+  for (const list of [MODELS, COVERS]) for (const [typed, ids] of Object.entries(list)) { const k = surfaceKey(parseSignature(typed)); found.set(k, [...(found.get(k) || []), ...ids]); }
+  return found;
+}
+
 /**
  * The other drawings of the surface or orbifold of this signature: [{ id, name }], none where the page knows none.
  */
 export function drawingsOf(sig) {
-  const s = surfaceOf(sig);
-  if (!s) return [];
-  const ids = s.bare ? (DRAWINGS[s.key] || []) : (ORBIFOLD_DRAWINGS[orbifoldKey(sig)] || []);
-  return ids.filter((id) => SHAPES[id]).map((id) => ({ id, name: DRAWING_NAMES[id] || id }));
+  const key = surfaceKey(sig);
+  return !key ? [] : (byKey().get(key) || []).filter((id) => SHAPES[id]).map((id) => ({ id, name: DRAWING_NAMES[id] || id }));
 }
 
-/** Every drawing that is listed, with the topological surface key of its mesh: [{ id, key }]. (The test.) */
+/** Every drawing that is listed, once, with the first surface that it is listed under, and whether as a cover of it: [{ id, typed, cover }]. (The tests, and the builder of the cards.) */
 export function listed() {
   const seen = new Set(), out = [];
-  for (const [key, ids] of Object.entries(DRAWINGS)) {
-    for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, key }); }
-  }
-  for (const ids of Object.values(ORBIFOLD_DRAWINGS)) {
-    for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, key: SHAPE_TOPOLOGY[id] || '' }); }
-  }
+  for (const [list, cover] of [[MODELS, false], [COVERS, true]]) for (const [typed, ids] of Object.entries(list)) for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, typed, cover }); }
   return out;
 }
+/** Every line of the two lists: [{ typed, id, cover }]. (The tests.) */
+export const lines = () => [[MODELS, false], [COVERS, true]].flatMap(([list, cover]) => Object.entries(list).flatMap(([typed, ids]) => ids.map((id) => ({ typed, id, cover }))));
 
 const count = (n, one, many) => (n === 1 ? `a ${one}` : `${['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || n} ${many}`);
 /** What the page's own figure of this surface is: "Sphere with a handle and two mirrors". */

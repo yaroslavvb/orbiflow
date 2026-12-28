@@ -6,6 +6,7 @@ import { movingShapes, drawMovingShape } from './printed-shapes.js';
 import { surfaceOf } from './surface-views.js';
 import { thumbOf } from './surface-thumb.js';
 import { mirrorCol } from './gl3-mesh.js';
+import { cordCol } from './gl3-model.js';
 import { clamp, clamp01 } from './gl-math.js';
 
 const hex = (v, k = 1) => `rgb(${v.map((x) => Math.round(255 * clamp01(x * k))).join(',')})`;
@@ -66,7 +67,7 @@ function drawFigure(g, px, surface, inks) {
 export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
   const pics = new Map();
   let scratch = null;
-  const inks = () => { const th = stage.theme || {}; return { front: th.front || [0.5, 0.79, 0.75], back: th.back || [0.93, 0.85, 0.63], mirror: mirrorCol(th) }; };
+  const inks = () => { const th = stage.theme || {}; return { front: th.front || [0.5, 0.79, 0.75], back: th.back || [0.93, 0.85, 0.63], mirror: mirrorCol(th), cord: cordCol(th) }; };
   const ratio = () => clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 3);
 
   /** The picture of a drawing (`id` '': of the figure), px pixels across, as an address; null where there is none. */

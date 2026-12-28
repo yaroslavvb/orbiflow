@@ -7,11 +7,14 @@
 import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R } from './surface-mesh.js';
 import { RAIL } from './gl3-mesh.js';
 import { lerp, smoothstep } from './gl-math.js';
-import { SEAM } from './gl3-model.js';
+import { CORD, SEAM } from './gl3-model.js';
+
+/** Sixteen steps between nothing and all, spread over 4 x 4 parts. */
+const FADES = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 /**
  * The picture of a drawing (surface-shapes.js): size x size pixels, RGBA, clear where the drawing is not.
- * inks: { front, back, mirror } as the stage has them (each [r, g, b] from 0 to 1). over: how many times finer it is
+ * inks: { front, back, mirror, cord } as the stage has them (each [r, g, b] from 0 to 1). over: how many times finer it is
  * drawn before it is brought down to size (its edges are smooth by that).
  */
 export function thumbOf(shape, size, inks, over = 3) {
@@ -34,7 +37,7 @@ export function thumbOf(shape, size, inks, over = 3) {
     S[i] = Math.pow(Math.max(0, nx * H[0] + ny * H[1] + nz * H[2]), 48) * 0.16 * dim;
   }
   const depth = new Float32Array(W * W).fill(-Infinity), rgb = new Float32Array(3 * W * W), hit = new Uint8Array(W * W);
-  const two = shape.sides === 2 && !shape.closed, front = inks.front, back = inks.back || inks.front;
+  const two = shape.sides === 2 && !shape.closed, front = inks.front, back = inks.back || inks.front, { left } = mesh;
   for (let k = 0; k < tri.length; k += 3) {
     const a = tri[k], b = tri[k + 1], c = tri[k + 2];
     const ax = X[a], ay = Y[a], bx = X[b], by = Y[b], cx = X[c], cy = Y[c];
@@ -50,6 +53,8 @@ export function thumbOf(shape, size, inks, over = 3) {
         const px = x + 0.5;
         const w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area, w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area, w2 = 1 - w0 - w1;
         if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
+        // (of an end that fades so many of a pixel's parts are drawn as there is of it left)
+        if (left && w0 * left[a] + w1 * left[b] + w2 * left[c] < FADES[(y & 3) * 4 + (x & 3)]) continue;
         const z = w0 * Z[a] + w1 * Z[b] + w2 * Z[c], q = y * W + x;
         if (z <= depth[q]) continue;
         depth[q] = z; hit[q] = 1;
@@ -60,7 +65,7 @@ export function thumbOf(shape, size, inks, over = 3) {
   }
   // the rims and the lines where it passes through itself: red, where the sheet does not hide them
   const red = inks.mirror || [0.85, 0.23, 0.2];
-  const line = (pts, closed, rad) => {
+  const line = (pts, closed, rad, col = red) => {
     const R = Math.max(0.75 * over, rad * s), m = pts.length;
     for (let j = 0; j < (closed ? m : m - 1); j++) {
       const p = pts[j], q = pts[(j + 1) % m];
@@ -75,12 +80,12 @@ export function thumbOf(shape, size, inks, over = 3) {
           if (z <= depth[k]) continue;
           depth[k] = z; hit[k] = 1;
           const lit = 0.78 + 0.3 * (1 - d2 / (R * R));
-          rgb[3 * k] = red[0] * lit; rgb[3 * k + 1] = red[1] * lit; rgb[3 * k + 2] = red[2] * lit;
+          rgb[3 * k] = col[0] * lit; rgb[3 * k + 1] = col[1] * lit; rgb[3 * k + 2] = col[2] * lit;
         }
       }
     }
   };
-  for (const rim of rimsOf(mesh)) line(rim.points, true, RAIL);
+  if (!(shape.ends && left)) for (const rim of rimsOf(mesh)) line(rim.points, true, shape.ends ? CORD : RAIL, shape.ends ? inks.cord || front : red);
   for (const seam of seamsOf(shape)) line(seam.points, seam.closed, SEAM);
   // down to size
   const N = W / over, out = new Uint8ClampedArray(4 * N * N), all = over * over;

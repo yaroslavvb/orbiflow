@@ -1,7 +1,7 @@
 // about-html.js — what the ⓘ's sheet (about.js) says, as HTML: a surface's card, a person, a field, and everyone. The
 // words are cards.js's, and each is escaped where it is set in.
 
-import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
+import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, modelsOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
 import { signSvg, fieldSvg } from './emblem.js';
 import { SHOWCASE } from './famous.js';
 import { fillOf } from './famous-signs.js';
@@ -116,6 +116,22 @@ function peopleOn(id, open) {
     + (few ? '' : `<button class="ab-chip ab-chip-more" type="button" aria-expanded="${restOn}" data-toggle="${esc(id)}:people" aria-label="${who.length - SHOWN} more people">+${who.length - SHOWN}</button><span class="ab-more ab-chips-rest"${restOn ? '' : ' hidden'}>${who.slice(SHOWN).map(chip).join('')}</span>`)
     + '</div></section>';
 }
+/**
+ * The surface as others have built it: a small picture and a name for each of its models, and under them the story of the one that is open. (One at a time: a press on
+ * another's picture puts the first one's story away.) The pictures are painted once the card stands (about.js): `data-drawing` says of what. His ask of Mon 28 Dec 2026:
+ * "maybe the information card should also include this extra information". front: the one that the Surface has in front; canPut: the page can put them there.
+ */
+function modelsOn(id, sig, open, { front = '', canPut = true } = {}) {
+  const all = modelsOf(sig), group = `${id}:models:`;
+  if (!all.length) return '';
+  const keys = all.map((m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"><span class="ab-modpic" data-drawing="${esc(m.id)}" aria-hidden="true"></span><b>${esc(m.name)}</b></button></li>`).join('');
+  const told = all.map((m) => {
+    const when = whenOf(m), read = m.sources.map((s) => `<a class="ab-quiet" href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}${OUT}</a>`).join('');
+    const put = canPut && m.id !== front ? `<button class="ab-show ab-show-s" type="button" data-model="${esc(m.id)}">Show it in 3D</button>` : '';
+    return `<div class="ab-more ab-modtold" data-item="${esc(group + m.id)}"${open.has(group + m.id) ? '' : ' hidden'}><p>${when ? `<b class="ab-modwhen">${esc(when)}</b> ` : ''}${esc(m.text)}</p>${m.who.length ? `<p class="ab-who">${namedIn(m)}</p>` : ''}<p class="ab-modend">${put}${read}</p></div>`;
+  }).join('');
+  return section('Models', `<ul class="ab-mods">${keys}</ul>${told}`, ' ab-models');
+}
 /** How the surface on the page comes apart, and whose names stand in its pictures: only while the scissors are on. */
 function cutOn(now) {
   if (!now || !now.cutting || !now.parting) return '';
@@ -153,12 +169,13 @@ export function cardHtml(place, now, canShow) {
   const onPage = !!(now && now.sig && cardFor(now.sig, now.want || null).id === id);
   const put = !base && own && !onPage && canShow(id) ? `<p class="ab-put"><button class="ab-show" type="button" data-show="${esc(id)}">Show ${esc(c.sig)} on the page</button></p>` : '';
   const a = column('ab-a', heroHtml(id, { sig, sigText, name, open }) + hook + tries + put + (c ? peopleOn(id, open) : ''));
+  const models = sig ? modelsOn(id, sig, open, { front: asOnPage ? now.drawing : '', canPut: asOnPage || canShow(id) }) : '';
 
   // (its history and its connections; a card with next to no history of its own also tells its kind's)
   const fam = c && c.family;
-  const b = c ? column('ab-b', section('History', timeline(id, open), ' ab-history')
+  const b = c ? column('ab-b', models + section('History', timeline(id, open), ' ab-history')
     + (fam && c.events.length < 2 ? section('The story of its kind', timeline(fam, open), ' ab-history ab-kindstory') : '')
-    + section('Connections', linksOf(id, open))) : '';
+    + section('Connections', linksOf(id, open))) : column('ab-b', models);
   const around = column('ab-c', (c ? section(!general ? 'Relatives' : KIND[id] && /^kind-/.test(id) ? 'Among them' : 'Where to see it', kinOf(id)) : '')
     + (fam ? section('Its kind', tile(fam)) : '')
     + (base ? cutOn(now) + unfoldedOn(now) : ''));

@@ -10,6 +10,8 @@
 //   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside.
 //   - a sheet with one side has no two colours to keep apart, and is drawn in one: as the figure's own Möbius band.
 //   - a rim is a red rail, as a mirror's is on the figure.
+//   - an end that runs on for ever (`ends`) is no mirror. A wide one is cut off along a thin cord in the page's ink; a horn
+//     fades, as the figure's own cusps do (the mesh's `left`). Until Mon 28 Dec 2026 Costa's surface stood in three red rings.
 
 import { movingShapes } from './printed-shapes.js';
 import { SHAPES } from './surface-shapes.js';
@@ -18,6 +20,9 @@ import { extrudeCurve, mirrorCol, RAIL } from './gl3-mesh.js';
 
 /** How thick the line is where a drawing passes through itself, and how large the bead at its end. */
 export const SEAM = 0.021, SEAM_BEAD = 0.034;
+/** How thick the cord is where a wide end is cut off, and its colour: the page's ink, let down a little by the sheet's own. */
+export const CORD = 0.019;
+export const cordCol = (th) => { const ink = th.ink || [0.13, 0.13, 0.16], front = th.front || [0.5, 0.79, 0.75]; return ink.map((v, i) => 0.78 * v + 0.22 * front[i]); };
 /** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. */
 export const ROOM = 1.1;
 
@@ -69,14 +74,16 @@ export function emitModel(G, p, deco, th, beads) {
   if (!shape) return;
   const mesh = meshOf(shape), { tri } = mesh, n = mesh.pos.length / 3;
   if (p.model === 'torus') return emitTorus(G, mesh);
-  // (kind 3: its own colour, lit from whichever side it is seen; kind 1 with t = 1: the figure's outside and inside)
-  const two = shape.sides === 2 && !shape.closed, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = two ? 1 : 3, t = two ? 1 : 0;
+  // (kind 3: its own colour, lit from whichever side it is seen; kind 1 with t = 1: the figure's outside and inside; kind 4 the same where t of it is left)
+  const two = shape.sides === 2 && !shape.closed, { left } = mesh, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = !two ? 3 : left ? 4 : 1;
   G.room(n, tri.length);
   const b0 = G.pn();
-  for (let i = 0; i < n; i++) layPoint(G, mesh, 3 * i, col, t, kind);
-  for (let k = 0; k < tri.length; k += 3) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]);
+  for (let i = 0; i < n; i++) { if (left && !two) col[3] = left[i]; layPoint(G, mesh, 3 * i, col, !two ? 0 : left ? left[i] : 1, kind); }
+  // (what fades is laid last: what stands behind it is on the picture by then, and shows through)
+  const whole = (k) => !left || (left[tri[k]] >= 1 && left[tri[k + 1]] >= 1 && left[tri[k + 2]] >= 1);
+  for (const solid of left ? [true, false] : [true]) for (let k = 0; k < tri.length; k += 3) if (whole(k) === solid) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]);
   const red = mirrorCol(th);
-  for (const rim of rimsOf(mesh)) extrudeCurve(G, rim.points, true, RAIL, red, 8);
+  if (!(shape.ends && left)) for (const rim of rimsOf(mesh)) extrudeCurve(G, rim.points, true, shape.ends ? CORD : RAIL, shape.ends ? cordCol(th) : red, 8);
   const ends = [];
   for (const line of seamsOf(shape)) {
     extrudeCurve(G, line.points, line.closed, SEAM, red, 8);

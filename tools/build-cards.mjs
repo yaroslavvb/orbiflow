@@ -2,7 +2,7 @@
 // build-cards.mjs — what the ⓘ's card says of every surface (src/about.js), written as src/cards-data.js.
 //   node tools/build-cards.mjs            write src/cards-data.js and cards/links.json
 //   node tools/build-cards.mjs --check    exit 1 if the files on disk are not what the sources give now
-// Its sources are the files of cards/: every *.json there is { cards: { id: card }, people: { id: person } }, one
+// Its sources are the files of cards/: every *.json there is { cards: { id: card }, people: { id: person }, models: { id: model } }, one
 // file a group of surfaces (cards/BRIEF.md says what a card holds, how long each thing may be and how it is said).
 // A card is of one of the surfaces of the list (data/famous-orbifolds.json + data/famous-own.json via
 // tools/build-famous.mjs), of a kind of surface (kind-…), or one of the two accounts (pants, orbifold).
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSignature } from '../src/signature.js';
 import { kindOf, KIND_IDS } from '../src/kinds.js';
 import { listOf as famousList, OWN } from './build-famous.mjs';
+import { listed } from '../src/surface-views.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const DIR = path.join(here, '..', 'cards');
@@ -26,7 +27,7 @@ export const ACCOUNTS = ['pants', 'orbifold'];
 /** The fields a card's connections lead to (src/cards.js has their words and their signs). */
 export const FIELDS = ['number', 'algebra', 'analysis', 'topology', 'physics', 'chemistry', 'biology', 'crystals', 'art', 'craft', 'building', 'games', 'computing', 'music', 'nature', 'everyday'];
 /** How long each thing may be, in characters: the card's layout is made for these. */
-export const MAX = { name: 30, hook: 140, head: 48, text: 240, linkHead: 40, why: 36, tag: 40, short: 20, events: 7, links: 4, kin: 5, sources: 4 };
+export const MAX = { name: 30, hook: 140, head: 48, text: 240, linkHead: 40, why: 36, tag: 40, short: 20, events: 7, links: 4, kin: 5, sources: 4, modelText: 300, modelSources: 3 };
 
 // What the cards do not say. The owner's two rules (never the area, never the scissors), words of praise and of
 // hearsay, the names of groups and of crystal classes, and the marks of careless typing.
@@ -40,9 +41,9 @@ export function listOf(file = LIST, own = OWN) {
   return famousList(file, own).entries.map((e) => ({ id: e.id, sig: e.sig, ascii: e.ascii, cat: e.categoryId, ...(e.local ? { local: true } : {}) }));
 }
 
-/** The files of cards/, put together: { cards, people, from: { id: file }, clashes: [text] }. */
+/** The files of cards/, put together: { cards, people, models, from: { id: file }, clashes: [text] }. */
 export function collect(dir = DIR) {
-  const cards = {}, people = {}, from = {}, clashes = [];
+  const cards = {}, people = {}, models = {}, from = {}, clashes = [];
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('_') && f !== 'links.json').sort();
   for (const f of files) {
     let doc;
@@ -51,6 +52,7 @@ export function collect(dir = DIR) {
       if (cards[id]) clashes.push(`${f}: card ${id} is also in ${from[id]}`);
       else { cards[id] = c; from[id] = f; }
     }
+    for (const [id, m] of Object.entries(doc.models || {})) { if (models[id]) clashes.push(`${f}: model ${id} is told twice`); else models[id] = m; }
     for (const [id, p] of Object.entries(doc.people || {})) {
       const q = people[id];
       if (!q) { people[id] = { ...p, _from: f }; continue; }
@@ -63,11 +65,11 @@ export function collect(dir = DIR) {
     }
   }
   for (const p of Object.values(people)) delete p._from;
-  return { cards, people, from, clashes, files };
+  return { cards, people, models, from, clashes, files };
 }
 
 /** Everything in the put-together cards that the brief forbids, each a line of text. `full`: every surface, kind and account must have its card. */
-export function problemsOf({ cards, people, clashes = [] }, list = listOf(), { full = true } = {}) {
+export function problemsOf({ cards, people, models = {}, clashes = [] }, list = listOf(), { full = true } = {}) {
   const out = [...clashes], ids = new Set(list.map((e) => e.id));
   const say = (where, what) => out.push(`${where}: ${what}`);
   const text = (where, s, max) => {
@@ -83,6 +85,11 @@ export function problemsOf({ cards, people, clashes = [] }, list = listOf(), { f
     if (/\byou(r)?\b/i.test(s)) say(where, 'addresses the reader');
     if (/\*/.test(s)) say(where, 'an ASCII star (write ∗)');
     if (/<|>|&[a-z]+;/.test(s)) say(where, 'markup');
+  };
+  const sourceIn = (w, s) => {
+    if (!s.t || typeof s.t !== 'string') say(w, 'needs a title');
+    else if (/["'<>]/.test(s.t)) say(w, 'a straight quote or markup in its title');
+    if (!/^https:\/\/[^\s"'`<>\\]+$/.test(s.u || '')) say(w, 'needs an https address with no space or quote in it');
   };
   for (const [pid, p] of Object.entries(people)) {
     const at = `people.${pid}`;
@@ -131,15 +138,27 @@ export function problemsOf({ cards, people, clashes = [] }, list = listOf(), { f
       text(`${w}.why`, r.why, MAX.why);
     });
     (c.sources || []).forEach((s, k) => {
-      const w = `${at}.sources[${k}]`;
-      if (!s.t || typeof s.t !== 'string') say(w, 'needs a title');
-      else if (/["'<>]/.test(s.t)) say(w, 'a straight quote or markup in its title');
-      if (!/^https:\/\/[^\s"'`<>\\]+$/.test(s.u || '')) say(w, 'needs an https address with no space or quote in it');
+      sourceIn(`${at}.sources[${k}]`, s);
     });
     if (!general && (c.kin || []).length < 2) say(`${at}.kin`, 'at least two relatives');
     for (const k of ['events', 'links', 'kin', 'sources']) if ((c[k] || []).length > MAX[k]) say(`${at}.${k}`, `more than ${MAX[k]}`);
   }
+  // (a model is one of the drawings of a surface: src/surface-views.js. Its year, who made it, and what it is, with a page to read more on)
+  const drawn = new Set(listed().map((d) => d.id));
+  for (const [id, m] of Object.entries(models)) {
+    const at = `models.${id}`;
+    if (!drawn.has(id)) say(at, 'no such drawing in src/surface-views.js');
+    if (m.y !== undefined && !Number.isInteger(m.y)) say(at, 'y must be a whole year');
+    if (m.y > 2026) say(at, 'in the future');
+    if (m.when !== undefined) text(`${at}.when`, m.when, 16);
+    if (!Array.isArray(m.who)) say(at, 'who must be a list');
+    for (const p of m.who || []) { used.add(p); if (!people[p]) say(at, `nobody defined the person "${p}"`); }
+    text(`${at}.text`, m.text, MAX.modelText);
+    if (!Array.isArray(m.sources) || !m.sources.length || m.sources.length > MAX.modelSources) say(`${at}.sources`, `one to ${MAX.modelSources}`);
+    (m.sources || []).forEach((s, k) => sourceIn(`${at}.sources[${k}]`, s));
+  }
   if (full) {
+    for (const id of drawn) if (!models[id]) say(`models.${id}`, 'is not told of');
     for (const id of [...ids, ...KINDS, ...ACCOUNTS]) if (!cards[id]) say(`cards.${id}`, 'has no card');
   }
   return out;
@@ -154,11 +173,11 @@ export function familyOf(ascii) {
 }
 
 /**
- * What the page takes: { cards, people, links, moved }, the cards in the list's order, then the kinds, then the
+ * What the page takes: { cards, people, models, links, moved }, the cards in the list's order, then the kinds, then the
  * accounts. A surface's `family` is the kind its signature says (familyOf), whatever its file says: `moved` lists the
  * cards whose file named another kind.
  */
-export function dataOf({ cards, people }, list = listOf()) {
+export function dataOf({ cards, people, models = {} }, list = listOf()) {
   const out = {}, used = new Set(), links = new Set(), moved = [];
   const take = (id, more) => {
     const c = cards[id];
@@ -174,9 +193,18 @@ export function dataOf({ cards, people }, list = listOf()) {
   };
   for (const e of list) take(e.id, { sig: e.sig, ascii: e.ascii, cat: e.cat, ...(e.local ? { local: true } : {}) });
   for (const id of [...KINDS, ...ACCOUNTS]) take(id, {});
+  const told = {};
+  for (const { id } of listed()) {
+    const m = models[id];
+    if (!m) continue;
+    const sources = m.sources.map((s) => ({ t: s.t, u: linkOf(s.u) }));
+    for (const p of m.who) used.add(p);
+    for (const s of sources) links.add(s.u);
+    told[id] = { ...(Number.isInteger(m.y) ? { y: m.y } : {}), ...(m.when ? { when: m.when } : {}), who: m.who, text: m.text, sources };
+  }
   const who = {};
   for (const id of Object.keys(people).sort()) if (used.has(id)) { const p = people[id]; who[id] = { name: p.name, born: p.born, died: p.died, tag: p.tag, ...(p.short ? { short: p.short } : {}) }; }
-  return { cards: out, people: who, links: [...links].sort(), moved };
+  return { cards: out, people: who, models: told, links: [...links].sort(), moved };
 }
 
 /** The text of src/cards-data.js. */
@@ -190,6 +218,9 @@ export function render(data, files = []) {
   lines.push('};');
   lines.push('export const PEOPLE = {');
   for (const [id, p] of Object.entries(data.people)) lines.push(`  ${JSON.stringify(id)}: ${JSON.stringify(p)},`);
+  lines.push('};');
+  lines.push('export const MODELS = {');
+  for (const [id, m] of Object.entries(data.models || {})) lines.push(`  ${JSON.stringify(id)}: ${JSON.stringify(m)},`);
   lines.push('};');
   return lines.join('\n') + '\n';
 }
@@ -207,6 +238,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } else {
     fs.writeFileSync(TARGET, js); fs.writeFileSync(LINKS, links);
     if (data.moved.length) console.log('kinds by signature:\n  ' + data.moved.join('\n  '));
-    console.log(`cards-data.js: ${Object.keys(data.cards).length} cards, ${Object.keys(data.people).length} people, ${data.links.length} links, ${(Buffer.byteLength(js) / 1024).toFixed(1)} kB`);
+    console.log(`cards-data.js: ${Object.keys(data.cards).length} cards, ${Object.keys(data.models).length} models, ${Object.keys(data.people).length} people, ${data.links.length} links, ${(Buffer.byteLength(js) / 1024).toFixed(1)} kB`);
   }
 }

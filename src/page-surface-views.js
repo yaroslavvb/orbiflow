@@ -22,7 +22,7 @@
 import { featuresOf, sigOf } from './model.js';
 import { SHAPES } from './surface-shapes.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
-import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.js';
+import { RENAMED, drawingsOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
 import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
@@ -57,11 +57,7 @@ export function createSurfaceViews(deps) {
     const extra = drawingsOf(sigNow());
     return movingShapes[id] ? [{ id, name: movingShapes[id] }, ...extra.filter((d) => d.id !== id)] : extra;
   };
-  const surfaceKey = () => {
-    const sig = sigNow(), s = surfaceOf(sig);
-    if (!s) return '';
-    return s.bare ? s.key : (orbifoldKey(sig) || s.key);
-  };
+  const surfaceKey = () => keyOfSurface(sigNow());
   /** The drawing chosen for the surface on the page ('': its figure). */
   function now() {
     const id = chosen.get(surfaceKey()) ?? printedShape(getModel());
@@ -178,6 +174,8 @@ export function createSurfaceViews(deps) {
   function load(sv = null) {
     if (sv !== null && sv !== undefined) {
       const k = surfaceKey();
+      // (a link from before a drawing was made anew under another name)
+      sv = RENAMED[sv] || sv;
       if (sv === 'figure') chosen.set(k, '');
       else if (sv && list().some((d) => d.id === sv)) chosen.set(k, sv);
       else chosen.delete(k);
@@ -258,7 +256,7 @@ export function createSurfaceViews(deps) {
   }
   /** The surface has a drawing that it had not when it was taken up (page-body.js). */
   const drawn = () => { selected = now(); };
-  return { now, front, coat, coated, addressId, set, load, drawn, drawing, close, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  return { now, front, coat, coated, addressId, set, load, drawn, drawing, close, picture: paint, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */

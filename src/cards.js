@@ -1,13 +1,14 @@
 // cards.js — Lookup, person/field indexing, and cross-linking for the ⓘ info card data (`cards-data.js`).
 
-import { CARDS, PEOPLE } from './cards-data.js';
+import { CARDS, PEOPLE, MODELS } from './cards-data.js';
+import { drawingsOf } from './surface-views.js';
 import { parseSignature, classifySignature, orderText } from './signature.js';
 import { keyOfSig, list, nameOf, turnText, word } from './describe.js';
 import { LOOKS } from './famous-signs.js';
 import { BOARDS } from './famous-trays.js';
 import { kindOf } from './kinds.js';
 
-export { CARDS, PEOPLE, kindOf };
+export { CARDS, PEOPLE, MODELS, kindOf };
 
 /** The kinds of surface that have a card of their own: each its hue and its sign (emblem.js draws the signs). */
 export const KIND = {
@@ -182,6 +183,10 @@ export function readingOf(sig) {
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------- models
+/** The models of a surface in space, as its card tells of them: its drawings (surface-views.js) that have a story, in the board's order: [{ id, name, y, when, who, text, sources }]. */
+export const modelsOf = (sig) => { try { return sig ? drawingsOf(sig).filter((d) => MODELS[d.id]).map((d) => ({ ...MODELS[d.id], ...d })) : []; } catch { return []; } };
+
 // ---------------------------------------------------------------------------------------------------------- people
 /** When a person lived: "1849–1925", "born 1940", "died 1925", or ''. A year before our era is written "300 BC". */
 export const yearText = (y) => (y < 0 ? `${-y} BC` : String(y));
@@ -230,7 +235,7 @@ export function chipName(pid) {
   }
   return chipNames.get(pid) || (PEOPLE[pid] ? PEOPLE[pid].short || shortName(PEOPLE[pid].name) : '');
 }
-/** The people of a card, each once, in the order they come up: in its events, then in its connections. */
+/** The people of a card, each once, in the order they come up: in its events, then in its connections. (Who made its models is told beside each.) */
 export function peopleOf(id) {
   const c = CARDS[id], out = [];
   if (!c) return out;
@@ -240,12 +245,19 @@ export function peopleOf(id) {
 let standing = null;
 /**
  * Where a person stands: every event and connection they are named in, on every card, by year (those with no year
- * last): [{ id, at: 'events' | 'links', k, y, when, head }]. `id` is the card, `k` the place in its list.
+ * last): [{ id, at: 'events' | 'links' | 'models', k, y, when, head }]. `id` is the card, `k` the place in its list, or the model's
+ * name. A model that several surfaces have is told once, on the first of their cards.
  */
 export function standingOf(pid) {
   if (!standing) {
     standing = new Map();
+    const told = new Set(), stand = (p, at) => { if (!standing.has(p)) standing.set(p, []); standing.get(p).push(at); };
     for (const [id, c] of Object.entries(CARDS)) {
+      for (const m of modelsOf(sigOfCard(id))) {
+        if (told.has(m.id)) continue;
+        told.add(m.id);
+        for (const p of m.who) stand(p, { id, at: 'models', k: m.id, y: Number.isInteger(m.y) ? m.y : null, m: 0, when: whenOf(m), head: m.name });
+      }
       for (const at of ['events', 'links']) {
         // (a line that names no month stands where its card puts it: after the line before it of the same year, so
         // that a reply dated "1958" never comes before the letter of "December 1958" it answers)
@@ -253,7 +265,7 @@ export function standingOf(pid) {
         c[at].forEach((e, k) => {
           const y = Number.isInteger(e.y) ? e.y : null, m = dayOf(e.when) || (y !== null && y === py ? pm : 0);
           py = y; pm = m;
-          for (const p of e.who || []) { if (!standing.has(p)) standing.set(p, []); standing.get(p).push({ id, at, k, y, m, when: whenOf(e), head: e.head }); }
+          for (const p of e.who || []) stand(p, { id, at, k, y, m, when: whenOf(e), head: e.head });
         });
       }
     }

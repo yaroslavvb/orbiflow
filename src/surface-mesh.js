@@ -12,6 +12,7 @@
 //                     a cross-cap's rim, two charts' common side). Points of a drawing that merely lie in the same
 //                     place, where the surface passes through itself, stay apart.
 //       place(p)      a point of the drawing's own axes (surface-shapes.js), where the mesh has it
+//       left          how much of the sheet is left to see at each point, 1 all and 0 none, where an end of it runs on for ever and fades; or null
 //   kindOf(mesh)      -> { chi, rims, orientable, handles, cross }: which surface it is, counted on the welded mesh
 //   rimsOf(mesh)      -> [{ closed: true, points }]: its rims, as lines along the mesh's own edge
 //   crossingsOf(mesh) -> [{ closed, points }]: where it passes through itself, as lines along the mesh's own crossing
@@ -44,10 +45,28 @@ function turnOf(eye) {
 
 const cache = new Map();
 
+/** A drawing that comes as points and triangles (surface-level.js, surface-solid.js, …): the same record, each point its own unless `weld` says otherwise. */
+function given(shape) {
+  const { pos, nrm, tri, weld = null, ...more } = shape.mesh(), n = pos.length / 3, turned = (shape.front || 1) < 0;
+  const mesh = { id: shape.id, closed: !!shape.closed, pos: Float64Array.from(pos), nrm: Float64Array.from(nrm), tri: Uint32Array.from(tri), chartOf: new Int32Array(tri.length / 3), signs: new Int8Array([1]), grids: [], weld: weld ? Int32Array.from(weld) : Int32Array.from({ length: n }, (_, i) => i), ...more };
+  if (turned) {
+    for (let t = 0; t < mesh.tri.length; t += 3) { const v = mesh.tri[t + 1]; mesh.tri[t + 1] = mesh.tri[t + 2]; mesh.tri[t + 2] = v; }
+    for (let i = 0; i < mesh.nrm.length; i++) mesh.nrm[i] = -mesh.nrm[i];
+  }
+  return mesh;
+}
+
 /** The mesh of a drawing. It is made once and kept: nothing in it depends on the page. */
 export function meshOf(shape) {
   if (cache.has(shape.id)) return cache.get(shape.id);
-  const charts = shape.charts(), pos = [], nrm = [], tri = [], chartOf = [], grids = [], border = [];
+  const mesh = framed(shape.mesh ? given(shape) : sewn(shape), shape.eye);
+  cache.set(shape.id, mesh);
+  return mesh;
+}
+
+/** A drawing that comes as charts, sewn together where they meet. */
+function sewn(shape) {
+  const charts = shape.charts(), pos = [], nrm = [], tri = [], chartOf = [], grids = [], border = [], left = charts.some((c) => c.left) ? [] : null;
   const parent = [];
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const union = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[Math.max(i, j)] = Math.min(i, j); };
@@ -74,6 +93,7 @@ export function meshOf(shape) {
         const u = uAt(i), v = vAt(j), p = c.f(u, v), n = poleN || normalAt(u, v) || normalAt(u, v + (j === 0 ? hv : -hv)) || [0, 0, 1];
         parent.push(pos.length / 3);
         pos.push(p[0], p[1], p[2]); nrm.push(n[0], n[1], n[2]);
+        if (left) left.push(c.left ? c.left(u, v) : 1);
       }
     }
     const id = (i, j) => {
@@ -111,25 +131,28 @@ export function meshOf(shape) {
   }
   const n = pos.length / 3, weld = new Int32Array(n);
   for (let i = 0; i < n; i++) weld[i] = find(i);
-  const mesh = { id: shape.id, closed: !!shape.closed, pos: new Float32Array(pos), nrm: new Float32Array(nrm), tri: new Uint32Array(tri), chartOf: new Int32Array(chartOf), signs: new Int8Array(charts.length).fill(1), grids, weld };
+  const mesh = { id: shape.id, closed: !!shape.closed, pos: Float64Array.from(pos), nrm: Float64Array.from(nrm), tri: new Uint32Array(tri), chartOf: new Int32Array(chartOf), signs: new Int8Array(charts.length).fill(1), grids, weld, left };
   if (!shape.closed || shape.weld) wind(mesh, shape.front || 1);
-  // (the ball it is framed by, in its own axes; then into the stage's: the side it is best seen from to the stage's
-  // home eye, its middle to the origin, and as large as every other drawing)
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  return mesh;
+}
+
+/** The mesh as the stage has it: the side it is best seen from (`eye`) to the stage's home eye, its middle at the origin, and as large as every other drawing. */
+function framed(mesh, eye) {
+  const n = mesh.pos.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const x = mesh.pos[3 * i + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
   const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
   let far = 0;
   for (let i = 0; i < n; i++) far = Math.max(far, Math.hypot(mesh.pos[3 * i] - mid[0], mesh.pos[3 * i + 1] - mid[1], mesh.pos[3 * i + 2] - mid[2]));
-  const turn = turnOf(shape.eye), size = MODEL_R / (far || 1);
+  const turn = turnOf(eye), size = MODEL_R / (far || 1);
   mesh.place = (p) => turn([(p[0] - mid[0]) * size, (p[1] - mid[1]) * size, (p[2] - mid[2]) * size]);
   for (let i = 0; i < n; i++) {
     const p = mesh.place(at3(mesh.pos, i)), q = turn(at3(mesh.nrm, i));
     mesh.pos[3 * i] = p[0]; mesh.pos[3 * i + 1] = p[1]; mesh.pos[3 * i + 2] = p[2];
     mesh.nrm[3 * i] = q[0]; mesh.nrm[3 * i + 1] = q[1]; mesh.nrm[3 * i + 2] = q[2];
   }
+  mesh.pos = Float32Array.from(mesh.pos); mesh.nrm = Float32Array.from(mesh.nrm);
   mesh.centre = [0, 0, 0];
   mesh.radius = MODEL_R;
-  cache.set(shape.id, mesh);
   return mesh;
 }
 

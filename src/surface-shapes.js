@@ -22,20 +22,24 @@
 //                pole0          the whole line v = from is one point
 //                across1        the line v = to is glued to itself by half a turn of u: f(u + half, to) = f(u, to),
 //                               the rim of a cross-cap (n[0] even)
+//                left(u, v)     how much of the sheet is left to see there (1 all): an end that runs on for ever fades
 //                turnU          u closes on itself with v turned over: f(to, v) = f(from, PI - v), a Klein bottle's
 //                               tube (v from 0 round to 2 PI, n[1] even) }]
 //             World units; +z is up. A chart is defined a little beyond its patch as well (the normals are taken from it).
+//   ends      its rims are no edges but where an end that runs on for ever is cut off: no red rail
 //   front     +1: chart 0 shows the figure's outside where du x dv points (a two-sided drawing with rims)
 //   eye       { az, el }, degrees: where it is best seen from, in its own axes: el above the plane of x and y, az
 //             round z from the side of -y towards +x. The stage's eye has its own home, so the mesh is turned to
 //             show this side to it (surface-mesh.js): Reset view comes back to it, and an address's eye means the same.
 
-import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm, mod } from './gl-math.js';
+import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm, mod, smoothstep } from './gl-math.js';
 
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
 /** 0 to 1 with no speed and no turn at either end (a strip's half twist begins and ends flat). */
 const smoother = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * x * (x * (6 * x - 15) + 10); };
 const NO_SEAMS = () => [];
+/** How much is left of an end that runs on for ever, `v` of the way in from where it is cut off (a chart's own number). */
+const endLeft = (v) => smoothstep(0, 0.5, v);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The projective plane.
@@ -620,7 +624,7 @@ function cuspHorn(lobeAmp = 0) {
   const horn = (u, t) => { const s = 2.5 * t, r = (mod(u, s)) / Math.cosh(s); return [r * Math.cos(u), r * Math.sin(u), s - Math.tanh(s)]; };
   return [
     { name: 'cap', f: cap, u: [0, TAU], v: [0, 1], n: [96, 16], wrapU: true, pole0: true },
-    { name: 'horn', f: horn, u: [0, TAU], v: [0, 1], n: [96, 48], wrapU: true },
+    { name: 'horn', f: horn, u: [0, TAU], v: [0, 1], n: [96, 48], wrapU: true, left: (u, v) => endLeft(1.6 * (1 - v)) },
   ];
 }
 
@@ -650,11 +654,11 @@ export const SHAPES = {
   great_dodecahedron: { id: 'great_dodecahedron', closed: true, weld: true, sides: 2, charts: () => polyhedronCharts(greatDodecaFaces(), 5), front: 1, eye: { az: -20, el: 25 }, seams: greatDodecaSeams },
   prism4: { id: 'prism4', closed: true, weld: true, sides: 2, charts: prism4, front: 1, eye: { az: 25, el: 25 }, seams: NO_SEAMS },
   octa7: { id: 'octa7', closed: true, weld: true, sides: 2, charts: octa7, front: 1, eye: { az: 25, el: 22 }, seams: NO_SEAMS },
-  costa: { id: 'costa', closed: false, sides: 2, charts: costa, front: 1, eye: { az: 30, el: 22 } },
+  costa: { id: 'costa', closed: false, ends: true, sides: 2, charts: costa, front: 1, eye: { az: 30, el: 22 } },
   torus_cusp: { id: 'torus_cusp', closed: false, sides: 2, charts: torusCusp, front: -1, eye: { az: -25, el: 35 } },
   torus_2cusp: { id: 'torus_2cusp', closed: false, sides: 2, charts: torus2Cusp, front: -1, eye: { az: -25, el: 35 } },
-  trinoid: { id: 'trinoid', closed: false, sides: 2, charts: trinoid, front: 1, eye: { az: 25, el: 35 } },
-  pseudosphere: { id: 'pseudosphere', closed: false, sides: 2, charts: () => cuspHorn(0), front: 1, eye: { az: 20, el: 22 } },
+  trinoid: { id: 'trinoid', closed: false, ends: true, sides: 2, charts: trinoid, front: 1, eye: { az: 25, el: 35 } },
+  pseudosphere: { id: 'pseudosphere', closed: false, ends: true, sides: 2, charts: () => cuspHorn(0), front: 1, eye: { az: 20, el: 22 } },
   pillow_horn: { id: 'pillow_horn', closed: false, sides: 2, charts: () => cuspHorn(0.16), front: 1, eye: { az: 20, el: 24 } },
   disk: { id: 'disk', closed: false, sides: 2, charts: disk, front: -1, eye: { az: -14, el: 52 } },
   annulus: { id: 'annulus', closed: false, sides: 2, charts: annulus, front: 1, eye: { az: -16, el: 30 } },

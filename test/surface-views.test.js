@@ -10,10 +10,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES } from '../src/surface-shapes.js';
 import { meshOf, kindOf, rimsOf, crossingsOf, seamsOf, MODEL_R } from '../src/surface-mesh.js';
-import { surfaceOf, orbifoldKey, drawingsOf, listed, figureName, DRAWING_NAMES } from '../src/surface-views.js';
+import { surfaceOf, orbifoldKey, drawingsOf, listed, lines, figureName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ROOM } from '../src/gl3-model.js';
-import { parseSignature } from '../src/signature.js';
+import { chiOf, parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
 import { encode, makeModel } from '../src/model.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
@@ -36,21 +36,33 @@ function passes(lines, p, near) {
   return n;
 }
 
+/** The surface that a signature lies on with its cusps and funnels cut off, as a drawing's own is counted: a mirror, a cusp and a funnel are a rim each. */
+function rimmed(typed) {
+  const sig = parseSignature(typed), { handles, cross, rims } = surfaceOf(sig);
+  return `o${handles}*${rims + sig.orders.filter((n) => n === Infinity).length + (sig.funnels || 0)}x${cross}`;
+}
+
 test('every drawing is the surface it is listed under: its handles, rims and cross-caps are counted on its mesh', () => {
   const all = listed();
   assert.ok(all.length >= 6, String(all.length));
-  assert.equal(new Set(all.map((d) => d.id)).size, all.length, 'a drawing is of one surface');
-  for (const { id, key } of all) {
+  assert.equal(new Set(all.map((d) => d.id)).size, all.length);
+  for (const { id } of all) {
     const shape = SHAPES[id];
     assert.ok(shape, `${id}: no such drawing`);
     assert.ok(DRAWING_NAMES[id], `${id}: no name`);
     const k = kindOf(meshOf(shape));
-    assert.equal(`o${k.handles}*${k.rims}x${k.cross}`, key, `${id} is listed under ${key}`);
     // (what the stage and the small picture colour by: surface-shapes.js says it, the mesh has to agree)
     assert.equal(shape.sides, k.orientable ? 2 : 1, `${id}: how many sides`);
     assert.equal(shape.closed, k.rims === 0, `${id}: closed`);
     assert.equal(rimsOf(meshOf(shape)).length, k.rims, `${id}: its rims as lines`);
     for (const rim of rimsOf(meshOf(shape))) assert.ok(rim.closed && rim.points.length >= 24, `${id}: a rim is a closed line`);
+  }
+  for (const { typed, id, cover } of lines()) {
+    const k = kindOf(meshOf(SHAPES[id])), sig = parseSignature(typed);
+    if (!cover) { assert.equal(`o${k.handles}*${k.rims}x${k.cross}`, rimmed(typed), `${id} is listed under ${typed}`); continue; }
+    // (a cover is made of a whole number of copies: its Euler number is so many times the orbifold's. With no rim, for those would be mirrors that are not folded)
+    const [num, den] = chiOf(sig), copies = (k.chi * den) / num;
+    assert.ok(k.rims === 0 && copies > 1 && Number.isInteger(copies), `${id} is made of ${copies} copies of ${typed}`);
   }
   // and the counting itself, on three drawings nobody could take for another: a disc, an annulus, and the same ring
   // with a half twist, which has one side and one rim. (They are not listed: the page's own figure is each of them.)
@@ -194,8 +206,8 @@ test('the small picture of a drawing: the figure\'s inks, a red rim, clear aroun
     const n = count(id), shape = SHAPES[id];
     assert.ok(n.on > 0.1 * px * px && n.on < 0.9 * px * px, `${id}: ${n.on} of ${px * px}`);
     assert.ok(n.front > 0.3 * n.on, `${id}: the outside's ink, ${JSON.stringify(n)}`);
-    // (a rim, or a line where it passes through itself, is red; closed embedded shapes have neither)
-    const wantRed = !shape.closed || seamsOf(shape).length > 0;
+    // (a mirror's rim, or a line where it passes through itself, is red; where an end that runs on for ever is cut off it is not: a cord in the page's ink, or nothing where it fades)
+    const wantRed = (!shape.closed && !shape.ends) || seamsOf(shape).length > 0;
     assert.equal(n.red > 0, wantRed, `${id}: red, ${JSON.stringify(n)}`);
     // (two inks only where a sheet has two sides and a rim to see the other one past)
     if (shape.closed || shape.sides === 1) assert.ok(n.back <= 0.01 * n.on, `${id}: one ink, ${JSON.stringify(n)}`);
