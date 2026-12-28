@@ -50,7 +50,11 @@ test('a lift and a press on that phone cost the page next to nothing, and its ow
     assert.equal(was[r.name].soon, 0, words(was[r.name]));
   }
   // where no beat comes sooner than it did there is nothing to take: a tap that changes nothing, a screen of 60 Hz. (What the page says there of the moment in which the screen became another is left out)
-  for (const name of ['a tap that changes nothing', 'a swipe on a screen of 60 Hz']) assert.deepEqual({ ...is[name], says: 0 }, { ...was[name], says: 0 });
+  const same = ['a tap that changes nothing', 'a swipe on a screen of 60 Hz', 'a swipe in another app\'s window'];
+  for (const name of same) assert.deepEqual({ ...is[name], says: 0 }, { ...was[name], says: 0 });
+  // (such a window that gives itself out for Chrome: a picture a refresh sooner now and then, and none lost)
+  const hidden = rows({ kinds: same.slice(2), pacer: { byFinger: true } })[same[2]];
+  assert.ok(hidden.lost === 0 && hidden.soon <= 1, words(hidden));
 });
 
 test('the pacer: one beat for one word of a finger, and none in a browser whose clock no finger turns', () => {
@@ -65,6 +69,9 @@ test('the pacer: one beat for one word of a finger, and none in a browser whose 
   assert.equal(drawn(at120({ byFinger: true }), [3, 4, 9]), '101110101101');
   assert.equal(drawn(at120({ byFinger: false }), [3, 4, 9]), '101010101010');
   assert.deepEqual([at120({ byFinger: true }).fingerTurned(), at120({ byFinger: false }).fingerTurned(), at120().fingerTurned()], [true, false, false], 'and here, in Node, it says so');
+  // a screen of 90 Hz has every frame, finger or none, and every second is a picture's as before
+  const at90 = createMotionPacer({ rate: '60hz', late: false, byFinger: true });
+  assert.equal(Array.from({ length: 90 }, (_, k) => { if (k > 60 && k % 7 === 0) at90.fingerTurned(); return +at90.step(1000 + (k * 1000) / 90).draw; }).slice(60).join(''), '10'.repeat(15));
   // motion goes on by the time that has gone by, as ever: a hand's by a refresh, Play's by its picture. So where the clock is taken for one of 60 Hz still
   for (const hz of [120, 60]) {
     const p = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: false, byFinger: true }), { maxClockHz: 240 });
@@ -75,12 +82,12 @@ test('the pacer: one beat for one word of a finger, and none in a browser whose 
     assert.deepEqual([p.hz(), soon.draw, soon.stepSec.toFixed(4), play.stepSec.toFixed(4)], [hz, true, '0.0083', '0.0167']);
     assert.deepEqual([p.step(at + H + 1000 / 60).draw, p.step(at + H + 1000 / 60).stepSec.toFixed(4)], [true, '0.0167']);
   }
-  // which browser that is
-  const says = (userAgent) => turnsWithFinger({ userAgent });
-  assert.deepEqual([says('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36'),
-    says('Mozilla/5.0 (iPad; CPU OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1'),
-    says('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'),
-    says('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0'), turnsWithFinger(null)], [true, false, false, false, false]);
+  // which browser that is: Chrome on Android and those made of it. Not another app's window there (it does not always say "wv"), not Firefox, and nothing that is not Android
+  const says = (userAgent) => turnsWithFinger({ userAgent }), chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', inAnApp = chrome.replace('Chrome', 'Version/4.0 Chrome');
+  assert.deepEqual([says(`Mozilla/5.0 (Linux; Android 10; K) ${chrome}`), says(`Mozilla/5.0 (Linux; Android 10; K) ${chrome.replace('Chrome', 'SamsungBrowser/29.0 Chrome')}`)], [true, true]);
+  assert.deepEqual([`(Linux; Android 10; K) ${inAnApp}`, `(Linux; Android 10; K; wv) ${inAnApp}`, '(Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0', '(Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
+    '(iPad; CPU OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1', `(Macintosh; Intel Mac OS X 10_15_7) ${chrome}`].filter((ua) => says(`Mozilla/5.0 ${ua}`)), []);
+  assert.equal(turnsWithFinger(null), false);
 });
 
 test('the loop hears a finger after the last beat\'s picture is drawn, and asks for the next frame inside the lift', (t) => {

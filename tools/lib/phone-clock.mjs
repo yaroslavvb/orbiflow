@@ -19,7 +19,7 @@
 
 const S = 1000 / 240;                                  // the glass is read 240 times a second
 const TOLD = 0.6, SENT = 0.2, COMMIT = 0.4;            // ms: from the glass to the page, from the browser to the page's thread, and what a frame takes there of itself
-const CHROME = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36';
+const CHROME = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36', IN_AN_APP = CHROME.replace('Chrome', 'Version/4.0 Chrome');
 const onWindow = [];                                   // who listens on the window, { type, fn }: one window for all the phones of a process, for src/ahead.js listens on the first that it meets, once
 
 /** The phone: what a page asks of its browser (requestAnimationFrame, postTask, addEventListener, performance.now), a finger, and time. */
@@ -85,7 +85,7 @@ export function createPhone({ hz = 120, webView = false, on = 40 } = {}) {
     install() {
       const names = {
         requestAnimationFrame: (cb) => { frames.set(++id, cb); need(); return id; }, cancelAnimationFrame: (n) => { frames.delete(n); }, performance: { now: () => now },
-        scheduler: { postTask(fn) { task(now, fn, true); return Promise.resolve(); } }, navigator: { userAgent: CHROME, vendor: 'Google Inc.', maxTouchPoints: 5 },
+        scheduler: { postTask(fn) { task(now, fn, true); return Promise.resolve(); } }, navigator: { get userAgent() { return webView ? IN_AN_APP : CHROME; }, vendor: 'Google Inc.', maxTouchPoints: 5 },
         window: { addEventListener: (type, fn) => { onWindow.push({ type, fn }); }, removeEventListener: (type, fn) => { const i = onWindow.findIndex((l) => l.type === type && l.fn === fn); if (i >= 0) onWindow.splice(i, 1); } },
       }, had = Object.keys(names).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
       for (const [k, value] of Object.entries(names)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
@@ -146,9 +146,9 @@ export const FINGERS = {
  */
 export function underFingers({ createFrameLoop, createMotionPacer, createSyncMonitor }, { n = 200, kinds = Object.keys(FINGERS), draw = 3, pacer: cfg = {} } = {}) {
   const phone = createPhone(), back = phone.install(), rows = [];
-  let seed = 7, clock = 1700, changing = [];
+  let seed = 7, clock = 1700, changing = [], pacer = null;
   const lot = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  const pacer = createMotionPacer({ rate: '60hz', ...cfg }), mon = createSyncMonitor({ trust: true, absSlowShare: 0.45, targetHz: 60, maxClockHz: 240 });
+  const mon = createSyncMonitor({ trust: true, absSlowShare: 0.45, targetHz: 60, maxClockHz: 240 });
   const loop = createFrameLoop({
     onHandoverEvent: (t, ms, lag) => mon.handed(t, ms, lag), onClockEvent: (t, rested) => mon.clock(t, rested),
     beforeFrame(t) { const pace = pacer.step(t, { policy: 'step' }); if (!pace.draw) mon.paced(t); return { run: pace.draw, pace, keepGoing: true }; },
@@ -160,11 +160,10 @@ export function underFingers({ createFrameLoop, createMotionPacer, createSyncMon
     return true;
   });
   phone.hear((type) => { phone.spend(0.4); if (changing.includes(type)) phone.need(); });
-  loop.setPacer(pacer); loop.request();
-  phone.run(clock);
   for (const name of kinds) {
     const { hz = 120, webView = false, moves, second, key, changes = [] } = FINGERS[name], had = mon.stats().lostPictures, beats = phone.beats.length, heard = [];
-    changing = changes; phone.set({ hz, webView }); phone.run(clock += 1200);
+    // (a pacer of its own for each: which browser this is it asks once, as it is made)
+    changing = changes; phone.set({ hz, webView }); loop.setPacer(pacer = createMotionPacer({ rate: '60hz', ...cfg })); loop.request(); phone.run(clock += 1200);
     const first = phone.pictures.length;
     for (let k = 0; k < n; k++) {
       const down = clock + 100 * lot(), up = down + 40 + 160 * lot() ** 2, phase = S * lot();

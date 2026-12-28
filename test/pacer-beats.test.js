@@ -31,7 +31,7 @@ const STANDS = { 48: 1, 50: 1, 59.94: 1, 60: 1, 72: 1, 75: 1, 90: 2, 100: 2, 120
 
 test('on every clock of the table the pacer loses no picture that one that knows the refreshes would keep, and the page says what was lost', () => {
   for (const [engine, name, o] of CLOCKS) {
-    const r = run(o), k = best(o), title = `${engine}, ${name}`, burst = engine === 'Android' && !/pressed/.test(name), to90 = /90 Hz under/.test(name);
+    const r = run(o), k = best(o), title = `${engine}, ${name}`, burst = engine === 'Android' && !/pressed|all the time/.test(name), to90 = /90 Hz under/.test(name);
     assert.ok(r.lost <= k.lost + 0.6, `${title}: ${r.lost.toFixed(1)} pictures lost, ${k.lost.toFixed(1)} by one that knows (stood ${r.by})`);
     assert.ok(r.fps >= k.fps - 1, `${title}: ${r.fps.toFixed(1)} a second, ${k.fps.toFixed(1)} by one that knows`);
     assert.equal(r.swings, burst && !to90 ? 23 : 0, `${title}: it swung between one refresh a picture and two`);      // (up and down again, once for each of 12 bursts)
@@ -46,7 +46,7 @@ test('on every clock of the table the pacer loses no picture that one that knows
     // one beat after each word of a finger, where that turns the clock: with it no picture is lost as the clock changes)
     const words = refreshes(o.clock).filter((b) => b.finger).length;
     if (!o.webkit && !words) assert.ok(r.nearest >= 13, `${title}: two pictures ${r.nearest.toFixed(1)} ms apart`);
-    if (words) assert.ok(r.soon <= words && r.lost <= (/3 ms later/.test(title) ? 0.5 * k.lost : 0), `${title}: ${r.soon} pictures too soon, ${words} words of a finger; ${r.lost.toFixed(1)} lost`);
+    if (words) assert.ok(r.soon <= (/all the time/.test(title) ? 0 : words) && r.lost <= (/3 ms later/.test(title) ? 0.5 * k.lost : 0), `${title}: ${r.soon} pictures too soon, ${words} words of a finger; ${r.lost.toFixed(1)} lost`);
   }
 });
 

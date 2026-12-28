@@ -192,6 +192,7 @@ export const CLOCKS = [
   android('the same, its clock in steps of 4 ms', (i) => [[60, 40], [120, 48 + (i % 2), { finger: true }]], { round: 4 }),
   android('the same, and the page is told of no finger', (i) => [[60, 40], [120, 48 + (i % 2)]]),
   android('60 to 90 Hz under a finger, and back', () => [[60, 40], [90, 45, { finger: true }]]),
+  android('90 Hz all the time, and a finger', () => [[90, 75, { finger: true }]]),
   // (a frame at once with the finger that comes down, and one with the finger that lifts. tools/lib/phone-clock.mjs has the page's whole loop under both)
   android('60 Hz, and a key pressed', () => [[60, 40], [120, 1, { finger: 'down' }], [60, 5], [120, 1, { finger: 'down' }]]),
 ];

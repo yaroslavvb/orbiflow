@@ -273,7 +273,7 @@ function snapHighHz(estHz, capHz = Infinity) {
  * or lifts. So the last of a finger's frames is the last for two refreshes. Where it came one refresh after a picture it was let
  * go as too soon, and the old picture stood for three or four: from 14 to 26 Dec 2026 his Pixel 10 lost a picture at 943 of 2,031
  * lifts. Now the first beat after the page has heard of a finger (fingerTurned) is a picture's, however soon it comes: one beat
- * for one word, and only where a finger turns the clock.
+ * for one word, and only where a finger turns the clock (rhythm.js, turnsWithFinger). A screen of 90 Hz Chrome leaves alone.
  */
 export function createMotionPacer(initialCfg = {}) {
   let rate = initialCfg.rate === 'native' ? 'native' : (initialCfg.rate === 'auto120' ? 'auto120' : '60hz');
@@ -399,7 +399,7 @@ export function createMotionPacer(initialCfg = {}) {
     if (valid) placeOf(ts, P);
     const gone = placeOf.gone, since = gone - drawnGone, least = (subFrameBurst ? SOONEST_IN_A_RUN : SOONEST) * Math.min(div * P, SIXTIETH);
     const first = !valid || !(drawnAt > 0) || ts < drawnAt;
-    const soon = !!turned && !subFrameBurst && since > 0 && since < least;      // (a finger's beat)
+    const soon = !!turned && !subFrameBurst && since > 0 && since < least && div * P < SIXTIETH + 1;      // (a finger's beat, and none on a screen of 90 Hz)
     const due = first || (native() && !subFrameBurst && since > 0) || since >= least || soon;
     if (soon || turned === 'now') turned = '';
     let gap = 0, fresh = false;
