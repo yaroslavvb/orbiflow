@@ -148,8 +148,8 @@ test('on the 2D globe each pinwheel and each drop lies on its dark edge, as ever
 });
 
 test('in a finer part of a picture that the Surface wears the lines of a funnel are as wide as in the picture itself', () => {
-  // (the Kagome is painted here on a surface with a funnel. The line at the waist of 33f went from 10 px to 4 as its parts came: found Fri 25 Dec 2026)
-  const m = makeModel(parseSignature('33f')), sc = scene(m, 3), widths = (chart, finer) => { const { ctx, strokes, Path } = notingCanvas(); withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, {}), funnels: sc.funnels.map((l) => ({ ...l, f: 0 })), finer })); return strokes.map(({ width }) => width); };
+  // (the Kagome is painted here on a surface with a funnel. The line at the waist of 33f went from 10 px to 4 as its parts came: found Fri 25 Dec 2026. The Surface wears the picture without the marks, whose own lines round them were not strokes until Mon 28 Dec)
+  const m = makeModel(parseSignature('33f')), sc = scene(m, 3), widths = (chart, finer) => { const { ctx, strokes, Path } = notingCanvas(); withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, {}), marksOff: true, conesShown: [], funnels: sc.funnels.map((l) => ({ ...l, f: 0 })), finer })); return strokes.map(({ width }) => width); };
   for (const chart of ['disc', 'klein']) {
     const whole = widths(chart); assert.ok(whole.includes(1.6) && whole.includes(1), `${chart}: the waist and the lines beyond it, ${whole}`);
     for (const k of [2.5, 9]) assert.deepEqual(widths(chart, k).map((w) => +(w / k).toFixed(6)), whole, `${chart}, ${k} times finer`);

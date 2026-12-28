@@ -17,7 +17,7 @@ import { echartOf, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { setFadeZUniform } from './chain-gl-insts.js';
 import { listedOf, meanInAtlas, sumOfPrint } from './chain-gl-rim.js';
-import { mirrorInk4, mirrorPen } from './marks.js';
+import { MARK_MAX, crowdedAt, lineRoom, markMost, mirrorInk4, mirrorPen } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
@@ -712,7 +712,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uDark !== undefined && u.uDark !== null) gl.uniform1f(u.uDark, p.dark ? 1.0 : 0.0);
     if (u.uMirror !== undefined && u.uMirror !== null) gl.uniform4f(u.uMirror, ...mirrorOf(p.mirrorInk, entry.isSrgb, p));
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
-    if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
+    if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false, p.most) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
+    if (u.uMirrorLaw !== undefined && u.uMirrorLaw !== null) gl.uniform3f(u.uMirrorLaw, mirrorPen(false, p.most || MARK_MAX) / 2, crowdedAt(p.most || MARK_MAX).lo, Math.min(1e6, p.lineRoom || 1e6));
     setFadeZUniform(gl, u.uFadeZ, false, p, p.deep ? 0 : p.sceneR);   // (past 16 times it has no such ring: it goes over to the other painter's picture long before)
     if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
       const { past, goes } = listedOf(p.sum, p.sceneR || 0, p.hasLight);
@@ -794,6 +795,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.uniform4fv(u.uMarkInk, marks.inks);
       gl.uniform4f(u.uMarkPen, marks.pen[0], marks.pen[1], marks.pen[2], marks.pen[3]);
       gl.uniform1f(u.uMarkArrow, marks.arrow);
+      gl.uniform3f(u.uMarkFade, marks.fade[0], marks.fade[1], marks.fade[2]);
     }
     gl.uniform1f(u.uOver, p.over ? 1 : 0);
     gl.uniform1f(u.uShade, p.shadeLater ? 0 : 1);
@@ -1029,7 +1031,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
-          sum, hasLight, groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
+          sum, hasLight, groundLin, groundSrgb, most: markMost(W, H), lineRoom: lineRoom(opts.model), colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],
           folds, lays: laysOf(opts.model), gone: folds && !where.up ? 1 : where ? where.gone : 1, atlasRpx: resolveHypTargetRpx(opts, domain), marked: baked.marked || null, markedSeen: where ? 1 - where.gone : 0,

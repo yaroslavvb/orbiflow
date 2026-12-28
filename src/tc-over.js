@@ -18,7 +18,7 @@ import { tcLocate } from './tc-kernel.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
-import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, arrowStep } from './marks.js';
+import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, markMost, arrowStep } from './marks.js';
 import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { nowMs, density } from './browser.js';
@@ -28,7 +28,7 @@ import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, fl
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { openShutter, stepsBack } from './lit-exposure.js';
-import { createLitCopies, copyAlpha, eighth, lineAt, arrowPeriod, anchorOf, apartOn, partOfHead, COPY, MANY_LINES, MANY_MARKS } from './lit-copies.js';
+import { createLitCopies, copyAlpha, eighth, lineAt, arrowPeriod, anchorOf, apartOn, partOfHead, copyLook, COPY, MANY_LINES, MANY_MARKS } from './lit-copies.js';
 import { listedRound, riemannLineRadius, projectEuclid } from './euclid-chart.js';
 import { project } from './chart.js';
 import { layDisc } from './paint-2d.js';
@@ -166,10 +166,11 @@ function sampleSphereWallPts(w) {
   return pts;
 }
 
-/** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
-const TURN_MARK_PX = 9.5;
-/** Its copies (lit-copies.js): a line is COPY.width px wide, where the generator's own is 3 px, and a mark's radius is so many px. */
-export const COPY_MARK_PX = 5.6;
+/**
+ * How large a generator that is lit is drawn over the picture, in parts of the largest of the pane's own marks there (marks.js, markMost): a turn's mark (the radius markShape takes), nearly twice as large as those, to be found on a busy picture; how wide its line is, and a mirror's, more than twice as wide as the pane's;
+ * its arrowheads, and those of a step or a slide; and the dots at the two ends of a step. Its copies are smaller (lit-copies.js, copyLook).
+ */
+export const OWN = Object.freeze({ mark: 1.9, line: 0.6, wall: 0.7, head: 1.9, stepHead: 2, dot: 0.9 });
 
 /** The point a part `t` of the shortest way from a to b. */
 function between(kind, a, b, t) {
@@ -794,7 +795,7 @@ export function createTcOverlay(deps) {
     if (shutter && !goes && drawnKey && last && !last.exposed && manyIn(shown.copies)) { last = { ...last, sharpPx: 0, stepPx: shutter.stepPx, steps: shutter.steps, t: now - t0 }; return; }
     drawnKey = key;
     // (what has just gone out of the window still has the end of its way in it)
-    const pad = 20 + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
+    const most = markMost(W, H), copy = copyLook(most), own = Object.fromEntries(Object.entries(OWN).map(([k, v]) => [k, v * most])), pad = 3 * most + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const clip = overlayClipOf(kind, disc);
@@ -828,7 +829,7 @@ export function createTcOverlay(deps) {
       const period = arrowPeriod(kind, geomOf(disc, GEOM[kind]), disc.zoom, spacingPx), { from: c0, u, sgn, mid: sMid } = anchorOf(kind, l, dir, mp.mid), span = kind === 'E' ? 1.4 * reachE : mp.reach + 1.5;
       const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
       const put = (k, p, q, part = 1) => {
-        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) return;
+        if (!p || p[0] < -2 * most || p[0] > W + 2 * most || p[1] < -2 * most || p[1] > H + 2 * most) return;
         // (which way the line goes there, by two points beside it: on the plane they are measured from q)
         const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : k * period, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
         if (!pA || !pB) return;
@@ -887,7 +888,7 @@ export function createTcOverlay(deps) {
         for (const row of t.rows) {
           const placed = polylineArrowPlacements(row, opts);
           for (const pl of placed) {
-            if (avoid && avoid.some((q) => q && Math.hypot(pl.x - q[0], pl.y - q[1]) < 10)) continue;
+            if (avoid && avoid.some((q) => q && Math.hypot(pl.x - q[0], pl.y - q[1]) < 2 * most)) continue;
             if (!by.has(a)) by.set(a, []);
             by.get(a).push(pl);
           }
@@ -949,7 +950,7 @@ export function createTcOverlay(deps) {
       if (a && b && n >= 3) { const z = (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]); sense = z < 0 ? 1 : z > 0 ? -1 : 0; }
       return [markOf(of, c, R, sense, axesAt(of, c), alpha)];
     };
-    const sizeOf = (k) => (marked(n) ? k.R : (k.R * 5) / TURN_MARK_PX);
+    const sizeOf = (k) => (marked(n) ? k.R : k.R / OWN.mark);
     const paintMarks = (g, list, edge) => {
       const core = (k) => { g.beginPath(); appendSphereMark(g, n, k.x, k.y, sizeOf(k), k.axes); };
       const tail = (q) => { g.beginPath(); g.moveTo(q[0][0], q[0][1]); for (let i = 1; i < 4; i++) g.lineTo(q[i][0], q[i][1]); g.closePath(); };
@@ -1025,12 +1026,12 @@ export function createTcOverlay(deps) {
       }
       if (!many) for (const h of c.horos) { const t = trace(horoCurve(fig.horo, h.C)); add(h, t, t.long / 3, 'horos', true); }
       if (!many) for (const w of c.ways) { const t = trace(wayCurve(w)); add(w, t, t.long, 'ways', true); }
-      stroke(sets, COPY.width, COPY.edge, fig.dashed ? COPY.dash : null);
-      if (arrowSets.length) arrowheads(arrowSets, COPY.head, COPY.headEdge, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 });
-      heads(anchoredCopyArrows, COPY.head, COPY.headEdge);
+      stroke(sets, copy.width, copy.edge, fig.dashed ? copy.dash : null);
+      if (arrowSets.length) arrowheads(arrowSets, copy.head, copy.headEdge, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 });
+      heads(anchoredCopyArrows, copy.head, copy.headEdge);
       // (marks closer together than this would cover the picture: the more of them, the smaller and the paler)
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
-      const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px));
+      const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: copy.mark, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(copy.mark, 0.2 * px));
       // (of the hundreds that there are in a picture in motion those few are looked at that it shows)
       const of = flat && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
       if (seen && seen.length > MANY_MARKS) { litCopies.layMarks(ctx, shutter, seen, of); tally.marks = seen.length; placeOf(c).at = seen.map((t) => [t.x, t.y]); }
@@ -1055,45 +1056,45 @@ export function createTcOverlay(deps) {
     // cusp-rotation and glide generators carry directional arrows showing which way the generator moves the surface.
     let long = 0;
     const o = at(grp.p0), e = at(shapes.to);
-    const own = (t, dash = null, width = 3) => { if (t) { long += t.long; stroke([{ of: fig, rows: t.rows, alpha: 1 }], width, 3, dash); } };
+    const lay = (t, dash = null, width = own.line) => { if (t) { long += t.long; stroke([{ of: fig, rows: t.rows, alpha: 1 }], width, 3, dash); } };
     if (fig.way) {
       // (a slide of the plane has no line of its own: the step it takes is shown, from the piece's point to its copy)
       const t = trace(wayCurve(fig.way));
-      own(t);
-      if (t) arrowheads([{ rows: t.rows, alpha: 1 }], 10, 3.0, { spacing: 160, minLen: 12, edgeMargin: 22 }, [at(fig.way[0]), at(fig.way[1])]);
-      dot(fig.way[0], 4.5); dot(fig.way[1], 4.5);
+      lay(t);
+      if (t) arrowheads([{ rows: t.rows, alpha: 1 }], own.stepHead, 3.0, { spacing: 160, minLen: 12, edgeMargin: 4.4 * most }, [at(fig.way[0]), at(fig.way[1])]);
+      dot(fig.way[0], own.dot); dot(fig.way[1], own.dot);
     } else if (fig.horo) {
       // (a turn about a point at infinity: the curve round that point along which it moves the surface, the step it
       // takes on it between two dots. Until Sat 12 Dec 2026 such a generator drew nothing.)
       const t = trace(horoCurve(fig.horo));
-      own(t);
-      if (t) arrowheads([{ rows: t.rows, alpha: 1 }], 9.5, 2.8, { spacing: 80, minLen: 14, edgeMargin: 16 }, [o, e]);
+      lay(t);
+      if (t) arrowheads([{ rows: t.rows, alpha: 1 }], own.head, 2.8, { spacing: 80, minLen: 14, edgeMargin: 3.2 * most }, [o, e]);
       const midStep = o && e && Math.hypot(e[0] - o[0], e[1] - o[1]) >= 10
         ? trace(wayCurve([grp.p0, shapes.to])) : null;
-      if (midStep && arrows === 0) arrowheads([{ rows: midStep.rows, alpha: 1 }], 9.5, 2.8, { minLen: 8, midOnly: true });
-      dot(grp.p0, 4.5); dot(shapes.to, 4.5);
+      if (midStep && arrows === 0) arrowheads([{ rows: midStep.rows, alpha: 1 }], own.head, 2.8, { minLen: 8, midOnly: true });
+      dot(grp.p0, own.dot); dot(shapes.to, own.dot);
     } else if (fig.wall) {
       const t = wallOf(fig.wall);
-      own(t, null, 3.5);
+      lay(t, null, own.wall);
     } else if (fig.line) {
       const t = lineOf(fig.line, fig.lineDir);
-      own(t, fig.dashed ? [9, 7] : null);
+      lay(t, fig.dashed ? [1.8 * most, 1.4 * most] : null);
       if (t && wantArrows && fig.lineDir) {
-        if (kind === 'E' || kind === 'H') heads([{ list: anchoredLineArrows(fig.line, fig.lineDir, 85), alpha: 1 }], 9.5, 2.8);
-        else arrowheads([{ rows: t.rows, alpha: 1 }], 9.5, 2.8, { spacing: 85, minLen: 16 });
+        if (kind === 'E' || kind === 'H') heads([{ list: anchoredLineArrows(fig.line, fig.lineDir, 85), alpha: 1 }], own.head, 2.8);
+        else arrowheads([{ rows: t.rows, alpha: 1 }], own.head, 2.8, { spacing: 85, minLen: 16 });
       }
     }
-    const ownMarks = fig.centre ? marksAt(fig, TURN_MARK_PX, 1) : [];
+    const ownMarks = fig.centre ? marksAt(fig, own.mark, 1) : [];
     if (ownMarks.length) marks(ownMarks, 4.5);
     else if (fig.centre && peirceG && !peirceSheet.half && onKnot(peirceG.chartId, mp.toPic(fig.centre), 5e-5)) {
       // (a turn about the axis of Mercator's strip: its centre is nowhere on the strip, which slides by it. The step it
       // takes is shown, as of a slide of the plane, from the piece's point to its copy; a half turn goes neither way)
       const t = stampPeirceOverlayCurve(shapes.path.map(mp.toPic), false, peirceG, peirceTiles, W, H);
-      own(t);
+      lay(t);
       if (t) {
         const ends = t.rows.flatMap((r) => [r[0], r[r.length - 1]]);
-        if (n >= 3) arrowheads([{ rows: t.rows, alpha: 1 }], 10, 3.0, { spacing: 160, minLen: 12, edgeMargin: 22 }, ends);
-        for (const c of ends) dotAt(c, 4.5);
+        if (n >= 3) arrowheads([{ rows: t.rows, alpha: 1 }], own.stepHead, 3.0, { spacing: 160, minLen: 12, edgeMargin: 4.4 * most }, ends);
+        for (const c of ends) dotAt(c, own.dot);
       }
     }
     const mark = ownMarks[0] || null;

@@ -7,14 +7,14 @@
 import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
-  markShape, markHeading, marked, isRingOrder, markBadge, markFill, markRimInk, MARK_UNIT,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
+  markShape, markHeading, marked, isRingOrder, markBadge, markRimInk, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, MARK_GLOW, DASH_LAP,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, fadedRim, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
@@ -402,7 +402,7 @@ function pictureOf(o, G) {
     ringHalf: G.ringHalf || (G.ringKappa > 0 ? Math.PI * G.ringKappa : RING_HALF),
     W: o.W ?? G.W, H: o.H ?? G.H, cx: o.cx ?? G.cx, cy: o.cy ?? G.cy, Rpx: o.Rpx ?? G.Rpx,
     ground: o.ground || theme.ground, edge: o.edge || theme.edge, ink: o.ink || theme.ink,
-    isFluid: !!o.isFluid, overlayOnly: !!o.overlayOnly, over: !!o.over,
+    isFluid: !!o.isFluid, overlayOnly: !!o.overlayOnly, over: !!o.over, marksOff,
     glDrewCones: !!o.glDrewCones, glDrewLines: !!o.glDrewLines, glDrewSegs: !!o.glDrewSegs,
     conesShown: o.conesShown || (!marksOff ? conesAll : chosen ? conesAll.filter((c) => selC.has(c.f) || !!(lit && lit.has(c.f))) : NONE),
     linesShown: o.linesShown || (!marksOff || !linesAll.length ? linesAll : linesAll.filter((l) => selK.has(l.c))),
@@ -999,8 +999,8 @@ export function createEuclidDrawer(labelTracker) {
     const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
-    const mW = mirrorPen(isFluid);
-    p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE), view: o.model?.st?.view || null };
+    const most = markMost(W, H), mW = mirrorPen(isFluid, most);
+    p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
     const mirrors = { paths: fourPaths(), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
@@ -1056,7 +1056,7 @@ export function createEuclidDrawer(labelTracker) {
       ctx.restore();
     }
     if (slides.mask) {
-      ctx.lineWidth = dashPen(isFluid);
+      ctx.lineWidth = mW;
       ctx.strokeStyle = tInkE;
       strokeLineFades(ctx, slides.paths, slides.mask);
       ctx.globalAlpha = 1;
@@ -1067,8 +1067,8 @@ export function createEuclidDrawer(labelTracker) {
       for (const g of glides) crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
       if (crosses.mask) {
         ctx.save();
-        ctx.setLineDash([7, 5]);
-        ctx.lineWidth = dashPen(isFluid);
+        ctx.setLineDash([(7 / 12) * DASH_LAP * most, (5 / 12) * DASH_LAP * most]);
+        ctx.lineWidth = dashPen(isFluid, most);
         ctx.strokeStyle = cInkE;
         strokeLineFades(ctx, crosses.paths, crosses.mask);
         ctx.restore();
@@ -1088,7 +1088,7 @@ export function createEuclidDrawer(labelTracker) {
     const markFrames = o.frames || (o.commas && o.commas.frames) || null;
     const mu = o.markUnit || null;
     const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale('E', G, G.scaleE);
+    const kRef = markRefScale('E', G, G.scaleE), most = markMost(W, H), out = MARK_REACH * most;
     const hiCol = markGlowInk(dark);
 
     // Iterate over projected visible instances of each cone `c`
@@ -1105,7 +1105,7 @@ export function createEuclidDrawer(labelTracker) {
         const sz = Rv[6] * qx + Rv[7] * qy + Rv[8] * qz;
         if (sz < 0.01) return;
         const px = cx + Rpx * sx, py = cy - Rpx * sy;
-        if (px < -24 || px > W + 24 || py < -24 || py > H + 24) return;
+        if (px < -out || px > W + out || py < -out || py > H + out) return;
         const foreshort = 0.82 + 0.18 * sz;
         const kGeo = ((2 * Rpx) / G.stereoR) * inv;
         fn(px, py, kGeo, foreshort, 1);
@@ -1114,7 +1114,7 @@ export function createEuclidDrawer(labelTracker) {
       // proj (1) or ring (3)
       projectEuclidInto(G, c.p, _proj);
       const px = _proj[0], py = _proj[1], k = _proj[2];
-      if (px < -24 || px > W + 24 || py < -24 || py > H + 24) return;
+      if (px < -out || px > W + out || py < -out || py > H + out) return;
       let fade = 1;
       if (chartId === PROJ_ID) {
         const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
@@ -1138,7 +1138,7 @@ export function createEuclidDrawer(labelTracker) {
     // (the marks are listed, [{ c, n, x, y, r, alpha }…], and then laid: all of one look as one path, or, over a picture in motion, each through its shutter: pane-shutter.js)
     const at = (c, n, x, y, r, alpha = 1) => ({ c, n, x, y, r, alpha });
     const shapeOf = ({ c, n, r }) => { const turn = angleOf(c, n, r); return turn === null ? null : { n, turn }; };
-    const standing = (list, look) => smearMarks(ctx, list, look, shapeOf), glow = { width: 4.6, core: hiCol };
+    const standing = (list, look) => smearMarks(ctx, list, look, shapeOf), glow = { width: MARK_GLOW * most, core: hiCol };
     const pathOf = (list) => { const path = new Path2D(); for (const m of list) traceMark(path, m.c, m.n, m.x, m.y, m.r); return path; };
     const paintBadge = (m, ink) => {
       if (!smearBadges(ctx, [m], ink, ground).length) return;
@@ -1146,7 +1146,7 @@ export function createEuclidDrawer(labelTracker) {
       markBadge(ctx, m.n, m.x, m.y, m.r, ink, ground);
       if (m.alpha < 0.99) ctx.globalAlpha = 1;
     };
-    const bigCones = [], ringBadges = [], faded = [[], [], []];   // ~0.3, ~0.65, 1.0 alpha
+    const bigCones = [], ringBadges = [], plain = marksByLook(most);
     // (for the sake of a chosen one the marks are laid once more over the card's. In motion the card has exposed its own, and the chosen ones alone are, over their glow)
     const again = !!o.conesUnder && !!shutterOn(ctx);
 
@@ -1156,19 +1156,18 @@ export function createEuclidDrawer(labelTracker) {
         if (isBend(c, ords) || !selC.has(c.f)) continue;
         eachConeScreen(c, (px, py, k, foreshort) => {
           if (isPort(c)) {
-            const rp = Math.max(2.2, Math.min(6.5, 0.075 * k * foreshort));
-            if (rp >= 1.2) ports.push(at(c, 0, px, py, rp));
+            ports.push(at(c, 0, px, py, Math.max(0.44 * most, Math.min(1.3 * most, 0.15 * k * foreshort))));
             return;
           }
-          const rRes = markLocalRadius(k * foreshort, kRef, unitOf(c));
-          if (rRes.rawR >= 0.7) lit.push(at(c, ords ? ords[c.f] : (c.order || 0), px, py, Math.max(1.6, rRes.r)));
+          const rRes = markLocalRadius(k * foreshort, kRef, unitOf(c), { most });
+          if (rRes.rawR >= 0.14 * most) lit.push(at(c, ords ? ords[c.f] : (c.order || 0), px, py, Math.max(0.32 * most, rRes.r)));
         });
       }
-      const rings = smearRings(ctx, ports, { width: 3.5, core: hiCol }), marks = smearRings(ctx, lit, glow, shapeOf);
+      const ringPen = 0.7 * most, rings = smearRings(ctx, ports, { width: ringPen, core: hiCol }), marks = smearRings(ctx, lit, glow, shapeOf);
       if (rings.length) {
         const path = new Path2D();
         for (const { x, y, r } of rings) { path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); }
-        ctx.strokeStyle = hiCol; ctx.lineWidth = 3.5; ctx.stroke(path);
+        ctx.strokeStyle = hiCol; ctx.lineWidth = ringPen; ctx.stroke(path);
       }
       if (marks.length) { ctx.strokeStyle = hiCol; ctx.lineWidth = glow.width; ctx.stroke(pathOf(marks)); }
     }
@@ -1179,7 +1178,7 @@ export function createEuclidDrawer(labelTracker) {
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);
       eachConeScreen(c, (px, py, k, foreshort, fade) => {
-        const rRes = plainMarkSize(k * foreshort, kRef, unitOf(c), big);
+        const rRes = plainMarkSize(k * foreshort, kRef, unitOf(c), big, most);
         const coneFade = rRes.alpha * fade;
         if (!(coneFade > 0.01)) return;
         const rr = rRes.r;
@@ -1188,26 +1187,24 @@ export function createEuclidDrawer(labelTracker) {
           recordMarkStat(markStats, ord, px, py, rr, 0, c.corner);
           return;
         }
-        if (!glDrewCones && !(again && !selC.has(c.f))) faded[markFadeBucket(coneFade)].push(at(c, ord, px, py, rr));
+        if (!glDrewCones && !(again && !selC.has(c.f))) plain.add(at(c, ord, px, py, rr), coneFade);
         countMark(c, ord, px, py, rr, angleOf(c, ord, rr));
       });
     }
 
     if (!glDrewCones) {
-      if (faded.some((list) => list.length) || ringBadges.length || bigCones.length) p.genConeDrawn = true;
-      for (let bi = 0; bi < 3; bi++) {
-        if (!faded[bi].length) continue;
-        const mult = MARK_FADE_MULTS[bi], stand = standing(faded[bi], { ...(isFluid && { edge: fadedRim(mult), halo: inkAt(markRimInk(dark), mult) }), core: inkAt(ink, markFill(isFluid) * mult), ...(again && { ground: GLOW_LIGHT }) });
-        if (stand.length) fillFadedMarks(ctx, pathOf(stand), mult, ink, dark, isFluid);
-        ctx.globalAlpha = 1;
-      }
+      if (plain.any || ringBadges.length || bigCones.length) p.genConeDrawn = true;
+      plain.each((list, mult, rim) => {
+        const stand = standing(list, { edge: rim, halo: inkAt(markRimInk(dark), mult), core: inkAt(ink, MARK_FILL * mult), ...(again && { ground: GLOW_LIGHT }) });
+        if (stand.length) fillMarks(ctx, pathOf(stand), { mult, rim }, ink, dark);
+      });
 
       for (const b of ringBadges) paintBadge(b, isFluid ? (colors[b.c.f] || ink) : ink);
 
       for (const c of bigCones) {
         const ord = ords ? ords[c.f] : (c.order || 0);
         eachConeScreen(c, (px, py, k, foreshort, fade) => {
-          const rRes = largeMarkSize(k * foreshort, kRef, unitOf(c));
+          const rRes = largeMarkSize(k * foreshort, kRef, unitOf(c), most);
           const coneFade = rRes.alpha * fade;
           if (!(coneFade > 0.01)) return;
           const R2 = rRes.r, one = [at(c, ord, px, py, R2, coneFade)], lit = isFluid && selC.has(c.f);
@@ -1238,7 +1235,7 @@ export function createEuclidDrawer(labelTracker) {
 
   // ---- Feature name pills
   function paintNames(ctx, p) {
-    const { o, G, chartId, W, H, cx, cy, Rpx, dark, ink, over, sc, colors, n, byF, selC } = p, ords = o.orders || null;
+    const { o, G, chartId, W, H, cx, cy, Rpx, dark, ink, over, sc, colors, n, byF, selC, marksOff } = p, ords = o.orders || null;
     if (o.skipNames || !o.names || !o.names.some(Boolean)) { labelChooser.clear(); lastPlaneView = null; return; }
     const plate = plateInk(dark);
     ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -1273,10 +1270,11 @@ export function createEuclidDrawer(labelTracker) {
     for (let f = 0; f < n; f++) {
       const text = o.names[f];
       if (!text) continue;
-      const ringOff = ords && isRingOrder(ords[f]) ? 22 : (over ? 19 : 14), wide = (textWidths.get(text) ?? ctx.measureText(text).width) + 8;
+      // (over the mark that is drawn there: a chosen or a parted one is the larger. How large is told by the picture's largest, for the copy that bears the name is one of those near the middle)
+      const isBig = !!(o.mark && o.mark.has(f)), up = Math.max(over ? 19 : 0, nameAbove(ords ? ords[f] : 0, marksOff && !isBig && !selC.has(f) ? 0 : (isBig ? 1.7 : 1) * markMost(W, H))), wide = (textWidths.get(text) ?? ctx.measureText(text).width) + 8;
       const cands = [];
       const take = (px, py, at, health) => {
-        const pillY = py - ringOff;
+        const pillY = py - up;
         labelTracker?.candidate(f, px, pillY);
         const overlap = placed.some((q) => Math.abs(q.x - px) < 0.5 * (q.wide + wide) + 2 && Math.abs(q.y - pillY) < 20);
         const score = 1 / (1 + Math.hypot(px - midX, py - midY) / refR);
@@ -1289,19 +1287,19 @@ export function createEuclidDrawer(labelTracker) {
           const s2 = euclidToS2View(G, c.p[0], c.p[1]);
           if (s2[2] < 0.15) continue;
           const px = cx + Rpx * s2[0], py = cy - Rpx * s2[1];
-          if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
+          if (px < 24 || px > W - 24 || py < up + 14 || py > H - 20) continue;
           // (round the plane's infinity the features are small and crowd together: a name there points at nothing)
           projectEuclidInto(G, c.p, _proj);
           if (_proj[2] < NAME_LEAST) continue;
-          const viewMargin = Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py);
+          const viewMargin = Math.min(px - 24, W - 24 - px, py - up - 14, H - 20 - py);
           const health = Math.min(clamp01((s2[2] - 0.15) / 0.15), clamp01((_proj[2] - NAME_LEAST) / 20), clamp01(viewMargin / 28));
           take(px, py, c.p, health);
           continue;
         }
         projectEuclidInto(G, c.p, _proj);
         const px = _proj[0], py = _proj[1];
-        if (px < 24 || px > W - 24 || py < 28 || py > H - 20) continue;
-        let health = clamp01(Math.min(px - 24, W - 24 - px, py - 28, H - 20 - py) / 28);
+        if (px < 24 || px > W - 24 || py < up + 14 || py > H - 20) continue;
+        let health = clamp01(Math.min(px - 24, W - 24 - px, py - up - 14, H - 20 - py) / 28);
         if (chartId === PROJ_ID) {
           const r2 = ((px - cx) * (px - cx) + (py - cy) * (py - cy)) / (Rpx * Rpx);
           if (r2 > 0.88) continue;

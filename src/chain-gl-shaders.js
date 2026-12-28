@@ -529,7 +529,7 @@ out vec4 vStroke;
 out vec2 vShape;
 ${NDC_GLSL}
 void main() {
-  float pad = 1.3 * aDot.z + 0.5 * aDot.w + 1.0 / uDpr;
+  float pad = 1.3 * aDot.z + aDot.w + 1.0 / uDpr;
   vec2 off = aCorner * pad;
   vec2 pos = aDot.xy + off;
   vLocalPx = off;
@@ -1178,8 +1178,20 @@ in vec4 vTip1;
 in vec2 vTipLeast;
 in vec4 vEndDir;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
+uniform float uLineRoom;       // how wide a line is at the most on the surface, the plane's unit (marks.js, lineRoom)
 out vec4 o;
 ${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${FUNNEL_DIST_GLSL}${DEEP_LIT_GLSL}
+// How many css px the plane's unit has here, the mean of what it has along the radius and across it, by which the marks shrink too (marks.js, screenScaleAt).
+float unitHere() {
+  if (uDeepAxis.z > 0.5) { float k = deepPxPerUnitAt(vCssPos, uSize); return abs(uDeepAxis.z - 3.0) < 0.5 ? k * sqrt(k * uDeepRim.y) : k; }
+  if (uChart == 1) return max(0.0, uUhp.x - vCssPos.y);
+  if (uChart == 4) { vec2 z = ${bandXY('vCssPos')}; return uUhp.y * max(0.0, cos(z.y)); }
+  float r = length(vUv);
+  if (uChart == 5) { float rho = radialRho(min(r, 1.0)), sh = sinh(rho); return uRpx * sqrt(radialDr(rho) * (sh > 1e-3 ? r / sh : radialDr(0.0))); }
+  return uChart == 2 ? uRpx * pow(max(0.0, 1.0 - r * r), 0.75) : 0.5 * uRpx * max(0.0, 1.0 - r * r);
+}
+// How much of a pixel a line covers that is so far from it and half so wide, px of the screen: one that is finer than a pixel no more than its own width.
+float lineCov(float off, float wide) { return clamp(min(0.5, wide - off) + min(0.5, wide + off), 0.0, 1.0); }
 // (asinh, by a card that takes the logarithm of x + sqrt(x x + 1): far into a zoom x is a millionth, and nothing of it is left there)
 float asinhOf(float x) { return abs(x) < 1e-3 ? x : asinh(x); }
 void main() {
@@ -1284,27 +1296,26 @@ void main() {
     }
   }
 
-  float cov;
+  // (a chosen line, vDash.y 1, keeps its width: it is there to be found)
+  float cov, wide = uChart == 3 || (vDash.x <= 0.0 && vDash.y > 0.5) ? vP0.w : min(vP0.w, 0.5 * uLineRoom * unitHere());
   if (surfDash) {
     float per = vTip0.x, dash = vTip0.y;
     float sShifted = uChart == 3 ? sSurf : (sSurf + vTip0.z);
     float u = mod(sShifted + 0.5 * per, per) - 0.5 * per;
     // (cut square at both ends, as the painter of a picture at rest cuts them; where they are too fine to tell apart, the line
     // is whole and paler by their share of it)
-    float across = clamp(0.5 - (dPerp - vP0.w) * uDpr, 0.0, 1.0);
+    float across = lineCov(dPerp * uDpr, wide * uDpr);
     float along = clamp(0.5 - kPx * (abs(u) - 0.5 * dash) * uDpr, 0.0, 1.0);
     cov = across * mix(dash / per, along, smoothstep(1.9, 2.5, kPx * per));
   } else {
-    float d = vDash.x > 0.0
-      ? (length(vec2(max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) - vP0.w)
-      : (dPerp - vP0.w);
-    cov = clamp(0.5 - d * uDpr, 0.0, 1.0);
+    float off = vDash.x > 0.0 ? length(vec2(max(0.0, abs(mod(sPx - 0.5 * vDash.x + 0.5 * (vDash.x + vDash.y), vDash.x + vDash.y) - 0.5 * (vDash.x + vDash.y)) - 0.5 * vDash.x), dPerp)) : dPerp;
+    cov = lineCov(off * uDpr, wide * uDpr);
   }
   float fade = 1.0;
   if (vDash.x <= 0.0) {
     if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
     if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
-    // (in a radial view by the px to the next line at this very place, chain-gl-lines.js, radialTip: whole at 3.2, and gone at one)
+    // (in a radial view by how far it is to the next line at this very place, in parts of the way at which it is gone, chain-gl-lines.js, radialTip: whole at 3.2, and gone at one)
     if (vTip0.w < 0.0) fade = min(fade, clamp((vTip0.x * exp(-vTip0.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
     if (vTip1.w < 0.0) fade = min(fade, clamp((vTip1.x * exp(-vTip1.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
   }

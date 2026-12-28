@@ -3,7 +3,7 @@
 
 import { PEIRCE_TILE, peirceLiftNext } from './sphere-chart.js';
 import { dot3, cross3, norm3, apply3 } from './gl-math.js';
-import { hypDashBucket } from './marks.js';
+import { hypDashBucket, MARK_MAX } from './marks.js';
 
 const TAU = 2 * Math.PI;
 const SPEC_CACHE = new Map();
@@ -14,17 +14,17 @@ const SPEC_CACHE = new Map();
 export const sphereDashBucket = hypDashBucket;
 
 /**
- * Deterministic S^2 angular dash specification keyed by base radius bucket and line kind ('mirror' | 'glide').
+ * Deterministic S^2 angular dash specification keyed by base radius bucket and line kind ('mirror' | 'glide'), `most` the picture's largest mark (marks.js, markMost).
  * Always emits a multiple of 4 dashes around the great circle so antipodal pairs and poles match identically.
  */
-export function sphereDashSpec(rpxBase, kind = 'mirror') {
+export function sphereDashSpec(rpxBase, kind = 'mirror', most = MARK_MAX) {
   const rBucket = sphereDashBucket(rpxBase);
   const isGlide = kind === 'glide';
-  const cacheKey = `${rBucket}|${isGlide ? 'g' : 'm'}`;
+  const cacheKey = `${rBucket}|${isGlide ? 'g' : 'm'}|${most}`;
   const cached = SPEC_CACHE.get(cacheKey);
   if (cached) return cached;
 
-  const periodPx = isGlide ? 8.4 : 12.0;
+  const periodPx = (isGlide ? 1.68 : 2.4) * most;
   const duty = isGlide ? 3 / 7 : 0.6;
   const quads = Math.max(4, Math.round((Math.PI * 0.5) / (periodPx / rBucket)));
   const count = quads * 4;

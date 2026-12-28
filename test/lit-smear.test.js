@@ -10,7 +10,8 @@ import { exposureWeights } from '../src/exposure.js';
 import { openShutter } from '../src/lit-exposure.js';
 import { smearOf } from '../src/smear.js';
 import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
-import { arrowHeadHalves } from '../src/marks.js';
+import { arrowHeadHalves, markMost } from '../src/marks.js';
+import { OWN } from '../src/tc-over.js';
 import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
 import { litCanvas, LitPath, lightness, average } from './support/lit-canvas.js';
 import { lit, W, H, BLUE, BLACK, WHITE } from './support/lit-view.js';
@@ -199,7 +200,7 @@ test('a curve keeps its bend in motion: a turn about a point at infinity and a g
     for (let i = 0; i < 3; i++) A.moved();
     B.go(3); for (let i = 0; i < 9; i++) B.sharp();
     assert.ok(A.over.drew().exposed, `${sig} ${chart}: it moves`);
-    const own = B.canvas.ops.filter((o) => o.line >= 3 && o.line < 4 && o.a === 1).flatMap((o) => o.rows);
+    const own = B.canvas.ops.filter((o) => (o.line === OWN.line * markMost(W, H) || o.line === OWN.wall * markMost(W, H)) && o.a === 1).flatMap((o) => o.rows);
     let n = 0;
     for (const row of own) for (let i = 1; i < row.length; i++) for (const u of [0.25, 0.75]) {
       const p = [0, 1].map((k) => row[i - 1][k] + u * (row[i][k] - row[i - 1][k]));
@@ -243,7 +244,7 @@ test('the dashes of a glide stand where they stood when a motion begins', () => 
     for (let i = 0; i < 9; i++) A.sharp();
     A.moved();
     B.go(1); for (let i = 0; i < 9; i++) B.sharp();
-    const [row] = B.canvas.ops.filter((o) => o.line === 3).flatMap((o) => o.rows);
+    const [row] = B.canvas.ops.filter((o) => o.line === OWN.line * markMost(W, H)).flatMap((o) => o.rows);
     let same = 0, n = 0;
     for (let i = 1; i < row.length; i++) { const l = Math.hypot(row[i][0] - row[i - 1][0], row[i][1] - row[i - 1][1]); for (let s = 0; s < l; s += 2) { const p = [0, 1].map((k) => row[i - 1][k] + (s / l) * (row[i][k] - row[i - 1][k])); if (p[0] < 5 || p[0] > W - 5) continue; n++; if (lightness(A.canvas.at(p, BLACK.rgb)) > 40 === lightness(B.canvas.at(p, BLACK.rgb)) > 40) same++; } }
     assert.ok(n > 300 && same / n > 0.85, `${JSON.stringify(move)}: ${same} of ${n} places along it`);

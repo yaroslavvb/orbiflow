@@ -3,16 +3,36 @@
 // Never normalise the two columns independently: on the orthographic globe the
 // radial direction shrinks by z, the circumferential one keeps its whole length.
 import { markAngleSphere } from './sphere-chart.js';
-import { marked, isRingOrder, markRadius, markLocalRadius, markShape, MARK_UNIT, MARK_FADE } from './marks.js';
+import { marked, isRingOrder, isPort, markRadius, markLocalRadius, markShape, markGrown, cornerRadius, MARK_UNIT } from './marks.js';
 import { LAMBERT_ID } from './chart-ids.js';
+import { dot3 } from './gl-math.js';
 
-export const globeMarkRadius = R => markRadius(R * 0.72, MARK_UNIT);
+/** A mark's radius, px, on a globe of the radius R px, `most` the picture's largest mark; and the same in a flat chart, by its local scale (markLocalRadius). */
+export const globeMarkRadius = (R, most) => markRadius(R * 0.72, MARK_UNIT, most);
+export const chartMarkSize = (k, kRef, most) => markLocalRadius(k * 0.72, kRef * 0.72, MARK_UNIT, { most });
 
-/** How strong a mark's ink is on the sphere: stronger over a fluid. */
-export const sphereMarkFade = (isFluid) => (isFluid ? 0.78 : MARK_FADE);
-
-/** The same in a flat chart, by its local scale (markLocalRadius). */
-export const chartMarkSize = (k, kRef) => markLocalRadius(k * 0.72, kRef * 0.72, MARK_UNIT);
+/** Of the way from a point of the ball to the next one its mark takes this share at most: two lenses that lie along it end to end are a third of the way apart. */
+const BALL_ROOM = 0.33;
+const rooms = new WeakMap();
+/**
+ * How large each point's mark may be on the ball for no two of them to touch, in radians, by the number of its feature: a third of the way to the nearest other marked point. The two points of order 30 of 2 2 30 have thirty lenses between them, one every six degrees,
+ * and since a mark is at least 10 px they would lie on one another on a phone. `list`: the scene's points, whose answer is kept.
+ */
+export function roomOnBall(list) {
+  let room = rooms.get(list);
+  if (room) return room;
+  room = [];
+  // (`obj`: a point of a sheet's list, which has its place on the ball by that name: sphere-draw.js, buildPeirceCache)
+  const at = (c) => c.p || c.obj, all = list.filter((c) => at(c) && !isPort(c));
+  for (const a of all) {
+    if (room[a.f] !== undefined) continue;
+    let near = -1;
+    for (const b of all) { const c = dot3(at(a), at(b)); if (c < 1 - 1e-9 && c > near) near = c; }
+    room[a.f] = BALL_ROOM * Math.acos(near);
+  }
+  rooms.set(list, room);
+  return room;
+}
 
 export function sphereMarkAxes(G, T, p) {
   if (T && !G?.chartId) return [T[0], -T[3], -T[1], T[4]];
@@ -61,15 +81,21 @@ function markOutline(n) {
   return outlines.get(key);
 }
 
-export function appendSphereMark(path, n, x, y, r, axes) {
-  const pts = markOutline(n);
+/** (`grown`: so many times longer and wider: marks.js, markGrown) */
+export function appendSphereMark(path, n, x, y, r, axes, grown = null) {
+  const pts = markOutline(n), ru = grown ? r * grown[0] : r, rv = grown ? r * grown[1] : r;
   for (let j = 0; j < pts.length; j += 2) {
-    const u = r * pts[j], v = r * pts[j + 1];
+    const u = ru * pts[j], v = rv * pts[j + 1];
     const px = x + axes[0] * u + axes[2] * v, py = y + axes[1] * u + axes[3] * v;
     if (j) path.lineTo(px, py);
     else path.moveTo(px, py);
   }
   path.closePath();
+}
+/** What is seen of the line round a mark (marks.js, markRim), `half` px beyond it on every side: laid before the mark, and as the ball has it there. A ring's is a disc. */
+export function appendMarkRim(path, n, x, y, r, axes, half) {
+  if (isRingOrder(n)) appendSphereMark(path, 0, x, y, cornerRadius(n, r) + half, axes);
+  else appendSphereMark(path, n, x, y, r, axes, markGrown(n, half / r));
 }
 /** The same mark as convex pieces, each a row of points: one, or of a ring twelve. */
 export function sphereMarkPieces(n, x, y, r, axes) {

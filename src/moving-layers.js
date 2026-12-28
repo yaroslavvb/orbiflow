@@ -85,7 +85,7 @@ export const OVER = Object.freeze({
   },
   'disc-paint-sphere.js': {
     in: ['paintSphereGLOverlay'],
-    strokeGlobeLines: PICTURE, globeMarks: PICTURE, paintSphereMarksFlush: PICTURE, drawSphereProjected: PICTURE,
+    strokeGlobeLines: PICTURE, laySphereMarks: PICTURE, drawSphereProjected: PICTURE,
     drawSphereDiscRim: row('sphere-draw.js', 'pane-shutter.js'), paintSphereNamePills: row('sphere-draw.js', 'pane-shutter.js'),
   },
   'gl3.js': {

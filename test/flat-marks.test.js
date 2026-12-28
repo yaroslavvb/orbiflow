@@ -14,7 +14,7 @@ import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
 import { flatMarksOf, MARK_FAMS, MARK_POINTS } from '../src/flat-marks.js';
 import { packMarks } from '../src/domain-cell.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
-import { isPort, isBend, markRefScale, MARK_MAX, MARK_UNIT } from '../src/marks.js';
+import { isPort, isBend, markMost, markRefScale, mirrorPen, MARK_UNIT } from '../src/marks.js';
 import { ordersOf } from '../src/scene-by-feature.js';
 
 const ALL = ['2222', ...EUCLID_WALLPAPERS], SLIDERS = new Set(['2222', 'o', '**', '*x', 'xx', '22*', '22x', '*2222', '2*22']);
@@ -73,12 +73,12 @@ test('the marks of a generator that is lit by itself are left out here as they a
 test('the shader is told of a line its share of the cell far out and its width on the screen near by, and of a point a mark no larger than the other painters draw', () => {
   const m = makeModel('*632'), marks = flatMarksOf(m, buildFluidDomain(m));
   for (const zoom of [0.35, 1, 3, 8]) for (const chart of ['riemann', 'proj']) for (const over of [false, true]) {
-    const G = euclidChartGeom(chart, 1705, 1082, { zoom, cellScale: 0.6 }), told = packMarks(marks, G, { cssScale: 78, over, dark: true, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), mag = over ? 1 : Math.max(1, zoom), pen = over ? 1.1 : 1.3;
+    const G = euclidChartGeom(chart, 1705, 1082, { zoom, cellScale: 0.6 }), told = packMarks(marks, G, { cssScale: 78, over, dark: true, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), mag = over ? 1 : Math.max(1, zoom), most = markMost(1705, 1082), pen = mirrorPen(over, most);
     assert.deepEqual([told.lines, told.points], [6, 6]);
     // (over another canvas a line is so fine that it keeps its width until the copies are half as large as in the plane)
     assert.ok(Math.abs(told.pen[0] - pen / (over ? 39 : 78)) < 1e-9 && Math.abs(told.pen[1] - pen * mag) < 1e-9, `${chart} at ${zoom}: a line is ${told.pen[1]} px wide at most`);
     const k = markRefScale('E', G, G.scaleE);                // (the largest that the plane's unit gets in the picture, px)
-    for (let i = 0; i < 6; i++) assert.ok(told.pt[4 * i + 3] * k <= MARK_MAX * mag + 1e-4 && told.pt[4 * i + 3] <= MARK_UNIT + 1e-6, `${chart} at ${zoom}: a mark of ${told.pt[4 * i + 3] * k} px`);
+    for (let i = 0; i < 6; i++) assert.ok(told.pt[4 * i + 3] * k <= most * mag + 1e-4 && told.pt[4 * i + 3] <= MARK_UNIT + 1e-6, `${chart} at ${zoom}: a mark of ${told.pt[4 * i + 3] * k} px`);
   }
 });
 

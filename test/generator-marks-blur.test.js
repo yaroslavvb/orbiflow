@@ -75,6 +75,7 @@ function make2DRecorder() {
     fillRect: () => {},
     setTransform: () => {},
     transform: () => {},
+    scale: () => {},
     resetTransform: () => ops.push('wiped'),                                   // (print-canvas.js, wipe: the marks have gone through the print's shutter)
     setLineDash: () => {},
     drawImage: () => ops.push('drawImage'),

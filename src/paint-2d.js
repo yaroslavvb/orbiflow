@@ -3,7 +3,7 @@
 // woven pile, a chosen line, marks that fade out.
 
 import { projectInto, bandLineScale } from './chart.js';
-import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, largeMarkSize, plainMarkSize, markFill, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
+import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
 import { radialMost } from './radial-chart.js';
@@ -91,13 +91,15 @@ const beyond = (room, ax, ay, bx, by, W, H) => (ax < -room && bx < -room) || (ax
  * of a picture that it crosses: half of ∗∞∞∞'s in the band at 1.1 times, nearly all of ∗∞∞∞∞'s in the half-plane beside a cusp, some in the disc.)
  */
 export const bothBeyond = (ax, ay, bx, by, W, H) => beyond(24, ax, ay, bx, by, W, H) && beyond(24 + 0.5 * Math.hypot(bx - ax, by - ay), ax, ay, bx, by, W, H);
+/** How much wider than the line itself the glow of a chosen one is, px. */
+export const GLOW_WIDE = 4.7;
 /** Stroke a chosen line: its glow, then the line. */
 export function strokeChosen(ctx, path, width, ink, dark) {
-  ctx.lineWidth = 6; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
+  ctx.lineWidth = width + GLOW_WIDE; ctx.strokeStyle = glowInk(dark); ctx.stroke(path);
   ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
 }
 /** The same as a look for strokeBy (pane-shutter.js). */
-export const chosenLook = (width, ink, dark) => ({ width, edge: 6 - width, core: ink, halo: glowInk(dark) });
+export const chosenLook = (width, ink, dark) => ({ width, edge: GLOW_WIDE, core: ink, halo: glowInk(dark) });
 
 // A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows
 // six of them (his note, Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make
@@ -259,17 +261,27 @@ export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 
 /** A step along a strand: `want` points, brought down to 8, 4, 2 or 1. */
 export const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
 
-/** How wide the line round a mark of that strength is, px. */
-export const fadedRim = (mult) => (mult < 0.4 ? 0.45 : mult < 0.8 ? 0.85 : 1.4);
-/** Fill the points' marks of one strength (`mult` of the full one): over a fluid with a pale or dark line round them (`rim`), finer the fainter. */
-export function fillFadedMarks(ctx, path, mult, ink, dark, isFluid, rim = isFluid) {
-  if (rim) {
-    ctx.lineWidth = fadedRim(mult);
-    ctx.strokeStyle = markRimInk(dark);
-    ctx.globalAlpha = mult;
-    ctx.stroke(path);
-  }
-  ctx.fillStyle = ink; ctx.globalAlpha = markFill(isFluid) * mult; ctx.fill(path);
+/**
+ * The points' marks of a picture, gathered so that all of one look are one path: how strong they are (`mult`, one of the three steps of the fade) and how wide the line round them is (`rim`, by quarters of a px: marks.js, markRim).
+ * add(m, alpha): a mark { r, … } of that strength; each(f): f(list, mult, rim) for each look.
+ */
+export function marksByLook(most) {
+  const looks = new Map();
+  return {
+    add(m, alpha) {
+      const step = markFadeBucket(alpha), rim = Math.max(1, Math.round(4 * markRim(m.r, most))), key = 64 * step + rim, look = looks.get(key);
+      if (look) look.list.push(m); else looks.set(key, { list: [m], mult: MARK_FADE_MULTS[step], rim: rim / 4 });
+    },
+    each(f) { for (const { list, mult, rim } of looks.values()) f(list, mult, rim); },
+    get any() { return looks.size > 0; },
+  };
+}
+/** Fill the points' marks of one look (marksByLook): the line round them, with sharp corners as the card has it (chain-gl-shaders.js, CONE_FS), then themselves. */
+export function fillMarks(ctx, path, { mult, rim }, ink, dark) {
+  const join = ctx.lineJoin;
+  ctx.lineJoin = 'miter'; ctx.lineWidth = rim; ctx.strokeStyle = markRimInk(dark); ctx.globalAlpha = mult; ctx.stroke(path); ctx.lineJoin = join;
+  ctx.fillStyle = ink; ctx.globalAlpha = MARK_FILL * mult; ctx.fill(path);
+  ctx.globalAlpha = 1;
 }
 
 /** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
@@ -365,8 +377,8 @@ export function projectPt2D(G, pt, hypK, isDisc, cx, cy, Rpx, scaleE, out) {
  */
 export function computeMarkStatsFromArgs(a) {
   const out = { n: {}, big: {}, dots: 0 };
-  const { conesShown, ords, markFrames, hypK, isDisc, isUhp, isBand, G, W, cx, cy, Rpx, scaleE, chart, uhpAngle, mu, big, over } = a;
-  const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
+  const { conesShown, ords, markFrames, hypK, isDisc, isUhp, isBand, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, mu, big, over } = a;
+  const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT, most = markMost(W, H);
   const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE);
   const _p = [0, 0, 0];
   for (let i = 0; i < conesShown.length; i++) {
@@ -378,7 +390,7 @@ export function computeMarkStatsFromArgs(a) {
     if ((isUhp || isBand) && (px < -20 || px > W + 20 || py < -20 || py > G.y0 + 20)) continue;
     const isBig = !!(big && big.has(c.f));
     const ord = ords ? ords[c.f] : 0;
-    const rRes = isBig ? largeMarkSize(k, kRef, unitOf(c)) : plainMarkSize(k, kRef, unitOf(c), big);
+    const rRes = isBig ? largeMarkSize(k, kRef, unitOf(c), most) : plainMarkSize(k, kRef, unitOf(c), big, most);
     if (!(rRes.alpha > 0)) continue;
     const rr = rRes.r;
     const ring = isRingOrder(ord) && rr >= MARK_BADGE_MIN;
