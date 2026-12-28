@@ -1492,7 +1492,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     // as wide as the plane has it, however many pixels that is)
     // (lineField, with noLines for the picture that then goes without them: the thin lines, drawLineField)
     const field = opts.bandField || null, lines = opts.lineField || null, way = !!lines && !lines.ink, far = field || way ? 9 : 0;
-    if (way) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
+    if (lines) { gl.depthMask(true); gl.depthFunc(gl.LESS); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
     if (opts.clear !== false) { gl.disable(gl.BLEND); gl.clearColor(far, far, far, far); gl.clear(gl.COLOR_BUFFER_BIT); }
 
     Object.assign(sceneParams, {
