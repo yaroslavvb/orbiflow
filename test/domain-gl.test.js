@@ -625,6 +625,23 @@ test('the painter that folds makes the program of the plane that is up, and the 
   }
 });
 
+// (The rule of Wed 23 Dec 2026, held by the browser's section "no picture makes what it is drawn with": 2222's Clocks, taken to the map of the whole plane under Play, linked this painter's program inside a picture on Mon 28 Dec, before that went live)
+test('a picture that asks whether the folding painter is there begins no program: the card is given it in a turn of its own after it, and however many ask it is asked for once', async () => {
+  resetFlags();
+  const { shaderCompile } = await import('../src/shader-compile.js'), gl = createMockGL(), { linkProgram, getExtension, getProgramParameter } = gl;
+  let links = 0; gl.linkProgram = (program) => { links++; linkProgram(program); };
+  // (a card that says when a program is linked, as all of his do, is given one in the turn that it is begun in)
+  gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension?.call(gl, name) ?? null);
+  gl.getProgramParameter = (program, what) => (what === 0x91B1 ? true : getProgramParameter.call(gl, program, what));
+  const chain = { isReady: () => true, isActive: () => false, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true, keepForRest() {}, willFold: () => '' };
+  const pass = createDomainGLPass(gl, { id: 4 }, chain, { asyncCompile: true });
+  assert.equal(links, 0, 'nothing folds yet');
+  for (let picture = 0; picture < 5; picture++) assert.deepEqual([pass.isReady('E'), links, shaderCompile.getState().active], [false, 0, true], 'in the picture\'s own turn, and the page counts as at it');
+  for (let i = 0; i < 400 && !pass.isReady('E'); i++) await new Promise((r) => setTimeout(r, 5));
+  await shaderCompile.whenIdle();
+  assert.deepEqual([links, pass.isReady('E')], [1, true]);
+});
+
 // (Thu 24 Dec 2026: the chain's vertex array was kept by value, and after a loss of their context every picture of the pebbles or the drops had a refused call)
 test('once the context was lost and is back, nothing is bound that was made before', () => {
   resetFlags();
