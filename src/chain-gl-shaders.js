@@ -284,15 +284,17 @@ ${CHART_RIM_UNIFORMS}uniform float uOpaqueRim;
 uniform vec3 uGround;
 uniform vec3 uRound;   // what the print adds to the ground's light where its copies are too small to be told apart (chain-gl-rim.js)
 uniform vec4 uPast;    // which part of it the list has at a place: listedAt's three (0: the ground has nothing of it); and does this go into a picture that keeps light?
-uniform vec2 uFadeZ;   // … and its last two: where it is let go by the pixel's own place, as fills are (0: by its copy's, as bands are)
+uniform vec2 uFadeZ;   // … from where to where it is let go
+uniform int uByCopy;   // … and is that by how far off its copy's middle is, as bands are? 0: by the pixel's own place, as fills are
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
 // By the disc's rim the ground has the light of what is missing there of the print.
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999);
-  vec3 more = uRound * (1.0 - listedAt((1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ));
+  float r2 = min(dot(dd, dd), 0.99999), there = listedAt((1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
+  if (there >= 1.0) return uGround;
+  vec3 more = uRound * (1.0 - there);
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
 }
 void main() {

@@ -483,6 +483,7 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   if (!(stepOpts && stepOpts.seeding)) ctx.updateGpuHot();
   ctx.updateDrs(stepOpts);
   const dt = Math.max(1 / 240, Math.min(1 / 20, Number.isFinite(dtSec) ? dtSec : 1 / 60));
+  ctx.updateLongFrames(dt, stepOpts);
   beginFrame(ctx, stepOpts);
   ctx.lastStepDt = dt;
 

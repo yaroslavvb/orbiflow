@@ -4,12 +4,11 @@
 // them are let go (chain-gl-insts.js, setFadeZUniform). So its disc ended in a ring of bare ground, 7 px wide, where the folding painter has the pattern up to the rim: in a
 // zoom the ring came, or went, in the one picture in which the painters change, and the disc's outline with it (found Sun 27 Dec 2026, at 1.3 times on 222222 and 2 times on
 // 22222; of what he saw on Fri 11 Dec, 22:04: "the outline of the thing just appears and disappears"). The ground there has the print's own light now, by as much as is missing
-// of it; and the folding painter, whose atlas has less than that so far out, has the same in its last three pixels (domain-gl-shaders.js, uPrintMean). His word for the rim, of
-// the Jets, Thu 17 Dec 2026, 09:55: "I want the rim to have the color of the location … at infinity".
+// of it. His word for the rim, of the Jets, Thu 17 Dec 2026, 09:55: "I want the rim to have the color of the location … at infinity".
 //
-// So by the rim there is one law for both, listLaw: which part of the print the list has at a place. The strands' painter has the rest of it as light in its ground. The folding one goes over to that picture by and by, from two thirds
-// on of the zoom at which that one takes over (domain-cell.js, bandLaw), as its widths do. Where the print has no light of its own there, beside a funnel and on a surface with a cusp, that painter's ground is bare, and the folding one
-// lets its picture go in the same ring.
+// So by the rim there is one law for both, listLaw: which part of the print the list has at a place. The strands' painter has the rest of it as light in its ground. The folding one has the stones and the bands themselves up to the rim, and
+// as the disc opens they are seen. It goes over to that picture by and by, from two thirds on of the zoom at which that one takes over (domain-cell.js, bandLaw), as its widths do. Where the print has no light of its own there, beside a
+// funnel, on a surface with a cusp and on Klein's chart, that painter's ground is bare, and the folding one lets its picture go in the same ring.
 
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
 import { colorAt, linChanToSrgb, parseHexRgb, rgbToLin } from './gl-math.js';
@@ -101,15 +100,12 @@ export const meanInAtlas = (mean, light) => {
 };
 
 /**
- * Which part of that print its list has at a place, where that ends sceneR from the middle, as gl-utils.js, listedAt, takes it: { past, fade }; null where the list leaves nothing of it out (a surface of handles alone has nothing but bands
- * along its cuts, which are listed out to the rim).
+ * Which part of that print its list has at a place, where that ends sceneR from the middle, as gl-utils.js, listedAt, takes it: { past, fade, byCopy }.
+ * (A copy's bands go out as a whole, by how far off its own middle is. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
  */
-function listLaw({ way, filled }, sceneR) {
-  if (!(way > 0)) return null;
-  // (a copy's bands go out as a whole, by how far off its own middle is: for this law they end where the half of it is gone. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
-  const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO);
-  return { past: [Math.cosh(way), Math.sinh(way), filled ? Math.cosh(sceneR) : (from + to) / 2], fade: filled ? [from, to] : [0, 0] };
-}
+const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh(way), Math.cosh(sceneR)], fade: [Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO)], byCopy: !filled });
+/** Does it leave anything of it out? (A surface of handles alone has nothing but bands along its cuts, which are listed out to the rim.) */
+const leavesOut = (mean) => mean.way > 0;
 /** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
 const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, sceneR, pxUnit }) => (isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
 /**
@@ -119,13 +115,18 @@ const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc
 export const isBareByRim = (frame) => !rimMean(frame);
 /** Tells the program `u` of the strands' ground of that light. */
 export function tellRim(gl, u, frame) {
-  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && listLaw(mean, sceneR);
+  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && leavesOut(mean) ? listLaw(mean, sceneR) : null;
   gl.uniform4f(u.uPast, ...(law ? [...law.past, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
-  gl.uniform2f(u.uFadeZ, ...(law ? law.fade : [0, 0]));
-  if (law) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => mean.round[c] - g * mean.round[3]));
+  if (!law) return;
+  gl.uniform2f(u.uFadeZ, ...law.fade);
+  gl.uniform1i(u.uByCopy, law.byCopy ? 1 : 0);
+  gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => mean.round[c] - g * mean.round[3]));
 }
-/** The same for the folding painter's program, which comes to that one's picture: [listedAt's three, and 1 where it goes by a pixel's own place as well]. A print that nobody tells the light of (null) goes by that alone. */
+/** A print whose light nobody can tell goes out into the bare ground pixel by pixel, each as a thing that lies where it is listed. */
+const BY_PLACE = { way: 0, filled: true };
+/** The same for the folding painter's program, which comes to that one's picture: [listedAt's three (0: the list leaves nothing out), and 1 where a copy goes out as a whole]. Its uFadeZ it has as every program of a chart: chain-gl-insts.js, fadeZ. */
 export function listedOf(mean, sceneR) {
-  const law = mean && listLaw(mean, sceneR);
-  return law ? [...law.past, mean.filled ? 1 : 0] : [0, 0, 0, mean ? 0 : 1];
+  if (mean && !leavesOut(mean)) return [0, 0, 0, 0];
+  const { past, byCopy } = listLaw(mean || BY_PLACE, sceneR);
+  return [...past, byCopy ? 1 : 0];
 }

@@ -102,13 +102,20 @@ float hypEdgeFade() {
 
 /**
  * Which part of what lies at a place of the disc the list of a print's copies has, by the rim, where that list ends (chain-gl-rim.js, listLaw). z: the third coordinate of the place; past: cosh and sinh of how far a thing lies from the
- * point that it is listed by, and cosh of how far out those points are listed (0: it goes by its own place alone), for the points whose things lie at a place stand all round it, as far off as that; fade: from where to where it is let go
- * by its own place as well (0: it is not). Both painters of the pattern go by it: the one that lays the list lights its ground with what is missing of the print, and the one that folds comes to the same picture before it gives way to that one.
+ * point that it is listed by, and cosh of how far out those points are listed (0: the list has all of it); fade: from where to where it is let go; byCopy: by how far off its copy's middle is, or by the pixel's own place. drawnTo: the
+ * part of what lies at a place whose points stand no farther out than `end`; for the points whose things lie at a place stand all round it, as far off as those lie from their points. goneAt: the same for the copies of which so much is gone.
+ * Both painters of the pattern go by it: the one that lays the list lights its ground with what is missing of the print, and the one that folds comes to the same picture before it gives way to that one.
  */
 export const LISTED_GLSL = `
-float listedAt(float z, vec3 past, vec2 fade) {
-  float listed = past.z > 0.0 ? acos(clamp((past.x - past.z / z) / past.y, -1.0, 1.0)) / 3.14159265 : 1.0;
-  return fade.y > fade.x ? listed * (1.0 - smoothstep(fade.x, fade.y, z)) : listed;
+float drawnTo(float end, float z, vec2 past) { return acos(clamp((past.x - end / z) / max(1e-6, past.y), -1.0, 1.0)) / 3.14159265; }
+float goneAt(float part, float z, vec2 past, vec2 fade) { return drawnTo(mix(fade.x, fade.y, part), z, past); }
+float listedAt(float z, vec3 past, vec2 fade, bool byCopy) {
+  if (!(past.z > 0.0) || past.x * z + past.y * sqrt(max(0.0, z * z - 1.0)) <= fade.x) return 1.0;   // (far inside every one is there)
+  if (!byCopy) return drawnTo(past.z, z, past.xy) * (1.0 - smoothstep(fade.x, fade.y, z));
+  // (the bands' copies go out one by one, by the smoothstep of RIBBON_WIDTH_GLSL: Gauss's six places for its slope. With one place, where half of a copy is gone, the light began in one step: on 222222, 13 px from the rim,
+  // it went from none to 36 of 255 in a pixel and a half, and stood there as a ring with an edge)
+  return 0.0379377 * (goneAt(0.0641299, z, past.xy, fade) + goneAt(0.9358701, z, past.xy, fade)) + 0.1662694 * (goneAt(0.2041499, z, past.xy, fade) + goneAt(0.7958501, z, past.xy, fade))
+    + 0.2957929 * (goneAt(0.3953504, z, past.xy, fade) + goneAt(0.6046496, z, past.xy, fade));
 }`;
 
 /** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */

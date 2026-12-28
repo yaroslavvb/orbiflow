@@ -1039,8 +1039,27 @@ test('bandLaw carries the bands\' width from one painter\'s to the other\'s, at 
   assert.equal(bandLaw({ chartId: 0, Rpx: 530, zoom: 1, dpr: 2, bakeSize: 2048, bakeZoom: 1, atlasRpx: 530 }), null, 'a pane whose painters change just above zoom 1 leaves no way to go: it keeps its step');
 });
 
-// (With a colour symmetry the folding painter has the picture at every zoom, for it knows which copy shows which inks: plan-pattern.js, symPainted. A picture that came to the other painter's by the rim would have a ring there for good)
-test('a picture goes over to the other painter\'s where that one is to take it over: its widths and its light by the rim; and not on a surface with a colour symmetry', () => {
+// (What the other painter has by its rim was in the last three pixels of the folded picture at every zoom, for an evening on Sun 27 Dec 2026: a plain ring round every disc of stones or bands as it opened. And with a colour symmetry the folding
+// painter has the picture for good, for it knows which copy shows which inks: plan-pattern.js, symPainted)
+test('the folding painter shows its atlas up to the disc\'s rim as the picture opens, and comes to the other painter\'s light there on the way to where that takes over; a part of what the Surface wears and ∗238c have the atlas alone', () => {
+  const told = (sig, print = 'chain') => {
+    resetFlags(); let said = {}; const { m, collar } = print === 'chain' ? voronoiOf(sig) : lined(sig, print), gl = createMockGL(), link = gl.linkProgram;
+    Object.assign(gl, { uniform4f: (loc, ...v) => { if (loc) said[loc.name] = v; }, uniform4fv: (loc, v) => { if (loc) said[loc.name] = [...v]; } }); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBandLaw', 'uPrintMean'); };
+    const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true });
+    return { m, isCrisp: (o) => pass.isCrisp({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, chart: 'disc', ...o }), at: (zoom, more = {}) => { said = {}; assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 329 * zoom, sceneR: 5, ...more }).rendered, true, sig); return { gone: said.uBandLaw[0], mean: said.uPrintMean }; } };
+  };
+  for (const [sig, print] of [['3333', 'chain'], ['3333', 'pebbles'], ['*22222', 'chain'], ['237', 'pebbles']]) {
+    const t = told(sig, print); let over = 1; while (t.isCrisp({ zoom: over, Rpx: 329 * over })) over *= 1.005;
+    assert.ok(over > 1.2, `${sig}: the painters change at ${over}`);
+    for (const zoom of [0.6, 1, Math.max(1, 0.66 * over)]) assert.equal(t.at(zoom).gone, 0, `${sig} ${print} at ${zoom}: the atlas alone`);
+    let was = 0; for (let z = 1; z < over; z *= 1.01) { const { gone: is, mean } = t.at(z); assert.ok(is >= was && is - was < 0.12, `${sig} ${print}: from ${was} to ${is} at ${z.toFixed(3)}`); if (is) assert.ok(mean[3] > 0.1 && mean[3] < 1, `${sig} ${print}: ${mean}`); was = is; }
+    assert.ok(was > 0.99, `${sig} ${print}: ${was} of the way where the other takes over`);
+    assert.equal(t.at(0.99 * over, { finer: 2 }).gone, 0, `${sig}: a part of what the Surface wears`); for (const chart of ['klein', 'uhp', 'band']) assert.equal(t.at(0.9 * over, { chart }).mean[3], 0, `${sig} in ${chart}`);
+  }
+  const three = told('*238c'); for (const zoom of [1, 3, 9]) assert.equal(three.at(zoom).gone, 0, `∗238c at ${zoom}`);
+});
+
+test('beside a funnel and on Klein\'s chart the picture goes over to the bare ground that the other painter has by its rim, and the shutter of a flick is told of that ring', () => {
   const slot = (wPx, hPx) => ({ w: wPx, h: hPx, sharpFbo: { id: 901 }, sharpTex: { id: 902 }, sharpSrgb: true, tmpFbo: { id: 903 }, tmpTex: { id: 904 }, tmpSrgb: true });
   const said = (sig, zoom, chart = 'disc') => {
     const { m, collar } = voronoiOf(sig), gl = createMockGL(), told = {}, link = gl.linkProgram; resetFlags();
@@ -1050,11 +1069,10 @@ test('a picture goes over to the other painter\'s where that one is to take it o
     assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart, marks: false, commas: null, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 329 * zoom, sceneR: 5, motion: { X: { k: 0, br: 9, bi: 0 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true, taps: 12 } }).blurActive, true, sig); pass.destroy();
     return { gone: told.uBandLaw[0], light: told.uPrintMean[3], past: told.uPast, fades: told.uFadeZ[1] > 0, bareFrom: told.bareFrom };
   };
-  const near = said('3333', 2), far = said('3333', 1), klein = said('3333', 2, 'klein'), funnel = said('23f', 1.2);
-  assert.ok(far.gone === 0 && near.gone > 0.2 && near.gone < 1 && near.light > 0.2 && near.past[2] > 40 && near.past[3] === 0 && near.fades, JSON.stringify(near));
-  assert.deepEqual([[klein.light, ...klein.past], [funnel.light, ...funnel.past]], [[0, 0, 0, 0, 1], [0, 0, 0, 0, 1]], 'on Klein\'s chart and beside a funnel to the bare ground, by the pixel\'s own place');
-  for (const zoom of [1, 3, 8, 14]) assert.equal(said('*238c', zoom).gone, 0, `*238c at ${zoom} times`);
-  assert.deepEqual([far, near, klein, funnel, said('23f', 0.7)].map((x) => x.bareFrom), [0, 0, 5, 5, 0], 'and the shutter of a flick is told of a ring where it is bare');
+  const near = said('3333', 2), far = said('3333', 1), klein = said('3333', 2, 'klein'), funnel = said('23f', 1.2), byPlace = [1, 0, Math.cosh(5), 0];
+  assert.ok(far.gone === 0 && near.gone > 0.2 && near.gone < 1 && near.light > 0.2 && near.past[1] > 0.1 && near.past[3] === 1 && near.fades, JSON.stringify(near));
+  assert.deepEqual([[klein.light, ...klein.past], [funnel.light, ...funnel.past]], [[0, ...byPlace], [0, ...byPlace]], 'to the bare ground, by the pixel\'s own place');
+  assert.deepEqual([far, near, klein, funnel, said('23f', 0.7)].map((x) => x.bareFrom), [0, 0, 5, 5, 0], 'and a flick\'s shutter is told how far out the print goes where the ring is bare');
 });
 
 test('colorSym (*238c) keeps canonical bake targetRpx >= 380 and zoom-invariant across z=1..24', () => {

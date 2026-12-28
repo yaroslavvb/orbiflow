@@ -109,6 +109,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     // ---- the pace (fluid-gl-pace.js)
     activeMovingTouch: false, gpuHot: false, gpuHotCoolFrames: 0,
     drsScale: 1.0, emaFrameMs: 16.67,
+    longInParts: false,                                  // (the card has the time for a long frame in parts)
 
     // ---- the frame (fluid-gl-frame.js, fluid-gl-render.js)
     lastCanvasW: 0, lastCanvasH: 0,

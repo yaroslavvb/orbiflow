@@ -934,9 +934,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const where = marksOf(opts, domain), apart = goesOver(opts, domain, widths), baked = entryFor(opts, domain, bakeSize, law, where, apart), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
     if (!baked) return fail('bake-failed');
     const { entry, cacheHit } = baked;
-    // (what the print comes to by the disc's rim; and how far out the picture goes where it has no such light, and goes out there with the widths into the bare ground: chain-gl-rim.js, and for a flick chain-gl-kept.js)
-    const mean = domain.kind === 'H' && G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null;
-    const bareFrom = !mean && widths && widths[0] > 0 ? opts.sceneR || 0 : 0;
+    // (what the print comes to by the disc's rim, once the picture goes over to the other painter's; and how far out it goes where the print has no such light, and goes out there into the bare ground: chain-gl-rim.js, and for a flick
+    // chain-gl-kept.js)
+    const isGoing = !!widths && widths[0] > 0, mean = isGoing && G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null;
+    const bareFrom = isGoing && !mean ? opts.sceneR || 0 : 0;
 
     let targetFbo = null;
     let targetW = wPx;
