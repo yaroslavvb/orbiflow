@@ -1740,14 +1740,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (!entry.left.length) { entry.left = null; entry.paint = null; }
   }
 
-  /** The sides of the two targets of a ball that moves: its map's, and the zoomed one's. */
-  const sidesFor = ({ lowTier = false, isPhone = false }) => [mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone)];
-
-  function warmPipelines({ onBall = false, ...size } = {}) {
+  let sides = null;                                      // (how large a turn's map is here and a deep zoom's patch, as the pane said at its last rest)
+  function warmPipelines({ lowTier = false, isPhone = false, onBall = false } = {}) {
+    sides = [mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone)];
     if (!shadersReady || disposed || !restP) return false;
     if (onBall) {
       // (on another surface the programs are linked and no more: these draws are a ball's as it moves, and fell under an Unfold there, Mon 28 Dec 2026. They come while that page rests: warmStep)
-      warmMotion(...sidesFor(size));
+      warmMotion(...sides);
       // (and the flat charts': until they are there the canvas's painter draws the sheet, with other widths,
       // and the first press on Mercator's strip showed one picture and then the other)
       flat.ask(); sheets.ask();
@@ -1764,11 +1763,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
    * The first draws of a ball as it moves, one to a call, while the page rests on another surface: a press may bring a ball, and a finger take it at once. True while there may be more, or the programs are on their way.
    * (With none of them made ahead, 532 was pressed out of 3333's Quotient four seconds into a visit, and the first move of a hand there stood for 282 ms, where it had for 111: on the tests' card, Mon 28 Dec 2026.)
    */
-  function warmStep(size = {}) {
-    if (disposed || (warmed && zoomWarmed)) return false;
+  function warmStep() {
+    if (!sides || disposed || (warmed && zoomWarmed)) return false;
     if (!shadersReady) return !!compileJob;
     if (cardIsBusy()) return true;
-    const more = warmMotionPipelines(...sidesFor(size));
+    const more = warmMotionPipelines(...sides);
     turnsOf(gl).sent();
     return more;
   }

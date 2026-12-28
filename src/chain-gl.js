@@ -937,7 +937,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   /** One of the first draws of a ball as it moves, while the page rests on another surface. True while there may be more. */
-  const warmBall = (args = {}) => !!(ready && !lost && spherePass?.warmStep?.({ ...args, lowTier: lowTierNow() }));
+  const warmBall = () => !!(ready && !lost && spherePass?.warmStep?.());
 
   function contextLost() {
     cancelAsyncJobs();
