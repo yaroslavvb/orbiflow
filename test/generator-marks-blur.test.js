@@ -180,6 +180,7 @@ async function ballOf(t, print, chart, pane = () => {}) {
     parts: {
       ...parts, disc: D, camera: { clocksCam: {} }, theme: { isDark: () => true }, pacer: { getConfig: () => ({ shutter: 1 }) },
       layout: { shown2: () => shown, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
+      printMenu: { isPrintMenuOpen: () => false }, views: { isNoteOpen: () => false }, viewCard: { viewPop: { isOpen: () => false } },   // (no list is open, by which a press might come)
     },
     dom: { $: (id) => canvases[id] || null, stage2: null },
   });
