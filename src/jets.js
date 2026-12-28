@@ -114,7 +114,7 @@ function layJets(domain, nozzles, maxJets) {
     const nz = nozzles[ni], J = nz.J, r = nz.radius;
     if (!J.every(Number.isFinite)) continue;
     const base = { index: isAlone(domain) ? nz.index ?? jets.length : jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
-    if (nz.ink !== undefined) base.ink = nz.ink;
+    if (nz.ink !== undefined) Object.assign(base, { ink: nz.ink, id: nz.id });
     if (K === 'H') {
       const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
       // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
@@ -184,13 +184,13 @@ function inkJets(jets, tc) {
 function countUp(told, key) { const n = told.get(key) || 0; told.set(key, n + 1); return n; }
 
 /**
- * The name a jet keeps from one laying to the next (carryJets): its feature, which corner of a crown, which of
- * the feature's jets it is, and under a colouring which copy it is.
+ * The name a jet keeps from one laying to the next (carryJets): its feature, or the place between the features that it is
+ * (`id`, jet-between.js), which corner of a crown, which of the feature's jets it is, and under a colouring which copy it is.
  */
 function nameJets(jets, tc) {
   const told = new Map();
   for (const j of jets) {
-    const stem = `${j.kind}:${j.fi}:${j.part ? 'c' + j.part : ''}${j.sub ? 's' : ''}${tc ? '@' + j.tcv : ''}`;
+    const stem = `${j.kind}:${j.id ?? j.fi}:${j.part ? 'c' + j.part : ''}${j.sub ? 's' : ''}${tc ? '@' + j.tcv : ''}`;
     j.name = `${stem}:${countUp(told, stem)}`;
   }
 }
