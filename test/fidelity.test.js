@@ -3734,12 +3734,12 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
   // 2026, 16:38 and 18:24. The finest steps are read a pixel apart: 532 read 0.150 of the coarse ones there and 0.106
   // here, under the limit of 0.11, and the top line said "blurry" at 1.32 px to a texel)
   const stats = (f) => { const a = new Uint8Array(64); for (let i = 0; i < 16; i++) { const o = i * 4; a[o] = ((i & 3) + (i >> 2)) & 1 ? 175 : 95; a[o + 1] = 100; a[o + 2] = f; a[o + 3] = 120; } return a; };
-  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f, flowFits = false }) => {
+  const gradeOf = ({ ppt = 1.32, simPpt = 4.9, W, H, f, flowFits = false, source = 'fluid-s' }) => {
     let now = 50_000;
     const t = createFidelityTracker({ nowFn: () => now, spatialStats: true }), gl = createMockWebGL2(), tex = { id: 71 };
     assert.equal(t.attachGL(gl, { id: 1 }), true);
     for (let i = 0; i < 5; i++) {
-      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, flowFits, displayFilter: 'catmull', source: 'fluid-s', canvasW: W, canvasH: H });
+      t.sampleMetrics({ ppt, worstPpt: ppt, simPpt, flowFits, displayFilter: 'catmull', source, canvasW: W, canvasH: H });
       now += 120;
       gl.pushPboPayload(makeFakePboBytes({ l: 0, hf: 0, c: 0 }));
       gl.pushPboPayload(stats(f));
@@ -3767,6 +3767,12 @@ test('a globe of the Jets drawn larger is the same picture to the meter: the lim
     assert.equal(gradeOf({ simPpt: 10.6, W: 3410, H: 2164, f, flowFits: true }).grade, 'sharp', `fine steps ${(f / 100).toFixed(2)} of the coarse ones`);
   }
   assert.notEqual(gradeOf({ ppt: 2.11, simPpt: 10.6, W: 3410, H: 2164, f: 9, flowFits: true }).grade, 'sharp', 'and by the ink a coarse one is told all the same');
+  // (and a flat piece is told by the same rule. ∗•, a rosette with one mirror and six jets on black ground, was "blurry" at 1.18 px to a texel for as long as he looked at it on Sun 27 Dec 2026, 19:18 to 19:20:
+  //  fine steps .09 of the coarse ones, 7.1 px to a cell of its flow)
+  const his = { ppt: 1.18, simPpt: 7.09, W: 3434, H: 1816, f: 9, source: 'fluid-e' };
+  assert.equal(gradeOf({ ...his, flowFits: true }).grade, 'sharp', 'one mirror, few jets');
+  assert.equal(gradeOf(his).grade, 'blurry', 'and where a nozzle is too narrow for the flow\'s cells it is told');
+  assert.notEqual(gradeOf({ ...his, ppt: 2.4, flowFits: true }).grade, 'sharp', 'as an ink too coarse for the screen is');
 });
 
 test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosting source, and tablet_high 24-frame PBO throttling', async (t) => {
