@@ -374,7 +374,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
     first(PLAIN[2], 'pale', () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
-    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first(true), true)),
+    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first('sums'), true)),
+    first(PRINT[6], 'laid', () => globeShutter?.first('laid')), first(PRINT[6], 'laid smeared', () => blur.first(() => globeShutter?.first('laid'))),
     ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),
     first(PLAIN[1], '3d', () => firstWith(patch, pvao)),
     first(RULE[0], '3d', () => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
@@ -1093,8 +1094,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (an only bead stays told from one moment of an exposure to the next: paintBody)
     if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
   }
-  /** Where a picture shows the far half of a ball it is told to the shutter (globe-shutter.js, FAR). All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
-  const BETWEEN = Float32Array.of(0, 0, 0.2 - 1), tellFar = () => leaveBehind(BETWEEN, FAR / 255);
+  /** Where a picture shows the far half of a ball it is told to the shutter (globe-shutter.js, FAR), and what is soft of the near one is made whole. All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
+  const BETWEEN = Float32Array.of(0, 0, 0.2 - 1), tellFar = () => { globeShutter.fill(blur.ground); leaveBehind(BETWEEN, FAR / 255); };
   /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
     const th = S.theme;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
-import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
+import { PARTS, finerParts, finerPartsInSteps, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
 import { meshOff } from '../src/open-landed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
@@ -196,6 +196,18 @@ test('what is seen of an open ball from within has its finer parts once a hand h
     assert.ok(within.length > 3000 && front.length > 3000, `${says}: ${within.length} places within, ${front.length} in front`);
     assert.ok(coarse(within) < 0.08 && coarse(front) < 0.02, `${says}: ${(100 * coarse(within)).toFixed(1)} % of what is seen within is coarser than 1.6 px, and ${(100 * coarse(front)).toFixed(1)} % in front`);
   }
+});
+
+test('a plan of the finer parts of a ball is looked for no longer than one can be better than the best so far', () => {
+  // (where too few parts are left for the inside, the outside makes do with one fewer, and with one fewer again, down to one. That went on after a plan had left nothing out, and after the outside alone had left out as much as the best one in all:
+  // the plan is thought out in turns of 4 ms, and until it stands all of the ball is soft. Here the pieces of work are counted: 262, 188 and 219 of them, for 406, 289 and 296. Found by the second reader of this, Mon 28 Dec 2026)
+  for (const [sig, tc, tile, n, near, most, [width, height, size]] of [['332', 'c3.1.0', 0.6, 87, 1, 320, [1376, 838, 1160]], ['*332', 'c2.1.1.1', 0.6, 20, 1.5, 235, [1376, 838, 1160]], ['*532', 'c2.1.1.1', 0.9, 8, 2.25, 255, [1705, 1026, 2048]]]) try {
+    const pane = { width, height, openW: width, density: 2 }, S = openSheet(sig, { tile, size: [width, height], kind: 'scrolls', ready: (m) => tcSet({ ...tcParse(tc), sig: tcSigOf(m) }) }); let work = 0;
+    S.parts.openHand.put({ by: spin([Math.cos(n), Math.sin(n), 0.4], 1.6 + ((n * 0.7) % 1.5)), ...(near > 1 && { zoom: near, off: [0, 0] }) }); S.wake(); S.frames(4); S.print.rested(); S.wake(); S.frames(4);
+    const told = { ...S.told, parts: null, partsIn: null }, parts = whole(finerPartsInSteps(told, pane, { size }, function* () { work++; })), look = sightOf({ ...told, parts }, pane, size); let within = 0, soft = 0;
+    for (let i = 0; i < 48; i++) for (let j = 0; j < 32; j++) { const p = look(-1 + (i + 0.5) / 24, -1 + (j + 0.5) / 16); if (p && p.soft < 6 * near) { within += p.within; soft += p.seen > 2.2; } }
+    assert.ok(within > 40 && soft < 25 && parts.length > 3, `${sig}: ${within} places within, ${soft} soft, ${parts.length} parts`); assert.ok(work < most, `${sig}: ${work} pieces of work`);
+  } finally { tcClear(); }
 });
 
 test('nothing that was sharp under a hand goes soft as the hand rests: drawn back from close by, the middle of the pane stays as fine as it was', () => {
