@@ -45,11 +45,11 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
     canFold: folds.bringsHome,
     /** The names of the programs that a film needs here, by the faces that a pass takes on this card. */
     programs: () => turnOnBall(flowW(), inkW()),
-    /** The page of the piece that the ball has, for nozzles of that radius. It is worked out for a new piece alone. */
-    fitPage(turn, domain, nozzle) {
-      const of = `${turn.key}|${domain.key}|${nozzle.toFixed(5)}`;
+    /** The page of the piece that the ball has, for nozzles of that radius at those places. It is worked out for a new piece alone. */
+    fitPage(turn, domain, nozzle, mouths) {
+      const of = `${turn.key}|${domain.key}|${nozzle.toFixed(5)}|${mouths}`;
       if (of === pageOf) return;
-      const { B, half } = turnPage(domain.group, turn, nozzle);
+      const { B, half } = turnPage(domain.group, turn, nozzle, mouths);
       toColMajor3(B, page.cols); toColMajor3(mul3(turn.G, B), partners);
       page.half = half; page.B = B; pageOf = of;
     },

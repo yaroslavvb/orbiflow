@@ -465,6 +465,9 @@ test('the ball\'s page: it holds the whole piece of what costs nothing with its 
       const depth = (x) => { const { q, side } = foldHome(turn, x); return side ? 0 : Math.asin(Math.min(...turning.map((n) => dot3(q, n)))); };
       const deepest = Math.max(...spots.map(depth));
       assert.ok(depth(far) > deepest - 0.07, `${what}: the smeared place is ${depth(far).toFixed(3)} from where time turns round, and the deepest ${deepest.toFixed(3)}`);
+      // and as the engine asks for it, by the mouths too: a nozzle's width and more from every one of them, of both kinds, on the page and at the partners. (On ∗ the deepest place is a mouth's own, and the ink that came to it was a spray)
+      const jets = buildJets(m, d).jets.map((j) => j.copies[0].p), told = turnPage(d.group, turn, r, jets), smeared = [-told.B[2], -told.B[5], -told.B[8]], off = Math.min(...jets.flatMap((p) => [smeared, apply3(turn.G, smeared)].map((x) => len3(sub3(x, p)))));
+      assert.ok(off > 3 * r && depth(smeared) > 0.5 * off - 0.07, `${what}: the smeared place is ${off.toFixed(3)} from the nearest mouth, whose radius is ${r.toFixed(3)}, and ${depth(smeared).toFixed(3)} from where time turns round`);
     }
     const images = d.group.map((g) => apply3(g, d.p0)), margin = Math.SQRT1_2 * Math.max(least, radii * r);
     let left = Infinity, ring = 0, flow = 0;
