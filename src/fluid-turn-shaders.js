@@ -285,10 +285,11 @@ vec2 blownAt(vec3 h, vec2 uv) {
 /** The picture of the ball that is shown (TURN_SHOW_FS). */
 export const TURN_SHOW_S_SPEC = {
   usesFold: true,
-  uniforms: HOME_UNIFORMS + 'uniform float uGain;\nuniform sampler2D uBlown, uCaught;\nuniform vec2 uMuch;',
+  uniforms: HOME_UNIFORMS + 'uniform float uGain;\nuniform float uFine;\nuniform sampler2D uBlown, uCaught;\nuniform vec2 uMuch;',
   helpers: GROUP_GLSL + TURN_BLOWN_S_GLSL + TURN_MEET_GLSL + `
-// (a texel of the ball's cube is as wide as two of a layer's, or three: the mean of four places of it is read, a quarter of its width from its middle, or the layer's edges come out dotted)
-vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.16 / (float(uRes) * uHalf), e = vec2(d.x, -d.y); return 0.25 * (textureLod(t, u + d, 0.0) + textureLod(t, u - d, 0.0) + textureLod(t, u + e, 0.0) + textureLod(t, u - e, 0.0)); }`,
+// (a texel of the ball's cube is as wide as two of a layer's, or three, and a pixel of a small ball as wide as two of the cube's: the mean of four places is read, a quarter of that width from its middle, or the layer's edges come out dotted.
+// uFine: how many of either there are to a radian, whichever is wider)
+vec4 inkAbout(sampler2D t, vec2 u) { vec2 d = 0.1 / (uFine * uHalf), e = vec2(d.x, -d.y); return 0.25 * (textureLod(t, u + d, 0.0) + textureLod(t, u - d, 0.0) + textureLod(t, u + e, 0.0) + textureLod(t, u - e, 0.0)); }`,
   evalBody: HOME_GLSL + `
   return mix(own, meet(inkAbout(uBlown, blownAt(h, uv)), inkAbout(uCaught, uv), uMuch), uGain);`,
 };

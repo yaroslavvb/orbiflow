@@ -74,6 +74,8 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
     inkSide: () => ball.dyeRes,
     /** How many texels a layer of the film's wants along the page and up for the cube that is shown: four to three of the cube's, whose texel is a right angle by its side (a step on the page is √2 of itself in angle). */
     texelsShown: () => page.half.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ball.dyeRes),
+    /** How many texels the ink's cube has to a radian. */
+    fine: () => (2 * ball.dyeRes) / Math.PI,
     /** What the shown cube is made of besides the film: another number, and another cube is to be made. */
     stands: () => ball.inkTurn,
     /** The film's two inks where they meet: the cube of that picture, good until the next step. */
