@@ -418,8 +418,11 @@ export function* finerPartsInSteps(frame, pane, { size, now = null, ends = null 
     if (!back.length) return out.parts;
     const beyond = ({ parts }) => { const has = parts.map(holds); return back.filter((p) => !has.some((h) => h({ ...p, needs: p.soft / Math.min(MOST, Math.max(1, p.had)) }))); };
     let within = yield* finest(beyond(out), room - out.parts.length), least = 0.8 * (out.left.length + within.left.length), few = 0;
+    // (with fewer parts the outside leaves out more: once that alone is as much as the best way leaves out in all, no other one is thought out. It is done a few ms in each turn of the page, and until the plan stands all of the ball is soft)
     for (let n = out.parts.length - 1; within.left.length && n > 0; n--) {
-      const less = yield* planned(front, MOST, MOST, n), more = yield* planned(beyond(less), MOST, MOST, room - less.parts.length), left = less.left.length + more.left.length;
+      const less = yield* planned(front, MOST, MOST, n);
+      if (less.left.length >= least) break;
+      const left = less.left.length + (yield* planned(beyond(less), MOST, MOST, room - less.parts.length)).left.length;
       if (left < least) { least = left; few = n; }
     }
     if (!few) return [...out.parts, ...within.parts];
