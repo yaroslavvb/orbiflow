@@ -283,6 +283,19 @@ test('where the copies have colours by turns the donut goes over to the way roun
   } finally { tcClear(); }
 });
 
+test('shut once it has begun to open, the figure has the print that waited from its first picture on, and no bare one goes over that', () => {
+  // (Unfold opens in the Quotient, and the print of before is laid as it is shut: his note of Sun 27 Dec 2026, 11:49. What was open goes over it, a picture of its own: unfoldview.js. Within a second and a half of the press the
+  // page had the stage lay its last picture over the new print as well, asked after the Quotient was off: a teal shape with nothing on it)
+  for (const [sig, way, kept] of [['3333', [1], true], ['3333', [1, 0.999], false], ['3333', [1, 0.5, 0], false], ['442', [1, 0.9], false], ['532', [1, 0.9], false]]) {
+    const { print, page, said } = atTheEnd(sig, { kind: 'quotient' });
+    print.changes(); print.reset('paint', 1); print.paint();
+    for (const t of way) { print.unfold({ t, tile: 0 }); print.paint(); }
+    said.kept.length = 0;
+    print.unfold(null); page.print.kind = 'pebbles'; print.reset('paint', 1); print.paint();
+    assert.equal(said.kept.length > 0, kept, `${sig} by ${way}: ${kept ? 'shut as it stood closed yet, the Quotient on it goes over the Pebbles' : 'nothing goes over them but what was open'}`);
+  }
+});
+
 test('and so it goes back from there as the rims have closed; with one ink for every copy it lies as it lay, and nothing goes over a flow', () => {
   // (the page laid its last picture over the donut each time, page-surface-views.js, closes: the Jets stood still for a moment and were seen twice. Sun 27 Dec 2026)
   const back = (kind, colours, sig = 'o') => {

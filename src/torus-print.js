@@ -374,7 +374,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return shape || shown ? { ...frame, shape: shown } : closed;
   }
   function unfold(frame) {
-    if (!frame && isShut() && journey) changes();
+    // (one that has begun to open is shut under the last picture of what was open, unfoldview.js, giveBack, and nothing goes over it here. The print that waited while Unfold was open comes to it by then, and for a second and a half after
+    // the press the figure without any, which nobody had seen, went over that: every print came back through a bare teal shape. Sun 27 Dec 2026)
+    if (!frame && journey) { if (isShut()) changes(); else changing = 0; }
     // (it is told where it stands at any change of the page, as from dark to light)
     if (frame?.t !== journey?.t || frame?.tile !== journey?.tile) settled = false;
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
