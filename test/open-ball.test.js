@@ -5,13 +5,10 @@
 // tile to the last copies, and every hand there is. So the Pattern's own globe stands beside the open ball here, as large, at the same place of its pane, with the same places in sight; and each hand goes over both.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clock, drag, notches, openSheet, pinchOf, swipe, twoFingers } from './_open-hand-helpers.js';
-import { createPageAsk } from '../src/page-ask.js';
-import { createPagePick } from '../src/page-pick.js';
-import { I3, PLANES, apply, mul } from '../src/three-planes.js';
+import { clock, drag, notches, openSheet, pinchOf, showsAs, stopsOn, twoFingers } from './_open-hand-helpers.js';
+import { I3, PLANES, mul } from '../src/three-planes.js';
 import { handOf, handToken } from '../src/open-hand.js';
 import { quatToMat3 } from '../src/sphere.js';
-import { refreshView } from '../src/model.js';
 
 const { inv } = PLANES[-1], DEG = Math.PI / 180;
 /** The fourteen, each by one of its own; and the places of the way: the tile alone, his two, and a little before the end. */
@@ -25,40 +22,35 @@ const unit = (q) => { const l = Math.hypot(...q); return q.map((v) => v / l); },
 const HIS = [[0.6083429, -0.6272754, -0.4700638, 0.1244369], [-0.6374372, 0.6597193, 0.3577822, 0.1744596], [-0.7984342, 0.4518292, 0.2328345, 0.3227092], [-0.8237718, 0.4219909, 0.3779572, 0.0217254], [-0.5931047, 0.4553559, -0.1840388, 0.6379715]].map((q) => quatToMat3(unit(q)));
 let seed = 27; const lot = () => (seed = (seed * 48271) % 2147483647) / 2147483647, bell = () => Math.sqrt(-2 * Math.log(lot())) * Math.cos(2 * Math.PI * lot()), byLot = (n) => Array.from({ length: n }, () => quatToMat3(unit([bell(), bell(), bell(), bell()])));
 
-/** The ball at that place of the way, turned so by a hand; the stops of a turn are the page's own (page-pick.js). */
+/** The ball at that place of the way, turned so by a hand. */
 function ballAt(sig, tile, turned) {
-  const S = openSheet(sig, { tile, ...PANE });
-  S.parts.pick = createPagePick({ page: S.page, ask: createPageAsk(S.page, { fluidHasPiece: () => false }), parts: S.parts, dom: { still: false } });
+  const S = openSheet(sig, { tile, picks: true, ...PANE });
   if (turned) { S.parts.openHand.put({ by: turned }); S.frames(4); }
   return S;
 }
-/** The picture as it is seen, and how the hand has turned it. */
-const seenOf = (S) => { const { x, y, r } = S.parts.stage.sheetSeen(); return { x, y, r, camera: S.picture().f.camera }; }, byOf = (S) => S.print.hand?.by.slice() ?? I3;
-/** And the Pattern's globe at the end of Unfold, as large and at the same place, with the same places of the pattern in sight. (What is seen of the open ball is not the Pattern as it stands: the rest of the eye's own way lies between the two) */
+/** How the hand has turned it. */
+const byOf = (S) => S.print.hand?.by.slice() ?? I3;
+/** And the Pattern's globe at the end of Unfold, as large and at the same place, with the same places of the pattern in sight. */
 const globes = new Map();
 function globeAs(S, sig) {
   if (!globes.has(sig)) { const P = ballAt(sig, 0.7); P.toEnd(); P.frames(40); globes.set(sig, P); }
-  const P = globes.get(sig), { x, y, r, camera } = seenOf(S), base = P.disc.RpxBase(), mid = P.disc.paneMiddle(), zoom = r / base;
-  P.disc.stop(); P.disc.letGo(); P.frames(4);
-  P.m.st.view = mul(mul(camera, inv(mul(byOf(S), S.told.shape.goes))), S.m.st.view); refreshView(P.m);
-  P.parts.camera.placeAt(zoom, [(x - mid[0]) / base, (y - mid[1]) / base]); P.disc.setZoom(zoom); P.frames(4);
-  const G = P.disc.sphereGeom();
+  const P = showsAs(globes.get(sig), S), { x, y, r } = S.parts.stage.sheetSeen(), G = P.disc.sphereGeom();
   assert.ok(Math.abs(G.Rpx - r) < 1e-6 && Math.hypot(G.cx - x, G.cy - y) < 1e-6, `${sig}: the globe of ${G.Rpx} px at ${G.cx}, ${G.cy} is not as the ball is, ${r} px at ${x}, ${y}`);
   return P;
 }
-/** The hand goes over both. -> { off: how far the two turns are apart, degrees, turned: how far the globe went, more: does either go on } */
+/** The hand goes over both. -> { off: how far the two turns are apart, degrees, turned: how far the globe went, aside: how far the middles of the two lie apart then, px, larger: how many times as large the ball is, more: does either go on } */
 function both(S, P, hand) {
   const was = byOf(S), had = P.m.st.view.slice();
   for (const Q of [S, P]) { Q.disc.stop(); clock.now += 400; hand(Q); }
-  const T = mul(byOf(S), inv(was)), O = mul(P.m.st.view, inv(had));
-  return { off: apart(T, O), turned: apart(O), zoom: S.page.view.patZoom, more: S.disc.moving() || P.disc.moving() };
+  const T = mul(byOf(S), inv(was)), O = mul(P.m.st.view, inv(had)), { x, y, r } = S.parts.stage.sheetSeen(), G = P.disc.sphereGeom();
+  return { off: apart(T, O), turned: apart(O), aside: Math.hypot(G.cx - x, G.cy - y), larger: r / G.Rpx, more: S.disc.moving() || P.disc.moving() };
 }
 
 const at = (dx, dy) => [679 + dx, 454 + dy], MOUSE = { pointerType: 'mouse' }, stroke = (to, more) => (S) => { drag(S, at(-60, 70), at(-60 + to[0], 70 + to[1]), { moves: 9, stay: 0, ...more })(); S.frames(220); }, slide = (dx, dy, more = {}, from = POINTER) => (S) => { for (let i = 0; i < 24; i++) { S.say('wheel', 0, from, { deltaX: dx, deltaY: dy, deltaMode: 0, wheelDeltaX: -3 * dx, wheelDeltaY: -3 * dy, ...more }); S.frames(); } S.frames(70); };
 /** Every hand there is on a picture that can be turned, each by the events that a browser sends. (`keeps`: it turns nothing: it brings the ball nearer about its middle, or takes the whole of it along) */
 const HANDS = {
   'a slide up on the trackpad': slide(0, 14), 'a slide down': slide(0, -14), 'a slide to the left': slide(14, 0), 'a slide to the right': slide(-14, 0), 'a slide aslant, by the rim': slide(9, 11, {}, at(330, -170)), 'a slide with Shift': slide(11, 0, { shiftKey: true }),
-  'a flick of a finger': stroke([40, -190]), 'a flick of a mouse': stroke([-170, -110], MOUSE), 'a flick of a pencil': stroke([150, 90], { pointerType: 'pen' }),
+  'a flick of a finger': stroke([40, -190]), 'a flick of a mouse': stroke([-170, -110], MOUSE), 'a flick of a pencil': stroke([150, 90], { pointerType: 'pen' }), 'a mouse from beside the ball': (S) => { drag(S, at(-560, 60), at(-240, -80), { moves: 12, stay: 0, ...MOUSE })(); S.frames(220); },
   'a mouse that comes to rest': (S) => { drag(S, at(120, 40), at(-90, -160), { moves: 14, stay: 20, ...MOUSE })(); S.frames(30); },
   'a mouse with Shift': (S) => { const on = (a) => at(210 * Math.cos(a), -210 * Math.sin(a)); S.say('pointerdown', 1, on(0.2), { ...MOUSE, shiftKey: true }); S.frames(); for (let i = 1; i <= 24; i++) { S.say('pointermove', 1, on(0.2 + 0.055 * i), { ...MOUSE, shiftKey: true }); S.frames(); } S.frames(40); S.say('pointerup', 1, on(1.52), { ...MOUSE, shiftKey: true }); S.frames(40); },
   'two fingers that slide, turn and part': (S) => { twoFingers(S, [at(-110, 30), at(90, -20)], [at(-120, -90), at(150, -110)], { moves: 16, stay: 0 })(); S.frames(220); },
@@ -73,8 +65,9 @@ test('under every hand his half-open ball turns as the Pattern’s globe does, f
   for (const [i, turned] of turns.entries()) for (const [name, hand] of Object.entries(HANDS)) {
     // (his own five have every hand, and each of the others every third)
     if (i >= HIS.length && (Object.keys(HANDS).indexOf(name) + i) % 3) continue;
-    const S = ballAt('*332', i % 2 ? 0.22 : 0.7, turned), P = globeAs(S, '*332'), { off, turned: went, more } = both(S, P, hand), says = `${name}, from orientation ${i}`;
+    const S = ballAt('*332', i % 2 ? 0.22 : 0.7, turned), P = globeAs(S, '*332'), { off, turned: went, aside, larger, more } = both(S, P, hand), says = `${name}, from orientation ${i}`;
     assert.ok(off < 0.01, `${says}: the globe goes ${went.toFixed(1)} degrees, and the ball ${off.toFixed(2)} beside that`);
+    assert.ok(aside < 0.01 && Math.abs(larger - 1) < 1e-6, `${says}: the ball is ${larger.toFixed(4)} times as large as the globe then, and stands ${aside.toFixed(2)} px beside it`);
     assert.ok(!more, `${says}: it does not come to rest`);
     assert.ok(hand.keeps ? went < 0.01 : hand.zooms || went > 15, `${says}: the globe goes ${went.toFixed(1)} degrees`);
   }
@@ -109,7 +102,7 @@ test('his own swipes turn it as they turn the globe, one after the other', () =>
 
 test('sixty slides up take it all the way round, over both of its poles, and back to where it was', () => {
   for (const [sig, tile, turned] of [['*332', 0.7, HIS[0]], ['*332', 0.22, HIS[3]], ['532', 0.94, null], ['33', 0, null]]) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0]]) {
-    const S = ballAt(sig, tile, turned), { x, y, r } = seenOf(S), was = byOf(S), step = (2 * Math.PI * r) / 60; let far = 0;
+    const S = ballAt(sig, tile, turned), { x, y, r } = S.parts.stage.sheetSeen(), was = byOf(S), step = (2 * Math.PI * r) / 60; let far = 0;
     // (each a sixtieth of the way round, by a pointer in the middle of the ball. A browser tells of whole px and of parts of them)
     for (let i = 0; i < 60; i++) { clock.now += 300; S.say('wheel', 0, [x, y], { deltaX: dx * step, deltaY: dy * step, deltaMode: 0 }); S.frames(24); far = Math.max(far, apart(byOf(S), was)); }
     assert.ok(far > 170 && apart(byOf(S), was) < 0.05, `${sig} at ${tile}, by ${dx}, ${dy}: it went as far as ${far.toFixed(0)} degrees, and is ${apart(byOf(S), was).toFixed(3)} from where it was`);
@@ -144,13 +137,11 @@ test('the link of a ball that is turned anywhere opens the same picture', () => 
   }
 });
 
-test('a turn with Shift comes to rest where the pattern stands upright as it is seen on the open ball', () => {
-  // (the rest of the eye's own way lies between what is seen there and the Pattern as it stands: 14 degrees of it for the tile of 532. The stops were those of the Pattern, until Sun 27 Dec 2026)
-  for (const [sig, tile] of [['532', 0], ['*332', 0], ['*332', 0.7], ['3*2', 0.22], ['*223', 0.5]]) {
-    const S = ballAt(sig, tile, byLot(1)[0]), P = globeAs(S, sig), [x, y] = [seenOf(S).x, seenOf(S).y], stops = (Q) => Q.parts.pick.turnStops(x, y).map((s) => s.by / DEG).sort((a, b) => a - b);
-    let own = null; S.parts.pick.turnStops = ((ask) => (...where) => (own = ask(...where)))(S.parts.pick.turnStops);
-    S.say('pointerdown', 1, [x + 200, y], { ...MOUSE, shiftKey: true }); const [a, b] = [own.map((s) => s.by / DEG).sort((p, q) => p - q), stops(P)];
+test('a turn with Shift comes to rest where the pattern stands upright as it is seen on the open ball, by what of it is in the pane', () => {
+  // (the rest of the eye's own way lies between what is seen there and the Pattern as it stands: 14 degrees of it for the tile of 532. The stops were those of the Pattern, until Sun 27 Dec 2026, and by all that is on the near half of the ball,
+  // which is larger than the pane where the tile is small: open-hand-disc.test.js has the same of the hyperbolic plane)
+  for (const [sig, tile] of [['532', 0], ['*532', 0], ['*332', 0], ['*332', 0.7], ['3*2', 0.22], ['*223', 0.5], ['432', 0.22]]) for (const turned of byLot(3)) {
+    const S = ballAt(sig, tile, turned), [a, b] = [stopsOn(S), stopsOn(globeAs(S, sig))];
     assert.ok(a.length > 1 && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.01), `${sig} at ${tile}: ${a.map((v) => v.toFixed(1))} on the ball, and ${b.map((v) => v.toFixed(1))} on the globe that shows the same`);
-    S.say('pointerup', 1, [x + 200, y], MOUSE);
   }
 });

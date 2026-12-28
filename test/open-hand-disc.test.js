@@ -2,7 +2,7 @@
 // Unfold opens, from the flat tile on; and when the hand's call is over the disc is as it was before it, whatever happened there.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apart, clock, drag, notches, openSheet, patternOf, swipe, twoFingers } from './_open-hand-helpers.js';
+import { apart, clock, drag, notches, openSheet, patternOf, showsAs, stopsOn, swipe, twoFingers } from './_open-hand-helpers.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 
@@ -15,8 +15,8 @@ test('what a finger, a pen or a mouse has hold of is under it still when it has 
   each((open, m, says) => {
     // (a rosette with a point is turned about it, and is not slid)
     if (m.st.rosette && m.st.rosette !== '.') return;
-    // (what lies open stays in sight, open-wall.js: the one tile of 532, and the first copies of ∗642, end sooner)
-    const k = /^(532 at 0|\*642 at 0\.3)$/.test(says) ? 0.4 : 1;
+    // (what lies open stays in sight, open-wall.js: the first copies of ∗642 end sooner. A ball goes all the way round)
+    const k = says === '*642 at 0.3' ? 0.4 : 1;
     for (const pointerType of ['touch', 'pen', 'mouse']) {
       const S = open(), A = round(S, [-60 * k, 40 * k]), B = round(S, [110 * k, -50 * k]), held = S.under(A);
       drag(S, A, B, { pointerType });
@@ -77,6 +77,19 @@ test('it is the Pattern’s own hand: whatever it does, with its run, the Patter
     const a = S.stands(), b = E.stands(), off = Math.max(...a.view.map((v, i) => Math.abs(v - b.view[i])), Math.abs(a.zoom - b.zoom), ...a.off.map((v, i) => Math.abs(v - b.off[i])));
     assert.ok(off < 1e-9 && a.root === b.root, `${sig}, ${name}: they are ${off} apart`);
     assert.ok(!S.disc.moving() && !S.disc.hasHand(), `${sig}, ${name}: and it is over`);
+  }
+});
+
+test('a turn with Shift comes to rest where what is seen on the open disc stands upright, by what of it is in the pane: where the Pattern does that shows the same places as large', () => {
+  // (until Sun 27 Dec 2026 it went by what was out of the pane too: a small tile is drawn large, and its disc is larger than the pane)
+  const pane = { size: [1357, 908], corner: [0, 0], picks: true };
+  for (const sig of ['*237', '3333', '2223', 'ooo']) {
+    const P = openSheet(sig, { tile: 0.7, ...pane }); P.toEnd(); P.frames(40);
+    for (const tile of [0, 0.3]) for (const way of [[90, -120], [-140, 40]]) {
+      const S = openSheet(sig, { tile, ...pane }); drag(S, [679, 454], [679 + way[0], 454 + way[1]], { stay: 0 })(); S.frames(150);
+      const a = stopsOn(S), b = stopsOn(showsAs(P, S));
+      assert.ok(a.length > 3 && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.05), `${sig} at ${tile}: ${a.map((v) => v.toFixed(1))} there, and ${b.map((v) => v.toFixed(1))} on the Pattern that shows the same`);
+    }
   }
 });
 

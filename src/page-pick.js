@@ -22,6 +22,8 @@ import { onTheBall, ringTurns, signOf, uprightTurns } from './turn-stops.js';
 
 /** So much of the hyperbolic plane is looked at round the middle, in pieces of the surface, and no farther than so many units; and of the flat one, whose pieces are all about as large, as far as that. */
 const PIECES = 30, FAR = 3.6, FLAT_FAR = 4;
+/** The Pattern in its own pane: a place that is seen there is the one that it is. */
+const AS_IT_IS = { inPattern: (p) => p, fromPattern: (p) => p };
 
 export function createPagePick({ page, ask, parts, dom: { still } }) {
   const { activeSphereChart, marksOn } = ask;
@@ -108,11 +110,10 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
    * The picture as a hand turns it about (x, y) of the pane (turn-stops.js, signOf): { kind, c, at(u, v), on(p, near), unit }, `at` the place of it at a place of the pane; and `sees`, whether a place of the model is in the pane. null: there is nothing to turn.
    */
   function turnable(m, x, y) {
-    const { disc } = parts, G = m.kind === 'E' ? disc.euclidGeom() : null, on = (p, near) => disc.toScreen(p, near);
+    // (Riemann's sphere is turned as a ball, and shows the plane's places on it. What Unfold has laid open lies as yet a little beside the Pattern: torus-print.js, inPattern)
+    const { disc } = parts, G = m.kind === 'E' ? disc.euclidGeom() : null, { inPattern, fromPattern } = m.kind !== 'E' && disc.isElsewhere() ? parts.loop.torusPrint : AS_IT_IS, on = (p, near) => disc.toScreen(fromPattern(p), near);
     if (G?.chartId === RING_ID) return { kind: 'ring', c: G.ringKappa, on, unit: 1 };
-    // (Riemann's sphere is turned as a ball, and shows the plane's places on it. What Unfold has laid open lies as yet a little beside the Pattern: page-camera.js, inPattern)
-    const ball = G?.chartId === RIEMANN_ID, own = m.kind !== 'E' && disc.isElsewhere() ? parts.loop.torusPrint.inPattern : (p) => p;
-    const at = ball ? (u, v) => disc.toPoint(u, v)?.s2 : (u, v) => { const q = disc.toPoint(u, v); return q && own(q.p); }, c = at(x, y);
+    const ball = G?.chartId === RIEMANN_ID, at = ball ? (u, v) => disc.toPoint(u, v)?.s2 : (u, v) => { const q = disc.toPoint(u, v); return q && inPattern(q.p); }, c = at(x, y);
     return c ? { kind: ball ? 'S' : m.kind, c, at, on: ball ? ([u, v, w]) => (w > 0 ? [G.cx + G.Rpx * u, G.cy - G.Rpx * v] : null) : on, unit: ball ? 1 / G.Rpx : disc.unitAt(c) } : null;
   }
   /** Is a place of the pane in it, or no more than so many px beside it? */
@@ -125,7 +126,8 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     const pic = turnable(m, x, y), G = m.kind === 'E' ? disc.euclidGeom() : null;
     if (!pic) return null;
     if (pic.kind === 'ring') return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
-    const sees = disc.isElsewhere() ? undefined : (p) => inPane(pic.on(p));
+    // (on the plane the open tile is larger as yet than its pattern will be, and where a place of that is seen is not told)
+    const sees = G && disc.isElsewhere() ? undefined : (p) => inPane(pic.on(p));
     if (pic.kind === m.kind) return uprightTurns(m.kind, layRound(m, pic.c), pic.at, x, y, sees);
     const mid = disc.toPoint(x, y).p, ball = onTheBall(layRound(m, mid), mid, G.stereoR, G.riemannView);
     // (the plane's infinity is nothing to go by where it is out of sight)
