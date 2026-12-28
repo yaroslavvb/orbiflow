@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { FLOW_DEEP_FS, bindDeepWay, deepTravelPx } from '../src/chain-gl-deep.js';
 import { chartGeom } from '../src/chart.js';
 import { exposureWeights } from '../src/exposure.js';
+import { linChanToSrgb } from '../src/gl-math.js';
 import { apply, inv, mul } from '../src/hyp.js';
 import { deepProjectInto, deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { psuToSO21 } from '../src/vendor/psu.js';
@@ -146,6 +147,30 @@ test('a picture in the midst of a slide, a flick or a zoom past 16 times is the 
     }
   } finally { pane.restore(); }
   assert.deepEqual(away, [], seen.join('\n'));
+});
+
+test('a picture that moves past 16 times ends where the sharp ones do, in a slide, a flick and a zoom: the ground that the shutter is handed goes on for two px past the rim', () => {
+  // (black, that ground was not seen there. On a surface with cusps the Quotient and the Pants have their own mean colour for it since Mon 28 Dec 2026, and the two lanes met here: under a slide by the cusp of 23∞ at 20 times the disc was two px larger than at rest, in a bright line)
+  const pane = paneOf(W, H), away = [], N = 200; let half = 0;
+  try {
+    for (const chart of ['disc', 'klein']) for (const [z, px, zoom] of [[18, 14, 0], [28, 14, 0], [18, 60, 0], [18, 0, 0.04], [18, 0, -0.04], [28, 0, 0.04], [28, 0, -0.04]]) {
+      const G = cameraAt(chart, z, true), d = G.deep, { nx, ny, h0Px, kap } = d, hand = [420, 250], out = (x, y) => Math.hypot(x - W / 2 + (1 / kap - h0Px) * nx, y - H / 2 + (1 / kap - h0Px) * ny) - 1 / kap;
+      let res = null;
+      pane.wait(1000); pane.chain.noteSharpFrame();
+      for (let i = 0; i < 3; i++) res = pane.draw(([u, v]) => (out(u * W, (1 - v) * H) < 2 ? 1 : 0), { chart, zoom: z, deep: d, pictureKey: 'a disc', motion: { ...(px ? motionOf(G, px, 0.5) : { X: { k: 0, br: 0, bi: 0 }, step: STEP }), ...(zoom && { zoomLog: zoom, zoomAbout: [hand[0] - W / 2, hand[1] - H / 2] }), zoomTravelPx: 2 * Math.abs(zoom) * 600 } });
+      const share = exposureWeights(N, res.steps - 1);
+      for (const beside of [-90, 0, 70]) for (const off of [-12, -6, -2, 0, 1, 1.8, 4, 9]) {
+        // (so far outside of the rim, straight off it)
+        const mx = W / 2 - (1 / kap - h0Px) * nx, my = H / 2 - (1 / kap - h0Px) * ny, a = Math.atan2(ny, nx) + beside * kap, [x, y] = [mx + (1 / kap + off) * Math.cos(a), my + (1 / kap + off) * Math.sin(a)];
+        let wants = 0;
+        for (let i = 0; i < N; i++) { const f = Math.exp(zoom * ((i + 0.5) / N) * res.steps); wants += share[i] * Math.min(1, Math.max(0, 0.5 - 2 * out(hand[0] + f * (x - hand[0]), hand[1] + f * (y - hand[1])))); }
+        const is = linChanToSrgb(pane.light(x, y)); if (wants > 0.1 && wants < 0.9) half++;
+        if (Math.abs(is - wants) > 0.1) away.push(`${chart} at ${z} times, ${px ? `${px} px a picture` : `a zoom by ${zoom}`}, ${off} px outside of the rim: ${is.toFixed(2)} of the ground, and it is there for ${wants.toFixed(2)} of the exposure`);
+      }
+    }
+  } finally { pane.restore(); }
+  assert.deepEqual(away, []);
+  assert.ok(half > 20, `${half} places that the rim runs through or goes by`);
 });
 
 test('a hand zooms in through 16 times and out again, and every picture is exposed over the way that its places came, whatever the chart and wherever the hand', (t) => {
