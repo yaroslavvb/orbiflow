@@ -1003,15 +1003,11 @@ stands and say so.
   be able to see them."* Built by those words as they stand: behind anything, its own ball too, a label is not
   drawn, and one that is drawn is never faint. Whether he wants a faint name through the ball, to pick a
   feature at the back without turning the figure, he has not said. (`REQUESTS.md`, the entry of 22:03.)
-- **Back in the signature field: is the text still offered?** 6 Dec 16:48 took away the selection on a touch
-  screen, and an agent kept its offer another way: the first sign typed takes the whole text's place. 12 Dec 17:28:
-  *"when I click back and press backspace, it deletes the whole thing. Instead, it should, let me edit the thing
-  I've entered."* Built by those words: Backspace takes one sign from the end; a sign typed first still replaces.
-  Whether a click back should only put the caret at the end, so that every key edits, he had not said.
-  **He has since**, Sun 13 Dec 2026, 09:00: *"click back at it to append, it actually replaces the whole thing.
-  Instead, I should be able to, append to it and press backspace."* The caret at the end, and every key edits. Not
-  built yet: a draft is on the branch `claude/ui-notes` (`REQUESTS.md`, the entries of Sat 12 Dec 17:28 and of Sun
-  13 Dec, 09:00 to 10:15).
+- **Back in the signature field: is the text still offered? Answered.** 12 Dec 17:28: *"when I click back and press backspace, it
+  deletes the whole thing. Instead, it should, let me edit the thing I've entered."* And Sun 13 Dec 2026, 09:00: *"click back at it
+  to append, it actually replaces the whole thing. Instead, I should be able to, append to it and press backspace."* Built since
+  Sun 27 Dec 2026: the caret stands at the end, whichever way he comes, and every key edits. Quite another name: three clicks or
+  Command and A on a laptop, and Delete held down on the page's own pad (`REQUESTS.md`, n-1213-090043).
 - **The dashes of a plate's cuts.** 11 Dec 23:02, at `∗22222` with Unfold open: *"two dashed lines in the
   unfolding view. I don't understand what they are. So this needs to be"* moved, or better: the recognition
   offers both. Built: while the Unfold view or Zip it up stands in the Surface's box the plate has no dashes;
@@ -1080,11 +1076,23 @@ stands and say so.
 - **The one key of Unfold and Zip it up.** 14 Dec 10:00: *"it should be merged into a single icon so I can toggle."*
   15:12: *"it will reuse the play bar … I don't need the reverse play button, just the forward."* What was built goes
   past his words in three places. One press of Zip it up's key plays every step that is left, as Unfold's key goes
-  through the tile to the pattern; the flag `zip.through` puts one step a press back. Unfold's question mark stays: he
-  named the one "in the zip surface". And on a surface with no unfolding yet the key shows the zipper, with the gray
+  through the tile to the pattern; the flag `zip.through` puts one step a press back. (Unfold's question mark went on Sun
+  27 Dec 2026, at his note of the same evening, 21:22: *"unfolding doesn't need to say anything"*.) And on a surface with no unfolding yet the key shows the zipper, with the gray
   Unfold one press away on Zip it up's strip, where it stood on the Surface before. Also open: where the link to
   Classification of Surfaces, which Zip it up's note had, should live. (`REQUESTS.md`, the entry of Mon 14 Dec, 10:00
   & 15:12.)
+- **What else comes to rest where the pattern stands upright.** 19 Dec 12:59: *"shift-drag should rotate the circle, and it should snap to
+  points of interest"*; 22 Dec 17:24: *"a command drag will rotate around a center … snap to prominent points of interest"*. Built by these
+  words, a drag with Shift or with Command (`REQUESTS.md`, n-1219-125937). Shall a turn with two fingers, on glass and on a trackpad, with Shift
+  and the wheel, and by the wheel of the view's card have the same stops? They turn freely, as before. And *"around a center"*: the turn is about the
+  middle of the picture. Shall that middle go to a point of symmetry that is near it as the hand comes down, so that the picture turns about the point?
+- **A body with one open end, `of` and its kind: the disc, or the band?** 14 Dec 15:51, at `×f`: *"a best view would be a conformal bend … wire it up
+  where it's default for appropriate OrbiFolds"*. Since Sun 27 Dec 2026 the four whose pattern goes round one closed line, `×f`, `f∗`, `ff` and `22f`, open on
+  the band. `of`, `23f` and nine more have a body beside that line, and the upper half of the band is empty for them; they open in the disc. To compare:
+  `#k=of` and `#k=of&chart=band`.
+- **The light of what is far.** The average of the ink's light is up to half brighter than the same ink seen near: it lays thin ink over the ground as light,
+  and the picture lays it as color. So the Jets lose up to a third of their light as a zoom by infinity brings the small pieces near, and the rim of the disc and the
+  ring round infinity are brighter than the ink there would be. The true average keeps the light through any zoom, and rims at rest would be darker than he is used to.
 - **How far Zip it up plays an unfolding's motion.** 13 Dec 09:06, on ×: *"the unfolding animation is actually nice …
   maybe in the zip proof, a similar kind of animation is needed."* 14 Dec 10:15: *"try to reuse unfoldings between
   unfolding and the zip proof as much as possible."* Built for × alone, where both views make the same cross-cap from

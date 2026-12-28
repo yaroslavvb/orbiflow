@@ -68,6 +68,12 @@ whole ratchet, which names the failures `test/check-baseline.json` does not. The
 "Main's health" and "Play at 4x". Still open here: a run after every push, within the hour; the commit that
 brought a new failure; the units in the same run; the two-host telemetry check; the stills (item 10).
 
+*Sun 27 Dec 2026:* the whole ratchet at the end of the lab had judged nothing in thirteen nights: it takes more than an hour, and it had 25
+minutes. The night takes the sections whose turn is the longest ago now, some 150 of them, and all have had one after about three nights; with a new
+failure stand the night and the commit at which it was last seen to hold (`tools/lib/night-checks.mjs`, `health.json` on the mini). It also
+walks the page's meters over some 40 of the net's 333 views (`node tools/meter-net.mjs`). And the ruler of a frame's cost times a pane that has its picture
+(`tools/lib/pane-ready.mjs`): since 25 December it had timed an empty one. Not seen yet: a real night of it.
+
 *Sat 12 Dec 2026:* the command is there, `node tools/main-check.mjs`. It takes origin's main into a clone of its
 own, builds it, runs the units and every section, and with `--all` the two-host check and the stills. It names the
 commit behind each new failure: it halves the commits since its last whole result, and builds each one it asks,
@@ -114,6 +120,10 @@ are means now. A copy four times as fine, averaged in the worker, would do the s
 read today, so they have to be tried again with it. And on the light page the empty part round the Ripples' disc counts as
 black (edges 0.23 for 0.09): the ground under it would mend that, and would blind the search for a missing piece, which looks for
 black.
+
+*Sun 27 Dec 2026:* a sharp picture is called sharp in the log-radial disc, on the band, on the friezes, on the plain balls and where a print has a texel to
+each pixel; a small picture that is put aside is no blank screen; and a map that is stretched is no scale that flickers (`REQUESTS.md`, the entries of
+that day on the Jets' ink, on the ruler and on what main itself failed). What the walk over the net's views still calls wrong has a line in `KNOWN` (`tools/lib/meter-net.mjs`).
 
 *Sat 12 Dec 2026:* ghosting has its measure that reads pixels, `tools/perf/motion-naturalness.mjs` (the report:
 [Why 60 Hz ghosts, and what a natural blur is](docs/reports/ghosting-at-60hz/)). It is a tool for a change and for
@@ -639,27 +649,21 @@ the Jets of the catalogue's 155 surfaces at rest in every chart, read by the pag
 `532`); and the Jets at rest with the finer window as the page chooses and with it off. Worst first, each with its
 measure and a way to mend it:
 
-- **The band of a hyperbolic surface rests blurry**: 67 of 88 surfaces, 5.7 to 12.4 device px to a sample of ink
-  (the meter says blurry from 2.6), with the finer window open. The band shows the whole length of a geodesic at
-  one size; the ink's grid is even in the piece's own disc, and the window is a disc about the middle of the
-  picture, so both thin out along the band: with the window 2.4 px in the middle and 5.7 to 6.8 at the sides, where
-  on some surfaces it is coarser than the grid it covers (`3333`: 3.7 at the sides without it, 5.65 with). A way: a
-  window that is even in the band's own coordinates, a third shape beside the disc's and the half-plane's
-  (`src/fluid-child-plan.js`, `winMode`): 2560 by 1440 of ink is 1.3 px in the laptop's window. Until then, at
-  the sides, the finer of window and grid should show.
-- **Klein rests soft**: 73 of 88, 2.1 px in the middle and 2.5 to 2.8 at worst with the window open. The chart
-  shows the middle twice as large as the disc does, and the window is held to 1536² under a zoom of 1.45
-  (`hypZoomDyeRes`, `src/plan-fluid-parts.js`), a rule that goes by the zoom and not by the chart. A way: cap it by
-  what the chart shows (Klein at 1 is the disc at 2): 2048² is 1.58. That is 1.8 times the window's passes: time it
-  on his laptop first. And a piece of twelve walls or more opens no window in Klein under 4.5 px (`oo`, `o22`,
-  `o∗∗`, `oof` rest blurry at 3.6 to 3.9 where the page opens on Klein).
+- *The band is sharp at rest since Sun 27 Dec 2026* (`REQUESTS.md`, the entry of that day on the Jets' ink): the window there is a rectangle of the band (`WIN_BAND`,
+  `src/fluid-hyp-window.js`), and all of the 88 surfaces have 1.5 px to a texel at the laptop's size. It costs the card some 3 ms more a frame.
+- **Klein rests soft on 40 of 88 surfaces**, 1.7 to 4.4 px to a texel (77 before Sun 27 Dec 2026). A window opens there from 1.65 px on, with twelve walls too, and has the texels that the
+  chart asks for at a zoom of 1.
 - **The stereographic view of a round surface rests blurry at its sides** (27 of 27: 3.0 px at the sides, 1.07 in
   the middle). Its finer window was open at 1 to no gain and took light and detail from the middle; since Fri 25 Dec
   2026 it opens by the middle, as Peirce's does (`sphereChildEnter`, `src/plan-fluid-render.js`).
 - **Peirce's four branch points** are smears 110 to 170 px wide (5.5 px at the meter's samples, which stand on
-  them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). A way: the large cube
-  for Peirce on a desk (`dyeFaceRes`) halves them, and a small window at each point would do the rest. The meter
+  them, so every Peirce view is graded blurry by 4 of its 25 samples; elsewhere 0.6 to 1.3). The large cube of ink, which Mercator's strip and Lee's triangle have on a desk since Sun 27 Dec 2026, leaves 3.7 px there
+  and takes the card 40 to 70 parts in a hundred longer, so Peirce's square has not got it: his laptop's card has no room for that. A way: a small window at each point. The meter
   should count area and not samples that stand on a point.
+- **A window that a zoom has opened keeps its texels until the zoom has gone 1.8 times further**, so a view that a zoom came to is softer than the same address opened: at three times on the laptop 1.8 px for 1.3.
+- **On the iPad a zoom past three times is still soft**, 2 to 3 px to a texel: its window has 768 to 1,024 texels. Up to three times the piece's own ink is the better picture there, and is drawn since Sun 27 Dec 2026.
+- **A stopped print on a flat surface opens no finer window when it is zoomed**, so its edges show stairs at four to six times.
+- **A zoom on Peirce's map takes some 50 ms a picture** on the mini's M4 at the laptop's size, in the Jets of `432`.
 - **Thin-line prints lose light in motion on the sphere's flat charts** (sphere-gl's shutter): the Commas, the
   Drops and the Pinwheels 9 to 11 parts in a hundred on Lambert's disc, 17 to 28 on Peirce's square and 13 to 21
   on the stereographic view; Ripples, Rings, Weave and Kagome 3 to 5 on Lambert.
@@ -713,11 +717,10 @@ The four radial views of a hyperbolic surface (the equidistant, the log-radial, 
 painter's prints (Voronoi, Pebbles, the Quotient's tiles, Rings, the still Ripples, Commas, Drops, Pinwheels) and the
 marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
 
-- **The six prints that have none**, in the order of least work, from the reading of every painter that day: the
-  Clocks, the Scrolls and Draw (one more `put` in `carrier()`, `src/clocks-view.js`, with its reach and no rim ring);
-  the Ripples (`screenToQPic` and the unit per px in `src/waves-gl.js`); the Weave and Kagome last (closed forms in
-  the shader and arcs and ellipses in the 2D painter). A print that gains its pass gets its line in the table, with
-  the painter that draws it; `test/plan-views.test.js` names the six and why.
+- *Resolved Sun 27 Dec 2026* (`REQUESTS.md`, n-1220-112435 and n-1222-115648): every print has them, the Clocks, the Scrolls, the Weave, the Kagome, the
+  Ripples and Draw too. **Left of it:** a moving picture of the Clocks and of Draw costs a third more in the soft disc than in Poincaré's; the Weave shows
+  nothing on small tiles (`∗2223`, `238`) with the Reach of the equal-area disc at its end, at a phone's size; and nothing is refused any more by
+  `radialRefused` and "Not with this print", which could go.
 - (The marks under the strands painter's prints, and through the shutter: since Tue 22 Dec 2026 the lines, a funnel's tint
   and a cusp's disc are drawn by chain-gl in a radial view too, at rest and in motion. `REQUESTS.md`, n-1222-125955.)
 - **What stands beside a cusp.** A tile with a cusp is measured by an outline cut off inside the horoball (`src/pants.js`,
@@ -741,6 +744,7 @@ marks. Which prints, and by which painter, is the table of `src/plan-views.js`.
   no reason but the fade before the walk's end went on Tue 22 Dec 2026.)
 - **The scene's reach** is held to 9, and by the tile's width. A surface with large tiles and a reach past 9 would
   want its lines farther; the slider ends at 9 for the equidistant disc, 12 for the log-radial.
+- **The ink of the four** goes by the same rule as the disc's since Sun 27 Dec 2026. On a desk 75, 58, 42 and 68 of the 88 surfaces are sharp at rest in the log-radial, the equidistant, the equal-area and the soft disc.
 - **The band's and the half-plane's hand** hold a point under the finger; a radial view's hand holds the middle. A
   point held near the middle could follow the finger exactly where the view is nearly even.
 
@@ -770,6 +774,7 @@ not reach, from its own measurements:
   and failed two checks at the scale of the whole sphere. A zoomed sphere wants a finer window first.
 - **A nozzle too fine for a ribbon keeps the soft spot** (`STREAM_INK.fine`): three samples of radius or less at the
   window's coarsest place. A view whose nozzles are that fine in the window shows its steps as it did.
+- **Where no window is open a nozzle keeps the soft spot.** Since a window opens only where its ink is the finer (Sun 27 Dec 2026), that is seen on the iPad up to three times in, and round the middle of `oo` in the log-radial disc.
 - **The meter's new kind is not known downstream.** An episode says `sampled-scene-ribs`; the collector's reader and
   labels and the daily tracker's alert table do not name it. The tracker's reader of a typed report's link knows no
   `chart=band`, `tune` or `dir` either, so his note of 19 Dec is taken with its episode and without its view. The
@@ -820,11 +825,9 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 
 - **A hyperbolic piece with more than 40 walls has none** (`TURN_MAX_WALLS`): the sources alone follow the reversal there, and the
   picture says so. No ball, strip or rosette is one.
-- **A strip and a rosette hold no offset beside a reversal**, as they hold none without one. The flow is right for the symmetry
-  that carries the film and for all that cost nothing beside it, and for the others only as far as the fluid keeps the offset by
-  itself: on 22∞ with half a period on its second turn (`t2.r0.1`) the law of the first turn is not to be seen on the picture.
-  The picture says that the sources alone follow the offsets. The hand that holds a wallpaper's fluid
-  (`holdOf`, `src/fluid-gl-film.js`) would do for a strip as it is, by its maps (not tried); a rosette's need not be whole numbers.
+- (A strip and a rosette are held to their offsets and colors since Sun 27 Dec 2026, beside a reversal and without one: `REQUESTS.md`, the entry of that day on `∞∞`.) **Left of it:** `∗22∞` with half a period on every
+  mirror keeps its law least of all strips, 26 of 255 over four periods.
+- **A wallpaper that "Time + Color" makes long has the ink of one cell** (`dyeRes`, `src/plan-fluid.js`; `stripInk` is the strips' rule): on the laptop `o` in thirds rests at 1.8 px to a texel, `333` in thirds at 1.9.
 - **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
   which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
   three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
@@ -1010,9 +1013,13 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 `REQUESTS.md`, Wed 23 Dec 2026, part 17, on a card that has never seen the page's programs:
 
 - **Three programs of the Jets** take 0.57, 0.30 and 0.20 s each. Made for the one chart and geometry that is on the screen they would be shorter.
-- **The Surface's own first draws** are made inside its first picture, and behind the Jets' row where the Jets are its print.
+- **The card is held for 0.1 to 0.5 s by the first draws of the Surface's print where its tab is pressed at once** (0.2 s on his M5; the page itself answers meanwhile since Sun 27 Dec 2026). The tab could be shown
+  first, and the figure wait for them as it waits for its programs (`draw`, `src/gl3.js`).
 - **Another chart or print pressed** within a second of the last one, or under Play, has its first draws inside its picture: 0.6 s for the Weave with Riemann's chart, in the model.
-- **The Jets' first draws have no key** in the list of what this card has built (`orbiflow.card`), so later visits still give them a few at a time.
+- **The pattern's painter makes its nineteen programs, 250,000 signs, for any picture** (`src/chain-gl.js`). Made for the picture at hand they would be a third of that, and the Fluid and the Ripples even after their
+  first picture on a phone's first visit, where they are uneven for two seconds.
+- **To see on his phone after the release of Sun 27 Dec 2026:** the first visit has no stand of over five pictures in its first second (`skipEvents`), and no task over 0.1 s before its first picture. Such a phone links its
+  programs in the line of its work, one after another, and the page knows it now (`src/card-programs.js`); it was tried on a stand-in card alone.
 - On an iPad: time how long a finger waits that lands while the row at rest is running.
 
 ### 58. Small ones of the big release of 24 December
@@ -1026,7 +1033,6 @@ A visit opens five to eight WebGL contexts, one for each kind of painter that it
 - **A page without WebGL has no weave past 16 times, and no tint beyond a funnel** (`paintWeave` and `paintFunnels`, `src/disc-paint-2d.js`): their formulas know the plain charts alone. With the rim in the window one picture of the other prints takes that painter up to 0.3 s there.
 - **When the rim comes into the window past 16 times** one picture makes all its tiles anew: ∗642 goes from 2,810 to 13,034 in one step.
 - **A Length throws what stands in the middle of the picture**, on surfaces that nobody has cut. Of 873 sliders on 129 of them, as they open and slid by a hand, 48 move it by a tenth or more at a hundredth of the slider, up to 0.4 (ooox, x∗23, 22xx, ooooo). So it was before 25 Dec, too. The line that is held (`setLength`, `src/tree.js`) is 2 to 5 off the middle there. His rule of 30 Nov is that the middle of the view holds still under a slider (`DESIGN_PRINCIPLES.md`). Beside a long cut, where the picture was lost by it, what is nearest to the middle is held since Sat 26 Dec (`nearestFoot`). To build: the same for every surface, and what is held where an end is a cone point or a cusp, which has no foot there.
-- **A moving flat picture weighs the average of its ink's light by its own pixels** (`src/fluid-shaders-chart-shut.js`), as the hyperbolic one did until this day. It may be too bright in the same way. Not looked at.
 - **At 90 and 100 Hz the page's meter can tell one loss twice**, once by the clock and once by the screen. Two tests pin the present reading.
 - **A plain click inside a wide cusp of the half-plane or the band** plays round the cusp since release 3 (build 9b9394d), as it always did on the disc. Before, some 200 of 336 places there gave nothing. The right click at the same places still does nothing. They should agree.
 - **On a surface with a cusp the walk past 16 times could be shorter**, where the rim is not far. (Below 16 times and far inside it goes as far as the window needs: `pastCut`, `src/page-scene-reach.js`.) It goes 6.6 out, and 3.5 is enough on the disc in a sweep: acosh(cosh D + e^D sinh²ρ / 2), with ρ the window's corner and D how far its middle lies past the cut. On Klein's chart one window in twenty lost a long mirror, whose ends both lie outside, so the longest stretch has to be counted in.
@@ -1119,8 +1125,8 @@ Found while the full app was gone over (`REQUESTS.md`, Hub #570). All of them ar
 - **At a cusp's very tip past 16 times the picture falls behind a finger that goes along the rim**: 20 to 106 px over a way of 160, on `23∞`, `∞∞f` and `∞∞∞`. At 12 times it holds, and so does a drag to the rim and back. The cause was not looked for.
 - **In the half-plane, once a phone has been turned past 16 times, the way out through 15.5 makes the picture 14 % larger or smaller in one step**: the zoom that it leaves with is told by where the rim stands in the new pane (`exitDeepToChart`).
 - **The strands lose their smear in the one picture in which a zoom passes 16 times** under Play and under a pinch: past it their painter has no shutter (`blurCapable`, `src/chain-gl.js`).
-- **At the end of a zoom home the Jets are 9 to 12 % darker in one picture**, as the finer window is put away; and `22222` at 121 times falls to half its
-  light for one as its ink goes from 512 texels to 1,024. The page's meter told them on 26 December, before the plain Jets.
+- **With a time reversal the ink that runs backwards hides the stars that drift over it**, and over a zoom's window they show.
+- **A stopped print of the hyperbolic plane loses its specks as a slider changes the surface**, until it runs again (read in the code, not tried).
 - **Two narrow places of the meter of pops.** On the Klein disc and on the band a finger that creeps by some half a px a picture after a quick step is
   taken for one that stands and holds, and its pictures are held against each other in the wrong place: 28 of 64 made-up stops had a pop (40 on the page
   before). The shutter knows that it holds (`heldExposure`, `src/fluid-shutter.js`) and tells nobody. And under a quick finger a phone's fluid steps in
@@ -1164,7 +1170,6 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 - **At a pinch or a wheel past 16 times over bare ground the round picture goes out of the pane**, and + does the same, for both go about a place where nothing is. − brings it back.
 - **A drag near the edge of the projective disc does not hold its place**: on `442` at 3.4 times 26 px of the hand's 32.
 - **A nozzle that stands just outside the window at a deep zoom has too wide a cap** (`zStreamInk`, `src/stream-ink.js`).
-- **On a flat surface the stars of the Jets go out as the zoom's window opens**, from about 1.5 times on (`632`, `442`, `2222`): mended on 15 Dec for the hyperbolic plane alone.
 - **The ring of a frieze in the Jets at half its size is so faint that the page's meter calls it blank**, in its usual place as well.
 - **A mark that has just come over the edge of Riemann's sphere** stands sharp for one picture, and the Clocks' own painter there has short arcs near its edge under a very fast zoom.
 - **Among the copies of Unfold, under a zoom, the outer ends of the copies are not smeared** (`23i` in the Jets), and the light of the Pattern does not go out by and by at its rim, as that of its edges does.
@@ -1172,6 +1177,28 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 - **The net does not see all** (`node tools/sharp-layers.mjs`): a motion's first and last pictures, a surface that has been cut, a zoom past 16 times, a pencil, and a layer fainter than some eight steps of lightness.
 
 **Done when** each is mended or has a line here that says why not, and the net runs each night with item 16.
+
+### 64. What the second release of 27 December found, and left
+
+- **Past 16 times in the hyperbolic plane the strands' prints have no shutter at all** (`blurCapable`, `src/chain-gl.js`, `!G.deep`): Voronoi, the Weave and the Pebbles stand sharp under a slide, `2223` at 28 times with 104 ghosts in
+  108 pictures. At 10 times they are smeared as they should be. Found by the walk of the meters over the net's views. (A zoom there has no exposure in any print: item 17.)
+- **A grey comb, several px wide, stands beside the disc's edge for a picture as a zoom of the Jets turns in again under 16 times by the rim** (`#k=2224&chart=disc&print=jets&z=12&pan=11.6_0.5`).
+- **The arms of the Jets' stars have teeth three times in by the rim** (`#k=*642&chart=disc&print=jets&z=3&pan=2.4_1.2`).
+- **The Weave of a hyperbolic surface has Lengths at which all its bands run side by side**, with nothing across them: on 69 sliders of the catalogue, `oo` at 19 of 25. The flat rule (`waysAcross`, `src/euclid-prints.js`) does not carry over: there is
+  no lattice, and which way crosses the shortest has to be found among the closed lines (`looseWeave`, `src/page-weave.js`, takes the next line in where a surface shows one alone as it opens).
+- **The sheet of paper of Unfold begins 0.008 to 0.023 of the radius off the figure up to a handle's mouth and a cap** (`handleLeadSets`, `src/unfold-handle-lead.js`: `along` for its last `lerp` mends it, and makes `×××` 0.4 % larger, which wears that sheet as its painted figure).
+- **A trackpad's turn, which only Safari tells a page of, is no hand to the meter's judge of rhythm** (`holdingNow`, `src/frame-travel.js`).
+- **`tools/jerk-daily` and the benches of the desktop and the phone:** `lib/typed-reports.mjs` refuses `chart=band` and `chart=log` in a typed report; `tools/perf/bench-desktop.mjs` and `bench-android.mjs` wait for "settled" and not for the picture (`tools/perf/probe.mjs`). All of it is device code, and changes with his next approval of the lab.
+- **The Commas' own painter still links in the picture that asks for it** (`src/vendor/motion/pattern-gl.js`). Only old links open that print.
+- **The meter reads the picture into a buffer that it has not read out yet**, 25 to 110 times in ten seconds on the Surface, before this release too: Chrome says each time that the copy it had made for a quick read is thrown away ("READ-usage
+  buffer was written, then fenced, but written again before being read back"), and after 256 of them that it says no more. No call is refused. What it costs was not measured.
+- **On the Surface of `oo` the Clocks and Draw have nothing in sight** from the side that it opens on.
+- **`3333` in the Pebbles pops twice under a scroll and a flick at 0.4 of Unfold**, and `ooo` in the Quotient once on the Surface.
+- **An assignment put on a stopped rosette changes nearly the whole picture at once** (`6•` in the Jets, 94 to 107 of 255).
+- **The address that the page writes for `3333` or `23∞` on the band, and for `∗∗××` in the disc, opens a little off**: 19,000 to 40,000 px differ, by up to 35 levels.
+- **`23∞` and `∗23∞` typed in the half-plane stand with no cusp at the top**, so their strips run askew as they open. (The half-plane is off his list of views.)
+
+**Done when** each is mended or has a line here that says why not.
 
 ## Waits on his word
 
