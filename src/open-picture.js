@@ -3,7 +3,8 @@
 // Where all the copies are alike each is read off one sharp picture of the tile alone (torus-print.js, ownCell). Here each is read where it lies in the pattern. Until Thu 24 Dec 2026 that
 // was in the picture of the whole disc or globe, from the moment that the tile lay flat: the tile of 532 is a sixtieth of the globe, and four of the screen's pixels had one of the picture.
 // Now the picture is of what there is to see by then: so much of the pattern as the copies on their way will land on. It takes in more as the eye goes back. On the globe the first few
-// copies have it round the middle of them all, and later it has in its middle what the eye has. In the disc it is round the tile, until a hand slides that aside.
+// copies have it round the middle of them all, and later it has in its middle what the eye has; or, where a hand has turned the globe so that the picture would be torn in sight then, what is opposite to
+// a place that nobody sees. In the disc it is round the tile, until a hand slides that aside.
 //
 //   roundPicture(shape, tile, by)   shape: as it opens (open-unfold.js), in the disc or on the globe; tile: how much of the copies' way is made; by: how a hand has turned the globe (open-hand.js)
 //        -> { chart, zoom, from, cell }, as the stage is laid for it (torus-print.js, layOut). from: the view that it is seen from; cell.seen: how the tile's own places are seen there
@@ -94,7 +95,31 @@ export function inkOf(view, copies) {
   return own;
 }
 
+/** So many places of the ball are looked at, across and up, and so many all over the globe are asked, for where its picture may be torn; and one does that lies so nearly as far from all that is seen as the farthest of them. */
+const LOOKS = 12, ALL_OVER = Array.from({ length: 300 }, (_, i) => { const z = 1 - (2 * i + 1) / 300, r = Math.sqrt(1 - z * z), a = 2.399963 * i; return [r * Math.cos(a), r * Math.sin(a), z]; }), DOES = 0.6;
+/** The last answer: { copies, tile, by, seen }. It is asked for in every picture while a hand has the ball. */
+let found = null;
+/**
+ * Round the place opposite to its middle the globe's picture is torn, and for a good way round that it is soft. With no hand that lies behind what the eye has in its middle, where nobody sees it. A ball that a hand has turned is seen from within too, through where no copy lies as yet. So it is torn behind
+ * what the eye has in its middle for as long as that is well out of sight, or else where it was torn before, or else at the place that is the farthest from all that is seen, in front and within.   -> how the tile's places are seen in that picture
+ */
+function outOfSight(shape, tile, by) {
+  const { copies } = shape, { inv, toOrigin } = PLANES[-1];
+  if (found?.copies === copies && found.tile === tile && found.by === by) return found.seen;
+  const way = shape.camera(tile), back = inv(mul(by, way)), on = copyAt(shape, -1, tile / LANDS[-1]), places = [];
+  for (let i = 0; i < LOOKS * LOOKS; i++) {
+    const x = (2 * (i % LOOKS) + 1) / LOOKS - 1, y = (2 * Math.floor(i / LOOKS) + 1) / LOOKS - 1, z = Math.sqrt(1 - x * x - y * y), it = z > 0 && (on(apply(back, [x, y, z])) ?? on(apply(back, [x, y, -z])));
+    if (it) places.push(apply(copies.at(it.i, 1), it.x));
+  }
+  /** How near the nearest of them comes to a place, as a cosine; no more is told of one that is worse than `least`. */
+  const nearest = (p, least = 2) => { let near = -1; for (const q of places) { near = Math.max(near, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]); if (near >= least) break; } return near; };
+  let least = 2, best = null;
+  for (const p of ALL_OVER) { const near = nearest(p, least); if (near < least) { least = near; best = p; } }
+  const does = Math.cos(DOES * Math.acos(least)), was = found?.copies === copies ? found.seen : null, seen = [mul(by, way), was].find((M) => M && nearest([-M[6], -M[7], -M[8]]) < does) ?? toOrigin(best.map((v) => -v));
+  return (found = { copies, tile, by, seen }).seen;
+}
 export function roundPicture(shape, tile, by = null) {
+  if (!by) found = null;
   const { kappa, wide, from, copies } = shape, ball = kappa < 0, made = Math.min(1, tile / LANDS[kappa] + SOON), far = tile > 0 ? copies.far(made) : 2 * (ball ? Math.atan(wide) : Math.atanh(wide));
   if (!ball) {
     const { seen, off } = asideOf(shape, tile, far), lens = lensOf(Math.tanh((far + off) / 2));
@@ -102,7 +127,8 @@ export function roundPicture(shape, tile, by = null) {
   }
   // The globe is in the equal-area picture, which has its back too: a copy on its way there shows its ink in front. The picture's middle is what is in the middle now. Round the point
   // behind it the picture is torn, and its painters leave out what reaches over that: with the tile's own middle there, half a scroll was gone from the second copy of x.
-  const way = shape.camera(tile), eye = by ? mul(by, way) : way, reach = Math.min(Math.PI, far + Math.acos(Math.max(-1, Math.min(1, eye[8])))), cap = tile > 0 ? capOf(copies, made) : null, less = !!cap && cap.far < reach;
+  // (A hand does nothing to the picture of the tile alone, nor of the first few copies, which has its middle in the middle of them all)
+  const cap = tile > 0 ? capOf(copies, made) : null, eye = by && tile > 0 && !cap ? outOfSight(shape, tile, by) : shape.camera(tile), reach = Math.min(Math.PI, far + Math.acos(Math.max(-1, Math.min(1, eye[8])))), less = !!cap && cap.far < reach;
   const seen = less ? PLANES[-1].toOrigin(cap.mid) : eye, lens = lensOf(Math.sin((less ? cap.far : reach) / 2));
   return { chart: 'lambert', zoom: lens, from: mul(seen, from), cell: { disc: true, ball: true, even: true, seen, lens } };
 }

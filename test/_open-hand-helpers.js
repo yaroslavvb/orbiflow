@@ -12,6 +12,7 @@ import { createPageCharts } from '../src/page-charts.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { createPageDisc } from '../src/page-disc.js';
 import { createPageOpenHand } from '../src/page-open-hand.js';
+import { createPagePick } from '../src/page-pick.js';
 import { createPagePrint } from '../src/page-print.js';
 import { createPageStage } from '../src/page-stage.js';
 import { createPageState } from '../src/page-state.js';
@@ -20,7 +21,7 @@ import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { loop } from '../src/loop.js';
 import { posedAs } from '../src/gl3-model.js';
 import { printedShape } from '../src/printed-shapes.js';
-import { makeModel, parseSignature } from '../src/model.js';
+import { makeModel, parseSignature, refreshView } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from '../src/euclid-rosette.js';
 import { euclidSubtype, isFrieze, isRosette } from '../src/euclid-chart.js';
@@ -96,13 +97,14 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
  *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  *   fenced                false: a hand takes it as far as it likes, and what lies open does not stay in sight (open-wall.js)
  *   late                  what the Pattern paints comes to the Surface a picture later, as in WebKit (canvas-bytes.js)
+ *   picks                 what lies under a place, and where a turn comes to rest, are told by the page itself (page-pick.js)
  *   marked                the marks of the group are shown on the Pattern: at the end of Unfold what the Surface wore last goes from under them by and by (torus-print.js, layEdges)
  *   apart                 the Pattern can be painted apart from any frame, for what the Surface alone has (page-loop.js, drawApart): S.said.apart, how the disc stood each time, and where it had SPOTS of the pattern, or those
  *                         places of the open tile that S.said.marks names, px of its stage; and after them those of the pattern that S.said.places names
  *   S.said.reach          how far a scroll reaches from its middle, by the measure of the plane, as the Scrolls' own view tells it
  */
 export const SPOTS = [[0, 0], [0.31, 0.12], [-0.2, 0.37], [0.05, -0.44]];
-export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false, marked = false, late = false } = {}) {
+export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false, marked = false, late = false, picks = false } = {}) {
   const m = makeModel(parseSignature(sig)), plane = PLANES[KAPPA[m.kind]], page = createPageState(), [W, H] = size, pane = { size, corner, openW }, paneRect = () => ({ left: corner[0], top: corner[1], width: W, height: H });
   whole(makeOpen(m, 1)); if (m.kind === 'H') whole(makeOpen(m, 0));
   ready(m);
@@ -154,6 +156,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   parts.aim = createFunnelAim({ moveStep: (...how) => parts.camera.moveStep(...how), weaveOpts: {}, page });
   parts.charts = createPageCharts({ page, ask, parts }); parts.camera = createPageCamera({ page, ask, parts });
   parts.openHand = createPageOpenHand({ page, ask, parts, dom: { $: () => c3, stage3El } });
+  if (picks) parts.pick = createPagePick({ page, ask, parts, dom: { still: false } });
 
   // ---- a frame, as page-loop.js has it: the hand's step, the Pattern's picture where it is to be drawn, and what the figure wears of it
   // (rect: the disc finds how large it is as it draws, and with that how many px the plane's unit has. Until Fri 25 Dec 2026 it was one here, and what a flat surface wears had any number of the screen's px to one of its own)
@@ -203,6 +206,26 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   return S;
 }
 
+/**
+ * P, a sheet at the end of Unfold, has the Pattern as large as what lies open in S, on a disc or a globe, at the same place of the pane and with the same places of it in sight. (What is seen of S is not the Pattern as it stands: the rest of the
+ * eye's own way lies between the two)
+ */
+export function showsAs(P, S) {
+  const { inv } = PLANES[KAPPA[S.m.kind]], { x, y, r } = S.parts.stage.sheetSeen(), base = P.disc.RpxBase(), mid = P.disc.paneMiddle(), zoom = r / base, { goes } = S.told.shape;
+  P.disc.stop(); P.disc.letGo(); P.frames(4);
+  Object.assign(P.m.st, { root: S.m.st.root, view: mul(mul(S.picture().f.camera, inv(mul(S.print.hand?.by ?? I3, goes))), S.m.st.view) }); refreshView(P.m);
+  P.parts.camera.placeAt(zoom, [(x - mid[0]) / base, (y - mid[1]) / base]); P.disc.setZoom(zoom); P.frames(4);
+  return P;
+}
+/** The stops of a turn about the middle of that picture, degrees: of what lies open those that a mouse is told as it comes down there with Shift, and of the Pattern at the end its own. */
+export function stopsOn(S) {
+  const { pick, print, stage } = S.parts, told = (stops) => (stops ?? []).map(({ by }) => (180 * by) / Math.PI).sort((a, b) => a - b);
+  if (print.lent()) return told(pick.turnStops(S.disc.cx(), S.disc.cy()));
+  const { left, top, x, y } = stage.sheetSeen(), at = [left + x + 200, top + y]; let own = null;
+  S.parts.pick = { ...pick, turnStops: (...where) => (own = pick.turnStops(...where)) };
+  S.say('pointerdown', 1, at, { pointerType: 'mouse', shiftKey: true }); S.say('pointerup', 1, at, { pointerType: 'mouse' }); S.parts.pick = pick;
+  return told(own);
+}
 export const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const between = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
 /** One finger (or `more`: a mouse, a pen) goes from A to B and stays there till the picture has come to it. → its lift */
