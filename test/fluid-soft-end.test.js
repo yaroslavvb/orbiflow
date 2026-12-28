@@ -1242,7 +1242,7 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
   // the exposure the rule asks: the turn of one step cut into the plan's moments, the soft end in strides, as light.
   // (a turn is told as it goes at the ball's edge, px, and its matrix as what that adds to a place: src/ball-near.js)
   const still = [1, 0, 0, 0, 1, 0], angleOf = (M, R) => Math.acos(Math.max(-1, Math.min(1, 1 + (M[0] + M[4] + M[8]) / (2 * R))));
-  const is = { bake: 'o = sheetStored(sheetLight(pSheet, up));', span: 'o = sheetStored(sheetSpan(mid, up));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
+  const is = { bake: 'o = sheetStored(sheetLight(pSheet, ', span: 'o = sheetStored(sheetSpan(mid, up));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
   const seen = { 1: 0, 2: 0 };
   for (const device of ['phone', 'tablet', 'desktop']) {
     const { f, draws, size: [W, H], restore } = flatEngine(device);
