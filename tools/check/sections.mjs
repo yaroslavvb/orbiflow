@@ -384,6 +384,7 @@ export const FILES = [
   'unfold/a-hand-on-the-open-tile-is-the-patterns.mjs',
   'unfold/a-half-open-ball-turns-as-the-patterns-globe.mjs',
   'unfold/an-open-ball-is-seen-from-within-as-it-is-from-without.mjs',
+  'unfold/a-ball-that-is-turned-away-draws-back.mjs',
   'unfold/what-lies-open-is-as-sharp-as-the-screen-once-it-rests.mjs',
   'unfold/the-edges-over-the-pattern-go-through-its-shutter.mjs',
   'meters/a-hand-that-slides-what-lies-open-is-measured-by-the-picture-in-sight.mjs',
