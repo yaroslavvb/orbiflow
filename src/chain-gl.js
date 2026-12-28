@@ -568,7 +568,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (way === 'canvas' && active) laterDraws.push({ name: 'flowEChart', way, draw }); else draw();
     });
   });
-  // And that of a hyperbolic picture past 16 times (chain-gl-deep.js): asked for from a zoom of DEEP_AHEAD on, by the pictures of the zoom itself, for a hand goes through 16 times with no rest before it.
+  // And that of a hyperbolic picture past 16 times (chain-gl-deep.js): asked for by the pane from three times on as it rests and from ten on as it moves (disc.js), for a hand goes through 16 times with no rest before it.
   const deepShutter = programsApart([[FLOW_CHART_VS, FLOW_DEEP_FS]], ([program]) => {
     flowDeepP = program;
     return drawnAhead('flowDeep', program);
