@@ -56,8 +56,8 @@ export function picToDomMatrix(model, domain) {
 /**
  * Where the pair of pants that the piece stands on is in the picture: { M, and `on`, by whose word the copy is told that this one is on (tc-kernel.js, tcStanding) }. Under a slider the piece may be of the shape of a moment ago, for up
  * to ten pictures (slider-pace.js). It lies as that shape would then, by the slider's own hold: so the ink in the middle stays there with all the rest, and need not be brought back each time that a new piece is made. (Until Sun 27 Dec
- * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as Play or a hand takes the picture along meanwhile, and as the slider is let go of: the page has the picture told from the tile at
- * its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
+ * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as a hand takes the picture along meanwhile, or the page turns it on the band, and as the slider is let go of: the page has the
+ * picture told from the tile at its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
  */
 function pantsIn(st, geo, { geo: its, domPants, len }) {
   if (len !== undefined) { const now = st.cuts[1].len; return { M: len === now ? geo.M[domPants] : tubeAt(st, st.heldAt ?? ORIGIN, len, now), on: st }; }

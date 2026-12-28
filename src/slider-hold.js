@@ -59,9 +59,9 @@ export function turnHold(hold, S) {
   hold.view = mul(S, hold.view);
 }
 
-// The hold goes on to say how a shape of a moment ago lies in the picture, for the ink that is still of that (fluid-domain-frame.js), when a hand or Play has moved the picture since, and when the page has it told from another tile. For
-// that it goes along with the view: `now` is the view that it knows of, and one that somebody has put there by other means is none of its. One that has gone along is an object of its own, for Play tries its way on the surface itself and
-// takes it back: st._held is put back then with st.view (play-cusp.js, restoreGeoPose).
+// The hold goes on to say how a shape of a moment ago lies in the picture, for the ink that is still of that (fluid-domain-frame.js), when a hand has moved the picture since, or the page itself has on the band, and when it is told from
+// another tile, as it is once the slider is let go of. For that it goes along with the view, whoever moves it: `now` is the view that it knows of, and one that somebody has put there by other means is none of its. One that has gone
+// along is an object of its own: who tries a way on the surface itself and takes it back puts st._held back with st.view (play-cusp.js, restoreGeoPose). (Play rests while the scissors are on, and the sliders are there under them alone)
 
 /** The picture goes on to `view`, told from the same tile, and what a slider holds goes along. */
 export function goTo(st, view) {

@@ -901,8 +901,11 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     does not see it.
   - What goes along with the view has more than one door to hear of. A hand and Play move the picture (`moveView`), Play puts it on its
     line anew as it goes (`standAt`), the page has it told from another tile (`settle`), and four places try a way on the surface itself
-    and take it back (`snapGeoPose`, `src/play-cusp.js`). The ink that a slider had left behind heard of the first alone, and stood aside
-    under Play. A test that only pans saw none of it: lead the page's own Play (`test/_pattern-hand.js`).
+    and take it back (`snapGeoPose`, `src/play-cusp.js`). The ink that a slider had left behind heard of none of them, and stood aside as
+    the slider was let go of. A test that only pans sees one door of the four: lead the page's own Play too (`test/_pattern-hand.js`).
+  - What two parts of the page do together may be nothing that a hand can ask for. The ink was mended under a slider while Play runs, and
+    counted, before a still of the built page showed that Play rests under the scissors, where alone the sliders are. Ask the built page
+    for the state first (`o.goOn(true)` says whether it goes).
   - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
     they open, and the offsets of a link hang on the last digit of such a one.
   - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:
