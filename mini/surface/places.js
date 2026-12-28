@@ -5,12 +5,12 @@ import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
 
-const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f' };
-const orderText = (n) => (n === Infinity ? '∞' : n);
+const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f' };
+// A cone has a letter of its own, and like a corner an order.
+const labelOf = ({ kind, number, order = '' }) =>
+  (signs[kind] ?? 'PQRSTUVWXYZ'[number % 11]) + (order === Infinity ? '∞' : order);
 const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅₆₇₈₉'[digit]);
 
-// Corners are k0, k1, … along one mirror after another, cones and cusps f0, f1, … and
-// cuts c1, c2, … whose two ends share a number.
 export function placesOf(scene) {
   const { G, sig, center, generators, reach, inradius } = scene;
   // The two ports of a torus are the same marked point seen from
@@ -19,20 +19,10 @@ export function placesOf(scene) {
     sig === 'o'
       ? ['port', 'round'].map((kind, number) => ({ ...scene.features[0], kind, number }))
       : scene.features;
-  let corners = 0;
-  let cuts = 0;
-  function idAndLabel({ kind, number, order }) {
-    if (kind === 'corner') return ['k' + corners++, '∗' + orderText(order)];
-    if (kind === 'cone') return ['f' + number, 'PQRSTUVWXYZ'[number % 11] + orderText(order)];
-    const end = { port: '-', round: '+' }[kind] ?? (sig === 'ff' ? '-+'[number] : '');
-    if (end !== '+') cuts++;
-    return ['c' + cuts + end, symbols[kind]];
-  }
   const places = features
     .filter((f) => !['free', 'end'].includes(f.kind))
-    .map((f) => {
+    .map((f, id) => {
       const { kind, order, number, home } = f;
-      const [id, label] = idAndLabel(f);
       // The ideal point of a cusp can lie outside the cell while its frame stands inside. To fold the
       // frame once more would round it, and move a far point.
       const at = apply(home, order === Infinity ? TIP : ORIGIN);
@@ -50,7 +40,7 @@ export function placesOf(scene) {
       const copies = () =>
         (around ??= copiesOf(scene, point, (p) => G.dist(p, center), limit).map(({ p }) => p));
       const color = COLORS[number % COLORS.length];
-      return { id, kind, order, label, color, frame, point, copies, generator };
+      return { id, kind, order, label: labelOf(f), color, frame, point, copies, generator };
     });
   return numbered(places, 'label', (place, i) => ({
     ...place,

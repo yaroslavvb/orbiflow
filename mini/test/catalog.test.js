@@ -51,7 +51,7 @@ function describe(sig) {
     features: features.map((f) => [f.kind, f.order, f.length && short(f.length)].filter(Boolean).join(' ')),
     generators: motions,
     relations: relations.map(spell),
-    places: places.map((p) => [p.id, p.label, nameOf(p)].filter(Boolean).join(' ')),
+    places: places.map((p) => [p.label, nameOf(p)].filter(Boolean).join(' ')),
     // How much a second of the path changes a view tells its axis and its pace.
     paths: paths.map((p) => [p.id, nameOf(p), short(matDiff(along(p, 1), I3))].filter(Boolean).join(' ')),
   };

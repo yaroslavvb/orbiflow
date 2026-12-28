@@ -68,7 +68,7 @@ test('a camera and an assignment go round through the same link, and a usual val
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {
-  const state = update(load('#k=*642&dir=mirror.1&chart=log&print=clocks&tc=c2.0.0.1'), { placeId: 'k1' });
+  const state = update(load('#k=*642&dir=mirror.1&chart=log&print=clocks&tc=c2.0.0.1'), { placeId: 1 });
   const sphere = update(state, { sig: '532' });
   assert.deepEqual([sphere.dir, sphere.placeId, sphere.place, sphere.tc.token], [null, null, undefined, '']);
   assert.deepEqual([sphere.chart.id, sphere.print.id], ['globe', 'clocks']);

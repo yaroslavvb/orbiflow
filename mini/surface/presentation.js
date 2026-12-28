@@ -32,7 +32,7 @@ function sidesOf(walls) {
     if (a.mate) continue;
     const error = (b) => matDiff(a.inward, b.outward);
     const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
-    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs))) throw tooLarge();
+    if (b.mate) throw tooLarge();
     a.mate = b;
     b.mate = a;
     const [x, y] = minus(a.normal, b.normal);
@@ -45,13 +45,10 @@ function sidesOf(walls) {
   return { sides, named };
 }
 
+// A motion of finite order gives a relation by itself, and so does a walk round each corner of the cell.
 const repeat = (word, n) => Array(n).fill(word).flat();
 function relationsOf(sides, named) {
-  // A side that is its own mate stands for an involution, however far away.
-  const relations = named.flatMap((side) => {
-    const order = side.mate === side ? 2 : side.what.order;
-    return order ? [repeat([side.letter], order)] : [];
-  });
+  const relations = named.flatMap(({ letter, what: { order } }) => (order ? [repeat([letter], order)] : []));
 
   // Order sides about the interior point. At a crossing the mate of
   // that side is now behind. Continue at its next side (previous
@@ -69,7 +66,7 @@ function relationsOf(sides, named) {
     do {
       const corner = dir > 0 ? side.to : side.from;
       visited.add(corner);
-      sector += corner?.angle;
+      sector += corner.angle;
       word.push(side.letter);
       if (side.what.flip) dir = -dir;
       side = around(side.mate, -dir);

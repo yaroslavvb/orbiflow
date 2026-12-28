@@ -323,20 +323,19 @@ test('saved assignments keep the same ordered generators wherever the old list w
   }
 });
 
-test('a cone or a corner of a ball or of a plane has the name and the place in a link that it has in the full app', () => {
+test('a cone or a corner of a ball or of a plane has the letter or the number that it has in the full app', () => {
   const balls = ['22(12)', '*22(12)', '(12)(12)', '*(12)(12)', '233', '*323', '342', '*253'];
   for (const sig of [...others.filter((sig) => surface(sig).kind !== 'H'), ...balls]) {
     const { G, sig: k, places, walls } = surface(sig);
     const model = reference(k);
     const cell = { G, walls };
-    const names = featuresOf(model);
     const { Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
     const into = Vi ?? inv(view);
     const cones = patternOf(model, 4, { cache: false }).cones.filter((c) => !c.port);
-    for (const { id, label, order, point } of places.filter((p) => p.order)) {
+    for (const [i, { label, point }] of places.filter((p) => p.order).entries()) {
       const at = (c) => placeOf(homeOf(cell, G.lift(G.norm(apply(into, c.p)))));
-      const here = cones.filter((c) => matDiff(at(c), point) < 1e-4).map((c) => names[c.f].key);
-      assert.ok(here.includes(id), `${sig}: ${label} of order ${order} is ${id}, and ${here} in the full app`);
+      const here = cones.filter((c) => matDiff(at(c), point) < 1e-4).map((c) => c.f);
+      assert.ok(here.includes(i), `${sig}: ${label} is place ${i}, and ${here} in the full app`);
     }
   }
 });
@@ -396,7 +395,8 @@ test('a rosette has the names, the group, the inks and the view of the full app'
     const { G, generators, places } = scene;
     const model = reference(sig);
     const domain = scrollLayoutDomain(model);
-    assert.deepEqual(places.map((p) => p.id), featuresOf(model).filter((f) => f.kind !== 'end').map((f) => f.key), sig);
+    const kinds = (list) => list.filter((f) => f.kind !== 'end').map(({ kind, order }) => [kind, order]);
+    assert.deepEqual(kinds(places), kinds(featuresOf(model)), sig);
     assert.deepEqual(range(generators.length), tcGens(domain).map((_, i) => i), sig);
     for (const [i, { M }] of tcGens(domain).entries()) {
       close(linear(generators[i].matrix), linear(M), `${sig} ${i}`);

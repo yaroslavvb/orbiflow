@@ -167,7 +167,7 @@ test('names open with a cell of the right size or say what is wrong with them', 
   for (const sig of ['o69*i', '*2i*2ii', 'i*9*9i', 'i2i2744oi', 'o*4i576', '*2*3*4']) {
     const { places, walls, relations } = surface(sig);
     assert.ok(walls.length > 5 && relations.length > 5, sig);
-    assert.equal(new Set(places.map((p) => p.id)).size, places.length, sig);
+    assert.equal(new Set(places.map((p) => p.label)).size, places.length, sig);
   }
   for (const [sig, words] of [
     ['if', /from a cusp to a funnel/],
