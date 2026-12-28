@@ -118,6 +118,26 @@ test('the picture has as many pixels in the scissors\' small pane as in the larg
   assert.equal(density(), 1, 'and the Pattern has the screen\'s own');
 });
 
+test('as the scissors are put away the large pane has the pixels that are meant for it before anything is drawn there', () => {
+  // (found Sun 27 Dec 2026, on the live page too: for one frame after the press the Pattern was drawn 6600 px wide, more than a card gives, and the figure had the Pebbles or the Kagome torn in it, on o and on oo alike)
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  for (const sig of ['o', 'oo']) {
+    const m = makeModel(sig), page = { view: { m, chartKind: 'disc' }, print: { kind: 'pebbles', cut: 'own', torusMode: 'paint' }, layout: { decomposing: true, mainTab: 'surface' }, pane: {} }, box = { left: 0, top: 0, width: 334, height: 328 };
+    const stage2 = { getBoundingClientRect: () => box, querySelectorAll: () => [] }, disc = { cellScale: 1, whole: 0, cover: 0, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 1100 };
+    let asked = 0;
+    const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, onCellChange: () => { asked++; } }), wide = () => { let px = 0; print.through(() => { px = Math.round(density() * box.width); }); return px; };
+    giveFigure(m, createBodyFigure(m));
+    print.reset('paint', 1);
+    const many = wide(); print.paint();
+    assert.ok(many > 2 * box.width, `${sig}: ${many} px in the small pane`);
+    page.layout.decomposing = false; box.width = box.height = 1082; asked = 0;
+    assert.equal(wide(), many, `${sig}: as many in the large one, from the first picture on`);
+    assert.ok(asked, 'and a picture is asked for, whoever saw that the pane is another');
+    print.paint(); asked = 0;
+    assert.equal(wide(), many); assert.equal(asked, 0, 'once');
+  }
+});
+
 test('the picture of a strip begins again where its print does, and has all of its width once', () => {
   for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) for (const kind of ['pebbles', 'kagome', 'jets', 'quotient']) for (const slid of [[0, 0], [0.3, 0.2], [-0.7, -0.4]]) {
     const m = makeModel(sig), V = m.st.view;

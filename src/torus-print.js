@@ -320,6 +320,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
   function through(draw, standing) {
+    // (the pane may be another one by now, and has the px that are meant for it before anything is drawn there. Until Sun 27 Dec 2026 they were settled after: as the scissors were put away the Pattern was drawn 6600 px
+    // wide for one frame, more than a card gives, and the figure had its print torn in it)
+    if (fill()) onCellChange?.();
     const from = rule || !(shape ?? donut()) || !(owns() || laid?.way === 'fine') ? null : laid?.from || null;
     // (the list of what is printed was made for the view it is seen from: made anew as the picture goes over to this one, and back)
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
