@@ -3,24 +3,20 @@
 // reverses time negates every later offset. An assignment has a column of entries for each
 // of the three, with one for every generator.
 import { mod } from '../math.js';
-import { evaluator } from '../words.js';
 
 export function action({ n, m, col, time, rev }) {
-  const actions = {
-    one: { shift: 0, time: 0, reverse: 0 },
-    times: (a, b) => ({
-      shift: mod(a.shift + b.shift, n),
-      time: mod(a.time + (a.reverse ? -b.time : b.time), m),
-      reverse: a.reverse ^ b.reverse,
-    }),
-    inverse: ({ shift, time, reverse }) => ({
-      shift: mod(-shift, n),
-      time: mod(reverse ? time : -time, m),
-      reverse,
-    }),
-  };
-  const generators = col.map((shift, i) => ({ shift, time: time[i], reverse: rev[i] }));
-  return evaluator(actions, generators);
+  // What another letter adds. The inverse of a reversal has the same offset.
+  function add(done, letter) {
+    const i = Math.abs(letter) - 1;
+    const sign = Math.sign(letter);
+    const offset = rev[i] ? time[i] : sign * time[i];
+    return {
+      shift: mod(done.shift + sign * col[i], n),
+      time: mod(done.time + (done.reverse ? -offset : offset), m),
+      reverse: done.reverse ^ rev[i],
+    };
+  }
+  return (word) => word.reduce(add, { shift: 0, time: 0, reverse: 0 });
 }
 export function verify({ generators, relations }, act) {
   for (const word of relations) {
