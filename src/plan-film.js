@@ -5,8 +5,9 @@
 //   filmDev(ctx)                              the `dev` of all of these, from the engine's record: the device's view (device-profile.js), `level`, that of the quality at which the last frame was drawn (0: the best), and
 //                                             `vast`, whether its card is one of the few that have much more room and time than what is strong already
 //   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
-//   shownSides(dev, { need, ink, film, near, was })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
-//                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`)
+//   shownSides(dev, { need, ink, film, near, was, ball })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
+//                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`); `ball`: the piece is one of the ball's
+//   windowSide(dev)                           how fine a ball's zoom window makes its picture of the film
 //
 // Both inks are found in every picture by a walk to the film (fluid-walk-shaders.js). So what is seen is as fine as the film's pictures, which are made once and stay for a period, and as the picture that they are drawn on, which goes by the view.
 // The first is a matter of memory, the second of the card's time: a place of it is walked twice in every frame. This file imports nothing but the device's own question, and touches no canvas, no GL, no DOM and no clock.
@@ -16,7 +17,7 @@ import { DEVICE_PREDICATES, APPLE_MAX_RE } from './device-profile.js';
 const strong = DEVICE_PREDICATES.desktopHighNoTouch;
 export const filmDev = (ctx) => ({ ...ctx.dev, level: ctx.lastRenderTier || 0, vast: strong(ctx.dev || {}) && APPLE_MAX_RE.test(ctx.glRenderer || '') });
 
-/** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). One of Apple's largest shares 32 GB at the least: there his strip has a texel to a pixel at one and a half times, and an edge of it is 3.9 px wide for 4.3 with half as much. */
+/** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). One of Apple's largest shares 36 GB at the least: there his strip has a texel to a pixel at one and a half times, and an edge of it is 3.9 px wide for 4.3 with half as much. */
 const roomOf = (dev) => (dev.vast ? 420e6 : strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
 /**
  * But on a strong desk a picture of the film has no more than so many times the texels of the fluid's own ink: that grid is what the card is known to bear. (More memory on a phone is a lost context. For some hours of Mon 28 Dec 2026 its film was three and four times as
@@ -52,17 +53,18 @@ const least = (texels, most) => STEPS.findLast((n, i) => n <= most && (i === 0 |
  * 1.25 on, whose fluid took the card longer than all of this, and has none now until the film is soft: there the film alone is the bound. (On a ball or a hyperbolic piece the window is there with a film too. With all the texels that the film may have a frame of 432 in Peirce's
  * square, 4.6 times nearer, took a laptop's card 1.8 times as long)
  * One of Apple's largest cards has three and more times the M4's cores, and shows 442 at a texel to a pixel of his laptop, 1600 a side: that took an M4 1.7 times as long as a frame of the build before all this, some 21 ms. An edge is 3.2 px wide so, 4.4 with 800 a side, and was 6.6.
+ * On the ball it has fewer: there a place of the walk is turned, not moved, and brought home among as many as 120 copies, and a million of them take the card half as long again. (With 1600 texels a side for ∗532 three times nearer a frame took an M4 41 ms for the 15 of before, and one that had a picture of the film to make 78)
  */
-const FRAME = { vast: 2.6e6, strong: 0.7e6, other: 0.43e6 };
+const FRAME = { vast: 2.6e6, vastBall: 1.5e6, strong: 0.7e6, other: 0.43e6 };
 /**
  * And less of it at a lower level of the quality: a card that comes late has no other way down here, for all of this is the film's (the cost of a frame of 442 on an iPad was the same at every level for some hours of Mon 28 Dec 2026, and until then the caught ink had a quarter of its texels at
  * level 2). A tablet and a phone keep all of it at level 1, which every drag brings: a picture that is seen to be another when the hand lifts is what he did not want (plan-fluid.js, fullGrids).
  */
 const LOWER = [1, 0.6, 0.35, 0.2];
 const levelsDown = ({ level = 0, gpuClass }) => Math.max(0, Math.min(3, gpuClass === 'desktop_high' ? level : level - 1));
-function frameOf(dev) {
+function frameOf(dev, ball) {
   const down = levelsDown(dev);
-  if (dev.vast && !down) return FRAME.vast;
+  if (dev.vast && !down) return ball ? FRAME.vastBall : FRAME.vast;
   return (strong(dev) ? FRAME.strong : FRAME.other) * LOWER[dev.vast ? down - 1 : down];
 }
 /** And it is no finer than the film, but for a step: there is nothing more to see. (With a film of 640 texels a side for 442 on an iPad the edges are as long with 800 of them as with 1280, and a frame takes the card a quarter longer with those) */
@@ -71,11 +73,17 @@ const OF_FILM = 1.35;
  * A texel to a pixel of the screen, and up to a step more, where there is time and film for it: one picture gives way to a finer one as soon as it has less than that, and to a coarser one when that has a quarter more. So a zoom that goes to and fro changes nothing, and the picture that goes
  * and the one that comes both have all that the screen shows.
  */
-export function shownSides(dev, { need = null, ink, film, near = false, was = null }) {
+export function shownSides(dev, { need = null, ink, film, near = false, was = null, ball = false }) {
   const [along, up] = need || [ink, ink], long = Math.max(along, up), part = Math.min(along, up) / long;
-  const texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
+  const texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev, ball), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
   if (!need && ink <= most) return [ink, ink];
   const side = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) : 0));
   return [along, up].map((x) => Math.max(LEAST, x === long ? side : even((side * x) / long)));
 }
 const even = (x) => 2 * Math.round(x / 2);
+
+/**
+ * So many texels a side a ball's window makes its picture of the film of, where its own ink has fewer; 0: as many as that. A film's edge is a texel of that picture wide: on his laptop the window lies over 3,600 pixels of 432 in Peirce's square at 4.6 times, and 1,280 texels, which its ink has, had steps
+ * of three pixels along every edge. (The ink itself stays on its grid: a view without a reversal is drawn as ever)
+ */
+export const windowSide = (dev) => (dev.vast && !levelsDown(dev) ? 2560 : 0);

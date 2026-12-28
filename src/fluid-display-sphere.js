@@ -274,7 +274,9 @@ export function renderSphericalBranch(ctx, frame) {
   readLevel(ctx, frame, F, sphereBlendEff);
   if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
-  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI });
+  // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of the chart)
+  const px = sphereChildOn ? Gs.originScale * curDpr : 0;
+  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI });
 
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);

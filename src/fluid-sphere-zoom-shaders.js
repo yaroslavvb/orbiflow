@@ -392,7 +392,7 @@ out vec4 o;
 void main() {
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
   vec2 uv = pageUv(pageAt(home));
-  o = withFilm(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), blownAt(home, uv), uv);
+  o = withFilm(textureLod(uInk, gl_FragCoord.xy / vec2(uSize), 0.0), blownAt(home, uv), uv);
 }`;
 
 // The pushes of a chunk of splats, laid at home and carried back to where the texel is.

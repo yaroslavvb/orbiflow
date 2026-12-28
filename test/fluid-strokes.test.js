@@ -12,6 +12,7 @@ import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { INK_COPIES, INK_E_FS, INK_H_FS } from '../src/fluid-gl-ink.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { ADVECT_DYE_FS, MACCORMACK_DYE_FS, SPLAT_DYE_FS } from '../src/fluid-sphere-shaders.js';
+import { SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, strokeSplats, tcSigOf } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
@@ -322,6 +323,25 @@ test('a hyperbolic piece is shown on a picture with a texel to a pixel of its mi
         seen.push(w);
       }
       assert.ok(seen[0] <= seen[1] && seen[1] <= seen[2], `${seen}`);
+    } finally { e.end(); }
+  }
+});
+
+test('under its window a ball is shown at a texel to a pixel where the card has the time, and the window makes a finer picture of the film than its ink is; elsewhere both stay as the frame\'s budget has them, and with no reversal the window shows its own ink', () => {
+  // (his view of 432, Sun 27 Dec 2026, at 4.6 times in Peirce's square: for some hours of the day after its layers had a texel to 3.3 pixels and the window one to 2.8, and every edge had steps)
+  for (const [name, sides, window] of [[LAPTOP.name, [1280, 1022], 2560], ['Apple M4', [800, 638], 1280]]) {
+    const e = open(ZOOMED, { ...LAPTOP, name }).solve();
+    try {
+      for (let k = 0; k < 60; k++) { e.step(); e.frame(); }
+      const seen = () => { e.step(); const frame = e.frame(), made = frame.find((x) => x.src === SPHERE_ZOOM_TURN_SHOW_FS), laid = frame.find((x) => x.told.uChildDyeRes !== undefined); return { made: made && [made.into.w, ...made.told.uSize], laid: [laid.told.uChildDyeRes, laid.reads.uChildDye === made?.into] }; };
+      assert.deepEqual([e.f.turnStats().shownSides, seen()], [sides, { made: [window, window, window], laid: [window, true] }], name);
+      // (a zoom out: the window goes, its own picture of the film with it, and the ball asks for what its cube can show)
+      const held = e.textures.size; e.zoom = 1; for (let k = 0; k < 150; k++) { e.step(); e.frame(); }
+      assert.ok(!e.f.getFidelityMetrics().childActive && e.f.turnStats().shownSides[0] <= 1280, `${name}: ${e.f.turnStats().shownSides} without a window`);
+      assert.equal(held - e.textures.size, window > 1280 ? 1 : 0, `${name}: the window's own picture is given back`);
+      // (no film: the window's own ink)
+      e.zoom = 4.625; e.films = false; for (let k = 0; k < 150; k++) { e.step(); e.frame(); }
+      assert.deepEqual(seen(), { made: undefined, laid: [1280, false] }, `${name}: without a film`);
     } finally { e.end(); }
   }
 });

@@ -130,8 +130,8 @@ const DESKTOP_IGPU_RE = /Intel.*(?:UHD|HD|Iris)|Mesa Intel|SwiftShader|llvmpipe/
 const MOBILE_LOW_RE = /Mali-G78\b|Mali-G7[0-7]\b|Mali-G6\d\b|Mali-G5\d\b|Adreno.* [56]\d\d\b|PowerVR Rogue/i;
 /** The Pixel 10's graphics card: a class of its own inside mobile_mid, known by its name alone. */
 export const POWERVR_D_RE = /PowerVR D-Series/i;
-/** Apple's largest cards, with three and more times the cores of the first of their generation: a class of their own inside desktop_high, known by the name alone. (His laptop has an M5 Max. Safari calls every card "Apple GPU", and there it is one like any other) */
-export const APPLE_MAX_RE = /Apple M\d+ (?:Max|Ultra)\b/i;
+/** Apple's largest cards, which draw three and more times as much in a second as an M4: a class of their own inside desktop_high, known by the name alone. (His laptop has an M5 Max. An M1 Max and an M2 Max draw half as much as that and are not of them. Safari calls every card "Apple GPU", and there it is one like any other) */
+export const APPLE_MAX_RE = /Apple M(?:\d+ Ultra|(?![12] )\d+ Max)\b/i;
 
 /** The five classes of a graphics card, as classifyGpu names them. */
 export const GPU_CLASSES = Object.freeze(['desktop_high', 'desktop_igpu', 'mobile_low', 'tablet_high', 'mobile_mid']);

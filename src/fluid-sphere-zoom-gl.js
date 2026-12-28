@@ -132,7 +132,7 @@ export function createFluidSphereZoomGL(
     },
   });
 
-  const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS);
+  const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS, dyeFmt);
   const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
@@ -273,7 +273,8 @@ export function createFluidSphereZoomGL(
     showFilm(layers, simTime = 0, warm = false) {
       film.off();
       if (warm || layers) film.warm();
-      if (!layers?.page || !stands() || !(curHalfR > 0)) return false;
+      if (!layers?.page || !stands() || !(curHalfR > 0)) { film.rest(); return false; }
+      const side = Math.max(DYE_RES, layers.finer || 0);
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
         bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
         layers.tellPartner(u, 5);
@@ -284,9 +285,9 @@ export function createFluidSphereZoomGL(
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
-        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layers.cells[i]));
+        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / side / (2 * Math.SQRT2 * half / layers.cells[i]));
         gl.uniform4f(u.uGrid, along, 0, 0, up);
-      });
+      }, side);
     },
     pressureIters: PRESSURE_ITERS,
     isSplatReady,
@@ -487,7 +488,7 @@ export function createFluidSphereZoomGL(
       gl.uniform1f(u.uDark, fluidDarkMode(dark, jets));
       if (u.uOverlay != null) gl.uniform1f(u.uOverlay, 0.0);
       if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, st.multiscale ? 1.0 : 0.0);
-      gl.uniform1f(u.uChildDyeRes, DYE_RES);
+      gl.uniform1f(u.uChildDyeRes, film.side() || DYE_RES);
       gl.uniform1i(u.uFilter, filter ? 1 : 0);
       gl.uniform1f(u.uSimTime, simTime);
       if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, dyeOnly ? 1 : 0);
