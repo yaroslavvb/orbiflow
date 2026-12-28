@@ -292,8 +292,8 @@ function createRing({ gl, createFbo, forgotten }) {
  *                             without which the cells of the two kinds would blow into each other, and there is no film.
  *   ink(ctx, turn, domain, keeps)   at the end of a step: the ink is kept for the ring (`keeps`: it has moved).
  *   strokes(ctx, domain, begins)   in a step: the picture for what a hand draws in it (`begins`: it does), which is carried like the ink until the film has it; or null
- *   show(ctx, turn, domain, { need, window, own, stars, shine })   before a frame is drawn: the two inks at the clock's time (the layers), and the picture of the piece
- *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js); `window`: a zoom window reads the layers too; `own`: the fluid's own
+ *   show(ctx, turn, domain, { need, window, fine, own, stars, shine })   before a frame is drawn: the two inks at the clock's time (the layers), and the picture of the piece
+ *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js); `window`: a zoom window reads the layers too; `fine`: on the ball, how many texels of its cube to a radian the screen can show (0: all); `own`: the fluid's own
  *                             ink as it is shown without a film, over which the film's picture comes in; `stars`: the sparks and the specks alone, or null, and `shine`, how much
  *                             of them is shown (on the ball neither is given). Gives that picture, or null where nothing of the film is shown: the fluid's own is then the picture.
  *   layers()                  what a zoom window makes its picture of, after a show() that gave one: { shown, blown, caught, sides, cells, gain, much, page, tellPartner } (the first on a flat or a hyperbolic piece; the next two, on the ball, pictures of
@@ -666,11 +666,12 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   let cube = null, cubeOf = '';
   /** The ball's cube of the same. While nothing that it is made of is another it is that of the frame before: a print that stands, under a hand that turns the view. */
-  function overBall(ctx, ball) {
-    const of = `${ball.stands()}|${shown}|${gain}|${band.own}|${band.ink}`;
+  function overBall(ctx, ball, { fine }) {
+    // (told apart by eighths of an octave, so that a zoom does not have it made anew at every frame)
+    const most = ball.fine(), each = fine > 0 ? Math.min(most, 2 ** (Math.ceil(8 * Math.log2(fine)) / 8)) : most, of = `${ball.stands()}|${shown}|${gain}|${band.own}|${band.ink}|${each}`;
     if (cube && of === cubeOf) return cube;
     const p = programFor('show', ball), { u } = p;
-    cube = ball.show(p, () => { setMeeting(u, 1); mouths.tellPartner(u, 3); });
+    cube = ball.show(p, () => { setMeeting(u, 1); mouths.tellPartner(u, 3); gl.uniform1f(u.uFine, each); });
     cubeOf = of;
     ctx.setVp(0, 0);
     return cube;
@@ -688,7 +689,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!freshLayers(ctx, turn, domain, ball, seen)) return null;
     // (the picture: on a flat or a hyperbolic piece at every frame, on the ball where something is another. It is a picture of its own, or on the ball the scratch cube of the ink's step, which nothing reads between two steps. So nothing of
     // the film's ink can reach the fluid's.)
-    const out = ball ? overBall(ctx, ball) : overPiece(ctx, seen);
+    const out = ball ? overBall(ctx, ball, seen) : overPiece(ctx, seen);
     if (!out) return null;
     Object.assign(layersOut, { shown: ball ? null : out, blown: blownFbo, caught: caughtFbo, sides: layerSides, cells: ring.stats().inkSides.map((n, i) => Math.min(n, layerSides[i])), gain, much: [clamp01(band.own), clamp01(band.ink)], page: ball ? ball.page : null });
     return out;

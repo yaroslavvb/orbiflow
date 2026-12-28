@@ -178,8 +178,10 @@ function exposeFlatOnce(ctx, frame, F, isGoing) {
 }
 
 const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
-/** Where time runs backwards both inks are a film's (fluid-turn-gl.js), and a zoom's window has one of the two alone finer. None opens until a texel of the film is so many pixels wide. */
+/** Where time runs backwards both inks are a film's (fluid-turn-gl.js), and a zoom's window has them no finer. None opens until a texel of the film is so many pixels wide: from there on it makes the film's edges short (fluid-shaders-common.js, STEEPEN_GLSL). */
 const FILM_SOFT_PX = 2.5;
+/** An edge in the film's ink is two and a half of its texels wide in the middle, and one in the fluid's own, which goes from cell to cell at every step, four and more (his strip and 442 at one to four times, Mon 28 Dec 2026). So a texel of the film counts for so much of one of the fluid's in the page's measure of sharpness. */
+const FILM_EDGE = 2.5 / 4;
 
 export function renderEuclideanBranch(ctx, frame, out) {
   const { args, W, H, cx, cy, Rpx, curDpr, scaleE, chart, zoom, euclidChartId, subtypeE, picToDom } = frame;
@@ -208,12 +210,13 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null);
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));
-  if (filmed) pptGridOptsE.dyeRes = ctx.filmGrain(long) * eMax;
+  const fine = filmed ? ctx.filmGrain(long) / FILM_EDGE : Infinity;                  // (as many texels of the fluid's to a unit of the surface as the film is worth)
+  if (filmed) pptGridOptsE.dyeRes = fine * eMax;
   const inkGridE = filmed ? computeViewportPptGrid(currentDomain, chart, pptGridOptsE) : parentGridE;
   const fidelityGridE = eChildActive
     ? computeViewportPptGrid(currentDomain, chart, {
         ...pptGridOptsE,
-        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: zoomGL.dyeRes, blendWeight: zoomGL.blendWeight() },
+        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: Math.min(zoomGL.dyeRes, fine * zoomGL.rect().span), blendWeight: zoomGL.blendWeight() },
       })
     : inkGridE;
   if (filmed) fidelityGridE.simPpt = parentGridE.worstPpt * (DYE_RES / ctx.SIM_RES);
