@@ -17,16 +17,18 @@ import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
 import { shapeOfKey } from './fluid-domain-key.js';
 
-/** How far the nozzle J stands from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. */
-function farFrom(kind, F, J, s) {
+/** How far the nozzle J stands from where it is looked for, at F, its heading counted in: their places, and points `s` ahead of each. Of two that are as far the one to the left counts as the nearer, or of two that look the same way the one ahead. (`most`: more than that is no answer) */
+function farFrom(kind, F, J, s, most) {
+  const off = gapOf(kind, placeOf(F), placeOf(J));
+  if (off > most) return Infinity;
   const c = kind === 'H' ? Math.cosh(s) : kind === 'S' ? Math.cos(s) : 1, sn = kind === 'H' ? Math.sinh(s) : kind === 'S' ? Math.sin(s) : s, ahead = (M) => [sn * M[0] + c * M[2], sn * M[3] + c * M[5], sn * M[6] + c * M[8]];
   const R = mul3(invIso(kind, F), J), turned = det(F) < 0 ? -1 : 1, side = Math.abs(R[3]) > 1e-3 ? turned * R[3] : Math.abs(R[2]) > 1e-3 ? R[2] : turned * R[5];
-  return gapOf(kind, placeOf(F), placeOf(J)) + gapOf(kind, ahead(F), ahead(J)) + (side < 0 ? 1e-3 * s : 0);
+  return off + gapOf(kind, ahead(F), ahead(J)) + (side < 0 ? 1e-3 * s : 0);
 }
 const placeOf = (F) => [F[2], F[5], F[8]];
 
-/** So far from a nozzle, in the lengths of the surface, its place of before is looked for. */
-const REACH = 4;
+/** So far from a nozzle, in the lengths of the surface, its place of before is looked for, and in so many copies at the most: a cut 9 long has thousands of them within that. */
+const REACH = 4, COPIES = 1500;
 /**
  * What a nozzle had on the last piece of surface, for the piece that is that one after a Cut (tc.prev, tc-kernel.js): { c, t, r }, or null where that had no such nozzle.
  *
@@ -39,11 +41,11 @@ function carriedLabel({ kind, scale, prev }, key, J0) {
   const Y = mul3(prev.A, J0), loc = tcLocate(old, placeOf(Y)), F0 = mul3(loc.f, Y), most = gapOf(kind, placeOf(F0), old.p0) + REACH * scale, sig = (F) => [F[2], F[5], F[0], F[3]].map((x) => Math.round(x * 2000)).join(','), seen = new Set([sig(F0)]), todo = [{ F: F0, vi: loc.vi }];
   let best = 0, least = Infinity;
   for (const { F, vi } of todo) {
-    const far = farFrom(kind, F, its.J, 0.3 * scale);
+    const far = farFrom(kind, F, its.J, 0.3 * scale, least);
     if (far < least) { least = far; best = vi; }
     for (const wall of old.walls) {
       const next = mul3(wall.gInv, F), k = sig(next);
-      if (seen.has(k) || !(gapOf(kind, placeOf(next), old.p0) < most)) continue;
+      if (todo.length >= COPIES || seen.has(k) || !(gapOf(kind, placeOf(next), old.p0) < most)) continue;
       seen.add(k);
       todo.push({ F: next, vi: old.mul[vi * old.N + wall.vi] });
     }
