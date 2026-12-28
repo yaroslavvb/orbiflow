@@ -7,11 +7,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMOUS } from '../src/famous-data.js';
-import { apply, det, dist, mul } from '../src/hyp.js';
+import { apply, det, dist, inv, mul, posOf, toDisc, tx } from '../src/hyp.js';
 import { bestFoldWall } from '../src/fluid-domain-fold.js';
-import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
-import { makeModel, parseSignature, rangeOf, setLen, setTw } from '../src/model.js';
-import { buildJets, JET_INKS, MAX_JETS, TC_MAX_JETS, TUNE } from '../src/jets.js';
+import { buildFluidDomain, foldPoint, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
+import { canCutM, doCut, makeModel, parseSignature, rangeOf, setLen, setTw } from '../src/model.js';
+import { buildJets, carryJets, JET_INKS, jetNozzles, MAX_JETS, TC_MAX_JETS, TUNE } from '../src/jets.js';
 import { countOf, shareAt } from '../src/jet-between.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 
@@ -83,6 +83,41 @@ test('a funnel\'s flare is filled as far as two rings of jets go, and a surface 
     const x = laid(sig), { rest } = emptiness(x, 3);
     assert.ok(rest < most, `${sig}: ${x.set.jets.length} jets, 95 places of 100 within ${rest.toFixed(2)}`);
   }
+});
+
+test('no jet on a flare blows over the edge of the fluid\'s ground, where its ink is cut off along a straight line', () => {
+  // (the outer ring blew out: half a unit on the streams of ff were 0.11 from the edge and those of xf 0.17 past it, and the picture of ff, fff or 22f ended in blots cut flat. 67, 50 and 48 places of
+  // 100 of them were dark after ten seconds, and with the ring that blows back in 50, 40 and 38)
+  for (const sig of ['ff', 'fff', 'ffff', 'fffff', '22f', '23f', '2222f', 'ffi', 'of', 'off', 'oof', '*|*|*', 'xf', 'xxf']) {
+    const { m, d } = laid(sig), [cx, cy] = d.domCenter, [hx, hy] = d.domHalf, flare = jetNozzles(m, d).filter((nz) => nz.kind === 'flare');
+    assert.ok(flare.length > 2, sig);
+    for (const nz of flare) {
+      const [x, y] = toDisc(foldPoint(d, posOf(mul(nz.J, tx(0.5)))).q), far = Math.min(hx - Math.abs(x - cx), hy - Math.abs(y - cy)) * (2 / (1 - x * x - y * y));
+      assert.ok(far > 0.45, `${sig}: ${nz.id}, half a unit on, is ${far.toFixed(2)} from the edge`);
+    }
+  }
+});
+
+test('a cut gives no jet the name of one that stood elsewhere: the places of new pairs of pants come up from nothing, and those that stay go on', () => {
+  let there = 0, anew = 0, cuts = 0;
+  for (const sig of ['oo', 'ooo', '33333', '4444', 'iiii']) {
+    const ends = model(sig).st.pants.flat().filter((e) => e.f !== undefined || (e.s !== undefined && e.c !== undefined));
+    ends.forEach((x, i) => ends.slice(i + 1).forEach((y) => {
+      const m = model(sig); if (!canCutM(m, x, y).ok) return;
+      const a = lay(m), P = picToDomMatrix(m, a.d).M; a.set.jets.forEach((j) => { j.live = 1; });
+      try { doCut(m, x, y); } catch { return; }
+      const b = lay(m), Q = inv(picToDomMatrix(m, b.d).M); cuts++;
+      carryJets(a.set, b.set);
+      for (const j of between(b)) {
+        const was = a.set.jets.find((o) => o.name === j.name), q = foldPoint(a.d, apply(mul(P, Q), j.q)).q;
+        assert.equal(j.live, was ? 1 : 0);
+        if (!was) { anew++; continue; }
+        there++;
+        assert.ok(Math.min(...was.copies.map((c) => dist(c.q, q))) < 0.3 * j.radius, `${sig} cut about ${JSON.stringify([x, y])}: ${j.name} stands elsewhere`);
+      }
+    }));
+  }
+  assert.ok(cuts > 30 && there > 60 && anew > 60, `${cuts} cuts: ${there} jets that stay, ${anew} new ones`);
 });
 
 test('a wallpaper whose cell a slider draws out is filled at both ends of it', () => {
