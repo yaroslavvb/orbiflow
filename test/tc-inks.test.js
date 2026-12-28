@@ -6,7 +6,7 @@
 // with a cusp or a funnel, where the piece of the copies was too large.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, setLen, setTw, rangeOf } from '../src/model.js';
+import { makeModel, setLen, setTw, rangeOf, shift, settle } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, tangentBasis, strokeSplats, strokeEchoes } from '../src/fluid-domain.js';
 import { lawSaid } from '../src/fluid-settings.js';
 import { inkedDomainH } from '../src/fluid-domain-kernel.js';
@@ -14,7 +14,7 @@ import { tcSet, tcClear, tcInfo } from '../src/tc-store.js';
 import { tcGens, tcRows, tcLocate, tcPlan, tcViewInto } from '../src/tc-kernel.js';
 import { offsetsOpen, offsetsWith, offsetsFit } from '../src/tc-group.js';
 import { buildJets, tcInk } from '../src/jets.js';
-import { mul, apply, inv, toDisc } from '../src/hyp.js';
+import { mul, apply, inv, rot, toDisc, tx } from '../src/hyp.js';
 import { wheelOf, wheelCode, inkHome, crossInk, inkCode, inkCodes, inkOfCode, turnInk, turnInkBack, SYM_INKS, inkBasis } from '../src/color-sym.js';
 import { copiesOn, inkBetween } from '../src/tc-inks.js';
 import { GLSL_HDR, COLOR_TWIST_GLSL } from '../src/fluid-shaders-common.js';
@@ -280,6 +280,8 @@ test('ink that goes over from one piece to another keeps its colour at each plac
     for (const n of [2, 3]) for (const col of offsetsOf(base, n).slice(0, 2)) { colour(m, n, col); pieces.push(buildFluidDomain(m)); const { tc } = tcPlan(base, tcSigOf(m), null); pieces.push(inkedDomainH(base, tc)); }
     // (what the pass does, fluid-shaders-fold.js, REMAP_FS: a place of the new piece is looked up in the old one, whose ink there is shown in the colours of the copy that it was found in)
     for (let i = 1; i < pieces.length; i++) for (const [a, b] of [[pieces[i - 1], pieces[i]], [pieces[i], pieces[i - 1]]]) {
+      // (from another copy each time: the picture has been slid)
+      const way = 6.28 * rnd(); shift(m, mul(rot(way), mul(tx(1.8 * rnd()), rot(-way)))); settle(m);
       const pa = picToDomMatrix(m, a), pb = picToDomMatrix(m, b), over = mul(pa.M, inv(pb.M)), M = inkBetween(a, pa, b, pb), after = (rgb) => (M ? [0, 1, 2].map((r) => M[r] * rgb[0] + M[3 + r] * rgb[1] + M[6 + r] * rgb[2]) : rgb);
       const seen = (d, rgb, perm) => (d.colorSym ? turnInk(d.colorSym, rgb, perm) : rgb);
       for (let j = 0; j < 4; j++) {
