@@ -233,6 +233,8 @@ export function wheelCode(perm) {
   if (n > 2 ? perm.every((x, c) => x === (c + k) % n) : k === 0) return k;
   return perm.every((x, c) => x === (k - c + n) % n) ? n + k : -1;
 }
+/** Whether the colours of the assignment `tc` ({ kind, turns, vals }) can be carried over walls (tc-inks.js): its kernel asks before there is one, and its piece after. */
+export const inksCanCross = (tc) => tc.kind === 'H' && !tc.turns && tc.vals.some((v) => v.p.some((x, c) => x !== c)) && tc.vals.every((v) => wheelCode(v.p) >= 0);
 
 /** The colours of the piece itself. */
 export const inkHome = (sym) => (isWheel(sym) ? [0, 0, 0] : [0, 1, 2]);

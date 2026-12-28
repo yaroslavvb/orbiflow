@@ -26,10 +26,6 @@ export const copiesOn = (d) => d?.times?.N ?? d?.tc?.N ?? 1;
 /** Whether that is one copy, or no assignment is on: what is laid on such a piece has no image in another copy that must be laid as well. */
 export const isAlone = (d) => !d.tc || d.times?.N === 1;
 
-const movesColors = (v) => v.p.some((x, c) => x !== c);
-/** Whether the colours of the assignment `tc` can be carried over walls. */
-export const inksCanCross = (tc) => tc.kind === 'H' && !tc.turns && tc.vals.some(movesColors) && tc.vals.every((v) => wheelCode(v.p) >= 0);
-
 /**
  * The part of the assignment `tc` that is in time, told as a plan of its own: { …tc, N, vals, mul, inv, reps, walls, hold }, one value to each time, with the least of its values in `tc` as `first`.
  * (A colour and a time are two factors, so times multiply by themselves.) Of what the fluid is held to (tc-kernel.js, tcHoldCurved) that is left which costs time.
