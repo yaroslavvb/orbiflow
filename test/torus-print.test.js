@@ -242,25 +242,39 @@ test('the stage\'s last picture goes from the end of Unfold once, and is not tol
 test('the donut that the scissors have open is told as the shape that is cut, and rolls out in Unfold as it does without them', () => {
   // (his note of Sun 27 Dec 2026, 14:58: the flat torus is open at its waist under the scissors, body-torus.js. It is cut where that faces the eye, and rolls out from another place: torus-unfold.js)
   const [it, other] = [atTheEnd('o'), atTheEnd('o')], both = (work) => [it, other].forEach(work), { m, page, print, last } = it;
-  assert.equal(last(), null, 'the stage has a donut of its own, and the cell is all that it is told');
+  assert.ok(!last(), 'the stage has a donut of its own, and the cell is all that it is told');
   giveFigure(m, createBodyFigure(m)); page.layout.decomposing = true;
   print.reset('paint', 1); print.paint();
   assert.ok(last().shape.figure === figureOf(m) && last().shape.id === 'torus' && last().cell);
   page.layout.decomposing = false;
   both(({ print: p }) => p.unfold({ t: 1, tile: 0 }));
-  assert.equal(last(), null, 'from the press of Unfold on it is the stage\'s own again');
+  assert.ok(!last(), 'from the press of Unfold on it is the stage\'s own again');
   for (const t of [0.9, 0.4, 0, 0.3]) {
     both(({ print: p }) => { p.unfold({ t, tile: 0 }); p.paint(); });
     const [a, b] = [last(), other.last()].map((x) => x.shape.mesh.at(t).pos);
-    assert.ok(a.length > 1000 && !last().shape.figure);
-    assert.deepEqual(a, b, `at ${t}`);
+    assert.ok(a.length > 1000 && !last().shape.figure, `at ${t}: it is no shape that is cut`);
+    assert.ok(a.length === b.length && a.every((v, i) => v === b[i]), `at ${t}: point for point as without the scissors`);
   }
   // (another print, on the way)
   print.reset('paint', 1); assert.ok(last().shape && !last().shape.figure);
   both(({ print: p }) => p.unfold(null));
-  assert.equal(other.last(), null);
+  assert.ok(!other.last());
   page.layout.decomposing = true; print.reset('paint', 1);
   assert.ok(last().shape.figure, 'and the scissors have it open again');
+});
+
+test('told of the end of Unfold twice, as it is, the donut keeps its tile there, and the edges go on from that under a hand', () => {
+  // (a reading of this change found it before it was live: with every word of Unfold the donut lost what it lay as, and a slide at the end left the edges standing while the print went under them)
+  for (const twice of [false, true]) {
+    const { m, print, goTo, last } = atTheEnd('o', { chart: 'plane' });
+    goTo();
+    if (twice) print.unfold({ t: 0, tile: 1 });
+    const V = m.st.view;
+    m.st.view = [V[0], V[1], V[2] + 0.2, V[3], V[4], V[5] - 0.1, 0, 0, 1];
+    print.follow({ by: [1, 0, 0.2, 0, 1, -0.1, 0, 0, 1], placed: false, zoomLog: 0 });
+    assert.ok(last().lines && last().hand?.basis, `${twice ? 'twice' : 'once'}: they have the hand's part`);
+    assert.ok(Math.abs(last().hand.by[2] - 0.2) < 1e-9 && Math.abs(last().hand.by[5] + 0.1) < 1e-9);
+  }
 });
 
 test('where the copies have colours by turns the donut goes over to the way round that its print has under the scissors, and not at a stroke', () => {

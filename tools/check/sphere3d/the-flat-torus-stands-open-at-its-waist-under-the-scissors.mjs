@@ -1,5 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
-import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
+import { section, errors, ok, openBare, rest, state, waitFrames } from '../harness.mjs';
 import { inColor, lookAt, lookedApart, stands } from '../helpers/cut-shape.mjs';
 import { filmStage } from '../helpers/film-stage.mjs';
 
@@ -80,7 +80,15 @@ section('his note of Sun 27 Dec 2026, 14:58 ("doing the twist on the torus ... t
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=o&e=1.41421_0.2&print=quotient&marks=0&tab=surface');
     await rest(P); await lookAt(P, 'whole');
     const beads = () => P.evaluate(() => window.orbiflow.stage.rimBeads().length), before = await beads();
-    const come = await filmStage(P, 'on'), open = await beads(), go = await filmStage(P, 'off');
+    const come = await filmStage(P, 'on'), open = await beads();
+    // (a tap on either part of it means its end, as on a handle; and what is lit then is no pop. The meter looks twice in a second at what rests)
+    await rest(P); await P.waitForTimeout(600);
+    const pops = () => P.evaluate(() => window.orbiflow.fidelity.get().pops), had = await pops(), box = await P.locator('#c3').boundingBox(), chosen = [], lit = [(await inColor(P, 'hi')).n];
+    for (const x of [0.4, 0.66]) { await P.mouse.click(box.x + x * box.width, box.y + 0.62 * box.height); await P.waitForTimeout(1200); chosen.push((await state(P)).sel.join('+')); lit.push((await inColor(P, 'hi')).n); }
+    const popped = (await pops()) - had;
+    ok(chosen[0] === 'c1+' && chosen[1] === 'c1++c1-' && lit[1] > lit[0] + 1000 && lit[2] > lit[1] + 1000 && popped === 0, 'a tap on either part of the donut chooses its end and lights its rim, and the page counts no pop for it', `(${chosen.join(', then ')}; ${lit.join(', ')} px of the color of what is chosen; ${popped} pops)`);
+    await P.evaluate(() => window.orbiflow.choose(null)); await rest(P);
+    const go = await filmStage(P, 'off');
     await rest(P); await lookAt(P, 'again');
     const other = await lookedApart(P, 'whole', 'again'), after = await beads();
     const rises = (a) => a.every((v, i) => !i || v >= a[i - 1] - 1e-9), mids = (a) => a.filter((v) => v > 0.02 && v < 0.98).length;

@@ -140,6 +140,8 @@ export function createPageCuts({ page, ask, parts }) {
       sl.recordEvent('cut-select', { cutId: item ? tok.of(item) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
     }
     wear();
+    // (what is chosen is lit at once, and that is no pop: until Sun 27 Dec 2026 the page counted one for an end of 2222, whose rim is long, and so it would for the donut's)
+    parts.meters.fidelity?.suppress(450, { keepBlankWatch: true });
     fluid.setOverlayDirty(true); redraw();
   }
 

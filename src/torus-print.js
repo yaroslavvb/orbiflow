@@ -387,7 +387,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (had && !hand && shape && !cell?.disc) shape = printedNow(page.view.m, cell);
     journey = frame;
     // (the donut that the scissors had open has closed by now, and rolls out by a way of its own, as it does without them: `donut`)
-    if (frame && isDonut()) shape = null;
+    if (frame && shape?.figure?.isLent) shape = null;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
     if (plain() && isPainted(printedShape(page.view.m)) && !shape === !!frame) reset(page.print.torusMode, zoom);
     if (toWarm && !due && resting()) warm();

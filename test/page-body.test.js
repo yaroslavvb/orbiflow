@@ -71,15 +71,15 @@ test('the flat torus has the shape that is cut for as long as the scissors are o
   assert.equal(body.take(), false, 'once');
   figure.stand(1);
   setTw(m, 1, 0.3); setLen(m, 1, 2);
-  assert.equal(body.take(), false); assert.equal(figureOf(m), figure, 'a slider moves the same figure on');
+  assert.equal(body.take(), false); assert.ok(figureOf(m) === figure, 'a slider moves the same figure on');
   page.layout.decomposing = false;
   figure.stand(0.4);
-  assert.equal(body.take(), false); assert.equal(figureOf(m), figure, 'its rims are closing');
+  assert.equal(body.take(), false); assert.ok(figureOf(m) === figure, 'its rims are closing');
   figure.stand(0);
   assert.equal(body.take(), true, 'the print goes back to the donut that the stage draws'); assert.equal(body.has(), false);
   assert.equal(body.take(), false);
   page.layout.decomposing = true; body.take();
-  assert.equal(figureOf(m), figure, 'the same one at the next press');
+  assert.ok(figureOf(m) === figure, 'the same one at the next press');
   // (the other flat surfaces have no curve to be cut at: a strip, a rosette and a cushion stand under the scissors as they did)
   for (const name of ['**', '*x', 'xx', 'ii', '4.', '*2222', '442', '333']) { const { body: other } = pageOf(model(name)); assert.equal(other.take(), false, name); assert.equal(other.has(), false, name); }
 });
