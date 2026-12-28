@@ -156,7 +156,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
-  const hand = { prints: false, views: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
+  const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
   /** May a press be about to choose another of these, the 'prints' or the 'views'? */
   const isNear = (what) => hand[what] || LISTS[what]();
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
@@ -172,7 +172,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   function goBeside() {
     const isMaking = shaderCompile.getState().active;
     if (isMaking && beside.is === 'soon') beside.from = performance.now();
-    if (isMaking || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+    // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
+    if (isMaking || hand.figure || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;
     beside.is = disc.prepareAside() ? 'now' : 'done';
     return beside.is === 'now' ? ASIDE_MS : STILL_MS;
   }
@@ -221,6 +222,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (due.length || more) aheadIn(wait);
   }
   for (const [what, id] of [['prints', 'print-pick'], ['views', 'views-key']]) nearKey($(id), { comes() { hand[what] = true; aheadIn(0); }, leaves() { hand[what] = false; } });
+  nearKey($('tab-surface'), { comes() { hand.figure = true; }, leaves() { hand.figure = false; } });
   let drawWasOn = null;
   function clocksSync() {
     if (fluid.isAwaited()) return;                                              // (they stand, as they are, until the fluid that was put on has a picture: fluid-loop.js, arrive)

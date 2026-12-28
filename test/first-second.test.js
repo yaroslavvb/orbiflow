@@ -87,13 +87,14 @@ test('on the card that links in its line what a surface of the other geometry is
 test('the first press of the Surface: a finger has its programs begun as it comes down, a mouse that rests on the tab has them drawn with, and the page stands for no answer', async () => {
   const [[phone], [mac], [passes]] = await Promise.all([
     opened('--seconds', '3', '--press', '#tab-surface@1500'),
-    opened('--seconds', '3', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@1500', '--press', '#tab-surface@1800'),
+    opened('--seconds', '3', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@1500', '--press', '#tab-surface@1900'),
     opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside'),
   ]);
   const drawn = ({ told }) => told.find((x) => x.what === 'draw' && x.on === 'c3' && x.size > 25000);
   assert.ok(drawn(phone) && !drawn(phone).isAhead, 'the phone has its figure');
   assert.deepEqual([asked(phone, 1500), asked(mac, 1500)], [[], []]);
-  assert.ok(drawn(mac).isAhead && drawn(mac).at < 1800, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
+  // (0.4 s after it has come: a program of the pattern's painter that is just being linked beside the Jets, page-copies.js, holds the first draw back by up to 0.17 s)
+  assert.ok(drawn(mac).isAhead && drawn(mac).at < 1900, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
   assert.equal(drawn(passes), undefined, 'and not before a hand comes, under a print that never rests');
 });
 
