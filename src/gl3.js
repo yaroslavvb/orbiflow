@@ -76,7 +76,7 @@ import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js'
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
-import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
+import { createLastPicture, FAR, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
@@ -1064,14 +1064,20 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   function paleBeside(c, common, small, first, bare) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.colorMask(false, false, false, false); paintBody(c, common, small, first, 'depth'); gl.colorMask(true, true, true, true);
-    gl.useProgram(bead.p); common(bead);
-    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, NOWHERE); gl.uniform1f(bead.u.uR, 1);
-    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 1 - bare); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL);
+    leaveBehind(NOWHERE, 1 - bare);
+  }
+  /** Of all that stands behind that place, by the picture's own depth, so much is left. By one triangle that has all of the picture (NOWHERE: it stands behind all there is) */
+  function leaveBehind(at, much) {
+    gl.useProgram(bead.p);
+    gl.uniformMatrix4fv(bead.u.uVP, false, STRAIGHT); gl.uniform3fv(bead.u.uC, at); gl.uniform1f(bead.u.uR, 1);
+    gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, much); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
     gl.bindVertexArray(everywhere.vao); gl.drawElements(gl.TRIANGLES, everywhere.n, gl.UNSIGNED_INT, 0);
-    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+    gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.depthMask(true);
     // (an only bead stays told from one moment of an exposure to the next: paintBody)
     if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
   }
+  /** Where a picture shows the far half of a ball it is told to the shutter, which has a pixel go as that half does (last-picture.js, FAR). All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
+  const BETWEEN = Float32Array.of(0, 0, 0.2 - 1), tellFar = () => leaveBehind(BETWEEN, FAR / 255);
   /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
     const th = S.theme;
@@ -1544,20 +1550,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { open: true, lying, steps, soft, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : one || FINE_TAPS };
   }
   function exposeSlide({ lying, steps, soft, K, small, taps }) {
-    const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW);
+    const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW), way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid), half = K >> 1;
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     blur.shape(K, taps, soft);
     try {
       for (let k = 0; k < K; k++) {
         torusUnfold = lying(steps * (1 - (k + 0.5) / K));
-        paint(cam, small, k === 0); paintSigns(cam);
+        paint(cam, small, k === 0); if (mid.ball && k === half) tellFar(); paintSigns(cam);
         if (small) blur.end(k, K); else blur.take();
+        if (k !== half) continue;
+        // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start. Which half of a ball it has there the moment says that was drawn just now)
+        torusUnfold = now;
+        blur.flat((x, y, shown) => lastPicture.ways(way, 2 * x, 2 * y, shown), small);
+        signWays(cam, cam, false, 1, lying(steps));
       }
     } finally { torusUnfold = now; }
-    // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
-    const way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid);
-    blur.flat((x, y) => lastPicture.ways(way, 2 * x, 2 * y));
-    signWays(cam, cam, false, 1, lying(steps));
     blur.gather(K, small, K);
   }
   /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */

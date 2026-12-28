@@ -483,10 +483,10 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.hull = (cam, VPs, back = 0, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, back, clear, stepScale);
   B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, 0, clear, stepScale);
-  /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. */
-  B.flat = (ways) => {
+  /** The ways of a picture that lies flat, which ways(halfW, halfH, shown) draws for each pixel of it (last-picture.js): no figure has a hull there. shown: the moment that was drawn last (small: in the small picture). */
+  B.flat = (ways, small) => {
     noWays(wayFbo, sw, sh);
-    ways(B.w / 2, B.h / 2);
+    ways(B.w / 2, B.h / 2, small ? little : shot);
     count('fboPasses');
   };
   /** The picture `src` smeared along the ways `ways`, and nothing left bound. */
