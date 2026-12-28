@@ -33852,7 +33852,7 @@ By principle: 0, both apps, all prints, screens of 60 and 120, and every chart o
 | --- | ---: | ---: | ---: |
 | Mean light of the picture, in percent of white: his view of 09:18, the landing, `632`, `∗632`, `o`, `333` | 7.7, 3.2, 12.1, 7.0, 8.3, 11.6 | 7.4, 2.5, 10.0, 7.4, 7.9, 10.2 | 2.8, 0.7, 4.3, 2.7, 3.0, 3.9 |
 | Milliseconds that the mini's graphics card takes for a picture of 2400 × 1400: his view, the landing, `632`, `∗632` | 6.4, 5.4, 5.0, 4.9 | 7.2, 5.8, 5.8, 5.0 | 6.9, 5.6, 5.4, 4.8 |
-| The same for the first picture of the landing | 80 | 114 | 138 |
+| The same for the first picture of the landing, and at an iPad's size with a touch screen | 80, 95 | 114, 141 | 138, 222 |
 | Seconds from the address to the first ink of the landing | 1.10 | 1.07 | 1.09 |
 | Characters of the page | 319,000 | 312,000 | 438,000 |
 | Lines of Mini | 9,615 | 9,690 | 9,677 |
@@ -33878,7 +33878,7 @@ By principle:
 
 **Not tried.** His laptop, his iPads and his phones, and Safari on a screen, and so how smooth it is there. The app on his iPad has the ribbons until it is deployed again: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
 
-**Known, and left.** Thin streams make a picture about a third as light as the balls and the ribbons did, and the landing a fifth. In a view whose time turns round old fine threads twinkle about half as much again as the ribbons' did. The outer sides of some streams in `632` are jagged for a moment after a start, as with the balls and the ribbons: that lies in the flow.
+**Known, and left.** Thin streams make a picture about a third as light as the balls and the ribbons did, and the landing a fifth. In a view whose time turns round old fine threads twinkle about half as much again as the ribbons' did. The outer sides of some streams in `632` are jagged for a moment after a start, as with the balls and the ribbons: that lies in the flow. The first picture of the landing lays 108 sheets of ink at once, twice as fine on a touch screen as before. On the mini nobody notices, but on a slow phone it could be a wait: look at the first visit from his phone in the telemetry, and if it stalls there, lay them over several pictures.
 
 **His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini.
 
