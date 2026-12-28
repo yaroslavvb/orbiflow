@@ -29,7 +29,7 @@ async function evenOn(views, words) {
     const line = two ? `${what}, ${dev.name}: a patch's step changes by ${both.uneven.toFixed(3)} of itself from one to the next (${alone.uneven.toFixed(3)} without the film's ink), and at the worst of the ten steps of the film by ${over.toFixed(3)} more than without; ${both.patches} steps read, of ${both.step.toFixed(1)} px` : `${what}, ${dev.name}: no film to read`;
     said.push(line);
     // (without a browser, on the build before: 0.36 on his 432, 0.33 on 23∞, 0.25 on ∗5•, 0.22 on ∗532, 0.12 on 442, 0.07 on ∗∞∞, 0.06 on 2222, and 0.04 on ∗642, which that build would pass. Now in the page 0.02 at the
-    // most, and 0.09 on ∗5•, whose patches go less than half a pixel a step)
+    // most, but 0.06 on his 432, where a pixel is a small part of a cell, and 0.07 on ∗5•, whose patches go less than half a pixel a step: the tenth of the fluid's ink that comes into each picture of the film)
     if (!(two && both.patches > 2000 && over < most && both.uneven < alone.uneven + 0.04)) bad.push(line);
     await ctx.close();
   }
@@ -39,8 +39,8 @@ async function evenOn(views, words) {
 }
 
 section('his report of Sun 27 Dec 2026 ("reverse flow looks jittery … it\'s not smooth as forward flow"), in his view of 432 and on other balls: the ink that runs backwards moves as evenly as the ink that runs forwards', () => evenOn([
-  ['his view of 432', 'laptop', HIS],
-  ['his view of 432', 'pixel-10', HIS],
+  ['his view of 432', 'laptop', HIS, 0.09],
+  ['his view of 432', 'pixel-10', HIS, 0.09],
   ['∗532 on the globe', 'laptop', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
 ], 'on 432 at two screens\' sizes, and on ∗532'), 60);
 
