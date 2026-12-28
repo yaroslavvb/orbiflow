@@ -20,10 +20,11 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   let waits = false;                                  // (the solve is to begin, and the card is still making what the film is drawn with: the bar is there, and stands at nothing)
   let flowed = Infinity;                              // (the steps that the ink has flowed since the field was empty; it was not emptied for this piece: more than any)
   const solveSubs = new Set();
+  let restedAt = 0;                                   // (since when its print is out of sight for a while, with its ink: the solve stands as it is, and nobody is to see its bar stand. 0: it does not rest)
 
   const solveState = () => ({
-    active: solveLeft > 0 || waits, label: 'Solving the time reversal', doneLabel: 'Time reversal solved', counts: false,
-    aria: 'Progress of the time reversal solve', total: solveTotal, done: waits ? 0 : Math.max(0, solveTotal - solveLeft), dropped: solveDropped && solveLeft <= 0,
+    active: !restedAt && (solveLeft > 0 || waits), label: 'Solving the time reversal', doneLabel: 'Time reversal solved', counts: false,
+    aria: 'Progress of the time reversal solve', total: solveTotal, done: waits ? 0 : Math.max(0, solveTotal - solveLeft), dropped: restedAt > 0 || (solveDropped && solveLeft <= 0),
     elapsedMs: solveLeft > 0 ? Math.max(0, readRealNow() - solveBeganAt) : 0,
   });
   /** The bar hears of the solve where it begins and ends, and at every twentieth of it. */
@@ -137,9 +138,16 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
       if (now - solveToldAt > 500) { solveToldAt = now; deps.onTurnSolve?.(); }
       return flowOnly() ? Math.min(TURN_SOLVE.light * steps, solveLeft - solveInk) : solveLeft > solveFlow ? Math.min(steps, solveLeft - solveFlow) : steps;
     },
+    /** Its print makes way for another a while (`on`), or is up again: the solve goes on from where it was then, and the bar with it (fluid-loop.js, makeWay). */
+    rest(on) {
+      const now = readRealNow();
+      if (on) restedAt = now; else if (restedAt) { solveBeganAt += now - restedAt; solveFrameAt = restedAt = 0; }
+      if (solveLeft > 0 || waits) say(true);
+    },
     /** The film's pictures are let go with the piece they were of, and its solve with them. */
     forget() {
       end();
+      restedAt = 0;
       loop.turnBack = null;
       loop.turnCatches = false;
       loop.turnGain = 0; turnClockWas = -1;
