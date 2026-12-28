@@ -159,6 +159,7 @@
     "src/euclid-chart.js": "model",
     "src/euclid-collars.js": "model",
     "src/euclid-draw.js": "pane",
+    "src/euclid-far.js": "pane",
     "src/euclid-model.js": "model",
     "src/euclid-prints.js": "model",
     "src/euclid-rosette.js": "model",

@@ -1294,7 +1294,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       view: viewE, scene: sc, byF, n, colors: o.colors, orders: o.orders || null,
       markUnit: o.markUnit || null, selC, selK, mark: o.mark || null, marksOff,
       conesShown, linesShown, segsShown, glidesShown,
-      collar: o.collar || NONE, commas: o.commas || null, weave: o.weave || null, woven: !!o.woven,
+      collar: o.collar || NONE, commas: o.commas || null, weave: o.weave || null, woven: !!o.woven, print: o.print, model: o.model || null,
       names: o.names || null, over,
       preview: o.preview || null, cutInk: o.cutInk || null,
       levelGap: o.levelGap || 0, lod,
