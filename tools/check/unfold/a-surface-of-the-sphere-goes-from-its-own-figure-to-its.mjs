@@ -63,8 +63,10 @@ section('his words of Thu 10 Dec 2026 ("Try to implement unfolding functionality
   await P.waitForFunction(() => window.orbiflow.unfold.state().playing);
   const x = await us(), xAddr = await P.evaluate(() => window.orbiflow.state().address);
   await P.keyboard.press('Escape'); await waitFrames(P, 3);
-  ok(x.id === 's:x' && x.open && x.own && x.copies === 2 && /chart=peirce/.test(xAddr) && /print=clocks/.test(xAddr) && /eye=0.911_/.test(xAddr) && !(await us()).open,
-    'on × a press starts to open the page\'s own figure, and Escape returns to the turned Surface with Peirce and Clocks', xAddr);
+  // (it opens in the Quotient by a press since his note of Sun 27 Dec 2026, 11:49, and the Clocks are there again after: unfold-opens-in-the-quotient.mjs)
+  const xBack = await P.evaluate(() => window.orbiflow.state().address);
+  ok(x.id === 's:x' && x.open && x.own && x.copies === 2 && /chart=peirce/.test(xAddr) && /print=quotient/.test(xAddr) && /eye=0.911_/.test(xAddr) && !(await us()).open && /chart=peirce/.test(xBack) && /print=clocks/.test(xBack) && /coat=plane/.test(xBack) && /eye=0.911_/.test(xBack),
+    'on × a press starts to open the page\'s own figure, and Escape returns to the turned Surface with Peirce and Clocks', `${xAddr}; then ${xBack}`);
   // The bare sphere has no symmetry to unfold. A link must leave the view shut.
   await P.goto(baseFor() + '#k=1&tab=surface&coat=plane&unf=0.5'); await P.reload();
   await P.waitForFunction(() => window.orbiflow && window.orbiflow.state && !window.orbiflow.state().moving, null, { timeout: 30000 }); await waitFrames(P, 2);

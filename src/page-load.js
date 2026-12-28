@@ -49,7 +49,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
   /** Play's path, its pause and the place Reload goes to: an address's; else they stay while the surface is the same one. */
   function takePath(look, model) {
-    if (look) parts.play.setPrintPaused(look.printPaused, look.print === 'clocks' || look.print === 'draw' ? look.printTime : null);
+    // (the time that it stands at is that print's which goes by one: the one that waits under an open Unfold, too)
+    if (look) parts.play.setPrintPaused(look.printPaused, /^(clocks|draw)$/.test(look.whose?.aside?.kind ?? look.print) ? look.printTime : null);
     if (look) parts.play.setPath(look.path || null, true); else if (!page.view.m || sigText(page.view.m) !== sigText(model)) parts.play.setPath(null, true);
     if (look) page.choice.centreAt = look.centreAt || null; else if (!page.view.m || sigText(page.view.m) !== sigText(model)) page.choice.centreAt = null;
   }

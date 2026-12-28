@@ -18,7 +18,9 @@ import { steppedAt } from '../helpers/stepped-at.mjs';
 //      wait is asked of Zip alone since then: a sheet of paper, which opened the torus and the tube that he has as a ball with a
 //      handle and as a ball with a tube, opens nothing any more that there is a name for)
 //   3. A key pressed in that time does what it says, and a view shut in that time is shut.
-//   4. The Pattern's painter is not warmed under a journey (episode 39271: 60 pictures lost in 2 s on his Pixel).
+//   4. The Pattern's painter is not warmed under a journey (episode 39271: 60 pictures lost in 2 s on his Pixel). Since Sun 27 Dec 2026 a press
+//      opens every surface in the Quotient, which that painter may never have drawn: then it is warmed while nothing moves, at the
+//      closed figure or at the tile.
 // The page goes by a clock of its own, a sixtieth of a second to a frame, so a slow machine sees the same moments.
 const WAIT = 42, WITHIN = 90, HOLD = 9;                   // (frames: 0.7 s, by which the hold for the eye is long over; the second and a half; and what is left of the hold after so long a wait)
 
@@ -64,6 +66,19 @@ const going = (P) => P.evaluate(async () => {
   }
   return 0;
 });
+/** The way to its end, frame after frame: how much is painted for the Pattern while the closed figure stands there, while its tile rests, and in the motion itself. */
+const paintedOnTheWay = (P) => P.evaluate(async () => {
+  const S = window.__spy, said = () => window.orbiflow.unfold.state(), n = { wait: 0, tile: 0, motion: 0, frames: 0, end: false };
+  for (let k = 0; k < 1200 && !n.end; k++) {
+    const { playing, resting } = said(), had = S.pattern;
+    await window.__step.frame();
+    const now = said();
+    n.end = now.j >= 1;                                     // (from there on the Pattern stands in the pane, and is painted for the eye)
+    if (!n.end) n[resting || now.resting ? 'tile' : playing ? 'motion' : 'wait'] += S.pattern - had;
+    if (playing) n.frames++;
+  }
+  return n;
+});
 const release = (P) => P.evaluate(() => { window.__held = false; });
 
 section('the first press of Unfold and of Zip asks the card for nothing: the page\'s own figure stands there until the programs are made, and the painter is not warmed under the journey', async () => {
@@ -74,9 +89,9 @@ section('the first press of Unfold and of Zip asks the card for nothing: the pag
     const { ctx, P } = await openHeld(hash);
     const before = await after(P, 0), asked = await press(P);
     ok(asked === 0, `Unfold on ${what}: the press asks the card nothing`, `(${asked} questions)`);
-    // (where another drawing stood in front, the page's own shape comes in its place)
-    const first = await after(P, 2), other = /sv=figure/.test(hash);
-    ok(first.unf.open && first.unf.j === 0 && first.strip && first.page === 1 && first.guest === 0 && (/jets/.test(hash) || other || same(before, first)), `Unfold on ${what}: at once the strip is up, and the page's own ${other ? 'shape' : 'figure'} stands there${other ? '' : ' as it was'}`, `(${first.ms.toFixed(0)} ms after the press, the figure at ${first.page})`);
+    // (where another drawing stood in front, the page's own shape comes in its place. And another print than the Quotient, or none, goes over into that from the press on: unfold-opens-in-the-quotient.mjs has it picture by picture)
+    const first = await after(P, 2), other = /sv=figure/.test(hash), stays = /quotient/.test(hash) && !other;
+    ok(first.unf.open && first.unf.j === 0 && first.strip && first.page === 1 && first.guest === 0 && (!stays || same(before, first)), `Unfold on ${what}: at once the strip is up, and the page's own ${other ? 'shape' : 'figure'} stands there${stays ? ' as it was' : ''}`, `(${first.ms.toFixed(0)} ms after the press, the figure at ${first.page})`);
     // (Plain, and another drawing in front: the stage has not drawn this surface with its print yet, and makes what it needs for that before the journey sets off. None is made on the way)
     const at = await going(P), set = await after(P, 0), went = await after(P, 60), fresh = /plane/.test(hash) || other;
     ok(at > 0 && at < 1500 && went.unf.j > 0 && went.guest === 0 && went.page === 1 && (set.made === 0 || fresh) && went.made === set.made && !same(before, went), `Unfold on ${what}: then the journey begins by itself. It is the page's own figure that opens, no guest draws anything, and ${fresh ? 'the stage has made its programs before that' : 'the stage makes no program for it'}`, `(${at.toFixed(0)} ms after the press; ${set.made} programs made by then, ${went.made} a second on, and ${went.guest} draws of a guest)`);
@@ -154,16 +169,20 @@ section('the first press of Unfold and of Zip asks the card for nothing: the pag
   // (the patch wears no print: the prints' key is gone with the press, though the painted figure still stands there. It went when the patch came, under the finger)
   ok(keys.some(([, had]) => had) && keys.every(([, , has]) => !has), 'the prints\' key, which Zip it up has none of, goes with the press and not when the patch comes', `(${keys.map(([what, had, has]) => `${what}: ${had ? 'there' : 'none'} before, ${has ? 'there' : 'none'} after`).join('; ')})`);
 
-  // ---- the Pattern's painter: a new rule on the figure, and Unfold at once; then shut, and all at rest
+  // ---- the Pattern's painter, in which the way ends, and which may never have drawn the Quotient that every surface opens in
+  for (const [what, hash, rests] of [['a kaleidoscope, in the Jets', 'k=*642&print=jets', false], ['a cross-cap, in the Jets', 'k=x&print=jets', true]]) {
+    const { ctx, P } = await openHeld(hash);
+    await P.evaluate(() => { window.__held = false; });
+    await press(P);
+    const n = await paintedOnTheWay(P), first = rests ? 'its tile rests' : 'the closed figure stands there', ready = rests ? n.tile : n.wait;
+    ok(n.end && ready > 0 && n.motion === 0, `Unfold on ${what}: the Pattern's first pictures are painted while ${first}, and none while anything moves`, `(${ready} draws there, ${n.motion} in the ${n.frames} frames of the motion)`);
+    await ctx.close();
+  }
   {
     const { ctx, P } = await openHeld('k=*642&print=jets');
-    await P.evaluate(async () => { window.__held = false; window.orbiflow.setPrint('quotient'); await window.__step.frames(3); });
-    await press(P);
-    const at = await going(P), under = await after(P, 120);
-    ok(at > 0 && under.unf.playing && under.pattern === 0, 'the Quotient chosen and Unfold pressed: nothing is painted for the Pattern while the surface unfolds', `(${under.pattern} draws in ${under.ms.toFixed(0)} ms)`);
-    await P.evaluate(() => { document.getElementById('unf-open').click(); });
-    const rest = await after(P, 240);
-    ok(!rest.unf.open && rest.pattern > 0, 'shut again, and the page at rest: then its first pictures are painted', `(${rest.pattern} draws)`);
+    await P.evaluate(async () => { window.__held = false; window.orbiflow.setPrint('quotient'); await window.__step.frames(3); window.__spy.pattern = 0; });
+    const rest = await after(P, 120);
+    ok(!rest.unf.open && rest.pattern > 0, 'and where the Quotient is chosen, and the page left at rest, they are painted then', `(${rest.pattern} draws)`);
     await ctx.close();
   }
   ok(errors.length === err0, 'and nothing went wrong', errors.slice(err0).join(' | ').slice(0, 300));

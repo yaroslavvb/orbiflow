@@ -186,6 +186,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
             parts.print.syncTorus();
           },
           nearer: () => parts.loop.torusPrint.nearer(),
+          warms: () => parts.loop.torusPrint.warms(),
           comeBack: () => parts.openHand.comeBack(),
           hand: () => parts.loop.torusPrint.hand,
           // (undefined: the page has gone on to another surface, and the sheet is still the last one's)

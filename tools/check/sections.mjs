@@ -371,6 +371,7 @@ export const FILES = [
   'unfold/zip-corners.mjs',
   'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
   'unfold/what-stands-on-the-figure-is-what-opens.mjs',
+  'unfold/unfold-opens-in-the-quotient.mjs',
   'unfold/a-hand-on-the-open-tile-is-the-patterns.mjs',
   'unfold/what-lies-open-is-as-sharp-as-the-screen-once-it-rests.mjs',
   'unfold/the-edges-over-the-pattern-go-through-its-shutter.mjs',

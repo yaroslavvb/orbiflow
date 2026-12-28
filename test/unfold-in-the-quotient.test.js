@@ -67,6 +67,8 @@ test('whatever print is up on the Surface, a press of the key has it in the Quot
       });
       assert.ok(way[0].over > was.over, `${what}: what stood there goes over it, and is not gone at a stroke`);
       assert.equal(way.at(-1).torus, 'tiled', `${what}: to the end`);
+      // (the picture of what lay open fades over it, and nothing else does: for a third of a second it was the bare shape, which stands between two prints and is not to be seen)
+      assert.equal(back.at(-1).over, way.at(-1).over, `${what}: the closed figure has it from the first picture on`);
       for (const s of back) { assert.ok(!s.open, what); assert.deepEqual([s.worn, s.print, s.marks, s.address], [was.worn, was.print, was.marks, was.address], `${what}: back`); assert.notEqual(s.by, 'quotient', `${what}: the stage has it no more`); }
     });
   }));
@@ -112,7 +114,7 @@ test('an address opens in the print that it names, and so does a place on the wa
 });
 
 test('a page that is loaded again while Unfold is open stays as it was, and has the print of before once it is shut, with all that was set of it; another page has what the address says alone', async () => {
-  const set = 'k=3333&print=jets&tune=0_36_1_1.3_0&visc=0.4&tc=c2.1.0.0&tab=surface', plain = 'k=3333&print=clocks&coat=plane&tab=surface';
+  const set = 'k=3333&print=jets&tune=0_36_1_1.3_0&visc=0.4&tc=c2.1.0.0&tab=surface', plain = 'k=3333&print=clocks&coat=plane&paused=1&time=2.5&tab=surface';
   for (const address of [set, plain]) {
     const [was, open] = await walk(address, [says, KEY, rest(30), to(0.4), rest(60), says]);
     assert.deepEqual([open.open, open.worn, word(open, 'tc'), word(open, 'coat')], [true, 'quotient', null, null], address);

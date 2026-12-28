@@ -30,6 +30,8 @@ export const OPEN_HOLD_MS = 450;
  * until the making takes most of the hold.
  */
 export const holdLeft = (took) => Math.max(150, OPEN_HOLD_MS - Math.max(0, took));
+/** By then after the press what stood on the figure has gone over into what opens (gl3.js, GOES_OVER_MS); and so often it is asked then whether the end of the way is ready. */
+const OVER_MS = 340, BEAT_MS = 16;
 // One press takes the surface all the way to its pattern: it unfolds to its tile, rests there, and goes on by itself
 // to the pattern (his note of Thu 10 Dec 2026, 17:29: "To unfold and tile, it requires two presses of a button. Make
 // it so that it's just a single press. Maybe there is like a pause in the middle before the tiling, but it should
@@ -116,6 +118,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
  *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
  *          nearer() -> how many times nearer than at home the Pattern stands at the end
+ *          warms() -> is something still to be drawn for the Pattern to be ready there? (Asked while the closed figure stands: it is drawn then)
  *          comeBack() -> what a hand has slid goes home: how many seconds that takes;  hand() -> what it has done (open-hand.js)
  */
 export function createUnfoldView(els, { isDark = () => false, host = {}, onChange = () => {}, onFrame = null, onStill = null, onIdle = null } = {}) {
@@ -761,7 +764,20 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     making = null;
     applyJourney(timeline.get());
     say();
-    if (goesOn && !still() && canDraw()) holdTimer = setTimeout(() => { holdTimer = 0; if (open && !timeline.isPlaying() && timeline.get() <= AT_STOP) playToward('pattern'); }, holdLeft(performance.now() - asked));
+    if (goesOn && !still() && canDraw()) holdOn(asked);
+  }
+  /**
+   * The eye's moment at the closed figure, before it opens by itself. A surface that is cut rests at its tile, and the end of the way is made ready there. One that is its own tile goes on without a pause: its end is made
+   * ready here, once what stood on the figure has gone over into the print that opens (host.warms), and it sets out when that is done. asked: when the press was
+   */
+  function holdOn(asked) {
+    const till = performance.now() + holdLeft(performance.now() - asked), isWhole = scene.printed && !isCut();
+    (function look() {
+      holdTimer = 0;
+      const now = performance.now(), gone = now - asked, warms = isWhole && gone >= OVER_MS && gone < PROGRAMS_WITHIN_MS && !!host.warms?.();
+      if (now < till || warms) holdTimer = setTimeout(look, warms ? BEAT_MS : Math.max(1, (isWhole && gone < OVER_MS ? Math.min(till, asked + OVER_MS) : till) - now));
+      else if (open && !timeline.isPlaying() && timeline.get() <= AT_STOP) playToward('pattern');
+    })();
   }
   /**
    * The view is shut: its picture gives way to the page's own figure, which comes up as it goes (shut part-way

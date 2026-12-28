@@ -30,6 +30,8 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   c = await gvCorner(P);
   ok(!c.unf || !c.unf.hit, 'under Pattern it is not there');
   await mainTab(P, 'surface'); await rest(P);
+  // (in the Quotient, which the key opens it in: his note of Sun 27 Dec 2026, 11:49. The scissors have left their Pebbles on it, and those would go over into the Quotient at the press: unfold-opens-in-the-quotient.mjs has that)
+  await P.evaluate(() => window.orbiflow.setPrint('quotient')); await rest(P);
 
   // -- a tap: the view is a layer of the box, on the figure that is there
   await take(P, 'closed');
