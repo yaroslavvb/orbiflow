@@ -14,6 +14,8 @@ const FLAT_PX = 0.2;                    // …unless its middle stands no farthe
 const END_V = 7.5;                      // how far up and down Mercator's strip ink is laid, in its own units: a thousandth of a radian from its end
 /** A ball or a bead that is smaller than this in radius, px, is drawn this large, and as much fainter. */
 export const DOT_LEAST_PX = 0.6;
+/** One that went farther than this in a frame, px, is drawn as the stretch it covered. */
+const SMEAR_PX = 0.75;
 
 /**
  * The ink of a Draw view.
@@ -21,7 +23,7 @@ export const DOT_LEAST_PX = 0.6;
  *                    how far the drawing reaches from a copy's place (lengths of the surface), and the chip's frame it goes
  *                    into (draw-prims-gl.js), or null: a canvas's
  *   line, dot, spot, wedge   the things a frame is made of, each through a copy's matrix
- *   dots(copies, x, xPrev, r, col, alpha, weights)   the point x as a dot through each of these copies, alpha times its weight strong there
+ *   dots(copies, x, xPrev, way, r, col, alpha, weights)   the point x as a dot through each of these copies, alpha times its weight strong there; `way`: how far it is from xPrev, a length of the surface
  *   again(it, key, lay)   what lay() draws of the thing `it` is the same for as long as the key is: for the chip it is laid once
  *   flush(g)         what was laid, onto the canvas g (or, for the chip, closed as a group of its own)
  *   dashes(on, off)  for the chip, which has no dashes of its own: the lines from here on are cut into dashes, px (0, 0: whole)
@@ -326,8 +328,8 @@ export function createDrawInk() {
     if (!OK[0]) return;
     const x = ax * X[0] + bx, y = ay * Y[0] + by;
     if (nRun > 1 && OK[1]) {
-      const px = ax * X[1] + bx, py = ay * Y[1] + by, d = Math.hypot(x - px, y - py);
-      if (d > 0.75 && d < far) {
+      const px = ax * X[1] + bx, py = ay * Y[1] + by, d = Math.sqrt((x - px) * (x - px) + (y - py) * (y - py));
+      if (d > SMEAR_PX && d < far) {
         // (a ball that flew d pixels in the frame: the stretch it covered, as much fainter as it is longer than the
         // ball. Filled, as a dot that stands is, and not stroked: all the dots of one ink and strength are then one
         // path, laid once where they lie on each other, whether they move or stand. Stroked, each width's step was
@@ -418,10 +420,13 @@ export function createDrawInk() {
     if (xPrev) place(PM, xPrev);
     everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, rp, alpha, ax, bx, ay, by, far); });
   };
-  /** … as `dot` lays it in each of them. For the chip in one go, with nothing kept on the way: half of what a drawing of many cannons lays is balls. */
-  function dots(copies, x, xPrev, r, col, alpha, weights) {
+  /**
+   * … as `dot` lays it in each of them. For the chip in one go, with nothing kept on the way: half of what a drawing of many cannons lays is balls.
+   * (`even`: one scale holds at a place whichever way, on the plane as it lies, in Poincaré's disc and in the half-plane. A copy where the ball flew too little to be smeared is told by that, and is not asked where it was)
+   */
+  function dots(copies, x, xPrev, way, r, col, alpha, weights) {
     if (!sink || peirceG) { for (let i = 0; i < copies.length; i++) if (weights[i] > 0) dot(copies[i].PM, x, xPrev, r, col, alpha * weights[i]); return; }
-    const far = tornAt(P);
+    const far = tornAt(P), even = C.rigid || C.uhp || (C.rim && !C.rim.klein && !C.both);
     let G = null, step = 0;
     for (let i = 0; i < copies.length; i++) {
       if (!(weights[i] > 0)) continue;
@@ -430,9 +435,9 @@ export function createDrawInk() {
       if (C.put(PM, x, o4) !== 1) continue;
       const x1 = o4[0], y1 = o4[1], rp = beforeEdge(Math.max(DOT_LEAST_PX, r * o4[2]));
       let x0 = x1, y0 = y1, aStep = 0;
-      if (xPrev && C.put(PM, xPrev, o4) === 1) {
-        const d = Math.hypot(x1 - o4[0], y1 - o4[1]);
-        if (d > 0.75 && d < far) { x0 = o4[0]; y0 = o4[1]; aStep = smearStep(a, rp, d); }
+      if (xPrev && !(even && 1.1 * way * o4[2] < SMEAR_PX) && C.put(PM, xPrev, o4) === 1) {
+        const dx = x1 - o4[0], dy = y1 - o4[1], d = Math.sqrt(dx * dx + dy * dy);
+        if (d > SMEAR_PX && d < far) { x0 = o4[0]; y0 = o4[1]; aStep = smearStep(a, rp, d); }
       }
       aStep ||= Math.max(1, Math.round(16 * a));
       if (aStep !== step) { step = aStep; G = sink.group(col, aStep, true); }

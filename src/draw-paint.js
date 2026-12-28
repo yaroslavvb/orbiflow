@@ -155,8 +155,8 @@ export function createDrawPaint(state, ink, deps) {
       if (spokes[v]) return spokes[v];
       const th = wheelTurn(it, times[v], DRAW_PERIOD), sweep = th - wheelTurn(it, prev[v], DRAW_PERIOD), tips = [];
       for (let j = 0; j < it.n; j++) {
-        const a = th + (TAU * j) / it.n;
-        tips.push({ tip: step(kind, it.q, turned(kind, it.q, it.dir, a), it.r), was: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep), it.r), half: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep / 2), it.r) });
+        const a = th + (TAU * j) / it.n, tip = step(kind, it.q, turned(kind, it.q, it.dir, a), it.r);
+        tips.push({ tip, run: [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], was: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep), it.r), half: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep / 2), it.r) });
       }
       return (spokes[v] = { tips, sweep: Math.abs(sweep) });
     };
@@ -192,7 +192,7 @@ export function createDrawPaint(state, ink, deps) {
         if (sweepPx > 2 * wPx) {
           // (a fast spoke: the wedge it swept, as much fainter as the wedge is wider than the spoke)
           wedge(c.PM, it.q, s.was, s.half, s.tip, col, it.a * fade * Math.min(1, (2 * wPx) / sweepPx));
-        } else line(c.PM, c.px, [it.q[0], it.q[1], it.q[2], s.tip[0], s.tip[1], s.tip[2]], lw, col, it.a, fade, false, 1);
+        } else line(c.PM, c.px, s.run, lw, col, it.a, fade, false, 1);
         // (one spoke carries a bob at its tip, so that a turn can be told from a spoke's step)
         if (j === 0) dot(c.PM, s.tip, sweepPx > 1.5 ? s.was : null, 1.9 * lw, col, it.a * fade);
       }
@@ -214,7 +214,7 @@ export function createDrawPaint(state, ink, deps) {
         const vi = N > 1 ? mulT[mulT[v * N + it.hv] * N + leg.hv] : 0;
         // (a ball of a way that does not close comes out of the barrel and fades at its end; of one that closes, neither)
         const edge = closed ? 1 : Math.min(1, 12 * b.k + 0.25, 6 * (1 - b.k));
-        by[vi].push({ x: at.x, was, src: v, edge });
+        by[vi].push({ x: at.x, was, way: Math.abs(b.s - sWas), src: v, edge });
       }
     }
     // (of the copies of each value those that show it, and how strong a ball is in each: a small copy's fade, and a ball under a fifth of a pixel is not drawn)
@@ -222,7 +222,7 @@ export function createDrawPaint(state, ink, deps) {
       const list = copies.filter((c) => !(c.px < LEAST_PX) && !c.off && !(it.r * scaleOf(c) < BALL_LEAST_PX));
       return { list, weights: list.map((c) => copyFade(c.px, P) * tinyFade(it.r * scaleOf(c))) };
     }));
-    by.forEach((balls, vi) => { for (const b of balls) dots(at[vi].list, b.x, b.was, it.r, inkOf(it.ink, b.src), it.a * b.edge, at[vi].weights); });
+    by.forEach((balls, vi) => { for (const b of balls) dots(at[vi].list, b.x, b.was, b.way, it.r, inkOf(it.ink, b.src), it.a * b.edge, at[vi].weights); });
     again(it, P.stands, () => {
       const tip = step(kind, it.q, it.dir, 3.2 * it.r);
       const barrel = [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], base = circle(kind, it.q, it.dir, 1.7 * it.r, 14);

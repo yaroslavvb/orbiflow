@@ -9,7 +9,7 @@ import { createDrawView } from '../src/draw-view.js';
 import { foldedItems, makeElement } from '../src/draw-model.js';
 import { fixPoint, someDir, step, turned } from '../src/draw-geom.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
-import { makeModel, parseSignature, refreshView } from '../src/model.js';
+import { decode, makeModel, parseSignature, refreshView } from '../src/model.js';
 import { apply, mulAll, rot, tx } from '../src/hyp.js';
 import { startRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
@@ -24,11 +24,12 @@ function pen() {
 swapGlobals({ Path2D: Path, getComputedStyle: () => ({ backgroundColor: 'rgb(20, 20, 24)' }) });
 
 const SIZE = [852, 541];
-/** The picture of a drawing of three cannons in the corners of the piece, whose balls fly far. `rounds()`: the balls of it as it is now; `slide(px, a)`: the pattern goes so many px the way a, → what that does to a point of the picture. */
+/** The picture of a drawing of three cannons in the corners of the piece, whose balls fly far. `rounds()`: the balls of it as it is now; `shape(address)`: a slider gives the surface another shape; `slide(px, a)`: the pattern goes so many px the way a, → what that does to a point of the picture. */
 function pictureOf(sig, chart, zoom) {
-  const m = makeModel(parseSignature(sig)), { kind } = m;
+  let m = makeModel(parseSignature(sig)), base = baseFluidDomain(m);
+  const { kind } = m;
   if (kind === 'H') startRadialParams(areaOfState(m.st), true);
-  const disc = patternOf(m, { size: SIZE, chart, zoom }), base = baseFluidDomain(m), ctx = pen(), M = () => picToDomMatrix(m, base).M;
+  const disc = patternOf(m, { size: SIZE, chart, zoom }), ctx = pen(), M = () => picToDomMatrix(m, base).M;
   let drawn = null;
   const view = createDrawView({
     canvas: { hidden: true, width: 0, height: 0, style: {}, getContext: (what) => (what === '2d' ? ctx : null), parentElement: null }, getModel: () => m, getBase: () => base, getPlan: () => null, getDisc: () => disc, dark: () => true, foldedToPiece: M, rawToPiece: M, getPicked: () => null, onSet() {},
@@ -40,7 +41,7 @@ function pictureOf(sig, chart, zoom) {
   });
   view.pause(true, 0.7);
   return {
-    disc,
+    disc, shape(address) { m = decode(address); base = baseFluidDomain(m); },
     rounds() { ctx.rounds.length = 0; view.setOn(true); view.sync({ kind, rest: true }); return ctx.rounds.slice(); },
     slide(px, a) {
       const d = px * disc.unitAt([0, 0, 1]), c = Math.cos(d), s = Math.sin(d), along = (way) => mulAll(rot(a), kind === 'H' ? tx(way * d) : kind === 'E' ? [1, 0, way * d, 0, 1, 0, 0, 0, 1] : [c, 0, way * s, 0, 1, 0, -way * s, 0, c], rot(-a)), go = along(1);
@@ -66,10 +67,8 @@ function lostIn(disc, a, b, go) {
 
 test('no ball comes or goes inside the picture, wherever its cannon stands: on a plane, on the hyperbolic plane and over the edge of a globe, near and far', () => {
   let seen = 0;
-  // (the px the pattern goes a picture, the views, and how near)
-  const all = [[5, '*442 plane 1 4', '2222 plane 1 6', '632 plane 3', 'o plane 5', 'ii plane 4', '632 proj 1', '*442 proj 3', '632 riemann 3', '*237 disc 1 5', '*642 disc 3', '3333 disc 1', 'oo disc 2', '3333 klein 3', '*237 band 4', '3333 uhp 2', '3333 log 1', '*237 soft 3'], [1, '632 riemann 1', '532 globe 1 3', '23x projdisc 1', '332 stereo 1', '332 lambert 1']];
-  for (const [px, ...views] of all) for (const view of views) for (const zoom of view.split(' ').slice(2)) {
-    const [sig, chart] = view.split(' '), P = pictureOf(sig, chart, +zoom);
+  /** How many come or go in 40 pictures of P. */
+  const count = (P, px) => {
     let was = P.rounds(), lost = 0;
     seen += was.length;
     for (let i = 0; i < 40; i++) {
@@ -77,7 +76,16 @@ test('no ball comes or goes inside the picture, wherever its cannon stands: on a
       lost += lostIn(P.disc, was, now, go).length + lostIn(P.disc, now, was, back).length;
       was = now;
     }
+    return lost;
+  };
+  // (the px the pattern goes a picture, the views, and how near)
+  const all = [[5, '*442 plane 1 4', '2222 plane 1 6', '632 plane 3', 'o plane 5', 'ii plane 4', '632 proj 1', '*442 proj 3', '632 riemann 3', '*237 disc 1 5', '*642 disc 3', '3333 disc 1', 'oo disc 2', '3333 klein 3', '*237 band 4', '3333 uhp 2', '3333 log 1', '*237 soft 3'], [1, '632 riemann 1', '532 globe 1 3', '23x projdisc 1', '332 stereo 1', '332 lambert 1']];
+  for (const [px, ...views] of all) for (const view of views) for (const zoom of view.split(' ').slice(2)) {
+    const [sig, chart] = view.split(' '), lost = count(pictureOf(sig, chart, +zoom), px);
     assert.equal(lost, 0, `${sig} in ${chart} at ${zoom} times: ${lost} balls came or went inside the picture in 40 pictures`);
   }
+  // (a piece that a slider has drawn out: the balls fly farther in it, and it is the same drawing by its name)
+  const P = pictureOf('*2222', 'plane', 1); P.rounds();
+  for (const e of [3, 0.4]) { P.shape(`k=*2222&e=${e}`); const lost = count(P, 5); assert.equal(lost, 0, `∗2222 drawn out to ${e}: ${lost} balls`); }
   assert.ok(seen > 1000, `${seen} balls`);
 });
