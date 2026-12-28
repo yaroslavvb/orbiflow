@@ -84,6 +84,30 @@ test('a leg ends at the next point like the one in the middle, and at none befor
   assert.ok(seen.H > 40 && seen.E > 100 && seen.S > 10 && uneven > 0, `${JSON.stringify(seen)} legs, ${uneven} of them where two distances come by turns`);
 });
 
+test('there is a leg to each place like the first in the whole length of a way, however long that is: as a surface opens, and with a point in the middle', () => {
+  // (until the night of 27 Dec the next place was looked for in one picture, as wide as 400 points, and no farther than the first that was found: of 783 dots, as the surfaces open, 80 led over a six-center or its like between two legs, with its flower shut)
+  const mod = (x, len) => ((x % len) + len) % len, seen = { dots: 0, long: 0, past: 0 };
+  for (const [sig, mid] of [['642'], ['245'], ['552'], ['237'], ['335'], ['337'], ['2*22'], ['22*'], ['3*3'], ['*632'], ['*237', 'k1'], ['*335', 'k1'], ['*433', 'k2'], ['3333', 'f0'], ['23i', 'f0']]) {
+    const make = () => { const rig = createPlayRig(sig); if (mid) bring(rig.m, kindsOf(rig.m).find((x) => x.id === mid).p); return rig; };
+    for (const dir of make().ctrl.pathLineTicks()) {
+      const rig = make(), { m, ctrl } = rig, q = go(rig, dir), L = q.legs, what = `${sig}, ${mid || 'as it opens'}, ${dir}`;
+      if (!L.list || !Number.isFinite(q.legs.left)) continue;
+      // every point beside the way, by how far on it comes (the length of the way, in steps), and how far beside the way it lies
+      const place = (c) => { if (!q.F) return { at: -(c.p[0] * q.t[0] + c.p[1] * q.t[1]), off: c.p[0] * q.t[1] - c.p[1] * q.t[0] }; const o = apply(q.Fi, ORIGIN), y = apply(q.Fi, c.p); return { at: Math.atanh(o[0] / o[2]) - Math.atanh(y[0] / y[2]), off: Math.asinh(y[1]) }; };
+      const all = [], n = Math.ceil(q.len / 0.8); for (let k = 0; k <= n; k++) { for (const c of pointsOf(m, 1.55)) { const { at, off } = place(c); if (Math.abs(at) < 0.5 && Math.abs(off) < 0.99) all.push({ id: c.id, off, at: mod(at + k * (q.len / n), q.len) }); } ctrl.playStep(q, q.len / n); }
+      let to = L.left; const ends = L.list.map((_, i) => { if (i) to += L.list[(L.k + i) % L.list.length].way; return mod(to, q.len); }), near = (a, b) => Math.min(mod(a - b, q.len), mod(b - a, q.len)) < 5e-3;
+      const first = all.filter((c) => near(c.at, ends[0])).sort((a, b) => Math.abs(a.off) - Math.abs(b.off));
+      if (!first.length || q.genLen > 0) continue;
+      // (it is told by the first leg which point it goes by: then there is a leg to each of its kind that is as far beside the way, on that side)
+      const like = (c, d) => c.id === d.id && Math.abs(c.off - d.off) < 2e-4;
+      const fits = first.some((d) => { const on = all.filter((c) => like(c, d)); return on.every((c) => ends.some((e) => near(e, c.at))) && ends.every((e) => on.some((c) => near(e, c.at))); });
+      assert.ok(fits, `${what}, ${q.len.toFixed(2)} long: legs to ${ends.map((x) => x.toFixed(2)).join(' ')}, and ${first.map((d) => `${d.id} at ${all.filter((c) => like(c, d)).map((c) => c.at.toFixed(2)).sort().join(' ')}`).join('; ')}`);
+      seen.dots++; if (q.len > 8) seen.long++; if (Math.abs(first[0].off) > 0.15) seen.past++;
+    }
+  }
+  assert.ok(seen.dots > 150 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
+});
+
 /** The parts of the period by which the copies round the middle are late, at so many places of a ring, each as `t` or `tr`; and `by` later. */
 function ringOf(rig, by = 0, n = 180, r = 0.07) {
   const tc = rig.plan(), { m } = rig;
@@ -210,6 +234,27 @@ test('where two distances come by turns, as at the mirror\'s corner of odd order
   assert.ok(comes.length > 10 && comes.slice(5).every(({ late }) => Math.abs(late) < 0.05), JSON.stringify(comes));
 });
 
+test('where they come at very unlike distances the far one takes a period more: no leg is more than twice as fast as another, and Play is there on time at the end of the short ones too', () => {
+  // (∗23∞ in the band went 1.09 and 4.45 by turns, each in five seconds: it came to the end of the short one up to a second and a half too soon, for it had not slowed down yet)
+  let seen = 0;
+  for (const [sig, mid, chart = ''] of [['*23i', '', 'band'], ['*237', 'k1'], ['*335', 'k1'], ['*433', 'k2'], ['*552', 'k1'], ['237', 'f1']]) {
+    const make = () => { const rig = withTime(sig, '', { chart }); if (mid) bring(rig.m, kindsOf(rig.m).find((x) => x.id === mid).p); return rig; };
+    let some = 0;
+    for (const dir of make().ctrl.pathLineTicks()) {
+      const rig = make(), q = go(rig, dir), list = q.legs?.list ?? [], ways = list.map(({ way }) => way), paces = list.map(({ way, time }) => way / time), what = `${sig} ${chart} ${dir}`;
+      if (!(Math.max(...ways) > 2.2 * Math.min(...ways)) || some++ > 2) continue;
+      assert.ok(Math.max(...paces) < 2.001 * Math.min(...paces), `${what}: ${JSON.stringify(list)}`);
+      const lates = []; let end, bloom;
+      rig.run(60 * 150, () => { const L = q.legs; if (end !== undefined && L.end !== end) lates.push(off(rig.now.t - bloom)); if (L.end !== undefined) ({ end, bloom } = L); rig.now.t += 1 / 60; });
+      assert.ok(lates.length > 5 && lates.slice(4).every((x) => Math.abs(x) < 0.2), `${what}, ${JSON.stringify(list)}: ${lates.map((x) => x.toFixed(2)).join(' ')}`); seen++;
+    }
+  }
+  assert.ok(seen > 6, `${seen} such ways`);
+  // (nor does the pace leap where the first leg ends while Play is still setting out: 2∗2 on Lee's triangle at eight times, from 12.5 to 6.4 in one picture)
+  const rig = withTime('2*2', '', { chart: 'lee' }), q = go(rig, 270, 8), paces = []; rig.run(60, () => { paces.push(q.v); rig.now.t += 1 / 60; });
+  assert.ok(new Set(q.legs.list.map(({ way, time }) => (way / time).toFixed(3))).size > 1 && paces.slice(2).every((v, i) => Math.abs(v / paces[i + 1] - 1) < 0.03), paces.map((v) => v.toFixed(2)).join(' '));
+});
+
 test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {
   let dots = 0, lines = 0;
   for (const [sig, id] of [['334', 'f2'], ['3333', 'f0'], ['732', 'f0'], ['2223', 'f3'], ['22222', 'f0'], ['248', 'f1'], ['3*4', 'k0'], ['23x', 'f0'], ['*245', 'k2']]) {
@@ -257,6 +302,8 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   rig.put('t2.r1.0.0'); secs(1);
   assert.ok(Math.abs(own() - step / 6) < 1e-6 && Number.isNaN(rig.ctrl.getPlay().legs.bloom), 'a mirror that turns time round');
   secs(20); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3, `${rig.ctrl.getPlay().v / own()} of its own pace`);
+  // (at four and eight times a way takes less than a second: there the new pace came by and by, in ten seconds and more)
+  for (const rate of [2, 4, 8]) { rig.put(''); rig.ctrl.setPath({ rate, dir: 300 }, true); secs(1); rig.put(HIS_TIME); secs(3); assert.ok(Math.abs(rig.ctrl.getPlay().v / (rate * own()) - 1) < 0.02, `at ${rate}, three seconds after his halves are put on: ${rig.ctrl.getPlay().v} for ${rate * own()}`); }
   rig.put(''); secs(1); rig.ctrl.setPath({ rate: 2, dir: 300 }, true);
   secs(1); assert.ok(Math.abs(rig.ctrl.getPlay().v / (2 * own()) - 1) < 0.34, 'twice as fast at once');
   rig.ctrl.setPath({ rate: 1, dir: 300 }, true); secs(1);
@@ -264,6 +311,37 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   rig.pull(slide(ORIGIN, [0.2, -0.3464101615, Math.hypot(1, 0.2, 0.3464101615)]));
   const { comes } = film(rig, 300, { id: 'k0', secs: 60 });
   assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
+});
+
+test('on every sheet of every ball a dot goes: from center to center, and by the pixels where the way leads by none, as on the globe', () => {
+  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went)
+  let legs = 0, plain = 0;
+  for (const sig of [...precoded(), '1', '*', 'x', '33', '2x', '3x', '2*', '*33']) for (const chart of ['peirce', 'mercator', 'lee']) for (const text of ['', 'time']) {
+    let rig = createPlayRig(sig, { chart }); if (rig.m.kind !== 'S') continue;
+    if (text) { const time = timesOf(rig.m)[0]; if (!time) continue; rig = withTime(sig, time, { chart }); }
+    for (const dir of rig.ctrl.pathTicks()) {
+      const q = go(rig, dir), what = `${sig} ${text} on ${chart}, ${dir}`;
+      if (q.legs.list) legs++; else { assert.ok(Math.abs(q.v * rig.paintView().sphereGeom.S - PLAY.PX_PER_SEC) < 1e-6, `${what}: ${q.v * rig.paintView().sphereGeom.S} px a second`); plain++; }
+      rig.run(3); rig.ctrl.stopPlay();
+    }
+  }
+  assert.ok(legs > 200 && plain > 40, `${legs} with legs, ${plain} by the pixels`);
+});
+
+test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
+  // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
+  // (and on a sheet of the ball it went on by the legs of the dot that it had left)
+  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee']]) {
+    let hand = false, swipe = null;
+    const scale = () => rig.paintView().sphereGeom?.S ?? rig.paintView().originScale, rig = withTime(sig, '', { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
+    bring(m, kindsOf(m)[0].p);
+    const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * scale()); });
+    secs(4); const was = q.v; px.length = 0;
+    hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
+    assert.ok(q.legs && !q.legs.list && Math.abs(px.at(-1) - PLAY.PX_PER_SEC) < 0.5, `${sig} ${dir}: ${px.at(-1)} px a second at the end`);
+    const most = Math.max(...px.slice(1).map((v, i) => Math.abs(v / px[i] - 1)));
+    assert.ok(Math.abs((was * scale()) / PLAY.PX_PER_SEC - 1) > 0.05 && most < 0.04, `${sig} ${dir}: from ${px[0]} px a second, by ${most} from one picture to the next at the most`);
+  }
 });
 
 /** The jets of a surface as the page lays them, with an assignment or none. */
