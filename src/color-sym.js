@@ -184,19 +184,21 @@ export function cornerSlots(domain) {
 // comes out as the other copy would have it, to the last digit. Off the line from black to white there are two directions left, so n inks go round in them as the
 // places of a wheel: ink c is  g·white + P (cos 2πc/n, sin 2πc/n), its second tone the same drawn towards white, and the maps are the wheel's turns and its flips.
 // Two inks are changed by one flip, which leaves alone a third direction, their mean: so azure and vermilion are the page's own (the second tones within 0.035).
-// Of three and more the wheels are the nearest to the page's inks (ink-palette.js, tcInk): a tone is off by 0.07 to 0.13 of the light in the middle.
+// Of three and more the wheels are the nearest to the page's inks (ink-palette.js, tcInk) as the eye has it (OKLab, a hue and its strength before how light it is). Of three the first
+// tones are those but for 0.03, which is hardly seen. The second, which the page turns to another hue, azure to cyan and vermilion to orange, a wheel can only draw towards white, and they are 0.08 off.
+// The farthest of all is the amber of six, an olive here (0.15).
 //
 // Which map the copy of a place has is told by three numbers, as it is with the slots: [turned by, flipped, 0] of a wheel, [the ink that each slot shows] there;
 // and by one number in a table or beside a wall (inkCode). `sym` is a piece's colorSym: its mode is 1 with the slots, and n on a wheel of n.
 
 /** The wheels: g, the part of white in the first tone; h and s, that in the second, and how far it is out beside the first; P's two columns. */
 const WHEELS = {
-  3: { g: 0.4425, h: 0.6108, s: 0.6961, p: [-0.3116, 0.0049, 0.5013], q: [0.4592, -0.2104, -0.2169] },
-  4: { g: 0.5036, h: 0.6864, s: 0.6556, p: [-0.4722, -0.1034, 0.4614], q: [0.4687, -0.2272, 0.0553] },
-  5: { g: 0.4976, h: 0.6698, s: 0.6546, p: [-0.4884, -0.0016, 0.3651], q: [0.1758, -0.3231, 0.2883] },
-  6: { g: 0.4943, h: 0.6645, s: 0.6842, p: [-0.4847, 0.0427, 0.4404], q: [0.1708, -0.2952, 0.2667] },
-  7: { g: 0.4993, h: 0.6712, s: 0.6560, p: [-0.4429, -0.0376, 0.4418], q: [0.2216, -0.3237, 0.2242] },
-  8: { g: 0.5002, h: 0.6793, s: 0.6400, p: [-0.3490, -0.0860, 0.4950], q: [0.3535, -0.3025, 0.0211] },
+  3: { g: 0.4665, h: 0.6832, s: 0.7010, p: [-0.2990, 0.0082, 0.4949], q: [0.3992, -0.2272, -0.2158] },
+  4: { g: 0.5265, h: 0.7290, s: 0.6963, p: [-0.4322, -0.1076, 0.3870], q: [0.4328, -0.2189, 0.0405] },
+  5: { g: 0.5021, h: 0.6798, s: 0.7549, p: [-0.4463, 0.0043, 0.3330], q: [0.1775, -0.2967, 0.2562] },
+  6: { g: 0.4891, h: 0.6895, s: 0.7187, p: [-0.4749, 0.0581, 0.4328], q: [0.2253, -0.2724, 0.2222] },
+  7: { g: 0.4937, h: 0.6934, s: 0.6709, p: [-0.4001, -0.0131, 0.4139], q: [0.3304, -0.3412, 0.1547] },
+  8: { g: 0.5207, h: 0.7043, s: 0.7010, p: [-0.2913, -0.0725, 0.4647], q: [0.3692, -0.3091, -0.0081] },
 };
 const isWheel = (sym) => !!sym && sym.mode > 1;
 const wheels = new Map();

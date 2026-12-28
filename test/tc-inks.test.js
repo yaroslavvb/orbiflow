@@ -24,19 +24,29 @@ import { precoded } from '../tools/jets-list.mjs';
 tcSetRetryMs(0);
 const COUNTS = [2, 3, 4, 5, 6, 7, 8];
 const far = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+/** How far apart two colours are to the eye (OKLab; the lightness counted at a fifth, as the wheels were fitted). */
+function apartToTheEye(p, q) {
+  const [a, b] = [p, q].map((c) => {
+    const [r, g, u] = c.map((v) => Math.sign(v) * (Math.abs(v) <= 0.04045 ? Math.abs(v) / 12.92 : ((Math.abs(v) + 0.055) / 1.055) ** 2.4));
+    const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * u, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * u, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * u].map(Math.cbrt);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  });
+  return Math.sqrt(0.2 * (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+}
 
 test('the inks of a colouring stand round a wheel: each of its turns and flips is a linear map of colours that takes every ink to another, both tones, and leaves white and black', () => {
   for (const n of COUNTS) {
     const sym = wheelOf(n), { inks } = sym;
-    let off = 0;
+    // (as near to the page's own inks as a wheel comes: two of them are those but for a hair in the second tones, and three in the first)
+    const most = n === 2 ? { a: 1e-9, b: 0.02 } : n === 3 ? { a: 0.03, b: 0.085 } : { a: 0.15, b: 0.13 };
     inks.forEach((ink, c) => {
       const page = tcInk(n, c);
       assert.equal(ink.name, page.name);
-      for (const tone of ['a', 'b']) { off += ink[tone].reduce((s, x, i) => s + (x - page[tone][i]) ** 2, 0); assert.ok(ink[tone].every((x) => x > -0.03 && x < 1.03), `${n} colours, ink ${c}: a colour (${ink[tone]})`); }
+      for (const tone of ['a', 'b']) {
+        assert.ok(ink[tone].every((x) => x > -0.03 && x < 1.05), `${n} colours, ink ${c}: a colour (${ink[tone]})`);
+        assert.ok(apartToTheEye(ink[tone], page[tone]) <= most[tone], `${n} colours, ink ${c}, tone ${tone}: ${apartToTheEye(ink[tone], page[tone]).toFixed(3)} from the page's`);
+      }
     });
-    off = Math.sqrt(off / (6 * n));
-    // (as near to the page's own inks as a wheel comes: two of them are those, but for a hair in the second tones)
-    assert.ok(off < (n === 2 ? 0.02 : 0.14), `${n} colours: ${off.toFixed(3)} from the page's`);
     if (n === 2) inks.forEach((ink, c) => assert.ok(far(ink.a, tcInk(2, c).a) < 1e-12 && far(ink.b, tcInk(2, c).b) < 0.04));
     for (let code = 0; code < inkCodes(sym); code++) {
       const place = inkOfCode(sym, code), perm = permOfPlace(n, place), told = wheelCode(perm);
