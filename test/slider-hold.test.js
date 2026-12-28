@@ -147,6 +147,19 @@ test('on the page: in every chart, at 1, 4 and 30 times, what stands in the midd
   for (const { says, mid, zoom, twist } of rows) assert.ok(mid < (twist ? 0.02 : 12 * zoom), `${says}: what stands in the middle of the pane goes by ${mid.toFixed(1)} px`);
 });
 
+test('on the page: with the Surface in front the Pattern has a small pane of another shape, and what a slider holds there is what it holds in the large one, in every chart', () => {
+  // (in the half-plane it was another place, .06 of the plane's unit off, and a slider that was taken back there did not bring the picture back. Found by a walk by lot, Sun 27 Dec 2026)
+  for (const [sig, charts] of [['oo', CHARTS_H], ['o', EUCLID_WALLPAPER_CHARTS]]) for (const chart of charts) for (const zoom of [1, 5]) {
+    const S = patternUnder(sig, { chart, slides: true }), { disc, page, parts } = S;
+    if (zoom > 1) nearer(S, [760, 300], zoom);
+    const was = parts.charts.placeInMiddle();
+    const [width, height] = S.size, { layout } = parts;
+    page.layout.mainTab = 'surface'; disc.rect = () => ({ left: 0, top: 0, width: 320, height: 240 }); parts.layout = { ...layout, frontPane: () => ({ width, height }) };
+    const off = Math.max(...parts.charts.placeInMiddle().map((v, i) => Math.abs(v - was[i])));
+    assert.ok(off < 1e-9, `${sig}, ${chart}, ${zoom} times: ${off.toFixed(4)} off`);
+  }
+});
+
 test('on the page: on the band the line that the picture stands by lies level under every slider, near and far, and as the picture is zoomed out again', () => {
   const out = (S, [x, y]) => { for (let i = 0; i < 400 && S.page.view.patZoom > 1; i++) { S.say('wheel', 0, [x, y], { deltaX: 0, deltaY: 8, deltaMode: 0, wheelDeltaY: -120 }); S.frames(3); } S.frames(40); };
   let n = 0;
