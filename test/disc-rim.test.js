@@ -89,8 +89,8 @@ test('what a print comes to is told by the group, and is what it has, place by p
 const W = 1000, R = 470, END = 5.8, ALL = { uChart: 0, uSize: [W, W], uCenter: [W / 2, W / 2], uRpx: R, uDpr: 1, uInvPxScale: [1, 1], uOpaqueRim: 0 };
 /** What the ground's program is told of a print whose list ends at END, over a ground of this colour, and the light it has at rho from the middle. */
 function groundOf(sh, frame, ground = [0, 0, 0], light = true) {
-  const u = Object.fromEntries(['uPast', 'uRound', 'uFadeZ'].map((k) => [k, k])), set = { ...ALL, uGround: light ? rgbToLin(ground) : ground }, put = (k, ...v) => { set[k] = v; };
-  tellRim({ uniform4f: put, uniform3f: put, uniform2f: put }, u, { gRgb: ground, isDisc: true, sceneR: END, pxUnit: 0, sharpLinear: light, ...frame });
+  const u = Object.fromEntries(['uPast', 'uRound', 'uFadeZ', 'uByCopy'].map((k) => [k, k])), set = { ...ALL, uGround: light ? rgbToLin(ground) : ground }, put = (k, ...v) => { set[k] = v; };
+  tellRim({ uniform4f: put, uniform3f: put, uniform2f: put, uniform1i: (k, v) => { set[k] = v; } }, u, { gRgb: ground, isDisc: true, sceneR: END, pxUnit: 0, sharpLinear: light, ...frame });
   sh.set(set);
   return { told: set, at: (rho) => sh.call('groundAt', [W / 2 + R * Math.tanh(rho / 2), W / 2]) };
 }
@@ -113,6 +113,17 @@ test('where the list of the copies ends the ground has what is missing of the pr
       assert.ok(Math.abs(there + has - 1) < 0.2, said);
       if (back === 0) assert.ok(there < 0.6, `${said}: and the print alone is dark there`);
     }
+  }
+});
+
+test('beside the bands, which go out copy by copy, that light comes up toward the rim by and by, with no edge where it begins', () => {
+  // (stones and figures go out pixel by pixel, and it comes up as they go)
+  const sh = shader(GROUND_FS);
+  for (const sig of ['222222', '3333', '*22222']) {
+    const ground = groundOf(sh, printed(sig).frame), seen = (px) => total(ground.at(2 * Math.atanh(1 - px / R)).map(linChanToSrgb)) / 3;
+    let was = seen(40), most = 0, where = 0; assert.equal(was, 0, `${sig}: none 40 px from the rim`);
+    for (let px = 39.75; px > 0.5; px -= 0.25) { const is = seen(px); assert.ok(is >= was - 1e-3, `${sig}: from ${was} to ${is} at ${px} px`); if (is - was > most) { most = is - was; where = px; } was = is; }
+    assert.ok(was > 0.2 && 4 * most < 0.125, `${sig}: ${(4 * 255 * most).toFixed(0)} of 255 in a pixel, ${where} px from the rim, where it has ${(255 * was).toFixed(0)}`);
   }
 });
 

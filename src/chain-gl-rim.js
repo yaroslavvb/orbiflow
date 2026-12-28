@@ -99,9 +99,10 @@ export const meanInAtlas = (mean, light) => {
 /** Tells the program `u` of the strands' ground of it. (A picture that the Surface wears is read only where the print is whole: disc.js, wholeTo.) */
 export function tellRim(gl, u, { collar, commas, weave, colors, ribbon, edgeRgb, gRgb, model, isDisc, sceneR, pxUnit, sharpLinear }) {
   const mean = isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null, got = mean && mean.way > 0 ? mean : null;
-  // (a copy's bands go out as a whole, by how far off its own middle is: for the law of the ground they end where the half of it is gone. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
-  const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO), filled = got && got.filled;
-  gl.uniform4f(u.uPast, ...(got ? [Math.cosh(got.way), Math.sinh(got.way), filled ? Math.cosh(sceneR) : (from + to) / 2, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
-  gl.uniform2f(u.uFadeZ, ...(filled ? [from, to] : [0, 0]));
-  if (got) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => got.round[c] - g * got.round[3]));
+  gl.uniform4f(u.uPast, ...(got ? [Math.cosh(got.way), Math.sinh(got.way), Math.cosh(sceneR), sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
+  if (!got) return;
+  // (a copy's bands go out as a whole, by how far off its own middle is. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
+  gl.uniform2f(u.uFadeZ, Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO));
+  gl.uniform1i(u.uByCopy, got.filled ? 0 : 1);
+  gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => got.round[c] - g * got.round[3]));
 }
