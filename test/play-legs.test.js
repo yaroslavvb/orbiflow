@@ -157,21 +157,20 @@ test('a way that leads over no point goes by its own slide, or by its glide, whi
 });
 
 /**
- * Play goes `secs` seconds along `dir`, and the print's clock with it. → { comes, paces }: each time that a point like the first one stands in the middle, found on the picture itself and not told by Play, { t, at (its place), late: how
+ * Play goes `secs` seconds along `dir`, and the print's clock with it. → { comes, paces }: each time that a point of the kind `id` stands in the middle, or no farther from it than `within` as it goes past, found on the picture itself and not told by Play, { t, at (its place), late: how
  * long after the bloom of its own copy }; and Play's pace in every frame.
  */
-function film(rig, dir, { secs = 40, rate = 1, id, before = null } = {}) {
+function film(rig, dir, { secs = 40, rate = 1, id, within = 0.5 } = {}) {
   const q = go(rig, dir, rate), { m, now } = rig, comes = [], paces = [], EVERY = 6;
   let last = [];
   rig.run(Math.round(secs * 60), (i) => {
-    before?.(i);
     if (i % EVERY === 0) {
       const near = pointsOf(m, 1).filter((c) => c.id === id).map((c) => ({ c, d: far(m, c.p) })).sort((a, b) => a.d - b.d)[0];
       last = [...last.slice(-2), { t: now.t, d: near?.d ?? 9, p: near?.c.p }];
       const [a, b, c] = last;
-      if (c && b.d < 0.5 && b.d <= a.d && b.d < c.d) {
-        // (it goes straight through the middle: the two distances on either side say when)
-        const t = (a.t * c.d + c.t * a.d) / (a.d + c.d), tc = rig.plan(), y = [c.p[0] + 0.004, c.p[1] + 0.003], v = tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, m.kind === 'H' ? [...y, Math.hypot(1, ...y)] : [...y, 1])).vi];
+      if (c && b.d < within && b.d <= a.d && b.d < c.d) {
+        // (it goes straight through the middle, or past it: the squares of the distances on either side say when)
+        const t = b.t + ((b.t - a.t) / 2) * ((a.d ** 2 - c.d ** 2) / (a.d ** 2 - 2 * b.d ** 2 + c.d ** 2)), tc = rig.plan(), y = [c.p[0] + 0.004, c.p[1] + 0.003], v = tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, m.kind === 'H' ? [...y, Math.hypot(1, ...y)] : [...y, 1])).vi];
         comes.push({ t, late: off(t - TC_PERIOD * (v ? v.t / tc.m + (v.r ? -FULL : FULL) : FULL)) });
       }
     }
@@ -182,14 +181,16 @@ function film(rig, dir, { secs = 40, rate = 1, id, before = null } = {}) {
 const HIS = '0_-1.1874803101_1.5144306439_-0.2689554741', HIS_TIME = 'c2.0.0.1_t2.0.0.1';
 
 test('Sun 27 Dec 2026, 20:27, ∗642 at speed 1: each six-center comes to the middle as it is in bloom there, a period after the last one, or half a period where "Time + Color" has it bloom by halves', () => {
-  for (const [sig, text, dir, id, { view = '', every, secs = 60, start = 0, rate = 1 }] of [
+  for (const [sig, text, dir, id, { view = '', every, secs = 60, start = 0, rate = 1, open = false }] of [
     ['*642', HIS_TIME, 300, 'k0', { view: HIS, every: 3 }], ['*642', HIS_TIME, 300, 'k0', { every: 3, start: 2 }], ['*642', '', 300, 'k0', { every: 6 }], ['*642', '', 'mirror.0', 'k0', { every: 6, start: 4 }],
-    ['632', 't3.1.2', 0, 'f0', { start: 5 }], ['333', 't3.1.0', 30, 'f0', { start: 1 }], ['*632', '', 30, 'f0', { every: 6 }], ['442', 't4.1.1', 45, 'f0', { start: 1 }], ['2*i', 't2.1.0', 0, 'f0', {}], ['*642', '', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
+    ['632', 't3.1.2', 0, 'f0', { start: 5 }], ['333', 't3.1.0', 30, 'f0', { start: 1 }], ['*632', '', 30, 'f0', { every: 6 }], ['442', 't4.1.1', 45, 'f0', { start: 1 }], ['2*i', 't2.1.0', 0, 'f0', {}],
+    // (as they open, where the way leads past the centers: each is in bloom as it passes the middle)
+    ['*632', '', 0, 'f0', { every: 6, open: true, start: 3 }], ['442', '', 0, 'f0', { every: 6, open: true }], ['*632', 't2.1.0.1', 0, 'f0', { every: 6, open: true, start: 2 }], ['*642', '', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
   ]) {
     const rig = withTime(sig, text), what = `${sig} ${text} ${dir} at ${rate}`;
-    if (view) applyView(rig.m, view); else bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p);
+    if (view) applyView(rig.m, view); else if (!open) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p);
     rig.now.t = start;
-    const { q, comes, paces } = film(rig, dir, { id, secs, rate }), own = (q.legs.list[0].way / q.legs.list[0].time) * rate, later = comes.slice(3), told = comes.map(({ t, late }) => `${t.toFixed(2)} (${late.toFixed(2)})`).join(' ');
+    const { q, comes, paces } = film(rig, dir, { id, secs, rate, within: open ? 1 : 0.5 }), own = (q.legs.list[0].way / q.legs.list[0].time) * rate, later = comes.slice(3), told = comes.map(({ t, late }) => `${t.toFixed(2)} (${late.toFixed(2)})`).join(' ');
     assert.ok(later.length >= 3, `${what}: ${told}`);
     for (const { late } of later) assert.ok(Math.abs(late) < 0.03, `${what}: in bloom as it comes, from the fourth on: ${told}`);
     for (let i = 1; i < later.length; i++) { const gap = later[i].t - later[i - 1].t; assert.ok(Math.abs(every ? gap - every : off(gap, (q.legs.list[0].time / rate))) < 0.03, `${what}: ${gap} s apart; ${told}`); }

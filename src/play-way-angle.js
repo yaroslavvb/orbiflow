@@ -19,8 +19,8 @@ import { rosetteLap, verticalPeriodAtOrigin } from './play-own-line.js';
 const COS_NEAR = Math.cos((1.5 * Math.PI) / 180);
 /** and passes near the middle if it is no further from it than this. */
 const NEAR = 0.15;
-/** Two points are looked for so far from the middle, one on either side, for a line from the one to the other. */
-const AHEAD = 4.2;
+/** Two points are looked for as far from the middle as this, one on either side, for a line from the one to the other: near it first, for the picture holds five times as many as far as the second. */
+const AHEAD = [2.5, 4.2];
 
 export const horoUp = (angle, sense = 1) => ({ horo: true, X: [Math.sin(angle), Math.cos(angle), 1], sense, len: 0 });
 
@@ -63,14 +63,14 @@ export function createWayAngle({ deps, view, weaves, picks }) {
    */
   function fromLikeToLike(m, F, Fi, ux, uy) {
     const key = `${view.playPoseSig(m)}|${ux}|${uy}`;
-    if (between.key !== key) between = { key, line: lookBetween(m, F, Fi, ux, uy) };
+    if (between.key !== key) between = { key, line: lookBetween(m, F, Fi, ux, uy, AHEAD[0]) || lookBetween(m, F, Fi, ux, uy, AHEAD[1]) };
     return between.line && { ...between.line };
   }
   let between = { key: '', line: null };
 
-  function lookBetween(m, F, Fi, ux, uy) {
+  function lookBetween(m, F, Fi, ux, uy, R) {
     // (the points that a line within these bounds may lead over: it leaves F the more, the farther it is gone)
-    const points = pointsIn(m, AHEAD, deps.orderAt).map((c) => { const y = apply(Fi, c.p), s = Math.atanh(y[0] / y[2]); return { ...c, s, off: Math.abs(y[1]) - (NEAR * Math.cosh(s) + 0.03 * Math.sinh(Math.abs(s))) }; }).filter(({ off }) => off < 0);
+    const points = pointsIn(m, R, deps.orderAt).map((c) => { const y = apply(Fi, c.p), s = Math.atanh(y[0] / y[2]); return { ...c, s, off: Math.abs(y[1]) - (NEAR * Math.cosh(s) + 0.03 * Math.sinh(Math.abs(s))) }; }).filter(({ off }) => off < 0);
     const lines = [];
     for (const a of points) for (const b of points) {
       if (a.id !== b.id || !(a.s < NEAR && b.s > -NEAR && b.s - a.s > 2 * NEAR)) continue;

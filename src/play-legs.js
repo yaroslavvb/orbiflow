@@ -16,13 +16,14 @@
 //
 // The places are the points of one kind that the way leads over: those of the point in the middle, or of the one of the highest
 // order. Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a mirror meets a seven twice in its
-// length. Where it leads over none, the leg is the way's own length. A turn's leg is the angle after which the picture is itself.
+// length. Where it leads over none, the leg is the way's own length, and the point that it leads past is in bloom as it passes the
+// middle. A turn's leg is the angle after which the picture is itself.
 //
 // The time is a period of the print, by its own account of when it is in bloom at each of the two places (page-tact.js), and so
 // with the offset between them that "Time + Color" gives them: half a period, where the next flower opens half a period after this
 // one, and between a half and one and a half whatever it is. Where the way leads over the places at two distances by turns, as at a
 // mirror's corner of odd order, the shorter one takes a period, and the longer one as many as bring the pace nearest to the same. And
-// a dot that leads far, or over no point at all, takes some whole periods more, so that Play does not race.
+// a dot that leads far takes some whole periods more, so that Play does not race.
 
 import { apply, ORIGIN } from './hyp.js';
 import { apply3, clamp, combine3, cross3, dot3, mod, norm3, rodrigues, wrapPi } from './gl-math.js';
@@ -33,19 +34,18 @@ import { tcLocate } from './tc-kernel.js';
 import { flipsIso } from './tc-group.js';
 import { TC_PERIOD } from './tc-store.js';
 import { PLAY_RISE_MS } from './play.js';
-import { PLAY } from './play-numbers.js';
 import { motionOf } from './play-ride.js';
 import { toPicIso } from './play-iso.js';
 import { pointsIn } from './play-way-near.js';
 
 const TURN = 2 * Math.PI;
-/** A way that passes this near a point, in the surface's units, leads over it; and a point this near the middle, some five pixels, stands in it. */
-const NEAR = 0.15, MIDDLE = 0.03;
+/** A way that passes this near a point, in the surface's units, leads over it, and this near past it; and a point this near the middle, some five pixels, stands in it. */
+const NEAR = 0.15, PAST = 1, MIDDLE = 0.03;
 /** Two places are as far beside the way as each other, and a leg is no leg, within this. */
 const SAME = 1e-4;
 /** So far a hyperbolic picture is looked over for the next place, at the most, and no farther once it holds so many points: it holds three times as many with each unit. */
 const REACH = 6, MANY = 400;
-/** A way that is no generator of the surface goes to the next point in a period up to one and a half times so many units a second, and in as many whole ones as keep it under that. */
+/** A dot of the dial goes to the next place in a period up to one and a half times so many units a second, some 350 px in his window, and where that is farther in as many whole ones as keep it under that. */
 const FAST = 1.1;
 /** This far beside a point one copy of the pattern lies and no other: it is asked for its time. */
 const BESIDE = 0.004;
@@ -112,8 +112,8 @@ function legsBy(on, times, every, most, isTurned) {
 }
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
-  /** Of the points of the picture those that the way leads over: { p, at, off, order, id, f, k }. */
-  const over = (points, stands) => points.flatMap((c) => stands(c.p).filter(({ off }) => Math.abs(off) < NEAR).map(({ at, off }) => ({ ...c, at, off })));
+  /** Of the points of the picture those that the way leads over, or past: { p, at, off, order, id, f, k }. */
+  const besideWay = (points, stands) => points.flatMap((c) => stands(c.p).filter(({ off }) => Math.abs(off) < PAST).map(({ at, off }) => ({ ...c, at, off })));
 
   const inMiddle = (c) => Math.hypot(c.at, c.off) < MIDDLE;
   /** The point whose likes are the places of the way: the one that stands in the middle, or of those that it leads over the one of the highest order, the nearest. (His view of 27 Dec stood 0.10 from a 2-center: he speaks of the 6-centers.) */
@@ -126,14 +126,14 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return on.sort((a, b) => a.d - b.d).filter(({ d }, i) => !i || d - on[i - 1].d > SAME);
   }
 
-  /** The place that is counted from, `mark`, and those that come after it, the last of them itself again. */
+  /** The place that is counted from, `mark`, and those that come after it, the last of them itself again. (Most pictures of the plane open with no center in the middle: the way leads past them.) */
   function placesOn(m, line, G) {
     const stands = byWay(m, line, G), most = Math.min(REACH, line.len + 1);
     for (let R = m.kind === 'H' ? 2 : line.len + 1, mark = null; ; R++) {
-      const all = pointsIn(m, R, deps.orderAt), points = over(all, stands);
-      mark = mark || markOf(points);
+      const all = pointsIn(m, R, deps.orderAt), points = besideWay(all, stands);
+      mark = mark || markOf(points.filter(({ off }) => Math.abs(off) < NEAR));
       const whole = roundOf(m, line, mark), on = mark ? likesOf(m, line, points, mark, whole.d) : [], isFull = m.kind === 'H' && all.length > MANY;
-      if (R >= most || isFull || (on.length && mark.at + on[0].d < R - 0.5)) return { mark, on: [...on, { ...whole, p: mark?.p }] };
+      if (R >= most || isFull || (on.length && mark.at + on[0].d < R - 0.5)) { const from = mark || markOf(points); return { mark: from, on: [...on, { ...whole, p: from?.p }] }; }
     }
   }
 
@@ -172,8 +172,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const placeAt = ({ d, p, isGlide }) => (line.pan ? beside(m, p) : gone(m, line, -d, isGlide ? acrossWay(m, line, from) : from)), valueAt = (y) => tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, y)).vi];
     const values = [{ d: 0, p: mark?.p }, ...on].map((x) => valueAt(placeAt(x))), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
-    // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. A dot whose line leads over no point goes about as fast as the page's own line)
-    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, typeof state.path.dir === 'string' ? Infinity : mark ? FAST : PLAY.V, isTurned);
+    // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period)
+    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, typeof state.path.dir === 'string' ? Infinity : FAST, isTurned);
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);
