@@ -1027,6 +1027,25 @@ test('bandLaw carries the bands\' width from one painter\'s to the other\'s, at 
   assert.equal(bandLaw({ chartId: 0, Rpx: 530, zoom: 1, dpr: 2, bakeSize: 2048, bakeZoom: 1, atlasRpx: 530 }), null, 'a pane whose painters change just above zoom 1 leaves no way to go: it keeps its step');
 });
 
+// And so with what the print comes to by the disc's rim (chain-gl-rim.js), which the other painter has there: on the atlas's own stones and bands it was a plain ring, three pixels wide, round every disc as it opened.
+test('by the disc\'s rim the folding painter shows its atlas as the picture opens, and comes to the other painter\'s light on the way to where that takes over; a part of what the Surface wears, the other charts and ∗238c have the atlas alone', () => {
+  const told = (sig, print = 'chain') => {
+    resetFlags(); let said = {}; const { m, collar } = print === 'chain' ? voronoiOf(sig) : lined(sig, print), gl = createMockGL(), link = gl.linkProgram;
+    Object.assign(gl, { uniform1f: (loc, v) => { if (loc) said[loc.name] = v; }, uniform4f: (loc, ...v) => { if (loc) said[loc.name] = v; } }); gl.linkProgram = (p) => { link(p); p.uniformNames.push('uPrintSeen', 'uPrintMean'); };
+    const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true });
+    return { m, isCrisp: (o) => pass.isCrisp({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, chart: 'disc', ...o }), at: (zoom, more = {}) => { said = {}; assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart: 'disc', marks: false, commas: {}, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 329 * zoom, ...more }).rendered, true, sig); return said; } };
+  };
+  for (const [sig, print] of [['3333', 'chain'], ['3333', 'pebbles'], ['*22222', 'chain'], ['237', 'pebbles']]) {
+    const t = told(sig, print); let over = 1; while (t.isCrisp({ zoom: over, Rpx: 329 * over })) over *= 1.005;
+    assert.ok(over > 1.2, `${sig}: the painters change at ${over}`);
+    for (const zoom of [0.6, 1, Math.max(1, 0.66 * over)]) assert.equal(t.at(zoom).uPrintSeen, 0, `${sig} ${print} at ${zoom}: the atlas alone`);
+    let was = 0; for (let z = 1; z < over; z *= 1.01) { const { uPrintSeen: is, uPrintMean: mean } = t.at(z); assert.ok(is >= was && is - was < 0.12, `${sig} ${print}: from ${was} to ${is} at ${z.toFixed(3)}`); if (is) assert.ok(mean[3] > 0.1 && mean[3] < 1, `${sig} ${print}: ${mean}`); was = is; }
+    assert.ok(was > 0.99, `${sig} ${print}: ${was} of it where the other takes over`);
+    assert.equal(t.at(0.99 * over, { finer: 2 }).uPrintSeen, 0, `${sig}: a part of what the Surface wears`); for (const chart of ['klein', 'uhp', 'band']) assert.equal(t.at(0.9 * over, { chart }).uPrintSeen, 0, `${sig} in ${chart}`);
+  }
+  const three = told('*238c'); for (const zoom of [1, 3, 9]) assert.equal(three.at(zoom).uPrintSeen, 0, `∗238c at ${zoom}`);
+});
+
 test('colorSym (*238c) keeps canonical bake targetRpx >= 380 and zoom-invariant across z=1..24', () => {
   const mSym = makeModel(parseSignature('*238c'));
   const domSym = buildFluidDomain(mSym);

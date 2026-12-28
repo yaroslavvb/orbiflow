@@ -28,7 +28,7 @@ async function solve() {
       if (!/pack\((flow|developed)\(p\),turn\)/.test(code)) return draw;
       return (target, values) => (shots.set(target.texture, target), draw(target, values));
     }
-    const { advance } = jets.create({ ...card, pass }, scene, compute(), tc);
+    const advance = jets.create({ ...card, pass }, scene, compute(), tc);
     card.build();
     while (!flow && advance({ delta: 0, view: {}, scale: 1 }).solved < periods.flow / periods.ink)
       await new Promise(requestAnimationFrame);

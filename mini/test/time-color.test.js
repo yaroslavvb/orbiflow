@@ -8,7 +8,7 @@ import { parseSignature } from '../surface/signature.js';
 import { assign, editors, inBasis, openSizes } from '../time-color.js';
 import { canShift, fill, nearest, openOffsets, redivide, rowsOf } from '../time-color/offsets.js';
 import { update } from '../viewer/state.js';
-import { load } from './kit.js';
+import { ballOf, load } from './kit.js';
 
 // Compute the number of free shifts directly from Conway notation, independently of
 // the polygon, side pairings and elimination order. Mod p, a cone contributes one
@@ -25,7 +25,7 @@ function dimension({ orders, segments, mirrors, handles, cross, funnels, halfFun
 
 test('all catalog presentations have the shift counts predicted by the signature', () => {
   for (const sig of catalog) {
-    const signature = parseSignature(sig);
+    const signature = parseSignature(ballOf(sig));
     for (const basis of surface(sig).group.sets) {
       const rows = rowsOf(basis);
       for (const p of [2, 3, 5, 7]) {
@@ -140,7 +140,7 @@ test('an assignment reads the same in every generating set', () => {
 
 test('the key of Time + Color has something to offer wherever it shows', () => {
   const bare = catalog.filter((sig) => !openSizes(surface(sig).group.basis).length);
-  assert.deepEqual(bare, ['532', '1', '237']);
+  assert.deepEqual(bare, ['532', '1', '.', '237']);
 });
 
 test('each entry that the sheet offers can be pressed, stays as it was pressed and has a solution', () => {

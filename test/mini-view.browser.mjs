@@ -35,10 +35,13 @@ await probe(async (open) => {
   assert.ok((await pixels()) > 0.005, 'cusped tile must emit dye');
   const field = page.locator('#symbol');
   const before = await page.evaluate(() => mini.link());
-  for (const text of ['*22i', '5•']) {
+  for (const [text, words] of [
+    ['*238c', /full Orbiflow/],
+    ['22•', /end in a dot/],
+  ]) {
     await field.fill(text);
     await field.press('Enter');
-    assert.match(await page.innerText('#notice'), /full Orbiflow/);
+    assert.match(await page.innerText('#notice'), words);
     assert.equal(await page.evaluate(() => mini.link()), before);
   }
   // A name starts its surface at its last key. Backspace edits the name that
@@ -74,7 +77,8 @@ await probe(async (open) => {
   // Its key, held, opens the bags, and stays open when the hand lifts. The sign of a bag
   // leads to all that it holds, and nothing there is cut off.
   await page.click('#book', { delay: 620 });
-  assert.equal(await page.locator('.bag button:not(.sign)').count(), 8 * bags.length);
+  const few = bags.flatMap((bag) => bag.few.split(' ')).filter((sig) => sig !== '-');
+  assert.equal(await page.locator('.bag button:not(.sign)').count(), few.length);
   const shown = [];
   for (const { name } of bags) {
     await page.click(`.bag [title="${name}"]`);
@@ -92,8 +96,7 @@ await probe(async (open) => {
   await page.click('.bag [title="Wallpaper"]');
   await page.click('.book [title="The next kind"]');
   assert.ok(await page.isVisible('.tray [data-sig="*642"]'));
-  await page.click('.book [title="The kind before"]');
-  await page.click('.book [title="The kind before"]');
+  for (let i = 0; i < 4; i++) await page.click('.book [title="The kind before"]');
   assert.ok(await page.isDisabled('.book [title="The kind before"]'));
   // A press beside the sheet shuts it.
   await page.mouse.click(width / 2, 8);
@@ -381,7 +384,9 @@ await probe(async (open) => {
   await desk.keyboard.down('Shift');
   await desk.mouse.wheel(0, 100);
   await desk.keyboard.up('Shift');
-  await has(() => +document.querySelector('#turn').ariaValueNow > 180);
+  // As in the full app fingers that go up turn the picture against the clock.
+  await has(() => +document.querySelector('#turn').ariaValueNow % 180 > 10);
+  assert.ok(+(await card())[1] < 180);
   await desk.waitForTimeout(500);
   const [zoomed] = await card();
   assert.ok(+zoomed > 1.1 && Math.abs(zoomed - (await view()).zoom) < 0.06);

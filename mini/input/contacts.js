@@ -3,7 +3,7 @@
 // take over from its last position. The picture should feel the same as in the full app,
 // so the numbers here are those of its src/pattern-gestures.js.
 import { minus, mix, sum } from '../math.js';
-import { glide, isPair, throwOf, wayOf, whole } from './release.js';
+import { glide, throwOf, wayOf, whole } from './release.js';
 import { follower, none, pixels, trail } from './trail.js';
 
 export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -20,7 +20,7 @@ export function contacts(canvas, emit) {
   let lifted, thrown; // when that was, and what the two let go of
   let heard = 0; // the time of the last event
   let at; // where the picture is held, or turns and zooms about
-  let holds; // whether one finger holds a point of the picture. Two move its middle
+  let half; // half the distance of two fingers, which move its middle. One holds a point, and this is 0
   let taps; // whether it has not gone far enough yet to be more than a tap
   let slow = 24; // ms to a stage of the follower
   let coast, about; // the velocity that goes on without them, and the place that stands still
@@ -41,30 +41,34 @@ export function contacts(canvas, emit) {
   }
 
   // Two fingers are steady enough with less delay, and so is a mouse.
-  const steady = () => (!holds ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
+  const steady = () => (half ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
   // The hand holds the picture where it is now, which is still some way behind.
   function hold(place) {
-    holds = !isPair(place);
-    taps &&= holds;
+    half = points.has(-1) ? 1e6 : whole(place)[2]; // a trackpad turns all, wherever the pointer is
+    taps &&= !half;
     at = minus(whole(place), soft.left()).slice(0, 2);
     next = coast = about = null;
   }
-  // Take hold with the fingers that are down, once the last grip has come to its end.
-  function begin() {
+  // Take hold with the fingers that are down. The picture still goes all the way of the last grip,
+  // unless it begins `anew`.
+  function begin(anew) {
     const [a, b] = path.read();
-    soft.step(wayOf(a, b), 0, slow);
+    if (anew) {
+      soft.clear();
+      lifted = -Infinity;
+    } else soft.take(wayOf(a, b));
     path.start(heard, grip());
     hold(grip());
   }
   function release(motion) {
     coast = null;
-    if (motion && !reducedMotion()) ({ velocity: coast, holds, about, at = at } = motion);
+    if (motion && !reducedMotion()) ({ velocity: coast, about, at = at, half = half } = motion);
   }
 
   function down(e) {
     if (e.button > 0) return;
     // A press takes over from the two that a trackpad made up, see wheel.js.
-    if (e.pointerId >= 0 && points.has(-1)) stop();
+    if (points.has(-1)) stop();
     // A third finger does not count, and none does beside a pen.
     if (points.size > 1 && e.pointerType !== 'pen') return;
     const others = fingers();
@@ -76,11 +80,10 @@ export function contacts(canvas, emit) {
     }
     if (others[0]?.type === 'pen') return;
     // The first one stops the picture. It may be a tap.
-    if (!others.length) halt();
-    begin();
+    begin(!others.length);
     // Another delay would make a picture leap that is still on its way.
     if (soft.rests()) slow = steady();
-    taps = holds;
+    taps = !half;
   }
 
   function move(e) {
@@ -100,20 +103,18 @@ export function contacts(canvas, emit) {
   // When they stood it takes hold at once.
   function end(e) {
     const point = points.get(e.pointerId);
-    if (!point) return;
     const counts = fingers().includes(point);
     points.delete(e.pointerId);
     heard = e.timeStamp;
     if (!counts) return;
-    const lets = !taps && e.type === 'pointerup';
-    const motion = lets ? throwOf(next ?? path, heard, point.type === 'pen') : null;
+    const motion = e.type === 'pointerup' ? throwOf(next ?? path, heard, point.type === 'pen') : null;
     if (!points.size) {
       if (heard - lifted > 70) release(motion);
       else if (!next) release(thrown);
       next = null;
       return;
     }
-    [lifted, thrown] = [heard, motion && { ...motion, at }];
+    [lifted, thrown] = [heard, motion && { ...motion, at, half }];
     if (motion) {
       release(motion);
       next = trail();
@@ -133,27 +134,21 @@ export function contacts(canvas, emit) {
       hold(from);
     }
     const { way: further, rest } = glide(coast, ms - took);
-    const way = sum(wayOf(from, to), further);
+    soft.take(sum(wayOf(from, to), further));
     coast = rest;
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
-    const shown = soft.step(way, ms, slow);
-    if (pixels(shown)) emit({ at, about, way: about ? [0, 0, ...shown.slice(2)] : shown, holds, runs });
+    const shown = soft.step(ms, slow);
+    const way = about ? [0, 0, ...shown.slice(2)] : shown;
+    if (pixels(shown)) emit({ at, end: whole(to), half, about, way, runs });
     if (!runs) at = sum(at, shown.slice(0, 2));
     return points.size > 0 || !!coast || !soft.rests();
   }
 
-  // Forget what the picture has still to go.
-  function halt() {
-    path.read();
-    soft.clear();
-    lifted = -Infinity;
-  }
   // Those that are down take hold again. A page that is hidden does not hear them lift.
   function stop(hidden) {
     for (const id of points.keys()) if (hidden || id < 0) points.delete(id);
-    halt();
-    begin();
+    begin(true);
   }
   path.start(0, none);
   stop();

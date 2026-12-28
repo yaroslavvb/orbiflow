@@ -55,6 +55,9 @@ test('a camera and an assignment go round through the same link, and a usual val
   assert.equal(encode(load(link), decode(link).pose), link);
   assert.equal(load(link).tc.token, 't6.0.0.1');
   assert.equal(encode(load('#k=o&rate=1&shutter=100&play=0')), '#k=o&print=jets&chart=plane');
+  // Three thirds can be a hair less than one.
+  const copy = decode(encode(state, { ...eye.pose(), copy: [1 - 2e-16, 0, 1, 1] })).pose.copy;
+  assert.deepEqual(copy, [1, 0, 1, 1]);
   // What is out of range is not taken.
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);

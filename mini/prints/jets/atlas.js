@@ -5,7 +5,7 @@ import { gcd } from '../../math.js';
 
 // A touch screen goes with a smaller graphics card.
 export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-export const most = touch ? 1280 : 2048; // texels across a sheet of ink, or up
+const most = touch ? 1280 : 2048; // texels across a sheet of ink, or up
 // The texels of the ink are squares. As many up as across would be up to 2.6 times too many on a
 // long page. A page has an even number, for a shader takes its slopes from two by two of them.
 function squares({ span }, side, size) {

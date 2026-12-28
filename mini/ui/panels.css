@@ -10,34 +10,31 @@
   overscroll-behavior: contain;
   border-radius: 12px;
   &:has(> .keys) {
+    --row: max(36px, var(--target));
     width: 224px;
     padding: 5px;
   }
   &:has([data-chart]) {
+    --row: 44px;
     width: 240px;
   }
   &:has(> .options) {
+    --row: max(40px, var(--target) + 4px);
     width: 156px;
     margin-top: calc(-9px - var(--key));
   }
   > .keys {
     display: grid;
+    grid-auto-rows: minmax(var(--row), auto);
     gap: 2px;
     button {
       justify-content: flex-start;
       gap: 10px;
-      min-height: max(36px, var(--target));
       padding: 0 10px;
       border-radius: 7px;
       color: var(--ink);
       font-size: 14.5px;
       font-weight: 550;
-    }
-    .place {
-      min-height: max(40px, var(--target) + 4px);
-    }
-    [data-chart] {
-      min-height: 44px;
     }
   }
 }

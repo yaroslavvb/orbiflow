@@ -53,7 +53,8 @@ test('whatever print is up on the Surface, a press of the key has it in the Quot
   // (the prints of the list, those that a link brings, and Plain; each on a surface of the disc, of the plane and of the globe)
   const ways = ['3333', '442', '432'].flatMap((sig) => [...PRINTS.filter((p) => p !== 'quotient' && !noPrintOn(model(sig), p)), 'plane'].map((kind) => [sig, kind]));
   assert.ok(ways.length > 40, `${ways.length} of them`);
-  const lanes = Array.from({ length: 4 }, (_, i) => ways.filter((_, k) => k % 4 === i));
+  // (two pages at once: with four this file asks for 1.9 GB, with two for 1.4, and it is no slower)
+  const lanes = Array.from({ length: 2 }, (_, i) => ways.filter((_, k) => k % 2 === i));
   await Promise.all(lanes.map(async (lane) => {
     const steps = lane.map(([sig, kind]) => [{ act: 'address', hash: `k=${sig}&print=${kind === 'plane' ? 'weave&coat=plane' : kind}&tab=surface` }, rest(24), says, KEY, says, each(3), to(0.3), each(2), to(0.75), each(2), to(1), rest(3), says, KEY, says, rest(12), says]);
     const all = await walk('k=3333&print=quotient&tab=surface', steps), n = all.length / lane.length;
@@ -76,7 +77,7 @@ test('whatever print is up on the Surface, a press of the key has it in the Quot
 
 test('so it is on every surface of the catalogue that unfolds; a rosette has no Quotient, and opens in the print that it wears', async () => {
   const sigs = [...new Set(FAMOUS.entries.map((e) => e.ascii ?? e.sig))], few = [];
-  const lanes = Array.from({ length: 4 }, (_, i) => sigs.filter((_, k) => k % 4 === i));
+  const lanes = Array.from({ length: 2 }, (_, i) => sigs.filter((_, k) => k % 2 === i));
   let opened = 0, kept = 0;
   await Promise.all(lanes.map(async (lane) => {
     const all = await walk('k=3333&print=quotient&tab=surface', lane.map((sig) => [{ act: 'address', hash: `k=${encodeURIComponent(sig)}&print=jets&tab=surface&dec=0` }, rest(6), says, KEY, says, rest(2), says, run('o.unfold.close()'), says, rest(2), says])), n = all.length / lane.length;

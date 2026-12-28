@@ -105,10 +105,8 @@ export function planFor(signature) {
     const necks = names.map((name) => cut(name));
     const caps = range(cross).map((i) => cut('x' + i));
     const ports = waists.map((waist) => [sideOf(waist, 'm'), sideOf(waist, 'p', 'round')]);
-    // Of only two units, the last handle joins the other directly.
-    const links = ports.flatMap((pair, i) =>
-      units === 2 && i === handles - 1 ? pair : joiner(pair, () => cut('', 3.6))(),
-    );
+    // Of only two units, a handle joins the other directly.
+    const links = ports.flatMap((pair) => (units === 2 ? pair : joiner(pair, () => cut('', 3.6))()));
     plan.root = partition([...links, ...cones, ...necks, ...caps], () => 3.6, 5, Math.floor);
     rims.forEach((rim, i) => collar(rim, necks[i]));
     const along = rims.map((rim, i) => (rim.length ? rim : [necks[i]]));

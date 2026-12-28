@@ -11,14 +11,9 @@ import { update } from './viewer/state.js';
 // The display gets every new state. Call changed when the controls have to catch up.
 export function viewer(canvas, display, changed) {
   const state = {};
-  const eye = camera(canvas, state, happened);
+  let action = ''; // the last thing that happened, for the next picture to tell
+  const eye = camera(canvas, state, (what) => (action = what));
   const hand = input(canvas, state, eye, { reset, aim });
-
-  // The last thing that happened is the action of the next picture.
-  let action = '';
-  function happened(event) {
-    action = event;
-  }
   const link = () => encode(state, eye.pose());
 
   // The address follows once the view has come to rest, after a hand as after a slider. The
@@ -48,11 +43,11 @@ export function viewer(canvas, display, changed) {
     if (scene !== next.scene) eye.reset(patch);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { matrix, zoom, pan } = eye.pose();
-      eye.reset({ frame: matrix, zoom, pan });
+      const { matrix, zoom, pan, course } = eye.pose();
+      eye.reset({ frame: matrix, zoom, pan, course });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
-    happened(Object.keys(patch)[0]);
+    action = Object.keys(patch)[0];
   }
   // Open the address, or keep the last view and tell what was wrong. A first visit
   // tries the same surface without the finer settings, then the landing.
@@ -61,6 +56,8 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
+      const way = state.path.bearing != null && eye.wayAt(state.path.bearing);
+      if (way) eye.join(way, way);
     } catch ({ message }) {
       if (!state.scene)
         try {
@@ -83,13 +80,20 @@ export function viewer(canvas, display, changed) {
     hand.stop();
     eye.reset({ frame: state.place?.frame, dir: state.dir, zoom });
   }
+  // An angle can be that of a way from a center to the next one of its kind. Play brings the view onto that. To a
+  // motion with a name it goes at once.
   function follow(dir) {
-    change({ dir, placeId: null });
-    if (state.path.bearing == null) reset(dir && eye.pose().zoom);
+    const way = eye.ways().find(({ angle }) => String(angle) === dir);
+    if (way) eye.join(way);
+    change({ dir, placeId: null, path: way });
+    if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
-  // A flick aims Play, unless that only turns the picture.
+  // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {
-    if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6) follow(String(degrees(angle)));
+    const { chart, scene } = state;
+    if (chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
+    else if (!scene.figure && Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
+      change({ dir: String(degrees(angle)), placeId: null });
   }
   function lookAt(placeId) {
     change({ placeId });

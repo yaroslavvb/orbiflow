@@ -283,17 +283,24 @@ export const GROUND_FS = `${GLSL_HEAD}uniform vec2 uInvPxScale;
 ${CHART_RIM_UNIFORMS}uniform float uOpaqueRim;
 uniform vec3 uGround;
 uniform vec3 uRound;   // what the print adds to the ground's light where its copies are too small to be told apart (chain-gl-rim.js)
-uniform vec4 uPast;    // cosh and sinh of how far it lies from its point, cosh of how far out the points are drawn (0: the ground has nothing of it), and does this go into a picture that keeps light?
-uniform vec2 uFadeZ;   // where it is let go by the pixel's own place, as fills are (0: by its copy's, as bands are)
+uniform vec4 uPast;    // cosh and sinh of how far it lies from its point, cosh of how far out the points are listed (0: the ground has nothing of it), and does this go into a picture that keeps light?
+uniform vec2 uFadeZ;   // from where to where it is let go
+uniform int uByCopy;   // by its copy's middle, as bands are; 0: by the pixel's own place, as fills are
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}
-// By the disc's rim the ground has the light of what is missing there of the print. there: the part of what lies at a place whose points are drawn; for the points whose bands or stones lie there stand all round
-// it, as far off as those lie from their points.
+// By the disc's rim the ground has the light of what is missing there of the print. drawnTo: the part of what lies at a place whose points stand no farther out than that; for the points whose bands or stones lie
+// there stand all round it, as far off as those lie from their points. goneAt: the same for the bands of which so much are gone.
+float drawnTo(float end, float z) { return acos(clamp((uPast.x - end / z) / uPast.y, -1.0, 1.0)) / 3.14159265; }
+float goneAt(float part, float z) { return drawnTo(mix(uFadeZ.x, uFadeZ.y, part), z); }
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999), z = (1.0 + r2) / (1.0 - r2), there = acos(clamp((uPast.x - uPast.z / z) / uPast.y, -1.0, 1.0)) / 3.14159265;
-  if (uFadeZ.y > uFadeZ.x) there *= 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
+  float r2 = min(dot(dd, dd), 0.99999), z = (1.0 + r2) / (1.0 - r2), there;
+  if (uPast.x * z + uPast.y * sqrt(z * z - 1.0) <= uFadeZ.x) return uGround;   // (far inside every one is there)
+  // (the bands' copies go out one by one, by the smoothstep of RIBBON_WIDTH_GLSL: Gauss's six places for its slope. With one place, where half of a copy is gone, the light began in one step: on 222222, 13 px from the rim,
+  // it went from none to 36 of 255 in a pixel and a half, and stood there as a ring with an edge)
+  if (uByCopy > 0) there = 0.0379377 * (goneAt(0.0641299, z) + goneAt(0.9358701, z)) + 0.1662694 * (goneAt(0.2041499, z) + goneAt(0.7958501, z)) + 0.2957929 * (goneAt(0.3953504, z) + goneAt(0.6046496, z));
+  else there = drawnTo(uPast.z, z) * (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z));
   vec3 more = uRound * (1.0 - there);
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
 }

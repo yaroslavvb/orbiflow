@@ -24,7 +24,6 @@ export function status(recount) {
   });
   const task = 'Solving the time reversal…';
   const bar = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);
-  let solved = 1;
 
   // Only what is new, for every write paints the line again.
   function say(text, mood) {
@@ -43,9 +42,8 @@ export function status(recount) {
   }
   // How much of a solve is done. Most prints need none.
   function solving(part = 1) {
-    if (part === solved) return;
-    if (solved === 1) say('Solving', 'idle');
-    solved = part;
+    if (part === 1 && bar.hidden) return;
+    if (bar.hidden) say('Solving', 'idle');
     bar.hidden = part === 1;
     bar.ariaValueNow = Math.round(100 * part);
     bar.style.setProperty('--part', 100 * part + '%');

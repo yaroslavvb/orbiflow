@@ -16,6 +16,20 @@ export const bags = [
     { sign: 'pentagon', name: 'The pentagonal prism', lines: '*225/225' },
     { sign: 'ball', name: 'One axis or none', lines: '* 2* *22 *33/x 1 22 33' },
   ]),
+  bag('Rosettes', 338, 'rose', '. 3. 5. 6. *. *3. *5. *6.', '00001111', [
+    { sign: 'comma', name: 'No turn', lines: '*./.' },
+    { sign: 'half', name: 'A half turn', lines: '*2./2.' },
+    { sign: 'third', name: 'A third of a turn', lines: '*3./3.' },
+    { sign: 'quarter', name: 'A quarter turn', lines: '*4./4.' },
+    { sign: 'fifth', name: 'A fifth of a turn', lines: '*5./5.' },
+    { sign: 'sixth', name: 'A sixth of a turn', lines: '*6./6.' },
+    { sign: 'seventh', name: 'A seventh of a turn', lines: '*7./7.' },
+    { sign: 'eighth', name: 'An eighth of a turn', lines: '*8./8.' },
+  ]),
+  bag('Friezes', 258, 'strip', 'ii ix i* *ii 22i 2*i - *22i', '00001111', [
+    { sign: 'comma', name: 'No turn', lines: '*ii i*/ii ix' },
+    { sign: 'half', name: 'A half turn', lines: '*22i 2*i/22i' },
+  ]),
   bag('Wallpaper', 140, 'bricks', 'o *442 632 442 4*2 3*3 *x 22x', '30112233', [
     { sign: 'sixth', name: 'A sixth of a turn', lines: '*632/632' },
     { sign: 'quarter', name: 'A quarter turn', lines: '*442 4*2/442' },
@@ -58,7 +72,7 @@ export const catalog = bags.flatMap(symbolsOf);
 
 // The famous ones stand behind three tabs, in trays without a sign.
 const plain = ({ name, lines }) => ({ name, lines });
-const [spherical, wallpaper] = bags;
+const [spherical, , , wallpaper] = bags;
 const classics = { name: 'Brick, tennis ball, pillow and projective plane', lines: '*222 2*2/222 x' };
 export const tabs = [
   { ...wallpaper, trays: wallpaper.trays.map(plain) },
