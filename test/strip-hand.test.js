@@ -1,0 +1,96 @@
+// strip-hand.test.js — a hand on the geodesic strip (src/strip-chart.js): along the surface's own line it slides the surface, and up and down its ends the picture in its pane (page-camera.js, slideStrip); a zoom is about the place under it.
+// The page's own camera, charts and hand, by a clock turned by hand (_pattern-hand.js): for the surfaces that have this view, on a screen that is wider than high and on one that is higher than wide.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STRIP_REACH, stripSides } from '../src/strip-chart.js';
+import { mdot } from '../src/hyp.js';
+import { patternUnder } from './_pattern-hand.js';
+import { apart, drag, notches, swipe, twoFingers } from './_open-hand-helpers.js';
+
+const TUBES = ['ff', 'fx', 'f*', '22f'], SIZES = [[1700, 900], [448, 720]];
+/** The surface on the strip, and its line as it lies in the picture: how far off level, and how far from the strip's own. */
+function on(sig, size) {
+  const S = patternUnder(sig, { chart: 'geodesic', size, slides: true });
+  return Object.assign(S, { lies: () => { const n = S.parts.charts.bandState(); return n && Math.max(Math.abs(n.depth), n.off); }, G: () => S.disc.hypGeom(), off: () => S.disc.lineAside() });
+}
+const eachPane = (go) => { for (const sig of TUBES) for (const size of SIZES) go(on(sig, size), `${sig} at ${size.join(' by ')}`, size); };
+const far = ([W, H], x, y) => [W * x, H * y];
+
+test('what a hand takes hold of stays under it, along the line and off it, with a mouse, a finger, a pen and two fingers; and the line lies level all the way, the strip\'s own', () => {
+  eachPane((S, what, size) => {
+    assert.ok(S.lies() < 1e-9, `${what}: it opens on its line`);
+    const A = far(size, 0.4, 0.55);
+    for (const [type, B] of [['mouse', far(size, 0.75, 0.4)], ['touch', far(size, 0.2, 0.7)], ['pen', far(size, 0.62, 0.6)]]) {
+      const held = S.hold(A), lift = drag(S, A, B, { pointerType: type });
+      assert.ok(apart(held(), B) < 0.6, `${what}: a ${type} had it at ${B}, and it stands at ${held()}`);
+      lift(); S.frames(240);
+    }
+    const P = far(size, 0.5, 0.5), Q = far(size, 0.62, 0.42), held = S.hold(P), was = S.G().S, lift = twoFingers(S, [[P[0] - 60, P[1]], [P[0] + 60, P[1]]], [[Q[0] - 78, Q[1] + 6], [Q[0] + 78, Q[1] - 6]]);
+    assert.ok(apart(held(), Q) < 1.5, `${what}: two fingers had it at ${Q}, and it stands at ${held()}`);
+    assert.ok(Math.abs(S.G().S / was - Math.hypot(156, 12) / 120) < 0.02, `${what}: and it grew as they went apart: ${S.G().S / was}`);
+    lift(); S.frames(240);
+    assert.ok(S.lies() < 1e-6, `${what}: the line is ${S.lies()} off`);
+  });
+});
+
+test('a wheel zooms about the place under the pointer, in and out again, and a swipe goes as far as the fingers', () => {
+  eachPane((S, what, size) => {
+    const P = far(size, 0.7, 0.35), held = S.hold(P);
+    notches(S, 3, P);
+    assert.ok(S.page.view.patZoom > 1.3 && apart(held(), P) < 0.5, `${what}: at ${S.page.view.patZoom} it stands at ${held()}`);
+    notches(S, -3, P);
+    assert.ok(Math.abs(S.page.view.patZoom - 1) < 1e-6 && apart(held(), P) < 0.8, `${what}: back at ${S.page.view.patZoom}, ${held()}`);
+    const Q = far(size, 0.5, 0.5), it = S.hold(Q);
+    swipe(S, 12, 9, -4, Q); S.frames(200);
+    const [x, y] = it();
+    assert.ok(Math.abs(x - Q[0] + 108) < 4 && Math.abs(y - Q[1] - 48) < 4, `${what}: 108 px and 48 of a swipe brought it from ${Q} to ${[x, y]}`);
+    assert.ok(S.lies() < 1e-6, what);
+  });
+});
+
+test('the picture goes up and down the ends as far as a print lays anything there, and along the line for ever; a hand that turns it turns nothing', () => {
+  eachPane((S, what, size) => {
+    const upright = size[1] > size[0], A = far(size, 0.5, 0.5), ways = upright ? [[0.45, 0], [-0.45, 0]] : [[0, 0.45], [0, -0.45]];
+    for (const [x, y] of ways) {
+      for (let i = 0; i < 12; i++) { drag(S, A, [A[0] + x * size[0], A[1] + y * size[1]], { moves: 6, stay: 12 })(); S.frames(60); }
+      const [lo, hi] = stripSides(S.G());
+      assert.ok(Math.abs(Math.abs((lo + hi) / 2) - STRIP_REACH) < 1e-6, `${what}: the middle of the picture is ${(lo + hi) / 2} off the line`);
+      assert.ok(Math.abs(S.off() - (lo + hi) / 2) < 1e-9, what);
+    }
+    const turned = S.turning(), P = far(size, 0.5, 0.5);
+    twoFingers(S, [[P[0] - 80, P[1]], [P[0] + 80, P[1]]], [[P[0] - 60, P[1] + 50], [P[0] + 60, P[1] - 50]])(); S.frames(60);
+    S.parts.camera.turnPattern(S.disc.toPoint(...P).p, 0.5);
+    assert.ok(Math.abs(turned()) < 1e-6, `${what}: turned by ${turned()} degrees`);
+    // (a long way along the line: the surface comes round again and again, and its line is where it was)
+    const [dx, dy] = upright ? [0, 0.4 * size[1]] : [0.4 * size[0], 0];
+    for (let i = 0; i < 25; i++) { drag(S, A, [A[0] + dx, A[1] + dy], { moves: 6, stay: 12 })(); S.frames(20); }
+    assert.ok(S.lies() < 1e-5, `${what}: after ${25 * Math.hypot(dx, dy)} px along the line it is ${S.lies()} off`);
+  });
+});
+
+test('the hand with Alt takes the whole picture up and down its ends, and along the line it slides the surface: no way is dead', () => {
+  eachPane((S, what, size) => {
+    const upright = size[1] > size[0];
+    assert.deepEqual(S.disc.goesIn(), upright ? [true, false] : [false, true], what);
+    const A = far(size, 0.5, 0.5), B = [A[0] + 60, A[1] - 70], held = S.hold(A), was = S.off(), lift = drag(S, A, B, { pointerType: 'mouse', altKey: true });
+    assert.ok(apart(held(), B) < 1, `${what}: ${held()}, for ${B}`);
+    assert.ok(Math.abs(Math.abs(S.off() - was) - (upright ? 60 : 70) / S.G().S) < 0.02, `${what}: ${S.off()} off the line`);
+    lift(); S.frames(30);
+  });
+});
+
+test('a slider of the surface\'s Length leaves its line where it is, level and in the strip\'s middle, and the picture where a hand has shifted it', () => {
+  eachPane((S, what, size) => {
+    const A = far(size, 0.5, 0.5), up = size[1] > size[0] ? [A[0] + 90, A[1]] : [A[0], A[1] + 90];
+    drag(S, A, up, { pointerType: 'mouse' })(); S.frames(30);
+    const off = S.off();
+    assert.ok(Math.abs(off) > 0.3, `${what}: ${off} off the line`);
+    for (const [kind, id, v] of S.sliders()) {
+      if (kind !== 'len') continue;
+      for (const k of [1.2, 0.7, 1.6]) { S.slide(kind, id, v * k); S.slide(kind, id, v * k * 1.01, true); S.frames(3); assert.ok(S.lies() < 1e-5, `${what}: at a Length of ${v * k} the line is ${S.lies()} off`); }
+    }
+    assert.ok(Math.abs(S.off() - off) < 1e-9, `${what}: ${S.off()} off it, and it was ${off}`);
+    const { p } = S.disc.toPoint(...A);
+    assert.ok(mdot(p, p) < 0);
+  });
+});

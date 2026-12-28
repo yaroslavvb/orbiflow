@@ -2,7 +2,7 @@
 // page, and what its keys do. Its zoom is the + and − keys' and its turn the wheel's, about the picture's middle and
 // through its shutter (pattern-gestures.js, D.zoomBy and D.turnBy); its places are Reload's.
 
-import { CHARTS_OFFERED, CHARTS_MORE, isRadialChart, ZOOM_MAX } from './chart.js';
+import { CHARTS_MORE, chartsOffered, isRadialChart, ZOOM_MAX } from './chart.js';
 import { isFrieze } from './euclid-chart.js';
 import { sphereChartsFor, sphereSubtype } from './sphere-chart.js';
 import { specialPointsOf } from './centre-pop.js';
@@ -24,7 +24,7 @@ export function installViewCard({ page, ask, parts, dom: { $ } }) {
       // (each view keeps its place in the card whichever is in front: the list's own, then the four radial ones in
       //  their order. The list has the radial one in front as its last line; here it stands among the four.)
       // (a ball's card has the equal-area disc and Lee's triangle beside the list's: sphere-chart.js, SPHERE_CHARTS_MORE)
-      const ids = v.family === 'H' ? [...CHARTS_OFFERED, ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])]
+      const ids = v.family === 'H' ? [...chartsOffered(page.view.m), ...CHARTS_MORE, ...(v.now === 'uhp' ? ['uhp'] : [])]
         : isKind('S') ? sphereChartsFor(sphereSubtype(page.view.m) || 'noncentro') : v.ids;
       return { ...v, ids, picOf: (id) => parts.views.viewPic(v.family, id), whyNot: parts.charts.whyNotView };
     },

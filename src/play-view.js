@@ -28,7 +28,7 @@ import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
 import { createPlayLegs } from './play-legs.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { isSheetChart } from './chart-kinds.js';
+import { isSheetChart, liesLevel } from './chart-kinds.js';
 
 export const tiltOf = (deps) => (typeof deps.getUhpAngle === 'function' ? deps.getUhpAngle() : deps.page.view.uhpAngle) || 0;
 export const turnOf = (deps) => (typeof deps.getFrameTurn === 'function' ? deps.getFrameTurn() : 0) || 0;
@@ -199,7 +199,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   /** What the pace is multiplied by on each chart, where the picture cannot say its pixels. */
   function chartPace(m) {
     const chartKind = deps.page.view.chartKind;
-    if (m && m.kind === 'H') return isHalfPlane(chartKind) ? PLAY.UHP : chartKind === 'band' ? PLAY.BAND : 1;
+    if (m && m.kind === 'H') return isHalfPlane(chartKind) ? PLAY.UHP : liesLevel(chartKind) ? PLAY.BAND : 1;
     if (m && m.kind === 'S') return !onMap() ? 1 : deps.isFluidy() ? 1.6 : 0.9;
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }

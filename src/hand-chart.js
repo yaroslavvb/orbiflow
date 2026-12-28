@@ -8,7 +8,8 @@ import { EUCLID_CHART_IDS } from './euclid-chart.js';
 import { combine3, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
+import { flatSphereDisc, isSheetChart, liesLevel } from './chart-kinds.js';
+import { isStripChart } from './strip-chart.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -58,7 +59,9 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   // hand that holds it, along the strip and across it: every step of a hand is handed on as the two places it goes
   // between. A step with no hand on the picture, a wheel's and a coast's, is the middle's. Off the edges the hand holds
   // the last place short of them.
-  const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && D.chart === 'band';
+  // THE GEODESIC STRIP (strip-chart.js) is to a hand what the band is, and its places are the same everywhere: so far along the
+  // line and so far off it, told from the pane's middle, for the line itself goes with the hand (page-camera.js, slideStrip).
+  const onHalfPlane = () => D.kind === 'H' && D.chart === 'uhp', onBand = () => D.kind === 'H' && liesLevel(D.chart), onStrip = () => D.kind === 'H' && isStripChart(D.chart);
   // THE DEEP CAMERA (hyp-deep-zoom.js). Past 16 times a chart is held by the places of that camera, whichever chart it is, and
   // every step of a hand is the way of one of them over the screen: the camera's own unit is as long as it says only where
   // the camera stands, and with the rim in the picture that is another place than the hand's.
@@ -103,7 +106,8 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
 
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const BAND_EDGE = 1.5;
-  const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
+  const stripAt = (x, y) => { const { upright, W, H, S } = geom(), right = (x - W / 2) / S, up = (H / 2 - y) / S; return upright ? [up, -right] : [right, up]; };
+  const bandAt = (x, y) => { if (onStrip()) return stripAt(x, y); const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
   const coordAt = (at, x, y) => {
     if (!at) return null;
     if (deepNow()) return at.z;
@@ -167,12 +171,12 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       const v0 = Math.max(1e-6, a[1]), v1 = Math.max(1e-6, b[1]);
       return Math.hypot((b[0] - a[0]) / v0, Math.log(v1 / v0));
     }
-    if (plain && onBand()) {
+    if (plain && onBand() && !onStrip()) {
       const c = Math.max(0.07, Math.min(Math.cos(a[1]), Math.cos(b[1])));
       return Math.hypot(b[0] - a[0], b[1] - a[1]) / c;
     }
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (D.kind === 'H') {
+    if (D.kind === 'H' && !(plain && onStrip())) {
       const r2 = Math.max(a[0] * a[0] + a[1] * a[1], b[0] * b[0] + b[1] * b[1]);
       return (2 * d) / Math.max(1e-4, 1 - r2);
     }
@@ -260,6 +264,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
       }
       return onPan([0, 0], upright ? bandStep(sy, -sx) : bandStep(sx, sy), false, true, source) !== false;
     }
+    if (isStripChart(chart)) return onPan([0, 0], G.upright ? [sy, -sx] : [sx, sy], false, true, source) !== false;
     if (hasAnchor) {
       const Rpx = G.Rpx || getRpx() || 1;
       const u = (ax - cx) / Rpx, v = -(ay - cy) / Rpx;
@@ -368,6 +373,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
     const G = geom();
     if (G.deep) { const at = Number.isFinite(x + y); slideDeep(at ? x : G.W / 2, at ? y : G.H / 2, dx, dy, true); return; }
     if (onHalfPlane()) { onPan([0, 1], [dx / G.S, Math.exp(-dy / G.S)], true, true); return; }
+    if (onStrip()) { onPan([0, 0], G.upright ? [-dy / G.S, -dx / G.S] : [dx / G.S, -dy / G.S], true, true); return; }
     if (onBand()) { onPan([0, 0], G.upright ? bandStep(-dy / G.S, -dx / G.S) : bandStep(dx / G.S, -dy / G.S), true, true); return; }
     const k = isRadialChart(D.chart) ? 1 / G.originScale : (D.chart === 'klein' ? 1 : 2) / G.Rpx;
     let sx = dx * k, sy = -dy * k;
@@ -378,7 +384,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   return {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onStrip, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };

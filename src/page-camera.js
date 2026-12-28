@@ -18,6 +18,7 @@
 import { request } from './loop.js';
 import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
+import { slideLevel } from './band-line.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepAside, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
@@ -30,7 +31,8 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
-import { straightRim, isSheetChart } from './chart-kinds.js';
+import { straightRim, liesLevel, isSheetChart } from './chart-kinds.js';
+import { isStripChart, stripOfPx } from './strip-chart.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { IN_SIGHT } from './place-hand.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -251,6 +253,16 @@ export function createPageCamera({ page, ask, parts }) {
     }
     return step ? moveStep(step, 0, batch, false, sample) : false;
   }
+  /**
+   * On the geodesic strip (strip-chart.js) a hand has the surface go along its own line, and up and down its ends the picture in its pane, for that line stands level where the chart has it. Both take every place of the picture as far,
+   * so what a hand holds stays under it.
+   */
+  function slideStrip([along, off], [toAlong, toOff], batch, sample) {
+    const { S, upright } = disc.hypGeom(), up = (toOff - off) * S;
+    if (sample) sample.aside = disc.lineAside();
+    const went = up ? movePlace(...(upright ? [-up, 0] : [0, -up])) : [0, 0];
+    return along === toAlong ? !!(went[0] || went[1]) : moveStep({ S: slideLevel(page.view.m, toAlong - along) }, 0, batch, false, sample);
+  }
   /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it; or, 'kept', the hand goes on from what that took hold of. */
   const takeHold = (a, anew) => { if (anew) page.view.home = a.slice(); };
   const letGo = (anew) => { if (anew && anew !== 'kept') page.view.home = ORIGIN.slice(); };
@@ -306,6 +318,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
     if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
     if (chartKind() === 'band') return slideBand(from, to, batch, sample);
+    if (isStripChart(chartKind())) return slideStrip(from, to, batch, sample);
     return slideDisc(from, to, batch, anew, sample, anchor);
   }
 
@@ -317,7 +330,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (kind === 'S') { const { st } = page.view.m, was = st.view.slice(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove(); return; }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
-    if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
+    if (liesLevel(chartKind()) && !free) return;                        // (it lies level, as a frieze does: a hand slides it and turns nothing)
     const S = turnAbout(inPattern(p), a), made = moveStep({ S }, 0, true);
     // (no two fingers keep the line between them still, and with home let go of at each turn, however small, three small rounds of them left the disc turned by 66 degrees. So it stays where it stands in the pane: then
     // all their turns are about the one place that they hold, and once their line is back nothing is left of them. A radial view is turned about its middle, wherever they are, and home goes round with it)
@@ -366,7 +379,7 @@ export function createPageCamera({ page, ask, parts }) {
   /** On the band: how far its line lies under the middle now, or that it has to be looked up again. */
   function followBand(step, S) {
     if (step.depthAt) page.view.bandDepth = step.depthAt(step.frac || 1);
-    else if (!page.view.bandLost && page.view.chartKind === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
+    else if (!page.view.bandLost && liesLevel(page.view.chartKind)) {                      // (Play's own slide along the band's line leaves it where it is)
       const c = Math.cosh(page.view.bandDepth), s = Math.sinh(page.view.bandDepth), n = apply(S, [0, c, -s]);
       page.view.bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
     }
@@ -633,7 +646,7 @@ export function createPageCamera({ page, ask, parts }) {
     return next;
   }
 
-  /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? */
+  /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? (In the geodesic strip up and down its ends alone: along its line the surface is brought back under the point, as on the band) */
   function zoomsOnScreen() {
     const kind = page.view.m.kind, chart = chartKind();
     if (kind === 'H') return !straightRim(chart);
@@ -651,6 +664,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (!p) return null;
     if (kind === 'E') return p.z;
     if (kind === 'S') return isSheetChart(activeSphereChart()) ? p.pq : p.p;
+    if (isStripChart(chartKind())) return [stripOfPx(disc.hypGeom(), x, y)[0], 0];
     const b = toBand(p.p);
     return b && Math.abs(b[1]) < 1.5 ? b : null;
   }
@@ -660,7 +674,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle(factor > 1);
     // (a rosette is zoomed about its point, wherever the hand is: that stands in the middle of the picture for good. His notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00)
     const pointed = !!m && m.kind !== 'B' && !(flat && lockedRosette()) && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
-    const held = pointed && !onScreen, G = held ? halfPlane() : null;
+    const held = pointed && (!onScreen || (m.kind === 'H' && isStripChart(chartKind()))), G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);
     else if (held && isFrieze(m)) y = disc.cy();
@@ -685,7 +699,7 @@ export function createPageCamera({ page, ask, parts }) {
     pane.setZoom(next, { sync: false });
     if (before) {
       const after = pointUnder(x, y, halfPlane());
-      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && chartKind() === 'band'));
+      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && liesLevel(chartKind())));
       if (isFrieze(m)) m.st.view[5] = 0;
     }
     noteZoom(Math.log(next / Math.max(1e-6, was)), dx, dy);

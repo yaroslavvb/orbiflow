@@ -12,6 +12,7 @@ import { flowAt } from './play-keep.js';
 import { frameAt, inv, ORIGIN } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { wrapPi } from './gl-math.js';
+import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
 
 const STEER_TAU = 65;
@@ -52,7 +53,7 @@ export function createPlaySwipe({ deps, meters }) {
     if (sw.seq !== q.measuredSwipeSeq) q.activeSwipe = { seq: sw.seq, dir: sw.dir.slice(), kind: sw.kind };
     if (sw.seq === q.handledSwipeSeq) return;
     if (m.kind === 'H') {
-      if (!isUhp && chartKind !== 'band' && !q.lead && q.resync && q.why === 'hand') { follow(q, sw); q.slipped = false; }
+      if (!isUhp && !liesLevel(chartKind) && !q.lead && q.resync && q.why === 'hand') { follow(q, sw); q.slipped = false; }
     } else if (m.kind === 'S') {
       follow(q, sw);
     } else if (m.kind === 'E' && !q.spin && !q.axis) {

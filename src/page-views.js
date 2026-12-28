@@ -2,7 +2,7 @@
 // which one is in front. (Where the list stands: views-stand.js.)
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
-import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
+import { CHART_NAMES, chartsListed, chartsOffered } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsListed, normSphereChart } from './sphere-chart.js';
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { afterTap, dismissOutside, onKey } from './float-place.js';
@@ -14,7 +14,7 @@ import { PLACE_SAYS } from './place-hand.js';
 export { AIM, isAimedModel, aimedStep, funnelDragStep, createFunnelAim } from './funnel-aim.js';
 
 /** A view's name in the middle of a sentence ("The pattern, in the upper half-plane"); the flat ones': euclidChartNext. */
-export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band', equi: 'equidistant disc', log: 'log-radial disc', area: 'equal-area disc', soft: 'soft disc' };
+export const CHART_NEXT = { disc: 'Poincaré disc', uhp: 'upper half-plane', klein: 'Klein disc', band: 'band', geodesic: 'geodesic strip', equi: 'equidistant disc', log: 'log-radial disc', area: 'equal-area disc', soft: 'soft disc' };
 export const SPHERE_CHART_NEXT = {
   globe: '3D globe',
   stereo: 'stereographic projection',
@@ -24,10 +24,10 @@ export const SPHERE_CHART_NEXT = {
   lee: 'Lee tetrahedral map',
   mercator: 'Mercator map',
 };
-/** The chart the key steps to from `kind`: the next one in CHARTS_OFFERED (disc -> log -> band -> disc; from uhp/klein/unknown, disc). */
-export const nextChart = (kind) => {
-  const at = CHARTS_OFFERED.indexOf(kind);
-  return CHARTS_OFFERED[(at + 1) % CHARTS_OFFERED.length];
+/** The chart the key steps to from `kind`: the next of those the surface is offered in (disc -> log -> band -> disc, with the geodesic strip after the band where it has that; from uhp/klein/unknown, disc). */
+export const nextChart = (kind, model = null) => {
+  const list = chartsOffered(model);
+  return list[(list.indexOf(kind) + 1) % list.length];
 };
 /** The chart the key steps to on a ball: the next one of its short list (from one that the card alone offers, the globe). */
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
@@ -59,8 +59,8 @@ export function createViewsUI(deps) {
       return { family: viewFamily('S', sub), ids: sphereChartsListed(sub, deps.getSphereChart()), now: deps.getSphereChart(), nameOf: (id) => SPHERE_CHART_NAMES[id] };
     }
     if (m.kind === 'E') { const sub = euclidSubtype(m) || 'wallpaper'; return { family: viewFamily('E', sub), ids: euclidChartsFor(sub), now: deps.activeEuclidChart(), nameOf: (id) => euclidChartName(id, sub) }; }
-    if (deps.isUnfoldOpen()) return { family: 'H_unf', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
-    return { family: 'H', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
+    if (deps.isUnfoldOpen()) return { family: 'H_unf', ids: chartsListed(page.view.chartKind, m), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
+    return { family: 'H', ids: chartsListed(page.view.chartKind, m), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
   }
 
   /** The key's own drawing of a view: a copy of it, for the note. (A frieze's flat view is drawn as a strip.) */

@@ -10,7 +10,8 @@ import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
-import { chartOf, defaultHypChart } from './chart.js';
+import { chartOf, defaultHypChart, hasHypChart } from './chart.js';
+import { liesLevel } from './chart-kinds.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
@@ -110,7 +111,8 @@ function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
  * picture, by this page (its addresses all have the Lengths, `c`) or by hand, and where it names no chart that picture was the disc's.
  */
 function chartIn(hash, q, model) {
-  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k');
+  // (a view that this surface has not, as the geodesic strip where there is a body, is as good as none)
+  const opens = defaultHypChart(model), said = chartOf(hash, null), named = hasHypChart(said, model) ? said : null, bare = [...q.keys()].every((k) => k === 'k');
   return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
@@ -240,7 +242,7 @@ export function fullAddress(state) {
   const { m, viewOf, fresh, chartKind, hand, print, tc } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
   // (to the last digit with "Time + Color" too: the offsets are said in the generators of the surface's piece, and those go by such digits. With five decimals 30 of 510 surfaces that had been cut had others in the page of their link, `ooo` among them, and that took no assignment)
   const base = encode(m, !!slid || (takesTc(print.kind) && !!tc)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
-  const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
+  const placeHome = m.kind === 'H' && liesLevel(chartKind) ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
     ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state), ...drawnWords(state),

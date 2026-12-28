@@ -9,6 +9,7 @@ import { findLocalPatternLine, frameOfLine } from './play-line.js';
 import { cosApart, flowAt, inSenseOf, lineAt, refoot } from './play-keep.js';
 import { inv } from './hyp.js';
 import { cusped } from './tree.js';
+import { liesLevel } from './chart-kinds.js';
 import { cuspDepth, encode } from './model.js';
 import { nearCusp, runsTooDeep } from './play-cusp.js';
 import { computePlayDirDeg } from './play-meters.js';
@@ -132,7 +133,7 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
    */
   function bendNearCusp(q, { m, isUhp, chartKind }, why, kept, line) {
     const on = kept || line;
-    if (!(m.kind === 'H' && !isUhp && chartKind !== 'band' && !q.lead && cusped(m.st) && on && on.F)) return false;
+    if (!(m.kind === 'H' && !isUhp && !liesLevel(chartKind) && !q.lead && cusped(m.st) && on && on.F)) return false;
     const dNow = cuspDepth(m);
     if (!nearCusp(dNow) && !(lineAt(on.F, on.Fi || inv(on.F)).d > PLAY.CUSP_FAR_LINE)) return false;
     let to = null;

@@ -155,6 +155,22 @@ export function standOnBand(model) {
 const turnIn = (M) => Math.abs(Math.atan2(M[3] - M[1], M[0] + M[4]));
 /** The line n with that side up which turns the picture the less as it is laid level. */
 export const nearerWayUp = (n) => (turnIn(layLevel(neg(n))) < turnIn(layLevel(n)) - 1e-9 ? neg(n) : n);
+/** The one closed line of a surface that is all funnel (chart.js, isAllFunnel), as it lies in the picture, by its normal: to the last digit that the tile has. */
+function waistOf({ st, geo }) {
+  if (st.elementary) return apply(st.view, [0, 1, 0]);
+  const { y, M } = rootTile(geo), side = geo.hex[y].end.find(({ kind }) => kind === 'cuff');
+  return side && apply(M, side.n);
+}
+/** So near level a line lies that is level but for the digits that a way along it has cost, and what goes by it is held to. */
+const ALL_BUT_LEVEL = 1e-3;
+/**
+ * A slide of such a surface by `t` along its line, for the geodesic strip, whose own line that is: with it the line is laid level again, to the last digit. What it is off by grows e times as large with every unit of the way: 22f, whose picture is told by its
+ * tiles, had its line lean by half a degree after 33 units, and after two more it was out of the picture. (One that stands otherwise, in the midst of a turn that Play makes about a point of the line, stays as it stands.)
+ */
+export function slideLevel(model, t) {
+  const S = tx(t), n = waistOf(model), at = n && apply(S, n);
+  return at && Math.abs(at[0]) + Math.abs(at[2]) < ALL_BUT_LEVEL ? mul(layLevel(nearerWayUp(at)), S) : S;
+}
 /**
  * The part f of the way to the line n lying level across the middle of the picture, as a cut's target goes there: the foot
  * of the middle's perpendicular comes to the middle, and the picture turns about the middle as it comes. All of it at 1.

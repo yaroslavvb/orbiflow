@@ -131,7 +131,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     }
   }
 
-  /** The band opens on its line, unless an address says where the picture stands: its line is then where it lies. */
+  /** The band opens on its line, and so does the geodesic strip, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
     const m = page.view.m;
     page.view.bandDepth = 0; page.view.bandLost = false;
