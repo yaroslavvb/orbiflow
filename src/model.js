@@ -750,7 +750,7 @@ export function chosenOf(m, words) {
 }
 
 /**
- * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
+ * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
  */
 export function encode(m, exact = false) {
@@ -837,6 +837,8 @@ export function decode(text) {
     try { return modelAt(sig, q); } catch { return makeModel(sig); }
   } catch { return null; }
 }
+/** A Twist as an address has it, a half at the most. (Of a half a cut leaves a hair more, tree.js, wrapTw: that is its own, for the last digits say in which generators an assignment is told) */
+const twistIn = (tw) => (Math.abs(tw) < 0.5 + 1e-9 ? tw : Math.max(-0.5, Math.min(0.5, tw)));
 function modelAt(sig, q) {
   const m = makeModel(sig), v = q.get('v');
   if (m.kind === 'H') return decodeHyp(m, sig, q);
@@ -845,7 +847,7 @@ function modelAt(sig, q) {
   if (e) {
     const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
     if ([...pair, ...other].sort().join('') !== '0123') return m;
-    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
+    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: twistIn(Number(tw)), vis: Number(vis) | 0, born: Number(vis) | 0 });
     m._rev = (m._rev || 0) + 1;
     if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
     recentre(m);
@@ -919,7 +921,7 @@ function decodeState(opens, sig, pants, cuts) {
 /** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. first: the cut of that number as the surface opens (numOf). */
 function decodeCut(st, id, text, first) {
   const [len, tw, vis, mark] = text.split('_'), [, what, digits] = /^([ohmxca])(\d+)$/.exec(mark || '') || [], k = Number(digits);
-  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: Math.max(-0.5, Math.min(0.5, numOf(tw, first?.tw))), vis: Number(vis) | 0 };
+  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: twistIn(numOf(tw, first?.tw)), vis: Number(vis) | 0 };
   if (what === 'h' || what === 'm' || what === 'x') cut.tw = 0;
   if (what === 'o') cut.o = k;
   else if (what === 'h') { cut.halfFunnel = k; cut.mir = k; cut.open = 1; }
