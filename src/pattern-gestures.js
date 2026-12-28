@@ -299,7 +299,7 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
@@ -498,8 +498,8 @@ export function attachPatternGestures(
         return;
       }
     }
-    // (in a radial view a mouse's drag goes the soft way too: that way is told in px, which the middle's step is made of)
-    const soft = ev.pointerType === 'touch' || ev.pointerType === 'pen' || radialNow(), busy = !!run || wheeling || softPos.active;
+    // (in a radial view a mouse's drag goes the soft way too: that way is told in px, which the middle's step is made of. And so it does on a ball that draws back as it turns, and may be gone from under the mouse then)
+    const soft = ev.pointerType === 'touch' || ev.pointerType === 'pen' || radialNow() || ownBall() > 0, busy = !!run || wheeling || softPos.active;
     const Ge = bentGeom();
     const originScale = D.kind === 'H'
       ? geom().originScale
@@ -916,6 +916,7 @@ export function attachPatternGestures(
       for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, false, source);
       return;
     }
+    if (ownBall()) { const [x, y] = holdAt(oldX, oldY); newX += x - oldX; newY += y - oldY; oldX = x; oldY = y; }
     let a = D.toPoint(oldX, oldY), b = D.toPoint(newX, newY);
     let fx = oldX, fy = oldY, tx = newX, ty = newY;
     if (!a && !b) return;
@@ -1195,7 +1196,7 @@ export function attachPatternGestures(
       vCap = 12;
     } else if (D.kind === 'S') {
       const Gs = getSphereGeom();
-      px = spherePx(Gs);
+      px = ownBall() || spherePx(Gs);
       if (!isSheetChart(Gs.chartId)) vCap = 6;
     } else {
       const Ge = getEuclidGeom();
@@ -1296,7 +1297,8 @@ export function attachPatternGestures(
     const at = D.toPoint(x, y);
     // (a slide that goes on under a key that came down part-way: off the picture it moves nothing, and is still
     //  kept from the browser, which would zoom the page for a wheel with Control)
-    if (!at) { if ((!keyed && !shift) || outside) return false; ev.preventDefault(); return true; }
+    // (nor is a ball that has drawn back from under the pointer: his next slide is to bring it round again)
+    if (!at && !(ownBall() && !outside)) { if ((!keyed && !shift) || outside) return false; ev.preventDefault(); return true; }
     ev.preventDefault();
     const unit = ev.deltaMode === 1 ? 30 : ev.deltaMode === 2 ? 300 : 1, dx = Math.max(-2000, Math.min(2000, ev.deltaX * unit)), dy = D.lockY ? 0 : Math.max(-2000, Math.min(2000, ev.deltaY * unit));
     if (!dx && !dy) return true;
@@ -1355,7 +1357,7 @@ export function attachPatternGestures(
   };
   const flushGestureTurn = () => {
     if (!gest.turn) return false;
-    const a = gest.turn, at = D.toPoint(gest.x, gest.y);
+    const a = gest.turn, at = D.toPoint(...holdAt(gest.x, gest.y));
     gest.turn = 0;
     if (at && D.kind !== 'B' && !D.lockY) { handTurns(gest.x, gest.y, at, a); gest.made = true; return true; }
     return false;
@@ -1481,7 +1483,7 @@ export function attachPatternGestures(
       const dtW = run.spun > 0 ? left(run.spun) : dt, dtZ = run.grown > 0 ? left(run.grown) : dt;
       run.spun = run.grown = 0;
       if (run.w && dtW) {
-        const ring = onRing(), at = ring || (D.kind !== 'B' && !D.lockY ? D.toPoint(run.cx, run.cy) : null);
+        const ring = onRing(), at = ring || (D.kind !== 'B' && !D.lockY ? D.toPoint(...holdAt(run.cx, run.cy)) : null);
         const spin = travel(Math.abs(run.w) * run.reach, dtW, RUN_TAU, 'spinTail');
         if (ring) onPan([0, 0], [run.w * spin.far, 0], false, false); else if (at) turnOn(at, -run.w * spin.far);
         run.w = at ? run.w * spin.k : 0;
@@ -1613,12 +1615,12 @@ export function attachPatternGestures(
       wayEnds();
       // (as one finger's step, at the place between the two: his note of Sat 5 Dec 2026, 16:45. It was the middle's until Fri 25 Dec, and the place between them slipped, by 21 px in 90 beside the middle of the
       // disc and by 67 in the half-plane. Beside the picture, and in the deep camera, it is slideBy's still)
-      if (deepNow() || !(radialNow() || D.toPoint(px0, py0))) slideBy(dx, dy, px0, py0); else applySoftScreenStep(px0, py0, px0 + dx, py0 + dy);
+      if (deepNow() || !(radialNow() || ownBall() || D.toPoint(px0, py0))) slideBy(dx, dy, px0, py0); else applySoftScreenStep(px0, py0, px0 + dx, py0 + dy);
     }
     const py = D.lockY ? getCy() : pmy;
     if (dLogZ) { wayEnds(); const took = onZoom(Math.exp(Math.max(-2, Math.min(2, dLogZ))), pmx, py, true, undefined, dLogZ) !== false; zoomWall = took ? 0 : (dLogZ > 0 ? 1 : -1); }
     if (D.kind !== 'B' && !D.lockY && turn && !ring) {
-      const at = D.toPoint(pmx, py);
+      const at = D.toPoint(...holdAt(pmx, py));
       if (at) turnOn(at, turn, true);
     }
     justMade = { dx, dy, turn: ring ? -round : turn, z: dLogZ };
@@ -1855,7 +1857,7 @@ export function attachPatternGestures(
     } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && wheelChart === 'riemann')) {
       if (sx || sy) {
         const isE = wheelKind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
-        const sc = Gs.originScale || getRpx();
+        const sc = ownBall() || Gs.originScale || getRpx();
         stepAnchoredS2(isE, Gs, ax, ay, sx * sc, -sy * sc, 'wheel');
       }
     } else if (wheelKind !== 'B' && (sx || sy)) {

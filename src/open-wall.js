@@ -14,8 +14,8 @@
 //
 //   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way; null: there is no wall, on a ball
 //   isInSight(shape, tile, now)                 does the pane show as much of what is open as a look of the page's meter can tell from nothing?
-//   ballInPane(shape, tile, now, pane)          of a ball: how much of what is open lies in the pane, in front or on the far side, 0 to 1
 //   reachesFar(shape, tile, now)                of a ball: is anything open on its far side?
+//   asideOf(shape, tile, camera, side)          of a ball: how far from the pane's middle what is open lies, an angle; 0: that is on it. side: 1 in front, -1 on the far side
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -309,23 +309,16 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
   }
   return seen >= ENOUGH;
 }
-/**
- * A small tile is drawn large, and the ball round it is larger than the pane then: turned straight up on his laptop, the lone tile of ∗332 is out of the pane for 104 of the 360 degrees, and that of ∗532 for 236. Where little of what is open is
- * left there the ball shows its outline, as far as that is in the pane (gl3-printed.js). Each copy is asked at so many places round it, and on the way in from each to its middle; and of many copies so many.
- */
-const ASKED = 17, INWARD = [1, 0.8, 0.6, 0.4, 0.2], COPIES = 8;
-/** Places all over a tile. */
-function placesOf({ ends, mid }) {
-  const { unit } = PLANES[-1], between = (p, q, s) => unit(p.map((v, i) => v + s * (q[i] - v)));
-  return Array.from({ length: ASKED }, (_, k) => { const at = (k * ends.length) / ASKED, i = Math.floor(at); return between(ends[i], ends[(i + 1) % ends.length], at - i); }).flatMap((p) => INWARD.map((s) => between(mid, p, s)));
-}
-export function ballInPane(shape, tile, { camera, x, y, shift }, { middle, half }) {
-  // (all of the ball is in the pane, and what is open on it)
-  if ([x, y].every((r, i) => Math.abs(shift[i] - middle[i]) + r <= half[i])) return 1;
-  const open = tileOf(shape, PLANES[-1]), { copies } = open, count = copies.landed(tile), few = (open.few ??= placesOf(open));
-  let seen = 0, asked = 0;
-  for (let i = 0; i < count; i += Math.ceil(count / COPIES)) { const M = mul(camera, copies.at(i, 1)); for (const p of few) { const q = apply(M, p); asked++; if (Math.abs(q[0] * x + shift[0] - middle[0]) < half[0] && Math.abs(q[1] * y + shift[1] - middle[1]) < half[1]) seen++; } }
-  return seen / asked;
+/** (One that has not yet come to its place is so much farther off as it has still to go, and none is there at a stroke) */
+export function asideOf(shape, tile, camera, side = 1) {
+  const plane = PLANES[-1], open = tileOf(shape, plane), { copies, lines, backs } = open, place = apply(plane.inv(camera), [0, 0, side]);
+  let least = Math.PI;
+  for (let i = 0; i < copies.count && least > 0; i++) {
+    const still = Math.PI * (1 - copies.came(i, tile)); if (still >= least) continue;
+    const q = apply((backs[i] ??= plane.inv(copies.at(i, 1))), place);
+    least = Math.min(least, still + (lines.every((l) => past(l, q) <= 0) ? 0 : plane.dist(q, nearestOn(open, q))));
+  }
+  return least;
 }
 /** Does anything that is open on a ball, or is on its way, reach its far half? A copy goes no farther from its middle than the tile does, and has nothing there while that is so high above the rim. */
 export function reachesFar(shape, tile, { camera }) {

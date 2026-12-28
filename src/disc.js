@@ -588,6 +588,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * A hand on the Pattern where another stage shows it: from its flat tile on, a surface that Unfold has opened is a picture as flat as this one, but larger as yet, and higher up (page-open-hand.js).
    * While `act` runs, which is what that hand does, this disc is the picture as it is seen there: its places, its px and its middle. What `act` zooms and shifts is the Pattern as it is to stand at the end.
    *   seen   the pane there, px of the window, { left, top, width, height, openW }; the middle of the picture in it, { x, y }; r, the radius of its disc or globe, px; its chart; and the Pattern's own zoom
+   *          of a ball also front, the radius that it has where nobody has turned it, by which it is told how far a hand has put it aside; and own, that of all of it, where it is drawn larger and draws back as it turns (open-ball.js)
    * On the plane a px of the hand is a px of the Pattern, however large the tile is drawn: the picture's middle alone stands elsewhere.
    */
   D.seenAs = (seen, act) => {
@@ -603,12 +604,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     Object.assign(D, D.kind === 'H' ? { chart: seen.chart, uhpAngle: 0 } : D.kind === 'S' ? { sphereChart: 'globe' } : { euclidChart: 'plane', lockY: D.euclidSubtype === 'frieze' }, { zoom: seen.zoom });
     logZoom = Math.log(seen.zoom);
     // (where its middle is, less what it is shifted by already)
-    elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom };
+    elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom, own: (D.kind === 'S' && seen.own) || 0 };
     syncCenter();
     Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
     syncCenter();
     try { return act(); } finally {
-      const off = [viewOffX, viewOffY], nearer = D.zoom, put = byHand;
+      const { own } = elsewhere, off = [viewOffX, viewOffY].map((v, i) => (own ? at.off[i] + ((v - at.off[i]) * seen.r) / seen.front : v)), nearer = D.zoom, put = byHand;
       ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
       Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
       elsewhere = null;
@@ -618,6 +619,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
+  /** And is that a ball that is drawn larger than all of it has room for, and draws back as it turns? The radius of all of it, px; else 0. */
+  D.ownBall = () => elsewhere?.own ?? 0;
   // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)
   D.setViewOffset = (ox = 0, oy = 0, linked = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }

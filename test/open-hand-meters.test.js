@@ -104,7 +104,7 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05], ['**', 0.0
     let was = null;
     for (const [i, x] of S.turns(10, () => S.by(M)).entries()) {
       const px = longest(backTo(at(was), at(was = moved(was, M, S.stood))));
-      assert.ok(px > 6 && Math.abs(x.slid.stepPx - px) < 0.14 * px && x.slid.zoomPx === 0, `picture ${i}: ${x.slid.stepPx} of ${px}`);
+      assert.ok(px > 6 && Math.abs(x.slid.stepPx - px) < 0.14 * px && (S.kappa < 0 ? x.slid.zoomPx < 0.5 * px : x.slid.zoomPx === 0), `picture ${i}: ${x.slid.stepPx} of ${px}, and ${x.slid.zoomPx} by a zoom`);   // (a small ball draws back as it turns: open-ball.js)
       assert.ok(Math.abs(x.slid.wentPx - x.slid.stepPx) < 1e-6, 'and nothing else moves it');
       assert.equal(x.screenFixed && x.blurActive, shutter > 0, 'it is exposed where the shutter is on'); assert.equal(x.shaping, false, 'and no way of Unfold\'s own goes on');
       assert.ok(shutter ? Math.abs(x.slid.openPx - x.steps * x.slid.stepPx) < 0.06 * x.slid.openPx : x.slid.openPx === 0, `picture ${i}: open for ${x.slid.openPx} px, of ${x.steps} steps of ${x.slid.stepPx}`);
@@ -117,7 +117,7 @@ for (const [sig, d] of [['3333', 0.04], ['442', 0.05], ['532', 0.05], ['**', 0.0
     const { draws } = S.stage.blurInfo();
     for (const x of S.turns(6)) assert.ok(shutter ? x.slid.stepPx === 0 && x.slid.openPx === 0 && x.slid.wentPx < 1e-6 && !x.blurActive : x.draws === draws, `the hand holds still: ${JSON.stringify(x)}`);
     let zoom = 1;
-    for (const x of S.turns(4, () => S.show(undefined, { zoom: (zoom *= 1.05) }))) assert.ok(x.slid.zoomPx > 15 && x.slid.stepPx > 10, `it is brought nearer: ${JSON.stringify(x.slid)}`);
+    for (const x of S.turns(4, () => S.show(undefined, { zoom: (zoom *= 1.05) }))) assert.ok(x.slid.zoomPx > (S.kappa < 0 ? 5 : 15) && x.slid.stepPx > (S.kappa < 0 ? 7 : 10), `it is brought nearer: ${JSON.stringify(x.slid)}`);
     // (a fast one: the shutter is open for one step of the first picture, and then for two of each. To the page's tracker that was one pace, and the light of the second picture a pop: at a phone's size at every third start)
     S.turns(4);
     if (shutter) { const [first, , third] = S.turns(3, () => S.by(slide(S.kappa, 4 * d))).map((x) => x.slid.openPx / x.slid.stepPx); assert.ok(Math.abs(first - 1) < 0.03 && third > 1.85, `open for ${first} steps, and then for ${third}`); }

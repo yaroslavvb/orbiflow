@@ -21,7 +21,7 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
       if (!page.hand.inTick) parts.loop.beforePan();
       const meter = parts.meters.getPanDrift(), sample = meter?.begin(page.view.m, parts.disc, source);
-      const moved = parts.camera.movePattern(from, to, batch, anew, sample);
+      const moved = parts.camera.movePattern(from, to, batch, anew, sample, false, source !== 'wheel');
       if (sample) meter.finish(sample, page.view.m, parts.disc, from, to, moved !== false);
     },
     onTurn: (p, a, held = false) => {

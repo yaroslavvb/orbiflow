@@ -8,7 +8,6 @@ import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
 import { sameView } from './three-planes.js';
 import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
 import { LANDS, inversePlane, printFrame } from './printed-unfold.js';
-import { ballInPane, clearOfPane } from './open-wall.js';
 import { isDiscShape } from './printed-shapes.js';
 import { chartGeom, viewRadius } from './chart.js';
 import { seamsSeen } from './open-seams.js';
@@ -501,8 +500,6 @@ const SHUT_TILL = 0.02;
 const SHUT_INK = 0.45;
 /** The copies fewer sides away from the tile than this are the near ones. */
 const NEAR = 3;
-/** Where a hand has turned a ball so that less than this of what is open lies in the pane, its outline comes up (open-wall.js, ballInPane). */
-const LITTLE = 0.4;
 /** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
 const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
@@ -882,7 +879,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0);
     } else copiesOver(made, more ?? shape.copies);
     if (pen) edging(last, made);
-    if (pen && f.ball && frame.hand && !last) edges.outline(pen, 1 - smooth(ballInPane(shape, tile, f, clearOfPane(w, openW, frame.foot)) / LITTLE));
+    // (a ball that has drawn back, for its tile has been turned aside, is seen by its outline: open-ball.js)
+    if (pen && f.outline > 0) edges.outline(pen, f.outline);
     /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. But not beyond the waist of a funnel, where no copy lies either. */
     // (deep: they lay their depth. Not where the whole sheet comes over them)
     function copiesOver(made, copies = shape.copies, deep = true) {

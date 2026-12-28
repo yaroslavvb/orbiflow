@@ -8,6 +8,7 @@
 //   moved(M)        the Pattern has gone by the motion M (page-camera.js): what lies open goes with it (open-hand.js, torus-print.js);  isTooFar(M)  it is not to;  chartTaken()  it stands in another chart, in the middle of its pane
 //   turns(find)     another chart has the Pattern go by the motion that `find` says;  → false: with no hand on what lies open that is the page's own to do
 //   zoomBy(log)     a key brings it nearer, about the middle, by that logarithm
+//   lands(p, q, still)   where the place p of a ball has to turn to, for it to be under the hand once the ball has drawn back, or come near again, by that turn (open-ball.js, heldAt; page-camera.js, slideSphere)
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
@@ -22,6 +23,8 @@ import { request } from './loop.js';
 import { whileNamed } from './model.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
+import { heldAt } from './open-ball.js';
+import { liftToS2 } from './sphere.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
 import { ORIGIN } from './hyp.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
@@ -174,6 +177,11 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     print().movedBy(hand.by, home);
   }
   const zoomBy = (log) => { touched(); onSheet(() => disc.zoomBy(log)); };
+  /** (q is told on the ball as the disc has it now: the hand's own px where it holds a place, `still`, and else so many px from p) */
+  function lands(p, q, still) {
+    const had = print().hand ?? { ...(before ?? standsNow()), by: I3 }, stands = (M) => stage.ballSeen({ hand: { ...had, by: mul(M, had.by) }, zoom: page.view.patZoom }), { r, up } = stands(I3), R = disc.Rpx(), at = [0, 1].map((i) => (still ? q[i] * R : p[i] * r + (q[i] - p[i]) * R));
+    return heldAt(liftToS2(p), at, (M) => { const then = stands(M); return { r: then.r, up: then.up - up }; }, { r, own: disc.ownBall() });
+  }
 
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
@@ -408,5 +416,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
   }
 
-  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
+  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, lands, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
 }
