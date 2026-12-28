@@ -303,6 +303,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       label: 'Compiling sphere pattern shaders',
       priority: 1,
       patient: true,                                         // (the canvas has the picture until they are there)
+      quiet: !isNext(),                                      // (nobody waits for them beside another surface: the page's bar stood over the Weave of ∗642, pressed out of the Jets, and told of "sphere pattern shaders")
       isCancelled: () => disposed,
       // (the still ball's program and the one that ends a turn draw onto the canvas, and are made there one by one as long as nothing is
       // shown on it: the ball's first picture made both, 131 ms on an M5)
