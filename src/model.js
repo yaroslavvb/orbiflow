@@ -753,12 +753,19 @@ export function chosenOf(m, words) {
   return (String(words).match(/\.?[^.]/g) ?? []).map((w) => (w[0] === '.' ? row[parseInt(w[1], 36)]?.end : tok.end(w))).filter(Boolean).slice(-2);
 }
 
+/** The cuts that a surface opens with, for the last few that were asked for. */
+const opened = new Map();
+function cutsAsOpened(m, k) {
+  if (!opened.has(k)) { opened.set(k, makeModel(sigOf(m)).st.cuts); if (opened.size > 6) opened.delete(opened.keys().next().value); }
+  return opened.get(k);
+}
 /**
  * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
+ * (One that the surface opens with has its five all the same: it is read as that one, to the last digit. numOf)
  */
 export function encode(m, exact = false) {
-  const k = sigToken(m), size = exact ? String : num;
+  const k = sigToken(m), size = exact ? (x, opens) => (x === opens ? num : String)(x) : num;
   if (m.kind === 'B' || m.kind === 'S') return `k=${k}`;
   if (m.kind === 'E') {
     if (m.euclid) return `k=${k}${encodeEuclid(m.st, size)}`;
@@ -776,7 +783,7 @@ export function encode(m, exact = false) {
       : q.arc !== undefined ? '_a' + q.arc
       : ''
   );
-  const c = ids.map((id) => `${size(st.cuts[id].len)}_${size(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
+  const first = exact ? cutsAsOpened(m, k) : {}, c = ids.map((id, i) => `${size(st.cuts[id].len, first[i + 1]?.len)}_${size(st.cuts[id].tw, first[i + 1]?.tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
   const useExtendedP = !!st.mirrorDouble || st.orders.length > 10 || ids.length + (st.corners || []).length > 26;
   let p;
   if (useExtendedP) {

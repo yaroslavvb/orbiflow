@@ -214,9 +214,9 @@ export function* cutting(body, model, { cuts = shownCuts(model.st), gap = GAP, c
   yield* pause();
   const cut = finish(knife, triTile, { ...body, facet });
   yield* pause();
-  // the print first, then cuff by cuff, and each of them hexagon by hexagon
+  // the print first, then cuff by cuff, each of them hexagon by hexagon, and a hexagon tile by tile of it (body-print.js, runsOf)
   // (numbers alone are put in order in a tenth of the time)
-  const hexagon = triTile.map((t) => 2 * tiles.list[t].y + tiles.list[t].par), count = band.length, room = 2 * geo.hex.length, order = Float64Array.from(band, (b, j) => ((b + 1) * room + hexagon[j]) * count + j).sort().map((x) => x % count);
+  const hexagon = triTile.map((t) => 2 * tiles.list[t].y + tiles.list[t].par), count = band.length, room = 2 * geo.hex.length, order = Float64Array.from(band, (b, j) => (((b + 1) * room + hexagon[j]) * tiles.list.length + triTile[j]) * count + j).sort().map((x) => x % count);
   yield* pause();
   { const from = cut.tri; cut.tri = new Uint32Array(3 * count); order.forEach((j, k) => { for (let q = 0; q < 3; q++) cut.tri[3 * k + q] = from[3 * j + q]; }); }
   cut.triTile = Uint16Array.from(order, (j) => triTile[j]);

@@ -13,6 +13,9 @@ import { nearCopies } from '../src/printed-near.js';
 import { locate } from '../src/tile-locate.js';
 import { apply, det, inv, mul } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
+import { tcParse, tcSet } from '../src/tc-store.js';
+import { tcSigOf } from '../src/fluid-domain.js';
+import { pageOf } from './_tc-page.js';
 
 const of = (name) => makeModel(parseSignature(name)), BEHIND = [1, 0, 0, 0, -1, 0, 0, 0, 1];
 const middle = (v) => { const p = [0, 1, 2].map((k) => v[0][k] + v[1][k] + v[2][k]), l = Math.sqrt(p[2] ** 2 - p[0] ** 2 - p[1] ** 2); return p.map((x) => x / l); };
@@ -84,5 +87,18 @@ test('a rim goes with its piece as the scissors come and go, whatever the print'
     assert.ok(offMesh(shown(), figure.size) < at, `${said}, together again: ${offMesh(shown(), figure.size)}`);
     page.layout.decomposing = true; print.paint(true); print.paint(true); figure.stand(1, 200);
     assert.ok(offMesh(shown(), figure.size) < at, `${said}, and apart once more: ${offMesh(shown(), figure.size)}`);
+  }
+});
+
+test('another assignment lays the shape that is cut on another copy, and what it wears goes with it in the next picture', (t) => {
+  // (with the scissors on 222∞ stood in the Scrolls in blue where it is orange without them: the figure lay as the second assignment has it, and its print as the first, until the scissors were put away. Found Mon 28 Dec 2026, in the stills of a check)
+  for (const [name, one, two] of [['222∞', 'c2.0.0.1', 'c2.1.0.0'], ['*22*', 'c2.1.0.0.0', 'c2.0.0.0.1']]) {
+    const it = pageOf(t, name, one, false, true), { m } = it; it.wear('scrolls');
+    const { figure, print, shown } = painter(m, 'jets'), lay = () => shown().mesh.at(1); print.reset('paint', 1); print.paint(true); print.paint(true);
+    const was = lay(); assert.equal(was, figure.record(m).mesh.at(1), name);
+    print.paint(true); assert.equal(lay(), was, `${name}: it is told anew for nothing`);
+    tcSet({ ...tcParse(two), sig: tcSigOf(m) }); it.look(); print.paint(true);
+    assert.ok(lay() !== was && lay() === figure.record(m).mesh.at(1), `${name} under ${two}, after ${one}`);
+    it.end();
   }
 });

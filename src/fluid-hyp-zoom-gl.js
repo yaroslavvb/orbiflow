@@ -296,6 +296,8 @@ export function createFluidHypZoomGL(
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
+    /** That picture is its own ink from now on. */
+    filmIntoInk: () => film.intoInk(),
     trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
