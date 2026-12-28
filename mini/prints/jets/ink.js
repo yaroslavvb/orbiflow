@@ -20,7 +20,8 @@ export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
   // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth.
-  float visible(vec4 ink) { return smoothstep(.2,.6,ink.a); }
+  float visible(vec4 ink) { return smoothstep(.12,.4,ink.a); }
+  float strength(vec4 ink) { return visible(ink)*ink.a; }
   // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
   // time to its own jet, and has the place. The one that is stronger round about has a start,
   // or threads of the two would cross. What is not visible takes no place from the other.
@@ -32,16 +33,10 @@ export const inkGLSL = `
     vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
     return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
   }
-  // What a picture has over the fluid. Sheets still hang in the air.
-  vec4 finish(vec2 p, vec4 ink) {
-    if (show == 0.) return ink;
-    float shows = 1.;
-    vec4 hangs = lay(listAt(p),p,p,-SLIT,0.,seconds,0.,shows);
-    return hangs+shows*visible(ink)*ink;
-  }
+  vec4 finish(vec4 ink) { return show == 0. ? ink : visible(ink)*ink; }
   vec4 meet(vec2 p) {
     vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
-    float a = visible(ink), b = visible(other);
+    float a = strength(ink), b = strength(other);
     if (show == 0.) return vec4(a*a,b*b,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
     float lead = a-b+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
@@ -51,7 +46,7 @@ export const inkGLSL = `
 // Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
 // before the walk gets too long. A sheet gets another size when it is next drawn on.
 export function flowing({ scene, run, pass, inkSheet, winds }, size) {
-  const laid = pass('finish(p,past[0]>0. ? laid(p,0.) : read(kept,p))');
+  const laid = pass('finish(past[0]>0. ? laid(p,0.) : read(kept,p))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
   let since = 0;
   function draw(now, size, show) {
@@ -72,18 +67,18 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
 }
 
 // Ink on film. While a view is solved every sheet that is kept goes on a reel, which holds a
-// tick of the clock in 40 million texels, or 12 on a touch screen. From then on a picture is
+// tick of the clock in 40 million texels, or 24 on a touch screen. From then on a picture is
 // two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
 // A pause is the time from one sheet to the next, in stretches as all moments here.
 export function filmed({ film, pause, shape: [columns, rows], ...context }) {
   const { scene, run, pass, inkSheet, winds } = context;
   const count = Math.ceil(film.tick / pause);
   const long = Math.max(...scene.span) / Math.min(...scene.span);
-  const size = Math.sqrt(((touch ? 12e6 : 40e6) / count) * (columns / rows) * long);
+  const size = Math.sqrt(((touch ? 24e6 : 40e6) / count) * (columns / rows) * long);
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
-  const [copy, meet, spread] = ['read(kept,p)', 'finish(p,meet(p))', 'spread(p)'].map(pass);
+  const [copy, meet, spread] = ['read(kept,p)', 'finish(meet(p))', 'spread(p)'].map(pass);
   const [strong, spare] = range(2).map(() => inkSheet({ size: 64 * columns, format: 'RG16F' }));
   const ink = flowing(context, size);
   let dye;
