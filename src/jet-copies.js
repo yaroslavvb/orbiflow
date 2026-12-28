@@ -88,7 +88,7 @@ export function tcNozzles(tc, nozzles, mid, budget) {
       }
     }
     // (the piece is the last one reshaped by a slider: the nozzle keeps the colour and the time it had there)
-    const key = `${nz.kind}:${nz.fi}:${nz.part || 0}:${nz.sub || 0}`;
+    const key = `${nz.kind}:${nz.id ?? nz.fi}:${nz.part || 0}:${nz.sub || 0}`;
     const was = tc.prev ? carriedLabel(tc, key, J0, nz.radius) : null;
     if (was) { tcc = was.c; tct = was.t; tcr = was.r || 0; }
     laid.push({ key, J: J0, tcc, tct, tcr });

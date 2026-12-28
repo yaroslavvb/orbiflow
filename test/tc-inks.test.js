@@ -250,10 +250,10 @@ test('where the surface\'s own piece is too large in colours the page says that,
   assert.ok(said >= 1, 'one of them is refused');
 });
 
-/** Each jet of a piece: its feature, its place and a point a little ahead of it, its colour on the piece and its time. */
-const standing = (d, m) => buildJets(m, d).jets.map((j) => {
+/** Each jet of a piece: its source, its place and a point a little ahead of it, its colour on the piece and its time; and how much of a nozzle it is where it is one between the features (jet-between.js), which come and go by degrees. */
+const standing = (d, m) => buildJets(m, d).jets.map((j, _, [first]) => {
   const { e1, e2 } = tangentBasis(toDisc(j.q)), on = [0, 1].map((i) => Math.cosh(0.25) * j.q[i] + Math.sinh(0.25) * (j.ahead[0] * e1[i] + j.ahead[1] * e2[i]));
-  return { src: j.src, o: j.q, a: [...on, Math.hypot(1, ...on)], c: j.tccNow, t: j.tph || 0 };
+  return { src: j.src, o: j.q, a: [...on, Math.hypot(1, ...on)], c: j.tccNow, t: j.tph || 0, share: ['cut', 'middle', 'flare'].includes(j.kind) ? j.base / first.base : 1 };
 });
 /** How near a jet of `old`, on the piece d, stands to the pair x and x2 of its frame, which lie in the copy `perm`: with that colour in the picture and that time, and with another. */
 function nearest(d, old, x, x2, perm, jet, n) {
@@ -282,6 +282,7 @@ test('under a slider no jet changes its colour or its time in the picture: not w
       const P0 = picToDomMatrix(m, d0), d = buildFluidDomain(m), P = picToDomMatrix(m, d), here = standing(d, m), back = mul(P0.M, inv(P.M));
       if (!d.tc) break;                                                         // (times may be refused farther on)
       for (const jet of here) {
+        if (!old.some((o) => o.src === jet.src)) { assert.ok(jet.share < 0.5, `${sig} ${law}, step ${s}: the jet ${jet.src} is there from one step to the next, ${jet.share.toFixed(2)} of a nozzle`); continue; }
         const got = nearest(d0, old, apply(back, jet.o), apply(back, jet.a), P0.colorPerm, { ...jet, c: P.colorPerm ? permOfPlace(n, P.colorPerm)[jet.c] : jet.c }, n);
         assert.ok(got.same < 1.2 && got.same < got.other, `${sig} ${law}, step ${s}: a jet of the feature ${jet.src} (${got.same.toFixed(3)} from one with its colour and time, ${got.other.toFixed(3)} from another)`);
       }

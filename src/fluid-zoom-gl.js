@@ -263,10 +263,9 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       if (!dye) return false;
       return film.show(dye.read, size[0], size[1], (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
-        gl.uniform1i(u.uStrong, rt.bindTex(layer.strong, 2));
         bindWindow(u);
         cell.bindForInk(u, layer.res);
-        gl.uniform1f(u.uGain, layer.gain);
+        gl.uniform2f(u.uMuch, ...layer.much);
         cell.bindGrid(u, layer.res * span / DYE_RES);
       });
     },

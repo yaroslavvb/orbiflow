@@ -32,23 +32,21 @@ layout(std140) uniform WallBlock {
 
 /**
  * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, the fluid's own, which the jets that blow have laid, and the
- * film's, which is going to be caught (both: colour times amount, and the amount). They never share a place. Ink fades with its age, so the
- * stronger of the two is nearer in time to its own jet, and has the place; a black one has no claim to it. The kind that is stronger round
- * about (`about`: of the two, from a small picture of their squares) has a start, or old threads of the two would cross like those of a cloth: the
- * one lies along the ways that the wind has blown, the other along those that it is going to. The more alike the two are round about, the larger it is: there the
- * threads won by turns, once they were sharp, and beside a strong plume a large one would leave a dark rim. Where there is much of both the one goes over into the
- * other by degrees, or a thread would end as if it were cut with scissors; at a plume's own side, where one of them ends, the line is sharp. `g`: how
- * much of the film there is (it comes in by degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the
- * law. (tc-turn.js, turnMeet, says the same.)
+ * film's, which is going to be caught (both: colour times amount, and the amount). One wind carries both, so they are two dyes in one fluid: a place shows their mixture,
+ * as much of it as there is of the stronger. In the mixture the stronger counts for far more than its share, by the fourth power, for the two are not to be seen one through the other: ink fades with its
+ * age, and the one that is nearer in time to its own jet has nearly all of the place. A black one has no claim to it, for it counts by its light where it has little.
+ *
+ * Nothing but the two inks at the place itself decides. So the picture has no edge that neither ink has: from where the one is stronger to where the other is, each goes over into the other
+ * as slowly as the inks grow old along the flow. Until Sun 27 Dec 2026 the one that was stronger round about had a start, and there was a line where the neighbourhoods were alike, on which
+ * plumes ended as if they were cut: "I can clearly see the boundary between forward and backward flows, it looks unnatural". `much`: how much there is of the one and of the other (the film
+ * comes in by degrees when a solve ends). The same picture comes out when the two change places, and so it keeps the law. (tc-turn.js, turnMeet, says the same.)
  */
 export const TURN_MEET_GLSL = `
-float inkStrength(vec4 c) { return min(c.a, 4.0 * max(c.r, max(c.g, c.b))); }
-vec4 meet(vec4 ink, vec4 film, vec2 squares, float g) {
-  film *= g;
-  vec2 about = vec2(1.0, g) * sqrt(max(squares, vec2(0.0)));
-  float alike = min(about.x, about.y) / max(1e-4, max(about.x, about.y));
-  float a = inkStrength(ink), b = inkStrength(film), lead = a - b + (2.0 + 6.0 * alike * alike) * (about.x - about.y), soft = clamp(fwidth(lead), 0.08, 0.2) + 0.5 * min(a, b);
-  return mix(film, ink, smoothstep(-soft, soft, lead));
+float inkStrength(vec4 c) { return min(c.a, 2.0 * max(c.r, max(c.g, c.b))) + 1e-3 * c.a; }
+vec4 meet(vec4 ink, vec4 film, vec2 much) {
+  ink *= much.x; film *= much.y;
+  vec2 s = vec2(inkStrength(ink), inkStrength(film)), k = s / max(1e-6, max(s.x, s.y)), w = k * k * k;
+  return (w.x * ink + w.y * film) / max(1e-6, dot(w, k));
 }
 `;
 

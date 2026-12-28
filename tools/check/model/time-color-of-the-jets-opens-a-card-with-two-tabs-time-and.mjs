@@ -66,7 +66,8 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await press(D, '[data-act="time"][data-gen="0"][data-val="1"]', 8);
   await D.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 6000 }).catch(() => null);
   const c = await look(D);
-  ok(c.text === 't2.1.0.1' && c.index === 2 && c.jets === 6 && !c.problem && hasTc(c, 't2.1.0.1') && c.card.gens.map((g) => g.time).join('') === '101' && c.note === '',
+  // (∗632 has four jets since Sun 27 Dec 2026: its three corners' and one between them, src/jet-between.js)
+  ok(c.text === 't2.1.0.1' && c.index === 2 && c.jets === 8 && !c.problem && hasTc(c, 't2.1.0.1') && c.card.gens.map((g) => g.time).join('') === '101' && c.note === '',
     'Time: a press on ½ in the row of the mirror a plays the picture half a period later across a, and across c with it, which the corner of order 3 between them asks; the fluid runs on two copies of the surface\'s piece, each jet laid in both, the address says tc=t2.1.0.1, and no "Index N" line clutters the footer (Mon 14 Dec, 21:11)',
     `(${c.text}; index ${c.index}; ${c.jets} jets; offsets in time ${c.card.gens.map((g) => g.time + '/' + c.card.m).join(' ')}; "${c.note}"; ${c.address})`);
 
@@ -89,8 +90,8 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await press(D, '[data-act="col"][data-gen="1"][data-val="1"]', 8);
   await D.waitForFunction(() => window.orbiflow.tc().index === 4, null, { timeout: 6000 }).catch(() => null);
   const d = await look(D);
-  ok(d.card.tab === 'color' && d.text === 'c2.0.1.0_t2.1.0.1' && d.index === 4 && d.jets === 12 && d.hues.azure === 6 && d.hues.vermilion === 6 && hasTc(d, 'c2.0.1.0_t2.1.0.1') && !d.problem,
-    'Color: a press on +1 in the row of b swaps two colours across b; with the timing that makes four copies, twelve jets, six in each colour, and the address says both',
+  ok(d.card.tab === 'color' && d.text === 'c2.0.1.0_t2.1.0.1' && d.index === 4 && d.jets === 16 && d.hues.azure === 8 && d.hues.vermilion === 8 && hasTc(d, 'c2.0.1.0_t2.1.0.1') && !d.problem,
+    'Color: a press on +1 in the row of b swaps two colours across b; with the timing that makes four copies, sixteen jets, eight in each colour, and the address says both',
     `(${d.text}; index ${d.index}; ${d.jets} jets ${JSON.stringify(d.hues)}; ${d.address})`);
 
   // -- what a generator does, drawn over the picture while the pointer is on its row
@@ -106,8 +107,8 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   // -- the smaller set of generators: the same map of the group, said in a mirror and a sixth of a turn
   await press(D, '[data-act="set"][data-val="1"]', 8);
   const f = await look(D);
-  ok(f.card.set === 1 && gensOf(f) === 'c:mirror ab:6-fold rotation' && f.text === 'g1_c2.0.1_t2.1.1' && f.index === 4 && f.jets === 12 && f.hues.azure === 6 && hasTc(f, 'g1_c2.0.1_t2.1.1'),
-    'the other set, "mirror + 6-fold rotation": two rows, the mirror c and the turn ab; the picture is the same one (four copies, twelve jets), and its offsets are said for these two: the turn ab swaps the colours and costs half a period',
+  ok(f.card.set === 1 && gensOf(f) === 'c:mirror ab:6-fold rotation' && f.text === 'g1_c2.0.1_t2.1.1' && f.index === 4 && f.jets === 16 && f.hues.azure === 8 && hasTc(f, 'g1_c2.0.1_t2.1.1'),
+    'the other set, "mirror + 6-fold rotation": two rows, the mirror c and the turn ab; the picture is the same one (four copies, sixteen jets), and its offsets are said for these two: the turn ab swaps the colours and costs half a period',
     `(${gensOf(f)}; ${f.text}; index ${f.index}; ${f.jets} jets ${JSON.stringify(f.hues)})`);
   await D.hover('.tc-gen[data-gen="1"] .tc-name'); await waitFrames(D, 6);
   const f2 = await look(D);
@@ -145,7 +146,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   const h2 = await look(D);
   await D.keyboard.press('Escape'); await waitFrames(D, 3);
   const h3 = await look(D);
-  ok(h.text === 't2.1.0.1' && h2.text === '' && noTc(h2) && h2.index === 1 && h2.jets === 3 && h2.card.open && !h3.card.open && h3.focus === 'print-tc',
+  ok(h.text === 't2.1.0.1' && h2.text === '' && noTc(h2) && h2.index === 1 && h2.jets === 4 && h2.card.open && !h3.card.open && h3.focus === 'print-tc',
     'Clear on the Color tab puts the colouring down and keeps the timing; Clear on the Time tab puts that down too, and the Jets are as the surface has them, the address without tc; Escape closes the card and the keyboard is back on its key',
     `(after the first Clear ${h.text}; after the second "${h2.text}", ${h2.jets} jets, ${h2.address}; after Escape open ${h3.card.open}, the keyboard on ${h3.focus})`);
 
@@ -163,7 +164,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await press(D, '#print-pick', 3);
   const i3 = await look(D);
   await D.keyboard.press('Escape'); await waitFrames(D, 2);
-  ok(i1.text === 'g1_c2.0.1_t2.1.1' && i1.index === 4 && i1.jets === 12 && i1.hues.azure === 6 && i2.print === 'chain' && !i2.key.seen && !i2.card.open && noTc(i2) && i2.index === 1
+  ok(i1.text === 'g1_c2.0.1_t2.1.1' && i1.index === 4 && i1.jets === 16 && i1.hues.azure === 8 && i2.print === 'chain' && !i2.key.seen && !i2.card.open && noTc(i2) && i2.index === 1
       && i3.print === 'jets' && i3.key.seen && i3.name === 'Time + Color: 2 colors · period ÷ 2' && i3.index === 4 && hasTc(i3, 'g1_c2.0.1_t2.1.1'),
     'a page opened on an address that says tc=g1_c2.0.1_t2.1.1 has that assignment on; in the Voronoi print there is no key, an open card closes, and the address says nothing of it; the Jets again have the key, whose name says "2 colors · period ÷ 2", and the assignment as it was',
     `(opened: ${i1.text}, index ${i1.index}, ${i1.jets} jets; Voronoi: the key in sight ${i2.key.seen}, card open ${i2.card.open}, ${i2.address}; the Jets again: "${i3.name}", index ${i3.index})`);
@@ -255,7 +256,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
     const last = await snap(P, 'orbitEnd'), moved = await diff(P, 'orbitStart', 'orbitEnd');
     const after = await look(P), parts = await P.evaluate(() => new Set(window.orbiflow.jets().jets.map(j => j.part)).size);
     ok(before.print === 'clocks' && before.text === text && after.print === 'jets' && after.text === text && hasTc(after, text)
-        && !after.problem && after.index === 36 && after.jets === 36 && Object.keys(after.hues).length === 3 && parts === 6
+        && !after.problem && after.index === 36 && after.jets === 108 && Object.keys(after.hues).length === 3 && parts === 6
         && first > 0 && first === last && moved > 0.001,
       'switching from Clocks to Jets on ** keeps all 36 copies streaming in three colours at six times',
       `(${after.text}, ${after.problem || after.index + ' copies'}, ${after.jets} jets, ${JSON.stringify(after.hues)}, ${parts} phases, ${(100 * moved).toFixed(2)}% changed)`);

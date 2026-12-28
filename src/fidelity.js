@@ -632,9 +632,10 @@ export function createFidelityTracker({
       && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * closer < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
     // (a ball of broad plumes on black ground has few steps of any size, and by that and by the cells of its flow 1 and 22 were blurry at 29 and at 30 of 30 looks, at 1.3 px to a texel of ink.
-    //  Where the flow fits its cells, the ink's own fineness is what there is to go by)
-    const ballFits = isSphereSrcNow && flowFits && physPpt !== null && physPpt <= SHARP_MAX;
-    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && !ballFits && grade !== 'blurry';
+    //  Where the flow fits its cells, the ink's own fineness is what there is to go by. On the flat pieces as well: with one mirror ∗• has six jets on black ground, and was "blurry" for minutes at 1.18 px to a texel
+    //  under his ask of Sun 27 Dec 2026, 19:19. The hyperbolic disc has its own rule: softDisc)
+    const inkTells = isFluidSrc && !isDisc && flowFits && physPpt !== null && physPpt <= SHARP_MAX;
+    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && !inkTells && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';
     const isLightSparseGround = (st.lumaMean >= 0.78 && st.whiteFrac >= 0.65)
       || (st.lumaMean >= 0.74 && st.whiteFrac >= 0.45 && st.flatFrac >= 0.75)
@@ -670,7 +671,7 @@ export function createFidelityTracker({
     const globalBlurry = st.meanEdge >= minMeanEdge && (st.imgSharpness < globalSharpnessThreshold || lowLap);
     const effUnrefinedPpt = Math.max(
       physPpt !== null ? physPpt : 0,
-      (!simRefined && !ballFits && simPpt !== null) ? simPpt : 0,
+      (!simRefined && !inkTells && simPpt !== null) ? simPpt : 0,
     );
     const crispSmallPpt = isNative || (physPpt !== null && physPpt <= SHARP_MAX && evenMiddle(0.85) && !simMismatch && !physMismatch);
     const degradedCenterRatio = centerPixelated || (ratio > 0 && ratio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
