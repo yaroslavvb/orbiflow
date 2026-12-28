@@ -165,11 +165,12 @@ await probe(async (open) => {
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);
   await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
-  await page.click('#view', { button: 'right' });
-  await page.click('#view-card [data-view="log"]');
-  assert.equal(await page.inputValue('#reach'), '2');
-  await page.locator('#reach').press('ArrowRight');
-  assert.match(await page.evaluate(() => mini.link()), /reach=2\.0/);
+  await page.click('#play', { button: 'right' });
+  assert.equal(await page.inputValue('#pace'), '0');
+  await page.locator('#pace').press('ArrowRight');
+  assert.match(await page.evaluate(() => mini.link()), /rate=1\.01/);
+  await page.click('.stop[title="Pace 1"]');
+  assert.doesNotMatch(await page.evaluate(() => mini.link()), /rate=/);
   await page.keyboard.press('Escape');
   await page.click('#view');
   await page.click('[data-chart="band"]');
@@ -328,7 +329,7 @@ await probe(async (open) => {
   await stands(middleOfAll);
   await desk.keyboard.press('Escape');
   await stands(center);
-  await desk.evaluate(() => mini.change({ chart: 'uhp' }));
+  await desk.evaluate(() => mini.change({ chart: 'log' }));
   await stands(middleOfAll);
   await desk.evaluate(() => mini.change({ chart: 'disc' }));
   await stands(center);
@@ -371,42 +372,19 @@ await probe(async (open) => {
   await desk.keyboard.press('ArrowRight');
   assert.equal(await desk.locator('#tc-tab-time[aria-selected=true]:focus').count(), 1);
   await desk.keyboard.press('Escape');
-  // An open card goes along with the wheel, and with R.
-  await desk.click('#view', { button: 'right' });
-  const card = async () => [
-    await desk.innerText('#view-card .line:has(#zoom) output'),
-    await desk.getAttribute('#turn', 'aria-valuenow'),
-  ];
-  assert.deepEqual(await card(), ['1', '0']);
-  await desk.mouse.move(...center);
-  await desk.mouse.wheel(0, -120);
-  await has(() => document.querySelector('#zoom').valueAsNumber > 0.19);
-  await desk.keyboard.down('Shift');
-  await desk.mouse.wheel(0, 100);
-  await desk.keyboard.up('Shift');
-  // As in the full app fingers that go up turn the picture against the clock.
-  await has(() => +document.querySelector('#turn').ariaValueNow % 180 > 10);
-  assert.ok(+(await card())[1] < 180);
-  await desk.waitForTimeout(500);
-  const [zoomed] = await card();
-  assert.ok(+zoomed > 1.1 && Math.abs(zoomed - (await view()).zoom) < 0.06);
-  await desk.keyboard.press('r');
-  await has(() => document.querySelector('#turn').ariaValueNow === '0');
-  assert.deepEqual(await card(), ['1', '0']);
-  // It stays while a hand drags the picture, and a tap there puts it away.
+  // An open card stays while a hand drags the picture, and a tap there puts it away.
+  await desk.click('#play', { button: 'right' });
   await desk.mouse.move(...center);
   await desk.mouse.down();
   await desk.mouse.move(center[0] + 60, center[1], { steps: 4 });
   await desk.mouse.up();
-  assert.ok(await desk.isVisible('#view-card'));
+  assert.ok(await desk.isVisible('#play-card'));
   await desk.mouse.click(...center);
   assert.ok(await desk.isHidden('#sheet'));
-  // The menu has the first three charts and the one in front, the card has them all.
-  await desk.evaluate(() => mini.change({ chart: 'klein' }));
   await desk.click('#view');
   assert.deepEqual(
     await desk.locator('[data-chart]').evaluateAll((keys) => keys.map((k) => k.dataset.chart)),
-    ['disc', 'log', 'band', 'klein'],
+    ['disc', 'log', 'band'],
   );
   // The arrows go from one to the next, and Escape back to the key.
   await desk.focus('[data-chart="disc"]');

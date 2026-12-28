@@ -56,8 +56,7 @@ const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course,
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Zoom and pan belong to the lens.
 // The course is the view from the copy of the path that Play follows, and the way is −1
-// while Play goes back along it. A hand has turned the view so many radians
-// counterclockwise since it started.
+// while Play goes back along it.
 export function camera(canvas, state, changed) {
   const blur = shutter();
   const play = pace();
@@ -121,7 +120,6 @@ export function camera(canvas, state, changed) {
       zoom: zoom ?? startOf(state.chart),
       pan: pan ?? [0, 0],
       way: 1,
-      turned: 0,
       ...saved,
     };
     pose.course = course ?? mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
@@ -151,7 +149,6 @@ export function camera(canvas, state, changed) {
   const transform = (at, action) => edit((p, t) => carry(p, at(t)), action);
   function turn(point, angle) {
     transform((t) => state.chart.go?.(-t * angle) ?? state.scene.G.rotate(point, t * angle), 'turn');
-    edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
     edit((p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) }), action);
@@ -278,5 +275,5 @@ export function camera(canvas, state, changed) {
     return all.flat().find((way) => way.angle === angle && way.aside < 1e-3);
   }
   const paths = { bearing, ways, wayAt, join };
-  return { ...doing, ...paths, view, reset, refit, resize, zoomFor, pose: () => pose };
+  return { ...doing, ...paths, view, reset, refit, resize, pose: () => pose };
 }

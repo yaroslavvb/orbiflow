@@ -1,5 +1,4 @@
-/* The cards of Play and of the view. The keys that belong to none of their rows stand in
-   the corner. */
+/* The card of Play. The keys that belong to none of its rows stand in the corner. */
 #sheet:has(> .card) {
   width: 336px;
   padding: 10px 14px;
@@ -88,48 +87,3 @@ p[hidden] + #play-card {
   gap: 10px;
 }
 
-/* The settings of the view. The charts leave room for the key in the corner. */
-#view-card > p {
-  margin: 6px 0 2px;
-  font-size: 14.5px;
-  font-weight: 600;
-}
-#charts {
-  margin-right: 34px;
-  button {
-    width: calc(var(--target) - 2px);
-  }
-}
-/* On a phone, and in a low window, they are three short rows, with a smaller dial beside
-   the last two. */
-@media (max-width: 560px), (max-height: 520px) {
-  #sheet:has(> #view-card) {
-    width: 100%;
-    padding: 7px 10px;
-  }
-  #view-card {
-    display: grid;
-    grid-template-columns: 68px minmax(0, 1fr);
-    align-items: center;
-    column-gap: 10px;
-    > * {
-      grid-column: 2;
-    }
-    > #charts {
-      grid-column: 1 / -1;
-    }
-    > .turn {
-      grid-area: 2 / 1 / span 3;
-    }
-    > p,
-    .stops,
-    > .line:not(.slider) > span {
-      display: none;
-    }
-    > .line:not(.slider),
-    .dial {
-      display: block;
-      width: 100%;
-    }
-  }
-}

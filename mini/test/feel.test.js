@@ -535,10 +535,10 @@ test('whoever asks for less motion gets the way of the finger, and no run', () =
 test('two fingers side by side neither zoom nor turn, and a third one changes nothing', () => {
   const side = [100, 200].map((x) => (t) => [x + way(0.5)(t), 60]);
   const slid = (ways, lifts) => {
-    const { play, eye } = glass(plane);
+    const { play, eye, turned } = glass(plane);
     const { zoom } = eye.view();
     play(fingers(ways, lifts), 3000);
-    close([eye.view().zoom, eye.view().turned], [zoom, 0]);
+    close([eye.view().zoom, turned()], [zoom, 0]);
     return eye.view();
   };
   const two = slid(side, 300);
@@ -699,9 +699,9 @@ test('two fingers on a trackpad move what is under the pointer, and a pinch and 
     const [x, y] = minus(placeOf(point), at);
     assert.ok(Math.hypot(x - 9, y + 4.5) < 0.6, `${chart.id}: ${[x, y]}`);
   }
-  const { send, step, eye } = glass(plane);
+  const { send, step, eye, turned } = glass(plane);
   const { zoom } = eye.view();
-  const seen = () => [eye.view().zoom / zoom, eye.view().turned];
+  const seen = () => [eye.view().zoom / zoom, turned()];
   send('gesturestart', { scale: 1, rotation: 0 });
   for (let i = 1; i <= 24; i++) {
     step();
@@ -709,9 +709,9 @@ test('two fingers on a trackpad move what is under the pointer, and a pinch and 
   }
   step();
   send('gestureend', { scale: 1.4, rotation: 24 });
-  const [size, turned] = seen();
+  const [size, angle] = seen();
   step(300);
-  assert.ok(seen()[0] > 1.15 * size && seen()[1] < 1.5 * turned, `${[size, turned]}, then ${seen()}`);
+  assert.ok(seen()[0] > 1.15 * size && seen()[1] < 1.5 * angle, `${[size, angle]}, then ${seen()}`);
 });
 
 test('in the app a slide on the trackpad runs on as far as a flick, unless the fingers stood', () => {

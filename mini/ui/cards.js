@@ -1,29 +1,24 @@
 // What stands under the toolbar, but for Time + Color: two menus, the places that Centre can return
-// to, and the cards of the held keys, with the pace and direction of Play and the settings of the
-// view. All are made when they open. What can change while one is open is a function.
+// to, and the card of Play with its pace and direction. All are made when they open. What can change
+// while one is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
 import { shortest } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
-import { compass, dial, knob, slider } from './controls.js';
-import { el, lit, option, refresh } from './elements.js';
+import { dial, slider } from './controls.js';
+import { el, lit, option } from './elements.js';
 import { icon, nameTag } from './icons.js';
-import { hold } from './panels.js';
 
 export function printMenu({ state }, choose) {
   const pick = (print) => choose({ print });
   const key = ({ id, name }) => option('print', id, id === state.print.id, pick, name);
   return el('div.keys', ...prints.map(key));
 }
-export function chartMenu({ state }, choose, adjust) {
-  const { charts, chart: front } = state;
-  const pick = (chart, then) => choose({ chart }, then);
-  function key({ id, name }) {
-    const parts = [icon(id), name, { title: 'Hold for settings' }];
-    return hold(option('chart', id, id === front.id, pick, ...parts), () => pick(id, adjust));
-  }
-  return el('div.keys', ...charts.map(key));
+export function chartMenu({ state }, choose) {
+  const pick = (chart) => choose({ chart });
+  const key = ({ id, name }) => option('chart', id, id === state.chart.id, pick, icon(id), name);
+  return el('div.keys', ...state.charts.map(key));
 }
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
@@ -39,15 +34,12 @@ const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n)
 const paceMark = (n) => [Math.log2(exactRate(n)) / 2, paceText(n)];
 const paceStops = [0.33, 0.5, 1, 4, 8].map(paceMark);
 function paceRow({ state, change }) {
-  function read() {
-    const [value, text] = paceMark(Math.abs(state.rate));
-    return { name: 'Pace', min: -1, max: 2, step: 0.01, value, text, near: 0.07 };
-  }
+  const read = () => paceMark(Math.abs(state.rate));
   function update(x) {
     const rate = roundRate(4 ** x * Math.sign(state.rate));
     if (rate !== state.rate) change({ rate });
   }
-  return slider('pace', read, update, paceStops);
+  return slider('pace', 'Pace', [-1, 2], read, update, paceStops);
 }
 
 // The dial shows the bearing of the selected path, and can set another. The rim has the ways to the next centers
@@ -71,7 +63,7 @@ function directionDial({ state, eye, go }) {
     const isOn = angle === (read().ways.includes(angle) ? path.angle : path.bearing);
     if (!isOn || !playing) go(String(angle));
   }
-  return dial('direction', 'Direction of Play. Light dots lead to the next centers.', compass, read, aim);
+  return dial('direction', 'Direction of Play. Light dots lead to the next centers.', read, aim);
 }
 // The named motions to follow. Only a sphere spins as a whole. A press on the one that is
 // chosen lets it go while Play runs, and starts Play while it stands.
@@ -102,55 +94,8 @@ export function playCard(viewer) {
   return [help, note, el('div#play-card.card', paceRow(viewer), aim)];
 }
 
-// The same places stand behind Centre and in the settings of the view, where Home leads
-// back to none.
-export function placeList(viewer, choose, home) {
+export function placeList(viewer, choose) {
   const key = (place) =>
     chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
-  const none = home ? [el('button', 'Home', { onclick: () => choose(null) })] : [];
-  const keys = [...none, ...viewer.state.scene.places.map(key)];
-  return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, ...keys);
-}
-
-const zoomText = (z) => (z === 0.5 ? '½' : String(+z.toPrecision(2)));
-const zoomMark = (z) => [+Math.log2(z).toFixed(6), zoomText(z)];
-const zoomStops = [0.5, 1, 2, 4, 8].map(zoomMark);
-function zoomRow({ state, hand }) {
-  // The slider has room for wherever the hand has gone.
-  function read() {
-    const [value, text] = zoomMark(hand.goal().zoom);
-    const [least, most] = (state.chart.zoom ?? [0.35, 128]).map(Math.log2);
-    const min = Math.min(least, Math.floor(value));
-    const max = Math.min(most, Math.max(3, Math.ceil(value)));
-    return { name: 'Zoom', min, max, step: 0.01, value, text, near: 0.072 };
-  }
-  function update(x) {
-    hand.zoomTo(2 ** x);
-    refresh(line);
-  }
-  const line = slider('zoom', read, update, zoomStops);
-  return line;
-}
-// All turns add up, by whatever hand, until the view starts again.
-function turnDial({ hand }) {
-  const read = () => ({ angle: (hand.goal().turned * 180) / Math.PI });
-  const turn = (_, step) => hand.turnBy((step * Math.PI) / 180);
-  return dial('turn', 'Turn', knob, read, turn, true);
-}
-function chartList({ state, change }) {
-  const show = (chart) => change({ chart });
-  const key = ({ id, name }) =>
-    option('view', id, () => id === state.chart.id, show, icon(id, 22), { label: name });
-  return el('div#charts.keys', { ariaLabel: 'Projection' }, ...state.charts.map(key));
-}
-export function viewCard(viewer) {
-  const { state, lookAt } = viewer;
-  return el(
-    'div#view-card.card',
-    chartList(viewer),
-    el('p', () => state.chart.name),
-    zoomRow(viewer),
-    el('div.line.turn', { hidden: () => !!state.chart.level }, el('span.muted', 'Turn'), turnDial(viewer)),
-    el('div.line', el('span.muted', 'Centre'), placeList(viewer, lookAt, true)),
-  );
+  return el('div.keys.options', { role: 'group', ariaLabel: 'Centre' }, ...viewer.state.scene.places.map(key));
 }

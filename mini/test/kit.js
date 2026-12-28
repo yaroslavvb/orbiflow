@@ -121,6 +121,13 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
   const eye = camera(canvas, state, () => {});
+  // Count how many radians counterclockwise the hand turns the view.
+  const { turn } = eye;
+  let turned = 0;
+  eye.turn = (point, angle) => {
+    turned -= angle;
+    turn(point, angle);
+  };
   const hand = input(canvas, state, eye, { reset() {}, aim });
   eye.reset();
   let now = 100;
@@ -157,7 +164,7 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     }
     return shots;
   }
-  return { eye, hand, step, send, play };
+  return { eye, hand, step, send, play, turned: () => turned };
 }
 // Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
 // of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels

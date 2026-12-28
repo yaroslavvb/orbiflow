@@ -163,13 +163,5 @@ export function input(canvas, state, eye, { reset, aim }) {
       const active = touch.step(now, dt);
       return scroll.step(now, dt) || active;
     },
-    // The view once the short glides of the zoom and the turn have ended.
-    goal() {
-      const { zoom, turned } = eye.view();
-      const [, , turn, further] = scroll.left();
-      return { zoom: eye.zoomFor(zoom * Math.exp(further)), turned: turned - turn };
-    },
-    turnBy: (radians) => scroll.askInMiddle(-radians, 0),
-    zoomTo: (z) => scroll.askInMiddle(0, Math.log(z / eye.view().zoom) - scroll.left()[3]),
   };
 }

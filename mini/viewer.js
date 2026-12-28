@@ -95,10 +95,6 @@ export function viewer(canvas, display, changed) {
     else if (!scene.figure && Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
       change({ dir: String(degrees(angle)), placeId: null });
   }
-  function lookAt(placeId) {
-    change({ placeId });
-    reset();
-  }
   function preview(generator) {
     state.preview = generator;
   }
@@ -128,6 +124,6 @@ export function viewer(canvas, display, changed) {
   }
 
   const fullAddress = () => fullLink(state, eye.pose(), location);
-  const controls = { state, eye, hand, change, reset, follow, lookAt, preview, fullAddress };
+  const controls = { state, eye, hand, change, reset, follow, preview, fullAddress };
   return { ...controls, link, save, open, show, step, told };
 }

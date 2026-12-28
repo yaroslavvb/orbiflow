@@ -93,7 +93,6 @@ export function panels({ state, preview }, clearNotice) {
     const panel = { key, title, fill };
     Object.assign(key, { ariaHasPopup: 'dialog', ariaExpanded: false });
     hold(key, (keyboard) => (ready() ? toggle(panel, keyboard) : key.click()));
-    return panel;
   }
 
   // A tap elsewhere shuts it. A drag of the picture does not, and the panel shows what
@@ -121,5 +120,5 @@ export function panels({ state, preview }, clearNotice) {
   function expire() {
     if (open && (scene !== state.scene || open.key.hidden)) dismiss();
   }
-  return { sheet, show, dismiss, menu, behind };
+  return { sheet, dismiss, menu, behind };
 }

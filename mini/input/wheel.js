@@ -1,6 +1,6 @@
 // The mouse wheel, the trackpad and, in Safari, its pinch and twist. A trackpad sends its
 // own momentum, so follow its trail. The picture comes after all of this softly, as it
-// does after a finger, and so it does after what a card asks for.
+// does after a finger.
 import { clamp, minus, sum, times } from '../math.js';
 import { locate, reducedMotion } from './contacts.js';
 import { glide, throwOf, wayOf } from './release.js';
@@ -26,7 +26,6 @@ export function wheel(canvas, emit, touch, midpoint) {
   const soft = follower();
   const even = follower(3); // for the notches of a mouse, which come one by one
   let pivot, pinch, coast, slideEnd, quietEnd;
-  const left = () => sum(soft.left(), even.left());
   function stop() {
     soft.clear();
     even.clear();
@@ -137,14 +136,10 @@ export function wheel(canvas, emit, touch, midpoint) {
     if (pixels(shown)) emit({ at: pivot, way: shown, runs: true, source: 'wheel' });
     return !!coast || !soft.rests() || !even.rests();
   }
-  function askInMiddle(turn, zoom) {
-    pivot = midpoint();
-    soft.take([0, 0, turn, zoom]);
-  }
 
   canvas.addEventListener('wheel', scroll, { passive: false });
   canvas.addEventListener('slidestart', rest);
   canvas.addEventListener('slideend', lift);
   for (const type in acts) canvas.addEventListener(type, native, { passive: false });
-  return { step, stop, askInMiddle, left };
+  return { step, stop };
 }

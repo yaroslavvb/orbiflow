@@ -134,7 +134,8 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
   // Once Play has stopped, the dots are those of the center that is nearest.
   app.change({ playing: false });
   for (const place of state.scene.places) {
-    app.lookAt(place.id);
+    app.change({ placeId: place.id });
+    app.reset();
     assert.equal(eye.ways()[0].place, place);
   }
 });
@@ -173,7 +174,8 @@ test('centers go on to stand in the middle at every period, whichever dot is pre
   ]) {
     const { app, step } = open(`#k=${sig}&print=clocks&rate=${rate}`);
     const { state, eye } = app;
-    app.lookAt(centersIn(state.scene)[0].id);
+    app.change({ placeId: centersIn(state.scene)[0].id });
+    app.reset();
     const { place } = eye.ways()[0];
     const press = (i) => app.follow(String(eye.ways()[i].angle));
     press(0);

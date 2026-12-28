@@ -1,5 +1,5 @@
-// The two controls of the cards, a slider and a dial.
-import { bearingOf, clamp, degrees, mod, range, shortest } from '../math.js';
+// The two controls of the card of Play, a slider and a dial.
+import { bearingOf, clamp, degrees, mod, shortest } from '../math.js';
 import { el } from './elements.js';
 import { dot, draw } from './icons.js';
 
@@ -21,19 +21,15 @@ function notches(move) {
   };
 }
 
-// A row with a name, a range and its value, and under it a key for each of its stops, a
-// value and its text. read() describes the row, or gives nothing when it does not apply.
-// A dragged thumb catches on a stop that is near or on its own value, if it has one, but an
-// arrow or a notch always takes one step.
-export function slider(id, read, update, stops = []) {
-  let scale;
+// A row with a name, a range and its value, and under it a key for each of its stops. read() gives the value
+// and its text, and so does each stop. A dragged thumb catches on a stop that is near, but an arrow or a notch
+// always takes one step.
+export function slider(id, name, [min, max], read, update, stops) {
   let dragging = false;
   const settle = () => (dragging = false);
-  const name = el('span.muted');
   const output = el('output.muted');
   const input = el('input', {
-    id,
-    type: 'range',
+    ...{ id, type: 'range', ariaLabel: name, min, max, step: 0.01 },
     onpointerdown: () => (dragging = true),
     onpointerup: settle,
     onpointercancel: settle,
@@ -41,8 +37,8 @@ export function slider(id, read, update, stops = []) {
     onkeydown: settle,
     oninput() {
       const x = input.valueAsNumber;
-      const catches = dragging ? [...stops.map(([at]) => at), scale.own] : [];
-      update(catches.find((at) => Math.abs(at - x) < scale.near + 1e-6) ?? x);
+      const [near = x] = (dragging && stops.find(([at]) => Math.abs(at - x) < 0.075)) || [];
+      update(near);
     },
   });
   function step(n) {
@@ -51,35 +47,26 @@ export function slider(id, read, update, stops = []) {
     if (input.value !== before) update(input.valueAsNumber);
   }
   function live() {
-    scale = read();
-    row.hidden = !scale;
-    if (!scale) return;
-    const { text, min, max, value, title = '' } = scale;
-    name.textContent = input.ariaLabel = scale.name;
+    const [value, text] = read();
+    input.value = value;
     output.value = input.ariaValueText = text;
-    // The ends have to be in place before the value.
-    Object.assign(input, { title, min, max, step: scale.step, value });
   }
   const keys = stops.map(([at, text]) =>
     el('button.stop', text, {
-      label: () => `${scale.name} ${text}`,
-      hidden: () => at < scale.min || at > scale.max,
-      style: () => `--at:${(at - scale.min) / (scale.max - scale.min)}`,
-      ariaPressed: () => Math.abs(at - scale.value) < 0.005,
+      label: name + ' ' + text,
+      style: `--at:${(at - min) / (max - min)}`,
+      ariaPressed: () => Math.abs(at - read()[0]) < 0.005,
       onclick: () => update(at),
     }),
   );
-  const row = el('div.line.slider', { onwheel: notches(step), live }, name, input, output);
-  if (stops.length) row.append(el('div.stops.keys', ...keys));
-  return row;
+  const row = [el('span.muted', name), input, output, el('div.stops.keys', ...keys)];
+  return el('div.line.slider', { onwheel: notches(step), live }, ...row);
 }
 
-// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, a larger one for a way,
-// small arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The knob has
-// the marks of a clock and begins at the top.
+// The face of the dial, on a grid of 112 units. It has a dot for each tick, a larger one for a way, small arrows
+// outside and a large one, dotted when nobody has chosen it and bent for a turn.
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
-const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
-export function compass({ angle, inherited, lit, ticks, ways }) {
+function compass({ angle, inherited, lit, ticks, ways }) {
   const dots = ticks.map((tick) => {
     const isWay = ways.includes(tick);
     const color = tick === lit ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
@@ -89,84 +76,52 @@ export function compass({ angle, inherited, lit, ticks, ways }) {
   });
   const look = inherited ? 'stroke="currentColor" stroke-dasharray="1 6"' : 'stroke="var(--accent)"';
   const arrow = angle == null ? 'M0-22A22 22 0 1 0 19 11M23.5 3.5 19 11 12 8' : 'M-22 0H26M17-6l9 6-9 6';
+  const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
   return rim + dots.join('') + turned(angle ?? 0, `<path stroke-width="3" ${look} d="${arrow}"/>`);
 }
-export function knob({ angle }) {
-  const marks = range(12).map((i) => turned(30 * i, `<path d="M${i % 3 ? 35 : 32} 0H38"/>`));
-  const hand = `<g color="var(--accent)"><path stroke-width="2.5" d="M0 0H40"/>${dot(40, 0, 6.5)}</g>`;
-  return rim + marks.join('') + turned(angle + 90, hand);
-}
 
-// One circular control, to pick the bearing of a tick or, when relative, to turn by the angle that the
-// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks. move() gets the
-// new angle and the step that led there.
-export function dial(id, title, face, read, move, relative = false) {
-  let value, drag, drawn;
+// A circular control to pick a tick, in whole degrees. read() gives what the compass shows.
+export function dial(id, title, read, pick) {
+  let value, held, drawn;
   function live() {
     const shown = read();
-    // Keep sub-degree turns during a drag. Only what is said of it rounds.
-    value = mod(shown.angle ?? 0, 360);
-    ring.ariaValueNow = degrees(value);
-    ring.ariaValueText = shown.angle == null ? 'None' : degrees(value) + '°';
-    const body = face(shown);
+    value = degrees(shown.angle ?? 0);
+    ring.ariaValueNow = value;
+    ring.ariaValueText = shown.angle == null ? 'None' : value + '°';
+    const body = compass(shown);
     if (body !== drawn) ring.replaceChildren(draw((drawn = body), 112, 112));
   }
   // The tick with the least of some number.
   const least = (of) => read().ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
+  // The next one, counterclockwise for a step above zero.
   function nudge(step) {
-    if (!step) return;
-    const ahead = (tick) => mod(Math.sign(step) * (tick - degrees(value)) - 0.5, 360);
-    move(relative ? value + step : least(ahead), step);
+    pick(least((tick) => mod(Math.sign(step) * (tick - value) - 0.5, 360)));
     live();
   }
   function follow(e) {
     const r = ring.getBoundingClientRect();
-    const x = e.clientX - r.left - r.width / 2;
-    const y = r.top + r.height / 2 - e.clientY;
-    const angle = Math.hypot(x, y) < 6 ? null : bearingOf([x, y]);
-    if (angle != null) {
-      if (!relative) move(least((tick) => Math.abs(shortest(angle - tick))));
-      else if (drag.angle != null) nudge(shortest(angle - drag.angle));
-    }
-    drag.angle = angle;
+    const at = [e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY];
+    if (Math.hypot(...at) > 6) pick(least((tick) => Math.abs(shortest(bearingOf(at) - tick))));
   }
+  const arrows = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
   const ring = el('div.dial', {
-    id,
-    live,
-    role: 'slider',
-    tabIndex: 0,
-    label: title,
-    ariaValueMin: 0,
-    ariaValueMax: 359,
+    ...{ id, live, role: 'slider', tabIndex: 0, label: title, ariaValueMin: 0, ariaValueMax: 359 },
     onpointerdown(e) {
-      if (drag || e.button !== 0) return;
-      drag = { id: e.pointerId };
-      ring.setPointerCapture(e.pointerId);
+      if (held != null || e.button !== 0) return;
+      held = e.pointerId;
+      ring.setPointerCapture(held);
       follow(e);
     },
-    onpointermove(e) {
-      if (e.pointerId === drag?.id) follow(e);
-    },
+    onpointermove: (e) => e.pointerId === held && follow(e),
     onlostpointercapture(e) {
-      if (e.pointerId === drag?.id) drag = null;
+      if (e.pointerId === held) held = null;
     },
     onkeydown(e) {
-      const n = e.shiftKey ? 5 : 1;
-      const step = {
-        ArrowLeft: -n,
-        ArrowDown: -n,
-        ArrowRight: n,
-        ArrowUp: n,
-        PageDown: -15 * n,
-        PageUp: 15 * n,
-        Home: shortest(-value),
-        End: shortest(359 - value),
-      }[e.key];
-      if (step == null) return;
+      if (!arrows[e.key]) return;
       e.preventDefault();
-      nudge(step);
+      nudge(arrows[e.key]);
     },
-    onwheel: notches((n) => nudge(5 * n)),
+    onwheel: notches(nudge),
   });
   return ring;
 }

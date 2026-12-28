@@ -5,7 +5,7 @@ import './ui/toolbar.css';
 import { bags, tabs } from './catalog.js';
 import { openSizes } from './time-color.js';
 import { book } from './ui/book.js';
-import { chartMenu, placeList, playCard, printMenu, viewCard } from './ui/cards.js';
+import { chartMenu, placeList, playCard, printMenu } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
 import { hold, panels } from './ui/panels.js';
@@ -21,7 +21,7 @@ export function ui(viewer, recount) {
   function error(text) {
     notice.textContent = text;
   }
-  const { sheet, show, dismiss, menu, behind } = panels(viewer, () => error(''));
+  const { sheet, dismiss, menu, behind } = panels(viewer, () => error(''));
   // A choice shuts its sheet unless it fails.
   function choose(patch, then = dismiss) {
     try {
@@ -76,10 +76,7 @@ export function ui(viewer, recount) {
     onclick: () => pictureOnly(true),
   });
   const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
-  const perspectives = () => [chartMenu(viewer, choose, () => show(settings))];
-  const view = menu('view', () => icon(state.chart.id), 'View', perspectives, {
-    title: 'View · Hold for settings',
-  });
+  const view = menu('view', () => icon(state.chart.id), 'View', () => [chartMenu(viewer, choose)]);
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
     hidden: () => !state.print.animated || !openSizes(state.scene.group.basis).length,
   });
@@ -98,7 +95,6 @@ export function ui(viewer, recount) {
   const visit = (placeId) => choose({ placeId }, recenter);
   const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
-  const settings = behind(view, 'View settings', (close) => [close, viewCard(viewer)]);
 
   const toolbar = el(
     'header#toolbar',
