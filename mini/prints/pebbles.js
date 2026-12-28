@@ -34,8 +34,9 @@ function stonesOf(scene) {
 
   // Lay a stone and its copies, as far around the cell as they can matter.
   function lay(ink, p, cusp) {
-    const close = (p) => gap(G, { p, cusp }, center) < far + (open ? 4 : 2.5);
-    const copies = copiesOf(scene, p, close).map((copy) => ({ ...copy, cusp, inks: [ink, ink] }));
+    const measure = (p) => gap(G, { p, cusp }, center);
+    const all = copiesOf(scene, p, measure, far + (open ? 4 : 2.5));
+    const copies = all.map(({ p, hand }) => ({ p, cusp, hand, inks: [ink, ink] }));
     for (const copy of copies) copy.gaps = places.map((q) => gap(G, copy, q));
     depths = depths.map((d, i) => copies.reduce((least, { gaps }) => Math.min(least, gaps[i]), d));
     kinds.push(copies);

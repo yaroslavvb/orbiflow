@@ -69,7 +69,7 @@ function draw(now, beat) {
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
   picture.watched = account.watched();
-  if (!['ambient', 'play'].includes(picture.action)) page.moved();
+  if (picture.action !== 'ambient') page.moved();
   page.solving(picture.solved);
   // A picture of a solve has many steps to take. One that is late is no skip.
   if (picture.solved < 1) return account.rest();

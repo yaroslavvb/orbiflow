@@ -83,7 +83,9 @@ const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
 export function compass({ angle, inherited, ticks, ways }) {
   const aimed = inherited || angle == null ? undefined : degrees(angle);
   const dots = ticks.map((tick) => {
-    const [color, r] = tick === aimed ? ['var(--accent)', 4.6] : ['inherit', ways.includes(tick) ? 3.2 : 1.8];
+    const isWay = ways.includes(tick);
+    const color = tick === aimed ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
+    const r = tick === aimed ? 4.6 : isWay ? 3.2 : 1.8;
     const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
     return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
   });
@@ -97,28 +99,27 @@ export function knob({ angle }) {
   return rim + marks.join('') + turned(angle + 90, hand);
 }
 
-// One circular control, to pick a bearing or, when relative, to turn by the angle that the
-// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks of a
-// bearing. move() gets the new angle and the step that led there.
+// One circular control, to pick the bearing of a tick or, when relative, to turn by the angle that the
+// pointer sweeps. read() gives what the face shows: the angle, or null, and the ticks. move() gets the
+// new angle and the step that led there.
 export function dial(id, title, face, read, move, relative = false) {
-  let value, drag;
+  let value, drag, drawn;
   function live() {
     const shown = read();
     // Keep sub-degree turns during a drag. Only what is said of it rounds.
     value = mod(shown.angle ?? 0, 360);
     ring.ariaValueNow = degrees(value);
     ring.ariaValueText = shown.angle == null ? 'None' : degrees(value) + '°';
-    ring.replaceChildren(draw(face(shown), 112, 112));
+    const body = face(shown);
+    if (body !== drawn) ring.replaceChildren(draw((drawn = body), 112, 112));
   }
+  // The tick with the least of some number.
+  const least = (of) => read().ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
   function nudge(step) {
     if (!step) return;
-    move(value + step, step);
+    const ahead = (tick) => mod(Math.sign(step) * (tick - degrees(value)) - 0.5, 360);
+    move(relative ? value + step : least(ahead), step);
     live();
-  }
-  function snap(angle) {
-    const gap = (tick) => Math.abs(shortest(angle - tick));
-    const tick = read().ticks.reduce((a, b) => (gap(b) <= gap(a) ? b : a));
-    return gap(tick) <= 4 ? tick : angle;
   }
   function follow(e) {
     const r = ring.getBoundingClientRect();
@@ -126,7 +127,7 @@ export function dial(id, title, face, read, move, relative = false) {
     const y = r.top + r.height / 2 - e.clientY;
     const angle = Math.hypot(x, y) < 6 ? null : bearingOf([x, y]);
     if (angle != null) {
-      if (!relative) move(snap(angle));
+      if (!relative) move(least((tick) => Math.abs(shortest(angle - tick))));
       else if (drag.angle != null) nudge(shortest(angle - drag.angle));
     }
     drag.angle = angle;

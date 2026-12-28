@@ -1,12 +1,13 @@
 // Where the viewer stands, and the way that the view came since the last picture.
-import { courseOf, depthOf, fence, headingOf } from './camera/course.js';
-import { pace } from './camera/pace.js';
-import { waysOf } from './camera/ways.js';
+import { courseOf, depthOf, fence, headingOf, lapse, leading } from './camera/course.js';
+import { pace, rise } from './camera/pace.js';
+import { centerOf, waysOf } from './camera/ways.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
+import { I3, ORIGIN, TAU, apply, bearingOf, clamp, compose, minus, mix, mul } from './math.js';
+import { placeOf, rotation, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -63,6 +64,8 @@ export function camera(canvas, state, changed) {
   let pose;
   let followed; // the path of that course, or null until there is one
   let carried; // whether a hand has moved the view since
+  let joined = Infinity; // the seconds since Play began to lead the view onto a way of the dial
+  let lead; // the seconds from the center where that begins to where it takes the view up
   let move;
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
@@ -110,7 +113,7 @@ export function camera(canvas, state, changed) {
   }
   // Take up a saved pose, stand in a given frame or at the start of a named
   // path, or return to the opening of the surface.
-  function reset({ pose: saved, frame, dir, v, zoom, pan } = {}) {
+  function reset({ pose: saved, frame, dir, v, zoom, pan, course } = {}) {
     const { scene, path } = state;
     const matrix = frame || (dir && !v && path.frame) || openingOf(scene, v);
     pose = {
@@ -122,8 +125,9 @@ export function camera(canvas, state, changed) {
       turned: 0,
       ...saved,
     };
-    pose.course = mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
+    pose.course = course ?? mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
     followed = null;
+    if (!course) joined = Infinity;
     play.clear();
     resize();
     refit();
@@ -177,16 +181,21 @@ export function camera(canvas, state, changed) {
   // Take the step of Play. It goes on under the hand, which carries its line along. When the
   // hand has gone, another copy of the path may lie nearer.
   function playOn(dt, navigating) {
+    const { G } = state.scene;
     const turns = followed !== state.path || (carried && !navigating);
-    const course = turns ? courseOf(state, view()) : view().course;
+    const course = turns && joined ? courseOf(state, view()) : view().course;
+    if (carried) joined = Infinity;
     [followed, carried] = [state.path, navigating && carried];
+    const [then, now] = [joined, (joined += dt)].map((age) => rise(age / 3));
+    const onto = then < 1 ? leading(state, course, lead, (now - then) / (1 - then)) : () => I3;
     const along = headingOf(state, course);
-    const seconds = dt * exactRate(state.rate) * pose.way;
-    const [before, after] = play.step(state.scene.G, dt, seconds, along, turns);
+    const pace = exactRate(state.rate) * pose.way;
+    const seconds = (dt * pace) / lapse(state, Math.sign(pace));
+    const [before, after] = play.step(G, dt, seconds, along, turns);
     // What is left of another way moves the view off the line, as a hand does.
     const go = (p, t) => {
-      const M = before(t);
-      return { ...p, matrix: compose(p.matrix, M, after(t)), course: mul(course, M) };
+      const [M, N] = [before(t), onto(t)];
+      return { ...p, matrix: compose(p.matrix, M, after(t), N), course: G.fix(compose(course, M, N)) };
     };
     if (edit(go, 'play', fence)) return;
     pose.way *= -1;
@@ -212,7 +221,7 @@ export function camera(canvas, state, changed) {
         blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
       }
       if (move.action !== 'play') carried = true;
-      else if (crossed) pose.course = courseOf(state, pose, Infinity);
+      else if (crossed && joined > 1) pose.course = courseOf(state, pose, Infinity);
       changed(move.action);
       move = null;
     }
@@ -247,6 +256,28 @@ export function camera(canvas, state, changed) {
     };
   }
   const doing = { transform, shift, turn, zoom, expose };
-  const ways = () => waysOf(state, pose);
-  return { ...doing, view, bearing, ways, reset, refit, resize, zoomFor, pose: () => pose };
+  // Follow one of the ways of the dial. Within a second Play leads the view to the center where that begins. But a
+  // view that was on a line through this center keeps its time, so that flowers go on to bloom in the middle.
+  function join(way, old = state.path) {
+    const { G } = state.scene;
+    const course = mul(G.inverse(way.frame), pose.matrix);
+    const [x, y] = apply(rotation((-bearing() * TAU) / 360), placeOf(course));
+    const speed = G.dist(ORIGIN, placeOf(old.motion(1)));
+    const onLine = speed > 1e-6 && Math.abs(y) < 1e-2 && (state.playing || old === way);
+    const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
+    const lasts = (path) => lapse({ ...state, path }, Math.sign(state.rate) * pose.way);
+    lead = onLine ? (seconds * lasts(old)) / lasts(way) : 0;
+    [state.path, pose.course, joined, carried] = [way, course, 0, false];
+  }
+  // These ways, and the one of any center that the view stands on, which goes by such an angle.
+  function ways() {
+    const place = state.scene.figure ? null : centerOf(state, pose);
+    return place ? waysOf(state.scene, pose, place) : [];
+  }
+  function wayAt(angle) {
+    const all = state.scene.places.filter((p) => p.order < Infinity).map((p) => waysOf(state.scene, pose, p));
+    return all.flat().find((way) => way.angle === angle && way.aside < 1e-3);
+  }
+  const paths = { bearing, ways, wayAt, join };
+  return { ...doing, ...paths, view, reset, refit, resize, zoomFor, pose: () => pose };
 }

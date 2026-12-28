@@ -3,7 +3,7 @@
 // view. All are made when they open. What can change while one is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
-import { degrees } from '../math.js';
+import { degrees, shortest } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
 import { compass, dial, knob, slider } from './controls.js';
@@ -64,7 +64,8 @@ function paceRow({ state, change }) {
 function directionDial({ state, eye, go }) {
   function read() {
     const ways = eye.ways().map(({ angle }) => angle);
-    const ticks = [...new Set([0, 45, 90, 135, 180, 225, 270, 315, ...ways])];
+    const free = (tick) => ways.every((way) => Math.abs(shortest(way - tick)) > 9);
+    const ticks = [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)];
     return { angle: eye.bearing(), inherited: state.dir == null, ticks, ways };
   }
   function aim(angle) {
@@ -93,7 +94,8 @@ function pathList(viewer) {
 }
 export function playCard(viewer) {
   const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
-  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? ' Press one again to let it go.' : '');
+  const more = ' A large dot leads to the next center. Press a motion again to let it go.';
+  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? more : '');
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim.line', ...dial, pathList(viewer));

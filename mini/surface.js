@@ -8,7 +8,7 @@ import { flat } from './surface/flat.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { marksOf } from './surface/marks.js';
 import { pathsOf } from './surface/paths.js';
-import { centersOf, placesOf } from './surface/places.js';
+import { placesOf } from './surface/places.js';
 import { presentation } from './surface/presentation.js';
 import { shaderOf } from './surface/shader.js';
 import { parseSignature, tooLarge } from './surface/signature.js';
@@ -49,7 +49,6 @@ export function surface(text) {
     opposite: kind === 'S' && near(homeOf(cell, times(-1, world)), world),
   };
   const places = placesOf(scene);
-  const centers = centersOf(scene, places);
-  const paths = pathsOf({ ...scene, places, centers });
-  return { ...scene, ...shaderOf(scene), places, centers, paths, marks: marksOf(scene) };
+  const paths = pathsOf({ ...scene, places });
+  return { ...scene, ...shaderOf(scene), places, paths, marks: marksOf(scene) };
 }

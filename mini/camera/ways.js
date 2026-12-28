@@ -1,34 +1,47 @@
-// The ways for the dial of Play. They lead from the center that is nearest to the middle of the view to the
-// next ones of its kind. At pace 1 each takes a period, so that a flower which blooms in the middle hands over
-// to one that blooms there too.
+// The ways for the dial of Play. They lead from a center in the middle of the view to the next ones of its
+// kind, so that Play goes from flower to flower. See lapse in course.js for how long that takes.
 import { PERIOD } from '../clock.js';
 import { apply, azimuth, bearingOf, degrees, mul, placeOf } from '../math.js';
 
-// The next ones are those with no other nearer to the half of the way there. To the opposite point of a sphere
-// all ways lead.
-function nextTo({ G, centers }, here) {
-  const kin = centers().filter((c) => c.place === here.place && c !== here);
-  return kin.filter(({ p }) => {
-    const half = G.mix(here.p, p, 0.5);
+// The nearest of some, or the first of those that are equally near.
+const nearest = (list, far) => list.reduce((a, b) => (far(b) < far(a) - 1e-6 ? b : a), list[0]);
+
+// Of all copies of a center the next ones have no other nearer to the half of the way there, and are at most four
+// times as far as the nearest. To the opposite point of a sphere every way leads.
+const known = new WeakMap();
+function nextTo(G, here, all) {
+  if (known.has(here)) return known.get(here);
+  const kin = all.filter((p) => p !== here);
+  const most = Math.min(...kin.map((p) => 2 * G.dist(here, p)), G.curvature > 0 ? 1.57 : Infinity);
+  const next = kin.filter((p) => {
+    const half = G.mix(here, p, 0.5);
     const far = G.dist(half, p);
-    return !(G.curvature > 0 && far > 1.57) && kin.every((c) => G.dist(half, c.p) > far - 1e-6);
+    return far < most && kin.every((q) => G.dist(half, q) > far - 1e-6);
+  });
+  known.set(here, next);
+  return next;
+}
+
+// Those of one kind of center, from the one that is nearest to the middle. Each has an angle on the screen, and
+// is a path that begins there. Also tell how far aside of its line the view stands.
+export function waysOf({ G }, { matrix }, place) {
+  const eye = placeOf(matrix);
+  const here = nearest(place.copies(), (p) => G.dist(eye, p));
+  const frame = mul(G.translate(eye, here), matrix);
+  const [x, y] = apply(G.inverse(frame), eye);
+  return nextTo(G, here, place.copies()).map((p) => {
+    const there = apply(G.inverse(frame), p);
+    const angle = azimuth(there);
+    const motion = (seconds) => G.slide((G.dist(here, p) * seconds) / PERIOD, angle);
+    const aside = Math.abs(x * Math.sin(angle) - y * Math.cos(angle));
+    return { angle: degrees(bearingOf(there) + 1e-6), frame, motion, place, aside };
   });
 }
 
-// Each has an angle on the screen, and is a path that begins at that center. While Play goes on it is one of the
-// same kind as before.
-export function waysOf({ scene, path, playing }, { matrix }) {
-  const { G } = scene;
-  const eye = placeOf(matrix);
-  const centers = scene.centers().filter((c) => !playing || c.place === (path.place ?? c.place));
-  if (!centers.length) return [];
-  const off = ({ p }) => G.dist(eye, p);
-  const here = centers.reduce((a, b) => (off(b) < off(a) - 1e-6 ? b : a));
-  const frame = mul(G.translate(eye, here.p), matrix);
-  here.next ??= nextTo(scene, here);
-  return here.next.map(({ p }) => {
-    const there = apply(G.inverse(frame), p);
-    const motion = (seconds) => G.slide((G.dist(here.p, p) * seconds) / PERIOD, azimuth(there));
-    return { angle: degrees(bearingOf(there)), frame, motion, place: here.place };
-  });
+// The dial is about the center that is nearest to the middle. While Play goes on it stays with the one that the
+// path is about, or with the highest.
+export function centerOf({ scene: { G, places }, path, playing }, { matrix }) {
+  const all = places.filter((p) => p.order < Infinity);
+  if (playing) return all.includes(path.place) ? path.place : nearest(all, (p) => -p.order);
+  return nearest(all, ({ copies }) => Math.min(...copies().map((p) => G.dist(placeOf(matrix), p))));
 }

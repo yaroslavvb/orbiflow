@@ -23,7 +23,7 @@ const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅
 // Corners are k0, k1, … along one mirror after another, cones and cusps f0, f1, … and
 // cuts c1, c2, … whose two ends share a number.
 export function placesOf(scene) {
-  const { G, sig, generators } = scene;
+  const { G, sig, center, generators, reach, inradius } = scene;
   // The two ports of a torus are the same marked point seen from
   // opposite sides. The fluid still has only one source there.
   const features =
@@ -52,20 +52,16 @@ export function placesOf(scene) {
       const generator = generators.findLastIndex(
         (g) => !(order && g.what.type === 'mirror') && keeps(g, { kind, point }),
       );
-      return { id, kind, order, label, color: COLORS[number % COLORS.length], frame, point, generator };
+      // Its copies in and around the cell. In a large one they take a while, so wait until somebody asks.
+      const limit = 7 * Math.max(reach, inradius);
+      let around;
+      const copies = () =>
+        (around ??= copiesOf(scene, point, (p) => G.dist(p, center), limit).map(({ p }) => p));
+      const color = COLORS[number % COLORS.length];
+      return { id, kind, order, label, color, frame, point, copies, generator };
     });
   return numbered(places, 'label', (place, i) => ({
     ...place,
     label: place.label.replace(/[⁺⁻]?$/, subscript(i + 1) + '$&'),
   }));
-}
-
-// All cones and corners in and around the cell, each with its place. In a large cell that takes a while, so do it
-// when somebody asks.
-export function centersOf(cell, places) {
-  const { G, center, reach } = cell;
-  const close = (p) => G.dist(p, center) < 5 * reach;
-  const copies = (place) => copiesOf(cell, place.point, close).map(({ p }) => ({ p, place }));
-  let all;
-  return () => (all ??= places.filter((p) => p.order < Infinity).flatMap(copies));
 }

@@ -8,13 +8,13 @@ import { motionName, motionTitle, numbered } from '../names.js';
 
 // A mirror goes from the highest corner on it to the next one of that kind, as the ways of the dial do. The frame
 // stands on it and looks along. Without two such corners go twice the length of its wall, which up a cusp has none.
-function lapOf({ G, places, centers, radius, walls }, mirror, frame) {
+function lapOf({ G, places, radius, walls }, mirror, frame) {
   const corners = places.filter((p) => p.order < Infinity && keeps(mirror, p));
   const highest = corners.toSorted((a, b) => b.order - a.order)[0];
-  const kin = centers().filter((c) => c.place === highest);
-  const seen = kin.map(({ p }) => apply(G.inverse(frame), p));
+  const seen = (highest?.copies() ?? []).map((p) => apply(G.inverse(frame), p));
   const on = seen.filter(([, y, z]) => Math.abs(y) < 1e-5 * Math.max(1, z));
   const at = on.map((p) => Math.sign(p[0]) * G.dist(ORIGIN, p));
+  if (G.curvature > 0) at.push(...at.flatMap((x) => [x - TAU, x + TAU])); // it comes round
   const lap = Math.min(...at.filter((x) => x > 1e-6)) - Math.max(...at.filter((x) => x <= 1e-6));
   if (lap < Infinity) return lap;
   const { from, to } = walls[mirror.wall];

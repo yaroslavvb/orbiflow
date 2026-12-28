@@ -43,8 +43,8 @@ export function viewer(canvas, display, changed) {
     if (scene !== next.scene) eye.reset(patch);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { matrix, zoom, pan } = eye.pose();
-      eye.reset({ frame: matrix, zoom, pan });
+      const { matrix, zoom, pan, course } = eye.pose();
+      eye.reset({ frame: matrix, zoom, pan, course });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
@@ -56,7 +56,8 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
-      towards();
+      const way = state.path.bearing != null && eye.wayAt(state.path.bearing);
+      if (way) eye.join(way, way);
     } catch ({ message }) {
       if (!state.scene)
         try {
@@ -79,15 +80,13 @@ export function viewer(canvas, display, changed) {
     hand.stop();
     eye.reset({ frame: state.place?.frame, dir: state.dir, zoom });
   }
-  // An angle can be that of a way from a center to the next one of its kind.
-  function towards() {
-    const isIt = ({ angle }) => Math.abs(shortest(angle - state.path.bearing)) <= 1;
-    if (state.path.bearing != null) state.path = eye.ways().find(isIt) ?? state.path;
-  }
+  // An angle can be that of a way from a center to the next one of its kind. Play brings the view onto that. To a
+  // motion with a name it goes at once.
   function follow(dir) {
-    change({ dir, placeId: null });
-    towards();
-    if (state.path.bearing == null && !state.scene.figure) reset(dir && eye.pose().zoom);
+    const way = eye.ways().find(({ angle }) => String(angle) === dir);
+    if (way) eye.join(way);
+    change({ dir, placeId: null, path: way });
+    if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
   // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {

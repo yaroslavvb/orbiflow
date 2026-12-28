@@ -4,8 +4,10 @@
 // changes it, and so does what is left of another way, see pace.js. A step along the path
 // does not.
 import { PERIOD } from '../clock.js';
-import { homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, dot, minus, mul, placeOf, sum, times, transpose } from '../math.js';
+import { identity } from '../copies.js';
+import { fold, homeOf } from '../fold.js';
+import { I3, ORIGIN, apply, compose, dot, matDiff, minus, mod, mul, near, placeOf, sum } from '../math.js';
+import { times, transpose } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
 // Rounding stays as small as the change.
@@ -15,8 +17,8 @@ const size = (M) => Math.hypot(...M);
 // Two ways to go are the same when they differ by less than this part of them. In a
 // large cell the walls are no more exact than that, and round a corner of order 99 the
 // mirrors are three times as far apart.
-const near = 0.01;
-const same = (a, b) => size(minus(a, b)) < near * size(b);
+const tolerance = 0.01;
+const same = (a, b) => size(minus(a, b)) < tolerance * size(b);
 
 // How much more the path moves the viewer than it moves its own points. From a line or
 // a center at the distance d that is √cosh 2d, which is 2 one unit away. Further out the
@@ -33,12 +35,36 @@ export function headingOf({ path, scene }, course) {
   return (seconds) => sum(I3, change(state, course, seconds / slow));
 }
 
+// So many periods it takes at pace 1 until the next copy of a line is there. It is one, but where the clock of
+// that copy is late it is just as long, or a period more than that if it is less than a half. So a flower that
+// blooms in the middle hands over to one that blooms there too. Nothing is in step with a time that runs back.
+export function lapse({ scene, tc, path }, way) {
+  if (!path.frame || near(placeOf(path.motion(1)), ORIGIN)) return 1;
+  const { G } = scene;
+  const beside = G.slide(0.01, 1); // off the walls
+  const start = homeOf(scene, mul(path.frame, beside));
+  const lap = compose(start, G.inverse(beside), path.motion(way * PERIOD), beside);
+  const { matrix, copy } = fold(scene, tc, { matrix: lap, copy: identity });
+  const [, delay, forth] = copy;
+  if (forth < 0 || matDiff(matrix, start) > 1e-3) return 1;
+  const late = mod(-delay, 1);
+  return late < 0.499 ? 1 + late : late;
+}
+
+// Lead a view on this course a part of the way to where a path is after so many seconds, for t from 0 to 1.
+export function leading({ scene: { G }, path }, course, seconds, part) {
+  const from = placeOf(course);
+  const to = G.mix(from, placeOf(path.motion(seconds)), part);
+  const go = (t) => minus(G.translate(from, G.mix(from, to, t)), I3);
+  return (t) => sum(I3, compose(G.inverse(course), go(t), course));
+}
+
 // A mirror runs along the walls of the cell, and may go round all of them before it
 // closes. Rounding grows on the way, so put a view that looks along a mirror back on it.
 function settle({ G, walls }, view) {
   const mirrors = walls.filter((w) => w.what.type === 'mirror');
   const lines = mirrors.map((w) => apply(transpose(view), w.normal));
-  const line = lines.find(([along, , at]) => Math.hypot(along, at) < near);
+  const line = lines.find(([along, , at]) => Math.hypot(along, at) < tolerance);
   if (!line) return view;
   const onto = (p) => sum(p, times(-dot(line, p), G.dual(line)));
   return mul(view, G.frame(G.norm(onto(ORIGIN)), onto(I3.slice(0, 3))));
@@ -108,5 +134,5 @@ export function courseOf(state, { matrix, course }, most = limit) {
       if (off < 0.999 * best.off) best = { course: other, off };
     }
   }
-  return lost || best.off < near * size(goal) ? best.course : course;
+  return lost || best.off < tolerance * size(goal) ? best.course : course;
 }
