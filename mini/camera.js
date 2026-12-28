@@ -1,6 +1,7 @@
 // Where the viewer stands, and the way that the view came since the last picture.
 import { courseOf, depthOf, fence, headingOf } from './camera/course.js';
 import { pace } from './camera/pace.js';
+import { waysOf } from './camera/ways.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
@@ -246,5 +247,6 @@ export function camera(canvas, state, changed) {
     };
   }
   const doing = { transform, shift, turn, zoom, expose };
-  return { ...doing, view, bearing, reset, refit, resize, zoomFor, pose: () => pose };
+  const ways = () => waysOf(state, pose);
+  return { ...doing, view, bearing, ways, reset, refit, resize, zoomFor, pose: () => pose };
 }

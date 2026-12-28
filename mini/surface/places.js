@@ -1,4 +1,5 @@
 // The points and cuts of a surface that the camera can go to.
+import { copiesOf } from '../fold.js';
 import { ORIGIN, TIP, apply, dot, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
@@ -57,4 +58,14 @@ export function placesOf(scene) {
     ...place,
     label: place.label.replace(/[⁺⁻]?$/, subscript(i + 1) + '$&'),
   }));
+}
+
+// All cones and corners in and around the cell, each with its place. In a large cell that takes a while, so do it
+// when somebody asks.
+export function centersOf(cell, places) {
+  const { G, center, reach } = cell;
+  const close = (p) => G.dist(p, center) < 5 * reach;
+  const copies = (place) => copiesOf(cell, place.point, close).map(({ p }) => ({ p, place }));
+  let all;
+  return () => (all ??= places.filter((p) => p.order < Infinity).flatMap(copies));
 }

@@ -37,7 +37,7 @@ await probe(async (open) => {
   const before = await page.evaluate(() => mini.link());
   for (const [text, words] of [
     ['*238c', /full Orbiflow/],
-    ['22•', /an order and a dot/],
+    ['22•', /end in a dot/],
   ]) {
     await field.fill(text);
     await field.press('Enter');

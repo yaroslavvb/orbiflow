@@ -1,7 +1,7 @@
 // Stones that lie close together, a few kinds to a surface and every copy of each. A point
 // of the picture belongs to the nearest one.
-import { homeOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, near, placeOf, range, times } from '../math.js';
+import { copiesOf, homeOf } from '../fold.js';
+import { ORIGIN, TIP, apply, dot, placeOf, range, times } from '../math.js';
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
@@ -32,19 +32,10 @@ function stonesOf(scene) {
   const widest = () => Math.max(...depths.slice(0, inner.length));
   const kinds = []; // the copies of each stone
 
-  // Lay a stone and its copies, as far around the cell as they can matter. Around a cell
-  // that reaches very far there is no end of them.
+  // Lay a stone and its copies, as far around the cell as they can matter.
   function lay(ink, p, cusp) {
-    const copies = [{ p, cusp, hand: 1, inks: [ink, ink] }];
-    for (const { p, hand } of copies)
-      for (const { inward, what } of walls) {
-        // Nobody sees what lies beyond a rim. There a stone keeps its ink.
-        const turned = what.flip && what.type !== 'rim';
-        const copy = { ...copies[0], p: apply(inward, p), hand: turned ? -hand : hand };
-        const known = (c) => near(c.p, copy.p, 1e-5 * Math.max(1, copy.p[2]));
-        const close = gap(G, copy, center) < far + (open ? 4 : 2.5);
-        if (close && copies.length < 250 && !copies.some(known)) copies.push(copy);
-      }
+    const close = (p) => gap(G, { p, cusp }, center) < far + (open ? 4 : 2.5);
+    const copies = copiesOf(scene, p, close).map((copy) => ({ ...copy, cusp, inks: [ink, ink] }));
     for (const copy of copies) copy.gaps = places.map((q) => gap(G, copy, q));
     depths = depths.map((d, i) => copies.reduce((least, { gaps }) => Math.min(least, gaps[i]), d));
     kinds.push(copies);

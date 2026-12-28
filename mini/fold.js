@@ -1,7 +1,7 @@
 // Fold a point into the cell, wall by wall. The camera does it in doubles and every
 // pixel in the floats of a shader.
 import { act } from './copies.js';
-import { ORIGIN, apply, dot, mul, placeOf } from './math.js';
+import { ORIGIN, apply, dot, mul, near, placeOf } from './math.js';
 
 // Each fold crosses the most violated wall, breaking ties by index. Round a corner of
 // order 99 that can take 99 of them.
@@ -21,6 +21,21 @@ export function fold({ G, walls }, tc, pose, point = ORIGIN) {
   return { ...pose, matrix: G.fix(matrix), copy };
 }
 export const homeOf = (cell, frame, point) => fold(cell, null, { matrix: frame }, point).matrix;
+
+// The other way round, all copies of a point that are close enough, each with the hand of the motion that leads
+// there. Around a cell that reaches very far there is no end of them. Nobody sees what lies beyond a rim, so
+// that one turns nothing.
+export function copiesOf({ walls }, p, close) {
+  const copies = [{ p, hand: 1 }];
+  for (const { p, hand } of copies)
+    for (const { inward, what } of walls) {
+      const q = apply(inward, p);
+      const known = (c) => near(c.p, q, 1e-5 * Math.max(1, q[2]));
+      if (copies.length < 250 && close(q) && !copies.some(known))
+        copies.push({ p: q, hand: what.flip && what.type !== 'rim' ? -hand : hand });
+    }
+  return copies;
+}
 
 // A shader folds the frame that stands at a point, and the copy that it came from. All its
 // motions are spinors, as math.js calls them.

@@ -56,6 +56,7 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
+      towards();
     } catch ({ message }) {
       if (!state.scene)
         try {
@@ -78,8 +79,14 @@ export function viewer(canvas, display, changed) {
     hand.stop();
     eye.reset({ frame: state.place?.frame, dir: state.dir, zoom });
   }
+  // An angle can be that of a way from a center to the next one of its kind.
+  function towards() {
+    const isIt = ({ angle }) => Math.abs(shortest(angle - state.path.bearing)) <= 1;
+    if (state.path.bearing != null) state.path = eye.ways().find(isIt) ?? state.path;
+  }
   function follow(dir) {
     change({ dir, placeId: null });
+    towards();
     if (state.path.bearing == null && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
   // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
@@ -87,7 +94,7 @@ export function viewer(canvas, display, changed) {
     const { chart, scene } = state;
     if (chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
     else if (!scene.figure && Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
-      follow(String(degrees(angle)));
+      change({ dir: String(degrees(angle)), placeId: null });
   }
   function lookAt(placeId) {
     change({ placeId });

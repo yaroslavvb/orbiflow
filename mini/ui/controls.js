@@ -74,16 +74,16 @@ export function slider(id, read, update, stops = []) {
   return row;
 }
 
-// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, small
-// arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The
-// knob has the marks of a clock and begins at the top.
+// The faces of a dial, on a grid of 112 units. The compass has a dot for each tick, a larger one for a way,
+// small arrows outside and a large one, dotted when nobody has chosen it and bent for a turn. The knob has
+// the marks of a clock and begins at the top.
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
 const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
 const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
-export function compass({ angle, inherited, ticks }) {
+export function compass({ angle, inherited, ticks, ways }) {
   const aimed = inherited || angle == null ? undefined : degrees(angle);
   const dots = ticks.map((tick) => {
-    const [color, r] = tick === aimed ? ['var(--accent)', 4.6] : ['inherit', 2.4];
+    const [color, r] = tick === aimed ? ['var(--accent)', 4.6] : ['inherit', ways.includes(tick) ? 3.2 : 1.8];
     const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
     return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
   });

@@ -3,7 +3,7 @@
 // view. All are made when they open. What can change while one is open is a function.
 import './cards.css';
 import { exactRate, roundRate } from '../clock.js';
-import { bearingOf, degrees } from '../math.js';
+import { degrees } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
 import { compass, dial, knob, slider } from './controls.js';
@@ -59,17 +59,14 @@ function paceRow({ state, change }) {
   return slider('pace', read, update, paceStops);
 }
 
-// The dial shows the bearing of the selected path, and can set any other. The rim has
-// the compass and, on a flat surface, the axes of its generators.
+// The dial shows the bearing of the selected path, and can set any other. The rim has the compass and,
+// in larger dots, the ways to the next centers.
 function directionDial({ state, eye, go }) {
-  const { kind, generators } = state.scene;
-  const axes = generators.flatMap(({ what: { axis } }) => {
-    if (kind !== 'E' || !axis) return [];
-    const angle = degrees(bearingOf([axis[1], -axis[0]]));
-    return [angle, degrees(angle + 180)];
-  });
-  const ticks = [...new Set([0, 45, 90, 135, 180, 225, 270, 315, ...axes])];
-  const read = () => ({ angle: eye.bearing(), inherited: state.dir == null, ticks });
+  function read() {
+    const ways = eye.ways().map(({ angle }) => angle);
+    const ticks = [...new Set([0, 45, 90, 135, 180, 225, 270, 315, ...ways])];
+    return { angle: eye.bearing(), inherited: state.dir == null, ticks, ways };
+  }
   function aim(angle) {
     const dir = String(degrees(angle));
     if (dir !== state.dir || !state.playing) go(dir);

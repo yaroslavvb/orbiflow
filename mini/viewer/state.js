@@ -61,7 +61,7 @@ export function update(old, patch) {
   next.dir ||= null;
   next.rate = roundRate(next.rate);
   next.shutter = next.shutter >= 0 && next.shutter <= 100 ? +next.shutter : 100;
-  next.path = pathOf(next);
+  next.path = fresh || 'dir' in patch ? pathOf(next) : old.path;
   next.place = find(next.scene.places, next.placeId);
   // The two discs that hold a ball stand in for each other. The full app calls a strip a plane.
   const twin = { projdisc: 'lambert', lambert: 'projdisc', plane: 'strip' }[chart];
