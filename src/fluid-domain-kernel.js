@@ -5,7 +5,7 @@ import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { FLIP_X, ORIGIN, mul, apply, inv, det, toOrigin, tidy, horo, ty } from './hyp.js';
 import { acquireSeen, releaseSeen } from './fluid-domain-seen.js';
 import { foldPoint } from './fluid-domain-fold.js';
-import { tcLocate, tcHoldMoved, tcTurnMoved } from './tc-kernel.js';
+import { tcLocate, tcHoldMoved, tcTurnMoved, tcFluidLimit } from './tc-kernel.js';
 import { valKey } from './tc-group.js';
 import { TIP_INK, FLARE_FADE } from './fluid-veil.js';
 import {
@@ -39,7 +39,7 @@ let lastInked = '';
 export function kernelDomainH(base, plan) {
   const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), wasInked = canInk && lastInked === id;
   if (!tc.walls.length) return 'This surface has no piece to copy.';
-  const d = wasInked ? '' : isOpen(base) ? openDomainH(base, tc, madeOf(tc)) : closedDomainH(base, tc, madeOf(tc));
+  const d = wasInked || tc.N > tcFluidLimit(base) ? '' : isOpen(base) ? openDomainH(base, tc, madeOf(tc)) : closedDomainH(base, tc, madeOf(tc));
   if (typeof d !== 'string') return d;
   if (!canInk) return isOpen(base) ? d : fartherDomainH(base, tc, madeOf(tc));
   lastInked = id;

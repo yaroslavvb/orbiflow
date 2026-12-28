@@ -10,7 +10,7 @@ import { makeModel, setLen, setTw, rangeOf, shift, settle } from '../src/model.j
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, picToPieceRaw, tangentBasis, strokeSplats, strokeEchoes } from '../src/fluid-domain.js';
 import { lawSaid } from '../src/fluid-settings.js';
 import { inkedDomainH } from '../src/fluid-domain-kernel.js';
-import { tcSet, tcClear, tcInfo } from '../src/tc-store.js';
+import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
 import { tcGens, tcRows, tcLocate, tcPlan, tcTakeUp, tcViewInto } from '../src/tc-kernel.js';
 import { offsetsOpen, offsetsWith, offsetsFit } from '../src/tc-group.js';
 import { buildJets, tcInk } from '../src/jets.js';
@@ -223,6 +223,12 @@ test('where the times are too large for the grid the colours are shown without t
     assert.ok(buildJets(m, d).jets.every((j) => j.tph === 0), label);
     assert.equal(strokeEchoes(d, strokeSplats(m, d, { p: onH(0.05, 1) }, { p: onH(0.2, 0.4) }, [0.9, 0.5, 0.1], { targetPx: 0, zoom: 1 })).length, 0, label);
     shown++;
+  }
+  // more kinds of copy than a fluid has room for, 64 and 32: on oo eight times are too large and the colours are shown, on ∞∞∞ the four copies for the times fit
+  for (const [sig, law, copies, lacks] of [['oo', 'c8.1.0.0.0_t8.0.1.0.0', 1, true], ['iii', 'c8.1.0_t4.0.1', 4, false]]) {
+    const m = makeModel(sig); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    const d = buildFluidDomain(m);
+    assert.ok(d.tc && d.tc.N > 24 && copiesOn(d) === copies && !!d.lacks === lacks, `${sig} ${law}: ${d.tc?.N} kinds, ${copiesOn(d)} copies, "${tcInfo().problem}"`);
   }
   tcClear();
   assert.ok(shown === refused && shown >= 8, `${shown} of ${refused}`);

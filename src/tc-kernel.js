@@ -30,6 +30,7 @@ import {
 } from './tc-group.js';
 import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
+import { inksCanCross } from './tc-inks.js';
 import { nowMs } from './browser.js';
 
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
@@ -1154,8 +1155,9 @@ function planOf(base, sig, link, clocks) {
   // This lets the card distinguish the requested count from the renderer limit.
   const Q = imageOf(images, m, CLOCK_MAX_INDEX);
   if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies for the Clocks.');
-  if (!Q || Q.list.length > limit) {
-    const count = Q ? Q.list.length : 'over ' + CLOCK_MAX_INDEX;
+  // (the fluid needs a copy for each time alone where its walls can carry the colours: tc-inks.js)
+  const count = !Q ? 'over ' + CLOCK_MAX_INDEX : !clocks && inksCanCross({ kind: grp.kind, turns: Q.list.some((v) => v.r), vals: Q.list }) ? new Set(Q.list.map((v) => v.t)).size : Q.list.length;
+  if (!Q || count > limit) {
     return fail('Too many different copies for Jets (' + count + ' needed). This surface allows no more than ' + limit + '. Try fewer colors or time steps.');
   }
   const N = Q.list.length, { mul: mulTab, inv: invTab } = tablesOf(Q, m);
