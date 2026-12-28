@@ -8,7 +8,7 @@ import { shader } from './_glsl-card.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { FADE_FROM, FADE_TO } from '../src/chain-gl-insts.js';
-import { listedOf, meanInAtlas, meanOfPrint, tellRim } from '../src/chain-gl-rim.js';
+import { listedOf, meanInAtlas, meanOfPrint, sumOfPrint, tellRim } from '../src/chain-gl-rim.js';
 import { rimRgb } from '../src/chain-gl-geom.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 import { conesByFeature } from '../src/paint-2d.js';
@@ -39,7 +39,7 @@ function printed(sig, kind = 'chain') {
     for (const r of kind === 'chain' || kind === 'pebbles' ? sc.rims : []) if (r.f < n) byF[r.f].push(r);
     return byF.map((l, f) => (shapes[f] ? l.map((c) => ({ T: c.T, mid: apply(shapes[f].frameOf(c), shapes[f].o) })) : []));
   };
-  return { frame, copies, seenAt: (byF, x) => uppermost(shapes, colors, byF, x), told: meanOfPrint(frame) };
+  return { frame, copies, shapes, seenAt: (byF, x) => uppermost(shapes, colors, byF, x), fadedAt: (byF, x) => faded(shapes, colors, byF, x), told: meanOfPrint(frame), sum: sumOfPrint(frame) };
 }
 /** How far the place x lies from the stretch from a to b, near enough for a band's width. */
 function offPiece(x, a, b) {
@@ -75,6 +75,23 @@ function uppermost(shapes, colors, byF, x) {
     if (off <= 1.55 * rib) return [...rgbToLin(off <= rib ? ink : rimRgb(ink, EDGE)), 1];
   }
   return [0, 0, 0, 0];
+}
+/** What the painter that lays copies has at x of these, each of them as faint as `w` says: the first feature's over the next one's, and a feature's inside over its border. */
+function faded(shapes, colors, byF, x) {
+  const got = [0, 0, 0, 0], lay = (rgb, much) => { const k = (1 - got[3]) * much; rgbToLin(rgb).forEach((v, c) => { got[c] += k * v; }); got[3] += k; };
+  for (const [f, shape] of shapes.entries()) {
+    if (!shape) continue;
+    const { bands, polys, core, frameOf, reach } = shape, ink = parseHexRgb(colors[f]), rib = polys[0].rib || RIB; let inner = 1, border = 1;
+    for (const c of byF[f]) {
+      if (!(c.w > 0) || dist(c.mid, x) > reach + 0.2) continue;
+      const y = apply(inv(frameOf(c)), x); let off = Infinity;
+      if (!bands) off = !polys.some((p) => inside(p, y)) ? Infinity : core && !core.some((p) => inside(p, y)) ? 1.2 * rib : 0;
+      else for (const p of polys) for (let k = p.open ? 1 : 0; k < p.length; k++) off = Math.min(off, offPiece(y, p[(k || p.length) - 1], p[k]));
+      if (off <= rib) inner *= 1 - c.w; else if (off <= 1.55 * rib) border *= 1 - c.w;
+    }
+    lay(ink, 1 - inner); lay(rimRgb(ink, EDGE), 1 - border);
+  }
+  return got;
 }
 const meanOf = (list) => list.reduce((sum, v) => sum.map((s, c) => s + v[c] / list.length), [0, 0, 0, 0]);
 
@@ -146,21 +163,62 @@ test('the folding painter has the same in its atlas\'s own light, and an atlas o
 });
 
 // (Two mends of one fault met here on Sun 27 Dec 2026: the ground's light, and a folded picture that goes out by the rim before the other painter takes it over, into the bare ground that this one no longer had there.)
+const soft = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** What the folding painter's program is told where one pixel after another is asked for with an ink of its own (`ink()`), and nothing is laid over it; its list and its disc end where the other one's do. */
+const foldOf = (ink, sum, px, sceneR, hasLight = !!sum && sum.isLit) => { const { past, goes } = listedOf(sum, sceneR); return {
+  ...ALL, uSize: [2 * px + 60, 2 * px + 60], uCenter: [px + 30, px + 30], uRpx: px, uPicToDom: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], uDeepAxis: [0, 1, 0, 0], uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 1, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uDark: 1,
+  uBakeTex: ink, uFadeZ: [Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO)], uPrintMean: meanInAtlas(hasLight ? sum : null, true), uPast: past, uGoes: goes }; };
+
 test('as the widths go over to the other painter\'s, so does the folded picture by the rim, by the law of that one\'s ground: as much of the print as its list has at a place, and the print\'s own light for the rest and in the last three pixels', () => {
-  const ground = shader(GROUND_FS), fold = shader(DOMAIN_H_FS), LATE = 5, seen = { going: 0, whole: 0, last: 0 }, soft = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (const [sig, kind] of [['222222', 'chain'], ['3333', 'chain'], ['o33', 'chain'], ['222222', 'pebbles'], ['222222', 'drops']]) {
-    const { frame, told } = printed(sig, kind), lit = groundOf(ground, frame, [0, 0, 0], true, LATE), round = told.round, c = round.indexOf(Math.max(...round.slice(0, 3))), fade = [Math.cosh(LATE - FADE_FROM), Math.cosh(LATE - FADE_TO)];
+  const ground = shader(GROUND_FS), fold = shader(DOMAIN_H_FS), LATE = 5, seen = { going: 0, whole: 0, last: 0 };
+  for (const [sig, kind] of [['222222', 'chain'], ['3333', 'chain'], ['o33', 'chain'], ['222222', 'pebbles'], ['o33', 'pebbles'], ['222222', 'drops']]) {
+    const { frame, told } = printed(sig, kind), lit = groundOf(ground, frame, [0, 0, 0], true, LATE), { round, goes } = told, c = round.indexOf(Math.max(...round.slice(0, 3)));
     // (a cell of one ink all over, so that each of its places has it: what is left of it is told by the pixel)
-    const ink = [0.9, 0.05, 0.4, 1], law = { ...ALL, uPicToDom: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], uDeepAxis: [0, 1, 0, 0], uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 1, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uDark: 1, uBakeTex: () => ink, uFadeZ: fade, uPrintMean: meanInAtlas(told, true), uPast: listedOf(told, LATE) };
+    const ink = [0.9, 0.05, 0.4, 1], law = foldOf(() => ink, told, R, LATE), mid = law.uCenter[0];
     for (const gone of [0, 0.5, 1]) for (let rho = LATE - 2.6; rho < LATE + 1.5; rho += 0.07) {
       fold.set({ ...law, uBandLaw: [gone, 1, 1, R] });
-      const listed = (1 - lit.at(rho)[c] / round[c]) * soft(1.5, 3, R / (1 + Math.cosh(rho))), got = fold.run({ gl_FragCoord: [W / 2 + R * Math.tanh(rho / 2), W / 2, 0, 1] }).o, part = 1 - gone * (1 - listed); if (listed > 0.02 && listed < 0.98) seen.going++; if (listed > 0.999) seen.whole++; if (listed < 1e-3) seen.last++;
-      for (let k = 0; k < 3; k++) assert.ok(Math.abs(got[k] - (ink[k] * part + told.all[k] * (1 - part))) < 0.004, `${sig} ${kind}, ${gone} of the way, ${(LATE - rho).toFixed(2)} short of the list's end, which has ${(100 * listed).toFixed(0)} % of it there: ${got[k].toFixed(3)} of the light, for ${(ink[k] * part + told.all[k] * (1 - part)).toFixed(3)}`);
+      const has = (1 - goes * (lit.at(rho)[c] / round[c])) * soft(1.5, 3, R / (1 + Math.cosh(rho))), got = fold.run({ gl_FragCoord: [mid + R * Math.tanh(rho / 2), mid, 0, 1] }).o, part = 1 - gone * (1 - has); if (has > 0.02 && has < 0.98) seen.going++; if (has > 0.999) seen.whole++; if (has < 1e-3) seen.last++;
+      for (let k = 0; k < 3; k++) assert.ok(Math.abs(got[k] - (ink[k] * part + told.all[k] * (1 - part))) < 0.004, `${sig} ${kind}, ${gone} of the way, ${(LATE - rho).toFixed(2)} short of the list's end, which has ${(100 * has).toFixed(0)} % of it there: ${got[k].toFixed(3)} of the light, for ${(ink[k] * part + told.all[k] * (1 - part)).toFixed(3)}`);
     }
   }
   assert.ok(Math.min(...Object.values(seen)) > 60, JSON.stringify(seen));
-  // (bands along a surface's cuts are listed out to the rim, and nothing goes; and a print whose light nobody tells goes by the pixel's own place alone, to the bare ground: test/folded-mirrors.test.js)
-  assert.deepEqual([listedOf(printed('oo').told, LATE), listedOf(printed('of').told, LATE), listedOf(null, LATE)], [[0, 0, 0, 0], [1, 0, Math.cosh(LATE), 0], [1, 0, Math.cosh(LATE), 0]]);
+  // (bands along a surface's cuts are listed out to the rim, and nothing goes; a print that is told otherwise goes pixel by pixel, all of it: test/folded-mirrors.test.js)
+  assert.deepEqual([listedOf(printed('oo').sum, LATE).goes, listedOf(null, LATE)], [0, { past: [1, 0, Math.cosh(LATE), 0], goes: 1 }]);
+});
+
+test('of a print goes out by the rim what the other painter lets go: not what lies along a cut, at a cusp or round an open end, whose copies are listed out to it', () => {
+  for (const [sig, kind, least, most] of [['222222', 'pebbles', 1, 1], ['o33', 'pebbles', 0.2, 0.45], ['23∞', 'pebbles', 0.1, 0.4], ['*23∞', 'pebbles', 0.1, 0.4], ['222∞', 'pebbles', 0.4, 0.75], ['o33', 'chain', 0.3, 0.6], ['*23∞', 'chain', 0.6, 0.95]]) {
+    const { shapes, copies, seenAt, sum, told } = printed(sig, kind), rnd = dice(3), all = copies(6.2), stays = shapes.map((x) => !!x && x.polys.some((p) => p.open || p.half > 0)); let goes = 0, any = 0;
+    for (const x of places(1400, 4.8, rnd)) { const f = shapes.findIndex((s, k) => s && seenAt(all.map((l, n) => (n === k ? l : [])), x)[3] > 0); if (f >= 0) { any++; if (!stays[f]) goes++; } }
+    assert.ok(Math.abs(sum.goes - goes / any) < 0.1 && sum.goes >= least && sum.goes <= most, `${sig} ${kind}: ${(100 * sum.goes).toFixed(0)} % of it goes, by the areas, and ${(100 * goes / any).toFixed(0)} place by place`);
+    assert.equal(!!told, !/∞/.test(sig), `${sig}: a surface with a cusp has no light of the print's by its rim`);
+  }
+});
+
+// (Each law that this one came of fails here: with the folded picture up to the rim the worst cell of 222222's stones is 9 % of white off, with all of it into the bare ground 10, and where a cusp's stones went out with the rest it was 7 on 23∞ and 9 on 2∞∞. Now 2 to 4)
+test('where the painters change places they have one picture by the rim, cell by cell of 8 px: what the one lets go has gone over in the other, and what it keeps has stayed', () => {
+  const ground = shader(GROUND_FS), fold = shader(DOMAIN_H_FS), off = [], N = 64, SIDE = 6;
+  for (const [sig, kind, px] of [['222222', 'chain', 521], ['222222', 'pebbles', 521], ['o33', 'chain', 537], ['23∞', 'pebbles', 545], ['2∞∞', 'pebbles', 545]]) {
+    // (px: how large the disc is where they change, on an iPad. The list goes out to where a unit has 3.2 px, and with bands so much farther as they reach: page-scene-reach.js, sceneRadius)
+    const { frame, shapes, copies, seenAt, fadedAt, sum, told } = printed(sig, kind), reach = Math.max(...frame.collar.map((p) => (p && p.reach) || 0)), end = Math.acosh(px / 3.2 - 1) + (kind === 'chain' ? Math.max(0.35, reach - 0.65) : 0), from = Math.cosh(end - FADE_FROM), to = Math.cosh(end - FADE_TO);
+    const stays = shapes.map((x) => !!x && x.polys.some((p) => p.open || p.half > 0)), all = copies(end + 1.2), left = (z) => 1 - soft(from, to, z), lit = told ? groundOf(ground, frame, [0, 0, 0], true, end) : null, rnd = dice(7), stepOf = (n) => ((n + 0.5) / SIDE - 0.5) * 8;
+    const listed = all.map((l, f) => l.filter((c) => stays[f] || dist(c.mid, ORIGIN) <= end).map((c) => ({ ...c, w: stays[f] || kind !== 'chain' ? 1 : left(c.mid[2]) })));
+    let now = [0, 0, 0, 0], worst = 0; const law = foldOf(() => now, sum, px, end), mid = law.uCenter[0]; fold.set({ ...law, uBandLaw: [1, 1, 1, px] });
+    for (let i = 0; i < N; i++) {
+      const a = (2 * Math.PI * (i + rnd())) / N, d = 2 + 14 * rnd(), diff = [0, 0, 0];
+      for (let j = 0; j < SIDE * SIDE; j++) {
+        const x = (px - d) * Math.cos(a) + stepOf(j % SIDE), y = (px - d) * Math.sin(a) + stepOf((j / SIDE) | 0), r = Math.hypot(x, y) / px; if (r >= 0.9995) continue;
+        const rho = 2 * Math.atanh(r), q = at(rho, Math.atan2(y, x)); now = seenAt(all, q);
+        const folded = fold.run({ gl_FragCoord: [mid + x, mid - y, 0, 1] }).o, g = lit ? lit.at(rho) : [0, 0, 0];
+        // (stones go pixel by pixel, but those that stay)
+        const laid = kind === 'chain' ? fadedAt(listed, q) : shapes.reduce((got, s, f) => { if (!s) return got; const one = fadedAt(listed.map((l, k) => (k === f ? l : [])), q), k = (1 - got[3]) * (stays[f] ? 1 : left(q[2])); return got.map((v, c) => v + k * one[c]); }, [0, 0, 0, 0]);
+        for (let c = 0; c < 3; c++) diff[c] += (laid[c] + (1 - laid[3]) * g[c] - folded[c]) / SIDE ** 2;
+      }
+      worst = Math.max(worst, diff.reduce((n, v) => n + Math.abs(v) / 3, 0));
+    }
+    if (!(worst < 0.05)) off.push(`${sig} ${kind}: ${(100 * worst).toFixed(1)} % of white in the worst cell`);
+  }
+  assert.deepEqual(off, []);
 });
 
 test('it is the ground of Poincaré\'s disc alone, where the list ends in sight, of the prints it can tell and of no surface that has an open end or a cusp there', () => {

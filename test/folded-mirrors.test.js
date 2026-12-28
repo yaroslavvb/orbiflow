@@ -32,7 +32,7 @@ function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, mo
   const told = {
     uWallW: row(0), uWallInv0: row(1), uWallInv1: row(2), uWallInv2: row(3), uWallCount: wallCount, uInradiusCosh: inradiusCosh, uMaxFoldSteps: steps, uPicToDom: Array.from(P), uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
     uChart: G.chartId, uUhp: [0, 1, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: dpr, uSize: [W, H], uInvPxScale: [1 / dpr, 1 / dpr], uOpaqueRim: 0, uBakeTex: black, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uGroundLin: [0, 0, 0], uGroundSrgb: [0, 0, 0],
-    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uBandLaw: [0, 0, 1, 1], uMarked: 0, uMarkedTex: black, uPrintMean: [0, 0, 0, 0], uPast: [0, 0, 0, 0], uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
+    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uBandLaw: [0, 0, 1, 1], uMarked: 0, uMarkedTex: black, uPrintMean: [0, 0, 0, 0], uPast: [1, 0, 1, 0], uGoes: 0, uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
   }, run = glsl(text, told), srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
   const at = (x, y) => { told.gl_FragCoord = [x * dpr, (H - y) * dpr, 0, 1]; const got = run('main'); return !got ? 0 : gone > 0.5 ? srgb(got.o[0]) : got.o[0]; };
   // (how many times as large as in its piece the picture shows the place p of the plane, whichever copy it lies in)
@@ -186,7 +186,7 @@ test('on Klein\'s chart a band lies as far to the one side of its line as to the
 test('by the rim the folded picture of a print that has no light of its own there goes out as the other painter\'s, as far as the widths have gone over, and not before', () => {
   const sh = shader(DOMAIN_H_FS), step = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (const chart of ['disc', 'klein']) for (const law of [0, 0.4, 1]) {
-    const m = makeModel(parseSignature('3333')), R = chart === 'klein' ? 3.1 : 5.2, fade = [Math.cosh(R - 0.65), Math.cosh(R - 0.03)], { G, told } = inked(m, { chart, zoom: 1.7, more: { uMirror: [0, 0, 0, 0], uBakeTex: () => [1, 1, 1, 1], uFadeZ: fade, uPast: listedOf(null, R), uBandLaw: [law, 1, 1.7, 300] } });
+    const m = makeModel(parseSignature('3333')), R = chart === 'klein' ? 3.1 : 5.2, fade = [Math.cosh(R - 0.65), Math.cosh(R - 0.03)], { G, told } = inked(m, { chart, zoom: 1.7, more: { uMirror: [0, 0, 0, 0], uBakeTex: () => [1, 1, 1, 1], uFadeZ: fade, uPast: listedOf(null, R).past, uGoes: 1, uBandLaw: [law, 1, 1.7, 300] } });
     sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) }); let bare = 0, whole = 0;
     for (let i = 0; i < 60; i++) {
       const rho = R - 1.2 + i / 45, [x, y] = project(G, [Math.sinh(rho) * Math.cos(0.8), Math.sinh(rho) * Math.sin(0.8), Math.cosh(rho)]); if (Math.hypot(x - G.cx, y - G.cy) > G.Rpx - 0.6) continue;

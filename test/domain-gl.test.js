@@ -1063,15 +1063,16 @@ test('beside a funnel and on Klein\'s chart the picture goes over to the bare gr
   const slot = (wPx, hPx) => ({ w: wPx, h: hPx, sharpFbo: { id: 901 }, sharpTex: { id: 902 }, sharpSrgb: true, tmpFbo: { id: 903 }, tmpTex: { id: 904 }, tmpSrgb: true });
   const said = (sig, zoom, chart = 'disc') => {
     const { m, collar } = voronoiOf(sig), gl = createMockGL(), told = {}, link = gl.linkProgram; resetFlags();
-    Object.assign(gl, { uniform2fv() {}, uniform3fv() {}, uniform4f: (at, ...v) => { if (at) told[at.name] = v; }, uniform4fv: (at, v) => { if (at) told[at.name] = [...v]; }, uniform2f: (at, ...v) => { if (at) told[at.name] = v; } });
-    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBandLaw', 'uPrintMean', 'uPast', 'uFadeZ'); };
+    Object.assign(gl, { uniform2fv() {}, uniform3fv() {}, uniform1f: (at, v) => { if (at) told[at.name] = v; }, uniform4f: (at, ...v) => { if (at) told[at.name] = v; }, uniform4fv: (at, v) => { if (at) told[at.name] = [...v]; }, uniform2f: (at, ...v) => { if (at) told[at.name] = v; } });
+    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uBandLaw', 'uPrintMean', 'uPast', 'uGoes', 'uFadeZ'); };
     const pass = createDomainGLPass(gl, { id: 9 }, { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: () => true, getBlurTarget: slot, applyBlurToFbo: (_src, _to, _w, _h, how) => { told.bareFrom = how.bareFrom; return { blurred: true, passes: 2, taps: 16, effectiveTaps: 90, steps: 2 }; } });
     assert.equal(pass.render({ kind: 'H', model: m, W: 900, H: 700, dpr: 2, dark: true, chart, marks: false, commas: null, collar, colors: featuresOf(m).map(() => '#40a0e0'), zoom, Rpx: 329 * zoom, sceneR: 5, motion: { X: { k: 0, br: 9, bi: 0 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true, taps: 12 } }).blurActive, true, sig); pass.destroy();
-    return { gone: told.uBandLaw[0], light: told.uPrintMean[3], past: told.uPast, fades: told.uFadeZ[1] > 0, bareFrom: told.bareFrom };
+    return { gone: told.uBandLaw[0], light: told.uPrintMean[3], past: told.uPast, goes: told.uGoes, fades: told.uFadeZ[1] > 0, bareFrom: told.bareFrom };
   };
-  const near = said('3333', 2), far = said('3333', 1), klein = said('3333', 2, 'klein'), funnel = said('23f', 1.2), byPlace = [1, 0, Math.cosh(5), 0];
-  assert.ok(far.gone === 0 && near.gone > 0.2 && near.gone < 1 && near.light > 0.2 && near.past[1] > 0.1 && near.past[3] === 1 && near.fades, JSON.stringify(near));
-  assert.deepEqual([[klein.light, ...klein.past], [funnel.light, ...funnel.past]], [[0, ...byPlace], [0, ...byPlace]], 'to the bare ground, by the pixel\'s own place');
+  const near = said('3333', 2), far = said('3333', 1), klein = said('3333', 2, 'klein'), funnel = said('23f', 1.2);
+  assert.ok(far.gone === 0 && near.gone > 0.2 && near.gone < 1 && near.light > 0.2 && near.past[1] > 0.1 && near.past[3] === 1 && near.goes === 1 && near.fades, JSON.stringify(near));
+  assert.deepEqual([klein.light, klein.past, klein.goes, funnel.light, funnel.past[3]], [0, near.past, 1, 0, 1], 'to the bare ground, and by the same law');
+  assert.ok(funnel.goes > 0.3 && funnel.goes < 0.95, `but for the band round the open end, which stays: ${funnel.goes} of it goes`);
   assert.deepEqual([far, near, klein, funnel, said('23f', 0.7)].map((x) => x.bareFrom), [0, 0, 5, 5, 0], 'and a flick\'s shutter is told how far out the print goes where the ring is bare');
 });
 

@@ -170,8 +170,9 @@ uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under th
 uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
 uniform sampler2D uLineInk;         // and its ink, as the atlas has its own
 uniform vec2 uLineLaw;     // twice half their width in the plane's unit, and the widest they are drawn, CSS px
-uniform vec4 uPrintMean;   // what the print comes to by the disc's rim, the atlas's light over nothing (chain-gl-rim.js), where the other painter has that. 0: it is no such print, or the picture is the atlas's still
-uniform vec4 uPast;        // … and which part of the print that one's list has at a place: listedAt's three, and 1 where a copy goes out as a whole (chain-gl-rim.js, listedOf); from where to where, uFadeZ
+uniform vec4 uPrintMean;   // what the print comes to by the disc's rim, the atlas's light over nothing (chain-gl-rim.js), where the other painter has that. 0: its ground is bare there
+uniform vec4 uPast;        // … and which part that one's list has at a place of what goes out there: listedAt's three, and 1 where a copy goes as a whole (chain-gl-rim.js, listedOf); from where to where, uFadeZ
+uniform float uGoes;       // … and how much of the print that is
 uniform vec4 uBandLaw;     // bandLaw: how far the widths, and the picture by the rim, have gone from the atlas's look to the other painter's, 0 to 1; how much of the field is seen; how many times 11 px the widest is; and the atlas's disc, its middle to its rim, CSS px
 out vec4 o;
 ` + SRGB_GLSL + LAW_INK_GLSL + LISTED_GLSL + `
@@ -340,9 +341,12 @@ void main() {
   }
   if (uMarked > 0.0) c = mix(c, textureGrad(uMarkedTex, uv, ddx, ddy), uMarked);
   // (the other painter's list of copies ends a little before the rim, and for what is missing its ground has the print's own light, in a ring some 5 px wide; beside a funnel and a cusp it is bare. So as the widths go over, the picture
-  // goes over to that there. Until Sun 27 Dec 2026 a ring of stones or of bands went, or came, in the one picture in which the two changed places: chain-gl-rim.js. In the last three pixels the atlas has less light than the print, and
-  // there all of it goes over to the print's own)
-  if (uBandLaw.x > 0.0 && uFadeZ.y > uFadeZ.x) c = mix(uPrintMean, c, mix(1.0, listedAt(qPic.z, uPast.xyz, uFadeZ, uPast.w > 0.5) * (uPrintMean.a > 0.0 ? smoothstep(1.5, 3.0, kPic) : 1.0), uBandLaw.x));
+  // goes over to that there. Until Sun 27 Dec 2026 a ring of stones or of bands went, or came, in the one picture in which the two changed places: chain-gl-rim.js)
+  if (uBandLaw.x > 0.0 && uFadeZ.y > uFadeZ.x) {
+    float has = 1.0 - uGoes * (1.0 - listedAt(qPic.z, uPast.xyz, uFadeZ, uPast.w > 0.5));
+    if (uPrintMean.a > 0.0) has *= smoothstep(1.5, 3.0, kPic);   // (in the last pixels the atlas has less light than the print)
+    c = mix(uPrintMean, c, mix(1.0, has, uBandLaw.x));
+  }
   vec3 gCol = uBakeLinear > 0.5 ? uGroundLin : uGroundSrgb;
   if (uColorSym != 0 && c.a > 1e-4 && !(perm.x == 0 && perm.y == 1)) {
     // (a colour symmetry, color-sym.js: the triangle this pixel lies in shows the slot k of the three inks in the

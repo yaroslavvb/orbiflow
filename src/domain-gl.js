@@ -15,7 +15,7 @@ import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { echartOf, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { setFadeZUniform } from './chain-gl-insts.js';
-import { listedOf, meanInAtlas, meanOfPrint } from './chain-gl-rim.js';
+import { listedOf, meanInAtlas, sumOfPrint } from './chain-gl-rim.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
@@ -708,8 +708,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
-    if (u.uPrintMean !== undefined && u.uPrintMean !== null) gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.mean, entry.isSrgb));
-    if (u.uPast !== undefined && u.uPast !== null) gl.uniform4f(u.uPast, ...listedOf(p.mean, p.sceneR || 0));
+    if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
+      const { past, goes } = listedOf(p.sum, p.sceneR || 0);
+      gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.hasLight ? p.sum : null, entry.isSrgb)); gl.uniform4f(u.uPast, ...past); gl.uniform1f(u.uGoes, goes);
+    }
     if (u.uBandLaw !== undefined && u.uBandLaw !== null) gl.uniform4fv(u.uBandLaw, p.widths || AS_BAKED);
     const { bands, lines } = p;
     if (u.uCuffs !== undefined && u.uCuffs !== null) gl.uniform1i(u.uCuffs, bands && entry.cuffs ? entry.cuffs.n : 0);
@@ -934,10 +936,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const where = marksOf(opts, domain), apart = goesOver(opts, domain, widths), baked = entryFor(opts, domain, bakeSize, law, where, apart), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
     if (!baked) return fail('bake-failed');
     const { entry, cacheHit } = baked;
-    // (what the print comes to by the disc's rim, once the picture goes over to the other painter's; and how far out it goes where the print has no such light, and goes out there into the bare ground: chain-gl-rim.js, and for a flick
-    // chain-gl-kept.js)
-    const isGoing = !!widths && widths[0] > 0, mean = isGoing && G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null;
-    const bareFrom = isGoing && !mean ? opts.sceneR || 0 : 0;
+    // (what the print comes to by the rim, once the picture goes over to the other painter's, which has that light in its ground on the disc; and how far out it goes where that ground is bare: chain-gl-rim.js, and for a flick chain-gl-kept.js)
+    const isGoing = !!widths && widths[0] > 0, sum = isGoing ? sumOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null;
+    const hasLight = !!sum && sum.isLit && G.chartId === DISC_ID && !G.deep, bareFrom = isGoing && !hasLight ? opts.sceneR || 0 : 0;
 
     let targetFbo = null;
     let targetW = wPx;
@@ -1018,7 +1019,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
-          mean, groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
+          sum, hasLight, groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],
           folds, lays: laysOf(opts.model), gone: folds && !where.up ? 1 : where ? where.gone : 1, atlasRpx: resolveHypTargetRpx(opts, domain), marked: baked.marked || null, markedSeen: where ? 1 - where.gone : 0,

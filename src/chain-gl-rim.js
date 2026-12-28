@@ -8,7 +8,8 @@
 //
 // So by the rim there is one law for both, listLaw: which part of the print the list has at a place. The strands' painter has the rest of it as light in its ground. The folding one has the stones and the bands themselves up to the rim, and
 // as the disc opens they are seen. It goes over to that picture by and by, from two thirds on of the zoom at which that one takes over (domain-cell.js, bandLaw), as its widths do. Where the print has no light of its own there, beside a
-// funnel, on a surface with a cusp and on Klein's chart, that painter's ground is bare, and the folding one lets its picture go in the same ring.
+// funnel, on a surface with a cusp and on Klein's chart, that painter's ground is bare, and the folding one lets as much of its picture go in the same ring. That is not all of it: what lies along a cut, at a cusp and round an open end is
+// listed out to the rim and stays: three quarters of what the stones of 23∞ cover.
 
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
 import { colorAt, linChanToSrgb, parseHexRgb, rgbToLin } from './gl-math.js';
@@ -21,8 +22,8 @@ import { mirrorCorners } from './scene-by-feature.js';
 /** So much of a band is seen: the rest lies under its neighbours, where they cross. And its border adds so much to that, where the bands are thin. (Asked place by place on 25 surfaces, Sun 27 Dec 2026: 0.77 to 1 of a band, but on o3 0.73, and three quarters of the border.) */
 const SEEN = 0.88, BORDER = 0.47;
 
-/** How many copies of what a feature lays there are to one piece of the surface: a cone point's goes round it p times over, and a corner's 2p. Of a cut's side it is a turn. */
-const shareOf = ({ kind, order }) => (kind === 'cone' ? 1 / order : kind === 'corner' ? 1 / (2 * order) : 1);
+/** How many copies of what a feature lays there are to one piece of the surface: a cone point's goes round it p times over, and a corner's 2p. Of a cut's side, a cusp and an open end it is a turn, and of a corner at infinity half of one. */
+const shareOf = ({ kind, order }) => (kind === 'cone' ? 1 / order : kind === 'corner' ? 1 / (2 * order) : kind === 'ideal-corner' ? 1 / 2 : 1);
 /** The middle of an outline, from which the painter tells how far out a copy of it is (chain-gl.js, getPolyEntry, centerPt): a strand is told in its tile's frame, and not from its own point. */
 const middleOf = (poly) => unitPt(poly.reduce((sum, q) => sum.map((v, k) => v + q[k]), [0, 0, 0]));
 /** How long a strand is, and how far from there it lies, on the average. */
@@ -65,16 +66,16 @@ function figureLays(polys, edge, own) {
 const made = new WeakMap();
 /**
  * What a print comes to where its copies cannot be told apart, as light over nothing, [r, g, b, how much of the ground it hides]: `all` of it, and `round`, what goes out where the list of the points ends, with
- * `way`, how far from its point that lies; `filled`: it is stones or figures, not bands. null: a print that is told otherwise (a weave, one that is laid by tiles), and a surface whose rim is not covered by it:
- * an open end has a ground of its own there, and a cusp's lobes are bare (what is beside them is little, a fiftieth of white on 23∞).
+ * `way`, how far from its point that lies, and `goes`, how much of the whole it is; `filled`: it is stones or figures, not bands. null: a print that is told otherwise (a weave, one that is laid by tiles).
+ * isLit: the rim is covered by it all round, and has that light. An open end has a ground of its own there, and a cusp's lobes are bare (what is beside them is little, a fiftieth of white on 23∞).
  */
-export function meanOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model }) {
+export function sumOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model }) {
   const st = model && model.st, figures = commas && commas.polys && commas.polys.some(Boolean) ? commas : null, by = figures ? figures.polys : collar;
-  if (!by || by.byTile || (weave && weave.length) || !st || model.kind !== 'H' || st.elementary || funnelled(st) || cusped(st)) return null;
+  if (!by || by.byTile || (weave && weave.length) || !st || model.kind !== 'H' || st.elementary) return null;
   const key = `${colors}|${ribbon}|${edgeRgb}`, had = made.get(by);
   if (had && had.key === key) return had.got;
   const parts = featuresOf(model).concat(mirrorCorners(model).map((order) => ({ kind: 'corner', order }))), area = areaOfState(st), all = [0, 0, 0, 0], round = [0, 0, 0, 0];
-  let far = 0, got = { all, round, way: 0, filled: false };
+  let far = 0, got = { all, round, way: 0, goes: 0, filled: false, isLit: !funnelled(st) && !cusped(st) };
   for (const [f, x] of parts.entries()) {
     if (!by[f]) continue;
     const own = colorAt(colors, f), lays = figures ? figureLays(by[f], figures.under && figures.under[f], own) : strandsLay(by[f], own, ribbon);
@@ -88,10 +89,12 @@ export function meanOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edg
     }
   }
   if (got && !(all[3] > 0)) got = null;
-  if (got && round[3] > 0) got.way = far / round[3];
+  if (got && round[3] > 0) { got.way = far / round[3]; got.goes = round[3] / all[3]; }
   made.set(by, { key, got });
   return got;
 }
+/** The same of a print whose light the rim has; null of any other. */
+export const meanOfPrint = (frame) => { const sum = sumOfPrint(frame); return sum && sum.isLit ? sum : null; };
 
 /** All of it as an atlas has it, whose texels keep light, or the values of the screen. */
 export const meanInAtlas = (mean, light) => {
@@ -104,8 +107,6 @@ export const meanInAtlas = (mean, light) => {
  * (A copy's bands go out as a whole, by how far off its own middle is. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
  */
 const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh(way), Math.cosh(sceneR)], fade: [Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO)], byCopy: !filled });
-/** Does it leave anything of it out? (A surface of handles alone has nothing but bands along its cuts, which are listed out to the rim.) */
-const leavesOut = (mean) => mean.way > 0;
 /** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
 const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, sceneR, pxUnit }) => (isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
 /**
@@ -115,18 +116,17 @@ const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc
 export const isBareByRim = (frame) => !rimMean(frame);
 /** Tells the program `u` of the strands' ground of that light. */
 export function tellRim(gl, u, frame) {
-  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && leavesOut(mean) ? listLaw(mean, sceneR) : null;
+  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && mean.goes > 0 ? listLaw(mean, sceneR) : null;   // (a surface of handles alone has nothing but bands along its cuts, and they are listed out to the rim)
   gl.uniform4f(u.uPast, ...(law ? [...law.past, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
   if (!law) return;
   gl.uniform2f(u.uFadeZ, ...law.fade);
   gl.uniform1i(u.uByCopy, law.byCopy ? 1 : 0);
   gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => mean.round[c] - g * mean.round[3]));
 }
-/** A print whose light nobody can tell goes out into the bare ground pixel by pixel, each as a thing that lies where it is listed. */
-const BY_PLACE = { way: 0, filled: true };
-/** The same for the folding painter's program, which comes to that one's picture: [listedAt's three (0: the list leaves nothing out), and 1 where a copy goes out as a whole]. Its uFadeZ it has as every program of a chart: chain-gl-insts.js, fadeZ. */
-export function listedOf(mean, sceneR) {
-  if (mean && !leavesOut(mean)) return [0, 0, 0, 0];
-  const { past, byCopy } = listLaw(mean || BY_PLACE, sceneR);
-  return [...past, byCopy ? 1 : 0];
+/** A print that is told otherwise goes out pixel by pixel, all of it: each as a thing that lies where it is listed. */
+const BY_PLACE = { way: 0, filled: true, goes: 1 };
+/** The same for the folding painter's program, which comes to that one's picture: { past: listedAt's three, and 1 where a copy goes out as a whole; goes: how much of the print does }. Its uFadeZ it has as every program of a chart: chain-gl-insts.js, fadeZ. */
+export function listedOf(sum, sceneR) {
+  const { past, byCopy } = listLaw(sum || BY_PLACE, sceneR);
+  return { past: [...past, byCopy ? 1 : 0], goes: (sum || BY_PLACE).goes };
 }
