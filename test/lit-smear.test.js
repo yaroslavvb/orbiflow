@@ -21,7 +21,9 @@ import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { chartPane } from './support/chart-pane.js';
-import { litCanvas, lightness, average } from './support/lit-canvas.js';
+import { litCanvas, LitPath, lightness, average } from './support/lit-canvas.js';
+
+globalThis.Path2D ??= LitPath;
 
 const W = 1376, H = 894, turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1], degrees = (a) => (a * Math.PI) / 180;
 /** What stands under what is lit: the Quotient's blue, the black of the Jets, the white of the page by day; and what the page says of it (page-time-color.js, groundUnder). */
@@ -235,7 +237,7 @@ test('a curve keeps its bend in motion: a turn about a point at infinity and a g
     for (let i = 0; i < 9; i++) A.sharp();
     for (let i = 0; i < 3; i++) A.moved();
     B.go(3); for (let i = 0; i < 9; i++) B.sharp();
-    assert.ok(A.canvas.ops.some((o) => !o.line), `${sig} ${chart}: it moves`);
+    assert.ok(A.over.drew().exposed, `${sig} ${chart}: it moves`);
     const own = B.canvas.ops.filter((o) => o.line >= 3 && o.line < 4 && o.a === 1).flatMap((o) => o.rows);
     let n = 0;
     for (const row of own) for (let i = 1; i < row.length; i++) for (const u of [0.25, 0.75]) {
