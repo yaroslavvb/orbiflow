@@ -328,18 +328,19 @@ test('on every sheet of every ball a dot goes: from center to center, and by the
   assert.ok(legs > 200 && plain > 40, `${legs} with legs, ${plain} by the pixels`);
 });
 
-test('a swipe turns the plane off its line, and Play goes over to the pace by the pixels with no jump', () => {
+test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
-  for (const [sig, dir] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30]]) {
+  // (and on a sheet of the ball it went on by the legs of the dot that it had left)
+  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee']]) {
     let hand = false, swipe = null;
-    const rig = withTime(sig, '', { deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
+    const scale = () => rig.paintView().sphereGeom?.S ?? rig.paintView().originScale, rig = withTime(sig, '', { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
     bring(m, kindsOf(m)[0].p);
-    const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * rig.paintView().originScale); });
+    const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * scale()); });
     secs(4); const was = q.v; px.length = 0;
     hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
     assert.ok(q.legs && !q.legs.list && Math.abs(px.at(-1) - PLAY.PX_PER_SEC) < 0.5, `${sig} ${dir}: ${px.at(-1)} px a second at the end`);
     const most = Math.max(...px.slice(1).map((v, i) => Math.abs(v / px[i] - 1)));
-    assert.ok(Math.abs((was * rig.paintView().originScale) / PLAY.PX_PER_SEC - 1) > 0.05 && most < 0.04, `${sig} ${dir}: from ${px[0]} px a second, by ${most} from one picture to the next at the most`);
+    assert.ok(Math.abs((was * scale()) / PLAY.PX_PER_SEC - 1) > 0.05 && most < 0.04, `${sig} ${dir}: from ${px[0]} px a second, by ${most} from one picture to the next at the most`);
   }
 });
 
