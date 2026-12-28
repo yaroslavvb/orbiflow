@@ -435,6 +435,7 @@
     "src/open-sheet.js": "unfold",
     "src/open-straight.js": "unfold",
     "src/open-unfold.js": "unfold",
+    "src/open-upright.js": "motion",
     "src/orbiflow-coi-sw.js": "ui",
     "src/page-about.js": "ui",
     "src/page-answers.js": "motion",

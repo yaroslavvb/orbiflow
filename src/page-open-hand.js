@@ -287,11 +287,21 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     strays = t;
     return true;
   }
+  /** What stands upright where a turn with Shift comes to rest is lit in the stage's own picture, for as long as the hand is down on that (open-upright.js). shown: by how much of a turn it was told last, and how strongly */
+  let shown = '';
+  function showUpright() {
+    const sign = on() ? disc.turnSign?.() : null, now = sign?.elsewhere ? `${sign.by} ${sign.glow}` : '';
+    if (now === shown) return;
+    shown = now;
+    const seen = now && stage.sheetSeen();
+    stage.setUpright(seen ? { ...disc.seenAs({ ...seen, zoom: page.view.patZoom }, () => parts.pick.turnSign(sign.of, sign.by, ...sign.middle)), glow: sign.glow } : null);
+  }
   let went = false, resting = 0;
   function step(t, dtMs) {
     lifts = false;
     // (while no hand is at work nothing is asked of the picture there)
     const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t), coming = stepIn(t), goes = swiping || homing || folding || coming;
+    showUpright();
     // (a while after the last of it: what the tile wears may be made finer then, or as it was, and that takes longer than a picture has)
     if (aside && told?.tile !== 1 && !goes && !print().hand && !disc.hasHand()) giveBack();
     if (went && !goes) rests();
