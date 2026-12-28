@@ -136,6 +136,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     // the old offsets until something else moved (his note of Sat 12 Dec 2026, 21:53: "If my animation is stopped ...
     // if I change the generator offsets under time and color, it doesn't actually update them").
     if (!(how && how.rewrite)) { page.pane.dirty2 = true; if (fluid && fluidy()) fluid.markDirty(); }
+    // (and to the meter it is another picture, as another print is: his press on two colors was "1 pop", Sun 27 Dec 2026, 19:18)
+    if (!(how && how.rewrite)) parts.meters?.fidelity.suppress(450);
     if (!(how && how.rewrite) && fluid && fluid.isOverlayActive?.()) fluid.ensureDomain(true);
     parts.url.touch(); request('tc');
   });
