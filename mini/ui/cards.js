@@ -16,7 +16,6 @@ export function printMenu({ state }, choose) {
   const key = ({ id, name }) => option('print', id, id === state.print.id, pick, name);
   return el('div.keys', ...prints.map(key));
 }
-// The usual charts and the one in front. The card has them all.
 export function chartMenu({ state }, choose, adjust) {
   const { charts, chart: front } = state;
   const pick = (chart, then) => choose({ chart }, then);
@@ -24,7 +23,7 @@ export function chartMenu({ state }, choose, adjust) {
     const parts = [icon(id), name, { title: 'Hold for settings' }];
     return hold(option('chart', id, id === front.id, pick, ...parts), () => pick(id, adjust));
   }
-  return el('div.keys', ...charts.filter(({ id, aside }) => !aside || id === front.id).map(key));
+  return el('div.keys', ...charts.map(key));
 }
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
@@ -132,21 +131,6 @@ function zoomRow({ state, hand }) {
   const line = slider('zoom', read, update, zoomStops);
   return line;
 }
-// The reach or pull of a chart that has one.
-function settingRow({ state, change }) {
-  function read() {
-    const { setting } = state.chart;
-    if (!setting) return null;
-    return {
-      ...setting,
-      step: 0.05,
-      text: String(+setting.value.toFixed(2)),
-      title: 'Surface default ' + setting.own,
-      near: 0.1,
-    };
-  }
-  return slider('reach', read, (chartParam) => change({ chartParam }));
-}
 // All turns add up, by whatever hand, until the view starts again.
 function turnDial({ hand }) {
   const read = () => ({ angle: (hand.goal().turned * 180) / Math.PI });
@@ -166,7 +150,6 @@ export function viewCard(viewer) {
     chartList(viewer),
     el('p', () => state.chart.name),
     zoomRow(viewer),
-    settingRow(viewer),
     el('div.line.turn', { hidden: () => !!state.chart.level }, el('span.muted', 'Turn'), turnDial(viewer)),
     el('div.line', el('span.muted', 'Centre'), placeList(viewer, lookAt, true)),
   );

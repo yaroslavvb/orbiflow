@@ -2,12 +2,11 @@
 // read. How the picture then feels is in feel.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { charts } from '../charts.js';
 import { trail } from '../input/trail.js';
 import { ORIGIN, mul, near, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
-import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
+import { close, dice, load, sampleFor, screens, shaped, stand, tick } from './kit.js';
 
 // One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
 const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
@@ -95,7 +94,7 @@ function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }
 }
 
 test('wheel and trackpad actions stay distinct across all projections', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { id } = chart;
     const { eye, step, send } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
     const start = eye.pose();
@@ -129,7 +128,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
 });
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { id, kind, pans, along } = chart;
     if (pans || (along && kind === 'rosette')) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
@@ -288,7 +287,7 @@ test('a press takes over from a pinch on a trackpad, and one whose end got lost 
 });
 
 test('a scroll at the rim leaves the numbers of the view sound', () => {
-  for (const id of ['disc', 'klein'])
+  for (const id of ['disc', 'log'])
     for (const deltaX of [-240, 240]) {
       const state = load(`#k=*642&chart=${id}&paused=1`);
       const { eye, step, send } = stand(state);

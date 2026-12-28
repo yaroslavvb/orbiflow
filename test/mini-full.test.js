@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
-import { CHARTS_MORE, CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
+import { CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
 import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
@@ -16,7 +16,7 @@ import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
-import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
+import { radialStart, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature, sigTokenOf } from '../src/signature.js';
 import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
 import {
@@ -24,7 +24,6 @@ import {
   peirceToS2,
   projectSphere,
   sphereChartGeom,
-  sphereChartsFor,
   sphereChartsListed,
   unprojectSphere,
 } from '../src/sphere-chart.js';
@@ -45,7 +44,7 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
@@ -218,14 +217,12 @@ test('Peirce covers neighbouring squares, the poles and their shared edges', () 
     }
 });
 
-test('the perspectives, their order and what the menu shows of them are those of the full app', () => {
-  const ids = (sig, all) => load('#k=' + sig).charts.flatMap((c) => (all || !c.aside ? [c.id] : []));
+test('the perspectives and their order are those of the menu of the full app', () => {
+  const ids = (sig) => load('#k=' + sig).charts.map((c) => c.id);
   assert.deepEqual(ids('*642'), CHARTS_OFFERED);
-  // Only Mini has the upper half-plane in its card at all times.
-  assert.deepEqual(ids('*642', true), [...CHARTS_OFFERED, ...CHARTS_MORE, 'uhp']);
-  assert.deepEqual(ids('*442', true), EUCLID_WALLPAPER_CHARTS);
+  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS);
   // It calls the strip of a frieze a plane, and so may a link.
-  assert.deepEqual(ids('*ii', true), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
+  assert.deepEqual(ids('*ii'), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
   assert.equal(load('#k=*ii&chart=plane').chart.id, 'strip');
   for (const [sig, kind] of [
     ['332', 'noncentro'],
@@ -233,23 +230,21 @@ test('the perspectives, their order and what the menu shows of them are those of
     ['2*3', 'centro'],
     ['1', 'noncentro'],
     ['x', 'centro'],
-  ]) {
+  ])
     assert.deepEqual(ids(sig), sphereChartsListed(kind), sig);
-    assert.deepEqual(ids(sig, true), sphereChartsFor(kind), sig);
-  }
-  // A link to the disc of the other balls opens the one that this ball has.
-  assert.equal(load('#k=332&chart=projdisc').chart.id, 'lambert');
+  // The charts that the full app keeps in its card open the first one here.
+  assert.equal(load('#k=332&chart=lambert').chart.id, 'globe');
 });
 
 test('the maps of a ball and the two balls of a plane are those of the full app', () => {
   const places = [-0.6, -0.2, 0, 0.3, 0.7].flatMap((x) => [-0.55, -0.1, 0.25, 0.6].map((y) => [x, y]));
-  for (const id of ['mercator', 'projdisc', 'lambert', 'lee', 'proj', 'riemann']) {
+  for (const id of ['mercator', 'projdisc', 'proj', 'riemann']) {
     const chart = charts.find((c) => c.id === id);
     const flat = chart.kind === 'E';
     // Both apps choose how large a unit looks. Find that from a place near the middle.
     const G = flat ? euclidChartGeom(id, 1000, 1000) : sphereChartGeom(id, 1000, 1000);
     const [read, write] = flat ? [unprojectEuclid, projectEuclid] : [unprojectSphere, projectSphere];
-    const unit = { lee: G.S * 1.5 * Math.SQRT2 * 1.4021821053254543, mercator: G.S * 2.35 }[id] ?? G.Rpx;
+    const unit = id === 'mercator' ? G.S * 2.35 : G.Rpx;
     const size = flat ? chart.toModel([0.1, 0])[0] / read(G, G.cx + 0.1 * unit, G.cy).p[0] : 1;
     for (const [x, y] of places) {
       const p = chart.toModel([x, y]);
@@ -281,23 +276,19 @@ test('the two charts of a strip are those of the full app, whatever the colors m
   }
 });
 
-test('every radial chart maps the screen as the full app does', (t) => {
+test('the log-radial disc maps the screen as the full app does, on every surface', (t) => {
   t.after(resetRadialParams);
-  for (const chart of RADIAL_CHARTS) {
-    const key = chart === 'soft' ? 'pull' : 'reach';
-    const { min, max } = RADIAL_RANGE[chart];
-    const state = load(`#k=*642&chart=${chart}&${key}=${max + 1}`);
-    assert.equal(load(encode(state)).chart.setting.value, max);
-    assert.equal(update(state, { chartParam: 0 }).chart.setting.value, min);
-    setRadialParam(chart, max);
+  for (const sig of ['*642', '3333', 'oo', 'oooooo', 'ff']) {
+    const state = load(`#k=${sig}&chart=log`);
+    setRadialParam('log', radialStart('log', TAU * (state.scene.cost - 2)));
     for (const { viewport } of DEVICES) {
-      const G = chartGeom(chart, viewport.width, viewport.height);
+      const G = chartGeom('log', viewport.width, viewport.height);
       const { eye } = stand(state, viewport);
       const { center, radius } = eye.view();
       assert.deepEqual(center, [G.cx, G.cy]);
       close(radius, G.Rpx);
       const q = state.chart.toModel([0.35, -0.4]);
-      close(q, unproject(G, G.cx + 0.35 * G.Rpx, G.cy + 0.4 * G.Rpx).p);
+      close(q, unproject(G, G.cx + 0.35 * G.Rpx, G.cy + 0.4 * G.Rpx).p, sig);
       const [u, v] = state.chart.fromModel(q);
       close([G.cx + u * G.Rpx, G.cy - v * G.Rpx], project(G, q));
       eye.reset({ zoom: 32, pan: [16, -8] });

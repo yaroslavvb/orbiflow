@@ -2,7 +2,6 @@
 // what that makes of the same fingers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { charts } from '../charts.js';
 import {
   I3,
   ORIGIN,
@@ -20,7 +19,7 @@ import {
 } from '../math.js';
 import { viewer } from '../viewer.js';
 import { update } from '../viewer/state.js';
-import { close, fingers, load, same, sampleFor, stand } from './kit.js';
+import { close, fingers, load, same, sampleFor, shaped, stand } from './kit.js';
 import { gestures, ipad, played, way } from './gestures.js';
 
 const line = (far, [x, y], [across, down]) => [(t) => [x + across * far(t), y + down * far(t)]];
@@ -55,10 +54,10 @@ function glass(chart, { link = '&paused=1', walls = [], ...options } = {}) {
   const gone = (point) => G.dist(point, under([0, 0])) * hand.step().scale;
   return { ...hand, state, under, placeOf, lens, gone };
 }
-const plane = charts.find((c) => c.id === 'plane');
+const plane = shaped.find((c) => c.id === 'plane');
 // Those that a hand can take any way. A strip only goes along, and a rosette round.
-const free = charts.filter((c) => !c.along);
-const strips = charts.filter((c) => c.kind === 'strip');
+const free = shaped.filter((c) => !c.along);
+const strips = shaped.filter((c) => c.kind === 'strip');
 const apart = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
 const radial = ({ centered, kind }) => centered && kind === 'H';
 const ball = ({ kind, pans }) => kind === 'S' && !pans;
@@ -87,7 +86,7 @@ test('two fingers run on the same however far apart they lift, and a finger that
   // Its own way after the first lift is no pinch any more.
   for (const gap of [1, 9, 17, 30, 60]) close(zoomAfter(gap), once, `${gap} ms`, 0.04);
   // The last one goes on alone, and the picture with it.
-  const { play, under, eye } = glass(charts[0]);
+  const { play, under, eye } = glass(shaped[0]);
   const ways = [() => [-100, 0], (t) => [100 + way(0.4)(t), 40]];
   const events = fingers(ways, [150, 700]).filter(([ms, type]) => ms < 600 || type !== 'up');
   play(events.filter(([ms]) => ms < 300));
@@ -105,7 +104,7 @@ test('two fingers run on the same however far apart they lift, and a finger that
 
 test('a tap, a finger that rests and a slow one let go of nothing', () => {
   const runs = (ways, lifts, type) => {
-    const { play, eye } = glass(charts[0]);
+    const { play, eye } = glass(shaped[0]);
     const before = eye.view();
     const shots = play(fingers(ways, lifts), 1500, type);
     const last = [lifts].flat().at(-1) + 8;
@@ -144,7 +143,7 @@ test('a tap, a finger that rests and a slow one let go of nothing', () => {
 });
 
 test('a flick never speeds up or stops short, wherever it is and whatever the chart', () => {
-  for (const chart of charts)
+  for (const chart of shaped)
     for (const [place, direction] of [
       [
         [0, 0],
@@ -180,7 +179,7 @@ test('a flick never speeds up or stops short, wherever it is and whatever the ch
 });
 
 test('a flick up a cusp or out in a funnel comes to its end softly, and does not go on later', () => {
-  for (const chart of charts.filter(({ id }) => ['disc', 'band'].includes(id)))
+  for (const chart of shaped.filter(({ id }) => ['disc', 'band'].includes(id)))
     for (const sig of ['iii', '22f']) {
       const { play, step } = stand(load(`#k=${sig}&chart=${chart.id}&paused=1`), ipad, { hz: 120 });
       for (let i = 0; i < 3; i++) {
@@ -331,7 +330,7 @@ test('a strip goes along with a finger from anywhere and lies level, and a ring 
 
 test('two fingers that go round the middle of a ring or a rosette turn it as much, wherever they are', () => {
   const round = (r, from) => (t) => times(r, [Math.sin(from + t / 400), -Math.cos(from + t / 400)]);
-  for (const chart of charts.filter((c) => c.along && !c.level))
+  for (const chart of shaped.filter((c) => c.along && !c.level))
     for (const [name, ...ways] of [
       ['the middle between them', round(90, 1), round(90, 1 + Math.PI)],
       ['a thumb on the middle', () => [0, 0], round(260, 0.5)],
@@ -352,7 +351,7 @@ test('two fingers that go round the middle of a ring or a rosette turn it as muc
 });
 
 test('a rosette goes round with a finger, and its point stays in the middle', () => {
-  const chart = charts.find((c) => c.along && c.kind === 'rosette');
+  const chart = shaped.find((c) => c.along && c.kind === 'rosette');
   const { play, under, lens, eye, state } = glass(chart);
   const round = (t) => times(220, [Math.sin(t / 400), -Math.cos(t / 400)]);
   const held = under(round(0));
@@ -387,7 +386,7 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
 });
 
 test('a round of strokes leaves the picture as it was, and a band is always level', () => {
-  for (const chart of charts.filter((c) => c.kind === 'H' && !radial(c))) {
+  for (const chart of shaped.filter((c) => c.kind === 'H' && !radial(c))) {
     const { eye, play, state } = glass(chart);
     const start = eye.pose();
     const { G } = state.scene;
@@ -424,7 +423,7 @@ test('a round of strokes leaves the picture as it was, and a band is always leve
 });
 
 test('a band goes on and on, up as well as down', () => {
-  const band = charts.find((c) => c.level);
+  const band = shaped.find((c) => c.level);
   for (const down of [1, -1]) {
     const { play, eye, state } = glass(band, { walls: null });
     const stroke = fingers(line(way(1), [10, -150 * down], [0, down]), 300);
@@ -449,7 +448,7 @@ test('what begins beside the picture holds nothing, and runs on by its middle', 
 });
 
 test('a flick that comes and goes between two pictures takes the picture along', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { send, step } = glass(chart);
     // Some go round their middle, and only beside it.
     const y = chart.along && !chart.level ? -220 : 0;
@@ -464,7 +463,7 @@ test('two fingers slide the middle, and pinch and twist about the place between 
   for (const chart of free) {
     const { eye, play, under, placeOf, lens, gone } = glass(chart);
     // A slide goes as far as the fingers, wherever they are.
-    if (!chart.pans && !chart.level && chart.id !== 'uhp') {
+    if (!chart.pans && !chart.level) {
       const middle = under([0, 0]);
       const slide = [-1, 1].map((side) => (t) => [180 + 90 * side, 120 - way(0.4)(t)]);
       const events = fingers(slide, 400).filter(([, type]) => type !== 'up');
@@ -594,7 +593,7 @@ function playing(chart, link = '&play=1') {
 }
 
 test('Play starts softly, and goes on under a hand that rests', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { step, play } = playing(chart);
     const speeds = step(120).map(({ speed }) => speed);
     const [pace] = speeds.slice(-1);
@@ -607,7 +606,7 @@ test('Play starts softly, and goes on under a hand that rests', () => {
 });
 
 test('Play bends into another way, and turns no corner', () => {
-  for (const chart of charts.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
+  for (const chart of shaped.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
     // Along the path that it takes unasked, and along one that was asked for.
     for (const link of ['&play=1', '&play=1&dir=0']) {
       const { step, app } = playing(chart, link);
@@ -624,9 +623,9 @@ test('a finger that is down holds the picture again, whatever else happens to th
   for (const [name, happens] of Object.entries({
     'Play starts': (app) => app.change({ playing: true }),
     'back to the start': (app) => app.reset(),
-    'another chart': (app) => app.change({ chart: 'klein' }),
+    'another chart': (app) => app.change({ chart: 'log' }),
   })) {
-    const { app, play } = playing(charts[0], '');
+    const { app, play } = playing(shaped[0], '');
     play([
       [0, 'down', 1, 0, 0],
       [20, 'move', 1, 20, 0],
@@ -639,7 +638,7 @@ test('a finger that is down holds the picture again, whatever else happens to th
 });
 
 test('a flick aims Play the way that it went', () => {
-  for (const chart of charts.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
+  for (const chart of shaped.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
     for (const angle of [20, 110, 250]) {
       const { step, play, app } = playing(chart);
       step(60);
@@ -657,7 +656,7 @@ test('a flick aims Play the way that it went', () => {
 
 test('a flick turns the Play of a strip or a rosette round, by the way that it takes round the middle', () => {
   const [strip, ring] = strips;
-  const [rosette, ball] = charts.filter((c) => c.kind === 'rosette');
+  const [rosette, ball] = shaped.filter((c) => c.kind === 'rosette');
   for (const [chart, y, across, dir] of [
     [strip, 0, 1, 'cw'],
     [strip, 300, -1, 'ccw'],

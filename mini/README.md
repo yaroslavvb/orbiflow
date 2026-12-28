@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of 22 charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of 15 charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it. The [Motion Blur Lab](../blur-lab/README.md) takes its fluid and its surfaces from here, and its own tests in the repository, `node --test blur-lab/test/*.test.js`, say whether they still fit.
 
@@ -81,7 +81,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind. The menu leaves out those that stand `aside`, and the card has them all | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
+| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
@@ -142,11 +142,11 @@ const run = compute({
 
 The first estimate that fits wins, and the standard runs when none does. A plain `*642` gets a flow of 320 texels here, where the standard has 160. The landing pattern has two pages and keeps its 226.
 
-**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k`, `playing` for `play` and `chartParam` for a reach or a pull. One that does not work throws and leaves the view as it was.
+**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. One that does not work throws and leaves the view as it was.
 
 ```js
 mini.change({ sig: '3333', print: 'quotient' });
-mini.change({ chart: 'log', chartParam: 5 });
+mini.change({ chart: 'log' });
 mini.link();
 ```
 
@@ -225,8 +225,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | --- | --- | --- |
 | `k` | Conway symbol, such as `*642` | the landing |
 | `tc` | Time + Color, spelled as at the head of [token.js](time-color/token.js) | none |
-| `print`, `chart` | By id | `jets`, the first of its kind |
-| `reach`, `pull` | The number of a chart that has one | what suits the surface |
+| `print`, `chart` | By id. A chart that the surface does not have gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
@@ -235,4 +234,4 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 
 ## What is left out
 
-Cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. On the dial of Play the closed lines that pass near the middle, so that a surface without centers has the compass alone. Of the full app’s Jets the large spots of ink, the black that they lay by turns, and their glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+Cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. On the dial of Play the closed lines that pass near the middle, so that a surface without centers has the compass alone. Of the full app’s Jets the large spots of ink, the black that they lay by turns, and their glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. Of its views Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

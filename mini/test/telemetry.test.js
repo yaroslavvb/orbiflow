@@ -52,7 +52,7 @@ test('no skip while hidden or idle, and history stays bounded across scene chang
   );
   for (let n = 0; n < 44; n++) {
     const f = record(n + 40, 30000 + n * tick);
-    f.view.chart = n % 2 ? 'disc' : 'uhp';
+    f.view.chart = n % 2 ? 'disc' : 'log';
     log.record(f);
   }
   log.close();

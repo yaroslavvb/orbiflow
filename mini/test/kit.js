@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { camera } from '../camera.js';
+import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
@@ -26,9 +27,13 @@ export const screens = [
   { width: 448, height: 875 },
 ];
 export const example = { H: '*642', E: 'o', S: '*532', strip: '22i', rosette: '5.' };
-// The equal-area disc is for balls without a symmetry to the opposite point.
-export const sampleFor = ({ kind, opposite }) => (opposite === false ? '332' : example[kind]);
+export const sampleFor = ({ kind }) => example[kind];
 export const load = (hash) => update({}, decode(hash));
+// The charts as a surface shapes them. On a tube the log-radial disc reaches farther than on most.
+export const shaped = charts.map(({ on, ...chart }) => {
+  const { scene, tc } = load('#k=' + (chart.id === 'log' ? 'ff' : sampleFor(chart)));
+  return { ...chart, ...on?.(scene, tc) };
+});
 
 // A rosette has the group and the cell of a ball that has a second pole.
 export const ballOf = (sig) => sig.replace(/^(\*?)(\d*)\.$/, (_, star, n) => star + n + n || '1');

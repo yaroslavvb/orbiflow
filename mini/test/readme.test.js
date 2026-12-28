@@ -27,7 +27,7 @@ test('its patches change a view from the console', () => {
   let state = load('');
   const mini = { change: (patch) => (state = update(state, patch)), link: () => encode(state) };
   Function('mini', patches)(mini);
-  assert.equal(mini.link(), '#k=3333&print=quotient&chart=log&reach=5');
+  assert.equal(mini.link(), '#k=3333&print=quotient&chart=log');
 });
 
 test('its print is drawn beside the others', async (t) => {
@@ -73,10 +73,10 @@ test('its table of links has every key that a link can have', () => {
   const rows = [...readme.matchAll(/^\| (`\w+`(?:, `\w+`)*) \|/gm)];
   const told = new Set(rows.flatMap(([, keys]) => keys.match(/\w+/g)));
   const state = load(
-    '#k=3333&chart=log&reach=5&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&shutter=35',
+    '#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&shutter=35',
   );
   const link = encode(update(state, { tc: 't3.1.1.1' }), stand(state).eye.pose());
   const keys = [...new URLSearchParams(link.slice(1)).keys()];
-  assert.equal(keys.length, 12);
+  assert.equal(keys.length, 11);
   for (const key of keys) assert.ok(told.has(key), key);
 });

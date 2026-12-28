@@ -10,7 +10,7 @@ import { surface } from '../mini/surface.js';
 import { probe } from './mini-probe.mjs';
 
 await probe(async (open) => {
-  const page = await open('#k=*iii&chart=uhp&print=jets', { device: 'pixel-10', running: true });
+  const page = await open('#k=*iii&chart=log&print=jets', { device: 'pixel-10', running: true });
   page.setDefaultTimeout(10000);
   const { width, height } = page.viewportSize(),
     middle = [width / 2, height / 2];

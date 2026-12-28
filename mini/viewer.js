@@ -38,7 +38,7 @@ export function viewer(canvas, display, changed) {
     const { scene, chart, tc } = state;
     Object.assign(state, next);
     const assigned = tc?.shifts !== next.tc.shifts;
-    const refit = chart?.id !== next.chart.id || 'chartParam' in patch;
+    const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
     if (scene !== next.scene) eye.reset(patch);
     else if (assigned) {

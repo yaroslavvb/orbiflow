@@ -1,6 +1,6 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
-import { charts, zoomRange } from '../charts.js';
+import { zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 
 const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, shutter: 100 };
@@ -10,8 +10,6 @@ const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/
 const numbers = (text = '') => text.split('_').map(Number);
 const words = (list, digits = 10) => list.map((x) => +x.toFixed(digits)).join('_');
 const within = (x, [low, high]) => +x >= low && +x <= high;
-// The reach or pull of a chart has a key of its own name.
-const settingKey = (chart) => chart?.setting?.name.toLowerCase();
 
 // Zoom, pan and matrix, then the four numbers of the copy.
 function readCamera(text) {
@@ -41,8 +39,6 @@ export function decode(hash, search = '') {
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
     print: link.print || 'jets',
     chart,
-    tuned: {},
-    chartParam: link[settingKey(charts.find((c) => c.id === chart))],
     dir,
     playing: link.play === '1',
     paused: link.paused === '1',
@@ -58,12 +54,10 @@ export function decode(hash, search = '') {
 
 export function encode(state, pose) {
   const { scene, print, chart, tc, dir, playing, paused, marks, rate, shutter } = state;
-  const chosen = chart.setting?.chosen;
   const link = {
     k: scene.sig,
     print: print.id,
     chart: chart.id,
-    [settingKey(chart)]: chosen && +chosen.toFixed(2),
     tc: tc.token,
     dir,
     play: +playing,

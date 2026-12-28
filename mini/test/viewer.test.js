@@ -33,14 +33,14 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 });
 
 test('every setting of a view survives its link', () => {
-  const unusual = { print: 'clocks', chart: 'log', chartParam: 6.55, tc: 'c2.0.0.1', dir: 'mirror.1' };
+  const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
   Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4, shutter: 35 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);
   for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
   // The camera keeps its place in the pose, and a link of the full app has its own words for it.
-  const others = ['sig', 'tuned', 'pose', 'v', 'zoom', 'pan'];
+  const others = ['sig', 'pose', 'v', 'zoom', 'pan'];
   assert.deepEqual(Object.keys(link).sort(), [...Object.keys(unusual), ...others].sort());
 });
 
@@ -76,8 +76,9 @@ test('a new surface forgets the path and the place of the last one, and keeps wh
   assert.deepEqual([sphere.dir, sphere.placeId, sphere.place, sphere.tc.token], [null, null, undefined, '']);
   assert.deepEqual([sphere.chart.id, sphere.print.id], ['globe', 'clocks']);
   assert.equal(update(state, { sig: '*732' }).chart.id, 'log');
-  // What a link asks for has to be there.
-  assert.throws(() => load('#k=o&chart=band'), /View unavailable/);
+  // A chart that the surface does not have gives way to the first one. Anything else that a link asks for has
+  // to be there.
+  for (const id of ['band', 'klein', 'none']) assert.equal(load('#k=o&chart=' + id).chart.id, 'plane');
   assert.throws(() => load('#k=o&dir=orbit.2'), /No such trajectory/);
 });
 
@@ -90,24 +91,6 @@ test('the full app gets the same view, in its own words, wherever this page stan
   assert.doesNotMatch(github, /camera|shutter/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
-});
-
-test('a reach follows the surface, until the user sets one', () => {
-  const reach = (state) => state.chart.setting.value;
-  const start = load('#k=*642&chart=log');
-  close(reach(start), 2);
-  close(reach(update(start, { sig: 'oo' })), 4.4);
-  close(reach(update(start, { sig: 'oooooo' })), 7.7);
-  const picked = update(start, { chartParam: 6.55 });
-  const away = update(picked, { chart: 'area' });
-  assert.doesNotMatch(encode(away), /reach=/);
-  const back = update(away, { sig: 'oo', chart: 'log' });
-  close(reach(back), 6.55);
-  close(reach(start), 2);
-  const reset = update(back, { chartParam: back.chart.setting.own });
-  assert.doesNotMatch(encode(reset), /reach=/);
-  close(reach(update(reset, { sig: '*642' })), 2);
-  close(reach(update(picked, decode('#k=*642&chart=log'))), 2);
 });
 
 // A viewer without a page. It notes what it tells the page.
@@ -139,7 +122,7 @@ test('a change moves the link and the address, and one that fails moves nothing'
   step(300);
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
-  const bad = [{ sig: '23' }, { print: 'none' }, { chart: 'plane' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
+  const bad = [{ sig: '23' }, { print: 'none' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
   for (const patch of bad) {
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);

@@ -115,7 +115,7 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
   const way = state.path;
   assert.equal(way.place.label, '∗6');
   step(10); // Play has gathered its pace
-  for (const patch of [{ print: 'pebbles' }, { chart: 'klein' }, { marks: true }, { tc: 'c2.1.0.0' }]) {
+  for (const patch of [{ print: 'pebbles' }, { chart: 'log' }, { marks: true }, { tc: 'c2.1.0.0' }]) {
     step(360);
     assert.ok(isAtSix(app), JSON.stringify(patch));
     app.change(patch);

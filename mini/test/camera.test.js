@@ -214,7 +214,7 @@ test('the camera knows how fast a ring goes, however many periods close it', () 
     const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
     const { eye, step } = stand(state);
     // On the middle line, where a period of the strip takes as long as its clock is late.
-    const [k] = state.chart.uniforms.setting;
+    const [k] = state.chart.uniforms.scales;
     const way = (0.54 * eye.view().radius * 2) / k / 360 / lapse(state, 1);
     const shot = step(40);
     assert.ok(shot.step > 0.99 * way && shot.step < 1.6 * way, `${tc}: ${shot.step} for ${way}`);
@@ -232,7 +232,6 @@ test('transported trajectory stays finite through several minutes of hyperbolic 
 test('the camera gives the pixels to a unit of length in the middle of each chart', () => {
   for (const [hash, over] of [
     ['#k=*642', 2],
-    ['#k=*642&chart=klein', 1],
     ['#k=*532', 1],
     ['#k=2222', 1],
   ]) {

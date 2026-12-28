@@ -134,7 +134,7 @@ await probe(async (open) => {
     { sig: '23i', up: 4 },
     { sig: 'iiii', up: 4 },
     { sig: 'oii', chart: 'band', up: 4 },
-    { sig: '*23i', chart: 'uhp', up: 4 },
+    { sig: '*23i', chart: 'log', up: 4 },
     { sig: '2*i' },
     { sig: 'ix', chart: 'ring' },
   ])
@@ -176,7 +176,7 @@ await probe(async (open) => {
   };
   for (const view of [
     ...after,
-    { sig: '*642', chart: 'klein' },
+    { sig: '*642', chart: 'log' },
     { sig: '2223' },
     { sig: 'iiii' },
     { sig: 'oo' },
@@ -185,7 +185,7 @@ await probe(async (open) => {
     { sig: '442' },
     { sig: '22x', chart: 'riemann' },
     { sig: '33' },
-    { sig: '*532', chart: 'lee' },
+    { sig: '*532', chart: 'mercator' },
     { sig: '23i', up: 4 },
     { sig: '*22i' },
     { sig: 'ii', chart: 'ring' },
