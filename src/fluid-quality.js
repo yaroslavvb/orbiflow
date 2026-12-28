@@ -77,15 +77,16 @@ export function softFlowPlan({ n1, n2 }, reachPx, few = false) {
 const ONE_PASS_PITCH = 0.75;
 /**
  * The same moments in one pass over the sharp picture, where that reads no more than the passes of `plan` do: how many, or 0 where the way is too long for it. `px`: the way over
- * the whole exposure, its soft end too, in pixels of the sharp picture; `soft`: that soft end, for which their number is even (exposureWeights).
+ * the whole exposure, its soft end too, in pixels of the sharp picture; `soft`: that soft end, for which their number is even (exposureWeights); `most`: how many the pass's program has places for
+ * (on a screen of one or one and a half pixels to a CSS pixel the two passes of a quick step read more often than that, and what was over was left out of the picture: up to a quarter of the step).
  *
  * Play goes 7 pixels a picture on his laptop. The two passes laid 8 times 9 moments over them, a tenth of a pixel apart, in 17 reads: nobody can tell those from ten that stand
  * three quarters of a pixel apart, and a pass over the whole window costs the card something before it has read anything. In his default view it was one of three such
  * (Sun 27 Dec 2026, 20:29: "a significant number of hitches").
  */
-export function onePassMoments({ n0 = 1, n1, n2 }, px, soft = 0) {
+export function onePassMoments({ n0 = 1, n1, n2 }, px, soft = 0, most = Infinity) {
   const n = Math.max(4, Math.ceil(px / ONE_PASS_PITCH - 1e-9)), even = soft > 0 ? n + (n & 1) : n;
-  return even <= (n0 > 1 ? n0 : 0) + n1 + n2 ? even : 0;
+  return even <= Math.min(most, (n0 > 1 ? n0 : 0) + n1 + n2) ? even : 0;
 }
 
 /**
