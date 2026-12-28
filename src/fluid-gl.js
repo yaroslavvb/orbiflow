@@ -228,7 +228,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   ctx.shownDye = () => ctx.sparks.shownDye(ctx.dyeFbo.read);
   ctx.burst = (splats = null) => burst(ctx, splats);
   if (ctx.perfHooks) ctx.bindPerf(ctx.perfHooks);
-  const { sparks } = ctx, onCard = () => ctx.ready && !ctx.lost;
+  // (onMoved: the page's meter draws on this card too, and says when it has had the viewport)
+  const { sparks } = ctx, onCard = () => ctx.ready && !ctx.lost, onMoved = () => ctx.setVp(0, 0);
 
   return {
     canvas: ctx.canvas,
@@ -280,7 +281,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
       ? { tex: ctx.dyeFbo.read.tex, domain: ctx.currentDomain, clock: ctx.holdClock, epoch: ctx.dyeEpoch } : null,
     /** How often the ink was begun anew: a card that took its context away gives it back empty. */
     getInkEpoch: () => ctx.dyeEpoch,
-    getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao } : null),
+    getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao, onMoved } : null),
     consumeTransitions: () => ctx.pendingTransitions.splice(0, ctx.pendingTransitions.length),
     // Read only after a successful render. A requested shutter can fail
     // the tap budget or geometry checks. Avoid copying stats on every draw.

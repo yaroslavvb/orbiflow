@@ -5,12 +5,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRESSURE_FS } from '../src/fluid-shaders-sim.js';
 import { onePassMoments } from '../src/fluid-quality.js';
+import { createFidelityTracker } from '../src/fidelity.js';
+import { createFidelityGL } from '../src/fidelity-gl.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { flatEngine } from './_fluid-card.js';
 import { shader } from './_glsl-card.js';
+import { meterCard, smallPicture } from './support/meter-card.js';
 
 const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], N = 16, mod = (i) => ((i % N) + N) % N, hold = (i) => Math.max(0, Math.min(N - 1, i));
 const onDesk = (sig, use) => { const e = flatEngine('desktop'); try { resetFlags(); e.f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false }); return use(e); } finally { resetFlags(); e.restore(); } };
@@ -119,4 +122,48 @@ test('Play is exposed in one pass on every chart that carries the picture along,
     resetFlags(); f.setDomain(buildFluidDomain(makeModel(parseSignature('*642'))), { preserve: false, burst: false });
     assert.equal(slid('disc', 0.02, 'phone')({ f, draws, size }).ft.passes, 2, 'a phone');
   } finally { restore(); }
+});
+
+// ---- the meter
+
+test('the meter makes each picture small at once, and holds eight of them against each other in one pass', () => {
+  for (const [together, passes, how] of [[8, 1, 'a computer\'s'], [24, 3, 'a phone\'s']]) {
+    let now = 1000, into = null, last = null, small = 0, strip = 0, draws = 0;
+    const card = meterCard(), { bindFramebuffer, drawArrays, readPixels } = card, meter = createFidelityTracker({ nowFn: () => now, spatialStats: true, log: 100 });
+    card.bindFramebuffer = (t, f) => { into = f; bindFramebuffer(t, f); };
+    // (a pass: what is drawn into one picture before another is drawn into)
+    card.drawArrays = () => { const isStrip = into.texture.w === 4; draws++; if (into !== last) { if (isStrip) strip++; else small++; } last = into; drawArrays(); };
+    card.readPixels = (...a) => { last = null; readPixels(...a); };
+    assert.ok(meter.attachGL(card, {}));
+    const n = 1 + 3 * together, light = (i) => (u, v) => 0.4 + 0.2 * Math.sin(5 * u + 3 * v - 0.05 * i) + (i === 13 ? 0.25 : 0);
+    for (let i = 0; i < n; i++) {
+      now += 1000 / 60;
+      meter.sampleMetrics({ ppt: 1, simPpt: 1, source: 'fluid-h' });
+      meter.sampleFrame({ picture: smallPicture(light(i)) }, 1200, 800, { t: now, deferReadback: true, maxBatchFrames: together, lookEach: together === 8, moving: true, speedPx: 4, flowPx: 0, wayPx: 0, shiftUv: [0, 0], zoomRatio: 1, warpZoom: 1, rotRad: 0, aspect: 1.5, discMask: [0, 0, 0] });
+      meter.pollReadback(now, {}); meter.pops();
+    }
+    now += 1000; meter.pollReadback(now, { flush: true }); meter.pollReadback(now); meter.pops();
+    assert.equal(small, n, `${how}: a small one of each`);
+    assert.equal(strip, 3 * passes, `${how} batches of ${together}: ${strip} passes over the strip, for ${n - 1} pictures`);
+    assert.equal(draws, n + (n - 1) + (together === 8 ? n - 1 : 3), `${how}: each held against the one before it, and looked at as often as before`);
+    // (the one that leapt, and leapt back)
+    assert.deepEqual(meter.get().events.map((e) => Math.round((e.t - 1000) / (1000 / 60)) - 1), [13], `${how}: ${JSON.stringify(meter.get().events)}`);
+  }
+});
+
+test('the painter is told whenever the meter had its viewport, and a full batch is looked at before its last small picture is drawn over', () => {
+  const looks = [], card = meterCard(), views = [], { viewport } = card, pipe = createFidelityGL({ useSpatialStats: true, onStatsBytes: (bytes, t, own) => looks.push([own.index, own.count, bytes[0]]) }); let moved = 0, i = 0;
+  card.viewport = (...v) => { views.push(v); viewport(...v); };
+  assert.ok(pipe.attachGL(card, {}, () => { moved++; assert.deepEqual(views.at(-1), [0, 0, 1200, 800], 'and it is the picture\'s again'); }));
+  const sample = (n, light, more) => { for (const to = i + n; i < to; i++) pipe.sampleFrame({ picture: smallPicture(() => light) }, 1200, 800, { deferReadback: true, maxBatchFrames: 32, moving: true, speedPx: 4, shiftUv: [0, 0], warpZoom: 1, aspect: 1.5, ...more }, 1000 + i * 16); };
+  sample(6, 0.4);
+  assert.equal(moved, 6, 'after each picture');
+  pipe.pollReadback(1000 + i * 16 + 100, { flushStale: true });
+  assert.equal(moved, 7, 'and where it draws between two of them');
+  // (a card that is behind: two transfers wait, a batch fills up at thirty-two, and forty more pictures come that nothing is held against. The last of the full one has 0.4 of light, and those after it 0.8)
+  card.clientWaitSync = () => card.TIMEOUT_EXPIRED;
+  sample(2, 0.4, { flushReadback: true }); sample(32, 0.4); sample(40, 0.8);
+  card.clientWaitSync = () => card.CONDITION_SATISFIED;
+  for (let k = 0; k < 6; k++) pipe.pollReadback(9000 + 100 * k, { flush: true });
+  assert.deepEqual(looks.at(-1), [31, 32, 102], `the look that the full one had is its own last picture's: ${JSON.stringify(looks)}`);
 });
