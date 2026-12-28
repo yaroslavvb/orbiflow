@@ -86,10 +86,10 @@ test('a picture that is on the screen already is not drawn again', () => {
   const quotient = load('#k=*642&print=quotient');
   // The first picture of a chart also builds what a moving one needs.
   assert.deepEqual(count(quotient), [4, 0, 0]);
-  const { uniforms, views } = picture(quotient, false);
+  const { uniforms, pose } = picture(quotient, false);
   for (const change of [
     { uniforms: { ...uniforms, highlight: 2 } },
-    { views: views.map((v) => ({ ...v, radius: 2 * v.radius })) },
+    { pose: { ...pose, radius: 2 * pose.radius } },
     { size: [300, 200] },
   ])
     assert.deepEqual(count(quotient, change), [1, 0, 0]);

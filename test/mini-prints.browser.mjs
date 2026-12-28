@@ -57,7 +57,7 @@ const painted = (piece, pixel) =>
 
 await probe(async (open) => {
   const page = await open('#k=*642&paused=1');
-  const show = (patch) => (mini.change(patch), draw(3).views[0]);
+  const show = (patch) => (mini.change(patch), draw(3).pose);
   const off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   const from = ([x, y], r, angle) => [x + r * Math.cos(angle), y + r * Math.sin(angle)];
   // Stand so many units up the first cusp of a surface, with the cusp at the bottom of the view.
@@ -214,7 +214,7 @@ await probe(async (open) => {
   for (const sig of ['*642', '*237', '3333', '442', '*532', '22i', '*5.'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
-      const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).views[0]);
+      const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).pose);
       const { matrix, center, radius } = await phone.evaluate(show, { sig, print });
       const { G, marks } = surface(sig);
       const { id, fromModel, edge } = load('#k=' + sig).chart;

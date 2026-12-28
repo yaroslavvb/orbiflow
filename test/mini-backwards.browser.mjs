@@ -41,13 +41,9 @@ function read({ pairs, stride, solve }) {
   const gl = document.querySelector('canvas').getContext('webgl2'),
     px = new Uint8Array(4 * 9);
   const {
-      views: [
-        {
-          center: [cx, cy],
-          radius,
-        },
-      ],
-    } = mini.frame(),
+      center: [cx, cy],
+      radius,
+    } = mini.frame().pose,
     height = gl.drawingBufferHeight;
   const look = ([x, y]) => {
     gl.readPixels(
@@ -78,7 +74,7 @@ await probe(async (open) => {
     // The camera of the opening view, and points of the cell beside their
     // images behind each wall that turns time.
     const { G, low, span, world, walls } = scene;
-    const { matrix, radius } = await page.evaluate(() => draw().views[0]),
+    const { matrix, radius } = await page.evaluate(() => draw().pose),
       back = G.inverse(matrix);
     const edge = { H: 0.95, E: 445 / radius, S: 0.93 }[G.kind];
     // A globe hides what is behind it.

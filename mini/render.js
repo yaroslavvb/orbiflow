@@ -135,8 +135,8 @@ export function renderer(canvas, run, rebuilt) {
     if (drawn) current.before = [...current.before, picture].slice(-3 * pictureHz);
   }
   function paint(picture) {
-    const { views, size, time, smear } = picture;
-    const [{ matrix, copy, center, radius }] = views;
+    const { pose, size, time, smear } = picture;
+    const { matrix, copy, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
     const fineness = finenessAfter(current.before);
@@ -156,7 +156,7 @@ export function renderer(canvas, run, rebuilt) {
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);
-    const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr, second]);
+    const still = !picture.active && JSON.stringify([pose, picture.uniforms, size, dpr, second]);
     if (still && still === current.still && !anew) return false;
     current.still = still;
     // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.

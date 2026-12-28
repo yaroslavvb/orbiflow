@@ -103,11 +103,11 @@ function summary(pictures) {
     ...of((p) => p.cpuMs, { frameWorkUsualMs: 0.5, frameWorkMaxMs: 1 }),
     // How far the picture goes from one to the next, and how long its blur is.
     ...of((p) => p.step, { ghostStepPx: 1 }),
-    ...of((p) => p.exposure.pixels, { mprtBlurPx: 1 }),
+    ...of((p) => p.blur, { mprtBlurPx: 1 }),
     ...of((p) => (1000 * p.step) / p.ms, { scrollVelPx: 1 }),
     ghostSamples: pictures.length,
     ghostMovingFrames: far.length,
-    ghostShutterFrames: far.filter((p) => p.exposure.pixels).length,
+    ghostShutterFrames: far.filter((p) => p.blur).length,
     gpuMetrics: {
       ...last.gpu,
       source: 'mini',
@@ -158,7 +158,7 @@ export function telemetry(buildId, env = globalThis) {
 
   // Take a picture that the account has judged. At rest there is nothing to
   // report, and a long rest ends an episode.
-  function record({ views, uniforms, smear, ...picture }) {
+  function record({ pose, uniforms, smear, ...picture }) {
     const last = episode?.pictures.at(-1);
     if (!picture.active) {
       if (picture.now - last?.now > 5000) seal('idle');

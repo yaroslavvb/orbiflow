@@ -21,7 +21,7 @@ function exercise({ sig, chart, pans, level, up }) {
       bubbles: true,
       cancelable: true,
       clientX: rect.left + rect.width / 2 + x,
-      clientY: rect.top + rect.height / 2 - above * mini.frame().views[0].radius + y,
+      clientY: rect.top + rect.height / 2 - above * mini.frame().pose.radius + y,
       button: type === 'move' ? -1 : 0,
       buttons: type === 'up' ? 0 : 1,
     });

@@ -1,8 +1,8 @@
 // The record of one picture. It goes from hand to hand, and each adds its part:
 //   viewer.js    id, now, beat, delta, time and action, its moment and what moved, and the
 //                zoom and hash that end up in its view
-//   camera.js    views, smear, scale and size, for the shader, step, how many pixels it
-//                went, and exposure, with the length of its blur in pixels
+//   camera.js    pose, smear, scale and size, for the shader, step, how many pixels it went, and
+//                blur, over how many it is spread
 //   here         uniforms, what the shader reads of the state, view, and whether it is
 //                active, with something that moves
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,

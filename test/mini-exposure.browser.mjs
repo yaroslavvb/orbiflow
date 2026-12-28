@@ -57,7 +57,7 @@ function measure([steps, hz]) {
     const long = Math.max(346, Math.min(1080, innerHeight, innerWidth)) / 72,
       soft = Math.max(0, Math.min(1, frame.step / long - 1));
     const light = new Float32Array(still.length);
-    const sharpViews = Math.max(48, Math.ceil(frame.exposure.pixels / 4));
+    const sharpViews = Math.max(48, Math.ceil(frame.blur / 4));
     let all = 0;
     for (let i = 0; i < sharpViews; i++) {
       const x = ((i + 0.5) / sharpViews) * (1 + soft),
@@ -79,12 +79,12 @@ function measure([steps, hz]) {
     return {
       dx,
       step: frame.step,
-      blur: frame.exposure.pixels,
+      blur: frame.blur,
       moving: error(moving),
       still: error(still),
       far: (1000 * far) / (w * h),
       light: total(moving) / light.reduce((sum, v, k) => (k % 4 === 3 ? sum : sum + v / all), 0),
-      after: next.exposure.pixels,
+      after: next.blur,
       glError: gl.getError(),
     };
   });

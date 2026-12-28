@@ -246,7 +246,7 @@ export function record(id, now, hz = 60) {
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
-    exposure: { pixels: 8 },
+    blur: 8,
     view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
   };
 }

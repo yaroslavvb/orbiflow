@@ -251,10 +251,10 @@ export function camera(canvas, state, changed) {
     const [x, y] = chart.middle ?? [0, 0];
     const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
-      views: [view(middle)],
+      pose: view(middle),
       step,
       smear: (close) => passes(close).map(pass),
-      exposure: { pixels },
+      blur: pixels,
       scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
       size,
     };

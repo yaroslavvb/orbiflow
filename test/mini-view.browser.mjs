@@ -141,11 +141,11 @@ await probe(async (open) => {
   await page.click('#play', { delay: 620 });
   await page.click('#play');
   assert.ok((await page.isHidden('#sheet')) && (await plays()));
-  await page.waitForFunction(() => mini.frame().exposure.pixels > 1);
+  await page.waitForFunction(() => mini.frame().blur > 1);
   const frame = await page.evaluate(() => mini.frame());
   assert.ok(frame.view.paused && frame.view.playing);
   assert.equal(frame.uniforms.show, 1);
-  assert.ok(frame.exposure.pixels >= frame.step && frame.exposure.pixels <= 2 * frame.step + 1e-9);
+  assert.ok(frame.blur >= frame.step && frame.blur <= 2 * frame.step + 1e-9);
   // The address follows a choice, and then waits for the view to come to rest.
   await page.waitForFunction(() => location.hash.includes('play=1'));
   const address = page.url();
@@ -162,7 +162,7 @@ await probe(async (open) => {
   await page.click('#play');
   await page.mouse.move(...middle);
   await page.mouse.wheel(0, -120);
-  await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
+  await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().blur);
   await page.click('#play', { button: 'right' });
   for (const [pace, said] of [
     ['0.33', /&rate=0\.33&/],
@@ -180,16 +180,15 @@ await probe(async (open) => {
     await page.click('[data-print="' + print + '"]');
     await page.waitForFunction((id) => mini.frame().view.print === id, print);
     const drawn = await page.evaluate(() => {
-      const { views, gpu } = mini.frame();
+      const { gpu } = mini.frame();
       const gl = document.querySelector('canvas').getContext('webgl2');
       return [
-        views.length === 1,
         gpu.renderW === gl.drawingBufferWidth,
         gpu.renderH === gl.drawingBufferHeight,
         gpu.dyeRes > 0 && gpu.simRes > 0,
       ];
     });
-    assert.deepEqual(drawn, [true, true, true, print === 'jets']);
+    assert.deepEqual(drawn, [true, true, print === 'jets']);
   }
   await page.click('#tc');
   // A mirror can translate the clock by half a turn, never a third.
@@ -264,7 +263,7 @@ await probe(async (open) => {
       const green = (v) => (v >> 8) & 255;
       const [still, turned] = shots;
       // Not at the rim, where a cell is smaller than a pixel.
-      const { center, radius } = mini.frame().views[0];
+      const { center, radius } = mini.frame().pose;
       const inside = (i) =>
         Math.hypot(((i % w) + 0.5) / (w / innerWidth) - center[0], i / w / (h / innerHeight) - center[1]) <
         0.97 * radius;
@@ -321,7 +320,7 @@ await probe(async (open) => {
   // A disc stands beside the toolbar. Alone it has the window, and so has the band.
   const stands = (at) =>
     desk.waitForFunction(
-      (at) => mini.frame().views[0].center.every((x, i) => Math.abs(x - at[i]) < 0.01),
+      (at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01),
       at,
     );
   const middleOfAll = [across / 2, down / 2];
@@ -415,10 +414,10 @@ await probe(async (open) => {
     await desk.mouse.move(1300, 800, { steps: 6 });
     await desk.mouse.up();
   }
-  await has(() => Math.hypot(...mini.frame().views[0].pan) > 3);
+  await has(() => Math.hypot(...mini.frame().pose.pan) > 3);
   await desk.evaluate(() => mini.change({ chart: 'globe' }));
   await desk.waitForTimeout(200);
-  assert.deepEqual(await desk.evaluate(() => mini.frame().views[0].center), center);
+  assert.deepEqual(await desk.evaluate(() => mini.frame().pose.center), center);
   console.log(
     'Mini viewer OK. Cusp dye, typed names, the book, paused camera, marks, wheel, charts, four prints, solver, keyboard and cards.',
   );

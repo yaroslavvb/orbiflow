@@ -453,10 +453,10 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
           `${id} at ${zoom}: ${shot.step} for ${step}`,
         );
       for (let i = 1; i < 4; i++) shot = eye.expose(1 / 60);
-      assert.ok(shot.exposure.pixels >= shot.step && shot.exposure.pixels <= 2 * shot.step + 1e-9, id);
+      assert.ok(shot.blur >= shot.step && shot.blur <= 2 * shot.step + 1e-9, id);
       state.playing = false;
       shot = eye.expose(1 / 60);
-      assert.deepEqual([shot.step, shot.exposure.pixels, shot.smear(1)], [0, 0, []]);
+      assert.deepEqual([shot.step, shot.blur, shot.smear(1)], [0, 0, []]);
     }
 });
 
@@ -483,7 +483,7 @@ test('the way of an exposure goes on over a wall', () => {
         for (const turn of turns) {
           const [u, v] = chart.fromModel(apply(turn, chart.toModel([0, 0])));
           const off = Math.hypot(u, v) * eye.view().radius;
-          assert.ok(off < 1.5 * shot.exposure.pixels, `${hash} at ${i}: ${off} for ${shot.exposure.pixels}`);
+          assert.ok(off < 1.5 * shot.blur, `${hash} at ${i}: ${off} for ${shot.blur}`);
         }
     }
     assert.ok(crossed > 3, `${hash} crossed ${crossed} walls`);
@@ -529,7 +529,7 @@ test('a pass looks where the picture has what a pixel showed at another time', (
         [700, 300],
         [1000, 650],
       ]) {
-        const back = mul(G.inverse(shot.views[0].matrix), matrix);
+        const back = mul(G.inverse(shot.pose.matrix), matrix);
         const [x, y] = shown(lens, apply(back, seen([...center, radius], pixel)));
         const look = shown(lenses.slice(3 * i, 3 * i + 3), apply(turns[i], seen(lens, pixel)));
         const off = Math.hypot(look[0] - x, look[1] - y);
