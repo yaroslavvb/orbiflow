@@ -38,12 +38,12 @@ const put = (map, k, v) => { const list = map.get(k); if (list) list.push(v); el
 
 /**
  * The turn that shows the stage's home eye what an eye at { az, el } (degrees, the drawing's own axes: z up) sees:
- * that eye's right, up and line of sight go to the stage's.
+ * that eye's right, up and line of sight go to the stage's. seen(p): by those three; stage: from there into the stage's axes.
  */
 function turnOf(eye) {
   const az = ((eye ? eye.az : 0) * Math.PI) / 180, el = ((eye ? eye.el : 0) * Math.PI) / 180;
   const r = [Math.cos(az), Math.sin(az), 0], e = [Math.cos(el) * Math.sin(az), -Math.cos(el) * Math.cos(az), Math.sin(el)], up = cross(e, r), H = homeEye();
-  return (p) => { const x = dot(r, p), y = dot(up, p), z = dot(e, p); return [H.r[0] * x + H.up[0] * y + H.e[0] * z, H.r[1] * x + H.up[1] * y + H.e[1] * z, H.r[2] * x + H.up[2] * y + H.e[2] * z]; };
+  return { seen: (p) => [dot(r, p), dot(up, p), dot(e, p)], stage: ([x, y, z]) => [H.r[0] * x + H.up[0] * y + H.e[0] * z, H.r[1] * x + H.up[1] * y + H.e[1] * z, H.r[2] * x + H.up[2] * y + H.e[2] * z] };
 }
 
 const cache = new Map();
@@ -175,19 +175,21 @@ function smoothed(mesh, times) {
 
 /** The mesh as the stage has it: the side it is best seen from (`eye`) to the stage's home eye, its middle at the origin, and as large as every other drawing. */
 function framed(mesh, eye, frame) {
-  const n = mesh.pos.length / 3, turn = turnOf(eye);
+  const n = mesh.pos.length / 3, { seen, stage } = turnOf(eye), P = new Float64Array(3 * n);
+  for (let i = 0; i < n; i++) P.set(seen(at3(mesh.pos, i)), 3 * i);
   if (!frame) {
+    // (its middle is the middle of the picture that this eye has of it: a flower with three petals stood beside it, by the middle of its own axes)
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const x = mesh.pos[3 * i + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+    for (let i = 0; i < 3 * n; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
     const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     let far = 0;
-    for (let i = 0; i < n; i++) far = Math.max(far, Math.hypot(mesh.pos[3 * i] - mid[0], mesh.pos[3 * i + 1] - mid[1], mesh.pos[3 * i + 2] - mid[2]));
+    for (let i = 0; i < 3 * n; i += 3) far = Math.max(far, Math.hypot(P[i] - mid[0], P[i + 1] - mid[1], P[i + 2] - mid[2]));
     frame = { mid, size: MODEL_R / (far || 1) };
   }
-  const { mid, size } = mesh.frame = frame;
-  mesh.place = (p) => turn([(p[0] - mid[0]) * size, (p[1] - mid[1]) * size, (p[2] - mid[2]) * size]);
+  const { mid, size } = mesh.frame = frame, put = (x, y, z) => stage([(x - mid[0]) * size, (y - mid[1]) * size, (z - mid[2]) * size]);
+  mesh.place = (p) => put(...seen(p));
   for (let i = 0; i < n; i++) {
-    const p = mesh.place(at3(mesh.pos, i)), q = turn(at3(mesh.nrm, i));
+    const p = put(P[3 * i], P[3 * i + 1], P[3 * i + 2]), q = stage(seen(at3(mesh.nrm, i)));
     mesh.pos[3 * i] = p[0]; mesh.pos[3 * i + 1] = p[1]; mesh.pos[3 * i + 2] = p[2];
     mesh.nrm[3 * i] = q[0]; mesh.nrm[3 * i + 1] = q[1]; mesh.nrm[3 * i + 2] = q[2];
   }
@@ -215,7 +217,7 @@ function edgesOf(mesh) {
  * two-sided drawing has none. Triangles and normals of a chart that is turned are turned here.
  */
 function wind(mesh, front) {
-  const { edges } = edgesOf(mesh), { chartOf, signs, tri, nrm } = mesh, links = [];
+  const { chartOf, signs, tri, nrm } = mesh, links = [], edges = signs.length > 1 ? edgesOf(mesh).edges : new Map();
   for (const uses of edges.values()) {
     if (uses.length !== 2) continue;
     const p = chartOf[uses[0].t], q = chartOf[uses[1].t];

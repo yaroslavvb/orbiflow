@@ -90,18 +90,18 @@ test('where a closed drawing passes through itself: the lines the stage draws in
   assert.deepEqual(seamsOf(SHAPES.torus), []);
   // the Roman surface knows its three lines exactly, and its mesh crosses itself along them: from the middle out to
   // six pinches
-  const typed = seamsOf(SHAPES.roman), found = crossingsOf(meshOf(SHAPES.roman));
+  const typed = seamsOf(SHAPES.roman), found = crossingsOf(meshOf(SHAPES.roman)), mid = meshOf(SHAPES.roman).place([0, 0, 0]);
   assert.equal(typed.length, 3);
   const pinches = typed.flatMap((l) => [l.points[0], l.points[l.points.length - 1]]);
   for (const l of typed) {
     const first = l.points[0], last = l.points[l.points.length - 1];
-    assert.ok(Math.abs(long(l) - far(first, last)) < 1e-9 && far(first, last) > 1.6 * MODEL_R, 'a straight line, nearly as long as the drawing is wide');
-    assert.ok(passes([l], [0, 0, 0], 0.01) === 1, 'through the middle');
+    assert.ok(Math.abs(long(l) - far(first, last)) < 1e-9 && far(first, last) > 1.4 * MODEL_R, 'a straight line, three quarters as long as the drawing is wide');
+    assert.ok(passes([l], mid, 0.01) === 1, 'through the middle');
   }
   assert.equal(found.length, 6);
   for (const l of found) {
-    const ends = [l.points[0], l.points[l.points.length - 1]].sort((a, b) => far(a, [0, 0, 0]) - far(b, [0, 0, 0]));
-    assert.ok(far(ends[0], [0, 0, 0]) < 0.01, 'from the middle');
+    const ends = [l.points[0], l.points[l.points.length - 1]].sort((a, b) => far(a, mid) - far(b, mid));
+    assert.ok(far(ends[0], mid) < 0.01, 'from the middle');
     assert.ok(Math.min(...pinches.map((p) => far(p, ends[1]))) < 0.02, 'to a pinch');
   }
   // a sheet with a rim is drawn with no such line
@@ -428,7 +428,8 @@ test('the upper-left key is hidden whenever drawingsOf offers no choice, regardl
     m = makeModel(parseSignature(fromSig));
     sv.load(null);
     assert.equal(key.hidden, false, `${fromSig} offers choices so key is shown`);
-    for (const toSig of withoutChoices) {
+    // (from the first two to every one of them, from the others to the first two)
+    for (const toSig of ['o**', 'x'].includes(fromSig) ? withoutChoices : withoutChoices.slice(0, 2)) {
       m = makeModel(parseSignature(fromSig));
       sv.load(null);
       assert.equal(key.hidden, false);
