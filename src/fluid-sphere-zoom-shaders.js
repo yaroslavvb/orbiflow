@@ -380,18 +380,17 @@ vec3 sphereHome(vec3 p, out vec3 r0, out vec3 r1, out vec3 r2) {
 `;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the ball's is, and the ink
-// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
-// strong the two are round about, are pictures of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it.
+// that is going to be caught is the film's. The window shows the two mixed, as the ball does (TURN_MEET_GLSL). The film's layer
+// is a picture of the ball's page (TURN_PAGE_GLSL), read where the window's place, brought home, stands on it.
 // (uWinHalf is half the window, uHalf half the page.)
 export const SPHERE_ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
-uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform float uWinHalf;
 uniform mat3 uBNow;
 uniform float uLayerRes;
-uniform float uGain;
+uniform vec2 uMuch;
 uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
 ` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SPHERE_HOME_GLSL + SAMPLE_CRISP_S_GLSL + SAMPLE_SOFT_S_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
@@ -401,7 +400,7 @@ void main() {
   float by;
   vec4 film = steepen(uLayer, uv, vec2(1.0 / uLayerRes), uGrid, sampleDyeSoftS(uLayer, uv, uLayerRes, 0.0), by);
   if (by < 1.0) film = mix(sampleDyeCrispS(uLayer, uv, uLayerRes), film, by);
-  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, textureLod(uStrong, uv, 0.0).xy, uGain);
+  o = meet(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), film, uMuch);
 }`;
 
 // The pushes of a chunk of splats, laid at home and carried back to where the texel is.

@@ -184,12 +184,11 @@ ${FINE_EDDIES_GLSL}
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window's ink is what the jets that blow have laid, as the piece's is, and the ink
-// that is going to be caught is the film's. What the window shows is of the two, one at each place (TURN_MEET_GLSL). The film's layer, and how
-// strong the two are round about, are pictures of the piece, read where the window's place lies on it.
+// that is going to be caught is the film's. The window shows the two mixed, as the piece does (TURN_MEET_GLSL). The film's layer
+// is a picture of the piece, read where the window's place lies on it.
 export const ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform sampler2D uLayer;
-uniform sampler2D uStrong;
 uniform ivec2 uSize;
 uniform vec2 uOrigin;
 uniform float uSpan;
@@ -197,7 +196,7 @@ uniform vec4 uInv;
 uniform float uParentRes;
 uniform int uDomainType;
 uniform vec2 uRosette;
-uniform float uGain;
+uniform vec2 uMuch;
 uniform vec4 uGrid;                      // (how many cells of the layer a pixel of the window goes: STEEPEN_GLSL)
 out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
@@ -208,7 +207,7 @@ void main() {
   float by;
   vec4 film = steepen(uLayer, pUv, vec2(1.0 / uParentRes), uGrid, sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.0), by);
   if (by < 1.0) film = mix(sampleParentDyeCrisp(uLayer, pUv, uParentRes, uDomainType, 0.5), film, by);
-  vec4 shown = meet(ink, film, textureLod(uStrong, pUv, 0.0).xy, uGain);
+  vec4 shown = meet(ink, film, uMuch);
   o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;
 

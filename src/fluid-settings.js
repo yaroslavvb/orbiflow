@@ -72,7 +72,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
    * The engine's numbers under the Jets, on this domain. A rosette's plane has no ground to fill: it is dark where no
    * ink has come, and its ink thins out towards the edge of its fluid. A seep would lay a dim floor all the way to
    * that edge and draw it as a line. And where time turns round it would keep all old ink as strong as that floor, where the stronger of two inks
-   * has a place for being the younger: half of the picture was both at once.
+   * has nearly all of a place for being the younger: half of the picture was both at once.
    */
   const jetEngineFor = (domain) => ({
     ...JET_ENGINE, viscosity: loop.jetsViscosity, multiscale: loop.jetsMultiscale, dyeOnly: false,

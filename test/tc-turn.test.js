@@ -486,49 +486,35 @@ test('which way a place of the picture runs: on a ball turned any way, and no wa
 // ---------------------------------------------------------------------------------------------------------------
 // where two inks meet
 
-/** The shader's own words, run as they stand. fwidth: how much the lead changes from one cell to the next, which a single cell cannot tell. */
+/** The shader's own words, run as they stand. */
 const meet = glsl(`#version 300 es
 uniform vec4 uInk, uFilm;
-uniform vec2 uSquares;
-uniform float uG;
-uniform float uFwidth;
-out vec4 o;` + TURN_MEET_GLSL.replace('fwidth(lead)', 'uFwidth') + `
-void main() { o = meet(uInk, uFilm, uSquares, uG); }`);
+uniform vec2 uMuch;
+out vec4 o;` + TURN_MEET_GLSL + `
+void main() { o = meet(uInk, uFilm, uMuch); }`);
 
-test('two inks at one place: the stronger has it, with a start for the kind that is stronger round about; the same picture when they change places', () => {
-  const rnd = rng(5), ink = () => { const a = rnd(); return [a * rnd(), a * rnd(), a * rnd(), a]; }, none = [0, 0, 0, 0];
-  let whole = 0, between = 0;
+test('two inks at one place mix, nearly all of it the stronger one; the same picture when they change places; and there is no edge in it that neither ink has', () => {
+  const rnd = rng(5), ink = () => { const a = rnd(); return [a * rnd(), a * rnd(), a * rnd(), a]; }, none = [0, 0, 0, 0], same = (a, b, why) => a.forEach((c, i) => assert.ok(Math.abs(c - b[i]) < 1e-12, `${why}: ${a} and ${b}`));
   for (let n = 0; n < 400; n++) {
-    const y = ink(), f = ink(), about = [rnd(), rnd()], g = rnd(), soft = 0.08 + 0.12 * rnd(), same = (a, b, why) => a.forEach((c, i) => assert.ok(Math.abs(c - b[i]) < 1e-12, `${why}: ${a} and ${b}`));
-    const p = turnMeet(y, f, about, 1, soft);
-    same(p, turnMeet(f, y, [about[1], about[0]], 1, soft), 'the picture is the same from either side');
-    // (with nothing of the film the fluid's own ink, but for the faintest of it)
-    turnMeet(y, none, [about[0], 0], 0, soft).forEach((c, i) => assert.ok(Math.abs(c - y[i]) <= 0.09 * soft, 'with nothing of the film the fluid\'s own'));
-    const lead = inkStrength(y) - inkStrength(f) + 2 * (about[0] - about[1]);
-    if (Math.abs(lead) >= soft + 0.5 * Math.min(inkStrength(y), inkStrength(f))) { whole++; same(p, lead > 0 ? y : f, 'away from the line one of the two is there whole, and nothing of the other'); } else between++;
-    // (no more of either than there is)
-    p.forEach((c, i) => assert.ok(c <= Math.max(y[i], f[i]) + 1e-12 && c >= Math.min(y[i], f[i]) - 1e-12));
-    // the shader's line is this one
-    same(meet({ uInk: y, uFilm: f, uSquares: about.map((x) => x * x), uG: g, uFwidth: soft }, [0, 0]).o, turnMeet(y, f, about, g, soft), 'the shader');
+    const y = ink(), f = ink(), g = rnd(), p = turnMeet(y, f);
+    same(p, turnMeet(f, y), 'the picture is the same from either side');
+    same(turnMeet(y, none), y, 'where there is one ink alone it is there as it is');
+    same(turnMeet(y, f, 0), y, 'and so is the fluid\'s own while there is nothing of the film');
+    same(meet({ uInk: y, uFilm: f, uMuch: [1, g] }, [0, 0]).o, turnMeet(y, f, g), 'the shader');
   }
-  assert.ok(whole > 300 && between > 5, `${whole} places whole, ${between} on a line`);
-  // (fine threads of two kinds, the one kind a good deal stronger round about: by strength alone they win by turns, and the picture is a cloth)
-  let own = 0, bare = 0;
-  for (let n = 0; n < 2000; n++) {
-    const a = 0.72 * rnd(), b = 0.45 * rnd(), rms = [0.72, 0.45].map((x) => x / Math.sqrt(3)), p = turnMeet([a, 0, 0, a], [0, b, 0, b], rms);
-    if (p[0] > p[1]) own++;
-    if (a > b) bare++;
-  }
-  assert.ok(own > 1850 && bare < 1450, `the kind that is stronger round about has ${own} of 2000 places, where by strength alone it would have ${bare}`);
-  // (but the line between two inks stands where they are as strong as each other, and goes with them on the wind. Between 26 and 27 Dec 2026 it stood where their neighbourhoods were, as soon as
-  //  these were alike, and went by jerks of its own: his "not smooth as forward flow, you can see it around the 4-fold rotation center". Whatever hair the one kind is ahead of the
-  //  other round about, a place that is plainly of the one ink stays so)
-  for (const [more, less] of [[0.6, 0.45], [0.9, 0.72], [0.35, 0.22]]) for (const [p, q] of [[0.4, 0.43], [0.3, 0.32], [0.55, 0.6]]) assert.ok(turnMeet([more, 0, 0, more], [0, less, 0, less], [p, q])[0] > 0.5 * more, `${more} and ${less}, with ${p} and ${q} round about`);
-  // (and a strong plume takes no more from a faint ink beside it than it did)
-  assert.ok(turnMeet([0, 0, 0, 0], [0, 0.3, 0, 0.3], [0.13, 0.05])[1] > 0.25);
-  // (black is no ink, whatever its strength says: the dark plumes of the Jets take no place from a light one)
-  assert.equal(inkStrength([0, 0, 0, 1]), 0);
-  assert.ok(inkStrength([0.1, 0.02, 0, 0.5]) === 0.4 && inkStrength([0.3, 0.9, 0.1, 0.5]) === 0.5);
+  // (two pure colours: as much of the mixture as there is of the stronger, at a plume's side too, where the one of them comes to its end. By the inks as they stand, colour times
+  //  amount, there was less of it there, and a dark line round every plume)
+  for (let n = 0; n <= 100; n++) for (const b of [0.2, 0.5, 0.9]) { const a = n / 100, p = turnMeet([a, 0, 0, a], [0, b, 0, b]), most = Math.max(a, b); assert.ok(Math.abs(p[0] + p[1] - most) < 2e-3 * most && Math.abs(p[3] - most) < 2e-3 * most, `${a} over ${b}: ${p}`); }
+  // (the two are not to be seen one through the other: his "they cannot occupy the same space", Tue 22 Dec 2026. Where the one is twice as strong it has all of the place but a seventeenth)
+  assert.ok(turnMeet([0.8, 0, 0, 0.8], [0, 0.4, 0, 0.4])[1] < 0.06 * 0.8);
+  // (and nothing comes of a sudden: his "I can clearly see the boundary between forward and backward flows, it looks unnatural", Sun 27 Dec 2026. As the inks grow old along the flow, the one by as
+  //  much as the other is younger, the picture goes from the one to the other no faster than so many times as they change)
+  const step = 0.002, seen = Array.from({ length: 401 }, (_, i) => { const x = (i - 200) * step, a = 0.55 * Math.exp(x), b = 0.55 * Math.exp(-x); return turnMeet([a, 0, 0, a], [0, b, 0, b]); });
+  const fastest = Math.max(...seen.slice(1).map((p, i) => Math.max(Math.abs(p[0] - seen[i][0]), Math.abs(p[1] - seen[i][1])) / (0.55 * step)));
+  assert.ok(fastest > 1.5 && fastest < 3, `the picture changes ${fastest} times as fast as the inks do`);
+  // (black is no ink, whatever its strength says: the dark plumes of the Jets take no place from a light one, and a dim rim has little)
+  assert.ok(inkStrength([0, 0, 0, 1]) < 0.002 && turnMeet([0, 0, 0, 1], [0, 0.3, 0, 0.3])[1] > 0.299);
+  assert.ok(Math.abs(inkStrength([0.1, 0.02, 0, 0.5]) - 0.2005) < 1e-9 && Math.abs(inkStrength([0.3, 0.9, 0.1, 0.5]) - 0.5005) < 1e-9);
 });
 
 test('under a shown film a shared site lays what the copies that run forwards bring, and no more', () => {

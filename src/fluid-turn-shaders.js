@@ -214,45 +214,16 @@ void main() {
   o = c;
 }`;
 
-/**
- * How strong the two inks are round about: a small picture of the squares of both, and then that spread, twice (uSpread, of uWas). `read`: where the
- * fluid's own ink is at a place of the picture.
- */
-const strongGLSL = (head, read) => GLSL_HDR + `
-uniform sampler2D uLayer;
-uniform sampler2D uWas;
-uniform int uRes;
-uniform int uSpread;
-out vec4 o;` + TURN_MEET_GLSL + head + `
-void main() {
-  vec2 uv = gl_FragCoord.xy / float(uRes);
-  float h = 1.0 / float(uRes);
-  if (uSpread == 1) {
-    vec2 a = vec2(1.5 * h), b = vec2(1.5 * h, -1.5 * h);
-    o = 0.25 * (textureLod(uWas, uv + a, 0.0) + textureLod(uWas, uv - a, 0.0) + textureLod(uWas, uv + b, 0.0) + textureLod(uWas, uv - b, 0.0));
-    return;
-  }
-  vec2 sum = vec2(0.0);
-  for (int k = 0; k < 4; k++) for (int i = 0; i < 4; i++) {
-    vec2 at = uv + h * (0.25 * vec2(float(i), float(k)) - 0.375), s = vec2(inkStrength(${read}), inkStrength(textureLod(uLayer, at, 0.0)));
-    sum += s * s;
-  }
-  o = vec4(sum / 16.0, 0.0, 1.0);
-}`;
-const TURN_STRONG_FS = strongGLSL('\nuniform sampler2D uSrc;', 'textureLod(uSrc, at, 0.0)');
-const TURN_PAGE_STRONG_FS = strongGLSL('\nuniform samplerCube uSrc;' + TURN_PAGE_GLSL, 'textureLod(uSrc, uPage * pageDir((at * 2.0 - 1.0) * uHalf), 0.0)');
-
-/** The picture of the piece that is shown: at each place the fluid's own ink or the film's (meet). */
+/** The picture of the piece that is shown: the fluid's own ink and the film's (meet). */
 const TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uSrc;                  // (the fluid's own ink, as it is shown)
 uniform sampler2D uLayer;                // (the film's, at the clock's time)
-uniform sampler2D uStrong;               // (how strong the two are round about)
 uniform int uRes;
-uniform float uGain;
+uniform vec2 uMuch;                      // (how much is shown of the one and of the other)
 out vec4 o;` + TURN_MEET_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
-  o = meet(textureLod(uSrc, uv, 0.0), textureLod(uLayer, uv, 0.0), textureLod(uStrong, uv, 0.0).xy, uGain);
+  o = meet(textureLod(uSrc, uv, 0.0), textureLod(uLayer, uv, 0.0), uMuch);
 }`;
 
 // ---- the ball: the two passes that write the faces of its cubes (fluid-sphere-turn.js), as buildFaceShader takes them
@@ -286,17 +257,16 @@ export const TURN_WIND_S_SPEC = {
 export const TURN_SHOW_S_SPEC = {
   usesFold: true,
   uniforms: HOME_UNIFORMS + `uniform sampler2D uLayer;
-uniform sampler2D uStrong;
-uniform float uGain;`,
+uniform vec2 uMuch;`,
   helpers: GROUP_GLSL + TURN_PAGE_GLSL + TURN_MEET_GLSL,
   evalBody: HOME_GLSL + `
-  return meet(own, textureLod(uLayer, uv, 0.0), textureLod(uStrong, uv, 0.0).xy, uGain);`,
+  return meet(own, textureLod(uLayer, uv, 0.0), uMuch);`,
 };
 
 /**
  * The programs of time that runs backwards, by name, each with what it draws into (fluid-gl-warm.js), for the engine, which has the card make them
- * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). A piece needs eight, TURN_ON on one that is
- * no ball, and the ball nine, turnOnBall; and on the hyperbolic plane the hand's own table (HOLD_PROGRAMS.table).
+ * with those of the piece that turns time round, or in its idle time (fluid-gl-compile.js, LAZY_WARM_LIST). A piece needs seven, TURN_ON on one that is
+ * no ball, and the ball eight, turnOnBall; and on the hyperbolic plane the hand's own table (HOLD_PROGRAMS.table).
  */
 const program = (fs, into) => Object.freeze([QUAD_VS, fs, Object.freeze({ into })]);
 export const TURN_PROGRAMS = Object.freeze({
@@ -306,18 +276,16 @@ export const TURN_PROGRAMS = Object.freeze({
   wind: program(TURN_WIND_FS, 'vel'),
   layer: program(TURN_LAYER_FS, 'dye'),
   near: program(TURN_NEAR_FS, 'dye'),
-  strong: program(TURN_STRONG_FS, 'vel'),
   show: program(TURN_SHOW_FS, 'dye'),
   pageHome: program(TURN_HOME_FS, 'dye'),
   pageShot: program(TURN_PAGE_SHOT_FS, 'dye vel'),
-  pageStrong: program(TURN_PAGE_STRONG_FS, 'vel'),
   // (for passes of one, three and six faces of the ball: the card and the flags say which)
   ...Object.fromEntries([1, 3, 6].flatMap((w) => [
     [`ballWind${w}`, program(buildFaceShader(TURN_WIND_S_SPEC, w), `faces${w}`)],
     [`ballShow${w}`, program(buildFaceShader(TURN_SHOW_S_SPEC, w), `faces${w}`)],
   ])),
 });
-/** What is drawn with, by its part in it: a picture for the ring, the film's own ink and a picture of that, the wind, which mouths are near, the layer, how strong the inks are round about, the picture that is shown. */
-export const TURN_ON = Object.freeze({ shot: 'shot', grow: 'grow', keep: 'keep', wind: 'wind', near: 'near', layer: 'layer', strong: 'strong', show: 'show' });
+/** What is drawn with, by its part in it: a picture for the ring, the film's own ink and a picture of that, the wind, which mouths are near, the layer, the picture that is shown. */
+export const TURN_ON = Object.freeze({ shot: 'shot', grow: 'grow', keep: 'keep', wind: 'wind', near: 'near', layer: 'layer', show: 'show' });
 /** The same on the ball, where a pass writes `flowW` faces of the flow, or `inkW` of the ink; and `home`, by which its page's places come home. */
-export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'grow', keep: 'keep', wind: `ballWind${flowW}`, near: 'near', home: 'pageHome', layer: 'layer', strong: 'pageStrong', show: `ballShow${inkW}` });
+export const turnOnBall = (flowW, inkW) => ({ shot: 'pageShot', grow: 'grow', keep: 'keep', wind: `ballWind${flowW}`, near: 'near', home: 'pageHome', layer: 'layer', show: `ballShow${inkW}` });

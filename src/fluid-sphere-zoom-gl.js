@@ -276,7 +276,6 @@ export function createFluidSphereZoomGL(
       if (!layer?.page || !stands() || !(curHalfR > 0)) return false;
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
         gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
-        gl.uniform1i(u.uStrong, rt.bindTex(layer.strong, 2));
         gl.uniform1f(u.uLayerRes, layer.res);
         gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
         gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
@@ -284,7 +283,7 @@ export function createFluidSphereZoomGL(
         gl.uniform1i(u.uUseFold, home.useFold());
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
-        gl.uniform1f(u.uGain, layer.gain);
+        gl.uniform2f(u.uMuch, ...layer.much);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
         const [along, up] = layer.page.half.map((half) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layer.res));
         gl.uniform4f(u.uGrid, along, 0, 0, up);

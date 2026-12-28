@@ -1170,8 +1170,14 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **What carries a picture between two that are kept is what carried it from the one to the other, all of it.** The film of the reversed Jets keeps its ink six times a second. Between two pictures it was carried along
   the flow of the jets that blow; what had moved it was the wind, which has the catching jets in it too. Where jets of the two kinds stand side by side, round the quarter turn of his `432`, the ink went
   its own way and was put right at every picture. Fading the two neighbours into one another hid it in every still and in every check. Orbiflow Mini has one picture and one walk, by which the next picture is made as well,
-  so nothing can leap; the walk lays what the jets lay, so nothing has to be told from the fluid's ink either (Sun 27 Dec 2026, `src/fluid-walk-shaders.js`). And a rule for the edge between two inks that goes by their neighbourhoods
-  moves by itself, while the inks move with the wind: four times the weight on it cost a third of the evenness that was won.
+  so nothing can leap; the walk lays what the jets lay, so nothing has to be told from the fluid's ink either (Sun 27 Dec 2026, `src/fluid-walk-shaders.js`).
+- **A picture of two things has no edge but theirs.** Of the backward Jets' two inks the stronger one was shown at each place, and the one that was stronger round about had a start, so that old threads would not cross
+  like a cloth's. So there was a line wherever the two neighbourhoods were alike. Plumes ended on it as if they were cut, and it went by jerks of its own while the wind carried both inks past it. Every check was green, for they
+  looked along the walls and at the law, which the line keeps. He saw it at once: *"I can clearly see the boundary between forward and backward flows, it looks unnatural"* (Sun 27 Dec 2026). Let nothing decide at a place but the
+  things that are there, smoothly: the two inks mix by a power of their strengths. The line is gone, the ink moves more evenly for it (his `432`: .14 to .10), and three passes of the card with it. The meter is a picture beside those of its two parts
+  (`tools/check/helpers/turn-edges.mjs`): a step that neither has is the rule's own. And mix colours, not colours times amount: by the latter every plume had a thin dark rim where it lay over another.
+- **Look at the partner at the mirrored moment before a flaw of the film is looked for in the film.** At 4.6 times zoomed a curl of the backward ink on `432` ended in teeth. Another reading of the ink, two smoother readings of the wind and four times as many
+  steps of the walk all gave the same teeth, for the ink that is blown has them too, softer, at the mirrored moment: they are the flow's (Sun 27 Dec 2026). The law says where to look, and it is one still.
 - **A stand-in for the page has the page's own numbers, all of them.** The engine without a browser had the ink seep under the look `fill`, where the page takes the seeping off as soon as time turns round. The film
   seemed to have lost a third of its ink, for an hour (Sun 27 Dec 2026).
 - **What was added hides what is wrong under it.** The added swirl of the Jets had carried the streams of a pinwheel out of their own whirl, and had broken a ball's plumes into eddies that hid the teeth of its ink. Taken away,

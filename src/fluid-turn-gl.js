@@ -20,7 +20,7 @@
 //                ring, and the wind is made of it and of the film's, turned and against itself. The wind carries all that is carried: the
 //                flow, the ink, the sparks, and the windows of finer ink. At the end of a step whose picture is to stay its ink is made.
 //   in a frame   the ink that is going to be caught, which is the film's at the mirrored moment, is made as a picture of its own (the
-//                layer), and the picture of the piece that is shown is of the two inks, one at each place (fluid-shaders-common.js,
+//                layer), and the picture of the piece that is shown is of the two inks, which mix (fluid-shaders-common.js,
 //                TURN_MEET_GLSL). A zoom window lets its own fine ink meet the same layer by the same rule (fluid-zoom-gl.js,
 //                fluid-hyp-zoom-gl.js, fluid-sphere-zoom-gl.js). Each shown picture is drawn on the scratch picture the ink's step
 //                keeps, so it takes no memory, and nothing of the film's ink can reach the fluid's.
@@ -49,8 +49,6 @@ const VEL_RES_MAX = 256;
 const FLOW_AHEAD = 0.1;
 /** The list of the mouths near a place, and on the ball the table by which a place comes home, have so many cells a side. */
 const NEAR_RES = 192;
-/** The small picture of how strong the inks are round about has so many cells a side to a copy of the surface's own piece, within these. */
-const STRONG = { copy: 64, least: 64, most: 256 };
 /** No jets: a film whose walk lays nothing on its way. */
 const NO_JETS = Object.freeze({ jets: [], wells: [] });
 /** The kinds of piece, as the programs know them (uMode). */
@@ -243,15 +241,15 @@ function createRing({ gl, createFbo, forgotten }) {
  *                             cube of it, and none is given). Gives that picture, or null where nothing of the film is
  *                             shown: the fluid's own is then the picture.
  *   layer()                   what a zoom window lets its own ink meet, after a show() that gave a picture:
- *                             { layer, strong, res, gain, page } (pictures of the piece, on the ball of its `page`, { cols, half }:
+ *                             { layer, res, much, page } (a picture of the piece, on the ball of its `page`, { cols, half }:
  *                             fluid-sphere-turn.js), else null
  *   setFilms(on)              whether there is a film: the flow is the wind while there is none, and the next begins anew
  *   setClock(t)               the jets' clock at the end of the step (a clock that goes back starts the film again)
  *   setGain(k)                how much of the film's ink is shown, 0 to 1
  *   setNozzle(r)              the nozzles' radius, by which the ball's page has its margin
  *   setJets(set)              the jets themselves (jets.js, buildJets): what the film's walk lays on its way is what they lay (none: nothing)
- *   setBand({ ink, flow })    for a look at what each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`): so much of the film's
- *                             ink is shown, and so much of its flow is in the wind. Nothing in the page sets them.
+ *   setBand({ ink, own, flow })   for a look at what each brings to a picture (`orbiflow.jetsTurn({ band: { ink: 0 } })`): so much of the film's
+ *                             ink is shown and of the fluid's own, and so much of the film's flow is in the wind. Nothing in the page sets them.
  *   made()                    its programs are all there
  *   isStuck(ctx, turn, domain)   the card cannot do it on this piece, and nothing will change that (another piece is tried anew)
  *   stats()                   { on, ready, covered, need, kept, slots, inkRes, velRes, bytes, gain, wind, far, shown, shots, bakes, misses, problem, stuck, and `lag`: how long ago the film's
@@ -261,12 +259,12 @@ export function createTurnGL({ gl, program, createFbo }) {
   const programs = waitedPrograms(program), mouths = createMouths({ gl, createFbo });
   let films = true, clock = 0, gain = 0, nozzle = 0, jets = NO_JETS, brushes = 0, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0, own = null;
-  const band = { ink: 1, flow: 1 }, mat3 = new Float32Array(9);
+  const band = { ink: 1, own: 1, flow: 1 }, mat3 = new Float32Array(9);
   // (the wind: its picture, and how much of the film's flow is in it, which comes in by degrees when the film first has it)
   let windFbo = null, windDims = '', share = 0, sharedAt = 0;
   // (the film's layer: made once for each step of the fluid)
   let layerFbo = null, layerDims = '', serial = 0, shownOf = -1, shownOk = false;
-  const layerOut = { layer: null, strong: null, res: 0, gain: 0, page: null };
+  const layerOut = { layer: null, res: 0, much: [1, 0], page: null };
   const ring = createRing({ gl, createFbo, forgotten() { serial++; shownOk = false; share = 0; } });
   const fail = (why) => { problem = why; return false; };
   const noRoom = () => { letGo(); stuck = true; fail(NO_ROOM); return null; };
@@ -545,36 +543,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     return true;
   }
 
-  const strong = [null, null];
-  let strongDims = '';
-  /** How strong the two inks are round about: a small picture of their squares, spread twice. `src`: the fluid's own, on the ball its cube. */
-  function measureStrong(ctx, domain, ball, src) {
-    const wrap = wrapOf(gl, domain), copies = domain.tc.N * (domain.kind === 'E' ? domain.syms?.length || 1 : 1), vf = ctx.velFmt;
-    const res = Math.max(STRONG.least, Math.min(STRONG.most, Math.round(STRONG.copy * Math.sqrt(copies)))), dims = `${res}|${vf.internal}|${vf.type}|${wrap}`;
-    if (dims !== strongDims) {
-      freeTargets(gl, strong);
-      strong[0] = pictureOf(res, vf.internal, vf.format, vf.type, wrap);
-      strong[1] = strong[0] && pictureOf(res, vf.internal, vf.format, vf.type, wrap);
-      strongDims = strong[1] ? dims : '';
-    }
-    if (!strongDims) return false;
-    const { prog, u } = programFor('strong', ball);
-    gl.useProgram(prog);
-    ball?.setPage(u);
-    gl.uniform1i(u.uRes, res);
-    gl.uniform1i(u.uSrc, src.attach(0));
-    gl.uniform1i(u.uLayer, layerFbo.attach(1));
-    const pass = (to, was, spread) => { gl.uniform1i(u.uWas, was.attach(2)); gl.uniform1i(u.uSpread, spread); ctx.blit(to.fbo, res, res); };
-    pass(strong[0], strong[1], 0);
-    pass(strong[1], strong[0], 1);
-    pass(strong[0], strong[1], 1);
-    return true;
-  }
-
+  /** What the picture is told of the film's ink: the layer, and how much is shown of the fluid's own and of it. */
   function setMeeting(u, unit, much) {
     gl.uniform1i(u.uLayer, layerFbo.attach(unit));
-    gl.uniform1i(u.uStrong, strong[0].attach(unit + 1));
-    gl.uniform1f(u.uGain, much);
+    gl.uniform2f(u.uMuch, ...much);
   }
   /** The picture of a flat or a hyperbolic piece where the fluid's own ink `src` meets the film's, as large as the ink. */
   function overPiece(ctx, src, much) {
@@ -592,7 +564,6 @@ export function createTurnGL({ gl, program, createFbo }) {
   function overBall(ctx, domain, ball, much) {
     const of = `${ball.stands()}|${shown}|${much}`;
     if (cube && of === cubeOf) return cube;
-    if (!measureStrong(ctx, domain, ball, ball.source().ink)) return noRoom();
     const p = programFor('show', ball), { u } = p;
     cube = ball.show(p, () => setMeeting(u, 1, much));
     cubeOf = of;
@@ -606,38 +577,36 @@ export function createTurnGL({ gl, program, createFbo }) {
    */
   function show(ctx, turn, domain, src) {
     layerOut.layer = null;
-    const much = clamp01(band.ink) * gain, ball = ballOf(ctx, domain);
-    if (!turn || !domain || !on || !baked || stuck || !(much > 0) || keyOf(turn, pieceKey(ctx, domain)) !== filmKey) return notShown();
+    const much = [clamp01(band.own), clamp01(band.ink) * gain], ball = ballOf(ctx, domain);
+    if (!turn || !domain || !on || !baked || stuck || !(much[1] > 0) || keyOf(turn, pieceKey(ctx, domain)) !== filmKey) return notShown();
     if (!ball && !(src && ctx.dyeTmpFbo && (domain.kind !== 'H' || lutDye))) return notShown();
     if (!freshLayer(ctx, turn, domain, ball)) return null;
     // (the picture: on a flat or a hyperbolic piece at every frame, on the ball where something is another; on the scratch
     // picture of the ink's step, which nothing reads between two steps. So nothing of the film's ink can reach the fluid's.)
-    if (!ball && !measureStrong(ctx, domain, null, src)) return noRoom();
     const out = ball ? overBall(ctx, domain, ball, much) : overPiece(ctx, src, much);
     if (!out) return null;
-    layerOut.layer = layerFbo; layerOut.strong = strong[0]; layerOut.res = layerFbo.w;
-    layerOut.gain = much; layerOut.page = ball ? ball.page : null;
+    layerOut.layer = layerFbo; layerOut.res = layerFbo.w; layerOut.much = much; layerOut.page = ball ? ball.page : null;
     return out;
   }
 
   // ---- letting go, and what it says
 
-  /** The tables, the wind, the layer and its small pictures are gone from the card, or let go of. */
+  /** The tables, the wind and the layer are gone from the card, or let go of. */
   function forgetPictures() {
-    lutSim = lutDye = lutHome = windFbo = layerFbo = strong[0] = strong[1] = cube = null;
-    lutKey = lutDims = windDims = layerDims = strongDims = cubeOf = '';
+    lutSim = lutDye = lutHome = windFbo = layerFbo = cube = null;
+    lutKey = lutDims = windDims = layerDims = cubeOf = '';
     shownOk = baked = false;
   }
   /** Every picture of the film, given back. */
   function letGo() {
     ring.drop();
-    freeTargets(gl, [lutSim, lutDye, lutHome, windFbo, layerFbo, ...strong]);
+    freeTargets(gl, [lutSim, lutDye, lutHome, windFbo, layerFbo]);
     mouths.drop();
     if (ballHeld) { ballHeld.letGo(); ballHeld = null; }
     forgetPictures();
   }
   const bytes = () => ring.bytes() + (ballHeld ? ballHeld.bytes() : 0) + (windFbo ? 4 * windFbo.w * windFbo.h : 0) + (layerFbo ? 8 * layerFbo.w * layerFbo.h : 0)
-    + (strong[0] ? 8 * strong[0].w * strong[0].h : 0) + (lutSim ? 32 * lutSim.w * lutSim.h + 8 * lutDye.w * lutDye.h : 0) + mouths.bytes();
+    + (lutSim ? 32 * lutSim.w * lutSim.h + 8 * lutDye.w * lutDye.h : 0) + mouths.bytes();
 
   return {
     wind, ink: inkStep, show,
@@ -647,7 +616,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     setGain(k) { gain = clamp01(Number(k) || 0); },
     setNozzle(r) { nozzle = r > 0 ? r : 0; },
     setJets(set) { jets = set?.jets ? set : NO_JETS; },
-    setBand({ ink, flow } = {}) { if (Number.isFinite(ink)) band.ink = ink; if (Number.isFinite(flow)) band.flow = flow; shownOk = false; return { ...band }; },
+    setBand(o = {}) { for (const k of Object.keys(band)) if (Number.isFinite(o[k])) band[k] = o[k]; shownOk = false; return { ...band }; },
     made: () => made,
     /** Whether the card is still making what the film is drawn with, all of which is asked for by this. (Not where it has refused one: there is nothing to wait for.) */
     isAwaited(ctx, turn, domain) {

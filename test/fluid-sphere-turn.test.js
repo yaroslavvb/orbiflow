@@ -69,12 +69,10 @@ function fluidOf(K, colour) {
 
 const translated = new Map();
 /**
- * A program by its name, its text translated when it is first drawn with. (How strong the inks are round about is a mean over a thousand places of both: here it
- * is none, and the picture that says it has a test of its own. And so has the film's own ink, which goes with the wind, as these inks do not: here each of its pictures is the fluid's as it is
- * drawn, `inkNow()`: of a place of the picture, 0 to 1 each way.)
+ * A program by its name, its text translated when it is first drawn with. (The film's own ink has a test of its own, for it goes with the wind, as these inks do not: here each of its
+ * pictures is the fluid's as it is drawn, `inkNow()`: of a place of the picture, 0 to 1 each way.)
  */
 function programOf(name, inkNow) {
-  if (/strong$/i.test(name)) return Object.assign(() => ({ o: [0, 0, 0, 1] }), { uniforms: [] });
   if (name === 'grow') { const ink = inkNow(); return Object.assign(({ uRes }, at) => ({ o: ink(at.map((x) => x / uRes)) }), { uniforms: [] }); }
   if (!translated.has(name)) translated.set(name, glsl(TURN_PROGRAMS[name][1]));
   return translated.get(name);
@@ -241,10 +239,7 @@ test('the ball shows the law: at every place the stronger of two inks, the fluid
     let worst = 0;
     for (const { at, x } of p.places(12, 64, rnd)) {
       const y = fluid.ink(x, t), { film } = law(x, t), want = turnMeet(y, film);
-      // (on a line where they meet, a hair of the ink is much of the picture)
-      const lead = inkStrength(y) - inkStrength(film);
-      if (Math.abs(lead) < 0.04) continue;
-      of[lead > 0 ? 'own' : 'caught']++;
+      of[inkStrength(y) > inkStrength(film) ? 'own' : 'caught']++;
       worst = Math.max(worst, apart(cube.now.face(...at), want));
     }
     assert.ok(255 * worst < 2.5, `${name}: ${(255 * worst).toFixed(1)} of 255 off at the worst place`);
@@ -324,7 +319,6 @@ test('nozzles of another size are another page, and the film begins again on it'
   let read = 0;
   for (const { at, x } of p.places(24, 64, rnd)) {
     const y = fluid.ink(x, t), { film } = law(x, t);
-    if (Math.abs(inkStrength(y) - inkStrength(film)) < 0.04) continue;
     read++;
     const off = 255 * apart(cube.now.face(...at), turnMeet(y, film));
     assert.ok(off < 4, `${off.toFixed(1)} of 255 off`);
@@ -503,7 +497,7 @@ function engineOn(device, asked = {}) {
       jetPackets(set, on.clock, dt, undefined, mute).forEach((packet, i) => { if (!(mute && back[i])) f.queueSplat(packet); });
       f.setHoldClock(on.clock);
       on.gain = turn && f.turnStats().ready ? Math.min(1, on.gain + dt / 0.6) : 0;
-      f.setTurn({ on: !!turn, clock: on.clock, gain: on.gain, nozzle: set.radius });
+      f.setTurn({ on: !!turn, clock: on.clock, gain: on.gain, nozzle: set.radius, jets: set });
       f.step(dt, { tier: on.tier });
     },
     frame: () => f.render({ W: device.W, H: device.H, dpr: device.dpr, chart: on.chart, zoom: on.zoom, picToDom: picToDomMatrix(on.m, on.d), dark: true, jets: true, tier: on.tier }),
@@ -596,7 +590,7 @@ test('a film goes with its reversal: offsets alone, no assignment and a flat sur
 /** A picture of the film's own ink: it is made, and kept in eight bits. */
 const OWN = ['film grow', 'film keep'];
 
-test('a step keeps the flow and the wind that it makes, and each tenth a picture of the film\'s own ink; a frame makes the layer, how strong the inks are and the shown cube; nothing of these three is read by the fluid', () => {
+test('a step keeps the flow and the wind that it makes, and each tenth a picture of the film\'s own ink; a frame makes the layer and the shown cube; nothing of these two is read by the fluid', () => {
   for (const [device, chart, zoom] of [[LAPTOP, 'globe', 1], [LAPTOP, 'stereo', 1], [LAPTOP, 'globe', 4], [TABLET, 'peirce', 1], [PHONE, 'globe', 1]]) {
     const e = engineOn(device), name = `${chart} at zoom ${zoom}, ${device.W} by ${device.H}`;
     try {
@@ -617,7 +611,7 @@ test('a step keeps the flow and the wind that it makes, and each tenth a picture
           }
         }
         assert.deepEqual(of(frame, 'layer').map(({ reads }) => [reads.uIA, reads.uVA, reads.uVB]), [['film keep', 'film pageShot', 'film pageShot']], name + ': the layer is of one picture, and of the wind since');
-        assert.deepEqual(names(frame).slice(0, 6), ['film layer', 'film pageStrong', 'film pageStrong', 'film pageStrong', 'film ballShow3', 'film ballShow3'], name);
+        assert.deepEqual(names(frame).slice(0, 3), ['film layer', 'film ballShow3', 'film ballShow3'], name);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }
@@ -651,7 +645,7 @@ test('steps as long as a twelfth of a second all find the film\'s flow, and thei
 });
 
 test('a stopped print under a hand asks nothing more of the film; an ink of another side, a clear and a change of the chart make the shown cube anew, in that same frame', () => {
-  const e = engineOn(LAPTOP), faces = () => `${e.f.stats().sphereDyeFaceRes} by ${e.f.stats().sphereDyeFaceRes}`, frame = () => { e.frame(); return e.card.take(); }, anew = [...Array(3).fill('film pageStrong'), 'film ballShow3', 'film ballShow3'];
+  const e = engineOn(LAPTOP), faces = () => `${e.f.stats().sphereDyeFaceRes} by ${e.f.stats().sphereDyeFaceRes}`, frame = () => { e.frame(); return e.card.take(); }, anew = ['film ballShow3', 'film ballShow3'];
   try {
     assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
     e.go();
@@ -695,14 +689,14 @@ test('a card that writes one face at a time, or three, draws each face as often 
       return sum;
     } finally { e.restore(); }
   };
-  const six = { 'far ballSurplus': 6, 'far ballFar': 6, 'film pageShot': 2, 'film ballWind': 6, 'film layer': 1, 'film pageStrong': 3, 'film ballShow': 6 };
+  const six = { 'far ballSurplus': 6, 'far ballFar': 6, 'film pageShot': 2, 'film ballWind': 6, 'film layer': 1, 'film ballShow': 6 };
   for (const most of [8, 4, 1]) assert.deepEqual(count(most), six, `${most} to a pass`);
 });
 
 test('a card that cannot fold, has no room or will not have a program is told of once, holds nothing of the film, and the ball goes on', () => {
   const NO = 'This device has no room to run the fluid backwards.', say = (e) => { const { stuck, problem, ready, bytes } = e.f.turnStats(); return { stuck, problem, ready, bytes }; };
   const stands = { stuck: true, problem: NO, ready: false, bytes: 0 };
-  for (const [what, asked] of [['bytes alone', { floats: false }], ['a program refused', { refuses: 'film ballWind6' }], ['another refused', { refuses: 'film pageStrong' }]]) {
+  for (const [what, asked] of [['bytes alone', { floats: false }], ['a program refused', { refuses: 'film ballWind6' }], ['another refused', { refuses: 'film pageHome' }]]) {
     const e = engineOn(PHONE, asked);
     try {
       e.lay('432', 'c2.1.0_t2.r0.0');
