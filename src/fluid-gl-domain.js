@@ -9,7 +9,7 @@ import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
-import { copiesOnGrid, sheetsOf } from './tc-inks.js';
+import { copiesOnGrid, sheetsOf, specksBetween } from './tc-inks.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetSide } from './plan-sheets.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
@@ -201,7 +201,7 @@ export function installDomain(ctx) {
     setBox(was);
     if (!ctx.ensure2DResources(domain.kind, domain) || !ctx.ensureKindProgramsAsync(domain.kind, domain)) return null;
     ctx.stageCorePending(domain.kind);
-    const before = ctx.layOut(sheets, wantSimRes, wantDyeRes);
+    const before = ctx.layOut(sheets, wantSimRes, wantDyeRes, preserve && domain.kind === 'H');
     if (!before) {
       ctx.setSimGrid(wantSimRes, preserve);
       ctx.setDyeGrid(wantDyeRes, preserve);
@@ -229,7 +229,7 @@ export function installDomain(ctx) {
     uploadWalls(ctx, domain.walls);
     bakeFold(ctx, domain);
     openFluid(kept, burst);
-    if (kept && sheetsOf(oldDomain) === sheetsOf(domain)) ctx.sparks.remapH(oldDomain, domain, ways[0], ctx.mat3Scratch);
+    if (kept) ctx.sparks.remapH(oldDomain, domain, specksBetween(oldDomain, domain, ways[0]), ctx.mat3Scratch);
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
       if (cg) { cg.setDomain(domain, { preserve: kept, remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
@@ -287,7 +287,7 @@ export function installDomain(ctx) {
     if (kind !== 'S' && !fitted) { wait(ctx.resources2DReady ? preserve : false); return; }
     // (a slider keeps the specks where they are on the surface; the sparks it keeps on a flat one only)
     const keepsRow = kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze;
-    if (!keepsRow) ctx.sparks.kill(kept && kind === 'H' && sheetsOf(oldDomain) === sheetsOf(domain));
+    if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
     ctx.domainSeq++;
     ctx.rendersSinceDomain = 0;
     if (!kept) {

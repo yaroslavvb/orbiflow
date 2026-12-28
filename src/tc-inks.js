@@ -104,6 +104,15 @@ export function wayToSheet({ tc, times: { N }, mid, midInv }, pic, s) {
   return { g: mid ? mul(mul(mid, tc.reps[v]), midInv) : tc.reps[v], code: wheelCode(tc.vals[v].p) };
 }
 
+/**
+ * How the specks afloat on the piece `a` go over to the piece `b`, by the way of b's first sheet, or of all of it (waysBetween): { ways, spread }, where `ways` lead from a's frame to b's, for each of a's sheets, or once. Under one assignment a speck
+ * goes to the sheet of its time. Under another (`spread`) it is as good on any, for it is seen at some of its places then, and they are laid out over all of b's (fluid-sparks-gl.js, remapH).
+ */
+export function specksBetween(a, b, { M, from = 0 }) {
+  const back = M ? inv(M) : [1, 0, 0, 0, 1, 0, 0, 0, 1], stood = { colorPerm: [0, 0, from] };
+  return { ways: sheetsOf(a) ? Array.from({ length: sheetsOf(a) }, (_, s) => mul(back, wayToSheet(a, stood, s).g)) : [back], spread: !!sheetsOf(b) && a.tc?.uid !== b.tc.uid };
+}
+
 /** Of the nozzles laid in every copy of the surface (jet-copies.js, tcNozzles) those that stand on the piece `d`. */
 export const onPiece = (d, nozzles) => (d.times ? nozzles.filter((nz) => d.times.first.includes(nz.tcv)) : nozzles);
 

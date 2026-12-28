@@ -5,7 +5,7 @@
 // what is carried over from one piece to another; and the splats, which a texel asks by its sheet alone. (Which settings have a fluid so: tc-inks.test.js, closed surfaces, and tc-cusp.test.js, those with a cusp or a funnel.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, shift, settle } from '../src/model.js';
+import { makeModel, setLen, shift, settle } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
@@ -20,7 +20,7 @@ import { BAKE_FOLD_LUT_FS, REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-shaders-sim.js';
 import { DISPLAY_CACHED_H_FS } from '../src/fluid-shaders-display-h.js';
-import '../src/fluid-gl.js';   // (the flags that the tiles go by)
+import { SPARK_N, SPECK_N } from '../src/fluid-gl.js';   // (and the flags that the tiles go by)
 import { createFluidInk, INK_H_VS, INK_H_FS, INK_COPIES, INK_INKS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { installGrids } from '../src/fluid-gl-grids.js';
 import { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
@@ -239,6 +239,57 @@ function tableOf(d, side) {
     return [at[0], at[1], 0, d.colorSym ? (f.colorPerm[0] + d.colorSym.mode * f.colorPerm[1]) / 64 : 0];
   };
 }
+
+test('the specks afloat stay at their places of the picture where another piece comes under it, whatever sheets the two have: under a slider each on the sheet of its time, and under another assignment on all of them', () => {
+  const rnd = dice(29), sh = shader(REMAP_FS), stood = new Set(); let looked = 0;
+  /** The piece `b` in the place of `a`, on the model `m` as each found it: the passes that the engine takes over the specks by, run on some that lie on every sheet of `a`. */
+  const over = (what, a, pa, b, pb) => {
+    const Na = sheetsOf(a), Nb = sheetsOf(b), isOne = a.tc && b.tc && a.tc.uid === b.tc.uid, e = flatEngine('desktop'), dead = []; let passes;
+    try {
+      e.f.setDomain(a, { preserve: false, burst: false, chart: 'disc' }); e.f.setSpecks({ n: SPECK_N, size: 0.01 }); for (let i = 0; i < 3; i++) { e.wait(17); e.f.step(1 / 60); }
+      e.gl.texSubImage2D = (...x) => { if (x[2] === SPARK_N && x[4] === SPECK_N) dead.push(x); }; e.draws.length = 0;
+      e.f.setDomain(b, { preserve: true, remapM: mul(pa.M, inv(pb.M)), remapWays: waysBetween(a, pa, b, pb), burst: false, chart: 'disc' });
+      passes = e.draws.filter((x) => /uRemapInv/.test(x.src) && x.u.uIsVel === 2).map((x) => x.u);
+    } finally { e.restore(); }
+    assert.equal(dead.length, 0, `${what}: none of them is put out`);
+    assert.equal(passes.length, Math.max(1, Na), `${what}: a pass for each sheet that there was`);
+    const on = new Array(Math.max(1, Nb)).fill(0), { uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount } = told(b, 64);
+    for (let i = 0; i < SPECK_N; i++) {
+      const s = Na ? i % Na : 0, at = [0.04 + 0.92 * rnd(), 0.04 + 0.92 * rnd()], x = placeOf(a, at);
+      if (!(x[2] > 0) || x[2] > 9 || foldPoint(a, x).steps) continue;
+      let got = null;
+      for (const u of passes) {
+        sh.set({ ...u, uRemapInv: [0, 1, 2].map((c) => u.uRemapInv.slice(3 * c, 3 * c + 3)), uWallW, uWallInv0, uWallInv1, uWallInv2, uWallCount, uMode: 0, uSrc: () => [...onSheet(Na, s, ...at), 7, 2] });
+        const o = sh.run({ gl_FragCoord: [SPARK_N + i + 0.5, 0.5, 0, 1] })?.o;
+        if (o) { assert.ok(!got, `${what}: in one pass alone`); got = o; }
+      }
+      assert.ok(got && got[2] === 7 && got[3] === 2, `${what}: the speck ${i} is there still, as old as it was`);
+      // (where it was seen, and what the new piece has there)
+      const X = apply(inv(pa.M), Na ? apply(wayToSheet(a, pa, s).g, x) : x), f = foldPoint(b, apply(pb.M, X), 400, pb.colorPerm), [u, v, t] = offSheet(Nb, got[0], got[1]);
+      if (byWall(b, f.q)) continue;
+      const to = Nb ? (isOne ? f.colorPerm[2] : (SPARK_N + i) % Nb) : 0;
+      // (to a two-hundredth of the box: the way there is a long product, in the card's digits)
+      assert.ok(near([u, v], atOf(b, f.q), 5e-3) && t === to, `${what}: the speck ${i} at ${[u, v]} on ${t}, and it was seen at ${atOf(b, f.q)} on ${to}`);
+      on[t]++; looked++; if (Na) stood.add(s);
+    }
+    assert.ok(on.every((n) => n > 0), `${what}: some on every sheet (${on})`);
+  };
+  // (no offset, sheets, copies side by side, sheets of another count, the walls with colours alone; on a view that has been slid)
+  for (const [sig, ...laws] of [['oo', '', 't3.1.0.0.0', 't2.1.0.0.0', 't5.0.0.1.0', 't3.0.1.0.0', 'c2.1.0.0.0'], ['o33', 't4.0.1.0', 'c3.1.0.0', 't8.0.1.0']]) for (let k = 1; k <= laws.length; k++) {
+    const { m, d: a } = pieceOf(sig, laws[k - 1], rnd), pa = picToDomMatrix(m, a), law = laws[k % laws.length];
+    tcClear(); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    const b = buildFluidDomain(m); over(`${sig} from "${laws[k - 1]}" to "${law}"`, a, pa, b, picToDomMatrix(m, b));
+  }
+  // (a Length's slider, by which two copies grow too large and each gets a sheet; and one step of it on three sheets)
+  for (const [law, from, to, ...sheets] of [['t2.1.0.0.0', 1.6, 4, 0, 2], ['t3.1.0.0.0', 2, 2.05, 3, 3]]) {
+    const m = makeModel('oo'), id = Object.keys(m.st.cuts)[0]; setLen(m, id, from); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+    const a = buildFluidDomain(m), pa = picToDomMatrix(m, a); setLen(m, id, to); const b = buildFluidDomain(m);
+    assert.deepEqual([a, b].map(sheetsOf), sheets, `${law}: its sheets at the Lengths ${from} and ${to}`);
+    over(`oo, ${law}, a Length from ${from} to ${to}`, a, pa, b, picToDomMatrix(m, b));
+  }
+  tcClear();
+  assert.ok(looked > 200 && stood.size >= 5, `${looked} specks, from the sheets ${[...stood]}`);
+});
 
 test('a texel has the ink of the spots that are near it on its own sheet, and near it over the walls, and no other: by its tile\'s list as by them all', () => {
   const plainInts = (t) => t.replace(/0xffffffffu/g, '-1').replace(/uvec4/g, 'ivec4').replace(/\buint\b/g, 'int').replace(/\b(\d+)u\b/g, '$1'), corner = shader(plainInts(INK_H_VS)), texel = shader(plainInts(INK_H_FS)), side = 256;

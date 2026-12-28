@@ -7,9 +7,9 @@
 import { QUAD_VS, compileProgramBatch as glCompileProgramBatch, createFbo, createDoubleFbo, deleteFbo } from './gl-utils.js';
 import { MAX_FLUID_WALLS, SPARK_N, SPARK_EMITTERS, SPECK_N } from './fluid-shaders-sim.js';
 import { SPARK_UPDATE_FS, SPARK_DRAW_VS, SPARK_DRAW_FS, SPARK_FADE_FS, SPARK_LIT_FS } from './fluid-shaders-display.js';
-import { I3, inv } from './hyp.js';
 import { createSparkBirths } from './fluid-spark-births.js';
 import { bindInks } from './fluid-display-uniforms.js';
+import { acrossOf } from './fluid-sheets.js';
 
 export { SPARK_N, SPARK_EMITTERS, SPECK_N };
 
@@ -314,8 +314,8 @@ export function createSparkSystem(deps) {
     }
   }
 
-  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). */
-  function resizeGridFbos(canKeep, dyeRes, dyeFmt) {
+  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). (`keepSpecks`: they stay where the layer does not, for they are carried over by themselves: remapH) */
+  function resizeGridFbos(canKeep, dyeRes, dyeFmt, keepSpecks = false) {
     const gl = deps.getGl();
     const old = (canKeep && ok && inkFbo && (glowUntil > 0 || (inkDirty && shown > 0))) ? inkFbo : null;
     if (!ok) return old;
@@ -324,7 +324,7 @@ export function createSparkSystem(deps) {
       if (inkFbo && inkFbo !== old) deleteFbo(gl, inkFbo);
       inkFbo = litFbo = null;
       createGridFbos(gl, dyeRes, dyeFmt);
-      if (!canKeep) kill();
+      if (!canKeep) kill(keepSpecks);
     } catch {
       ok = lit = false;
     }
@@ -342,23 +342,23 @@ export function createSparkSystem(deps) {
     deleteFbo(gl, oldInk);
   }
 
-  /** The row carried over by the remap program in use, whose motion is set. */
-  function remapState(u) {
+  /** The row carried over by the remap program in use, whose motion is set; or in several passes, each of which `ready` sets its own motion for and which take over what is not another's. */
+  function remapState(u, passes = 1, ready = null) {
     const gl = deps.getGl();
     gl.uniform1i(u.uSrc, stateFbo.read.attach(0));
     gl.uniform1i(u.uRes, SPARK_ROW);
     gl.uniform1i(u.uIsVel, 2);
-    deps.blit(stateFbo.write.fbo, SPARK_ROW, 1);
+    for (let i = 0; i < passes; i++) { ready?.(i); if (i) gl.drawArrays(gl.TRIANGLES, 0, 3); else deps.blit(stateFbo.write.fbo, SPARK_ROW, 1); }
     stateFbo.swap();
   }
 
-  /** `M` leads from the new piece's frame to the old one's, on their first sheet from the old one's sheet `from` where they have any (fluid-sheets.js). */
-  function remapH(oldDomain, newDomain, { M, from = 0 }, mat3Scratch) {
+  /** `ways`: from the old piece's frame to that of the new one's first sheet, for each of the sheets that the old one had, or once; `spread`: over all of the new one's sheets (tc-inks.js, specksBetween). */
+  function remapH(oldDomain, newDomain, { ways, spread }, mat3Scratch) {
     if (!ok || !stateFbo || !(specks.n > 0)) return;
     const gl = deps.getGl();
     const remapP = deps.ensureRemapP();
     if (!remapP || remapP.u.uRemapInv == null) return;
-    const u = remapP.u, oldBox = deps.domainBox(oldDomain), newBox = deps.domainBox(newDomain), across = deps.getAcross();
+    const u = remapP.u, oldBox = deps.domainBox(oldDomain), newBox = deps.domainBox(newDomain), across = deps.getAcross(), was = acrossOf(oldDomain.colorSym?.sheets || 0);
     gl.useProgram(remapP.prog);
     if (u.uMode != null) gl.uniform1i(u.uMode, 0);
     gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, newDomain.walls ? newDomain.walls.length : 0));
@@ -366,11 +366,13 @@ export function createSparkSystem(deps) {
     gl.uniform2f(u.uNewDomCenter, newBox.cx, newBox.cy);
     gl.uniform2f(u.uNewDomHalf, across * newBox.hx, across * newBox.hy);
     gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
-    gl.uniform2f(u.uOldDomHalf, across * oldBox.hx, across * oldBox.hy);
-    gl.uniformMatrix3fv(u.uRemapInv, false, deps.toColMajor3(inv(M || I3), mat3Scratch));
+    gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
     bindInks(gl, u, newDomain.colorSym || null, null);
-    if (u.uOldSheet != null) gl.uniform1i(u.uOldSheet, from);
-    remapState(u);
+    if (u.uSpread != null) gl.uniform1i(u.uSpread, spread ? 1 : 0);
+    remapState(u, ways.length, (s) => {
+      gl.uniformMatrix3fv(u.uRemapInv, false, deps.toColMajor3(ways[s], mat3Scratch));
+      if (u.uOldSquare != null) gl.uniform3f(u.uOldSquare, s % was, Math.floor(s / was), was);
+    });
   }
 
   function remapE(remapP, { Uinv, Tinv = [0, 0] }, dyeRes, dyeTmpFbo) {
