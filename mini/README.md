@@ -203,6 +203,8 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 
+**A mouse drags the picture and its wheel zooms.** With Shift the wheel turns it. On a trackpad two fingers slide it and a pinch zooms. There a slide with Shift turns the picture, and one with Cmd, Ctrl or Alt zooms.
+
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
 **Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. A motion that is chosen in its card starts it at once.
