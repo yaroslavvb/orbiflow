@@ -52,9 +52,10 @@ section('his note of Sun 27 Dec 2026, 15:01, in the Jets ("I just tried to make 
         const o = window.orbiflow; await window.__step.frames(200);
         const on = !!o.fluid().hypZoomActive, a = o.shot().data.slice(); o.flags.set({ 'fluid.hypZoom': false }); const b = o.shot().data;
         let seen = 0, other = 0;
-        // (an ink told by which channel is the strongest and which the weakest, where that is plain in both)
-        const kind = (d, i) => { const c = [d[i], d[i + 1], d[i + 2]], hi = Math.max(...c), lo = Math.min(...c); return hi - lo < 70 ? -1 : 3 * c.indexOf(hi) + c.indexOf(lo); };
-        for (let i = 0; i < a.length; i += 4 * 7) { const x = kind(a, i), y = kind(b, i); if (x < 0 || y < 0) continue; seen++; if (Math.floor(x / 3) !== Math.floor(y / 3)) other++; }
+        // (an ink told by its hue, in degrees, where that is plain in both. By its strongest channel, as it was asked at first, azure was two inks where it goes over from blue to cyan: with ten jets on oo in place of four
+        // that line was 2 % of the places, on Sun 27 Dec 2026, and nothing was wrong there)
+        const hue = (d, i) => { const c = [d[i], d[i + 1], d[i + 2]], hi = Math.max(...c), wide = hi - Math.min(...c), k = c.indexOf(hi); return wide < 70 ? null : 60 * (2 * k + (c[(k + 1) % 3] - c[(k + 2) % 3]) / wide); };
+        for (let i = 0; i < a.length; i += 4 * 7) { const x = hue(a, i), y = hue(b, i); if (x === null || y === null) continue; seen++; if (Math.abs(((x - y + 900) % 360) - 180) > 40) other++; }
         return { on, seen, other };
       }) });
       await ctx.close();
