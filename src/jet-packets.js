@@ -78,6 +78,22 @@ export function tcClock(period, tph, t, back = false) {
   const x = t - (tph || 0) * period, tl = back ? -x : x, ph = frac(tl / period);
   return { ph, a: TAU * ph, tl };
 }
+/** How far through its round a jet is when the flower that it makes is full: the flash has opened it, and the dark of the round has not come yet. */
+const FULL = 0.2;
+/**
+ * How often the flower that the jet `j` belongs to is full, and one time when it is, seconds of the jets' clock: { every, at }. Play brings
+ * the flowers to the middle of the picture by it (play-legs.js). Each jet has a round of its own; under "Time + Color" all have the one
+ * period, and `v` is the value of the copy that the flower is seen in: the jet's time is that value's after its own at home (jet-copies.js,
+ * timeCopies). Null where the streams are even, and nothing opens.
+ */
+export function jetBloom(set, j, v = null) {
+  if (set.tc && set.tc.period > 0) {
+    const { period, m } = set.tc, full = FULL - GOLD * (j.src || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
+    return { every: period, at: period * (!!v?.r !== !!j.tcr ? part - full : part + full) };
+  }
+  const every = FLASH_SEC + 0.43 * (j.index % 5);
+  return TUNE.flash > 0 ? { every, at: every * (FULL - GOLD * j.index) } : null;
+}
 /** A well throws sparks for this part of the time it gives ink (the first, while the ink is at its hottest). */
 export const SPARK_WELL_ON = 0.35;
 /** How many things can throw sparks at once (fluid-gl.js keeps a colour and a push for each): the jets, then the wells. */

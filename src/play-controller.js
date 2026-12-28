@@ -49,11 +49,11 @@ import { createPlayStart } from './play-start.js';
 
 export function createPlayController(deps) {
   const state = createPlayState();
-  const view = createPlayView({ deps, state }), { goSpeed } = view;
+  const { getTcBase } = createPlayIso(deps.getPageBase);
+  const view = createPlayView({ deps, state, getTcBase }), { goSpeed, paceNow, forgetLegs } = view;
   const weaves = createPlayWeave({ deps });
   const cusps = createPlayCusp(weaves);
   const { goLine, hasWarmLine, prewarmPlay } = createOwnLine({ deps, weaves });
-  const { getTcBase } = createPlayIso(deps.getPageBase);
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
@@ -126,7 +126,7 @@ export function createPlayController(deps) {
     state.held = null;
     if (!h.q) { goOn(true, h.until, h.speed); return; }
     const q = state.play = h.q;
-    q.rise = 0; q.coast = null; q.lastS = null;                              // (it stood still: it takes up its pace as any start does)
+    q.rise = 0; q.coast = null; q.lastS = null; forgetLegs(q);               // (it stood still: it takes up its pace as any start does)
     // (a hand has slid the hyperbolic plane meanwhile, on what Unfold has laid open: the line of its way is another place of the pattern by now, and one is chosen anew, as after any hand.
     //  A flat or a round slide sees that by itself: play-carry.js, carryPlay)
     if (q.kind === 'go' && deps.page.view.m.kind === 'H' && h.gone !== deps.page.view.gone) Object.assign(q, { resync: true, why: 'hand', slipped: true });
@@ -235,7 +235,7 @@ export function createPlayController(deps) {
       q.rise += dt;
     }
     if (!q.customV) {
-      const wantV = goSpeed(q);
+      const wantV = paceNow(q, dt, !q.resync && !q.blend && !q.steered && !handOn(deps.getDisc()));
       if (wantV > 0 && Math.abs(wantV / q.v - 1) > 1e-6) { q.v = wantV; q.plan = null; }   // (a part of itself: ten thousand million times in on Riemann's sphere all of it is 2e-11)
     }
     return Math.min((q.v * stride) / 1000, q.until - q.done);
@@ -270,7 +270,7 @@ export function createPlayController(deps) {
     refreshSpeed: () => {
       if (!seen()) return;
       const q = slideOf(state);
-      if (q && !q.customV) q.v = goSpeed(q);
+      if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
     goLine,

@@ -16,10 +16,10 @@ import { weave, linesOf, cuspReach } from './weave.js';
 
 export const linesAbout = (m, W) => linesOf(m, W, scene(m, 3.6, { cache: false }).tiles || [], 3.2);
 
-/** One line, gone along both ways: { t, F, Fi, len, d }, t the heading, d how far it is from the middle. */
-function bothWays(t, F, Fi, len, d) {
+/** One line, gone along both ways: { t, F, Fi, len, genLen, d }, t the heading, genLen how far its glide goes (0: it is none), d how far it is from the middle. */
+function bothWays(t, F, Fi, len, d, genLen = 0) {
   const rev = reversed(F, Fi);
-  return [{ t, F, Fi, len, d }, { t: [-t[0] + 0, -t[1] + 0], F: rev.F, Fi: rev.Fi, len, d }];
+  return [{ t, F, Fi, len, genLen, d }, { t: [-t[0] + 0, -t[1] + 0], F: rev.F, Fi: rev.Fi, len, genLen, d }];
 }
 
 export function createPlayWeave({ deps }) {
@@ -107,7 +107,7 @@ export function createPlayWeave({ deps }) {
       const deg = ((Math.round((Math.atan2(t[1], t[0]) * 180) / Math.PI) % 360) + 360) % 360, key = `${l.k}:${deg}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push(...bothWays(t, F, Fi, repeatOf(c), d));
+      out.push(...bothWays(t, F, Fi, repeatOf(c), d, c.glide ? c.len : 0));
     }
     return out;
   }

@@ -40,6 +40,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`), and how far that may be thrown (`open-wall.js`); home and the places Reload goes to (`place-target.js`); what stands under a point, and at which turns the pattern stands upright (`turn-stops.js`) |
 | `page-play.js` | Play, as the page has it (`play-controller.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`), and the one that Unfold opens in while his waits; the list of prints, and each print's own settings (`print-settings.js`) |
+| `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); when the print in front is in bloom at a point, by which Play goes from one to the next (`play-legs.js`) |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
 | `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
 | `page-pane.js` | the pane of its own (the canvas `#p2`, `vendor/motion/pattern-ext.js`) that draws the commas on the disc |
