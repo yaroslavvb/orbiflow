@@ -282,8 +282,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     const figure = figureOf(page.view.m), wasBare = () => print.unpainted && isPainted(figure.id) && !!figure.home && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
     const rests = () => figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && (figure.isLent || wasBare());
     if (!figure || !rests()) return;
-    if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
-    afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
+    // (where he has put another drawing in front meanwhile nobody closes its rims any more, or sees them)
+    const goesOn = () => (!!figure.apart || figure.moving) && parts.surfaceViews.front() === figure.id;
+    if (goesOn()) { page.pane.dirty3 = true; request(); return; }
+    afterPicture('bare again', () => { if (rests() && !goesOn()) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }
   const beaded = new WeakMap();
   /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */

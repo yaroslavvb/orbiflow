@@ -227,6 +227,7 @@ export const FILES = [
   'sphere3d/fast-spin-surface-has-no-alias-teeth.mjs',
   'sphere3d/surface-drag-exposure.mjs',
   'sphere3d/highlighted-cut-bands-have-smooth-inside-edges.mjs',
+  'sphere3d/the-flat-torus-stands-open-at-its-waist-under-the-scissors.mjs',
   'ui/on-every-kind-of-surface-at-each-of-his-screens-the-selector.mjs',
   'motion/a-frame-that-webkit-began-late-costs-no-picture-and-every.mjs',
   'meters/the-meter-looks-at-a-picture-that-moves-and-the-page-never.mjs',

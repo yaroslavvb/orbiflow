@@ -172,11 +172,11 @@ export function makeTorus() {
     });
   }
 
-  const NONE = [], none = () => NONE;
+  const none = () => [];
   const figure = {
     id: 'torus', size, stance: { id: 'torus', start }, record, stand, cuffs, marks, hides, hit, rims, twists,
-    // (nobody cuts it another way, and nothing is chosen on it but its two ends, which are lit by their cuffs)
-    cutAs() {}, loopAbout: none, dashes: none, arcs: none, choose() {}, after: () => true, *foresee() {}, fits: isTorus,
+    // (nobody cuts it another way: there is no loop to be shown about two of its ends, and nothing is chosen on it but those, which are lit by their cuffs)
+    cutAs() {}, loopAbout: () => null, dashes: none, arcs: none, choose() {}, after: () => true, fits: isTorus,
     /** Unfold opens the donut by a way of its own, cut or not (torus-unfold.js). */
     formOf: () => 'torus',
     /** It is there for the scissors alone, and goes with them: the page's own drawing is this one, closed. */
