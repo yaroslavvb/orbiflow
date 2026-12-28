@@ -22,15 +22,12 @@
   gap: 5px;
 }
 .dial {
-  width: 112px;
   border-radius: 50%;
   color: #7c7c87;
   cursor: crosshair;
   touch-action: none;
   svg {
     display: block;
-    width: 100%;
-    height: auto;
   }
 }
 /* The dial of Play, and the motions beside it. */

@@ -2,21 +2,18 @@
 // to, and the card of Play with its pace and direction. All are made when they open. What can change
 // while one is open is a function.
 import './cards.css';
-import { shortest } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
-import { dial } from './dial.js';
+import { directionDial } from './dial.js';
 import { el, lit, option } from './elements.js';
 import { icon, nameTag } from './icons.js';
 
 export function printMenu({ state }, choose) {
-  const pick = (print) => choose({ print });
-  const key = ({ id, name }) => option('print', id, id === state.print.id, pick, name);
+  const key = ({ id, name }) => option('print', id, id === state.print.id, choose, name);
   return el('div.keys', ...prints.map(key));
 }
 export function chartMenu({ state }, choose) {
-  const pick = (chart) => choose({ chart });
-  const key = ({ id, name }) => option('chart', id, id === state.chart.id, pick, icon(id), name);
+  const key = ({ id, name }) => option('chart', id, id === state.chart.id, choose, icon(id), name);
   return el('div.keys', ...state.charts.map(key));
 }
 
@@ -33,34 +30,11 @@ function paceRow({ state, change }) {
   function key(rate) {
     const text = { 0.33: '⅓', 0.5: '½' }[rate] ?? String(rate);
     const isOn = () => rate === state.rate;
-    return option('pace', rate, isOn, () => change({ rate }), text, { label: 'Pace ' + text });
+    return option('rate', rate, isOn, change, text, { label: 'Pace ' + text });
   }
   return el('div.line', el('span.muted', 'Pace'), el('div.keys', ...[0.33, 0.5, 1, 2, 4, 8, 16].map(key)));
 }
 
-// The dial shows the bearing of the selected path, and can set another. The rim has the ways to the next centers
-// in light dots, and the compass where there is room beside them.
-function directionDial({ state, eye, go }) {
-  function read() {
-    const ways = eye.ways().map(({ angle }) => angle);
-    const free = (tick) => ways.every((way) => Math.abs(shortest(way - tick)) > 9);
-    const ticks = [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)];
-    const angle = eye.bearing();
-    const inherited = state.dir == null;
-    // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
-    const off = (tick) => (angle == null ? Infinity : Math.abs(shortest(tick - angle)));
-    const next = ticks.reduce((a, b) => (off(b) < off(a) ? b : a));
-    const lit = !inherited && off(next) < (state.path.angle == null ? 1 : 20) ? next : null;
-    return { angle, inherited, lit, ticks, ways };
-  }
-  // A flick can have left a plain way with the angle of a dot.
-  function aim(angle) {
-    const { path, playing } = state;
-    const isOn = angle === (read().ways.includes(angle) ? path.angle : path.bearing);
-    if (!isOn || !playing) go(String(angle));
-  }
-  return dial('direction', 'Direction of Play. Light dots lead to the next centers.', read, aim);
-}
 // The named motions to follow. Only a sphere spins as a whole. A press on the one that is
 // chosen lets it go while Play runs, and starts Play while it stands.
 function pathList(viewer) {
@@ -88,9 +62,5 @@ export function playCard(viewer) {
 export function placeList(viewer, choose) {
   const key = (place) =>
     chip(viewer, 'placeId', placeName(place), place, choose, { className: 'place', label: place.label });
-  return el(
-    'div.keys.options',
-    { role: 'group', ariaLabel: 'Centre' },
-    ...viewer.state.scene.places.map(key),
-  );
+  return el('div.keys.options', ...viewer.state.scene.places.map(key));
 }

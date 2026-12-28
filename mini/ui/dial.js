@@ -20,32 +20,49 @@ function compass({ angle, inherited, lit, ticks, ways }) {
   return rim + dots.join('') + turned(angle ?? 0, `<path stroke-width="3" ${look} d="${arrow}"/>`);
 }
 
-// A circular control to pick a tick, in whole degrees. read() gives what the compass shows.
-export function dial(id, title, read, pick) {
-  let value, held, drawn;
+// The tick with the least of some number.
+const least = (ticks, of) => ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
+
+// The dial shows the bearing of the selected path, and can set another.
+export function directionDial({ state, eye, go }) {
+  let held, drawn;
+  // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them.
+  function read() {
+    const ways = eye.ways().map(({ angle }) => angle);
+    const free = (tick) => ways.every((way) => Math.abs(shortest(way - tick)) > 9);
+    return { ways, ticks: [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)] };
+  }
   function live() {
-    const shown = read();
-    value = degrees(shown.angle ?? 0);
-    ring.ariaValueNow = value;
-    ring.ariaValueText = shown.angle == null ? 'None' : value + '°';
-    const body = compass(shown);
+    const { ways, ticks } = read();
+    const angle = eye.bearing();
+    const inherited = state.dir == null;
+    // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
+    const off = (tick) => (angle == null ? Infinity : Math.abs(shortest(tick - angle)));
+    const next = least(ticks, off);
+    const lit = !inherited && off(next) < (state.path.angle == null ? 1 : 20) ? next : null;
+    ring.ariaValueNow = degrees(angle ?? 0);
+    ring.ariaValueText = angle == null ? 'None' : degrees(angle) + '°';
+    const body = compass({ angle, inherited, lit, ticks, ways });
     if (body !== drawn) ring.replaceChildren(draw((drawn = body), 112, 112));
   }
-  // The tick with the least of some number.
-  const least = (of) => read().ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
-  // The next one, counterclockwise for a step above zero.
-  function nudge(step) {
-    pick(least((tick) => mod(Math.sign(step) * (tick - value) - 0.5, 360)));
-    live();
+  // Go by the tick with the least of some number, unless Play does so already. A flick can have left a plain
+  // way with the angle of a dot.
+  function pick(of) {
+    const { ways, ticks } = read();
+    const angle = least(ticks, of);
+    const { path, playing } = state;
+    const isOn = angle === (ways.includes(angle) ? path.angle : path.bearing);
+    if (!isOn || !playing) go(String(angle));
   }
   function follow(e) {
     const r = ring.getBoundingClientRect();
     const at = [e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY];
-    if (Math.hypot(...at) > 6) pick(least((tick) => Math.abs(shortest(bearingOf(at) - tick))));
+    if (Math.hypot(...at) > 6) pick((tick) => Math.abs(shortest(bearingOf(at) - tick)));
   }
-  const arrows = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
-  const ring = el('div.dial', {
-    ...{ id, live, role: 'slider', tabIndex: 0, label: title, ariaValueMin: 0, ariaValueMax: 359 },
+  const arrows = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }; // counterclockwise above zero
+  const title = 'Direction of Play. Light dots lead to the next centers.';
+  const ring = el('div#direction.dial', {
+    ...{ live, role: 'slider', tabIndex: 0, label: title, ariaValueMin: 0, ariaValueMax: 359 },
     onpointerdown(e) {
       if (held != null || e.button !== 0) return;
       held = e.pointerId;
@@ -56,10 +73,13 @@ export function dial(id, title, read, pick) {
     onlostpointercapture(e) {
       if (e.pointerId === held) held = null;
     },
+    // To the next tick.
     onkeydown(e) {
-      if (!arrows[e.key]) return;
+      const way = arrows[e.key];
+      if (!way) return;
       e.preventDefault();
-      nudge(arrows[e.key]);
+      const now = degrees(eye.bearing() ?? 0);
+      pick((tick) => mod(way * (tick - now) - 0.5, 360));
     },
   });
   return ring;

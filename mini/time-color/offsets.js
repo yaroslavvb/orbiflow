@@ -10,7 +10,7 @@ export function rowsOf({ generators, relations }, rev) {
   const zeros = generators.map(() => 0);
   const clock = { n: 1, m: 27720, col: zeros, rev: rev ?? zeros };
   const columns = generators.map((_, i) => action({ ...clock, time: zeros.with(i, 1) }));
-  return relations.map((word) => columns.map((act) => act(word).time)).filter((row) => row.some(Boolean));
+  return relations.map((word) => columns.map((act) => act(word).time));
 }
 
 // Solve for k unknowns modulo a prime power q. A row ends in its right

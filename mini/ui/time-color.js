@@ -47,9 +47,8 @@ const halves = {
   },
 };
 
-// A radio group for the values of one entry. look(value) gives the parts of
-// its chip: what it shows, a label where that does not say it all, and a
-// remark when the value has no solution.
+// A radio group for the values of a size or of an entry. look(value) gives the parts of its chip:
+// what it shows, and a remark when the value has no solution.
 function chips(label, act, values, current, look, gen) {
   const keys = values.map((value) => {
     const id = ['tc', act, gen, value].join('-');
@@ -59,7 +58,6 @@ function chips(label, act, values, current, look, gen) {
   return el('div.keys', { role: 'radiogroup', ariaLabel: label }, ...keys);
 }
 const remark = (text) => (text ? { title: text, 'data-why': text } : {});
-const row = (label, ...rest) => el('div.tc-row.line', el('span.muted', label), chips(label, ...rest));
 
 // The entry of a generator. One that cannot move shows in a small size what the
 // surface keeps it from.
@@ -94,11 +92,11 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
 
   // The assignment, the half of it under the open tab, the size that the next edit gives
   // that half, and what edits it.
-  function read(tell) {
+  function read() {
     const a = state.tc;
     const half = halves[tab];
     const size = a[half.size] > 1 ? a[half.size] : first[tab];
-    return { a, half, size, editor: editors[tab]({ a, scene, size, tell }) };
+    return { a, half, size, editor: editors[tab]({ a, scene, size, tell: say }) };
   }
 
   const tabs = el('div.tc-tabs.grow', { role: 'tablist', ariaLabel: 'Color or time' });
@@ -120,7 +118,9 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   function sizes({ half, size, editor }) {
     const offered = tab === 'time' ? [2, 3, 4, 5, 6, 8, 12, size, ...open] : [2, 3, 4, 5, 6, 7, 8];
     const values = range(13).filter((n) => offered.includes(n));
-    return row(half.sizeLabel, 'size', values, size, (n) => [n, remark(editor.closed(n) && half.none)]);
+    const look = (n) => [n, remark(editor.closed(n) && half.none)];
+    const keys = chips(half.sizeLabel, 'size', values, size, look);
+    return el('div.tc-row.line', el('span.muted', half.sizeLabel), keys);
   }
   // A generator lights up its wall and leads to its axis. Then come its
   // reversal and its entry. One that keeps no place is called by what it is, so
@@ -178,11 +178,9 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     // The value in force, or a switch that nothing here can turn.
     if (chip.role === 'switch' ? why : chip.ariaChecked === 'true') return say(why ?? '');
     try {
-      let linked = '';
-      const { editor } = read((what) => (linked = what));
-      const tc = edits[act](editor, val, Number(gen));
+      say(why ?? '');
+      const tc = edits[act](read().editor, val, Number(gen)); // it tells what else had to move
       if (tc) change({ tc });
-      say(why ?? linked);
     } catch (error) {
       return say(error.message, true);
     }

@@ -27,14 +27,14 @@ export function book({ state }, choose, dismiss) {
     onclick: ({ target }) => target === dialog && pressed === dialog && dialog.close(),
   });
 
+  const pick = (patch) => choose(patch, () => dialog.close());
   const tint = (hue, more = '') => ({ style: `--hue:${hue};${more}` });
   // A key that turns to another page, if there is one.
   const lead = (to, label = to.name) => ({ label, disabled: !to, onclick: () => turn(to) });
   function surfaceKey(sig, hue) {
     if (sig === '-') return el('i');
     const text = typeset(sig);
-    const open = (sig) => choose({ sig }, () => dialog.close());
-    return option('sig', sig, sig === state.scene.sig, open, text, tint(hue, '--width:' + widthOf(text)));
+    return option('sig', sig, sig === state.scene.sig, pick, text, tint(hue, '--width:' + widthOf(text)));
   }
   // One tray after another goes a little further round the wheel of hues.
   function tray(own, i, { length }) {

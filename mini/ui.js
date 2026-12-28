@@ -54,7 +54,6 @@ export function ui(viewer, recount) {
   );
   const bookKey = el('button#book', icon('book'), {
     label: 'Famous orbifolds · Hold for the whole catalog',
-    ariaHasPopup: 'dialog',
     onclick: ({ detail }) => catalog.open(tabs[0], !detail),
   });
   const { form, settle } = symbolForm(viewer, { dismiss, error }, cost, bookKey);
@@ -144,11 +143,10 @@ export function ui(viewer, recount) {
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
     // A letter may be part of a symbol, and Space presses the button that has the focus.
-    const focus = event.target.closest?.('button, input');
-    if (focus?.id === 'symbol') return;
+    if (event.target.id === 'symbol') return;
     if (event.code === 'KeyG') flip('marks');
     if (event.code === 'KeyR') reset();
-    if (event.code === 'Space' && !focus) {
+    if (event.code === 'Space' && !event.target.closest('button')) {
       event.preventDefault();
       flip('paused');
     }
@@ -158,7 +156,7 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  // An open card shows where the hand has taken the view. Play turns no more than its own dial.
-  const moved = (playing) => refresh(playing ? sheet.querySelector('#direction') : sheet);
+  // The dial of an open card turns with the view.
+  const moved = () => refresh(sheet.querySelector('#direction'));
   return { sync, report, solving, moved, fit };
 }

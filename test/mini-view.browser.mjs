@@ -168,9 +168,9 @@ await probe(async (open) => {
     ['0.33', /&rate=0\.33&/],
     ['1', /^(?!.*rate=)/],
   ]) {
-    await page.click(`[data-pace="${pace}"]`);
+    await page.click(`[data-rate="${pace}"]`);
     assert.match(await page.evaluate(() => mini.link()), said);
-    assert.equal(await page.locator('[data-pace][aria-pressed=true]').getAttribute('data-pace'), pace);
+    assert.equal(await page.locator('[data-rate][aria-pressed=true]').getAttribute('data-rate'), pace);
   }
   await page.keyboard.press('Escape');
   await page.click('#view');
