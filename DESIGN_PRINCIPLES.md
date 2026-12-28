@@ -826,8 +826,8 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
-- **Ribbons in the full app too?** On Mon 28 Dec 2026 he asked for Orbiflow Mini: *"I see big balls, but instead I want to have a sense of maybe a ribbon nozzle from the third dimension being dropped"* (Hub #598; `REQUESTS.md`,
-  the entry of that day). His link was one of the full app, which has the same round soft spots. The ribbons are in Mini alone, for he named Mini. Shall the Jets of the full app get them, and if so in place of the spots?
+- **The very small nozzle in the full app too?** On Mon 28 Dec 2026, 09:18, he complained of the *"big balls"* and the *"fuzzy ball appearance"* of the Jets, with a link of the full app, and asked for Mini. The ribbons that Mini got
+  were not it. At 13:13: *"the ribbons kind of look ugly … Instead of a large ball thing, have a very small ball thing"* (Hub #598 and #603; `REQUESTS.md`, the two entries of that day). Mini has that now. The full app keeps its large soft balls, for he named Mini both times. Shall it get the small nozzle as well?
 - **Three small ones of the release of Sun 27 Dec 2026** (Hub #576, #577 and #578; `REQUESTS.md`, the entries of Sat 26 Dec). (a) **A half-open figure under a hand that turns it past half a turn.** It comes to face the eye by the shorter way
   round, so there it leaps. It could follow the hand all the way and turn home as Unfold goes on. (b) **A double click on the Surface.** On the Pattern it brings the view home, and on Zip's patch a double tap does. On the Surface it does nothing. Shall
   it bring the figure home? (c) **Time + Color on the iPad, with the period in three.** ▶ and ◀ stand side by side now, and "3-fold rotation" goes on two lines beside its keys. The offsets could stand under the name in place of that, as they do with the period

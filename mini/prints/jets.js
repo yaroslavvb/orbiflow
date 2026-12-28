@@ -6,7 +6,7 @@ import { INKS, palette } from '../palette.js';
 import { atlasGLSL } from './jets/atlas.js';
 import { fluid } from './jets/fluid.js';
 import { copiesOf, nozzles } from './jets/nozzles.js';
-import { ribbonGLSL } from './jets/ribbon.js';
+import { streamGLSL } from './jets/stream.js';
 
 // The features take the inks in turn, in the order of their list. A symmetry shifts
 // these inks and never gives a whole cell one of them. Without one, or with a timing
@@ -20,16 +20,15 @@ const tonesGLSL = `
   uniform vec3 tones[${2 * INKS.length}];
   mat3 tonesOf(int ink) { return mat3(tones[2*ink],tones[2*ink+1],vec3(1.)); }`;
 
-// Each jet has a flat nozzle, a slit that hangs over the fluid across its stream. A sheet of ink
-// comes down from it, bends and lands on a line. What flows over that line takes the ink along, so
-// a ribbon begins with a straight edge, as wide as the slit. Every jet goes round on a clock of its
-// own. It starts with a flash, and for almost half of the round it has no ink and only pushes.
+// Each jet blows from a place of its own, where a very small nozzle gives its ink, on a clock of its own.
+// A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
   ${tonesGLSL}
-  // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its
-  // ink in the palette, and its number sets its clock. A copy of it has a place with a
-  // direction, the four numbers of copies.js and the jet that owns it.
+  // A jet has a radius, a push, a sway and a slower sway, and a nozzle with a part of that
+  // radius. Its slot is the place of its ink in the palette, and its number sets its clock. A
+  // copy of it has a place with a direction, the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
+  uniform float nozzles[${jets}];
   uniform int slots[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
@@ -49,25 +48,19 @@ const jetsGLSL = (jets, copies) => `
     return fract(rounds(time,4.6+.43*mod(k,5.)) + .618034*k + wait);
   }
   float flash(float x) { return x < .07 ? smoothstep(0.,.07,x) : exp((.07-x)/.2); }
-  float inked(float x) { return 1.-smoothstep(.479,.48,x)+smoothstep(.92,.921,x); }
 
-  // How wide half of a slit is, and how far behind its jet it hangs, in radii. That hides the eddies
-  // behind a jet, and one beside a mirror hangs over it.
-  const float HALF = 1.2, SLIT = 1.6;
   // The way from a jet to a place of the disc, in its radii.
   vec2 wayTo(vec2 z, int i) {
     vec2 at = places[i].xy, m = vec2(1.,0.)+.25*curvature*times(bar(at),z);
     return times(z-at,bar(m))/(dot(m,m)*jets[owners[i]].x);
   }
-  // Where a jet looks at a time of its clock, and how such a way goes ahead and aside from there. A
-  // jet and its image see the same from both sides of a wall.
+  // Where a jet looks at a time of its clock. Its image across a wall looks there as in a mirror.
   vec2 aheadOf(int i, float time) {
     vec4 jet = jets[owners[i]];
     float k = float(owners[i]);
     float angle = jet.z*sin(TAU*rounds(time,7.9+.83*k)+2.4*k) + jet.w*sin(TAU*rounds(time,20.5)+k);
     return times(places[i].zw,vec2(cos(angle),copies[i].w*sin(angle)));
   }
-  vec2 seen(vec2 way, int i, float time) { return times(way,bar(aheadOf(i,time)))*vec2(1.,copies[i].w); }
   // How long a texel at p is in these radii.
   float grain(vec2 p, int i) { return length(texel())*scale(p)/jets[owners[i]].x; }
 
@@ -85,7 +78,7 @@ const jetsGLSL = (jets, copies) => `
   // Whether the flow goes a quarter of a radius in a 60th of a second near one of these jets.
   bool swift(vec4 list, vec2 v) { return list.x > 0. && length(v) > 15.*jets[owners[int(list.x)-1]].x; }
 
-  // The flow after the push of the jets that blow, all along their slits.
+  // The flow after the push of the jets that blow.
   vec2 push(vec2 p, vec2 v) {
     vec2 xy = spotOf(p), clock = clockAt(p);
     vec4 list = listAt(p);
@@ -93,14 +86,14 @@ const jetsGLSL = (jets, copies) => `
       int i = int(list[n])-1, id = owners[i];
       if (copies[i].z*clock.y < 0.) continue;
       float time = timeOf(copies[i],clock,seconds), x = progress(id,time);
-      float strength = smoothstep(0.,.3,seconds)*jets[id].y*(.76+1.05*flash(x)-.18*inked(x));
-      vec2 off = seen(wayTo(xy,i),i,time);
-      v += dt*strength*exp(-off.x*off.x-pow(abs(off.y)/HALF,4.))*times(along(places[i].xy,xy),aheadOf(i,time));
+      float strength = smoothstep(0.,.3,seconds)*jets[id].y*(.67+1.05*flash(x));
+      vec2 off = wayTo(xy,i);
+      v += dt*strength*exp(-dot(off,off))*times(along(places[i].xy,xy),aheadOf(i,time));
     }
     return v;
   }
 
-  ${ribbonGLSL}`;
+  ${streamGLSL}`;
 
 function sourceOf(scene, tc) {
   const jets = nozzles(scene, tc);
@@ -109,6 +102,7 @@ function sourceOf(scene, tc) {
     ...tonesOf(tc),
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
+    nozzles: jets.map(({ nozzle }) => nozzle),
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length),
     places: copies.flatMap((c) => c.place),
     copies: copies.flatMap((c) => c.copy),
@@ -133,7 +127,7 @@ export default {
       float seen = 1.-smoothstep(3.9,5.,length(fromPage(s.uv)));
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
-      // In small copies take a softer one, or thin ribbons would twinkle.
+      // In small copies take a softer one, or thin streams would twinkle.
       float width = inradius*s.pixel / conformal(fromPage(s.uv));
       vec2 texels = vec2(textureSize(dye,0))/(side*span);
       float lod = log2(max(1.,width*sqrt(texels.x*texels.y)));

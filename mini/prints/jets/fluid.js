@@ -57,7 +57,8 @@ export function fluid(gpu, scene, run, tc, source, image) {
   pass('nearby(uv)')(constants.lists);
 
   let quarters = 0;
-  let steps = image ? periods.flow * PERIOD * pictureHz : 0;
+  // The oldest sheet of ink on a film is a period older than the last one and has to be whole too.
+  let steps = image ? (periods.flow - 1) * PERIOD * pictureHz : 0;
   function step() {
     steps++;
     if (turned && steps > solve) return; // all of it is on film

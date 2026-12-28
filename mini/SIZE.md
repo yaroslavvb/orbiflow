@@ -1,21 +1,21 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,690 lines in 99 files** on 28 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 311,000 characters, 109,000 of them the picture that the landing plays from.
+The whole viewer has **9,675 lines in 99 files** on 28 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 438,000 characters, 236,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
 | A symbol, its cell and its group: `surface`, `catalog` | 21 | 1,834 |
 | Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 452 |
 | Time + Color: `time-color` | 5 | 260 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 15 | 1,959 |
-| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,468 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 15 | 1,957 |
+| Prints and inks: `prints`, `palette`, `compute` | 17 | 1,455 |
 | Renderer: `render` | 6 | 563 |
 | Account of the skips, and the report: `meter` | 5 | 517 |
 | State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 449 |
 | Controls and styles: `ui` | 17 | 2,187 |
-| **Viewer** | **99** | **9,690** |
+| **Viewer** | **99** | **9,675** |
 
-The build script adds 53 lines and `test/` about 5,600. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
+The build script adds 53 lines and `test/` about 5,800. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
 `npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -66,5 +66,7 @@ The build script adds 53 lines and `test/` about 5,600. Package metadata, docume
 | 27 Dec 2026 | 9,615 | | Play goes from center to center and keeps the beat. The dial has the ways from the center in the middle to the next ones of its kind, each takes a period, or as long as the clock there is late, and a press on another dot leads the view over without a leap and in time. That took some 155 lines, and thirteen simplifications gave back 40: a rosette is a row of the table of finite groups, and places come home by the fold that there is |
 | 28 Dec 2026 | 9,662 | | A jet is a ribbon from a flat nozzle, and no round soft spot any more. A sheet of ink hangs down from a slit, bends into the plane and lands on a line, and what flows over that line takes the ink along. So the ink of any place is known from when and where it crossed, and a ribbon has a straight beginning, rims and fine lines. The glow round the ink, the lights in the middle of the flowers and the ink that a catching jet swallowed are gone. Nine readers looked at it, and their simplifications gave back about as much as the mends took |
 | 28 Dec 2026 | 9,690 | | The meter hears what became of the picture itself, from a program that looks at the middle of it, and the star stays until it does |
+| 28 Dec 2026 | 9,677 | | A very small round nozzle, and no ribbons any more: they looked ugly. What passes under a nozzle takes its ink along, and that is the whole rule. So a stream starts as a fine line with a round end and gets wider by itself where the fluid slows down. It is told in 38 lines, where the slit and its sheet took 57. The film of the landing keeps every gray of its fifteen shots, for the errors of a smaller file put knots into thin streams, and the page got 126,000 characters longer |
+| 28 Dec 2026 | 9,675 | | A picture is exposed for one step at any rate, so in the iPad app a motion has half the blur that it had |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

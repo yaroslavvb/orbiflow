@@ -32388,9 +32388,7 @@ By principle:
 
 **Known, and left.** Where two inks of opposite time meet, an old ribbon can still end in a notch or two. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
 
-**His to say.** Whether the full app should get the ribbons too. It has the round spots of ink that he complained of, and his link was one of the full app, but he asked for Mini.
-
-**Waiting for his look** · the laptop in Chrome: [his view in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+**His verdict**, Mon 28 Dec 2026, 13:13, typed, on the landing at build `6c263d0e`: *"Okay, the ribbons kind of look ugly on the mini."* They are gone; the next entry but one, `n-1228-131347-1`, has what came in their place.
 
 ## Mon 28 Dec 2026, typed: a table of the orbifolds, one row each
 
@@ -33814,3 +33812,99 @@ By principle: 0, both apps, all prints, screens of 60 and 120, and every chart o
 **Known, and left.** *Why* Chrome loses them is not mended here. It came and went between runs of one build in the same minutes, in Mini as in the full app, so no difference between the two is proven.
 
 **Waiting for his look** · the laptop in Chrome, after `node tools/frame-truth/present-live.mjs --install --picture`: [his view](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets&v=-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184&eye=-0.11_-1.356_1_-0.095), a scroll, and then M.
+
+**His verdict**, Mon 28 Dec 2026, 15:16, after the helper was installed with `--picture` and he had allowed it: *"Yes, it matches"* (asked whether the hitch count matches the skips he sees). His Chrome on the laptop, build `0136016`, on the Dell: in six episodes from 15:15:22 to 15:15:57 the page counted 15 lost pictures of 2,044, 3 of them the screen's own by the helper's word, and in four of the six the line had no star. His recording a little over an hour before had lost 15 in a second. What differs is not known; one thing that did is that the helper's four squares are gone. **Open:** why Chrome loses pictures.
+
+## Mon 28 Dec 2026, 13:13, typed · n-1228-131347-1 · Orbiflow Mini: a very small round nozzle in place of the ribbons · Hub #603
+
+<!-- orbiflow-report visual 2026-12-28T13:13:47-08:00 44199 6c263d0e -->
+> Okay, the ribbons kind of look ugly on the mini.
+
+*"Okay, the ribbons kind of look ugly on the mini. What if you, instead, have a small nozzle? Instead of a large ball thing, have a very small ball thing."*
+
+**Class.** How ink gets into the fluid in Mini and what a stream looks like from there on: every surface, coloring, chart and direction of time. It is the class of the entry of 09:18 that day, `n-1228-091800-1`.
+
+**Telemetry**, 13:09 to 13:18 (1 episode): macOS · Chrome, Orbiflow Mini at build `6c263d0e` on Spacesheep, the landing (`∗642` with `tc=c2.0.0.1_t2.0.0.r1`) in the disc, zoomed in 3.54 times; 1,744 frames, 0 skips, 0 pops; episode 44199. So he judged the ribbons close up, on the one view whose flow comes from a picture (fault 1 below).
+
+**Read as.** The nozzle is a ball again, about a fifth as wide as the soft balls of before, and the ink a thin stream. The ribbons go, with their slit, their sheet in the air, their lamp and their pauses.
+
+**Built.**
+
+1. **One rule.** What passes under a nozzle takes its ink along, of the moment when it was nearest to the middle. The nozzle is a round spot with .27 of the usual radius of a push on the surface, also for the thinner jets about a corner of high order. So a stream starts with a round end, as wide as the nozzle.
+2. **The fluid does the rest.** A stream gets wider where the fluid slows down, for as much ink comes by there as leaves the nozzle, and it curls where the fluid curls.
+3. **The ink never pauses.** It comes in bands of its two tones, and a round begins with a flash of white.
+4. **On a plain mirror a jet stands on the mirror**, one stream with its image. Between two mirrors that both move the clock or the inks it keeps to the middle.
+5. **Where time turns round** a stream runs back into its nozzle, as before.
+
+`mini/prints/jets/stream.js` is the whole look in 38 lines; the ribbons took 57.
+
+**Faults found on the way, and mended.**
+
+1. *The landing had knots and teeth in its streams.* It plays at once because its flow was solved beforehand and comes along as a picture, and that was a lossy one. An error from texel to texel squeezes or widens a stream that is thinner than a texel. Wide ink hid it since 24 December, and the ribbons, which he saw there close up, had it too. The picture keeps every gray now, of fifteen moments in place of thirty, and is read as a mean of four places.
+2. *Streams had teeth close up.* Each step of a walk had found the distance to the nozzle for itself, a little differently. The new rule has nothing to disagree about.
+3. *Dark hairs in a wide stream on a mirror.* The mean over the texels that the flow has pressed together was also taken where a wall lies between two neighbors, whose places only look far apart. It knows a wall now, because both came a way of the same length.
+4. *In his view of 09:18 old ink of the other direction cut a fresh thin stream in two, and the cut flickered.* All ink of the last five seconds had counted alike. The fresher one has the place now.
+5. *On the landing the oldest ink went out all at once, every six seconds.*
+6. *The smallest flowers were frayed.* About a corner of high order the jets are thinner, and with a nozzle in proportion their streams were too fine for a sheet of ink. All nozzles of a surface are equally wide now.
+7. *On a touch screen thin streams pulsed six times a second*, whenever one kept sheet of ink gave way to the next in a view whose time turns round. Those sheets have twice as many texels there now.
+
+| | balls | ribbons | now |
+| --- | ---: | ---: | ---: |
+| Mean light of the picture, in percent of white: his view of 09:18, the landing, `632`, `∗632`, `o`, `333` | 7.7, 3.2, 12.1, 7.0, 8.3, 11.6 | 7.4, 2.5, 10.0, 7.4, 7.9, 10.2 | 2.8, 0.7, 4.3, 2.7, 3.0, 3.9 |
+| Milliseconds that the mini's graphics card takes for a picture of 2400 × 1400: his view, the landing, `632`, `∗632` | 6.4, 5.4, 5.0, 4.9 | 7.2, 5.8, 5.8, 5.0 | 6.9, 5.6, 5.4, 4.8 |
+| The same for the first picture of the landing, and at an iPad's size with a touch screen | 80, 95 | 114, 141 | 138, 222 |
+| Seconds from the address to the first ink of the landing | 1.10 | 1.07 | 1.09 |
+| Characters of the page | 319,000 | 312,000 | 438,000 |
+| Lines of Mini | 9,615 | 9,690 | 9,677 |
+
+**How it was checked.**
+
+- `npm test` in `mini/`: 204 of 204. The shader's own text is run as JavaScript: what passed under a nozzle has its ink, of the moment when it did, and steps that share a rim cover it once; an ink stands on its own page, white at first and then in its two tones; fresh ink is stronger than old; all nozzles of a surface are equally wide. Beside the full app and the collector: 44 of 45, and one that skips itself. The Motion Blur Lab, which takes its fluid from Mini: 87 of 87.
+- In Chrome on the mini: the exposure in all six parts, the hand on 22 charts, the prints, the page, the light of the Jets on 13 surfaces, and reversed time on 15 views. A copy across a wall that turns time is off the film played backwards by 0.1 to 6.3 levels of 255, and off the film played forwards by 11.6 to 40.7. That check reads at two pixels a point now, for at one it missed thin streams.
+- In the mini's own WebKit the landing, his view of 09:18 and `632` are Chrome's to the last pixel, at eight moments in all. The page says nothing there, and moves.
+- The flow of 561 links, colorings, clocks and reversals among them, for six seconds or a whole solve: none runs wild, and the fastest place of all goes 2.8 radii of its jet in a step.
+- Five fresh readers in two rounds: his eye, the code, the page in two browsers, then a skeptic and the page once more. Faults 1, 4, 5, 6 and 7 are theirs, and a limit on the texels that a mean may take, without which one picture could have held up a graphics card.
+- All 167 surfaces of the catalog, drawn small and looked at, and the landing at his zoom of 13:13.
+
+By principle:
+
+- 0 and 1. The list was all 167 surfaces, and 561 links with colorings, clocks and reversals.
+- 2 and 6. The hand, Play and the pause are as they were.
+- 3. One instant for a picture, spread by the exposure as before.
+- 4. Looked at 1200 × 700 at two pixels a point, at an iPad's size and at a phone's.
+- 8. The other prints are what they were.
+- 9. No new control. [`mini/README.md`](mini/README.md), "The nozzle of a jet", says how it works.
+- 10. No meter changed.
+
+**Not tried.** His laptop, his iPads and his phones, and Safari on a screen, and so how smooth it is there. The app on his iPad has the ribbons until it is deployed again: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
+
+**Known, and left.** Thin streams make a picture about a third as light as the balls and the ribbons did, and the landing a fifth. In a view whose time turns round old fine threads twinkle about half as much again as the ribbons' did. The outer sides of some streams in `632` are jagged for a moment after a start, as with the balls and the ribbons: that lies in the flow. The first picture of the landing lays 108 sheets of ink at once, twice as fine on a touch screen as before. On the mini nobody notices, but on a slow phone it could be a wait: look at the first visit from his phone in the telemetry, and if it stalls there, lay them over several pictures.
+
+**His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini.
+
+**Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+
+## Mon 28 Dec 2026, about 14:23, typed · n-1228-142300-1 · Orbiflow Mini on the iPad: the blur of a 120 Hz picture · Hub #608
+
+<!-- orbiflow-report visual 2026-12-28T14:23:00-08:00 44333 2dcb0337 -->
+> maybe the motion blur applied is excessive. I'm running on iPad at 120 Hz, but the motion blur looks as if it may be tuned for 60 Hz, so double-check this and fix if necessary.
+
+**Class.** How long a picture is exposed, at every rate that a screen can have, for all that moves: the view under the hand, in a run and under Play, and the clock of a print that moves by itself.
+
+**Telemetry.** iPad M4 · the app · build `2dcb0337` · `∗333` in the Jets, flat. Episode 44333: 4,002 pictures at 120 Hz, 9 skips, blurs of up to 203 px. `node tools/repro-episode.mjs 44333`
+
+**Cause.** He was right. The shutter stood open for a 60th of a second at any rate, which is two pictures at 120. A long step has soft ends that double it, so a fling had four. This came with `16311b62` (Thu 24 Dec, Hub #546): the evening before he had written of the first app, *"the motion is not smooth. Maybe it's the motion blur that's missing"*, and that build exposed one picture. It also lost up to 24 refreshes in a second, which was mended in the same commit. So the longer blur was never tried by itself.
+
+**Built.** An exposure is one step long at any rate (`mini/shutter.js`), and so is the time that the clock of a print is open (`mini/viewer/picture.js`). That is the rule of the full app, `src/exposure.js`. At 120 pictures a second a motion has half the blur it had. At 60 nothing changes. A browser on a screen of 75 or 90 Hz, which gets a picture at each refresh, has a shorter blur too. The full app never draws at more than about 60 and is as it was.
+
+**His to say:** whether a fast fling at 120 still needs its soft ends, which make the blur up to two pictures long from about 1,700 px a second on. The Motion Blur Lab's model says one picture is enough at 120 for an eye at rest. They are kept, for they were made against the ghosts that he saw three times.
+
+**Checked.** In a browser at 120 pictures a second and two pixels to a point, 23 views from 3 to 440 px a 60th: each moving picture beside the mean of 48 or more sharp ones along one step. All follow it, and the old shutter fails the same test (error 19 to 44 where 4.5 is allowed, and 2 to 4 now).
+
+**Found, and left.** `∗642` with its generators drawn, at about 3,600 px a second: 2.3 of a thousand pixels are far off, 1.3 before, where the test allows 2. From 3,000 px a second on all passes but the last draw fewer pixels, and that shows a little more in a shorter blur. Full ones would cost the iPad time in its hardest moment. With the very small nozzle of the same afternoon (`5ef9867c`) the error of such a flick is 5.0 with this shutter, and 5.5 with the one before at its own worst speed, 4.6 with full passes. So the test allows 5.5 in a flick on a dense screen and 4.5 elsewhere, as before.
+
+**Not tried:** lost pictures on the iPad by Instruments with this build; screens of 75 and 90 Hz; the iPad Pro M1.
+
+**Waiting for his look** · the iPad app, `∗333` in the Jets, a drag and a fling.
+
+**His verdict** · Mon 28 Dec 2026, about 15:38, typed: *"Looks right"*. On the iPad Pro M4, build `bfa1f93a` (the source of `4811461f`): episodes 44586 and 44589, `∗333` moved by hand in the Jets and the Quotient a minute before, 4,944 pictures at 120 Hz with 4 skips by the app's own count, blurs of up to 49 px. No fling as fast as the one of 203 px was in them, so the soft ends stay as they are and his to say.

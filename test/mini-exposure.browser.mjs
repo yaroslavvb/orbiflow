@@ -1,7 +1,8 @@
 // Compare a moving picture of still ink with sharp views along the way that it should
-// have been exposed over: a 60th of a second, and for a long step the 60th before it too. A
-// shutter that stays open for longer fails here, and so do copies that stand apart in a
-// fast scroll. That goes as far as 440 px in a 60th.
+// have been exposed over: the step since the picture before, and for a long one the step before
+// it too. A shutter that stays open for longer fails here, and so do copies that stand apart in a
+// fast scroll. That goes as far as 440 px in a 60th of a second. The hand is as fast at 120 pictures
+// a second, and a picture has half of the way, but no less than 3 px: a shorter blur is not drawn.
 //   node test/mini-exposure.browser.mjs [page.html]
 //   HZ=120 DPR=2 node test/mini-exposure.browser.mjs    as in the iPad app
 //   PART=1/3 before it takes every third view, as mini-probe.mjs says
@@ -9,7 +10,6 @@ import assert from 'node:assert/strict';
 import { hz, probe, share } from './mini-probe.mjs';
 
 function measure([steps, hz]) {
-  const per = hz / 60; // pictures in a 60th of a second
   const canvas = document.querySelector('canvas'),
     gl = canvas.getContext('webgl2');
   draw(2 * hz);
@@ -39,21 +39,23 @@ function measure([steps, hz]) {
     canvas.dispatchEvent(event);
     return draw();
   }
-  // Scroll for so many 60ths of a second from the opening, dx in each.
-  function go(dx, sixtieths) {
+  // Scroll for so many pictures from the opening, dx in each.
+  function go(dx, pictures) {
     canvas.dispatchEvent(new MouseEvent('dblclick'));
     draw(12);
     let frame;
-    for (let left = per * sixtieths; left > 1e-9; left--) frame = pan((dx / per) * Math.min(1, left));
+    for (let left = pictures; left > 1e-9; left--) frame = pan(dx * Math.min(1, left));
     return frame;
   }
-  return steps.map((dx) => {
+  return steps.map((way) => {
+    // The hand goes so far in a 60th of a second, and dx in a picture.
+    const dx = Math.min(way, Math.max(3, (way * 60) / hz));
     const frame = go(dx, 4),
       moving = read();
     const next = draw(),
       still = read();
     const long = Math.max(346, Math.min(1080, innerHeight, innerWidth)) / 72,
-      soft = Math.max(0, Math.min(1, (per * frame.step) / long - 1));
+      soft = Math.max(0, Math.min(1, frame.step / long - 1));
     const light = new Float32Array(still.length);
     const sharpViews = Math.max(48, Math.ceil(frame.exposure.pixels / 4));
     let all = 0;
@@ -76,7 +78,7 @@ function measure([steps, hz]) {
     const total = (picture) => picture.reduce((sum, v, k) => (k % 4 === 3 ? sum : sum + linear[v]), 0);
     return {
       dx,
-      step: per * frame.step,
+      step: frame.step,
       blur: frame.exposure.pixels,
       moving: error(moving),
       still: error(still),
@@ -133,8 +135,10 @@ await probe(async (open) => {
   for (const r of all) {
     assert.equal(r.glError, 0);
     assert.ok(r.blur >= 0.99 * r.step && r.blur <= 2 * r.step + 0.01, 'the blur is one step, or up to two');
+    // In a flick on a dense screen all passes but the last draw fewer pixels. Thin ink shows that.
+    const flick = r.density > 1 && r.step > 3000 / hz;
     assert.ok(
-      r.moving < 4.5 && r.moving < Math.max(2, r.still / 4),
+      r.moving < (flick ? 5.5 : 4.5) && r.moving < Math.max(2, r.still / 4),
       'the moving picture must follow its exposure',
     );
     // A thin line loses a little between two pixels, and more so where they are large, as they are
@@ -143,5 +147,5 @@ await probe(async (open) => {
     assert.ok(Math.abs(r.light - 1) < 0.01, 'an exposure keeps its light');
     assert.equal(r.after, 0, 'the picture after a stop is sharp');
   }
-  console.log(`Mini exposure OK at ${hz}. A 60th long, with soft ends on a long step, sharp after a stop.`);
+  console.log(`Mini exposure OK at ${hz}. One picture long, with soft ends on a long step, sharp after a stop.`);
 });

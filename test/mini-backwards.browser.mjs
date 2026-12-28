@@ -51,8 +51,8 @@ function read({ pairs, stride, solve }) {
     height = gl.drawingBufferHeight;
   const look = ([x, y]) => {
     gl.readPixels(
-      Math.round(cx + radius * x) - 1,
-      Math.round(height - cy + radius * y) - 1,
+      Math.round(devicePixelRatio * (cx + radius * x)) - 1,
+      Math.round(height - devicePixelRatio * (cy - radius * y)) - 1,
       3,
       3,
       gl.RGBA,
@@ -73,7 +73,8 @@ await probe(async (open) => {
   for (const view of share(views)) {
     const hash = '#k=' + view + '&print=jets',
       { scene, chart, tc } = load(hash);
-    const page = await open(hash, { viewport: { width: 900, height: 900 } });
+    // With one pixel to a point a thin stream is two of them wide, and places rounded to pixels miss it.
+    const page = await open(hash, { viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
     // The camera of the opening view, and points of the cell beside their
     // images behind each wall that turns time.
     const { G, low, span, world, walls } = scene;

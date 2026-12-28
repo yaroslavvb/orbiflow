@@ -42,26 +42,28 @@ async function solve() {
     return film;
   }
 
-  // Some of the shots go onto a sheet of paper, as film.js reads them.
+  // Some of the shots go onto a sheet of paper, as film.js reads them. The file has to keep every gray, for
+  // thin streams get knots from the errors of a smaller one.
   const film = await filmOf(null);
   const [{ width, height }] = film;
-  const paper = new OffscreenCanvas(2 * width, image.shots * height);
+  const deep = image.shots + 1;
+  const paper = new OffscreenCanvas(2 * width, deep * height);
   const context = paper.getContext('2d');
+  const picture = context.createImageData(paper.width, paper.height);
   let fastest = 0;
-  for (let shot = 0; shot < image.shots; shot++) {
-    const { texels } = film[(shot * film.length) / image.shots];
-    const picture = context.createImageData(paper.width, height);
+  for (let shot = 0; shot < deep; shot++) {
+    const { texels } = film[((shot % image.shots) * film.length) / image.shots];
     for (let i = 0; i < 2 * width * height; i++) {
       const v = texels[4 * Math.floor(i / 2) + (i % 2)];
       const root = Math.sign(v) * Math.sqrt(Math.abs(v) / image.fastest);
-      const at = 4 * (2 * width * Math.floor(i / 2 / width) + (Math.floor(i / 2) % width) + (i % 2) * width);
+      const [x, row] = [(Math.floor(i / 2) % width) + (i % 2) * width, Math.floor(i / 2 / width)];
       const gray = 127.5 + 127.5 * root;
-      picture.data.set([gray, gray, gray, 255], at);
+      picture.data.set([gray, gray, gray, 255], 4 * (2 * width * (row * deep + shot) + x));
       fastest = Math.max(fastest, Math.abs(v));
     }
-    context.putImageData(picture, 0, shot * height);
   }
-  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 0.9 });
+  context.putImageData(picture, 0, 0);
+  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 1 });
 
   const flow = Object.assign(new Image(), { src: URL.createObjectURL(blob) });
   await flow.decode();
