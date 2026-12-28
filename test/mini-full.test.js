@@ -200,7 +200,8 @@ test('a link of the full app opens at the same place, and Full leads back to it'
       assert.match(link, /&v=.*&z=2&pan=0.1_0/);
     }
     assert.doesNotMatch(link, /camera/);
-    eye.reset({ dir: state.path.id });
+    Object.assign(state, update(state, { dir: state.path.id }));
+    eye.reset();
     assert.deepEqual(eye.pose().matrix, state.path.frame);
   }
 });

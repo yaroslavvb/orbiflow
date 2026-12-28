@@ -18,7 +18,6 @@ test('a mirror and a handle stay under Play for six minutes', () => {
   const play = (sig, dir) => {
     const state = load(`#k=${sig}&dir=${dir}&play=1&rate=8`);
     const hand = stand(state);
-    hand.eye.reset({ dir });
     hand.step(8);
     return { ...hand, ...state };
   };
@@ -85,7 +84,6 @@ test('a short drag leaves Play on its line, and at its pace', () => {
     const { G } = state.scene;
     // How far one picture takes the middle of the view, by the course that it is on.
     const pace = () => G.dist(ORIGIN, placeOf(headingOf(state, hand.eye.pose().course)(1 / 60)));
-    hand.eye.reset({ dir });
     hand.step(20);
     const before = hand.eye.bearing() ?? 0;
     const along = pace();
@@ -105,7 +103,6 @@ test('a short drag leaves Play on its line, and at its pace', () => {
 test('Play turns back up a cusp, and the hand stops before the numbers fail', () => {
   const state = load('#k=*iii&dir=mirror.1&play=1&rate=4');
   const hand = stand(state);
-  hand.eye.reset({ dir: 'mirror.1' });
   const seen = new Set();
   for (let i = 0; i < 60; i++) {
     hand.step(30);

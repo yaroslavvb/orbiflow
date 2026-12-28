@@ -81,6 +81,8 @@ await probe(async (open) => {
     const { matrix, radius } = await page.evaluate(() => draw().views[0]),
       back = G.inverse(matrix);
     const edge = { H: 0.95, E: 445 / radius, S: 0.93 }[G.kind];
+    // A globe hides what is behind it.
+    const placeOf = (p) => (chart.id === 'globe' && p[2] < 0 ? null : chart.fromModel(p));
     const points = range(576)
       .map((i) => [((i % 24) + 0.5) / 24, (Math.floor(i / 24) + 0.5) / 24])
       .map(([u, v]) => {
@@ -95,7 +97,7 @@ await probe(async (open) => {
         tc.shifts[w][2] < 0
           ? points.map((p) => ({
               turn: 24 * tc.shifts[w][1],
-              seen: [p, apply(outward, p)].map((q) => chart.fromModel(apply(back, q))),
+              seen: [p, apply(outward, p)].map((q) => placeOf(apply(back, q))),
             }))
           : [],
       )

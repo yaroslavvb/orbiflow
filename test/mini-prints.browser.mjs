@@ -217,11 +217,13 @@ await probe(async (open) => {
       const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).views[0]);
       const { matrix, center, radius } = await phone.evaluate(show, { sig, print });
       const { G, marks } = surface(sig);
-      const { fromModel, edge } = load('#k=' + sig).chart;
+      const { id, fromModel, edge } = load('#k=' + sig).chart;
       const back = G.inverse(matrix);
       const spots = marks.points
-        .map(({ at }) => fromModel(apply(back, at)))
-        .filter((z) => z && edge(z) > 0.3 && Math.hypot(...z) * radius < 200)
+        .map(({ at }) => apply(back, at))
+        .filter((p) => id !== 'globe' || p[2] > 0) // the half that faces us
+        .map((p) => fromModel(p))
+        .filter((z) => edge(z) > 0.3 && Math.hypot(...z) * radius < 200)
         .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
       assert.ok(spots.length > 0, sig);
       for (const spot of spots) {

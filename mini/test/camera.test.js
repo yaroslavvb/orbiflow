@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { lapse } from '../camera/course.js';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, inv, mul, placeOf, range, rotation, total } from '../math.js';
+import { I3, ORIGIN, apply, compose, inv, minus, mul, placeOf, range, rotation, total } from '../math.js';
 import { shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
-import { close, example, load, sampleFor, stand } from './kit.js';
+import { close, example, load, sampleFor, shaped, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
@@ -16,8 +16,9 @@ test('a chart change keeps the camera and reverse playback counts positive trave
   const { eye } = stand(state);
   eye.reset({ zoom: 2, pan: [0.2, -0.1] });
   const before = eye.pose();
+  const { chart } = state;
   Object.assign(state, update(state, { chart: 'log', rate: -0.33, playing: true }));
-  eye.refit();
+  eye.refit(chart);
   assert.deepEqual(eye.pose(), before);
   const step = () => eye.expose(0.03).step;
   // It gathers its pace in a third of a second.
@@ -94,7 +95,7 @@ test('a band and a strip start at their own height, wherever the last chart had 
 
 test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
   const beside = 362;
-  for (const { id, kind, opposite, round } of charts) {
+  for (const { id, kind, opposite, round } of shaped) {
     const { eye, step } = stand(load(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`), wide);
     const whole = eye.view();
     eye.resize(beside);
@@ -135,7 +136,7 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
       const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
       const { eye } = stand(state);
       const frame = mul(state.scene.world, rotation(0.75));
-      eye.reset({ frame });
+      eye.reset({ pose: { matrix: frame } });
       for (let i = 0; i < 3; i++) eye.expose(0.01);
       const step = mul(inv(frame), eye.pose().matrix);
       const d = Math.hypot(step[2], step[5]);
@@ -214,7 +215,7 @@ test('the camera knows how fast a ring goes, however many periods close it', () 
     const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
     const { eye, step } = stand(state);
     // On the middle line, where a period of the strip takes as long as its clock is late.
-    const [k] = state.chart.uniforms.scales;
+    const k = state.chart.uniforms.setting;
     const way = (0.54 * eye.view().radius * 2) / k / 360 / lapse(state, 1);
     const shot = step(40);
     assert.ok(shot.step > 0.99 * way && shot.step < 1.6 * way, `${tc}: ${shot.step} for ${way}`);
@@ -442,8 +443,7 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       const ways = across
         .flatMap((u) => across.map((v) => [(u * width - x) / radius, (y - v * height) / radius]))
         .filter((z) => chart.edge(z) * radius > 2)
-        .map((z) => [z, chart.fromModel(apply(back, chart.toModel(z)))])
-        .map(([z, old]) => (old ? radius * Math.hypot(z[0] - old[0], z[1] - old[1]) : 0))
+        .map((z) => radius * Math.hypot(...minus(z, chart.fromModel(apply(back, chart.toModel(z))))))
         .sort((a, b) => a - b);
       const step = ways[Math.floor(0.88 * ways.length)];
       // Some maps repeat the ball, and fromModel knows the first one only.

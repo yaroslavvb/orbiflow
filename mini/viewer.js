@@ -44,7 +44,7 @@ export function viewer(canvas, display, changed) {
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
       const { matrix, zoom, pan, course } = eye.pose();
-      eye.reset({ frame: matrix, zoom, pan, course });
+      eye.reset({ pose: { matrix, zoom, pan, course } });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
@@ -56,8 +56,7 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
-      const way = state.path.bearing != null && eye.wayAt(state.path.bearing);
-      if (way) eye.join(way, way);
+      eye.resume();
     } catch ({ message }) {
       if (!state.scene)
         try {
@@ -78,7 +77,7 @@ export function viewer(canvas, display, changed) {
   }
   function reset(zoom) {
     hand.stop();
-    eye.reset({ frame: state.place?.frame, dir: state.dir, zoom });
+    eye.reset({ zoom });
   }
   // An angle can be that of a way from a center to the next one of its kind. Play brings the view onto that. To a
   // motion with a name it goes at once.

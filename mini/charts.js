@@ -2,23 +2,21 @@
 //   id, name   for links, for the list and for its icon in ui/icons.js
 //   kind       the geometry that it shows, S, E or H, or the strip of a frieze up to its rims, or a rosette
 //   toModel    the map, and glsl, the same as the body of a function of z in a shader
-//   fromModel  the way back, or null for a point out of sight, to tell how far a
-//              picture goes, and backGLSL, the same as the body of a function of p in a
-//              shader, or a place outside the edge. It can start from z, which is not
-//              far away and shows q
+//   fromModel  the way back, to tell how far a picture goes, and backGLSL, the same as the
+//              body of a function of p in a shader, or a place outside the edge for a point
+//              out of sight. It can start from z, which is not far away and shows q
 //   edge       the distance to its rim, negative outside, and edgeGLSL, the same
+//   zoom       the limits of its zoom, inside zoomRange
 //   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b. It can keep a depth
 //   along      how far a drag from a to b goes along the only way that there is, and less within r of the middle
 //   go         the motion of the model for so far along that way
-//   pans       a drag that moves the picture and leaves the model alone
-//   tall       how far up and down it pans
+//   pans       a drag moves the picture and not the model, up and down at most so far
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   centered   a turn about its middle, wherever the hand is, and in the hyperbolic plane a drag
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
-//   zoom       limits of its own, inside zoomRange
 //   opposite   surfaces only with a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
@@ -28,13 +26,13 @@ import { identity } from './copies.js';
 import { fold } from './fold.js';
 import { apply, clamp, compose, mix, mul, range, rotation, spaces, times, transpose } from './math.js';
 
-// The zooms that a link can hold, and a chart without limits of its own.
+// The zooms that a link can hold, and a chart without an end.
 export const zoomRange = [0.18, 128];
 const quarter = Math.PI / 2;
 const length = (p) => Math.hypot(...p);
 const along = (p, r) => times(r / (length(p) || 1), p);
 const discEdge = { round: true, zoom: [0.35, 128], edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
-const infinite = { edge: () => 1, edgeGLSL: '1.' };
+const infinite = { zoom: zoomRange, edge: () => 1, edgeGLSL: '1.' };
 
 // The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.
 const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
@@ -56,38 +54,37 @@ const globe = {
   kind: 'S',
   ...discEdge,
   toModel: (z) => [...z, Math.sqrt(Math.max(0, 1 - length(z) ** 2))],
-  fromModel: (p) => (p[2] >= 0 ? p.slice(0, 2) : null),
+  fromModel: (p) => p.slice(0, 2),
   glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
   backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
 };
 
-// A radial chart has a law for the distance d shown at radius r, given by d(r) and r(d), here and in GLSL.
-const law = (distance, radius) => ({
+// A radial chart has a law for the distance d shown at radius r. Give d(r) and r(d), each here and in GLSL.
+const radial = ([distance, distanceGLSL], [radius, radiusGLSL]) => ({
+  kind: 'H',
+  ...discEdge,
   toModel(p) {
     const d = distance(Math.min(0.99997, length(p)));
     return [...along(p, Math.sinh(d)), Math.cosh(d)];
   },
   fromModel: ([x, y]) => along([x, y], radius(Math.asinh(Math.hypot(x, y)))),
-});
-const radial = (formula, back) => ({
-  kind: 'H',
-  ...discEdge,
   glsl: `float r = min(length(z),.99997);
-    float d = ${formula};
+    float d = ${distanceGLSL};
     return vec3(z*sinh(d)/max(length(z),1e-7),cosh(d));`,
   backGLSL: `float d = asinh(length(p.xy));
-    return p.xy*(${back})/max(1e-7,length(p.xy));`,
+    return p.xy*(${radiusGLSL})/max(1e-7,length(p.xy));`,
 });
 // The rim of the log-radial disc is 2½ times as far as that of a ball with the area of one cell, which is
 // 2π(cosh d − 1) = 2π(cost − 2), in twentieths as in the full app. An open tube costs 2 and has no such ball.
 function logarithmic({ cost }) {
-  const scale = Math.log1p(cost > 2 ? clamp(Math.round(50 * Math.acosh(cost - 1)) / 20, 2, 12) : 8);
+  const setting = Math.log1p(cost > 2 ? clamp(Math.round(50 * Math.acosh(cost - 1)) / 20, 2, 12) : 8);
   return {
-    uniforms: { scales: [scale, 1 / scale] },
-    ...law(
-      (r) => Math.expm1(r * scale),
-      (d) => Math.log1p(d) / scale,
+    ...radial(
+      [(r) => Math.expm1(r * setting), 'exp(r*setting)-1.'],
+      [(d) => Math.log1p(d) / setting, 'log(1.+d)/setting'],
     ),
+    zoom: [0.35, 8],
+    uniforms: { setting },
   };
 }
 
@@ -106,7 +103,7 @@ function ring(scene, tc) {
   const k = (n * Math.max(1, Math.round(8 / n))) / Math.PI; // units of the strip to a radian
   const [outer, inner] = [1, -1].map((y) => 0.54 * Math.exp(y / k));
   return {
-    uniforms: { scales: [k, 1 / k] },
+    uniforms: { setting: k },
     edge: (z) => Math.min(outer - length(z), length(z) - inner),
     toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
     fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
@@ -128,20 +125,9 @@ export const charts = [
   {
     id: 'disc',
     name: 'Poincaré disc',
-    ...radial('2.*atanh(r)', 'tanh(.5*d)'),
-    ...law(
-      (r) => 2 * Math.atanh(r),
-      (d) => Math.tanh(d / 2),
-    ),
+    ...radial([(r) => 2 * Math.atanh(r), '2.*atanh(r)'], [(d) => Math.tanh(d / 2), 'tanh(.5*d)']),
   },
-  {
-    id: 'log',
-    name: 'Log-radial disc',
-    ...radial('exp(r*scales.x)-1.', 'log(1.+d)*scales.y'),
-    zoom: [0.35, 8],
-    centered: true,
-    on: logarithmic,
-  },
+  { id: 'log', name: 'Log-radial disc', kind: 'H', centered: true, on: logarithmic },
   {
     id: 'band',
     name: 'Band',
@@ -217,6 +203,7 @@ export const charts = [
     kind: 'strip',
     ...oneWay(straight, (x) => spaces.E.slide(wide * x)),
     level: true,
+    zoom: zoomRange,
     edge: ([, y]) => 1 / wide - Math.abs(y),
     edgeGLSL: `${1 / wide}-abs(z.y)`,
     toModel: ([x, y]) => [wide * x, wide * y, 1],
@@ -232,12 +219,12 @@ export const charts = [
     zoom: [0.35, 3.2], // any closer the window can lie in the hole
     middle: [0, 0.54],
     on: ring,
-    edgeGLSL: 'min(.54*exp(scales.y)-length(z),length(z)-.54*exp(-scales.y))',
+    edgeGLSL: 'min(.54*exp(1./setting)-length(z),length(z)-.54*exp(-1./setting))',
     // The angle leaps at the bottom, and the slopes of the picture with it. There take the one that
     // leaps at the top.
     glsl: `float a = atan(z.x,z.y), b = atan(-z.x,-z.y)+PI;
-      return scales.x*vec3(fwidth(a) > fwidth(b)+.1 ? b : a,log(length(z)/.54),scales.y);`,
-    backGLSL: 'vec2 a = p.xy*scales.y; return .54*exp(a.y)*vec2(sin(a.x),cos(a.x));',
+      return vec3(setting*vec2(fwidth(a) > fwidth(b)+.1 ? b : a,log(length(z)/.54)),1.);`,
+    backGLSL: 'vec2 a = p.xy/setting; return .54*exp(a.y)*vec2(sin(a.x),cos(a.x));',
   },
   // The plane of a rosette, whose far points are the south pole of a ball.
   {
@@ -251,13 +238,12 @@ export const charts = [
   { id: 'riemann', name: 'Riemann sphere', ...globe, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },
   { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
-  { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: true, ...infinite, ...peirce },
+  { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: Infinity, ...infinite, ...peirce },
   {
     id: 'mercator',
     name: 'Mercator',
     kind: 'S',
-    pans: true,
-    tall: 0.94,
+    pans: 0.94,
     ...infinite,
     toModel([x, y]) {
       const c = 1 / Math.cosh(wide * y);
@@ -278,14 +264,13 @@ export const charts = [
     ...stereographic,
     ...discEdge,
     opposite: true,
-    fromModel: ([x, y, t]) => (t >= 0 ? [x / (1 + t), y / (1 + t)] : null),
     backGLSL: 'return p.z > 0. ? p.xy/(1.+p.z) : vec2(2.);',
   },
 ];
 
 export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL }) => `
   const vec3 border = vec3(${kind === 'strip' ? '0.' : '.32,.38,.37'}); // a strip has no line at its rims
-  uniform vec2 scales; // a scale of the chart that depends on the surface, and its inverse
+  uniform float setting; // a scale of the chart that depends on the surface
   // A card can lose the asinh of a large negative number.
   float arsinh(float x) { return sign(x)*asinh(abs(x)); }
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
