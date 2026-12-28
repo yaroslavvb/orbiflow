@@ -98,8 +98,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (!opened.has(key)) opened.set(key, cutsOf(makeModel(sigOf(m))));
     return opened.get(key) !== cutsOf(m);
   }
-  /** Is the surface to be shown on such a figure? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both) */
-  const needs = (m, { tab, dec }, look) => (tab === 'surface' ? dec || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) || (!!page.print?.unpainted && ownInPlain(m)) : dec && !look && parts.layout.both());
+  /** Is the surface to be shown on such a figure? (It has a cut to show on it, or has not the drawing that it opens with. Beside the Pattern it is in sight only where there is room for the two: page-layout.js, both. The donut keeps the one that it was lent until that is let go) */
+  const needs = (m, { tab, dec }, look) => (tab === 'surface' ? dec || !!figureOf(m)?.isLent || (isPillow(m) ? !asItOpens(m) : ownShape(m) !== homeShape(m)) || (!!page.print?.unpainted && ownInPlain(m)) : dec && !look && parts.layout.both());
   /** ... and has it none? */
   const lacks = (m, how, look) => canBeCut(m) && !figureOf(m) && !none.has(m.st) && needs(m, how, look);
   const laid = () => ({ tab: page.layout.mainTab, dec: page.layout.decomposing });
@@ -221,6 +221,6 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
-  const has = () => !!figureOf(page.view.m), isScissors = () => has() && !figureOf(page.view.m).isLent && !needs(page.view.m, { tab: 'surface', dec: false });
+  const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
   return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors };
 }
