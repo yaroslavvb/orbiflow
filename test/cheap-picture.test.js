@@ -91,16 +91,18 @@ test('one pass over the sharp picture has moments three quarters of a pixel apar
   assert.deepEqual([3.1, 7.6, 11.9, 12.1].map((px) => onePassMoments(desk, px, 0.5)), [6, 12, 16, 0], 'an even number of them carries a soft end');
   assert.equal(onePassMoments({ n1: 3, n2: 4 }, 5.3), 0, 'the few of a low level stay in two passes');
   assert.equal(onePassMoments({ n0: 2, n1: 8, n2: 9 }, 14), 19);
+  assert.deepEqual([17, 18, 20].map((px) => onePassMoments({ n1: 13, n2: 14 }, px, 0, 24)), [23, 24, 0], 'and no more than its program has places for');
 });
 
 const boost = (rho, th) => { const c = Math.cos(th), s = Math.sin(th), h = Math.cosh(rho), z = Math.sinh(rho); return [1 + (h - 1) * c * c, (h - 1) * c * s, z * c, (h - 1) * c * s, 1 + (h - 1) * s * s, z * s, z * c, z * s, h]; };
-/** The slide of a picture by `far` in the plane's own unit, on a chart: what the card is told of the passes along it, and the plan. */
-const slid = (chart, far, device = 'desktop') => ({ f, draws, size: [W, H] }) => {
+/** The slide of a picture by `far` in the plane's own unit, on a chart: what the card is told of the passes along it, and the plan. (`dpr`: the screen's pixels to a CSS pixel; `fromRest`: the picture before stood still) */
+const slid = (chart, far, device = 'desktop', { dpr = 2, fromRest = false } = {}) => ({ f, draws, size: [W, H] }) => {
   const flat = chart === 'plane' || chart === 'strip', G = flat && euclidChartGeom(chart, W, H, { subtype: chart === 'strip' ? 'frieze' : 'wallpaper', zoom: 1 });
   const now = flat ? { kind: 'E', Vi: [1, 0, 0, 0, 1, 0] } : { kind: 'H', M: I3, flip: false }, before = flat ? { kind: 'E', Vi: [1, 0, far, 0, 1, chart === 'strip' ? 0 : 0.3 * far] } : { kind: 'H', M: boost(far, 0.7), flip: false };
-  const draw = () => { draws.length = 0; assert.ok(f.render({ W, H, dpr: 2, chart, ...(flat ? { subtype: chart === 'strip' ? 'frieze' : 'wallpaper', scaleE: G.scaleE || 100 } : null), zoom: 1, picToDom: now, before, open: 2, exposed: 1, taps: 8, shutter: 2, movingTouch: device !== 'desktop' })); };
-  draw(); draw();
-  return { ft: f.stats().flowTaps, passes: draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat).map((d) => d.u.uTaps), sharp: draws.filter((d) => d.u.uOpaqueRim > 0.5 || d.src.includes('uSampleDyeE')).length };
+  const draw = (before, open) => { draws.length = 0; assert.ok(f.render({ W, H, dpr, chart, ...(flat ? { subtype: chart === 'strip' ? 'frieze' : 'wallpaper', scaleE: G.scaleE || 100 } : null), zoom: 1, picToDom: now, before, open, exposed: 1, taps: 8, shutter: 2, movingTouch: device !== 'desktop' })); };
+  draw(fromRest ? null : before, fromRest ? 0 : 2); draw(before, 2);
+  const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat);
+  return { ft: f.stats().flowTaps, passes: flow.map((d) => d.u.uTaps), places: flow.map((d) => Number(/uniform vec4 uTapsMat\[(\d+)\]/.exec(d.src)[1])), sharp: draws.filter((d) => d.u.uOpaqueRim > 0.5 || d.src.includes('uSampleDyeE')).length };
 };
 test('Play is exposed in one pass on every chart that carries the picture along, and a hand\'s stroke as before; a phone, and the flag off, as before', () => {
   for (const [sig, charts] of [['*642', ['disc', 'klein', 'uhp', 'band', 'equi', 'log']], ['442', ['plane']], ['22∞', ['strip']]]) for (const chart of charts) {
@@ -122,6 +124,18 @@ test('Play is exposed in one pass on every chart that carries the picture along,
     resetFlags(); f.setDomain(buildFluidDomain(makeModel(parseSignature('*642'))), { preserve: false, burst: false });
     assert.equal(slid('disc', 0.02, 'phone')({ f, draws, size }).ft.passes, 2, 'a phone');
   } finally { restore(); }
+});
+
+test('no pass is told more moments than its program has places for, on any screen and at any pace', () => {
+  let alone = 0;
+  for (const [sig, charts] of [['*642', ['disc', 'klein', 'uhp', 'band']], ['442', ['plane']], ['22∞', ['strip']]]) for (const chart of charts) onDesk(sig, (e) => {
+    for (const dpr of [1, 1.25, 1.5, 2]) for (const fromRest of [true, false]) for (let px = 6; px < 70; px *= 1.12) {
+      const { ft, passes, places } = slid(chart, px / (sig === '*642' ? 450 : 100), 'desktop', { dpr, fromRest })(e);
+      if (ft.passes === 1) alone++;
+      passes.forEach((n, i) => assert.ok(n <= places[i], `${sig} on ${chart}, ${dpr} px to a CSS pixel, ${ft.tentTravel} of those a picture: ${n} moments in ${places[i]} places, ${JSON.stringify(ft)}`));
+    }
+  });
+  assert.ok(alone > 60, `${alone} of them in one pass`);
 });
 
 // ---- the meter

@@ -8,6 +8,7 @@ import { fluidDarkMode } from './fluid-shaders-common.js';
 import { movingScale, onePassMoments, softFlowPlan } from './fluid-quality.js';
 import { so21StepToPSU, genLog } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
+import { FLOW_H_MOST } from './fluid-shaders-flow-h.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
@@ -250,7 +251,7 @@ function planHypPasses(ctx, frame, f) {
     ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravel * (1 + soft), shortPasses));
   }
   // (a phone, and a tablet under a finger, read so few moments in their two passes that one is no gain)
-  const one = shortPasses || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravel * (1 + soft) * frame.curDpr * Math.max(f.shutW / frame.wPx, f.shutH / frame.hPx), soft);
+  const one = shortPasses || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravel * (1 + soft) * frame.curDpr * Math.max(f.shutW / frame.wPx, f.shutH / frame.hPx), soft, FLOW_H_MOST);
   if (one) { n0 = n1 = 1; n2 = one; }
   const passes = n0 > 1 ? 3 : n1 > 1 ? 2 : 1;
   ctx.lastFlowTaps = {

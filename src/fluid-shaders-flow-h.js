@@ -7,6 +7,9 @@ import { RADIAL_GLSL } from './radial-chart.js';
 import { GLSL_HDR, RIM_AHEAD_GLSL } from './fluid-shaders-common.js';
 import { MOBIUS_H_APPLY_GLSL } from './fluid-shaders-parts-h.js';
 
+/** The moments that a pass of this program has places for. */
+export const FLOW_H_MOST = 24;
+
 // Keep the radius decision outside the hot pan loop. Both paths use the
 // same inverse camera move, visibility weights and linear-light average.
 const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
@@ -37,7 +40,7 @@ const FLOW_DEEP_GLSL = `  if (uDeepAxis.z > 0.5) {
     vec4 accD = vec4(0.0);
     float wSumD = 0.0;
     float gainD = uRadiusStep.x;
-    for (int j = 0; j < 24; j++) {
+    for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
       vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
       gainD *= uRadiusStep.y;
@@ -80,7 +83,7 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
     }
     acc = vec4(0.0);
     float sum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
-    for (int j = 0; j < 24; j++) {
+    for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
       vec2 posj = bandPlace(uTapsMat[j], w0, cssPos, bandUpright);
       // (a zoom of the same step, about the strip's middle)
@@ -108,7 +111,7 @@ const FLOW_HALF_PLANE_GLSL = `  if (uChart == 1) {
     }
     float wSum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
     vec2 origin = vec2(uRect.x, uUhp.x);
-    for (int j = 0; j < 24; j++) {
+    for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
       vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
       // (a zoom makes the picture larger about the chart's own middle, one unit over its foot)
@@ -152,8 +155,8 @@ uniform vec2 uSrcScale;  // (activeW/texW, activeH/texH)
 uniform float uDpr;
 uniform float uApplyRim; // 1.0 on final screen pass to apply crisp antialiased disc/UHP rim
 uniform int uTaps;
-uniform vec4 uTapsMat[24];
-uniform float uTapW[24];
+uniform vec4 uTapsMat[${FLOW_H_MOST}];
+uniform float uTapW[${FLOW_H_MOST}];
 uniform float uShaped;
 uniform float uFirstSpan;  // the time from one moment to the next, by the first one's from this picture's own (visibleTap)
 out vec4 o;
@@ -197,7 +200,7 @@ bool bandOnCubics(vec2 w0, vec2 cssPos, bool upright, vec2 toUv, inout vec4 acc)
     vec2 abc = (bc - ab) / t2, bcd = (cd - bc) / (t3 - t1), abcd = (bcd - abc) / t3, bend = t3 * t3 * t3 * abcd;
     if (any(lessThan(lo, room)) || any(greaterThan(hi + room, uCssSize)) || dot(bend, bend) > 256.0) return false;
     a *= toUv; ab *= toUv; abc *= toUv; abcd *= toUv;
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < ${FLOW_H_MOST}; i++) {
       if (i > last) break;
       float t = float(i);
       acc += sampleLin(a + t * (ab + (t - t1) * (abc + (t - t2) * abcd)));
@@ -256,7 +259,7 @@ ${FLOW_HALF_PLANE_GLSL}
     // With a complete disc and hardware linear filtering, all moments
     // contribute. Leave visibility and colour conversion out of this loop.
     if (!cropped && uSrcLinear > 0.5 && uSrcFlipY <= 0.5) {
-      for (int j = 0; j < 24; j++) {
+      for (int j = 0; j < ${FLOW_H_MOST}; j++) {
         if (j >= uTaps) break;
         ${discFlowPosition}
         float weight = uShaped > 0.5 ? uTapW[j] : 1.0;
@@ -264,14 +267,14 @@ ${FLOW_HALF_PLANE_GLSL}
         wSum += weight;
       }
     } else {
-      for (int j = 0; j < 24; j++) {
+      for (int j = 0; j < ${FLOW_H_MOST}; j++) {
         if (j >= uTaps) break;
         ${discFlowTap}
       }
     }
   } else {
     float gain = uRadiusStep.x;
-    for (int j = 0; j < 24; j++) {
+    for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
       // Scale in the displayed chart before the inverse camera move.
       // A centred inner pass may re-enter the visible disc at later taps.
