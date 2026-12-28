@@ -93,12 +93,13 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   const burstIn = { printKind: '' };
   function commitDomain(m, next, nextKey, nextTopo, preserve, remap, prebuiltJets = null) {
     strokeRound.clear();                                        // (they were laid out in the piece that goes)
+    const cutFrom = fluidDomainTopo !== nextTopo && remap ? { piece: loop.fluidDomain, M: remap.M } : null;
     loop.fluidDomain = next;
     loop.fluidDomainKey = nextKey;
     fluidDomainTopo = nextTopo;
     lastDomainRebuildFrame = loop.stepFrame;
     const printKind = deps.getPrintKind();
-    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null);
+    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null, cutFrom);
     if (printKind === 'clocks') {
       if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remap);
       loop.needsSeed = false;

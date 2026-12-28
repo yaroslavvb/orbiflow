@@ -99,10 +99,11 @@ test('no jet on a flare blows over the edge of the fluid\'s ground, where its in
   }
 });
 
-test('a cut gives no jet the name of one that stood elsewhere: the places of new pairs of pants come up from nothing, and those that stay go on', () => {
-  let there = 0, anew = 0, cuts = 0;
-  for (const sig of ['oo', 'ooo', '33333', '4444', 'iiii']) {
-    const ends = model(sig).st.pants.flat().filter((e) => e.f !== undefined || (e.s !== undefined && e.c !== undefined));
+test('a cut gives no jet the name of one that stood elsewhere: the places of new pairs of pants come up from nothing, and those that stay go on, under another name too', () => {
+  // (each place on a funnel's flare has another name after a cut, for the funnel is in another pair of pants: all of them went out and came up again, the half of them that had not moved too)
+  let there = 0, anew = 0, cuts = 0, renamed = 0;
+  for (const sig of ['oo', 'ooo', '33333', '4444', 'iiii', 'ffff', '222f']) {
+    const { pants, cuts: its } = model(sig).st, ends = pants.flat().filter((e) => e.f !== undefined || (e.c !== undefined && (e.s !== undefined || its[e.c].open)));
     ends.forEach((x, i) => ends.slice(i + 1).forEach((y) => {
       const m = model(sig); if (!canCutM(m, x, y).ok) return;
       const a = lay(m), P = picToDomMatrix(m, a.d).M; a.set.jets.forEach((j) => { j.live = 1; });
@@ -116,9 +117,15 @@ test('a cut gives no jet the name of one that stood elsewhere: the places of new
         there++;
         assert.ok(Math.min(...was.copies.map((c) => dist(c.q, q))) < 0.3 * j.radius, `${sig} cut about ${JSON.stringify([x, y])}: ${j.name} stands elsewhere`);
       }
+      // (as the loop has it, which knows the piece of before: fluid-loop-domain.js, commitDomain)
+      carryJets(a.set, b.set, { piece: a.d, M: mul(P, Q) });
+      for (const j of between(b)) {
+        const q = foldPoint(a.d, apply(mul(P, Q), j.q)).q, own = a.set.jets.some((o) => o.name === j.name), stood = own || between(a).some((o) => o.copies.some((c) => dist(c.q, q) < 0.02));
+        assert.equal(j.live, stood ? 1 : 0, `${sig} cut about ${JSON.stringify([x, y])}: ${j.name}`); if (stood && !own) renamed++;
+      }
     }));
   }
-  assert.ok(cuts > 30 && there > 60 && anew > 60, `${cuts} cuts: ${there} jets that stay, ${anew} new ones`);
+  assert.ok(cuts > 30 && there > 60 && anew > 60 && renamed > 40, `${cuts} cuts: ${there} jets that stay, ${anew} new ones, ${renamed} that stay under another name`);
 });
 
 /** The cuts that can be made of a surface, about any two ends. */

@@ -3,7 +3,7 @@
 // Where they stand, what they emit and how they look have files of their own, given out here too. Pure ES module (zero
 // DOM/WebGL).
 
-import { apply, mdot, toDisc } from './hyp.js';
+import { apply, dist, mdot, toDisc } from './hyp.js';
 import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
@@ -287,13 +287,15 @@ export const FADE_SEC = 0.8, WIDTH_SEC = 0.35;
  * the jets with it: a jet that was streaming goes on at the strength and the width it had, and one that was not
  * there (the print has just opened; a feature came in from the rim; a place between the features has room now) starts from
  * nothing and comes up over FADE_SEC. Nothing of the jets changes at a stroke.
+ * A cut gives the places between the features other pairs of pants, and so other names, and leaves many of them where they are: those out on a funnel's flare, all but where the seams come to it elsewhere. Such a jet goes on as well. `cutFrom`: { piece, M }, the
+ * piece of before and what carries a point of this one there.
  */
-export function carryJets(prev, next) {
+export function carryJets(prev, next, cutFrom = null) {
   if (!next || !next.jets) return next;
   const old = new Map();
   if (prev && prev.jets && prev.kind === next.kind) for (const j of prev.jets) old.set(j.name, j);
   for (const j of next.jets) {
-    const o = old.get(j.name);
+    const o = old.get(j.name) ?? (cutFrom && old.size && isBetween(j) ? stoodAt(prev, cutFrom, j) : null);
     j.live = o ? (o.live === undefined ? 1 : o.live) : 0;
     j.wide = o ? (o.wide === undefined ? o.radius : o.wide) : j.radius;
   }
@@ -302,6 +304,12 @@ export function carryJets(prev, next) {
   for (const w of next.wells || []) { const o = oldW.get(w.name); w.live = o ? (o.live === undefined ? 1 : o.live) : 0; }
   if (prev && prev.tick) next.tick = prev.tick;
   return next;
+}
+
+/** The jet of before that stood where the jet j between the features stands now. */
+function stoodAt(prev, { piece, M }, { q }) {
+  const p = foldPoint(piece, apply(M, q)).q;
+  return prev.jets.find((o) => isBetween(o) && [o, ...o.copies].some((c) => dist(c.q, p) < 0.02));
 }
 
 /** `dt` seconds of that: the jets that are coming up come up, and a width that changed follows. */
