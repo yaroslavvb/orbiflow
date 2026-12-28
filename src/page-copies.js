@@ -151,7 +151,11 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // their list is open. A card that links beside its line does that behind the pictures. One that links in its line, a phone's, would hold each of
   // them, and the open list with them: there only what it has made on an earlier visit. And of the first draws those alone that a print at rest
   // needs: the rest, a shutter's among them, hold the card for longest, and are made when that print has rested.
-  const STILL_MS = 1000;
+  //
+  // And a print that runs by itself is no hand. Once nothing has been made and nobody has touched the page for a while the pane's painter is opened beside it, and what the short list is drawn with is linked, one program
+  // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
+  // on an earlier visit.)
+  const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
   const hand = { prints: false, views: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
   /** May a press be about to choose another of these, the 'prints' or the 'views'? */
   const isNear = (what) => hand[what] || LISTS[what]();
@@ -160,6 +164,18 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   /** One first draw more of those that a print waits for as it is pressed. True while there may be more. */
   const drawForPress = () => isNear('prints') && disc.firstDrawForPress({ moves: !!parts.play.getPlay(), whole: parts.printMenu.isWholeListOpen() });
   const up = { kind: '', chart: '', print: '' };
+  // (beside: how far that has come, 'soon', 'now' or 'done'; and since when nothing else has been made)
+  const beside = { is: 'done', from: 0 };
+  /** Has the print run by itself for a while, with no hand on the page and nothing else that moves? */
+  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= CALM_MS;
+  /** A step of what goes on beside it: how long until the next, ms. */
+  function goBeside() {
+    const isMaking = shaderCompile.getState().active;
+    if (isMaking && beside.is === 'soon') beside.from = performance.now();
+    if (isMaking || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+    beside.is = disc.prepareAside() ? 'now' : 'done';
+    return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+  }
   let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
     if (disc.hasNamesToCome()) loop.afterPicture('names', disc.nameAhead, 2);
@@ -169,6 +185,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (!parts.layout.shown2()) return;
     if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
       up.kind = kind; up.chart = chart; up.print = print.kind;
+      beside.is = 'soon'; beside.from = performance.now();
       const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
       due = kind === 'B' ? [] : [
         () => { disc.prepareGL(); if (isForPress()) copies(); },                // (the Clocks have a context of their own: where a press is near both are begun at once)
@@ -192,7 +209,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (!parts.layout.shown2()) { up.kind = ''; return; }
     if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
     const isNow = isForPress();
-    let wait = isNow ? 0 : loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now(), more = false;
+    let wait = isNow ? 0 : !loop.isActive() ? drawnAt + STILL_MS - performance.now() : beside.is === 'done' ? STILL_MS : goBeside(), more = false;
     if (!(wait > 0)) {
       wait = isNow ? 24 : 100;                                                  // (first what the picture that is up waits for itself)
       if (!shaderCompile.getState().active) {
