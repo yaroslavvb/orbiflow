@@ -75,8 +75,8 @@ export function startPageTelemetry(deps, host, given) {
     ...(loop?.afterPicture && { onReportDue: () => loop.afterPicture('report', () => { log.report(); }, 0.5) }),
   });
   made.skipLog = log;
-  // (a picture in sight whose drawing context the browser takes stands empty until it has it again)
-  whenTaken((who, wasUsed) => { if (wasUsed) fidelity.recordAnomaly('context-lost', { context: who, severity: 'high', source: page.print.kind, cooldownMs: 0 }); });
+  // (a picture in sight whose drawing context the browser takes stands empty until it has it again. Where all of them have gone at once, as an iPad takes them from a page that was put away, that is one thing and is told once: `all`)
+  whenTaken((who, wasUsed, isAll) => { if (wasUsed) fidelity.recordAnomaly('context-lost', { context: who, severity: isAll ? 'medium' : 'high', source: page.print.kind, ...(isAll ? { all: true } : { cooldownMs: 0 }) }); });
   made.idleSleep = createPageSleep(deps, host, given);
 
   const others = (own, els) => { const rest = els.filter((el) => el && el !== own); return rest.length ? rest : null; };
