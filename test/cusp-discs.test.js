@@ -10,13 +10,16 @@ import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { turnsUp } from '../src/hyp-pieces.js';
 import { sheetOf } from '../src/tile-sheet.js';
-import { drawTileDiscs, eachCuspEnd, turnOf } from '../src/chain-gl-cusps.js';
+import { TILES_LONG, drawTileDiscs, eachCuspEnd, turnOf } from '../src/chain-gl-cusps.js';
 import { CUSP_FILL_FS, CUSP_FILL_VS } from '../src/chain-gl-shaders.js';
-import { chartGeom, project, unproject, scaleAt } from '../src/chart.js';
+import { chartGeom, project, unproject, scaleAt, closesIn } from '../src/chart.js';
+import { resetRadialParams, setRadialParam } from '../src/radial-chart.js';
+import { createDiscPaint2D } from '../src/disc-paint-2d.js';
 import { deepProjectInto, deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { lightIn, parseHexRgb } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
 import { chartUniforms, listener } from './_weave-card.js';
+import { swapGlobals } from './_dom.js';
 
 const typed = (sig) => makeModel(parseSignature(sig)), rnd = (seed) => { let s = seed; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
 const layersOf = (print, name, sigs) => sigs.map((sig) => [`the ${name} of ${sig}`, sig, print]);
@@ -134,4 +137,52 @@ test('the strips up a cusp end in one colour, and the 2D painter is told the sam
       assert.ok(own && own.slice(0, 3).every((v, i) => Math.abs(v - told[0][i]) < 0.02), `${name}: ${own?.map((v) => v.toFixed(3))} on the card, ${told[0].map((v) => v.toFixed(3))} on the canvas`);
     }
   }
+});
+
+/** What the 2D painter lays of the strips' one colour over a copy of a tile: how much of it stands at a place, by the areas it fills in that colour. */
+function endsPainted(m, collar, sheets, sheet, T, G, chart) {
+  const laid = [], own = { fillStyle: '', globalAlpha: 1 }, keep = { rows: [], arc: null }, hears = {
+    beginPath: () => { keep.rows = []; keep.arc = null; }, moveTo: (x, y) => keep.rows.push([x, y]), lineTo: (x, y) => keep.rows.push([x, y]), arc: (x, y, r) => { keep.arc = [x, y, r]; },
+    fill: (path) => { if (!path && /^rgb\(/.test(own.fillStyle)) laid.push({ k: own.globalAlpha, rows: keep.rows, arc: keep.arc }); }, measureText: () => ({ width: 10 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }),
+  };
+  const ctx = new Proxy(own, { get: (o, k) => (k in o ? o[k] : hears[k] || (() => {})), set: (o, k, v) => { o[k] = v; return true; } }), is = (name) => chart === name, copies = Array.from(collar, () => []);
+  copies[sheets.indexOf(sheet)].push({ T, p: [T[2], T[5], T[8]] });
+  class Path { moveTo() {} lineTo() {} arc() {} rect() {} closePath() {} ellipse() {} addPath() {} quadraticCurveTo() {} }
+  const page = swapGlobals({ Path2D: Path, window: { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) } });
+  try {
+    createDiscPaint2D(null).paintPattern(ctx, {
+      o: { kind: 'H', model: m, sel: {}, marks: false, colors: [], collar }, G, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 1, zoom: 1, chart, uhpAngle: 0, isUhp: is('uhp'), isKlein: is('klein'), isBand: is('band'), isDisc: is('disc'), isRadial: G.rk >= 0, chartScale: G.Rpx,
+      baseS: G.S, baseR: G.Rpx, collarWmax: () => 11, dark: false, ground: '#f3faf8', ink: '#111111', edge: '#111111', isFluid: false, over: false, marksOff: true, lod: 0, fastLod: false, sc: { tiles: [], ideal: [] }, n: 0, byF: [], collarByF: copies, selC: new Set(), RIB: 0.055,
+      conesShown: [], linesShown: [], segsShown: [], glidesShown: [], idealShown: [], funnels: [], markStats: { n: {}, big: {}, dots: 0 }, usedGL: false,
+    });
+  } finally { page.restore(); }
+  const within = ({ rows, arc }, x, y) => { if (arc) return Math.hypot(x - arc[0], y - arc[1]) < arc[2]; let on = false; rows.forEach(([ax, ay], i) => { const [bx, by] = rows[(i + rows.length - 1) % rows.length]; if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) on = !on; }); return on; };
+  return (x, y) => 1 - laid.reduce((left, one) => left * (within(one, x, y) ? 1 - one.k : 1), 1);
+}
+// (Klein's chart and the radial views keep no angles: a circle about the cusp's place on the rim, as the other charts have it, was a pale round patch over strips 10 px wide there, on every cusp of 23∞ in the first pictures of a visit, on Mon 28 Dec 2026)
+test('the 2D painter lays that colour where the strips have closed in on one another, and over none that can be told apart, in every chart', () => {
+  let places = 0;
+  for (const [name, sig, print] of LAYERS.filter(([, sig]) => ['23∞', '∞∞∞', '22*∞', 'o∞'].includes(sig))) for (const chart of ['disc', 'uhp', 'band', 'klein', 'equi', 'log', 'area', 'soft']) for (const long0 of [0.08, 0.35, 1.3]) {
+    resetRadialParams(); if (['equi', 'log', 'area'].includes(chart)) setRadialParam(chart, 3.4); else if (chart === 'soft') setRadialParam(chart, 1.5);
+    const { m, collar, sheets, cusps } = layerOf(sig, print), G = chartGeom(chart, W, H, 0, 1), c = cusps[0], T = mul(rot(-1.4), toOrigin(placeAt(c, 0.2, long0))), end = endsPainted(m, collar, sheets, c.sheet, T, G, chart), px = (at, long) => project(G, apply(T, placeAt(c, at, long)));
+    const wide = 1 / Math.max(2, c.turn.strips.length, c.turn.lines.length), off = [];
+    for (let i = -40; i <= 40; i++) for (let long = 0.42; long > 1e-3; long *= 0.8) {
+      // (how many px a strip is wide at this place, across the way that it runs)
+      const at = 0.2 + i * Math.abs(i) * 0.006, p = apply(T, placeAt(c, at, long)), [x, y] = project(G, p), [x1, y1] = px(at, 0.999 * long), [u, v] = px(at + 1e-4, long), room = (1e4 * wide * Math.abs((u - x) * (y1 - y) - (v - y) * (x1 - x))) / Math.hypot(x1 - x, y1 - y);
+      if (!(x > 2 && x < W - 2 && y > 2 && y < H - 2) || (G.rk >= 0 || chart === 'disc' || chart === 'klein') && Math.hypot(x - G.cx, y - G.cy) > G.Rpx - 2 || !Number.isFinite(room)) continue;
+      places++;
+      // (by the end of the cusp's own disc, where a turn is half a unit long, the outline is a chord or two beside it)
+      const has = end(x, y); if (room > 6.2 ? has > 0.01 : room < 1.9 && long < 0.36 && has < 0.7) off.push(`${room.toFixed(1)} px: ${has.toFixed(2)}, ${(G.Rpx - Math.hypot(x - G.cx, y - G.cy)).toFixed(1)} px from the rim, a turn ${long.toFixed(2)} long`);
+    }
+    assert.ok(off.length <= 2, `${name}, ${chart}, ${long0}: ${off.length} places, ${off.slice(0, 6)}`);
+  }
+  resetRadialParams();
+  assert.ok(places > 20000, `${places} places`);
+});
+test('that outline is worked out once for each level and cusp, in little time: the soft disc has them by the hundred', () => {
+  setRadialParam('soft', 2.5); const G = chartGeom('soft', W, H, 0, 1), t0 = performance.now(); let n = 0;
+  for (let i = 0; i < 400; i++) { const T = 0.4 * 1.02 ** i, a = 2.4 * i; if (closesIn(G, [T * Math.cos(a), T * Math.sin(a), T], 5, TILES_LONG)) n++; }
+  const ms = performance.now() - t0; resetRadialParams();
+  assert.ok(n > 60, `${n} of them are seen`); assert.ok(ms < 400, `${ms.toFixed(0)} ms for 400`);
+  if (process.env.SAY) console.log(`${n} seen, ${ms.toFixed(1)} ms`);
 });

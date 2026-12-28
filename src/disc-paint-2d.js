@@ -9,12 +9,12 @@
 
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch, closesIn } from './chart.js';
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { radialRoom, radialScales } from './radial-chart.js';
 import { parseCssColor } from './chain-gl-geom.js';
-import { eachCuspEnd } from './chain-gl-cusps.js';
+import { TILES_LONG, eachCuspEnd } from './chain-gl-cusps.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { calmMotion, density } from './browser.js';
@@ -32,7 +32,7 @@ function inSteps(make) {
   const steps = new Map();
   return { of: (k) => { const at = Math.round(16 * k); if (!steps.has(at)) steps.set(at, make()); return steps.get(at); }, each: (f) => steps.forEach((it, at) => { if (at > 0) f(it, at / 16); }) };
 }
-/** The end of the arms up a cusp: where two arms are so many px apart, how much more of its one colour is laid. */
+/** The end of the arms up a cusp: where two strips up it are so many px apart, how much more of their one colour is laid. */
 const CUSP_ENDS = [[5, 0.25], [4, 0.34], [3, 0.5], [2.2, 1]];
 /**
  * Past 16 times the camera's own middle may lie outside of the picture, by the rim, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
@@ -1309,16 +1309,23 @@ export function createDiscPaint2D() {
 
   /**
    * Where the arms of the tiles round a cusp close in on one another and end: one colour, as the painter on the card has it (chain-gl-cusps.js). Until Mon 28 Dec 2026 the first pictures of the Quotient and of the Pants, before that one has its
-   * programs, had a dark spot there with two black half discs in it, past the last of the arms. (In the disc and on the half-plane as many px lie between two arms all along a circle about the cusp's own place: layHypSegs, chain-gl-lines.js)
+   * programs, had a dark spot there with two black half discs in it, past the last of the arms. (In the disc and on the half-plane as many px lie between two arms all along a circle about the cusp's own place: layHypSegs, chain-gl-lines.js.
+   * In the other charts it is another place on each arm: chart.js, closesIn. By a circle there each cusp of Klein's chart, of the equidistant and of the log view had a pale round patch in the first pictures)
    */
   function paintCuspEnds(ctx, p) {
-    const { o, G, W, H, Rpx, isDisc, edge, usedGL, isFluid, collarByF } = p;
+    const { o, G, W, H, Rpx, isDisc, isUhp, edge, usedGL, isFluid, collarByF } = p, isRound = isDisc || isUhp;
     if (usedGL || isFluid || !collarByF || !o.collar || !o.collar.byTile || G.deep) return;
-    eachCuspEnd(o.collar, collarByF, parseHexRgb(edge), (X, rgb) => {
-      const pt = projectIdeal(G, X), r = (px) => Math.sqrt(4 * (isDisc ? Rpx / X[2] : pt.rad) * px), far = r(CUSP_ENDS[0][0]);
+    // (many: so many strips to half a turn, by which these laws tell how far apart they are. By two to a turn, whatever there was, the four of ∞∞∞ had closed in on one another to a dark ring before their colour began)
+    eachCuspEnd(o.collar, collarByF, parseHexRgb(edge), (X, rgb, many) => {
+      const pt = projectIdeal(G, X), r = (px) => Math.sqrt(4 * (isDisc ? Rpx / X[2] : pt.rad) * many * px), far = isRound ? r(CUSP_ENDS[0][0]) : W + H;
       if (pt.atInf || far < 1.5 || pt.x < -far || pt.x > W + far || pt.y < -far || pt.y > H + far) return;
       ctx.fillStyle = `rgb(${rgb.map((v) => Math.round(255 * v)).join(',')})`;
-      for (const [px, k] of CUSP_ENDS) { ctx.globalAlpha = k; ctx.beginPath(); ctx.arc(pt.x, pt.y, r(px), 0, TAU); ctx.fill(); }
+      for (const [px, k] of CUSP_ENDS) {
+        const on = isRound || closesIn(G, X, many * px, TILES_LONG); if (!on) break;
+        ctx.globalAlpha = k; ctx.beginPath();
+        if (isRound) ctx.arc(pt.x, pt.y, r(px), 0, TAU); else layPts(ctx, on);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     });
   }
