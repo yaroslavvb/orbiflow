@@ -107,7 +107,8 @@ test('another print out of the running Jets comes at once and by its own painter
     assert.deepEqual(visit.errors, [], name);
     const made = visit.told.filter((x) => x.what === 'link' && x.on === 'chain-gl' && x.at > 600 && x.at < 3000).length;
     assert.ok(made > 15, `${name}: ${made} programs of the pattern's painter are made while the list is open, and the canvas's would have to stand in for it`);
-    assert.deepEqual(visit.told.filter((x) => x.what === 'draw' && !x.isAhead && isFirst(x)).map((x) => `${x.on}, ${x.size} signs, by ${x.by.slice(0, 9).join(' < ')}`), [], `${name}: what its first pictures draw with for the first time`);
+    // (what a painter makes between two pictures for the first turn of a hand is none of it: drainSlack, loop.js)
+    assert.deepEqual(visit.told.filter((x) => x.what === 'draw' && !x.isAhead && !x.by.includes('drainSlack') && isFirst(x)).map((x) => `${x.on}, ${x.size} signs, by ${x.by.slice(0, 9).join(' < ')}`), [], `${name}: what its first pictures draw with for the first time`);
     assert.deepEqual(asked({ waits: visit.waits.filter(isFirst) }), [], `${name}: what the page stands for in them`);
   }
 });

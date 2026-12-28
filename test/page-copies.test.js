@@ -18,7 +18,7 @@ function page(t) {
   t.mock.method(globalThis, 'clearTimeout', (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); });
   t.mock.method(loop, 'isActive', () => is.moves);
   t.mock.method(loop, 'isPaused', () => is.asleep);
-  t.mock.method(loop, 'afterPicture', (key, fn) => { turns.push({ key, fn }); });
+  for (const way of ['afterPicture', 'soon']) t.mock.method(loop, way, (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
   const disc = { kind: 'S', sphereChart: 'globe', draw() {}, mayComeAhead: () => is.quick, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), firstDrawForPress: ({ moves, whole }) => begun.includes('pane') && is.forPress > 0 && !!begun.push((moves ? 'move' : 'rest') + (whole ? 'all' : '') + is.forPress--), hasFirstDraws: () => is.left > 0,
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };

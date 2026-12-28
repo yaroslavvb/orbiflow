@@ -180,10 +180,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (!due.length && disc.hasFirstDraws()) due = [() => !isForPress() && disc.firstDraw()];
     if (due.length && !aheadTimer) aheadIn(STILL_MS);
   }
-  /** The next of them so much later; and where a picture moves right after one of its pictures. */
+  /** The next of them so much later; and where a picture moves right after one of its pictures, or in a turn of its own where they leave no time over (the press comes a second later). */
   function aheadIn(ms) {
     clearTimeout(aheadTimer);
-    aheadTimer = setTimeout(() => { if (isForPress()) loop.afterPicture('ahead', prepareAhead, 2); else prepareAhead(); }, ms);
+    aheadTimer = setTimeout(() => { if (isForPress()) loop.soon('ahead', prepareAhead, 100, 2); else prepareAhead(); }, ms);
   }
   function prepareAhead() {
     aheadTimer = 0;
