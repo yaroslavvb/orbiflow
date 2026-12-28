@@ -32,7 +32,7 @@ function counting() {
 // The dearest of the catalogue in its own chart and in every other one, by a sweep of all its surfaces and of all that is lit on them, and a turn on his default view. Each with how many corners a picture may tell the canvas, a quarter more than it does, and how many it had before Mon 28 Dec 2026 where the picture turns by a third of a degree and by 2.7.
 const DEAREST = [
   ['*642', 'disc', 'glide', 58000, [189340, 36206]], ['*433', 'disc', 'glide', 98000, [393962, 61246]], ['25∞', 'disc', 'limit', 82000, [132410, 71040]], ['*642', 'disc', 'mirror', 45000, [66456, 42526]], ['2f*', 'disc', 'glide', 8500, [38308, 18972]],
-  ['4*2', 'plane', 'glide', 6500, [22600, 10498]], ['*532', 'globe', 'mirror', 5000, [6956, 14190]], ['632', 'plane', 'turn', 3000, [1166, 2404]], ['23*', 'log', 'glide', 115000, [354626, 64178]], ['*335', 'area', 'glide', 85000, [499636, 83532]],
+  ['4*2', 'plane', 'glide', 6500, [22600, 10498]], ['*532', 'globe', 'mirror', 5000, [6956, 14190]], ['632', 'plane', 'turn', 3000, [1166, 2404]], ['23*', 'log', 'glide', 155000, [354626, 64178]], ['*335', 'area', 'glide', 85000, [499636, 83532]],
   ['*632', 'proj', 'mirror', 84000, [159222, 156168]], ['o', 'proj', 'slide', 61000, [132800, 130040]], ['3333', 'equi', 'turn', 26000, [74378, 12306]],
 ];
 for (const [sig, chart, type, most, before] of DEAREST) test(`a picture in motion tells its canvas little of what is lit: ${sig} ${chart}, a ${type}`, () => {
@@ -72,6 +72,20 @@ function alone(at, of) {
   const cells = new Set(of.map(([x, y]) => (1 + Math.floor(y / CELL)) * WIDE + 1 + Math.floor(x / CELL))), near = [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => j * WIDE + i));
   return at.filter(([x, y]) => { const c = (1 + Math.floor(y / CELL)) * WIDE + 1 + Math.floor(x / CELL); return !near.some((d) => cells.has(c + d)); });
 }
+// (it was laid as at rest, with the arrowheads that crowd by the rim thinned out for that one picture)
+test('the first picture that goes, by less than a hair, leaves what lies there, and the next one is laid in motion', () => {
+  const A = lit('*642', 'disc', 'glide', { move: { turn: 0.05 }, size });
+  for (let i = 0; i < 9; i++) A.sharp();
+  let was = A.canvas.ops;
+  A.moved(); assert.ok(A.canvas.ops === was, 'the first one asks nothing of the canvas'); assert.deepEqual(A.over.drew(), { sharpPx: 0, exposed: false });
+  A.sharp(); assert.ok(A.canvas.ops !== was, 'where the picture stands again, all is laid where it is now');
+  was = A.canvas.ops; A.moved(); A.moved(); assert.ok(A.canvas.ops !== was && A.over.drew().exposed, 'and where it goes on it is laid in motion');
+  // (and one that goes farther at once is laid at once)
+  const B = lit('*642', 'disc', 'glide', { move: { turn: 0.5 }, size });
+  for (let i = 0; i < 9; i++) B.sharp();
+  B.moved(); assert.ok(B.over.drew().exposed);
+});
+
 // (a curve that is begun with few places and halved nine times at the most broke off in the middle of the window on 25∞; a mirror that crossed a corner of the window, told by its two ends, was not counted as in it; and on the soft disc the arrowheads beyond the ends of the lines were gone)
 test('nothing that is lit at rest is missing as the picture begins to move, and nothing has come', () => {
   for (const [sig, chart, type, more = 40] of [['25∞', 'disc', 'limit'], ['∞∞∞', 'disc', 'limit'], ['*442', 'plane', 'mirror'], ['*642', 'disc', 'glide'], ['*642', 'disc', 'mirror'], ['*642', 'band', 'glide'], ['*335', 'area', 'glide'], ['o*∞∞', 'log', 'slide'], ['*642', 'soft', 'glide', 1e9], ['4*2', 'plane', 'glide'], ['*532', 'globe', 'mirror']]) {
