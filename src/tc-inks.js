@@ -4,7 +4,7 @@
 // The fluid of an assignment runs on the piece of the symmetries that cost nothing: as many copies of the surface's own piece as the assignment has values
 // (tc-kernel.js, fluid-domain-kernel.js). His note of Sun 27 Dec 2026, 15:01, of oo with two colours: "I just tried to make a colored version of the OO, and it
 // said, No solution found. The piece of the surface that two copies make is too large for the fluid. Maybe try to solve it. I want to be able to see what it looks
-// like." A surface with a handle is long, and two of it one behind the other reach out of the grid: of 883 settings on the 54 closed hyperbolic surfaces of the
+// like." A surface with a handle is long, and two of it one behind the other reach out of the grid: of 883 settings on the 56 closed hyperbolic surfaces of the
 // catalogue as they open (the least offset in 2, 3, 4, 5, 6 and 8 of each generator, and of all of them) 428 were refused for that.
 //
 // But a colour is nothing to the flow: a jet pushes as hard whatever its ink is. So copies are needed for the times alone. With colours and no times the piece is the
