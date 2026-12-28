@@ -574,7 +574,7 @@ export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
  * How strong its two parts are by that size, the dot and the arc with its arrow: they come in from nothing as a zoom or a hand brings a cusp nearer. By the rim there are cusps by the hundred, and with each part there at one stroke the
  * rim of ∗23∞ had a string of white dots, and under a zoom of a hundredth one or another went on or off in every picture.
  */
-export const cuspDotIn = (rad) => smoothstep(CUSP_LEAST, 8, rad), cuspArrowIn = (rad) => smoothstep(7, 14, rad);
+export const cuspDotIn = (rad) => smoothstep(CUSP_LEAST, 8, rad), cuspArrowIn = (rad) => smoothstep(10, 18, rad);
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {
   let ix = 0, iy = -1;

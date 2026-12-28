@@ -81,7 +81,7 @@ test('the mark of a cusp is the same one whoever painted the picture: a whole do
         assert.ok(Math.abs(dots[0][2] - cuspDot(at[i].rad)) < 0.01 && dots[0][3] > 0.99, `${said}: ${dots[0][2].toFixed(2)} px for ${cuspDot(at[i].rad).toFixed(2)}`);
       });
       told[name] = at.length; marks += at.length;
-      assert.ok(on.arcs >= at.filter((p) => p.rad >= 9).length, `${said}: ${on.arcs} arcs`);
+      assert.ok(on.arcs >= at.filter((p) => p.rad >= 12).length, `${said}: ${on.arcs} arcs`);
     }
   }
   assert.ok(marks > 200, `${marks} marks looked at`);
@@ -135,7 +135,7 @@ test('where the rim is the pane\'s own edge the mark stands in by its radius, an
   assert.equal(cuspStandsIn({ chart: 'disc', W, H }, { x: W / 2, y: H }, 0, -1, 3.6), 0, 'on a round rim it stands on it');
 });
 
-test('no part of a mark is there at one stroke: a cusp that comes nearer by a hundredth has a fortieth of the dot more, and of the arrow, at the most', () => {
-  assert.deepEqual([cuspDotIn(CUSP_LEAST), cuspDotIn(8), cuspArrowIn(7), cuspArrowIn(14)], [0, 1, 0, 1]);
-  for (let rad = 2; rad < 16; rad *= 1.01) for (const f of [cuspDotIn, cuspArrowIn]) { const more = f(1.01 * rad) - f(rad); assert.ok(more >= 0 && more < 0.025, `${rad.toFixed(2)} px: ${more.toFixed(3)}`); }
+test('no part of a mark is there at one stroke: a cusp that comes nearer by a hundredth has a thirtieth of the dot more, and of the arrow, at the most', () => {
+  assert.deepEqual([cuspDotIn(CUSP_LEAST), cuspDotIn(8), cuspArrowIn(10), cuspArrowIn(18)], [0, 1, 0, 1]);
+  for (let rad = 2; rad < 20; rad *= 1.01) for (const f of [cuspDotIn, cuspArrowIn]) { const more = f(1.01 * rad) - f(rad); assert.ok(more >= 0 && more < 0.034, `${rad.toFixed(2)} px: ${more.toFixed(3)}`); }
 });

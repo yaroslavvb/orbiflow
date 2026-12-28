@@ -25,8 +25,8 @@ import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadge
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
-/** A cusp so far beside the pane, px, may still reach into it with the arc about it. And the radius of the smallest dot. */
-const OUT_PX = 32, LEAST_DOT = cuspDot(0);
+/** A cusp so far beside the pane, px, may still reach into it with the arc about it. */
+const OUT_PX = 32;
 /** What is laid at several strengths, from 0 to 1, by sixteenths of it: of(strength) is what `make` made for that, and each(f) calls f(it, strength) for all there are. */
 function inSteps(make) {
   const steps = new Map();
@@ -1652,15 +1652,15 @@ export function createDiscPaint2D() {
     if (!freezeTags) tags.list = tags.list.filter((t) => t.a > 0 || t.goal > 0);
   }
 
-  /** The arrows of the turns about the cusps, [{ x, y, ix, iy, rad, alpha, v }…]: an arc beside the dot, and a head at its end. In motion each is its own smear: there are some forty of them, for the many small cusps by the rim have none. */
+  /** The arrows of the turns about the cusps, [{ x, y, ix, iy, rad, alpha, v }…]: an arc beside the dot, and a head at its end. In motion each is its own smear: there are some thirty of them, for the many small cusps by the rim have none. */
   function paintCuspArrows(ctx, list, ink) {
     const shut = shutterOn(ctx), size = 5.2, steps = inSteps(() => ({ arcs: new Path2D(), heads: new Path2D() }));
     if (!shut) for (const { x, y, ix, iy, rad, alpha } of list) { const { arcs, heads } = steps.of(alpha); traceCuspArrow(arcs, heads, x, y, ix, iy, rad, { size }); }
     else {
-      const turns = list.map(({ x, y, ix, iy, rad, alpha, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; }), rows = inSteps(() => []);
-      for (const { a, v, alpha } of turns) rows.of(alpha).push(...cameBy(rowsBy((pen) => pen.arc(a.cx, a.cy, a.hR, a.a0, a.a1)), v.back));
-      rows.each((of, k) => shut.stroke(ctx, of, { width: 1.15, core: inkAt(ink, 0.82 * k) }));
-      for (const { a, alpha } of shut.shapes(ctx, turns, { edge: 0, core: inkAt(ink, 0.82) })) arrowHeadPath(steps.of(alpha).heads, a.tipX, a.tipY, a.ux, a.uy, size);
+      const core = inkAt(ink, 0.82), turns = list.map(({ x, y, ix, iy, rad, alpha, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; });
+      const arcs = turns.map(({ a, v, alpha }) => ({ rows: cameBy(rowsBy((pen) => pen.arc(a.cx, a.cy, a.hR, a.a0, a.a1), 0.2), v.back), alpha }));
+      for (const { rows, alpha } of shut.lines(ctx, arcs, { width: 1.15, edge: 0, core })) for (const row of rows) layPts(steps.of(alpha).arcs, row);
+      for (const { a, alpha } of shut.shapes(ctx, turns, { edge: 0, core })) arrowHeadPath(steps.of(alpha).heads, a.tipX, a.tipY, a.ux, a.uy, size);
     }
     ctx.lineWidth = 1.15; ctx.strokeStyle = ctx.fillStyle = ink;
     steps.each(({ arcs, heads }, k) => { ctx.globalAlpha = 0.82 * k; ctx.stroke(arcs); ctx.fill(heads); });
@@ -1698,8 +1698,8 @@ export function createDiscPaint2D() {
       }
       const lay = (list, ink) => {
         const steps = inSteps(() => new Path2D());
-        // (in motion the smallest go as specks, which are of one size, and any larger one as its own smear: a speck's size goes by half a px, and under a zoom one or another leapt by that in every picture)
-        const small = list.filter((m) => m.r <= LEAST_DOT), stand = !shut ? list : [...shut.specks(ctx, small, { core: ink }), ...shut.shapes(ctx, list.filter((m) => m.r > LEAST_DOT).map((m) => ({ m, v: m.v, alpha: m.alpha, dot: m })), { edge: 0, core: ink }).map((t) => t.m)];
+        // (in motion the smallest and the largest go as specks, for each of the two is of one size, and those between them, which grow, as their own smears: a speck's size goes by half a px, and under a zoom one or another leapt by that in every picture)
+        const grows = (m) => m.r > cuspDot(0) && m.r < cuspDot(Infinity), stand = !shut ? list : [...shut.specks(ctx, list.filter((m) => !grows(m)), { core: ink }), ...shut.shapes(ctx, list.filter(grows).map((m) => ({ m, v: m.v, alpha: m.alpha, dot: m })), { edge: 0, core: ink }).map((t) => t.m)];
         for (const { x, y, r, alpha } of stand) { const path = steps.of(alpha); path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); }
         ctx.fillStyle = ink;
         steps.each((path, k) => { ctx.globalAlpha = k; ctx.fill(path); });
