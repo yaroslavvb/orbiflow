@@ -137,13 +137,13 @@ export function createSceneHelper(deps) {
 
   /**
    * The cusps alone, [{ f, X }], for a picture that has all other marks in it: the folding painter has them in its picture of one piece, and those of the cusps are the pane's own (disc.js, layCusps). The tile
-   * by a cusp that is nearest the picture's middle stands no farther out than the cusp itself does, and half as far again
+   * by a cusp that is nearest the picture's middle stands no farther out than the cusp itself does, and that and some more again
    */
   function cuspsNow() {
     ensureGeoFresh();
     const m = page.view.m, box = getDisc().rect(), G = chartGeom(page.view.chartKind, box.width, box.height, 0, page.view.patZoom);
     const walk = walkNow({ m, preRaw: null, sliding: false, moving: true, allowOnlyLines: false, marksAlone: true, whole: false });
-    return cuspsKept(m, { ...walk, skipSegs: true, seenTo: 1.5 * cuspsSeenTo(G) }, page.view.feats, page.view.featAt).ideal;
+    return cuspsKept(m, { ...walk, skipSegs: true, seenTo: 2.4 * cuspsSeenTo(G) }, page.view.feats, page.view.featAt).ideal;
   }
 
   const isWhole = () => !page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m);

@@ -10,7 +10,7 @@
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch } from './chart.js';
-import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspStandsIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
+import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { radialRoom, radialScales } from './radial-chart.js';
 import { parseCssColor } from './chain-gl-geom.js';
@@ -21,12 +21,17 @@ import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
-import { MOST_MARKS, shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
+import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
-/** A cusp so far beside the pane, px, may still reach into it with the arc about it. And a small one of these arcs as a speck: how far in from the cusp its middle lies, and the radius of a dot with as much ink, px. */
-const OUT_PX = 32, ARROW_IN = 6, ARROW_DOT = 2.3;
+/** A cusp so far beside the pane, px, may still reach into it with the arc about it. And the radius of the smallest dot. */
+const OUT_PX = 32, LEAST_DOT = cuspDot(0);
+/** What is laid at several strengths, from 0 to 1, by sixteenths of it: of(strength) is what `make` made for that, and each(f) calls f(it, strength) for all there are. */
+function inSteps(make) {
+  const steps = new Map();
+  return { of: (k) => { const at = Math.round(16 * k); if (!steps.has(at)) steps.set(at, make()); return steps.get(at); }, each: (f) => steps.forEach((it, at) => { if (at > 0) f(it, at / 16); }) };
+}
 /** The end of the arms up a cusp: where two arms are so many px apart, how much more of its one colour is laid. */
 const CUSP_ENDS = [[5, 0.25], [4, 0.34], [3, 0.5], [2.2, 1]];
 /**
@@ -1647,20 +1652,19 @@ export function createDiscPaint2D() {
     if (!freezeTags) tags.list = tags.list.filter((t) => t.a > 0 || t.goal > 0);
   }
 
-  /** The arrows of the turns about the cusps, [{ x, y, ix, iy, rad, v }…]: an arc beside the dot, and a head at its end. */
+  /** The arrows of the turns about the cusps, [{ x, y, ix, iy, rad, alpha, v }…]: an arc beside the dot, and a head at its end. In motion each is its own smear: there are some forty of them, for the many small cusps by the rim have none. */
   function paintCuspArrows(ctx, list, ink) {
-    const shut = shutterOn(ctx), size = 5.2, arcs = new Path2D(), heads = new Path2D(), lay = ({ x, y, ix, iy, rad }) => traceCuspArrow(arcs, heads, x, y, ix, iy, rad, { size });
-    if (!shut) list.forEach(lay);
+    const shut = shutterOn(ctx), size = 5.2, steps = inSteps(() => ({ arcs: new Path2D(), heads: new Path2D() }));
+    if (!shut) for (const { x, y, ix, iy, rad, alpha } of list) { const { arcs, heads } = steps.of(alpha); traceCuspArrow(arcs, heads, x, y, ix, iy, rad, { size }); }
     else {
-      // (along the rim they are small and by the hundred: in motion the most of them go as specks with as much ink, as the marks beside them do. Each in its shape they were three quarters of what the cusps' marks cost)
-      const core = inkAt(ink, 0.82), few = [...list].sort((a, b) => b.rad - a.rad), specks = few.splice(MOST_MARKS).map((m) => ({ m, v: Object.assign([m.x + ARROW_IN * m.ix, m.y + ARROW_IN * m.iy], { back: m.v.back }), r: ARROW_DOT, alpha: 1 }));
-      if (specks.length) for (const { m } of shut.specks(ctx, specks, { core })) lay(m);
-      const turns = few.map(({ x, y, ix, iy, rad, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha: 1, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; });
-      shut.stroke(ctx, turns.flatMap(({ a, v }) => cameBy(rowsBy((pen) => pen.arc(a.cx, a.cy, a.hR, a.a0, a.a1)), v.back)), { width: 1.15, core });
-      for (const { a } of shut.shapes(ctx, turns, { edge: 0, core })) arrowHeadPath(heads, a.tipX, a.tipY, a.ux, a.uy, size);
+      const turns = list.map(({ x, y, ix, iy, rad, alpha, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; }), rows = inSteps(() => []);
+      for (const { a, v, alpha } of turns) rows.of(alpha).push(...cameBy(rowsBy((pen) => pen.arc(a.cx, a.cy, a.hR, a.a0, a.a1)), v.back));
+      rows.each((of, k) => shut.stroke(ctx, of, { width: 1.15, core: inkAt(ink, 0.82 * k) }));
+      for (const { a, alpha } of shut.shapes(ctx, turns, { edge: 0, core: inkAt(ink, 0.82) })) arrowHeadPath(steps.of(alpha).heads, a.tipX, a.tipY, a.ux, a.uy, size);
     }
-    ctx.lineWidth = 1.15; ctx.strokeStyle = ink; ctx.globalAlpha = 0.82; ctx.stroke(arcs);
-    ctx.fillStyle = ink; ctx.fill(heads); ctx.globalAlpha = 1;
+    ctx.lineWidth = 1.15; ctx.strokeStyle = ctx.fillStyle = ink;
+    steps.each(({ arcs, heads }, k) => { ctx.globalAlpha = 0.82 * k; ctx.stroke(arcs); ctx.fill(heads); });
+    ctx.globalAlpha = 1;
   }
 
   function paintRimAndCusps(ctx, p, ideal) {
@@ -1689,13 +1693,17 @@ export function createDiscPaint2D() {
         // (over a picture in motion: it goes along the rim, from where its cusp was)
         const v = shut && Object.assign([x, y], { back: shut.back((G, M) => { const q = projectIdeal(G, M ? apply(M, c.X) : c.X); return q.atInf ? [x, y] : [q.x + off * ix, q.y + off * iy]; }) });
         if (on) lit.push({ x, y, r: r + 2.6, alpha: 1, v });
-        dots.push({ x, y, r, alpha: 1, v });
-        if (!marksOff && !over && pt.rad >= 5) arrows.push({ x, y, ix, iy, rad: pt.rad, v });
+        dots.push({ x, y, r, alpha: on ? 1 : cuspDotIn(pt.rad), v });
+        if (!marksOff && !over && cuspArrowIn(pt.rad) > 0) arrows.push({ x, y, ix, iy, rad: pt.rad, alpha: cuspArrowIn(pt.rad), v });
       }
       const lay = (list, ink) => {
-        const path = new Path2D(), stand = smearMarks(ctx, list, { core: ink });
-        for (const { x, y, r } of stand) { path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); }
-        if (stand.length) { ctx.fillStyle = ink; ctx.fill(path); }
+        const steps = inSteps(() => new Path2D());
+        // (in motion the smallest go as specks, which are of one size, and any larger one as its own smear: a speck's size goes by half a px, and under a zoom one or another leapt by that in every picture)
+        const small = list.filter((m) => m.r <= LEAST_DOT), stand = !shut ? list : [...shut.specks(ctx, small, { core: ink }), ...shut.shapes(ctx, list.filter((m) => m.r > LEAST_DOT).map((m) => ({ m, v: m.v, alpha: m.alpha, dot: m })), { edge: 0, core: ink }).map((t) => t.m)];
+        for (const { x, y, r, alpha } of stand) { const path = steps.of(alpha); path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); }
+        ctx.fillStyle = ink;
+        steps.each((path, k) => { ctx.globalAlpha = k; ctx.fill(path); });
+        ctx.globalAlpha = 1;
       };
       lay(lit, markGlowInk(dark)); lay(dots, ink);
       if (dots.length) {

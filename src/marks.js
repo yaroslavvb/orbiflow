@@ -7,7 +7,7 @@ import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
-import { lightOut, smooth, wrapPi } from './gl-math.js';
+import { lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -562,7 +562,7 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
 }
 
 /** So large (px, projectIdeal's rad) a cusp's horocycle is on the screen at the least for the cusp to have its mark, and how high its ideal point then stands at the most, where the chart tells that by the height alone. */
-export const CUSP_LEAST = 2.5;
+export const CUSP_LEAST = 4;
 export function cuspsSeenTo(G) {
   let lo = 1, hi = 1e9;
   for (let i = 0; i < 40; i++) { const z = Math.sqrt(lo * hi); if (projectIdeal(G, [z, 0, z]).rad < CUSP_LEAST) hi = z; else lo = z; }
@@ -570,6 +570,11 @@ export function cuspsSeenTo(G) {
 }
 /** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
+/**
+ * How strong its two parts are by that size, the dot and the arc with its arrow: they come in from nothing as a zoom or a hand brings a cusp nearer. By the rim there are cusps by the hundred, and with each part there at one stroke the
+ * rim of ∗23∞ had a string of white dots, and under a zoom of a hundredth one or another went on or off in every picture.
+ */
+export const cuspDotIn = (rad) => smoothstep(CUSP_LEAST, 8, rad), cuspArrowIn = (rad) => smoothstep(7, 14, rad);
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {
   let ix = 0, iy = -1;

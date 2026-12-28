@@ -9,7 +9,7 @@ import { scene } from '../src/pattern.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { chartGeom, projectIdeal, viewRadius } from '../src/chart.js';
-import { CUSP_LEAST, cuspDot, cuspInward, cuspsSeenTo, cuspStandsIn } from '../src/marks.js';
+import { CUSP_LEAST, cuspArrowIn, cuspDot, cuspDotIn, cuspInward, cuspsSeenTo, cuspStandsIn } from '../src/marks.js';
 import { createKeptMarks } from '../src/marks-kept.js';
 import { psuBoostX, psuInv, psuToSO21 } from '../src/vendor/psu.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -57,9 +57,9 @@ function standing(sig, deep) {
 const asked = ({ m, sc, n }, chart, more = {}) => ({ kind: 'H', chart, model: m, scene: sc, colors: Array(n).fill('#8899aa'), names: Array(n).fill(null), collar: subtilingOf(m), print: 'quotient', rest: true, theme: 'dark', dark: true, ...more });
 /** The painters of a hyperbolic picture, by what the page asks the pane for. */
 const PAINTERS = { 'the strands\' (the Quotient)': { useDomainGL: false }, 'the folding painter\'s (Voronoi, the Pebbles)': { collar: [] }, 'one with a canvas of its own (the Scrolls)': { collar: [], fluid: true, underPaint: noop }, 'a flow (the Jets)': { collar: [], fluid: true } };
-/** The marks on the rim among what is laid: those whose middle is the place of a cusp that is large enough; or stands in by the dot's radius, where the rim is the pane's own edge (the half-plane's foot, both edges of the band). */
+/** The marks on the rim among what is laid: those whose middle is the place of a cusp that is large enough to have a tenth of its ink; or stands in by the dot's radius, where the rim is the pane's own edge (the half-plane's foot, both edges of the band). */
 function marksOf(on, G, ideal) {
-  const at = ideal.map((c) => projectIdeal(G, c.X)).filter((p) => !p.atInf && p.rad >= 2.5 && p.x > -5 && p.x < W + 5 && p.y > -5 && p.y < H + 5);
+  const at = ideal.map((c) => projectIdeal(G, c.X)).filter((p) => !p.atInf && p.rad >= 4.8 && p.x > -5 && p.x < W + 5 && p.y > -5 && p.y < H + 5);
   if ((G.chart === 'uhp' || G.chart === 'band') && G.zoom === 1) for (const p of at) { const [ix, iy] = cuspInward(G, p, G.cx, G.cy, [0, 0]); p.x += ix * cuspDot(p.rad); p.y += iy * cuspDot(p.rad); assert.ok(p.y > cuspDot(p.rad) - 0.01 && p.y < H - cuspDot(p.rad) + 0.01, 'whole in the pane'); }
   return { at, laid: at.map((p) => on.dots.filter(([x, y]) => Math.hypot(x - p.x, y - p.y) < 0.02)) };
 }
@@ -81,7 +81,7 @@ test('the mark of a cusp is the same one whoever painted the picture: a whole do
         assert.ok(Math.abs(dots[0][2] - cuspDot(at[i].rad)) < 0.01 && dots[0][3] > 0.99, `${said}: ${dots[0][2].toFixed(2)} px for ${cuspDot(at[i].rad).toFixed(2)}`);
       });
       told[name] = at.length; marks += at.length;
-      assert.ok(on.arcs >= at.filter((p) => p.rad >= 5).length, `${said}: ${on.arcs} arcs`);
+      assert.ok(on.arcs >= at.filter((p) => p.rad >= 9).length, `${said}: ${on.arcs} arcs`);
     }
   }
   assert.ok(marks > 200, `${marks} marks looked at`);
@@ -97,7 +97,8 @@ test('a picture that is the last one moved has its cusps\' marks where they have
   assert.equal(D.reprojectGL({ chart: 'disc', dark: true, motion, reprojPsu: psuInv(step) }), true);
   const M = psuToSO21(step), moved = st.sc.ideal.map((c) => ({ X: apply(M, c.X) })), { at, laid } = marksOf(on, D.hypGeom(), moved);
   assert.ok(at.length > 3 && laid.every((dots) => dots.length === 1), `${laid.filter((d) => d.length === 1).length} of the ${at.length} marks where they have come to`);
-  assert.equal(on.dots.length, at.length, 'and none where they were');
+  const places = moved.map((c) => projectIdeal(D.hypGeom(), c.X));
+  assert.ok(on.dots.every(([x, y]) => places.some((p) => Math.hypot(x - p.x, y - p.y) < 0.02)), 'and none where they were');
   // (the rim is kept from picture to picture, but for one that has marks on it)
   D.draw(asked(st, 'disc', { useDomainGL: false, marks: false }));
   assert.equal(on.dots.length, 0, 'the marks are put away: the canvas has the rim alone');
@@ -113,9 +114,9 @@ test('the cusps alone, for a picture that has the other marks in it: each that i
     const st = standing(sig, 0.9), { m } = st, G = chartGeom(chart, 1376, 894, 0, zoom), feats = featuresOf(m), at = new Map(feats.map((x) => [x.key, x])), kept = createKeptMarks(true);
     for (let k = 0; k < 14; k++) {
       if (k) { shift(m, psuToSO21(psuBoostX(k < 9 ? 0.12 : 0.5))); settle(m); }
-      const now = kept(m, { rBase: viewRadius(G), skipSegs: true, seenTo: 1.5 * cuspsSeenTo(G) }, feats, at), marked = (list) => list.filter((c) => projectIdeal(G, c.X).rad >= CUSP_LEAST);
+      const now = kept(m, { rBase: viewRadius(G), skipSegs: true, seenTo: 2.4 * cuspsSeenTo(G) }, feats, at), marked = (list) => list.filter((c) => projectIdeal(G, c.X).rad >= CUSP_LEAST);
       if (k % 4 && k !== 13) continue;
-      const got = marked(now.ideal), all = marked(sceneByFeature(scene(m, Math.log(3 * cuspsSeenTo(G)), { cache: false }), m, feats, at, feats.map(() => null)).ideal), same = (a, b) => a.f === b.f && Math.hypot(...a.X.map((v, i) => v - b.X[i])) < 1e-5 * b.X[2];
+      const got = marked(now.ideal), all = marked(sceneByFeature(scene(m, Math.log(4.8 * cuspsSeenTo(G)), { cache: false }), m, feats, at, feats.map(() => null)).ideal), same = (a, b) => a.f === b.f && Math.hypot(...a.X.map((v, i) => v - b.X[i])) < 1e-5 * b.X[2];
       assert.deepEqual([now.cones.length, now.lines.length, now.segs.length], [0, 0, 0], `${sig}: nothing else is listed`);
       const lost = all.filter((c) => !got.some((d) => same(d, c))).length, said = `${sig}, ${chart} at ${zoom} times, picture ${k}`; asked += all.length;
       assert.equal(lost, 0, `${said}: ${lost} of ${all.length} cusps are not in the list`); assert.equal(got.length, all.length, `${said}: ${got.length} are listed for ${all.length}`);
@@ -132,4 +133,9 @@ test('where the rim is the pane\'s own edge the mark stands in by its radius, an
     for (let b = -9; b < 9; b += 0.1) assert.ok(Math.abs(stands(b + 0.1) - stands(b)) < 0.21, `${b.toFixed(1)} px beyond`);
   }
   assert.equal(cuspStandsIn({ chart: 'disc', W, H }, { x: W / 2, y: H }, 0, -1, 3.6), 0, 'on a round rim it stands on it');
+});
+
+test('no part of a mark is there at one stroke: a cusp that comes nearer by a hundredth has a fortieth of the dot more, and of the arrow, at the most', () => {
+  assert.deepEqual([cuspDotIn(CUSP_LEAST), cuspDotIn(8), cuspArrowIn(7), cuspArrowIn(14)], [0, 1, 0, 1]);
+  for (let rad = 2; rad < 16; rad *= 1.01) for (const f of [cuspDotIn, cuspArrowIn]) { const more = f(1.01 * rad) - f(rad); assert.ok(more >= 0 && more < 0.025, `${rad.toFixed(2)} px: ${more.toFixed(3)}`); }
 });

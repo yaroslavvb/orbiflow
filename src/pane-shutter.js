@@ -118,8 +118,7 @@ export function strokeWithChart(ctx, trace, width, ink) {
 
 /** So many marks or rings of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. One that reaches no further than SPECK_PX from its middle is
  *  a speck too, unless it is of the FEW largest or the picture goes less than SLOW_PX, where one sees its shape: then one of half that size is. */
-export const MOST_MARKS = 24;
-const FEW = 6, SPECK_PX = 5, SLOW_PX = 6;
+const MOST_MARKS = 24, FEW = 6, SPECK_PX = 5, SLOW_PX = 6;
 /** Those of the list that keep their shape; `more`: how much further each reaches than its r tells. */
 function inShape(list, more, { stepPx, steps }) {
   const all = list.filter((m) => m.r > SPECK_PX / 2 - more).sort((a, b) => b.r - a.r), seen = stepPx * steps < SLOW_PX ? all.length : all.filter((m) => m.r > SPECK_PX - more).length;
