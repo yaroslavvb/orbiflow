@@ -709,7 +709,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
     if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
-      const { past, goes } = listedOf(p.sum, p.sceneR || 0);
+      const { past, goes } = listedOf(p.sum, p.sceneR || 0, p.hasLight);
       gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.hasLight ? p.sum : null, entry.isSrgb)); gl.uniform4f(u.uPast, ...past); gl.uniform1f(u.uGoes, goes);
     }
     if (u.uBandLaw !== undefined && u.uBandLaw !== null) gl.uniform4fv(u.uBandLaw, p.widths || AS_BAKED);
