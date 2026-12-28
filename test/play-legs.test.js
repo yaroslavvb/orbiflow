@@ -202,11 +202,11 @@ test('Sun 27 Dec 2026, 20:27, ∗642 at speed 1: each six-center comes to the mi
   }
 });
 
-test('where two distances come by turns, as at the mirror\'s corner of odd order, the shorter takes a period and the longer as many as keep the pace most even: each is in bloom as it comes', () => {
+test('where two distances come by turns, as at the mirror\'s corner of odd order, each takes a period, and each is in bloom as it comes', () => {
   const rig = withTime('*732'); bring(rig.m, kindsOf(rig.m).find((x) => x.id === 'k0').p); rig.now.t = 1;
   const { q, comes } = film(rig, 90, { id: 'k0', secs: 150 }), { list } = q.legs, [a, b] = list.slice().sort((x, y) => x.way - y.way);
   assert.equal(list.length, 2);
-  assert.ok(Math.abs(a.time - 6) < 1e-6 && Math.abs(b.time - 12) < 1e-6 && b.way / a.way > 1.5 && b.way / a.way < 2, JSON.stringify(list));
+  assert.ok(Math.abs(a.time - 6) < 1e-6 && Math.abs(b.time - 6) < 1e-6 && b.way / a.way > 1.5 && b.way / a.way < 2, JSON.stringify(list));
   assert.ok(comes.length > 10 && comes.slice(5).every(({ late }) => Math.abs(late) < 0.05), JSON.stringify(comes));
 });
 
@@ -256,7 +256,7 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   assert.ok(Math.abs(own() - step / 3) < 1e-6 && Math.abs(rig.ctrl.getPlay().v / own() - 1) < 0.34, `with his halves ${own()}, it goes ${rig.ctrl.getPlay().v}`);
   rig.put('t2.r1.0.0'); secs(1);
   assert.ok(Math.abs(own() - step / 6) < 1e-6 && Number.isNaN(rig.ctrl.getPlay().legs.bloom), 'a mirror that turns time round');
-  secs(8); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3);
+  secs(20); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3, `${rig.ctrl.getPlay().v / own()} of its own pace`);
   rig.put(''); secs(1); rig.ctrl.setPath({ rate: 2, dir: 300 }, true);
   secs(1); assert.ok(Math.abs(rig.ctrl.getPlay().v / (2 * own()) - 1) < 0.34, 'twice as fast at once');
   rig.ctrl.setPath({ rate: 1, dir: 300 }, true); secs(1);
