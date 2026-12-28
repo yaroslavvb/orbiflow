@@ -79,10 +79,10 @@ const meanOf = (list) => list.reduce((sum, v) => sum.map((s, c) => s + v[c] / li
 
 test('what a print comes to is told by the group, and is what it has, place by place: bands, stones and figures', () => {
   for (const kind of ['chain', 'pebbles', 'drops', 'pinwheels']) for (const sig of kind === 'chain' ? [...SURFACES, 'oo', '×××', '22222', '22*22'] : SURFACES.slice(0, kind === 'pinwheels' ? 2 : 6)) {
-    const { copies, seenAt, told } = printed(sig, kind), rnd = dice(11), byF = copies(5.6), is = meanOf(places(900, 4, rnd).map((x) => seenAt(byF, x)));
+    const { copies, seenAt, told } = printed(sig, kind), rnd = dice(11), byF = copies(6.6), is = meanOf(places(1600, 5, rnd).map((x) => seenAt(byF, x)));
     const light = total(told.all) / total(is), cover = told.all[3] / is[3], said = `${sig} ${kind}: ${(100 * total(told.all) / 3).toFixed(1)} % of light told and ${(100 * total(is) / 3).toFixed(1)} there, ${(100 * told.all[3]).toFixed(0)} % of the ground hidden and ${(100 * is[3]).toFixed(0)}`;
-    // (a piece of the plane has as much at its edge as inside, whatever its size, so a print of few figures may be a quarter off in it. A copy too many or too few would be half and more)
-    assert.ok(Math.abs(light - 1) < 0.32 && Math.abs(cover - 1) < 0.25, said);
+    // (a piece of the plane has as much at its edge as inside, so it has to be a large one: a hundred copies of the surface's own piece and more)
+    assert.ok(Math.abs(light - 1) < 0.25 && Math.abs(cover - 1) < 0.2, said);
   }
 });
 

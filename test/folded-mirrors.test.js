@@ -31,7 +31,7 @@ function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, mo
   const told = {
     uWallW: row(0), uWallInv0: row(1), uWallInv1: row(2), uWallInv2: row(3), uWallCount: wallCount, uInradiusCosh: inradiusCosh, uMaxFoldSteps: steps, uPicToDom: Array.from(P), uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
     uChart: G.chartId, uUhp: [0, 1, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: dpr, uSize: [W, H], uInvPxScale: [1 / dpr, 1 / dpr], uOpaqueRim: 0, uBakeTex: black, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uGroundLin: [0, 0, 0], uGroundSrgb: [0, 0, 0],
-    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uMarked: 0, uMarkedTex: black, uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
+    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uMarked: 0, uMarkedTex: black, uPrintMean: [0, 0, 0, 0], uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
   }, run = glsl(text, told), srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
   const at = (x, y) => { told.gl_FragCoord = [x * dpr, (H - y) * dpr, 0, 1]; const got = run('main'); return !got ? 0 : gone > 0.5 ? srgb(got.o[0]) : got.o[0]; };
   // (how many times as large as in its piece the picture shows the place p of the plane, whichever copy it lies in)
