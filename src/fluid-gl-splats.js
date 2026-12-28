@@ -74,14 +74,19 @@ function leastRadiusH(domain, half2, res, cells) {
   return (cells * half2 / res) * (2 / (1 - Math.min(out, 0.985)));
 }
 
-/** The step's ink, in one draw over the tiles that it falls on (fluid-gl-ink.js). */
-function layInk(ctx, { prog, u }, queue, cusps) {
-  const { gl, ink, currentDomain, DYE_RES, hypZoomGL, perfHooks } = ctx;
+/** The ink of these packets, read for the piece's own picture and for the window's (fluid-gl-ink.js). Gives how many draws it is. */
+export function packInk(ctx, queue, cusps) {
+  const { ink, currentDomain, DYE_RES, hypZoomGL } = ctx;
   const isH = currentDomain.kind === 'H', windowOn = isH && hypZoomGL && hypZoomGL.isActive();
   const child = windowOn && typeof hypZoomGL.leastInk === 'function' ? hypZoomGL.leastInk() : 0;
   const least = isH ? Math.max(leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, DYE_RES, 0.85), child) : 0;
   const late = windowOn && typeof hypZoomGL.inkLate === 'function' ? hypZoomGL.inkLate() : 1;
-  const n = ink.pack(queue, currentDomain, { cusps, least, late });
+  return ink.pack(queue, currentDomain, { cusps, least, late });
+}
+
+/** The step's ink, in one draw over the tiles that it falls on. */
+function layInk(ctx, { prog, u }, queue, cusps) {
+  const { gl, ink, currentDomain, DYE_RES, perfHooks } = ctx, n = packInk(ctx, queue, cusps);
   if (!n) return;
   gl.useProgram(prog);
   gl.uniform1i(u.uRes, DYE_RES);

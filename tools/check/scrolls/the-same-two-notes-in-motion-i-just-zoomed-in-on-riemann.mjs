@@ -87,6 +87,8 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
 
   // -- a stroke: what it makes on the card, how many moments, and the page's own count of ghosts. (The hand rests before it
   // lifts: the stepped clock tells a flick's pace wrongly, and the glide after one goes at up to 170 px a frame)
+  // (`moved`: the frames that the meter looked at for a ghost. Its own count of moving frames begins at 3 px a frame, and behind
+  // a finger at 3 the picture goes 2.4 to 2.98 since Wed 16 Dec 2026: one frame of that stroke was counted, and all 17 are looked at)
   {
     const { ctx, page } = await stepped(`${HIS_BALL}&ball=${ballAt(0.5)}`, 'ipad-chrome'), said = [], bad = [];
     for (const pace of [3, 8, 14, 30, 60]) {
@@ -98,7 +100,7 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
         for (let i = 0; i < 14; i++) { x += pace * Math.min(1, (i + 1) / 4); await S.frame(() => hand('pointermove', x, 1)); const k = f.clocks(); seen.push([k.ball ? k.moments : 0, k.scale]); }
         for (let i = 0; i < 12; i++) await S.frame(() => hand('pointermove', x, 1));
         await S.frame(() => hand('pointerup', x, 0)); await S.frames(40); const made = M.take(), q = f.fidelity.get(), k = f.clocks();
-        return { made, most: Math.max(...seen.map((v) => v[0])), least: Math.min(...seen.map((v) => v[0])), scale: Math.min(...seen.map((v) => v[1])), still: k.scale, ghosts: q.ghost.ghostFrames - g0, moved: q.ghost.movingFrames, pops: q.events.map((e) => e.kind) };
+        return { made, most: Math.max(...seen.map((v) => v[0])), least: Math.min(...seen.map((v) => v[0])), scale: Math.min(...seen.map((v) => v[1])), still: k.scale, ghosts: q.ghost.ghostFrames - g0, moved: q.ghost.samples, pops: q.events.map((e) => e.kind) };
       }, pace);
       const line = `${pace} px a frame: ${r.most} moment${r.most > 1 ? 's' : ''}, ${r.scale.toFixed(2)} of the size, ${r.ghosts} ghosts in ${r.moved} frames, ${r.made.textures} textures, ${r.made.programs} programs, ${r.pops.length} pops ${r.pops.join(' ')}`;
       said.push(line); if (!(r.made.textures === 0 && r.made.programs === 0 && r.least >= 1 && r.most <= 7 && r.scale >= 0.5 && r.still === 1 && r.ghosts === 0 && r.moved >= 8 && r.pops.length === 0)) bad.push(line);

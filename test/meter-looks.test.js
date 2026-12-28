@@ -208,17 +208,22 @@ test('how far the Surface\'s camera went from one picture to the next is said on
 test('the canvases of the sphere\'s own shutters, hidden while nothing moves, are looked at as soon as they stand ready, and before a hand comes', (t) => {
   // (its first look makes a small picture on the card, and asks the card once whether it took it. Until Thu 24 Dec 2026 that came a second after
   // the view, and a hand that came sooner had it in its first picture: a turn of the globe that began with 30 ms where it had been 22)
+  // (and Chromium makes room for a copy of a buffer as the next look into it is sent, once it has been read: 5 to 9 ms of the hand's first picture until Sun 27 Dec 2026)
   let now = 0; const waits = []; t.mock.method(globalThis, 'setTimeout', (f, ms) => { waits.push({ at: now + ms, f }); return waits.length; });
-  const ready = { width: 900, height: 700 }, small = { width: 300, height: 150 }; let hidden = []; const looked = [];
+  const ready = { width: 900, height: 700 }, small = { width: 300, height: 150 }; let hidden = [], takes = 50; const looked = [];
   const pane = { width: 900, height: 700, parentElement: { querySelector: () => null, querySelectorAll: (s) => (s === 'canvas.clocks-gl[hidden]' ? hidden : []) } };
-  const probes = createCanvasProbes({ looker: { lookAt: (el) => looked.push([now, el]) > 0 }, getC2El: () => pane, isShown2: () => false, isInTick: () => false, fluidy: () => true }, {
+  const lookAt = (el, ground, done) => { looked.push([now, el]); waits.push({ at: now + takes, f: done }); return true; };
+  const probes = createCanvasProbes({ looker: { lookAt }, getC2El: () => pane, isShown2: () => false, isInTick: () => false, fluidy: () => true }, {
     fidelity: createFidelityTracker(), sample: assert.fail, readBack() {}, printKind: () => 'clocks', isMobile: () => false, isIdleMobile: () => false,
   });
   const turns = (at) => { looked.length = waits.length = 0; now = 0; probes.viewChanged(); for (let k = 0; k < 40; k++) { const next = waits.filter((w) => !w.done).sort((a, b) => a.at - b.at)[0]; if (!next) return k; next.done = true; now = next.at; hidden = at(now); next.f(); } return assert.fail('it goes on for ever'); };
-  turns(() => [ready]); assert.deepEqual(looked.map(([, el]) => el), [ready], 'once for a view'); assert.ok(looked[0][0] < 400);
+  turns(() => [ready]); assert.deepEqual(looked.map(([, el]) => el), [ready, ready], 'twice for a view');
+  assert.ok(looked[0][0] < 400 && looked[1][0] < 500 && looked[1][0] >= looked[0][0] + takes, `at ${looked.map(([at]) => at)} ms: the second when the first has been read`);
   // (the globe's shutter stands after some steps, and there may be the other charts' beside it, of another size, which is made anew before it is seen)
-  turns((at) => (at < 480 ? [small] : [small, ready])); assert.deepEqual(looked.map(([, el]) => el), [ready]); assert.ok(looked[0][0] < 700, `after ${looked[0][0]} ms`);
+  turns((at) => (at < 480 ? [small] : [small, ready])); assert.deepEqual(looked.map(([, el]) => el), [ready, ready]); assert.ok(looked[1][0] < 700, `after ${looked[1][0]} ms`);
   turns(() => []); assert.equal(looked.length, 0); assert.ok(now <= 1100, `asked for the last time after ${now} ms`);
+  // (a card that is slow to answer is asked a few times more, and then let be)
+  takes = 5000; turns(() => [ready]); assert.ok(looked.length >= 2 && looked.length <= 8, `${looked.length} looks`);
 });
 
 test('looks that do not come, because their pane was hidden in the meantime, are not waited for for good', (t) => {

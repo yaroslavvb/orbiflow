@@ -22,7 +22,16 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
   tours.push({ print: 'clocks', size: 'pixel-10', open: `k=632&print=clocks`, steps: round });
   const bandTours = [...FIGURES, 'waves'].map((print) => ({ print, open: `k=3333&print=${print}`, steps: [{ chart: 'band', alone: '3333' }] }));
   bandTours.push({ print: 'clocks', size: 'pixel-10', open: 'k=3333&print=clocks', steps: [{ chart: 'band', alone: '3333' }] });
-  const visit = async (open, size = 'ipad-chrome') => { const { ctx, page } = await stepped(open + '&marks=0', size), cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable', { timeDomain: 'threadTicks' }); return { ctx, page, cdp }; };
+  // (the hand has turned the picture before it switches. In the first turn of a visit some 240 of the page's functions run for the first time, the hand's own and the
+  // meter's, and the browser reads each as it comes to it: 130 of them, 58,000 characters, as the finger comes down on the Clocks. That is no part of a switch, and goes by how
+  // fast the machine reads: 5 to 9 ms on a calm one and 11 to 15 on a busy one, in the first switch of a tour alone, for which it was taken until Sun 27 Dec 2026. What was the
+  // switch's own in the Clocks' first picture under a hand, 5 to 9 ms more of the meter's look at the ball, went out of the page that day: meter-probes.js, lookAhead)
+  const visit = async (open, size = 'ipad-chrome') => {
+    const { ctx, page } = await stepped(open + '&marks=0', size), cdp = await ctx.newCDPSession(page);
+    await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
+    await FRAMES.turnRead(page, cdp); await page.evaluate(() => window.__step.frames(60));
+    return { ctx, page, cdp };
+  };
   const turned = async ({ page, cdp }, c, print) => {
     const at = await page.evaluate(async (c) => {
       const S = window.__step, fn = window.orbiflow;
@@ -57,11 +66,12 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
     }
     return { rows: outRows, said: outSaid, all: list.reduce((n, t) => n + t.steps.length, 0) };
   };
+  const dearest = (list) => [...list].sort((a, b) => b.over - a.over).slice(0, 4).map((r) => `${r.at}: frame ${r.frame}, ${r.top.toFixed(1)} against ${r.calm.toFixed(1)}`).join('; ');
   const main = await runTours(tours), mainDear = main.said.filter((r) => r.calm);
   ok(main.rows.length === 0 && main.said.length === main.all, `after each of ${main.all} switches (eight prints round the globe, the disc and the plane and their charts, and from Voronoi on each of the three; the Jets to the point • and to the globe; the Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
-    main.rows.length ? main.rows.join('; ') : `(${main.all - mainDear.length} first turns have no frame above 8 ms at all; of the other ${mainDear.length} the dearest is ${Math.max(0, ...mainDear.map((r) => r.over)).toFixed(1)} ms over the second turn's)`);
+    main.rows.length ? main.rows.join('; ') : `(${main.all - mainDear.length} first turns have no frame above 8 ms at all; of the other ${mainDear.length} the dearest is ${Math.max(0, ...mainDear.map((r) => r.over)).toFixed(1)} ms over the second turn's, ${dearest(mainDear)})`);
   const band = await runTours(bandTours), bandDear = band.said.filter((r) => r.calm);
   ok(band.rows.length === 0 && band.said.length === band.all, `after each of ${band.all} switches to the band (eight prints and Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
-    band.rows.length ? band.rows.join('; ') : `(${band.all - bandDear.length} first turns have no frame above 8 ms at all; of the other ${bandDear.length} the dearest is ${Math.max(0, ...bandDear.map((r) => r.over)).toFixed(1)} ms over the second turn's)`);
+    band.rows.length ? band.rows.join('; ') : `(${band.all - bandDear.length} first turns have no frame above 8 ms at all; of the other ${bandDear.length} the dearest is ${Math.max(0, ...bandDear.map((r) => r.over)).toFixed(1)} ms over the second turn's, ${dearest(bandDear)})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

@@ -1,31 +1,29 @@
-import { section, ok, open, rest } from '../harness.mjs';
-import { pick, contextOf } from '../../lib/devices.mjs';
+import { section, ok } from '../harness.mjs';
+import { pick } from '../../lib/devices.mjs';
+import { onOwnScreen } from '../helpers/on-own-screen.mjs';
 
 // His note of Sat 12 Dec 2026, 19:59 (n-1212-195919):
 // "Keep the Clocks animating while zooming in Safari, with no drop when zooming stops"
 // Quote: "when I zoom in on clocks, the animation pauses"
+// (On a screen of the check's own, a picture to each of its refreshes. On the machine's a frame that came early had none, by the page's own
+// rule of sixty a second, and one that came late was missed: one or two of these nine checks failed in a third of the runs of 26 and 27 Dec.)
 section('his note of Sat 12 Dec 2026, 19:59 (n-1212-195919): Clocks and Draw keep animating while zooming in Safari and Chrome with zero dropped frames when zooming stops', async () => {
-  const laptop = contextOf(pick('laptop')[0], { colorScheme: 'dark' });
+  const laptop = pick('laptop')[0];
 
   const runZoomCheck = async (hash, mode, opts = {}) => {
-    const { ctx, page } = await open(laptop, hash, true, true);
-    await rest(page);
-    await page.waitForTimeout(250);
+    const { ctx, page } = await onOwnScreen(laptop, hash, { hz: 60 });
     const res = await page.evaluate(async ([mode, opts]) => {
+      const S = window.__screen, P = 1000 / 60;
+      for (let i = 0; i < 20; i++) await S.refresh(P);
       const c = document.getElementById('c2'), r = c.getBoundingClientRect();
       const px = r.left + r.width / 2 + (opts.dx || 60), py = r.top + r.height / 2 + (opts.dy || -30);
       const el = document.elementFromPoint(px, py) || c;
-      // Measure after all rAF callbacks (clocksView.tick + loop) complete for each rendered frame.
-      const eof = () => new Promise((res) => requestAnimationFrame((ts) => setTimeout(() => res(ts), 0)));
-      const sendGest = (type, rotation, scale) => {
-        const ev = new Event(type, { bubbles: true, cancelable: true });
-        Object.assign(ev, { rotation, scale, clientX: px, clientY: py });
-        el.dispatchEvent(ev);
-      };
-      const sendWheelZoom = (dy) => {
-        const ev = new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: px, clientY: py, deltaY: dy, deltaMode: 0, ctrlKey: true });
-        el.dispatchEvent(ev);
-      };
+      // Measure after all that the page does in a frame (clocksView.tick + loop) is done.
+      const eof = async () => { await S.refresh(P); return document.timeline.currentTime; };
+      // (an event has this screen's time, as one from a hand has the page's)
+      const send = (to, ev) => to.dispatchEvent(Object.defineProperty(ev, 'timeStamp', { value: performance.now() }));
+      const sendGest = (type, rotation, scale) => send(el, Object.assign(new Event(type, { bubbles: true, cancelable: true }), { rotation, scale, clientX: px, clientY: py }));
+      const sendWheelZoom = (dy) => send(el, new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: px, clientY: py, deltaY: dy, deltaMode: 0, ctrlKey: true }));
       const isDraw = !!opts.draw;
       const log = [];
       const rec = (tag, ts) => {
@@ -56,13 +54,13 @@ section('his note of Sat 12 Dec 2026, 19:59 (n-1212-195919): Clocks and Draw kee
           rec('dur', await eof());
         }
       } else if (mode === 'drag') {
-        c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: px, clientY: py }));
+        send(c, new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: px, clientY: py }));
         for (let i = 1; i <= 15; i++) {
-          c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: -1, buttons: 1, clientX: px + i * 5, clientY: py }));
+          send(c, new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: -1, buttons: 1, clientX: px + i * 5, clientY: py }));
           rec('dur', await eof());
         }
         for (let i = 0; i < 12; i++) rec('hold', await eof());
-        c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0, clientX: px + 75, clientY: py }));
+        send(c, new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0, clientX: px + 75, clientY: py }));
       }
 
       for (let i = 0; i < 28; i++) rec('post', await eof());

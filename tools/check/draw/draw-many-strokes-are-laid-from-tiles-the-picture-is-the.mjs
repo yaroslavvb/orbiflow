@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { middleOf } from '../helpers/middle-of.mjs';
 
 // ---- Draw's strokes from tiles (Sun 13 Dec 2026) ----
 // A frame of Draw cost the copies times the parts its strokes are kept in: on ∗237 six short strokes were 88 000
@@ -9,13 +10,15 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // charts that keep angles, for ink that hides and for ink that lets the ground through, with colours and without;
 // which way the page takes by itself; and that a line of half-strong ink is nowhere stronger than half (it was
 // stroked in widths a step apart, each step a path, and where two paths met it showed twice as strong: a bead).
+// The strokes go round the picture's own middle, and the picture is read round that. On a wide window a disc has stood
+// beside the controls since Wed 16 Dec 2026 (n-1213-090329), 180 px from the middle of the canvas: round that one the
+// reading went out to the disc's rim, and 3,675 px of ∗237 were off there. Round the picture's own middle none is.
 section('Draw: many strokes are laid from tiles, the picture is the painter\'s own, and ink that lets the ground through is nowhere twice as strong (his ask of Sat 12 Dec 2026, 21:20: "I want to add a new draw layer and draw on the Orbiflow directly")', async () => {
   const err0 = errors.length;
   const device = pickDevices('laptop')[0];
   const strokes = async (P, n, alpha, inks) => {
     await P.evaluate((a) => { const o = window.orbiflow; o.drawDo('clear'); o.drawDo('tool', 'pen'); o.drawDo('set', { alpha: a, sizePx: 5 }); }, alpha);
-    const b = await P.evaluate(() => { const r = document.getElementById('drawing').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, R = 0.22 * Math.min(b.w, b.h);
+    const R = 0.22 * (await P.evaluate(() => { const r = document.getElementById('drawing').getBoundingClientRect(); return Math.min(r.width, r.height); })), [cx, cy] = await middleOf(P);
     for (let k = 0; k < n; k++) {
       await P.evaluate((i) => window.orbiflow.drawDo('ink', i), inks[k % inks.length]);
       const a0 = k * 1.3;
@@ -42,7 +45,8 @@ section('Draw: many strokes are laid from tiles, the picture is the painter\'s o
     // a line's edge a part of a pixel off does not change)
     const val = (d, i, ch) => (ch === 3 ? d[4 * i + 3] / 255 : (d[4 * i + ch] * d[4 * i + 3]) / 65025);
     let sumA = 0, sumB = 0, maxA = 0, maxB = 0, mid = 0, mid35 = 0, worst = 0;
-    const cxm = w / 2, cym = h / 2, rm2 = (0.3 * Math.min(w, h)) ** 2;
+    const view = o.paintView(), pane = document.getElementById('c2').getBoundingClientRect(), box = c.getBoundingClientRect(), k = w / box.width;
+    const cxm = (pane.left + view.cx - box.left) * k, cym = (pane.top + view.cy - box.top) * k, rm2 = (0.3 * Math.min(w, h)) ** 2;
     for (let i = 0; i < w * h; i++) { sumA += a[4 * i + 3]; sumB += b[4 * i + 3]; if (a[4 * i + 3] > maxA) maxA = a[4 * i + 3]; if (b[4 * i + 3] > maxB) maxB = b[4 * i + 3]; }
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       if ((x - cxm) * (x - cxm) + (y - cym) * (y - cym) >= rm2) continue;

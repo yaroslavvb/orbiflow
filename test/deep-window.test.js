@@ -42,7 +42,7 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
   const shown = [];
   for (let i = 0; i < frames; i++) {
     ctx.lastShut = { taps, open: 2 };
-    stepHypWindow(ctx, null, { devNow, childDt: 1 / 60, tierNow: 0, mAlpha: mAlphaR, playOrPaint: false, velOnly: false, cuspsOn: false, cuspCount: 0, forceStep: false, dyeOnly: false, kIters: 10, childIters: 10 });
+    stepHypWindow(ctx, null, { devNow, childDt: 1 / 60, tierNow: 0, mAlpha: mAlphaR, playOrPaint: false, velOnly: false, cuspsOn: false, cuspCount: 0, forceStep: false, dyeOnly: false, kIters: 10, childIters: 10, parts: 1 });
     drawHypPicture(ctx, frame, F); ctx.renderCount++; shown.push(ctx.lastHypEffBlend);
   }
   return { shown, stood: frames - steps, passes: ctx.lastFlowTaps, poses };

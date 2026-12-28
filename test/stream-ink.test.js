@@ -13,21 +13,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
-import { buildFluidDomain, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
+import { buildFluidDomain, picToDomMatrix, tcSigOf, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import '../src/fluid-gl.js'; // (the flags that the tiles go by)
 import { createFluidInk, INK_COPIES, INK_INKS, INK_H_FS, INK_E_FS, INK_H_VS, INK_E_VS, reachSinh } from '../src/fluid-gl-ink.js';
-import { LONG_FRAME_S } from '../src/fluid-gl-step.js';
 import {
   INK_WAS_SPAN, packInkWas, unpackInkWas, STREAM_GAIN, encodeSplatGain, STREAM_INK, SOFT_RATE, streamInkGap, streamInkLate,
   ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS,
 } from '../src/fluid-zoom-core.js';
+import { packetsAt, sixtiethsOf } from '../src/stream-ink.js';
 import { buildZoomSplatPktLoopGLSL } from '../src/fluid-zoom-shaders.js';
-import { HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
-import { ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
+import { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
+import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
 import { SPHERE_ZOOM_SPLAT_SHADERS } from '../src/fluid-sphere-zoom-gl.js';
 import { shader } from './_glsl-card.js';
+import { flatEngine } from './_fluid-card.js';
 
 const NO_CHANGE = 64 + 64 * 128 + 64 * 16384;
 
@@ -96,11 +97,10 @@ test('a window tells a stream\'s ink for how long its dye was carried since ink 
   for (const odd of [NaN, undefined, -1, -Infinity, Infinity]) assert.equal(streamInkGap(odd), 0, String(odd));
 });
 
-// A screen that draws fewer than sixty pictures a second lays ink less often, and the fluid goes as far as ever in
-// between: at thirty a second a lay has twice the way to bridge. Held to the reach of a sixtieth of a second the
-// ribbon was a row of beads again (his view on a clock of 30 frames a second: 12 ribbed lines on the laptop, 13 on
-// the iPad at 25; none now, on a clock whose frames are equally long. At 20 a second and with frames of uneven
-// length it is not mended). The browser section of the same name as this file's subject reads the pictures.
+// A lay that comes late (after a window sat a step out, or in a frame of a fiftieth of a second) has a longer way to bridge.
+// Held to the reach of a sixtieth of a second the ribbon was a row of beads again: his view on a clock of 30 frames a second
+// had 12 ribbed lines on the laptop, and 13 on the iPad at 25, while a frame of any length had one lay (it has several now,
+// below). The browser section of the same name as this file's subject reads the pictures.
 test('a lay that comes late follows the fluid as far as it went, and a window lists a stream\'s copy as far: once at a sixtieth of a second, three times at a twentieth', () => {
   assert.deepEqual([...STREAM_INK.late], [1, 3]);
   for (const soon of [0, 1 / 240, 1 / 120, 1 / 60]) assert.equal(streamInkLate(soon), 1, String(soon));
@@ -151,9 +151,65 @@ test('a lay that comes late follows the fluid as far as it went, and a window li
   assert.equal(ink.stats().copies, 2, 'a late lay keeps the stream\'s further copy, and not the soft spot\'s');
   ink.pack(queue, domain, { late: 3 });
   assert.equal(ink.stats().copies, 2);
+});
 
-  // In such a frame the window's dye is carried once (fluid-gl-step.js): a frame longer than a fiftieth of a second.
-  assert.ok(LONG_FRAME_S < 1 / 45 && LONG_FRAME_S > 1 / 60);
+// A phone that saves its battery draws thirty pictures a second, and so does an iPad's page in another's frame before the
+// first touch. With one lay and one carry of the dye to a frame every stream of his view had a comb along its side there in
+// the plain fluid of Sat 26 Dec 2026, 14 ribbed lines at the worst moment of six seconds, and none at sixty ("Long frames"
+// at STREAM_INK).
+test('a window takes a long frame as the sixtieths that it is made of: the streams\' ink is laid again before each part, in the colour that it has then', () => {
+  assert.deepEqual([120, 60, 50, 45, 30, 25, 20].map((hz) => sixtiethsOf(1 / hz)), [1, 1, 1, 2, 2, 3, 3]);
+  for (const odd of [NaN, undefined, 0, -1]) assert.equal(sixtiethsOf(odd), 1, String(odd));
+
+  // The packets of a part: a stream's in the ink's colour at its end, and with the one at its beginning; a soft spot once.
+  const jet = { stream: true, color: [0.8, 0.4, 0.2], colorWas: [0.2, 0.4, 0.6] }, first = { stream: true, color: [1, 0, 0] }, well = { inkOnly: true, color: [0, 1, 0] };
+  assert.deepEqual(packetsAt([jet, well], 1, 1), [jet, well], 'one part: as they are');
+  const parts = [1, 2, 3, 4].map((k) => packetsAt([jet, first, well], k, 4));
+  assert.deepEqual(parts.map((q) => q.length), [3, 2, 2, 2]);
+  assert.deepEqual(parts.map((q) => q[1]), [first, first, first, first], 'a jet\'s first step has no colour before it');
+  assert.equal(parts[0][2], well);
+  let was = jet.colorWas;
+  for (const [{ color, colorWas }] of parts) { colorWas.forEach((c, i) => assert.ok(Math.abs(c - was[i]) < 1e-12)); was = color; }
+  was.forEach((c, i) => assert.ok(Math.abs(c - jet.color[i]) < 1e-12, 'the last part ends in the frame\'s own colour'));
+
+  // The engine: what the window is handed in a frame, for a jet so narrow that the fluid takes two steps, and for a wide one.
+  const has = (d, list) => list.some((src) => d.src.includes(src));
+  const lays = [HYP_ZOOM_INK_SHADERS.HYP_ZOOM_INK_FS, ZOOM_INK_SHADERS.ZOOM_INK_FS], carries = [HYP_ZOOM_SHADERS.HYP_ZOOM_ADVECT_DYE_FS, ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS];
+  for (const [device, gpuClass, atOnce] of [['desktop', 'desktop_high', false], ['tablet', 'tablet_high', true]]) for (const [sig, chart, zoom] of [['*642', 'disc', 6], ['*632', 'plane', 7]]) {
+    const { f, draws, size: [W, H], wait, restore } = flatEngine(device);
+    try {
+      const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), hyp = d.kind === 'H';
+      f.setTuning({ multiscale: false });                    // (one flow, the piece's: as the page has it)
+      f.setDomain(d, { burst: false, preserve: false, chart });
+      const view = { W, H, dpr: 2, chart, picToDom: picToDomMatrix(m, d), zoom, playing: true };
+      const jetOf = (radius) => ({ kind: d.kind, radius, dyeRadius: radius, color: [0.8, 0.4, 0.2], colorWas: [0.2, 0.4, 0.6], stream: true, ...(hyp ? { copies: [{ q: [0, 0, 1], v: [2, 0] }] } : { uv: [0.5, 0.5], v: [2, 0] }) });
+      const frame = (hz, radius, opts = null) => {
+        wait(1000 / hz); f.render(view); f.queueSplat(jetOf(radius)); draws.length = 0;
+        f.step(1 / hz, { playing: true, gpuClass, ...opts });
+        return draws.map((x) => (has(x, lays) ? 'lay' : has(x, carries) ? 'carry' : '')).filter(Boolean).join(' ');
+      };
+      // (the window opens and its programs come within some frames)
+      let opened = 0; while (opened < 60 && !frame(60, 0.05).includes('lay')) opened++;
+      assert.ok(opened < 60 && (hyp ? f.stats().hypZoomActive : f.stats().zoomActive), `${device} ${sig}: the window is open`);
+      for (const radius of [0.01, 0.05]) for (const [hz, sixtieths] of [[60, 1], [30, 2], [20, 3]]) {
+        const name = `${device} ${sig}, a nozzle of ${radius} at ${hz} pictures a second`, stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+        const way = frame(hz, radius, { stepClock }), steps = radius < 0.015 ? 2 : 1;
+        assert.equal(stepClock.steps, steps, name);
+        // (at sixty the first of the fluid's two steps carries the dye, and the lay comes before the second. The hyperbolic window of an iPad waits for the last, and takes the frame at once)
+        const legs = atOnce && hyp ? 1 : steps;
+        assert.equal(way, hz === 60 ? (legs === 2 ? 'carry lay carry' : 'lay carry') : Array(sixtieths * legs).fill('lay carry').join(' '), name);
+        assert.ok(Math.abs(stepClock.childMs - 1000 / hz) < 1e-6, `${name}: all of the frame's time, ${stepClock.childMs}`);
+      }
+      // (in a fast swipe on a weaker card the whole grid sits every other step out and makes up for it in the next. That is no long frame: one lay, as ever)
+      const steps = [], swipe = { playing: false, tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' };
+      for (let i = 0; i < 6; i++) {
+        const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 }, way = frame(60, 0.01, { ...swipe, stepClock });
+        steps.push(stepClock.steps);
+        assert.ok(way.split(' ').filter((w) => w === 'lay').length <= 1, `${device} ${sig}, frame ${i} of a swipe: ${way}`);
+      }
+      assert.ok(steps.includes(0) && steps.includes(2), `${device} ${sig}: the grid's steps in a swipe, ${steps}`);
+    } finally { restore(); }
+  }
 });
 
 // The window's own soft spots (SOFT_RATE), one at every step, on fluid that passes the nozzle at `pace` spot radii a

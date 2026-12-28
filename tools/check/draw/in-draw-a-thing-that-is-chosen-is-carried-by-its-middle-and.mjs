@@ -4,8 +4,8 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 // ---- Draw: a thing that stands, taken in the hand (his note of Mon 14 Dec 2026, 16:26, at the iPad: "in the draw
 // panel … I need to have editing for the wheels, like selecting a wheel. I should be able to … move it around") ----
 // The list his note belongs to: every thing that stands (a wheel, a cannon, a pulse), under every hand (a mouse, a
-// finger, a pencil), in every chart of a flat, a round and a hyperbolic surface (the charts are the page's own View
-// list), at his screens. Here: on the laptop under a mouse, every chart of 2222, ∗532 and ∗237 with a wheel, and the
+// finger, a pencil), in every chart of a flat, a round and a hyperbolic surface (the charts are the page's own, those of
+// the view's card and the half-plane), at his screens. Here: on the laptop under a mouse, every chart of 2222, ∗532 and ∗237 with a wheel, and the
 // first chart of each with all three things, and ∗2222, which opens with the scissors on; on the iPad under a finger, his own view of 2222 and the first chart of
 // the two others, with the taps and the second finger; on the iPad under a pencil and on the Pixel 10 under a finger,
 // a view each. The pointers are the browser's own (a pencil is a mouse event it is told is a pen's), not his devices.
@@ -19,7 +19,7 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
   const err0 = errors.length;
   // (what failed, by what it is about; and how many times each was asked)
   const bad = { grip: [], carry: [], undo: [], size: [], tap: [], fresh: [], second: [], marks: [], view: [], one: [], other: [] };
-  const n = { views: 0, things: 0, carry: 0, size: 0, tap: 0, drift: 0, fresh: 0, second: 0, marks: 0, one: 0, asked: 0, other: 0, charts: new Set(), hands: new Set(), kinds: new Set() };
+  const n = { views: 0, gray: 0, things: 0, carry: 0, size: 0, tap: 0, drift: 0, fresh: 0, second: 0, marks: 0, one: 0, asked: 0, other: 0, charts: new Set(), hands: new Set(), kinds: new Set() };
   const GRIP = 22, HIT = 18;                 // (draw-hand.js: GRIP_PX and HIT_PX, how near a press takes a place and a thing)
   const HIS_VIEW = 'k=2222&e=01.32_2_0_0&print=draw&marks=0&v=-0.7628635_0.0928412_0';
   const same = (a, b, tol = 0) => !!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
@@ -89,13 +89,23 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
       }, p);
       const white = (c) => !!c && c[0] >= 235 && c[1] >= 235 && c[2] >= 235 && c[3] >= 200;
 
-      const head = await P.evaluate(async () => {
-        const o = window.orbiflow, s = o.state(), key = document.getElementById('views-key');
-        let charts = o.views().rows.map((r) => r.id);
-        if (!charts.length && key) { key.click(); await new Promise((r) => setTimeout(r, 120)); charts = o.views().rows.map((r) => r.id); key.click(); await new Promise((r) => setTimeout(r, 120)); }
-        return { sig: s.sig, kind: s.kind, chart: s.chart, charts };
+      // (every view of the surface, as the view's card has them: the short list under the views' key has had three and the
+      // one in front since Thu 17 and Sun 20 Dec 2026. A view with no Draw is gray in both and says why, the radial ones
+      // since Sat 19 Dec, and is not taken. The half-plane is in neither any more, and a link still opens it)
+      const head = await P.evaluate(() => {
+        const o = window.orbiflow, s = o.state();
+        o.viewCard.open();
+        const { views } = o.viewCard.state();
+        o.viewCard.close();
+        return { sig: s.sig, kind: s.kind, chart: s.chart, charts: [...views.filter((x) => !x.why).map((x) => x.id), ...(s.kind === 'H' ? ['uhp'] : [])], gray: views.filter((x) => x.why).map((x) => x.id) };
       });
-      const charts = v.charts === 'all' ? (head.charts.length ? head.charts : [head.chart]) : v.charts === 'first' || !v.charts ? [head.chart] : v.charts;
+      const charts = v.charts === 'all' ? head.charts : v.charts === 'first' || !v.charts ? [head.chart] : v.charts;
+      for (const c of v.charts === 'all' ? head.gray : []) {
+        await P.evaluate((k) => window.orbiflow.setChart(k), c);
+        const now = await P.evaluate(() => window.orbiflow.state().chart);
+        n.gray++;
+        if (now !== head.chart) { bad.view.push(`${devId} ${hand} ${head.sig}: ${c} is gray under Draw, and the page takes it (${now})`); await P.evaluate((k) => window.orbiflow.setChart(k), head.chart); }
+      }
       let first = true;
       for (const chart of charts) {
         const where = `${devId} ${hand} ${head.sig} ${chart}`;
@@ -132,8 +142,9 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
           if (gm !== 'move' || !E) bad.grip.push(`${tag}: a press on its middle takes it by "${gm}", ${E ? 'its end is found' : 'no place along its heading takes it by its end'}`);
 
           // 1b. and nowhere else: of the whole picture, only the places about that middle and that end take the thing.
-          //     (Peirce's square shows a place of the sphere once in every square of it that is on the screen)
-          if (E && chart !== 'peirce') {
+          //     (Peirce's square shows a place of the sphere once in every square of it that is on the screen, and Lee's
+          //     triangle in every triangle)
+          if (E && chart !== 'peirce' && chart !== 'lee') {
             const q = await asked(box, A, E), most = 1.5 * GRIP + 11;
             n.one++; n.asked += q.asked;
             if (!(q.move > 0 && q.size > 0 && q.moveFar <= most && q.sizeFar <= most)) {
