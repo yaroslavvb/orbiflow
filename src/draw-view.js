@@ -62,6 +62,11 @@ const WALK_PAD = 90;
  * It is asked for no less: the chip needs a WebGL context for it, and of those Chrome on Android keeps eight)
  */
 const CHIP_FROM = 6000, CHIP_UNTIL = 4000;
+/**
+ * Past so many stretches of what moves (draw-paint.js, copiesFor) the canvas is not to paint them while the chip's programs are being made, but only those of the copies in the middle that come to so many. The browser hands a canvas's paths
+ * to the card, and that makes the programs too: under more than it can lay in time it came to neither, and a page that opened on three pulses and three wheels, by a link or from the store, never stood, or was ended by the browser.
+ */
+const FLOOD = 100000, CANVAS_MOST = 40000;
 
 export function createDrawView(deps) {
   const canvas = deps.canvas;
@@ -363,17 +368,22 @@ export function createDrawView(deps) {
   }
   /**
    * The picture that stands, laid by the chip as one that moves is, and sharp, on the shutter's canvas: where so much moves by itself, by the record `was` of the last picture, that the canvas would be late with it. Painted copy by copy his
-   * drawing on ∗642 of Sat 19 Dec 2026 took 38 to 49 ms of script a picture. `key`: what its lines are. false: the canvas is to paint it.
+   * drawing on ∗642 of Sat 19 Dec 2026 took 38 to 49 ms of script a picture. `key`: what its lines are. false: the canvas is to paint it; null: so it is, until what lays it here is made.
    */
   function layAtRest(pr, key, t, dt, was) {
-    if (was.drawn) isMany = was.balls + was.prims > (isMany ? CHIP_UNTIL : CHIP_FROM);
+    // (the first picture is not to be the one that says how much there is, nor one that had not all of it)
+    if (!was.drawn) isMany ||= floods(pr); else if (!was.part) isMany = was.balls + was.prims > (isMany ? CHIP_UNTIL : CHIP_FROM);
     // (a ball's shutter is rehearsed while its canvas is out of sight: warmAtRest)
-    if (!isMany || !state.meshWant || (pr.kind === 'S' && !warmed) || !shutter.prepare(primsFor)) return false;
+    if (!isMany || !state.meshWant || (pr.kind === 'S' && !warmed)) return false;
+    if (!shutter.prepare(primsFor)) return shutter.isRefused() ? false : null;
     const { ms } = state.last, paintMesh = (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt, `${key}|${touches}`);
-    if (!shutter.present({ W: pr.W, H: pr.H, src: canvas, paintMesh })) return false;
+    if (!shutter.present({ W: pr.W, H: pr.H, src: canvas, paintMesh })) return state.lastMesh.making ? null : false;
     state.last.ms = ms + state.lastMesh.ms;
     return true;
   }
+  const floods = (pr) => painter.copiesFor(pr, FLOOD) < pr.copies.length;
+  /** The frame with no more copies than the canvas can lay what moves in, while the chip's part of it is coming (FLOOD). */
+  const forCanvas = (pr, isComing) => (isComing && floods(pr) ? { ...pr, copies: pr.copies.slice(0, painter.copiesFor(pr, CANVAS_MOST)) } : pr);
   /**
    * One frame of the pattern that stands: on the canvas here, or by the chip where much of it moves by itself. A drawing in which nothing moves is drawn once and left; where things move, the
    * strokes are kept on a canvas of their own and only what moves is drawn again each frame. True where the picture
@@ -394,13 +404,15 @@ export function createDrawView(deps) {
     if (!going && !wasBaked && fits && key === shownKey) { shutter.hide(); state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
     // (under the shutter's canvas this one is empty already)
     if (!shutter.isShown() || !fits) clear(size);
-    if (going && layAtRest(pr, key, t, dt, shown)) { warmAtRest(); return true; }
+    const laid = going && layAtRest(pr, key, t, dt, shown), few = forCanvas(pr, laid === null);
+    if (laid) { warmAtRest(); return true; }
     shutter.hide();
     ctx.save(); cutAtRim(ctx, pr);
     if (going && layStill(pr, key)) {
       pole.paintInto(ctx, pr, t, dt);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(stillCv, 0, 0); ctx.restore();
-      paint(ctx, pr, t, dt, 'moving');
+      paint(ctx, few, t, dt, 'moving');
+      state.last.part = few !== pr;
     } else {
       pole.paintInto(ctx, pr, t, dt);
       paintFrame(ctx, pr, t, dt, 'all');
@@ -537,7 +549,8 @@ export function createDrawView(deps) {
       cutAtRim(g, pr);
       const t = time(), dt = frameSpan(t), over = linesOf(pr);
       pole.paintInto(g, pr, t, dt);
-      paintFrame(g, pr, t, dt);
+      paintFrame(g, pr, t, dt, 'still');
+      paint(g, forCanvas(pr, state.lastMesh.making), t, dt, 'moving');
       if (over && lines.draw(over, density(), false)) g.drawImage(lines.canvas(), 0, 0, pr.W, pr.H);
       g.restore();
       clear(pr, true);

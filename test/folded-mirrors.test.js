@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
+import { fadeZ } from '../src/chain-gl-insts.js';
 import { listedOf } from '../src/chain-gl-rim.js';
 import { chartGeom, project } from '../src/chart.js';
 import { computeHypBakeZoom, packDomainWalls, SWOLLEN } from '../src/domain-bake.js';
@@ -265,6 +266,28 @@ test('beside a funnel\'s tint, from an atlas that has neither, the bands go over
     }
   }
   assert.ok(seen.thinner > 8 && seen.waists > 40, JSON.stringify(seen));
+});
+
+// (By the line's own form and its slope no place is farther from it than a unit of the plane, and a unit has a px or two there: until Mon 28 Dec 2026 the whole rim of `of` had a ring of the waist's ink in the Pebbles, from two thirds of the
+// zoom on at which the painters change, and it went in the one picture in which they do. On Klein's chart the other painter has such a ring, the levels of the wide ends' tints: there it stays, and stood under what is let go of the bands)
+test('by the rim of the disc no waist\'s line lies where the waist is far, and those there are go out as the other painter\'s; on Klein\'s chart the last px has their ink, and nothing else', () => {
+  const sh = shader(DOMAIN_H_FS); let far = 0, gone = 0, ring = 0, bare = 0;
+  for (const [sig, chart, zoom] of [['of', 'disc', 1.1], ['23f', 'disc', 1.3], ['22f', 'disc', 1.2], ['fff', 'disc', 1.4], ['of', 'klein', 1.1], ['23f', 'klein', 1.2]]) {
+    const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { M } = picToDomMatrix(m, dom), { funnels } = discCell({ kind: 'H', model: m, W, H, dpr, chart: 'disc', marks: false, collar: [], zoom: 1, Rpx: 329 }, dom, 2048, true, computeHypBakeZoom(dom));
+    const cuffs = packCuffs({ funnels, colors: Array(9).fill('#ffffff'), ground: '#000000' }, true), three = (l) => Array.from({ length: cuffs.n }, (_, i) => Array.from(l.slice(3 * i, 3 * i + 3)));
+    // (the atlas black, and only the lines white: what a pixel has is their share of it. The page's list goes six units out; and on Klein's chart all that is laid by bands is let go by the rim)
+    const isKlein = chart === 'klein', { G, told } = inked(m, { chart, zoom, more: { uMirror: [0, 0, 0, 0], uField: () => [9, 9, 9, 9], uBandOver: 2, uBandLaw: [1, 1, zoom, 329], uCuffs: cuffs.n, uCuff: three(cuffs.way), uCuffInk: three(cuffs.ink), uFadeZ: fadeZ(chartGeom(chart, W, H, 0, zoom), 6), uPast: [1, 0, Math.cosh(6), isKlein ? 1 : 0], uGoes: isKlein ? 1 : 0 } });
+    sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) });
+    for (let a = 0.013; a < 6.28; a += 0.043) for (const from of isKlein ? [0.25, 4, 7] : [0.4, 0.9, 1.3, 1.7, 5, 7]) {
+      const r = G.Rpx - from, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a); if (!(x > 1 && y > 1 && x < W - 1 && y < H - 1)) continue;
+      const u = r / G.Rpx, z = isKlein ? 1 / Math.sqrt(1 - u * u) : (1 + u * u) / (1 - u * u), h = Math.sqrt(z * z - 1), { q } = foldPoint(dom, apply(M, [h * Math.cos(a), -h * Math.sin(a), z])), isFar = Math.min(...three(cuffs.way).map((l) => Math.abs(mdot(q, l)))) > 1.5;
+      const got = sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] })?.o[0] ?? 0, told_ = `${sig} on ${chart}, ${from} px from the rim at ${x.toFixed(0)}, ${y.toFixed(0)}: ${got.toFixed(2)} of its ink`;
+      if (isKlein && from < 1) { ring++; assert.ok(got > 0.9, told_); }
+      else if (from < 2) { gone++; assert.ok(got < 0.01, told_); }
+      else if (isFar) { if (isKlein) bare++; else far++; assert.ok(got < 0.01, `${told_}, and none is near`); }
+    }
+  }
+  assert.ok(gone > 700 && far > 100 && ring > 150 && bare > 50, `on the disc ${gone} places by the rim and ${far} far from every waist, on Klein's chart ${ring} and ${bare}`);
 });
 
 // The folding has 56 steps, and beside a cusp each brings a pixel nearer by one mirror. Pixels farther to its side were left with no line: two black lobes stood at every cusp by the rim, and broken arcs in them.

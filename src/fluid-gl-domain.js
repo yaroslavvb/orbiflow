@@ -206,7 +206,7 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, remapM, remapInk, burst }) {
+  function openHyperbolic(domain, oldDomain, { kept, remapM, remapInk, over, burst }) {
     const { gl } = ctx;
     if (kept) runRemap(ctx, oldDomain, domain, remapM, remapInk);
     take(domain);
@@ -215,6 +215,7 @@ export function installDomain(ctx) {
     bakeFold(ctx, domain);
     openFluid(kept, burst);
     if (kept) ctx.sparks.remapH(oldDomain, domain, remapM, ctx.mat3Scratch);
+    if (kept && over) ctx.hypZoomGL?.goesOver(domain, over);
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
       if (cg) { cg.setDomain(domain, { preserve: kept, remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
@@ -251,7 +252,7 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, remapInk = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  function setDomain(domain, { preserve = false, remapM = null, remapInk = null, over = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
     if (!domain) return;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
@@ -260,7 +261,7 @@ export function installDomain(ctx) {
     ctx.jetRadius = 0;
     if (domainChart) ctx.lastRenderChart = domainChart;
     const wait = (keep) => {
-      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapInk, burst, chart: domainChart, jetGrid } };
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapInk, over, burst, chart: domainChart, jetGrid } };
       take(domain);
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }
@@ -293,7 +294,7 @@ export function installDomain(ctx) {
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
-    const how = { kept, remapM, remapInk, burst };
+    const how = { kept, remapM, remapInk, over, burst };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);

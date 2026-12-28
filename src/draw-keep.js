@@ -69,7 +69,8 @@ export function createDrawKeep({ ui, parts, store, view }) {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
     // (the first drawing a surface comes with is not his: it is kept once he has changed it. An empty one is kept
     // too, so that what he cleared stays cleared)
-    const { cur } = ui; if (!cur || !ui.sig || cur.starter || cur.lent) return;
+    // (nor is anything kept while a link's is on loan, whichever step of it is up: his own stands there as it was)
+    const { cur } = ui; if (!cur || !ui.sig || cur.starter || cur.loan) return;
     if (!store) { sayKept('none'); return; }
     const { rev } = cur;
     meet();
@@ -86,14 +87,15 @@ export function createDrawKeep({ ui, parts, store, view }) {
   const asksAnother = (asked, dr) => !!asked && asked.word !== null && (asked.word !== '' || !!dr?.lent);
   /**
    * The drawing that an address says, over the one that this page has of the surface (`here`; null: none). It is lent: the one that he drew himself stays in the store as it was until he changes the link's (acts.mine), and it is the step
-   * before that, so that Undo brings it back. An address that tells his own opens his own, which has its names and all its digits; and so does the page that is loaded again, whose address may be a line behind.
+   * before that, so that Undo brings it back. (`loan`: the link's things, for as long as he has changed nothing: acts.stepped) An address that tells his own opens his own, which has its names and all its digits; and so does the page that
+   * is loaded again, whose address may be a line behind.
    */
   function byAddress({ word, isOwn }, here, fr) {
     const his = here?.lent ? load(fr.sig, fr.kind) : isHis(here) ? here : null;
     if (!word || (his && (isOwn || wordOf(his, fr.kind) === word))) return his;
     if (here && wordOf(here, fr.kind) === word) return here;
     const dr = unpackDrawing(drawnFrom(word, fr.kind), fr.kind);
-    return dr ? Object.assign(dr, { lent: true, no: numberOfItsOwn(), past: his ? [his.items] : [] }) : here;
+    return dr ? Object.assign(dr, { lent: true, loan: dr.items, no: numberOfItsOwn(), past: his ? [his.items] : [] }) : here;
   }
   const open = (word, isOwn = false) => { opened = { word, isOwn }; };
   const word = () => (opened ? opened.word ?? '' : ui.cur && !ui.cur.starter ? wordOf(ui.cur, ui.kind) : '');
