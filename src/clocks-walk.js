@@ -241,8 +241,9 @@ export function createClocksWalk(deps) {
         const padX = dX + walkBasePad + Math.min(Math.max(1.5 * side, 2 * dX), span2 * k);
         if (!(sx > -padX && sx < W + padX && sy > -padDown && sy < H + padUp)) return 0;
       } else {
-        const far = Math.max(px, C.reach(T, centre, set.r, w3[2]));
-        const pad = far + walkBasePad + Math.min(Math.max(1.5 * side, 2 * far), span2 * w3[2]);
+        // (a radial view tells the lesser of its two scales, and the next copy may stand the longer way off)
+        const far = Math.max(px, C.reach(T, centre, set.r, w3[2])), k = C.both ? far / set.r : w3[2];
+        const pad = far + walkBasePad + Math.min(Math.max(1.5 * side, 2 * far), span2 * k);
         if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
       }
       // (a chart that winds the plane round, as a frieze's ring does, shows many copies at one place: one of them is drawn)

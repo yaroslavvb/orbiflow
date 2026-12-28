@@ -8,6 +8,7 @@ import { encode, badDiagram } from './model.js';
 import { keyOf } from './tree.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { ask, planCanvas, planBase, planWarmDue, planPlayWarm } from './plan-pattern.js';
+import { cardIsBusy } from './first-draw.js';
 import { createPageCollars } from './page-collars.js';
 import { createPageDraw2Sphere } from './page-draw2-sphere.js';
 import { createPageDraw2Plane } from './page-draw2-plane.js';
@@ -129,18 +130,20 @@ export function createPageDraw2(deps, {
   }
 
   // What is made ahead at rest, once for each picture that comes to rest: is it this key's first rest, then; and 16 ms
-  // on, if the picture still stands (planWarmDue), the painter's targets, and what `more` makes.
+  // on, if the picture still stands (planWarmDue), the painter's targets, and what `more` makes. (It opens a painter's context, and
+  // asks what the card can: while that is at a program or at a first draw the page would stand for the answer, so it comes again.)
   function firstRestOf(warmKey) {
     if (draw2.warmedKey === warmKey) return false;
     draw2.warmedKey = warmKey;
     return true;
   }
-  function warmSoon(warmKey, more) {
+  function warmSoon(warmKey, more, wait = 16) {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
+      if (cardIsBusy()) { warmSoon(warmKey, more, 50); return; }
       try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
       more();
-    }, 16);
+    }, wait);
   }
   function warmPlay(rest, m) {
     if (ask(planPlayWarm({ rest, kind: m.kind }), answers).warm) deps.schedulePlayWarm(380);

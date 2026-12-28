@@ -5,6 +5,10 @@ import { isOpenCenteredView, openCanvasBounds } from '../src/open-space.js';
 import { chartGeom, chartGeomAt } from '../src/chart.js';
 import { sphereChartGeom } from '../src/sphere-chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
+import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from '../src/euclid-rosette.js';
+import { makeModel, parseSignature } from '../src/model.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
+import { patternOf } from './_open-hand-helpers.js';
 
 test('isOpenCenteredView keeps unbounded infinite-plane views full-window and centers round/bounded views', () => {
   // Hyperbolic
@@ -20,13 +24,11 @@ test('isOpenCenteredView keeps unbounded infinite-plane views full-window and ce
   assert.equal(isOpenCenteredView({ kind: 'S', sphereChart: 'peirce' }), false);
 
   // Euclidean & rosettes
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane', euclidSubtype: 'wallpaper', whole: 0 }), false);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane', euclidSubtype: 'frieze', whole: 0 }), false);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane', euclidSubtype: 'rosette', cover: 2.88 }), true);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane', whole: 5 }), true);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'proj', whole: 0 }), true);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'riemann', whole: 0 }), true);
-  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'ring', whole: 0 }), true);
+  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane' }), false);
+  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'plane', kept: true }), true);
+  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'proj' }), true);
+  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'riemann' }), true);
+  assert.equal(isOpenCenteredView({ kind: 'E', euclidChart: 'ring' }), true);
 
   // Bad orbifolds
   assert.equal(isOpenCenteredView({ kind: 'B', chart: 'disc' }), true);
@@ -82,4 +84,22 @@ test('chartGeom, sphereChartGeom, euclidChartGeom, and chartGeomAt respect fitW 
 
 test('openCanvasBounds falls back to full width outside a DOM bleed layout', () => {
   assert.deepEqual(openCanvasBounds(null, 1376, 894), { openW: 1376, cx: 688, shiftX: 0 });
+});
+
+// His note of Sat 5 Dec 2026, 17:03: "the dot should just be an infinite Euclidean plane, not a circle". The ink of its fluid is whole as far as ROSETTE_VIEW from its middle, so no
+// corner of the window may stand farther out than that. From 16 to 27 Dec it was put beside the controls, as the round pictures are, and fitted to that room alone: the window's right
+// corners stood 3.8 to 4.2 out at his screens, and the last quarter of the window was bare.
+test('the plain plane has the whole window under the controls too, a plane to its corners; a rosette stands about its point in the room beside them', () => {
+  const wide = DEVICES.filter((d) => d.viewport.width > 1000);
+  assert.ok(wide.length >= 5, 'his wide screens');
+  for (const { id, viewport: { width: W, height: H } } of wide) for (const sig of ['.', '5.', '*6.', '*.', '*7.', '(13).', '2222', '22i']) {
+    const m = makeModel(parseSignature(sig)), openW = W - 360, disc = patternOf(m, { size: [W, H], openW, chart: 'plane' }), at = `${sig} at ${id}`;
+    const cx = disc.cx(), s = disc.scaleE, kept = /\.$/.test(sig) && sig !== '.', room = kept ? openW : W;
+    assert.ok(Math.abs(cx - room / 2) < 1e-9 && Math.abs(disc.cy() - H / 2) < 1e-9, `${at}: its middle at ${cx} of ${W} px`);
+    assert.equal(disc.fitW(), room, at);
+    // (whole: the nearer side of that room; one that has no fluid, and the plain plane: its corners)
+    if (kept && rosetteWhole(m.st.rosette)) assert.ok(Math.abs(Math.min(room, H) / (2 * s) - ROSETTE_WHOLE) < 1e-9, at);
+    else if (/\.$/.test(sig)) assert.ok(Math.abs(Math.hypot(room, H) / (2 * s) - ROSETTE_VIEW) < 1e-9, at);
+    if (sig === '.') assert.ok(Math.hypot(Math.max(cx, W - cx), H / 2) / s < ROSETTE_VIEW + 1e-9, `${at}: the farthest corner of the window`);
+  }
 });

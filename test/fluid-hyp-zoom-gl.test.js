@@ -51,7 +51,7 @@ test('HYP_ZOOM_SHADERS are valid GLSL ES 3.00, balanced, and keep fragment unifo
     if (name.endsWith('_FS')) assert.ok(src.includes('out vec4 o;'), `${name}: missing out vec4 o`);
     checkBalanced(src, name);
   }
-  assert.ok(HYP_ZOOM_SHADERS.HYP_ZOOM_VORTICITY_CASCADE_FS.includes('2.0 / max(0.08, 1.0 - dot(z, z))'));
+  assert.ok(HYP_ZOOM_SHADERS.HYP_ZOOM_VORTICITY_CASCADE_FS.includes('return 1.0 / max(0.04, shrinkWin(w, mode));'));
   assert.ok(!HYP_ZOOM_SHADERS.HYP_ZOOM_ADVECT_DYE_FS.includes('foldHypDomain'), 'dye advection uses SIM_RES parentDyeAnchorFbo');
   assert.ok(!HYP_ZOOM_SHADERS.HYP_ZOOM_MACCORMACK_DYE_FS.includes('foldHypDomain'), 'MacCormack dye uses SIM_RES parentDyeAnchorFbo');
 });

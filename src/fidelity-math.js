@@ -3,7 +3,7 @@
 import { SCENE_FRINGE_GLSL } from './scene-fringe.js';
 import { SCENE_BANDS_GLSL } from './jet-bands.js';
 import { middleOf } from './disc-rim-gap.js';
-import { chartGeom, projectInto, unproject } from './chart.js';
+import { chartGeom, projectInto, scalesAt, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
 import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
@@ -459,6 +459,43 @@ export function outOfMotion(looks, i, spare, kx, ky = null) {
   const [a, b = a] = ends, vx = b[0] - a[0], vy = b[1] - a[1], v2 = vx * vx + vy * vy;
   const at = v2 > 0 ? Math.max(0, Math.min(1, ((d[0] - a[0]) * vx + (d[1] - a[1]) * vy) / v2)) : 0;
   return Math.max(0, Math.min(size, Math.hypot(d[0] - a[0] - at * vx, d[1] - a[1] - at * vy)) - spare * noise);
+}
+
+/** Is this one of the four sixteenths in the middle of a pane, counted four by four? */
+const inMiddle = (i) => (i & 1) !== (i >> 1 & 1) && (i >> 2 & 1) !== (i >> 3 & 1);
+
+/**
+ * Of the sixteenths of a picture W by H, four by four from its top left, those round the four in the middle that the chart G of the hyperbolic plane shows about as large as those: 16 answers, or null where that is so of none or
+ * of all. Where a chart shows the plane smaller it has more of it in a pixel, so a picture that is sharp all over has finer steps there: at the head and the foot of the band twice and three times as fine as in its middle.
+ */
+export function evenSides(G, W, H) {
+  const at = [0, 0], fine = new Array(16).fill(0);
+  for (let i = 0; i < 16; i++) for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+    const p = unproject(G, (W * ((i & 3) + u)) / 4, (H * ((i >> 2) + v)) / 4)?.p, [a, b] = p ? scalesAt(G, p, at) : [0, 0];
+    fine[i] += 0.5 / a + 0.5 / b;                                           // (how much of the plane a pixel has, along and across; no end of it where there is none)
+  }
+  const middle = fine.reduce((s, x, i) => s + (inMiddle(i) ? x / 4 : 0), 0), even = fine.map((x, i) => !inMiddle(i) && x < 1.5 * middle && x > middle / 1.5), n = even.filter(Boolean).length;
+  return n > 0 && n < 12 ? even : null;
+}
+
+/**
+ * How steep the sides of the ink are in the middle of a look beside those in the rest of it, told of its sixteenths (from the top left, or from the foot like `even`): how large the steps are there a pixel apart (`fine`) and far apart
+ * (`coarse`), what share of the places has none (`flat`), and how much each counts (`w`). `even`: the sixteenths that the middle may be held against (evenSides; null: all). One with hardly anything on it, as the ground over a
+ * frieze, says nothing. Gives how steep those are, and the middle's steepness over theirs: 1 where there is too little to tell.
+ *
+ * By the mean of the steps over the places that have one. Until Sun 27 Dec 2026 it was the mean over all places, by which a side drawn soft counts as a sharp one does, for its steps are as much smaller as it is wider: at the laptop's
+ * size the middle of 3333 on the band stood at 0.62 of the rest with its ink spread over 60 px, and a sharp picture of oo at 0.46. By this, over some looks, forty sharp views have 0.57 to 1.3, most of them 0.75 and more, and
+ * eighteen with their middle drawn soft 0.26 to 0.59.
+ */
+export function besideMiddle(fine, coarse, flat, w, even = null) {
+  const isSide = (i) => w[i] > 0 && !inMiddle(i) && (!even || even[i]), fullest = fine.reduce((most, _, i) => (isSide(i) ? Math.max(most, coarse[i]) : most), 0);
+  const steep = (counts) => {
+    let f = 0, some = 0, n = 0;
+    for (let i = 0; i < 16; i++) if (w[i] > 0 && counts(i)) { f += w[i] * fine[i]; some += w[i] * (1 - flat[i]); n += w[i]; }
+    return some > n / 16 ? f / some : 0;
+  };
+  const middle = steep(inMiddle), sides = steep((i) => isSide(i) && coarse[i] >= 0.35 * fullest);
+  return { sides, ratio: middle && sides ? middle / sides : 1 };
 }
 
 // Where a pixel of a look lies.

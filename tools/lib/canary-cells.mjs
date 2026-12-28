@@ -1,13 +1,12 @@
-// The visual meter checks use the same surface representatives and URL spelling as golden frames.
+// The six views that the visual meter checks were made on (tools/meter-canaries.mjs): his of 13 Dec 2026 and two controls. Every view of the page is
+// read by tools/meter-net.mjs, over the list of the net of sharp layers; the grid that stood here had no Surface at rest and was never run whole.
 // The caller chooses the screen and engine and starts Play after taking the initial meter readings.
-import { CHARTS } from '../../src/chart.js';
-import { euclidChartsFor, euclidSubtype } from '../../src/euclid-chart.js';
-import { makeModel, parseSignature } from '../../src/model.js';
-import { PRINTS, runsOn } from '../../src/print-kinds.js';
-import { noPrintOn } from '../../src/print-on.js';
+import { parseSignature } from '../../src/model.js';
 import { sigTextOf } from '../../src/signature.js';
-import { sphereChartsFor, sphereSubtype } from '../../src/sphere-chart.js';
-import { SURFACES, cellId, hashOf } from './golden.mjs';
+import { cellId, hashOf } from './golden.mjs';
+
+// page-play.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
+const movesOnItsOwn = (p) => ['jets', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
 
 function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
   const spec = { sig, chart, print, motion };
@@ -21,12 +20,11 @@ function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
     pane, target: pane === 'surface' ? 'c3' : 'c2',
     // state().sig uses ×, ∞ and • for the URL's x, i and dot. Chart and print are literal.
     displaySig: sigTextOf(parseSignature(sig)),
-    // (what goes on by itself gets a long clean interval at rest and under Play)
-    ambient: pane === 'pattern' && motion !== 'drag' && runsOn(print),
+    ambient: pane === 'pattern' && motion !== 'drag' && movesOnItsOwn(print),
   };
 }
 
-function sample() {
+export function canaryCells() {
   return [
     // Sun 13 Dec. Keep both cameras from episodes 14115 and 14308, with Surface in front for 14308.
     cell('*2222', 'riemann', 'scrolls', 'play', 'pattern',
@@ -40,28 +38,4 @@ function sample() {
     cell('237', 'disc', 'pebbles', 'play16', 'pattern', 'marks=0'),
     cell('442', 'plane', 'chain', 'play16', 'pattern', 'marks=0'),
   ];
-}
-
-/**
- * full: every print that a link can open, on each surface that has it. (The sweep went by the bar's list until Sun 27 Dec 2026. The Ripples
- * and Commas left that on Tue 15 Dec at his word, a link opens them still, and the sweep had lost them.)
- */
-export function canaryCells({ full = false } = {}) {
-  const cells = sample();
-  if (!full) return cells;
-  // 532 adds Lambert to the charts exercised on *532, whose fourth chart is the projective disc.
-  for (const { sig } of [...SURFACES, { sig: '532' }]) {
-    const model = makeModel(sig);
-    const charts = model.kind === 'E' ? euclidChartsFor(euclidSubtype(model))
-      : model.kind === 'S' ? sphereChartsFor(sphereSubtype(model)) : CHARTS;
-    for (const print of PRINTS) {
-      if (noPrintOn(model, print)) continue;
-      for (const chart of charts) {
-        // Play belongs to Pattern. With Surface in front the same key can leave Play waiting.
-        for (const motion of ['rest', 'drag', 'play', 'play16']) cells.push(cell(sig, chart, print, motion));
-        cells.push(cell(sig, chart, print, 'drag', 'surface'));
-      }
-    }
-  }
-  return cells;
 }

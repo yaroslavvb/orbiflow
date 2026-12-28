@@ -3,8 +3,9 @@
 
 import { createSphereHoldGL, HOLD_VEL_S_SPEC } from './fluid-hold-gl.js';
 import { buildFaceShader } from './fluid-sphere-shaders.js';
-import { QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, compileProgramWithUniforms } from './gl-utils.js';
+import { QUAD_VS, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, compileProgramWithUniforms, isLinked } from './gl-utils.js';
 import { drawFirst, turnsOf } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 
 const holdOf = (d) => (d && d.tc && d.tc.hold && d.tc.hold.kind === 'S' && d.tc.hold.list && d.tc.hold.list.length ? d.tc.hold : null);
 
@@ -17,20 +18,21 @@ export const handPrograms = (d, fmt, w) => (holdOf(d) ? [{ spec: [QUAD_VS, build
 export function createSphereHand(gl, ball, { parallelExt, asyncCompile, mayBegin, vao, targets, folds, fmt }) {
   let hand = null;
   // (its program: null while the card is still making it, so that no frame waits for it. In the page it is linked at idle, and drawn
-  //  with for the first time (first-draw.js) once a step asks for it; a card that does not say when it is linked is given it then)
+  //  with for the first time (first-draw.js) once a step asks for it; a card that does not say when it is linked is given it then, and one
+  //  that links in its line, whose pictures would all wait for that: card-programs.js)
   let staged = null, asked = false;
   function compile(fs, w) {
     if (!parallelExt && !asyncCompile) return compileProgramWithUniforms(gl, QUAD_VS, fs);
     if (!parallelExt && !asked) return null;
     if (!staged || staged.src !== fs) {
-      if (!mayBegin()) return null;
+      if (!(asked || theLinks.mayBeAhead(QUAD_VS, fs)) || !mayBegin()) return null;
       if (staged) cleanupStagedPrograms(gl, [staged.st]);
       staged = { src: fs, st: stageProgramSpec(gl, [QUAD_VS, fs]), made: null };
       return null;
     }
     const one = staged;
     if (!one.made) {
-      if (parallelExt && !gl.getProgramParameter(one.st.prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
+      if (parallelExt && !isLinked(gl, one.st)) return null;
       staged = null;
       one.made = finalizeStagedProgram(gl, one.st);
       if (!asyncCompile) return one.made;

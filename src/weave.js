@@ -39,10 +39,9 @@ import { geometry, stepOf, acrossCut, seamsMirror } from './tree.js';
 import { locate } from './tile-locate.js';
 import { TileSet, tsHash } from './tile-set.js';
 import { modelOf } from './flat.js';
-import { weaveEuclid, linesWeaveEuclid } from './euclid-prints.js';
+import { halfOf, linesWeaveEuclid, shareOf, waysAcross, weaveEuclid } from './euclid-prints.js';
 import { weaveSphere } from './sphere.js';
 import { gcd } from './tc-group.js';
-import { smooth } from './gl-math.js';
 import { nowMs } from './browser.js';
 
 /** A class is shown while it is shorter than CUT times the shortest; its band is full up to FADE0 times; classes up to MARGIN more are followed. */
@@ -560,8 +559,7 @@ function survey(geo, kit, L, o) {
 export function bandOf(W, k) {
   const c = W.classes[k];
   if (!c || !(W.lmin > 0) || c.lost) return { half: 0, t: 0 };
-  const x = c.len / W.lmin;
-  return { half: c.whole ? W.W0 : W.W0 * (1 - smooth((x - W.fade0) / (W.cut - W.fade0))), t: Math.max(0, Math.min(1, (x - 1) / (W.CUT - 1))) };
+  return { half: halfOf(W, c), t: Math.max(0, Math.min(1, (c.len / W.lmin - 1) / (W.CUT - 1))) };
 }
 const shown = (W, k) => bandOf(W, k).half > 0;
 
@@ -999,17 +997,17 @@ export function cuspReach(model, W) {
  * (a, b), which names the same class while the Length and the Twist move, and W.stale is 0.
  */
 function weaveFlat(model, opts) {
-  const o = optsOf(opts), m = modelOf(model.st), v1 = m.v1, v2 = m.v2, D = Math.abs(v1[0] * v2[1] - v1[1] * v2[0]);
+  const o = optsOf(opts), m = modelOf(model.st), v1 = m.v1, v2 = m.v2, D = Math.abs(v1[0] * v2[1] - v1[1] * v2[0]), ways = waysAcross(v1, v2, (x) => shareOf({ cut: o.CUT, fade0: o.FADE0 }, x), true);
   const reach = o.CUT + o.MARGIN, first = Math.min(Math.hypot(v1[0], v1[1]), Math.hypot(v2[0], v2[1])), far = reach * first * (1 + 1e-9);
-  const A = Math.ceil((far * Math.hypot(v2[0], v2[1])) / D), B = Math.ceil((far * Math.hypot(v1[0], v1[1])) / D), list = [];
+  const A = Math.max(ways.most[0], Math.ceil((far * Math.hypot(v2[0], v2[1])) / D)), B = Math.max(ways.most[1], Math.ceil((far * Math.hypot(v1[0], v1[1])) / D)), list = [];
   for (let a = 0; a <= A; a++) for (let b = a === 0 ? 1 : -B; b <= B; b++) {
     if (gcd(a, b) !== 1) continue;
-    const v = [a * v1[0] + b * v2[0], a * v1[1] + b * v2[1]], len = Math.hypot(v[0], v[1]);
-    if (len <= far) list.push({ key: a + ',' + b, len, len0: len, simple: true, glide: false, mirror: false, cut: a === 1 && b === 0 ? 1 : undefined, v, born: false, lost: false });
+    const v = [a * v1[0] + b * v2[0], a * v1[1] + b * v2[1]], len = Math.hypot(v[0], v[1]), least = ways.of(a, b);
+    if (len <= far || least) list.push({ key: a + ',' + b, len, len0: len, simple: true, glide: false, mirror: false, cut: a === 1 && b === 0 ? 1 : undefined, v, born: false, lost: false, least });
   }
   list.sort((p, q) => p.len - q.len);
   const lmin = list[0].len;
-  return { ...blankW('E', o), lmin, D, classes: list.filter((c) => c.len <= reach * lmin * (1 + 1e-9)), walk: noWalk(far, 1) };
+  return { ...blankW('E', o), lmin, D, classes: list.filter((c) => c.least || c.len <= reach * lmin * (1 + 1e-9)), walk: noWalk(far, 1) };
 }
 function linesFlat(model, W, R, [ax, ay]) {
   const V = model.st.view, a = V[0], b = V[1], c = V[3], d = V[4], dt = a * d - b * c, out = [], x = V[2] - ax, y = V[5] - ay;

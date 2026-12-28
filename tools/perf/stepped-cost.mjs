@@ -12,6 +12,10 @@
 // Never counts real skips in headless — measures true per-frame CPU script time (real wall clock)
 // and GPU completion time (gl.finish() + 1px readPixels on every WebGL/WebGL2 context).
 // Automatically reads window.orbiflow.perf.summary() once Stage B wires src/perf.js into page.js.
+//
+// A run is refused, with its reason and no number, where the pane has not the picture it is to be timed with: its fluid, its
+// figure or its programs are still to come after half a minute, or the page shows another print or chart than the trace says, or
+// next to nothing (tools/lib/pane-ready.mjs has why). A refused trace has no row in `summaries`; `refused` says which and why.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -26,6 +30,7 @@ import { scrubText } from './privacy.mjs';
 import { extractBuildInfo } from './soj-schema.mjs';
 import { pick as pickDevices } from '../lib/devices.mjs';
 import { sourceAt } from '../lib/serve.mjs';
+import { LEAST_PAINTED, paintedShare, paneReadyScript, pictureFault } from '../lib/pane-ready.mjs';
 
 export const STEPPED_METRIC_VERSION = 'stepped-v2';
 export const STEPPED_MEASUREMENT_MODE = 'stepped-owned-v2';
@@ -531,6 +536,34 @@ export function virtualClockInitScript(opts = {}) {
       }
       return c;
     };
+  }
+
+  // ---- The card, which goes by the machine's time and not by this clock. A frame lasts until it is through with what the frame gave it, and a
+  // program is there by the frame after the one it was begun in, as on a screen: the page asks for both once a frame, and so has them after
+  // as many frames on every machine (tools/lib/frames.mjs has had the same since Wed 23 Dec 2026). Nothing of the wait is timed.
+  const GL2 = env.WebGL2RenderingContext ? env.WebGL2RenderingContext.prototype : null;
+  const origCard = GL2 ? { linkProgram: GL2.linkProgram, deleteProgram: GL2.deleteProgram, fenceSync: GL2.fenceSync } : null;
+  const linking = new Map(), fences = [];
+  if (GL2) {
+    GL2.linkProgram = function (p) { linking.set(p, this); return origCard.linkProgram.call(this, p); };
+    GL2.deleteProgram = function (p) { linking.delete(p); return origCard.deleteProgram.call(this, p); };
+    GL2.fenceSync = function (...a) { const sync = origCard.fenceSync.apply(this, a); if (sync) fences.push([this, sync]); return sync; };
+  }
+  const breathe = (ms) => new Promise((r) => { rawSetTimeout.call(env, r, ms); });
+  let tickPort = null, ticked = null;
+  /** One task of the browser's later: what the card has done is told between two of them. */
+  const tick = () => new Promise((r) => {
+    if (!tickPort) { const ch = new RawMC(); ch.port1.onmessage = () => { const f = ticked; ticked = null; if (f) f(); }; tickPort = ch.port2; }
+    ticked = r; tickPort.postMessage(0);
+  });
+  async function cardThrough(limitMs = 20000) {
+    const until = realNow() + limitMs;
+    for (const [gl, sync] of fences.splice(0)) while (realNow() < until && !gl.isContextLost() && gl.isSync(sync) && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await tick();
+    for (const [p, gl] of [...linking]) {
+      const ext = gl.getExtension('KHR_parallel_shader_compile');
+      while (ext && realNow() < until && !gl.isContextLost() && linking.has(p) && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) await breathe(1);
+      linking.delete(p);
+    }
   }
 
   // ---- Instrument MessageChannel (owned FIFO token propagation, preserving receiver/args/return/exceptions) ----
@@ -1208,6 +1241,7 @@ export function virtualClockInitScript(opts = {}) {
     });
     step.gpuSyncMs = fCfg.skipGpuSync ? 0 : syncGpu();
     const done = endStep();
+    if (fences.length || linking.size) await cardThrough();
     return [done.inFrameMs, done.taskMs, done.gpuSyncMs, done.taskCount, toCompactStepMeta(done)];
   }
 
@@ -1239,6 +1273,7 @@ export function virtualClockInitScript(opts = {}) {
     if (origGetContext && env.HTMLCanvasElement && env.HTMLCanvasElement.prototype) {
       env.HTMLCanvasElement.prototype.getContext = origGetContext;
     }
+    if (GL2) Object.assign(GL2, origCard);
     if (typeof RawMC === 'function') env.MessageChannel = RawMC;
     if (rawScheduler && postTaskPatchedTarget === 'instance') {
       try {
@@ -1286,6 +1321,7 @@ export function virtualClockInitScript(opts = {}) {
     syncGpu,
     endStep,
     frame,
+    breathe,
     markDrawCompleted: () => { if (activeStep && !activeStep.closed) activeStep.drawObserved = true; },
     cancelJob: (id, reason) => {
       const job = jobsById.get(id);
@@ -1669,6 +1705,7 @@ export async function runSteppedCost(opts = {}) {
           return route.abort();
         });
         await ctx.addInitScript(virtualClockInitScript, { stepMs, deadlineMs });
+        await ctx.addInitScript({ content: paneReadyScript });
 
         let page = null;
         try {
@@ -1688,7 +1725,10 @@ export async function runSteppedCost(opts = {}) {
               window.orbiflow.motion.set({ rate: rateMode });
               document.dispatchEvent(new Event('visibilitychange'));
             }
-            for (let i = bootFrames; i < nWarmup; i++) await W.frame(null);
+            // (then on until it has its picture, and only then the frames that warm it up: its programs are made in the card's time)
+            const pictured = (more) => window.__untilPictured({ frame: () => W.frame(null), breathe: W.breathe, real: W.realNow, ...more });
+            let { lacks } = await pictured();
+            if (!lacks.length) { for (let i = bootFrames; i < nWarmup; i++) await W.frame(null); ({ lacks } = await pictured({ still: 4 })); }
             if (!(window.orbiflow && window.orbiflow.state)) {
               return { ok: false, err: 'window.orbiflow.state missing after warmup' };
             }
@@ -1702,23 +1742,28 @@ export async function runSteppedCost(opts = {}) {
               window.orbiflow.perf.reset();
             }
             if (typeof W.resetStats === 'function') W.resetStats();
-            return { ok: true, hasPerf };
+            const { sig, print, chart, main } = window.orbiflow.state();
+            return { ok: true, hasPerf, lacks, sig, print, chart, main };
           }, { nWarmup, traceSpec: { ...trace, frames: nFrames }, rateMode });
 
-          if (!initInfo.ok) {
+          // (no number: what the run says in place of one)
+          const refuse = (why) => {
             const failRow = {
               id: trace.id,
+              label: trace.label,
               run: r + 1,
               metricVersion: STEPPED_METRIC_VERSION,
               measurementMode: STEPPED_MEASUREMENT_MODE,
               ok: false,
               valid: false,
-              err: `${initInfo.err}${errs.length ? ` (${errs.join('; ')})` : ''}`,
+              err: `${why}${errs.length ? ` (${errs.join('; ')})` : ''}`,
             };
             runs.push(failRow);
-            if (!quiet) console.log(`${trace.id.padEnd(26)} run ${r + 1} | ERROR: ${failRow.err}`);
-            continue;
-          }
+            if (!quiet) console.log(`${trace.id.padEnd(26)} run ${r + 1} | REFUSED: ${failRow.err}`);
+          };
+          if (!initInfo.ok) { refuse(initInfo.err); continue; }
+          const fault = pictureFault(trace, initInfo);
+          if (fault) { refuse(fault); break; }                       // (another run of it would say the same)
 
           const wantOracleThisRun = doOracle && r === 0;
           const frameRows = [];
@@ -1793,6 +1838,8 @@ export async function runSteppedCost(opts = {}) {
               print: st.print,
               chart: st.chart,
               sig: st.sig,
+              main: st.main,
+              lacks: window.__paneLacks().filter((what) => !/being made/.test(what)),   // (a program that a motion brings is part of its cost)
               dec: !!st.dec,
               buildId: window.__ORBIFLOW_BUILD__ || null,
               hasPerf,
@@ -1810,6 +1857,17 @@ export async function runSteppedCost(opts = {}) {
               harnessErrors: Array.isArray(W.errors) ? W.errors.slice(0, 20) : [],
             };
           }, { nFrames });
+
+          // The picture itself, once a trace: the page's own word that it is there is not enough (two stills, and the second is kept: the
+          // browser shows a canvas when it is asked for a picture, and the first one after frames that nobody looked at is an older one).
+          let gone = pictureFault(trace, post);
+          if (!gone && r === 0) {
+            const still = () => page.locator(oracleSel).screenshot({ type: 'png', animations: 'allow', scale: 'css' });
+            await still();
+            const share = paintedShare(decodePng(await still()));
+            if (share < LEAST_PAINTED) gone = `next to nothing to be seen in the pane: ${(100 * share).toFixed(1)} % of it is painted`;
+          }
+          if (gone) { refuse(gone); break; }
 
           // Process Picture Oracle save / check
           if (wantOracleThisRun) {
@@ -2077,6 +2135,7 @@ export async function runSteppedCost(opts = {}) {
     },
     runs,
     summaries,
+    refused: traces.filter((t) => !summaries.some((s) => s.id === t.id)).map((t) => ({ id: t.id, label: t.label, why: runs.find((r) => r.id === t.id && r.err)?.err ?? 'it was not run' })),
     oracle: oracleResults,
   };
 }
@@ -2189,6 +2248,7 @@ if (isMain) {
       maxGpuP95Ms: Math.max(0, ...report.summaries.map((s) => Number(s.gpuP95.toFixed(2)))),
       overBudgetGpu: report.summaries.filter((s) => s.gpuP95 > 16.67).length,
       topGpu,
+      refused: report.refused,
       out: opts.out || null,
     }));
   } else if (opts.json) {

@@ -54,7 +54,7 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
     if (u.uHypChildDye != null) gl.uniform1i(u.uHypChildDye, hypZoomGL.shownTex().attach(6));
     if (u.uHypChildParams != null) gl.uniform2f(u.uHypChildParams, hr > 0 ? 0.5 / hr : 0, bw);
     if (u.uHypChildDyeRes != null) gl.uniform1f(u.uHypChildDyeRes, hypZoomGL.dyeRes);
-    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode === 1 ? 1 : 0);
+    if (u.uHypChildMode != null) gl.uniform1i(u.uHypChildMode, wi?.mode || 0);
     if (u.uHypChildCenter != null) gl.uniform2f(u.uHypChildCenter, wi?.center?.[0] || 0, wi?.center?.[1] || 0);
     if (u.uHypChildInv2Half != null) gl.uniform2f(u.uHypChildInv2Half, hx > 0 ? 0.5 / hx : 0, hy > 0 ? 0.5 / hy : 0);
     if (u.uHypChildFeather != null) gl.uniform1f(u.uHypChildFeather, wi?.feather > 0 ? wi.feather : 0.085);
@@ -96,8 +96,9 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   bindDeepUniforms(gl, u, G);
   bindRadialUniform(gl, u, G);
   // (by the pixels that the window has at level 0, at any level. Until Fri 25 Dec 2026 it was by those of the canvas, which a
-  // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter)
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W)));
+  // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter.
+  // And where the ink has just gone to another grid, by how much its light has still to go over to that: fluid-gl-frame.js, weighLight)
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * (ctx.DYE_RES / frame.lightDye)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }

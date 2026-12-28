@@ -31,7 +31,9 @@ function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs
   const anyGroup = hiDesk ? G >= 1 : G >= 2;
   // (Wed 23 Dec 2026: at level 3, which a small card alone is given, the ink's cube is 320 at the most. No other cell moves)
   const least = t === 3 && BASE_DYE_RES > 320 ? 320 : BASE_DYE_RES;
-  return ((hiDesk || hiTablet) && Gs.chartId !== 2 && anyGroup && (wPx || 0) >= 900) ? 768 : least;
+  // (Sun 27 Dec 2026: a desk gives two of the three flat maps, Lee's 5 and Mercator's 6, the large cube too, and Peirce's 2 the small one as before)
+  const map = [2, 5, 6].includes(Gs.chartId);
+  return (((hiDesk && Gs.chartId !== 2) || (hiTablet && !map)) && anyGroup && (wPx || 0) >= 900) ? 768 : least;
 }
 
 // The four sides of a face that src/fluid-sphere-gl.js gave out at BASE (its lines 37-40). They moved into the plan
@@ -61,9 +63,10 @@ test('plan-fluid-sphere.js: a desk gives the sphere with no symmetry the large c
   const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
   const desk = view(false, false, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
   const args = { curLowTier: false, tier: 0, G: 1, Gs: { chartId: 0 }, wPx: 3410, BASE_DYE_RES: 512 };
-  for (const chartId of [0, 1, 3, 4]) assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId } }), 768, `chart ${chartId}`);
-  assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 1 }), 768, 'the desk\'s first lowered level');
+  for (const chartId of [0, 1, 3, 4, 5, 6]) assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId } }), 768, `chart ${chartId}`);
   assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId: 2 } }), 512, 'Peirce\'s chart keeps the small cube');
+  assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 1 }), 768, 'the desk\'s first lowered level');
+  for (const chartId of [2, 5, 6]) assert.equal(plan.dyeFaceRes(tablet, { ...args, G: 12, Gs: { chartId } }), 512, `a tablet keeps the small cube on the flat map ${chartId}`);
   assert.equal(plan.dyeFaceRes(desk, { ...args, wPx: 899 }), 512, 'a narrow picture');
   assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 2 }), 512, 'a level lowered twice');
   assert.equal(plan.dyeFaceRes(tablet, args), 512, 'a tablet keeps the small cube for the group of order 1');

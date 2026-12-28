@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { attachPatternGestures, snapTurnAngle, SHIFT_SNAP_ANGLES, SHIFT_SNAP_RAD } from '../src/pattern-gestures.js';
+import { attachPatternGestures } from '../src/pattern-gestures.js';
 import { CUSP_DEPTH_MAX_UHP } from '../src/model.js';
 import { dispatchUiNoop } from '../src/key-note.js';
 import { makeModel, parseSignature, shift, settle, restand, cuspDepth, CUSP_DEPTH_MAX } from '../src/model.js';
@@ -76,7 +76,7 @@ function makeGestureRig(opts = {}) {
       onTurn: (p, angle) => { turns.push({ p, angle }); events.push({ type: 'turn', p, angle }); },
       // (opts.zoomTakes: the page says of the n-th zoom whether the picture took it; false where it is as large as it gets)
       onZoom: (factor, x, y) => { zooms.push({ factor, x, y }); events.push({ type: 'zoom', factor, x, y }); return opts.zoomTakes ? opts.zoomTakes(zooms.length, factor, x, y) : undefined; },
-      getSnapAngles: opts.getSnapAngles,
+      turnStops: opts.turnStops,
       onMotion: () => { motions++; },
       isWheelZoomKey: () => !!opts.wheelZoomKey,
       isPainting: () => !!opts.painting,
@@ -182,78 +182,60 @@ test('painting forwards localXY coordinates on start and move', () => {
   assert.deepEqual(paintMoves[0].localXY, [180, 190]);
 });
 
-test('snapTurnAngle snaps within SHIFT_SNAP_RAD, preserves winding, and honors custom targets', () => {
-  const deg = Math.PI / 180;
-  assert.ok(SHIFT_SNAP_ANGLES.length >= 12);
-  const near90 = snapTurnAngle(92 * deg);
-  assert.equal(near90.snapped, true);
-  assert.ok(Math.abs(near90.angle - 90 * deg) < 1e-12);
-  const free = snapTurnAngle(52 * deg);
-  assert.equal(free.snapped, false);
-  assert.equal(free.angle, 52 * deg);
-  // Winding preserved past 2π
-  const fullPlus = snapTurnAngle(360 * deg + 2 * deg);
-  assert.equal(fullPlus.snapped, true);
-  assert.ok(Math.abs(fullPlus.angle - 360 * deg) < 1e-12);
-  // Custom targets (e.g. surface symmetry directions)
-  const custom = snapTurnAngle(38 * deg, [36 * deg], SHIFT_SNAP_RAD);
-  assert.equal(custom.snapped, true);
-  assert.ok(Math.abs(custom.angle - 36 * deg) < 1e-12);
-  assert.equal(snapTurnAngle(90 * deg, [36 * deg], SHIFT_SNAP_RAD).snapped, false);
-});
-
-test('Shift-drag rotates about centre without panning, snaps to symmetry angles, and has no fling', () => {
+// (where such a turn comes to rest, and how it goes there: turn-hand.test.js, turn-stops.test.js)
+test('a drag with Shift or with Cmd turns the picture about its middle, slides nothing, comes to rest at a stop and has no fling', () => {
   const deg = Math.PI / 180;
   // Rig rect is { left: 10, top: 20 }, centre is (200, 200) -> client centre (210, 220)
   const atAngle = (aDeg, r = 120) => ({
     clientX: 210 + r * Math.cos(aDeg * deg),
     clientY: 220 + r * Math.sin(aDeg * deg),
   });
-  for (const [kind, chart] of [['H', 'disc'], ['H', 'klein'], ['H', 'log'], ['H', 'uhp'], ['E', 'plane'], ['S', 'globe']]) {
-    const rig = makeGestureRig({ kind, chart });
-    const { canvas, D, pans, turns } = rig;
-    const p0 = atAngle(0);
-    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
-    // Drag clockwise by 43° (within 4.5° of -45° -> should snap to -45° anticlockwise sign = -45°!)
-    const p1 = atAngle(43);
-    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p1, target: canvas });
-    assert.equal(pans.length, 0, `${kind}/${chart}: Shift-drag must not pan`);
-    const total = turns.reduce((s, t) => s + t.angle, 0);
-    assert.ok(Math.abs(total - (-45 * deg)) < 1e-9, `${kind}/${chart}: expected snap to -45°, got ${total / deg}°`);
-    assert.equal(D.shiftDrag()?.snapped, true, `${kind}/${chart}: shiftDrag reports snapped`);
-    // Release must not leave any fling running
-    canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p1, target: canvas });
-    assert.equal(D.shiftDrag(), null, `${kind}/${chart}: cleared on release`);
-    assert.equal(rig.panEnds, 1, `${kind}/${chart}: onPanEnd called`);
-    assert.equal(D.moving(), false, `${kind}/${chart}: no coast/fling after Shift-drag`);
-  }
-  // Free angle between 45° and 60° stays unsnapped, then snaps at 60°
-  {
-    const { canvas, D, turns } = makeGestureRig({ kind: 'H', chart: 'disc' });
-    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(0), target: canvas });
-    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(-52), target: canvas });
-    assert.equal(D.shiftDrag()?.snapped, false);
-    assert.ok(Math.abs(turns.reduce((s, t) => s + t.angle, 0) - 52 * deg) < 1e-9);
-    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(-58), target: canvas });
-    assert.equal(D.shiftDrag()?.snapped, true);
-    assert.ok(Math.abs(turns.reduce((s, t) => s + t.angle, 0) - 60 * deg) < 1e-9);
-  }
-  // Band and lockY friezes keep Shift-drag from turning
-  for (const opts of [{ kind: 'H', chart: 'band' }, { kind: 'E', lockY: true }, { kind: 'B', chart: 'disc' }]) {
-    const { canvas, D, turns } = makeGestureRig(opts);
-    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(0), target: canvas });
-    canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...atAngle(45), target: canvas });
-    assert.equal(D.shiftDrag(), null);
-    assert.equal(turns.length, 0);
-  }
-  // Shift-click without moving fires tap, not turn
-  {
-    const { canvas, turns, taps } = makeGestureRig({ kind: 'H', chart: 'disc' });
-    const p0 = atAngle(0);
-    canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
-    canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, ...p0, target: canvas });
-    assert.equal(turns.length, 0);
-    assert.equal(taps.length, 1);
+  const total = (turns) => turns.reduce((s, t) => s + t.angle, 0) / deg;
+  for (const key of [{ shiftKey: true }, { metaKey: true }]) {
+    const name = Object.keys(key)[0], mouse = (canvas, aDeg, more = {}) => ({ pointerId: 1, pointerType: 'mouse', button: 0, ...key, ...atAngle(aDeg), target: canvas, ...more });
+    /** The hand goes round the middle to that angle of the pane, which counts clockwise, and rests there. */
+    const turnTo = ({ canvas, D }, aDeg) => {
+      canvas.emit('pointerdown', mouse(canvas, 0));
+      canvas.emit('pointermove', mouse(canvas, aDeg));
+      for (let i = 1; i <= 60; i++) D.step(i * 16, 16);
+    };
+    for (const [kind, chart] of [['H', 'disc'], ['H', 'klein'], ['H', 'log'], ['H', 'uhp'], ['E', 'plane'], ['S', 'globe']]) {
+      const rig = makeGestureRig({ kind, chart }), { canvas, D, pans, turns } = rig, says = `${name}, ${kind}/${chart}`;
+      turnTo(rig, 43.5);
+      assert.equal(pans.length, 0, `${says}: it must not pan`);
+      assert.ok(Math.abs(total(turns) + 45) < 1e-6, `${says}: expected the stop at -45°, got ${total(turns)}°`);
+      assert.ok(Math.abs(D.turnHand().turned / deg + 45) < 1e-6 && D.turnHand().held, `${says}: and it says so`);
+      // Release must not leave any fling running
+      canvas.emit('pointerup', mouse(canvas, 43.5, { type: 'pointerup' }));
+      assert.equal(D.turnHand(), null, `${says}: cleared on release`);
+      assert.equal(rig.panEnds, 1, `${says}: onPanEnd called`);
+      assert.equal(D.moving(), false, `${says}: no coast`);
+    }
+    // Between two stops the picture is where the hand has it; and the stops are the page's own where it has some, asked about the middle of the picture
+    const free = makeGestureRig({ kind: 'H', chart: 'disc' }); turnTo(free, -52);
+    assert.ok(Math.abs(total(free.turns) - 52) < 1e-6, `${name}: ${total(free.turns)}`);
+    const asked = [], own = makeGestureRig({ kind: 'H', chart: 'disc', turnStops: (...at) => { asked.push(at); return [{ by: 50 * deg, of: null }]; } }); turnTo(own, -51.5);
+    assert.ok(Math.abs(total(own.turns) - 50) < 1e-6, `${name}: ${total(own.turns)}`);
+    assert.deepEqual(asked, [[200, 200]], `${name}: once, as the hand comes down`);
+    // (a page at rest makes no picture unless it is asked for one: lifted with something still to come, the sign's end, the hand asks. Until it did the page stood as if in motion for good)
+    const shows = makeGestureRig({ kind: 'H', chart: 'disc', turnStops: () => [{ by: 50 * deg, of: { p: [0, 0, 1] } }] }); turnTo(shows, -51.5);
+    assert.ok(shows.D.turnSign().glow === 1 && !shows.D.moving(), `${name}: it rests, and what stands upright is shown`);
+    const asks = shows.motions; shows.canvas.emit('pointerup', mouse(shows.canvas, -51.5, { type: 'pointerup' }));
+    assert.ok(shows.D.moving() && shows.motions > asks && shows.panEnds === 0, `${name}: lifted, it asks for pictures`);
+    for (let i = 61; i <= 80; i++) shows.D.step(i * 16, 16);
+    assert.ok(!shows.D.moving() && shows.D.turnSign() === null && shows.panEnds === 1, `${name}: and is over`);
+    // Band and lockY friezes keep the drag from turning
+    for (const opts of [{ kind: 'H', chart: 'band' }, { kind: 'E', lockY: true }, { kind: 'B', chart: 'disc' }]) {
+      const rig = makeGestureRig(opts); turnTo(rig, 45);
+      assert.equal(rig.D.turnHand(), null);
+      assert.equal(rig.turns.length, 0);
+    }
+    // A click without moving fires tap, not turn
+    const click = makeGestureRig({ kind: 'H', chart: 'disc' });
+    click.canvas.emit('pointerdown', mouse(click.canvas, 0));
+    click.canvas.emit('pointerup', mouse(click.canvas, 0, { type: 'pointerup' }));
+    assert.equal(click.turns.length, 0);
+    assert.equal(click.taps.length, 1);
   }
 });
 

@@ -4,7 +4,7 @@
 // The ways stand beside a program's sources, by the names below: `into: 'shutter shown'` (fluid-gl-compile.js, SPECS; the hand's,
 // the film's, the sparks', the bloom's and the zoom windows' beside their own). A program with a new target has its name written there.
 
-import { drawFirst } from './first-draw.js';
+import { drawFirst, nameOfTexts } from './first-draw.js';
 import { bindInkBlock } from './fluid-gl-ink.js';
 
 const bytes = (gl, internal = gl.RGBA8) => ({ internal, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
@@ -18,8 +18,8 @@ const WAYS = {
   table: ({ lutFmt }) => ({ into: lutFmt }),
   // (the ink's table of the fold is of another kind where the card has one of two numbers a texel: fluid-gl-grids.js, fitFoldDye)
   inkTable: ({ lutFmt, foldDyeFmt }) => ({ into: foldDyeFmt === lutFmt ? undefined : foldDyeFmt }),
-  // (a step's ink is laid over the ink there is, and its program reads a block that is there from the first ink on)
-  ink: (ctx) => ({ into: ctx.dyeFmt, blend: OVER, before(made) { ctx.ink.seat(); bindInkBlock(ctx.gl, made); } }),
+  // (a step's ink is laid over the ink there is, and its program reads a block that is there from the first ink on. Which of its blocks that is the card is asked at once, and not behind the draws that come before this one)
+  ink: (ctx, piece, made) => { bindInkBlock(ctx.gl, made); return { into: ctx.dyeFmt, blend: OVER, before() { ctx.ink.seat(); } }; },
   // the sparks' layer, faded and drawn in
   fade: ({ dyeFmt }) => ({ into: dyeFmt, blend: ['ZERO', 'CONSTANT_COLOR'] }),
   points: ({ gl, dyeFmt }) => ({ into: dyeFmt, blend: ['ONE', 'ONE'], max: gl.MAX !== undefined }),
@@ -47,9 +47,12 @@ const WAYS = {
 export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
   for (const name of opts?.[ways] ? opts[ways].split(' ') : []) {
-    const way = WAYS[name](ctx, piece);
+    const way = WAYS[name](ctx, piece, made);
     if (way.into === undefined) continue;
-    out.push({ weight: vs.length + fs.length, running, draw() { way.before?.(made); drawFirst(ctx.gl, ctx.emptyVao, made, way); } });
+    out.push({
+      weight: vs.length + fs.length, running, key: nameOfTexts(vs, fs) + name + (way.into ? '' : ' bare'),
+      draw() { way.before?.(); drawFirst(ctx.gl, ctx.emptyVao, made, way); },
+    });
   }
   return out;
 };

@@ -9,20 +9,22 @@ import { loop } from '../src/loop.js';
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], is = { front: true, moves: false, asleep: false, making: false, left: 0 }, nothing = new Proxy({}, { get: () => () => null });
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, left: 0, names: 0 }, nothing = new Proxy({}, { get: () => () => null });
   t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setTimeout', (fn, ms) => timers.push({ at: now + ms, fn }));
   t.mock.method(loop, 'isActive', () => is.moves);
   t.mock.method(loop, 'isPaused', () => is.asleep);
+  t.mock.method(loop, 'afterPicture', (key, fn) => { turns.push({ key, fn }); });
   t.mock.method(shaderCompile, 'getState', () => ({ active: is.making }));
-  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), hasFirstDraws: () => is.left > 0 };
+  const disc = { kind: 'S', sphereChart: 'globe', draw() {}, prepareGL: () => begun.push('pane'), prepareAhead: () => begun.push(disc.sphereChart), getChainGL: () => null, firstDraw: () => is.left > 0 && !!begun.push('draw' + is.left--), hasFirstDraws: () => is.left > 0,
+    nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
   createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: () => null, stage2: null },
   });
   const to = (ms) => { while (timers.length && timers[0].at <= ms) { const next = timers.shift(); now = next.at; next.fn(); } now = ms; return [begun.join(' '), timers.length]; };
-  return { is, disc, to, draw: () => disc.draw({}) };
+  return { is, disc, to, turns, draw: () => disc.draw({}) };
 }
 
 test('what one press can bring is begun once nothing has been drawn for a second, one thing at a time, and then nothing waits', (t) => {
@@ -77,4 +79,15 @@ test('and nothing is begun while the page moves, sleeps or has the Surface in fr
   assert.deepEqual(p.to(620_000), ['pane globe', 0]);
   p.is.front = true; p.draw();
   assert.deepEqual(p.to(630_000), ['pane globe pane peirce', 0]);
+});
+
+// (their first scroll under the Jets or the Clocks, where no rest comes, stood for the 23 to 49 ms of it: Sun 27 Dec 2026)
+test('the letters of the names in a picture are made between two pictures, and wait for no rest: they are the page\'s own work, and no question to its card', (t) => {
+  const p = page(t);
+  p.draw(); assert.equal(p.turns.length, 0, 'none are up');
+  p.is.moves = true; p.is.names = 3; p.draw();
+  assert.deepEqual([p.turns.map(({ key }) => key), p.is.names], [['names'], 3], 'not in the picture itself');
+  let n = 0; while (p.turns[0].fn()) n++;
+  assert.deepEqual([n, p.is.names], [3, 0]);
+  p.draw(); assert.equal(p.turns.length, 1, 'and they are asked for once');
 });

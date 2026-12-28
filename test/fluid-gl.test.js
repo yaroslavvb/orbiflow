@@ -41,6 +41,7 @@ import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
 import { createMockGl, watchPasses } from './_gl-mock.js';
+import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 
@@ -2098,19 +2099,25 @@ test('createFluidLoop emits brush sparkles when drawing in both Fluid and Jets m
   }
 });
 
-test('adaptive 1024x1024 dye grid activates on magnified views and large cusped Klein while preserving 512x512 baseline', () => {
+test('adaptive 1024x1024 dye grid activates on magnified views, where 512 would be soft, and on large cusped Klein while preserving 512x512 baseline', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     const f = createFluidGL(env.overlayCanvas);
     f.setVisible(true);
 
-    // 1. 3333 on Poincare disc at 1x stays at 512x512; compact *237 stays 512x512 even in Klein;
+    // 1. On the Poincare disc at 1x compact *642 stays at 512x512 (0.9 px to a texel), and 3333, which would be soft on it
+    //    (2.2 px), has 1024x1024 since Sun 27 Dec 2026; compact *237 stays 512x512 even in Klein;
     //    broader domains (3333, 222i, o2 with maxH >= 0.36) upgrade to 1024x1024 dye / 224x224 sim in Klein!
+    const m642 = makeModel(parseSignature('*642'));
+    const d642 = buildFluidDomain(m642);
+    f.setDomain(d642, { preserve: false });
+    f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(m642, d642), dark: true });
+    assert.equal(f.stats().dyeRes, 512);
     const m3333 = makeModel(parseSignature('3333'));
     const d3333 = buildFluidDomain(m3333);
     f.setDomain(d3333, { preserve: false });
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(m3333, d3333), dark: true });
-    assert.equal(f.stats().dyeRes, 512);
+    assert.equal(f.stats().dyeRes, 1024, 'where a texel of 512 would take over 1.65 px the grid is 1024');
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'klein', zoom: 1, picToDom: picToDomMatrix(m3333, d3333), dark: true });
     assert.equal(f.stats().dyeRes, 1024, '3333 Klein upgrades to 1024x1024 dye grid');
     assert.equal(f.stats().simRes, 224, '3333 Klein upgrades to 224x224 sim grid');
@@ -2144,11 +2151,11 @@ test('adaptive 1024x1024 dye grid activates on magnified views and large cusped 
     f.render({ W: 1280, H: 800, dpr: 2, zoom: 1.0, picToDom: picToDomMatrix(m3s3, d3s3), dark: true });
     assert.equal(f.stats().dyeRes, 512, 'zoom back to 1.0 restores 512');
 
-    // 3. *iii in Klein chart upgrades to 1024x1024 even at 1x, while Disc stays at 512x512
+    // 3. *iii in Klein chart upgrades to 1024x1024 even at 1x, and in the Disc of a small picture stays at 512x512
     const mIii = makeModel(parseSignature('*iii'));
     const dIii = buildFluidDomain(mIii);
     f.setDomain(dIii, { preserve: false });
-    f.render({ W: 1280, H: 800, dpr: 2, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
+    f.render({ W: 1000, H: 700, dpr: 1, chart: 'disc', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
     assert.equal(f.stats().dyeRes, 512);
     f.render({ W: 1280, H: 800, dpr: 2, chart: 'klein', zoom: 1, picToDom: picToDomMatrix(mIii, dIii), dark: true });
     assert.equal(f.stats().dyeRes, 1024, '*iii Klein upgrades to 1024x1024 dye grid');
@@ -2163,9 +2170,9 @@ test('adaptive 1024x1024 dye grid activates on magnified views and large cusped 
 
     // 5. Fast hyperbolic scrolling uses precompiled 2-pass FLOW_FLUID_H_FS in every chart with 0 new compiles
     setFlags({ 'fluid.hypZoom': false });
-    f.setDomain(d3333, { preserve: false });
+    f.setDomain(d642, { preserve: false });
     const compiledBefore = env.events.programsCompiled;
-    const M0 = picToDomMatrix(m3333, d3333);
+    const M0 = picToDomMatrix(m642, d642);
     const M1 = {
       kind: 'H',
       M: [1.12, 0.08, 0.51, 0.08, 1.02, 0.14, 0.51, 0.14, 1.13],
@@ -2899,7 +2906,9 @@ test('Time + Color keeps each 2D solver tick through a fast swipe only for delay
     for (const [sig, law, delayed] of [
       ['444', 'c4.1.2_t2.0.1', true], ['444', 'c4.1.2', false], ['444', '', false],
       ['333', 't3.1.2', true], ['*632', 'c2.0.1.0_t2.1.0.1', true], ['*632', 'c2.0.1.0', false],
-      ['o', 't2.1.0', true], ['o', '', false], ['*22i', 't2.1.0', false],
+      ['o', 't2.1.0', true], ['o', '', false],
+      // (a strip and a rosette as a torus, since their fluid is held to its offsets: Sun 27 Dec 2026)
+      ['*22i', 't2.1.0', true], ['ii', 'c2.1_t2.1', true], ['*22i', 'c2.1.0', false], ['ii', '', false], ['4.', 't4.1', true], ['4.', 'c2.1', false],
     ]) {
       tcClear();
       const m = makeModel(parseSignature(sig)), name = sig + '/' + law;
@@ -3468,7 +3477,7 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     const { viewport, dpr } = pick('laptop-frame-wide')[0];
-    const covered = [];
+    const covered = [], finer = [];
     for (const sig of precoded()) {
       const model = makeModel(parseSignature(sig));
       if (model.kind !== 'H') continue;
@@ -3478,13 +3487,15 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
       f.setVisible(true);
       f.setDomain(domain, { preserve: false, burst: false });
       // The mock has no page chrome. At 0.8x the full viewport puts 3333 in the same
-      // 1.65–2.15 px/texel gap as the page's default disc inside the wide frame.
+      // 1.65–2.15 px/texel gap as the page's default disc inside the wide frame: on 512.
+      // (Since Sun 27 Dec 2026 its own grid is 1024 there, and it needs no window.)
       const view = { W: viewport.width, H: viewport.height, dpr, chart: 'disc', zoom: 0.8,
         picToDom: picToDomMatrix(model, domain), tier: 0 };
       f.render(view);
       const { parentWorstPpt, dyeRes } = f.getFidelityMetrics();
-      if (dyeRes !== 512 || parentWorstPpt > 2.15) continue;
+      if (parentWorstPpt > 2.15) continue;
       const refine = parentWorstPpt > 1.65;
+      if (dyeRes === 1024) finer.push(sig);
       if (refine) covered.push(sig);
       for (let i = 0; i < 90; i++) {
         f.step(1 / 60);
@@ -3496,7 +3507,7 @@ test('full desktop disc refines soft parent grids once and holds detail on an id
         assert.ok(frame.worstPpt <= 1.65, sig + ' px/texel ' + frame.worstPpt);
       }
     }
-    assert.ok(covered.includes('3333') && covered.length > 1, covered.join(', '));
+    assert.ok(finer.includes('3333') && !covered.includes('3333') && covered.length > 1, `a window: ${covered.join(', ')}; a finer grid: ${finer.join(', ')}`);
   } finally {
     env.restore();
   }
@@ -4397,7 +4408,7 @@ test('phone and tablet_high trim pressureIters, single-mip bloom keeps bloomLeve
   }
 });
 
-test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dyeRes while preserving 512 on 23i/uhp, 22*i/disc, and 1x 2222', () => {
+test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dyeRes while preserving 512 on 22*i/disc and 1x 2222', () => {
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
   const env = createMockWebGL2Env();
@@ -4442,8 +4453,9 @@ test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dye
       assert.equal(fDesk.stats().dyeRes, 512, '1x 800x600 2222 plane keeps 512 dyeRes');
     }
 
-    // Non-colorSym hyperbolic 23i/uhp & 22*i/disc keep 512 default grid at check.mjs 1x viewport
-    for (const [sig, chart] of [['23i', 'uhp'], ['22*i', 'disc']]) {
+    // Non-colorSym hyperbolic 22*i/disc keeps 512 default grid at check.mjs 1x viewport, where a texel takes 1.1 px;
+    // 23i/uhp, where it would take 2.6, has 1024 since Sun 27 Dec 2026
+    for (const [sig, chart, res] of [['23i', 'uhp', 1024], ['22*i', 'disc', 512]]) {
       const m = makeModel(parseSignature(sig));
       const d = buildFluidDomain(m);
       fDesk.setDomain(d, { preserve: false, burst: false, chart });
@@ -4452,7 +4464,7 @@ test('Euclidean plane wallpapers (3*3, 4*2, 333) & *238c UHP upgrade to 1024 dye
         W: 1100, H: 800, dpr: 1, chart, zoom: 1,
         picToDom: picToDomMatrix(m, d), tier: 0, gpuClass: 'desktop_high',
       });
-      assert.equal(fDesk.stats().dyeRes, 512, `${sig}/${chart} preserves 512 parent dyeRes`);
+      assert.equal(fDesk.stats().dyeRes, res, `${sig}/${chart}: ${res} parent dyeRes`);
     }
 
     // *238c (colorSym, hypZoom disabled) upgrades to 1024 on both desktop_high and tablet_high Tier 0
@@ -4788,12 +4800,12 @@ test('R2 fixes: continuous drag advection, 333333 child cap, *432 iPad sphere zo
     const d642 = buildFluidDomain(m642);
     fTab.setDomain(d642, { preserve: false, burst: false });
     const M642 = picToDomMatrix(m642, d642);
-    // Warm up zoomed hypZoomGL, then drag rapidly with movingTouch=true
+    // Warm up zoomed hypZoomGL, then drag rapidly with movingTouch=true (at 3 times, until Sun 27 Dec 2026: there the piece's own ink is the finer)
     for (let i = 0; i < 30; i++) {
-      fTab.render({ W: 1180, H: 740, dpr: 2, chart: 'disc', zoom: 3.0, picToDom: M642, playing: true, tier: 0, gpuClass: 'tablet_high' });
+      fTab.render({ W: 1180, H: 740, dpr: 2, chart: 'disc', zoom: 7.0, picToDom: M642, playing: true, tier: 0, gpuClass: 'tablet_high' });
       fTab.step(1 / 60, { playing: true, tier: 0, gpuClass: 'tablet_high' });
     }
-    assert.equal(fTab.stats().hypZoomActive, true, '*642 tablet_high activates hypZoomGL at zoom=3');
+    assert.equal(fTab.stats().hypZoomActive, true, '*642 tablet_high activates hypZoomGL at zoom=7');
     drawsByTag.clear();
     const beforeSurr = fTab.stats().swipeSurrogateFrames;
     for (let i = 0; i < 6; i++) {
@@ -5223,7 +5235,8 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     }
     assert.ok(maxScrollPasses <= 26, `3333 UHP tablet_high scroll passes <= 26 (got ${maxScrollPasses})`);
 
-    // High-FBO hyperbolic hotspots on tablet_high: 22*i uhp, iff klein, *|*|* klein
+    // High-FBO hyperbolic hotspots on tablet_high: 22*i uhp, iff klein, *|*|* klein (4 times in, where each has its window: at 1.6, as this stood until Sun 27 Dec 2026, the piece's own ink is the finer)
+    const zoom = 4;
     for (const [sig, chart, capMax, capAvg] of [['22*i', 'uhp', 38, 30], ['iff', 'klein', 38, 30], ['*|*|*', 'klein', 27, 27]]) {
       const fHyp = createFluidGL(env.overlayCanvas, { gpuClass: 'tablet_high', isTouch: true });
       fHyp.setVisible(true);
@@ -5232,7 +5245,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       fHyp.setDomain(dh, { preserve: false, burst: false });
       const matH = picToDomMatrix(mh, dh);
       for (let i = 0; i < 24; i++) {
-        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom: 1.6, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
+        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
         fHyp.step(1 / 60, { tier: 0, gpuClass: 'tablet_high', playing: true });
       }
       assert.equal(fHyp.stats().hypZoomActive, true, `${sig} ${chart} activates hypZoomGL for high-FBO check`);
@@ -5241,7 +5254,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       for (let i = 0; i < 8; i++) {
         const b0 = env.events.drawArraysCalls;
         fHyp.step(1 / 60, { tier: 0, gpuClass: 'tablet_high', playing: true });
-        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom: 1.6, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
+        fHyp.render({ W: 1376, H: 1000, dpr: 2, chart, zoom, Rpx: 480, picToDom: matH, tier: 0, gpuClass: 'tablet_high', playing: true });
         const d = env.events.drawArraysCalls - b0;
         if (d > hi) hi = d;
         sum += d;
@@ -6006,7 +6019,7 @@ test('n-1217-095522: hyperbolic disc & Klein rim use live optical infinity color
 
   const fs = await import('node:fs');
   const wavesSrc = fs.readFileSync(new URL('../src/waves-gl.js', import.meta.url), 'utf8');
-  assert.ok(wavesSrc.includes('bool isDiscRim = uChart == 0 || uChart == 2;'), 'waves-gl FS_H gates rim infinity blend to disc & Klein');
+  assert.ok(wavesSrc.includes('bool isDiscRim = uChart == 0 || uChart == 2;') && wavesSrc.includes('if (isDiscRim && hasInf > 0.0 && distRim > -3.0) {'), 'waves-gl FS_H gates rim infinity blend to disc & Klein');
   assert.ok(wavesSrc.includes('srgbToLin(') && wavesSrc.includes('linToSrgb('), 'waves-gl FS_H integrates infinity color in linear light');
 
   const env = createMockWebGL2Env({ fboFloatComplete: true });
@@ -6114,10 +6127,10 @@ test('n-1205-164909: tablet_high narrow-jet substeps respect pressure caps, avoi
 
     // 3. When hypZoomGL is active on tablet_high, narrow *642 skips redundant velocity-only child substep
     for (let i = 0; i < 30; i++) {
-      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 3.0, picToDom, playing: true, gpuClass: 'tablet_high' });
+      f.render({ W: 1376, H: 894, dpr: 2, chart: 'disc', zoom: 7.0, picToDom, playing: true, gpuClass: 'tablet_high' });
       f.step(1 / 60, { playing: true, gpuClass: 'tablet_high' });
     }
-    assert.equal(f.stats().hypZoomActive, true, 'tablet_high *642 zoom=3 activates hypZoomGL');
+    assert.equal(f.stats().hypZoomActive, true, 'tablet_high *642 zoom=7 activates hypZoomGL');
     const zClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
     f.queueSplat(narrowPush);
     f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high', stepClock: zClock });
@@ -6350,30 +6363,63 @@ test('the bloom is taken and laid on within the box of a round picture, beside w
   }
 });
 
+test('the scene that is kept is that of the frame drawn last: a picture drawn without its glow keeps none, on the plane, the hyperbolic plane and a ball', () => {
+  // (the pencil of the Jets takes its colour from it, fluid-paint.js. Until Sun 27 Dec 2026 a flat and a hyperbolic picture that had lost its glow, as a weak phone's does at its
+  //  third level, or one of more than twelve million pixels, six on any but a strong desk, handed it the last one that had one)
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  const env = createMockWebGL2Env({ fboFloatComplete: true });
+  try {
+    resetFlags(); clearForcedKnobs();
+    globalThis.screen = { width: 1705, height: 1082 };
+    globalThis.window = { innerWidth: 1705, innerHeight: 1082, matchMedia: () => ({ matches: false }) };
+    const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_mid' });
+    f.setVisible(true);
+    for (const [sig, chart] of [['2222', 'plane'], ['*642', 'disc'], ['*532', 'globe']]) {
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), picToDom = picToDomMatrix(m, dom);
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      const draw = (W, H) => { f.step(1 / 60, { tier: 0 }); assert.equal(f.render({ W, H, dpr: 2, chart, zoom: 1, picToDom, dark: true, before: null, open: 0, taps: 0, tier: 0 }), true, `${sig}: drawn`); return f.getSceneTex(); };
+      for (let i = 0; i < 3; i++) draw(900, 700);
+      assert.ok(draw(900, 700), `${sig}: a picture with its glow keeps the one before it`);
+      setFlags({ 'fluid.bloom': false });
+      assert.equal(draw(900, 700), null, `${sig}: one without keeps none`);
+      setFlags({ 'fluid.bloom': true });
+      assert.ok(draw(900, 700), `${sig}: and with the glow back it is there again`);
+      assert.equal(f.getFidelityMetrics().bloomLevels > 0, true);
+    }
+  } finally {
+    resetFlags(); clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
+    env.restore();
+  }
+});
+
 // The average of the ink's light is brighter than the ink where that is thin, and which of the two a pixel shows goes by how many cells of ink fall on it. Until Fri 25 Dec 2026 a level down, which makes the canvas
-// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56).
-test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, in a picture that rests and in one that moves', () => {
+// smaller, had more of the average: his iPad's Jets were 8 % brighter from one picture to the next on 3333, in the middle of a stroke (QUEUE.md, item 56). And until Sun 27 Dec, as a
+// zoom ended and the ink went back from 1,024 cells a side to 512, the Jets of 3333, ∗237 and ∗642 were 6 to 13 % darker from one picture to the next (item 62): the light goes over in a second of the print's own time now, and here, where no step is made, not at all.
+test('the average of the ink\'s light is weighed by the window\'s pixels at level 0, at every level of every class, zoomed or not, in a picture that rests and in one that moves, and stays as it was in the picture in which the ink goes to another grid', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   let dprNow = 0, told = null;                               // (the pixels to a CSS pixel that the program was told just before, and it)
   env.gl.uniform1f = (loc, v) => { if (loc?.name === 'uDpr') dprNow = v; else if (loc?.name === 'uCoarser') told = [dprNow, v]; };
   try {
     resetFlags(); clearForcedKnobs();
-    for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2]]) {
+    for (const [gpuClass, W, H, dpr] of [['tablet_high', 1376, 894, 2], ['desktop_igpu', 1440, 900, 2], ['mobile_low', 412, 915, 2.6], ['mobile_mid', 412, 915, 2.6], ['desktop_high', 1705, 1082, 2], ['desktop_high', 1200, 900, 2]]) {
       const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature('3333')), d = buildFluidDomain(m), p = picToDomMatrix(m, d);
       f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
-      const sizes = new Set();
-      let full = 0;
-      for (const [tier, drsScale] of [[0, 1], [1, 1], [2, 1], [3, 0.62]]) for (const moves of [null, { before: { ...p, M: mul(tx(0.02), p.M) }, open: 1, taps: 6, movingTouch: true, motionAlpha: 0.8 }]) {
+      const sizes = new Set(), grids = new Set();
+      let by = 0;
+      for (const [tier, drsScale, zoom] of [[0, 1, 1], [0, 1, 2.4], [0, 1, 1], [1, 1, 1], [2, 1, 1], [2, 1, 2.4], [3, 0.62, 1]]) for (const moves of [null, { before: { ...p, M: mul(tx(0.02), p.M) }, open: 1, taps: 6, movingTouch: true, motionAlpha: 0.8 }]) {
         told = null;
-        f.render({ W, H, dpr, chart: 'disc', picToDom: p, dark: true, tier, drsScale, gpuClass, ...moves });
-        const where = `${gpuClass}, level ${tier}, ${moves ? 'moving' : 'at rest'}`;
+        f.render({ W, H, dpr, chart: 'disc', picToDom: p, dark: true, tier, drsScale, zoom, gpuClass, ...moves });
+        const where = `${gpuClass}, ${W} wide, level ${tier}, ${zoom} times, ${moves ? 'moving' : 'at rest'}`, grid = f.stats().dyeRes;
         assert.ok(told, `${where}: the picture is told it`);
-        const [has, coarser] = told;
-        if (!tier && !moves) { full = has; assert.equal(coarser, 0, `${where}: to the last bit`); }
-        sizes.add(f.getFidelityMetrics().wPx);
-        assert.ok(Math.abs(Math.log2(has) + coarser - Math.log2(full)) < 2e-3, `${where}: by ${(has * 2 ** coarser).toFixed(3)} pixels to a CSS pixel, and at level 0 by ${full.toFixed(3)}`);
+        const [has, coarser] = told, cells = (grid / has) * 2 ** -coarser;
+        // (how the light goes over to the new grid, and what it rests at there: test/riemann-light.test.js)
+        if (!by) { by = grid / has; assert.equal(coarser, 0, `${where}: to the last bit`); }
+        sizes.add(f.getFidelityMetrics().wPx); grids.add(grid);
+        assert.ok(Math.abs(Math.log2(cells / by)) < 2e-3, `${where}: ${cells.toFixed(1)} cells of ink to a pixel, by which it is weighed, and ${by.toFixed(1)} at first`);
       }
-      assert.ok(sizes.size > 1, `${gpuClass}: a level makes the canvas smaller, or nothing is tried here`);
+      assert.ok(sizes.size > 1 && grids.size > 1, `${gpuClass}: a level makes the canvas smaller, and the ink's grid, or nothing is tried here (${[...grids]})`);
       f.dispose?.();
     }
   } finally {

@@ -1,4 +1,4 @@
-// guesthelp.js — Accessible help-popover toggle, rAF opacity cross-fade, a guest's making in turns, and cone-point mark overlay for Surface guest views (Zip/Unfold).
+// guesthelp.js — what the Surface's two guests, Unfold and Zip it up, have in common: one picture that gives way to another, a guest's making in turns, and the marks of the cone points over it.
 
 import { markPath, marked } from './marks.js';
 import { signLook } from './signs-gl.js';
@@ -6,37 +6,6 @@ import { requestFrame, cancelFrame } from './ahead.js';
 
 const GUEST_MARK_PX = 20;
 const GUEST_MARK_R = 6.2;
-
-/** Wire button `key` to toggle popover `note` with focus handoff, Escape handling, and outside click dismissal. */
-export function createHelp(key, note, { onToggle = null } = {}) {
-  let open = false;
-  if (!key || !note) return { isOpen: () => false, open() {}, close() {} };
-  if (!note.hasAttribute('tabindex')) note.setAttribute('tabindex', '-1');
-  const focusQuiet = (el) => { try { el.focus({ preventScroll: true }); } catch { /* ignore */ } };
-  const set = (on, keyboard) => {
-    on = !!on;
-    if (on === open) return;
-    open = on;
-    key.setAttribute('aria-expanded', String(on));
-    note.hidden = !on;
-    if (on) focusQuiet(note);
-    else if (keyboard || note.contains(document.activeElement)) focusQuiet(key);
-    if (onToggle) onToggle(on);
-  };
-  key.setAttribute('aria-expanded', 'false');
-  note.hidden = true;
-  key.addEventListener('click', (ev) => { set(!open, true); ev.stopPropagation(); });
-  document.addEventListener('pointerdown', (ev) => {
-    if (!open || !(ev.target instanceof Node)) return;
-    if (!note.contains(ev.target) && !key.contains(ev.target)) set(false, false);
-  }, true);
-  document.addEventListener('keydown', (ev) => {
-    if (!open || ev.key !== 'Escape') return;
-    set(false, true);
-    ev.preventDefault(); ev.stopPropagation();
-  }, true);
-  return { isOpen: () => open, open: () => set(true, true), close: () => set(false, false) };
-}
 
 /**
  * fade(parts, ms, done) -> a function that ends it at once

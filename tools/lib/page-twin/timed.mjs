@@ -1,0 +1,149 @@
+// timed.mjs — the twin's graphics card with time in it, and a visit on it, picture by picture: what the page has the card make, when, and
+// what stands meanwhile. (page-twin.mjs holds two builds against each other on a card that takes no time: nothing is ever late there.)
+//
+// The card has one line for all the contexts of the page, and each thing waits there for those before it: a draw by the size of its
+// viewport, and one with a program that it has not drawn with in that way before by the length of the program's texts besides. It links in
+// that line, as a phone's does (`links: 'line'`), or beside it, four at a time, as a Mac's ('beside'). What the page asks of it is answered when
+// it has come to the question, and the page stands until then; whether a program is through, and whether a fence is, it says at once.
+// The browser asks for a picture when the card is through with the one before the last.
+//
+// What it cannot say: how long a program takes on a card of his. The time goes by the length of the texts alone, and a card may take ten times
+// as long for one program as for another as long as it is. Compare two builds on it, and not a build with a device.
+import { world } from './world.mjs';
+import { SCRIPT, log } from './log.mjs';
+import { openPage } from './window.mjs';
+import { WebGL2RenderingContext } from './card.mjs';
+import { placeOf, withoutName } from './play.mjs';
+import { ACTS, emptyHand } from './hand.mjs';
+import { runFrames, runIdle, runTasks, runTimers, settle } from './clock.mjs';
+import { tellBoxes } from './observers.mjs';
+import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
+
+const BEAT = 1000 / 60, OPENED = 1000, WAITED = 1;       // (a wait shorter than that, ms, is none)
+const COMPLETION = Object.assign({}, ...Object.values(EXTENSION_CONSTANTS)).COMPLETION_STATUS_KHR, COLOURS = /^(?:(?:S?RGB|R|RG)A?\d+(?:_ALPHA8|F)?|RGBA?)$/;
+const colourNames = new Map(Object.entries(GL).filter(([name]) => COLOURS.test(name)).map(([name, value]) => [value, name]));
+
+// the card of the visit that is played (openOnCard); null: the twin's own, which takes no time
+let card = null;
+/** The page's functions on the stack, the innermost first, without the wrappers round a context. */
+const whoNow = () => String(new Error().stack).split('\n').filter((l) => l.includes(SCRIPT)).map((l) => (/at (?:async )?(?:(.+?) \()?/.exec(l) || [])[1] || '·').filter((x) => !/^(?:g\.<computed>|Array\.|gl\.|state\.|originals|Object\.<anonymous>|WebGL2|Object\.draw$)/.test(x));
+const textsOf = (program) => program.shaders_.map((s) => s.source_);
+const sizeOf = (program) => textsOf(program).reduce((n, text) => n + text.replace(/\/\/[^\n]*/g, '').length, 0);
+const canvasOf = (context) => String(context.canvas.className ?? '').split(' ')[0] || context.canvas.id || 'a canvas of its own';
+/** So much more for the card, behind all it has. */
+const give = (ms) => (card.until = Math.max(card.until, world.now) + ms);
+/** The page asks, and stands until the card has come to it. */
+function stand(asked, until = card.until) {
+  const ms = until - world.now;
+  if (!(ms > 0)) return;
+  if (ms > WAITED) card.waits.push({ at: world.now, ms, asked, picture: card.picture, by: whoNow() });
+  world.now = until;
+}
+/** One that the card has met takes no time (`known`: the texts, and the ways to draw with them). */
+function costOf(ms, key) { const isNew = !card.known.has(key); card.known.add(key); return isNew ? ms : 0; }
+
+const P = WebGL2RenderingContext.prototype;
+/** What a context is told or asked goes to `then(its own way, the arguments)` while a timed card is in. */
+function over(name, then) { const own = P[name]; P[name] = function (...args) { return card ? then.call(this, (...a) => own.apply(this, a), args) : own.apply(this, args); }; }
+const states = new WeakMap();
+const stateOf = (context) => { if (!states.has(context)) states.set(context, { tex: null, buffer: null, isLaid: false, how: '', seen: new Set(), kinds: new WeakMap(), hangs: new WeakMap() }); return states.get(context); };
+const hear = (name, note) => over(name, function (own, args) { const answer = own(...args); note(stateOf(this), args, this); return answer; });
+
+over('linkProgram', function (own, [program]) {
+  own(program);
+  const size = sizeOf(program), ms = costOf(Math.max(1, (card.linkMs * size) / 1000), textsOf(program).join('\n'));
+  if (card.links === 'line') program.throughAt_ = give(ms);
+  else { const i = card.beside.indexOf(Math.min(...card.beside)); program.throughAt_ = card.beside[i] = Math.max(card.beside[i], world.now) + ms; }
+  program.isKnown_ = false;
+  card.told.push({ what: 'link', at: world.now, ms, size, picture: card.picture, on: canvasOf(this), texts: textsOf(program), by: whoNow() });
+});
+over('getProgramParameter', function (own, [program, what]) {
+  if (what === COMPLETION) return world.now >= program.throughAt_;
+  // (the browser has all of the rest from the first answer)
+  if (!program.isKnown_) { program.isKnown_ = true; stand('has it linked', Math.max(card.until, program.throughAt_)); }
+  return own(program, what);
+});
+over('fenceSync', (own, args) => Object.assign(own(...args), { throughAt_: card.until }));
+over('clientWaitSync', (own, [sync]) => (world.now >= (sync?.throughAt_ ?? 0) ? GL.CONDITION_SATISFIED : GL.TIMEOUT_EXPIRED));
+for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus', 'getBufferSubData']) over(name, (own, args) => { stand(name); return own(...args); });
+over('readPixels', (own, args) => { if (args[6] && typeof args[6] === 'object') stand('readPixels'); return own(...args); });
+over('sized_', () => stand('the size of the canvas'));
+
+hear('bindTexture', (s, [, texture]) => { s.tex = texture; });
+hear('bindRenderbuffer', (s, [, buffer]) => { s.buffer = buffer; });
+for (const name of ['texImage2D', 'texImage3D', 'texStorage2D', 'texStorage3D']) hear(name, (s, [, , kind]) => { if (s.tex) s.kinds.set(s.tex, kind); });
+hear('renderbufferStorage', (s, [, kind]) => { if (s.buffer) s.kinds.set(s.buffer, kind); });
+hear('renderbufferStorageMultisample', (s, [, , kind]) => { if (s.buffer) s.kinds.set(s.buffer, kind); });
+const hang = (s, context, where, thing) => { const target = context.target_; if (target) s.hangs.set(target, (s.hangs.get(target) ?? new Map()).set(where, thing)); };
+hear('framebufferTexture2D', (s, [, where, , thing], context) => hang(s, context, where, thing));
+hear('framebufferTextureLayer', (s, [, where, thing], context) => hang(s, context, where, thing));
+hear('framebufferRenderbuffer', (s, [, where, , thing], context) => hang(s, context, where, thing));
+hear('enable', (s, [what]) => { if (what === GL.BLEND) s.isLaid = true; });
+hear('disable', (s, [what]) => { if (what === GL.BLEND) s.isLaid = false; });
+for (const name of ['blendFunc', 'blendFuncSeparate', 'blendEquation']) hear(name, (s, args) => { s.how = args.join(); });
+for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+  over(name, function (own, args) {
+    own(...args);
+    const program = this.program_, target = this.target_, s = stateOf(this), [, , w = 0, h = 0] = this.viewport_;
+    if (!program) return;
+    const into = target ? [...(s.hangs.get(target) ?? new Map()).values()].map((thing) => colourNames.get(s.kinds.get(thing)) ?? '?').join('+') : 'the canvas';
+    const way = `${into}${s.isLaid ? ` ${s.how}` : ''}`, key = `${program.hash_()} ${way}`, by = s.seen.has(key) && (target || card.first) ? null : whoNow(), isAhead = !!by?.some((x) => /drawFirst|firstWith|rehears|\.first\b/.test(x));
+    let ms = 0.02 + 5e-7 * w * h;
+    if (!s.seen.has(key)) {
+      s.seen.add(key);
+      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `${textsOf(program).join('\n')} ${way}`);
+      card.told.push({ what: 'draw', at: world.now, ms: first, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
+      ms += first;
+    }
+    give(ms);
+    // (as large as a picture, on the canvas of the print that is up)
+    if (!target && !isAhead && !card.first && w * h > 40000 && /^(?:fluid|chain|waves)/.test(canvasOf(this))) card.first = canvasOf(this);
+  });
+}
+
+const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
+
+/**
+ * One visit: the page `html` opened on a device at an address, on such a card, and played for so many `seconds` after its first picture. `acts`: { after, act, … }, what a hand
+ * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met.
+ *   -> { firstAt      ms from the opening to the first picture; NaN: none came
+ *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, size, picture, on, texts, into, isAhead, by }
+ *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
+ *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
+ *        address      where the page has come to
+ *        errors, left }
+ */
+export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200 } = {}) {
+  card = { links, linkMs, drawMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
+  const place = placeOf({ device, address, theme }), shown = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
+  Error.stackTraceLimit = 40;
+  Object.assign(log, { lines: [], looked: [], where: null });
+  try {
+    const { kept } = await openPage(withoutName(html), { ...place, screen: { ...place.screen, beats: 1 } }, before?.kept ?? {});
+    emptyHand();
+    let firstAt = NaN;
+    for (let n = 0; n < most && !(world.now - firstAt > 1000 * seconds); n++) {
+      const free = shown.length > 1 ? shown.at(-2).until : 0, at = beatAfter(Math.max(world.now + 0.01, free));
+      await runTimers(at);
+      world.now = beatAfter(Math.max(world.now, at));
+      const asked = world.now;
+      if (firstAt <= asked) card.picture++;
+      while (due.length && asked - firstAt >= due[0].after) { const { act, ...step } = due.shift(); ACTS[act]({ act, ...step }); await settle(); await runTasks(); }
+      await runFrames(); await tellBoxes(); await runTasks(); await runIdle(); await runTasks();
+      for (const l of log.lines) if (/^(?:ERROR|REJECTED|console\.(?:error|warn)|  none: )/.test(l)) errors.add(l.trim());   // (none: nothing to press there)
+      log.lines.length = log.looked.length = 0;
+      shown.push({ asked, until: Math.max(card.until, asked) });
+      if (card.first && !Number.isFinite(firstAt)) { firstAt = asked; card.picture = 0; }
+    }
+    const after = (list) => list.map((x) => ({ ...x, at: x.at - (Number.isFinite(firstAt) ? firstAt : OPENED) })), stands = [];
+    const from = shown.findIndex((s) => s.asked >= firstAt);
+    for (let i = Math.max(1, from + 1); from >= 0 && i < shown.length; i++) {
+      const ms = Math.max(shown[i].until - shown[i - 1].until, shown[i].asked - shown[i - 1].asked);
+      if (ms > 1.6 * BEAT) stands.push({ at: shown[i - 1].asked - firstAt, ms, picture: i - from });
+    }
+    const address = String(world.window.orbiflow?.state().address ?? '');
+    return { firstAt: firstAt - OPENED, told: after(card.told), waits: after(card.waits), stands, address, errors: [...errors], left: { kept: kept(), known: card.known } };
+  } finally { card = null; Error.stackTraceLimit = stackTraceLimit; }
+}
+/** How many pictures of 60 a second a stand cost. */
+export const lostIn = (stands) => stands.reduce((n, { ms }) => n + Math.round(ms / BEAT) - 1, 0);

@@ -182,8 +182,8 @@ export function createPageFidelity(deps) {
     cameraStep: null, camMotion: null, stepPx: 0,
     // patternGhost: how much of that way its shutter was open for, and in steps (0: it was not)
     exposurePx: 0, exposedSteps: 0,
-    // readChart: the chart, whether its picture ends at a circle or is a rosette's, the disc that it ends at (null: none), and whether it is a view of the hyperbolic plane from past 16 times
-    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null, isDeep: false,
+    // readChart: the chart, whether its picture ends at a circle or is a rosette's, the disc that it ends at (null: none), whether it is a view of the hyperbolic plane from past 16 times, and the sides that its middle is held against (null: all)
+    chartNow: '', isHyperbolicDisc: false, isUhPlane: false, isCircularOrRosette: false, discMask: null, isDeep: false, evenSides: null,
     // measureTravel: a zoom in this frame, one just over, one within 160 ms; the turn and the whole way in px; the wheel
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
@@ -302,8 +302,7 @@ export function createPageFidelity(deps) {
     else if (isWavesNow) waves.sample(fluid, exposurePx);
     else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);
-    // A render without bloom can leave the previous scene texture
-    // attached. Sampling that again would invent a frozen picture.
+    // (the picture before its glow, where it has one)
     if (fm?.bloomLevels > 0) f.sceneTex = fluid.getSceneTex();
     sceneMeters.sample(f);
     pausedStars.frame(f);

@@ -1,6 +1,7 @@
 // gl-utils.js — Shared WebGL2 shader/program compilation, FBO/buffer management, and GLSL snippets.
 
 import { RADIAL_GLSL } from './radial-chart.js';
+import { theLinks } from './card-programs.js';
 
 /** Standard WebGL2 / GLSL ES 3.00 highp shader header. */
 export const GLSL_HEAD = `#version 300 es
@@ -184,8 +185,16 @@ export function stageProgramSpec(gl, spec) {
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
+  theLinks.begin(gl, prog, vsSrc, fsSrc);
   return { prog, vs, fs, usesWallUbo, usesSplatUbo, label };
 }
+
+/**
+ * Is the card through with a program that was staged (`st`), and will it answer at once whatever is asked of it (finalizeStagedProgram)? A card
+ * that links in its line answers only when it is through with every program that was begun there (card-programs.js). Asked of a card that
+ * says when one is through: KHR_parallel_shader_compile.
+ */
+export const isLinked = (gl, st) => theLinks.isLinked(gl, st);
 
 /** Begin a list of them side by side. Where one of them cannot be begun, those that were are let go, and the error goes on. */
 export function stageProgramSpecs(gl, specs) {
@@ -213,6 +222,7 @@ export function bindUbo(gl, prog, name, slot) {
 export function finalizeStagedProgram(gl, st) {
   const { prog, vs, fs, usesWallUbo, usesSplatUbo, label } = st;
   const linked = typeof gl.getProgramParameter === 'function' ? gl.getProgramParameter(prog, gl.LINK_STATUS) : true;
+  theLinks.end(prog, linked);
   if (!linked) throw new Error(getLinkError(gl, prog, vs, fs, label));
   safeDel(gl, 'deleteShader', vs);
   safeDel(gl, 'deleteShader', fs);
@@ -239,11 +249,7 @@ export function finalizeStagedProgram(gl, st) {
 /** Finalize a staged batch once every program finishes parallel compilation; returns array or null while pending. */
 export function finalizeReadyBatch(gl, pending, parallelExt) {
   if (!pending) return null;
-  if (parallelExt) {
-    for (let i = 0; i < pending.length; i++) {
-      if (!gl.getProgramParameter(pending[i].prog, parallelExt.COMPLETION_STATUS_KHR)) return null;
-    }
-  }
+  if (parallelExt && !pending.every((st) => isLinked(gl, st))) return null;
   return pending.map((st) => finalizeStagedProgram(gl, st));
 }
 
@@ -321,6 +327,7 @@ export function cleanupStagedPrograms(gl, staged) {
   if (!staged || !gl) return;
   for (const st of staged) {
     if (!st) continue;
+    theLinks.end(st.prog);
     safeDel(gl, 'deleteShader', st.vs);
     safeDel(gl, 'deleteShader', st.fs);
     safeDel(gl, 'deleteProgram', st.prog);
@@ -501,10 +508,19 @@ export function createLruPool(cap, free, held = null) {
   };
 }
 
+const formats = new WeakMap();                 // (of each context, what its card answered)
 /**
- * Probe whether a 2D texture internalFormat/format/type/filter is FBO-complete.
+ * Can a 2D texture internalFormat/format/type/filter be drawn into? Asked once of a context: the answer comes behind all that the card has, and a painter that
+ * shares another's context asks for the same (domain-gl.js).
  */
 export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR) {
+  const known = formats.get(gl) || formats.set(gl, new Map()).get(gl), key = [internalFormat, format, type, filter].join();
+  if (known.has(key)) return known.get(key);
+  const can = askFormat(gl, internalFormat, format, type, filter);
+  if (!gl.isContextLost?.()) known.set(key, can);     // (one that was lost meanwhile says no to all of it, and is asked again as it comes back)
+  return can;
+}
+function askFormat(gl, internalFormat, format, type, filter) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
   const fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);

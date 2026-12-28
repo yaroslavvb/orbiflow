@@ -137,16 +137,6 @@ export async function redOf(P) {
   }, shot);
 }
 
-/** The note under the question mark as it reads: its paragraphs. */
-export const noteOf = (P) => P.evaluate(() => {
-  // (innerText is told only of what is shown, and the note is shut)
-  const pop = document.getElementById('unf-pop'), was = pop.hidden;
-  pop.hidden = false;
-  const said = [...pop.querySelectorAll('p')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.innerText.trim().replace(/\s+/g, ' '));
-  pop.hidden = was;
-  return said;
-});
-
 /** Unfold, up and drawn, by the address or by a press. -> is it? */
 export const isUp = (P, timeout = 40000) => P.waitForFunction(() => { const s = window.orbiflow?.unfold?.state?.(); return !!s && s.open && s.drawn && !s.holding; }, null, { timeout }).then(() => true, () => false);
 
@@ -173,7 +163,7 @@ export const to = async (P, j, n = 3) => { await P.evaluate((j) => window.orbifl
  *   byLink, shut, at0, early, tile, mid, end   state() there: as the link brought it, shut, and at 0, .3, the tile, halfway through the copies, 1;
  *                                              with `marks`: how many of the page's marks are seen, and how far any is out of the box (`side`) or into the strip (`low`), px
  *   seen          what is in the pictures (seenIn): closed, tile, mid, end, and those asked for
- *   corner, note, ticks, geo, fold, far, runsOn, own
+ *   corner, ticks, geo, fold, far, runsOn, own
  */
 export async function goThrough(P, hash, { extra = {}, early = 0.3 } = {}) {
   await load(P, hash + '&unf=1');
@@ -186,8 +176,9 @@ export async function goThrough(P, hash, { extra = {}, early = 0.3 } = {}) {
     const c = window.orbiflow.stage.camera();
     return { ...u, marks: { n: mid.length, low: Math.max(0, ...mid.map(([, y]) => y - (nav.height ? nav.top : box.bottom))), side: Math.max(0, ...mid.map(([x, y]) => Math.max(box.left - x, x - box.right, box.top - y))) }, camera: c };
   });
-  const r = { seams: [], seen: {}, byLink: await look(), corner: await gvCorner(P), note: await noteOf(P) };
-  Object.assign(r, await P.evaluate(() => { const v = document.getElementById('unfview').dataset, u = window.orbiflow.unfold.state(); return { ticks: u.ticks.filter((t) => t.main).map((t) => t.label).join(' | '), geo: v.geo, fold: v.fold, far: v.far, runsOn: v.open, a: u.a, out: u.out, own: u.own }; }));
+  const r = { seams: [], seen: {}, byLink: await look(), corner: await gvCorner(P) };
+  // (what the view tells of the surface, for the card behind (i): unfoldview.js, told)
+  Object.assign(r, await P.evaluate(() => { const u = window.orbiflow.unfold.state(), { geo, fold, far, endless } = u.told; return { ticks: u.ticks.filter((t) => t.main).map((t) => t.label).join(' | '), geo, fold, far, runsOn: endless, a: u.a, out: u.out, own: u.own }; }));
   await take(P, 'link');
   await shut(P);
   r.shut = await look();
@@ -274,10 +265,10 @@ export const worstOf = (r) => Math.max(r.press.mean, r.back.mean, ...r.seams.map
 
 /**
  * Many surfaces gone through, one after the other. cases: [{ sig, hash (its address; without one, under Plain), extra, early }]; own(c, r, f): what a section asks of each besides, put into f, the
- * lists of complaints -> { bad, jumps, loose, out, kinds, lit, notes, said, worst }: the complaints about all of them, each surface with how many copies it has at its end, and the worst seam
+ * lists of complaints -> { bad, jumps, loose, out, kinds, lit, said, worst }: the complaints about all of them, each surface with how many copies it has at its end, and the worst seam
  */
 export async function goThroughAll(P, cases, own = () => {}) {
-  const f = { bad: [], jumps: [], loose: [], out: [], kinds: [], lit: [], notes: [], said: [], worst: 0 };
+  const f = { bad: [], jumps: [], loose: [], out: [], kinds: [], lit: [], said: [], worst: 0 };
   for (const c of cases) {
     const r = await goThrough(P, c.hash ?? `k=${encodeURIComponent(c.sig)}&tab=surface&coat=plane`, c);
     if (!r) { f.bad.push(`${c.sig}: the view did not open`); continue; }

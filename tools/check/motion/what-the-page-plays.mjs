@@ -26,10 +26,11 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
   const playing = (pg) => pg.evaluate(() => window.orbiflow.play());
   /** What a tap at a place on the screen would play. */
   const would = (pg, at) => pg.evaluate(([x, y]) => { const r = document.getElementById('c2').getBoundingClientRect(); return window.orbiflow.playable(x - r.left, y - r.top); }, at);
-  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: Math.max(10, (0.94 * Math.min(r.width, r.height)) / 2), W: r.width, H: r.height, left: r.left, top: r.top }; });
+  /** Where the picture's middle is on the screen, and its radius, as the pane has them. (A round picture stands in the room beside the panel since Wed 16 Dec 2026: with the middle of the window for it the lens in the middle was not tapped, and the triangle neither.) */
+  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), { cx, cy, Rpx } = window.orbiflow.paintView(); return { cx: r.left + cx, cy: r.top + cy, R: Rpx }; });
   const trace = (g) => g[0] + g[4] + g[8];
   /** A place on the screen where a tap plays the turn by `total`, on its mark: of those that swing the middle by `far` at least, the one nearest the middle. */
-  const markAt = (pg, total, far = 0) => pg.evaluate(([total, far]) => { const r = document.getElementById('c2').getBoundingClientRect(); let best = null; for (let y = 12; y < r.height - 12; y += 4) for (let x = 12; x < r.width - 12; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - total) > 1e-9 || h.d > 0.03 || h.swing < far) continue; const off = Math.hypot(x - r.width / 2, y - r.height / 2); if (!best || off < best.off) best = { off, d: h.d, swing: h.swing, x: r.left + x, y: r.top + y }; } return best; }, [total, far]);
+  const markAt = (pg, total, far = 0) => pg.evaluate(([total, far]) => { const r = document.getElementById('c2').getBoundingClientRect(), { cx, cy } = window.orbiflow.paintView(); let best = null; for (let y = 12; y < r.height - 12; y += 4) for (let x = 12; x < r.width - 12; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - total) > 1e-9 || h.d > 0.03 || h.swing < far) continue; const off = Math.hypot(x - cx, y - cy); if (!best || off < best.off) best = { off, d: h.d, swing: h.swing, x: r.left + x, y: r.top + y }; } return best; }, [total, far]);
   const pressed = (pg) => pg.evaluate(() => document.getElementById('go2').getAttribute('aria-pressed'));
   /** A tap at `at` plays a motion of the kind `kind`; the page is watched until it is over. Says what it saw on the way and at the end. */
   const played = async (pg, at, kind, tap = (x, y) => pg.mouse.click(x, y)) => {
@@ -57,13 +58,28 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
     await D.click('#reset2'); await rest(D);
     const back = apart(s0, await snap(D));
     ok(moved > 0.05 && back.worst < 1e-9 && back.n > 10, 'after a drag the round arrow brings 23∞ back the way up it opened', `(${moved.toFixed(2)} off after the drag, ${back.worst.toExponential(1)} after the arrow, over ${back.n} points and cusps)`);
-    // (the half-plane sends the nearest cusp to its top: the picture of the books, the half-turn point at i and the points of order 3 at i's two sides.
-    //  It is put up as a link puts it up: the key's steps do not come to it since Thu 17 Dec 2026, his note of 16:34)
+    // (the half-plane. It is put up as a link puts it up: the key's steps do not come to it since Thu 17 Dec 2026, his
+    //  note of 16:34. Until Tue 15 Dec 2026 a surface opened there with its nearest cusp at the top, which is the picture
+    //  of the books. Since then it opens on the closed line that Play goes along, upright through the middle, his words of
+    //  that day: "From the default starting point, I want to make sure that, in the upper half-plane view, I can zoom out
+    //  forever and zoom in forever". The picture of the books is at the place the disc opens in, and a link that says
+    //  that place has it)
     await D.evaluate(() => window.orbiflow.setChart('uhp')); await rest(D);
-    const hpBox = await D.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return [r.width, r.height]; });
-    const hp = await D.evaluate(([W, { y0, S }]) => { const at = (re, im) => window.orbiflow.playable(W / 2 + S * re, y0 - S * im); return { chart: window.orbiflow.state().chart, i: at(0, 1), r: at(0.5, Math.sqrt(3) / 2), l: at(-0.5, Math.sqrt(3) / 2) }; }, [hpBox[0], uhpFrame(hpBox[0], hpBox[1])]);
-    ok(hp.chart === 'uhp' && hp.i && hp.i.kind === 'turn' && Math.abs(hp.i.total - Math.PI) < 1e-9 && hp.i.d < 0.02 && [hp.r, hp.l].every((h) => h && h.kind === 'turn' && Math.abs(h.total - (2 * Math.PI) / 3) < 1e-9 && h.d < 0.02),
-      'in the half-plane 23∞ is the picture of the books: its cusp at the top, the half-turn point at i, the points of order 3 at ½ ± i√3/2 either side', `(${[hp.i, hp.r, hp.l].map((h) => (h ? h.d.toExponential(1) : 'nothing')).join(', ')} from those places)`);
+    const hp0 = await snap(D), onIt = await D.evaluate(() => ({ ...window.orbiflow.goLine(), A: window.orbiflow.state().uhpAngle || 0, chart: window.orbiflow.state().chart }));
+    const beside = onIt.F ? Math.hypot(onIt.F[2], onIt.F[5]) : NaN, leans = onIt.F ? Math.abs(onIt.F[0] * Math.cos(onIt.A) - onIt.F[3] * Math.sin(onIt.A)) : NaN;
+    const slidOn = async (len) => { await D.evaluate((len) => window.orbiflow.goOn(true, len, 4), len); await D.waitForFunction(() => !window.orbiflow.play(), null, { timeout: 30000 }); await rest(D); return apart(hp0, await snap(D)); };
+    const hpHalf = await slidOn(onIt.len / 2);
+    await D.click('#reset2'); await rest(D);
+    const hp1 = await slidOn(onIt.len);
+    ok(onIt.chart === 'uhp' && onIt.len > 0 && beside < 1e-9 && leans < 1e-9 && hpHalf.worst > 0.05 && hp1.worst < 1e-6 && hp1.n > 10,
+      'in the half-plane 23∞ stands on the closed line of Play, upright through the middle: a zoom by the whole length of it brings the picture back, so that it goes on for ever', `(the line ${onIt.len ? onIt.len.toFixed(3) : '?'} long, ${beside.toExponential(1)} beside the middle, leaning by ${leans.toExponential(1)}; half-way the picture is ${hpHalf.worst.toFixed(3)} off, after its length ${hp1.worst.toExponential(1)} over ${hp1.n} points and cusps)`);
+    { const { ctx: bc, page: B } = await open(desk, 'k=23i&print=chain&chart=uhp&v=0_0_0.2746530722_0', true, true);
+      await rest(B);
+      const hpBox = await B.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return [r.width, r.height]; });
+      const hp = await B.evaluate(([W, { y0, S }]) => { const at = (re, im) => window.orbiflow.playable(W / 2 + S * re, y0 - S * im); return { chart: window.orbiflow.state().chart, i: at(0, 1), r: at(0.5, Math.sqrt(3) / 2), l: at(-0.5, Math.sqrt(3) / 2) }; }, [hpBox[0], uhpFrame(hpBox[0], hpBox[1])]);
+      ok(hp.chart === 'uhp' && hp.i && hp.i.kind === 'turn' && Math.abs(hp.i.total - Math.PI) < 1e-9 && hp.i.d < 0.02 && [hp.r, hp.l].every((h) => h && h.kind === 'turn' && Math.abs(h.total - (2 * Math.PI) / 3) < 1e-9 && h.d < 0.02),
+        'and a link that says the place the disc opens in has the picture of the books there: the cusp at the top, the half-turn point at i, the points of order 3 at ½ ± i√3/2 either side', `(${[hp.i, hp.r, hp.l].map((h) => (h ? h.d.toExponential(1) : 'nothing')).join(', ')} from those places)`);
+      await bc.close(); }
     await D.evaluate(() => window.orbiflow.setChart('disc')); await rest(D);
     // ---- a tap on a generator
     await D.click('#reset2'); await rest(D);
@@ -90,11 +106,11 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
         const first = window.orbiflow.play();
         if (!first || performance.now() - t0 > 4000) { res({ first: null }); return; }
         if (!(first.done > 0.2)) { requestAnimationFrame(look); return; }
-        const r = el.getBoundingClientRect();
+        const r = el.getBoundingClientRect(), { cx, cy } = window.orbiflow.paintView();
         let best = null;
         // (of the lenses with a place of the grid on their mark, the one nearest the middle: a lens out by the rim
         // would take the middle too deep into a cusp, and the page takes such a turn back)
-        for (let y = 20; y < r.height - 20; y += 4) for (let x = 20; x < r.width - 20; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - Math.PI) > 1e-9 || h.d > 0.03) continue; const off = Math.hypot(x - r.width / 2, y - r.height / 2); if (!best || off < best.off) best = { off, d: h.d, x: r.left + x, y: r.top + y }; }
+        for (let y = 20; y < r.height - 20; y += 4) for (let x = 20; x < r.width - 20; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - Math.PI) > 1e-9 || h.d > 0.03) continue; const off = Math.hypot(x - cx, y - cy); if (!best || off < best.off) best = { off, d: h.d, x: r.left + x, y: r.top + y }; }
         if (!best) { res({ first, best }); return; }
         const g1 = window.orbiflow.gone();
         const ev = (type) => el.dispatchEvent(new PointerEvent(type, { pointerId: 67, pointerType: 'mouse', isPrimary: true, clientX: best.x, clientY: best.y, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));

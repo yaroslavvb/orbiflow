@@ -26,10 +26,11 @@ section('his notes of Fri 4 Dec 2026: what the page plays', async () => {
   };
   const playing = (pg) => pg.evaluate(() => window.orbiflow.play());
   const pressed = (pg) => pg.evaluate(() => document.getElementById('go2').getAttribute('aria-pressed'));
-  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; });
+  /** Where the picture's middle is on the screen, as the pane has it (a round picture stands in the room beside the panel since Wed 16 Dec 2026). */
+  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), { cx, cy } = window.orbiflow.paintView(); return { cx: r.left + cx, cy: r.top + cy }; });
   const trace = (g) => g[0] + g[4] + g[8];
   /** A place on the screen where a tap plays the turn by `total`, on its mark: of those that swing the middle by `far` at least, the one nearest the middle. */
-  const markAt = (pg, total, far = 0) => pg.evaluate(([total, far]) => { const r = document.getElementById('c2').getBoundingClientRect(); let best = null; for (let y = 12; y < r.height - 12; y += 4) for (let x = 12; x < r.width - 12; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - total) > 1e-9 || h.d > 0.03 || h.swing < far) continue; const off = Math.hypot(x - r.width / 2, y - r.height / 2); if (!best || off < best.off) best = { off, x: r.left + x, y: r.top + y }; } return best; }, [total, far]);
+  const markAt = (pg, total, far = 0) => pg.evaluate(([total, far]) => { const r = document.getElementById('c2').getBoundingClientRect(), { cx, cy } = window.orbiflow.paintView(); let best = null; for (let y = 12; y < r.height - 12; y += 4) for (let x = 12; x < r.width - 12; x += 4) { const h = window.orbiflow.playable(x, y); if (!h || h.kind !== 'turn' || Math.abs(h.total - total) > 1e-9 || h.d > 0.03 || h.swing < far) continue; const off = Math.hypot(x - cx, y - cy); if (!best || off < best.off) best = { off, x: r.left + x, y: r.top + y }; } return best; }, [total, far]);
   const bar = (pg) => pg.evaluate(() => location.hash);
   /** Does an address say that it plays? */
   const says = (text) => /(^|[#&])play=1(&|$)/.test(text || '');
@@ -127,9 +128,12 @@ section('his notes of Fri 4 Dec 2026: what the page plays', async () => {
       `(${seam.worst.toExponential(1)} off at the worst over ${seam.frames} frames; told anew ${seam.laps} time${seam.laps === 1 ? '' : 's'}${seam.why.length ? `; tiles walked afresh: ${seam.why.join('; ')}` : ''})`);
     await ctx.close();
   }
-  // ---- the half-plane: the line is brought upright through the middle, and the slide along it is the chart's zoom
-  { const { ctx, page: U } = await up(desk, 'k=23i&print=chain&chart=uhp');
-    const b0 = await pts(U), st0 = await state(U), len = (await U.evaluate(() => window.orbiflow.goLine())).len;
+  // ---- the half-plane: the line is brought upright through the middle, and the slide along it is the chart's zoom.
+  // (From the place the disc opens in, by a link that says it: the picture of the books. By itself the surface opens on
+  // that line, and there is nothing to bring, since Tue 15 Dec 2026, his words of that day: "From the default starting
+  // point, I want to make sure that, in the upper half-plane view, I can zoom out forever and zoom in forever")
+  { const { ctx, page: U } = await up(desk, 'k=23i&print=chain&chart=uhp&v=0_0_0.2746530722_0');
+    const st0 = await state(U);
     const G = CHART.chartGeom('uhp', 1000, 800, st0.uhpAngle);
     // (the button; watched from before the press: the lead, then two moments of the slide)
     const watch = U.evaluate(() => new Promise((res) => {
@@ -157,14 +161,16 @@ section('his notes of Fri 4 Dec 2026: what the page plays', async () => {
       `(over ${Number.isFinite(by) ? by.toFixed(3) : '?'} of the slide, ${Number.isFinite(by) ? Math.exp(by).toFixed(3) : '?'} times: ${Number.isFinite(zoom) ? zoom.toExponential(1) : '?'} off at the worst of four places)`);
     await U.click('#go2'); await rest(U);
     await U.click('#reset2'); await rest(U);
-    const back = apart(b0, await pts(U));
-    ok(!(await playing(U)) && back.worst < 1e-9 && back.n > 10, 'the round arrow brings the half-plane back the way it opened, before the line was brought upright', `(${back.worst.toExponential(1)} off over ${back.n} points and cusps)`);
-    // (the lead alone, and then two whole lengths from where it left the picture: no second lead, and the picture is that one again)
-    const lead = await slid(U, 1e-9), b1 = await pts(U), swung = apart(b0, b1).worst;
+    const { ctx: hc, page: H } = await up(desk, 'k=23i&print=chain&chart=uhp'), h0 = await pts(H); await hc.close();
+    const b0 = await pts(U), back = apart(h0, b0), none = await slid(U, 1e-9);
+    ok(!(await playing(U)) && back.worst < 1e-9 && back.n > 10 && none.went && none.ended && none.lead === 0, 'the round arrow brings the half-plane to the place it opens in, on that line: from there the slide begins with no lead', `(${back.worst.toExponential(1)} off the picture of a page opened there, over ${back.n} points and cusps; a lead on ${none.lead} frames)`);
+    // (a hand takes the picture aside: the lead alone, and then two whole lengths from where it left the picture: no second lead, and the picture is that one again)
+    await U.mouse.move(560, 520); await U.mouse.down(); await U.mouse.move(690, 560, { steps: 6 }); await U.mouse.up(); await rest(U);
+    const aside = await pts(U), lead = await slid(U, 1e-9), b1 = await pts(U), swung = apart(aside, b1).worst, len = (await U.evaluate(() => window.orbiflow.goLine())).len;
     const two = await slid(U, 2 * len, 2), round = apart(b1, await pts(U));
-    ok(lead.ended && lead.lead >= 4 && swung > 1e-3 && two.went && two.ended && two.lead === 0 && two.last && two.last.laps >= 1 && round.worst < 1e-6 && round.n > 10,
+    ok(apart(b0, aside).worst > 0.05 && lead.ended && lead.lead >= 4 && swung > 1e-3 && two.went && two.ended && two.lead === 0 && two.last && two.last.laps >= 1 && round.worst < 1e-6 && round.n > 10,
       'with the line upright the slide needs no lead again, and after two lengths of zoom the picture is the one the lead left',
-      `(the lead moved the picture by ${swung.toFixed(3)}; a second lead on ${two.lead} frames; ${round.worst.toExponential(1)} off after two lengths over ${round.n} points and cusps)`);
+      `(a hand took the picture aside by ${apart(b0, aside).worst.toFixed(3)}, the lead on ${lead.lead} frames moved it by ${swung.toFixed(3)}; a second lead on ${two.lead} frames; ${round.worst.toExponential(1)} off after two lengths of ${len.toFixed(3)} over ${round.n} points and cusps)`);
     await ctx.close();
   }
   // ---- a finger that draws stops nothing: Fluid's Draw mode, where a finger on the pattern lays colour and moves nothing

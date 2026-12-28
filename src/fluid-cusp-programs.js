@@ -33,9 +33,10 @@ const IN_PAGE = [...ACTIVE, ['shift', CUSP_SHIFT_FS, false, '', 'vel dye']];
 
 /**
  * Gives { p, … }: `p` the programs that are made, by their names. `onCompiled`: told once the batch of an async solver is made, or
- * will not be. `firstDraws(specs)`: the first draws of the batch (fluid-gl-warm.js, firstDrawsOf), after which it is made.
+ * will not be. `firstDraws(specs)`: the first draws of the batch (fluid-gl-warm.js, firstDrawsOf), after which it is made. `patient`: a
+ * picture runs already without them (shader-compile.js, compileBatchAsync).
  */
-export function createCuspPrograms(gl, { asyncCompile, firstDraws = null, onCompiled }) {
+export function createCuspPrograms(gl, { asyncCompile, patient = false, firstDraws = null, onCompiled }) {
   // Keep parallel compilation owned by shader-compile.js when asyncCompile is enabled,
   // avoiding duplicate polling/extension state.
   const ext = (!asyncCompile && typeof gl.getExtension === 'function') ? gl.getExtension('KHR_parallel_shader_compile') : null;
@@ -53,6 +54,7 @@ export function createCuspPrograms(gl, { asyncCompile, firstDraws = null, onComp
     job = shaderCompile.compileBatchAsync(gl, specs, {
       label: 'Compiling cusp fluid shaders',
       priority: 2,
+      patient,
       isCancelled: () => stopped,
       firstDraws: firstDraws && firstDraws(specs),
       onDone(compiled) {

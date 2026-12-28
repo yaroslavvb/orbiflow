@@ -2,13 +2,14 @@
 // part of the picture in every chart, with the zoom window that lies over it.
 
 import { chartGeom, unproject as unprojectHyp, scaleMax, bandPoint } from './chart.js';
+import { straightRim } from './chart-kinds.js';
 import { sphereChartGeom, sphereScaleAt, sheetOf } from './sphere-chart.js';
 import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
 import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld } from './fluid-child-plan.js';
-import { hypToUhp } from './fluid-hyp-window.js';
+import { toWin, shrinkAt } from './fluid-hyp-window.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 function computePercentile95(values) {
@@ -105,10 +106,11 @@ export function sampleUhpFold(G, M, walls, wallCount, inradiusCosh, maxSteps, pe
   return sample;
 }
 
+const onWin = [0, 0];
 // A sample of the parent's stretch with the fine window laid over it, where the point `qPic` of the picture lies in the window.
 function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
   const qChild = hypChild.invC ? apply3(hypChild.invC, qPic) : qPic;
-  const mode = hypChild.mode === 1 ? 1 : 0;
+  const mode = hypChild.mode || 0;
   const cx = hypChild.center ? hypChild.center[0] : 0;
   const cy = hypChild.center ? hypChild.center[1] : 0;
   const hx = hypChild.half ? hypChild.half[0] : hypChild.halfR;
@@ -116,17 +118,8 @@ function blendWithHypChild(parentPpt, hypChild, qPic, screenPxPerHyp, flow) {
   const dw = hypChild.dyeW > 0 ? hypChild.dyeW : hypChild.dyeRes;
   const dh = hypChild.dyeH > 0 ? hypChild.dyeH : hypChild.dyeRes;
   const feather = hypChild.feather > 0 ? hypChild.feather : HYP_CHILD_FEATHER;
-  let ux, uy, lamChild;
-  if (mode === 1) {
-    [ux, uy] = hypToUhp(qChild);
-    lamChild = 1 / Math.max(0.04, uy);
-  } else {
-    const qz = Math.hypot(1, qChild[0], qChild[1]);
-    const inv = 1 / (1 + Math.max(1, qz));
-    ux = qChild[0] * inv;
-    uy = qChild[1] * inv;
-    lamChild = 2 / Math.max(0.08, 1 - (ux * ux + uy * uy));
-  }
+  const [ux, uy] = toWin(mode, qChild[0], qChild[1], Math.hypot(1, qChild[0], qChild[1]), onWin);
+  const lamChild = 1 / Math.max(0.04, shrinkAt(mode, ux, uy));
   const nx = Math.abs(ux - cx) / (2 * hx);
   const ny = Math.abs(uy - cy) / (2 * hy);
   const uvRad = Math.max(nx, ny);
@@ -476,6 +469,37 @@ function hypPptGrid(domain, chart, opts) {
     grid.simPpt = Math.max(grid.centerSimPpt, dpr * computePercentile95(flow.samples));
   }
   return grid;
+}
+
+/**
+ * How many px a texel of a piece's ink takes at the most in a picture W by H of the hyperbolic plane, `res` of them over a box `half` disc
+ * units to either side of its middle: a texel of that middle, where the chart shows the plane largest, upwards or to the side. Out in the
+ * piece a texel is larger yet, so where this says that the ink is soft it is (computeViewportPptGrid counts it there, once it is drawn).
+ * It goes by the chart, the zoom and the piece, and by no place, so that a hand that drags the picture does not change it.
+ */
+export function inkPitchH(chart, W, H, zoom, half, res) {
+  if (!(W > 2 && H > 2)) return 0;
+  const G = chartGeom(chart, W, H, 0, zoom), reach = straightRim(G.chart) ? Infinity : G.Rpx;
+  const across = 0.95 * Math.min(W / 2, reach), up = 0.95 * Math.min(H / 2, reach);
+  let most = G.originScale;
+  for (let i = 1; i <= 4; i++) for (const [x, y] of [[0, -up], [across, 0]]) {
+    const at = unprojectHyp(G, W / 2 + (i / 4) * x, H / 2 + (i / 4) * y);
+    if (at) most = Math.max(most, scaleMax(G, at.p));
+  }
+  return (4 * half * most) / res;
+}
+
+/**
+ * How many times as fine the ink of the hyperbolic plane's window would stand on the screen as the piece's own under it: each at its worst (the 95th of a hundred places, as the picture's), or, where the window is no coarser there, in the
+ * mean if that is more. `win`: where the window would lie (its chart `mode`, `invC`, `center`, `half`, `feather`) and its texels (dyeW, dyeH). Under 1 the window is the coarser of the two.
+ */
+export function windowGain(domain, chart, opts, win) {
+  const of = (hypChild) => { const { centerPpt, samples } = computeViewportPptGrid(domain, chart, { ...opts, hypChild }); return [centerPpt, ...samples.map((s) => s.ppt)]; };
+  const own = of(null), with_ = of({ active: true, blendWeight: 1, halfR: Math.max(...win.half), dyeRes: Math.max(win.dyeW, win.dyeH), ...win });
+  const under = own.flatMap((x, i) => (x !== with_[i] && x > 0 && with_[i] > 0 ? [i] : [])), worst = (list) => computePercentile95(under.map((i) => list[i]));
+  if (!under.length) return 1;
+  const atWorst = worst(own) / worst(with_), inMean = Math.exp(under.reduce((s, i) => s + Math.log(own[i] / with_[i]), 0) / under.length);
+  return atWorst < 1 ? atWorst : Math.max(atWorst, inMean);
 }
 
 /**

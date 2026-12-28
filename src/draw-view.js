@@ -36,7 +36,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
-import { carrier } from './chart-carrier.js';
+import { carrier, underHand } from './chart-carrier.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
@@ -177,7 +177,7 @@ export function createDrawView(deps) {
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
-    const key = [W, H, ...chartMiddle(disc).map((x) => x.toFixed(2)), deepKey(deepNow) || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
+    const key = [W, H, ...chartMiddle(disc).map((x) => x.toFixed(2)), deepKey(deepNow) || (disc.zoom || 1), disc.chart || '', disc.sphereChart || '', disc.euclidChart || '', projection, C.both ? C.rim.view.ra : '', F.toPicM.map((x) => x.toFixed(5)).join(','), peirce ? peirce.ox.toFixed(4) + ',' + peirce.oy.toFixed(4) : ''].join('|');
     if (key === copiesKey) return;
     copiesKey = key;
     const T = F.toPicM, w3 = [0, 0, 0, 0], taken = new Set(), limb = C.limb;
@@ -191,7 +191,9 @@ export function createDrawView(deps) {
       const sx = w3[0], sy = w3[1], px = span * w3[2];
       if (!(px >= LEAST_PX)) return 0;
       if (st === 2 && limb && !(w3[3] > -(1.2 * px) / limb.R - 0.02)) return 0;
-      const pad = px + WALK_PAD + Math.min(1.5 * Math.max(W, H), 2 * (set.span || 0) * w3[2]);
+      // (a radial view that ends at its rim shows nothing of what lies past it whole; and where it tells the lesser of its two scales, the next copy may stand the longer way off)
+      if (C.both && Math.hypot(sx - C.rim.cx, sy - C.rim.cy) - C.reach(T, centre, 1.05 * reach) > C.rim.Rpx) return 0;
+      const pad = px + WALK_PAD + Math.min(1.5 * Math.max(W, H), 2 * (C.both ? C.reach(T, centre, set.span || 0) : (set.span || 0) * w3[2]));
       if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
       const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
       if (taken.has(spot)) return 0;
@@ -326,6 +328,8 @@ export function createDrawView(deps) {
     ctx.clearRect(0, 0, W, H);
     shownKey = '';
   }
+  /** A radial view may end at its rim where the plane goes on: what is painted on g from here on is cut there (by the chip: draw-chip.js, pastRim). */
+  const cutAtRim = (g, { C }) => { if (C.both) { g.beginPath(); g.arc(C.rim.cx, C.rim.cy, C.rim.Rpx, 0, 2 * Math.PI); g.clip(); } };
   /** How long the frame before this one lasted (seconds), for what moves by itself: a sixtieth where it is not known. */
   function frameSpan(t) {
     const d = prevT === null ? 1 / 60 : t - prevT;
@@ -367,6 +371,7 @@ export function createDrawView(deps) {
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
     if (!going && !wasBaked && fits && key === shownKey) { state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
     clear(size);
+    ctx.save(); cutAtRim(ctx, pr);
     if (going && layStill(pr, key)) {
       pole.paintInto(ctx, pr, t, dt);
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(stillCv, 0, 0); ctx.restore();
@@ -375,6 +380,7 @@ export function createDrawView(deps) {
       pole.paintInto(ctx, pr, t, dt);
       paintFrame(ctx, pr, t, dt, 'all');
     }
+    ctx.restore();
     shownKey = key;
     warmAtRest();
     return going;
@@ -503,6 +509,7 @@ export function createDrawView(deps) {
       if (!pr) return false;
       g.save();
       layGround(g, groundBehind(pr.dark), pr);
+      cutAtRim(g, pr);
       const t = time(), dt = frameSpan(t), over = linesOf(pr);
       pole.paintInto(g, pr, t, dt);
       paintFrame(g, pr, t, dt);
@@ -534,7 +541,7 @@ export function createDrawView(deps) {
     },
     /** Whether a moving frame is laid by the chip where it can be: 'auto', or 'off' for a check. */
     setMesh: (want) => { state.meshWant = want !== 'off'; return state.meshWant ? 'auto' : 'off'; },
-    beside: (o = {}) => (on && typeof document !== 'undefined' ? drawBeside(state, { prepare, time, canvas, groundBehind, pole, tiles, meshFrame }, o) : { ok: false, why: 'not on' }),
+    beside: (o = {}) => (on && typeof document !== 'undefined' ? drawBeside(state, { prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame }, o) : { ok: false, why: 'not on' }),
     pause: (paused, at) => { if (at === undefined && on) at = Number.isFinite(state.last.t) ? state.last.t : time(); holdAt(paused ? at ?? 0 : null); },
     pausedAt: () => held,
     seek: (t) => { holdAt(t); shownKey = ''; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
@@ -548,17 +555,18 @@ export function createDrawView(deps) {
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
      * (pixels to a length of the surface at a point of the picture), screenAt(X) (where the picture shows the point X
      * of the piece's frame, [x, y] in its pixels, or null where the chart does not show it: a press takes the chosen
-     * thing by a place that stands within GRIP_PX of it there) }, or null.
+     * thing by a place that stands within GRIP_PX of it there), radial (chart-carrier.js, underHand) }, or null.
      */
     frame: () => {
       const gr = ground();
       if (!gr) return null;
-      const { kind } = state.set, Cc = carrier(gr.disc, kind), I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0];
+      const { kind } = state.set, Cc = carrier(gr.disc, kind), o = [0, 0, 0, 0], { scaleAt, radial } = underHand(Cc, gr.disc.toPoint);
       return {
         ...lite(gr),
         toPiece: (p) => fixPoint(kind, apply3(gr.F.toPieceM, fix0(kind, p))),
-        scaleAt: (p) => (Cc && Cc.put(I, fix0(kind, p), o) ? o[2] : 0),
+        scaleAt: (p) => scaleAt(fix0(kind, p)),
         screenAt: (X) => (Cc && Cc.put(gr.F.toPicM, X, o) === 1 ? [o[0], o[1]] : null),
+        radial,
       };
     },
     /** Which way the strokes are laid: 'auto' (from tiles where the drawing is heavy), or 'on' and 'off' for a check. */

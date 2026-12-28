@@ -29,7 +29,7 @@ export const LAYERS = Object.freeze({
   '.clocks-ball': row('clocks-ball-gl.js', 'exposure.js'),
   '.chain-gl': row('chain-gl.js', 'chain-gl-geom.js'),
   '#c2': row('disc.js', 'chain-gl.js'),                                      // (and over the picture that the card has, OVER)
-  '#tc-over': row('tc-over.js', 'lit-exposure.js'),
+  '#tc-over': row('tc-over.js', 'lit-exposure.js'),                          // (and what stands upright under a hand that turns the picture: turn-sign.js, by the same shutter)
   // the Surface, and its two guests
   '#c3': row('gl3.js', 'blur3.js'),                                          // (and at the end of Unfold the edges of the tiles, OVER)
   '#labels3': row('gl3-names.js', 'signs-gl.js'),                             // (page elements at rest; in motion the stage lays them into the exposed picture, and these are put away)
@@ -39,6 +39,7 @@ export const LAYERS = Object.freeze({
   '#zipc': row('vendor/zipper/render3d.js', 'vendor/zipper/render3d-shutter.js'),
   '#zip-labels': row('vendor/zipper/render3d-labels.js', 'signs-gl.js'),       // (the same)
   '.zip-marks': row('guesthelp.js', 'signs-gl.js'),
+  '.zip-name': stands('zipview.js', 'the name of the zip proof, on the ground behind the patch, which goes over it'),
   // over the whole page
   '.pen-ring': stands('page-pen.js', 'it goes with the pencil\'s tip, and the picture goes under it'),
 });

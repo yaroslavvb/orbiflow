@@ -4,7 +4,7 @@ import { chartGeom, project, scaleMax, unproject } from '../src/chart.js';
 import { snapHypSpan } from '../src/fluid-hyp-zoom-gl.js';
 import { apply, toDisc } from '../src/hyp.js';
 import { computeHypChildPlan, discDetailRadius, regionPpt, computeViewportPptGrid } from '../src/fluid-quality.js';
-import { hypToUhp } from '../src/fluid-hyp-window.js';
+import { hypToUhp, WIN_BAND } from '../src/fluid-hyp-window.js';
 import { decode } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcSet, tcParse } from '../src/tc-store.js';
@@ -189,7 +189,7 @@ test('local UHP rectangular child drastically cuts rim ppt on disc and klein whi
 
   const Gb = chartGeom('band', 1705, 1082, 0, 32);
   const bp = computeHypChildPlan('band', { W: 1705, H: 1082, G: Gb, zoom: 32 });
-  assert.equal(bp.winMode, 0);
+  assert.equal(bp.winMode, WIN_BAND, 'the band has a rectangle of its own strip');
   assert.equal(bp.feather, 0.04);
   assert.ok(bp.winHalf[0] > 0 && bp.winHalf[1] > 0);
 });

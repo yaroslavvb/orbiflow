@@ -5,7 +5,7 @@ import { standHelpers } from '../helpers/stand-helpers.mjs';
 for (const host of ['pages', 'frame']) {
   section(`his notes of Fri 11 Dec 2026, 16:38 and 18:24: on a wide window the picture is all of it and the controls stand on a card over its top right corner ("use the whole space ... the OrbiFlow control can be on the top right"); ${host === 'pages' ? 'the laptop and the iPad' : 'the same in Spacesheep\'s frame'}: every pane, with everything that opens over it`, async () => {
     const err0 = errors.length, { wide, near, outOfLine, strayed, px, addLine, look, pressWith, still, OPENS, PANES, THREE, up } = standHelpers();
-    const whole = [], moved = [], covers = [], stays = [], presses = [], twins = [], strips = [], crooked = [], lines = [], said = [];
+    const whole = [], moved = [], covers = [], stays = [], card = [], presses = [], twins = [], strips = [], crooked = [], lines = [], said = [];
     let looked = 0, opened = 0;
     for (const device of wide(host)) {
       const touch = device.touch, { ctx: xc, page: P } = await openBare({ ...contextOf(device), colorScheme: 'dark' }, 'k=3333&chart=uhp&print=jets');
@@ -39,8 +39,15 @@ for (const host of ['pages', 'frame']) {
           // (a tap outside: on the picture beside it; with the scissors on, where the picture chooses, on the title)
           const dec = !!g.side, x = what === 'the ⓘ' || what === 'the catalogue' ? [10, 10] : dec ? [g.field.l + 30, g.field.t - 22] : [g.W * 0.3, g.H * 0.6];
           if (touch) await P.touchscreen.tap(...x); else await P.mouse.click(...x);
-          const gone = await P.waitForFunction((s) => { const el = document.querySelector(s); return !el || el.hidden || !el.getClientRects().length || !!(el.closest('dialog') && !el.closest('dialog').open); }, sel, { timeout: 4000 }).then(() => true, () => false);
-          if (!gone) { stays.push(at); await P.keyboard.press('Escape'); }
+          const goes = () => P.waitForFunction((s) => { const el = document.querySelector(s); return !el || el.hidden || !el.getClientRects().length || !!(el.closest('dialog') && !el.closest('dialog').open); }, sel, { timeout: 4000 }).then(() => true, () => false);
+          // (Play's card stays under a hand on the picture, and has a key of its own to put it away: his notes of Wed 16 Dec 2026, 09:52, "keep that selector there until I press play again" and "have a little dismiss button")
+          if (sel === '#path-pop') {
+            await waitFrames(P, 12);
+            const stood = await up(P, sel);
+            if (stood) await press('#path-close');
+            if (!stood || !(await goes())) card.push(`${at}: ${stood ? 'its own key leaves it' : 'it went at the tap'}`);
+          } else if (!(await goes())) stays.push(at);
+          if (await up(P, sel)) await P.keyboard.press('Escape');
           await rest(P);
         }
       };
@@ -54,7 +61,6 @@ for (const host of ['pages', 'frame']) {
             .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
             .map((e) => {
               if (e.classList.contains('jrail')) return 'rail';
-              if (e.classList.contains('jask')) return 'ask';
               if (e.classList.contains('jkey')) return 'next';
               return [...e.querySelectorAll('svg')].find((svg) => svg.getClientRects().length)?.getAttribute('class');
             }).join(' ');
@@ -103,15 +109,16 @@ for (const host of ['pages', 'frame']) {
     ok(whole.length === 0 && looked >= 24, 'in every pane (the pattern, the Surface, Unfold, Zip it up, the scissors with none, one and three cuts) the picture is the whole window from edge to edge, with the scissors on all of it but the column of keys; full screen is the whole screen, and back it is as it was; nothing scrolls, the cuts\' cards and their sliders are all in sight', whole.length ? list(whole) : `(${said.join('; ')})`);
     ok(lines.length === 0, 'on the full screen the line of the meter has its width', list(lines));
     ok(moved.length === 0, 'the full-screen key stands at the right end of its row, and it, the field and the two tabs at one place in every pane', list(moved));
-    ok(covers.length === 0 && opened >= 40, 'nothing that opens (the prints with the viscosity, the views, Time + Color, Play\'s card, the question mark of Unfold, the ⓘ, the catalogue) lies on a key or leaves the window, and no key in any pane is under anything', covers.length ? list(covers) : `(${opened} opened)`);
-    ok(stays.length === 0, 'a tap outside puts each of them away', list(stays));
+    ok(covers.length === 0 && opened >= 40, 'nothing that opens (the prints with the viscosity, the views, Time + Color, Play\'s card, the ⓘ, the catalogue) lies on a key or leaves the window, and no key in any pane is under anything', covers.length ? list(covers) : `(${opened} opened)`);
+    ok(stays.length === 0, 'a tap outside puts each of them away; but Play\'s card stays under it, and goes at its own key', list(stays));
     ok(presses.length === 0, 'a press beside the card, under it or in the middle of the picture reaches the picture; one on the card\'s own ground does not', list(presses));
+    ok(card.length === 0, 'Play\'s card stays under a tap on the picture, and goes at its own key', list(card));
     ok(twins.length === 0, 'with the scissors on, and both pictures up, the round arrow of each stands on its own picture: no two of them together in the column', list(twins));
     // (the scissors went out of the bar while a guest was up until Thu 24 Dec 2026. His note of that day, 11:03: "When I start unfolding, the cut button disappears and is replaced
     // by the layers. I need a better location for the cut button, so I can always activate it". What a press on them does there: the section of that note)
     ok(strips.length === 2 * wide(host).length && strips.every((s) => s.dec)
-      && strips.every((s, i) => s.order === (i % 2 ? 'next rail ic-zip ic-unf' : 'next rail ask ic-zip ic-unf')),
-      'Unfold and Zip keep the play key and rail on the left, then the optional help key and the same Zip and Unfold order. The scissors stay in the bar.',
+      && strips.every((s) => s.order === 'next rail ic-zip ic-unf'),
+      'Unfold and Zip have one strip: the play key and the rail on the left, then the Zip and Unfold keys in one order. The scissors stay in the bar.',
       `(${[...new Set(strips.map((s) => s.order + (s.dec ? '' : ' without the scissors')))].join(', ')})`);
     ok(crooked.length === 0, 'all that stands in the column begins at one edge, and with the scissors on ends at one; over the picture the line of figures has the card for its ground and no strip of another shade', list(crooked));
     ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

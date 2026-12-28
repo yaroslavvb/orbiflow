@@ -24,6 +24,7 @@ import { setKnobs } from '../src/knobs.js';
 import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
+import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
 const W = 1180, H = 860;
@@ -180,7 +181,7 @@ function holds(name, frames, { window = false, still = false, links: mostLinks =
 
 /** One of each kind of picture that the page draws the Jets in. (`window`: it has the window of finer ink at zoom 1 already.) */
 const PICTURES = [
-  ['*642', 'disc'], ['3333', 'disc'], ['*642', 'disc', { tc: 'c2.0.0.1_t2.0.0.1' }], ['2223', 'uhp', { window: true }], ['732', 'klein'], ['3333', 'band'],
+  ['*642', 'disc'], ['3333', 'disc'], ['*642', 'disc', { tc: 'c2.0.0.1_t2.0.0.1' }], ['2223', 'uhp', { window: true }], ['732', 'klein'], ['3333', 'band', { window: true }],
   ['*23∞', 'disc'], ['23∞', 'uhp', { window: true }],
   ['*632', 'plane'], ['632', 'plane'], ['442', 'plane', { tc: 'c4.1.2.3' }], ['*442', 'riemann', { window: true }], ['2222', 'proj'], ['∞×', 'ring'],
   ['*532', 'globe'], ['532', 'stereo'], ['332', 'stereo', { tc: 'c3.1.1' }], ['1', 'lambert'],

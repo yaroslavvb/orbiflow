@@ -1,5 +1,4 @@
-// sig-pad.js — Touch-only reduced Orbifold symbol keypad; opens with text armed so first sign replaces the signature,
-// while Delete edits it from its end (his note of Sat 12 Dec 2026, 17:28: "it should let me edit the thing I've entered").
+// sig-pad.js — Touch-only reduced Orbifold symbol keypad: its keys, and what each does to the name in the field, at the caret.
 
 /** The field's own limit (its maxlength). */
 export const PAD_MAX = 32;
@@ -30,36 +29,32 @@ export const padKey = (id) => KEYS.get(id) || null;
 
 /**
  * What a press does to the text.
- *   state   { text, armed, start, end }: the field's text; whether it stands armed; the caret, or the ends of a
- *           selection (left out: the end of the text)
+ *   state   { text, start, end }: the field's text; the caret, or the ends of a selection (left out: the end of the text)
  *   id      the key
- * Returns { text, caret, armed, did }: did is false where the press changes nothing (a key that types nothing, a
+ * Returns { text, caret, did }: did is false where the press changes nothing (a key that types nothing, a
  * sign that would pass the limit, Delete at the start of the text).
- * Armed, a sign takes the whole text's place, and Delete takes one sign from its end: the text he typed is his to
- * edit (his note of Sat 12 Dec 2026, 17:28), never erased by one press.
  */
 export function padPress(state, id, max = PAD_MAX) {
-  const text = String(state.text ?? ''), len = text.length, armed = !!state.armed;
+  const text = String(state.text ?? ''), len = text.length;
   const at = (v, d) => (Number.isInteger(v) ? Math.min(len, Math.max(0, v)) : d);
-  let a = armed ? 0 : at(state.start, len), b = armed ? len : at(state.end, a);
+  let a = at(state.start, len), b = at(state.end, a);
   if (b < a) [a, b] = [b, a];
-  const same = { text, caret: armed ? len : b, armed, did: false };
+  const same = { text, caret: b, did: false };
   const key = KEYS.get(id);
   if (!key) return same;
   if (key.kind === 'back') {
-    if (armed) a = b = len;
     if (a === b) {
       if (a === 0) return same;
       // (one character back: two units where a pair of them makes one, as in a sign pasted from elsewhere)
       const lo = text.charCodeAt(a - 1), hi = a > 1 ? text.charCodeAt(a - 2) : 0;
       a -= lo >= 0xdc00 && lo <= 0xdfff && hi >= 0xd800 && hi <= 0xdbff ? 2 : 1;
     }
-    return { text: text.slice(0, a) + text.slice(b), caret: a, armed: false, did: true };
+    return { text: text.slice(0, a) + text.slice(b), caret: a, did: true };
   }
   if (key.kind !== 'sign') return same;
   const next = text.slice(0, a) + key.put + text.slice(b);
   if (next.length > max) return same;
-  return { text: next, caret: a + key.put.length, armed: false, did: true };
+  return { text: next, caret: a + key.put.length, did: true };
 }
 
 /**

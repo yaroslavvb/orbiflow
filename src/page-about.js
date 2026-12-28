@@ -18,7 +18,7 @@ export function createPageAbout({ page, parts, dom: { $, infoBtn } }) {
     let parting = '';
     if (page.layout.decomposing) { try { parting = describe(sig).parting; } catch { parting = ''; } }
     return {
-      sig, text: sigText(page.view.m), want: page.choice.card, cutting: page.layout.decomposing, parting, legend: page.layout.decomposing ? legendOf(page.view.feats) : [],
+      sig, text: sigText(page.view.m), want: page.choice.card, cutting: page.layout.decomposing, parting, legend: page.layout.decomposing ? legendOf(page.view.feats) : [], unfolded: parts.guests.unfNow()?.told() ?? null,
       tries: page.view.m.kind === 'B' && page.view.m.st.spec && page.view.m.st.spec.tries ? page.view.m.st.spec.tries : null,
     };
   }

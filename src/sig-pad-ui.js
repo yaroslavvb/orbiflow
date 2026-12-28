@@ -2,7 +2,11 @@
 // press elsewhere that puts it away. What a key does to the text is sig-pad.js.
 
 import { barMoved, onKey } from './float-place.js';
+import { holdOpens } from './page-pops.js';
 import { PAD_MAX, PAD_ROWS, padKey, padPress } from './sig-pad.js';
+
+/** Held, Delete takes a sign so often, ms. */
+const RUN_MS = 50;
 
 /** The caret of the field, or the ends of what is selected in it. */
 export function caretTo(field, from, to = from) {
@@ -10,7 +14,7 @@ export function caretTo(field, from, to = from) {
 }
 
 /** Another text in the field, told as if it had been typed. */
-export function typeInto(field, text, caret) {
+function typeInto(field, text, caret) {
   field.value = text;
   caretTo(field, caret);
   field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -37,23 +41,19 @@ function drawKeys(pad) {
 }
 
 /**
- * The pad, for `field`. Gives
- *   touchy()          the hand is a finger's: the pad stands in for the system's keyboard
- *   setArmed(on)      the text stands armed: the first sign takes the place of all of it (sig-pad.js); isArmed()
- *   press(id, whole)  the key `id`, at the caret, or on the whole text as it stands armed
+ * The pad, for `field`: it stands in for the system's keyboard where the hand is a finger's. Gives
  *   isPassing()       the field loses the focus, or gets it, by the pad's own doing
  *   takesBack(ev)     a press on the pad took the focus from the field (its blur, `ev`), and gives it back
  *   left()            the field was left
  */
 export function createSigPad({ $, field, hostFoot }) {
   const pad = $('sig-pad'), coarse = typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
-  let armed = false, sysKeys = false, passing = false, padDown = -Infinity;
+  let sysKeys = false, passing = false, padDown = -Infinity;
   const touchy = () => !!pad && !!coarse && coarse.matches;
-  const setArmed = (on) => { armed = !!on; if (armed) field.dataset.armed = '1'; else delete field.dataset.armed; };
   const syncKeys = () => { if (pad) field.setAttribute('inputmode', touchy() && !sysKeys ? 'none' : 'text'); };
   const showPad = (on) => { if (!pad || (on && document.activeElement !== field) || pad.hidden === !on) return; if (on) hostFoot(); pad.hidden = !on; barMoved(); };
   const refocus = () => { passing = true; try { field.focus({ preventScroll: true }); } catch { field.focus(); } passing = false; };
-  const endPad = () => { showPad(false); setArmed(false); if (sysKeys) { sysKeys = false; syncKeys(); } };
+  const endPad = () => { showPad(false); if (sysKeys) { sysKeys = false; syncKeys(); } };
   const leaveField = () => { padDown = -Infinity; if (document.activeElement === field) field.blur(); else endPad(); };
   // Where the pad stands in the column the bar of tabs is under it, and goes up by the pad's height as the pad shuts. So
   // a press that shuts it is let reach its key first: shut as the finger lifted, the pad took the tabs, the prints and
@@ -62,9 +62,18 @@ export function createSigPad({ $, field, hostFoot }) {
   let padWaits = 0, padOwed = false;
   const padGoes = () => { clearTimeout(padWaits); padWaits = 0; if (padOwed) { padOwed = false; leaveField(); } };
 
-  function press(id, whole = armed) {
-    const r = padPress({ text: field.value, armed: whole, start: field.selectionStart, end: field.selectionEnd }, id, field.maxLength > 0 ? field.maxLength : PAD_MAX);
-    if (r.did) typeInto(field, r.text, r.caret);
+  /** What the key `id` makes of the name, at the caret. */
+  const pressed = (id) => padPress({ text: field.value, start: field.selectionStart, end: field.selectionEnd }, id, field.maxLength > 0 ? field.maxLength : PAD_MAX);
+  /**
+   * Held down, Delete goes on, sign after sign, as on any keyboard: that is the way to quite another name, now that a sign is added to the one that is there. The page is told when it is let go, or when nothing is left: no surface
+   * is opened for what the name is on the way.
+   */
+  function runsBack(key) {
+    let run = 0;
+    const end = () => { if (!run) return; clearInterval(run); run = 0; typeInto(field, field.value, field.selectionStart); };
+    const take = () => { const r = pressed('back'); if (!r.did) { end(); return; } field.value = r.text; caretTo(field, r.caret); };
+    holdOpens(key, { open: () => { if (document.activeElement !== field) refocus(); run = setInterval(take, RUN_MS); take(); } });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, end, true);
   }
   function pressesOnKeys() {
     pad.addEventListener('pointerdown', (ev) => { padDown = performance.now(); ev.preventDefault(); });
@@ -74,15 +83,17 @@ export function createSigPad({ $, field, hostFoot }) {
       if (!k) return;
       if (k.kind === 'done') { leaveField(); return; }
       if (k.kind === 'kbd') {
-        sysKeys = true; showPad(false); setArmed(false);
+        sysKeys = true; showPad(false);
         passing = true; field.blur(); passing = false;
         syncKeys();
         refocus();
         return;
       }
       if (document.activeElement !== field) refocus();
-      press(k.id);
+      const r = pressed(k.id);
+      if (r.did) typeInto(field, r.text, r.caret);
     });
+    runsBack(pad.querySelector('[data-pad="back"]'));
   }
   /**
    * The pad shows only while the signature field has focus (his note of Mon 14 Dec 2026, 20:55): any press, drag,
@@ -125,12 +136,12 @@ export function createSigPad({ $, field, hostFoot }) {
     pressesOnKeys();
     field.addEventListener('click', () => { if (touchy() && !sysKeys && document.activeElement === field) showPad(true); });
     pressesElsewhere();
-    if (coarse) { try { coarse.addEventListener('change', () => { if (!touchy()) { showPad(false); setArmed(false); } syncKeys(); }); } catch { /* an older browser */ } }
+    if (coarse) { try { coarse.addEventListener('change', () => { if (!touchy()) showPad(false); syncKeys(); }); } catch { /* an older browser */ } }
     syncKeys();
   }
 
   return {
-    touchy, setArmed, isArmed: () => armed, press, isPassing: () => passing,
+    isPassing: () => passing,
     takesBack(ev) {
       if (!pad || pad.hidden || !(performance.now() - padDown < 600) || (ev.relatedTarget && !pad.contains(ev.relatedTarget))) return false;
       setTimeout(() => { if (!pad.hidden && document.activeElement !== field) refocus(); }, 0);

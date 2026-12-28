@@ -30,7 +30,7 @@ function gapOf(A, B, w, h, k) {
  * share of the pixels where that is more than 32), block (the same for the means of blocks of 8 by 8 pixels: the
  * largest, and their mean), mesh } and, with `pictures`, the two as PNG addresses.
  *
- * `state`, and the parts of the view it is asked of (createDrawView): prepare, time, canvas, groundBehind, pole, tiles, meshFrame.
+ * `state`, and the parts of the view it is asked of (createDrawView): prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame.
  * `o`: { dt (how long the frame before lasted, seconds), pictures }.
  *
  * The chip's picture is laid in a context of its own, whose painters are made in turns of their own once a picture asks for
@@ -46,7 +46,7 @@ export async function drawBeside(state, view, o) {
     }
   } finally { gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
-function sideBySide(state, { prepare, time, canvas, groundBehind, pole, tiles, meshFrame }, o, gl) {
+function sideBySide(state, { prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame }, o, gl) {
   const shown = state.last;           // (the record of the frame on the screen: it comes back whatever is laid here)
   const pr = prepare();
   if (!pr) { state.last = shown; return { ok: false, why: 'nothing to draw' }; }
@@ -57,6 +57,7 @@ function sideBySide(state, { prepare, time, canvas, groundBehind, pole, tiles, m
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.setTransform(k, 0, 0, k, 0, 0);
   layGround(g, groundBehind(pr.dark), pr);
+  cutAtRim(g, pr);
   pole.paintInto(g, pr, t, dt);
   tiles.paintFrame(g, pr, t, dt);
   const { last, lastTiles } = state, byCanvas = { ms: last.ms - keep.ms, tiles: !!(lastTiles && lastTiles.on), madeMs: lastTiles && lastTiles.madeMs, madeIn: tiles.gl.counts().madeIn };

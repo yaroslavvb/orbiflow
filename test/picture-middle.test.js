@@ -11,6 +11,8 @@ import { createDrawView } from '../src/draw-view.js';
 import { foldedItems, makeStroke } from '../src/draw-model.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { RADIAL_CHARTS, radialParam, resetRadialParams, setRadialParam, startRadialParams } from '../src/radial-chart.js';
+import { areaOfState } from '../src/tree.js';
 
 /** Whatever is laid on it is written down, a mark at a time: each begins where the pen is set down, and of a path that is laid its own marks are taken. To a hundredth of a pixel. */
 function pen() {
@@ -50,17 +52,31 @@ const both = (m, chart) => [BESIDE, SIZE[0]].map((openW) => patternOf(m, { size:
 const each = (charts, ...sigs) => charts.flatMap((chart) => sigs.map((sig) => [sig, chart]));
 /** Every chart that stands in the middle of the room it has, and those that fill the pane. */
 const STAND = [...each(['disc', 'klein', 'log', 'equi', 'area', 'soft'], '3333', '*237', '23i', 'oo'), ...each(['globe', 'projdisc', 'lambert'], '532', '*532', '33'), ...each(['riemann', 'proj'], '632', '2222'), ...each(['plane'], '5.', '*6.'), ...each(['ring'], 'ii')];
-const FILL = [...each(['band', 'uhp'], '3333', '*237'), ...each(['stereo', 'mercator'], '532'), ...each(['plane'], '442', 'ii')];
+const FILL = [...each(['band', 'uhp'], '3333', '*237'), ...each(['stereo', 'mercator'], '532'), ...each(['plane'], '442', 'ii', '.')];
 
 for (const print of Object.keys(VIEWS)) test(`${print} comes along when only the middle of the picture moves, and back again, in every chart`, () => {
   for (const [sig, chart] of STAND) {
-    const m = makeModel(parseSignature(sig)), [beside, alone] = both(m, chart), lay = printOf(print, m), at = `${sig} in ${chart}`;
+    const m = makeModel(parseSignature(sig));
+    // (a radial view with the number that the surface opens it by, as on the page)
+    if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); else resetRadialParams();
+    const [beside, alone] = both(m, chart), lay = printOf(print, m), at = `${sig} in ${chart}`;
     assert.ok(Math.abs(alone.cx() - beside.cx() - (SIZE[0] - BESIDE) / 2) < 1 && alone.cy() === beside.cy(), `${at}: the middle goes from ${beside.cx()} to ${alone.cx()}`);
     const first = lay(beside), then = lay(alone);
     assert.ok(first.length > 1, `${at}: ${first.length} marks laid`);
     assert.notDeepEqual(then, first, `${at}: it moves`);
     assert.deepEqual(then, printOf(print, m)(alone), `${at}: as one that was never beside the controls`);
     assert.deepEqual(lay(beside), first, `${at}: and back`);
+  }
+});
+test('and both follow a radial view\'s own number, which its slider moves under the same window, zoom and place', () => {
+  const m = makeModel(parseSignature('3333'));
+  for (const print of Object.keys(VIEWS)) for (const chart of RADIAL_CHARTS) {
+    startRadialParams(areaOfState(m.st), true);
+    const lay = printOf(print, m), [over] = both(m, chart), first = lay(over);
+    setRadialParam(chart, radialParam(chart) + 0.5);
+    const then = lay(over);
+    assert.notDeepEqual(then, first, `${print} in ${chart} stays as it was`);
+    assert.deepEqual(then, printOf(print, m)(over), `${print} in ${chart}: as one that never had the other number`);
   }
 });
 test('and a chart that fills the pane has its middle in the pane\'s, whatever stands beside', () => {

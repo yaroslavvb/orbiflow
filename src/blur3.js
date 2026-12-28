@@ -366,6 +366,14 @@ export function createBlur3(gl, compile, opts = {}) {
     if (fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false)) frame('waySmall', 4, 4, tex(4, 4, gl.NEAREST), true);
     letGo(); unbind();
   };
+  /** draw() into a frame of the kind that moments are drawn in, of a few pixels: for the first draw with a program there (gl3.js, "what the stage is made of, and when"). */
+  B.first = (draw) => {
+    const had = [textures, buffers, frames];
+    textures = []; buffers = []; frames = [];
+    if (frame('ms', 4, 4, null, true, samples)) draw();
+    letGo(); unbind();
+    [textures, buffers, frames] = had;
+  };
   /** What moments of mw by mh px are drawn in, made one sample a pixel in, and added up in. */
   const momentSet = ([mw, mh]) => {
     const s = { mw, mh, little: tex(mw, mh, gl.LINEAR), msFbo: null, littleFbo: null, sum: null, sumFbo: null, waySmall: null, waySmallFbo: null };

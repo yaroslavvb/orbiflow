@@ -1,6 +1,6 @@
 import { section, errors, ok, waitFrames, baseFor, open } from '../harness.mjs';
 import { gvCorner } from '../helpers/gv-corner.mjs';
-import { goThroughAll, load, isUp, noteOf } from '../helpers/opens.mjs';
+import { goThroughAll, load, isUp } from '../helpers/opens.mjs';
 
 // (Until Thu 24 Dec 2026 a pillow with needles came up over the figure and opened in its place, and a kaleidoscope's plate gave way to its tile at the press. The page's own figure opens now, horns
 // and all: helpers/opens.mjs. The words for a screen reader went with that drawing, whose first copies came one by one, each by a motion with a name, "slides round the cusp ∞" among them: they come
@@ -13,15 +13,14 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
   const CASES = [['23i', 'h:2.3.i', 2], ['iii', 'h:i.i.i', 0], ['2ii', 'h:2.i.i', 1], ['222i', 'h:2.2.2.i', 3], ['*23i', 'h:*2.3.i', 2], ['*iii', 'h:*i.i.i', 0], ['22*i', 'h:2.2*i', 2], ['i*2', 'h:i*2', 1], ['o*23i', 'twin:', 2], ['o**23i', 'twin:', 2]];
   const sides = [], words = [];
   const f = await goThroughAll(P, CASES.map(([sig, key, points]) => ({ sig, key, points })), ({ sig, key, points }, r, f) => {
-    const { byLink: a, corner, note, seen } = r, kal = sig[0] === '*';
+    const { byLink: a, corner, seen } = r, kal = sig[0] === '*';
     if (!((key === 'twin:' ? a.id.startsWith(key) : a.id === key) && corner.key === a.id && !!corner.unf && corner.unf.hit && a.copies >= 60 && a.print === 'plane')) f.bad.push(`${sig}: key ${corner.key} (${a.id}), ${a.copies} copies, print ${a.print}`);
     // (a point at infinity has no mark, as on the closed figure)
     if (!(r.at0.marks.n === points && r.tile.marks.n === points)) f.kinds.push(`${sig}: ${r.at0.marks.n} marks closed and ${r.tile.marks.n} on the tile for ${points} points`);
-    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'h' && r.far === '1' && r.fold === (kal ? 'disc' : 'petals'))) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}, far ${r.far}`);
+    if (!(Math.abs(r.a - 0.5) < 1e-9 && r.ticks === 'surface | tile | pattern' && r.geo === 'h' && r.far && r.fold === (kal ? 'disc' : 'petals'))) f.kinds.push(`${sig}: the tile at ${r.a}, ${r.ticks}, ${r.geo}/${r.fold}, far ${r.far}`);
     if (!(seen.end.share > 0.2)) f.lit.push(`${sig}: ${Math.round(100 * seen.end.share)} in a hundred of the box is the sheet`);
     // (a surface with no mirror: every copy lies with its inside up, sand; a kaleidoscope's copies are sand and teal by turns)
     if (!sig.includes('*') ? !(seen.end.teal < 0.03 && seen.end.sand > 0.8) : kal ? !(seen.end.teal > 0.15 && seen.end.sand > 0.15) : false) sides.push(`${sig}: ${(100 * seen.end.teal).toFixed(1)} % teal, ${(100 * seen.end.sand).toFixed(1)} % sand`);
-    if (!(note.length === 3 && (kal ? /hyperbolic polygon of mirrors/ : /cut open from its front/).test(note[0]) && note.some((t) => /^∞ is no point of the sheet/.test(t) && /needle/.test(t)))) f.notes.push(`${sig}: ${note.length} paragraphs, "${(note[2] || '').slice(0, 50)}"`);
     if (!(/^Layer \d+ of \d+$/i.test(r.mid.words.replace(/\.$/, '')))) words.push(`${sig}: "${r.mid.words}"`);
   });
   ok(f.bad.length === 0, 'each of ten surfaces with a point at infinity (four balls with horns, two kaleidoscopes with a corner at infinity, two with a mirror round, two with a handle) has the Unfold key and unfolds in the box: the page\'s own figure, its tile, the pattern with every copy, with no bad point on the way', `(${f.bad.length ? 'not: ' + f.bad.join('; ') : 'copies: ' + f.said.join(', ')})`);
@@ -32,7 +31,6 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
   ok(f.lit.length === 0, 'at the pattern a fifth of the picture\'s box or more is the sheet', f.lit.join('; '));
   ok(sides.length === 0, 'the pattern of a surface with no mirror shows the sheet\'s one side alone (no speck of its other side where a copy is a sliver bent along the rim), and a kaleidoscope\'s both by turns', sides.join('; '));
   ok(words.length === 0, 'while the copies come a reader of the screen is told which layer of them it is', words.join('; '));
-  ok(f.notes.length === 0, 'the question mark\'s note has a paragraph more on such a surface: a point at infinity is not a point of the sheet, which runs toward it as a needle', f.notes.join('; '));
 
   // -- the class, from the page's own list (DESIGN_PRINCIPLES.md, 1): every entry of the catalogue with a point at
   // infinity. Every hyperbolic entry and every frieze (whose points at infinity are the ends it runs on to) has the key
@@ -70,10 +68,10 @@ section('his words of Fri 11 Dec 2026 ("add the Unfolding animation to surfaces 
   ok(c0.key === 'h:2.3.i' && !!c0.unf && c0.unf.hit && c0.shut && toTile && t1.plays >= 1 && t1.nonFinite === 0 && toPattern && t2.shown === t2.copies && /(^|&)unf=1(&|$)/.test(addr) && !t3.open,
     'on 23∞ the key is in the Surface\'s corner; pressed, it unfolds by itself to its flat tile, whose needle runs to the rim; the key on once more, and its copies make the pattern, and the address says so; Escape shuts the view',
     `(key ${c0.key}; to the tile: ${toTile}, in ${t1.plays} play${t1.plays === 1 ? '' : 's'}; to the pattern: ${toPattern}, ${t2.shown} of ${t2.copies} copies; ${addr}; open after Escape: ${t3.open})`);
-  // -- a compact surface's note has no word of infinity
+  // -- and a compact surface is told apart: it has no point at infinity (the card behind (i) says so of the others: test/page-says.test.js)
   await load(P, 'k=237&tab=surface&coat=plane&unf=0.5'); await isUp(P);
-  const plain = { far: await P.evaluate(() => document.getElementById('unfview').dataset.far), note: await noteOf(P) };
-  ok(plain.far !== '1' && plain.note.length === 2 && !plain.note.some((t) => /∞|infinity/.test(t)), 'the note of 237 is its own, two lines and no word of infinity', `(far ${plain.far}, ${plain.note.length} paragraphs)`);
+  const plain = await P.evaluate(() => window.orbiflow.unfold.state().told);
+  ok(!plain.far && !plain.endless && plain.geo === 'h', 'of 237 the view tells no point at infinity', JSON.stringify(plain));
   ok(errors.length === err0, 'no error on the page through all of it', errors.slice(err0, err0 + 4).join(' | '));
   await xc.close();
 }, 180);
