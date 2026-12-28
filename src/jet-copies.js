@@ -37,17 +37,23 @@ function besideOf(kind, F, J) {
 
 /** So far from a nozzle, in the lengths of the surface, its place of before is looked for, and in so many copies at the most: a cut 9 long has thousands of them within that. And so far the nearest of any, for no place is farther from a jet (jet-between.js). */
 const REACH = 4, COPIES = 1500, NEAR = 2;
-/** The frame Y on the last piece, in its home copy, and its images from copy to copy round there, each with the number of its copy's value: { F, vi }. As far from the piece's own point as the first, and `reach` more. */
-function* imagesOf(old, Y, reach) {
-  const { kind, walls, p0 } = old, { f, vi } = tcLocate(old, placeOf(Y)), first = { F: mul3(f, Y), vi }, most = gapOf(kind, placeOf(first.F), p0) + reach;
+/**
+ * The frame Y on the last piece, in its home copy, and its images from copy to copy round there, each with the number of its copy's value: { F, vi }. As far from the piece's own point as the first, and `reach` more; and no farther than
+ * use(), which may come down as they are gone through: from any place outside the piece a wall leads nearer to that point, so none that is within it is missed.
+ */
+function* imagesOf(old, Y, reach, use) {
+  const { kind, walls, p0 } = old, { f, vi } = tcLocate(old, placeOf(Y)), offOf = (F) => gapOf(kind, placeOf(F), p0), first = { F: mul3(f, Y), vi, off: 0 }, most = offOf(first.F) + reach;
   const sig = (F) => [F[2], F[5], F[0], F[3]].map((x) => Math.round(x * 2000)).join(','), seen = new Set([sig(first.F)]), todo = [first];
   for (const at of todo) {
+    if (at.off > use()) continue;
     yield at;
     for (const wall of walls) {
-      const F = mul3(wall.gInv, at.F), k = sig(F);
-      if (todo.length >= COPIES || seen.has(k) || !(gapOf(kind, placeOf(F), p0) < most)) continue;
+      const F = mul3(wall.gInv, at.F), off = offOf(F);
+      if (todo.length >= COPIES || !(off < Math.min(most, use()))) continue;
+      const k = sig(F);
+      if (seen.has(k)) continue;
       seen.add(k);
-      todo.push({ F, vi: old.mul[at.vi * old.N + wall.vi] });
+      todo.push({ F, vi: old.mul[at.vi * old.N + wall.vi], off });
     }
   }
 }
@@ -61,8 +67,10 @@ function* imagesOf(old, Y, reach) {
 function carriedLabel({ kind, scale, prev }, { id, share }, J0) {
   const old = prev?.tc, laid = old?.laid ?? [], own = laid.find(({ key }) => key === id), those = own ? [own] : share === undefined ? [] : laid.filter(({ blows }) => blows);
   if (!those.length) return null;
+  // (they stand no farther than `out` from the piece's point, and so an image that is farther than that and `least` is farther than `least` from each)
+  const out = Math.max(...those.map(({ J }) => gapOf(kind, placeOf(J), old.p0)));
   let best = null, least = Infinity;
-  for (const { F, vi } of imagesOf(old, mul3(prev.A, J0), (own ? REACH : NEAR) * scale)) {
+  for (const { F, vi } of imagesOf(old, mul3(prev.A, J0), (own ? REACH : NEAR) * scale, () => out + 1.001 * least)) {
     for (const nz of those) {
       const far = own ? farFrom(kind, F, nz.J, 0.3 * scale, least) : besideOf(kind, F, nz.J);
       if (far < least) { least = far; best = { nz, vi }; }
