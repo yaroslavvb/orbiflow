@@ -71,7 +71,8 @@ export function installPace(ctx) {
     // A card that was hot when the figure put them on does cool there)
     if (!ctx.gpuHot && onItsWay(ctx.canvas)) return false;
     const gm = ctx.gpuMonitor.snapshot(false);
-    hot.ms = gm ? (gm.gpuMs || 0) : 0; hot.qMs = gm ? (gm.gpuQueueMs || 0) : 0;
+    // (a long frame in parts is the work of the sixtieths that it is made of, and the card has their time for it: 20 ms of 33 is no hot card)
+    hot.ms = gm ? (gm.gpuMs || 0) / (ctx.longInParts ? sixtiethsOf(ctx.lastStepDt) : 1) : 0; hot.qMs = gm ? (gm.gpuQueueMs || 0) : 0;
     hot.gpuHot = ctx.gpuHot; hot.gpuHotCoolFrames = ctx.gpuHotCoolFrames;
     fluidPlan.gpuHotNext(ctx.dev, hot, hot);
     ctx.gpuHot = hot.gpuHot; ctx.gpuHotCoolFrames = hot.gpuHotCoolFrames;

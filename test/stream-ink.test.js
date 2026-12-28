@@ -23,7 +23,8 @@ import {
   ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS,
 } from '../src/fluid-zoom-core.js';
 import { packetsAt, sixtiethsOf } from '../src/stream-ink.js';
-import { createLongFrames } from '../src/fluid-gl-pace.js';
+import { createLongFrames, installPace } from '../src/fluid-gl-pace.js';
+import { deviceView } from '../src/device-profile.js';
 import { buildZoomSplatPktLoopGLSL } from '../src/fluid-zoom-shaders.js';
 import { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
@@ -258,6 +259,9 @@ test('a card that is late gives as many pictures a second as if every long frame
   assert.equal(uneven.lastIndexOf(false), 4, 'and at uneven times');
   // (a lone long frame, the page's own stall; and a page that was away)
   assert.deepEqual([[17, false], [33, true], [17, false], [10000, true], [17, false]].map(([gap, isLong]) => rule(gap, isLong, 0)), [false, false, false, false, false]);
+  // The engine takes a card for hot from 13 ms a picture on, and solves the flow in fewer turns. In parts a picture of a thirtieth of a second is the work of two: 20 ms are 10 for each.
+  const isHot = (gpuMs, longInParts) => { const ctx = { canvas: {}, devGl: deviceView({}, 'desktop_high'), gpuHot: false, gpuHotCoolFrames: 0, longInParts, lastStepDt: 1 / 30, gpuMonitor: { snapshot: () => ({ gpuMs, gpuQueueMs: 0 }) } }; installPace(ctx); return ctx.updateGpuHot(); };
+  assert.deepEqual([[20, true], [27, true], [20, false], [12, false]].map((x) => isHot(...x)), [false, true, true, false]);
 });
 
 // The window's own soft spots (SOFT_RATE), one at every step, on fluid that passes the nozzle at `pace` spot radii a
