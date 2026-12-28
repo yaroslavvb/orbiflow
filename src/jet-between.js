@@ -72,11 +72,11 @@ function mirrorsOf({ st, hex }, y) {
 /** How far the point p is from its nearest image in one of these lines. */
 const acrossTo = (lines, p) => 2 * Math.asinh(Math.min(...lines.map((n) => Math.abs(mdot(p, n)))));
 
-/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there: of the one alone where the other is its image, and in a collar's top, which has a mirror through it, of the half. */
-function middlesOf({ st, hex, C }, y) {
-  const H = hex[y], top = st.pants[y][1].twin, e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
-  const F = top ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
-  return !top && mirrorsOf({ st, hex }, y).length ? [F] : [F, mul(mul(H.refl[2], F), FLIP_Y)];
+/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there: of the one alone where the other is its image (`folded`), and in a collar's top, which has a mirror through it, of the half. */
+function middlesOf({ st, hex, C }, y, folded) {
+  const H = hex[y], e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
+  const F = st.pants[y][1].twin ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
+  return folded ? [F] : [F, mul(mul(H.refl[2], F), FLIP_Y)];
 }
 
 /** How many of the features' nozzles stand in the pair of pants y: one to an end that is a feature, and two to a cusp. Those of a flat pair count for the one that it is joined to, for it has no room of its own. */
@@ -92,10 +92,13 @@ function ownIn({ st, hex, sides }, y) {
 /** The frame that is `along` a cut from its frame K, then `off` to its left (to its right, below 0), and turned from there by `tilt`. */
 const beside = (K, along, off, tilt) => mulAll(K, tx(along), rot(off < 0 ? -Math.PI / 2 : Math.PI / 2), tx(Math.abs(off)), rot(tilt));
 
-/** The places out on the flare beyond the cuff K, `len` round, to its left (`side` 1) or its right (-1): two in a ring, and four in one twice as far out. `whole`: how much of a round there is, half of one between two mirrors, which no place may stand on. */
+/**
+ * The places out on the flare beyond the cuff K, `len` round, to its left (`side` 1) or its right (-1): two in a ring, and four in one twice as far out. `whole`: how much of a round there is, half of one between two mirrors, which no place may stand on.
+ * The inner ring blows out, and the outer one back in: it stands by the edge of the fluid's ground, where what flows out is cut off along a straight line.
+ */
 function onFlare(K, len, side, whole = 1) {
-  const ring = (away, n, first) => Array.from({ length: whole * n }, (_, k) => beside(K, ((k + first) / n) * len, side * away, 0.6));
-  return [...ring(TUNE.ring, 2, 0.5), ...ring(2 * TUNE.ring, 4, whole < 1 ? 0.5 : 0)];
+  const ring = (away, n, first, tilt) => Array.from({ length: whole * n }, (_, k) => beside(K, ((k + first) / n) * len, side * away, tilt));
+  return [...ring(TUNE.ring, 2, 0.5, 0.6), ...ring(2 * TUNE.ring, 4, whole < 1 ? 0.5 : 0, Math.PI - 0.6)];
 }
 
 /** The places of a surface that is all flare: on the one side of its waist, or on both. */
@@ -105,7 +108,8 @@ const placesOfTube = ({ st }, { C0 }) => (st.elementary === 'ff' ? [C0, mul(C0, 
 const nameOf = (e) => (e.f !== undefined ? `f${e.f}` : e.k !== undefined ? `k${e.k}` : `c${e.c}.${e.s ?? ''}`);
 
 /**
- * The places of a hyperbolic surface: { kind, J, gain, inks, roomy, clear }.
+ * The places of a hyperbolic surface: { kind, J, id, gain, inks, roomy, clear }.
+ *   id     which place it is, by its pair of pants: a cut makes other pairs, whose places are others, and the pairs that it leaves keep theirs
  *   inks   those that their pair of pants has already
  *   roomy  whether it has few of the features' nozzles for its area
  *   clear  how far it is from its own images in the mirrors, and a middle from the places before it in its pair: on a long thin neck they run together
@@ -114,10 +118,11 @@ function placesOfPants(model, { domPants, C0 }) {
   const { st } = model, geo = model.geo || geometry(st), out = [];
   const inkAt = new Map(featuresOf(model).flatMap((x) => (x.corners ? x.corners.map((k) => ({ k })) : [x.end]).map((e) => [nameOf(e), x.i % JET_INKS.length])));
   for (const [y, M] of pantsAround(geo, domPants, C0)) {
-    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), roomy = 2 * H.area > TUNE.each * ownIn(geo, y);
-    const put = (kind, F, gain, clear) => out.push({ kind, J: mul(M, F), gain, inks, roomy, clear });
+    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), mirrors = mirrorsOf(geo, y), folded = mirrors.length === 3, roomy = (folded ? 1 : 2) * H.area > TUNE.each * ownIn(geo, y), pair = pp.map(nameOf).join('+');
+    let own = 0;
+    const put = (kind, F, gain, clear) => out.push({ kind, J: mul(M, F), id: `${pair}.${own++}`, gain, inks, roomy, clear });
     if (!H.flat) {
-      const mirrors = mirrorsOf(geo, y), middles = middlesOf(geo, y), cuts = pp.flatMap((e, i) => {
+      const middles = middlesOf(geo, y, folded), cuts = pp.flatMap((e, i) => {
         // (beside an arc, which runs from mirror to mirror, it is the middle: a quarter of the length on from a seam that is a mirror, and by the seam in a collar's top, whose mirror stands half way between two)
         const c = e.twin ? null : st.cuts[e.c], part = c?.arc === undefined || pp[1].twin ? TUNE.beside : 0.25, { K, len } = H.end[i];
         return isCut(c) ? [beside(K, part * len, awayFrom(roomBeside(H, i, part)), 0.35)] : [];
@@ -196,7 +201,7 @@ function placesByEmptiness(domain, taken, { nearest, ownGap }, limit) {
 // ----
 
 /**
- * The places of a surface that have a nozzle, as anchors (jet-anchors.js) in the picture's frame, which P2D takes to the fluid's ground `domain`: { kind, fi, ink, B, share, gain, index }.
+ * The places of a surface that have a nozzle, as anchors (jet-anchors.js) in the picture's frame, which P2D takes to the fluid's ground `domain`: { kind, fi, id, ink, B, share, gain, index }.
  *   own      the features' nozzles, with J their frames on that ground
  *   nearest  from points there to a function that says how far a point is from the nearest image of any of them, and `ownGap` how far one is from its own
  *   carries  whether the flow's grid can carry a stream at a point there
@@ -217,10 +222,10 @@ export function placesBetween(model, domain, P2D, own, { nearest, ownGap, carrie
   }
   return list.map((place, i) => {
     // (the next ink that its pair of pants has not)
-    const { kind, J, gain = 1, inks = new Set() } = place;
+    const { kind, J, id, gain = 1, inks = new Set() } = place;
     let ink = (n + i) % JET_INKS.length;
     for (let k = 0; k < JET_INKS.length && inks.has(ink); k++) ink = (ink + 1) % JET_INKS.length;
     inks.add(ink);
-    return { kind, fi: n + i, ink, B: mul(back, J), share: share(place), gain, index: own.length + i };
+    return { kind, fi: n + i, id, ink, B: mul(back, J), share: share(place), gain, index: own.length + i };
   }).filter((a) => all || a.share > 0);
 }
