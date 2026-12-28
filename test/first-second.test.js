@@ -114,9 +114,10 @@ test('another print out of the running Jets comes at once and by its own painter
 });
 
 test('and on a card that links in its line nothing is made for the open list but what it has made before, and the picture under it goes on', async () => {
-  const [first, next] = await opened('--seconds', '2.5', '--visits', '2', '--press', '#print-pick@600');
+  const [[first, next], [alone]] = await Promise.all([opened('--seconds', '2.5', '--visits', '2', '--press', '#print-pick@600'), opened('--seconds', '2.5')]), late = (visit) => lost(visit.stands.filter((x) => x.at > 600));
   const since = (visit, what) => visit.told.filter((x) => x.what === what && x.at > 600 && /^(chain-gl|clocks)/.test(x.on));
   assert.deepEqual([since(first, 'link'), since(first, 'draw')], [[], []]);
-  assert.ok(lost(first.stands.filter((x) => x.at > 600)) <= 1, 'no picture but the one that the Jets lose without a list');
-  assert.ok(lost(next.stands.filter((x) => x.at > 600)) <= 2, `the next visit: ${lost(next.stands.filter((x) => x.at > 600))} lost`);
+  // (how many the Jets lose by themselves is theirs: one here in the afternoon of Sun 27 Dec 2026, and two that evening, for a meter's program)
+  assert.ok(late(first) <= late(alone), `no picture but those that the Jets lose without a list: ${late(first)} lost, and ${late(alone)}`);
+  assert.ok(late(next) <= 2, `the next visit: ${late(next)} lost`);
 });
