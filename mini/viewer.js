@@ -8,13 +8,14 @@ import { decode, encode, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
 
-// The display gets every new state. Call changed when the controls have to catch up.
+// The display gets every new state and every picture. Call changed when the controls have to catch up.
 export function viewer(canvas, display, changed) {
   const state = {};
-  let action = ''; // the last thing that happened, for the next picture to tell
+  let action = 'ambient'; // the last thing that happened, for the next picture to tell
   const eye = camera(canvas, state, (what) => (action = what));
   const hand = input(canvas, state, eye, { reset, aim });
   const link = () => encode(state, eye.pose());
+  const fullAddress = () => fullLink(state, eye.pose(), location);
 
   // The address follows once the view has come to rest, after a hand as after a slider. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
@@ -37,7 +38,7 @@ export function viewer(canvas, display, changed) {
     display.configure(next);
     const { scene, chart, tc } = state;
     Object.assign(state, next);
-    const assigned = tc?.shifts !== next.tc.shifts;
+    const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
     if (scene !== next.scene) eye.reset(patch);
@@ -66,14 +67,14 @@ export function viewer(canvas, display, changed) {
         }
       complaint = `${message} Showing ${state.scene.sig} with its current settings. The incoming link is unchanged.`;
     }
+    return complaint;
   }
-  const show = () => changed(complaint);
 
   // What the controls can ask for.
   function change(patch) {
     adopt(patch);
     complaint = '';
-    show();
+    changed();
   }
   function reset(zoom) {
     hand.stop();
@@ -98,31 +99,28 @@ export function viewer(canvas, display, changed) {
     state.preview = generator;
   }
 
-  // One step of everything that moves, by the refreshes of the screen. The moment
+  // Draw one step of everything that moves, by the refreshes of the screen. The moment
   // at which the browser gets round to calling us would shake it.
   let id = 0;
   let time = 0;
   function step(now, beat) {
     const delta = state.paused ? 0 : beat.dt;
     time = (time + delta) % PERIOD; // every copy has come round by then
-    const chosen = action; // since the last picture, and not by Play
+    const chosen = action !== 'ambient'; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
     const shot = eye.expose(beat.dt, navigating);
     if (chosen || navigating) moved = now;
     else if (now - moved > 220) {
-      save();
       moved = Infinity;
+      save();
     }
     const { zoom } = eye.pose();
-    const what = action || (state.playing ? 'play' : 'ambient');
-    return pictureOf(state, shot, { id: ++id, now, beat, delta, time, zoom, hash: link(), action: what });
-  }
-  // The account has the picture, and with it the action.
-  function told() {
-    action = '';
+    const picture = pictureOf(state, shot, { id: ++id, now, beat, delta, time, zoom, hash: link(), action });
+    display.draw(picture);
+    // The pictures of a solve do not count, so the first one after it tells of the action too.
+    if (!(picture.solved < 1)) action = 'ambient';
+    return picture;
   }
 
-  const fullAddress = () => fullLink(state, eye.pose(), location);
-  const controls = { state, eye, hand, change, reset, follow, preview, fullAddress };
-  return { ...controls, link, save, open, show, step, told };
+  return { state, eye, hand, link, fullAddress, save, open, change, reset, follow, preview, step };
 }

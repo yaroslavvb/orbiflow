@@ -90,26 +90,21 @@ test('the full app gets the same view, in its own words, wherever this page stan
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });
 
-// A viewer without a page. It notes what it tells the page.
-function open(hash, { configure = () => {} } = {}) {
-  const told = [];
-  globalThis.location = { hash, search: '' };
+// A viewer without a page. It counts how often the controls have to catch up.
+function open(hash, { configure = () => {}, draw = () => {} } = {}) {
+  const page = { synced: 0 };
+  globalThis.location = { hash };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
-  const app = viewer(canvas, { configure }, (complaint) => told.push(complaint));
-  app.open();
-  app.show();
+  const app = viewer(canvas, { configure, draw }, () => page.synced++);
+  const complaint = app.open();
   let now = 1000;
-  function step(ms) {
-    const picture = app.step((now += ms), { at: now, dt: 1 / 60 });
-    app.told();
-    return picture;
-  }
-  return { app, complaint: told[0], told, step };
+  const step = (ms) => app.step((now += ms), { at: now, dt: 1 / 60 });
+  return { app, complaint, page, step };
 }
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {
-  const { app, told, step } = open('#k=*442&print=pebbles');
+  const { app, page, step } = open('#k=*442&print=pebbles');
   assert.match(location.hash, /k=\*442.*print=pebbles/);
   app.change({ sig: '3333', chart: 'log' });
   const link = app.link();
@@ -124,7 +119,7 @@ test('a change moves the link and the address, and one that fails moves nothing'
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);
   }
-  assert.deepEqual(told, ['', '']);
+  assert.equal(page.synced, 1);
 });
 
 test('a graphics card that refuses a shader leaves the picture that it has', () => {
@@ -177,12 +172,20 @@ test('the address follows a hand once the view is at rest', () => {
   const before = location.hash;
   app.eye.shift(40, 0, 'drag');
   assert.equal(step(10).action, 'drag');
-  app.told();
   step(100);
   assert.equal(location.hash, before);
   step(300);
   assert.notEqual(location.hash, before);
   assert.equal(location.hash, app.link());
+});
+
+test('a choice is told by the next picture, or by the first one that counts after a solve', () => {
+  const solved = [undefined, 0.2, 0.7, 1];
+  const { app, step } = open('#k=*442', { draw: (picture) => (picture.solved = solved.shift()) });
+  const actions = (count) => Array.from({ length: count }, () => step(10).action);
+  assert.deepEqual(actions(1), ['sig']);
+  app.change({ print: 'jets' });
+  assert.deepEqual(actions(4), ['print', 'print', 'print', 'ambient']);
 });
 
 test('the address follows a choice while Play runs, and then rests', () => {

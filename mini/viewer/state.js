@@ -47,10 +47,10 @@ export function update(old, patch) {
   next.dir ||= null;
   next.rate = roundRate(next.rate);
   next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
+  if (!next.path) throw Error('No such trajectory on this surface.');
+  if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   next.place = find(next.scene.places, next.placeId);
   next.print = find(prints, print);
-  if (!next.path) throw Error('No such trajectory on this surface.');
-  if (next.dir) next.dir = next.path.id ?? next.dir;
   if (!next.print) throw Error('Unknown pattern.');
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');
   // One that this surface does not have gives way to the first.

@@ -13,21 +13,18 @@ const pacer = pacing();
 const account = meter(__BUILD__, (picture) => page.report(picture));
 // New shaders take a while to build, and that is no skip.
 const display = renderer(canvas, run, account.rest);
-const app = viewer(canvas, display, (complaint) => page.sync(complaint));
+const app = viewer(canvas, display, () => page.sync(''));
 
 // The page brings the flow of its landing along. Without it that is solved, like any other view.
 const flow = document.querySelector('#flow');
 if (!flow.complete) await new Promise((done) => (flow.onload = flow.onerror = done));
 if (flow.naturalWidth) landing.flow = flow;
 
-app.open();
+const complaint = app.open();
 const page = ui(app, recount);
 page.fit();
-app.show();
-window.addEventListener('hashchange', () => {
-  app.open();
-  app.show();
-});
+page.sync(complaint);
+window.addEventListener('hashchange', () => page.sync(app.open()));
 function leave(reason) {
   app.save();
   account.close(reason);
@@ -41,7 +38,6 @@ window.addEventListener('pagehide', () => leave('pagehide'));
 document.addEventListener('visibilitychange', () => {
   pacer.rest();
   app.hand.stop(true);
-  app.eye.resize(); // and forget the step before
   account.listen();
   leave('hidden');
 });
@@ -66,15 +62,13 @@ function draw(now, beat) {
   if (document.hidden) return;
   const start = performance.now();
   picture = app.step(now, beat);
-  display.draw(picture);
   picture.cpuMs = performance.now() - start;
   picture.watched = account.watched(beat.div);
   if (picture.action !== 'ambient') page.moved();
   page.solving(picture.solved);
   // A picture of a solve has many steps to take. One that is late is no skip.
-  if (picture.solved < 1) return account.rest();
-  account.drawn(picture);
-  app.told();
+  if (picture.solved < 1) account.rest();
+  else account.drawn(picture);
 }
 requestAnimationFrame(tick);
 // For the console and the tests. The frame is the record of viewer/picture.js.

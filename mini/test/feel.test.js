@@ -549,14 +549,14 @@ test('two fingers side by side neither zoom nor turn, and a third one changes no
 // its middle, across and down in pixels, the direction of that in degrees from east, and as far
 // as its fastest parts.
 function playing(chart, link = '&play=1') {
-  globalThis.location = { hash: `#k=${sampleFor(chart)}&chart=${chart.id}${link}`, search: '' };
+  globalThis.location = { hash: `#k=${sampleFor(chart)}&chart=${chart.id}${link}` };
   globalThis.history = { replaceState: (_, title, to) => (location.hash = to) };
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: ipad.width,
     clientHeight: ipad.height,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
   });
-  const app = viewer(canvas, { configure() {} }, () => {});
+  const app = viewer(canvas, { configure() {}, draw() {} }, () => {});
   app.open();
   let now = 0;
   const { G } = app.state.scene;
@@ -568,7 +568,6 @@ function playing(chart, link = '&play=1') {
       const middle = under([0, 0]);
       const back = app.eye.pose();
       const picture = app.step(now, { at: now, dt: 1 / 120 });
-      app.told();
       const z = chart.fromModel(apply(G.inverse(app.eye.pose().matrix), middle));
       const crossed = app.eye.pose().copy !== back.copy;
       const [to, by] = crossed ? [null, null] : [bearingOf(z), times(120 * app.eye.view().radius, z)];

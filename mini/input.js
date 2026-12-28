@@ -37,25 +37,26 @@ export function input(canvas, state, eye, { reset, aim }) {
     run = [0, 0];
   }
 
-  // The hand goes some way: across, down, by an angle and in log scale. A finger holds the
-  // point of the picture that is under it. When it lets go the picture runs on past that
+  // The hand goes some `way`: across, down, by an angle and in log scale. A finger holds the
+  // point of the picture that is under it. When it lets go the picture `runs` on past that
   // place as fast as it was, and a scroll does the same at the pointer. Two fingers hold no
   // point. They move the middle as far as they go, and so does everything where the chart
   // is too narrow far out. A turn and a zoom are about a place on the screen.
   let over; // whether the hand has been over the picture since it came down
-  function gesture({ at, end = at, half = 0, about, way, runs, source = half ? 'pinch' : 'drag' }) {
+  function gesture({ source, at, end, half, about, way: [dx, dy, angle, zoom], runs }) {
     const { G } = state.scene;
     const { along, toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
     const { center, radius, zoom: scale } = eye.view();
-    const [dx, dy, angle, zoom] = way;
     const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
     // Two fingers turn a ring or a rosette by their twist, and by their slide the more the farther they are
     // from its middle. Both together are the turn of a hand that holds it. Within 28 px of it a finger slips.
+    // A flick goes round from where the finger was at the `end`, for the picture came after it some way behind.
     const round = along && !level;
     const place = through(round && runs ? end : at);
-    const [out, grip] = [round ? Math.hypot(...place) : 1, 28 / radius];
-    const share = round && half ? 1 / (1 + ((radius * out) / half) ** 2) : 0;
+    const lever = radius * (round ? Math.hypot(...place) : 1); // px to a radian round, or to a radius along
+    const share = round && half ? 1 / (1 + (lever / half) ** 2) : 0;
     const by = times((1 - share) / radius, [dx, -dy]);
+    const slip = 28 / radius;
     const allowed = (z, margin = inset) => !!along || edge(z) > margin;
     // How far one can go from a place on the chart to another one.
     function upTo(from, to, margin) {
@@ -72,7 +73,7 @@ export function input(canvas, state, eye, { reset, aim }) {
       const before = { ...stand };
       const [p, q] = [a, b].map(toModel);
       const part = Math.min(1, 8 / 2 ** doublings / G.dist(p, q));
-      const step = slide?.(a, b, grip, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
+      const step = slide?.(a, b, slip, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
       if (eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source)) return;
       // Up a cusp the view goes only so deep. Go half as far then, and so on. A flick that just stood
       // there would leap once more when it has slowed down.
@@ -100,15 +101,15 @@ export function input(canvas, state, eye, { reset, aim }) {
         over ||= !runs && (allowed(a) || allowed(b));
       }
       // A flick turns Play. Some pictures only go along or round.
-      const ahead = along ? along(place, sum(place, by), grip) * radius * out : 0;
-      if (runs && state.playing && (ahead || !slide)) steer(...(ahead ? [ahead, 0] : [dx, dy]));
+      const [ahead, up] = along ? [lever * along(place, sum(place, by), slip), 0] : [dx, dy];
+      if (runs && state.playing && (along || !slide)) steer(ahead, up);
     }
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
     // has the same point of the chart under the fingers as before.
     const now = runs ? at : sum(at, [dx, dy]);
     const still = about && allowed(through(about)) ? about : now;
-    const [x, y] = through(still);
-    const pivot = pans ? minus([x, y], by) : [x, y];
+    const there = through(still);
+    const pivot = pans ? minus(there, by) : there;
     if (angle && !level && (allowed(pivot) || source === 'wheel')) {
       eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle * (share || 1));
       anew();
@@ -118,8 +119,8 @@ export function input(canvas, state, eye, { reset, aim }) {
     if (zoom) {
       const stays = level || (G.curvature > 0 && !pans);
       eye.zoom(Math.exp(zoom), stays || (state.playing && !pans) ? center : still);
-      const then = times(radius / eye.view().radius, [x, y]);
-      if (stays && !state.playing && allowed([x, y]) && allowed(then)) move([x, y], then);
+      const then = times(radius / eye.view().radius, there);
+      if (stays && !state.playing && allowed(there) && allowed(then)) move(there, then);
     }
   }
 

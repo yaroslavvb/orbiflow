@@ -45,7 +45,7 @@ export function trail(kept = 100) {
     read(now = Infinity) {
       const from = shown;
       const last = marks.at(-1);
-      if (last !== heard && now < Infinity) learn(now, last);
+      if (last !== heard) learn(now, last);
       [heard, before] = [last, now];
       shown = markAt(Math.max(from.t, now - lag));
       return [from.place, shown.place, shown.t - from.t];

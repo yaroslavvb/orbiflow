@@ -93,11 +93,11 @@ test('a mirror takes a period from its highest corner to the next of that kind',
 
 // A viewer without a page, that has stood for a moment.
 function open(hash) {
-  globalThis.location = { hash, search: '' };
+  globalThis.location = { hash };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const { width, height } = screens[0];
   const canvas = Object.assign(new EventTarget(), { clientWidth: width, clientHeight: height });
-  const app = viewer(canvas, { configure() {} }, () => {});
+  const app = viewer(canvas, { configure() {}, draw() {} }, () => {});
   app.open();
   let now = 0;
   const step = (count) =>

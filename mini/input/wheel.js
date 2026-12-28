@@ -77,8 +77,8 @@ export function wheel(canvas, emit, touch, midpoint) {
 
   // On an iPad no momentum comes after a slide, and a page does not hear when the fingers come
   // down on the trackpad or leave it. Our app tells its own. The picture then runs on as after a
-  // finger, unless they stood, and stops where they rest again.
-  function rest({ timeStamp }) {
+  // finger, unless they stood, and stops where they land again.
+  function land({ timeStamp }) {
     if (timeStamp > quietEnd) coast = null;
   }
   function lift({ timeStamp }) {
@@ -94,9 +94,10 @@ export function wheel(canvas, emit, touch, midpoint) {
   const acts = { gesturestart: 'down', gesturechange: 'move', gestureend: 'up' };
   function native(e) {
     e.preventDefault();
-    const { type, timeStamp, scale, rotation, clientX, clientY } = e;
-    if (type === 'gesturestart') renew(timeStamp);
-    if (type === 'gesturestart' && !touch.held()) {
+    const act = acts[e.type];
+    const { timeStamp, scale, rotation, clientX, clientY } = e;
+    if (act === 'down') renew(timeStamp);
+    if (act === 'down' && !touch.held()) {
       stop();
       const { left, top } = canvas.getBoundingClientRect();
       const [x, y] = clientX || clientY ? [clientX, clientY] : sum(midpoint(), [left, top]);
@@ -104,7 +105,6 @@ export function wheel(canvas, emit, touch, midpoint) {
     }
     if (!pinch) return;
     pinch.heard = timeStamp;
-    pinch.runs += { gesturestart: 1, gestureend: -1 }[type] ?? 0;
     // A leap is the seam between two runs.
     const zoom = scale === 1 ? 0 : scale / pinch.scale;
     const turn = rotation && ((rotation - pinch.rotation) * Math.PI) / 180;
@@ -112,14 +112,15 @@ export function wheel(canvas, emit, touch, midpoint) {
     if (Math.abs(turn) < 0.7) pinch.turn += turn;
     if (zoom) pinch.scale = scale;
     if (turn) pinch.rotation = rotation;
-    if (type !== 'gesturechange' && pinch.runs !== (type === 'gesturestart' ? 1 : 0)) return;
-    const act = acts[type];
+    // The first run brings the two down, and the last one lifts them.
+    if (act === 'down' && pinch.runs++) return;
+    if (act === 'up' && --pinch.runs) return;
     for (const side of [-1, 1]) {
       const x = pinch.x + side * pinch.half * Math.cos(pinch.turn);
       const y = pinch.y + side * pinch.half * Math.sin(pinch.turn);
       touch[act]({ type: 'pointer' + act, pointerId: side - 2, clientX: x, clientY: y, timeStamp });
     }
-    if (type === 'gestureend') {
+    if (act === 'up') {
       pinch = null;
       quietEnd = timeStamp + 70;
     }
@@ -128,17 +129,17 @@ export function wheel(canvas, emit, touch, midpoint) {
   function step(now, dt) {
     const ms = 1000 * dt;
     const [from, to, took] = slide.read(now);
-    const further = glide(coast, ms - took);
-    soft.take(sum(wayOf(from, to), further.way));
-    coast = further.rest;
+    const { way: further, rest } = glide(coast, ms - took);
+    soft.take(sum(wayOf(from, to), further));
+    coast = rest;
     const slow = reducedMotion() ? 0 : 1;
     const shown = sum(soft.step(ms, 24 * slow), even.step(ms, 52 * slow));
-    if (pixels(shown)) emit({ at: pivot, way: shown, runs: true, source: 'wheel' });
-    return !!coast || !soft.rests() || !even.rests();
+    if (pixels(shown)) emit({ source: 'wheel', at: pivot, end: pivot, way: shown, runs: true });
+    return !!rest || !soft.rests() || !even.rests();
   }
 
   canvas.addEventListener('wheel', scroll, { passive: false });
-  canvas.addEventListener('slidestart', rest);
+  canvas.addEventListener('slidestart', land);
   canvas.addEventListener('slideend', lift);
   for (const type in acts) canvas.addEventListener(type, native, { passive: false });
   return { step, stop };
