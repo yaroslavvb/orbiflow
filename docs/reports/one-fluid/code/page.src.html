@@ -22,7 +22,7 @@
 
 <figure class="fig" id="animation">
   <div class="fig-mount" data-fig="clip"></div>
-  <figcaption>Your view of ∗∞∞, one loop of 6 s, drawn by Orbiflow’s own engine. It has two mirrors to a tile, and both turn time round (<code>tc=t2.r0.r0</code>). Press <b>Flipped and run backward</b>: it is another film file, and you cannot tell. <a href="https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2Aii&amp;print=jets&amp;tc=t2.r0.r0&amp;v=0.5814556_0_0&amp;z=1.548">Open it live in Orbiflow</a>.</figcaption>
+  <figcaption>Your view of ∗∞∞, one loop of 6 s, drawn by Orbiflow’s own engine. It has two mirrors to a tile, and both turn time round (<code>tc=t2.r0.r0</code>). Press <b>Flipped and run backward</b>: the frames then come in the opposite order, each of them flipped, and you cannot tell. <a href="https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2Aii&amp;print=jets&amp;tc=t2.r0.r0&amp;v=0.5814556_0_0&amp;z=1.548">Open it live in Orbiflow</a>.</figcaption>
 </figure>
 
 <nav class="toc-line" aria-label="Contents">
@@ -60,7 +60,7 @@
   <div class="fig-mount" data-fig="strip"></div>
   <figcaption>A real Navier–Stokes fluid that your browser has just solved. Under it is one period: the jet blows in the orange stretch and catches in the blue one. The black hand is now, and the white one is the <b>mirrored moment</b>, as long before the end of the loop as now is after its beginning. The hands meet at 0 and at 1.5 s.</figcaption>
 </figure>
-<p>Try three things. Show the two halves one at a time. Stop at 1.5 s, where the strip is its own mirror image. Then turn on both switches: flipped <i>and</i> run backward, the film is the same film.</p>
+<p>Try four things. Show the two halves one at a time. Stop at 1.5 s, where the strip is its own mirror image. Turn on both switches: flipped <i>and</i> run backward, the film is the same film. Then drag the orange jet somewhere else, or aim it. The blue one goes with it as its image, and the fluid is solved anew.</p>
 
 <h2 id="tiles">Why you see no tiles</h2>
 <p>That is the whole symmetry. It ties what you see here now to what is over there at the mirrored moment:</p>
@@ -120,7 +120,7 @@
 </details>
 
 <h2 id="step">One step, rule by rule</h2>
-<p>Here is everything the program does in one step of 1/60 s, in its order. Watch which half each rule touches. The caught half appears in one line, where the recording is read, and disappears again two lines later.</p>
+<p>Here is everything the program does in one step of 1/60 s, in its order. Watch which half each rule touches. The caught half is made once, by rule 5, and used once, by rule 6. All the other rules act on the blown half alone, or on the wind.</p>
 <figure class="fig">
   <div class="fig-mount" data-fig="step"></div>
   <figcaption>The stripe beside each rule says what it acts on: orange the blown half, blue the caught half, black the wind. Press Play to walk through the rules, or choose another moment on the bar. The arrows are drawn longer for slow places than they should be, or you would not see them.</figcaption>
@@ -157,7 +157,7 @@
   <dt>Does the blown ink feel the jets that catch?</dt>
   <dd>Yes, and the other way round. All ink goes with the whole wind. Press “Each its own wind” above to see it without that.</dd>
   <dt>Is the wind itself a solution of Navier–Stokes?</dt>
-  <dd>Add the two equations. Friction then acts on \(b-c\), the difference of the halves, and not on their sum: what it takes from the one it gives to the other. A fluid without friction would not know the difference, and its wind would be one ordinary ideal flow with all six jets pushing.</dd>
+  <dd>Add the two equations. Friction then acts on \(b-c\), the difference of the halves, and not on their sum: what it takes from the one it gives to the other. A fluid without friction would not know the difference, and its wind would be one ordinary ideal flow in which all jets push.</dd>
   <dt>Why does the plume arrive as a narrow stream, and not from all sides as into a drain?</dt>
   <dd>Because it is a stream that was blown, seen in reverse. A pump that sucks does draw from all sides: that is “A pump on the right” above.</dd>
   <dt>Does it cost twice as much?</dt>

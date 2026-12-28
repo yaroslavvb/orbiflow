@@ -22,16 +22,10 @@ uniform vec2 size;                         // of the strip
 uniform float steps, dt, period, tau, now; // steps in a period; now, in seconds
 uniform int count; uniform vec4 jets[${JETS_MOST}], times[${JETS_MOST}]; // place and heading; when it begins, how long it blows, how wide it is, how fast it comes up
 uniform vec3 deep[${2 * JETS_MOST}], light[${2 * JETS_MOST}];            // the two tones of each jet's ink, blown and then caught
-uniform float life, fade, band; uniform vec2 much; uniform float lift; uniform int spline;
+uniform float life, fade, band; uniform vec2 much; uniform float lift;
 
 float strength(vec4 z, float t) { float s = mod(t - z.x, period); return s >= z.y ? 0. : smoothstep(0., z.w, s)*smoothstep(0., z.w, z.y - s); }
-// (a cubic spline, from four looks that the card blends: Sigg and Hadwiger, 2005)
-vec2 wind(sampler2DArray film, vec2 p, float n) {
-  float z = mod(n, steps); if (spline == 0) return textureLod(film, vec3(p/size + .5, z), 0.).xy;
-  vec2 s = vec2(textureSize(film, 0).xy), x = (p/size + .5)*s - .5, i = floor(x), f = x - i, g = 1. - f;
-  vec2 a = g*g*g/6., b = (4. - 6.*f*f + 3.*f*f*f)/6., d = f*f*f/6., c = 1. - a - b - d, u = a + b, v = c + d, q = (i - .5 + b/u)/s, r = (i + 1.5 + d/v)/s;
-  return u.y*(u.x*textureLod(film, vec3(q, z), 0.).xy + v.x*textureLod(film, vec3(r.x, q.y, z), 0.).xy) + v.y*(u.x*textureLod(film, vec3(q.x, r.y, z), 0.).xy + v.x*textureLod(film, vec3(r, z), 0.).xy);
-}
+vec2 wind(sampler2DArray film, vec2 p, float n) { return textureLod(film, vec3(p/size + .5, mod(n, steps)), 0.).xy; }
 
 // way 1: the ink that was blown, by a walk into the past; -1: the ink that will be caught, by a walk into the future.
 vec4 walk(sampler2DArray film, vec2 p, float way) {
@@ -85,22 +79,6 @@ void main() {
   colour = vec4(w < low || w > high ? near : wide, 1.);
 }`;
 
-// A film on the card has twice as many cells each way as the engine's, made by a cubic: between the cells of a coarser one the card draws straight lines, and an ink that has gone along those for seconds has teeth.
-const FINER = `#version 300 es
-precision highp float; precision highp sampler2DArray;
-in vec2 uv; out vec4 flow; uniform sampler2DArray film; uniform int layer, sharpen;
-vec4 w(float a) { return vec4(a*(-.5 + a*(1. - .5*a)), 1. + a*a*(-2.5 + 1.5*a), a*(.5 + a*(2. - 1.5*a)), a*a*(-.5 + .5*a)); }
-vec2 at(vec2 x) {
-  ivec2 n = textureSize(film, 0).xy; vec2 f = fract(x); ivec2 i = ivec2(floor(x)); vec4 a = w(f.x), b = w(f.y); vec2 sum = vec2(0.);
-  for (int k = 0; k < 4; k++) for (int l = 0; l < 4; l++) sum += a[k]*b[l]*texelFetch(film, ivec3((i.x + k - 1 + n.x)%n.x, clamp(i.y + l - 1, 0, n.y - 1), layer), 0).xy;
-  return sum;
-}
-// (the painter reads it by a spline, which has no corners and smooths a little: by a sixth of what a place differs from its four neighbours. That is taken off here beforehand)
-void main() {
-  vec2 x = uv*vec2(textureSize(film, 0).xy) - .5, c = at(x);
-  flow = vec4(c, 0., 1.); if (sharpen == 1) flow = vec4(c - (at(x + vec2(.5, 0.)) + at(x - vec2(.5, 0.)) + at(x + vec2(0., .5)) + at(x - vec2(0., .5)) - 4.*c)/6., 0., 1.);
-}`;
-
 function program(gl, FS) {
   const p = gl.createProgram(), of = {};
   for (const [type, text] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
@@ -126,8 +104,8 @@ export function painter() {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) return null;
-  let shader = null, even = null, finer = null, vao = null, frame = null, films = new Map();        // (the pictures of a film's parts on the card, the last used one at the end)
-  const begin = () => { shader = program(gl, FS); even = program(gl, EVEN); finer = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float') ? program(gl, FINER) : null; vao = gl.createVertexArray(); frame = null; films = new Map(); };
+  let shader = null, even = null, vao = null, frame = null, films = new Map();        // (the pictures of a film's parts on the card, the last used one at the end)
+  const begin = () => { shader = program(gl, FS); even = program(gl, EVEN); vao = gl.createVertexArray(); frame = null; films = new Map(); };
   begin();
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shader = null; });
   canvas.addEventListener('webglcontextrestored', begin);
@@ -150,22 +128,11 @@ export function painter() {
     films.set(film, of);
     while (films.size > KEPT) { const [oldest, had] = films.entries().next().value; for (const t of Object.values(had)) gl.deleteTexture(t); films.delete(oldest); }
     if (of[part]) return of[part];
-    const kind = gl.TEXTURE_2D_ARRAY, { nx, ny, N } = film;
-    const layers = (w, h, how) => {
-      const t = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(kind, t); gl.texStorage3D(kind, 1, gl.RG16F, w, h, N);
-      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(kind, k, how);
-      gl.texParameteri(kind, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(kind, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return t;
-    };
-    let t = layers(nx, ny, finer ? gl.NEAREST : gl.LINEAR);
-    const one = new Float32Array(2 * nx * ny); for (let n = 0; n < N; n++) gl.texSubImage3D(kind, 0, 0, 0, n, nx, ny, 1, gl.RG, gl.FLOAT, layerOf(film, part, n, one));
-    if (finer) {
-      const fine = layers(2 * nx, 2 * ny, gl.LINEAR), f = gl.createFramebuffer();
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(kind, t); gl.useProgram(finer.p); gl.uniform1i(finer.of.film, 0); gl.uniform1i(finer.of.sharpen, 0); gl.bindVertexArray(vao); gl.viewport(0, 0, 2 * nx, 2 * ny); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-      for (let n = 0; n < N; n++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, fine, 0, n); gl.uniform1i(finer.of.layer, n); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t); t = fine;
-    }
+    const kind = gl.TEXTURE_2D_ARRAY, { nx, ny, N } = film, t = gl.createTexture(), one = new Float32Array(2 * nx * ny);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(kind, t); gl.texStorage3D(kind, 1, gl.RG16F, nx, ny, N);
+    for (let n = 0; n < N; n++) gl.texSubImage3D(kind, 0, 0, 0, n, nx, ny, 1, gl.RG, gl.FLOAT, layerOf(film, part, n, one));
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(kind, k, gl.LINEAR);
+    gl.texParameteri(kind, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(kind, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     of[part] = t;
     return t;
   }
@@ -191,7 +158,7 @@ export function painter() {
       for (const way of [1, -1]) { const [a, b] = inks(j, way), k = 3 * (way > 0 ? j : j + JETS_MOST); A.set(a, k); B.set(b, k); }
     }
     gl.uniform1i(of.count, n); gl.uniform4fv(of.jets, J); gl.uniform4fv(of.times, Z); gl.uniform3fv(of.deep, A); gl.uniform3fv(of.light, B);
-    gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.band, band); gl.uniform1f(of.lift, lift); gl.uniform1i(of.spline, finer && 0); gl.uniform2f(of.much, ...much);
+    gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.band, band); gl.uniform1f(of.lift, lift); gl.uniform2f(of.much, ...much);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(even.p);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, frame.t); gl.uniform1i(even.of.ink, 2);

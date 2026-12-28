@@ -178,10 +178,11 @@ export function timeBar(parent, c, { film = () => null, mirrored = true } = {}) 
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
     g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = axis; g.beginPath(); g.moveTo(px(0), y); g.lineTo(px(T), y); g.stroke();
     if (f) {
-      g.lineCap = 'butt'; g.lineWidth = 6;
+      // (blowing on the upper rail, catching on the lower one: with several jets the two may go on at once)
+      g.lineCap = 'butt'; g.lineWidth = 5;
       for (const [jet, way] of [...f.scene.jets.map((j) => [j, 1]), ...(f.scene.shares === false && !f.scene.catches ? [] : f.scene.jets.map((j) => [j, -1])), ...(f.scene.also || []).map((j) => [j, 0])]) {
-        const a = way >= 0 ? jet.at : f.scene.tau - jet.at - jet.blow;
-        for (const k of [-1, 0, 1]) { const from = Math.max(0, mod(a, T) + k * T), end = Math.min(T, mod(a, T) + jet.blow + k * T); if (end > from) { g.strokeStyle = way > 0 ? orange : blue; g.beginPath(); g.moveTo(px(from), y); g.lineTo(px(end), y); g.stroke(); } }
+        const a = way >= 0 ? jet.at : f.scene.tau - jet.at - jet.blow, Y = y + (way > 0 ? -2.5 : 2.5);
+        for (const k of [-1, 0, 1]) { const from = Math.max(0, mod(a, T) + k * T), end = Math.min(T, mod(a, T) + jet.blow + k * T); if (end > from) { g.strokeStyle = way > 0 ? orange : blue; g.beginPath(); g.moveTo(px(from), Y); g.lineTo(px(end), Y); g.stroke(); } }
       }
     }
     g.font = `12px ${dark.fontFamily || 'system-ui'}`; g.fillStyle = muted; g.textBaseline = 'alphabetic';

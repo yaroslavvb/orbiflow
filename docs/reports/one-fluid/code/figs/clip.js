@@ -5,7 +5,7 @@ import { el, chips, toggle, readout, row, button } from './ui.js';
 const PANELS = 4, SAYS = [
   'Half of the jets blow and half of them catch. Nothing in the picture says which is which.',
   'The ink that came out of the jets that blow. It is carried by the whole wind, all over the strip.',
-  'The ink that will go into the jets that catch. It is the ink of the picture before this one, at the mirrored moment and flipped.',
+  'The ink that will go into the jets that catch. It is the blown ink at the mirrored moment, flipped left for right.',
   'The whole picture again, but flipped left for right, and with its frames in the opposite order.',
 ];
 export default function mount(node, { reduced, opts }) {

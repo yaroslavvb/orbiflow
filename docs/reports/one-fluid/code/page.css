@@ -4,7 +4,7 @@
   color-scheme: light;
   --page: #f9f9f7; --surface: #fcfcfb; --plane: #f9f9f7; --ink: #0b0b0b; --ink-2: #52514e; --muted: #6e6d68;
   --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --code-bg: #f1f0ec;
-  --blown: #d9560b; --caught: #1d6bc2; --third: #00805f; --link: #1d6bc2;
+  --blown: #b84500; --caught: #1d6bc2; --third: #00805f; --link: #1d6bc2;
   --blown-soft: rgba(244,114,48,0.13); --caught-soft: rgba(37,125,224,0.12); --third-soft: rgba(0,150,115,0.13);
   --ok: #008300; --warn: #b77d00; --bad: #d63b3a;
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;

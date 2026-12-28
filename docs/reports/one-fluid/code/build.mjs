@@ -28,7 +28,7 @@ const escape = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/
 
 let html = fs.readFileSync(path.join(HERE, 'page.src.html'), 'utf8').replaceAll('@COMMIT@', commit);
 const part = path.join(HERE, 'orbiflow.src.html');
-html = html.replace('<!-- orbiflow -->', () => (fs.existsSync(part) ? fs.readFileSync(part, 'utf8').replaceAll('@COMMIT@', commit) : ''));
+html = html.replace('<!-- orbiflow -->', () => (fs.existsSync(part) ? fs.readFileSync(part, 'utf8').replaceAll('@SRC@', `https://github.com/yaroslavvb/orbiflow/blob/${commit}/src/`).replaceAll('@COMMIT@', commit) : ''));
 let out = '', last = 0;
 for (const m of html.matchAll(/<(script|style|pre|code|textarea)\b[\s\S]*?<\/\1>/gi)) { out += typeset(html.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
 out += typeset(html.slice(last));

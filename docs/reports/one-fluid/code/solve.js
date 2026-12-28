@@ -11,12 +11,13 @@ function middles(strip, f, out, at) {
   }
 }
 
-/** Yields after every step; ends with the film. `told(round)`: { n, of, change } after each round. */
+/** Yields after every step; ends with the film, after `scene.rounds` rounds or, where the scene says `until`, with the first round that changes the recording by less than that. `told(round)`: { n, of, change } after each round. */
 export function* solveScene(scene, told = null) {
   const strip = createStrip(scene.grid), solver = createSolver(strip, scene), { N, T } = scene, rounds = scene.rounds || 7;
   for (let r = 0; r < rounds; r++) {
     for (let i = 0; i < N; i++) { solver.step(); yield; }
     told?.({ n: r + 1, of: rounds, change: solver.rounds[r] });
+    if (solver.rounds[r] < (scene.until || 0)) break;
   }
   const { nx, ny, w, h, d } = strip, blown = new Float32Array(2 * nx * ny * N);
   solver.film.forEach((f, n) => middles(strip, f, blown, 2 * nx * ny * n));
