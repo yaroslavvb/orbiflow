@@ -16,6 +16,7 @@ import { apply, inv, mul, rot } from './hyp.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { ZOOM_MAX } from './chart-common.js';
+import { goTo } from './slider-hold.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialWorn } from './plan-views.js';
 import { coatGround, coatPixels } from './plan-surface.js';
@@ -364,9 +365,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
     // (what lies open is exposed by the stage, with the hand's own way: gl3.js, exposeSlide. The picture that it wears is sharp, or it was smeared twice)
     if (!from) return flat() ? standing(draw) : draw();
-    const m = page.view.m, { st } = m, was = st.view;
-    st.view = from; refreshView(m);
-    try { return standing(draw); } finally { st.view = was; refreshView(m); comeBack(m); }
+    const m = page.view.m, { st } = m, { view: was, _held } = st;
+    // (told from the same tile: under a slider the ink of a moment ago lies there as it does in the Pattern, slider-hold.js)
+    goTo(st, from); refreshView(m);
+    try { return standing(draw); } finally { Object.assign(st, { view: was, _held }); refreshView(m); comeBack(m); }
   }
   /**
    * How the Pattern stands in its pane, for the sheet to come to lie on it: how near it is, and where its middle is (disc.js, placed). meets: does it? The stage unfolds onto the two discs, the plane

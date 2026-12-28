@@ -905,6 +905,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     (`src/slider-hold.js`). Chosen anew at every step, or at every stroke, the picture was not back when the slider was. And the middle
     is that of the pane: zoomed in about another place, the disc's own is thousands of px away, and a count made in the plane's unit
     does not see it.
+  - What goes along with the view has more than one door to hear of. A hand and Play move the picture (`moveView`), Play puts it on its
+    line anew as it goes (`standAt`), the page has it told from another tile (`settle`), and four places try a way on the surface itself
+    and take it back (`snapGeoPose`, `src/play-cusp.js`). The ink that a slider had left behind heard of the first alone, and stood aside
+    under Play. A test that only pans saw none of it: lead the page's own Play (`test/_pattern-hand.js`).
   - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
     they open, and the offsets of a link hang on the last digit of such a one.
   - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:

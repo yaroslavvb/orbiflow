@@ -223,12 +223,12 @@ uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine;
 // The finer parts of that picture, of what lies open and has been brought nearer (open-picture.js, finerParts), the finest first: how many; the middle of each in the picture, and in uFine; from there to the
-// part, of its own two sides, by columns; those sides in uFine; and whether the picture begins again beside itself.
+// part, of its own two sides, by columns; those sides in uFine, and between which distances from the picture's middle it gives way to that (open-picture.js, endsOf; 0 0: nowhere).
 uniform int uParts;
-uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}]; uniform vec2 uPartSide[${PARTS}], uPartsAgain;
-uniform vec2 uPartEnds[${PARTS}];                         // and between which distances from the picture's middle each gives way to it (open-picture.js, endsOf); 0 0: nowhere
-uniform float uPartsMuch;                                 // how much there is of them all: they go as the way of Unfold goes on
-uniform mat3 uPartsFrom; uniform float uPartsLens;        // where they are parts of the picture before this one, which place of that lies here, and its uLens; 0: of this one
+uniform vec4 uPartAt[${PARTS}], uPartBy[${PARTS}], uPartSide[${PARTS}];
+// Of them all: whether the picture begins again beside itself, either way; how much there is of them, for they go as the way of Unfold goes on; and where they are parts of the picture before this one, its uLens (0: they are of this
+// one), and which place of that lies here. (Several numbers to a vector: a phone has room for 224 of those and no more, test/skin-scrolls.test.js)
+uniform vec4 uPartsAll; uniform mat3 uPartsFrom;
 ${POLE_GLSL}
 /** Where the print is read of a place of the picture: a place of the plane, or of Poincare's disc. */
 vec2 readAt(vec2 p) {
@@ -412,29 +412,29 @@ float along(vec2 a, vec2 b) { float s = dot(a,a) + dot(b,b), d = a.x*b.y - a.y*b
 vec4 finely(vec4 there, vec2 p, vec2 at) {
   if (uParts == 0) return there;
   float own = 0.;
-  if (uPartsLens != 0.) {
+  if (uPartsAll.w != 0.) {
     if (uFrame.z == 0.) at = (vec3(p,1.) * uPartsFrom).xy;
-    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsLens); }
+    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsAll.w); }
   }
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at);
   float left = 1., outward = distance(at, vec2(.5)); vec2 all = vec2(textureSize(uFine, 0));
   vec4 seen = vec4(0.);
   for (int i = 0; i < uParts; i++) {
-    mat2 by = mat2(uPartBy[i]);
-    vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsAgain*floor(d + .5)), dx = (by*ax)*uPartSide[i], dy = (by*ay)*uPartSide[i];
+    mat2 by = mat2(uPartBy[i]); vec4 side = uPartSide[i];
+    vec2 d = at - uPartAt[i].xy, q = by*(d - uPartsAll.xy*floor(d + .5)), dx = (by*ax)*side.xy, dy = (by*ay)*side.xy;
     float has = left*(1. - smoothstep(${WORN[0]}, ${WORN[1]}, max(abs(q.x), abs(q.y))));
-    if (uPartEnds[i].y > 0.) has *= 1. - smoothstep(uPartEnds[i].x, uPartEnds[i].y, outward);
+    if (side.w > 0.) has *= 1. - smoothstep(side.z, side.w, outward);
     // (one that is read much smaller than it was painted gives way as well, and over another picture than its own it is seen where it is the finer: open-picture.js, SMALL and FINER)
     float px = along(dx*all, dy*all);
     has *= 1. - smoothstep(${SMALL[0].toFixed(1)}, ${SMALL[1].toFixed(1)}, px);
     if (own > 0.) has *= smoothstep(${FINER[0].toFixed(2)}, ${FINER[1].toFixed(2)}, px/own);
     if (has <= 0.) continue;
-    seen += has*textureGrad(uFine, uPartAt[i].zw + q*uPartSide[i], dx, dy);
+    seen += has*textureGrad(uFine, uPartAt[i].zw + q*side.xy, dx, dy);
     left -= has;
     if (left <= 0.) break;
   }
-  return mix(there, seen + left*there, uPartsMuch);
+  return mix(there, seen + left*there, uPartsAll.z);
 }
 // The print as a picture. The closed figure reads the nearest copies (uNear 1), and the tile, once it is flat, itself: a band is as
 // wide in the picture as so many pixels at the most, and so not quite as wide in every copy. It goes over from the one to the
@@ -724,9 +724,9 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (parts) {
       const { wide, high, at } = finer.places, of = (before || frame).cell, [endsU, endsV] = of?.ends || [0, 0], again = of?.inverse ? 1 : 0;
       finer.bind();
-      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => { const [x, y, w, h] = at[k]; return [...mid, (x + w / 2) / wide, (y + h / 2) / high]; })); gl.uniform2fv(u.uPartSide, at.flatMap(([, , w, h]) => [w / wide, h / high])); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by)); gl.uniform2fv(u.uPartEnds, parts.flatMap(({ ends }) => ends ?? [0, 0]));
-      gl.uniform2f(u.uPartsAgain, again * (1 - endsU), again * (1 - endsV));
-      gl.uniform1f(u.uPartsMuch, frame.partsMuch ?? 1); gl.uniform1f(u.uPartsLens, before ? lensOf(before.cell) : 0);
+      gl.uniform4fv(u.uPartAt, parts.flatMap(({ mid }, k) => { const [x, y, w, h] = at[k]; return [...mid, (x + w / 2) / wide, (y + h / 2) / high]; })); gl.uniform4fv(u.uPartBy, parts.flatMap(({ by }) => by));
+      gl.uniform4fv(u.uPartSide, parts.flatMap(({ ends }, k) => [at[k][2] / wide, at[k][3] / high, ...(ends ?? [0, 0])]));
+      gl.uniform4f(u.uPartsAll, again * (1 - endsU), again * (1 - endsV), frame.partsMuch ?? 1, before ? lensOf(before.cell) : 0);
       partsFrom(I3, I3);
     }
     /** Which place of the picture before this one lies at a place of this one, where a copy is read in the one by `then` and in the other by `now`. */
