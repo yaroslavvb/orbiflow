@@ -14,10 +14,14 @@ section('his note of Fri 11 Dec 2026, 22:04, from the iPad ("the outline of the 
   //     in 230 in the Pebbles, on a light ground by 14 to 16%. Both have the print's own light there now, src/chain-gl-rim.js;
   //   the Pebbles' thin rims were 1 to 2 px apart in the two on the disc and 2 to 7 on Klein's chart, and by day the thin lines round stones and figures came out all over the picture in one step, by up to 19%;
   //   beside a funnel's tint the atlas's own bands looked out from under thinner ones, 11% in 40 cells of `of`, and the line at its waist was three times as wide beside the Pebbles on Klein's chart: src/domain-gl.js, goesOver.
-  //   What is left: by the rim the one painter lets the small stones go and keeps those at a cusp and round an open end, and the other can only pale them all alike, by as much: 6% in eight cells of ∗23∞, and 8% in 51 before)
+  //   What is left: by the rim the one painter lets the small stones go and keeps those at a cusp and round an open end, and the other can only pale them all alike, by as much: 6% in eight cells of ∗23∞, and 8% in 51 before. By day, where a
+  //     stone stands out three times as much, 20% in 260 cells of 23∞, and 29% in 1,800 before.
+  // On Mon 28 Dec 2026 came the size of the screen: at his laptop's the painters of 222222 changed at 1.02 times, where the bands had no way to go by from zoom 1 on, and all of them were nearly twice as wide in the next picture. They change
+  // at 1.2 times at the soonest now: src/domain-cell.js, bearsTo)
   const SIZES = [['222222', 1.25, 'disc'], ['o33', 1.28, 'disc'], ['o22', 1.4, 'disc'], ['3333', 1.83, 'disc'], ['22222', 2, 'disc'], ['*22222', 2.61, 'disc'], ['335', 3.31, 'disc'], ['o22', 1.4, 'klein'], ['3333', 1.83, 'klein'], ['oo', 1.32, 'disc', 1], ['off', 1.32, 'disc', 1]];
   const FIGURES = [['222222', 1.25, 'disc'], ['3333', 1.83, 'disc'], ['3333', 1.83, 'klein']], DAY = [['222222', 1.25, 'disc'], ['22222', 2, 'disc'], ['3333', 1.83, 'disc']];
-  const ENDS = [['23f', 1.3, 'disc'], ['22f', 1.3, 'disc'], ['of', 1.14, 'disc'], ['23f', 1.3, 'klein'], ['*23i', 1.3, 'disc']];
+  const ENDS = [['23f', 1.3, 'disc'], ['22f', 1.3, 'disc'], ['of', 1.2, 'disc'], ['23f', 1.3, 'klein'], ['*23i', 1.3, 'disc']];
+  const DAY_ENDS = [['23f', 1.3, 'disc'], ['23i', 1.3, 'disc'], ['3333', 1.83, 'klein']], LAPTOP = [['222222', 1.2, 'disc'], ['o33', 1.2, 'disc'], ['23f', 1.2, 'disc']];
   /** Those zooms in one print, in and out: what is wrong, and the worst cell of each. */
   const across = async (page, print, views, { most = () => 0.05, theme = 'dark' } = {}) => {
     const rows = [], said = [];
@@ -40,13 +44,17 @@ section('his note of Fri 11 Dec 2026, 22:04, from the iPad ("the outline of the 
   const ends = [await across(page, 'chain', ENDS), await across(page, 'pebbles', ENDS, { most: () => 0.07 })];
   await ctx.close();
   const { ctx: day, page: dayPage } = await stepped('k=oo&print=chain&marks=0&theme=light', 'ipad-chrome'), byDay = (most) => ({ theme: 'light', most: () => most });
-  const light = [await across(dayPage, 'chain', DAY, byDay(0.1)), await across(dayPage, 'pebbles', DAY, byDay(0.12)), await across(dayPage, 'drops', DAY.slice(0, 1), byDay(0.12))];
+  const light = [await across(dayPage, 'chain', DAY, byDay(0.1)), await across(dayPage, 'pebbles', DAY, byDay(0.12)), await across(dayPage, 'drops', DAY.slice(0, 1), byDay(0.12))], dayEnds = [await across(dayPage, 'pebbles', DAY_ENDS, byDay(0.24))];
   await day.close();
+  const { ctx: wide, page: widePage } = await stepped('k=oo&print=chain&marks=0', 'laptop'), large = [await across(widePage, 'chain', LAPTOP)];
+  await wide.close();
   const all = (list, n) => list.every((x) => x.rows.length === 0) && list.reduce((sum, x) => sum + x.said.length, 0) === n, told = (list, names) => { const left = list.flatMap((x) => x.rows); return left.length ? left.join('; ') : `(the worst cell, in/out: ${list.map((x, i) => `${names[i]} ${x.said.join('; ')}`).join('; ')})`; };
   ok(rows.length === 0 && said.length === 11, 'on seven surfaces on the disc and two on Klein\'s chart, by hundredths past the zoom where the painters change, in and out, and on two that have one painter at every zoom: no cell of 8 px changes its light by more than 5% beyond the zoom itself (8% on Klein\'s chart)',
     rows.length ? rows.join('; ') : `(the worst cell, in/out: ${said.join('; ')})`);
   ok(all([stones, figures], 14), 'and so with stones and figures, Pebbles and Drops: no cell changes its light by more than 5%, and their thin rims are as wide after it as before', told([stones, figures], ['Pebbles', 'Drops']));
   ok(all(ends, 10), 'nor in either print beside a funnel\'s tint and a cusp, on the disc and on Klein\'s chart: the bands by no more than 5%, the stones by 7%', told(ends, ['Voronoi', 'Pebbles']));
   ok(all(light, 7), 'and on a light ground the bands by no more than 10%, the stones and the figures by 12%, whose thin lines came out all over the picture in one step', told(light, ['Voronoi', 'Pebbles', 'Drops']));
+  ok(all(dayEnds, 3), 'there the stones beside a funnel and a cusp and on Klein\'s chart change in the last pixels by the rim, by no more than 24%', told(dayEnds, ['Pebbles']));
+  ok(all(large, 3), 'and at his laptop\'s size, where the atlas is as good as worn at zoom 1, the bands change by no more than 5% too', told(large, ['Voronoi']));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 90);
+}, 110);
