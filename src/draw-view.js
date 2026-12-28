@@ -42,7 +42,7 @@ import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { fixPoint, dist } from './draw-geom.js';
-import { planDrawWalk, planDrawSphereShutter } from './plan-draw.js';
+import { planDrawWalk, planDrawSphereShutter, planDrawPole } from './plan-draw.js';
 import { reachFrom, startPlace, endFar } from './draw-model.js';
 import { poleCell } from './draw-tile.js';
 import { createDrawInk } from './draw-ink.js';
@@ -53,7 +53,6 @@ import { createDrawChip } from './draw-chip.js';
 import { primsFor } from './draw-prims-gl.js';
 import { drawBeside } from './draw-beside.js';
 import { canFold, createFoldStage, drawFold, foldLines } from './clocks-fold-gl.js';
-import { RIEMANN_ID } from './chart-ids.js';
 import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
@@ -232,10 +231,10 @@ export function createDrawView(deps) {
   /** Riemann's sphere with its pole in the picture: { cell, eg, span, pxLo, pxHi }, what draw-pole.js lays it by, or null. */
   function poleSeen({ base, disc }, items) {
     const { set, live, reach } = state;
-    if (!(set.kind === 'E' && !base.rosette && !base.frieze && disc.euclidChart === 'riemann' && set.tc && set.tc.lat && !set.tc.lat.frieze && typeof disc.euclidGeom === 'function' && (items.length > 0 || !!live))) return null;
-    const eg = disc.euclidGeom();
-    const pCell = set._poleCell || (set._poleCell = poleCell(set));
-    if (!(pCell && eg && eg.chartId === RIEMANN_ID)) return null;
+    const fills = !base.rosette && !base.frieze && !!(set.tc && set.tc.lat && !set.tc.lat.frieze);
+    if (!(planDrawPole({ kind: set.kind, euclidChart: disc.euclidChart, fills }) && (items.length > 0 || !!live))) return null;
+    const eg = disc.euclidGeom(), pCell = set._poleCell || (set._poleCell = poleCell(set));
+    if (!pCell) return null;
     const pxLo = poleCut, pxHi = Math.max(6, 1.5 * pxLo), R = eg.riemannView;
     const minQz = -R[8] >= 0 ? -1 : -Math.sqrt(Math.max(0, 1 - R[8] * R[8]));
     const minPx = reach * (eg.Rpx / Math.max(1e-6, eg.stereoR)) * (1 + minQz) * (minQz === -1 ? 1 : 0.82);
