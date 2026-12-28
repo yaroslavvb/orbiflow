@@ -117,7 +117,7 @@ test('the arrowheads of a copy point the same way when the copies are looked for
 });
 
 test('where dashed lines cross as the picture begins to move they are no lighter than either, and where arrowheads crowd towards the rim there is as much light as at rest', () => {
-  const A = lit('*642', 'disc', 'glide', { move: { turn: 0.1 }, ground: BLACK, size }), moving = litCanvas(), rest = litCanvas(), shows = (canvas, p) => lightness(canvas.at(p, BLACK.rgb));
+  const A = lit('*642', 'disc', 'glide', { move: { turn: 0.25 }, ground: BLACK, size }), moving = litCanvas(), rest = litCanvas(), shows = (canvas, p) => lightness(canvas.at(p, BLACK.rgb));
   for (let i = 0; i < 9; i++) A.sharp();
   for (let i = 0; i < 4; i++) A.moved();
   moving.ops.push(...A.canvas.ops); rest.ops.push(...A.sharp());
