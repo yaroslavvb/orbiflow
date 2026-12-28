@@ -9,6 +9,7 @@ import { createBodyFigure } from '../src/body-figure.js';
 import { figureOf, giveFigure } from '../src/printed-shapes.js';
 import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
+import { drawingsOf } from '../src/surface-views.js';
 import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
 
@@ -202,5 +203,31 @@ test('as the rims of the donut have closed a print that runs goes on on the stag
     assert.deepEqual([figureOf(m), page.pane.dirty3, said.laid], [figure, true, 0], `${what}: they still close`);
     figure.stand(0); views.drawing(); t.mock.timers.tick(1100);
     assert.deepEqual([figureOf(m), said.laid, said.last], [null, 1, kept], what);
+  }
+});
+
+test('the scissors with another model in front: the page\'s own shape comes there and is cut, and the model is back once its rims have closed', (t) => {
+  const had = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 1; t.after(() => { globalThis.requestAnimationFrame = had; });
+  // (from Sun 20 to Mon 28 Dec 2026 the model stayed, and a press of the scissors did nothing that one saw: QUEUE.md, item 65)
+  for (const name of ['oo', 'o', 'oiii']) {
+    const m = model(name), page = { view: { m }, layout: { mainTab: 'surface', decomposing: false }, print: { unpainted: false, kind: 'jets', cut: 'own' }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null }, pane: {} };
+    const parts = { stage: { keepLast() {} }, theme: { isDark: () => true }, guests: { unfNow: () => null, zipNow: () => null }, meters: { getSkipLog: () => null, markViewSwitch() {}, fidelity: { resetMetrics() {}, suppress() {} } }, layout: { both: () => false }, print: { syncTorus() {} }, url: { address() {} } };
+    parts.body = createPageBody({ page, parts });
+    const views = (parts.surfaceViews = createPageSurfaceViews({ page, parts, dom: { $: () => null } }));
+    views.load();
+    const own = views.front(), other = drawingsOf(parseSignature(name)).map((d) => d.id).find((id) => id !== own);
+    assert.ok(other, `${name} has another model than ${own}`);
+    views.set(other);
+    assert.equal(views.front(), other);
+    page.layout.decomposing = true; parts.body.take();
+    assert.equal(views.front(), own, `${name}: what is cut is in front`);
+    assert.equal(views.now(), other, 'and the choice stands');
+    const figure = figureOf(m);
+    figure.stand(1, Infinity);
+    page.layout.decomposing = false; parts.body.take();
+    assert.ok(figure.apart > 0);
+    assert.equal(views.front(), own, `${name}: its rims still close`);
+    figure.stand(0, Infinity);
+    assert.equal(views.front(), other, `${name}: and the model is back`);
   }
 });

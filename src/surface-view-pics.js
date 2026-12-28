@@ -1,10 +1,10 @@
 // surface-view-pics.js — the small pictures on the key and the board of the Surface's drawings (page-surface-views.js):
-// each drawing from its own mesh, and the page's own figure as a sign.
+// each drawing from its own mesh, and the page's own figure from the one that stands on the stage; until that is made, a sign.
 
 import { SHAPES } from './surface-shapes.js';
 import { movingShapes, drawMovingShape } from './printed-shapes.js';
 import { surfaceOf } from './surface-views.js';
-import { thumbOf } from './surface-thumb.js';
+import { figureThumb, thumbOf } from './surface-thumb.js';
 import { mirrorCol } from './gl3-mesh.js';
 import { cordCol } from './gl3-model.js';
 import { clamp, clamp01 } from './gl-math.js';
@@ -63,23 +63,25 @@ function drawFigure(g, px, surface, inks) {
   }
 }
 
-/** stage: its theme's inks are the pictures'; sigNow(): the signature on the page; surfaceKey(): its surface's key. */
-export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
+/** stage: its theme's inks are the pictures'; sigNow(): the signature on the page; surfaceKey(): its surface's key; recordOf(id): the page's own shape as the stage has it, '' its figure, where it is made (figureThumb), or null. */
+export function createSurfacePics({ stage, isDark, sigNow, surfaceKey, recordOf = () => null }) {
   const pics = new Map();
   let scratch = null;
   const inks = () => { const th = stage.theme || {}; return { front: th.front || [0.5, 0.79, 0.75], back: th.back || [0.93, 0.85, 0.63], mirror: mirrorCol(th), cord: cordCol(th) }; };
   const ratio = () => clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 3);
 
   /** The picture of a drawing (`id` '': of the figure), px pixels across, as an address; null where there is none. */
-  function draw(id, px) {
+  function draw(id, px, record) {
     if (!scratch) scratch = document.createElement('canvas');
     scratch.width = px; scratch.height = px;
     // (in the page's own memory: read back from the card, it waits there for whatever the card has still to draw, in the task of the letter that opened the surface)
     const g = scratch.getContext('2d', { willReadFrequently: true });
     if (!g) return null;
-    if (!id) { const s = surfaceOf(sigNow()); if (s) drawFigure(g, px, s, inks()); }
+    const put = (pic) => g.putImageData(new ImageData(pic, px, px), 0, 0);
+    if (record) put(figureThumb(record, { oneSided: (surfaceOf(sigNow())?.cross || 0) > 0 }, px, inks()));
+    else if (!id) { const s = surfaceOf(sigNow()); if (s) drawFigure(g, px, s, inks()); }
     else if (movingShapes[id]) drawMovingShape(g, id, px, inks().front);
-    else { const shape = SHAPES[id]; if (!shape) return null; g.putImageData(new ImageData(thumbOf(shape, px, inks()), px, px), 0, 0); }
+    else { const shape = SHAPES[id]; if (!shape) return null; put(thumbOf(shape, px, inks())); }
     return scratch.toDataURL('image/png');
   }
   /**
@@ -88,9 +90,9 @@ export function createSurfacePics({ stage, isDark, sigNow, surfaceKey }) {
    * and no image tag: the page is one file that loads nothing, and its build refuses the tag, tools/build.mjs.)
    */
   function paint(el, id, css) {
-    const px = Math.round(css * ratio()), at = `${id}|${px}|${isDark() ? 'd' : 'l'}|${id ? '' : surfaceKey()}`;
+    const own = !id || !!movingShapes[id], record = own ? recordOf(id) : null, px = Math.round(css * ratio()), at = `${id}|${px}|${isDark() ? 'd' : 'l'}|${own ? surfaceKey() + (record ? '|made' : '') : ''}`;
     if (el.dataset.pic === at) return;
-    if (!pics.has(at)) { const url = draw(id, px); if (!url) return; pics.set(at, url); }
+    if (!pics.has(at)) { const url = draw(id, px, record); if (!url) return; pics.set(at, url); }
     el.style.backgroundImage = `url("${pics.get(at)}")`;
     el.dataset.pic = at;
   }

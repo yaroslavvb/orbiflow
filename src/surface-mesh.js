@@ -1,6 +1,6 @@
 // surface-mesh.js: a drawing of a surface (surface-shapes.js) as a mesh, and what is counted on it (pure: no page, no GL).
 //
-//   meshOf(shape)     -> { pos, nrm, tri, chartOf, signs, grids, weld, centre, radius, place }
+//   meshOf(shape, k)  -> { pos, nrm, tri, chartOf, signs, grids, weld, centre, radius, place }
 //       pos, nrm      Float32Array(3n): the points and their normals, in the stage's axes (z up, as here), turned so that the
 //                     stage's home eye sees the drawing from where it is best seen, its middle at the origin and all of
 //                     it within MODEL_R of there. A two-sided drawing with rims is wound so that its front (the
@@ -12,6 +12,7 @@
 //                     a cross-cap's rim, two charts' common side). Points of a drawing that merely lie in the same
 //                     place, where the surface passes through itself, stay apart.
 //       place(p)      a point of the drawing's own axes (surface-shapes.js), where the mesh has it
+//       k             1, or ROUGH for one with half as many points each way: for the small pictures, and four to eight times as fast to make
 //       left          how much of the sheet is left to see at each point, 1 all and 0 none, where an end of it runs on for ever and fades; or null
 //   kindOf(mesh)      -> { chi, rims, orientable, handles, cross }: which surface it is, counted on the welded mesh
 //   rimsOf(mesh)      -> [{ closed: true, points }]: its rims, as lines along the mesh's own edge
@@ -46,8 +47,8 @@ function turnOf(eye) {
 const cache = new Map();
 
 /** A drawing that comes as points and triangles (surface-level.js, surface-solid.js, …): the same record, each point its own unless `weld` says otherwise. */
-function given(shape) {
-  const { pos, nrm, tri, weld = null, ...more } = shape.mesh(), n = pos.length / 3, turned = (shape.front || 1) < 0;
+function given(shape, k) {
+  const { pos, nrm, tri, weld = null, ...more } = shape.mesh(k), n = pos.length / 3, turned = (shape.front || 1) < 0;
   const mesh = { id: shape.id, closed: !!shape.closed, pos: Float64Array.from(pos), nrm: Float64Array.from(nrm), tri: Uint32Array.from(tri), chartOf: new Int32Array(tri.length / 3), signs: new Int8Array([1]), grids: [], weld: weld ? Int32Array.from(weld) : Int32Array.from({ length: n }, (_, i) => i), ...more };
   if (turned) {
     for (let t = 0; t < mesh.tri.length; t += 3) { const v = mesh.tri[t + 1]; mesh.tri[t + 1] = mesh.tri[t + 2]; mesh.tri[t + 2] = v; }
@@ -56,22 +57,26 @@ function given(shape) {
   return mesh;
 }
 
-/** The mesh of a drawing. It is made once and kept: nothing in it depends on the page. */
-export function meshOf(shape) {
-  if (cache.has(shape.id)) return cache.get(shape.id);
-  const mesh = framed(shape.mesh ? given(shape) : sewn(shape), shape.eye);
-  cache.set(shape.id, mesh);
+/** How fine a drawing's mesh is for its small picture, 64 px across: half as fine as on the stage. */
+export const ROUGH = 0.5;
+/** The mesh of a drawing. It is made once and kept: nothing in it depends on the page. (A maker that takes no number has one mesh for both.) */
+export function meshOf(shape, k = 1) {
+  if (shape.mesh && !shape.mesh.length) k = 1;
+  const key = k === 1 ? shape.id : `${shape.id}|${k}`;
+  if (cache.has(key)) return cache.get(key);
+  const mesh = framed(shape.mesh ? given(shape, k) : sewn(shape, k), shape.eye);
+  cache.set(key, mesh);
   return mesh;
 }
 
 /** A drawing that comes as charts, sewn together where they meet. */
-function sewn(shape) {
+function sewn(shape, fine = 1) {
   const charts = shape.charts(), pos = [], nrm = [], tri = [], chartOf = [], grids = [], border = [], left = charts.some((c) => c.left) ? [] : null;
   const parent = [];
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const union = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[Math.max(i, j)] = Math.min(i, j); };
   charts.forEach((c, ci) => {
-    const [u0, u1] = c.u, [v0, v1] = c.v, [nu, nv] = c.n, loopU = !!c.wrapU;
+    const [u0, u1] = c.u, [v0, v1] = c.v, [nu, nv] = fine === 1 ? c.n : c.n.map((n) => Math.max(4, 2 * Math.round((fine * n) / 2))), loopU = !!c.wrapU;
     if ((c.across1 || c.turnU) && (c.across1 ? nu : nv) % 2) throw new Error(`surface-mesh: chart ${c.name} of ${shape.id} needs an even count`);
     const cols = loopU ? nu : nu + 1, rows = c.wrapV ? nv : nv + 1, base = pos.length / 3;
     const uAt = (i) => u0 + ((u1 - u0) * i) / nu, vAt = (j) => v0 + ((v1 - v0) * j) / nv, hu = (0.25 * (u1 - u0)) / nu, hv = (0.25 * (v1 - v0)) / nv;
@@ -362,8 +367,8 @@ function eased(line, step = 0.012, times = 3) {
  * The lines the stage draws where a closed drawing passes through itself: the drawing's own, where it knows them
  * exactly (`seams`, in its own axes), or the mesh's crossing, eased.
  */
-export function seamsOf(shape) {
-  const mesh = meshOf(shape);
+export function seamsOf(shape, k = 1) {
+  const mesh = meshOf(shape, k);
   if (!shape.closed) return [];
   if (!mesh.seams) mesh.seams = shape.seams ? shape.seams().map((l) => ({ closed: !!l.closed, points: l.points.map(mesh.place) })) : crossingsOf(mesh).map((l) => eased(l));
   return mesh.seams;
