@@ -1,12 +1,13 @@
-// A budget for every view (tools/perf/budget.mjs, tools/lib/budget.mjs), as far as Node can tell: which views there are, which of them the gate asks, and what is said of one that asks for more than it did. The class: the
+// A budget for every view (tools/perf/budget.mjs, tools/lib/budget.mjs, data/budgets.json), as far as Node can tell: which views there are, which of them the gate asks, and what is said of one that asks for more than it did. The class: the
 // page's own lists, so that a print or a chart that comes to them is in the table with no other edit; and each way that a run can part from its budgets. What the page asks for is counted in a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { beside, budgetPage, cellOf, cellsOf, dearest, edgesOf, judged, nightOrder, NUMBERS, openedAs, overOf, overWords, packed, PHASES, sampleOf, told, unpacked, viewsOf } from '../tools/lib/budget.mjs';
 import { countingPage, mapOf, UNITS } from '../tools/lib/frame-count.mjs';
 import { listsOf } from '../tools/lib/sharp-layers-lists.mjs';
 
-const lists = await listsOf(), views = viewsOf(lists), named = (re) => views.filter((v) => re.test(v.name));
+const lists = await listsOf(), views = viewsOf(lists), file = JSON.parse(fs.readFileSync(new URL('../data/budgets.json', import.meta.url), 'utf8')), budgets = unpacked(file.cells), named = (re) => views.filter((v) => re.test(v.name));
 
 test('every print that a surface has is in every chart of every kind of surface, and what lies over a picture has views of its own', () => {
   assert.equal(new Set(views.map((v) => v.name)).size, views.length);
@@ -106,4 +107,13 @@ test('the budgets are kept a line a view and read back as they were; and what go
   assert.deepEqual([...back].map(([at, b]) => [at, b.painter, b.n]), [['desktop ways/*642/chain, glide', 'domain-gl', quiet.n], ['desktop ways/*642/chain, orbit', '', quiet.n]]);
   assert.deepEqual([told('px', 22.14e6), told('allotted', 214 * 1048576), told('paint', 96300), told('lines', 5580000), told('passes', 3.75), told('sent', 0)], ['22.1 million', '214 MB', '96300', '5580 thousand', '3.75', '0 kB']);
   for (const f of [budgetPage, countingPage]) assert.doesNotThrow(() => new Function(`(${f})`));
+});
+
+test('data/budgets.json has the numbers in the order that they are read in, a budget for every view that the gate asks for, and none for a view that is on no list', () => {
+  assert.equal(file.schema, 'orbiflow-budgets/v1'); assert.deepEqual(file.numbers, NUMBERS); assert.ok(file.set[0].build && file.set[0].why && file.set[0].at);
+  const names = new Set(views.map((v) => v.name)), kept = Object.keys(file.cells);
+  assert.deepEqual(kept.filter((k) => !names.has(k.replace(/^(desktop|tablet|phone) /, ''))), []);
+  const asked = [...sampleOf(views).map((v) => `desktop ${v.name}`), ...sampleOf(views).slice(0, 5).flatMap((v) => [`tablet ${v.name}`, `phone ${v.name}`])];
+  assert.deepEqual(asked.filter((at) => !file.cells[at]), [], 'node tools/perf/budget.mjs --set \'<why>\'');
+  for (const [at, b] of budgets) assert.ok(NUMBERS.every((k) => Number.isFinite(b.n[k]) && b.n[k] >= 0), at);
 });
