@@ -836,3 +836,25 @@ test('where the card does not say when a program is linked, a zoom at which the 
     assert.ok(v.loop.stats().zoomActive, '442 at zoom 6 has a window');
   } finally { v.restore(); }
 });
+
+// (Found by the browser's checks on Mon 28 Dec 2026, before it went live: since that day a display has another text at one scale than at two. As the fluid was told of the other number through the page's API its display went, nobody asked
+// for the new one, and the picture stood from there on)
+test('told through the page\'s API to be of several scales, and of one again, the fluid goes on, and has its window where a zoom has one', async () => {
+  for (const [sig, chart, zoom] of [['442', 'plane', 8], ['442', 'plane', 1], ['*442', 'riemann', 4], ['∞×', 'ring', 1], ['3333', 'disc', 8], ['23∞', 'uhp', 3], ['24∞', 'disc', 1], ['532', 'globe', 6]]) {
+    const v = visit(), name = `${sig} in ${chart} at ${zoom}`, window = () => { const s = v.loop.stats(); return !!(s.zoomActive || s.hypZoomActive || s.sphereZoomActive); };
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(60, { zoom });
+      const had = window();
+      if (zoom > 6) assert.ok(had, `${name}: there is a window`);
+      for (const many of [true, false]) {
+        v.loop.setMultiscale(many);
+        await shaderCompile.whenIdle();
+        assert.equal(v.loop.isAwaited(), false, `${name}: with ${many ? 'several scales' : 'one'} its programs are there`);
+        const seen = v.frames(60, { zoom });
+        assert.ok(seen.every(({ drew }) => drew), `${name}: with ${many ? 'several scales' : 'one'} ${seen.filter(({ drew }) => !drew).length} of 60 frames are not drawn`);
+        assert.equal(window(), had, `${name}: with ${many ? 'several scales' : 'one'} the window`);
+      }
+    } finally { v.restore(); }
+  }
+});

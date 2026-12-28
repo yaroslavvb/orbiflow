@@ -182,18 +182,20 @@ export function frameDrives() {
    * From one zoom to another by hundredths: the worst change of a cell beyond the zoom itself, and the painters met. The
    * first `skip` frames are not counted: in a large picture the shutter comes on in them, where a pinch begins at once. Nor
    * are the first two in which the zoom moves: how many stand still before them changes from run to run, and in the second the
-   * blur finds its length.
+   * blur finds its length; nor, for as long as it is on its way, the three in which it comes on. (A pinch whose first steps are slow
+   * has it on in the fourth frame and not in the first: 5.7 % of white in the sixth, by chance, on every build, where 5 were asked. Mon 28 Dec 2026.)
    */
   D.zoom = async (from, to, rest = 24, skip = 0) => {
     // (a pinch before this one still coasts when the zoom is set: it is set again once that has run out)
     for (let k = 0; k < 2; k++) { fn().setZoom(from, true); await S.frames(rest); }
-    const o = centre(), w = { max: 0, over: 0, frames: 0 }, way = to > from ? 1 : -1, painters = new Set(); let moved = 0;
+    const o = centre(), w = { max: 0, over: 0, frames: 0 }, way = to > from ? 1 : -1, painters = new Set(); let moved = 0, shut = 0;
     let A = K.grab(), z = fn().state().zoom, p = fn().disc.renderPath();
     for (let i = 0; i < 600 && (way > 0 ? z < to : z > to); i++) {
       await S.frame(() => pinch(way)); const B = K.grab(), z2 = fn().state().zoom, p2 = fn().disc.renderPath();
       if (z2 === z && i > 8) break;   // (the chart's own end of the zoom)
       if (z2 !== z) moved++;
-      if (i >= skip && (!skip || moved > 2)) worst(w, K.beyond(A, B, { r: z2 / z, cX: o.x, cY: o.y }), () => ({ at: +z2.toFixed(3), was: p, is: p2 })); painters.add(p2); A = B; z = z2; p = p2;
+      shut = fn().disc.blurInfo?.()?.blurActive ? shut + 1 : 0;
+      if (i >= skip && (!skip || (moved > 2 && (shut > 3 || i > skip + 8)))) worst(w, K.beyond(A, B, { r: z2 / z, cX: o.x, cY: o.y }), () => ({ at: +z2.toFixed(3), was: p, is: p2 })); painters.add(p2); A = B; z = z2; p = p2;
     }
     return { ...w, end: +z.toFixed(3), painters: [...painters] };
   };

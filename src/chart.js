@@ -19,7 +19,7 @@ import {
   deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
 } from './hyp-deep-zoom.js';
 import {
-  RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds,
+  RADIAL_CHARTS, isRadialChart, radialIndex, radialParam, radialNorm, radialR, radialRho, radialDr, radialAcross, radialEnds, radialRoom,
 } from './radial-chart.js';
 import { chartNamed, clampZoom, farCorner, insidePoly, ZOOM_MIN, ZOOM_MAX } from './chart-common.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -752,6 +752,39 @@ export function radialStretch(G, a, b) {
   const n = [x / l, y / l, z / l], h = Math.hypot(n[0], n[1]), end = radialRunEnd(G, n), at = (p) => Math.asinh((n[0] * p[1] - n[1] * p[0]) / h), sa = at(a), sb = at(b);
   const s0 = Math.max(-end, Math.min(sa, sb)), s1 = Math.min(end, Math.max(sa, sb));
   return s1 > s0 ? { n, s0, s1, turned: sa > sb } : null;
+}
+/**
+ * Where the lines that run up a cusp close in on one another in Klein's chart, a radial view or the band: the outline [[x, y], …], CSS px, of the places up it where two of them that stand half a turn apart have less than `px` between them and a
+ * turn is no longer than `long`. X: the cusp, as its null vector. null where all of that is within a px and a half of the rim. (In Poincaré's disc and in the half-plane it is a circle about the cusp's place on the rim.)
+ */
+export function closesIn(G, X, px, long) {
+  const isKlein = G.chartId === KLEIN_ID, isBand = G.chartId === BAND_ID, T = X[2], h = Math.hypot(X[0], X[1]) || 1, ex = X[0] / h, ey = X[1] / h, end = G.chartId === RADIAL_ID ? radialLineEnd(G) : 6, C = Math.cosh(end), LINES = T < 2 ? 24 : 10;
+  const q = [0, 0, 0], at = [0, 0, 0], pts = [], rim = isBand ? (G.S * Math.PI) / 2 : G.Rpx, [outX, outY] = isBand ? (G.upright ? [1.05, 1] : [1, 1.05]) : [1.05, 1.05];
+  // (each line by the way it passes the middle at, c and w the sinh and the cosh of that, and a place on it by the way u from there toward the cusp. There are cusps by the hundred, and few of them are large)
+  const place = (c, w, u) => {
+    const s = Math.cosh(u) / w, t = Math.sinh(u) / w, nx = c * ex + ey, ny = c * ey - ex;
+    q[0] = c * nx * s - ny * t; q[1] = c * ny * s + nx * t; q[2] = w * w * s;
+    return projectInto(G, q, at);
+  };
+  const room = (c, w, u) => (isKlein ? (G.Rpx * T) / (w * w * w * (1 + Math.exp(2 * u))) : isBand ? (place(c, w, u)[2] * T * Math.exp(-u)) / (2 * w) : radialRoom(G.rk, G.rn, G.Rpx, T, c, u));
+  const from = (c, w) => {
+    const last = Math.acosh(Math.max(1, C / w)), first = Math.max(-last, Math.min(last, Math.log(T / (long * w))));
+    // (from the rim back to where they have as much room as that: in the equal-area view they have more where the line comes nearest the middle than on either side of it)
+    let hi = last, lo = last, k = 0;
+    if (!(room(c, w, hi) < px)) return [last, last];
+    while (room(c, w, lo) <= px) { if (k === 8) return [first, last]; hi = lo; lo = last + ((first - last) * ++k) / 8; }
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (room(c, w, mid) > px) lo = mid; else hi = mid; }
+    return [hi, last];
+  };
+  place(0, 1, from(0, 1)[0]);
+  if ((isBand ? Math.abs(G.upright ? at[0] - G.cx : at[1] - G.cy) : Math.hypot(at[0] - G.cx, at[1] - G.cy)) > rim - 1.5) return null;
+  for (let i = -LINES; i <= LINES; i++) {
+    const way = end * (i / LINES) * Math.abs(i / LINES), c = Math.sinh(way), w = Math.cosh(way), [u, last] = from(c, w), isOut = Math.abs(u) > last - 1e-6;
+    place(c, w, u);
+    // (at the rim itself a little past it, so that no chord between two of them leaves some of it out)
+    pts.push([G.cx + (isOut ? outX : 1) * (at[0] - G.cx), G.cy + (isOut ? outY : 1) * (at[1] - G.cy)]);
+  }
+  return pts;
 }
 /**
  * A band of the plane in such a view, `half` wide to either side of the line with the unit normal n: its outline, once round, CSS px; null where none of it is seen. One that

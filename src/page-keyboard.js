@@ -1,4 +1,4 @@
-// page-keyboard.js — the keyboard on the page: Escape, Space, the arrows, C, G, + and -, 0, and Z held down. The
+// page-keyboard.js — the keyboard on the page: Escape, Space, the arrows, C, G, M, + and -, 0, and Z held down. The
 // catalogue, the (i) and a field that is typed in keep the keys that are pressed in them.
 
 import { isTypingTarget } from './browser.js';
@@ -111,6 +111,12 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     // held down says it once; and only while the pattern is in sight: under the Surface's tab a press would change a
     // picture that is not there to be seen.)
     if (ev.key === 'g' || ev.key === 'G') { if (!ev.repeat && seesPattern()) parts.print.setMarks(!ask.marksOn()); ev.preventDefault(); return; }
+    // (M: this view in Orbiflow Mini, his ask of Mon 28 Dec 2026. In Spacesheep's frame it has a tab of its own: a page there may not turn the one it stands in)
+    if (ev.key === 'm' || ev.key === 'M') {
+      if (!ev.repeat) { const to = parts.url.miniAddress(); if (parts.theme.FRAMED_ELSEWHERE) window.open(to, '_blank', 'noopener'); else location.assign(to); }
+      ev.preventDefault();
+      return;
+    }
     const act = whatPictureDoes(ev.key);
     if (act) { act(); ev.preventDefault(); }
   });

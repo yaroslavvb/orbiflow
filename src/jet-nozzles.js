@@ -24,9 +24,9 @@ const SINE = { H: Math.sinh, E: (x) => x, S: Math.sin }, ASINE = { H: Math.asinh
 
 /** The fluid's grid on a hyperbolic domain, as the engine lays it (fluid-gl.js: 128 cells across on a phone, 160 elsewhere). */
 const GRID = 128;
-/** How large one cell of that grid is at the point z of the domain's disc, in the surface's own measure. */
+/** How large one cell of that grid is at the point z of the domain's disc, in the surface's own measure. (`ownHalf`: a piece whose box was made larger for a square of its own, tc-inks.js, carries the jets that it did without) */
 export const cellAt = (domain, z) => {
-  const h = domain.domHalf || [domain.rBox || 0.9, domain.rBox || 0.9];
+  const h = domain.ownHalf || domain.domHalf || [domain.rBox || 0.9, domain.rBox || 0.9];
   return ((h[0] + h[1]) / GRID) * (2 / (1 - Math.min(0.985, z[0] * z[0] + z[1] * z[1])));
 };
 

@@ -184,6 +184,8 @@ export function moversOf({ kind, chart, names = [], folds = '' }) {
 const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
 /** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
 const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
+/** Is it the shutter of a kind of plane that is not the one that is up (`on`: a ball is neither)? */
+export const isShutterElsewhere = (name, on) => Object.entries(SHUTTERS).some(([kind, names]) => kind !== on && names.includes(name));
 /** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. */
 export const linkedForPress = (kind, chart) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES] : []);
 /**

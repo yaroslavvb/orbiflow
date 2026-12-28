@@ -213,7 +213,7 @@ The number is the principle that asks for it.
 
 | You add | Before it ships it has |
 |---|---|
-| a print | every chart it is listed for, at rest and in every motion (1); the shutter, its exposure fitted from frames (3: `tools/perf/motion-naturalness.mjs --fingerprint`); sizes and speeds in screen units (4); its key in the address (5); the controls that apply to it and no others (6); no pop at any slider or quality threshold (7); a frame count from his phone (8); a name, no description (9); every meter wired (10) |
+| a print | every chart it is listed for, at rest and in every motion (1); the shutter, its exposure fitted from frames (3: `tools/perf/motion-naturalness.mjs --fingerprint`); sizes and speeds in screen units (4); its key in the address (5); the controls that apply to it and no others (6); no pop at any slider or quality threshold (7); a frame count from his phone (8); a name, no description (9); every meter wired (10); by a point at infinity one even tone, and the pane's own mark there (0: the two browser sections on cusps take the prints from the page's list) |
 | a chart | every print listed there across every surface in its matching subclass (1, filtered by its shared subclass predicate when predicated); the gestures of the other charts (2); a canonical first view and room to scroll (4); one quality over the whole chart, its edges too (7); a name only (9) |
 | a kind of surface, or a catalogue entry | a default print and chart; a first view (4); every print listed or gray with a reason, and Cut, Unfold and Zip it up likewise (6); an unfolding that begins on its figure, the sheet over all of it and no fade of two shapes (7) |
 | a new shape of a figure (`src/figure.js`, `src/rim.js`, `src/open-end.js`) | its print and its opening: a surface that has it is among those of `test/skin-sheet.test.js`, `test/open-way.test.js` and `test/open-tiling.test.js`, for the shape on the page is what Unfold opens and the scissors cut (7); and the shape as a function that others can read (`test/unfold-starts.test.js`), for the sheet of paper that opens where the sliders are so far at their ends that a number has no digit left |
@@ -495,7 +495,7 @@ black first view of `o` (7 Dec 09:39, principle 4).
 **How to hold it.**
 
 - Today: the address is written in one function, `fullAddress` in `src/page-address.js`: the surface (`k`, with
-  `p` and `c`, or `e`), then `chart print marks jets visc tc inks a v copy z dp eye sv g s tab dec info toy gk zip unf hand`,
+  `p` and `c`, or `e`), then `chart print marks jets visc tc each fig inks a v copy z dp eye sv g s tab dec info toy gk zip unf hand`,
   Play's path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
 - `hand` is what a hand has done with the picture that Unfold has laid open (his "Slide it", 24 Dec 2026). While it is
   there, `v`, `z` and `pan` say how the Pattern stood before the hand, for which copy of the tile lies open goes by that;
@@ -642,8 +642,10 @@ did not come with the move).
   `chain`; nothing for `waves` or `clocks`). His standing word of 3 Dec is that 60 Hz is the target; `AGENTS.md`
   has the policy that came of it.
 - Measure before you tune (principle 10): a number from the device he held, then the change.
-- Not built: a frame budget for print × motion from the lists, on the mini's card and on his phone, failing a
-  print that is over it in a chart where it is offered.
+- `npm run gate` ends with `node tools/perf/budget.mjs`, a sample of the views: what a picture of each asks of the browser (passes,
+  pixels, calls of the canvas, bytes, programs, lines of script), held to `data/budgets.json`, and who asked. The whole list, 444 views
+  on three classes of device, takes some forty minutes of the mini. A new print is held to what nine in ten of the others ask for.
+  Not built: what a picture may take on his devices.
 
 <a id="why-9"></a>
 ### Why 9. Names, not paragraphs
@@ -789,7 +791,7 @@ Each was built when he said it. A change that breaks one brings the request back
 - **The middle of the view holds still under a slider.** 30 Nov, on a sibling page that used the same pattern
   pane: *"improve the centering so that maybe the thing in the center moves the least."* A Twist moves a pattern
   part by part, so what lies several loops from the part held still goes by several times faster. Hold what is
-  under the middle of the view. (Built on that page. Not checked on this one.)
+  under the middle of the view. (Built and checked on this page since Sun 27 Dec 2026, for every slider in every chart: `src/slider-hold.js`, `test/slider-hold.test.js`.)
 - **Motifs stay whole.** 26 and 27 Nov, on sibling pages: *"if I apply the twist, it breaks comma"*, and *"I
   don't want to have unexpected changes in pattern."* A motif is laid once and then only moved: a deformation
   rearranges the special points and each takes its motifs along. Never cut, resize or re-lay a motif under a
@@ -824,11 +826,12 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **Ribbons in the full app too?** On Mon 28 Dec 2026 he asked for Orbiflow Mini: *"I see big balls, but instead I want to have a sense of maybe a ribbon nozzle from the third dimension being dropped"* (Hub #598; `REQUESTS.md`,
+  the entry of that day). His link was one of the full app, which has the same round soft spots. The ribbons are in Mini alone, for he named Mini. Shall the Jets of the full app get them, and if so in place of the spots?
 - **Three small ones of the release of Sun 27 Dec 2026** (Hub #576, #577 and #578; `REQUESTS.md`, the entries of Sat 26 Dec). (a) **A half-open figure under a hand that turns it past half a turn.** It comes to face the eye by the shorter way
   round, so there it leaps. It could follow the hand all the way and turn home as Unfold goes on. (b) **A double click on the Surface.** On the Pattern it brings the view home, and on Zip's patch a double tap does. On the Surface it does nothing. Shall
   it bring the figure home? (c) **Time + Color on the iPad, with the period in three.** ▶ and ◀ stand side by side now, and "3-fold rotation" goes on two lines beside its keys. The offsets could stand under the name in place of that, as they do with the period
   in four; the row is a line taller then.
-- **A softer picture sooner on the iPad, or a sharp one that stutters.** Found on Wed 23 Dec 2026 for his typed ask *"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches"* (Hub #544). Where the iPad loses one picture in five of the Jets, the page could draw them at 1594 by 1035 pixels in place of 2237 by 1453 for as long as that view is up. On the band this takes a picture from 15 to 9 ms and should end the stutter; on the disc it does little. At rest on the band his iPad lost 1,799 of 36,132 pictures at the level it keeps and 2 of 6,857 at the softer one. It would have happened about once a day in his use of 14 to 23 Dec. Against it stands his word of Mon 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the picture"*; for it, the same evening, *"soft while scrolling is still fine"*. Not built (`QUEUE.md`, item 42).
 - **A fast scroll that runs straight at a cusp.** Found on Thu 24 Dec 2026 while the Jets' black areas were mended (Hub #560). The full version keeps the middle of the picture at most two units deep in a cusp. A scroll that points at one stands still there while the fingers go on: on ∞∞∞ at his own pace this came within half a second in some of the scrolls that were tried. Orbiflow Mini goes on past it. Keep the stop, or go on as Mini does?
 - **Two Orbiflow windows at once.** On his M5 the window in front loses 24 pictures a minute while a second one draws beside it, and 6 alone. May a window that is in sight but not in front draw 30 pictures a second?
 - **The Quotient, redone: what was taken as said, and what is still his.** Typed, 20 Dec: *"Implement fixes for
@@ -917,16 +920,6 @@ stands and say so.
   tilted, how wide a ring is;
   (d) **keeping a view**: a name for it, a list of kept ones, a link to copy.
   Of the four, (a) is built in part; (b), (c) and (d) are not. (`REQUESTS.md`, the entry of Sat 19 Dec, "The view's card".)
-- **A tap on a feature once no cut is left.** 16 Dec 14:14, n-1216-141431, on 2222 with its one cut made: *"I
-  think it's basically because I selected the two things. So the behavior should be: after I select the two corners
-  and I click cut, it unselects them."* Cut does let go of the two, and did in his session (14:13:05); two taps
-  eighteen seconds later chose them again, and they stood lit, with Cut gray, through the note. A tap points a
-  feature out in both pictures and in the row, since 29 Nov on a surface cut all the way too (*"gray out the ones
-  that aren't eligible for another cut"*; its check: "a tap on one still points it out, and the page says that
-  nothing is left to cut"). Should such a tap choose nothing instead, so that two points never stand chosen for a
-  cut that cannot be made? That takes the pointing out away on every surface with nothing to cut (∗642, 532, any
-  surface cut all the way). A guard that did it was written on 17 Dec and taken out the same day. Kept as it
-  stands. (`REQUESTS.md`, the entry of Thu 17 Dec, "After Cut nothing stays chosen".)
 - **The edges of a pattern whose tile reaches the rim.** 14 Dec 22:13, n-1214-221333, on 24∞ unfolded: *"currently,
   the edges are lost a little bit, so I want, like, after a couple of recursions, the edges are essentially
   invisible."* Built: where the tile reaches the rim, the copies' edges pale to nothing between 0.85 and 0.96 of the
@@ -960,14 +953,6 @@ stands and say so.
   no for `222`).
 - **A print over its frame budget in a chart** (principle 8): offered anyway, or gray with the reason
   (principle 6)? He has not said.
-- **A copy's colour in the Clocks.** 11 Dec 18:22: *"a closer correspondence to the patterns view where I have
-  fundamental domains … it's clear that the whole fundamental domain color is changing … for the clocks
-  animation, the flip is less obvious"*, and *"on the mirror B, it changed the colors of both sides … change
-  colors as little as possible"*. Tinted pieces, or the whole scroll in its colour? And was "both sides" the
-  chessboard that a colouring of `∗442` is, or inks that changed? (`REQUESTS.md`, the entry of 18:22.) Since his
-  note of 22 Dec 11:56 (*"closer in intensity to each other"*) a scroll's empty part is its copy's own ink, thin,
-  and no longer one gray for all: the whole scroll is in its colour at every time. Whether the piece round it is to
-  be tinted too is still his to say.
 - **A turn generator's mark: its own direction, or the catalogue's screw.** 11 Dec 15:37 and 18:26: *"the
   crystallographic symbol which shows the direction of rotation because I'm doing everything cyclically"*. Built:
   the tails point the way the generator turns, whatever its offsets. His catalogue of polar groups draws n with m
@@ -1013,27 +998,6 @@ stands and say so.
   offers both. Built: while the Unfold view or Zip it up stands in the Surface's box the plate has no dashes;
   with the view shut they are as before. Whether he wants them named instead, or gone from the Surface too
   while the scissors are off, he has not said. (`REQUESTS.md`, the entry of 23:02.)
-- **A stroke that comes round.** 11 Dec 23:07: *"if I have an animation with a time offset and I paint on it,
-  then the thing repeats exactly once. Is it possible to have … periodic animation? Like, how it continues
-  repeating."* Built: under an offset in time a stroke of the pencil and its copies are laid again every
-  period, for good; a change of the surface, a slider or the assignment lets them go, and past 2400 splats the
-  oldest strokes. Whether a stroke should fade over some periods, and whether a key should clear the strokes
-  (the round arrow, say), he has not said. (`REQUESTS.md`, the entry of 23:07.)
-- **The pencil's edge.** 11 Dec 23:05: *"the drawing turbulence are kind of diffuse. I want to have it behave
-  more like the jets … sharper edges"*. The pencil's size is his: *"make them, uh, thirty percent smaller"*
-  (6 Dec), *"way too thick"* (7 Dec), *"a tiny, tiny thing"* (8 Dec). An edge at that size is another profile of
-  ink in the engine's shaders, which is not written. The ink laid half as wide as the push has an edge, and is
-  half the size: that is an option of the address, `opt=pen.ink:0.5`, and the pencil is as it was. Which of
-  the two, or neither, he has not said. (`REQUESTS.md`, the entry of 23:05.)
-- **What a colouring does to a print that is not the Jets or the Clocks.** 11 Dec 20:41: *"Everything else should
-  have the color menu, which we use that interface to select among the cyclic colorings."* Each copy of the
-  surface's piece tinted in its colour under the print, or each figure of the print in its copy's colour? The
-  figures of those prints stand on the special places, and a figure there cannot be whole in one colour when the
-  symmetries of its place move the colours (his rule of 9 Dec for `∗238c`). The first would also answer the first
-  question of 18:22 above. (`REQUESTS.md`, the entry of 20:41.) For the Scrolls he has said it: 12 Dec 22:00, *"the
-  scrolls view should have the color offset editor, just like I have in Clockwork"*. Each scroll is whole in its
-  copy's colour, as a clock is. The other five wait.
-
 - **Where a frame's exposure begins to fade at both ends.** His words, Fri 11 Dec 2026: *"maybe I just need the
   trailing motion [blur] and not the leading. I want things to look smooth at 60 Hz no matter what the speed
   is."* Built that night: every shutter exposes one step, behind the picture. *His look, Sat 12 Dec 2026*
@@ -1086,8 +1050,8 @@ stands and say so.
 - **Colors on a surface where the copies fit.** Since Sun 27 Dec 2026 a surface whose copies in two or three colors are too large for the fluid has its colors carried over the walls of one copy (`REQUESTS.md`, n-1227-150116). Where the copies do fit, `3333` in three colors say, they are used as before, so that nothing he has seen changes. By the walls they too would have the finer flow of the plain surface, for its cost. The price: of three colors and more the lighter tone of each ink is paler, light blue for cyan, salmon for orange. One way for all, or both as they stand?
 - **Whether rosettes and strips are to be filled as well.** He spoke of `oo`: *"the surface is mostly black. There's not enough contents in it"* (n-1227-150116). Round the point of `2•`, `3•` and the plain plane, and between the figures of `∞∞`, there was as much black, and they have more jets by the same rule since Sun 27 Dec 2026. A rosette was a flower on black before, and he has never said that he minded.
 - **The line of a handle's translation once a Cut has parted its two ends.** On `o33`, cut round o⁻ and P with the marks on, the line of the translation round the handle goes from the pattern (`REQUESTS.md`, Sun 27 Dec 2026, "What main itself failed"). One reading: the lines are the generators as the pieces tell them, and no piece tells this one any more. The other: the group is the same after a Cut, so its lines stay. As it is, the line goes.
-- **A small tile that is turned out of the pane.** Open `∗532` to the flat tile and turn it: the ball is 2.7 times as large as the pane is high, and for up to two thirds of the way round nothing is seen; one ordinary swipe does it (Sun 27 Dec 2026, n-1227-203153). May the ball draw back to its own size while the tile is out of the pane, and come near again with it? Or stay as it is, as the Pattern's globe does when it is brought so near?
-- **How Play gets in step.** (Sun 27 Dec 2026, n-1227-202729.) To have each flower open as it reaches the middle, Play goes up to a third faster or slower at first, until it is in step, for one or two centers, with his halves for up to four; and again after a hand has moved the picture or the speed was changed. The other way is to keep the pace even from the first moment and let the flowers open where they do. `PULL` in `src/play-legs.js` is the one number: 0 is that other way.
+- **A small tile that is turned out of the pane.** Open `∗532` to the flat tile and turn it: the ball is 2.7 times as large as the pane is high, and for up to two thirds of the way round nothing is seen; one ordinary swipe does it (Sun 27 Dec 2026, n-1227-203153). May the ball draw back to its own size while the tile is out of the pane, and come near again with it? Or stay as it is, as the Pattern's globe does when it is brought so near? **Answered**, typed, Mon 28 Dec 2026: *"ball shrink back so that it gets back in view"*. It is being built (Hub #596).
+- **How Play gets in step.** (Sun 27 Dec 2026, n-1227-202729.) To have each flower open as it reaches the middle, Play goes up to a third faster or slower at first, until it is in step, for one or two centers, with his halves for up to four; and again after a hand has moved the picture or the speed was changed. The other way is to keep the pace even from the first moment and let the flowers open where they do. `PULL` in `src/play-legs.js` is the one number: 0 is that other way. **Answered**, typed, Mon 28 Dec 2026: *"adjust speed so flowers line up"*. So it stays as it has been since that night (build `d93ca20`).
 - **The mirror of `∗732` and its like.** Its centers of seven stand at two distances by turns. Each way takes one period, by his words, so Play goes 36 and 60 px a second by turns. The longer one could take two periods: then the pace is nearly even, 36 and 30, and each flower is still open as it comes. Where the two distances are more than twice apart the longer one takes whole periods more already.
 - **A way that runs a little beside its centers, now on the one side and now on the other** (`642` as it opens, the dot at 94°: 6 px), is in step with those of one side alone. With both sides counted some ways would go at 16 px a second.
 - **A turn that costs time.** Round a center whose own turn is late by a part of the period one step takes one period, as he had asked on 16 Dec and as in Orbiflow Mini. It could take that part more (a quarter of `442` with a quarter of the period: 7.5 s for 6), and then the picture is the same after each step, as it is on the way from center to center.
@@ -1134,6 +1098,20 @@ stands and say so.
 
 Settled by a later note, and kept here because the earlier one is still in the record:
 
+- A softer picture on the iPad: 7 Dec, *"I don't want to have these sharp transitions between qualities while I'm looking at the
+  picture"*, against an iPad that lost one picture in five of the Jets at the size it kept. Asked on Wed 23 Dec 2026, and
+  answered on Fri 25 Dec, about 14:20: *"Regarding the question yes to all"*. An iPad may go softer when its graphics card
+  cannot keep up (`QUEUE.md`, item 42).
+- A copy's color in the Clocks: 11 Dec 18:22, *"it's clear that the whole fundamental domain color is changing … for the clocks animation, the flip is less obvious"*. Tinted pieces, or the whole scroll in its color? His comment on his
+  requests page, Mon 28 Dec 2026, 12:38: *"just the scroll"*. So it is since 22 Dec: a scroll's empty part is its copy's own ink, thin, and the piece round it has no tint (`REQUESTS.md`, the entry of Fri 11 Dec, 18:22).
+
+- Two questions that he called irrelevant, in comments on his requests page, Mon 28 Dec 2026, 12:39. The pencil's edge (11 Dec
+  23:05, *"sharper edges"*): the pencil stays as it is, and `opt=pen.ink:0.5` stays an option of the address. And whether a
+  coloring tints the copies of every other print (11 Dec 20:41): the prints that have Time + Color keep it, and the others go without.
+- Two questions that were an agent's own, closed the same day at his ask to *"remove any that are irrelevant"*. A stroke of the
+  pencil under an offset in time (11 Dec 23:07) comes round every period, for good, and lets go at a change of the surface, a
+  slider or the assignment; on 12 Dec 16:16 he asked only that it keep going. And a tap on a feature once no cut is left (16
+  Dec 14:14) goes on pointing it out, on ∗642, 532 and every surface that is cut all the way.
 - Generators on a ball that spins: 11 Dec 15:55, n-1211-155507, of ∗432: *"When I'm spinning, sometimes we feel the
   generators turn off."* Asked on 15 Dec whether they had vanished or were to hide in a fast turn. 23 Dec 12:51,
   n-1223-125114, of ∗332 in the Clocks: *"when I'm rotating star 332 with the generators turned on, the generators

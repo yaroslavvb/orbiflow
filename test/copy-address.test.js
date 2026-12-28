@@ -69,7 +69,7 @@ test('a link that opens with Play on, and is told from other tiles before anybod
   for (let i = 0; i < 90; i++) drag(m, 0.3 * i, 2.1);
   assert.ok(tcStanding(m.st) === null, 'nothing is kept any more');
   // (the page says so of every link that has an assignment, whether it names a copy or not: `opened`, above, is that line. And what each jet has: test/jets-keep.test.js)
-  assert.match(fs.readFileSync(new URL('../src/page-load.js', import.meta.url), 'utf8'), /if \(a\) \{ tcSet\(\{ \.\.\.a, sig: tcSigOf\(page\.view\.m\) \}\); if \(!copyStands\) tcStandOn\(page\.view\.m\.st, look\.copy\); tcEachAsked\(look\.each\); \}/);
+  assert.match(fs.readFileSync(new URL('../src/page-load.js', import.meta.url), 'utf8'), /if \(a\) \{ tcSet\(\{ \.\.\.a, sig: tcSigOf\(page\.view\.m\) \}\); if \(!copyStands\) tcStandOn\(page\.view\.m\.st, look\.copy\); tcEachAsked\(look\.each\);/);
 });
 
 test('a flat surface and a round one have no copy to name, whatever assignments come one after the other', (t) => {

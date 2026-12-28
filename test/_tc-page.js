@@ -24,6 +24,7 @@ import { valKey } from '../src/tc-group.js';
 import { apply, dist, inv, mul, rot, toDisc, tx } from '../src/hyp.js';
 import { resetFlags } from '../src/flags.js';
 import { takesTc } from '../src/print-kinds.js';
+import { sheetsOf } from '../src/tc-inks.js';
 import { I3 } from '../src/gl-math.js';
 import { createProxyMockGl } from './_gl-mock.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -119,13 +120,14 @@ export function jetsNear(m, d, R = 1.6) {
     return out;
   }
   // (where the walls of the piece carry the colours over, tc-inks.js, a jet of it has the colour in the picture that the copy there gives its own)
-  const P = picToDomMatrix(m, d), shown = (j, p) => (d.times ? { ...j, tccNow: permOfPlace(d.tc.n, foldPoint(d, apply(P.M, p), 400, P.colorPerm).colorPerm)[j.tccNow] } : j);
+  // (on sheets, src/fluid-sheets.js, the piece has the jets of every time, and a copy of it shows those of its own alone)
+  const P = picToDomMatrix(m, d), copyAt = (p) => foldPoint(d, apply(P.M, p), 400, P.colorPerm).colorPerm, isOn = sheetsOf(d) ? (at) => { const s = copyAt(at)[2]; return (j) => j.inkAt[2] === s; } : () => () => true, shown = (j, p) => (d.times ? { ...j, tccNow: permOfPlace(d.tc.n, copyAt(p))[j.tccNow] } : j);
   const back = inv(P.M), far = jets.reduce((s, j) => Math.max(s, Math.acosh(j.q[2])), 0), most = Math.cosh(R + far + 0.1), seen = new Set(), todo = [I3];
   for (let k = 0; k < todo.length && todo.length < 6000; k++) {
     const g = todo[k], T = mul(back, g), at = apply(T, [0.013, 0.029, Math.hypot(1, 0.013, 0.029)]), key = `${at[0].toFixed(4)},${at[1].toFixed(4)}`;
     if (at[2] > most || seen.has(key)) continue;
     seen.add(key);
-    for (const j of jets) {
+    for (const j of jets.filter(isOn(at))) {
       const p = apply(T, j.q);
       if (p[2] > Math.cosh(R)) continue;
       const { e1, e2 } = tangentBasis(toDisc(j.q)), way = [0, 1, 2].map((i) => j.ahead[0] * e1[i] + j.ahead[1] * e2[i]), h = apply(T, way);

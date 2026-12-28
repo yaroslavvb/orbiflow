@@ -23,7 +23,8 @@ function browserOf({ keeps = 8, givesBack = true } = {}) {
   it.wait = (fn, ms) => { timers.push({ at: it.now + ms, n: n++, fn }); };
   it.run = (ms = 0) => {
     const end = it.now + ms;
-    for (;;) {
+    for (let steps = 0; ; steps++) {
+      assert.ok(steps < 10_000, `it goes on for ever, at ${it.now} ms, with ${it.taken.length} taken`);
       const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at || a.n - b.n)[0];
       if (!next) break;
       timers.splice(timers.indexOf(next), 1);
@@ -53,7 +54,8 @@ function browserOf({ keeps = 8, givesBack = true } = {}) {
         it.wait(() => { if (!gl.isLost) return; admit(gl); tell(cv, 'webglcontextrestored'); }, 0);
       },
     };
-    let gl = null;
+    let gl = null, width = 300;
+    cv.widths = []; Object.defineProperty(cv, 'width', { get: () => width, set(v) { cv.widths.push(width = v); } });
     cv.remove = () => { cv.isRemoved = true; };
     cv.getContext = () => { if (!gl) { gl = { canvas: cv, isContextLost: () => gl.isLost, getExtension: (name) => (name === 'WEBGL_lose_context' ? ext : null), draw() { assert.ok(!gl.isLost); gl.drawnAt = ++drawn; } }; admit(gl); } return gl; };
     return cv;
@@ -90,15 +92,16 @@ const NAMES = { surface: [false, true], pattern: [false, true], fluid: [false, t
 /** The page on a phone: every painter of it, and what `show` says is in sight. */
 function pageOn(browser, options = {}) {
   let rest = 0;
-  const rooms = createRooms({ plan: () => planRooms('Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro XL)'), rested: () => rest, isHidden: () => false, wait: browser.wait, ...options }), page = painters(rooms, browser);
+  const rooms = createRooms({ plan: () => planRooms('Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro XL)'), rested: () => rest, isHidden: () => false, wait: browser.wait, now: () => browser.now, ...options }), page = painters(rooms, browser);
   for (const [who, how] of Object.entries(NAMES)) page.add(who, ...how);
+  const stand = (ms = Infinity) => { rest = ms; };
   /** These are in sight now, and no other: each is drawn until it is there. The pictures stand for as long as `ms` says. */
   const show = (names, ms = 0) => {
     for (const p of Object.values(page.all)) p.isSeen = names.includes(p.who);
     for (const who of names) for (let k = 0; !page.all[who].draw(); k++) { assert.ok(k < 9, `${who} does not come`); browser.run(20); }
     rest = ms; browser.run(ms); rest = 0;
   };
-  return { rooms, page: page.all, show };
+  return { rooms, page: page.all, show, stand };
 }
 /** A visit through all of the page: what is in sight, one after another. */
 const VISIT = [
@@ -213,13 +216,17 @@ test('what the browser takes from a picture in sight comes back by itself, and n
   assert.ok(!page.fluid.gl.isLost && page.fluid.made === 1 && page.fluid.asked === 2, 'the Jets\' is there again: a picture was asked for as it went, and as it came');
   assert.ok(!page.pattern.gl.isLost);
   assert.equal(page['clocks fold'].gl, null, 'and the Clocks open another when they are put on again');
-  assert.deepEqual(told, [['fluid', true], ['clocks fold', false], ['pattern', true]]);
+  assert.deepEqual(told, [['fluid', true, false], ['clocks fold', false, false], ['pattern', true, false]]);
   assert.equal(show(['pattern', 'clocks fold']), undefined);
   // (the Surface, one press away: back before anybody presses, once the page rests)
   browser.take(page.surface.gl); browser.run(3000);
   assert.equal(page.surface.gl.isLost, true, 'not under a picture that moves');
   show(['pattern', 'clocks fold'], 3000);
   assert.deepEqual([page.surface.gl.isLost, page.surface.made], [false, 1]);
+  // (and as a card is reset: all of them at once, which is said of each)
+  browser.run(10_000); told.length = 0; for (const gl of browser.live.slice()) browser.take(gl);
+  browser.run(100);
+  assert.ok(told.length >= 3 && told.every(([, , isAll]) => isAll) && !page.pattern.gl.isLost, JSON.stringify(told));
 });
 
 test('where the browser gives none back another of the page\'s is let go of and it is asked for anew; a painter with a canvas of its own takes another', () => {
@@ -260,4 +267,79 @@ test('out of sight the page takes no room from whoever is looked at', (t) => {
   assert.equal(painter.fluid.gl.isLost, true);
   isHidden = false; doc.dispatchEvent(new Event('visibilitychange')); browser.run(0);
   assert.equal(painter.fluid.gl.isLost, false);
+});
+
+// (The second reader's, 28 Dec 2026: four of the page side by side in one, in Chrome with room for eight, took one to three contexts a second from one another for as long as they stood there. Until this day the one that lost stayed blank, and all was still)
+test('several of the page side by side in one, whose browser counts their contexts together, do not take them from one another for ever', () => {
+  // (there is a room for each that is in sight, and none for those that are not: they come to rest)
+  const calm = browserOf(), pages = [1, 2, 3].map(() => pageOn(calm));
+  for (const { show, stand } of pages) { show(['surface', 'pattern', 'fluid']); show(['pattern', 'fluid']); stand(); }
+  calm.run(60_000);
+  const settled = calm.taken.length;
+  calm.run(600_000);
+  assert.deepEqual([calm.taken.length, settled < 12], [settled, true], `${settled} were taken before that`);
+  assert.ok(pages.every(({ page }) => !page.pattern.gl.isLost && !page.fluid.gl.isLost), 'and what is in sight is there');
+  // (and none for one that is in sight: that one changes hands less and less often, and not at every moment)
+  const full = browserOf(), more = [1, 2, 3].map(() => pageOn(full));
+  for (const { show, stand } of more) { show(['surface', 'pattern', 'fluid']); stand(); }
+  full.run(600_000);
+  const n = full.taken.length;
+  full.run(600_000);
+  assert.ok(n < 120 && full.taken.length - n <= 60, `${n} in the first ten minutes, ${full.taken.length - n} in the next`);
+});
+
+test('one that was let go of and is put on again before anybody has heard that it is gone comes back too, though its painter asks for nothing', () => {
+  const browser = browserOf(), rooms = createRooms({ plan: () => roomFor(1), rested: () => 0, isHidden: () => false, wait: browser.wait, now: () => browser.now }), heard = [];
+  let isOpen = false;
+  const zip = rooms.openContext(browser.canvas(), 'zip', {}, { isUsed: () => isOpen, lost: () => heard.push('lost'), back: () => heard.push('back') });
+  rooms.openContext(browser.canvas(), 'ripples', {}, { isUsed: () => true });
+  assert.equal(zip.isLost, true); isOpen = true;
+  browser.run(100);
+  assert.deepEqual([zip.isLost, heard], [false, ['lost', 'back']]);
+});
+
+test('one that comes back after its painter has opened another is let go of again: nobody would know of it', () => {
+  const browser = browserOf(), { rooms, page, show } = pageOn(browser);
+  show(['pattern', 'clocks fold']);
+  const { gl } = page['clocks fold'], ext = gl.getExtension('WEBGL_lose_context'), { restoreContext } = ext;
+  let asked = 0; ext.restoreContext = () => { asked++; browser.wait(restoreContext, 4000); };
+  browser.take(gl); browser.run(2000);
+  assert.deepEqual([asked, page['clocks fold'].gl === gl, page['clocks fold'].opened], [1, false, 2]);
+  browser.run(4000);
+  assert.deepEqual([gl.isLost, browser.live.length, rooms.roomsNow().held], [true, 2, 2]);
+});
+
+test('and what was taken out of sight is there again before it is needed, once the page is seen', (t) => {
+  const doc = new EventTarget(), globals = swapGlobals({ document: doc });
+  t.after(globals.restore);
+  let isHidden = false;
+  const browser = browserOf(), { page, show, stand } = pageOn(browser, { isHidden: () => isHidden });
+  show(['surface']); show(['pattern', 'fluid']); stand();
+  isHidden = true; browser.take(page.surface.gl); browser.run(60_000);
+  assert.equal(page.surface.gl.isLost, true);
+  isHidden = false; doc.dispatchEvent(new Event('visibilitychange')); browser.run(3000);
+  assert.equal(page.surface.gl.isLost, false);
+});
+
+// (Seen in Chrome alone: a 2D canvas that such a canvas is drawn onto gets nothing, for as long as this has the size that it had before the loss)
+test('a canvas whose context has come back has had another size for a moment, so that the browser copies its picture again', () => {
+  const browser = browserOf(), { page, show } = pageOn(browser);
+  show(['pattern']);
+  assert.deepEqual(page.pattern.cv.widths, []);
+  browser.take(page.pattern.gl); browser.run(100);
+  assert.deepEqual([page.pattern.gl.isLost, page.pattern.cv.widths], [false, [301, 300]]);
+});
+
+// (The browser section of this file's subject takes each context from under its picture a moment after the page has had it back: it was asked for a second and a half later, and the picture stood empty until then)
+test('one that is taken for the first time is asked for at once, also right after it has been put on again', () => {
+  const browser = browserOf(), { page, show } = pageOn(browser);
+  show(['surface', 'zip']);
+  for (const names of [['pattern', 'ripples'], ['pattern', 'clocks shutter'], ['pattern', 'clocks ball'], ['pattern', 'draw shutter'], ['pattern', 'draw mirrors'], ['pattern', 'draw tiles']]) show(names);
+  assert.equal(page.zip.gl.isLost, true, 'the page has let go of it');
+  show(['surface', 'zip']); assert.equal(page.zip.gl.isLost, false);
+  browser.take(page.zip.gl); browser.run(50);
+  assert.equal(page.zip.gl.isLost, false);
+  // (and once more within a few seconds: somebody else wants it as much)
+  browser.take(page.zip.gl); browser.run(1000); assert.equal(page.zip.gl.isLost, true);
+  browser.run(1000); assert.equal(page.zip.gl.isLost, false);
 });

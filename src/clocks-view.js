@@ -78,7 +78,7 @@ export function createClocksView(deps) {
   const ctx = canvas.getContext('2d'), { paneSize, isDark, groundBehind, groundRgb, reqTick, cancelTick } = printStage(deps, canvas);
   let on = false, still = false, raf = 0, t0 = 0, held = null;
   let set = null, setFor = null, last = { copies: 0, drawn: 0, dots: 0, ms: 0, classes: [] }, lastCls = null;
-  const walk = createClocksWalk(deps), layout = createClocksLayout(), paintScrolls = createClocksPaint(canvas);
+  const walk = createClocksWalk(deps), layout = createClocksLayout(), paintScrolls = createClocksPaint(canvas, () => redrawn());
   const figures = deps.pop && createFigureAudit(deps.layoutCheck);
   let rehearsing = false;
   let baked = 0, bakedNow = false;                       // (the time of the last picture the pane took through its shutter; 0: the canvas here has the picture)

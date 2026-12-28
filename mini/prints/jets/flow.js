@@ -48,7 +48,7 @@ export const flowGLSL = `
   // The flow after the wind has carried it along for a step, the one in the middle of the way.
   vec2 moved(vec2 p) {
     vec2 middle = p-drift(wind(p),p,.5*dt), q = p-drift(wind(middle),middle,dt);
-    return exp(-DRAG*dt)*times(along(fromPage(fract(q*side)),fromPage(fract(p*side))),smoothed(q));
+    return exp(-DRAG*dt)*times(along(spotOf(q),spotOf(p)),smoothed(q));
   }`;
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its

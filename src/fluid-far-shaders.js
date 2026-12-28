@@ -41,6 +41,7 @@ uniform float uReach;                    // (how far the circle is)
 float farShare(vec2 z) { return uEnds.y > 0.0 ? 1.0 - smoothstep(uEnds.x, uEnds.y, dot(z, z)) : 1.0; }
 float circleAt(vec2 uv) { return min(0.5 * uReach * lamH(uv, uDomCenter, uDomHalf), 0.5); }`;
 
+// (On a sheet, fluid-sheets.js, a place is held as far in as the pressure's slope is asked for, and half a texel: what is read is mixed from the two next to it)
 /** How much the flow still parts once the pressure's slope is off it, in the mean over a square of two coarse texels: from what crosses the four sides. (The texel alone would take short waves for long ones.) `place`: where a place of the sheet is on the piece. */
 const surplusFS = (own, place, across, mean = '') => GLSL_HDR + own + `
 uniform sampler2D uVelocity;
@@ -66,7 +67,7 @@ const SURPLUS_E_FS = surplusFS(FLAT_GLSL + `
 uniform vec4 uSteps;                     // (the sheet's two steps in the piece's: the first's two numbers, and the second's. Their determinant is 1 or -1)`, 'uSteps.xy * at.x + uSteps.zw * at.y', `  v -= vec2(uInv.x * g.x + uInv.z * g.y, uInv.y * g.x + uInv.w * g.y);
   v = vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y);
   return (uSteps.x * uSteps.w - uSteps.y * uSteps.z) * vec2(uSteps.w * v.x - uSteps.z * v.y, uSteps.x * v.y - uSteps.y * v.x);`);
-const SURPLUS_H_FS = surplusFS(DISC_GLSL, '(uSheets == 0 ? at : heldOnSheet(gl_FragCoord.xy / uRes, at, 0.0))', `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
+const SURPLUS_H_FS = surplusFS(DISC_GLSL, '(uSheets == 0 ? at : heldOnSheet(gl_FragCoord.xy / uRes, at, 1.5 * uTexel * float(sheetsAcross())))', `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
   return (v * l - g * (0.5 * (uDomHalf.x + uDomHalf.y) / uDomHalf)) / (2.0 * uDomHalf);`, `  float l = lamH(uv, uDomCenter, uDomHalf);
   sum *= farShare(uvToZ(uv, uDomCenter, uDomHalf)) / (l * l);
 `);

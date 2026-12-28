@@ -9,7 +9,7 @@ const explain = ({ beat, taken, work, exposure, watched, unseen }) =>
     `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
     `${ms(taken.ms)} into a frame and has a blur of ${exposure.pixels.toFixed(1)} px.`,
     watched
-      ? `The screen is watched too, and left out ${unseen} that came in time.`
+      ? `A program that sees this picture on the screen says that ${unseen} came in time and were left out.`
       : '* The screen can still leave out one that came in time, above all on a Mac with two of them.',
     'Click to reset.',
   ].join(' ');
