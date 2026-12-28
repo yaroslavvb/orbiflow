@@ -48,7 +48,8 @@ export const TUNE = {
   near: 0.45,     // has one at a place that is so much nearer to them too
   twins: 0.8,     // and one that has another place this much nearer still (two nozzles in one: on a long thin neck) has none of its own
   ring: 1.1,      // how far beyond a funnel's cuff the first ring of places stands on its flare, and how far beyond that the second
-  ball: 0.85,     // on a ball a place is where the nearest nozzle is farther than this (radians: 222, which is well filled with twelve nozzles in all, has a spot 0.81 from them)
+  ball: 0.85,     // where no slider moves anything a place has a whole nozzle: on a ball where the nearest is farther than this (radians: 222, which is well filled with twelve nozzles in all, has a spot 0.81 from them),
+  dot: 1.4,       // round a rosette's point, whose nozzles are twice as wide as others, farther than this, and in a strip and on a wallpaper of one shape farther than `full`
   flash: 0,       // the look: 0 the streams are even (`fill`), 1 they come in flashes (`glow`); setJetLook sets it
   hot: 0.6,       // how white the ink of a flash is at its peak (0: its own colour; the page sets 0 on a light ground)
   sparks: 60,     // in a flash a jet throws off sparks: this many a second at the peak (0: none). The `glow` look only

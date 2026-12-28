@@ -2,7 +2,7 @@
 // mirrors, crosscaps, funnels, rosette dots, bare surfaces), aiming asymmetrically; and how wide they are.
 
 import { mul, apply, toDisc, horo, rot, coordOn, tx, dist, posOf, TAU } from './hyp.js';
-import { clamp, det3 } from './gl-math.js';
+import { clamp, det3, dot3 } from './gl-math.js';
 import { sigOf } from './model.js';
 import { awayFrom, countOf, placesBetween } from './jet-between.js';
 import { nearbySplatCopies } from './fluid-domain-copies.js';
@@ -93,12 +93,20 @@ function sameOrbit(domain, a, b) {
  */
 function nearestOf(domain, points) {
   const least = (list, way) => (p) => list.reduce((d, q) => Math.min(d, way(p, q)), Infinity);
+  if (domain.kind === 'S') { const all = points.flatMap((q) => domain.group.map((g) => apply(g, q))); return (p) => Math.acos(clamp(all.reduce((c, q) => Math.max(c, dot3(p, q)), -1), -1, 1)); }
   if (domain.kind === 'E') {
     const f = least(points.map((q) => toEuclidUV(domain, q)), (a, b) => domain.syms.reduce((d, s) => Math.min(d, euclidSymDist(domain, a, b, s)), Infinity));
     return (p) => f(toEuclidUV(domain, p));
   }
   const f = least(points.flatMap((q) => nearbySplatCopies(domain, foldPoint(domain, q).q, [0, 0], TUNE.bare / 2.2, 600).map((c) => c.q)), dist);
   return (p) => f(foldPoint(domain, p).q);
+}
+
+/** How far the point p of a ball or of the plane is from its own nearest other image, the plane's lattice left out. */
+function ownGap(domain, p) {
+  if (domain.kind === 'S') return domain.group.reduce((d, g) => (g[0] + g[4] + g[8] > 3 - 1e-9 ? d : Math.min(d, Math.acos(clamp(dot3(p, apply(g, p)), -1, 1)))), Infinity);
+  const u = toEuclidUV(domain, p);
+  return domain.syms.reduce((d, s) => (s.M[0] > 1 - 1e-9 && s.M[3] > 1 - 1e-9 && Math.abs(s.t[0] - Math.round(s.t[0])) + Math.abs(s.t[1] - Math.round(s.t[1])) < 1e-9 ? d : Math.min(d, euclidSymDist(domain, u, u, s))), Infinity);
 }
 
 /** Whether x lies in a mirror-flipped image of the home fundamental domain. */
@@ -187,10 +195,10 @@ export function jetFrames(model, domain, sc = null) {
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
-  const found = anchorsIn(model, domain, sc), own = nozzlesAt(model, domain, found, tc, []);
-  // (the features' nozzles as they stand alone say where there is room for more; and with more of them all are smaller)
-  const between = placesBetween(model, domain, found.P2D, own, { nearest: nearestOf, carries: (d, p) => gridCarries(d, toDisc(foldPoint(d, p).q)) }, !!tc);
-  return between.length ? nozzlesAt(model, domain, found, tc, between) : own;
+  const found = anchorsIn(model, domain, sc), own = nozzlesAt(model, domain, found, null, []);
+  // (the features' nozzles as they stand alone, whatever assignment is on, say where there is room for more; and with more of them all are smaller)
+  const between = placesBetween(model, domain, found.P2D, own, { nearest: nearestOf, ownGap, carries: (d, p) => gridCarries(d, toDisc(foldPoint(d, p).q)) }, !!tc);
+  return tc || between.length ? nozzlesAt(model, domain, found, tc, between) : own;
 }
 
 /** Those at the features alone (the Ripples' pebbles fall there: waves.js). */

@@ -504,7 +504,7 @@ test('every cone point and corner has a well on it: at the middle of the ring of
       assert.ok(w.ink >= 0 && w.ink < JET_INKS.length && w.radius > 0 && w.radius <= 0.7, `${sig}: ${w.name}`);
       assert.ok(w.name.startsWith('well:' + w.key + ':'), `${sig}: ${w.name}`);
     });
-    for (const j of set.jets) {
+    for (const j of atFeatures(set)) {
       if (j.kind !== 'cone' && j.kind !== 'corner') continue;
       const where = `${sig}: ${j.name}`, mine = set.wells.filter((w) => w.key === keyOf(j));
       assert.equal(mine.length, 1, `${where}: one well`);
@@ -529,7 +529,7 @@ test('every cone point and corner has a well on it: at the middle of the ring of
   // (the point is the middle of the ring: the rotations about it carry the nozzle to its copies, all as far off)
   for (const sig of ['2222', '333', '442', '632', '*632']) {
     const { d, set } = of(sig);
-    for (const j of set.jets) {
+    for (const j of atFeatures(set)) {
       const w = set.wells.find((x) => x.key === keyOf(j)), gaps = from(planeOf(d, w.uv), imagesE(d, j.uv)).map((v) => Math.hypot(...v)).sort((a, b) => a - b);
       const ring = gaps.filter((g) => g < gaps[0] * (1 + 1e-6)).length / d.syms.length;
       // (each image is listed once for every symmetry that makes it: a cone point of order n has n streams round
@@ -583,7 +583,7 @@ test('the streams round a corner share a width: the higher the order, the narrow
   // (TUNE.share nozzle widths between the n of them, never more than one each, never under TUNE.thin)
   const want = (n) => Math.max(TUNE.thin, Math.min(1, TUNE.share / n));
   for (const sig of ['*2222', '*333', '*442', '*632', '*238', '*245']) {
-    for (const j of of(sig).set.jets) assert.ok(Math.abs(j.radius / j.base - want(j.order)) < 1e-9, `${sig}: the jet of order ${j.order} is ${(j.radius / j.base).toFixed(3)} of a nozzle wide`);
+    for (const j of atFeatures(of(sig).set)) assert.ok(Math.abs(j.radius / j.base - want(j.order)) < 1e-9, `${sig}: the jet of order ${j.order} is ${(j.radius / j.base).toFixed(3)} of a nozzle wide`);
   }
   assert.equal(want(8), TUNE.thin, 'order 8: as thin as a nozzle goes');
   assert.ok(want(2) === 1 && want(3) === 1 && want(4) < 1);
@@ -656,7 +656,7 @@ test('the corners of a kaleidoscope blow one way round: each mirror has the stre
   for (const sig of ['*333', '*442', '*632']) {
     const { d, set } = of(sig);
     const sides = [];
-    for (const j of set.jets) {
+    for (const j of atFeatures(set)) {
       assert.equal(j.kind, 'corner', sig);
       const w = set.wells.find((x) => x.key === keyOf(j)), C = planeOf(d, w.uv), N = nearestOf(from(C, imagesE(d, j.uv))), aN = Math.atan2(N[1], N[0]);
       // the corners next to this one, each kind at its own nearest: the far ends of the mirrors through it

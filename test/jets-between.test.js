@@ -120,14 +120,13 @@ test('a cut gives no jet the name of one that stood elsewhere: the places of new
   assert.ok(cuts > 30 && there > 60 && anew > 60, `${cuts} cuts: ${there} jets that stay, ${anew} new ones`);
 });
 
-test('a wallpaper whose cell a slider draws out is filled at both ends of it, and as it was when it opens', () => {
+test('a wallpaper whose cell a slider draws out is filled at both ends of it', () => {
   // (o was 0.83 of the picture's radius from a jet at its emptiest, ** 1.06, ∗2222 1.00)
   let n = 0;
   for (const sig of SURFACES) {
     const x = laid(sig);
     if (x.m.kind !== 'E' || !x.d || x.d.frieze || x.d.rosette) continue;
-    const moves = !x.m.euclid || x.m.st.dim > 0;
-    if (!moves) { assert.equal(between(x).length, 0, sig); continue; }
+    if (x.m.euclid && !(x.m.st.dim > 0)) continue;
     const { lo, hi } = rangeOf(x.m);
     for (const len of [lo, hi]) { const { most } = emptinessFlat(laid(sig, (m) => setLen(m, 0, len))); assert.ok(most < 1.2, `${sig}, ${len} long: the emptiest place is ${most.toFixed(2)} from a jet`); }
     n++;
@@ -150,6 +149,17 @@ test('a ball of few features has twelve nozzles or so on the whole of it, and no
   assert.ok(n > 25, `${n} nozzles between the features of balls`);
   assert.equal(laid('1').set.jets.length, 12);
   assert.equal(laid('532').set.jets.length, 3);
+});
+
+test('a strip, a rosette and a wallpaper of one shape are filled like the others', () => {
+  // (∗632 had 0.96 to its emptiest place, 4∗2 0.89, ∞∞ 0.94 and the plain plane 1.6, in halves of the picture's radius: 632, which he has called good, has 0.58)
+  for (const [sig, n] of [['*632', 1], ['*442', 1], ['*333', 1], ['4*2', 1], ['3*3', 1], ['ii', 2], ['ix', 1], ['i*', 1], ['.', 4], ['2.', 2], ['3.', 1], ['5.', 1], ['*.', 2]]) {
+    const x = laid(sig);
+    assert.equal(between(x).length, n, `${sig}: ${x.set.jets.map((j) => j.name).join(' ')}`);
+    if (!x.d.frieze && !x.d.rosette) { const { most } = emptinessFlat(x); assert.ok(most < 0.9, `${sig}: the emptiest place is ${most.toFixed(2)} from a jet`); }
+    // (in the strip that the fluid runs on, and in sight round a rosette's point)
+    for (const { uv } of between(x)) assert.ok(x.d.frieze ? Math.abs(uv[1] - 0.5) * 2 * x.d.stripHalf < 1 : !x.d.rosette || Math.hypot(uv[0] - 0.5, uv[1] - 0.5) * x.d.e1[0] < 2.5, `${sig} at ${uv}`);
+  }
 });
 
 test('no place stands on a mirror or beside it, nor by a point that the surface turns about: its own images are clear of it', () => {
@@ -176,7 +186,7 @@ test('no place stands on a mirror or beside it, nor by a point that the surface 
 });
 
 test('what was well filled has the jets that it had, to the last nozzle', () => {
-  for (const sig of ['3333', '2223', '222222', '22222', '2233', '2333', '237', '642', '*642', '*237', '*2223', '*22222', '23i', '2222', '632', '*632', '333', '*442', 'o', '222', '332', '*532']) {
+  for (const sig of ['3333', '2223', '222222', '22222', '2233', '2333', '237', '642', '*642', '*237', '*2223', '*22222', '23i', '2222', '632', '333', '442', 'o', 'xx', '2*22', '222', '332', '*532', '6.', '*4.', '*ii', '22i']) {
     const x = laid(sig);
     assert.equal(between(x).length, 0, `${sig}: ${x.set.jets.map((j) => j.name).join(' ')}`);
   }
