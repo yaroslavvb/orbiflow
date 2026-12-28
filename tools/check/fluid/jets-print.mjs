@@ -149,15 +149,18 @@ section('Jets print', async () => {
   await J.evaluate(() => { window.orbiflow.setDecompose(true); window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 3 }); window.orbiflow.cut(); });
   await rest(J);
   const ranges = await J.locator('.card input[type=range]').count();
+  // (those at the features: the ones between them come by degrees where the slider makes room, src/jet-between.js, and test/jets.test.js holds how. As four of them come within a few of these steps the others
+  // grow narrower, by up to a tenth in one; and a jet takes a third of a second to follow its width, carryJets)
+  const atFeatures = async () => (await look()).jets.jets.filter((x) => !['cut', 'middle', 'flare'].includes(x.kind));
   const sweep = async (idx, from, to, n) => {
-    let pops = 0, reborn = 0, renamed = 0, worst = 0, prev = (await look()).jets.jets;
+    let pops = 0, reborn = 0, renamed = 0, worst = 0, prev = await atFeatures();
     const t0 = Date.now();
     for (let k = 1; k <= n; k++) {
       await setRange(J, idx, from + ((to - from) * k) / n);
       await waitFrames(J, 1);
-      const now = (await look()).jets.jets;
+      const now = await atFeatures();
       if (now.map((x) => x.name).join() !== prev.map((x) => x.name).join()) renamed++;
-      else now.forEach((x, i) => { const d = Math.abs(x.radius - prev[i].radius) / prev[i].radius; worst = Math.max(worst, d); if (d > 0.08) pops++; if (x.live < 1) reborn++; });
+      else now.forEach((x, i) => { const d = Math.abs(x.radius - prev[i].radius) / prev[i].radius; worst = Math.max(worst, d); if (d > 0.12) pops++; if (x.live < 1) reborn++; });
       prev = now;
     }
     return { pops, reborn, renamed, worst, ms: (Date.now() - t0) / n };
@@ -184,10 +187,12 @@ section('Jets print', async () => {
 
   // the three geometries, the charts, and the kinds of feature
   // (of: a funnel that has a body carries two jets since Fri 4 Dec 2026, one into the surface and one out along its
-  // flare. The last number is how many wells: one on each cone point and corner, and none up a cusp, which had four until
-  // Wed 9 Dec 2026: they flooded it with ink out to infinity, jet-look.js)
+  // flare. The second number is how many there are between the features, where these leave room, since Sun 27 Dec 2026:
+  // src/jet-between.js. The last one is how many wells: one on each cone point and corner, and none up a cusp, which had four
+  // until Wed 9 Dec 2026: they flooded it with ink out to infinity, jet-look.js)
   let bad = '', listed = '', grids = '';
-  for (const [sig, ch, n, wells, wide] of [['3333', 'klein', 4, 4], ['23i', 'uhp', 4, 2], ['333*', 'disc', 4, 3], ['22*i', 'disc', 4, 2], ['oo', 'disc', 4, 0, true], ['of', 'disc', 4, 0, true], ['2222', '', 4, 4], ['*632', '', 3, 3], ['ii', '', 2, 0], ['532', '', 3, 3], ['1', '', 4, 0]]) {
+  for (const [sig, ch, own, between, wells, wide] of [['3333', 'klein', 4, 0, 4], ['23i', 'uhp', 4, 0, 2], ['333*', 'disc', 4, 3, 3], ['22*i', 'disc', 4, 0, 2], ['oo', 'disc', 4, 6, 0, true], ['of', 'disc', 4, 8, 0, true], ['2222', '', 4, 0, 4], ['*632', '', 3, 1, 3], ['ii', '', 2, 2, 0], ['532', '', 3, 0, 3], ['1', '', 4, 8, 0]]) {
+    const n = own + between;
     await J.evaluate(([h]) => { location.hash = h; }, [`k=${sig}${ch ? '&chart=' + ch : ''}&print=jets&jets=fill`]);
     await up(J, sig);
     const k = await J.evaluate(() => window.orbiflow.jetsStep(200));
@@ -267,7 +272,7 @@ section('Jets print', async () => {
   const kF = await J.evaluate(() => window.orbiflow.jetsStep(200));
   await waitFrames(J, 2);
   const jF = await look(), cF = await inks();
-  ok(kF === 200 && jF.print === 'jets' && jF.jets && jF.jets.on && jF.jets.jets.length === 2 && cF.col > 8 && (await checkedPrint(J)) === 'jets', 'a frieze typed into the field while the Jets are up stays in the Jets: it goes to the commas only out of a print that cannot show a strip', `(∞∞: ${jF.print}, ${jF.jets ? jF.jets.jets.length : 0} jets, ${cF.col.toFixed(0)} % coloured)`);
+  ok(kF === 200 && jF.print === 'jets' && jF.jets && jF.jets.on && jF.jets.jets.length === 4 && cF.col > 8 && (await checkedPrint(J)) === 'jets', 'a frieze typed into the field while the Jets are up stays in the Jets: it goes to the commas only out of a print that cannot show a strip', `(∞∞: ${jF.print}, ${jF.jets ? jF.jets.jets.length : 0} jets, ${cF.col.toFixed(0)} % coloured)`);
   // a bad orbifold has no pattern, so nothing to stream on: nothing breaks
   await J.evaluate(() => { location.hash = 'k=23&print=jets'; });
   await J.waitForFunction(() => window.orbiflow.state().kind === 'B');

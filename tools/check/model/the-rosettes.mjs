@@ -200,8 +200,8 @@ section('the rosettes', async () => {
   {
     const said = [];
     let good = true;
-    // [address, the surface, its turns, a mirror?, its jets]
-    for (const [hash, n, mirror, jets] of [['k=5.', 5, false, 2], ['k=*5.', 5, true, 2], ['k=.', 1, false, 3], ['k=*.', 1, true, 3], ['k=2.', 2, false, 3], ['k=*3.', 3, true, 2], ['k=5.&print=commas', 5, false, 0], ['k=*5.&print=commas', 5, true, 0]]) {
+    // [address, the surface, its turns, a mirror?, its jets: the point's, the dot's, and those round it where there is room (src/jet-between.js)]
+    for (const [hash, n, mirror, jets] of [['k=5.', 5, false, 3], ['k=*5.', 5, true, 2], ['k=.', 1, false, 7], ['k=*.', 1, true, 5], ['k=2.', 2, false, 5], ['k=*3.', 3, true, 2], ['k=5.&print=commas', 5, false, 0], ['k=*5.&print=commas', 5, true, 0]]) {
       const { ctx: sc, page: S } = await open(desk(1100, 800), hash, true, true);
       await rest(S);
       let count = 0;
