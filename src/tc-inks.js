@@ -63,11 +63,21 @@ export function withInks(d, tc, times) {
   return carried(d, tc, { N: times.N, first: times.first }, wheelOf(tc.n), 0);
 }
 /** The surface's own piece `d` with the colours of `tc` over its walls, and a sheet for each of its times: the k-th has what the first shows k steps later. The least of the values at that time is its `first`. */
-export function withSheets(d, tc) {
+export function withSheets(own, tc) {
+  const d = { ...own, ...clearOfSides(own) };
   const { N, vals, first } = timesOf(tc), step = tc.m / N;
   tc.hold = tcHoldSheets(tc, N);
   tc.turn = null;
   return carried(d, tc, { N, first: first.slice().sort((a, b) => vals[first.indexOf(a)].t - vals[first.indexOf(b)].t) }, wheelOnSheets(tc.n, N), step);
+}
+/**
+ * The box of the disc that the pictures of the piece show, where each square has one. It ends by the rim of the disc, at RIM (polyBoundingBox), and where the piece comes as near to that as the box does a place by its side was read with what lies across it:
+ * on the next sheet, another place at another time. There the box goes on to BEYOND, a fiftieth of its own side, over ground on which nothing is. (`ownHalf`: the half sides that it had, by which it is asked how far out a jet may stand: jet-nozzles.js, cellAt)
+ */
+const RIM = 0.98, BEYOND = 1.02;
+function clearOfSides({ domCenter: c, domHalf: h }) {
+  const side = (i, to) => { const x = to * (c[i] + to * h[i]); return x > RIM - 1e-6 ? BEYOND : x; }, ends = [0, 1].map((i) => [side(i, -1), side(i, 1)]);
+  return { domCenter: ends.map(([a, b]) => (b - a) / 2), domHalf: ends.map(([a, b]) => (a + b) / 2), ownHalf: h };
 }
 /** (`step`: so many parts of the period from one sheet to the next) */
 function carried(d, tc, times, sym, step) {

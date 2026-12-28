@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { cutsOf, doCut, makeModel, piecesOf, rangeOf, refresh, setLen, setTw, shift, settle } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { tcGens, tcRows } from '../src/tc-kernel.js';
+import { offsetsOpen, offsetsWith } from '../src/tc-group.js';
+import { veilAt } from '../src/fluid-veil.js';
 import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
 import { mul, apply, dist, inv, rot, tx, toDisc, fromDisc } from '../src/hyp.js';
 import { turnInk } from '../src/color-sym.js';
@@ -18,6 +21,7 @@ import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { BAKE_FOLD_LUT_FS, REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
+import { FAR_PROGRAMS, FAR_PLACES, FAR_REACH } from '../src/fluid-far-shaders.js';
 import { CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-shaders-sim.js';
 import { DISPLAY_CACHED_H_FS } from '../src/fluid-shaders-display-h.js';
 import { SPARK_N, SPECK_N } from '../src/fluid-gl.js';   // (and the flags that the tiles go by)
@@ -98,6 +102,26 @@ test('the sheets share what a device carries: as fine as the surface without the
   assert.deepEqual([2, 4, 8].map((n) => ink(DEVICES[2], n, 256)), [256, 256, 256]);
 });
 
+test('no place of a piece whose ink is shown comes so near to the side of its square that what is read there is mixed with the next one\'s; and every sheet has the jets that the surface has without the offsets', () => {
+  // (seven handles and more: their pieces come to the rim of the disc, and so did the box. A reading takes from two texels away, a phone's square has 256 of the ink, and the least of the flow's has 96, of which one ends the box)
+  let pieces = 0, wide = 0;
+  for (const [sig, ...lens] of [['ooooooo', null, 7], ['oooo', null, 7], ['ooo', null, 7], ['oo', null], ['33*23', 0.6], ['fff', null, 0.6], ['oi', null], ['234567', null], ['o**', 7]]) for (const len of lens) {
+    const m = makeModel(sig); if (len) setLen(m, Object.keys(m.st.cuts)[0], len); tcClear();
+    const base = buildFluidDomain(m), rows = tcRows(base, 0), k = tcGens(base, 0).length, plain = buildJets(m, base).jets, what = `${sig}${len ? ` at the Length ${len}` : ''}`; let d = null;
+    for (const q of [2, 3, 4, 6]) for (let i = 0; i < k && !d; i++) { const by = offsetsOpen(rows, k, q, i), time = by.length > 1 && offsetsWith(rows, new Array(k).fill(0), q, i, by[1]); if (!time) continue; tcClear(); tcSet({ sig: tcSigOf(m), set: 0, n: 1, generic: false, col: [], perms: [], m: q, time }); const x = buildFluidDomain(m); if (sheetsOf(x)) d = x; }
+    assert.ok(d, `${what} has sheets`); pieces++; if (Math.max(...d.domHalf) > 0.99) wide++;
+    for (let e = 0; e < 4; e++) for (let i = 0; i < 160; i++) for (let j = 0; j < 10; j++) {
+      const a = (i + 0.5) / 160, b = (j + 0.5) / 800, q = placeOf(d, [[a, b], [a, 1 - b], [b, a], [1 - b, a]][e]);
+      if (!(q[2] > 0) || Math.hypot(...toDisc(q)) > 0.995 || foldPoint(d, q).steps) continue;
+      assert.ok(d.tips && veilAt(d, q) < 0.05, `${what}: a place of the piece ${(100 * b).toFixed(2)} % of the side from the border`);
+    }
+    if (d.tips) continue;                                                      // (one with a cusp or a funnel is laid whole, and may carry more: kernelDomainH)
+    const { jets } = buildJets(m, d); assert.equal(jets.length, sheetsOf(d) * plain.length, `${what}: ${jets.length} jets on ${sheetsOf(d)} sheets, and ${plain.length} without the offset`);
+  }
+  tcClear();
+  assert.ok(pieces === 13 && wide >= 8, `${pieces} pieces, ${wide} with a wider box`);
+});
+
 test('a pass over the piece draws the squares that have a sheet, each once, and no other', () => {
   for (let n = 0; n <= MOST_SHEETS; n++) if (n !== 1) {
     const drawn = new Map(), across = acrossOf(n), res = 32; let port = null;
@@ -169,6 +193,42 @@ test('a step of the flow and of the ink does on every sheet what it does on a pi
     read.set({ uSheets: n, uDyeRes: side * acrossOf(n) });
     const [u, v, on] = offSheet(n, ...read.call('heldAtLod', onSheet(n, s, rnd(), rnd()), 0.001, lod, side));
     assert.ok(on === s && [u, v, 1 - u, 1 - v].every((x) => x / cell > 0.499), `${n} sheets of ${side}, ${lod.toFixed(1)} levels down: ${u}, ${v} of the sheet ${on}, for ${s}`);
+  }
+  tcClear();
+});
+
+test('the far part of the pressure asks each place of a circle on the sheet that the walls lead to; and where the flow is alike on all of them each has what the piece has alone', () => {
+  const rnd = dice(41), w = 20, res = 160, [places, surplus, far] = ['placesH', 'surplusH', 'farH'].map((name) => shader(FAR_PROGRAMS[name][1])), [ALONG, RINGS] = FAR_PLACES;
+  for (const [sig, law] of ON_SHEETS) {
+    const { d } = pieceOf(sig, law), N = sheetsOf(d), A = acrossOf(N), what = `${sig} ${law}`, reach = (FAR_REACH * (d.domHalf[0] + d.domHalf[1])) / w, had = { far: 0, home: 0 };
+    const said = (n, of) => ({ ...told(d, 1), uSheets: n, uRes: [of * w, of * w], uDomHalf: d.domHalf.map((x) => of * x), uEnds: [0, 0], uReach: reach, uTexel: 1 / (of * res) });
+    places.set(said(N, A));
+    for (let k = 0; k < 400; k++) {
+      const s = Math.floor(N * rnd()), cell = [(s % A) * w, Math.floor(s / A) * w].map((x) => x + Math.floor(w * rnd())), [i, ring] = [Math.floor(ALONG * rnd()), Math.floor(RINGS * rnd())], uv = cell.map((x) => (x + 0.5) / (A * w)), z = toDisc(placeOf(d, offSheet(N, ...uv)));
+      if (!(Math.hypot(...z) < 0.9)) continue;
+      const got = places.run({ gl_FragCoord: [ALONG * cell[0] + i + 0.5, RINGS * cell[1] + ring + 0.5, 0, 1] }).o;
+      // (the place of the circle: the motion that takes the middle to z takes it there)
+      const R = (places.call('circleAt', uv) * (ring + 0.5)) / RINGS, t = 0.5235987756 * (i + 0.5 * ring + 0.25), c = [R * Math.cos(t), R * Math.sin(t)], n = [c[0] + z[0], c[1] + z[1]], q = [1 + z[0] * c[0] + z[1] * c[1], z[0] * c[1] - z[1] * c[0]], l = q[0] ** 2 + q[1] ** 2;
+      const f = foldPoint(d, fromDisc((n[0] * q[0] + n[1] * q[1]) / l, (n[1] * q[0] - n[0] * q[1]) / l), 400, [0, 0, s]), at = atOf(d, f.q), [u, v, on] = offSheet(N, got[0], got[1]);
+      if (byWall(d, f.q) || at.some((x) => x < 0.004 || x > 0.996) || got[0] < 0) continue;
+      assert.ok(on === f.colorPerm[2] && near([u, v], at, 2e-3), `${what}: from the sheet ${s} to ${[u, v]} on ${on}, and ${at} on ${f.colorPerm[2]} is asked`);
+      had[f.steps ? 'far' : 'home']++;
+    }
+    assert.ok(had.far > 30 && had.home > 60, `${what}: ${JSON.stringify(had)}`);
+    // (the same flow on every sheet, and the same as the piece's alone)
+    const flow = (n) => (at, _lod, whole) => { assert.ok(!whole); const [u, v] = offSheet(n, ...at); return [Math.sin(7 * u + 2 * v), Math.cos(5 * v - u), 0, 1]; }, parts = (n) => (at) => { const [u, v] = offSheet(n, ...at); return [Math.sin(6 * u) * Math.cos(4 * v), 0, 0, 1]; };
+    for (let k = 0; k < 24; k++) {
+      const s = Math.floor(N * rnd()), corner = [(s % A) * w, Math.floor(s / A) * w], at = [0, 1].map(() => Math.floor(w * (0.15 + 0.7 * rnd())) + 0.5), both = [[N, A, corner], [0, 1, [0, 0]]].map(([n, of, [x, y]]) => {
+        const frag = { gl_FragCoord: [x + at[0], y + at[1], 0, 1] };
+        surplus.set({ ...said(n, of), uVelocity: flow(n), uPressure: flow(n) }); places.set(said(n, of)); far.set({ ...said(n, of), uSurplus: parts(n), uPlaces: ([i, j]) => places.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }).o });
+        return [surplus.run(frag).o[0], far.run(frag).o[0]];
+      });
+      assert.ok(near(both[0], both[1], 1e-4 + 2e-3 * Math.abs(both[1][0])), `${what}, a texel of the sheet ${s}: ${both[0]}, and ${both[1]} on the piece alone`);
+      // (and by the side of its square nothing is read beyond that, nor so near to it that the next one's is mixed in)
+      const by = [0, 1].map((x) => (x === k % 2 ? [0.5, w - 0.5][k >> 1 & 1] : at[x])), reads = []; surplus.set({ ...said(N, A), uVelocity: (x) => (reads.push(offSheet(N, ...x)), [0, 0, 0, 1]), uPressure: (x) => (reads.push(offSheet(N, ...x)), [0, 0, 0, 1]) });
+      surplus.run({ gl_FragCoord: [corner[0] + by[0], corner[1] + by[1], 0, 1] });
+      assert.ok(reads.length > 20 && reads.every(([u, v, on]) => on === s && [u, v, 1 - u, 1 - v].every((x) => x * res > 0.499)), `${what}: the texel ${by} of the sheet ${s} reads ${reads.find(([u, v, on]) => on !== s || [u, v, 1 - u, 1 - v].some((x) => x * res < 0.499))}`);
+    }
   }
   tcClear();
 });
