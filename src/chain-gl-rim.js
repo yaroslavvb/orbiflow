@@ -4,7 +4,7 @@
 // them are let go (chain-gl-insts.js, setFadeZUniform). So its disc ended in a ring of bare ground, 7 px wide, where the folding painter has the pattern up to the rim: in a
 // zoom the ring came, or went, in the one picture in which the painters change, and the disc's outline with it (found Sun 27 Dec 2026, at 1.3 times on 222222 and 2 times on
 // 22222; of what he saw on Fri 11 Dec, 22:04: "the outline of the thing just appears and disappears"). The ground there has the print's own light now, by as much as is missing
-// of it; and the folding painter, whose atlas has less than that so far out, has the same in its last three pixels (domain-gl-shaders.js, uPrintMean). His word for the rim, of
+// of it; and the folding painter, whose atlas has less than that so far out, comes to the same in its last three pixels on the way to the zoom at which it gives way (domain-cell.js, rimSeen). His word for the rim, of
 // the Jets, Thu 17 Dec 2026, 09:55: "I want the rim to have the color of the location … at infinity".
 
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
@@ -99,9 +99,10 @@ export const meanInAtlas = (mean, light) => {
 /** Tells the program `u` of the strands' ground of it. (A picture that the Surface wears is read only where the print is whole: disc.js, wholeTo.) */
 export function tellRim(gl, u, { collar, commas, weave, colors, ribbon, edgeRgb, gRgb, model, isDisc, sceneR, pxUnit, sharpLinear }) {
   const mean = isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null, got = mean && mean.way > 0 ? mean : null;
-  // (a copy's bands go out as a whole, by how far off its own middle is: for the law of the ground they end where the half of it is gone. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
-  const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO), filled = got && got.filled;
-  gl.uniform4f(u.uPast, ...(got ? [Math.cosh(got.way), Math.sinh(got.way), filled ? Math.cosh(sceneR) : (from + to) / 2, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
-  gl.uniform2f(u.uFadeZ, ...(filled ? [from, to] : [0, 0]));
-  if (got) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => got.round[c] - g * got.round[3]));
+  gl.uniform4f(u.uPast, ...(got ? [Math.cosh(got.way), Math.sinh(got.way), Math.cosh(sceneR), sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
+  if (!got) return;
+  // (a copy's bands go out as a whole, by how far off its own middle is. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
+  gl.uniform2f(u.uFadeZ, Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO));
+  gl.uniform1i(u.uByCopy, got.filled ? 0 : 1);
+  gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => got.round[c] - g * got.round[3]));
 }
