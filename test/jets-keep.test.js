@@ -46,7 +46,7 @@ function offsetIn(sig, n) {
   return `c${n}.${offsetsWith(rows, new Array(k).fill(0), n, i, 1).join('.')}`;
 }
 
-test('a jet that a cut puts between the features has the colour and the time that the nearest there had; one that stood there keeps its own, whichever print is up; and the link says them all', (t) => {
+test('a jet that a cut puts between the features has the colour and the time that the nearest there had; one that stood there keeps its own, and its beat, whichever print is up; and the link says them all', (t) => {
   // (jet-between.js: on a surface of handles more than half of the jets stand there, and a cut lays most of them anew. The copies are told by their colours: a jet of another one among those of its copy would be of none)
   const way = (p, q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]));
   let anew = 0, stay = 0, said = 0;
@@ -56,7 +56,7 @@ test('a jet that a cut puts between the features has the colour and the time tha
     for (const j of now) {
       if (!j.id) continue;
       const round = was.map((o) => ({ o, far: way(o.p, j.p) })), least = Math.min(...round.map(({ far }) => far)), own = round.find(({ o, far }) => o.id === j.id && far < 1e-3); if (own) stay++; else anew++;
-      assert.ok(round.some(({ o, far }) => (own ? o === own.o : far < least + 1e-3) && o.c === j.c && Math.abs(o.t - j.t) < 1e-9 && o.b === j.b), `${says}: ${j.id}, ${least.toFixed(2)} from the nearest of before`);
+      assert.ok(round.some(({ o, far }) => (own ? o === own.o && o.n === j.n : far < least + 1e-3) && o.c === j.c && Math.abs(o.t - j.t) < 1e-9 && o.b === j.b), `${says}: ${j.id}, ${least.toFixed(2)} from the nearest of before`);
     }
     it.wear('scrolls'); it.wear('jets'); same(it.jets(1.8), { jets: () => now, m: it.m }, `${says}: after the scrolls`); said += /each=/.test(link); it.end();
     const other = inJets(t, sig, law); other.wear('weave'); other.cutRound(...pair); other.wear('jets'); same(now, { jets: () => other.jets(1.8), m: other.m }, `${says}: cut under the weave`); other.end();
