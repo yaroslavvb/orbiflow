@@ -125,14 +125,18 @@ test('the cusps alone, for a picture that has the other marks in it: each that i
   assert.ok(asked > 5000, `${asked} cusps`);
 });
 
-test('where the rim is the pane\'s own edge the mark stands in by its radius, and as a zoom takes the rim off that edge it goes back to its place, and never by a leap', () => {
-  const marks = [[W / 2, H, 0, -1], [W / 2, 0, 0, 1]];
-  for (const [x, y, ix, iy] of marks) for (const r of [1.3, 3.6]) {
-    const stands = (beyond) => { const pt = { x, y: y - beyond * iy }; return pt.y + iy * cuspStandsIn({ chart: 'band', W, H }, pt, ix, iy, r); };
-    assert.ok(Math.abs(stands(0) - (y + iy * r)) < 1e-9, 'whole, and at the edge'); assert.equal(stands(-r), y + r * iy, 'the rim stands in by as much itself'); assert.equal(stands(-9), y + 9 * iy); assert.equal(stands(9), y - 9 * iy);
-    for (let b = -9; b < 9; b += 0.1) assert.ok(Math.abs(stands(b + 0.1) - stands(b)) < 0.21, `${b.toFixed(1)} px beyond`);
+test('where the rim is the pane\'s own edge, the foot, the top or on an upright pane a side, the mark stands in by its radius, and as a zoom takes the rim off that edge it goes back to its place, and never by a leap', () => {
+  for (const [x, y, ix, iy] of [[W / 2, H, 0, -1], [W / 2, 0, 0, 1], [0, H / 2, 1, 0], [W, H / 2, -1, 0]]) for (const r of [1.3, 3.6]) {
+    // (how far inside that edge its middle stands, with the rim so many px beyond it)
+    const inside = (beyond) => cuspStandsIn({ chart: 'band', W, H }, { x: x - beyond * ix, y: y - beyond * iy }, ix, iy, r) - beyond, near = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.ok(near(inside(0), r), 'whole, and at the edge'); assert.ok(near(inside(-r), r), 'the rim stands in by as much itself'); assert.ok(near(inside(-9), 9)); assert.ok(near(inside(9), -9));
+    for (let b = -9; b < 9; b += 0.1) assert.ok(Math.abs(inside(b + 0.1) - inside(b)) < 0.21, `${b.toFixed(1)} px beyond`);
   }
   assert.equal(cuspStandsIn({ chart: 'disc', W, H }, { x: W / 2, y: H }, 0, -1, 3.6), 0, 'on a round rim it stands on it');
+  // (and so it does on the page's own upright band, a phone's in full screen)
+  const G = chartGeom('band', 448, 800, 0, 1), out = [0, 0]; let looked = 0;
+  for (let a = 0.1; a < 6.2; a += 0.17) for (const z of [0.4, 2, 9]) { const pt = projectIdeal(G, [z * Math.cos(a), z * Math.sin(a), z]), r = cuspDot(pt.rad); cuspInward(G, pt, G.cx, G.cy, out); const at = pt.x + out[0] * cuspStandsIn(G, pt, out[0], out[1], r); looked++; assert.ok(at >= r - 1e-9 && at <= 448 - r + 1e-9, `${at.toFixed(1)} of 448 px, ${r.toFixed(1)} px round`); }
+  assert.ok(looked > 90);
 });
 
 test('no part of a mark is there at one stroke: a cusp that comes nearer by a hundredth has a thirtieth of the dot more, and of the arrow, at the most', () => {

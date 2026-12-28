@@ -68,7 +68,7 @@ function draw(now, beat) {
   picture = app.step(now, beat);
   display.draw(picture);
   picture.cpuMs = performance.now() - start;
-  picture.watched = account.watched();
+  picture.watched = account.watched(beat.div);
   if (picture.action !== 'ambient') page.moved(picture.action === 'play');
   page.solving(picture.solved);
   // A picture of a solve has many steps to take. One that is late is no skip.

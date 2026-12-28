@@ -43,12 +43,20 @@ function motion() {
   let began = 0;
   let moved = 0;
   let told = []; // what the screen left out, by those who can see it
+  let known = []; // and what we have counted ourselves
 
   // Their word comes up to a third of a second later. It counts if a picture of the
   // motion was due at that moment.
   function leftOut(slack) {
     const out = told.filter((t) => t.at > began && t.at < moved + slack);
     told = [];
+    // Who looks at our own picture sees our delays too. Those are counted already.
+    for (const t of out.filter((t) => t.ours))
+      for (const late of known.filter(({ now }) => Math.abs(t.at - now - 30) < 80)) {
+        const both = Math.min(t.refreshes, late.refreshes);
+        t.refreshes -= both;
+        late.refreshes -= both;
+      }
     return total(out.map((t) => t.refreshes));
   }
 
@@ -69,12 +77,13 @@ function motion() {
     const ms = moving ? now - before.now : 0;
     const ticks = moving ? at - before.at : -1; // that the picture before stood
     const late = active && age > grace ? Math.max(0, ticks / div - 1) : 0;
+    known = [...known, { now, refreshes: late * div }].filter((k) => k.refreshes && now - k.now < 1000);
     const lost = late + leftOut(3 * div * nominalMs) / div;
     const page = behind > before?.behind ? by : 'clock';
     before = still < 6 && { now, hz, at, behind };
     return { ms, ticks, lost, cause: lost && (late ? page : 'screen'), idle: !before };
   }
-  const missed = (at, refreshes) => told.push({ at, refreshes });
+  const missed = (at, refreshes, ours) => told.push({ at, refreshes, ours });
   function rest() {
     before = null;
   }

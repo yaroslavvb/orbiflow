@@ -29,7 +29,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The page** | |
 | `page-boot.js`, `page-sleep.js` | the page opens, and rests while it is out of sight; it sleeps when no hand is on it |
 | `page-load.js` | a surface is opened: `load()`, a list of named steps |
-| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew |
+| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js`, `mini-link.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew; and the same view in Orbiflow Mini |
 | `page-layout.js` | which picture is in front, the scissors, the compact page |
 | `page-theme.js`, `page-chrome.js` | dark or light; the picture on the whole screen |
 | `page-popups.js` | one card, menu or list is up at a time |
@@ -38,13 +38,11 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
 | `page-charts.js`, `page-views.js` | the chart that a surface opens in, and another one taken, and which place of the pattern is in the middle of its pane; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
 | `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`), and how far that may be thrown (`open-wall.js`); home and the places Reload goes to (`place-target.js`); what stands under a point, and at which turns the pattern stands upright (`turn-stops.js`) |
-| `page-play.js` | Play, as the page has it (`play-controller.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`), and the one that Unfold opens in while his waits; the list of prints, and each print's own settings (`print-settings.js`) |
-| `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); when the print in front is in bloom at a point, by which Play goes from one to the next (`play-legs.js`) |
+| `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
 | `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
 | `page-pane.js` | the pane of its own (the canvas `#p2`, `vendor/motion/pattern-ext.js`) that draws the commas on the disc |
-| `page-tact.js` | the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
 | **A frame** | |
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
@@ -130,6 +128,8 @@ The largest engine, some hundred and forty files, from the page down to the card
   `plan-pane.js`). Never one that opens a WebGL context of its own where the browser has no room for all of them (`hasRoomForAll`, `rooms.js`): Chrome on Android keeps eight.
 - **A painter with a canvas and a WebGL context of its own** opens it by `openContext` (`rooms.js`), under a name that stands in that file's list, and says when its picture is in sight and how it lets go of what was made on it. Nobody else in `src/`
   opens one (`test/rooms.test.js`).
+- **What is kept on a 2D canvas from one picture to the next** goes with the browser's graphics process, as every context does: a phone ends that for a page that was put away. Such a canvas is handed to `whenEmptied`
+  (`print-canvas.js`), and what stood on it is painted anew (`test/emptied.test.js`).
 - **Anything that lies on a picture that moves** (a canvas, a label, a line over a print) goes through the picture's own
   exposure, and has its row in `moving-layers.js`, which says through which (`test/moving-layers.test.js`).
   `tools/sharp-layers.mjs` reads the picture itself, and shows what rides sharp over it.

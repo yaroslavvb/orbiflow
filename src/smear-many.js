@@ -30,7 +30,7 @@ const WIDER_PX = 0.5;
 const longOf = (x, y) => Math.sqrt(x * x + y * y);
 const arrays = (...names) => Object.fromEntries(names.map((k) => [k, new Float64Array(512)]));
 /** The vertices of the line that is being told; the places of all that are laid as outlines (smear.js has what a place is). */
-const V = arrays('x', 'y', 'dx', 'dy', 'h', 'tx', 'ty', 'along', 'across', 'bent', 'least', 'go'), P = arrays('x', 'y', 'nx', 'ny', 'go', 'h', 'q', 'H', 'Q', 'dx', 'dy');
+const V = arrays('x', 'y', 'dx', 'dy', 'h', 'tx', 'ty', 'along', 'across', 'bent', 'least', 'go', 'slip'), P = arrays('x', 'y', 'nx', 'ny', 'go', 'h', 'q', 'H', 'Q', 'dx', 'dy');
 const grown = (S) => { for (const k of Object.keys(S)) { const a = new Float64Array(2 * S[k].length); a.set(S[k]); S[k] = a; } };
 /** How the things of a sort are laid: a line that has a place where it hardly goes, with its dark edge by itself; one that goes farther everywhere, and one that goes far; an arrowhead or a mark; and the dark edge of a line whose dashes are the pen's. */
 const BRIGHT = 0, FAINT = 1, FAINTER = 2, SMALL = 3, EDGE = 4;
@@ -107,25 +107,39 @@ function penOf(paths, alpha, far, run = 0) {
   if (!p) paths.set(key, (p = { path: new Path2D(), alpha, far: PEN_FARS[f], by: 0.75 * (f ? PEN_FARS[f] - PEN_FARS[f - 1] : PEN_FARS[1]), run: r * RUN_STEP }));
   return p;
 }
-/** How far along the line, from its beginning at (ax, ay), it passes the middle of the window, px. */
-function footAt(ax, ay) {
+/** How far along the line, from its beginning, it passes the middle of the window, px, a part `u` of the way back. */
+function footAt(u) {
   const { x, y, dx, dy } = V, { W, H } = look;
-  let best = Infinity, foot = 0, run = 0;
+  let best = Infinity, foot = 0, run = 0, ax = x[0] + u * dx[0], ay = y[0] + u * dy[0];
   for (let k = 1; k < m; k++) {
-    const bx = x[k] + dx[k] / 2, by = y[k] + dy[k] / 2, ux = bx - ax, uy = by - ay, l = longOf(ux, uy), t = l > 0 ? clamp(((W / 2 - ax) * ux + (H / 2 - ay) * uy) / (l * l), 0, 1) : 0, d = longOf(W / 2 - ax - t * ux, H / 2 - ay - t * uy);
+    const bx = x[k] + u * dx[k], by = y[k] + u * dy[k], ux = bx - ax, uy = by - ay, l = longOf(ux, uy), t = l > 0 ? clamp(((W / 2 - ax) * ux + (H / 2 - ay) * uy) / (l * l), 0, 1) : 0, d = longOf(W / 2 - ax - t * ux, H / 2 - ay - t * uy);
     if (d < best) { best = d; foot = run + t * l; }
     run += l; ax = bx; ay = by;
   }
   return foot;
 }
+/**
+ * How far the line's dashes go along it at each vertex, px, back: they do not lie on the surface, but are counted from where the line begins (`from` 0), or from where it passes the middle of the window, `from` px farther on at the end of the way back than now. Each was as far on then as it is now. So a
+ * line that slides in itself has them where they were, and those of a glide along which Play goes stand still. (By the surface's own way they ran together, at 4 px a picture and more: found by a reader, Mon 28 Dec 2026.)
+ */
+function slips(from) {
+  const { x, y, dx, dy, along, slip } = V;
+  let more = -from;
+  for (let k = 0; k < m; k++) {
+    if (k) { const ux = x[k] - x[k - 1], uy = y[k] - y[k - 1]; more += longOf(ux + dx[k] - dx[k - 1], uy + dy[k] - dy[k - 1]) - longOf(ux, uy); }
+    slip[k] = along[k] - more;
+  }
+}
 /** The line's dashes go into the paths of those that are like them; it goes from one path to another where a dash begins. Where it is wider than its look it has none, and is an outline. */
 function dashes(alpha, most) {
-  const { x, y, dx, dy, h, go, along } = V, last = m - 1, { width, lap, W, H } = look;
+  const { x, y, dx, dy, h, go, slip } = V, last = m - 1, { width, lap, W, H } = look;
   let ax = x[0] + dx[0] / 2, ay = y[0] + dy[0] / 2, run = 0, p = null, wide = -1;
   // (at rest a dash begins where a line passes the middle of the window that begins beyond it: tc-over.js, dashRow)
-  if (!(ax > 0 && ax < W && ay > 0 && ay < H)) run = -(footAt(ax, ay) % lap);
+  const begins = ax > 0 && ax < W && ay > 0 && ay < H;
+  if (!begins) run = -(footAt(0.5) % lap);
+  slips(begins ? 0 : footAt(1) - footAt(0));
   for (let k = 1; k <= last; k++) {
-    const bx = x[k] + dx[k] / 2, by = y[k] + dy[k] / 2, l = longOf(bx - ax, by - ay) || 1e-9, far = Math.abs(go[k - 1] + go[k]) / 2, runs = Math.abs(along[k - 1] + along[k]) / 2;
+    const bx = x[k] + dx[k] / 2, by = y[k] + dy[k] / 2, l = longOf(bx - ax, by - ay) || 1e-9, far = Math.abs(go[k - 1] + go[k]) / 2, runs = Math.abs(slip[k - 1] + slip[k]) / 2;
     if (h[k - 1] + h[k] - width >= WIDER_PX) { p = null; if (wide < 0) wide = k - 1; } else {
       if (wide >= 0) { outlineOf(wide, k - 1, alpha, most); wide = -1; }
       if (!p || Math.abs(far - p.far) > p.by || Math.abs(runs - p.run) > RUN_STEP) {

@@ -225,6 +225,8 @@ export function planeMeshOld({ o, conesShown, selC, selK, marksOff, chosen, tags
 
 /** What #c2 kept over the plane the GL drew (planeRimOnly): its rim alone where the old conditions held, else the 2D layer. */
 export function planeKeepsOld({ usedGL, glDrewCones, marksOff, conesShown, glInfo, o, glDrewLines, over, linesShown, glidesShown, showRungs, glDrewSegs, segsShown, tags, selC, selK, hasRingOrder }) {
+  // (hasIdeal, below, asks for the marks of the cusps where the GL had not drawn them. Since Mon 28 Dec 2026 no GL painter draws them, and the pane lays them over the rim that it keeps: disc.js, layCusps. So there are none to ask for)
+  const glDrewIdeal = false, idealShown = null;
   let keeps = 'full';
   //<<< src/disc.js:1015-1033
     if (usedGL && (glDrewCones || (marksOff && !conesShown.length && !!glInfo && (!!glInfo.blurActive || !!o.captureSharp)))) {
@@ -241,11 +243,11 @@ export function planeKeepsOld({ usedGL, glDrewCones, marksOff, conesShown, glInf
       const hasRungs = showRungs;
       const hasSegs = !glDrewSegs && !over && !!(segsShown && segsShown.length);
       const hasPreview = !!(o.preview && o.preview.a);
-      // (and one more until Mon 28 Dec 2026, hasIdeal: the marks of the cusps, where the GL had not drawn them. No GL painter draws them any more, and the pane lays them over the rim that it keeps, disc.js, layCusps)
+      const hasIdeal = !glDrewIdeal && !!(o.kind === 'H' && idealShown && idealShown.length);
       const rest = o.rest === undefined ? true : !!o.rest;
       const hasNames = !!(o.names && (tags.list.length > 0 || tags.fresh || tags.force || (rest && o.names.some(Boolean))));
       const hasSelOverlay = selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
-      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasNames && !hasRingOrder && !hasSelOverlay) {
+      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasIdeal && !hasNames && !hasRingOrder && !hasSelOverlay) {
   //>>>
         keeps = 'rim';
   //<<< src/disc.js:1049-1050

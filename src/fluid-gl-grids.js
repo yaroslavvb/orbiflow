@@ -173,9 +173,9 @@ export function installGrids(ctx) {
 
   /**
    * The grids laid out for a piece with so many sheets (fluid-sheets.js), `simRes` and `dyeRes` cells a side to each. No picture of another layout can stay, nor be of use later: those there are are given back, for what they hold to be carried
-   * over (fluid-gl-fold.js, runRemap) and then to be let go. Null where the layout is this one.
+   * over (fluid-gl-fold.js, runRemap) and then to be let go. Null where the layout is this one. (`keepSpecks`: the specks afloat stay in their row, to be carried over by themselves.)
    */
-  function layOut(sheets, simRes, dyeRes) {
+  function layOut(sheets, simRes, dyeRes, keepSpecks) {
     const across = acrossOf(sheets), down = rowsOf(sheets);
     if (across === ctx.across && down === ctx.down) return null;
     const { velFbo, pressureFbo, divFbo, curlFbo, foldSimFbo, dyeFbo, dyeTmpFbo, foldDyeFbo } = ctx, were = [velFbo, pressureFbo, dyeFbo].flatMap((d) => [d.read, d.write]).concat(divFbo, curlFbo, foldSimFbo, dyeTmpFbo, foldDyeFbo);
@@ -184,7 +184,7 @@ export function installGrids(ctx) {
     ctx.uvCache.valid = false;
     ctx.setLastWritten(null, false);
     makeGrids();
-    ctx.sparks.resizeGridFbos(false, texSide(dyeRes), ctx.dyeFmt);
+    ctx.sparks.resizeGridFbos(false, texSide(dyeRes), ctx.dyeFmt, keepSpecks);
     wrapAnew();
     clearFboList(fields());
     return before;

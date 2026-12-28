@@ -17,7 +17,7 @@
 //     last    what the last frame came to: { tiles, draws, corners }, of the stars as many as were laid for `tiles`
 
 import { GLSL_HEAD, HYP_EDGE_FADE_GLSL, createGlBuffer, createLruPool, safeDel } from './gl-utils.js';
-import { CHART_RIM_UNIFORMS, CHART_RIM_COV_GLSL, PROJ_GLSL, NDC_GLSL, ACROSS_PX_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
+import { CHART_RIM_UNIFORMS, CHART_RIM_COV_GLSL, PROJ_GLSL, NDC_GLSL, ACROSS_PX_GLSL, OUT_AT_GLSL, RIBBON_WIDTH_GLSL } from './chain-gl-shaders.js';
 import { dist, mul } from './hyp.js';
 import { scaleMax } from './chart.js';
 import { parseCssColor, rimRgb } from './chain-gl-geom.js';
@@ -94,7 +94,7 @@ out float vHalfW;
 out float vVis;
 float uRib2, uWmax, uThin;
 const vec2 uPass = vec2(0.0);
-${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
+${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}${OUT_AT_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec4 look = uLook[int(aTag.w + 0.5)];

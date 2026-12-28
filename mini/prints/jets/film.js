@@ -13,7 +13,7 @@ import { mod, range } from '../../math.js';
 // The film of the landing comes as an image, see landing.js, with fewer shots than a film has, one above
 // the other. A shot has the two numbers of a flow side by side. Each is the root of its share of the
 // fastest one, for most of a flow is slow.
-export const image = { shots: 30, fastest: 1.2 };
+export const image = { shots: 30, fastest: 1.4 };
 
 export const filmGLSL = (turned) => `
   uniform sampler2D shot, mirrored; // what the jets that blow do now and at the mirrored moment

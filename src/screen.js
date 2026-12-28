@@ -46,16 +46,29 @@ export function createClockMap(keep = 40) {
   };
 }
 
+const PATCH = [96, 64];                                   // points: what the helper looks at of a picture
+/**
+ * Where on the screens the middle of a picture is, for the helper to look at (`--picture`, tools/frame-truth): a patch in points from
+ * the main display's top left. `box`: the picture's place in the page. Null in a frame, which cannot know where it stands.
+ */
+export function patchOf(box, win = typeof window === 'undefined' ? null : window) {
+  if (!box || !win || win.top !== win || !(win.innerWidth > 0) || box.width < 2 * PATCH[0] || box.height < 2 * PATCH[1]) return null;
+  const zoom = Math.abs(win.outerWidth - win.innerWidth) <= 2 ? 1 : win.outerWidth / win.innerWidth;      // (the browser's own zoom: a page's px are so many points)
+  const x = win.screenX + zoom * (box.x + box.width / 2), y = win.screenY + win.outerHeight - zoom * win.innerHeight + zoom * (box.y + box.height / 2);
+  return { x: Math.round(x - PATCH[0] / 2), y: Math.round(y - PATCH[1] / 2), w: PATCH[0], h: PATCH[1] };
+}
+
 const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.screenX + window.outerWidth / 2, window.screenY + window.outerHeight / 2]);
 
 /**
- * The link to the helper. onHeld(t, n, how, displayHz) is called for each refresh at which the page's display did not show the
+ * The link to the helper. `patch()` says where the page's own picture is, and how many refreshes each has ({ x, y, w, h, every }, or null):
+ * a helper that may look at it tells of that picture (`picture`), and one that may not, of its own squares. onHeld(t, n, how, displayHz, picture) is called for each refresh at which the page's display did not show the
  * frame that was due (t on the page's clock; how: 'held' or 'lost') and answers whether the page counted it;
  * onChange() when the state changes. Nothing happens until set(true).
  */
-export function createScreenLink({ onHeld = () => false, onChange = () => {}, now = () => performance.now(), where = middleOfWindow, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
+export function createScreenLink({ onHeld = () => false, onChange = () => {}, now = () => performance.now(), where = middleOfWindow, patch = () => null, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
   let url = SCREEN_URL, asked = false, paused = false, es = null, open = false, everOpen = false, tries = 0, retry = 0, watch = 0;
-  let displays = [], mine = null, of = 0, beatAt = -1e9, said = 'off';
+  let displays = [], mine = null, of = 0, picture = false, lookedAt = '', beatAt = -1e9, said = 'off';
   const clock = createClockMap(), beats = new Map();
   let announced = null;
   let tally = { told: 0, counted: 0, atRest: 0, alone: 0, elsewhere: 0 }, events = [];
@@ -64,7 +77,8 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
   const state = () => (!asked ? 'off' : !Source ? 'absent' : open ? (clock.offset === null ? 'asking' : mine && of > 0 && now() - beatAt < BEAT_MS ? 'watching' : 'blind') : everOpen || tries > 0 ? 'absent' : 'asking');
   function changed() {
     const s = state();
-    if (s !== said || announced !== mine) { said = s; announced = mine; onChange(s); }
+    const what = picture ? mine : mine?.id;
+    if (s !== said || announced !== what) { said = s; announced = what; onChange(s); }
   }
   function place() {
     const [cx, cy] = where();
@@ -73,6 +87,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     // actual heartbeat on this display can light its ring.
     const beat = mine && beats.get(mine.id);
     of = beat ? beat.of : 0;
+    picture = !!beat && beat.picture;
     beatAt = beat ? beat.at : -1e9;
   }
   function onMessage(ev) {
@@ -86,7 +101,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     } else if (m.t === 'beat') {
       clock.note(m.nowMs, t);
       if (m.nowMs > 0 && displays.some(d => d.id === m.display)) {
-        beats.set(m.display, { at: t, of: m.watching === false ? 0 : m.of || 0 });
+        beats.set(m.display, { at: t, of: m.watching === false ? 0 : m.of || 0, picture: m.by === 'picture' });
       }
       place();
     } else if (m.t === 'skip') {
@@ -99,7 +114,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
       tally.told++;
       let counted = false;
       if (!all) tally.alone++;
-      else { counted = !!onHeld(at, n, how, mine.hz || 0); if (counted) tally.counted++; else tally.atRest++; }
+      else { counted = !!onHeld(at, n, how, mine.hz || 0, m.by === 'picture'); if (counted) tally.counted++; else tally.atRest++; }
       events.push({ at, n, how, seen: m.seen, of: m.of, counted, heardAt: t });
       if (events.length > log) events.shift();
     }
@@ -108,13 +123,15 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
   function close() {
     if (es) { es.onopen = es.onmessage = es.onerror = null; try { es.close(); } catch { /* gone */ } es = null; }
     open = false;
-    displays = []; mine = null; of = 0; beats.clear(); clock.reset();
+    displays = []; mine = null; of = 0; picture = false; beats.clear(); clock.reset();
   }
+  const patchWords = () => { const p = patch(); return p ? `?${new URLSearchParams(p)}` : ''; };
   function connect() {
     timers.clearTimeout(retry); retry = 0;
     if (!asked || paused || es || !Source) return;
     let src;
-    try { src = new Source(`${url}/events`); } catch { src = null; }
+    lookedAt = patchWords();
+    try { src = new Source(`${url}/events${lookedAt}`); } catch { src = null; }
     if (!src) { tries++; changed(); return; }
     es = src;
     src.onopen = () => { open = true; everOpen = true; tries = 0; changed(); };
@@ -137,7 +154,12 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     timers.clearInterval(watch); watch = 0;
     if (asked) {
       // (a helper that stops answering without closing the line: the beats stop, and the mark must say so)
-      watch = timers.setInterval(() => { if (open) { place(); changed(); } }, 1000);
+      watch = timers.setInterval(() => {
+        if (!open) return;
+        // (the window was moved, or another pane is in front: the helper is told where the picture is now)
+        if (patchWords() !== lookedAt) { close(); connect(); }
+        place(); changed();
+      }, 1000);
       if (watch && typeof watch.unref === 'function') watch.unref();
       connect();
     } else { timers.clearTimeout(retry); retry = 0; close(); everOpen = false; }
@@ -154,7 +176,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     stats() {
       return {
         asked, state: state(), url,
-        display: mine ? { id: mine.id, name: mine.name || '', hz: mine.hz || 0 } : null, counters: of,
+        display: mine ? { id: mine.id, name: mine.name || '', hz: mine.hz || 0 } : null, counters: of, picture,
         // on this display, since the last reset: what the helper told of; of that, what the page counted as a skip,
         // what fell while the page was at rest, and what one counter alone saw (not handed on); and what it told of
         // other displays

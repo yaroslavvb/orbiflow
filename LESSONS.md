@@ -438,6 +438,11 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
 - **A machine can draw wrongly.** Of 92 rented machines that drew in software two tore every picture that they made,
   the live page's as well as the change's, and a small graphics card shared by several jobs gave empty ones (the same
   day). Lay the reference beside every still, and draw an outlier again on another machine before you believe it.
+- **A test of one pass is no test of the shutter** (Mon 28 Dec 2026). The first pass laid the disc's edge as it should, the second cut it off again, and every test was green. Read the picture that comes out at the end.
+- **A stand-in card counts by the length of a program's text, and a real one does not** (Mon 28 Dec 2026). The time offsets made the fluid's texts an eighth longer, and on the tape the first picture came 0.3 s later. An M4 that never saw them builds the 27 programs that differ in 2.6 and 1.3 s, where it was 3.0 and 1.4. Give the texts to a real card before a mend is built for the tape.
+- **A clean merge can make a program that no card builds, and nothing says so** (Mon 28 Dec 2026). One lane gave a shared part of the strands' shaders a call of `proj`, another had taken that part into a program without it. Git saw no clash, no error was logged,
+  and every print of the joined page was painted on the 2D canvas. `test/painter-texts.test.js` reads all the texts now. After a join look at `orbiflow.disc.renderPath()` before you look at a picture.
+- **Rehearse a join with git's memory off**: `git -c rerere.enabled=false merge`. The worktrees share one `.git`, so what a rehearsal settles in haste is laid into everybody's next merge without a word.
 
 ## 3. Measuring motion
 
@@ -487,6 +492,15 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   builds, over a whole cycle or at the same place in it. `tools/frame-truth` counts these skips with no recording
   and tells the page (`sync=screen`). It came over from the old repository that day. The recorder, which reads a
   page off the screen, and `sync-vs-screen.mjs` are still there.
+- **A window of our own does not stand for the browser's.** The squares of `tools/frame-truth` lost one picture in two
+  seconds while a page's canvas beside them lost five in one (28 Dec 2026, the M5's panel, 43 of 539), and for six days
+  the line at the top went without its star on their word. No number of the page tells a lost picture from a shown one:
+  the script had ended after 1 to 2 ms in both, and the card was through after 6 to 8 ms with most of the lost ones too.
+  Look at the picture itself (`--picture`). To check a meter against the screen, stamp the frame's number into the
+  canvas that is in question: a strip in a canvas of its own came through whole while the picture under it did not.
+- **A test window on his laptop takes the focus from his game**, also one that a script opens. `open -g`, no startup
+  window and a target made in the background keep it (28 Dec 2026). But a game that fills the screen has a Space of its
+  own, where nothing else is drawn or can be recorded: such a check waits until he is done.
 - **A stall on a beat is another clock's.** Fold the times of one browser's lost pictures by half a second, a second
   and five before you look for their cause in the page. On the M5's Chrome 14,338 of 34,297 stood within 50 ms of
   one beat of 500 ms, and for two weeks each had been read as a fault of the print it fell on. It was an extension
@@ -764,6 +778,7 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   down. His flicks are 75 ms long, and the loss was at the lift (27 Dec 2026). Split a count by how long the thing lasted before you name the moment.
 - **A browser's clock has its reasons in its source.** Chrome's scheduler is public. An hour with it said why the phone's frames come as they do, and a
   stand-in by its rules lost the same pictures as the phone, a whole and a half one, by the same milliseconds (`tools/lib/phone-clock.mjs`).
+- **What is measured at the middle of a chart is measured out of the window once somebody zooms in by the rim** (Mon 28 Dec 2026). A slow hand there was taken for a flick, for the disc's middle went ten and thirty times as far as what was seen (`stepAtMiddle`, `src/chain-gl-kept.js`).
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -929,6 +944,8 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   - A test that tells cuts one after another by their numbers tells others once a tie is broken otherwise, by another lane's rule
     or by WebKit's last digit. Try it on the joined tree, and in WebKit's own engine, which every Mac has without a browser
     (`jsc -m`, as in `test/color-address.test.js`).
+- **A bound on the numbers of a cusp is a ratio** (Mon 28 Dec 2026). Deep in a cusp all of them are small, so a cusp six degrees off the top of the half-plane passed a test for "at the top" that asked for less than a fixed number, and its strips lay up to 16 px
+  beside their tiles' (`putDisc`, `src/chain-gl-cusps.js`). Ask how far out the foot lies beside how wide the picture is.
 
 ## 5. Adding a print
 
@@ -1294,6 +1311,8 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   pieces instead.
 - A picture mixed as stored values and one mixed as light are two pictures wherever something is half transparent. The one that moves takes the resting one's numbers, and is turned into light as a whole.
 - A picture of one thing for another place's use (the Pattern drawn for the Surface) is drawn from that place's own view, and everything that knows how the view moved has to be told that nothing did: the exposure, the walk, the frames that a print asks for by itself.
+- **A question at every pixel can kill the compiler** (Mon 28 Dec 2026). An `if` round four reads of the ink in the Jets' display made the Mac's shader compiler die, and the page lost its context. Asked by a uniform it builds. And remarks inside a shader's text count: first draws are shared out by the length of it (`src/first-draw.js`).
+- **`closePath()` looks over all that the path holds.** In Chrome two thousand outlines in one path cost far more to close than to draw: 28 ms of a picture of 60 (`src/smear-many.js`). Give an outline its first point once more in place of it.
 
 ## 6. Beside other sessions
 

@@ -55,6 +55,7 @@ import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
+import { cusped, funnelled } from './tree.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
 
@@ -80,6 +81,8 @@ export function patDprOf(i, dpr, W, H) {
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
 const NOT_CHOSEN = new Set();
+/** What stands for a list of which nothing is known but that there is something in it (tellChain). */
+const SOMETHING = Object.freeze([Object.freeze({}), Object.freeze({ open: true })]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
@@ -106,13 +109,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane drew, kept from draw to draw (src/pane-report.js, DREW): the readers below answer from it. */
   const drew = createDrew();
   let c2RimKey = '';
-  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
+  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; onAway?.(); });
   // The last picture: its zoom, in logarithm (the number itself ends at 1e299), where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
   // logarithm of the growth, and how far the middle went with it (setZoomAbout). A zoom that the page sets by itself is not in there: it is a leap.
   // (Past 16 times the chart's middle is far away, and it is how far what stands in the pane's middle has come: zoomedDeep. came: what of that the last picture was drawn with, for whoever asks where its places stood before; passed: it went through 16 times since)
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });
   let drawn = { log: NaN, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom, came = null, passed = false;
   // (onAway: its context has gone, or has just come back and holds nothing. The picture is painted on the 2D canvas until its programs are there again)
+  canvas.addEventListener('contextrestored', () => { onAway?.(); });            // (and that canvas has come back empty)
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onAway, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
   let domainGLPass = null, foldingAsked = false, glTask = null, isTold = false;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
@@ -205,10 +209,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
       && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+    // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
+    // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
+    const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
-      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: f.sc.funnels,
-      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, sceneIdeal: f.sc.ideal,
+      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
+      cones: or(f.conesShown, hasMarks), lines: or(f.linesShown, hasMarks), segs: f.segsShown, glides: f.glidesShown, sceneIdeal: or(f.sc.ideal, st && cusped(st)),
     });
   }
   const canUseChainGL = (collar) => {
@@ -1139,8 +1146,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 500)
   );
   const phoneForGlobeWarm = () => typeof window !== 'undefined' && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 500;
-  /** What the ball's targets go by where they are made ahead of its picture. */
-  const ballSize = () => ({ isPhone: phoneForGlobeDraw() });
 
   /** The row 'bad': a bad orbifold's diagram on #c2. D.draw's lines of that world as they stood. */
   function rowBad(o, f) {
@@ -2089,7 +2094,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
   /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
-  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.(ballSize());
+  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.();
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => {
     if (!chainGL) return false;
@@ -2119,7 +2124,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (chainGL.warmPixelProbe) chainGL.warmPixelProbe();
     if (chainGL.warmSpherePass) {
       // (a ball is up, or the next one comes up on a flat chart)
-      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, ...ballSize(), onBall: D.kind === 'S' || D.sphereChart !== 'globe' });
+      chainGL.warmSpherePass({ W, H, dpr, cx, cy, Rpx, isPhone: phoneForGlobeDraw(), onBall: D.kind === 'S' || D.sphereChart !== 'globe' });
     }
     if (lastRingRest && chainGL.captureRingAnchor && (!chainGL.hasRingAnchor || !chainGL.hasRingAnchor(lastRingRest.key))) {
       chainGL.captureRingAnchor(canvas, lastRingRest.key, lastRingRest.tx, 1.0);

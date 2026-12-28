@@ -570,15 +570,17 @@ export function installPrograms(ctx) {
     forgetTurns(ctx.gl);
   }
 
-  /** The engine goes over from one scale to two, or back (fluid-gl.js, setTuning): what it was made with for the one goes, where the other has another text for it, and is made anew. (What the card is at just then stays as it was begun. Only who tries the engine out does that: the page has one scale.) */
+  /** The engine goes over from one scale to two, or back (fluid-gl.js, setTuning): what it was made with for the one goes, where the other has another text for it, and is made anew. (What the card is at just then stays as it was begun. Only who tries the engine out does that: the page has one scale.
+   *  In the page all that the picture at hand is drawn with is begun at once. The display is of it, and no frame comes without it: as nobody had asked, on Mon 28 Dec 2026, the fluid stood from there on.) */
   function dropScaled() {
-    const core = new Map(coreList());
+    const core = new Map(coreList()), kind = ctx.currentDomain?.kind;
     for (const key of Object.keys(SPECS)) {
       if (!programs[key] || specFor(key, true, false)[1] === specFor(key, false, false)[1]) continue;
       deletePrograms(ctx.gl, [programs[key]]);
       programs[key] = null;
-      if (core.has(key)) corePending.push({ key, st: null, kind: core.get(key) });
+      if (core.has(key)) corePending.push({ key, st: null, kind: core.get(key) || kind });
     }
+    ensureKindProgramsAsync(kind);
   }
 
   /** Another card's context: none of the programs is made yet. */

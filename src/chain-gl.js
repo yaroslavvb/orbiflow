@@ -538,7 +538,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runDeepBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { gW, gH, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, phase = 0.5 } = opts;
     const u = beginBlurPass(flowDeepP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    bindDeepWay(gl, u, opts);
+    bindDeepWay(gl, u, { ...opts, dpr: dstW / Math.max(1, gW) });
     gl.uniform1i(u.uTaps, taps);
     setJitter(u, jit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -557,7 +557,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (way === 'canvas' && active) programs.keepForRest([{ name: 'flowEChart', way, draw }]); else draw();
     });
   });
-  // And that of a hyperbolic picture past 16 times (chain-gl-deep.js): asked for from a zoom of DEEP_AHEAD on, by the pictures of the zoom itself, for a hand goes through 16 times with no rest before it.
+  // And that of a hyperbolic picture past 16 times (chain-gl-deep.js): asked for by the pane from three times on as it rests and from ten on as it moves (disc.js), for a hand goes through 16 times with no rest before it.
   const deepShutter = programsApart([[FLOW_CHART_VS, FLOW_DEEP_FS]], ([program]) => {
     flowDeepP = program;
     return drawnAhead('flowDeep', program);
@@ -682,7 +682,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     if (flick) {
       const { moments, taps } = kept.expose({ fbo: null, w: dstW, h: dstH }, { tex: srcTex, flip: srcFlipY }, { ...seen, G, W: gW, H: gH }, motion, plan, baseArgs.dpr, (tex, to, back, taps, phase) => runPass(tex, to.fbo, to.w, to.h, {
         ...baseArgs, tau0: 0, tau1: -back, z0: 0, z1: 0, zAll: 0, taps, phase,
-        srcFlipY: 0, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+        srcFlipY: 0, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0, averaged: true,     // (the last of its passes cuts it at the rim)
       }));
       return { passes: 2, taps, effective: Math.floor(moments / (plan.steps || 1)), jitter: false, span: T, moments, steps: plan.steps || 1 };
     }
@@ -937,7 +937,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   /** One of the first draws of a ball as it moves, while the page rests on another surface. True while there may be more. */
-  const warmBall = (args = {}) => !!(ready && !lost && spherePass?.warmStep?.({ ...args, lowTier: lowTierNow() }));
+  const warmBall = () => !!(ready && !lost && spherePass?.warmStep?.());
 
   function contextLost() {
     cancelAsyncJobs();

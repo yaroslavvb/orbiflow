@@ -858,8 +858,11 @@ test('the other charts\' shutters come first at rest, and what they draw on the 
   hand = false;
   assert.deepEqual(paint(), ['canvas', 'wiped', 'wiped'], 'at rest it is, and the picture lies over it');
   await rest();
-  assert.equal(asked, 2, 'the flat plane\'s has the next');
-  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2]);
+  // (Mon 28 Dec 2026: it asked for a picture of its own, and a page at rest was drawn once more for a surface that was not there)
+  assert.deepEqual([paint()[0], chain.firstDraw(), asked], ['wiped', false, 1], 'the flat plane\'s asks for none');
+  chain.foresee({ kind: 'E', chart: 'plane', cones: [{}] });
+  await rest();
+  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2], 'until such a surface is up');
   const { shaderCompile } = await import('../src/shader-compile.js');
   chain.prepareChartShutter();                                                         // (the projective chart's and Riemann's sphere's, begun once a flat pattern is up)
   for (let i = 0; i < 4; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
@@ -1108,6 +1111,24 @@ test('on a card that links beside its line what a quick press may bring is linke
     chain.foresee(WEAVE);
     assert.deepEqual([links.length, chain.isReady()], [had + after.length, false], 'and the Weave, pressed, has its first draws to come and no more');
   }
+});
+
+// (The rule of Wed 23 Dec 2026, held by the browser's section "no picture makes what it is drawn with": of its thirteen first uses 2222's Clocks, taken to the map of the whole plane under Play, linked a program inside a picture on Mon 28 Dec, before that went live)
+test('a picture that lacks a program begins none itself: they are given to the card in a turn of their own after it, all that the last picture told of', async (t) => {
+  const { gl, links, chain } = onColdCard(t, { onWanted() {} }), { getExtension, getProgramParameter } = gl;
+  // (a card that says when a program is linked, as all of his do, is given a batch in the turn that it is begun in)
+  gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension?.call(gl, name) ?? null);
+  gl.getProgramParameter = (program, what) => (what === 0x91B1 ? true : getProgramParameter.call(gl, program, what));
+  chain.foresee(BY_TILE);
+  chain.open();
+  await isMade(chain);
+  const had = links.length;
+  for (const told of [WEAVE, { kind: 'E', chart: 'riemann', cones: [{}], lines: [{ open: true }], folds: 'first' }, WEAVE]) {
+    chain.foresee(told);
+    assert.deepEqual([links.length, chain.isReady()], [had, false], 'in the picture\'s own turn');
+  }
+  for (let i = 0; i < 400 && !chain.isReady(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([links.slice(had).sort(), chain.isReady()], [['kagome_poly', 'weave'], true], 'after it, and what no picture tells of any more is left');
 });
 
 // (what a press brought within a second of the last one, or under Play, had its programs and their first draws inside its picture: 0.6 s for the Weave with Riemann's sphere)

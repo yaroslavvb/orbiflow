@@ -20,6 +20,8 @@ import { toColor3, bindChartProgram, uploadSubBuf } from './chain-gl-insts.js';
 import { CUSP_STRIPS } from './chain-gl-shaders.js';
 
 const FLOATS = 16, PAD_PX = 24, seen = [0, 0, 0];
+/** A cusp of the half-plane is told by its foot down to so much of its z that it lies under the top: that far down the foot is thirty units out. */
+const NEAR_FOOT = 2e-3;
 
 /** Is the disc of the null vector (x, y, z), what lies up the cusp from its horocycle on, in the picture, and no smaller there than a radius of leastPx? Past 16 times `seen` is then the square of the window that shows it. */
 function showsDisc({ isDisc, isKlein, isUhp, G, W, H, useCull }, deep, x, y, z, leastPx) {
@@ -57,10 +59,11 @@ function putDisc(buf, n, G, x, y, z, [r, g, b], along = null, long = 1) {
     if (along) writeDeepNormal(buf, o + 4, G.deep, along[0], along[1], along[2]);
     buf[o + 7] = seen[0]; buf[o + 10] = seen[1]; buf[o + 11] = seen[2];
   } else if (along && straightRim(G.chart)) {
-    // (on a half-plane from the cusp's foot, or from the picture's own middle where the cusp is its top. The band is a half-plane turned by a quarter. In doubles: near the top the foot is far out, and the card's seven digits lost a tenth of a turn)
-    const { cosA: c, sinA: s } = G, over = (v) => c * v[0] - s * v[1], up = (v) => s * v[0] + c * v[1], X = [x, y, z], a = z - up(X), b = z + up(X), foot = over(X) / a;
-    if (a > 1e-5) { const d = along[2] - up(along); buf[o + 4] = -d / (a * long); buf[o + 5] = (2 * (over(along) - d * foot)) / (a * long); buf[o + 8] = foot; buf[o + 9] = a; }
-    else { buf[o + 4] = -(along[2] + up(along)) / (b * long); buf[o + 5] = (2 * over(along)) / (b * long); }
+    // (on a half-plane from the cusp's foot, or from the picture's own middle where the cusp is its top, or its foot lies thirty units out and more. The band is a half-plane turned by a quarter. In doubles: near the top the foot is far out, and the
+    // card's seven digits lost a tenth of a turn. By how far out, and not by the size of a alone: deep in a cusp all its numbers are small, and one that stood three degrees off the top was laid as if it stood there, its strips up to 16 px beside the tiles')
+    const { cosA: c, sinA: s } = G, over = (v) => c * v[0] - s * v[1], up = (v) => s * v[0] + c * v[1], X = [x, y, z], a = z - up(X), d = along[2] - up(along);
+    if (a > NEAR_FOOT * z) { const foot = over(X) / a; buf[o + 4] = -d / (a * long); buf[o + 5] = (2 * (over(along) - d * foot)) / (a * long); buf[o + 8] = foot; buf[o + 9] = a; }
+    else { const k = 1 / (z * long); buf[o + 4] = -along[2] * k; buf[o + 5] = over(along) * k; buf[o + 6] = -0.5 * d * k; buf[o + 8] = over(X) / (2 * z); buf[o + 9] = -Math.max(0, a) / (2 * z); }
   } else if (along) {
     // (told from the line that runs from the middle of the picture to the cusp: that one's place, and how much of a turn it is from there to the place a quarter of the way round)
     buf[o + 4] = -along[2] / (z * long); buf[o + 5] = (along[1] * x - along[0] * y) / (z * z * long);
@@ -93,7 +96,8 @@ export function drawStoneDiscs(ctx, frame, fillStrands, f, colLin, cullPxMin) {
 }
 
 /** The disc of the tiles round a cusp begins on the horocycle so long (1: that of the cusp's X, hyp-pieces.js, cuspsOf): whatever lies in no tile's outline lies up some cusp from there (pants.js, CUSP_TRIM). A smaller one than so, px, its radius, is left out. */
-const TILES_LONG = 0.5, LEAST_PX = 1;
+export const TILES_LONG = 0.5;
+const LEAST_PX = 1;
 
 /** The turns as they were told, by the cusp of the one sheet: { b, turn }, b that of the other. */
 const turns = new WeakMap();
@@ -181,14 +185,14 @@ function endOf({ strips, lines }, edgeRgb) {
   const [{ ink }] = lines, rgb = parseHexRgb(ink.hex), line = ink.kind === 'edge' ? rimRgb(rgb, edgeRgb) : rgb;
   return mean.map((v, c) => v + (line[c] - v) / 6);
 }
-/** Calls visit(X, rgb) once for every cusp that a tile of the print `collar` runs into, X its null vector in the picture. copies: of each kind of tile where it stands, [{ T }] (disc.js, copiesByTile). */
+/** Calls visit(X, rgb, many) once for every cusp that a tile of the print `collar` runs into, X its null vector in the picture, many: how many strips, or lines between them, lie side by side in half a turn of it. copies: of each kind of tile where it stands, [{ T }] (disc.js, copiesByTile). */
 export function eachCuspEnd(collar, copies, edgeRgb, visit) {
   const back = collar.byPar | 0, sheets = Array.from(collar, (e) => (e && e.cusps && e.cusps.length ? sheetOf(e) : null)), told = new Set();
   sheets.forEach((sheet, k) => sheet && sheet.cusps.forEach(({ X }, i) => {
-    const turn = turnOf(sheet, (back && sheets[(k + back) % (2 * back)]) || sheet, i), rgb = turn && endOf(turn, edgeRgb);
+    const turn = turnOf(sheet, (back && sheets[(k + back) % (2 * back)]) || sheet, i), rgb = turn && endOf(turn, edgeRgb), many = turn && Math.max(2, turn.strips.length, turn.lines.length) / 2;
     for (const { T } of (turn && copies[k]) || []) {
       const at = apply(T, X), key = `${Math.round((2e5 * at[0]) / at[2])} ${Math.round((2e5 * at[1]) / at[2])}`;
-      if (!told.has(key)) { told.add(key); visit(at, rgb); }
+      if (!told.has(key)) { told.add(key); visit(at, rgb, many); }
     }
   }));
 }

@@ -6,17 +6,19 @@
 //   flush()                 it is written now, whatever moves: the page is about to be left, or its address to be read
 //   waits()                 is there a change that waits to be written?
 //   addressNow()            the address of what is on the screen, written already or waiting to be; while it waits, no older than REST_MS
+//   miniAddress()           the same view in Orbiflow Mini (mini-link.js)
 //   fullAddress()           what it would be now
 //   openLook(model, hash)   a surface, as an address has it
 //   noteFresh(v)            a surface has opened with no address: how it stands is what a bare one shows
 
-import { encode, endTokens } from './model.js';
+import { encode, endTokens, viewToken } from './model.js';
 import { PRINTS } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcCopyWord, tcStanding } from './tc-kernel.js';
 import { tcEachWord } from './jet-copies.js';
+import { miniHome, miniLink } from './mini-link.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
@@ -150,5 +152,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (look.go && !parts.play.takeUp({})) address();
   }
 
-  return { noteFresh, fullAddress, address, touch, flush, waits, addressNow, openLook };
+  /** This view in Orbiflow Mini. */
+  const miniAddress = () => miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn() }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+  return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }
