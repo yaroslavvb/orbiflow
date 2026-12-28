@@ -7,9 +7,11 @@ import { makeModel, decode } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { torusCell } from '../src/torus-print.js';
-import { skinPrint } from '../src/skin-print.js';
+import { skinParts, skinPrint } from '../src/skin-print.js';
 import { nearCopies } from '../src/printed-near.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { finePlaces, fineParts } from '../src/fine-pictures.js';
+import { whole } from '../src/in-steps.js';
 import { finerParts, sightOf } from '../src/open-picture.js';
 import { shapeOf } from './_open-helpers.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
@@ -38,6 +40,19 @@ test('his oo as it was: a texel over some ten pixels, where the page counted one
   const near = nearCopies(m, skinPrint(m, 'quotient'), shape.mesh.at(1), shape.home), lens = 1 / Math.tanh((near.reach + 0.3) / 2);
   const now = read(sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens } }), 3164, 1770);
   assert.ok(now.ppt < was.ppt / 2.4 && now.worstPpt < was.worstPpt / 2.4, JSON.stringify({ was, now }));
+});
+
+test('a figure at rest is judged by the sharp pictures that it is read off, and not by the one that it has while it moves', () => {
+  // (until Sun 27 Dec 2026 it was: a figure that stood still in the Chain was blurry by the page's count, for good, and sharp to the eye)
+  for (const [sig, one, sharp] of [['oo', 2, 1.6], ['3333', 1.2, 1], ['ooo', 3, 2]]) {
+    const m = makeModel(sig), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), plain = skinPrint(m, 'quotient', { dark: true }), made = shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home);
+    let r = 0;
+    for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]));
+    const near = nearCopies(m, plain, mesh, shape.home), px = 800 / r, sample = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }, 0, px);
+    const { pictures } = whole(finePlaces(m, made, mesh, { scale: px, side: 2048, most: 6 })), fine = whole(fineParts(m, made, pictures)), read = createPrintMeter(), moves = read(sample, 3164, 1770), rests = read({ ...sample, fine }, 3164, 1770);
+    assert.ok(moves.ppt > one && rests.ppt < sharp && rests.ppt < 0.75 * moves.ppt && rests.worstPpt < moves.worstPpt, `${sig}: ${JSON.stringify({ moves, rests })}`);
+    assert.deepEqual(read(sample, 3164, 1770), moves, `${sig}: and as it moves again by the one`);
+  }
 });
 
 test('it goes by the picture and the screen: twice the texels halve it, twice the canvas doubles it, and a still eye is not read again', () => {

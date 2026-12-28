@@ -81,6 +81,7 @@ import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTi
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
 import { createSkinWear } from './skin-shaders.js';
 import { skinStart } from './skin-print.js';
+import { createScrollWear, noScrolls } from './skin-scrolls.js';
 import { pickFeature } from './gl3-pick.js';
 
 defineFlag('gl3.fastSliderMesh', true, {
@@ -261,7 +262,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, lastPicture = null, edgeShutter = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, scrolls = null, lastPicture = null, edgeShutter = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -412,9 +413,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const closedPrint = frame => (frame?.bare ? undefined : frame?.shape?.closed ?? (frame?.t > 1 - STILL_SHUT && !frame.tile ? frame.shape : undefined)), bodyOf = (frame) => (frame?.bare ? 'bare' : closedPrint(frame)?.mesh);
   /** Is it a shape that is cut, and under Plain? Its mirrors and corners are drawn as the bare figure has them then (body-tints.js, layBare). */
   const cutBare = (frame) => !!(frame?.plain && closedPrint(frame)?.figure && closedPrint(frame).sheet?.pose);
-  /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js)? */
+  /** Does the figure wear the print of its own shape (gl3-printed.js)? Or is it a torus that wears a rule (skin-print.js), or works out its scrolls for itself (skin-scrolls.js)? */
   const printed = () => !!torusUnfold?.shape && torusUnfold.shape.id === S.pose?.model;
-  const ruled = () => !!wear?.on && S.pose?.model === 'torus';
+  const ruled = () => (!!wear?.on || !!torusUnfold?.scrolls) && S.pose?.model === 'torus';
   /** Plain, the page's own figure is drawn bare (S.pose.named), and has a sheet only for as long as it opens (torus-print.js). How much of the bare one is there still as that begins, and again as it is shut:
    *  what it alone has, the tips' colours and the necks' rims, has gone before anything has moved far, and the press itself changes nothing. */
   const BARE_TILL = 0.02, bareLeft = () => { const x = torusUnfold?.bare && S.pose?.named ? Math.max(0, 1 - (1 - torusUnfold.t) / BARE_TILL) : 0; return x * x * (3 - 2 * x); };
@@ -568,7 +569,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     request();
   };
   /** What the program that wears the print is told of it: the pixels of the picture being drawn to a CSS pixel, and the most that a line may be wide, which grows as the figure is brought near and does not shrink with it, as in the Pattern. */
-  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, finer, runs: fluidInk });
+  const wearing = (small) => ({ wear: wear ??= createSkinWear(gl), px: (small ? blur.mw : canvas.width) / Math.max(1, rectW), near: Math.max(1, zoom), theme: S.theme, chosen: (key) => chosen(S.deco || {}, key), sharp, scrolls: scrolls ??= createScrollWear(gl), finer, runs: fluidInk });
   // The figure's sheets that are no balls, coarse (gl3-mesh.js, shadeOf). One hides a point when it is nearer to the eye by
   // more than a corner's bead stands out of its own sheet.
   let shade = null;
@@ -708,13 +709,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // The pose and backing actually drawn. The flat and partially opened
   // meshes have different derivatives from the closed torus.
   S.torusSampling = () => cam && S.pose?.model === 'torus' && tileWidth && tileHeight &&
-    (!torusUnfold || torusUnfold.t === 1) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
+    (!torusUnfold || (torusUnfold.t === 1 && !torusUnfold.scrolls)) ? { vp: cam.VP, width: tileWidth, height: tileHeight } : null;
   /** And of a printed figure, closed, that wears a picture: its corners as they stand, and the frame that says where each is read (fidelity-printed.js). null where it wears none. */
   S.printSampling = () => {
-    if (!(tileSide > 0) || wear?.on) return null;
+    if (!(tileSide > 0) || wear?.on || torusUnfold?.scrolls) return null;
     // (on the plane one repeat fills the picture, and of a flow that has as many texels as its sides are long: 1120 by 2520 of o. In the disc and on the globe the picture is of all of it, and square)
     if (last?.lay) { const { lies, frame } = last.lay; return { lies, frame, size: lies.kappa ? tileSide : tileWidth, high: lies.kappa ? tileSide : tileHeight }; }
-    return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide } : null;
+    return cam && foldedPrint(torusUnfold) && !torusUnfold.shape.opens && torusUnfold.shape.id === S.pose?.model && fig.pn > 0 ? { vp: cam.VP, corners: fig.pverts, stride: STRIDE / 4, frame: torusUnfold, size: tileSide, fine: sharp?.sound(torusUnfold.fine?.pictures.length ?? Infinity) ? torusUnfold.fine : null } : null;
   };
   /** css px of a world point, and its depth along the view; null behind the eye */
   function project(p) {
@@ -1097,7 +1098,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (first) {
         gl.uniform1i(skin.u.uTorus, TORUS_UNIT);
         gl.uniform1f(skin.u.uCrisp, +fluidInk);
-        if (skinned) { const { px, near } = wearing(small); wear.look(skin.u, px, near); wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1])); }
+        if (skinned) {
+          const { px, near } = wearing(small), on = !wear.on && torusUnfold?.scrolls;
+          wear.look(skin.u, px, near);
+          if (on) { scrolls.look(skin.u, on, px); scrolls.from(skin.u, on.starts[0]); } else noScrolls(gl, skin.u, TORUS_UNIT);
+          if (wear.on) wear.from(skin.u, skinStart(wear.rule, skinWorld ?? undefined, [0.5, 0.5, 1]));
+        }
       }
       gl.bindVertexArray(pvao);
       gl.drawElements(gl.TRIANGLES, fig.piSolid, gl.UNSIGNED_INT, 0);

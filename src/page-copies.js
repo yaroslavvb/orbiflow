@@ -5,6 +5,7 @@
 // pane's shutter while it moves: disc.draw, disc.blurInfo and disc.renderPath are laid round here, once for each view.
 //
 //   clocksSync()   the view of the print that is up is on, and the other off
+//   scrollsWorn(px)   what the Surface's closed figure is told of the Clocks or the Scrolls, to work them out for itself
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
 
@@ -66,6 +67,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
     dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw),
+    isRuled: () => !!parts.loop.isPrintRuled?.(),
   };
   let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
@@ -202,5 +204,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const mirrorsUnder = () => usesScrollLayout(print.kind) && !page.choice.sel.length && page.choice.active === null && !page.choice.pv
     && !parts.pane.on && !parts.timeColor.tcOverlay?.omitFilter?.() && (print.kind === 'draw' ? drawView : clocksView).foldsMirrors();
 
-  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder };
+  /** The Clocks or the Scrolls, for a closed figure that works them out for itself (clocks-view.js, worn); null in any other print. The Pattern may never have been drawn in this one yet. */
+  function scrollsWorn(px) {
+    if (!usesScrollLayout(print.kind) || print.kind === 'draw') return null;
+    parts.cuts.ensureGeoFresh(); clocksSync();
+    return clocksView.worn(px);
+  }
+
+  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn };
 }

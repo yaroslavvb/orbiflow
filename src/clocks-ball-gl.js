@@ -328,6 +328,43 @@ float scrollFull(vec2 p, vec2 ux, vec2 uy, vec2 us, float s, int v, float uA_ste
   return clamp(clamp(lo + 0.5, 0.0, 1.0) + clamp(hi + 0.5, 0.0, 1.0) - 1.0, 0.0, 1.0);
 }
 `;
+/**
+ * One scroll laid over what is there, where a pixel knows its place in the scroll's own frame: for the painter of the hyperbolic plane and for a closed figure that works its scrolls out for itself (skin-scrolls.js).
+ * layScroll(c, ground, faint, tint, p, ux, uy, kind, body, edge, dpr, back): faint, tint: how strong a scroll's own ink is laid on the ground where it is empty, and the ink of the outline with its strength (inksOf); p the
+ * place, ux and uy how far a pixel goes there to the right and up; body, edge: how much there is of the scroll, and of its outline; dpr: pixels of the picture to a CSS pixel; back: the exposure's beginning and end, in
+ * steps back from now.
+ */
+export const SCROLL_LAID_GLSL = `${SCROLL_FULL_GLSL}
+uniform sampler2D uScroll;
+/** So much of an ink over what is there. (The picture is kept as a canvas is handed on: how much of the ground is covered, and its colours times that.) */
+void lay(inout vec4 c, vec3 ink, float a) { c += (vec4(ink, 1.0) - c) * a; }
+void layScroll(inout vec4 c, vec3 ground, float faint, vec4 tint, vec2 p, vec2 ux, vec2 uy, int kind, float body, float edge, float dpr, vec2 back) {
+  if (body <= 0.0 || dot(p, p) >= ${(BAKE_HALF * BAKE_HALF).toFixed(4)}) return;
+  vec4 t = textureLod(uScroll, p * ${(0.5 / BAKE_HALF).toFixed(8)} + 0.5, 0.0);
+  // (the way across the band, and from here to its other edge: scrollsAt, below)
+  float h = max(1e-4, length(t.zw)), far = max(2.0 * h + t.x, -t.x), e = t.z / h;
+  vec2 n = vec2(sqrt(max(0.0, 0.5 + 0.5 * e)), (t.w < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 0.5 - 0.5 * e)));
+  float one = max(1e-6, length(vec2(dot(n, ux), dot(n, uy)))), wide = (0.75 + 0.25 * edge) * dpr, half_ = 0.5 * wide * one;
+  if (t.x >= half_ + 0.5 * one) return;
+  float in_ = clamp(0.5 - t.x / one, 0.0, 1.0) - clamp(0.5 - far / one, 0.0, 1.0);
+  if (in_ > 0.0) {
+    float full = scrollFull(p, ux, uy, vec2(0.0), t.y, kind, back.x, back.y);
+    vec3 ink = texelFetch(uKind, ivec2(0, kind), 0).rgb;
+    // (what a front goes by in the exposure is averaged as light, as everything that moves is)
+    if (full <= 0.0) lay(c, ink, faint * in_ * body);
+    else lay(c, full >= 1.0 ? ink : lightOut(mix(lightIn(mix(ground, ink, faint)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
+  }
+  float most = min(1.0, wide), line = clamp((half_ + 0.5 * one - abs(t.x)) / one, 0.0, most) + clamp((half_ + 0.5 * one - far) / one, 0.0, most);
+  lay(c, tint.rgb, tint.a * edge * min(1.0, line));
+}
+`;
+/** Those inks, as clocks-paint.js has them, and their strengths as a canvas keeps them, in 255ths. */
+export const inksOf = (dark) => ({ faint: Math.round(255 * CLOCK_FAINT) / 255, tint: dark ? [1, 1, 1, 107 / 255] : [20 / 255, 30 / 255, 45 / 255, 128 / 255] });
+/** And its fronts are told how far they go in the exposure (`still`: the Scrolls; `expo`: clocks-exposure.js). -> from where that goes, in steps back from now */
+export function tellFronts(gl, u, { still, expo }) {
+  gl.uniform1f(u.uTotal, SCROLL.total); gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi);
+  return still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft;
+}
 const SCROLLS_GLSL = `${SCROLL_FULL_GLSL}
 uniform sampler2D uScroll, uPose;
 uniform highp usampler2D uGrid;
