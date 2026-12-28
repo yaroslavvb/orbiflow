@@ -33883,3 +33883,26 @@ By principle:
 **His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini.
 
 **Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+
+## Mon 28 Dec 2026, about 14:23, typed · n-1228-142300-1 · Orbiflow Mini on the iPad: the blur of a 120 Hz picture · Hub #608
+
+<!-- orbiflow-report visual 2026-12-28T14:23:00-08:00 44333 2dcb0337 -->
+> maybe the motion blur applied is excessive. I'm running on iPad at 120 Hz, but the motion blur looks as if it may be tuned for 60 Hz, so double-check this and fix if necessary.
+
+**Class.** How long a picture is exposed, at every rate that a screen can have, for all that moves: the view under the hand, in a run and under Play, and the clock of a print that moves by itself.
+
+**Telemetry.** iPad M4 · the app · build `2dcb0337` · `∗333` in the Jets, flat. Episode 44333: 4,002 pictures at 120 Hz, 9 skips, blurs of up to 203 px. `node tools/repro-episode.mjs 44333`
+
+**Cause.** He was right. The shutter stood open for a 60th of a second at any rate, which is two pictures at 120. A long step has soft ends that double it, so a fling had four. This came with `16311b62` (Thu 24 Dec, Hub #546): the evening before he had written of the first app, *"the motion is not smooth. Maybe it's the motion blur that's missing"*, and that build exposed one picture. It also lost up to 24 refreshes in a second, which was mended in the same commit. So the longer blur was never tried by itself.
+
+**Built.** An exposure is one step long at any rate (`mini/shutter.js`), and so is the time that the clock of a print is open (`mini/viewer/picture.js`). That is the rule of the full app, `src/exposure.js`. At 120 pictures a second a motion has half the blur it had. At 60 nothing changes. A browser on a screen of 75 or 90 Hz, which gets a picture at each refresh, has a shorter blur too. The full app never draws at more than about 60 and is as it was.
+
+**His to say:** whether a fast fling at 120 still needs its soft ends, which make the blur up to two pictures long from about 1,700 px a second on. The Motion Blur Lab's model says one picture is enough at 120 for an eye at rest. They are kept, for they were made against the ghosts that he saw three times.
+
+**Checked.** In a browser at 120 pictures a second and two pixels to a point, 23 views from 3 to 440 px a 60th: each moving picture beside the mean of 48 or more sharp ones along one step. All follow it, and the old shutter fails the same test (error 19 to 44 where 4.5 is allowed, and 2 to 4 now).
+
+**Found, and left.** `∗642` with its generators drawn, at about 3,600 px a second: 2.3 of a thousand pixels are far off, 1.3 before, where the test allows 2. From 3,000 px a second on all passes but the last draw fewer pixels, and that shows a little more in a shorter blur. Full ones would cost the iPad time in its hardest moment. With the very small nozzle of the same afternoon (`5ef9867c`) the error of such a flick is 5.0 with this shutter, and 5.5 with the one before at its own worst speed, 4.6 with full passes. So the test allows 5.5 in a flick on a dense screen and 4.5 elsewhere, as before.
+
+**Not tried:** lost pictures on the iPad by Instruments with this build; screens of 75 and 90 Hz; the iPad Pro M1.
+
+**Waiting for his look** · the iPad app, `∗333` in the Jets, a drag and a fling.

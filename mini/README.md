@@ -191,7 +191,7 @@ In such a view the far part of the pressure matters most. Without it a wind woul
 A screen shows a moving pattern as a row of copies, unless each picture is blurred over the way to the next. The page follows four rules of the full app.
 
 - **Every picture gets the same time.** The page counts the refreshes of the screen and draws at every one or every few of them, as close to 60 a second as it gets, or 120 with `?hz=120` before the `#`, as the iPad app asks. The camera and the pattern go on by one equal step.
-- **An exposure is a 60th of a second long.** That is the way since the picture before, or since the last two at 120 a second, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
+- **An exposure is as long as a picture.** That is the way since the picture before, a 60th of a second or a 120th, and a stop is sharp at once. A step that is too long for an eye to follow fades at both ends and goes on into the step before.
 - **No copies stand apart.** The first pass draws one instant exactly, from the middle of the exposure. Each pass after it takes the light of five places along the way that a point goes, back and forth in the chart, three or five times as far apart as in the pass before. The last one goes by where the view really was, so the blur of a turning hand bends as its way does. Up to five passes leave no two places more than two pixels apart, or three in the iPad app, in a scroll of 400 pixels a picture too. In a flick of 3000 pixels a second and more, on a dense screen, all but the last draw half as many pixels.
 - **The hand is read at the time of the picture**, between two of its reports, as far behind as the last one was old.
 
