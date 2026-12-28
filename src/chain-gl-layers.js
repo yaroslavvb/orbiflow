@@ -15,7 +15,7 @@ import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
 import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
-import { tellRim } from './chain-gl-rim.js';
+import { isBareByRim, tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
 import { FINE_PX } from './smooth.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -453,6 +453,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   res.drewLines = drawLines;
   res.drewSegs = drawLines;
   res.drewIdeal = drawLines && !isEuclid;
+  res.bareByRim = isBareByRim(frame);
   res.submitted = frame.submitted;
   res.generatorLine = frame.generatorLine;
   return res;

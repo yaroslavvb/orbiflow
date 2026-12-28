@@ -934,6 +934,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const where = marksOf(opts, domain), apart = goesOver(opts, domain, widths), baked = entryFor(opts, domain, bakeSize, law, where, apart), marks = whole && opts.marks !== false ? flatMarksOf(opts.model, domain, { omit: opts.omitGen && opts.omitGen.omit }) : null;
     if (!baked) return fail('bake-failed');
     const { entry, cacheHit } = baked;
+    // (what the print comes to by the disc's rim; and how far out the picture goes where it has no such light, and goes out there with the widths into the bare ground: chain-gl-rim.js, and for a flick chain-gl-kept.js)
+    const mean = domain.kind === 'H' && G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null;
+    const bareFrom = !mean && widths && widths[0] > 0 ? opts.sceneR || 0 : 0;
 
     let targetFbo = null;
     let targetW = wPx;
@@ -1014,8 +1017,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
-          mean: G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null,
-          groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
+          mean, groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],
           folds, lays: laysOf(opts.model), gone: folds && !where.up ? 1 : where ? where.gone : 1, atlasRpx: resolveHypTargetRpx(opts, domain), marked: baked.marked || null, markedSeen: where ? 1 - where.gone : 0,
@@ -1057,6 +1059,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         tmpH: sharpSlot.h,
         tmpLinear: sharpSlot.tmpSrgb ? 1 : 0,
         travelPx: effTravel,
+        pictureKey: opts.pictureKey, bareFrom,
         activate: true,
         drsScale,
         pxPerCss: fboDpr,

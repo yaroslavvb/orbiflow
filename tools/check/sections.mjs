@@ -368,6 +368,7 @@ export const FILES = [
   'meters/a-picture-that-only-moves-is-no-pop-and-one-that-steps-is.mjs',
   'meters/a-sharp-picture-of-the-jets-is-called-sharp-in-every-view-and-a-soft-middle-is-not.mjs',
   'pane/a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs',
+  'pane/a-flick-is-the-mean-of-the-pictures-that-it-went-through.mjs',
   'pane/a-zoom-is-exposed-about-the-place-under-the-hand.mjs',
   'pane/alt-and-a-drag-takes-the-whole-picture-along-in-its-pane.mjs',
   'pane/a-print-with-a-canvas-of-its-own-is-exposed-in-every-motion.mjs',

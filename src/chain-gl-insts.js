@@ -43,18 +43,23 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
 
 /** Over so much of the scene's end the copies are let go (in a radial view over half of it): from so far short of its radius to so far. */
 export const FADE_FROM = 0.65, FADE_TO = 0.03;
-export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
-  if (uFadeZ === undefined || uFadeZ === null) return;
+/**
+ * From where to where the pieces of a picture go out toward its end, by the third coordinate of a place: [z, z], with a scene that ends sceneR from the
+ * middle. null: the window holds no end of it.
+ */
+export function fadeZ(G, sceneR) {
   // (a window deep in a zoom holds no end of the scene, which is walked as far as the window sees. By the disc's own measure
   // every place of it lay beyond the end, and all the pieces were faded away: bare ground under the lines from a zoom of 16 on)
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
-  const radial = !isEuclid && G.chartId === RADIAL_ID;
-  if (!isEuclid && !G.deep && G.chartId !== UHP_ID && G.chartId !== BAND_ID && (radial ? sceneR > 1 : sceneR > 2.5) && !open) {
-    gl.uniform2f(uFadeZ, Math.cosh(sceneR - (radial ? 0.35 : FADE_FROM)), Math.cosh(sceneR - FADE_TO));
-  } else {
-    gl.uniform2f(uFadeZ, 0.0, 0.0);
-  }
+  const radial = G.chartId === RADIAL_ID;
+  if (G.deep || G.chartId === UHP_ID || G.chartId === BAND_ID || !(radial ? sceneR > 1 : sceneR > 2.5)) return null;
+  return [Math.cosh(sceneR - (radial ? 0.35 : FADE_FROM)), Math.cosh(sceneR - FADE_TO)];
+}
+export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
+  if (uFadeZ === undefined || uFadeZ === null) return;
+  const z = isEuclid || open ? null : fadeZ(G, sceneR);
+  gl.uniform2f(uFadeZ, z ? z[0] : 0.0, z ? z[1] : 0.0);
 }
 
 export function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = frame.isEuclid, rpx = frame.chartRpx, open = false) {

@@ -110,9 +110,16 @@ function listLaw({ way, filled }, sceneR) {
   const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO);
   return { past: [Math.cosh(way), Math.sinh(way), filled ? Math.cosh(sceneR) : (from + to) / 2], fade: filled ? [from, to] : [0, 0] };
 }
-/** Tells the program `u` of the strands' ground of it. (A picture that the Surface wears is read only where the print is whole: disc.js, wholeTo.) */
-export function tellRim(gl, u, { collar, commas, weave, colors, ribbon, edgeRgb, gRgb, model, isDisc, sceneR, pxUnit, sharpLinear }) {
-  const mean = isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null, law = mean && listLaw(mean, sceneR);
+/** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
+const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, sceneR, pxUnit }) => (isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
+/**
+ * Does the strands' picture end in a ring of bare ground by its rim, or in the light of its print? A flick is averaged from the pictures that it went through (chain-gl-kept.js): the light there is what one sees of copies so small, and
+ * counts for as much as any of the print; a bare ring is no part of it.
+ */
+export const isBareByRim = (frame) => !rimMean(frame);
+/** Tells the program `u` of the strands' ground of that light. */
+export function tellRim(gl, u, frame) {
+  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && listLaw(mean, sceneR);
   gl.uniform4f(u.uPast, ...(law ? [...law.past, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
   gl.uniform2f(u.uFadeZ, ...(law ? law.fade : [0, 0]));
   if (law) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => mean.round[c] - g * mean.round[3]));

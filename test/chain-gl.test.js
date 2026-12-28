@@ -886,6 +886,27 @@ test('the shutter of a chart that comes up is made between its pictures, though 
   assert.deepEqual([await made(), asked], [[light], 1], 'on a canvas that is shown it waits for the pane\'s next picture, which is asked for');
 });
 
+// (chain-gl-kept.js: it is a program apart from the painter's own, which is begun once a hyperbolic picture is up. Its first draw onto a canvas that is shown is asked for by the names that a press asks by)
+test('the program that a flick is averaged by is drawn with before one comes: into a picture in light in a turn of its own, and on a canvas that is shown under the next picture at rest', async (t) => {
+  let asked = 0;
+  const { shaderCompile } = await import('../src/shader-compile.js'), { gl, turns, next, chain } = onColdCard(t, { onReady: () => { asked++; } }), light = String(gl.SRGB8_ALPHA8), took = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => into)); };
+  const rest = async () => { for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4)); }, paint = () => assert.ok(chain.render({
+    W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+    colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [], lines: [], sceneR: 4, motion: null, drsTier: 0,
+  }));
+  chain.foresee(QUOTIENT);
+  chain.open();
+  await isMade(chain);
+  for (let i = 0; i < 5; i++) { paint(); await rest(); }                                 // (all else that a page at rest makes)
+  took(); asked = 0;
+  chain.prepareShutter('H', 'disc');
+  for (let i = 0; i < 12 && !asked; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 20)); }
+  assert.deepEqual([took(), asked, chain.firstDraw()], [[light], 1, false], 'the pane is asked for its picture');
+  paint();
+  await rest();
+  assert.deepEqual([took(), chain.firstDraw()], [['canvas'], false], 'and lays it over the draw');
+});
+
 // (out of the running Jets the painter had made nothing until Sun 27 Dec 2026, and out of a print at rest each program that the new print did not share with it was drawn with first under the first move of a hand)
 test('for a press that is near only what a print at rest waits for is drawn with, those of the short list first; and once that print is up, what it needs as it moves, though the page has not rested', async (t) => {
   const { firstOfPress } = await import('../src/plan-pane.js');

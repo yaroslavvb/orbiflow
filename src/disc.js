@@ -940,7 +940,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     shutterOpens: () => chainGL.opens2D(planeShutter(f.o)),
   };
   /** What chain-gl's shutter for a finished picture (blurCanvas2D, opens2D) is told of the frame in hand: on the plane, and in the ring. */
-  const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion });
+  const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion, pictureKey: o.pictureKey });
   // (the ring's turn, how far its middle went, and a zoom are one motion of the plane that it lies in: chain-gl-geom.js, fillPlaneTapMats)
   const ringShutter = (o, motion = f.effMotion) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
     motion, travelPx: Math.hypot(ringTravelPx(motion.X, motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) + Math.hypot(motion.X.br || 0, motion.X.bi || 0) * motion.open * D.scaleE, motion.zoomTravelPx || 0) });
@@ -1680,7 +1680,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer, folded: D.folded,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
-        captureSharp: !!o.captureSharp, px: o.px || null, sliding: !!o.sliding,
+        captureSharp: !!o.captureSharp, px: o.px || null, sliding: !!o.sliding, pictureKey: o.pictureKey,
         // (is this a picture that another one follows at rest? page-lod.js, finishRestTimer. What the Surface has painted for itself is one by itself)
         rest: apart || o.rest !== false,
       };
