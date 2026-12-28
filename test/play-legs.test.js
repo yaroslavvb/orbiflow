@@ -250,6 +250,9 @@ test('where they come at very unlike distances the far one takes a period more: 
     }
   }
   assert.ok(seen > 6, `${seen} such ways`);
+  // (nor does the pace leap where the first leg ends while Play is still setting out: 2∗2 on Lee's triangle at eight times, from 12.5 to 6.4 in one picture)
+  const rig = withTime('2*2', '', { chart: 'lee' }), q = go(rig, 270, 8), paces = []; rig.run(60, () => { paces.push(q.v); rig.now.t += 1 / 60; });
+  assert.ok(new Set(q.legs.list.map(({ way, time }) => (way / time).toFixed(3))).size > 1 && paces.slice(2).every((v, i) => Math.abs(v / paces[i + 1] - 1) < 0.03), paces.map((v) => v.toFixed(2)).join(' '));
 });
 
 test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {

@@ -24,7 +24,7 @@
 // with the offset between them that "Time + Color" gives them: half a period, where the next flower opens half a period after this
 // one, and between a half and one and a half whatever it is. (Where the way leads over the places at two distances by turns, as at a
 // mirror's corner of odd order, Play goes the longer way faster: "the time to get to it … should be exactly one period".) A dot that
-// leads far takes some whole periods more, so that Play does not race.
+// leads far takes some whole periods more, so that Play does not race, and so does a leg that is more than twice as long as another.
 
 import { apply, mul, tx, ORIGIN } from './hyp.js';
 import { apply3, clamp, combine3, cross3, dot3, mod, norm3, rodrigues, wrapPi } from './gl-math.js';
@@ -250,8 +250,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const part = share(), own = rate * pace(L) * part, left = part < 1 ? NaN : L.due - L.now;
     L.now += dt / 1000;
     if (L.isSet && part === 1) return q.v;
-    // (where it meets nothing it gathers its own pace as it sets out; and in the last moments of a leg the way and the time that are left are too short to tell one by)
-    if (q.rise < PLAY_RISE_MS && !L.isMet) return own;
+    // (where it meets nothing it sets out at its own pace, whatever it had before it stood; and in the last moments of a leg the way and the time that are left are too short to tell one by)
+    if (q.rise <= dt && !L.isMet) return own;
     if (left > 0 && left < EASE / 1000) return q.v;
     const met = (L.end - q.done) / left, to = left > 0 ? clamp(met, own * (1 - PULL), own * (1 + PULL)) : own, near = Math.abs(to / q.v - 1) < 1e-4;
     L.isSet = near && to === met && !(q.rise < PLAY_RISE_MS);
