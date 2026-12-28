@@ -1,24 +1,26 @@
 // Read the generators of the group and the relations between them off the cell. Pair
 // its sides, walk the cycles of vertices, then substitute away the letters which are
 // products of simpler motions.
-import { TAU, matDiff, minus } from '../math.js';
+import { TAU, matDiff, minus, mod } from '../math.js';
 import { smallerBasis } from './basis.js';
 import { tooLarge } from './signature.js';
 import { letterName, reverse, substitute } from '../words.js';
 
 // The same preference order is used for names and links in every geometry.
 // A mirror sorts before a turn, a higher order before a lower one, and a
-// short translation before a long one. The observer breaks the remaining
-// ties, for it never stands midway between two mirrors or two turns.
+// short translation before a long one. Then the nearer one is first and, of
+// two equally near, the first one round the observer, as in the full app.
 const ranks = ['mirror', 'roto', 'turn', 'limit', 'glide', 'slide', 'rim'];
+const round = ({ azimuth }) => mod(5.75 - azimuth, TAU);
 function preference(a, b) {
   const [x, y] = [a.what, b.what];
   const length = (x.length ?? 0) - (y.length ?? 0);
+  const distance = a.distance - b.distance;
   return (
     ranks.indexOf(x.type) - ranks.indexOf(y.type) ||
     (y.order ?? 0) - (x.order ?? 0) ||
     (Math.abs(length) > 1e-7 && length) ||
-    a.distance - b.distance
+    (Math.abs(distance) > 1e-9 ? distance : round(a) - round(b))
   );
 }
 

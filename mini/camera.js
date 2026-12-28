@@ -5,7 +5,7 @@ import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
+import { ORIGIN, apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -89,13 +89,15 @@ export function camera(canvas, state, changed) {
   // Another chart keeps the same point in the middle. The last one may have panned far
   // away, where it repeats and this one has nothing.
   function refit(last) {
-    // No hand could bring the point of a rosette back to the middle of its plane.
-    if (last && state.scene.figure === 'rosette') return reset({ zoom: pose.zoom });
     move = null;
+    const { G, figure } = state.scene;
+    // No hand could bring the point of a rosette back to the middle of its plane.
+    if (last && figure === 'rosette')
+      pose = carry(pose, G.translate(ORIGIN, apply(G.inverse(pose.matrix), ORIGIN)));
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
     if ((last?.pans && !state.chart.pans) || (last?.fits && !state.chart.fits)) {
-      const middle = state.scene.G.frame(at(0), at(1e-4));
+      const middle = G.frame(at(0), at(1e-4));
       pose = fold(state.scene, state.tc, { ...carry(pose, middle), pan: [0, 0] });
       followed = null;
     }
@@ -144,7 +146,7 @@ export function camera(canvas, state, changed) {
   }
   const transform = (at, action) => edit((p, t) => carry(p, at(t)), action);
   function turn(point, angle) {
-    transform(state.chart.turn?.(angle) ?? ((t) => state.scene.G.rotate(point, t * angle)), 'turn');
+    transform((t) => state.chart.go?.(-t * angle) ?? state.scene.G.rotate(point, t * angle), 'turn');
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {

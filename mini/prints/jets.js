@@ -151,8 +151,8 @@ export default {
       return layer.rgb*(1.+.18*smoothstep(.15,.75,dot(ink,vec3(.30,.59,.11))));
     }
     vec3 paint(Sample s) {
-      // The far side of a bare sphere is not on the page.
-      if (s.uv != clamp(s.uv,0.,1.)) return vec3(0.);
+      // The far side of a bare sphere is not on the page. The ink fades before it.
+      float seen = 1.-smoothstep(3.9,5.,length(fromPage(s.uv)));
       // Derivatives of atlas addresses jump at seams. Pick the mip level
       // from the continuous area a screen pixel covers before folding.
       float width = inradius*s.pixel / conformal(fromPage(s.uv));
@@ -168,6 +168,6 @@ export default {
       }
       // Only bright ink glows.
       vec3 glow = min(vec3(1.),lamp(soft));
-      return min(vec3(1.),lamp(sharp)+.3*glow*max(0.,max(glow.r,max(glow.g,glow.b))-.15));
+      return seen*min(vec3(1.),lamp(sharp)+.3*glow*max(0.,max(glow.r,max(glow.g,glow.b))-.15));
     }`,
 };

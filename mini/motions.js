@@ -39,7 +39,7 @@ export function describeIso(G, M) {
   if (curvature && !flip && cosine < 1 + 2e-8) return { type: 'limit', flip, at: unit(fixed, fixed[2]) };
   const size = Math.sqrt(Math.abs(G.form(fixed, fixed)));
   const axis = unit(flip ? fixed : G.dual(fixed), size);
-  const step = flip ? sine : size;
+  const step = flip ? sine : curvature ? Math.sqrt(cosine ** 2 - 1) : size;
   const length = 2 * (curvature ? Math.asinh(step) : step);
   if (length < 1e-7) return { type: 'mirror', flip, order: 2, axis };
   return { type: flip ? 'glide' : 'slide', flip, axis, length };

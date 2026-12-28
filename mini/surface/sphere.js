@@ -135,10 +135,10 @@ function savedView(numbers) {
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  const found = family(...orders, ...corners);
+  const found = { opening: lateral, savedView, viewOf, ...family(...orders, ...corners) };
   // The full app never stands on a sphere behind a mirror, and both sides of one have
   // the same view.
   const mirror = found.steps.find((M) => S.hand(M) < 0);
-  const seen = (m) => (S.hand(m) > 0 ? viewOf(m) : mirror && viewOf(mul(mirror, m)));
-  return { opening: lateral, savedView, viewOf: seen, ...found };
+  const seen = (m) => (S.hand(m) > 0 ? found.viewOf(m) : mirror && found.viewOf(mul(mirror, m)));
+  return { ...found, viewOf: seen };
 }

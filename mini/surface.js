@@ -39,7 +39,7 @@ export function surface(text) {
     kind,
     sig,
     cost,
-    area: Math.abs(area),
+    area: Math.abs(area), // of a cell with a curvature, and half of it where that has no two walls
     // Features are numbered, and also seen from the cell.
     features: features.map((f, number) => ({ number, ...f, home: homeOf(cell, f.frame) })),
     inradius: Math.min(...distances), // to the nearest wall

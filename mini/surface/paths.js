@@ -13,7 +13,7 @@ export function pathsOf(scene) {
   if (go)
     return ['Left', 'Right'].map((name, i) => {
       const motion = (seconds) => go(((i ? -2 : 2) * seconds) / PERIOD);
-      return { id: i ? 'cw' : 'ccw', name, frame: opening, bearing: 180 * i, motion };
+      return { id: i ? 'cw' : 'ccw', name, frame: opening, motion };
     });
   const list = [];
   // A path goes so far in one period of the clock.

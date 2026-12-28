@@ -5,7 +5,7 @@ import { ORIGIN, TIP, apply, dot, near, placeOf, range, times } from '../math.js
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
-const spare = 48; // stones in the shader, beside one for each wall
+const spare = 80; // stones in the shader, beside one for each wall
 
 // A cusp is infinitely far, so its stone has a null vector, and a horocycle for a middle.
 const gap = (G, { p, cusp }, q) => (cusp ? Math.log(-G.form(p, q)) : G.dist(p, q));
@@ -22,7 +22,7 @@ function placesOf(scene, radius) {
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
 // how far apart the middles of two that meet can be.
 function stonesOf(scene) {
-  const { G, kind, center, walls, features, reach, inradius } = scene;
+  const { G, kind, figure, center, walls, features, reach, inradius } = scene;
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
@@ -97,9 +97,10 @@ function stonesOf(scene) {
     for (const copy of copies) copy.inks = copy.hand > 0 ? pair : pair.toReversed();
   }
 
-  // A stone shapes the picture only where it is less than some two times as far as the nearest.
+  // A stone shapes the picture only where it is less than some two times as far as the nearest. In the long
+  // and thin cell of a rosette the places lie too far apart to tell that well.
   for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, depths[i])));
-  const seen = stones.filter((s) => s.share < 1.8).sort((a, b) => a.share - b.share);
+  const seen = stones.filter((s) => s.share < (figure ? 3 : 1.8)).sort((a, b) => a.share - b.share);
   return { stones: seen.slice(0, spare + Math.max(3, walls.length)), across };
 }
 

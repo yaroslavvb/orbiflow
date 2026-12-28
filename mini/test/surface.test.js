@@ -81,7 +81,10 @@ test('typed notation goes through the parser, including groups outside the menu'
   // A dot at the end makes a rosette of one order at most.
   for (const [text, sig] of Object.entries({
     '•': '.',
+    '1•': '.',
     '∗•': '*.',
+    '*1.': '*.',
+    '.11.': '.11.',
     '5·': '5.',
     '∗7•': '*7.',
     '(12)•': '.12.',
@@ -90,7 +93,11 @@ test('typed notation goes through the parser, including groups outside the menu'
     assert.equal(surface(typeset(sig)).sig, sig);
   }
   for (const text of ['22.', '2.3.', 'o.', 'x•', 'i.', '**.', '100.'])
-    assert.throws(() => surface(text), undefined, text);
+    assert.throws(
+      () => surface(text),
+      text === '100.' ? /2–99/ : /Only symbols like 5• and ∗5• end in a dot/,
+      text,
+    );
   // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
   for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞', '2i2', '*i22'])
     assert.equal(surface(text).rims.length, 2, text);
@@ -145,10 +152,11 @@ test('a view that is saved for the full app comes back as it was', () => {
     const { G, world, viewOf, savedView, figure } = scene;
     for (const i of range(12)) {
       const place = [world, G.lift(G.polar(0.26 * i, 2.4 * i)), rotation(i), flip(1, i % 2 ? 1 : -1)];
-      // A rosette only turns.
-      const pose = figure === 'rosette' ? rotation(i) : compose(...place);
+      // A rosette only turns, and its middle lies on all its mirrors. So look beside that.
+      const pose = compose(...(figure === 'rosette' ? place.slice(2) : place));
+      const home = (m) => homeOf(scene, figure === 'rosette' ? mul(m, G.slide(0.4, 1)) : m);
       const v = viewOf(pose);
-      if (v) close(homeOf(scene, savedView(v.numbers, v.turned)), homeOf(scene, pose), `${sig} ${i}`, 1e-5);
+      if (v) close(home(savedView(v.numbers, v.turned)), home(pose), `${sig} ${i}`, 1e-5);
       else assert.ok(G.hand(pose) < 0 && scene.walls.every((w) => !w.what.flip), sig);
     }
   }

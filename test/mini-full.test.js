@@ -307,8 +307,9 @@ test('every radial chart maps the screen as the full app does', (t) => {
 });
 
 test('saved assignments keep the same ordered generators wherever the old list was unambiguous', () => {
-  // (and some typed balls, whose mirrors or half turns stand equally far)
-  for (const sig of [...others, '*88', '*22(10)', '*22(34)', '22(10)', '22(13)', '22(46)']) {
+  // (and some that one may type, whose mirrors or half turns stand equally far)
+  const typed = ['*88', '*22(10)', '*22(34)', '22(10)', '22(13)', '22(46)', '*3222', '*8222', '*2232', '*22(12)2', '2262'];
+  for (const sig of [...others, ...typed]) {
     const scene = surface(sig);
     const domain = scrollLayoutDomain(reference(sig));
     const previous = tcGens(domain);

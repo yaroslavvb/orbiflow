@@ -83,20 +83,20 @@ function pathList(viewer) {
   const { scene } = state;
   const names = namesOf(scene, scene.generators);
   // The two ways of what goes round are those of a clock.
-  const wordOf = ({ id, name }) => (state.chart.turn ? id.toUpperCase() : name);
+  const wordOf = ({ id, name }) => (scene.figure && !state.chart.level ? id.toUpperCase() : name);
   const nameOf = (p) =>
     p.place
       ? placeName(p.place)
       : (names[p.generator] ?? (p.id === 'glide' ? motionName(p.id) : { parts: [{ text: wordOf(p) }] }));
-  const choose = (id) => go(id ?? (state.playing ? null : state.dir));
+  const choose = (id) => go(id ?? (state.playing && !scene.figure ? null : state.dir));
   const keys = scene.paths
     .filter((p) => p.id !== 'spin' || scene.kind === 'S')
     .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: wordOf(p), 'data-way': p.id }));
   return el('div.keys.options', ...keys);
 }
 export function playCard(viewer) {
-  const text = 'Choose a way to go, and Play starts. Press a motion again to let it go.';
   const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
+  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? ' Press one again to let it go.' : '');
   const note = el('p.muted', text, { hidden: true });
   const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim.line', ...dial, pathList(viewer));

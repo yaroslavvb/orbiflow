@@ -20,7 +20,7 @@ export function contacts(canvas, emit) {
   let lifted, thrown; // when that was, and what the two let go of
   let heard = 0; // the time of the last event
   let at; // where the picture is held, or turns and zooms about
-  let holds; // whether one finger holds a point of the picture. Two move its middle
+  let half; // half the distance of two fingers, which move its middle. One holds a point, and this is 0
   let taps; // whether it has not gone far enough yet to be more than a tap
   let slow = 24; // ms to a stage of the follower
   let coast, about; // the velocity that goes on without them, and the place that stands still
@@ -41,11 +41,11 @@ export function contacts(canvas, emit) {
   }
 
   // Two fingers are steady enough with less delay, and so is a mouse.
-  const steady = () => (!holds ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
+  const steady = () => (half ? 8 : fingers()[0].type === 'mouse' ? 11 : 24);
   // The hand holds the picture where it is now, which is still some way behind.
   function hold(place) {
-    holds = !isPair(place);
-    taps &&= holds;
+    half = points.has(-1) ? 1e6 : whole(place)[2]; // a trackpad turns all, wherever the pointer is
+    taps &&= !half;
     at = minus(whole(place), soft.left()).slice(0, 2);
     next = coast = about = null;
   }
@@ -62,7 +62,7 @@ export function contacts(canvas, emit) {
   }
   function release(motion) {
     coast = null;
-    if (motion && !reducedMotion()) ({ velocity: coast, holds, about, at = at } = motion);
+    if (motion && !reducedMotion()) ({ velocity: coast, about, at = at, half = half } = motion);
   }
 
   function down(e) {
@@ -83,7 +83,7 @@ export function contacts(canvas, emit) {
     begin(!others.length);
     // Another delay would make a picture leap that is still on its way.
     if (soft.rests()) slow = steady();
-    taps = holds;
+    taps = !half;
   }
 
   function move(e) {
@@ -115,7 +115,7 @@ export function contacts(canvas, emit) {
       next = null;
       return;
     }
-    [lifted, thrown] = [heard, motion && { ...motion, at }];
+    [lifted, thrown] = [heard, motion && { ...motion, at, half }];
     if (motion) {
       release(motion);
       next = trail();
@@ -140,7 +140,8 @@ export function contacts(canvas, emit) {
     const runs = !points.size || !!next;
     if (!runs) slow = mix(slow, steady(), -Math.expm1(-ms / 80));
     const shown = soft.step(ms, slow);
-    if (pixels(shown)) emit({ at, about, way: about ? [0, 0, ...shown.slice(2)] : shown, holds, runs });
+    const way = about ? [0, 0, ...shown.slice(2)] : shown;
+    if (pixels(shown)) emit({ at, end: whole(to), half, about, way, runs });
     if (!runs) at = sum(at, shown.slice(0, 2));
     return points.size > 0 || !!coast || !soft.rests();
   }

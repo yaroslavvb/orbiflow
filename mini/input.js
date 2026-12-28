@@ -43,14 +43,19 @@ export function input(canvas, state, eye, { reset, aim }) {
   // point. They move the middle as far as they go, and so does everything where the chart
   // is too narrow far out. A turn and a zoom are about a place on the screen.
   let over; // whether the hand has been over the picture since it came down
-  function gesture({ at, about, way, holds, runs, source = holds ? 'drag' : 'pinch' }) {
+  function gesture({ at, end = at, half = 0, about, way, runs, source = half ? 'pinch' : 'drag' }) {
     const { G } = state.scene;
-    const { along, toModel, edge, slide, turn, pans, centered, level, inset = 0.002 } = state.chart;
+    const { along, toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
     const { center, radius, zoom: scale } = eye.view();
     const [dx, dy, angle, zoom] = way;
-    const by = [dx / radius, -dy / radius];
     const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
-    const place = through(at);
+    // Two fingers turn a ring or a rosette by their twist, and by their slide the more the farther they are
+    // from its middle. Both together are the turn of a hand that holds it. Within 28 px of it a finger slips.
+    const round = along && !level;
+    const place = through(round && runs ? end : at);
+    const [out, grip] = [round ? Math.hypot(...place) : 1, 28 / radius];
+    const share = round && half ? 1 / (1 + ((radius * out) / half) ** 2) : 0;
+    const by = times((1 - share) / radius, [dx, -dy]);
     const allowed = (z, margin = inset) => !!along || edge(z) > margin;
     // How far one can go from a place on the chart to another one.
     function upTo(from, to, margin) {
@@ -67,7 +72,7 @@ export function input(canvas, state, eye, { reset, aim }) {
       const before = { ...stand };
       const [p, q] = [a, b].map(toModel);
       const part = Math.min(1, 8 / 2 ** doublings / G.dist(p, q));
-      const step = slide?.(a, b, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
+      const step = slide?.(a, b, grip, stand) ?? carry(G, p, G.mix(p, q, part), 2 ** doublings);
       if (eye.transform((t) => range(doublings).reduce((M) => mul(M, M), step(t)), source)) return;
       // Up a cusp the view goes only so deep. Go half as far then, and so on. A flick that just stood
       // there would leap once more when it has slowed down.
@@ -76,7 +81,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     }
 
     // Deep in the picture two fingers hold their point after all, for its middle is far away.
-    const held = (holds || level || scale > 16) && !(centered && G.curvature < 0);
+    const held = (!half || level || scale > 16) && !(centered && G.curvature < 0);
     if (!held || state.playing) anew();
     if (source === 'wheel') over = allowed(place);
     if (Math.hypot(dx, dy) > 1e-7) {
@@ -95,8 +100,8 @@ export function input(canvas, state, eye, { reset, aim }) {
         over ||= !runs && (allowed(a) || allowed(b));
       }
       // A flick turns Play. Some pictures only go along or round.
-      const far = along ? (radius / 2) * along(place, sum(place, by)) : 0;
-      if (runs && state.playing && (far || !slide)) steer(...(far ? [far, 0] : [dx, dy]));
+      const ahead = along ? along(place, sum(place, by), grip) * radius * out : 0;
+      if (runs && state.playing && (ahead || !slide)) steer(...(ahead ? [ahead, 0] : [dx, dy]));
     }
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
     // has the same point of the chart under the fingers as before.
@@ -104,10 +109,8 @@ export function input(canvas, state, eye, { reset, aim }) {
     const still = about && allowed(through(about)) ? about : now;
     const [x, y] = through(still);
     const pivot = pans ? minus([x, y], by) : [x, y];
-    // Two fingers turn a ring or a rosette where they have its middle between them.
-    const fits = turn ? Math.hypot(...pivot) < 0.3 : allowed(pivot);
-    if (angle && !level && (fits || source === 'wheel')) {
-      eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle);
+    if (angle && !level && (allowed(pivot) || source === 'wheel')) {
+      eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle * (share || 1));
       anew();
     }
     // A ball stays in the middle of the screen, and a band at its height. There the model

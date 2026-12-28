@@ -10,8 +10,8 @@
 //   round      an end at a circle. It stands beside the toolbar and not under it
 // A drag moves the model straight from one point to another. A chart can also have
 //   slide      its own motion of the model for a drag from a to b. It can keep a depth
-//   turn       its own motion of the model for a turn of the picture about its middle
-//   along      how far a drag from a to b goes along the only way that there is
+//   along      how far a drag from a to b goes along the only way that there is, and less within r of the middle
+//   go         the motion of the model for so far along that way
 //   pans       a drag that moves the picture and leaves the model alone
 //   tall       how far up and down it pans
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
@@ -120,10 +120,10 @@ export function tune(chart, { cost }, asked) {
 }
 
 // A strip only goes along, and a rosette round. A hand can take hold of either from anywhere, and takes it so
-// far to the right, or clockwise, when it goes from a to b.
-const oneWay = (kind, along, go) => ({ kind, along, slide: (a, b) => (t) => go(-t * along(a, b)) });
-// The angle that it goes about the middle, and less where it passes that.
-const round = ([x, y], [u, v]) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, 1 / 16));
+// far to the right, or through such an angle clockwise, when it goes from a to b.
+const oneWay = (kind, along, go) => ({ kind, along, go, slide: (a, b, r) => (t) => go(-t * along(a, b, r)) });
+const straight = ([x], [u]) => u - x;
+const round = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
 // So many periods of a strip closed to a ring, whose middle line has a radius of 0.54.
 function ring(periods) {
   const k = periods / Math.PI; // units of the strip to a radian
@@ -133,8 +133,7 @@ function ring(periods) {
     edge: (z) => Math.min(outer - length(z), length(z) - inner),
     toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
     fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
-    ...oneWay('strip', (a, b) => k * round(a, b), spaces.E.slide),
-    turn: (angle) => (t) => spaces.E.slide(-t * k * angle),
+    ...oneWay('strip', round, (angle) => spaces.E.slide(k * angle)),
   };
 }
 
@@ -170,7 +169,7 @@ export const charts = [
     // The picture stands level by one line of the model, and keeps how deep that is under
     // the middle. Then how it stands depends on where it is, not on the way there. Go along
     // the line, and up or down from it. By the edge a small step would be a very long way.
-    slide(a, b, stand) {
+    slide(a, b, _, stand) {
       const from = stand.depth;
       const p = apply(up(from), banded(a, 0.955));
       const q = banded(b, 0.955);
@@ -268,7 +267,7 @@ export const charts = [
   {
     id: 'strip',
     name: 'Flat strip',
-    ...oneWay('strip', ([x], [u]) => wide * (u - x), spaces.E.slide),
+    ...oneWay('strip', straight, (x) => spaces.E.slide(wide * x)),
     level: true,
     edge: ([, y]) => 1 / wide - Math.abs(y),
     edgeGLSL: `${1 / wide}-abs(z.y)`,
@@ -298,8 +297,7 @@ export const charts = [
     name: 'Flat plane',
     ...stereographic,
     ...infinite,
-    ...oneWay('rosette', round, (x) => rotation(-x)),
-    turn: (angle) => (t) => rotation(t * angle),
+    ...oneWay('rosette', round, (angle) => rotation(-angle)),
   },
   { id: 'riemann', name: 'Riemann sphere', ...globe, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },

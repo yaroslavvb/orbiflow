@@ -80,12 +80,14 @@ export function viewer(canvas, display, changed) {
   }
   function follow(dir) {
     change({ dir, placeId: null });
-    if (state.path.bearing == null) reset(dir && eye.pose().zoom);
+    if (state.path.bearing == null && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
   // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {
-    if (state.scene.figure) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
-    else if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6) follow(String(degrees(angle)));
+    const { chart, scene } = state;
+    if (chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
+    else if (!scene.figure && Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
+      follow(String(degrees(angle)));
   }
   function lookAt(placeId) {
     change({ placeId });

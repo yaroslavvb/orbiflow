@@ -303,7 +303,7 @@ test('a strip goes along with a finger from anywhere and lies level, and a ring 
       const [held, between] = [stroke, two].map(({ under }) => under(from));
       const events = fingers([round([from, ...ways])], 400 * ways.length);
       stroke.play([...events.slice(0, -1), [events.at(-1)[0], 'move', 1, ...last]], 300);
-      // Two that part and turn keep what is between them there, and turn nothing.
+      // Two that part and turn keep what is between them there, and turn a ring only by their share.
       const parted = pinch(
         (t) => 60 + t / 10,
         from,
@@ -318,28 +318,37 @@ test('a strip goes along with a finger from anywhere and lies level, and a ring 
         [two, from, between],
       ]) {
         const far = off(hand, place, before);
-        assert.ok(Math.abs(far) < 0.02, `${chart.id} from ${from}: ${far}`);
+        assert.ok(
+          Math.abs(far) < (hand === two && !chart.level ? 0.4 : 0.02),
+          `${chart.id} from ${from}: ${far}`,
+        );
         const [, b, , c, , y] = hand.eye.pose().matrix;
         close([b, c, y], [0, 0, 0], chart.id);
       }
       assert.ok(two.eye.view().zoom > 1.4);
     }
-  // Two that have the middle of a ring between them turn it.
-  const { play, under } = glass(strips[1]);
-  const top = under([0, -220]);
-  const twist = fingers(
-    pinch(
-      () => 90,
-      [0, 0],
-      (t) => t / 400,
-    ),
-    300,
-  );
-  play(
-    twist.map(([ms, type, ...at]) => [ms, type === 'up' ? 'move' : type, ...at]),
-    300,
-  );
-  close(under(times(220, [Math.sin(0.75), -Math.cos(0.75)])), top, 'the top of the ring', 0.01);
+});
+
+test('two fingers that go round the middle of a ring or a rosette turn it as much, wherever they are', () => {
+  const round = (r, from) => (t) => times(r, [Math.sin(from + t / 400), -Math.cos(from + t / 400)]);
+  for (const chart of charts.filter((c) => c.along && !c.level))
+    for (const [name, ...ways] of [
+      ['the middle between them', round(90, 1), round(90, 1 + Math.PI)],
+      ['a thumb on the middle', () => [0, 0], round(260, 0.5)],
+      ['both on one side', round(150, 0), round(240, 0.7)],
+      ['one close to the middle', round(60, 0)],
+    ]) {
+      const { play, under } = glass(chart);
+      const top = under([0, -220]);
+      const events = fingers(ways, 300).map(([ms, type, ...at]) => [
+        ms,
+        type === 'up' ? 'move' : type,
+        ...at,
+      ]);
+      play(events, 300);
+      const said = `${chart.kind}, ${name}`;
+      close(under(times(220, [Math.sin(0.75), -Math.cos(0.75)])), top, said, 0.05);
+    }
 });
 
 test('a rosette goes round with a finger, and its point stays in the middle', () => {
@@ -363,12 +372,15 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
   assert.ok(eye.view().zoom > 1.4 && !same(eye.pose().matrix, matrix, 0.1));
   close(lens().slice(0, 2), [0, 0]);
   close(placeOf(eye.pose().matrix), ORIGIN);
-  // On the ball it goes any way. Back on the plane its point is in the middle again.
+  // On the ball it goes any way. Back on the plane its point is in the middle again, and a change of the
+  // chart alone leaves it turned as it was.
   for (const id of ['riemann', 'plane']) {
     const last = state.chart;
     Object.assign(state, update(state, { chart: id }));
+    const before = eye.pose().matrix;
     eye.refit(last);
     close(placeOf(eye.pose().matrix), ORIGIN, id);
+    if (id === 'riemann') close(eye.pose().matrix, before, id);
     play(fingers(line(fast, [0, 0], [0.8, 0.6]), 200), 500);
     assert.equal(same(placeOf(eye.pose().matrix), ORIGIN, 0.1), id === 'plane', id);
   }
@@ -655,14 +667,14 @@ test('a flick turns the Play of a strip or a rosette round, by the way that it t
     [rosette, -220, 1, 'cw'],
     [rosette, 220, -1, 'cw'],
     [rosette, 220, 1, 'ccw'],
-    [ball, 0, 1, 'cw'],
+    [ball, 0, 1, 'ccw'], // there a flick only rolls the ball, as in the full app
   ]) {
     const { step, play, app } = playing(chart);
     step(60);
     const said = `${chart.kind} ${chart.id}: a flick by ${across} at ${y}`;
     assert.equal(app.state.path.id, 'ccw', said);
     // The other way first, or a flick along would change nothing.
-    if (dir === 'ccw') app.change({ dir: 'cw' });
+    if (dir === 'ccw' && chart !== ball) app.change({ dir: 'cw' });
     play(fingers(line(way(1.5), [0, y], [across, 0]), 120), 4000);
     assert.equal(app.state.path.id, dir, said);
     if (chart === ball) continue;

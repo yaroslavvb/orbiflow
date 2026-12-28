@@ -38,9 +38,8 @@ function slopeAtEnd(marks) {
   return apply(inv(squares), powers.map((u, i) => times(parts[i], u)).reduce(sum))[1];
 }
 
-// What a hand lets go of at the time t: a velocity, as a way in a millisecond, whether it held a
-// point of the picture, and for two fingers the place that they turned and zoomed about. The
-// velocity is the mean of the last 90 ms.
+// What a hand lets go of at the time t: a velocity, as a way in a millisecond, and for two fingers
+// the place that they turned and zoomed about. The velocity is the mean of the last 90 ms.
 export function throwOf(path, t, pen) {
   // The last report of two fingers may be of one alone, if the other has just left.
   const marks = path.marks().filter(({ place, t: at }) => !isPair(place) || at < t);
@@ -75,7 +74,7 @@ export function throwOf(path, t, pen) {
   const half = (r + whole(stroke[0].place)[2]) / 2; // half their distance on the way
   const [slid, arc, parted] = [Math.hypot(x, y), half * Math.abs(spin), half * Math.abs(zoom)];
   if (slid > 1.5 * Math.max(arc, parted))
-    return slid < least ? null : { velocity: times(Math.min(1, 12 / slid), [x, y, 0, 0]), holds: !r };
+    return slid < least ? null : { velocity: times(Math.min(1, 12 / slid), [x, y, 0, 0]) };
   const [dx, dy, angle, grown] = wayOf(stroke[0].place, place);
   const [c, d] = [1 - Math.cos(angle) * Math.exp(-grown), Math.sin(angle) * Math.exp(-grown)];
   const [u, v] = times(1 / (c * c + d * d), [c * dx + d * dy, c * dy - d * dx]);
@@ -85,7 +84,7 @@ export function throwOf(path, t, pen) {
   const most = [TAU / 500, Math.LN2 / 250];
   const w = arc < parted / 2 || far * Math.abs(spin) < least ? 0 : clamp(spin, -most[0], most[0]);
   const z = parted < arc / 2 || far * Math.abs(zoom) < least ? 0 : clamp(zoom, -most[1], most[1]);
-  return w || z ? { velocity: [0, 0, w, z], holds: false, about: [px - u, py - v] } : null;
+  return w || z ? { velocity: [0, 0, w, z], about: [px - u, py - v] } : null;
 }
 // Let a velocity go on for some milliseconds: the way that it takes, and what is left of it.
 // It fades away, and a little friction brings it to an end.

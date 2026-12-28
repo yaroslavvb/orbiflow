@@ -134,7 +134,7 @@ export function wheel(canvas, emit, touch, midpoint) {
     coast = further.rest;
     const slow = reducedMotion() ? 0 : 1;
     const shown = sum(soft.step(ms, 24 * slow), even.step(ms, 52 * slow));
-    if (pixels(shown)) emit({ at: pivot, way: shown, holds: true, runs: true, source: 'wheel' });
+    if (pixels(shown)) emit({ at: pivot, way: shown, runs: true, source: 'wheel' });
     return !!coast || !soft.rests() || !even.rests();
   }
   function askInMiddle(turn, zoom) {

@@ -30,6 +30,7 @@ export function parseSignature(text) {
     .replace(/[×✕]/g, 'x')
     .replace(/∞/g, 'i')
     .replace(/[•·]$/, '.')
+    .replace(/^(\*?)1\.$/, '$1.')
     .replace(/\|/g, '_');
   if (s.length > 320) throw Error('Signature is too long.');
   if (s === '*238c') throw Error('Special colorings are available in the full Orbiflow viewer.');
@@ -61,7 +62,7 @@ export function parseSignature(text) {
   if (sig === 'if') throw Error('A tube from a cusp to a funnel is not available.');
   // A sphere or a disc cannot have one special point, or two unequal ones. A rosette has one at most.
   const points = [...orders, ...corners];
-  if (dot && (!/^\*?n?\.$/.test(type) || points[0] === Infinity)) throw Error('Expected an order and a dot.');
+  if (dot && !/^\*?(\.\d)?\d?\.$/.test(sig)) throw Error('Only symbols like 5• and ∗5• end in a dot.');
   if (kind === 'S' && /^\*?nn?$/.test(type) && points[0] !== points[1])
     throw Error('This orbifold has no constant-curvature tiling.');
   return { sig, type, kind, cost, orders, corners, segments, mirrors, handles, cross, funnels, halfFunnels };

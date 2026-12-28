@@ -190,6 +190,24 @@ test('a rosette turns to the left or to the right about its point', () => {
     }
 });
 
+test('Play turns a rosette about its own point on a ball that was rolled, whichever wall it crosses', () => {
+  for (const sig of ['5.', '*4.', '2.'])
+    for (const dir of ['ccw', 'cw']) {
+      const state = load(`#k=${sig}&chart=riemann&play=1&dir=${dir}`);
+      const { eye, step } = stand(state);
+      const { G } = state.scene;
+      step(30);
+      eye.transform((t) => G.slide(0.8 * t, 1), 'drag');
+      step(30);
+      // Where its point stands on the ball, and one beside it.
+      const seen = (p) => apply(inv(eye.pose().matrix), p);
+      const [point, beside] = [ORIGIN, G.polar(0.3, 1)].map(seen);
+      step(600);
+      close(seen(ORIGIN), point, sig, 1e-6);
+      assert.ok(G.dist(seen(G.polar(0.3, 1)), beside) > 0.02, sig);
+    }
+});
+
 test('the camera knows how fast a ring goes, however many periods close it', () => {
   for (const tc of ['', 'c5.1_t12.1', 'c7.1_t9.1']) {
     const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
