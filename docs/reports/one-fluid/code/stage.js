@@ -1,5 +1,5 @@
 // stage.js — what the live figures stand on: a picture of a film with what is drawn over it, the clock that moves it, the bar of time under it, and the asking for films.
-import { painter, anew } from './painter.js';
+import { painter, anew, lost } from './painter.js';
 import { filmFor, letGo, flowAt, mod } from './films.js';
 import { jetAt } from './engine.js';
 import { el, onDensity, button } from './figs/ui.js';
@@ -29,7 +29,7 @@ export function mouth(g, [px, py], r, [ux, uy], out, long = 11) {
 export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, max = 620, hand = null, takes = null } = {}) {
   const canvas = el('canvas', { role: 'img', 'aria-label': label, class: 'stage' }), g = canvas.getContext('2d', { alpha: false });
   parent.append(canvas);
-  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0, due = 0, kept = null, blind = false;
+  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0, due = 0, kept = null, note = null;
   const half = () => [view[2], view[2] * h / w], scale = () => w / (2 * view[2]);
   /** From the strip to CSS pixels of the picture, and back from an event of the pointer. */
   const to = (x, y) => { const [a, b] = half(), s = o.flip ? -1 : 1; return [w * (0.5 + s * 0.5 * (x - view[0]) / a), h * (0.5 - 0.5 * (y - view[1]) / b)]; };
@@ -102,7 +102,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     if (kept && kept.film === film && kept.t === t && kept.w === canvas.width) { lay(t, kept.ink); return; }
     const P = film && painter(), [a, b] = half(), what = { ...o, film, t, view: [view[0], view[1], a, b], w: canvas.width, h: canvas.height };
     P?.drop(canvas);
-    if (film && !P && !blind) { blind = true; parent.after(el('p', { class: 'fig-readout' }, 'This browser gives the page no WebGL 2, which paints the ink. The arrows show the wind instead.')); }
+    if (film && !P !== !!note) { note?.remove(); note = P ? null : el('p', { class: 'fig-readout' }, `${lost() ? 'The graphics card has stopped painting the ink' : 'This browser gives the page no WebGL 2, which paints the ink'}. The arrows show the wind instead.`); if (note) parent.after(note); }
     const bare = !P || (o.much && !o.much[0] && !o.much[1]), size = bare ? null : P.paint(what, moving ? fineness : 0, 1 / dpr), ready = ([W, H]) => keep(t, { from: P.canvas, at: P.canvas.height - H, W, H });
     lay(t, size && ready(size));
     if (size && !size[2] && !moving) P.refine(canvas, what, (fine) => lay(t, ready(fine)));
@@ -126,7 +126,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!film) return;
     o.under?.(g, to, t);
-    const flow = o.flow || (blind && !ink ? 'wind' : null);
+    const flow = o.flow || (note && !ink ? 'wind' : null);
     if (flow) for (const f of typeof flow === 'string' ? [{ at: (x, y, out) => flowAt(film, flow, x, y, t, out), colour: { blown: ORANGE, caught: BLUE, wind: WHITE }[flow] }] : flow) arrows(f);
     if (o.mirrors) mirrorLines();
     if (o.jets) mouths(t);
@@ -154,7 +154,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
 
 /** A clock of a loop of T seconds that plays forwards or backwards. `paint(t)` at every picture, sixty a second at the most. */
 export function clock({ T, paint, reduced = false, at = 0, rate = 1 }) {
-  let t = at, id = 0, due = 0, before = 0, live = false, slow = 0, quick = 0;
+  let t = at, id = 0, due = 0, before = 0, live = false, slow = 0, quick = 0, best = 100;
   const c = { T, dir: 1, playing: !reduced, hear: new Set() };
   const tell = () => { playing = live && c.playing; paint(t); playing = false; for (const f of c.hear) f(t); };
   const soon = () => { due ||= requestAnimationFrame(() => { due = 0; tell(); }); };
@@ -164,8 +164,9 @@ export function clock({ T, paint, reduced = false, at = 0, rate = 1 }) {
     const gap = now - before;
     if (before && gap < 13) return;                               // (a screen of 120 a second gets every other one)
     if (before && gap < 250) {
-      // (how finely the ink is painted goes by whether the pictures come in time)
-      if (gap > 30) { quick = Math.max(0, quick - 20); if (++slow > 5) { slow = 0; fineness = Math.max(0.4, fineness * 0.82); } } else { slow = Math.max(0, slow - 0.2); if (++quick > 60 && fineness < 1) { quick = 0; fineness = Math.min(1, fineness * 1.2); } }
+      // (how finely the ink is painted goes by whether the pictures come in time, by the best that this screen has shown: a phone that saves power has thirty a second and is not late)
+      best = Math.min(gap, best + 0.01);
+      if (gap > 1.5 * best + 4) { quick = Math.max(0, quick - 20); if (++slow > 5) { slow = 0; fineness = Math.max(0.4, fineness * 0.82); } } else { slow = Math.max(0, slow - 0.2); if (++quick > 60 && fineness < 1) { quick = 0; fineness = Math.min(1, fineness * 1.2); } }
       if (c.playing) { t = mod(t + c.dir * rate * Math.min(gap, 100) / 1000, c.T); tell(); }
     }
     before = now;

@@ -24,8 +24,8 @@ export default function mount(node, { reduced, opts }) {
   function load() { film.src = file; film.addEventListener('playing', () => still.remove(), { once: true }); film.addEventListener('error', () => { line.say('The film could not be loaded. The still picture shows the whole view.'); }); }
   function go() {
     play.textContent = playing ? '❚❚' : '▶\uFE0E'; play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    // (a browser that wants a press first says so. One that was stopped before it had begun is no such case)
-    if (live && playing) { if (!film.src) load(); film.play().catch((e) => { if (e.name === 'NotAllowedError') { playing = false; go(); } }); } else film.pause();
+    // (a browser may want a press first, and a film may not load. One that was only stopped before it had begun is no such case)
+    if (live && playing) { if (!film.src) load(); film.play().catch((e) => { if (e.name !== 'AbortError') { playing = false; go(); } }); } else film.pause();
   }
   pick0(); go(); node.dataset.ready = '1';
   function pick0() { film.style.transform = 'translateY(0)'; line.say(SAYS[0]); }

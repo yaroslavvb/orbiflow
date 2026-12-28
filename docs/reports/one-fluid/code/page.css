@@ -54,7 +54,6 @@ pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overfl
    only at spaces: each word with a hyphen is one .nw, so --check never splits after its first hyphen. The newlines
    between the lines fold away here; a copy still takes one line each. */
 pre.run code { white-space: normal; overflow-wrap: normal; }
-pre.run .ln { display: block; white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; }
 ol li, ul li { margin: 5px 0; }
 blockquote { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--axis); color: var(--ink-2); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 18px 0; }

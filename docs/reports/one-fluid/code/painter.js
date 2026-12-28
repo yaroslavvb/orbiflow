@@ -67,14 +67,17 @@ void main() {
   colour = vec4(pow(clamp(meet(a, b), 0., 1.), vec3(lift)), 1.);
 }`;
 
-// One look a pixel leaves stairs at an edge. They are evened along the edge and not across it (after Lottes, FXAA, 2009).
+// One look a pixel leaves stairs at an edge. They are evened along the edge and not across it (after Lottes, FXAA, 2009). And of a thread that is much thinner than a pixel it leaves a row of dots:
+// a pixel that shines alone gives its light to the eight round it.
 const EVEN = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 colour; uniform sampler2D ink; uniform vec2 part, px; // (how much of the picture is in use, and a pixel of it)
 vec3 at(vec2 p) { return textureLod(ink, clamp(p, .5*px, part - .5*px), 0.).rgb; }
 float light(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
 void main() {
-  vec2 p = uv*part; vec3 m = at(p); float a = light(at(p + vec2(-px.x, px.y))), b = light(at(p + px)), c = light(at(p - px)), d = light(at(p + vec2(px.x, -px.y))), e = light(m);
+  vec2 p = uv*part, q = vec2(px.x, -px.y); vec3 m = at(p), A = at(p - q), B = at(p + px), C = at(p - px), D = at(p + q); float a = light(A), b = light(B), c = light(C), d = light(D), e = light(m);
+  vec3 ring = A + B + C + D + at(p + vec2(px.x, 0.)) + at(p - vec2(px.x, 0.)) + at(p + vec2(0., px.y)) + at(p - vec2(0., px.y));
+  if (e > .7*light(ring) + .01) { colour = vec4((ring + m)/9., 1.); return; }
   float low = min(e, min(min(a, b), min(c, d))), high = max(e, max(max(a, b), max(c, d))); colour = vec4(m, 1.); if (high - low < .035) return;
   vec2 way = vec2(c + d - a - b, b + d - a - c);
   way = clamp(way/(min(abs(way.x), abs(way.y)) + max((a + b + c + d)*.03, 1./128.)), -8., 8.)*px;
@@ -102,19 +105,21 @@ const KEPT = matchMedia?.('(pointer: coarse)').matches ? 3 : 6;
 
 /** Who is to draw again when there is another painter. */
 export const anew = new Set();
-let one = null, tries = 0;
+let one = null, losses = 0;
+/** How often the card has been taken from the page. After the third time nothing is asked of it any more: it may be this very work that it cannot do. */
+export const lost = () => losses;
 /** The page's painter, or null where there is no card for it. */
 export function painter() {
   if (one) return one.gl ? one : null;
   one = { gl: null };
+  if (losses > 2) return null;
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-  // (a browser that has just lost its card may have none for a while)
-  if (!gl) { if (++tries < 4) setTimeout(again, 3000); return null; }
+  if (!gl) { if (losses) { losses++; setTimeout(again, 3000); } return null; } // (a browser that has just lost its card may give none for a while)
   const shader = program(gl, FS), even = program(gl, EVEN), vao = gl.createVertexArray(), frames = {}, films = new Map(), prices = new Map(), jobs = new Map(); // (films: their parts on the card, the last used one at the end)
   let laid = null, working = 0;
   // (a context that is taken away may never come back. So this painter goes, and the next picture makes another)
-  canvas.addEventListener('webglcontextlost', () => { setTimeout(again, 400); });
+  canvas.addEventListener('webglcontextlost', () => { losses++; setTimeout(again, 100 * 4 ** losses); });
 
   /** The picture that the ink is painted on first, at least so large: 'now' for one that goes to the screen at once, 'fine' for the one that is made by and by. */
   function frameOf(name, w, h) {

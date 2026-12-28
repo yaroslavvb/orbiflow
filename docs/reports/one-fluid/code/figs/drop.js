@@ -5,8 +5,8 @@ import { small } from '../scenes.js';
 import { strength } from '../engine.js';
 import { stage, clock, timeBar, asker, ORANGE, BLUE } from '../stage.js';
 
-/** Seconds that a drop is followed, each way: ink is shown no older than that (painter.js, `life`). */
-const SPAN = 2.7;
+/** Seconds that a drop is followed, each way: ink is shown no older than that, and fades over the last half second (painter.js, `life`). */
+const SPAN = 3;
 const PLACES = { blown: [0.2, 0.16, 1.2], caught: [-0.2, 0.16, 1.8], both: [0, -0.092, 1.5], neither: [0.55, -0.45, 1.2] };
 export default function mount(node, { reduced }) {
   const box = node.appendChild(document.createElement('div')); box.className = 'stage-box';
@@ -29,14 +29,16 @@ export default function mount(node, { reduced }) {
     if (held || kind === 'up') put(x, y, c.get());
     if (kind === 'up') { if (held && was) c.play(true); held = false; }
   }
-  /** When a way goes through the mouth of a jet that is at work, or null: as far from its middle as it lays ink that can be seen. `way` 1: the one that blows; -1: the one that catches. */
+  /** Where a way has most of its ink from: { i, after }, the point of the way and how many seconds from now; or null where it has too little to be seen. It is added up as the painter does. `way` 1: from the jet that blows; -1: from the one that catches. */
   function through(path, way) {
-    for (let i = 0; i + 1 < path.length; i++) for (let k = 0; k < 4; k++) {
-      const a = path[i], b = path[i + 1], s = k / 4, t = a[2] + s * (b[2] - a[2]), own = way > 0 ? t : scene.tau - t; if (!(strength(jet, own, scene.T) > 0.05)) continue;
-      const X = a[0] + s * (b[0] - a[0]) - way * jet.x, Y = a[1] + s * (b[1] - a[1]) - jet.y, e = X - film.w * Math.round(X / film.w);
-      if (e * e + Y * Y < 2.2 * jet.r * jet.r) return { i, after: Math.abs(t - drop.t) };
+    let bare = 1, much = 0, best = 0, hit = null;
+    for (let i = 0; i + 1 < path.length && bare > 0.02; i++) for (let k = 0; k < 4; k++) {
+      const a = path[i], b = path[i + 1], s = (k + 0.5) / 4, t = a[2] + s * (b[2] - a[2]), lays = strength(jet, way > 0 ? t : scene.tau - t, scene.T); if (!lays) continue;
+      const X = a[0] + s * (b[0] - a[0]) - way * jet.x, y = a[1] + s * (b[1] - a[1]) - jet.y, x = X - film.w * Math.round(X / film.w), after = Math.abs(t - drop.t), l = Math.max(0, Math.min(1, (SPAN - after) / 0.5));
+      const take = bare * (1 - Math.exp(-24 * Math.abs(b[2] - a[2]) * lays * Math.exp(-(x * x + y * y) / (0.72 * jet.r * jet.r)))), ink = take * Math.exp(-0.5 * after) * l * l * (3 - 2 * l);
+      bare -= take; much += ink; if (ink > best) { best = ink; hit = { i, after }; }
     }
-    return null;
+    return much > 0.1 ? hit : null;
   }
   function put(x, y, t) {
     drop = { x: mod(x + 1, 2) - 1, y: Math.max(-0.6, Math.min(0.6, y)), t };
