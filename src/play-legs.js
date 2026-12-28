@@ -167,13 +167,14 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     if (!m || m.kind === 'B' || onBall() || !(line.len > 0) || (line.pan && !G)) return null;
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
     // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line)
-    if ((m.kind === 'S' && !line.pan) || line.spin ? on[0].d > (typeof state.path.dir === 'number' ? TURN / 2 : TURN) - SAME : false) return null;
+    const isNamed = typeof state.path.dir === 'string', goesRound = (m.kind === 'S' && !line.pan) || line.spin;
+    if (goesRound && on[0].d > (isNamed ? TURN : TURN / 2) - SAME) return null;
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, from = beside(m, mark ? mark.p : ORIGIN);
     const placeAt = ({ d, p, isGlide }) => (line.pan ? beside(m, p) : gone(m, line, -d, isGlide ? acrossWay(m, line, from) : from)), valueAt = (y) => tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, y)).vi];
     const values = [{ d: 0, p: mark?.p }, ...on].map((x) => valueAt(placeAt(x))), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
     // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period)
-    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, typeof state.path.dir === 'string' ? Infinity : FAST, isTurned);
+    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);

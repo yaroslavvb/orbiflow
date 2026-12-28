@@ -39,7 +39,7 @@ export function coneFeaturesOf(m) {
   return items;
 }
 
-/** The points with an order that stand in the picture, as far as R from its middle: { p, order, id, f, k }. Those of one id are alike. orderAt(f): the order of the feature f (page-ask.js). */
+/** The points with an order that stand in the picture, as far as R from its middle: { p, order, id, f, k }. Those of one id are alike. orderAt(f): the order of the feature f (page-pick.js). */
 export function pointsIn(m, R, orderAt) {
   const sc = scene(m, R, { cache: false, skipSegs: true }), out = [];
   const add = (c, order, id) => { if (marked(order)) out.push({ p: c.p, order, id, f: c.f, k: c.k }); };
