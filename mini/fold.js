@@ -1,7 +1,7 @@
 // Fold a point into the cell, wall by wall. The camera does it in doubles and every
 // pixel in the floats of a shader.
 import { act } from './copies.js';
-import { ORIGIN, apply, dot, mul, placeOf } from './math.js';
+import { ORIGIN, apply, dot, mul, near, placeOf } from './math.js';
 
 // Each fold crosses the most violated wall, breaking ties by index. Round a corner of
 // order 99 that can take 99 of them.
@@ -21,6 +21,27 @@ export function fold({ G, walls }, tc, pose, point = ORIGIN) {
   return { ...pose, matrix: G.fix(matrix), copy };
 }
 export const homeOf = (cell, frame, point) => fold(cell, null, { matrix: frame }, point).matrix;
+
+// The other way round, the copies of a point, each with the hand of the motion that leads there. After the point
+// itself come the nearest first, by a measure and up to a limit of it, but no more than 250. Nobody sees what lies
+// beyond a rim, so that one turns nothing.
+export function copiesOf({ walls }, p, measure, limit) {
+  const copies = [{ p, hand: 1, far: measure(p) }];
+  for (let i = 0; i < copies.length; i++) {
+    const { p, hand } = copies[i];
+    for (const { inward, what } of walls) {
+      const q = apply(inward, p);
+      const far = measure(q);
+      const known = (c) => Math.abs(c.far - far) < 1e-4 && near(c.p, q, 1e-5 * Math.max(1, q[2]));
+      if (far > limit || copies.some(known)) continue;
+      const farther = copies.findIndex((c, j) => j > i && c.far > far);
+      const turned = what.flip && what.type !== 'rim' ? -hand : hand;
+      copies.splice(farther < 0 ? copies.length : farther, 0, { p: q, hand: turned, far });
+      if (copies.length > 250) copies.pop();
+    }
+  }
+  return copies;
+}
 
 // A shader folds the frame that stands at a point, and the copy that it came from. All its
 // motions are spinors, as math.js calls them.

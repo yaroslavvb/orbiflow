@@ -22,6 +22,9 @@ const views = [
   '*642&tc=t4.r1.0.r2',
   '*642&tc=t6.r1.r1.r1',
   '*iii&tc=t3.r1.r1.r1',
+  'ii&tc=t2.r0',
+  '*22i&tc=t2.r0.0.0',
+  '*4.&tc=t2.r1.0',
 ];
 
 // The light at each point in 36 readings, a quarter of a second apart, once it

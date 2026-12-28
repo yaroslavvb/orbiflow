@@ -1,11 +1,13 @@
 // Where the viewer stands, and the way that the view came since the last picture.
-import { courseOf, depthOf, fence, headingOf } from './camera/course.js';
-import { pace } from './camera/pace.js';
+import { courseOf, depthOf, fence, headingOf, lapse, leading } from './camera/course.js';
+import { pace, rise } from './camera/pace.js';
+import { centerOf, waysOf } from './camera/ways.js';
 import { zoomRange } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { apply, bearingOf, clamp, compose, minus, mix, mul, placeOf, sum, times } from './math.js';
+import { I3, ORIGIN, TAU, apply, bearingOf, clamp, compose, minus, mix, mul } from './math.js';
+import { placeOf, rotation, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -21,7 +23,7 @@ const turnOf = (G, view, other) => mul(G.inverse(other.matrix), view.matrix);
 // of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
 // go over all of the map.
 const spots = [0.1, 0.3, 0.5, 0.7, 0.9];
-function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
+function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, height]) {
   const { center, radius } = view;
   const [cx, cy] = center;
   const back = turnOf(G, view, old);
@@ -41,6 +43,8 @@ function travel(G, old, view, { edge, toModel, fromModel }, [width, height]) {
   }
   const ys = across(cy, height, [0, 2], [0, -2]);
   const all = across(cx, width, [-2, 0], [2, 0]).flatMap((x) => ys.flatMap((y) => way([x, y])));
+  // A thin ring can lie between them all.
+  if (middle) all.push(...[way([cx + radius * middle[0], cy - radius * middle[1]])].flat());
   const usual = all.sort((a, b) => a - b)[all.length >> 1];
   const ways = all.filter((far) => far <= 10 * usual);
   return ways[Math.floor(0.88 * ways.length)] ?? 0;
@@ -60,6 +64,8 @@ export function camera(canvas, state, changed) {
   let pose;
   let followed; // the path of that course, or null until there is one
   let carried; // whether a hand has moved the view since
+  let joined = Infinity; // the seconds since Play began to lead the view onto a way of the dial
+  let lead; // the seconds from the center where that begins to where it takes the view up
   let move;
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
@@ -88,22 +94,25 @@ export function camera(canvas, state, changed) {
   // away, where it repeats and this one has nothing.
   function refit(last) {
     move = null;
+    const { G, figure } = state.scene;
+    // No hand could bring the point of a rosette back to the middle of its plane.
+    if (last && figure === 'rosette') pose = carry(pose, G.lift(placeOf(G.inverse(pose.matrix))));
     const [x, y] = pose.pan;
     const at = (dx) => last.toModel([(dx - x) / pose.zoom, y / pose.zoom]);
     if ((last?.pans && !state.chart.pans) || (last?.fits && !state.chart.fits)) {
-      const middle = state.scene.G.frame(at(0), at(1e-4));
+      const middle = G.frame(at(0), at(1e-4));
       pose = fold(state.scene, state.tc, { ...carry(pose, middle), pan: [0, 0] });
       followed = null;
     }
-    // With a nearer zoom limit a panned disc could end up entirely off-screen.
+    // With a nearer zoom limit a panned disc could end up off-screen, and nothing moves a level chart back.
     const zoom = zoomFor(last ? (pose.zoom * startOf(state.chart)) / startOf(last) : pose.zoom);
-    const pan = pose.pan.map((x) => (x * zoom) / pose.zoom);
+    const pan = last && state.chart.level ? [0, 0] : pose.pan.map((x) => (x * zoom) / pose.zoom);
     pose = { ...pose, zoom, pan: panFor(pan, zoom) };
     blur.clear();
   }
   // Take up a saved pose, stand in a given frame or at the start of a named
   // path, or return to the opening of the surface.
-  function reset({ pose: saved, frame, dir, v, zoom, pan } = {}) {
+  function reset({ pose: saved, frame, dir, v, zoom, pan, course } = {}) {
     const { scene, path } = state;
     const matrix = frame || (dir && !v && path.frame) || openingOf(scene, v);
     pose = {
@@ -115,8 +124,9 @@ export function camera(canvas, state, changed) {
       turned: 0,
       ...saved,
     };
-    pose.course = mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
+    pose.course = course ?? mul(scene.G.inverse(path.frame ?? pose.matrix), pose.matrix);
     followed = null;
+    if (!course) joined = Infinity;
     play.clear();
     resize();
     refit();
@@ -140,7 +150,7 @@ export function camera(canvas, state, changed) {
   }
   const transform = (at, action) => edit((p, t) => carry(p, at(t)), action);
   function turn(point, angle) {
-    transform((t) => state.scene.G.rotate(point, t * angle), 'turn');
+    transform((t) => state.chart.go?.(-t * angle) ?? state.scene.G.rotate(point, t * angle), 'turn');
     edit((p, t) => ({ ...p, turned: p.turned - t * angle }), 'turn');
   }
   function shift(dx, dy, action) {
@@ -170,16 +180,21 @@ export function camera(canvas, state, changed) {
   // Take the step of Play. It goes on under the hand, which carries its line along. When the
   // hand has gone, another copy of the path may lie nearer.
   function playOn(dt, navigating) {
+    const { G } = state.scene;
     const turns = followed !== state.path || (carried && !navigating);
-    const course = turns ? courseOf(state, view()) : view().course;
+    const course = turns && joined ? courseOf(state, view()) : view().course;
+    if (carried) joined = Infinity;
     [followed, carried] = [state.path, navigating && carried];
+    const [then, now] = [joined, (joined += dt)].map((age) => rise(age / 3));
+    const onto = then < 1 ? leading(state, course, lead, (now - then) / (1 - then)) : () => I3;
     const along = headingOf(state, course);
-    const seconds = dt * exactRate(state.rate) * pose.way;
-    const [before, after] = play.step(state.scene.G, dt, seconds, along, turns);
+    const pace = exactRate(state.rate) * pose.way;
+    const seconds = (dt * pace) / lapse(state, Math.sign(pace));
+    const [before, after] = play.step(G, dt, seconds, along, turns);
     // What is left of another way moves the view off the line, as a hand does.
     const go = (p, t) => {
-      const M = before(t);
-      return { ...p, matrix: compose(p.matrix, M, after(t)), course: mul(course, M) };
+      const [M, N] = [before(t), onto(t)];
+      return { ...p, matrix: compose(p.matrix, M, after(t), N), course: G.fix(compose(course, M, N)) };
     };
     if (edit(go, 'play', fence)) return;
     pose.way *= -1;
@@ -205,7 +220,7 @@ export function camera(canvas, state, changed) {
         blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
       }
       if (move.action !== 'play') carried = true;
-      else if (crossed) pose.course = courseOf(state, pose, Infinity);
+      else if (crossed && joined > 1) pose.course = courseOf(state, pose, Infinity);
       changed(move.action);
       move = null;
     }
@@ -228,7 +243,8 @@ export function camera(canvas, state, changed) {
       };
     }
     // How long a thousandth of the radius is in the middle of the chart.
-    const near = G.dist(chart.toModel([0, 0]), chart.toModel([1e-3, 0]));
+    const [x, y] = chart.middle ?? [0, 0];
+    const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
       views: [view(middle)],
       step,
@@ -239,5 +255,28 @@ export function camera(canvas, state, changed) {
     };
   }
   const doing = { transform, shift, turn, zoom, expose };
-  return { ...doing, view, bearing, reset, refit, resize, zoomFor, pose: () => pose };
+  // Follow one of the ways of the dial. Within a second Play leads the view to the center where that begins. But a
+  // view that was on a line through this center keeps its time, so that flowers go on to bloom in the middle.
+  function join(way, old = state.path) {
+    const { G } = state.scene;
+    const course = mul(G.inverse(way.frame), pose.matrix);
+    const [x, y] = apply(rotation((-bearing() * TAU) / 360), placeOf(course));
+    const speed = G.dist(ORIGIN, placeOf(old.motion(1)));
+    const onLine = speed > 1e-6 && Math.abs(y) < 1e-2 && (state.playing || old === way);
+    const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
+    const lasts = (path) => lapse({ ...state, path }, Math.sign(state.rate) * pose.way);
+    lead = onLine ? (seconds * lasts(old)) / lasts(way) : 0;
+    [state.path, pose.course, joined, carried] = [way, course, 0, false];
+  }
+  // These ways, and the one of any center that the view stands on, which goes by such an angle.
+  function ways() {
+    const place = state.scene.figure ? null : centerOf(state, pose);
+    return place ? waysOf(state.scene, pose, place) : [];
+  }
+  function wayAt(angle) {
+    const all = state.scene.places.filter((p) => p.order < Infinity).map((p) => waysOf(state.scene, pose, p));
+    return all.flat().find((way) => way.angle === angle && way.aside < 1e-3);
+  }
+  const paths = { bearing, ways, wayAt, join };
+  return { ...doing, ...paths, view, reset, refit, resize, zoomFor, pose: () => pose };
 }

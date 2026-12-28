@@ -1,19 +1,9 @@
 // The points and cuts of a surface that the camera can go to.
-import { ORIGIN, TIP, apply, dot, flip, mul } from '../math.js';
+import { copiesOf, homeOf } from '../fold.js';
+import { I3, ORIGIN, TIP, apply, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
-
-// Fold a point into the cell. The ideal point of a cusp can lie outside while its frame
-// stands inside. To fold the frame once more would round it, and move a far point.
-function inside(point, walls) {
-  for (let i = 0; i < 96; i++) {
-    const wall = walls.find((w) => dot(w.normal, point) > 1e-6);
-    if (!wall) break;
-    point = apply(wall.inward, point);
-  }
-  return point;
-}
 
 const symbols = { mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f', halfFunnel: '|' };
 const orderText = (n) => (n === Infinity ? '∞' : n);
@@ -22,7 +12,7 @@ const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅
 // Corners are k0, k1, … along one mirror after another, cones and cusps f0, f1, … and
 // cuts c1, c2, … whose two ends share a number.
 export function placesOf(scene) {
-  const { G, sig, generators } = scene;
+  const { G, sig, center, generators, reach, inradius } = scene;
   // The two ports of a torus are the same marked point seen from
   // opposite sides. The fluid still has only one source there.
   const features =
@@ -39,18 +29,28 @@ export function placesOf(scene) {
     return ['c' + cuts + end, symbols[kind]];
   }
   const places = features
-    .filter((f) => f.kind !== 'free')
+    .filter((f) => !['free', 'end'].includes(f.kind))
     .map((f) => {
       const { kind, order, number, home } = f;
       const [id, label] = idAndLabel(f);
-      const point = inside(apply(home, order === Infinity ? TIP : ORIGIN), scene.walls);
+      // The ideal point of a cusp can lie outside the cell while its frame stands inside. To fold the
+      // frame once more would round it, and move a far point.
+      const at = apply(home, order === Infinity ? TIP : ORIGIN);
+      const point = apply(homeOf(scene, I3, at), at);
       // Only a cone and a corner have an order. See one from inside the cell. Flipping the heading
-      // rather than the normal keeps a cusp on the right of its horocycle.
-      const frame = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
+      // rather than the normal keeps a cusp on the right of its horocycle. A strip stays level.
+      const seen = order ? mul(home, flip(G.hand(home), 1)) : f.frame;
+      const frame = scene.figure ? G.slide(placeOf(f.frame)[0]) : seen;
       const generator = generators.findLastIndex(
         (g) => !(order && g.what.type === 'mirror') && keeps(g, { kind, point }),
       );
-      return { id, kind, order, label, color: COLORS[number % COLORS.length], frame, point, generator };
+      // Its copies in and around the cell. In a large one they take a while, so wait until somebody asks.
+      const limit = 7 * Math.max(reach, inradius);
+      let around;
+      const copies = () =>
+        (around ??= copiesOf(scene, point, (p) => G.dist(p, center), limit).map(({ p }) => p));
+      const color = COLORS[number % COLORS.length];
+      return { id, kind, order, label, color, frame, point, copies, generator };
     });
   return numbered(places, 'label', (place, i) => ({
     ...place,

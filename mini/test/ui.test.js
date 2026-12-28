@@ -23,7 +23,8 @@ test('every icon that the page asks for is drawn, and no two charts share one', 
   assert.ok(asked.length > 5);
   // One that is not there throws.
   asked.forEach((name) => icon(name));
-  assert.equal(new Set(charts.map((c) => icon(c.id))).size, charts.length);
+  const drawn = new Map(charts.map((c) => [c.id, icon(c.id)]));
+  assert.equal(new Set(drawn.values()).size, drawn.size);
 });
 
 test('every rule of a style sheet dresses something that the page makes', () => {

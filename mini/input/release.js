@@ -9,7 +9,7 @@ const decay = [500, 500, 500, 250]; // the ms in which each part of it fades
 
 // A grip is the places of two fingers, or twice the place of one. As a whole it is their
 // middle, half their distance and the direction from one to the other.
-export const isPair = ([x, y, u, v]) => x !== u || y !== v;
+const isPair = ([x, y, u, v]) => x !== u || y !== v;
 export function whole([x, y, u, v]) {
   const [dx, dy] = [(u - x) / 2, (v - y) / 2];
   return [x + dx, y + dy, Math.hypot(dx, dy), Math.atan2(dy, dx)];
@@ -38,21 +38,15 @@ function slopeAtEnd(marks) {
   return apply(inv(squares), powers.map((u, i) => times(parts[i], u)).reduce(sum))[1];
 }
 
-// What a hand lets go of at the time t: a velocity, as a way in a millisecond, whether it held a
-// point of the picture, and for two fingers the place that they turned and zoomed about. The
-// velocity is the mean of the last 90 ms.
+// What a hand lets go of at the time t: a velocity, as a way in a millisecond, and for two fingers
+// the place that they turned and zoomed about. The velocity is the mean of the last 90 ms.
 export function throwOf(path, t, pen) {
   // The last report of two fingers may be of one alone, if the other has just left.
   const marks = path.marks().filter(({ place, t: at }) => !isPair(place) || at < t);
   if (marks.length < 2) return null;
   const { place, t: last } = marks.at(-1);
-  function lately(ms) {
-    const from = marks.findIndex((mark) => last - mark.t <= ms);
-    return marks.slice(Math.min(from, marks.length - 2));
-  }
-  function speedOf([first]) {
-    return times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
-  }
+  const lately = (ms) => marks.filter((mark, i) => last - mark.t <= ms || i >= marks.length - 2);
+  const speedOf = ([first]) => times(1 / Math.max(12, last - first.t), wayOf(first.place, place));
   const stroke = lately(90);
   const usual = speedOf(stroke);
   const rest = t - last;
@@ -77,7 +71,7 @@ export function throwOf(path, t, pen) {
   const half = (r + whole(stroke[0].place)[2]) / 2; // half their distance on the way
   const [slid, arc, parted] = [Math.hypot(x, y), half * Math.abs(spin), half * Math.abs(zoom)];
   if (slid > 1.5 * Math.max(arc, parted))
-    return slid < least ? null : { velocity: times(Math.min(1, 12 / slid), [x, y, 0, 0]), holds: !r };
+    return slid < least ? null : { velocity: times(Math.min(1, 12 / slid), [x, y, 0, 0]) };
   const [dx, dy, angle, grown] = wayOf(stroke[0].place, place);
   const [c, d] = [1 - Math.cos(angle) * Math.exp(-grown), Math.sin(angle) * Math.exp(-grown)];
   const [u, v] = times(1 / (c * c + d * d), [c * dx + d * dy, c * dy - d * dx]);
@@ -87,7 +81,7 @@ export function throwOf(path, t, pen) {
   const most = [TAU / 500, Math.LN2 / 250];
   const w = arc < parted / 2 || far * Math.abs(spin) < least ? 0 : clamp(spin, -most[0], most[0]);
   const z = parted < arc / 2 || far * Math.abs(zoom) < least ? 0 : clamp(zoom, -most[1], most[1]);
-  return w || z ? { velocity: [0, 0, w, z], holds: false, about: [px - u, py - v] } : null;
+  return w || z ? { velocity: [0, 0, w, z], about: [px - u, py - v] } : null;
 }
 // Let a velocity go on for some milliseconds: the way that it takes, and what is left of it.
 // It fades away, and a little friction brings it to an end.

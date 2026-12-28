@@ -24,8 +24,9 @@ const close = pictureHz > 60 ? 3 : 2;
 // whatever is to lie over the whole picture belongs there.
 const lensGLSL = `
   uniform vec2 size;
+  uniform vec3 lens;
   uniform int more; // another pass follows, and takes light
-  vec2 through(vec3 lens) { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }
+  vec2 through() { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }
   vec4 develop(vec3 light) { return vec4(more == 1 ? light : colorOf(light),1.); }`;
 
 // What a print or a mark may know about one point of the picture. A print gets the point
@@ -56,19 +57,17 @@ const sampleGLSL = `
 const pictureGLSL = `
   uniform mat3 base; // what the numbers of the walls and the camera are seen from
   uniform vec4 camera, tile;
-  uniform vec3 lens;
   uniform float time;
   uniform float fine; // the size of this pass beside that of the canvas
   void main() {
-    vec2 z = through(lens);
+    vec2 z = through();
     vec3 q = toModel(z);
     vec2 right = fine*within(q,dFdx(q)), up = fine*within(q,dFdy(q));
     float rim = chartEdge(z)*lens.z;
     if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
-    vec4 frame = after(camera,tile.w,stand(q)), way = here;
+    vec4 frame = after(camera,tile.w,stand(q)), copy = tile;
     Sample s;
-    fold(frame,way);
-    vec4 copy = act(tile,way);
+    fold(frame,copy);
     mat3 there = base*matrixOf(frame,copy.w);
     s.p = there[2];
     s.right = there*vec3(dpr*right,0.); s.up = there*vec3(dpr*up,0.);
@@ -79,15 +78,14 @@ const pictureGLSL = `
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
     s.phase = fract((copy.z*time + PERIOD*copy.y)/PERIOD);
-    vec3 color = min(1.,rim*dpr)*mix(vec3(.32,.38,.37),mark(s,paint(s)),smoothstep(.25,1.45,rim));
+    vec3 color = min(1.,rim*dpr)*mix(border,mark(s,paint(s)),smoothstep(.25,1.45,rim));
     result = vec4(more == 1 ? lightOf(color) : color,1.);
   }`;
 
 // The walls and the camera as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
 function halfway({ G, sides, center }, matrix) {
-  const eye = placeOf(matrix);
-  const base = G.lift(G.mix(center, eye, 0.5));
+  const base = G.lift(G.mix(center, placeOf(matrix), 0.5));
   const back = G.inverse(base);
   return {
     base,
@@ -110,28 +108,25 @@ export function renderer(canvas, run, rebuilt) {
     const changed = (...keys) => keys.some((k) => inputs[k] !== current[k]);
     const restart = changed('scene', 'print', 'shifts');
     if (!restart && !changed('chart')) return;
-    const display = gpu(canvas, programs);
-    const memory = restart ? gpu(canvas, programs) : current.memory;
-    const looking = [scene.glsl, chartGLSL(chart), lensGLSL];
+    const owner = gpu(canvas, programs);
+    const looking = scene.glsl + chartGLSL(chart) + lensGLSL;
     const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
-    const code = [...looking, sampleGLSL, print.glsl, marks.glsl(scene), pictureGLSL];
     try {
       const next = {
         ...inputs,
-        memory,
-        pass: display.pass(code.join('\n'), values),
-        smear: display.pass([...looking, smearGLSL].join('\n')),
-        simulation: restart ? print.create?.(memory, scene, run, tc) : current.simulation,
+        pass: owner.pass(looking + sampleGLSL + print.glsl + marks.glsl(scene) + pictureGLSL, values),
+        smear: owner.pass(looking + smearGLSL),
+        simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,
+        memory: restart ? owner : current.memory, // which has the fields of the simulation
         before: [], // the last pictures of this view, of which more is known later
         fineness: 1, // that it has come to
       };
       // A shader that fails leaves the last view alone.
-      memory.build();
-      display.build();
+      owner.build();
       if (restart) current.memory?.dispose();
       current = next;
     } catch (error) {
-      if (restart) memory.dispose();
+      owner.dispose();
       throw error;
     }
     rebuilt();
@@ -148,6 +143,7 @@ export function renderer(canvas, run, rebuilt) {
   function paint(picture) {
     const { views, size, time, smear } = picture;
     const [{ matrix, copy, center, radius }] = views;
+    const lens = [...center, radius];
     const { scene, simulation } = current;
     const fineness = finenessAfter(current.before);
     // Go there by a little at every picture, for the eye sees a leap.
@@ -158,10 +154,9 @@ export function renderer(canvas, run, rebuilt) {
     small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, anew, ...uniforms } = simulation?.advance({ ...picture, scale }) ?? {};
+    const { grid, solved, anew, ...uniforms } = simulation?.({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
     Object.assign(picture, { solved, fineness, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
@@ -170,9 +165,9 @@ export function renderer(canvas, run, rebuilt) {
     const still = !picture.active && JSON.stringify([views, picture.uniforms, size, dpr, second]);
     if (still && still === current.still && !anew) return false;
     current.still = still;
-    // More passes spread the light over the way, from short steps to long ones.
+    // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.
     const passes = smear(close / dpr);
-    const sheets = passes.length ? offscreen(fine) : [];
+    const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     const show = (target) =>
       current.pass(target, {
         ...uniforms,
@@ -182,24 +177,22 @@ export function renderer(canvas, run, rebuilt) {
         fine: target ? fine : 1,
         more: target ? 1 : 0,
         ...halfway(scene, matrix),
-        lens: [...center, radius],
+        lens,
         tile: copy,
         time,
       });
-    if (!current.warm) warm(show, picture.uniforms, views[0], size);
+    if (!current.warm) warm(show, picture.uniforms, lens, size);
     show(sheets[0]);
     passes.forEach((pass, i) => {
-      const target = i < passes.length - 1 ? sheets[(i + 1) % 2] : null;
-      const more = target ? 1 : 0;
-      current.smear(target, { ...picture.uniforms, ...pass, size, light: sheets[i % 2], more });
+      const more = i < passes.length - 1 ? 1 : 0;
+      current.smear(sheets[i + 1], { ...picture.uniforms, ...pass, size, light: sheets[i], more });
     });
     return true;
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
   // pixel does. The smaller sheets, for a flick, are made here too.
-  function warm(show, uniforms, { center, radius }, size) {
-    const lens = [...center, radius];
+  function warm(show, uniforms, lens, size) {
     const still = { ...uniforms, size, lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
     const pixel = { width: 1, height: 1 };
     const [[one, two]] = [1, coarse].map(offscreen);

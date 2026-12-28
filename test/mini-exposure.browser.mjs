@@ -110,6 +110,8 @@ const views = [
   ['k=*532&print=quotient&chart=projdisc', [100]],
   ['k=332&print=pebbles&chart=mercator', [100]],
   ['k=332&print=pebbles&chart=lee', [30, 100]],
+  ['k=2*i&print=pebbles', [10, 100]],
+  ['k=ix&print=quotient&chart=ring', [10, 60]],
   // Far tiles at a rim, and a chart that grows very fast there.
   ['k=*642&print=pebbles', [30], 2],
   ['k=*642&chart=soft&pull=4&print=quotient', [2, 100], 2],

@@ -7,7 +7,7 @@ const line = (d) => `<path d="${d}"/>`;
 export const solid = (d) => `<path fill="currentColor" d="${d}"/>`;
 const flat = (d) => `<path fill="currentColor" stroke="none" d="${d}"/>`;
 const circle = (r, y = 10) => `<circle cx="10" cy="${y}" r="${r}"/>`;
-const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
+export const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 export const draw = (body, size = 20, grid = 20, pen = 1.6) =>
   document
     .createRange()
@@ -50,6 +50,11 @@ const bodies = {
   soft: rim + line('M10 5.29A8.16 8.16 0 0 1 5.92 12.36A8.16 8.16 0 0 1 14.08 12.36A8.16 8.16 0 0 1 10 5.29'),
   uhp: 'M2.5 16.5h15M6 3.5v13M14 3.5v13M6 16.5a4 4 0 0 1 8 0',
   plane: 'M10 3.5 3.07 15.5h13.86z',
+  strip: 'M2.4 7.6h15.2M2.4 12.4h15.2M5.2 7.6v4.8M10 7.6v4.8M14.8 7.6v4.8',
+  ring:
+    rim +
+    circle(3.6) +
+    '<circle cx="10" cy="10" r="5.6" stroke-width="4" stroke-linecap="butt" stroke-dasharray=".8 2.8 .8 0"/>',
   proj:
     rim + line('M10 3.68A7.6 4.56 60 0 1 15.48 13.16A7.6 4.56 0 0 1 4.52 13.16A7.6 4.56 -60 0 1 10 3.68z'),
   riemann:

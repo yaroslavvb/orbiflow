@@ -5,17 +5,16 @@ import './ui/toolbar.css';
 import { bags, tabs } from './catalog.js';
 import { openSizes } from './time-color.js';
 import { book } from './ui/book.js';
-import { placeList, playCard, viewCard } from './ui/cards.js';
+import { chartMenu, placeList, playCard, printMenu, viewCard } from './ui/cards.js';
 import { el, refresh } from './ui/elements.js';
 import { icon } from './ui/icons.js';
-import { menus } from './ui/menus.js';
 import { hold, panels } from './ui/panels.js';
 import { status } from './ui/status.js';
 import { symbolForm } from './ui/symbol.js';
 import { timeColorSheet } from './ui/time-color.js';
 
 export function ui(viewer, recount) {
-  const { state, change, reset, lookAt, fullAddress } = viewer;
+  const { state, change, reset, fullAddress } = viewer;
   const flip = (name) => change({ [name]: !state[name] });
 
   const notice = document.querySelector('#notice');
@@ -33,7 +32,6 @@ export function ui(viewer, recount) {
     }
   }
   const catalog = book(viewer, choose, dismiss);
-  const lists = menus(viewer, choose, () => show(settings));
   const { line, bar, report, solving } = status(recount);
 
   // The link is made when it is used, so that it opens the view as it is.
@@ -63,21 +61,23 @@ export function ui(viewer, recount) {
   const play = el('button#play', () => icon(state.playing ? 'stop' : 'go'), {
     label: () => (state.playing ? 'Stop' : 'Play') + ' · Hold for pace and direction',
     ariaPressed: () => state.playing,
-    onclick: () => (chosen && play.ariaExpanded === 'true' ? dismiss() : choose({ playing: !state.playing })),
+    onclick: () => (used?.isConnected ? dismiss() : choose({ playing: !state.playing })),
   });
+  function recenter() {
+    dismiss();
+    reset();
+  }
   const centre = el('button#centre', icon('center'), {
     label: 'Centre (R) · Hold to choose a place',
-    onclick() {
-      dismiss();
-      reset();
-    },
+    onclick: recenter,
   });
   const bare = el('button#bare', icon('bare'), {
     label: 'Picture only (Esc to return)',
     onclick: () => pictureOnly(true),
   });
-  const layers = menu('layers', icon('layers'), 'Layers', lists.layers);
-  const view = menu('view', () => icon(state.chart.id), 'View', lists.charts, {
+  const layers = menu('layers', icon('layers'), 'Layers', () => [printMenu(viewer, choose)]);
+  const perspectives = () => [chartMenu(viewer, choose, () => show(settings))];
+  const view = menu('view', () => icon(state.chart.id), 'View', perspectives, {
     title: 'View · Hold for settings',
   });
   const time = menu('tc', icon('time'), 'Time + Color', (close) => [timeColorSheet(viewer, close)], {
@@ -86,22 +86,16 @@ export function ui(viewer, recount) {
 
   // What a key keeps behind it.
   hold(bookKey, (keyboard) => catalog.open(bags, keyboard));
-  // What is chosen in its card starts Play at once. The key then only puts the card away, or
+  // What is chosen in its card starts Play at once. The key then only puts that card away, or
   // a hand that is used to press it next would stop Play again.
-  let chosen;
+  let used; // the last card where something was chosen
   function go(dir) {
-    chosen = true;
+    used = sheet.lastChild;
     viewer.follow(dir);
     if (!state.playing) change({ playing: true });
   }
-  behind(play, 'Pace and direction', (close) => {
-    chosen = false;
-    return [close, ...playCard({ ...viewer, go })];
-  });
-  function visit(id) {
-    dismiss();
-    lookAt(id);
-  }
+  behind(play, 'Pace and direction', (close) => [close, ...playCard({ ...viewer, go })]);
+  const visit = (placeId) => choose({ placeId }, recenter);
   const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
   const settings = behind(view, 'View settings', (close) => [close, viewCard(viewer)]);
@@ -163,7 +157,7 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  // An open card shows where the hand has taken the view.
-  const moved = () => refresh(sheet);
+  // An open card shows where the hand has taken the view. Play turns no more than its own dial.
+  const moved = (playing) => refresh(playing ? sheet.querySelector('#direction') : sheet);
   return { sync, report, solving, moved, fit };
 }

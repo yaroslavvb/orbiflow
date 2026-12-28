@@ -31399,3 +31399,104 @@ By principle: 0, the class above, and not the balls and strips he named; 1, one 
 **Not tried.** His devices: the M5's own card, the iPads, the phones. Safari itself. A finger or a pencil in hand. The whole suites: the change is the fluid's, and the sections above are those that reach it.
 
 **Waiting for his look** · the laptop in Chrome: [his view of `∗•`](https://yaroslavvb.github.io/orbiflow/#k=*.&print=jets&tc=c2.1_t2.r0&eye=2.723_-0.483_1_-3.112), at the mirror; [his view of `432`](https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625), round the 4-fold centre; and [his view of `∗∞∞`](https://yaroslavvb.github.io/orbiflow/#k=*∞∞&print=jets&tc=t2.r0.r0&v=0.2356915_0_0&z=2.087), at the mirrors. Then [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0) and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t2.r0.0.0).
+
+## Sun 27 Dec 2026, about 17:28, typed · Orbiflow Mini: the friezes, the rosettes and every finite orbifold · Hub #590
+
+*"add support for frieze and spherical groups in orbiflow mini. Basically all finite orbifolds should be supported. Have them appear under long press like in the full version. Focus on refactoring and keeping the code small and compact. Refactor and simplify orbiflow for future maintenance if necessary."* · a few minutes later: *"Actually, can skip the Rosette for now. I don't want to introduce the extra dot symbol."* · and at about 19:18: *"Actually, also feel free to add the rosettes."*
+
+**Class.** The groups of a strip, of a point in the plane and of the sphere: seven friezes, the two families of rosettes and the fourteen spherical families, with every order up to 99 and in every way that one may type them. Each in every print, chart, hand, link and assignment of Mini.
+
+**Built.**
+
+1. **All of them stand under the long press.** The eight bags of the full app lie there now, in two rows of four, or two by two on a phone. The friezes and the rosettes have its hues, signs, symbols and trays.
+2. **A frieze is a strip of the plane** that ends at two rims. The rims are walls of its cell, so the fluid, the stones and the shaders take them for mirrors, and none of them had to learn anything new. But they are no motions of the group, and one place in the code drops what would speak of them ([`mini/surface/presentation.js`](mini/surface/presentation.js)).
+3. **A rosette is a ball without one pole.** Seen from that pole, a ball is a plane, and the pole lies infinitely far away. That is what the dot stands for. So `5•` takes its cell, its group and its fluid from `55`, and all four prints came for free. The full app has the Jets and the Clocks on rosettes, and Mini has Pebbles and Quotient too.
+4. **Their charts are the full app's:** the flat strip and the ring for a frieze, the flat plane and Riemann's sphere for a rosette. The ring closes eight periods, or as many as the inks and the clock need to meet: nine for three colors.
+5. **They move as they do there.** A strip slides along and a rosette turns about its point, by a hand that takes hold of them anywhere, and neither can leave its place. Play takes the picture to the left or to the right, and a flick turns it round. The ring turns under two fingers, under Shift and the wheel, and by the dial.
+6. **The balls were there, but not all of them could come back.** `(12)×`, `2∗(10)`, `(15)∗` and their kin opened, and then wrote a link that Mini could not read, or read as another surface: `(23)∗` came back as the hyperbolic `23∗`. That was so for 270 finite orbifolds. Both apps write `.12x` now. And since no order is 1 or 0, one may type `12x` or `2*10` as it stands.
+
+| | before | now |
+| --- | ---: | ---: |
+| Friezes that open | 0 of 7 | 7 of 7 |
+| Rosettes that open, orders 1 to 99 | 0 of 198 | 198 of 198 |
+| Names of finite orbifolds that open, and whose link opens the same again | 426 of 696 | 696 of 696 |
+| Surfaces under the long press | 124 | 147 |
+| Lines of Mini | 9,426 | 9,500, and 9,615 with the entry after this one |
+
+**Simpler.** The new surfaces and the mends took about 230 lines, and a pass over the whole viewer gave back 150 of them. What went, by name: a sphere's own way from a matrix to a quaternion and back, the search for an eigenvector that told one motion from another (its four numbers say it in all three spaces, and more exactly), the rule of slopes that put equally far mirrors in order (the observer stands a hair nearer to one of them), the second owner of textures of a view, what waited beside the two followers of the hand, the file of the menus, and the flags beside the card of Play. No feature went with them.
+
+**Older faults that the readers found on the way, mended too.** A link of Mini lost its camera with three, five, six or seven colors, when a copy's shift came out a hair short of one. For 28 of the 98 groups `22N` the second generator was the other half turn than in the full app, so a link with colors had them elsewhere there. On `332` and `∗332` the two points of order three had each other's names. In Pebbles different stones could lie side by side in one ink from an order of 12 or 18 on. **Shift with the wheel turned the other way round than in the full app, and now it turns as it does there**, on every chart.
+
+**What is not the full app's.**
+
+- **The Jets are cut at the rims of a strip.** Their fluid flows as in a channel. The full app gives it half a unit more on either side and lets the ink run out into the black.
+- **An end of a strip blows more often**, once for every unit of its rim. In the full app it blows once in a period. With that `∞∞` was mostly black here.
+- **A rosette lies on the plane of a ball and not on a flat one**, so what is far out is larger.
+
+**How it was checked.**
+
+- `npm test` in `mini/`: 196 of 196 (189 of them without the tests of the next entry). Beside the full app and the collector: 40 of 40. The Motion Blur Lab, which takes its fluid and its surfaces from Mini: 87 of 87.
+- In headless Chrome on the mini: the hand on all 22 charts, the page with its catalog and cards, the light of the Jets, the pixels of Pebbles and Quotient, the marks, the exposure (a strip and a ring too), and reversed time on 15 views, three of them new. A copy across a wall that turns time is off the film played backwards by 0.1 to 8.1 levels of 255, and off the film played forwards by 40 or more.
+- In the mini's WebKit at the size of his iPad: ten views, no error.
+- 1,310 names of finite orbifolds, 196 rosettes among them, in every print and there and back through their links.
+- The generators, their order, the names, the inks and the clocks of friezes and rosettes against the full app's own code, for every kind of assignment.
+- All 124 older surfaces against the version before, number by number.
+- Eight readers tried to break it, in two rounds. The second one had the rosettes before it. It found that a finger hardly turned a zoomed rosette and that two fingers turned it twice as far as they went, that Play carried the point of a rolled one round the screen, a mark at the end where there is no point, stones of `8•` with a nick at the walls of the cell, mirrors of `∗2232` in another order than in the full app, a Full link that stood half a step off behind a mirror, `1•` refused, and tiny letters in the bags on half an iPad. All of that is mended, and tests hold it.
+
+By principle:
+
+- 0 and 1. The lists were the seven friezes, all rosettes and all fourteen spherical families with every order up to 99, the four prints, all charts, every hand and every assignment that the sheet can make.
+- 4. The new charts are written once, and the camera, the hand, the blur and the marks go by them as by the others.
+- 5. A link of the full app opens the same strip or rosette at the same place, and Full leads back to it.
+- 8. Every older surface is what it was, to seven digits in all that the camera and the card are given. The exceptions are meant: `332` and `∗332`, and the balls `22N`, `∗22N` and `∗NN`, whose observer stands 0.00004 of a radian elsewhere.
+
+**Not tried.** His laptop, his iPads and his phones. The app on his iPad has none of this until it is deployed: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
+
+**Seen and left alone.** On a wallpaper an angle of the dial is the way that the view goes in Mini, and the way that the picture goes in the full app. Full shows other inks once the view has crossed a wall with Time + Color on. Both are older. The full app's [`src/tc-kernel.js`](src/tc-kernel.js) names `wallpaper.js` of Mini in a comment, which is `flat.js` now.
+
+**Waiting for his look** · [`∗∞∞`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets), [`22∞` in Pebbles](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=22i&print=pebbles), [`∗22∞` closed to a ring](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*22i&print=jets&chart=ring), [`5•`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=5.&print=jets), [`∗5•` on Riemann's sphere](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*5.&print=jets&chart=riemann), and the long press on the book.
+
+## Sun 27 Dec 2026, 20:22 to 20:27, spoken · n-1227-202247, n-1227-202320, n-1227-202558, n-1227-202729 · Orbiflow Mini: the circle of trajectories leads from center to center, and keeps the beat · Hub #594
+
+> In the default view, I need some way to have a trajectory go from one sixth center to another. So, improve the interface for, specifying trajectories that traverse between centers.
+
+> For the previous request, what I'm talking about, when I specify trajectory, I can go from, on the star 642 I can go from, six center to four center, six center to two center, four center to two center, but I can't go to another six center. … so maybe when I center on the six center, my, my little wheel there, should let me go to the... Should have all the other six centers, so I can, if I click … So figure out a nice, consistent, notation. So I'm thinking about the circle I get in the trajectory, trajectory dialog.
+
+> The previous command, I was actually looking at OrbiFlow Mini. … the OrbiFlow main does what, I expected it to do. So port this trajectory selection logic to the OrbiFlow Mini
+
+> Also, I want, when I select the speed, it should connect to the period. … If I go at speed one and I select the dot to go to the next six center, the time to get to it at speed one should be exactly one period. Right now, it seems to be about [one|1:15.|115] looking at star 642. … basically, when I have the flower blooming, I want every time I switch, it switches from one to another, and they both bloom in the center of the screen
+
+**Telemetry.** Chrome on the laptop, GitHub Pages, the picture 3434 × 1816. First Mini, build `4d5afc5f`: `∗642` in the Jets with the colors and the turned time of its landing, Play round `∗6`; nearest episode 43747 (`node tools/repro-episode.mjs 43747`). Then the full app, build `bc0da65`: `∗642` with `t2.0.0.1`, along the dot at 300°, at pace 1.15; episodes 43755 and 43771.
+
+**Class.** Every dot of the circle, from every center of every surface: cones and corners of all orders on the sphere, the plane and the hyperbolic plane. Every way that runs from flower to flower, so the mirrors in the list of Play too. Every pace, both directions, every assignment of time, and a press at any moment.
+
+**What it was.** The circle had the eight points of the compass, and beside them the axes of the generators of a flat surface. A press on one of them went off at the usual pace, which has nothing to do with the centers. And a mirror's pace had a limit, so that `∗6–∗4` of `∗642` took 1.3 periods from one `∗6` to the next.
+
+**Built.**
+
+1. **A light dot for each way to a next center.** From the center in the middle of the view to those of its kind that have no other between them. On `∗642` there are twelve round a `∗6`, six through `∗2` and six through `∗4`. The compass keeps its small dots where there is room. The press, the arrows and the wheel go to the nearest dot, as in the full app.
+2. **A period from center to center.** Each dot and each mirror goes to the next center of its kind in a period at pace 1.
+3. **Both bloom in the middle.** Where the clock of the next copy is late, the way takes just as long as it is late, or a period more where that is less than a half. In his view of the full app the flower through `∗2` is late by half a period. There one period would have brought a closed flower, so the way takes half of one. He had found that by hand: he had set the pace to 1.15, and in step would have been 1.25. The session that builds the same for the full app (n-1227-202729, Hub #591) told of it, and both pages now have one rule. In Mini's own first view time turns round at each step, and there it is one period.
+4. **The beat stays when another dot is pressed on the way.** Play leads the view over to the new line within a second, to where it would be if it had left the center at the same moment. So no press makes the picture leap, and centers go on to stand in the middle at every period.
+5. The dots follow the picture while Play runs. They stay with one kind of center: the one that was chosen, or else the highest.
+
+| `∗642`, from one `∗6` to the next | Mini of this morning | Now |
+| --- | ---: | ---: |
+| Dots that lead there | 0 | 12 |
+| `∗6–∗2` in the list | 1 period | 1 period |
+| `∗6–∗4` in the list | 1.30 periods | 1 period |
+| Through `∗2` where that flower is half a period late, as in his view | 1 period, closed | half a period, open |
+
+**How it was checked.**
+
+- *In Node*, over all surfaces of the catalog: every dot of all 260 kinds of center leads to one of its kind, and from a center of even order on to the next ones. Every mirror goes from its highest corner to the next. Seven assignments of time, forwards and backwards: what stands in the middle after a lap is at the same moment of its own clock. Dots pressed at odd moments on seven surfaces: centers in the middle at every period, and no step of the picture above 30 px on the laptop. Six minutes of Play from every center of `∗642`: exact to the last digits. These are tests now ([`mini/test/ways.test.js`](mini/test/ways.test.js)).
+- *In headless Chrome on the mini*: the dial under a mouse, the arrows, the wheel and a finger up to 8 px beside a dot.
+- *Two readers* had none of it built and tried to break the first version, one as a mathematician and one as he would use it. They found what stands under 4 and 5: a press made the picture leap by 80 to 180 px, a second one lost the beat, a press with colors on changed the inks, and the dots were out of date after half a second of Play.
+
+By principle: 0, the class above; 1, one search for the copies of a point serves the dial, the mirrors and Pebbles; 5, `dir=60` means the same line here and in the full app; 6, one more kind of dot and no new control; 8, a picture of Play costs what it did but for the two folds that ask the clock.
+
+**Known and left.** Behind a center of odd order, such as `∗7` of `∗237`, a line does not go on in equal steps. So only the first of the next centers comes on time there. A link that is saved half way along such a line opens at the usual pace. Whether a flower blooms in the middle is up to the moment of the first press: Play keeps the beat that it is given.
+
+**Not tried.** His laptop, his iPads and his phones, and Safari.
+
+**Waiting for his look** · [Mini's first view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/): hold Play, wait until the blue flower opens, and press a light dot. And [his view of the full app, in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.1).
