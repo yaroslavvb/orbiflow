@@ -32409,3 +32409,13 @@ His words (typed to session `5a5b2e5c`): "Create a table of orbifolds on Spacesh
 His words (typed to session `5a5b2e5c`): "Remove Rosettes from there."
 
 **Built:** `tools/orbifold-table.mjs` leaves out the 16 rosettes of the catalogue; 133 rows, published to the same private space. Friezes stay. No change to the app.
+
+## Mon 28 Dec 2026, typed: swirls in the table, and the quotient on its surfaces
+
+His words (typed to session `5a5b2e5c`): "Use a pattern like swirls, like the clocks/swirls let's say symmetric, so it's better reflects the" (the message ends there; read as "the symmetry") and "for the surfaces, use the quotient view, maybe with a faint circular arrow suggesting orientation."
+
+**Built:** in `tools/orbifold-table.mjs` the Pattern pictures and their links are Scrolls, the surfaces the Quotient (`print=quotient`; the other drawings the app leaves unpainted stay so). A faint counterclockwise arrow lies on each surface picture of an orbifold with no mirror and no cross-cap (my reading of "orientation"). The arrow is drawn over the picture by the table, not by the app. Republished, 133 rows, private.
+
+**His to say:** whether mirrored and cross-capped surfaces should carry an arrow too.
+
+**Not tried:** his devices; the links not each pressed on the live app.
