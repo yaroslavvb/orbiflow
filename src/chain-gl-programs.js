@@ -175,9 +175,12 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     const lacks = STRAND_PROGRAMS.filter((name) => !isThere(name) && !begun.has(name) && isAwaited(name));
     isReady = !lacks.length && ![...begun].some(isAwaited) && ![...owed].some(isDue);
     if (isReady && !was) { const isFirst = !hasStood; hasStood = true; if (isFirst || !isDrawn) onReady(); if (isFirst) linkNext(); }
-    if (lacks.length) { if (isDrawn) bringAfter(); else begin(lacks); } else if (owed.size && !jobs.size) wait();
+    if (lacks.length) { if (isDrawn && hasStood) bringAfter(); else begin(lacks); } else if (owed.size && !jobs.size) wait();
   }
-  /** A picture begins none itself: they are given to the card in a turn of their own after it, for on one that links in its line whoever draws next waits for them. (Asked for once: each picture that comes meanwhile would put that turn off.) */
+  /**
+   * A picture begins none itself: they are given to the card in a turn of their own after it, for on one that links in its line whoever draws next waits for them. (Asked for once: each picture that comes meanwhile would put that
+   * turn off. And only once a picture has stood here: what is chosen before that is begun at once, beside what is on its way.)
+   */
   function bringAfter() {
     if (isToBring) return;
     isToBring = true;
