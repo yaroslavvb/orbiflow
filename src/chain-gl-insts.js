@@ -53,7 +53,7 @@ const TO_THE_RIM = 6.6;
  * On the disc that is a little short of the rim: at 16 times the copies go out from some 20 px off it to 10, and the last px are bare ground, or the light of the print (chain-gl-rim.js). Past 16 the scene is walked as far as the window sees, to the rim itself.
  * So the ring closes by and by there. Until Mon 28 Dec 2026 it was gone in the one picture in which a zoom passed 16, and came back in one on the way out: on 3333 the Weave's whole rim lit up at once.
  * (That list's own end is told from the middle of the camera, and with the rim beside the window it is two or three from there: hyp-deep-zoom.js, deepViewRadius. The ring lies by the rim wherever the window stands, and under a slider that has the list
- * end sooner too. Told by that end it lay in the middle of the window, and at 17 times with the rim 250 px beside it a third of the Quotient was bare.)
+ * end sooner too. Told by that end it lay in the middle of the window: at 17 times, with the rim 570 px beside it, the Quotient of 3333 had lost 30 % of its light.)
  */
 export function sceneEnds(G, sceneR) {
   if (!G?.deep) return sceneR;
