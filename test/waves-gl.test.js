@@ -10,11 +10,12 @@ import { buildWaves } from '../src/waves.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { RIEMANN_ID } from '../src/chart-ids.js';
-import { chartGeom, scalesAt, unproject } from '../src/chart.js';
+import { chartGeom, project, scalesAt, unproject } from '../src/chart.js';
 import { RADIAL_CHARTS } from '../src/radial-chart.js';
-import { dist, mul, rot, tx } from '../src/hyp.js';
+import { lightOut } from '../src/gl-math.js';
+import { apply, dist, halfTurn, mul, rot, tx } from '../src/hyp.js';
 import { shader } from './_glsl-card.js';
-import { enterDeepFromChart } from '../src/hyp-deep-zoom.js';
+import { enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom, defaultRiemannView, spinRiemannView } from '../src/euclid-chart.js';
 import { swapGlobals } from './_dom.js';
 
@@ -394,9 +395,9 @@ test('the Ripples expose a zoom about the place that it leaves where it is, over
   } finally { env.restore(); }
 });
 
-// (from Fri 18 to Thu 24 Dec 2026 it was painted there for a blur that the deep camera has not, and nothing brought it to the canvas: the
-// Ripples stood still under a hand, and jumped to their place as it stopped)
-test('past 16 times a moving picture of the Ripples is painted on the canvas itself, for no blur brings it there', () => {
+// (from Fri 18 to Thu 24 Dec 2026 it was painted there for a blur that the deep camera had not, and nothing brought it to the canvas: the
+// Ripples stood still under a hand, and jumped to their place as it stopped. And until Mon 28 Dec it had none there, and stood sharp)
+test('past 16 times a moving picture of the Ripples goes through the blur that it has below, and comes to the canvas', () => {
   const env = makeMockGLCanvasEnv(), onto = [];
   let target = null;
   Object.assign(env.gl, { bindFramebuffer: (_, fbo) => { target = fbo; }, drawArrays: () => onto.push(target) });
@@ -407,14 +408,40 @@ test('past 16 times a moving picture of the Ripples is painted on the canvas its
     const shut = { open: 1, exposed: 1, taps: 16, before: { M: [c, 0, s, 0, 1, 0, s, 0, c] } };
     for (const chart of ['disc', 'klein', 'uhp', 'band']) {
       const near = chartGeom(chart, W, H, 0, 16), { deep } = enterDeepFromChart(near, W, H, Math.log(16)), far = chartGeom(chart, W, H, 0, 16, W, 0, 0, deep);
-      for (const [geom, passes] of [[near, 2], [far, 0]]) for (const isMoving of [true, false]) {
+      for (const geom of [near, far]) for (const isMoving of [true, false]) {
         onto.length = 0;
         assert.equal(wgl.render({ W, H, dpr: 2, dark: true, set, domain, picToDom: { M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, view: { chart, geom }, shut: isMoving ? shut : null, tier: 0 }), true);
         assert.equal(onto.at(-1), null, `${chart}${geom.deep ? ', the deep camera' : ''}, ${isMoving ? 'moving' : 'at rest'}: the last thing painted is the canvas`);
-        assert.equal(wgl.stats().blurPasses, isMoving ? passes : 0);
+        assert.equal(wgl.stats().blurPasses, isMoving ? 2 : 0);
       }
     }
   } finally { env.restore(); }
+});
+
+test('that blur looks where the camera past 16 times shows what the pixel had, under a slide and a zoom, by the rim and far inside', () => {
+  const [W, H] = [900, 640], shut = shader(BLUR_H), columns = (M) => [0, 1, 2].map((c) => [0, 1, 2].map((r) => M[3 * r + c])), modes = new Set();
+  for (const [chart, zoom, out] of [['disc', 18, 0.98], ['disc', 60, 0.3], ['disc', 5000, 0.3], ['klein', 18, 0.97], ['klein', 60, 0.3], ['uhp', 40, 0], ['band', 18, 0]]) {
+    const R = 16 * 0.94 * Math.min(W, H) / 2, near = chartGeom(chart, W, H, 0, 16, W, -0.8 * out * R, -0.6 * out * R);
+    let d = enterDeepFromChart(near, W, H, Math.log(16)).deep;
+    while (d.logZ < Math.log(zoom) - 1e-9) d = stepDeepZoom(d, W, H, Math.min(0.4, Math.log(zoom) - d.logZ), W / 2, H / 2, near.RpxBase, near.SBase).deep;
+    modes.add(d.mode);
+    // (a slide of 60 px in the middle of the window: the picture under the shutter says at each place where that is)
+    const G = { ...near, deep: d }, mid = unproject(G, W / 2, H / 2).p, to = unproject(G, W / 2 + 52, H / 2 - 30).p, half = (p, q) => { const m = p.map((v, i) => v + q[i]), l = Math.sqrt(m[2] ** 2 - m[0] ** 2 - m[1] ** 2); return m.map((v) => v / l); }, step = mul(halfTurn(half(mid, to)), halfTurn(mid));
+    const told = { uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: 1, uSize: [W, H], uInvPxScale: [1, 1], uDeepAxis: [d.nx, d.ny, d.mode, 1], uDeepRim: [d.h0Px, d.kap, d.vRefPx, d.mode === 2 ? d.scalePx : 0], uShutTex: ([u, v]) => [u, v, 0.5, 1], uOpen: 1, uTaps: 2, uTurn: 0, uJitter: 0 };
+    // (the mean of its two moments, a quarter of the way and three: how light those two places are)
+    const light = (v) => v * (v * (0.305306011 * v + 0.682171111) + 0.012522878), seen = (places) => [0, 1].map((k) => places.reduce((sum, [x, y]) => sum + light(k ? 1 - y / H : x / W), 0) / 2);
+    for (const grown of [0, 0.04]) {
+      const hand = [600, 200]; shut.set({ ...told, uPrevFromNow: columns(grown ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : step), uGrown: grown, uPivot: hand });
+      for (const [x, y] of [[W / 2, H / 2], [200, 160], [700, 480], [330, 500]]) {
+        const p = unproject(G, x, y)?.p; if (!p) continue;
+        const was = apply(step, p), places = [0.25, 0.75].map((u) => { if (grown) { const f = Math.exp(grown * u); return hand.map((v, i) => v + f * ([x, y][i] - v)); } const q = p.map((v, i) => v + u * (was[i] - v)), z = Math.hypot(1, q[0], q[1]); return project(G, [q[0], q[1], z]); });
+        if (places.some(([a, b]) => !(a > 2 && b > 2 && a < W - 2 && b < H - 2))) continue;
+        const o = shut.run({ gl_FragCoord: [x, H - y, 0, 1] }).o, want = seen(places).map((l) => lightOut(l));
+        for (const k of [0, 1]) assert.ok(Math.abs(o[k] - want[k]) < 0.0012, `${chart} at ${zoom} times (camera ${d.mode}), ${grown ? 'a zoom' : 'a slide'}, ${x}, ${y}: ${o[k].toFixed(4)}, wanted ${want[k].toFixed(4)}`);
+      }
+    }
+  }
+  assert.deepEqual([...modes].sort(), [1, 2, 3, 4]);
 });
 
 // (until Sun 27 Dec 2026 a radial view had no Ripples: their shader took each pixel to its point by Poincaré's map, and the page went back to his disc)

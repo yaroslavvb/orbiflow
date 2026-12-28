@@ -33,7 +33,8 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent } from './chain-gl-layers.js';
 import { createTileSheets } from './chain-gl-sheets.js';
-import { KEPT_FS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
+import { FLOW_DEEP_FS, bindDeepWay, deepTravelPx } from './chain-gl-deep.js';
+import { KEPT_FS, KEPT_DEEP_FS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
@@ -82,7 +83,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const isUnderHand = opts && typeof opts.isUnderHand === 'function' ? opts.isUnderHand : () => false;     // (whether a hand moves the picture)
   const cancelAsyncJobs = () => {
     programs.forget();
-    chartShutter.forget(); fieldPrograms.forget(); kept.lost();
+    chartShutter.forget(); deepShutter.forget(); fieldPrograms.forget(); kept.lost();
   };
   const glCanvas = document.createElement('canvas');
   glCanvas.className = 'chain-gl';
@@ -140,7 +141,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let weaveStripVbo, weaveInstVbo, weaveVao, kagomeVbo, kagomeVao;
   let flowBlur = null, spherePass = null, lastSphereArgs = null;
   const chartSlots = [], meshSlots = [], chartUploadSlots = [], ringAnchorSlots = [];
-  let flowEChartP = null;   // (made ahead of the frame that needs it: chartShutter)
+  let flowEChartP = null, flowDeepP = null;   // (made ahead of the frame that needs them: chartShutter and deepShutter)
   const echartWay = new Float32Array(16 * WAY_PARTS), echartGrown = new Float32Array(WAY_PARTS), echartSlid = new Float32Array(4 * WAY_PARTS);
   let meshCopy = null, gather = null, externalTmpSlot = null, srgbLinSlot = null, activeChartSlot = null, chartSrcFlipped = false, sharpAnchorSlot = null, sharpAnchorMeta = null, ringAnchorMeta = null;
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
@@ -446,8 +447,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
   // the device pixels, the chart (the chart pass's program alone has uChart: chartId is null for the fast disc's),
   // the picture's rectangle and the source's, and the point that a zoom leaves where it is (disc.js, withZoomStep).
   const setZoomPivot = (u, motion, Rpx) => { const at = motion && motion.zoomAbout; gl.uniform2f(u.uZoomPivot, at ? at[0] / Rpx : 0, at ? -at[1] / Rpx : 0); };
-  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect, motion) {
+  function setDiscBlurUniforms(u, chartId, G, gH, dstFbo, dpr, srcRect, motion, { averaged = false, zAll = 0 }) {
     setZoomPivot(u, motion, G.Rpx);
+    gl.uniform1f(u.uFromSharp, averaged ? 0.0 : 1.0);
+    gl.uniform1f(u.uGrownAll, Math.expm1(Math.abs(zAll)));
     if (u.uApplyRim !== undefined && u.uApplyRim !== null) gl.uniform1f(u.uApplyRim, dstFbo === null ? 1.0 : 0.0);
     if (u.uDpr !== undefined && u.uDpr !== null) gl.uniform1f(u.uDpr, dpr);
     if (chartId !== null) gl.uniform1i(u.uChart, chartId);
@@ -460,7 +463,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runChartBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowChartP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect, motion);
+    setDiscBlurUniforms(u, G.chartId, G, gH, dstFbo, dpr, srcRect, motion, opts);
     gl.uniform4f(u.uUhp, gH - G.y0, G.S, G.cosA, G.sinA);
     bindRadialUniform(gl, u, G);
     if (!motion && reprojPsu) {
@@ -495,7 +498,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   function runFastDiscBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
     const { G, gW, gH, motion, tau0, tau1, taps, srcFlipY, srcLinear = 0, dstLinear = 0, dpr = poolDpr, jit = false, reprojPsu = null, srcRect = null, phase = 0.5 } = opts;
     const u = beginBlurPass(flowDiscFastP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
-    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect, motion);
+    setDiscBlurUniforms(u, null, G, gH, dstFbo, dpr, srcRect, motion, opts);
     if (!motion && reprojPsu) {
       gl.uniform4f(u.uLabGen, 0, 0, 0, 0);
       gl.uniform2f(u.uLabSpan, 0, 0);
@@ -532,6 +535,15 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  function runDeepBlurPass(srcTex, dstFbo, dstW, dstH, opts) {
+    const { gW, gH, taps, srcFlipY, srcLinear = 0, dstLinear = 0, jit = false, phase = 0.5 } = opts;
+    const u = beginBlurPass(flowDeepP, srcTex, dstFbo, dstW, dstH, { gW, gH, srcFlipY, srcLinear, dstLinear, phase });
+    bindDeepWay(gl, u, opts);
+    gl.uniform1i(u.uTaps, taps);
+    setJitter(u, jit);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   // Programs apart from the batch of initResources, made ahead of the picture that needs them (programs-ahead.js): not every
   // one does, and a card that refuses them loses no more than what they are for.
   const programsApart = (specs, furnish) => (asyncCompile ? programsAhead : programsAtOnce)({ context: () => gl, specs, furnish });
@@ -545,6 +557,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
       if (way === 'canvas' && active) programs.keepForRest([{ name: 'flowEChart', way, draw }]); else draw();
     });
   });
+  // And that of a hyperbolic picture past 16 times (chain-gl-deep.js): asked for from a zoom of DEEP_AHEAD on, by the pictures of the zoom itself, for a hand goes through 16 times with no rest before it.
+  const deepShutter = programsApart([[FLOW_CHART_VS, FLOW_DEEP_FS]], ([program]) => {
+    flowDeepP = program;
+    return drawnAhead('flowDeep', program);
+  });
   // The fields that the folding painter has drawn here (renderToFbo, bandField and lineField; domain-gl.js, bakeField and bakeLines).
   const fieldPrograms = programsApart([[BAND_FIELD_VS, BAND_FIELD_FS], [BAND_FIELD_DOT_VS, BAND_FIELD_FS], [BAND_FIELD_VS, LINE_FIELD_FS]], (programs) => {
     [bandFieldP, bandDotP, lineFieldP] = programs;
@@ -556,13 +573,19 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const ON_CANVAS = 'flowKept canvas';
   const kept = createKeptPictures({
     gl: () => gl, begin: beginBlurPass, fit: (T, w, h) => sizeTarget(T, w, h, true),
-    programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => ['light', 'canvas'].map((way) => () => {
+    programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => drawnAhead('flowKept', program)),
+    deepPrograms: programsApart([[FLOW_CHART_VS, KEPT_DEEP_FS]], ([program]) => drawnAhead('flowKeptDeep', program)),
+  });
+  /** The first draws of a pass of the shutter, each in a turn: into a picture in light, and onto the canvas; where one is shown there, under the next picture at rest, which is asked for. */
+  function drawnAhead(name, program) {
+    const onCanvas = `${name} canvas`;
+    return ['light', 'canvas'].map((way) => () => {
       const draw = () => drawFirst(gl, emptyVao, program, { into: programs.kindOf(way) });
       if (way === 'light' || !active) { draw(); return; }
-      programs.keepForRest([{ name: 'flowKept', way, draw }]);
-      soon('chain-gl.kept', () => programs.firstDraw([ON_CANVAS]) || programs.isKept(ON_CANVAS));
-    })),
-  });
+      programs.keepForRest([{ name, way, draw }]);
+      soon(`chain-gl.${name}`, () => programs.firstDraw([onCanvas]) || programs.isKept(onCanvas));
+    });
+  }
   const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH, lastPreparedDpr); };
 
   // `echart`: e-chart-motion.js, echartOf; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
@@ -648,7 +671,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const T = plan.span;
     const stepPart = motion && motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
-    const flick = seen && plan.passes === 2 && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isFlick(stepAtMiddle(G, motion));
+    const flick = seen && plan.passes === 2 && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isFlick(stepAtMiddle(G, motion), G);
     if (!flick) kept.forget();
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {
@@ -669,7 +692,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       srcFlipY, srcLinear, dstLinear: tmp.srgb ? 1 : 0, jit: false, reprojPsu, srcRect,
     });
     runPass(tmp.tex, dstFbo, dstW, dstH, {
-      ...baseArgs, tau0: 0, tau1: parts * T / n1, z0: 0, z1: parts * zLog / n1, zAll, taps: n2, phase: 0.5,
+      ...baseArgs, tau0: 0, tau1: parts * T / n1, z0: 0, z1: parts * zLog / n1, zAll, taps: n2, phase: 0.5, averaged: true,
       srcFlipY: 0, srcLinear: tmp.srgb ? 1 : 0, dstLinear, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
     });
     return {
@@ -700,7 +723,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   /** What a picture shows, as chain-gl-kept.js asks: null where nobody named it, and then the pictures before it are not read. sceneR: how far out its print goes, where it ends in bare ground there (chain-gl-rim.js); 0: it has none. */
   const shown = (key, sceneR = 0) => (key ? { key, sceneR } : null);
   /** The pass that blurs a picture of the plane, of the disc, or of a chart of its own. */
-  const blurPassOf = (isEuclid, G) => (isEuclid ? runFastPlaneBlurPass : G.chartId === DISC_ID ? runFastDiscBlurPass : runChartBlurPass);
+  const blurPassOf = (isEuclid, G) => (isEuclid ? runFastPlaneBlurPass : G.deep ? runDeepBlurPass : G.chartId === DISC_ID ? runFastDiscBlurPass : runChartBlurPass);
 
   function applyFastBlur(a) {
     if (!a.isEuclid && a.G.chartId !== DISC_ID && !flowChartP) return false;
@@ -889,9 +912,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return flowBlur;
   }
 
-  /** Whether the programs of a moving frame's shutter stand: a chart's own, the fast ones, or the gated one (made when asked). What is still to be made for them is, from here on. `folded`: the painter that folds the picture has it. */
-  function hasShutter(useChartBlur, useFastBlur, folded = false) {
+  /** Whether the programs of a moving frame's shutter stand: past 16 times its own, a chart's own, the fast ones, or the gated one (made when asked). What is still to be made for them is, from here on. `folded`: the painter that folds the picture has it. */
+  function hasShutter(G, useChartBlur, useFastBlur, folded = false) {
     if (!programs.canBlur({ folded, asks: true })) return false;
+    if (G.deep) return !!deepShutter.ask();
     if (useChartBlur) return !!flowChartP;
     if (useFastBlur) return !!(programs.told()?.kind === 'E' ? flowPlaneFastP : flowDiscFastP);
     const gated = ensureFlowBlur();
@@ -1158,9 +1182,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
   /** How far the picture goes while the shutter is open, CSS px, a zoom of the same step with it. */
   function computeMotionTravel(kind, G, W, H, motion, scaleE) {
     if (!motion || !(motion.open > 0)) return 0;
-    const { X, open } = motion, deep = kind !== 'E' && G.deep;
+    const { X, open } = motion;
     const raw = kind === 'E' ? eMaxTravelPx(X, open, W, H, G.cx, G.cy, scaleE)
-      : deep ? psuMaxTravel(X, open) * Math.max(1, deep.scalePx)
+      : G.deep ? deepTravelPx(G.deep, W, H, X, open)
         : G.chartId === UHP_ID ? Math.max(psuMaxTravel(X, open) * G.S, uhpMaxTravelPx(G, W, H, X, open))
           : G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, X, open) : discMaxTravelPx(G, W, H, X, open);
     const zT = Number.isFinite(motion.zoomTravelPx) && motion.zoomTravelPx > 0 ? motion.zoomTravelPx : 0;
@@ -1188,10 +1212,10 @@ export function createChainGL(overlayCanvas, opts = {}) {
     syncCacheKind(kind);
 
     const tierIdx = tierIdxOf(drsTier);
-    const useFastBlur = !motion || !(motion.gate > 0);
+    const useFastBlur = !motion || !(motion.gate > 0) || !!G.deep;
     const useChartBlur = !isEuclid && G.chartId !== DISC_ID;
     const travel = computeMotionTravel(kind, G, W, H, motion, scaleE);
-    let useBlur = !!(motion && motion.open > 0 && travel >= 1.5 && !G.deep && hasShutter(useChartBlur, useFastBlur));
+    let useBlur = !!(motion && motion.open > 0 && travel >= 1.5 && hasShutter(G, useChartBlur, useFastBlur));
     const blurRamp = useBlur ? blurOnsetRamp(travel) : 0;
     if (blurRamp <= 0.02) useBlur = false;
     const blurMotion = useBlur ? rampedMotion(motion, blurRamp) : motion;
@@ -1245,7 +1269,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       const info = !useSlotBlur
         ? flowBlur.applyBlur({ kind: isEuclid ? 'E' : 'H', gW: W, gH: H, cxL: G.cx, cyL: G.cy, scalePx: chartRpx, dstW: wPx, dstH: hPx, motion: { ...blurMotion, open: exposureSpan(blurMotion) } })
         : applyFastBlur({ isEuclid, G, gW: W, gH: H, scalePx: chartRpx, dstW: wPx, dstH: hPx, dpr, motion: blurMotion, travelPx: effTravel, seen: isEuclid ? null : shown(args.pictureKey, sceneRes.bareByRim ? sceneR : 0) });
-      if (useSlotBlur && !isEuclid && (G.chartId === DISC_ID || G.chartId === KLEIN_ID) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
+      if (useSlotBlur && !isEuclid && !G.deep && (G.chartId === DISC_ID || G.chartId === KLEIN_ID) && activeChartSlot && activeChartSlot.sharpTex) savedAnchor = true;
       if (!useSlotBlur) noteRest();
       setBlurMetaFromInfo(info, motion.passes === 1 ? 1 : 2, motion.taps || 12);
     } else if (useCaptureSharp && activeChartSlot && activeChartSlot.sharpTex) {
@@ -1362,14 +1386,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const kind = opts.kind || 'H', isEuclid = kind === 'E', scaleE = opts.scaleE ?? 1;
     const ech = isEuclid && opts.echart && isDiscChart(opts.echart.id) ? opts.echart : null;
     const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1, opts.deep || null);
-    if (ech ? !chartShutter.ask() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true, true)) return false;
+    if (ech ? !chartShutter.ask() : !hasShutter(G, !isEuclid && G.chartId !== DISC_ID, true, true)) return false;
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
       : ech ? echartTravelPx(ech, motion)
         : computeMotionTravel(kind, G, W, H, motion, scaleE);
     if (rawTravel < (Number.isFinite(opts.travelPx) ? 0.01 : 1.5)) { noteRest(); return false; }
-    const travel = !isEuclid && G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
+    const travel = !isEuclid && !G.deep && G.chartId === UHP_ID ? Math.max(rawTravel, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawTravel;
 
     const toScreen = !dstFbo && opts.activate !== false;
     if (toScreen) ensureCanvasActive(dstW, dstH);
@@ -1487,14 +1511,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
   const echartTravelPx = (ech, motion) => Math.hypot(chartTravelPx(ech, motion.X, motion.omega, motion.open), motion.zoomTravelPx || 0);
   /**
    * Does the shutter for a finished picture open on this motion, and how far does the picture go under it? null where it stays shut: no
-   * shutter for the chart, the deep camera, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
+   * shutter for the chart as yet, a step too short for one. The pane asks here before it paints a picture for it (opens2D).
    */
   function opening2D({ W, H, cx, cy, Rpx, scaleE, kind = 'H', chart = 'disc', euclidChart = 'plane', euclidGeom = null, uhpAngle = 0, zoom = 1, deep = null, motion = null, travelPx = null, past = 0 }) {
     if (!ready || lost || !motion || !(motion.open > 0) || !W || !H) return null;
     const G = chartGeomAt(chart, W, H, uhpAngle, cx, cy, Rpx, zoom, kind === 'E' ? null : deep);
     const isRingE = kind === 'E' && euclidChart === 'ring' && !!euclidGeom, echart = kind === 'E' ? echartOf(euclidGeom, scaleE, past) : null;
-    const useFastBlur = !(motion.gate > 0), useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
-    if (!(echart ? chartShutter.ask() : hasShutter(useChartBlur, useFastBlur)) || (kind === 'H' && G.deep)) return null;
+    const useFastBlur = !(motion.gate > 0) || !!G.deep, useChartBlur = kind === 'H' && G.chartId !== DISC_ID;
+    if (!(echart ? chartShutter.ask() : hasShutter(G, useChartBlur, useFastBlur))) return null;
     const rawTravel = travelPx ?? (isRingE
       ? ringTravelPx(motion.X, motion.open, euclidGeom, W, H, G.cx, G.cy)
       : echart ? echartTravelPx(echart, motion) : computeMotionTravel(kind, G, W, H, motion, scaleE));
@@ -1702,6 +1726,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     prepareChartShutter: () => ensureReady() && !!chartShutter.ask(),
     /** May a picture that another painter has made go through the shutter (applyBlurToFbo): that of the plane, or that of its round charts? */
     canShut: (isRound) => (!isRound || !!chartShutter.ask()) && programs.canBlur({ folded: true, asks: true }),
+    /** ... and that of a picture past 16 times, which a zoom on the way there asks for. */
+    prepareDeepShutter: () => ready && !lost && !!deepShutter.ask(),
     /** ... and the fields theirs: null while they are made, false where the card has none. */
     prepareFields: (told = null) => (ensureReady() ? fieldPrograms.ask(told) && true : null),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),

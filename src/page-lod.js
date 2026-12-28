@@ -173,7 +173,8 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
       const Xv = motion ? motion.X : genLog(fr.H, p.stepSec);
       const vMag = Math.hypot(Xv.br, Xv.bi);
       const vHyp = 2 * vMag;
-      const vPx = vMag * disc.Rpx();
+      // (past 16 times by the camera's own px to a unit: by the disc's radius, which is a dozen windows there, a slow hand was as fast as any, and a card at a lower level drew it at half its size)
+      const deep = disc.deep?.(), vPx = deep ? 2 * vMag * deep.scalePx : vMag * disc.Rpx();
       if (vMag > 0.12) noteHeading(Xv, vMag);
       return Math.min(1.5, Math.max(vHyp / 10, vPx / 1200));
     }

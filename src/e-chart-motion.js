@@ -42,7 +42,8 @@ const turnOf = (omega) => (omega && omega.radPerSec > 0 ? [omega.wx, omega.wy, o
 // four sums. With its sines, its exponential and its two maps at each moment, a picture of 632 far in on the ball took an M5's card 36 to
 // 40 ms at the size of his window (the telemetry of Thu 24 Dec 2026).
 export const WAY_PARTS = 5;
-const WAY_AT = Array.from({ length: WAY_PARTS }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * (i + 0.5)) / WAY_PARTS));
+/** Those five moments, from 0 to 1 over the exposure. */
+export const WAY_AT = Array.from({ length: WAY_PARTS }, (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * (i + 0.5)) / WAY_PARTS));
 /** By how much the place at the i-th of the five moments goes into the polynomial's coefficient of s^k: WAY_FIT[i][k], s from 0 to 1 over the exposure. */
 export const WAY_FIT = WAY_AT.map((x, i) => WAY_AT.reduce((P, y, k) => (k === i ? P : [...P, 0].map((v, n) => ((n ? P[n - 1] : 0) - y * (P[n] || 0)) / (x - y))), [1]));
 

@@ -4,8 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures, layMoments, tapsOut } from '../src/chain-gl-kept.js';
-import { createChainGL } from '../src/chain-gl.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures, layMoments, stepAtMiddle, tapsOut } from '../src/chain-gl-kept.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { bandMotion, chartGeomAt, projectInto, uhpBorelMotion, unproject } from '../src/chart.js';
 import { UHP_ID, BAND_ID } from '../src/chart-ids.js';
@@ -18,11 +17,9 @@ import { apply3, linChanToSrgb, mul3, smoothstep, srgbChanToLin } from '../src/g
 import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { exposureWeights } from '../src/exposure.js';
 import { TAP_PITCH_PX } from '../src/exposure-spacing.js';
-import { fakeCanvas, swapGlobals } from './_dom.js';
-import { createMockGl } from './_gl-mock.js';
 import { shader } from './_glsl-card.js';
+import { STEP, paneOf, triangles } from './_shutter-pane.js';
 
-const STEP = 1 / 60;
 /** Every kind of chart, and those whose plane goes on past the window: [its name, how it stands]. */
 const CHARTS = [
   ['the disc', { chart: 'disc' }], ['the disc three times as large', { chart: 'disc', zoom: 3 }], ['Klein\'s disc', { chart: 'klein' }],
@@ -209,59 +206,6 @@ test('a picture is kept for the two that follow on it, and no other: rest, anoth
   for (const [dpr, want] of [[1, 1], [1.4, 1], [2, 1], [3, 1], [0.8, 0.8]]) sizeAt(dpr).forEach((x) => assert.ok(Math.abs(x - want) < 1e-9, `${x} px to a css px on a canvas that has ${dpr}`));
 });
 
-/**
- * The pane's shutter over a card that keeps what each draw was told: `passes`, the draws since they were emptied; `made()`, how many pictures were made; `light(x, y)`, what stands at a
- * place of the window, css px, worked out by the shaders' own words when it is asked for. `draw(light, ...)`: a frame of its own, whose sharp picture has the light that a function of [u, v] tells.
- */
-function paneOf(W, H) {
-  const realNow = Object.getOwnPropertyDescriptor(performance, 'now'), passes = [], bound = [];
-  let prog = null, u = {}, unit = 0, into = null, size = [1, 1], shown = null, made = 0, clock = 1000;
-  const keep = (n) => (loc, ...v) => { if (loc) u[loc.name] = n === 1 ? v[0] : v; }, list = (loc, v) => { if (loc) u[loc.name] = Array.from(v); }, black = () => [0, 0, 0, 1];
-  /** What a draw leaves, as a function of [u, v]: from the pictures as they are now. */
-  const pictureOf = (text) => {
-    const told = { ...u }, [w, h] = size;
-    for (const [, name] of text.matchAll(/uniform sampler2D (\w+);/g)) told[name] = bound[told[name] || 0]?.light || black;
-    for (const [, name] of text.matchAll(/uniform vec4 (\w+)\[/g)) told[name] = Array.from({ length: (told[name] || []).length / 4 }, (_, i) => told[name].slice(4 * i, 4 * i + 4));
-    let sh = null;
-    return Object.assign((at) => { if (!sh) { sh = shader(text); sh.set(told); } return sh.run({ gl_FragCoord: [at[0] * w, at[1] * h, 0, 1] })?.o || [0, 0, 0, 0]; }, { size });
-  };
-  const { gl } = createMockGl({
-    shaders: null, ext: 'parallel', without: ['getUniformBlockIndex', 'uniformBlockBinding', 'checkFramebufferStatus'],
-    own: (base) => {
-      const { shaderSource, attachShader } = base;
-      return {
-        SRGB8_ALPHA8: 0x8c43, ARRAY_BUFFER: 0x8892, TRIANGLE_STRIP: 0x0005, deleteBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {}, vertexAttribDivisor() {}, pixelStorei() {}, scissor() {}, drawArraysInstanced() {},
-        shaderSource: (s, text) => { s.text = text; shaderSource(s, text); }, attachShader: (p, s) => { (p.shaders ||= []).push(s); attachShader(p, s); }, useProgram: (p) => { prog = p; u = {}; },
-        createTexture: () => ({ id: ++made }), activeTexture: (n) => { unit = n - base.TEXTURE0; }, bindTexture: (_, tex) => { bound[unit] = tex; },
-        createFramebuffer: () => ({}), bindFramebuffer: (_, f) => { into = f; }, framebufferTexture2D: (_, at, kind, tex) => { if (into) into.tex = tex; }, viewport: (x, y, w, h) => { size = [w, h]; },
-        drawArrays: () => {
-          passes.push({ u: { ...u } });
-          const text = (prog?.shaders || []).map((s) => s.text).find((t) => /out vec4 o;/.test(t)), picture = text ? pictureOf(text) : null;
-          if (!into) shown = picture; else if (into.tex) into.tex.light = picture;
-        },
-        uniform1i: keep(1), uniform1f: keep(1), uniform2f: keep(2), uniform3f: keep(3), uniform4f: keep(4), uniform1fv: list, uniform4fv: list, checkFramebufferStatus: () => base.FRAMEBUFFER_COMPLETE,
-      };
-    },
-  });
-  const canvas = fakeCanvas({ gl, width: 2 * W, height: 2 * H, className: 'chain-gl' }), over = fakeCanvas({ width: 2 * W, height: 2 * H, parentElement: canvas.parentElement, without: ['style', 'remove'] });
-  const page = swapGlobals({
-    Path2D: class { moveTo() {} lineTo() {} quadraticCurveTo() {} arc() {} rect() {} closePath() {} addPath() {} },
-    document: { createElement: () => canvas }, window: { devicePixelRatio: 2, matchMedia: () => ({ matches: false }) },
-  });
-  performance.now = () => clock;
-  const chain = createChainGL(over), { sharpTex } = chain.getBlurTarget(2 * W, 2 * H, 0, 2, 0);
-  return {
-    chain, passes, made: () => made, wait: (ms) => { clock += ms; }, light: (x, y) => srgbChanToLin(shown([x / W, 1 - y / H])[0]),
-    draw(light, more) {
-      clock += 1000 * STEP;
-      passes.length = 0;
-      sharpTex.light = Object.assign((at) => { const l = light(at); return [l, l, l, 1]; }, { size: [2 * W, 2 * H] });
-      return chain.applyBlurToFbo(sharpTex, null, 2 * W, 2 * H, { W, H, dpr: 2, kind: 'H', ...more, motion: { open: 2 * STEP, step: STEP, frameT: STEP, tent: true, taps: 12, ...more.motion } });
-    },
-    restore() { if (realNow) Object.defineProperty(performance, 'now', realNow); else delete performance.now; page.restore(); },
-  };
-}
-
 test('the pane reads the pictures before it in a flick over the hyperbolic plane, and in nothing else', () => {
   const pane = paneOf(900, 700), { chain } = pane, disc = geomOf({ chart: 'disc', W: 900, H: 700 });
   try {
@@ -300,6 +244,33 @@ test('the pane reads the pictures before it in a flick over the hyperbolic plane
   } finally { pane.restore(); }
 });
 
+// (Mon 28 Dec 2026: it went by the disc's own middle, which is out of the window as one looks at the rim from near by and goes ten and thirty times as far as what is seen. A hand of two px a picture was a flick there.)
+test('a hand is a flick\'s by how far the middle of the window goes, wherever a round chart that is zoomed into lies', () => {
+  /** The chart so many times as large, with that place of it, in its radii, in the window's middle. */
+  const aside = (chart, zoom, [x, y], W = 900, H = 700) => { const G = geomOf({ chart, W, H, zoom }); return { ...G, cx: W / 2 - x * G.Rpx, cy: H / 2 + y * G.Rpx }; };
+  /** How far a motion takes what is shown there, by the chart itself, px a step. */
+  const goes = (G, motion) => { const at = [G.W / 2, G.H / 2], t = 1e-4 * STEP, p = projectInto(G, apply3(along(motion, t), unproject(G, ...at).p), [0, 0, 0]); return 1e4 * Math.hypot(p[0] - at[0], p[1] - at[1]); };
+  let most = 0;
+  for (const chart of ['disc', 'klein', 'log']) for (const place of [[0, 0], [0.3, -0.2], [-0.5, 0.75], [0.96, 0.05]]) for (const [a, k] of [[0, 0], [1.3, 0], [2.4, 0.05], [0.4, -0.2]]) {
+    const G = aside(chart, 10, place), motion = motionOf(G, 60, a, k), told = stepAtMiddle(G, motion), want = goes(G, motion);
+    assert.ok(Math.abs(told - want) < 1e-3 * Math.max(1, want), `${chart} at ${place}: ${told} px a step, for ${want}`);
+    most = Math.max(most, 60 / told);
+  }
+  assert.ok(most > 10, `what is seen by the rim goes ${most.toFixed(1)} times less far than the disc's middle`);
+  assert.ok(stepAtMiddle(aside('disc', 10, [1.02, 0]), motionOf(aside('disc', 10, [0, 0]), 60)) < 12, 'and where the window\'s middle lies beside the disc, by what is nearest to it');
+
+  const pane = paneOf(900, 700);
+  try {
+    pane.chain.prepareShutter('H', 'disc');
+    const G = aside('disc', 10, [0.96, 0.05]), frame = (px) => {
+      const own = motionOf(G, 100), motion = motionOf(G, 100 * px / stepAtMiddle(G, own));
+      pane.draw(() => 0.5, { chart: 'disc', cx: G.cx, cy: G.cy, Rpx: G.Rpx, zoom: 10, motion, travelPx: 2 * px, pictureKey: 'a print' });
+      return pane.passes.some((p) => 'uPictures' in p.u);
+    };
+    assert.deepEqual([4, 14, STAYS_PX - 1, FLICK_PX + 1, 60].map(frame), [false, false, false, true, true], 'a slow hand by the rim has the shutter of a slow picture');
+  } finally { pane.restore(); }
+});
+
 // (Two lanes met here on Sun 27 Dec 2026: the flick, for which the ring by the rim is no part of the print, and the light of the print that the strands' painter has had in that ring since the same day. src/chain-gl-rim.js, isBareByRim)
 test('a flick of the disc leaves out the ring by its rim where that is the bare ground, and reads it where it has the print\'s own light', () => {
   const W = 900, H = 700, pane = paneOf(W, H), G = geomOf({ chart: 'disc', W, H }), base = { W, H, dpr: 2, cx: G.cx, cy: G.cy, Rpx: G.Rpx, scaleE: 100, kind: 'H', chart: 'disc', ground: '#000000', edge: '#111817', dark: true, ink: '#dddddd', ribbon: 0.075, selC: new Set(), selK: new Set(), mark: new Set(), rims: [], sceneR: 5 };
@@ -325,16 +296,6 @@ test('a flick of the disc leaves out the ring by its rim where that is the bare 
     }
   } finally { pane.restore(); }
 });
-
-/** A pattern of triangles, dark and light by turns, with the angles of a half, a quarter and a sixth of pi: the light at a point of the plane. */
-const triangles = (() => {
-  const mirrors = [[1, 0, 0], [0, 1, 0], [-Math.SQRT1_2, -Math.sqrt(0.75), -0.5]];
-  return (point) => {
-    let p = point, light = true, n;
-    while ((n = mirrors.find((m) => m[0] * p[0] + m[1] * p[1] - m[2] * p[2] < -1e-9))) { const d = 2 * (n[0] * p[0] + n[1] * p[1] - n[2] * p[2]); p = p.map((x, i) => x - d * n[i]); light = !light; }
-    return light ? 0.7 : 0.1;
-  };
-})();
 
 /** The hand's steps on the strip, `px` a picture, where the picture stays upright: each of them is a motion of its own. */
 const level = (G, px) => { let depth = 1.9; return () => { const step = bandMotion(depth, [0, 0], [0.87 * px / G.S, Math.atan(Math.sinh(0.5 * px / G.S))]); depth = step.depth; return step.S; }; };

@@ -410,14 +410,13 @@ export function deepSquare(d, W, H, u, up, r, out) {
   return x1 > x0 && y1 > y0;
 }
 
-/** The plane's side of the horizon in a window W x H, as a closed path: by the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
-export function layDeepSide(ctx, d, W, H) {
+/** Does the rim run through a window W x H, or by it? (Far inside, mode 2, it is sixteen windows off at the least.) */
+export const deepRimInSight = (d, W, H) => d.mode !== 2 && d.h0Px < 0.5 * Math.hypot(W, H) + 2;
+/** The horizon in a window W x H, as a path: the local line or arc of the rim, for its circle's radius may be too large for the canvas's arc. */
+export function layDeepRim(ctx, d, W, H) {
   const { nx, ny, h0Px, kap } = d, span = Math.hypot(W, H) + 8;
   const hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px;
   const tx0 = ny, ty0 = -nx; // tangent along rim
-  // (in from the rim as far as the window's far side, however far away the rim is: from the middle of the disc it is 8,400 px at 16.5 times. Until Fri 25 Dec 2026 it was two windows wide
-  // from there, and past 16 times this lay outside of the picture: no line, no mark and no name was seen under it)
-  const inward = Math.max(0, h0Px) + 2 * span;
   const steps = 24;
   for (let i = 0; i <= steps; i++) {
     const s = -span + (2 * span * i) / steps;
@@ -427,6 +426,14 @@ export function layDeepSide(ctx, d, W, H) {
     const px = hcx + tx0 * s - nx * eps, py = hcy + ty0 * s - ny * eps;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
+}
+/** The plane's side of it, as a closed path. */
+export function layDeepSide(ctx, d, W, H) {
+  const { nx, ny, h0Px } = d, span = Math.hypot(W, H) + 8, hcx = 0.5 * W + nx * h0Px, hcy = 0.5 * H + ny * h0Px, tx0 = ny, ty0 = -nx;
+  // (in from the rim as far as the window's far side, however far away the rim is: from the middle of the disc it is 8,400 px at 16.5 times. Until Fri 25 Dec 2026 it was two windows wide
+  // from there, and past 16 times this lay outside of the picture: no line, no mark and no name was seen under it)
+  const inward = Math.max(0, h0Px) + 2 * span;
+  layDeepRim(ctx, d, W, H);
   ctx.lineTo(hcx + tx0 * span - nx * inward, hcy + ty0 * span - ny * inward);
   ctx.lineTo(hcx - tx0 * span - nx * inward, hcy - ty0 * span - ny * inward);
   ctx.closePath();
@@ -927,22 +934,13 @@ float deepPxPerUnitAt(vec2 pos, vec2 sizePx) {
   return numer;
 }
 // (by the rim the frame is a half-plane, in which the place vRef px over it stands at the height 1)
-vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
+vec2 deepUvBy(vec2 pos, vec2 sizePx, float vRef) {
   int dm = int(uDeepAxis.z + 0.5);
   vec2 d = pos - 0.5 * sizePx;
-  if (dm == 2) {
-    float s = max(1.0, uDeepRim.w);
-    vec2 u = vec2(d.x / (2.0 * s), -d.y / (2.0 * s));
-    float r2 = dot(u, u);
-    if (r2 >= 0.999) { u *= inversesqrt(r2) * sqrt(0.999); r2 = 0.999; }
-    float k = 1.0 / max(1e-4, 1.0 - r2);
-    return vec3(2.0 * u * k, (1.0 + r2) * k);
-  }
   vec2 n = uDeepAxis.xy;
   float tx = d.x * n.y - d.y * n.x;
   float eps = uDeepRim.x - (d.x * n.x + d.y * n.y);
   float kap = max(0.0, uDeepRim.y);
-  float u = 0.0, v = 1.0;
   if (dm == 1) {
     float halfK = 0.5 * kap;
     float r2 = tx * tx + eps * eps;
@@ -950,44 +948,44 @@ vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
     float a = 1.0 - halfK * eps;
     float b = halfK * tx;
     float invD2 = 1.0 / max(1e-12, a * a + b * b);
-    u = (tx * invD2) / vRef;
-    v = max(1e-4, (numer * invD2) / vRef);
-  } else if (dm == 3) {
+    return vec2((tx * invD2) / vRef, max(1e-4, (numer * invD2) / vRef));
+  }
+  if (dm == 3) {
     float r2 = tx * tx + eps * eps;
     float numer = max(1e-3, eps - 0.5 * kap * r2);
     float denK = max(1e-6, 2.0 - kap * eps);
     float sqR = sqrt(vRef);
-    u = (sqrt(2.0 * kap) * tx) / (denK * sqR);
-    v = max(1e-4, (2.0 * sqrt(numer)) / (denK * sqR));
-  } else {
-    float epsC = max(1e-2, eps);
-    float ek = clamp(epsC * kap, 0.0, 3.1414);
-    float xk = clamp(tx * kap, -12.0, 12.0);
-    float denom = max(1e-6, cosh(xk) + cos(ek));
-    float sincX = abs(xk) < 1e-3 ? (1.0 + xk * xk * (1.0 / 6.0)) : sinh(xk) / xk;
-    float sincE = abs(ek) < 1e-3 ? (1.0 - ek * ek * (1.0 / 6.0)) : sin(ek) / ek;
-    u = (2.0 * tx * sincX) / (denom * vRef);
-    v = max(1e-4, (2.0 * epsC * sincE) / (denom * vRef));
+    return vec2((sqrt(2.0 * kap) * tx) / (denK * sqR), max(1e-4, (2.0 * sqrt(numer)) / (denK * sqR)));
   }
-  float ur2 = u * u + v * v;
-  return vec3(u / v, (ur2 - 1.0) / (2.0 * v), (ur2 + 1.0) / (2.0 * v));
+  float epsC = max(1e-2, eps);
+  float ek = clamp(epsC * kap, 0.0, 3.1414);
+  float xk = clamp(tx * kap, -12.0, 12.0);
+  float denom = max(1e-6, cosh(xk) + cos(ek));
+  float sincX = abs(xk) < 1e-3 ? (1.0 + xk * xk * (1.0 / 6.0)) : sinh(xk) / xk;
+  float sincE = abs(ek) < 1e-3 ? (1.0 - ek * ek * (1.0 / 6.0)) : sin(ek) / ek;
+  return vec2((2.0 * tx * sincX) / (denom * vRef), max(1e-4, (2.0 * epsC * sincE) / (denom * vRef)));
+}
+vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
+  if (int(uDeepAxis.z + 0.5) == 2) {
+    vec2 d = pos - 0.5 * sizePx;
+    float s = max(1.0, uDeepRim.w);
+    vec2 u = vec2(d.x / (2.0 * s), -d.y / (2.0 * s));
+    float r2 = dot(u, u);
+    if (r2 >= 0.999) { u *= inversesqrt(r2) * sqrt(0.999); r2 = 0.999; }
+    float k = 1.0 / max(1e-4, 1.0 - r2);
+    return vec3(2.0 * u * k, (1.0 + r2) * k);
+  }
+  vec2 uv = deepUvBy(pos, sizePx, vRef);
+  float ur2 = dot(uv, uv);
+  return vec3(uv.x / uv.y, (ur2 - 1.0) / (2.0 * uv.y), (ur2 + 1.0) / (2.0 * uv.y));
 }
 vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) { return deepScreenToQBy(pos, sizePx, max(1.0, uDeepRim.z)); }
 `;
 
 export const DEEP_H_PROJECT_GLSL = `
-vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
+// (where the place (u, v) of that half-plane is shown, and how many px the plane's unit has there)
+vec2 deepFromUv(float u, float v, vec2 sizePx, out float k) {
   int dm = int(uDeepAxis.z + 0.5);
-  if (dm == 2) {
-    float s = max(1.0, uDeepRim.w);
-    k = (2.0 * s) / max(1.0, 1.0 + p.z);
-    return vec2(0.5 * sizePx.x + k * p.x, 0.5 * sizePx.y - k * p.y);
-  }
-  float den = p.y > 0.0
-    ? (1.0 + p.x * p.x) / max(1e-6, p.z + p.y)
-    : max(1e-6, p.z - p.y);
-  float u = p.x / den;
-  float v = 1.0 / den;
   float vRef = max(1.0, uDeepRim.z);
   float kap = max(0.0, uDeepRim.y);
   float tx = 0.0, eps = 0.0;
@@ -1028,6 +1026,17 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
   }
   vec2 n = uDeepAxis.xy;
   return 0.5 * sizePx + vec2(tx * n.y + (uDeepRim.x - eps) * n.x, -tx * n.x + (uDeepRim.x - eps) * n.y);
+}
+vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
+  if (int(uDeepAxis.z + 0.5) == 2) {
+    float s = max(1.0, uDeepRim.w);
+    k = (2.0 * s) / max(1.0, 1.0 + p.z);
+    return vec2(0.5 * sizePx.x + k * p.x, 0.5 * sizePx.y - k * p.y);
+  }
+  float den = p.y > 0.0
+    ? (1.0 + p.x * p.x) / max(1e-6, p.z + p.y)
+    : max(1e-6, p.z - p.y);
+  return deepFromUv(p.x / den, 1.0 / den, sizePx, k);
 }
 /**
  * How many px the plane's unit has at the place pos of Klein's disc along the way bn on the screen, k the mean of the two scales there (deepProject): R w^2 toward the rim and R w along it, w = sqrt(1 - r^2). Far from

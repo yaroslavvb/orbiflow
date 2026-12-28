@@ -8,6 +8,7 @@ import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
 import { radialMost } from './radial-chart.js';
 import { ballOf, edgeAt } from './ball-near.js';
+import { deepRimInSight, layDeepRim } from './hyp-deep-zoom.js';
 import { strokeWithChart } from './pane-shutter.js';
 
 export const TAU = 2 * Math.PI;
@@ -61,6 +62,11 @@ export function strokeRim(ctx, cx, cy, Rpx, width, dark, isUhp = false, y0 = 0, 
     }
     else pen.arc(cx, cy, Rpx, 0, TAU);
   }, width, rimInk(dark));
+}
+
+/** … and past 16 times, where the camera tells it (G: disc.js, hypGeom). Until Mon 28 Dec 2026 the picture had none there, and the line went out in the one picture in which a zoom by the rim passed 16. */
+export function strokeDeepRim(ctx, { deep, W, H }, width, dark) {
+  if (deepRimInSight(deep, W, H)) strokeWithChart(ctx, (pen) => layDeepRim(pen, deep, W, H), width, rimInk(dark));
 }
 
 /** The soft shade towards a ball's limb: the globe's, and the Riemann sphere's of the plane. seen: how large the picture is, [W, H], for a ball so large that a canvas has no digits for its circles: there all of the picture is as dark as its middle. */

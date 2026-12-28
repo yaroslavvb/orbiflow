@@ -38,6 +38,8 @@ const invO21Scratch = new Float64Array(9);
 
 // ---- the display's own pass
 
+/** From this zoom on the ink's relief goes by the ink beside each pixel (inkSlope, fluid-shaders-parts-h.js). */
+const RELIEF_FROM = 1.25;
 /** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
 export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps, box = null) {
   const { gl, currentDomain, DYE_RES } = ctx;
@@ -53,6 +55,8 @@ export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterV
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
+  // (five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near. A moving one is averaged)
+  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, filterVal === 0 && !ctx.dyeOnly && !frame.shut && frame.zoom > RELIEF_FROM ? 1.0 : 0.0);
   bindCuspDisplay(ctx, u, cusps);
 }
 
@@ -78,7 +82,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
   gl.uniform1i(u.uTaps, nTaps);
   gl.uniform1f(u.uOpen, p.open);
   gl.uniform1f(u.uTurn, p.turn);
-  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && G.chartId !== UHP_ID && G.chartId !== BAND_ID ? before?.zoomLogDelta || 0 : 0);
+  if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, nTaps > 1 && (G.deep || (G.chartId !== UHP_ID && G.chartId !== BAND_ID)) ? before?.zoomLogDelta || 0 : 0);
   if (u.uZoomOffset != null && nTaps > 1) {
     if (G.deep) {
       gl.uniform2f(u.uZoomOffset, frame.W * 0.5 - (before?.zoomOffsetX || 0), frame.H * 0.5 - (before?.zoomOffsetY || 0));
@@ -165,10 +169,15 @@ const flowPassesOut = { n0: 1, n1: 0, n2: 0, passes: 2 };
  * frame to the deep camera's), so that a slide goes through the same passes there as before. (Until Sat 26 Dec 2026 such a slide was exposed in
  * one pass of eight moments, and the fine window over it in none: the streams stood in it as sharp as at rest, one picture beside the next.)
  */
-function flowFrameOf(frame) {
-  const { G, W, H, shut, before } = frame, c = G.deep && shut && before.M && !before.zoomLogDelta ? deepAsChart(G, W, H) : null;
-  return c ? Object.assign(Object.create(frame), { G: c.G, cx: c.G.cx, cy: c.G.cy, Rpx: c.G.Rpx, toCamera: c.T, camera: G.deep }) : frame;
+function flowFrameOf(frame, M) {
+  const { G, W, H, shut, before } = frame, c = G.deep && shut && before.M && (!before.zoomLogDelta || slidBeside(frame, M)) ? deepAsChart(G, W, H) : null;
+  if (!c) return frame;
+  // (a zoom beside it is told from the chart's middle there, and the camera tells it from the pane's)
+  const { cx, cy, Rpx } = c.G, seen = before.zoomLogDelta ? { ...before, zoomOffsetX: before.zoomOffsetX + cx - 0.5 * W, zoomOffsetY: before.zoomOffsetY + cy - 0.5 * H } : before;
+  return Object.assign(Object.create(frame), { G: c.G, cx, cy, Rpx, before: seen, toCamera: c.T, camera: G.deep });
 }
+/** Past 16 times: did the plane slide beside the zoom, by what can be seen? (Two fingers that slide zoom a little too. Until Mon 28 Dec 2026 such a picture was exposed along the zoom alone, and stood sharp.) */
+const slidBeside = ({ G, W, H, before }, M) => deepStepPx(G.deep, W, H, invO21Mul(M, before.M, invO21Scratch)).far > 0.25;
 
 function measureHypFlow(frame, M, f) {
   const { W, H, cx, cy, Rpx, G, before, shut, useFastShutter, camera, toCamera } = frame;
@@ -184,7 +193,8 @@ function measureHypFlow(frame, M, f) {
   f.longer = 1;
   f.flowTravelPx = 0;
   if (shut && useFastShutter && G.deep && radial) {
-    f.flowX = ZERO_FLOW_X;
+    // (with a slide beside it, and no chart that has the digits for both, each moment is folded by itself: exposeHypOnce)
+    f.flowX = slidBeside(frame, M) ? null : ZERO_FLOW_X;
     const pvX = W * 0.5 - (before.zoomOffsetX || 0);
     const pvY = H * 0.5 - (before.zoomOffsetY || 0);
     const maxR = Math.max(
@@ -270,12 +280,13 @@ function planHypPasses(ctx, frame, f) {
 // What the flow's program is told once a frame (`source`: the sharp picture's place). Gives whether its passes can keep to the
 // disc's own mesh.
 function bindFlowProgram(ctx, frame, F, f, fu, source) {
-  const { W, H, cx, cy, Rpx, curDpr, G, before } = frame, { radial } = f;
+  const { W, H, cx, cy, Rpx, curDpr, G, before, camera } = frame, { radial } = f;
   const gl = ctx.gl, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID;
   // The disc and Klein flows stay inside the disc. Clamping a tap to the
   // viewport also stays inside when the centre is on screen. Leave room
   // for the final AA edge and two bilinear reads at the active resolution.
-  const boundDisc = !G.deep && !isUhpF && !source.wide && cx >= 0 && cx <= W && cy >= 0 && cy <= H
+  // (A zoom's rim goes over what lies outside of it: fluid-shaders-flow-h.js.)
+  const boundDisc = !radial && !G.deep && !isUhpF && !source.wide && cx >= 0 && cx <= W && cy >= 0 && cy <= H
     && Rpx < Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
   const guard = 4 * Math.max(W / f.shutW, H / f.shutH, 1 / curDpr);
   setMeshUniforms(gl, fu, cx, cy, W, H, boundDisc ? F.meshMode : 0, (Rpx + guard) / COS_PI_12, H);
@@ -291,6 +302,7 @@ function bindFlowProgram(ctx, frame, F, f, fu, source) {
       gl.uniform2f(fu.uZoomOffset, (before.zoomOffsetX || 0) / Rpx, -(before.zoomOffsetY || 0) / Rpx);
     }
   }
+  gl.uniform3f(fu.uAbout, cx - (before.zoomOffsetX || 0) + source.l, foot - cy + (before.zoomOffsetY || 0), radial && camera ? 1 : 0);
   gl.uniform4f(fu.uUhp, foot - G.y0, G.S, G.cosA, G.sinA);
   gl.uniform2f(fu.uCssSize, source.W, source.H);
   if (fu.uSrcScale != null) gl.uniform2f(fu.uSrcScale, f.shutW / f.baseW, f.shutH / f.baseH);
@@ -303,12 +315,13 @@ const bandReads = new Float32Array(8);
 
 // The passes `p` over the sharp picture `source`, into the frame.
 function runHypPasses(ctx, frame, F, f, p, source) {
-  const { W, H, wPx, hPx, G } = frame, { mainOutFbo } = F;
+  const { W, H, wPx, hPx, G, camera } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
   const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
+  let averaged = false;                    // (the sharp picture's own texture has the second of three passes later on)
 
   const runFlowPass = (outFbo, w, h, srcFbo, srcLin, dstLin, rim, tapsCount, tau0, tau1, softNow) => {
     if (G.chartId === BAND_ID && !radial && !rim && !softNow && tau0 === -tau1) {
@@ -333,10 +346,12 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     gl.uniform1f(fu.uSrcLinear, srcLin);
     gl.uniform1f(fu.uDstLinear, dstLin);
     gl.uniform1f(fu.uApplyRim, rim);
+    gl.uniform1f(fu.uFromSharp, srcFbo === shutSharpFbo && !averaged ? 1 : 0);
+    averaged = true;
     gl.uniform1i(fu.uTaps, tapsCount);
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
-    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, isUhpF ? radial : 0);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, isUhpF && !camera ? radial : 0);
     if (rim && f.before) {
       // (beyond this step the picture is followed along the one before, as it really came)
       for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {
@@ -458,7 +473,7 @@ function exposeHypOnce(ctx, frame, F, f) {
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
 export function drawHypPicture(ctx, frame, F) {
-  const { shut, useFastShutter } = frame, f = hypFlow, seen = flowFrameOf(frame);
+  const { shut, useFastShutter } = frame, f = hypFlow, seen = flowFrameOf(frame, F.M);
   measureHypFlow(seen, F.M, f);
   sizeHypShutter(ctx, seen, f);
   const flowProgReady = ctx.peekFlowFluidHP

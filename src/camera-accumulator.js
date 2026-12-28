@@ -1,8 +1,8 @@
 // camera-accumulator.js — how far the camera has gone: in the frame that is being drawn, and in the window that the
 // meters look at. page-camera.js adds each move to it, once; the frame's exposure and the meters read it.
 
-import { eI, eMul } from './vendor/motion/motion-60hz.js';
-import { psuI, psuMul } from './vendor/psu.js';
+import { eI, eMul, so21StepToPSU } from './vendor/motion/motion-60hz.js';
+import { psuI, psuInv, psuMul } from './vendor/psu.js';
 
 /**
  * Unified per-frame and per-fidelity-window camera-delta accumulator.
@@ -54,12 +54,35 @@ export function createCameraAccumulator() {
       if (inTick || pendingPan) frame.E = eMul(mat, frame.E);
       fid.E = eMul(mat, fid.E);
     },
-    addZoom(logDelta, dx = 0, dy = 0) {
+    /** A zoom, and how far it took the chart's middle; or, past 16 times (`deep`), how far what stands in the pane's middle has come with it: of an earlier zoom of this frame that has only a part in what is there now. */
+    addZoom(logDelta, dx = 0, dy = 0, deep = false) {
       // The meter measures zoom independently from the displayed radii.
+      const part = deep ? Math.exp(-frame.zoomLogDelta) : 1;
       frame.zoomLogDelta += logDelta;
-      frame.zoomDx += dx;
-      frame.zoomDy += dy;
+      frame.zoomDx += part * dx;
+      frame.zoomDy += part * dy;
     },
+    /**
+     * A hand's zoom goes through 16 times: from here on it is told by the pane's middle, or again by the chart's, which stands (x, y) px from the one that it was told by. What this frame's zooms have made so far is told by that too
+     * (`kept`: 0 where nothing of it holds, for a straight chart is zoomed about a middle of its own).
+     * → that zoom as it was told: { by, in logarithm, x, y: the place that it left where it was, px from the middle }
+     */
+    passZoom(x, y, kept = 1) {
+      const by = frame.zoomLogDelta, grown = -Math.expm1(-by), was = { by, x: grown ? -frame.zoomDx / grown : 0, y: grown ? -frame.zoomDy / grown : 0 };
+      frame.zoomDx = kept * frame.zoomDx + grown * x;
+      frame.zoomDy = kept * frame.zoomDy + grown * y;
+      return was;
+    },
+    /**
+     * The hyperbolic picture is told from another frame from now on, to which the motion S takes the places of the one before: what it has moved so far is told in that. (Past 16 times each step of a zoom takes the frame along.)
+     * null: it is another kind of place there, and what it has moved is no more told of.
+     */
+    reframe(S) {
+      const g = S && so21StepToPSU(S);
+      for (const slot of [frame, fid]) if (slot.H[1] || slot.H[2] || slot.H[3]) slot.H = g ? psuMul(psuMul(g, slot.H), psuInv(g)) : psuI();
+    },
+    /** The page has set the zoom by itself, and the picture came by no way. */
+    leapt() { frame.zoomLogDelta = frame.zoomDx = frame.zoomDy = 0; frame.H = psuI(); },
     addSlide(sd) {
       pendingSlideDelta += sd;
       fid.slideDelta += sd;

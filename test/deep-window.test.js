@@ -16,7 +16,8 @@ import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
 import { shrinkAt, WIN_BAND, WIN_DISC, WIN_UHP } from '../src/fluid-hyp-window.js';
 import { DEEP_EXIT_LOG_Z, deepAsChart, deepInPane, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, exitDeepToChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { apply, fromOrigin, inv, mul, tx } from '../src/hyp.js';
-import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
+import { psuToSO21 } from '../src/vendor/psu.js';
 import { shader } from './_glsl-card.js';
 
 /** A matrix of nine as the card has it, by its columns. */
@@ -190,6 +191,49 @@ test('past 16 times a slide goes in the shutter\'s passes the way that the camer
     }
   }
   assert.deepEqual([...modes].sort(), [1, 2, 3, 4]); assert.ok(near >= 90, `${near} places by the rim`);
+});
+
+// Two fingers that slide zoom a little too, and a pinch slides. Past 16 times such a picture was exposed along its zoom alone until Mon 28 Dec 2026, and a slide by 20 px a picture with a zoom by a thousandth in it stood sharp.
+test('past 16 times a slide beside a zoom is exposed along the way of both, as the display hands it to the shader and by the shader\'s own words, in all four charts, far from the rim and near it', () => {
+  const [W, H] = [1200, 800], sh = shader(FLOW_FLUID_H_FS), here = [0, 0, 0], told = {}, modes = new Set(), ways = new Set(); let seen = 0;
+  const run = (frame, M) => {
+    const gl = card(), u = new Proxy({}, { get: (_, name) => ({ name }) }), told2 = (loc, ...v) => { if (loc?.name) told[loc.name] = v.length === 1 && v[0]?.length ? [...v[0]] : v.length === 1 ? v[0] : v; };
+    for (const k of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1fv', 'uniform2fv', 'uniform4fv']) gl[k] = told2;
+    const ctx = {
+      gl, dev: { gpuClass: 'desktop_high' }, hypZoomGL: null, hypShutFade: 1, mat3Scratch: new Float32Array(9), currentDomain: { walls: [] }, DYE_RES: 512, displayHFastP: { prog: null, u: {} }, hasParallelCompile: false, flowFluidHP: { prog: null, u }, ensureFlowFluidHP: () => ctx.flowFluidHP, ensureDisplayHP: () => ctx.displayHFastP,
+      ensureShutFbos: () => true, shutSharpFbo: { ...attach, fbo: 1 }, shutTmpFbo: { ...attach, fbo: 2 }, flowTapsBuf: new Float32Array(96), flowLightBuf: new Float32Array(24), syncViewport() {}, domainSeq: 1, lastHypFlow: {}, multiscale: false, simTime: 0,
+      readKnob: () => undefined, curShutScale: 1, renderCount: 0, inradiusCosh: 1, MAX_FOLD_STEPS: 8, passCount: 0, setVp() {}, setLastWritten() {}, carrier: () => attach, dyeFbo: { read: attach }, lastFlowTaps: null, cuspState: null, cuspGL: null, veil: { on: () => false },
+    };
+    drawHypPicture(ctx, frame, { M, hypChildOn: false, shownDyeFbo: attach, linMipObjH: null, didMip: false, showCusps: false, wallCount: 0, drawVerts: 3, meshMode: 0, meshR: 0, meshYMax: H, mainOutFbo: null });
+    return ctx.lastFlowTaps;
+  };
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of [0, 0.7, 'rim']) for (const z of [17, 90, 1000]) for (const zoom of [0.04, -0.03, 0.001]) {
+    const G = chartGeom(chart, W, H, 0, 16.5), round = chart === 'disc' || chart === 'klein', byRim = away === 'rim', out = byRim ? G.Rpx - 200 : away * G.Rpx; if (!round && away === 0.7) continue;
+    if (round) { G.cx = W / 2 - out * Math.sin(0.6); G.cy = H / 2 - out * Math.cos(0.6); }
+    let d = enterDeepFromChart(G, W, H, Math.log(16.5)).deep; if (byRim && !round) d = { ...d, h0Px: 200 };
+    d = stepDeepZoom(d, W, H, Math.log(z) - d.logZ, W / 2 + (byRim ? d.nx * d.h0Px : 0), H / 2 + (byRim ? d.ny * d.h0Px : 0), G.RpxBase, G.SBase).deep; modes.add(d.mode);
+    // (the plane slides by 20 px, and the zoom is about a place beside the middle)
+    const from = [W / 2 - (byRim ? 100 * d.nx : 0), H / 2 - (byRim ? 100 * d.ny : 0)], a = deepUnproject(d, W, H, ...from), b = deepUnproject(d, W, H, from[0] + 19, from[1] - 7), S = mul(fromOrigin(b.p), inv(fromOrigin(a.p))), P = [from[0] + 90, from[1] + 50], at = `${chart}, ${byRim ? 'by the rim' : `${away} of the way out`}, ${z} times (camera ${d.mode}), a zoom by ${zoom}`;
+    const frame = { devNow: { gpuClass: 'desktop_high' }, G: { ...G, deep: d }, W, H, wPx: W, hPx: H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, curDpr: 1, args: {}, dark: true, chart, uhpAngle: 0, before: { M: S, travel: 0.001, zoomLogDelta: zoom, zoomOffsetX: W / 2 - P[0], zoomOffsetY: H / 2 - P[1] }, shut: true, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: 8, tierR: 0, mAlphaR: 0.5, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
+    for (const k of Object.keys(told)) delete told[k];
+    const passes = run(frame, I3), X = genLog(so21StepToPSU(S), 1); ways.add(passes.passes);
+    if (passes.jitter) { assert.ok(z === 1000 && byRim, `${at}: ${JSON.stringify(passes)}`); continue; }   // (its chart is too large for the card's numbers: each moment is folded by itself)
+    const n = told.uTaps, fours = Array.from({ length: 24 }, (_, j) => told.uTapsMat.slice(4 * j, 4 * j + 4)), places = Object.assign((uv) => [uv[0] * W, (1 - uv[1]) * H, 0, 1], { size: [W, H] });
+    sh.set({ ...told, uSrc: places, uTapsMat: fours, uBandReads: Array(4).fill([0, 0]), uSrcLinear: 1, uDstLinear: 1, uSrcFlipY: 0, uDeepAxis: [0, 0, 0, 0], uFromSharp: 0, uTapW: told.uTapW || Array(24).fill(1), uShaped: told.uShaped || 0 });
+    for (const [x, y] of [[600.5, 400.5], [220.5, 150.5], [980.5, 190.5], [250.5, 640.5], [930.5, 620.5], ...(byRim ? [[W / 2 + 150 * d.nx, H / 2 + 150 * d.ny]] : [])]) {
+      // (where the pixel's place was at each moment of the last pass, in this picture: the zoom undone, and then the slide)
+      let sx = 0, sy = 0, sum = 0, all = true;
+      for (let j = 0; j < n; j++) {
+        const t = ((j + 0.5) / n) * passes.steps, f = Math.exp(zoom * t), p = deepUnproject(d, W, H, P[0] + f * (x - P[0]), P[1] + f * (y - P[1])), w = told.uShaped ? told.uTapW[j] : 1; if (!p) { all = false; break; }
+        deepProjectInto(d, W, H, apply(psuToSO21(genExp(X, t)), p.p), here); if (!(here[0] > 2 && here[0] < W - 2 && here[1] > 2 && here[1] < H - 2)) { all = false; break; }
+        sx += w * here[0]; sy += w * here[1]; sum += w;
+      }
+      if (!all) continue;
+      const { o } = sh.run({ gl_FragCoord: [x, H - y, 0, 1] }), off = Math.hypot(o[0] - sx / sum, o[1] - sy / sum); seen++;
+      assert.ok(off < 0.3 + z / 800, `${at}: at ${x}, ${y} the moments stand about ${(sx / sum).toFixed(1)}, ${(sy / sum).toFixed(1)}, and are read about ${o[0].toFixed(1)}, ${o[1].toFixed(1)}: ${off.toFixed(2)} px aside`);
+    }
+  }
+  assert.deepEqual([...modes].sort(), [1, 2, 3, 4]); assert.ok(seen > 200, `${seen} places`);
 });
 
 // The camera keeps the chart's radius of its last zoom, and on the band the way that the strip lay as it went in; the pane may be another size since: a window made low, an iPad turned round or with another app beside it, a phone turned round in the

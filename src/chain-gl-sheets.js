@@ -105,7 +105,7 @@ void main() {
   float dl = length(d);
   vec2 u = dl > 1e-6 ? d / dl : vec2(1.0, 0.0), bn = vec2(-u.y, u.x);
   float aaPad;
-  ribbonWidthAndVis(acrossPx(p, P, bn, k), p.z, vHalfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(p, P, bn, k), outAt(p), vHalfW, aaPad, vVis);
   vAcrossPx = side * aaPad;
   vInk = inkHere();
   vec2 pos = P + bn * vAcrossPx;
@@ -451,7 +451,8 @@ export function createTileSheets() {
     if (!frame.noLines) {
       bindChartProgram(ctx, frame, sheetLineP);
       // (the tiler's list ends in tiles that stand out of it with their lines whole; and the stars' in lines that go out: stars-kept.js, past)
-      gl.uniform2f(sheetLineP.u.uFadeZ, tiles.past ? Math.cosh(tiles.end) : 0, tiles.past ? Math.cosh(tiles.end + tiles.past) : 0);
+      // (past 16 times there is one list for all, which goes on to the rim, and the lines go out as the pieces do: chain-gl-insts.js, sceneEnds)
+      if (!frame.G.deep) gl.uniform2f(sheetLineP.u.uFadeZ, tiles.past ? Math.cosh(tiles.end) : 0, tiles.past ? Math.cosh(tiles.end + tiles.past) : 0);
       const inks = inksOf(sheetLineP.u), before = (sheet) => {
         inks(sheet);
         // (a thin line is 0.8 px wide at the least and pales below that, a cut half a px: RIBBON_WIDTH_GLSL, uThin)

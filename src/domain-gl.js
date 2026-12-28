@@ -8,6 +8,7 @@ import { I3, apply } from './hyp.js';
 import { geometry, isGeoStale, seamsMirror } from './tree.js';
 import { chartGeomAt } from './chart.js';
 import { bindDeepUniforms } from './hyp-deep-zoom.js';
+import { deepTravelPx } from './chain-gl-deep.js';
 import { euclidChartGeom, euclidSubtype } from './euclid-chart.js';
 import { fromAnchor, poseAt, setBall, turnPx } from './ball-near.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey, foldPoint, picToDomMatrix } from './fluid-domain.js';
@@ -708,7 +709,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirror !== undefined && u.uMirror !== null) gl.uniform4f(u.uMirror, ...mirrorOf(p.mirrorInk, entry.isSrgb, p));
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
-    setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
+    setFadeZUniform(gl, u.uFadeZ, false, p, p.deep ? 0 : p.sceneR);   // (past 16 times it has no such ring: it goes over to the other painter's picture long before)
     if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
       const { past, goes } = listedOf(p.sum, p.sceneR || 0, p.hasLight);
       gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.hasLight ? p.sum : null, entry.isSrgb)); gl.uniform4f(u.uPast, ...past); gl.uniform1f(u.uGoes, goes);
@@ -875,7 +876,9 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           : -1;
       if (!(t0 >= 0)) return 0;
     } else if (G.deep) {
-      return 0; // sharp cancellation-free frame when deep-zoomed (blur shader follows in chain-gl)
+      // (past 16 times by a pass of its own. Until that is made the picture is painted on the canvas itself, sharp)
+      if (!chainGL.prepareDeepShutter?.()) return 0;
+      t0 = deepTravelPx(G.deep, W, H, motion.X, motion.open);
     } else {
       const rawT = psuMaxTravel(motion.X, motion.open) * (G.chartId === UHP_ID ? G.S : G.Rpx);
       t0 = G.chartId === BAND_ID ? bandMaxTravelPx(G, W, H, motion.X, motion.open) : G.chartId === UHP_ID ? Math.max(rawT, uhpMaxTravelPx(G, W, H, motion.X, motion.open)) : rawT;
@@ -1050,6 +1053,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         Rpx: G.Rpx,
         scaleE,
         zoom: G.zoom,
+        deep: G.deep || null,
         motion: blurMotion,
         echart,
         srcFlipY: 0,

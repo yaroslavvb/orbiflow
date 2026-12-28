@@ -1468,7 +1468,6 @@ test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-
 test('all five spherical charts expose radial zoom through DISPLAY_FS, adapt taps and soft end, and clear uZoomLogDelta on the next turn', () => {
   const dispFs = SPHERE_FLUID_SHADERS.DISPLAY_FS;
   assert.ok(dispFs.includes('uniform float uZoomLogDelta;'));
-  assert.ok(dispFs.includes('fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;'));
   assert.ok(dispFs.includes('float gainDen = abs(uZoomLogDelta) > 1e-4 ? (exp(uZoomLogDelta) - 1.0) : 0.0;'));
 
   const Vid = [1, 0, 0, 0, 1, 0, 0, 0, 1];

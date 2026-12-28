@@ -76,8 +76,11 @@ export function stepsBack(kind, motion, G, n) {
   return [c, -s, x, s, c, y, 0, 0, 1];
 }
 
+/** The picture before of a hyperbolic surface past 16 times, or on the way there and back, that a hand has zoomed since: as this one shows it, but so much smaller about the place under the hand (disc.js, hypGeom). Its own camera counts from another place than this one's does. */
+const beforeZoom = (was, G) => (G && G.came && was && was.deep !== G.deep ? { ...G, seen: G.came } : was);
 /** Where the chart of the geometry G shows the picture's point p: [x, y], or null where it does not. */
 function placeOn(kind, G, p) {
+  if (G.seen) { const s = project(G, p), { by, x, y } = G.seen; return Number.isFinite(s[0] + s[1]) ? [x + by * (s[0] - x), y + by * (s[1] - y)] : null; }
   if (kind === 'S' && p[2] < 0 && (G.chartId === GLOBE_ID || G.chartId === PROJDISC_ID)) return null;
   const s = kind === 'H' ? project(G, p) : kind === 'S' ? projectSphere(G, p) : projectEuclid(G, p);
   return !Number.isFinite(s[0] + s[1]) || (kind === 'E' && G.chartId === RIEMANN_ID && !(s[2] > 0)) ? null : s;
@@ -94,8 +97,8 @@ function placeOn(kind, G, p) {
  * A vertex is a place on the canvas with the picture's point there, [x, y, p]; on a sheet of the ball with which way up the
  * copy of the ball there lies as well (1, -1). Without them they are looked up. What goes with no point of the picture, as the rim does, says itself how it came: `back`, [dx, dy], its way over the step.
  */
-export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = false, ground = 0.4, dpr = 1 }) {
-  const span = motion ? exposureSpan(motion) : 0, open = span / (motion && motion.step > 0 ? motion.step : 1);
+export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, held = false, ground = 0.4, dpr = 1 }) {
+  const was = beforeZoom(shown, G), span = motion ? exposureSpan(motion) : 0, open = span / (motion && motion.step > 0 ? motion.step : 1);
   if (!(open > 0) || !G || !was || was.chartId !== G.chartId || was.W !== G.W || was.H !== G.H || (was.deep || null) !== (G.deep || null)) return null;
   const sheet = kind === 'S' && isSheetChart(G.chartId), slid = sheet ? sheetStep(G.chartId, [G.ox, G.oy], [was.ox, was.oy]) : null;
   /** The places `s` of a way back, in steps, with the motion's matrix for each; `turned`: what a sheet has reckoned at them. */
