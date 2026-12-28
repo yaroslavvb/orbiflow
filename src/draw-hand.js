@@ -134,7 +134,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const fr = frame(), u = fr && under(fr, at);
     if (!u) return;
     const tool = chosen.tool;
-    if (tool === 'eraser') { stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0 }; stand.took += erase(fr, u); return; }
+    if (tool === 'eraser') { const { starter, lent, loan, known } = ui.cur; stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0, was: { starter, lent, loan, known } }; stand.took += erase(fr, u); return; }
     if (tool === 'pen') {
       // (a press that goes nowhere leaves a round dot, by the lesser scale: draw-ink.js)
       stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
@@ -255,7 +255,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     view.setLive(null);
     const { cur } = ui;
     if (s.type === 'eraser') {
-      if (taken && cur && s.took) { for (let i = 0; i < s.took; i++) undo(cur); cur.future.length = Math.max(0, cur.future.length - s.took); changed('erase-back'); }
+      // (and whose the drawing was it is again, if none of that has been kept: a link's, over which two fingers came down with the eraser in the hand, stood in the store in the place of his own)
+      if (taken && cur && s.took) { for (let i = 0; i < s.took; i++) undo(cur); cur.future.length = Math.max(0, cur.future.length - s.took); if (cur.known === s.was.known) Object.assign(cur, s.was); changed('erase-back'); }
       return;
     }
     if (!cur || taken) { redraw(); return; }

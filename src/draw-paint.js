@@ -54,7 +54,7 @@ const circle = (kind, q, dir, r, K) => { const out = new Array(3 * K); for (let 
  * The painter of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `ink`: createDrawInk's; `deps`:
  * the view's, for getPicked and getPickedCopy.
  *   paint(g, pr, t, dt, what)   one frame, or a part of it
- *   moves(pr), widest(pr), halfOf(items), flightOf(items, c)   what a frame has
+ *   moves(pr), widest(pr), halfOf(items), flightOf(items, c), copiesFor(pr, most)   what a frame has
  */
 export function createDrawPaint(state, ink, deps) {
   const { line, dot, dots, again, spot, wedge, sizeAt, scaleAt, dashes, flush } = ink;
@@ -99,6 +99,23 @@ export function createDrawPaint(state, ink, deps) {
     if (!P.stands) return make();
     if (stood.get(it)?.key !== P.stands) stood.set(it, { key: P.stands, is: make() });
     return stood.get(it).is;
+  }
+  /**
+   * So many of the frame's copies, from the middle of the picture out, as have about `most` stretches of what moves by itself, or all of them: a ring of a large copy is 48, a ball is one.
+   */
+  function copiesFor(pr, most) {
+    const moving = pr.items.filter((it) => it.type !== 'stroke' || it.beads > 0), round = (r) => (r < WHEEL_LEAST_PX ? 0 : r > 60 ? 48 : r > 20 ? 24 : r > 6 ? 12 : 8);
+    let n = 0;
+    for (let sum = 0; n < pr.copies.length && sum < most; n++) {
+      const c = pr.copies[n], k = scaleOf(c);
+      if (c.px < LEAST_PX || c.off) continue;
+      for (const { type, r, n: many, speed, life, beads } of moving) {
+        if (type === 'wheel') sum += round(r * k) + (r * k < WHEEL_SPOKES_PX ? 1 : 3 * many);
+        else if (type === 'pulse') sum += 1 + many * life * round(speed * life * k);
+        else sum += 2 + (type === 'cannon' ? many * life : beads);
+      }
+    }
+    return n;
   }
   /** The copies of each value, in a list of its own. */
   const sorted = new WeakMap();
@@ -346,5 +363,5 @@ export function createDrawPaint(state, ink, deps) {
     last.drawn = drawnOf(pr.copies); last.prims += ink.prims(); last.balls = ink.balls(); last.ms += nowMs() - t1; last.t = t; last.loop = pr.loop; last.N = N;
     return true;
   }
-  return { paint, moves, widest, halfOf, flightOf };
+  return { paint, moves, widest, halfOf, flightOf, copiesFor };
 }

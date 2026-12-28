@@ -32,11 +32,17 @@ function domainTopologyKey(m, shapeKey) {
 
 /** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
 const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && shapeOfKey(a.key) === shapeOfKey(b.key));
+/**
+ * The place of the picture where the two are laid on one another. Under a slider the ink goes over from the piece of a moment ago to the next as one picture, and stays in sight where the next one lies; its other copies have it from there.
+ * So it lies in the middle of the pane then, which the slider holds (slider-hold.js), and not in that of the disc: in a picture that is zoomed in these may be two copies. Until Mon 28 Dec 2026 four fifths of the pane leapt under a
+ * Length of 22222 with each new piece, once in nine pictures and as the slider was let go of.
+ */
+const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.elementary ? st.heldAt : held && held.now === st.view && shapeOfKey(a.key) !== shapeOfKey(b.key) ? held.at : undefined; };
 // (how the ink goes over from the one to the other: from the new piece's frame to the old one's, and from the old one's colours to the new one's)
 const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
   if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
-  const np = newPic || (m ? picToDomMatrix(m, nextDom) : null);
-  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ink: inkBetween(prevDom, oldPic, nextDom, np) } : null;
+  const np = newPic || (m ? picToDomMatrix(m, nextDom, laidAt(m, prevDom, nextDom)) : null);
+  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ink: inkBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
 };
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
@@ -62,10 +68,10 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
-  function captureOldPicToDom() {
+  function captureOldPicToDom(at = undefined) {
     const m = deps.getModel();
     if (!usesFluidLayer() || !m || m.kind !== 'H' || !loop.fluidDomain || loop.fluidDomain.kind !== 'H') return null;
-    return picToDomMatrix(m, loop.fluidDomain);
+    return picToDomMatrix(m, loop.fluidDomain, at);
   }
 
   function clearDeferredDomain() {
@@ -112,6 +118,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         preserve,
         remapM: remap?.M ?? null,
         remapInk: remap?.ink ?? null,
+        over: remap,
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
       });
@@ -145,10 +152,11 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     }
     let newPicToDom = null;
     if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
-      newPicToDom = picToDomMatrix(m, next);
+      const at = laidAt(m, loop.fluidDomain, next);
+      newPicToDom = picToDomMatrix(m, next, at);
       // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
       // had moved the picture meanwhile it fell back by as much)
-      pendingOldPicToDom = captureOldPicToDom() ?? pendingOldPicToDom;
+      pendingOldPicToDom = captureOldPicToDom(at) ?? pendingOldPicToDom;
     }
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {

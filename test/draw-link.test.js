@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createDrawKeep } from '../src/draw-keep.js';
 import { addItem, makeStroke, redo, undo } from '../src/draw-model.js';
 import { createPageReport } from '../src/page-report.js';
+import { drawnWord } from '../src/draw-word.js';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
 
 const KEY = 'orbiflow.draw.1.E|632';
@@ -22,7 +23,7 @@ function page(held, word = null, isOwn = false) {
   const keep = createDrawKeep({ ui, parts, store, view: { frame: () => fr, touch() {} } });
   const P = {
     ui, keep, said, open(w, own) { keep.open(w, own); fr = { ...fr, set: {} }; keep.frame(); return P; }, to(sig, w = null) { fr = { ...fr, sig }; return P.open(w); },
-    draws(x) { addItem(ui.cur, line(x)); P.touched(); return P; }, touched() { ui.cur.starter = ui.cur.lent = false; keep.saveNow(); },         // (draw-ui.js, mine and changed)
+    draws(x) { addItem(ui.cur, line(x)); P.touched(); return P; }, touched() { Object.assign(ui.cur, { starter: false, lent: false, loan: null }); keep.saveNow(); },         // (draw-ui.js, mine and changed)
     lines: () => ui.cur.items.filter((it) => it.type === 'stroke').map((it) => Math.round(1000 * it.raw[0])), kept: () => { const o = held.get(KEY); return o ? JSON.parse(o).items.filter((it) => it.t === 's').map((it) => Math.round(1000 * it.p[0])) : null; },
   };
   return P.open(word, isOwn);
@@ -140,6 +141,9 @@ test('what somebody draws stays out of the page\'s record, which is told the add
       const says = createPageReport({ page, getFluid: () => null, getPlayCtrl: () => ({ getPlay: () => null }), fluidy: () => false, activeChart: () => '' }, { governor: {} }, { getUiFlags: () => ({}), addressNow: () => now });
       assert.deepEqual([says.getAddressHash(), says.getView().url], [now ? '#k=632&z=2&print=draw' : '#k=632&print=draw', '#k=632&print=draw']);
     }
+    // (a link that a line's end was put into on its way)
+    globalThis.location = { hash: '#k=632&print=draw&drawn=' + wordFor(1, 2).replace(/^(.{9})/, '$1%20') + '&theme=dark' };
+    assert.equal(createPageReport({ page, getFluid: () => null, getPlayCtrl: () => ({ getPlay: () => null }), fluidy: () => false, activeChart: () => '' }, { governor: {} }, { getUiFlags: () => ({}), addressNow: () => '' }).getView().url, '#k=632&print=draw&theme=dark');
   } finally { globalThis.location = was; }
 });
 
@@ -154,4 +158,11 @@ test('on the page: what a hand has drawn is in the bar as soon as it rests, a ne
   alike(drawn, linked, 'in a new browser', 0.15); assert.deepEqual([linked.bar, linked.lent, linked.stored], [drawn.bar, true, []]);
   alike(drawn, his, 'loaded again', 1e-4); assert.deepEqual([his.lent, his.bar], [false, drawn.bar]);
   alike(drawn, other, 'over a drawing of his own', 0.15); assert.deepEqual([other.lent, other.undo, other.stored], [true, true, [4]]);
+});
+
+test('on the page: a step back to his own and on to the link\'s again, and two fingers that come down with the eraser in the hand, make the link\'s none of his; a line that he draws on it does', async () => {
+  const key = 'orbiflow.draw.1.H|*642', wide = (x, ink) => ({ t: 's', ink, w: 0.6, a: 1, b: 0, sp: 1, r: 0, p: [x, -0.4, x + 0.1, 0, x, 0.4] }), own = JSON.stringify({ v: 1, kind: 'H', no: 1, items: [{ id: 'dhis', ...wide(0.3, 'c1') }] });
+  const step = (what) => run(`o.drawDo('${what}')`, 40), finger = (act, id) => ({ act, x: id === 7 ? 0.47 : 0.57, y: 0.5, type: 'touch', id }), two = [run("o.drawDo('tool', 'eraser')"), finger('down', 7), ...rest(3), finger('down', 8), ...rest(3), finger('up', 8), finger('up', 7), ...rest(40)];
+  const said = await visit(`#k=*642&print=draw&drawn=${drawnWord({ kind: 'H', items: [wide(-0.2, 'c3')] })}`, { local: { [key]: own }, session: {} }, SAYS, step('undo'), SAYS, step('redo'), SAYS, two, SAYS, run("o.drawDo('tool', 'pen')"), stroke(0.42, 0.4, 0.1, 0.07), rest(40), SAYS);
+  assert.deepEqual(said.map((x) => [x.things.map(([, ink]) => ink).join(), x.lent, x.kept.local[key] === own]), [['c3', true, true], ['c1', false, true], ['c3', true, true], ['c3', true, true], [`c3,${said.at(-1).things.at(-1)[1]}`, false, false]]);
 });
