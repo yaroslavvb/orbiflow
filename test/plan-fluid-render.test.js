@@ -76,10 +76,10 @@ proveLevers(test, {
     const reference = fineDesk ? { ...cell, chart: 'disc', wallCountH: Math.min(wallCountH, 11), DYE_RES: 512 } : cell;
     return { ...legacy.hypChildEnterPpt(reference), centerDetail, fineDesk };
   }, hypChildEnter(cell) {
-    // (Sun 27 Dec 2026: a window opens where its ink is finer than the piece's own under it, by 3 in 100 at the least, and
+    // (Sun 27 Dec 2026: a window opens where its ink is finer than the piece's own under it, by 3 in 100 at the least and without a zoom by 5, and
     //  goes where it is no more. The old lines opened one from a zoom of 1.38 on, whichever of the two was the finer)
     const was = legacy.hypChildEnter(cell);
-    return { ...was, wantHypEnter: was.wantHypEnter && cell.winGain > 1.03, wantHypStay: was.wantHypStay && cell.winGain > 1 };
+    return { ...was, wantHypEnter: was.wantHypEnter && cell.winGain > (cell.zoom > 1.38 ? 1.03 : 1.05), wantHypStay: was.wantHypStay && cell.winGain > 1 };
   }, flowShortPasses(cell) {
     const { tabletUhpFlow, shortPasses } = legacy.flowShortPasses(cell);
     return { tabletUhpFlow, shortPasses };

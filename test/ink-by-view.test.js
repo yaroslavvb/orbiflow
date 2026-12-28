@@ -131,14 +131,14 @@ for (const { width, height } of [pick('laptop')[0].viewport, { width: 1230, heig
   test(`over the catalogue the resting Jets are as fine in the log-radial disc and on the band as in the disc, ${width} x ${height}`, () => {
     const on = desk(width, height);
     try {
-      const by = Object.fromEntries(['disc', 'log', 'band'].map((chart) => [chart, atRest(on, chart)])), soft = (chart) => by[chart].filter((r) => r.worst > 1.66);
+      const by = Object.fromEntries(['disc', 'log', 'band'].map((chart) => [chart, atRest(on, chart)])), soft = (chart) => by[chart].filter((r) => r.worst > (r.window ? 1.66 : 1.05 * 1.66));   // (no window opens that would be finer by less than that)
       assert.ok(HYPERBOLIC.length >= 88);
       assert.deepEqual(told(soft('band')), '', 'every surface is sharp on the band');
       // (what is left has a tube or an end that runs far out, which these two views show larger or smaller than the middle; and in none is it far off)
       const ends = /[oif]|\*\|/;
       for (const chart of ['disc', 'log']) assert.ok(soft(chart).length <= 13 && soft(chart).every((r) => ends.test(r.sig)), `${chart}: ${told(soft(chart))}`);
       for (const r of Object.values(by).flat()) {
-        assert.ok(r.ink === 1024 || r.worst <= 1.66, `${r.sig} in ${r.chart}: ${r.ink} texels, ${r.worst.toFixed(2)} px to one`);
+        assert.ok(r.ink === 1024 || r.worst <= (r.window ? 1.66 : 1.05 * 1.66), `${r.sig} in ${r.chart}: ${r.ink} texels, ${r.worst.toFixed(2)} px to one`);
         assert.ok(r.worst <= r.piece + 0.02, `${r.sig} in ${r.chart}: ${r.worst.toFixed(2)} px to a texel with the window, and ${r.piece.toFixed(2)} without`);
       }
     } finally { on.close(); }

@@ -302,8 +302,9 @@ export function hypChildEnter(dev, s, out) {
   const syncEnterPptH = isUhpH ? Math.min(enterPptH, hypCuspMinPpt) : enterPptH;
   const syncExitPptH = isUhpH ? Math.min(stayPptH, hypCuspStayPpt) : stayPptH;
   // (and only where its ink is finer than the piece's own, winGain times as fine: until Sun 27 Dec 2026 a zoom of 1.38 opened it whatever the two were, and on
-  //  an iPad the Jets of a surface with small tiles went soft under a pinch, 1.9 px to a texel for 0.7 on 2∗32)
-  const wantHypEnter = !lowTierH && hypFlagOn && !deferSwipeEnterH && winGain > 1.03 && (zoom > 1.38 || (isUhpH && parentGridH.worstPpt > hypCuspMinPpt) || parentGridH.worstPpt > enterPptH);
+  //  an iPad the Jets of a surface with small tiles went soft under a pinch, 1.9 px to a texel for 0.7 on 2∗32. And without a zoom by 5 in 100 at the least: the
+  //  window lays its streams anew, and at 1.03 times as fine the sides of ∗2223's in the log-radial disc were a tenth less steep with it than without)
+  const wantHypEnter = !lowTierH && hypFlagOn && !deferSwipeEnterH && winGain > (zoom > 1.38 ? 1.03 : 1.05) && (zoom > 1.38 || (isUhpH && parentGridH.worstPpt > hypCuspMinPpt) || parentGridH.worstPpt > enterPptH);
   const wantHypStay = !lowTierH && hypFlagOn && winGain > 1 && (zoom > 1.18 || (isUhpH && parentGridH.worstPpt > hypCuspStayPpt) || parentGridH.worstPpt > stayPptH);
   out.syncEnterPptH = syncEnterPptH;
   out.syncExitPptH = syncExitPptH;
@@ -605,7 +606,7 @@ export const LEVERS = Object.freeze({
       lowTierH: [false, true],
       hypFlagOn: [false, true],
       parentGridH: [0.99, 1, 1.01, 1.21, 1.22, 1.23, 1.34, 1.35, 1.36, 1.44, 1.45, 1.46, 1.64, 1.65, 1.66, 1.84, 1.85, 1.86, 1.94, 1.95, 1.96, 2.14, 2.15, 2.16, 3.59, 3.6, 3.61, 4.49, 4.5, 4.51].map((worstPpt) => ({ worstPpt })),
-      winGain: [1, 1.01, 1.03, 1.04],
+      winGain: [1, 1.03, 1.05, 1.06],
     },
     odd: 'the line after this run (BASE 1473) hands stepChildLifecycle wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay): left in the engine, see the report',
   },
