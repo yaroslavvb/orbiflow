@@ -750,7 +750,7 @@ export function chosenOf(m, words) {
 }
 
 /**
- * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
+ * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
  */
 export function encode(m, exact = false) {

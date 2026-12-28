@@ -94,7 +94,7 @@ export function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig
 
 /** The words of the page's address by which the colours and the times go (page-address.js): the surface, the assignment, what each jet has, the copy that the closed figure lies on, the view and the copy that it stands on, and the scrolls' place. */
 export function linkOf({ m, page: { print }, says, planNow, figure }) {
-  const plan = planNow(), words = [encode(m), `print=${print.kind}`, `tc=${says()}`, ['each', tcEachWord()], ['fig', figure?.copyWord()], `v=${viewToken(m)}`, ['copy', tcCopyWord(tcStanding(m.st), plan)], ['sf', print.scrollFrame?.join('_')]];
+  const plan = planNow(), words = [encode(m, true), `print=${print.kind}`, `tc=${says()}`, ['each', tcEachWord()], ['fig', figure?.copyWord()], `v=${viewToken(m)}`, ['copy', tcCopyWord(tcStanding(m.st), plan)], ['sf', print.scrollFrame?.join('_')]];
   return words.map((w) => (typeof w === 'string' ? w : w[1] ? w.join('=') : '')).filter(Boolean).join('&');
 }
 /** The page that such words open (page-load.js), in the print that they name. */

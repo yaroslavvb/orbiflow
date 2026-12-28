@@ -237,8 +237,9 @@ function asBefore(state) {
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
   // (the hand's way is told where the view is: past 16 times from the pane's radius over the rim)
-  const { m, viewOf, fresh, chartKind, hand } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
-  const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const { m, viewOf, fresh, chartKind, hand, print, tc } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
+  // (to the last digit with "Time + Color" too: the offsets are said in the generators of the surface's piece, and those go by such digits. With five decimals 30 of 510 surfaces that had been cut had others in the page of their link, `ooo` among them, and that took no assignment)
+  const base = encode(m, !!slid || (takesTc(print.kind) && !!tc)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),

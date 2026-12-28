@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPageState } from '../src/page-state.js';
 import { createPageUrl } from '../src/page-url.js';
-import { decode, piecesOf, cutsOf } from '../src/model.js';
-import { tcEachAsked, tcStandOn } from '../src/tc-kernel.js';
+import { decode, doCut, piecesOf, cutsOf } from '../src/model.js';
+import { offsetsOpen, offsetsWith } from '../src/tc-group.js';
+import { tcEachAsked, tcGens, tcRows, tcStandOn } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
-import { tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
@@ -221,6 +222,19 @@ test('the address says what each jet has and on which copy of the pattern the cu
     for (const kind of ['scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
     assert.equal(said('jets', ''), 'tc=c3.0.1.2'); assert.equal(said('weave', 'c012'), '');
     says.fig = '1.2.0_0'; assert.equal(said('scrolls', ''), 'tc=c3.0.1.2&fig=1.2.0_0'); assert.equal(said('weave', 'c012'), '');
+  } finally { tcClear(); }
+}));
+
+test('beside an assignment the address has each Length and Twist to the last digit, and else to five decimals', () => pageAt(({ page, url }) => {
+  // (the offsets are said in the generators of the surface's piece, which go by the last digits. Until Mon 28 Dec 2026 the page of a link of `ooo`, cut round two ends of its handles, had eight generators for nine offsets, and showed no colours at all)
+  const m = (page.view.m = decode('k=ooo')), ends = piecesOf(m).find((p) => p.ends.length > 3).ends, cut = [ends[0], ends[2]]; doCut(m, ...cut); page.print.kind = 'jets';
+  const gens = (n) => tcGens(baseFluidDomain(n)).length, read = () => decode(url.fullAddress()), k = gens(m), rows = tcRows(baseFluidDomain(m), 0), i = Array.from({ length: k }, (_, g) => g).find((g) => offsetsOpen(rows, k, 2, g).length > 1);
+  assert.notEqual(gens(read()), k, 'without colours it has five decimals, and other generators');
+  tcSet({ ...tcParse(`c2.${offsetsWith(rows, new Array(k).fill(0), 2, i, 1).join('.')}`), sig: tcSigOf(m) });
+  try {
+    const lengths = (n) => cutsOf(n).map(({ len, tw }) => [len, tw]);
+    assert.deepEqual(lengths(read()), lengths(m)); assert.equal(gens(read()), k);
+    page.print.kind = 'weave'; assert.match(url.fullAddress(), /&c=(?:-?\d+(?:\.\d{1,5})?_?|[a-z]\d|\/)+&/, 'a print that shows none');
   } finally { tcClear(); }
 }));
 

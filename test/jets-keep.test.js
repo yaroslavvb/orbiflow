@@ -50,7 +50,7 @@ test('a jet that a cut puts between the features has the colour and the time tha
   // (jet-between.js: on a surface of handles more than half of the jets stand there, and a cut lays most of them anew. The copies are told by their colours: a jet of another one among those of its copy would be of none)
   const way = (p, q) => Math.acosh(Math.max(1, p[2] * q[2] - p[0] * q[0] - p[1] * q[1]));
   let anew = 0, stay = 0, said = 0;
-  for (const [sig, law] of [['oo', 'c2.1.0.0.0'], ['oo', 'c2.1.0.0.0_t2.0.1.0.0'], ['o33', offsetIn('o33', 3)], ['4444', offsetIn('4444', 2)], ['234567', offsetIn('234567', 2)], ['ffff', offsetIn('ffff', 2)]]) for (const pair of cuttable(makeModel(sig)).slice(1, 4)) {
+  for (const [sig, law] of [['oo', 'c2.1.0.0.0'], ['oo', 'c2.1.0.0.0_t2.0.1.0.0'], ['o33', offsetIn('o33', 3)], ['4444', offsetIn('4444', 2)], ['234567', offsetIn('234567', 2)], ['ffff', offsetIn('ffff', 2)], ['ooo', offsetIn('ooo', 2)]]) for (const pair of cuttable(makeModel(sig)).slice(1, 4)) {
     const it = inJets(t, sig, law), says = `${sig} under ${law}, cut about ${JSON.stringify(pair)}`, was = it.jets(3), st = it.m.st; it.cutRound(...pair); if (it.m.st === st) { it.end(); continue; }
     const now = it.jets(1.8), link = linkOf(it);
     for (const j of now) {
