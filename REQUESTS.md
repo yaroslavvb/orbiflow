@@ -32425,3 +32425,9 @@ His words (typed to session `5a5b2e5c`): "Use a pattern like swirls, like the cl
 His words (typed to session `5a5b2e5c`): "Get rid of circular rotating arrows."
 
 **Built:** the arrows over the surface pictures of the orbifold table are gone, with their line in the head; republished, private. This answers the question of the entry above. No change to the app.
+
+## Mon 28 Dec 2026, typed: grids at the head of the orbifold table
+
+His words (typed to session `5a5b2e5c`): "At the very top, can you give grids which summarize and group them together? I want all the spheres in one grid, all the friezes, and all the wallpaper groups. Give natural groupings which group them together."
+
+**Built:** three grids of the Pattern pictures above the table: the spherical ones by polyhedral family and infinite family, the friezes by half-turns, the wallpaper groups by highest rotation. A picture opens the app, its name goes to the row. The hyperbolic ones have no grid (not asked). No change to the app.
