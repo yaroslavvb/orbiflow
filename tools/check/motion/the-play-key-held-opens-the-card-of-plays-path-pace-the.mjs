@@ -77,7 +77,8 @@ section('his note of Sun 6 Dec 2026, 18:41: the Play key held opens the card of 
     const Q = await xc.newPage();
     await Q.goto(link); await Q.waitForFunction(() => window.orbiflow && window.orbiflow.play && window.orbiflow.play()); await waitFrames(Q, 6);
     const o = await Q.evaluate(P0), dq = await drift(Q);
-    ok(o.path.rate === 1.5 && o.path.dir === s.path.dir && o.play && o.play.kind === 'go' && Math.abs(o.play.v / v1 - 1.5) < 1e-9 && Math.abs(o.play.t[0] - going.play.t[0]) < 1e-6 && Math.abs(o.play.t[1] - going.play.t[1]) < 1e-6 && Math.hypot(dq[0], dq[1]) > 0 && !o.open, 'a page opened on the link plays the same path: the same line, the same way, the same pace ("share it with people. It should be encoded in the URL")', `(${JSON.stringify(o.path)}; t ${o.play && o.play.t.map((x) => x.toFixed(3))})`);
+    // (a line of the dial goes from one place to the next one like it in 6 s at 1, his note of Sun 27 Dec 2026, 20:27; until then every line went as many pixels a second as the page's own)
+    ok(o.path.rate === 1.5 && o.path.dir === s.path.dir && o.play && o.play.kind === 'go' && Math.abs(o.play.v - going.play.v) < 1e-9 && Math.abs(o.play.v - (1.5 * o.play.leg?.way) / 6) < 1e-9 && Math.abs(o.play.t[0] - going.play.t[0]) < 1e-6 && Math.abs(o.play.t[1] - going.play.t[1]) < 1e-6 && Math.hypot(dq[0], dq[1]) > 0 && !o.open, 'a page opened on the link plays the same path: the same line, the same way, the same pace ("share it with people. It should be encoded in the URL")', `(${JSON.stringify(o.path)}; t ${o.play && o.play.t.map((x) => x.toFixed(3))})`);
     await Q.close();
     // -- the page's own; shutting
     await P.evaluate(() => window.orbiflow.goOn(true));
