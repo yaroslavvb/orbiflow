@@ -38,6 +38,11 @@ const FASTER = 0.55;       // of such a refresh: a beat that comes sooner than t
 
 /** Whether this browser gives a frame the moment it began with it (WebKit: every browser on an iPad), and not its refresh's time. */
 export const begunLate = (nav = typeof navigator !== 'undefined' ? navigator : null) => /Apple/.test((nav && nav.vendor) || '');
+/**
+ * Whether a finger turns this browser's clock: Chrome on Android, whose page gets sixty frames a second by itself and up to 120 under a finger (motion-60hz.js, A FINGER'S BEAT).
+ * The rule is Chrome's own, and it leaves a page in another app's window alone. (That one says "Version/4.0" before "Chrome/", and not always "wv".)
+ */
+export const turnsWithFinger = (nav = typeof navigator !== 'undefined' ? navigator : null) => /Android(?!.* Version\/).* Chrome\//.test((nav && nav.userAgent) || '');
 
 /**
  * place(t, P) -> the refresh (its time, ms) that the beat of time `t` is for, on a clock of `P` ms a refresh. Asked again

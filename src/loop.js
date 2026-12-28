@@ -10,6 +10,8 @@ import {
   cancelFrame as defaultCancelFrame,
   onHandover as defaultOnHandover,
   onClock as defaultOnClock,
+  onPress,
+  askAtOnce,
   isFrameHandoverPending,
 } from './ahead.js';
 import { createFrameEndClock as defaultCreateFrameEndClock, defaultMaxClockHz } from './vsync.js';
@@ -555,7 +557,19 @@ export function createFrameLoop(initialOpts = {}) {
 
   function setPacer(nextPacer) {
     pacer = nextPacer ? attachFastStepUpPacer(nextPacer) : null;
+    onPress(fingerTurned);
     return pacer;
+  }
+
+  /**
+   * A press or a lift, and on Android the browser's clock turns with it (motion-60hz.js, A FINGER'S BEAT). A finger that comes down on a
+   * picture brings a frame at every refresh from then on, and there is nothing to say yet. As it lifts that row ends, and the picture just
+   * drawn goes on its way with the next frame: that is asked for now, or it comes a refresh late.
+   */
+  function fingerTurned(ev) {
+    const comes = ev.type === 'pointerdown', lifts = /^pointer(?:up|cancel)$/.test(ev.type);
+    if (comes && ev.target?.localName === 'canvas') return;
+    if (pacer?.fingerTurned?.(comes) && lifts && isMultiBeatPacing()) askAtOnce();
   }
 
   function getPacer() {

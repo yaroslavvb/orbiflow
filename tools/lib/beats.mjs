@@ -22,16 +22,17 @@ export function dice(seed) {
 }
 
 /**
- * The refreshes of a screen: `clock` is a list of runs [hz, how many, { shift, lose, rest }]. shift: the run begins so many
- * ms off the rhythm of the one before; lose: its first so many refreshes pass with no frame asked for; rest: so many
- * refreshes go by before it with nothing moving, and it begins a motion of its own.
+ * The refreshes of a screen: `clock` is a list of runs [hz, how many, { shift, lose, rest, finger }]. shift: the run begins so
+ * many ms off the rhythm of the one before; lose: its first so many refreshes pass with no frame asked for; rest: so many
+ * refreshes go by before it with nothing moving, and it begins a motion of its own; finger: the page hears of one that comes
+ * down before the first frame of the run ('down'), of one that lifts before its last ('up'), or of both (true).
  */
 export function refreshes(clock, t = 2000) {
   const out = [];
-  for (const [hz, n, { shift = 0, lose = 0, rest = 0 } = {}] of clock) {
-    const P = 1000 / hz;
+  for (const [hz, n, { shift = 0, lose = 0, rest = 0, finger = false } = {}] of clock) {
+    const P = 1000 / hz, heard = [finger && finger !== 'up' ? lose : null, finger && finger !== 'down' ? n - 1 : null];
     t += shift;
-    for (let k = -rest; k < n; k++) { t += P; out.push({ r: t, hz, P, lost: k < lose, begins: rest > 0 && k === lose }); }
+    for (let k = -rest; k < n; k++) { t += P; out.push({ r: t, hz, P, lost: k < lose, begins: rest > 0 && k === lose, finger: heard.includes(k) }); }
   }
   return out;
 }
@@ -79,6 +80,7 @@ export function drive(pacer, { clock, webkit = false, late = () => 0, round = 0,
     }
     k = next;
     if (mon) { mon.clock(t, 0); mon.handed(t, handed - t); }
+    if (all[seat].finger && !told) pacer.fingerTurned?.();
     const p = told ? pacer.step(all[seat].r) : pacer.step(t, { policy });
     if (!told) { const d = pacer.div(); if (every && d !== every) swings++; every = d; }
     go = handed + 0.2;
@@ -100,23 +102,25 @@ export const pictureTime = (hz, native = false) => (native ? 1 : pictureEvery(hz
  * What stood on the screen. fps: pictures a second; by: how many stood for 0 (never seen), 1, 2, 3, 4, 5 and more of its
  * (fastest) refreshes; lost: pictures' times in which the old one stayed though a new one was due; steps: pictures that
  * moved on by another time than had gone by since the one before; nearest: the least time between two pictures by the page's clock;
+ * soon: how many came under 13 ms after the one before;
  * swings: how often the pacer changed how many refreshes it takes for a picture's. The rests between two motions are in none
  * of them, the first pictures of a motion are, and only the very first six of all are left out.
  */
 function judge(pics, { swings, native, unit }, skip = 6) {
   const by = [0, 0, 0, 0, 0, 0];
-  let nearest = Infinity, steps = 0, lost = 0, moved = 0, n = 0, time = 0, went = 0;
+  let nearest = Infinity, soon = 0, steps = 0, lost = 0, moved = 0, n = 0, time = 0, went = 0;
   for (let i = skip + 1; i < pics.length; i++) {
     const a = pics[i - 1], b = pics[i], stood = b.seen - a.seen, own = pictureTime(b.hz, native);
     if (b.first) continue;
     by[Math.max(0, Math.min(5, Math.round(stood / unit)))]++;
     if (stood > 1.01 * own) lost += (stood - own) / own;
     nearest = Math.min(nearest, b.t - a.t);
+    if (b.t - a.t < 13) soon++;
     if (Math.abs(b.step - (b.on - a.on)) > 0.4 * b.P) steps++;
     moved += b.step; time += stood; went += b.on - a.on;
     n++;
   }
-  return { pictures: n - by[0], fps: (1000 * (n - by[0])) / time, by, lost, steps, speed: moved / went, nearest, swings };
+  return { pictures: n - by[0], fps: (1000 * (n - by[0])) / time, by, lost, steps, speed: moved / went, nearest, soon, swings };
 }
 
 /** A pacer that is told of every frame which refresh it began in: the first a picture's time after the last picture's. What none can do better. */
@@ -140,6 +144,8 @@ const bursts = (f) => Array.from({ length: 12 }, (_, i) => f(i)).flat();
 /** Forty motions of half a second, each after a rest of 0.6 to 1.1 s. */
 const motions = (hz) => Array.from({ length: 40 }, (_, i) => [hz, hz / 2, { rest: Math.round(hz * (0.6 + 0.0125 * i)) }]);
 const webkit = (hz, o) => ({ clock: steady(hz), webkit: true, round: 0.02, late: upTo(0.5), ...o });
+/** Twelve bursts in a browser whose clock a finger turns. */
+const android = (name, f, o) => ['Android', name, { android: true, clock: bursts(f), ...o }];
 
 /** Every clock of the table: [group, name, what drive() is given]. */
 export const CLOCKS = [
@@ -178,13 +184,17 @@ export const CLOCKS = [
   ['WebKit', '120 Hz, one in 4 begun 2 to 6 ms late, the others 0 to 1 (his iPad, 08:30)', webkit(120, { late: (rnd) => (rnd() < 0.25 ? 2 + 4 * rnd() : rnd()) })],
   ['WebKit', '60 Hz, each drawing 18 ms', webkit(60, { work: () => 18, loose: true })],
   ['WebKit', '60 Hz, drawings of 16 to 21 ms (his Clocks under a finger)', webkit(60, { work: (rnd) => 16 + 5 * rnd(), loose: true })],
-  ['Android', '60 to 120 Hz under a finger, and back', { clock: bursts((i) => [[60, 40], [120, 48 + (i % 2)]]) }],
-  ['Android', 'the same, the first fast beat lost', { clock: bursts(() => [[60, 40], [120, 48, { lose: 1 }]]) }],
-  ['Android', 'the same, the second fast beat lost', { clock: bursts(() => [[60, 40], [120, 1], [120, 48, { lose: 1 }]]) }],
-  ['Android', 'the same, the rhythm 3 ms sooner at each change', { clock: bursts(() => [[60, 40, { shift: -3 }], [120, 49, { shift: -3 }]]) }],
-  ['Android', 'the same, 3 ms later at each change', { clock: bursts(() => [[60, 40, { shift: 3 }], [120, 48, { shift: 3 }]]) }],
-  ['Android', 'the same, its clock in steps of 4 ms', { round: 4, clock: bursts((i) => [[60, 40], [120, 48 + (i % 2)]]) }],
-  ['Android', '60 to 90 Hz under a finger, and back', { clock: bursts(() => [[60, 40], [90, 45]]) }],
+  android('60 to 120 Hz under a finger, and back', (i) => [[60, 40], [120, 48 + (i % 2), { finger: true }]]),
+  android('the same, the first fast beat lost', () => [[60, 40], [120, 48, { lose: 1, finger: true }]]),
+  android('the same, the second fast beat lost', () => [[60, 40], [120, 1, { finger: 'down' }], [120, 48, { lose: 1, finger: 'up' }]]),
+  android('the same, the rhythm 3 ms sooner at each change', () => [[60, 40, { shift: -3 }], [120, 49, { shift: -3, finger: true }]]),
+  android('the same, 3 ms later at each change', () => [[60, 40, { shift: 3 }], [120, 48, { shift: 3, finger: true }]]),
+  android('the same, its clock in steps of 4 ms', (i) => [[60, 40], [120, 48 + (i % 2), { finger: true }]], { round: 4 }),
+  android('the same, and the page is told of no finger', (i) => [[60, 40], [120, 48 + (i % 2)]]),
+  android('60 to 90 Hz under a finger, and back', () => [[60, 40], [90, 45, { finger: true }]]),
+  android('90 Hz all the time, and a finger', () => [[90, 75, { finger: true }]]),
+  // (a frame at once with the finger that comes down, and one with the finger that lifts. tools/lib/phone-clock.mjs has the page's whole loop under both)
+  android('60 Hz, and a key pressed', () => [[60, 40], [120, 1, { finger: 'down' }], [60, 5], [120, 1, { finger: 'down' }]]),
 ];
 
 /** The clock's highest rate that a page is told of: an iPad never beats faster than 120 (src/vsync.js, defaultMaxClockHz). */
