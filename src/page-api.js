@@ -28,7 +28,7 @@ import { isMotif } from './motifs.js';
 import { geoWorker } from './geo-worker-client.js';
 import { createReproRunner } from './repro.js';
 import { tcSigOf, tcAddressText } from './fluid-domain.js';
-import { copiesOn } from './tc-inks.js';
+import { copiesOn, sheetsOf } from './tc-inks.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
@@ -109,7 +109,7 @@ const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, 
     const a = tcGet(), d = fluid.getDomain();
     return {
       text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic,
-      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
+      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
       card: tcDialog.state(), over: tcOverlay.state(),
     };
   },

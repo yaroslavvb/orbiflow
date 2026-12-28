@@ -6,6 +6,7 @@ import { inkTilesOn, drawInkTiles, nearPiece, reachSinh } from './fluid-gl-ink.j
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { blitSwap } from './fluid-gl-fold.js';
+import { sheetRange } from './fluid-sheets.js';
 
 const COLOR = [0.3, 0.85, 0.8];                          // (a packet that names none)
 const radiusOf = (pkt, domain) => pkt.radius || domain.splatRadius || 0.14;
@@ -36,7 +37,7 @@ export function applySplatPacket(ctx, pkt, dyeOnly = false, velOnly = false) {
   const begin = ({ prog, u }, target, res, r) => {
     gl.useProgram(prog);
     gl.uniform1i(u.uTarget, target);
-    gl.uniform1i(u.uRes, res);
+    gl.uniform1i(u.uRes, ctx.texSide(res));
     ctx.setDomainModeUniforms(u);
     gl.uniform1f(u.uSplatRadius, r);
     return u;
@@ -88,16 +89,17 @@ export function packInk(ctx, queue, cusps) {
 function layInk(ctx, { prog, u }, queue, cusps) {
   const { gl, ink, currentDomain, DYE_RES, perfHooks } = ctx, n = packInk(ctx, queue, cusps);
   if (!n) return;
+  const side = ctx.texSide(DYE_RES);
   gl.useProgram(prog);
-  gl.uniform1i(u.uRes, DYE_RES);
+  gl.uniform1i(u.uRes, side);
   if (u.uFoldDye != null) gl.uniform1i(u.uFoldDye, ctx.foldDyeFbo.attach(0));
   if (u.uWallCount != null) gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, currentDomain.walls ? currentDomain.walls.length : 0));
   ctx.setDomainModeUniforms(u);
-  ctx.syncViewport(DYE_RES, DYE_RES);
+  ctx.syncViewport(side, side);
   for (let i = 0; i < n; i++) {
     ink.upload(i);
-    gl.uniform1i(u.uInkCount, ink.copiesOf(i));
-    drawInkTiles(gl, ctx.dyeFbo.read.fbo, DYE_RES);
+    ink.tellCopies(u, i);
+    drawInkTiles(gl, ctx.dyeFbo.read.fbo, side, ctx.usedRows(DYE_RES));
     if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
   }
   ctx.setLastWritten(ctx.dyeFbo.read.fbo, ctx.simIsFloat);
@@ -133,16 +135,22 @@ function packCopyH(buf, n, cp, vx, vy, radius, dyeRadius) {
   buf[OFF_V + o4 + 3] = cp.c || 0;
 }
 
+// Which copies of the block are on which sheet, on a piece that has any (fluid-sheets.js): there it is packed sheet by sheet, and a texel asks those of its own.
+const range = sheetRange();
+const sheetsToPack = (domain) => domain.colorSym?.sheets || 1;
+const isOn = (cp, sheet) => (cp.s || 0) === sheet;
+
 /** One pass of the block; `pushed`: how many of its copies push (the ink's pass is not told). */
 function runBatch(ctx, { prog, u }, field, foldLoc, foldFbo, res, fuseSync, jetCount, pushed = -1) {
   const { gl } = ctx;
   gl.useProgram(prog);
   gl.uniform1i(u.uTarget, field.read.attach(0));
   gl.uniform1i(foldLoc, foldFbo.attach(1));
-  gl.uniform1i(u.uRes, res);
+  gl.uniform1i(u.uRes, ctx.texSide(res));
   if (pushed >= 0) gl.uniform1i(u.uBatchCount, pushed);
   gl.uniform1i(u.uJetCount, jetCount);
   gl.uniform1i(u.uFuseSync, fuseSync ? 1 : 0);
+  if (u.uSheetFrom != null && ctx.across > 1) gl.uniform1iv(u.uSheetFrom, range.from);
   ctx.setDomainModeUniforms(u);
   blitSwap(ctx, field, res);
 }
@@ -217,61 +225,75 @@ function batchE(ctx, queue, how) {
 
 /** On the hyperbolic plane, the ink laid in tiles: the push alone, of the copies that reach the piece. */
 function batchPushH(ctx, queue, how, cusps) {
-  const { currentDomain, splatUboBuf } = ctx;
+  const { currentDomain, splatUboBuf } = ctx, sheets = sheetsToPack(currentDomain);
   const leastPush = leastRadiusH(currentDomain, ctx.domHx + ctx.domHy, ctx.SIM_RES, 1.15);
   let copyCount = 0;
-  for (let qIdx = 0; qIdx < queue.length; qIdx++) {
-    const pkt = queue[qIdx];
-    if (!pkt || pkt.kind !== currentDomain.kind) continue;
-    const copies = pkt.copies || [];
-    const count = Math.min(MAX_SPLAT_COPIES, copies.length);
-    if (count === 0 || pkt.inkOnly) continue;
-    const radius = radiusOf(pkt, currentDomain);
-    const dyeRadius = pkt.dyeRadius || radius;
-    if (cusps && isPureCuspWell(pkt, cusps, count, dyeRadius)) continue;
-    // (a copy whose push does not reach the piece is left out: the texels past the walls are read where they come home)
-    const reach = reachSinh(Math.max(radius, leastPush));
-    for (let i = 0; i < count; i++) {
-      const cp = copies[i];
-      if (!nearPiece(currentDomain.walls, cp.q, reach)) continue;
-      if (copyCount >= MAX_BATCH_COPIES) {
-        layBlock(ctx, how, 1, copyCount, true);
-        copyCount = 0;
+  range.begin(0);
+  for (let sheet = 0; sheet < sheets; sheet++) {
+    for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+      const pkt = queue[qIdx];
+      if (!pkt || pkt.kind !== currentDomain.kind) continue;
+      const copies = pkt.copies || [];
+      const count = Math.min(MAX_SPLAT_COPIES, copies.length);
+      if (count === 0 || pkt.inkOnly) continue;
+      const radius = radiusOf(pkt, currentDomain);
+      const dyeRadius = pkt.dyeRadius || radius;
+      if (cusps && isPureCuspWell(pkt, cusps, count, dyeRadius)) continue;
+      // (a copy whose push does not reach the piece is left out: the texels past the walls are read where they come home)
+      const reach = reachSinh(Math.max(radius, leastPush));
+      for (let i = 0; i < count; i++) {
+        const cp = copies[i];
+        if (!isOn(cp, sheet) || !nearPiece(currentDomain.walls, cp.q, reach)) continue;
+        if (copyCount >= MAX_BATCH_COPIES) {
+          range.end(sheet, copyCount);
+          layBlock(ctx, how, 1, copyCount, true);
+          copyCount = 0;
+          range.begin(sheet);
+        }
+        packCopyH(splatUboBuf, copyCount++, cp, cp.v[0], cp.v[1], radius, dyeRadius);
       }
-      packCopyH(splatUboBuf, copyCount++, cp, cp.v[0], cp.v[1], radius, dyeRadius);
     }
+    range.end(sheet, copyCount);
   }
   if (copyCount > 0) layBlock(ctx, how, 1, copyCount, true);
 }
 
 /** The same with its ink in the passes too: every packet with a range of its own in the block. */
 function batchH(ctx, queue, how, cusps) {
-  const { currentDomain, splatUboBuf } = ctx, { dyeOnly } = how;
+  const { currentDomain, splatUboBuf } = ctx, { dyeOnly } = how, sheets = sheetsToPack(currentDomain);
   let jetCount = 0, copyCount = 0, hasPush = false;
-  for (let qIdx = 0; qIdx < queue.length; qIdx++) {
-    const pkt = queue[qIdx];
-    if (!pkt || pkt.kind !== currentDomain.kind) continue;
-    const copies = pkt.copies || [];
-    const count = Math.min(MAX_SPLAT_COPIES, copies.length);
-    if (count === 0) continue;
-    const push = !pkt.inkOnly, pushes = push && !dyeOnly;
-    const radius = radiusOf(pkt, currentDomain);
-    const dyeRadius = pkt.dyeRadius || radius;
-    if (cusps && isPureCuspWell(pkt, cusps, count, dyeRadius)) continue;
-    if (jetCount >= MAX_BATCH_JETS || copyCount + count > MAX_BATCH_COPIES) {
-      layBlock(ctx, how, jetCount, copyCount, hasPush);
-      jetCount = 0;
-      copyCount = 0;
-      hasPush = false;
+  range.begin(0);
+  for (let sheet = 0; sheet < sheets; sheet++) {
+    for (let qIdx = 0; qIdx < queue.length; qIdx++) {
+      const pkt = queue[qIdx];
+      if (!pkt || pkt.kind !== currentDomain.kind) continue;
+      const copies = pkt.copies || [];
+      const count = Math.min(MAX_SPLAT_COPIES, copies.length);
+      if (count === 0) continue;
+      const push = !pkt.inkOnly, pushes = push && !dyeOnly;
+      const radius = radiusOf(pkt, currentDomain);
+      const dyeRadius = pkt.dyeRadius || radius;
+      if (cusps && isPureCuspWell(pkt, cusps, count, dyeRadius)) continue;
+      if (jetCount >= MAX_BATCH_JETS || copyCount + count > MAX_BATCH_COPIES) {
+        range.end(sheet, copyCount);
+        layBlock(ctx, how, jetCount, copyCount, hasPush);
+        jetCount = 0;
+        copyCount = 0;
+        hasPush = false;
+        range.begin(sheet);
+      }
+      if (pushes) hasPush = true;
+      const startIdx = copyCount;
+      for (let i = 0; i < count; i++) {
+        const cp = copies[i];
+        if (!isOn(cp, sheet)) continue;
+        packCopyH(splatUboBuf, copyCount++, cp, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
+      }
+      if (copyCount === startIdx) continue;
+      packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, push, startIdx, copyCount, radius, dyeRadius);
+      jetCount++;
     }
-    if (pushes) hasPush = true;
-    const startIdx = copyCount;
-    for (let i = 0; i < count; i++) {
-      const cp = copies[i];
-      packCopyH(splatUboBuf, copyCount++, cp, pushes ? cp.v[0] : 0, pushes ? cp.v[1] : 0, radius, dyeRadius);
-    }
-    packBatchJetHeader(splatUboBuf, jetCount, pkt.color || COLOR, push, startIdx, copyCount, radius, dyeRadius);
-    jetCount++;
+    range.end(sheet, copyCount);
   }
   layBlock(ctx, how, jetCount, copyCount, hasPush);
 }

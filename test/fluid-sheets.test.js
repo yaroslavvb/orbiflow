@@ -1,0 +1,240 @@
+// "Time + Color" with a sheet of the fluid's pictures for each time (src/fluid-sheets.js). His note of Sun 27 Dec 2026, 15:01, on oo in the Jets: "it said, No solution found. The piece of the surface that two copies make is too large for the
+// fluid. Maybe try to solve it. I want to be able to see what it looks like."
+//
+// What is held here: the squares, in the page's words and in the card's; the programs' own text, run in plain Node (_glsl-card.js), on a piece with sheets, held to the group: where a texel comes home and on which sheet, what the hand draws a place towards,
+// what is carried over from one piece to another; and the splats, which a texel asks by its sheet alone. (Which settings have a fluid so: tc-inks.test.js, closed surfaces, and tc-cusp.test.js, those with a cusp or a funnel.)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel, shift, settle } from '../src/model.js';
+import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
+import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
+import { buildJets, jetPackets } from '../src/jets.js';
+import { mul, apply, inv, rot, tx, toDisc, fromDisc } from '../src/hyp.js';
+import { turnInk } from '../src/color-sym.js';
+import { sheetsOf, waysBetween } from '../src/tc-inks.js';
+import { MOST_SHEETS, acrossOf, rowsOf, onSheet, offSheet, SHEETS_GLSL, SHEET_RANGE_GLSL, sheetRange } from '../src/fluid-sheets.js';
+import { sheetSide } from '../src/plan-sheets.js';
+import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
+import { packHypWallBuf } from '../src/fluid-gl-programs.js';
+import { BAKE_FOLD_LUT_FS, REMAP_FS } from '../src/fluid-shaders-fold.js';
+import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
+import '../src/fluid-gl.js';   // (the flags that the tiles go by)
+import { createFluidInk, INK_H_VS, INK_H_FS, INK_COPIES, INK_INKS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { installGrids } from '../src/fluid-gl-grids.js';
+import { GLSL_HDR } from '../src/fluid-shaders-common.js';
+import { shader } from './_glsl-card.js';
+import { dice, permOfPlace } from './_tc-piece.js';
+
+tcSetRetryMs(0);
+const DEVICES = [{ isPhone: false, gpuClass: 'desktop_high' }, { isPhone: false, gpuClass: 'tablet_high' }, { isPhone: true, gpuClass: 'mobile_mid' }, { isPhone: true, gpuClass: 'mobile_low' }, { isPhone: false, gpuClass: 'desktop_igpu' }];
+const four = (f, at, n) => Array.from({ length: n }, (_, i) => Array.from(f.subarray(at + 4 * i, at + 4 * i + 4)));
+const near = (a, b, eps) => a.every((x, i) => Math.abs(x - b[i]) < eps);
+
+/** The piece of a surface under an assignment, on a view that has been slid some way. */
+function pieceOf(sig, law, rnd = null) {
+  const m = makeModel(sig); tcClear(); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(m) });
+  if (rnd) { const way = 6.28 * rnd(); shift(m, mul(rot(way), mul(tx(1.6 * rnd()), rot(-way)))); settle(m); }
+  return { m, d: buildFluidDomain(m) };
+}
+/** What a program is told of the piece `d`, whose pictures have `side` cells to a sheet. */
+function told(d, side) {
+  const buf = new Float32Array(16 * MAX_FLUID_WALLS), W = 4 * MAX_FLUID_WALLS, { count, inradiusCosh } = packHypWallBuf(d.walls, MAX_FLUID_WALLS, W, buf), N = sheetsOf(d), A = acrossOf(N), M = d.colorSym?.basis;
+  return {
+    uWallW: four(buf, 0, MAX_FLUID_WALLS), uWallInv0: four(buf, W, MAX_FLUID_WALLS), uWallInv1: four(buf, 2 * W, MAX_FLUID_WALLS), uWallInv2: four(buf, 3 * W, MAX_FLUID_WALLS), uWallCount: count, uMaxFoldSteps: 40, uInradiusCosh: inradiusCosh,
+    uDomCenter: d.domCenter, uDomHalf: d.domHalf.map((x) => A * x), uRes: A * side, uColorSym: d.colorSym?.mode || 0, uSheets: N, ...(M ? { uInk: [0, 1, 2].map((c) => M.M.slice(3 * c, 3 * c + 3)), uInkInv: [0, 1, 2].map((c) => M.Minv.slice(3 * c, 3 * c + 3)) } : null),
+  };
+}
+const placeOf = (d, [u, v]) => fromDisc(d.domCenter[0] + (2 * u - 1) * d.domHalf[0], d.domCenter[1] + (2 * v - 1) * d.domHalf[1]);
+const atOf = (d, q) => { const z = toDisc(q); return [0, 1].map((i) => (z[i] - d.domCenter[i]) / (2 * d.domHalf[i]) + 0.5); };
+/** Whether a place at home is hard by a wall: there two ways home are as good as one another, and the card's digits take the one, the page's the other. */
+const byWall = (d, q) => d.walls.some(({ w }) => Math.abs(q[2] * w[2] - q[0] * w[0] - q[1] * w[1] - q[2]) < 2e-4 * q[2]);
+
+test('the sheets stand in squares, in the page\'s words as in the card\'s, and nothing is read over the side of one', () => {
+  const sh = shader(`${GLSL_HDR}${SHEETS_GLSL}${SHEETS_GLSL}${SHEET_RANGE_GLSL}\nout vec4 o;\nvoid main() { o = vec4(0.0); }`), rnd = dice(3);
+  for (const n of [0, ...Array.from({ length: MOST_SHEETS - 1 }, (_, i) => i + 2)]) {
+    sh.set({ uSheets: n });
+    const across = acrossOf(n);
+    assert.ok(across * across >= n && across * rowsOf(n) >= n && across * (rowsOf(n) - 1) < Math.max(1, n), `${n} sheets, ${across} in a row and ${rowsOf(n)} rows`);
+    assert.equal(sh.call('sheetsAcross'), across);
+    for (let i = 0; i < 40; i++) {
+      const s = n ? Math.floor(n * rnd()) : 0, at = [0.02 + 0.96 * rnd(), 0.02 + 0.96 * rnd()], uv = onSheet(n, s, ...at), [u, v, on] = offSheet(n, ...uv);
+      assert.ok(on === s && near([u, v], at, 1e-12), `${n}: there and back`);
+      assert.ok(near(sh.call('onSheet', at, s), uv, 2e-7) && near(sh.call('offSheet', uv), at, 2e-6) && sh.call('sheetAt', uv) === s, `${n}: as the card has it`);
+      // (a way that leads past the square's side stops there; without sheets that is the picture's own)
+      const held = sh.call('heldOnSheet', uv, [uv[0] + 3 * (rnd() - 0.5), uv[1] + 3 * (rnd() - 0.5)], 0.001), [hu, hv, hs] = offSheet(n, ...held);
+      assert.ok(hs === s && hu > 0.0009 && hu < 0.9991 && hv > 0.0009 && hv < 0.9991, `${n}: held on the sheet ${s} (${hu}, ${hv} of ${hs})`);
+    }
+  }
+  // (a block of splats, packed sheet by sheet: a texel is told which are its own)
+  const range = sheetRange(), of = (s) => { sh.set({ uSheets: 5, uSheetFrom: Array.from(range.from) }); return sh.call('ofSheet', s, 99); };
+  range.begin(0); range.end(0, 4); range.end(1, 4); range.end(2, 9);
+  assert.deepEqual([0, 1, 2, 3, 4].map(of), [[0, 4], [4, 4], [4, 9], [9, 9], [9, 9]]);
+  range.begin(2); range.end(2, 3); range.end(3, 8); range.end(4, 8);
+  assert.deepEqual([0, 1, 2, 3, 4].map(of), [[0, 0], [0, 0], [0, 3], [3, 8], [8, 8]], 'and one that is begun in the middle of a sheet');
+  sh.set({ uSheets: 0 }); assert.deepEqual(sh.call('ofSheet', 0, 99), [0, 99], 'without sheets, all of them');
+});
+
+test('the sheets share what a device carries: as fine as the surface without the offsets while that is so much, and all alike beyond it', () => {
+  for (const dev of DEVICES) for (const [what, side, step, least] of [['ink', 1024, 64, 256], ['ink', 512, 64, 256], ['ink', 256, 64, 256], ['flow', 224, 16, 96], ['flow', 160, 16, 96], ['flow', 128, 16, 96]]) {
+    let last = Infinity;
+    for (let n = 2; n <= MOST_SHEETS; n++) {
+      const got = sheetSide(dev, what, n, side);
+      assert.ok(got <= side && got <= last && got >= Math.min(least, side) && (got === side || got % step === 0), `${dev.gpuClass}, ${n} sheets of ${what}: ${got} for ${side}`);
+      last = got;
+    }
+  }
+  const ink = (dev, n, side) => sheetSide(dev, 'ink', n, side);
+  // (his laptop's ink, two to four times as it is; his tablet's, two; his phones', eight)
+  assert.deepEqual([2, 3, 4, 6, 8].map((n) => ink(DEVICES[0], n, 1024)), [1024, 1024, 1024, 832, 704]);
+  assert.deepEqual([2, 3, 4, 8].map((n) => ink(DEVICES[1], n, 1024)), [1024, 832, 704, 512]);
+  assert.deepEqual([2, 4, 8].map((n) => ink(DEVICES[2], n, 256)), [256, 256, 256]);
+});
+
+test('a pass over the piece draws the squares that have a sheet, each once, and no other', () => {
+  for (let n = 0; n <= MOST_SHEETS; n++) if (n !== 1) {
+    const drawn = new Map(), across = acrossOf(n), res = 32; let port = null;
+    const gl = { bindFramebuffer() {}, clear() {}, viewport: (...a) => { port = a; }, drawArrays() { const [x, y, w, h] = port; for (let j = y; j < y + h; j += res) for (let i = x; i < x + w; i += res) { const s = i / res + across * (j / res); drawn.set(s, (drawn.get(s) || 0) + 1); } } };
+    const ctx = { gl, across, down: rowsOf(n), currentDomain: n ? { colorSym: { sheets: n } } : {} };
+    installGrids(ctx); ctx.blitPiece({}, res);
+    assert.deepEqual([...drawn].sort((a, b) => a[0] - b[0]), Array.from({ length: Math.max(1, n) }, (_, s) => [s, 1]), `${n} sheets`);
+    // (and the next pass over a whole picture knows its viewport)
+    ctx.blit({}, 8, 8); assert.deepEqual(port, [0, 0, 8, 8], `${n} sheets`);
+  }
+});
+
+/** (halves, thirds, quarters with colours, eighths on a surface with a cusp, twelfths; the pieces of a surface with a handle, of two, of three, of cone points) */
+const ON_SHEETS = [['oo', 't3.1.0.0.0'], ['ooo', 't2.1.0.0.0.0.0.0'], ['ooo', 'c3.1.0.0.0.0.0.0_t4.0.1.0.0.0.0.0'], ['o33', 't5.0.1.0'], ['oi', 't8.1.0'], ['oi', 't12.1.0']];
+
+test('every texel comes home to the place and to the sheet that the group says, in the flow\'s table and in the ink\'s', () => {
+  const rnd = dice(5), sh = shader(BAKE_FOLD_LUT_FS), side = 48;
+  for (const [sig, law] of ON_SHEETS) {
+    const { d } = pieceOf(sig, law), N = sheetsOf(d), what = `${sig} ${law}`, res = side * acrossOf(N), had = { far: 0, home: 0, none: 0, edge: 0 };
+    assert.ok(N > 1, `${what} has sheets`);
+    sh.set({ ...told(d, side), uMode: 0, uInkBeside: 0 });
+    for (let i = 0; i < 500; i++) {
+      const x = Math.floor(res * rnd()), y = Math.floor(side * rowsOf(N) * rnd()), [u, v, s] = offSheet(N, (x + 0.5) / res, (y + 0.5) / res), q = placeOf(d, [u, v]);
+      const [flow, ink] = [1, 0].map((isVel) => { sh.set({ uIsVel: isVel }); return sh.run({ gl_FragCoord: [x + 0.5, y + 0.5, 0, 1] }).o; });
+      if (s >= N) { had.none++; assert.ok(flow[0] === -2 && ink[2] === 1, `${what}: a square that is left over`); continue; }
+      if (!(q[2] > 0) || Math.hypot(...toDisc(q)) > 0.95) continue;
+      const f = foldPoint(d, q, 400, [0, 0, s]);
+      if (!f.steps) { had.home++; assert.ok(ink[2] === 1 && flow[2] === 0 && flow[3] === 0, `${what}: a place of the piece is at home`); continue; }
+      if (byWall(d, f.q)) { had.edge++; continue; }
+      had.far++;
+      for (const [name, got] of [['flow', [Math.abs(flow[0]), flow[1]]], ['ink', [ink[0], ink[1]]]]) {
+        const [a, b, on] = offSheet(N, ...got);
+        assert.ok(on === f.colorPerm[2] && near([a, b], atOf(d, f.q), 2e-3), `${what}, the ${name}'s table at ${u.toFixed(3)}, ${v.toFixed(3)} of the sheet ${s}: ${[a, b]} on ${on}, and ${atOf(d, f.q)} on ${f.colorPerm[2]} is asked`);
+      }
+      if (d.tc.n > 1) assert.deepEqual(permOfPlace(d.tc.n, [Math.round(64 * ink[3]) % d.tc.n, Math.floor(Math.round(64 * ink[3]) / d.tc.n)]), permOfPlace(d.tc.n, f.colorPerm), `${what}: and its colours`);
+    }
+    assert.ok(had.far > 80 && had.home > 80 && had.edge < 0.05 * had.far, `${what}: ${JSON.stringify(had)}`);
+  }
+  tcClear();
+});
+
+test('the hand draws a place towards the same place on the sheet before', () => {
+  const sh = shader(HOLD_LUT_H_FS), side = 40, rnd = dice(9);
+  for (const [sig, law] of ON_SHEETS) {
+    const { d } = pieceOf(sig, law), N = sheetsOf(d), res = side * acrossOf(N), [{ G, on }] = d.tc.hold.list; let seen = 0;
+    sh.set({ ...told(d, side), uPreM: [0, 1, 2].map((c) => [G[c], G[3 + c], G[6 + c]]), uPreDet: 1, uHasFoldSim: 0, uOn: on });
+    for (let i = 0; i < 200; i++) {
+      const s = Math.floor(N * rnd()), p = onSheet(N, s, rnd(), rnd()).map((x) => Math.floor(x * res) + 0.5), [u, v] = offSheet(N, p[0] / res, p[1] / res), q = placeOf(d, [u, v]);
+      if (!(q[2] > 0) || foldPoint(d, q).steps || Math.hypot(...toDisc(q)) > 0.95) continue;
+      const o = sh.run({ gl_FragCoord: [...p, 0, 1] }).o;
+      if (o[0] < -1.5) continue;
+      const [a, b, back] = offSheet(N, Math.abs(o[0]), o[1]); seen++;
+      assert.ok(near([a, b], [u, v], 1e-4) && back === (s + N - 1) % N && Math.abs(o[2] - 1) < 1e-5 && Math.abs(o[3]) < 1e-5, `${sig} ${law}: from ${u}, ${v} on ${s} to ${a}, ${b} on ${back}`);
+    }
+    assert.ok(seen > 30, `${sig} ${law}: ${seen} places`);
+  }
+  tcClear();
+});
+
+test('what the picture shows stays where another piece comes under it: from none to sheets and back, from one assignment to the next, on a view that has been slid', () => {
+  const rnd = dice(21), sh = shader(REMAP_FS), side = 32;
+  // (an ink of its own at every place of every sheet, that changes little from one texel to the next: what is told of it can come from no other)
+  const inkAt = (u, v, s) => [0.3 + 0.2 * Math.sin(5 * u + s), 0.4 + 0.2 * Math.cos(4 * v + 2 * s), 0.25 + 0.03 * s];
+  let looked = 0;
+  for (const [sig, ...laws] of [['oo', '', 't3.1.0.0.0', 't2.1.0.0.0', 'c2.1.0.0.0_t3.0.1.0.0', 't5.0.0.1.0'], ['o33', '', 't5.0.1.0', 'c3.1.0.0'], ['oi', 't8.1.0', '', 't6.1.0']]) {
+    for (let k = 1; k <= laws.length; k++) {
+      const { m, d: a } = pieceOf(sig, laws[k - 1], rnd), pa = picToDomMatrix(m, a);
+      tcClear(); if (laws[k % laws.length]) tcSet({ ...tcParse(laws[k % laws.length]), sig: tcSigOf(m) });
+      const b = buildFluidDomain(m), pb = picToDomMatrix(m, b), what = `${sig} from "${laws[k - 1]}" to "${laws[k % laws.length]}"`, Na = sheetsOf(a), Nb = sheetsOf(b), ways = waysBetween(a, pa, b, pb);
+      assert.equal(ways.length, Math.max(1, Nb), what);
+      const seen = (d, rgb, perm) => (d.colorSym ? turnInk(d.colorSym, rgb, perm) : rgb), res = side * acrossOf(Na);
+      sh.set({
+        ...told(a, side), uMode: 0, uIsVel: 0, uOldDomCenter: a.domCenter, uOldDomHalf: a.domHalf.map((x) => acrossOf(Na) * x), uOldInradiusCosh: 1, uNewDomCenter: b.domCenter, uNewDomHalf: b.domHalf,
+        // (its table is left out: every place is folded, which is the same)
+        uOldFoldDye: () => [-1000, 0, 0, 1], uSrc: ([x, y]) => { const [u, v, s] = offSheet(Na, x, y); return [...inkAt(u, v, s), 1]; },
+      });
+      ways.forEach(({ M, ink, from }, s) => {
+        const at = [(s % acrossOf(Nb)) * side, Math.floor(s / acrossOf(Nb)) * side], C = ink || [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        sh.set({ uRemapM: [0, 1, 2].map((c) => [M[c], M[3 + c], M[6 + c]]), uInkAfter: [0, 1, 2].map((c) => C.slice(3 * c, 3 * c + 3)), uOldSheet: from || 0, uNewSquare: [...at, side], uRes: res });
+        for (let i = 0; i < 12; i++) {
+          const p = [Math.floor(side * rnd()) + 0.5, Math.floor(side * rnd()) + 0.5], y = placeOf(b, [p[0] / side, p[1] / side]);
+          if (!(y[2] > 0) || y[2] > 9 || foldPoint(b, y).steps) continue;
+          // (the place of the picture that the new piece's place on this sheet is seen at; and what was seen there)
+          const x = apply(inv(pa.M), apply(M, y)), f = foldPoint(a, apply(pa.M, x), 400, pa.colorPerm), g = foldPoint(b, apply(pb.M, x), 400, pb.colorPerm);
+          if (byWall(a, f.q) || byWall(b, g.q) || Math.hypot(...toDisc(f.q)) > 0.93) continue;
+          assert.ok(!Nb || g.colorPerm[2] === s, `${what}: it is seen from the sheet ${s}`);
+          sh.set({ uOldFoldDye: () => { throw new Error('its table is not asked'); }, uOldInradiusCosh: 1e9 });
+          const was = seen(a, inkAt(...atOf(a, f.q), Na ? f.colorPerm[2] : 0), f.colorPerm);
+          sh.set({ uOldInradiusCosh: told(a, side).uInradiusCosh, uOldFoldDye: tableOf(a, side, from || 0) });
+          const got = sh.run({ gl_FragCoord: [at[0] + p[0], at[1] + p[1], 0, 1] }).o.slice(0, 3), is = seen(b, got, g.colorPerm);
+          assert.ok(near(was, is, 0.02), `${what}, the sheet ${s}: ${is} for ${was}`);
+          looked++;
+        }
+      });
+    }
+  }
+  tcClear();
+  assert.ok(looked > 200, `${looked} places`);
+});
+/** The ink's table of the piece `d` as the card would have it, worked out by the page's own fold. */
+function tableOf(d, side) {
+  const N = sheetsOf(d);
+  return ([x, y]) => {
+    const [u, v, s] = offSheet(N, x, y), f = foldPoint(d, placeOf(d, [u, v]), 400, d.colorSym ? [0, 0, s] : null);
+    if (!f.steps) return [-1000, 0, 1, 0];
+    const at = onSheet(N, N ? f.colorPerm[2] : 0, ...atOf(d, f.q));
+    return [at[0], at[1], 0, d.colorSym ? (f.colorPerm[0] + d.colorSym.mode * f.colorPerm[1]) / 64 : 0];
+  };
+}
+
+test('a texel has the ink of the spots that are near it on its own sheet, and near it over the walls, and no other: by its tile\'s list as by them all', () => {
+  const plainInts = (t) => t.replace(/0xffffffffu/g, '-1').replace(/uvec4/g, 'ivec4').replace(/\buint\b/g, 'int').replace(/\b(\d+)u\b/g, '$1'), corner = shader(plainInts(INK_H_VS)), texel = shader(plainInts(INK_H_FS)), side = 256;
+  let inked = 0, listed = 0;
+  for (const [sig, law] of ON_SHEETS.slice(0, 4)) {
+    const { m, d } = pieceOf(sig, law), N = sheetsOf(d), res = side * acrossOf(N), set = buildJets(m, d), queue = jetPackets(set, 0.7, 1 / 60), sent = [], what = `${sig} ${law}`;
+    const gl = { UNIFORM_BUFFER: 1, DYNAMIC_DRAW: 2, createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, bindBufferBase() {}, bufferSubData: (_t, _at, data) => sent.push(data.slice()), uniform1i(at, x) { at.v = x; }, uniform1iv(at, x) { at.v = Array.from(x); } }, ink = createFluidInk(gl);
+    ink.pack(queue, d, { least: 0.004 });
+    // (each place's own fold, as the table has it)
+    const table = tableOf(d, side), fold = ([x, y], _lod, whole) => table(whole ? [(x + 0.5) / res, (y + 0.5) / res] : [x, y]);
+    const base = { ...told(d, side), uFoldDye: fold }, draws = Array.from({ length: ink.count() }, (_, i) => {
+      ink.upload(i); const f = sent.pop(), u = { uInkCount: {}, uSheetFrom: {} }; ink.tellCopies(u, i);
+      return { uInkCount: u.uInkCount.v, uSheetFrom: u.uSheetFrom.v, uInkAt: four(f, 0, INK_COPIES), uInkCol: four(f, 4 * INK_COPIES, INK_INKS), uInkHow: four(f, 4 * (INK_COPIES + INK_INKS), INK_INKS) };
+    });
+    assert.ok(draws.every((u) => u.uInkCount <= INK_COPIES && u.uSheetFrom.at(-1) === u.uInkCount), what);
+    // (the spots as the surface has them: each at its place and on its sheet, and seen over every wall)
+    const spots = queue.flatMap((pkt) => pkt.copies.map((c) => ({ q: c.q, s: c.s, r: pkt.dyeRadius || pkt.radius }))), farH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b[1]));
+    const across = Math.ceil(res / INK_TILE), rnd = dice(17);
+    for (let i = 0; i < 700; i++) {
+      // (a texel by one of the spots, on that spot's sheet or on another)
+      const spot = spots[Math.floor(spots.length * rnd())], s = rnd() < 0.7 ? spot.s : Math.floor(N * rnd()), [u0, v0] = atOf(d, spot.q), p = onSheet(N, s, u0 + 0.03 * (rnd() - 0.5), v0 + 0.03 * (rnd() - 0.5)).map((x) => Math.floor(x * res)), [u, v, on] = offSheet(N, (p[0] + 0.5) / res, (p[1] + 0.5) / res);
+      if (on !== s || !(u0 > 0.03 && u0 < 0.97 && v0 > 0.03 && v0 < 0.97)) continue;
+      const q = placeOf(d, [u, v]), f = foldPoint(d, q, 400, [0, 0, s]); if (byWall(d, f.q)) continue;
+      const tile = across * Math.floor(p[1] / INK_TILE) + Math.floor(p[0] / INK_TILE), at = { gl_FragCoord: [p[0] + 0.5, p[1] + 0.5, 0, 1] };
+      let whole = 0, its = 0;
+      for (const draw of draws) {
+        corner.set({ ...base, ...draw }); texel.set({ ...base, ...draw });
+        const c = corner.run({ gl_VertexID: 6 * tile + 2 }), isGone = c.gl_Position[0] === 2, all = texel.run({ ...at, vAll: 1, vList: [0, 0, 0, 0] }).o, own = isGone ? [0, 0, 0, 0] : texel.run({ ...at, vAll: c.vAll, vList: c.vList }).o;
+        assert.ok(near(own, all, 1e-6), `${what}, a texel of the sheet ${s}: ${own} by its tile's list, ${all} by them all`);
+        whole = Math.max(whole, all[3]); its = Math.max(its, own[3]); if (!isGone && c.vAll === 0) listed++;
+      }
+      const dist = Math.min(...spots.filter((x) => x.s === f.colorPerm[2]).map((x) => farH(x.q, f.q) / x.r));
+      if (dist < 0.9) { assert.ok(whole > 0.05, `${what}: ink ${dist.toFixed(2)} radii from a spot`); inked++; }
+      if (dist > 3.5) assert.ok(whole < 1e-3, `${what}: none ${dist.toFixed(2)} radii from the nearest on the sheet ${f.colorPerm[2]} (${whole})`);
+    }
+  }
+  tcClear();
+  assert.ok(inked > 300 && listed > 300, `${inked} texels with ink, ${listed} by a list`);
+});

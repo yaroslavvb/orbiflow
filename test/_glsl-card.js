@@ -51,9 +51,15 @@ const OPS = { '+': each((a, b) => f(a + b)), '-': sub, '*': each((a, b) => f(a *
 const INTS = { '+': each((a, b) => (a + b) | 0), '-': each((a, b) => (a - b) | 0), '*': each(Math.imul), '/': each((a, b) => (a / b) | 0), '%': each((a, b) => a % b), '&': each((a, b) => a & b), '|': each((a, b) => a | b), '^': each((a, b) => a ^ b), '<<': each((a, b) => a << b), '>>': each((a, b) => a >> b) };
 const same = (a, b) => (Array.isArray(a) ? a.every((x, i) => same(x, b[i])) : a === b);
 
+/** What a piece of a program says once, however often it is brought along: between an #ifndef of a name that is defined there and its #endif. */
+export function saidOnce(src) {
+  const said = new Set();
+  return src.replace(/^[ \t]*#ifndef (\w+)\n[ \t]*#define \1\n([\s\S]*?)^[ \t]*#endif[^\n]*$/gm, (_, name, text) => (said.has(name) ? '' : (said.add(name), text)));
+}
+
 /** The text in words, the comments left out. */
 function wordsOf(src) {
-  const text = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/^\s*#[^\n]*$/gm, ' ');
+  const text = saidOnce(src).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/^\s*#[^\n]*$/gm, ' ');
   return text.match(/(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?[fuU]?|[A-Za-z_]\w*|<<=|>>=|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\^\^|[-+*/%&|^]=|[^\s\w]/g) || [];
 }
 

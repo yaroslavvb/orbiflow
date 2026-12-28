@@ -9,6 +9,7 @@ import { MAX_FLUID_WALLS, SPARK_N, SPARK_EMITTERS, SPECK_N } from './fluid-shade
 import { SPARK_UPDATE_FS, SPARK_DRAW_VS, SPARK_DRAW_FS, SPARK_FADE_FS, SPARK_LIT_FS } from './fluid-shaders-display.js';
 import { I3, inv } from './hyp.js';
 import { createSparkBirths } from './fluid-spark-births.js';
+import { bindInks } from './fluid-display-uniforms.js';
 
 export { SPARK_N, SPARK_EMITTERS, SPECK_N };
 
@@ -163,21 +164,23 @@ export function createSparkSystem(deps) {
   function fadeInk(keep) {
     const gl = deps.getGl(), res = deps.getDyeRes();
     gl.bindFramebuffer(gl.FRAMEBUFFER, inkFbo.fbo);
-    gl.viewport(0, 0, res, res);
-    deps.setViewportCache(res, res);
+    gl.viewport(0, 0, res, deps.getDyeRows());
     gl.enable(gl.BLEND);
     gl.blendColor(keep, keep, keep, keep);
     gl.blendFunc(gl.ZERO, gl.CONSTANT_COLOR);
     gl.useProgram(progs.fade.prog);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // (the points are placed by the whole picture)
+    gl.viewport(0, 0, res, res);
+    deps.setViewportCache(res, res);
     inkDirty = true;
   }
 
   /** The points drawn into the layer: the living sparks (`alive`) with their halos, and the specks; each with its images over the piece's walls (SPARK_DRAW_VS). */
   function drawPoints(alive) {
-    const gl = deps.getGl(), d = deps.getDomain(), res = deps.getDyeRes(), { domHx, domHy } = deps.getDomBox(), p = progs.draw, u = p.u;
+    const gl = deps.getGl(), d = deps.getDomain(), res = deps.getDyeRes(), { domHx, domHy } = deps.getDomBox(), across = deps.getAcross(), p = progs.draw, u = p.u;
     // (a texel of the ink as two steps on the surface, and the shorter way across it, by which a point is no smaller)
-    let ta = (2 * domHx) / res, tb = 0, tc = 0, td = (2 * domHy) / res;
+    let ta = (2 * across * domHx) / res, tb = 0, tc = 0, td = (2 * across * domHy) / res;
     if (d.kind === 'E') { ta = d.e1[0] / res; tb = d.e1[1] / res; tc = d.e2[0] / res; td = d.e2[1] / res; }
     const det = Math.abs(ta * td - tb * tc);
     const q = 0.5 * (ta * ta + tb * tb + tc * tc + td * td);
@@ -230,7 +233,7 @@ export function createSparkSystem(deps) {
     gl.uniform1i(u.uSpark, inkFbo.attach(1));
     gl.uniform1i(u.uFoldDye, deps.attachFoldDye(2));
     gl.uniform1f(u.uShown, shown);
-    deps.blit(litFbo.fbo, res, res);
+    deps.blit(litFbo.fbo, res, deps.getDyeRows());
     lit = true;
   }
 
@@ -349,21 +352,24 @@ export function createSparkSystem(deps) {
     stateFbo.swap();
   }
 
-  function remapH(oldDomain, newDomain, remapM, mat3Scratch) {
+  /** `M` leads from the new piece's frame to the old one's, on their first sheet from the old one's sheet `from` where they have any (fluid-sheets.js). */
+  function remapH(oldDomain, newDomain, { M, from = 0 }, mat3Scratch) {
     if (!ok || !stateFbo || !(specks.n > 0)) return;
     const gl = deps.getGl();
     const remapP = deps.ensureRemapP();
     if (!remapP || remapP.u.uRemapInv == null) return;
-    const u = remapP.u, oldBox = deps.domainBox(oldDomain), newBox = deps.domainBox(newDomain);
+    const u = remapP.u, oldBox = deps.domainBox(oldDomain), newBox = deps.domainBox(newDomain), across = deps.getAcross();
     gl.useProgram(remapP.prog);
     if (u.uMode != null) gl.uniform1i(u.uMode, 0);
     gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, newDomain.walls ? newDomain.walls.length : 0));
     gl.uniform1i(u.uMaxFoldSteps, deps.getMaxFoldSteps());
     gl.uniform2f(u.uNewDomCenter, newBox.cx, newBox.cy);
-    gl.uniform2f(u.uNewDomHalf, newBox.hx, newBox.hy);
+    gl.uniform2f(u.uNewDomHalf, across * newBox.hx, across * newBox.hy);
     gl.uniform2f(u.uOldDomCenter, oldBox.cx, oldBox.cy);
-    gl.uniform2f(u.uOldDomHalf, oldBox.hx, oldBox.hy);
-    gl.uniformMatrix3fv(u.uRemapInv, false, deps.toColMajor3(inv(remapM || I3), mat3Scratch));
+    gl.uniform2f(u.uOldDomHalf, across * oldBox.hx, across * oldBox.hy);
+    gl.uniformMatrix3fv(u.uRemapInv, false, deps.toColMajor3(inv(M || I3), mat3Scratch));
+    bindInks(gl, u, newDomain.colorSym || null, null);
+    if (u.uOldSheet != null) gl.uniform1i(u.uOldSheet, from);
     remapState(u);
   }
 

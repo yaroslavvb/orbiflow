@@ -33,9 +33,9 @@ export function buildJets(model, domain, sc = null) {
   // (a colouring or a timing is on: the nozzles are those of the surface's own piece, each laid once in every copy
   // of it that the fluid's piece holds)
   // (or once, where one copy is all that it holds and its walls carry the colours, tc-inks.js: then they are the jets of the surface without the colours)
-  const tc = domain.tc || null, alone = isAlone(domain), copies = copiesOn(domain);
+  const tc = domain.tc || null, copies = copiesOn(domain);
   const sources = jetNozzles(model, tc ? tc.base : domain, sc, tc);
-  const most = budgetOf(sources, alone ? null : tc, copies);
+  const most = budgetOf(sources, isAlone(domain) ? null : tc, copies);
   // (a place between the features that has no nozzle just now is told what it would have, and is not laid)
   const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, (most.jets * tc.N) / copies)).filter((nz) => nz.share !== 0) : sources;
 
@@ -58,9 +58,9 @@ export function tellJets(model, tc) {
   if (tc?.each.of.size || tc?.each.word || tc?.prev?.tc.laid) tellNozzles(tc, jetNozzles(model, tc.base, null, tc));
 }
 
-/** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. */
+/** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. (No `tc`: each has a grid to itself, and all that the surface has without the offsets.) */
 function budgetOf(sources, tc, copies = tc?.N) {
-  if (!tc) return { jets: MAX_JETS + MAX_BETWEEN, wells: MAX_WELLS };
+  if (!tc) return { jets: copies * (MAX_JETS + MAX_BETWEEN), wells: copies * MAX_WELLS };
   // A cone or mirror corner needs its own orbit. Apply the ordinary source
   // budget per piece, before copying. Coincident wells merge after colouring.
   const centres = sources.some(s => s.kind === 'corner' || s.kind === 'cone');
@@ -75,7 +75,7 @@ function budgetOf(sources, tc, copies = tc?.N) {
 /**
  * Which of a nozzle's copies are places of their own. A domain that is not exact, as that of oooo, hands the
  * nozzle itself back several times, a thousandth of its radius apart: five jets in one, and five times the push.
- * (The nearest to the nozzle, `at`, first, so that of the nozzle's own copies the exact one is the one kept.)
+ * (The nearest to the nozzle, `at`, first, so that of the nozzle's own copies the exact one is the one kept. Where the piece has sheets, a place on two of them is two: `on`, fluid-domain-copies.js.)
  */
 function distinctCopies(copies, key, isHyp, lim, at) {
   const n = copies.length, at0 = at[0], at1 = at[1], at2 = at[2];
@@ -95,7 +95,7 @@ function distinctCopies(copies, key, isHyp, lim, at) {
     for (let j = 0; j < keep.length; j++) {
       const vk = keep[j][key];
       const ip = isHyp ? (v2 * vk[2] - v0 * vk[0] - v1 * vk[1]) : (v0 * vk[0] + v1 * vk[1] + v2 * vk[2]);
-      if (isHyp ? (ip < lim) : (ip > lim)) { dup = true; break; }
+      if ((isHyp ? (ip < lim) : (ip > lim)) && (ci.on || 0) === (keep[j].on || 0)) { dup = true; break; }
     }
     if (!dup) keep.push(ci);
   }
@@ -119,14 +119,14 @@ function layJets(domain, nozzles, maxJets) {
   for (let ni = 0; ni < nozzles.length && jets.length < maxJets; ni++) {
     const nz = nozzles[ni], J = nz.J, r = nz.radius;
     if (!J.every(Number.isFinite)) continue;
-    const base = { index: isAlone(domain) ? nz.index ?? jets.length : jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
+    const base = { index: copiesOn(domain) === 1 ? nz.index ?? jets.length : jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
     if (nz.ink !== undefined) Object.assign(base, { ink: nz.ink, id: nz.id });
     if (K === 'H') {
       const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
       // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
       if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (isAlone(domain) && !gridCarries(domain, z))) continue;
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
-      jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
+      jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q), f.colorPerm?.[2]) });
     } else if (K === 'E') {
       const na = Math.hypot(J[0], J[3]) || 1, nl = Math.hypot(J[1], J[4]) || 1;
       jets.push({ ...base, uv: torusUv(domain, J[2], J[5], 0.14), ahead: [J[0] / na, J[3] / na], left: [J[1] / nl, J[4] / nl] });
@@ -229,7 +229,7 @@ function layWell(domain, wl) {
     // Deep cusp wells need tiny dedup threshold so parabolic copies across the Dirichlet wall stay paired.
     const dedupR = wl.deep ? 2e-3 : R;
     const inks = domain.times ? { inkAt, round: inksRound(domain, q, 0.5 * R) } : null;
-    return { radius: R, deep: wl.deep || 0, tone: wl.tone || 0, ...inks, copies: codeCopies(domain, distinctH(cs, dedupR, q).map((c) => ({ q: c.q, v: [0, 0] }))) };
+    return { radius: R, deep: wl.deep || 0, tone: wl.tone || 0, ...inks, copies: codeCopies(domain, distinctH(cs, dedupR, q).map((c) => ({ q: c.q, v: [0, 0], ...(c.on ? { on: c.on } : null) })), inkAt?.[2]) };
   }
   if (K === 'E') return { radius: R, deep: 0, uv: torusUv(domain, J[2], J[5], 0.02) };
   const p = [J[2], J[5], J[8]], cs = nearbySplatCopiesS(domain, p, [0, 0, 0], R, MAX_SPLAT_COPIES), home = cs.length ? cs[0].p : p;

@@ -63,7 +63,7 @@ const nbr4GLSL = (type, p, tex, swiz, wrap = v => v) => `
   ${type} ${p}B = ${wrap(`texture(${tex}, uv - vec2(0.0, h))${swiz}`)};
   ${type} ${p}T = ${wrap(`texture(${tex}, uv + vec2(0.0, h))${swiz}`)};`;
 
-// … and how long the disc's unit is at each of them.
+// … and how long the disc's unit is at each of them. (At the side of a sheet's square, fluid-sheets.js, that is a place of the next one: no texel of the piece's own is there, and what is worked out at another is not read.)
 const LAMH_4NBR_GLSL = `
     vec2 uvLo = vec2(0.5 * h), uvHi = vec2(1.0 - 0.5 * h);
     float lL = lamH(clamp(uv - vec2(h, 0.0), uvLo, uvHi), uDomCenter, uDomHalf);
@@ -271,7 +271,7 @@ void main() {` + FOLD_SIM_PREAMBLE_GLSL + `
     if (uFuseSync != 0 && uRosette.x > 0.0) outV *= rosetteFlow(gl_FragCoord.xy / float(uRes));
   } else {
     float lC = lamH(uv, uDomCenter, uDomHalf);
-    vec2 uvPrev = clamp(uv - (uDt / (2.0 * uDomHalf * lC)) * vel, 0.001, 0.999);
+    vec2 uvPrev = heldOnSheet(uv, uv - (uDt / (2.0 * uDomHalf * lC)) * vel, 0.001);
     outV = uDissip * texture(uVelocity, uvPrev).xy;
   }
 ` + clampVelGLSL('outV') + unrotateSimVelGLSL('outV') + `
@@ -308,7 +308,7 @@ function dyePostGLSL(seepTex) {
     outC *= smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y);
   }
   if (uMode == 1 && uFuseSync != 0 && uRosette.x > 0.0) outC *= rosetteInk(gl_FragCoord.xy / float(uRes));
-  if (uMode == 0 && uHasFunnel == 2) outC *= smoothstep(0.0, 0.1, textureLod(uVeil, uv, 0.0).r);
+  if (uMode == 0 && uHasFunnel == 2) outC *= smoothstep(0.0, 0.1, textureLod(uVeil, offSheet(uv), 0.0).r);
   else if (uMode == 0 && uHasFunnel != 0) {
     vec2 zF = uvToZ(uv, uDomCenter, uDomHalf);
     float fMask = smoothstep(0.935, 0.84, dot(zF, zF));
@@ -323,7 +323,7 @@ function dyePostGLSL(seepTex) {
 export const ADVECT_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {` + DYE_STEP_PREAMBLE_GLSL + `
-  vec2 uvPrev = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
+  vec2 uvPrev = uMode == 1 ? (uv - stepUv) : heldOnSheet(uv, uv - stepUv, 0.001);
   if (uMode == 1 && uFrieze != 0) uvPrev.y = clamp(uvPrev.y, 0.001, 0.999);
   vec4 outC = uDissip * textureLod(uDye, uvPrev, 0.0);
   outC = clamp(outC, vec4(0.0), vec4(1.0));
@@ -335,8 +335,8 @@ export const MACCORMACK_DYE_FS = GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
 uniform sampler2D uDyeHat;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 void main() {` + DYE_STEP_PREAMBLE_GLSL + `
-  vec2 uvBack = uMode == 1 ? (uv - stepUv) : clamp(uv - stepUv, 0.001, 0.999);
-  vec2 uvFwd = uMode == 1 ? (uv + stepUv) : clamp(uv + stepUv, 0.001, 0.999);
+  vec2 uvBack = uMode == 1 ? (uv - stepUv) : heldOnSheet(uv, uv - stepUv, 0.001);
+  vec2 uvFwd = uMode == 1 ? (uv + stepUv) : heldOnSheet(uv, uv + stepUv, 0.001);
   if (uMode == 1 && uFrieze != 0) {
     uvBack.y = clamp(uvBack.y, 0.001, 0.999);
     uvFwd.y = clamp(uvFwd.y, 0.001, 0.999);

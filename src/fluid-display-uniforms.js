@@ -101,12 +101,14 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   // And where the ink has just gone to another grid, by how much its light has still to go over to that: fluid-gl-frame.js, weighLight)
   if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * (ctx.DYE_RES / frame.lightDye)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
-  if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
+  // (as that of the whole picture, of which the piece has a square where that has sheets: fluid-sheets.js)
+  if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.across * ctx.domHx, ctx.across * ctx.domHy);
 }
 
-/** A colour symmetry's inks for the painter (COLOR_TURN_GLSL), `sym` the piece's (none: null), and the colours `perm` of the copy that the picture stands on (picToDomMatrix). */
+/** A colour symmetry's inks for the painter (COLOR_TURN_GLSL), `sym` the piece's (none: null), and the colours `perm` of the copy that the picture stands on (picToDomMatrix). And how many sheets the piece's pictures have (fluid-sheets.js). */
 export function bindInks(gl, u, sym, perm) {
-  if (u.uColorSym != null) gl.uniform1i(u.uColorSym, sym ? sym.mode || 1 : 0);
+  if (u.uColorSym != null) gl.uniform1i(u.uColorSym, sym ? sym.mode ?? 1 : 0);
+  if (u.uSheets != null) gl.uniform1i(u.uSheets, sym?.sheets || 0);
   if (u.uColorPerm0 != null) gl.uniform3f(u.uColorPerm0, ...(perm || inkHome(sym)));
   if (!sym) return;
   if (u.uInk != null) gl.uniformMatrix3fv(u.uInk, false, sym.basis.M);

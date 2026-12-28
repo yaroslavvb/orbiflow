@@ -86,8 +86,7 @@ export function tcPlaceOf(model, tc, y) {
  * The fluid's piece of surface. Where a colouring or a timing is on for this surface ("Time + Color": tc-store.js),
  * the piece is that of the symmetries that cost nothing, as many copies of the surface's own piece as the assignment
  * has values, and it carries `tc`: what the jets and the view need to lay each copy in its colour and at its time
- * (tc-kernel.js). Where the assignment cannot be met, the surface's own piece is given and tcInfo() says why; and where its times alone cannot,
- * the colours are shown without them, and it says that.
+ * (tc-kernel.js). Where the assignment cannot be met, the surface's own piece is given and tcInfo() says why.
  */
 export function buildFluidDomain(model) {
   const base = buildBaseDomain(model);
@@ -114,9 +113,7 @@ export function buildFluidDomain(model) {
     return d;
   }
   const out = kernelDomainH(base, plan);
-  if (typeof out === 'string') return refuse(out);
-  if (out.lacks) tcSetInfo({ sig, problem: out.lacks, index: 1 });
-  return out;
+  return typeof out === 'string' ? refuse(out) : out;
 }
 
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */

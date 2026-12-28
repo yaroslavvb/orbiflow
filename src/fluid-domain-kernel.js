@@ -13,7 +13,7 @@ import {
 } from './fluid-domain-poly.js';
 import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from './fluid-domain-ends.js';
 import { inksCanCross } from './color-sym.js';
-import { timesOf, noTimesOf, withInks } from './tc-inks.js';
+import { timesOf, noTimesOf, withInks, withSheets, canHaveSheets } from './tc-inks.js';
 
 /** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid, where it lies round the surface's own point. */
 const KERNEL_RMAX = 0.93;
@@ -27,27 +27,41 @@ const KERNEL_FAR_RMAX = 0.957;
  */
 const FLARE_STEP = 0.05;
 
-/** The assignment, by its surface and its number, whose colours were to be carried over the walls last: a slider leaves it so, for a piece of copies and one without are not alike in their fineness, nor quite in their inks. */
-let lastInked = '';
+/**
+ * The assignment, by its surface and its number, that the grid held no copies for last, and what was made of it in their place: `inks`, the colours over the walls, or `sheets`, each time on one of its own. A slider leaves it so, for a piece of copies
+ * and one without are not alike in their fineness, nor quite in their inks.
+ */
+let lastWay = { id: '', way: '' };
 
 /**
  * The piece of surface of the symmetries that cost nothing (hyperbolic surfaces): the Dirichlet piece of that
  * subgroup round the same point as the surface's own. Gives the domain, or a sentence that says why not.
  *
- * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; and where the times
- * themselves are too large, the colours without them (`lacks`: that, in words). Where there are no colours, or such that cannot be carried, the piece round another point.
+ * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; or, where there are no colours, or such that cannot be carried, the piece round another
+ * point. And where that is too large as well: the surface's own piece, with a sheet of the fluid's pictures for each time (fluid-sheets.js), which it always has room for. What cannot have sheets (tc-inks.js, canHaveSheets) is not shown.
  */
 export function kernelDomainH(base, plan) {
-  const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), wasInked = canInk && lastInked === id;
+  const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), way = lastWay.id === id ? lastWay.way : '';
   if (!tc.walls.length) return 'This surface has no piece to copy.';
-  const d = wasInked || tc.N > tcFluidLimit(base) ? '' : isOpen(base) ? openDomainH(base, tc, madeOf(tc)) : closedDomainH(base, tc, madeOf(tc));
+  const took = (by, d) => { lastWay = { id, way: by }; return d; }, onSheets = () => (canHaveSheets(tc) ? sheetedDomainH(base, tc) : '');
+  // (under a slider what is on sheets stays there, and no piece of copies is looked for at each of its steps)
+  const kept = way === 'sheets' ? onSheets() : '';
+  if (kept && typeof kept !== 'string') return kept;
+  const d = way === 'inks' || tc.N > tcFluidLimit(base) ? '' : isOpen(base) ? openDomainH(base, tc, madeOf(tc)) : closedDomainH(base, tc, madeOf(tc));
   if (typeof d !== 'string') return d;
-  if (!canInk) return isOpen(base) ? d : fartherDomainH(base, tc, madeOf(tc));
-  lastInked = id;
-  const inked = inkedDomainH(base, tc);
-  if (typeof inked !== 'string') return inked;
-  const colours = inkedDomainH(base, tc, noTimesOf(tc));
-  return typeof colours === 'string' ? inked : { ...colours, lacks: 'The colors are shown without the times. ' + inked };
+  const beside = canInk ? inkedDomainH(base, tc) : isOpen(base) ? d : fartherDomainH(base, tc, madeOf(tc));
+  if (typeof beside !== 'string') return canInk ? took('inks', beside) : beside;
+  const sheets = kept || onSheets();
+  return sheets && typeof sheets !== 'string' ? took('sheets', sheets) : beside;
+}
+
+/** The surface's own piece with a sheet for each of the times of `tc`, or the sentence. (One with a cusp or a funnel is laid as it is in colours, whole on its own grid, for the cusps' own pictures have no sheets.) */
+export function sheetedDomainH(base, tc) {
+  const d = isOpen(base) ? openDomainH(base, noTimesOf(tc), madeOf(noTimesOf(tc))) : base;
+  if (typeof d === 'string') return d;
+  const out = withSheets(d, tc);
+  if (isOpen(base)) out.ends = kernelCusps(base, tc, out);
+  return out;
 }
 
 /** What the piece of `tc` is called where it cannot be had: its copies, or where the walls carry the colours the surface's own, which then has no picture of its cusps beside it. */

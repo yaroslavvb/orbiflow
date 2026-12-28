@@ -12,6 +12,7 @@ import { bestFoldWall } from './fluid-domain-fold.js';
 import { mul as hypMul } from './hyp.js';
 import { inkHome, crossInk, inkOfCode, turnInk } from './color-sym.js';
 import { bindInks } from './fluid-display-uniforms.js';
+import { acrossOf } from './fluid-sheets.js';
 
 const WALL_TEX_W = MAX_FLUID_WALLS;
 const WALL_TEX_H = 4;
@@ -25,7 +26,9 @@ export function createHypWalls(gl, maxFoldSteps) {
     makeTex() { wallTex = createNearestDataTex(gl, WALL_TEX_W, WALL_TEX_H, wallData); return wallTex; },
     forgetTex() { wallTex = null; },
 
-    /** How much of the plane a texel stands for in the middle of the piece's pictures, `res` texels wide: the least there is. */
+    /** How many of the piece stand side by side in its pictures: one for each sheet, where it has any (fluid-sheets.js). */
+    across: () => acrossOf(sym?.sheets || 0),
+    /** How much of the plane a texel stands for in the middle of the piece's pictures, where that is `res` texels wide: the least there is. */
     texelOf: (res) => 4 * Math.max(domHalf[0], domHalf[1]) / res,
 
     /** The shift of the piece that takes one camera to another by the shortest way, over its walls where that is shorter. */
@@ -59,6 +62,8 @@ export function createHypWalls(gl, maxFoldSteps) {
     },
     /** The packets of a queue with each copy in the colours of its own place: a packet goes in as many parts as its copies have. */
     inOwnInks: (queue) => (sym ? queue.flatMap((pkt) => ownInks(sym, pkt)) : queue),
+    /** The queue by the sheets that its copies are on, one after another; or as it is where the piece has none. */
+    bySheet: (queue) => (sym?.sheets ? Array.from({ length: sym.sheets }, (_, s) => queue.map((pkt) => ({ ...pkt, copies: (pkt.copies || []).filter((c) => c.s === s) }))) : [queue]),
     bindInks(u, ink) {
       bindInks(gl, u, sym, null);
       if (sym && u.uInkFrom != null) gl.uniform3f(u.uInkFrom, ...(ink || inkHome(sym)));
@@ -91,7 +96,7 @@ export function createHypWalls(gl, maxFoldSteps) {
       if (u.uMaxFoldSteps != null) gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
       setUniform1fIf(gl, u.uInradiusCosh, inradiusCosh);
       if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, domCenter[0], domCenter[1]);
-      if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, domHalf[0], domHalf[1]);
+      if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, this.across() * domHalf[0], this.across() * domHalf[1]);
     },
   };
 }

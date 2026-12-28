@@ -32,6 +32,8 @@ import { toColMajor3, det3 } from './gl-math.js';
 import { buildFaceShader } from './fluid-sphere-shaders.js';
 import { HOLD_VEL_S_SPEC } from './fluid-hold-shaders.js';
 import { bankOf, freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
+import { acrossOf } from './fluid-sheets.js';
+import { sheetsOf } from './tc-inks.js';
 
 export { HOLD_VEL_FS, HOLD_LUT_H_FS, HOLD_VEL_H_FS, HOLD_VEL_S_SPEC, HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 
@@ -199,16 +201,18 @@ function createHand({ free, opensAt }) {
   };
 }
 
-/** The table's program (HOLD_LUT_H_FS) set for a hyperbolic piece that lies in `box` and has `walls` walls. */
-export function setTablePiece(gl, u, ctx, box, walls) {
+/** The table's program (HOLD_LUT_H_FS) set for a hyperbolic piece that lies in `box`, has `walls` walls and in its pictures so many `sheets` (fluid-sheets.js). */
+export function setTablePiece(gl, u, ctx, box, walls, sheets = 0) {
   gl.uniform2f(u.uDomCenter, box.cx, box.cy);
-  gl.uniform2f(u.uDomHalf, box.hx, box.hy);
+  gl.uniform2f(u.uDomHalf, acrossOf(sheets) * box.hx, acrossOf(sheets) * box.hy);
+  if (u.uSheets != null) gl.uniform1i(u.uSheets, sheets);
   gl.uniform1i(u.uWallCount, Math.min(MAX_FLUID_WALLS, walls));
   gl.uniform1i(u.uMaxFoldSteps, ctx.MAX_FOLD_STEPS || 40);
   gl.uniform1f(u.uInradiusCosh, ctx.inradiusCosh);
 }
-/** ... and for the motion whose table it bakes next. */
-export function setTableMotion(gl, u, G, scratch) {
+/** ... and for the motion whose table it bakes next, `on` so many sheets on. */
+export function setTableMotion(gl, u, G, scratch, on = 0) {
+  if (u.uOn != null) gl.uniform1i(u.uOn, on);
   gl.uniformMatrix3fv(u.uPreM, false, toColMajor3(G, scratch));
   gl.uniform1f(u.uPreDet, det3(G) < 0 ? -1 : 1);
 }
@@ -243,10 +247,10 @@ export function createHoldGL({ gl, program, createFbo }) {
    * Keep spare targets in the grid's bank for later reuse.
    */
   function ensureTables(ctx, list, domain) {
-    const SIM = ctx.SIM_RES, box = ctx.domainBox(domain), fmt = ctx.lutFmt, walls = Array.isArray(domain.walls) ? domain.walls.length : 0;
+    const SIM = ctx.texSide(ctx.SIM_RES), box = ctx.domainBox(domain), fmt = ctx.lutFmt, walls = Array.isArray(domain.walls) ? domain.walls.length : 0, sheets = sheetsOf(domain);
     if (!fmt || !box || !walls) return false;
     const grid = `${SIM}|${fmt.internal}|${fmt.format}|${fmt.type}`;
-    const piece = `${grid}|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}`;
+    const piece = `${grid}|${box.cx}|${box.cy}|${box.hx}|${box.hy}|${walls}|${ctx.inradiusCosh}|${sheets}`;
     if (piece !== tablePiece) { tableKeys.length = 0; tablePiece = piece; }
     if (tables.length < list.length || tableGrid !== grid) {
       tables = bankOf(tablePool, grid);
@@ -256,7 +260,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     }
     let set = null;                                        // (the program's uniforms, once there is a table to bake)
     for (let i = 0; i < list.length; i++) {
-      const { G } = list[i], key = G.join();
+      const { G, on = 0 } = list[i], key = `${G.join()}|${on}`;
       if (tableKeys[i] === key) continue;
       if (!set) {
         const p = programs.get('table');
@@ -268,11 +272,11 @@ export function createHoldGL({ gl, program, createFbo }) {
           if (has) gl.uniform1i(set.uFoldSim, fold.attach(0));
           gl.uniform1i(set.uHasFoldSim, has ? 1 : 0);
         }
-        setTablePiece(gl, set, ctx, box, walls);
+        setTablePiece(gl, set, ctx, box, walls, sheets);
         gl.uniform1i(set.uRes, SIM);
       }
-      setTableMotion(gl, set, G, mat3);
-      ctx.blit(tables[i].fbo, SIM, SIM);
+      setTableMotion(gl, set, G, mat3, on);
+      ctx.blitPiece(tables[i].fbo, ctx.SIM_RES);
       tableKeys[i] = key;
     }
     if (set) bakes++;
@@ -294,7 +298,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     gl.uniform1i(u.uRes, ringRes);
     gl.uniform1i(u.uCopy, 1);
     gl.uniform1i(u.uVelocity, ctx.velFbo.read.attach(0));
-    ctx.blit(place.fbo, ringRes, ringRes);
+    ctx.blit(place.fbo, ringRes, (ringRes / ctx.across) * ctx.down);
     hand.kept();
     return true;
   }
@@ -326,7 +330,7 @@ export function createHoldGL({ gl, program, createFbo }) {
       }
     }
     gl.uniform1f(u.uRate, hand.pullOver(dt));
-    ctx.blit(velFbo.write.fbo, SIM_RES, SIM_RES);
+    ctx.blitPiece(velFbo.write.fbo, SIM_RES);
     velFbo.swap();
     return hand.pulled();
   }
@@ -344,7 +348,7 @@ export function createHoldGL({ gl, program, createFbo }) {
     if (!flatP || (isH && (!domain || !planeP || !tableP))) return hand.fail(programs.failed() || (isH && !domain) ? NO_HAND : '');
     // (half the fluid's grid each way, at least 64 on a side. What is read past the ends of a strip is its end, and not its other side)
     const fmt = ctx.velFmt;
-    ringRes = Math.max(64, ctx.SIM_RES >> 1);
+    ringRes = Math.max(64, ctx.texSide(ctx.SIM_RES) >> 1);
     ringWrap = domain ? wrapOf(gl, domain) : gl.REPEAT;
     hand.makeRing(`${ringRes}|${fmt.internal}|${fmt.format}|${fmt.type}|${ringWrap}`);
     if (hand.due() && !keepFlow(ctx, flatP)) return false;

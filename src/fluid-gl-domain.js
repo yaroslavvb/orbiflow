@@ -9,7 +9,9 @@ import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
-import { copiesOn } from './tc-inks.js';
+import { copiesOnGrid, sheetsOf } from './tc-inks.js';
+import { acrossOf, rowsOf } from './fluid-sheets.js';
+import { sheetSide } from './plan-sheets.js';
 import { uploadWalls, bakeFold, runRemap, runRemapE, runSyncVel, runSyncDye } from './fluid-gl-fold.js';
 
 /** The box of the disc (or of the torus) that the grids lie on: its centre and its half-widths. */
@@ -36,8 +38,11 @@ export function installDomain(ctx) {
     return fluidPlan.gridDisplayFilter(ctx.dev, filterS);
   };
 
+  /** What a grid of `res` cells a side comes to where the piece has sheets, which share the card (plan-sheets.js). */
+  const shared = (domain, what, res) => (sheetsOf(domain) ? sheetSide(ctx.dev, what, sheetsOf(domain), res) : res);
+
   /** The larger half-width of a piece of several copies ("Time + Color") that is not too many-sided for a finer grid; 0 for the others. */
-  const tcReach = (domain) => (domain && domain.kind === 'H' && copiesOn(domain) >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
+  const tcReach = (domain) => (domain && domain.kind === 'H' && copiesOnGrid(domain) >= 2 && (!Array.isArray(domain.walls) || domain.walls.length < 12)
     ? (domain.domHalf ? Math.max(domain.domHalf[0], domain.domHalf[1]) : Math.max(ctx.domHx, ctx.domHy))
     : 0);
 
@@ -56,7 +61,7 @@ export function installDomain(ctx) {
     const base = fluidPlan.simRes(ctx.dev, simS);
     const fine = displayFilter !== 'bilinear' && stepRate !== 2 && !ctx.dev.isPhone && ctx.lastRenderTier <= 1;
     const simTarget = fine && tcReach(domain) >= 0.44 ? Math.max(base, 224) : base;
-    const res = jetVelocityRes(ctx.dev, simS, ctx.jetGrid, simTarget);
+    const res = shared(domain, 'flow', jetVelocityRes(ctx.dev, simS, ctx.jetGrid, simTarget));
     ctx.jetRadius = res > simTarget ? ctx.jetGrid.radius : 0;
     return res;
   };
@@ -68,7 +73,8 @@ export function installDomain(ctx) {
     domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
     displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false, inkPitch: 0,
   };
-  const wantAdaptiveDyeRes = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW, lastCanvasH = ctx.lastCanvasH) => {
+  const wantAdaptiveDyeRes = (domain, ...how) => shared(domain, 'ink', wantDyeOf(domain, ...how));
+  const wantDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW, lastCanvasH = ctx.lastCanvasH) => {
     const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
@@ -110,13 +116,13 @@ export function installDomain(ctx) {
   const symTBuf = new Float32Array(12 * 2);
   const symABuf = new Float32Array(12 * 4);
 
-  /** What a pass asks of the piece: the uniforms that its program has. */
+  /** What a pass asks of the piece: the uniforms that its program has. (A half side is told as that of the whole picture: fluid-sheets.js.) */
   function setDomainModeUniforms(u, skipSymUpload = false) {
-    const { gl, currentDomain, veil } = ctx;
+    const { gl, currentDomain, veil, across } = ctx;
     const mode = modeOfDomain(currentDomain), isE = mode === 1;
     if (u.uMode != null) gl.uniform1i(u.uMode, mode);
     if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
-    if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
+    if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, across * ctx.domHx, across * ctx.domHy);
     if (u.uHasFunnel != null) {
       const flares = !isE && currentDomain && currentDomain.hasFunnel, veiled = flares && veil.on();
       gl.uniform1i(u.uHasFunnel, veiled ? 2 : flares ? 1 : 0);
@@ -124,7 +130,7 @@ export function installDomain(ctx) {
       if (u.uVeil != null) gl.uniform1i(u.uVeil, veiled ? veil.attach(gl, 4) : 0);
     }
     if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
-    if (u.uColorSym != null) {
+    if (u.uColorSym != null || u.uSheets != null) {
       bindInks(gl, u, (!isE && currentDomain && currentDomain.colorSym) || null, null);
     }
     if (u.uRosette != null) {
@@ -175,23 +181,32 @@ export function installDomain(ctx) {
     ctx.lastViewE = null;
   }
 
-  /** The grids for the piece `domain`, sized by its own box and not by that of the piece there still is. Gives whether they, and its programs, are there. */
+  /**
+   * The grids for the piece `domain`, sized by its own box and not by that of the piece there still is. Null while they, or its programs, are not there; else `before`, the pictures there were, where the new piece's are laid out another way
+   * (fluid-gl-grids.js, layOut).
+   */
   function fitGrids(domain, preserve) {
     seedCanvasDimsFromOverlay();
     const was = { cx: ctx.domCx, cy: ctx.domCy, hx: ctx.domHx, hy: ctx.domHy };
     setBox(domainBox(domain));
     const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);
     const wantDyeRes = wantAdaptiveDyeRes(domain, ctx.lastRenderChart, ctx.lastRenderZoom);
+    const sheets = sheetsOf(domain);
     if (!ctx.resources2DReady) {
       ctx.SIM_RES = wantSimRes;
       ctx.DYE_RES = wantDyeRes;
+      ctx.across = acrossOf(sheets);
+      ctx.down = rowsOf(sheets);
     }
     setBox(was);
-    if (!ctx.ensure2DResources(domain.kind, domain) || !ctx.ensureKindProgramsAsync(domain.kind, domain)) return false;
+    if (!ctx.ensure2DResources(domain.kind, domain) || !ctx.ensureKindProgramsAsync(domain.kind, domain)) return null;
     ctx.stageCorePending(domain.kind);
-    ctx.setSimGrid(wantSimRes, preserve);
-    ctx.setDyeGrid(wantDyeRes, preserve);
-    return true;
+    const before = ctx.layOut(sheets, wantSimRes, wantDyeRes);
+    if (!before) {
+      ctx.setSimGrid(wantSimRes, preserve);
+      ctx.setDyeGrid(wantDyeRes, preserve);
+    }
+    return { before };
   }
 
   /** The fluid of the piece that was, made whole on the piece that is; or a clean ground, with starter ink if it is asked for. */
@@ -206,15 +221,15 @@ export function installDomain(ctx) {
     }
   }
 
-  function openHyperbolic(domain, oldDomain, { kept, remapM, remapInk, burst }) {
-    const { gl } = ctx;
-    if (kept) runRemap(ctx, oldDomain, domain, remapM, remapInk);
+  function openHyperbolic(domain, oldDomain, { kept, remapM, remapWays, burst, before }) {
+    const { gl } = ctx, ways = remapWays || [{ M: remapM }];
+    if (kept) runRemap(ctx, oldDomain, domain, ways, before);
     take(domain);
     ctx.setSimWrap(gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE);
     uploadWalls(ctx, domain.walls);
     bakeFold(ctx, domain);
     openFluid(kept, burst);
-    if (kept) ctx.sparks.remapH(oldDomain, domain, remapM, ctx.mat3Scratch);
+    if (kept && sheetsOf(oldDomain) === sheetsOf(domain)) ctx.sparks.remapH(oldDomain, domain, ways[0], ctx.mat3Scratch);
     if (Array.isArray(domain.cusps) && domain.cusps.length > 0) {
       const cg = ctx.ensureCuspGL();
       if (cg) { cg.setDomain(domain, { preserve: kept, remapM, box: domainBox(domain) }); ctx.setVp(0, 0); }
@@ -251,7 +266,7 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, remapInk = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
     if (!domain) return;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
@@ -260,7 +275,7 @@ export function installDomain(ctx) {
     ctx.jetRadius = 0;
     if (domainChart) ctx.lastRenderChart = domainChart;
     const wait = (keep) => {
-      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapInk, burst, chart: domainChart, jetGrid } };
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapWays, burst, chart: domainChart, jetGrid } };
       take(domain);
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }
@@ -268,10 +283,11 @@ export function installDomain(ctx) {
     // (on a ball the ink stays where it is, whatever assignment is on: the same ball by its key without that one's number)
     const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || shapeOfKey(oldDomain.key) === shapeOfKey(domain.key)));
     if (kept && kind !== 'S') ctx.filmIntoInk();
-    if (kind !== 'S' && !fitGrids(domain, kept)) { wait(ctx.resources2DReady ? preserve : false); return; }
+    const fitted = kind === 'S' ? null : fitGrids(domain, kept);
+    if (kind !== 'S' && !fitted) { wait(ctx.resources2DReady ? preserve : false); return; }
     // (a slider keeps the specks where they are on the surface; the sparks it keeps on a flat one only)
     const keepsRow = kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze;
-    if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
+    if (!keepsRow) ctx.sparks.kill(kept && kind === 'H' && sheetsOf(oldDomain) === sheetsOf(domain));
     ctx.domainSeq++;
     ctx.rendersSinceDomain = 0;
     if (!kept) {
@@ -293,10 +309,11 @@ export function installDomain(ctx) {
     if (kind !== 'H' && ctx.cuspGL) ctx.cuspGL.setDomain(null);
     ctx.veil.set(ctx.gl, domain);
     ctx.invalidateZooms(kept ? kind : null);
-    const how = { kept, remapM, remapInk, burst };
+    const how = { kept, remapM, remapWays, burst, before: fitted?.before };
     if (kind === 'H') openHyperbolic(domain, oldDomain, how);
     else if (kind === 'S') openSphere(domain, how);
     else openFlat(domain, oldDomain, how);
+    fitted?.before?.letGo();
   }
 
   /** The piece that was asked for while its programs were being made, now that they are there. */

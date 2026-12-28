@@ -14,17 +14,24 @@
 //
 // The maps are those of a wheel of inks. An offset turns it, and so does what flips it: every permutation of two colours or three, and of more those that keep who stands beside
 // whom. For another one, and where time turns round (the film of the last period holds its ink as it is: fluid-turn-gl.js), there are the copies alone.
+//
+// And where the copies for the times do not fit either, each time has a sheet of its own in the fluid's pictures (fluid-sheets.js): the piece is the surface's own again, and its walls lead from sheet to sheet as they lead from colour to colour.
 
 import { ORIGIN, mul, apply, inv, toOrigin } from './hyp.js';
 import { foldPoint } from './fluid-domain-fold.js';
-import { tcLocate } from './tc-kernel.js';
-import { wheelOf, wheelCode, turnInk, turnInkBack } from './color-sym.js';
+import { tcLocate, tcHoldSheets } from './tc-kernel.js';
+import { wheelOf, wheelOnSheets, wheelCode, wallCode, crossInk, inksCanCross, turnInk, turnInkBack } from './color-sym.js';
+import { MOST_SHEETS } from './fluid-sheets.js';
 
-/** How many copies of the surface's own piece the fluid's piece `d` holds: one for each value of its assignment, or where the colours are carried over its walls one for each time. */
+/** How many copies of the surface's own piece the fluid keeps on the piece `d`: one for each value of its assignment, or where the colours are carried over its walls one for each time. */
 export const copiesOn = (d) => d?.times?.N ?? d?.tc?.N ?? 1;
+/** How many sheets its pictures have (fluid-sheets.js): each of those copies has one then. 0 where they have none. */
+export const sheetsOf = (d) => d?.colorSym?.sheets || 0;
+/** And how many of the copies lie on one grid, side by side in the plane. */
+export const copiesOnGrid = (d) => (sheetsOf(d) ? 1 : copiesOn(d));
 
-/** Whether that is one copy, or no assignment is on: what is laid on such a piece has no image in another copy that must be laid as well. */
-export const isAlone = (d) => !d.tc || d.times?.N === 1;
+/** Whether that is one copy, or no assignment is on: the grid is the surface's own then, and what it cannot carry has no image in another copy that it could. */
+export const isAlone = (d) => !d.tc || copiesOnGrid(d) === 1;
 
 /**
  * The part of the assignment `tc` that is in time, told as a plan of its own: { …tc, N, vals, mul, inv, reps, walls, hold }, one value to each time, with the least of its values in `tc` as `first`.
@@ -40,7 +47,10 @@ export function timesOf(tc) {
   };
 }
 
-/** And told so, no time at all: one copy. For colours whose times the fluid's grid does not hold. */
+/** Whether each time of the assignment `tc` can have a sheet of its own, with its colours over the walls. (Not where time turns round: a copy that runs backwards catches what another blows, by a film of one grid.) */
+export const canHaveSheets = (tc) => tc.kind === 'H' && !tc.turns && timesOf(tc).N > 1 && timesOf(tc).N <= MOST_SHEETS && (inksCanCross(tc) || tc.vals.every(({ p }) => p.every((x, c) => x === c)));
+
+/** And told so, no time at all: one copy, as the piece itself is that has a sheet for each. */
 export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals[0].p, t: 0 }], mul: Int16Array.of(0), inv: Int16Array.of(0), reps: [tc.reps[0]], walls: tc.walls.map((wl) => ({ ...wl, vi: 0 })), hold: null });
 
 /**
@@ -48,13 +58,22 @@ export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals
  * `times`, which of the values of `tc` have a copy on it.
  */
 export function withInks(d, tc, times) {
-  const own = d.mid ? (g) => mul(mul(d.midInv, g), d.mid) : (g) => g;   // (a wall in the frame of the surface's own piece, in which `tc` knows its symmetries)
   tc.hold = times.hold;
   tc.turn = null;
-  return {
-    ...d, tc, cusps: [], times: { N: times.N, first: times.first }, colorSym: wheelOf(tc.n),
-    walls: d.walls.map((wall) => ({ ...wall, colorSwap: wheelCode(tc.vals[tcLocate(tc, apply(own(wall.g), ORIGIN)).vi].p) })),
-  };
+  return carried(d, tc, { N: times.N, first: times.first }, wheelOf(tc.n), 0);
+}
+/** The surface's own piece `d` with the colours of `tc` over its walls, and a sheet for each of its times: the k-th has what the first shows k steps later. The least of the values at that time is its `first`. */
+export function withSheets(d, tc) {
+  const { N, vals, first } = timesOf(tc), step = tc.m / N;
+  tc.hold = tcHoldSheets(tc, N);
+  tc.turn = null;
+  return carried(d, tc, { N, first: first.slice().sort((a, b) => vals[first.indexOf(a)].t - vals[first.indexOf(b)].t) }, wheelOnSheets(tc.n, N), step);
+}
+/** (`step`: so many parts of the period from one sheet to the next) */
+function carried(d, tc, times, sym, step) {
+  const own = d.mid ? (g) => mul(mul(d.midInv, g), d.mid) : (g) => g;   // (a wall in the frame of the surface's own piece, in which `tc` knows its symmetries)
+  const over = (g) => { const { p, t } = tc.vals[tcLocate(tc, apply(own(g), ORIGIN)).vi]; return wallCode(sym, wheelCode(p), step ? t / step : 0); };
+  return { ...d, tc, cusps: [], times, colorSym: sym, walls: d.walls.map((wall) => ({ ...wall, colorSwap: over(wall.g) })), _nearbyGroup: null };   // (what is kept of the walls' products says nothing of sheets: fluid-domain-copies.js)
 }
 
 /**
@@ -67,6 +86,24 @@ export function inkBetween(a, pa, b, pb) {
   return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap((rgb) => home(seen(rgb)));
 }
 
+/**
+ * How the piece `b` comes by what the piece `a` had, the two under one picture: { M, ink, from }, once, or for each of b's sheets (fluid-gl-fold.js, runRemap). `M` leads from b's frame to a's, `ink` from a's colours to b's, and `from` is the sheet of `a`
+ * that the picture stands on. To another sheet of `b` than the one it stands on there itself leads a symmetry that costs so many steps: a place has on that sheet what the place that the symmetry takes it to has on this one, in the colours that it gives.
+ */
+export function waysBetween(a, pa, b, pb) {
+  const M = mul(pa.M, inv(pb.M)), from = sheetsOf(a) ? pa.colorPerm[2] : 0;
+  if (!sheetsOf(b)) return [{ M, ink: inkBetween(a, pa, b, pb), from }];
+  return Array.from({ length: sheetsOf(b) }, (_, s) => {
+    const { g, code } = wayToSheet(b, pb, s);
+    return { M: mul(M, g), ink: inkBetween(a, pa, b, { ...pb, colorPerm: crossInk(b.colorSym, pb.colorPerm, code) }), from };
+  });
+}
+/** A symmetry that leads from the sheet that the picture stands on, `pic` (picToDomMatrix), to the sheet `s`, in the frame of the piece `d`; and what it does to the colours (wheelCode). */
+export function wayToSheet({ tc, times: { N }, mid, midInv }, pic, s) {
+  const v = tc.vals.findIndex(({ t }) => t === (tc.m / N) * ((s - pic.colorPerm[2] + N) % N));
+  return { g: mid ? mul(mul(mid, tc.reps[v]), midInv) : tc.reps[v], code: wheelCode(tc.vals[v].p) };
+}
+
 /** Of the nozzles laid in every copy of the surface (jet-copies.js, tcNozzles) those that stand on the piece `d`. */
 export const onPiece = (d, nozzles) => (d.times ? nozzles.filter((nz) => d.times.first.includes(nz.tcv)) : nozzles);
 
@@ -77,4 +114,4 @@ export function inksRound(d, q, far) {
 }
 
 /** The number of the colour that a place of the piece `d` has at home, where it shows the colour c in the copy `perm` (foldPoint). */
-export const colorAtHome = ({ colorSym: { mode: n } }, perm, c) => (((perm[1] ? perm[0] - c : c - perm[0]) % n) + n) % n;
+export const colorAtHome = ({ colorSym: { mode } }, perm, c) => { const n = mode || 1; return (((perm[1] ? perm[0] - c : c - perm[0]) % n) + n) % n; };

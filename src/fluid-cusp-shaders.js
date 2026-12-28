@@ -106,7 +106,7 @@ void main() {
     Mfold = Ginv * Mfold;
   }
   vec2 zIn = toDisc(q);
-  vec2 uvIn = zToUv(zIn, uDomCenter, uDomHalf);
+  vec2 uvIn = zToUv(zIn, uDomCenter, uDomHalf, 0);
   if (uIsVel == 0) { o = vec4(uvIn, 0.0, 0.0); return; }
   mat3 T = Mfold * uCuspF;
   vec3 wx = T * cuspEx(x), wy = T * cuspEy(x, y), e1 = e1Vec(zIn), e2 = e2Vec(zIn);

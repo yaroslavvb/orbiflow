@@ -17,6 +17,7 @@ import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { bindCommonDisplayHUniforms, drawHypPicture } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { sheetsOf } from './tc-inks.js';
 
 /**
  * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).
@@ -68,7 +69,9 @@ function paintShockVelocity(ctx, frame, out, F) {
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
     inradiusCosh: ctx.inradiusCosh,
     domCenter: [ctx.domCx, ctx.domCy],
-    domHalf: [ctx.domHx, ctx.domHy],
+    domHalf: [ctx.across * ctx.domHx, ctx.across * ctx.domHy],
+    colorSym: ctx.currentDomain.colorSym || null,
+    onSheet: sheetsOf(ctx.currentDomain) ? frame.picToDom?.colorPerm?.[2] || 0 : 0,
     forceSync: shockForceSyncNow(ctx, frame),
   });
 }

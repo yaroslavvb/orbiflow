@@ -246,7 +246,7 @@ test('colour symmetry: the fluid\'s passes and its painter carry the permutation
   // the fold table writes the permutation's number, by the same rule as permCode (that the chunk's crossInk and inkCode do as color-sym.js does is
   // worked out in tc-inks.test.js)
   assert.ok(SIM.BAKE_FOLD_LUT_FS.includes(T));
-  assert.match(SIM.BAKE_FOLD_LUT_FS, /if \(uColorSym != 0\) perm = crossInk\(perm, int\(uWallInv0\[best\]\.w \+ 0\.5\)\);/);
+  assert.match(SIM.BAKE_FOLD_LUT_FS, /if \(wallsTell\(\)\) perm = crossInk\(perm, int\(uWallInv0\[best\]\.w \+ 0\.5\)\);/);
   assert.match(SIM.BAKE_FOLD_LUT_FS, /float code = uColorSym != 0 \? float\(inkCode\(perm\)\) : 0\.0;\s+o = vec4\(uvIn\.x \+ uInkBeside \* code, uvIn\.y, 0\.0, code \/ 64\.0\);/);
   assert.match(T, /return int\(f\.w \* 64\.0 \+ 0\.5\);/);
   // every pass that fills the texels beyond the walls permutes what it puts there

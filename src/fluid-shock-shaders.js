@@ -3,7 +3,7 @@
 
 import { QUAD_VS } from './gl-utils.js';
 import { BALL_GLSL } from './ball-near.js';
-import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { SCREEN_TO_QPIC_GLSL } from './fluid-shaders-display.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
@@ -37,8 +37,10 @@ uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
+uniform int uOnSheet;                    // (the one of the piece's that the picture stands on: fluid-sheets.js)
+` + COLOR_SYM_UNIFORMS_GLSL + `
 out vec4 o;
-` + HYP_MINKOWSKI_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + SCREEN_TO_QPIC_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
+` + HYP_MINKOWSKI_GLSL + COLOR_TURN_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + SCREEN_TO_QPIC_GLSL + worstWallGLSL('worstWallShock', 'wallCount') + `
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
@@ -55,10 +57,12 @@ void main() {
   vec3 q = uPicToDom * qC;
   q.z = sqrt(1.0 + dot(q.xy, q.xy));
   mat3 Mfold = mat3(1.0);
+  ivec3 perm = ivec3(0, 0, uOnSheet);
   for (int step = 0; step < 48; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
     int best = worstWallShock(q, uWallCount);
     if (best < 0) break;
+    if (uSheets != 0) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
     mat3 Ginv = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz);
     q = Ginv * q;
     q.z = sqrt(1.0 + dot(q.xy, q.xy));
@@ -66,7 +70,7 @@ void main() {
   }
   mat3 Mtot = Mfold * uPicToDom;
   vec2 zDom = toDisc(q);
-  vec2 uvDom = zToUv(zDom, uDomCenter, uDomHalf);
+  vec2 uvDom = zToUv(zDom, uDomCenter, uDomHalf, perm.z);
   vec2 vDom = texture(uVelocity, uvDom).xy;
   float spd = length(vDom);
   if (!(spd > 1e-4)) { o = vec4(0.0); return; }

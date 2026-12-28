@@ -8,6 +8,7 @@ import { QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, clampVelGLSL, TURN_MEET_GLSL, STEEPEN_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
+import { SHEETS_GLSL, SHEET_RANGE_GLSL } from './fluid-sheets.js';
 import {
   ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
   buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL,
@@ -16,8 +17,8 @@ import {
 // The window's three charts (uWinMode: WIN_DISC, WIN_UHP, WIN_BAND, fluid-hyp-window.js) and the hyperboloid: a place and its two
 // directions in Poincaré's disc, held to |z|² = 0.996, in the half-plane and on the band; the window's rectangle on them (uvToWin,
 // fromWin, toWin); how long the chart's unit is there (lamWin; lamFree, with no floor but the last digits'); and a flow as another
-// camera sees it (pullBackVelWin). The piece's own passes have HYP_MINKOWSKI_GLSL, with other bounds.
-const HYP_COMMON_GLSL = `
+// camera sees it (pullBackVelWin). The piece's own passes have HYP_MINKOWSKI_GLSL, with other bounds. zToDomUv: a place of the piece in its own pictures, on the `sheet` where those have any (fluid-sheets.js).
+const HYP_COMMON_GLSL = SHEETS_GLSL + `
 float clampDiscZ(inout vec2 z) {
   float r2 = dot(z, z);
   if (r2 >= 0.996) { z *= inversesqrt(r2) * sqrt(0.996); r2 = dot(z, z); }
@@ -73,8 +74,8 @@ float shrinkWin(vec2 w, int mode) { if (mode == 0) return 0.5 * (1.0 - dot(w, w)
 float lamWin(vec2 w, int mode) { return 1.0 / max(0.04, shrinkWin(w, mode)); }
 float lamFree(vec2 w, int mode) { return 1.0 / max(1e-4, shrinkWin(w, mode)); }
 float lamHUv(vec2 uv, int mode, vec2 winCenter, vec2 winHalf) { return lamWin(uvToWin(uv, winCenter, winHalf), mode); }
-vec2 zToDomUv(vec2 z, vec2 domCenter, vec2 domHalf) {
-  return clamp((z - domCenter) / max(vec2(1e-5), 2.0 * domHalf) + 0.5, 0.001, 0.999);
+vec2 zToDomUv(vec2 z, vec2 domCenter, vec2 domHalf, int sheet) {
+  return onSheet(clamp((z - domCenter) * float(sheetsAcross()) / max(vec2(1e-5), 2.0 * domHalf) + 0.5, 0.001, 0.999), sheet);
 }
 vec2 pullBackVelWin(mat3 M, float detM, int srcMode, vec2 srcW, int dstMode, vec2 dstW, vec2 vDst) {
   vec3 dstE1 = e1Win(dstW, dstMode);
@@ -94,7 +95,7 @@ vec2 pullBackVel(mat3 M, float detM, vec2 zSrc, vec2 zDst, vec2 vDst) {
 const SAMPLE_CRISP_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrisp2', resType: 'vec2' });
 
 // A place brought home over the walls: with the whole matrix of the way where a flow is to be turned (needMat), and with how far it
-// then is from the nearest wall (needWallDist). gInk is then what the copy has that it lay in, where walls change the colours (COLOR_TURN_GLSL): the window's own ink lies
+// then is from the nearest wall (needWallDist). gInk is then what the copy has that it lay in, where walls change the colours or lead to another sheet (COLOR_TURN_GLSL): the window's own ink lies
 // in the colours of the picture, and those of the copy that its camera stands on are uInkFrom.
 const WALL_FOLD_GLSL = COLOR_SYM_UNIFORMS_GLSL + COLOR_TURN_GLSL + `
 uniform vec3 uInkFrom;
@@ -137,7 +138,7 @@ void foldHypDomain(
     vec4 c0 = texelFetch(wallTex, ivec2(best, 1), 0);
     vec4 c1 = texelFetch(wallTex, ivec2(best, 2), 0);
     vec4 c2 = texelFetch(wallTex, ivec2(best, 3), 0);
-    if (uColorSym != 0) gInk = crossInk(gInk, int(c0.w + 0.5));
+    if (wallsTell()) gInk = crossInk(gInk, int(c0.w + 0.5));
     if (!needMat) {
       vec2 qxy = c0.xy * q.x + c1.xy * q.y + c2.xy * q.z;
       q = vec3(qxy, sqrt(1.0 + dot(qxy, qxy)));
@@ -292,7 +293,7 @@ void main() {
   float minD;
   foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, uIsVel != 0, false, q, Mfold, detFold, minD);
   vec2 zIn = toDisc(q);
-  vec2 pUv = zToDomUv(zIn, uDomCenter, uDomHalf);
+  vec2 pUv = zToDomUv(zIn, uDomCenter, uDomHalf, gInk.z);
   if (uIsVel != 0) {
     vec2 vPar = textureLod(uParent, pUv, 0.0).xy;
 ${buildZoomVelBoxGLSL('vec2', 'vPar', 'textureLod(uParent, pUv + vec2(float(i), float(j)) * (uVelBox / 3.0), 0.0).xy')}
@@ -339,7 +340,7 @@ const {
   commonGlsl: HYP_COMMON_GLSL, extraVorticityGlsl: WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL, lamFn: 'lamHUv', winUniforms: true, sizeUniform: 'ivec2 uRes2', damped: true,
   extraVorticityUniforms: `uniform sampler2D uParentVel;\n${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uMNowDet;\nuniform vec2 uDomCenter;\nuniform vec2 uDomHalf;\n`,
   coordInit: '  vec2 wNow = uvToWin(uv, uWinCenter, uWinHalf);',
-  parentVelBlock: `  vec3 pDom = uMNow * fromWin(wNow, uWinMode);\n  vec3 q; mat3 Mfold; float detFold, minD;\n  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, needCascade, q, Mfold, detFold, minD);\n  vec2 zIn = toDisc(q), pUv = zToDomUv(zIn, uDomCenter, uDomHalf);\n  mat3 Mtot = Mfold * uMNow; float detTot = detFold * uMNowDet;\n  vec2 parentVel = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, textureLod(uParentVel, pUv, 0.0).xy);`,
+  parentVelBlock: `  vec3 pDom = uMNow * fromWin(wNow, uWinMode);\n  vec3 q; mat3 Mfold; float detFold, minD;\n  foldHypDomain(pDom, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, needCascade, q, Mfold, detFold, minD);\n  vec2 zIn = toDisc(q), pUv = zToDomUv(zIn, uDomCenter, uDomHalf, gInk.z);\n  mat3 Mtot = Mfold * uMNow; float detTot = detFold * uMNowDet;\n  vec2 parentVel = pullBackVelWin(Mtot, detTot, uWinMode, wNow, 0, zIn, textureLod(uParentVel, pUv, 0.0).xy);`,
   lazyNeighbors: true,
   cascadeBody: `      float span = max(0.02, max(uWinHalf.x, uWinHalf.y));\n      float freq = clamp(14.0 / span, 16.0, 240.0);\n      vec2 cn = hSymCurlFastW(wNow, uWinMode, Mtot, detTot, minD, freq, uTime, 0.004 * span, 0.04, uWallCount);`,
   dyeUniforms: 'uniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uInkIn;\n',
@@ -381,6 +382,7 @@ export const HYP_ZOOM_SPLAT_VEL_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 ${WINDOW_UNIFORMS}uniform float uMNowDet;
 uniform int uSplatCount;
+uniform int uOnSheet;                    // (that of the chunk's copies)
 uniform vec3 uSplatQ[48];
 uniform vec3 uSplatVR[48];
 out vec4 o;
@@ -401,7 +403,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   float minR = 1.15 * ${TEXEL_SIDE} * lamWin(wNow, uWinMode);
   vec2 vDomAdd = vec2(0.0);
   for (int i = 0; i < 48; i++) {
-    if (i >= uSplatCount) break;
+    if (i >= uSplatCount || (uSheets != 0 && gInk.z != uOnSheet)) break;
     vec3 qk = uSplatQ[i];
     vec3 vr = uSplatVR[i];
     float rEff = max(vr.z, minR);
@@ -460,6 +462,7 @@ export const HYP_ZOOM_SPLAT_DYE_FS = GLSL_HDR + `
 uniform sampler2D uTarget;
 ${WINDOW_UNIFORMS}uniform int uCopyCount;
 uniform int uPktCount;
+uniform int uOnSheet;
 uniform int uAddOnly;
 uniform vec4 uSplatQR[48];
 uniform vec4 uPktColor[12];
@@ -471,6 +474,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
   if (uWinMode == 0 && dot(wNow, wNow) >= 0.996) { o = cur; return; }
   vec3 q; mat3 home; float dummyDet, dummyD;
   foldHypDomain(uMNow * fromWin(wNow, uWinMode), uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, false, q, home, dummyDet, dummyD);
+  if (uSheets != 0 && gInk.z != uOnSheet) { o = cur; return; }
   float lam = lamWin(wNow, uWinMode);
   float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
   mat3 homeWin = home * uMNow;
@@ -503,7 +507,7 @@ uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
 ${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uInkLate;
 flat out mat3 vHome;
 flat out ivec3 vInk;
-` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
+` + HYP_COMMON_GLSL + SHEET_RANGE_GLSL + WALL_FOLD_GLSL + `
 // The texels of a tile over a wall come home to two places: near q, its middle's own, and near \`beyond\`, where that wall takes it. The copies near either are all that they ask, each texel folded by itself (vAll 2).
 // Where the circle comes to a second wall, on either side, by a corner of the piece or where the piece is small beside the tile, they ask every copy there is (vAll 1). Until Sun 27 Dec 2026 all the tiles over a wall
 // did: in his default view, half of the window's tiles, and that one pass was the dearest of a picture (2.3 ms on an M4, and 1.5 since).
@@ -517,21 +521,26 @@ int wallsNear(vec3 q, float sinhC, out int last) {
   }
   return n;
 }
-bool overOneWall(vec3 q, float sinhC, out vec3 beyond) {
+bool overOneWall(vec3 q, float sinhC, out vec3 beyond, out int sheet) {
   int wall, back;
   beyond = q;
+  sheet = gInk.z;
   if (wallsNear(q, sinhC, wall) != 1) return false;
+  if (uSheets != 0) sheet = crossInk(gInk, int(texelFetch(uWallTex, ivec2(wall, 1), 0).w + 0.5)).z;
   beyond = mat3(texelFetch(uWallTex, ivec2(wall, 1), 0).xyz, texelFetch(uWallTex, ivec2(wall, 2), 0).xyz, texelFetch(uWallTex, ivec2(wall, 3), 0).xyz) * q;
   beyond.z = sqrt(1.0 + dot(beyond.xy, beyond.xy));
   return wallsNear(beyond, sinhC, back) == 1;
 }
-// (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
-void nameNearP(vec3 q, vec3 beyond, float circle, float minR) {
+// (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late. And of the copies on a sheet those that are near the place on it: q lies on the first, and beyond on the second of \`on\`)
+void nameNearP(vec3 q, vec3 beyond, ivec2 on, float circle, float minR) {
   float sinhC = sqrt(circle * (circle + 2.0));
+  ivec2 here = ofSheet(on.x, uInkCount), there = ofSheet(on.y, uInkCount);
   int ink = -1;
   float reach = 0.0;
   for (int i = 0; i < 240; i++) {
     if (i >= uInkCount) break;
+    bool isHere = i >= here.x && i < here.y, isThere = i >= there.x && i < there.y;
+    if (!isHere && !isThere) continue;
     vec4 at = uInkAt[i];
     int of = int(at.w + 0.5);
     if (of != ink) {
@@ -539,7 +548,7 @@ void nameNearP(vec3 q, vec3 beyond, float circle, float minR) {
       float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : (uInkHow[of].z > 0.5 ? 7.0 * uInkLate * uInkLate : 7.0)) * r * r;
       reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
     }
-    float away = min(q.z * at.z - q.x * at.x - q.y * at.y, beyond.z * at.z - beyond.x * at.x - beyond.y * at.y) - 1.0;
+    float away = min(isHere ? q.z * at.z - q.x * at.x - q.y * at.y : 1e9, isThere ? beyond.z * at.z - beyond.x * at.x - beyond.y * at.y : 1e9) - 1.0;
     if (away <= reach * 1.02 + 4e-6 * max(q.z, beyond.z) * at.z) nameCopy(i);
   }
 }
@@ -567,8 +576,9 @@ void main() {
   vInk = gInk;
   float sinhC = sqrt(circle * (circle + 2.0));
   vec3 beyond = q;
-  bool overWall = inside <= sinhC * 1.02 + 1e-4, isListed = !overWall || overOneWall(q, sinhC, beyond);
-  if (isListed) nameNearP(q, beyond, circle, 0.85 * ${TEXEL_SIDE} * maxLam);
+  int over = gInk.z;
+  bool overWall = inside <= sinhC * 1.02 + 1e-4, isListed = !overWall || overOneWall(q, sinhC, beyond, over);
+  if (isListed) nameNearP(q, beyond, ivec2(gInk.z, over), circle, 0.85 * ${TEXEL_SIDE} * maxLam);
   vList = tileList;
   vAll = !isListed || tileCount > 16 ? 1 : overWall ? 2 : 0;
   if (vAll != 1 && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -581,7 +591,7 @@ void main() {
 const HYP_ZOOM_INK_FS = INK_FS_HEAD + `
 ${WINDOW_UNIFORMS}${STREAM_INK_UNIFORMS}flat in mat3 vHome;
 flat in ivec3 vInk;
-` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
+` + HYP_COMMON_GLSL + SHEET_RANGE_GLSL + WALL_FOLD_GLSL + ZOOM_SPLAT_INK_GLSL + HYP_STREAM_GLSL + `
 void main() {
   vec2 resF = vec2(max(ivec2(1), uRes2));
   vec2 uvNow = gl_FragCoord.xy / resF;
@@ -602,7 +612,7 @@ void main() {
   float lam = lamWin(wNow, uWinMode);
   float cell = ${TEXEL_SIDE} * lam, minR = 0.85 * cell, back2;
   vec3 back = hStreamBack(home, q, wNow, uvNow, lam, back2);` + inkLoopGLSL({
-  hyperbolic: true,
+  hyperbolic: true, sheet: 'gInk.z',
   stream: {
     vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
     open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, hStreamWide(resF)); cut = zStreamCut(r, back2, uInkGap, uInkLate);',

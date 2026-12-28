@@ -39,6 +39,8 @@ void main() {
  * the grid's own coordinates (u negative where the way turns the surface over) and the turn that carries the flow
  * found there back to x, as fluid-shaders-sim.js bakes the fold of the grid itself. x = -2: nothing to be had there
  * (off the disc; a place whose way did not come home).
+ * Where each time has a sheet of its own (fluid-sheets.js) the law is that of the same place, uOn sheets on: the motion
+ * is none then, and no wall is gone over.
  */
 export const HOLD_LUT_H_FS = GLSL_HDR + WALL_UBO_GLSL + `
 uniform sampler2D uFoldSim;
@@ -51,6 +53,7 @@ uniform vec2 uDomHalf;
 uniform int uRes;
 uniform mat3 uPreM;
 uniform float uPreDet;
+uniform int uOn;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + worstWallGLSL('worstWallHold') + `
 void main() {
   if (uHasFoldSim == 1) {
@@ -78,8 +81,9 @@ void main() {
   }
   if (!home) { o = vec4(-2.0, 0.0, 0.0, 0.0); return; }
   vec2 zIn = toDisc(q);
-  vec2 uvIn = (zIn - uDomCenter) / (2.0 * uDomHalf) + 0.5;
+  vec2 uvIn = atOf(zIn, uDomCenter, uDomHalf);
   if (uvIn.x < 0.002 || uvIn.x > 0.998 || uvIn.y < 0.002 || uvIn.y > 0.998) { o = vec4(-2.0, 0.0, 0.0, 0.0); return; }
+  uvIn = onSheet(uvIn, uSheets == 0 ? 0 : (sheetAt(uv) + uOn) % uSheets);
   vec3 w1 = Mfold * e1Vec(z);
   vec2 cs = vec2(mdot(w1, e1Vec(zIn)), mdot(w1, e2Vec(zIn)));
   float clen = length(cs);

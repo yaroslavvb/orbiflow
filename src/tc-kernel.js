@@ -967,14 +967,13 @@ export const tcSaidOn = (sig) => (last && last.sig === sig && last.uid === tcUid
  * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
  * again. The offsets are said in its piece's generators, and the next piece is carried over from it. (Until Fri 25 Dec 2026 the
  * card and the address went on saying them in the generators of the shape that the slider had come from: the link of o3 opened
- * another picture, and that of ∗3232 said "These offsets do not fit the group") `lacks`: what of it the print does not
- * show, in words (fluid-domain-kernel.js), or nothing.
+ * another picture, and that of ∗3232 said "These offsets do not fit the group")
  */
-export function tcTakeUp(tc, lacks = '') {
-  if (!last || last.uid !== tc.uid || (last.tc === tc && tcInfo().problem === lacks)) return;
+export function tcTakeUp(tc) {
+  if (!last || last.uid !== tc.uid || (last.tc === tc && !tcInfo().problem)) return;
   goOnFrom(tc);
   expressIn(tc.base, tcEffective(tcGet()), tc.std);
-  tcSetInfo({ sig: tc.sig, problem: lacks, index: tc.N, gens: tc.gens.length });
+  tcSetInfo({ sig: tc.sig, problem: '', index: tc.N, gens: tc.gens.length });
 }
 
 /**
@@ -1370,6 +1369,15 @@ export function tcHoldCurved(kind, gens, images, part, uid = 0, m = 0) {
   return heldTo(kind, part, list, uid);
 }
 const heldTo = (kind, part, list, uid) => ({ kind, part, list, uid, key: uid + '|' + kind + '|' + list.map((g) => g.G.map((x) => x.toFixed(7)).join(',') + '/' + g.parts).join(';') });
+
+/**
+ * The same where the fluid keeps each time on a sheet of its own (fluid-sheets.js). There a place has the same spot on every sheet, so what all the generators ask is one thing: that a sheet has what the one before it had one step of the times ago.
+ * `on`: so many sheets on is that one, counted round.
+ */
+export const tcHoldSheets = (tc, sheets) => {
+  const h = heldTo('H', tc.period / tc.m, [{ G: I3.slice(), parts: tc.m / sheets, on: sheets - 1, p: permId(tc.n) }], tc.uid);
+  return { ...h, key: `${h.key}|${sheets} sheets` };
+};
 
 /** The same for a piece of the hyperbolic plane whose frame is not the surface's own: S carries that one into it, Si back (fluid-domain-kernel.js, openDomainH). */
 export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) => ({ ...g, G: mul3(mul3(S, g.G), Si) })), h.uid);

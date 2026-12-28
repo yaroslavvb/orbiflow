@@ -24,6 +24,7 @@ import { apply3, mul3, invIso } from '../src/tc-group.js';
 import { tcGens, tcLocate } from '../src/tc-kernel.js';
 import { EUCLID_FRIEZES, rosetteKey, rosetteStreams } from '../src/euclid-rosette.js';
 import { wrapOf } from '../src/fluid-kept-gl.js';
+import { ONE_SQUARE } from './_fluid-card.js';
 
 tcSetRetryMs(0);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -666,7 +667,7 @@ test('the flow that the hand keeps is read past a piece\'s sides as the fluid\'s
   const gl = new Proxy({ NEAREST: 'nearest', LINEAR: 'linear', REPEAT: 'round', CLAMP_TO_EDGE: 'end' }, { get: (t, k) => (k in t ? t[k] : noop) });
   const hand = createHoldGL({ gl, program: (name) => ({ prog: name, u }), createFbo(w, h, _internal, _format, _type, _filter, wrap) { made.push({ w, wrap }); return { tex: {}, fbo: {}, attach: (unit) => unit }; } });
   const fmt = { internal: 1, format: 2, type: 3 }, source = { attach: (unit) => unit };
-  const ctx = { SIM_RES: 448, velFmt: fmt, lutFmt: fmt, foldSimFbo: source, velFbo: { read: source, write: {}, swap: noop }, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1, blit: noop };
+  const ctx = { ...ONE_SQUARE, SIM_RES: 448, velFmt: fmt, lutFmt: fmt, foldSimFbo: source, velFbo: { read: source, write: {}, swap: noop }, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1, blit: noop };
   let clock = 0;
   /** The pictures that a step on the piece makes for the ring. */
   const ringOf = (sig, text) => {
@@ -705,7 +706,7 @@ test('hyperbolic holds bake only the assigned generators and reuse the grid afte
   });
   const fmt = { internal: 1, format: 2, type: 3 }, source = { attach: unit => unit };
   const ctx = {
-    SIM_RES: 160, velFmt: fmt, lutFmt: fmt, foldSimFbo: source, velFbo: { read: source, write: {}, swap: noop },
+    ...ONE_SQUARE, SIM_RES: 160, velFmt: fmt, lutFmt: fmt, foldSimFbo: source, velFbo: { read: source, write: {}, swap: noop },
     domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1,
     blit(target) { if (tables.includes(target)) baked.push(target); },
   };
@@ -761,7 +762,7 @@ test('the hand starts unseen: it waits for its programs while the card makes the
     const fbo = () => ({ fbo: {}, tex: {}, attach: (i) => i });
     const hand = createHoldGL({ gl, program: (name) => { asked.add(name); return ready ? { prog: name, u } : null; }, createFbo: () => { made++; return fbo(); } });
     const dbl = { read: fbo(), write: fbo(), swap: bound }, fmt = { internal: 1, format: 2, type: 3 };
-    const ctx = { SIM_RES: 160, velFmt: fmt, velFbo: dbl, foldSimFbo: fbo(), blit: bound, setPassState: bound, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), wallCount: 6, uploadWalls: bound, setDomainModeUniforms: bound, vecFmt: fmt, simFmt: fmt };
+    const ctx = { ...ONE_SQUARE, SIM_RES: 160, velFmt: fmt, velFbo: dbl, foldSimFbo: fbo(), blit: bound, setPassState: bound, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), wallCount: 6, uploadWalls: bound, setDomainModeUniforms: bound, vecFmt: fmt, simFmt: fmt };
     const I = [1, 0, 0, 1], I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const hold = { kind, key: 'k', part: 2, list: kind === 'H' ? [{ G: I3, parts: 1 }] : [{ M: I, t: [0.5, 0], A: I, parts: 1 }] };
     let t = 0;
@@ -806,7 +807,7 @@ test('hyperbolic LUTs bind uFoldSim and skip re-baking when only hold.key or par
   const fmt = { internal: 1, format: 2, type: 3 };
   const foldSim = makeFbo(false), velRead = makeFbo(false);
   const ctx = {
-    SIM_RES: 160, velFmt: fmt, lutFmt: fmt, foldSimFbo: foldSim, velFbo: { read: velRead, write: {}, swap: noop },
+    ...ONE_SQUARE, SIM_RES: 160, velFmt: fmt, lutFmt: fmt, foldSimFbo: foldSim, velFbo: { read: velRead, write: {}, swap: noop },
     domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), inradiusCosh: 1,
     blit(target) { if (tables.includes(target)) baked.push(target); },
   };
@@ -844,7 +845,7 @@ test('a rotating hold retains every mirror, sizes history for the last one and r
   const gl = new Proxy({ uniform1i(name, unit) { if (name.startsWith('uPastA') && unit) used.push(name); } },
     { get: (t, k) => t[k] || noop });
   const fbo = () => ({ attach: i => i });
-  const ctx = { SIM_RES: 160, velFmt: fmt, velFbo: { read: fbo(), write: {}, swap: noop }, blit: noop };
+  const ctx = { ...ONE_SQUARE, SIM_RES: 160, velFmt: fmt, velFbo: { read: fbo(), write: {}, swap: noop }, blit: noop };
   const deps = { gl, program: () => ({ prog: {}, u }), createFbo: fbo };
   try {
     const h = lay('*2222', 'c2.1.1.1.0_t2.0.0.0.1').d.tc.hold;
