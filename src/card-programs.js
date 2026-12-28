@@ -32,7 +32,8 @@ export function nameOfTexts(...texts) {
  */
 export function createMet({ storage = () => localStorage, browser = globalThis.navigator?.userAgent || '' } = {}) {
   let before = null;                           // (as the page opened: what is made on this visit is for the next)
-  const kept = () => { try { const it = JSON.parse(storage().getItem(KEPT)); return it.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
+  // (nothing is thrown where nothing is kept yet: this is asked first from inside the page's script as it runs, and with its tools attached Chrome reads all of that anew for the trace of an error there, 0.25 s)
+  const kept = () => { try { const it = JSON.parse(storage().getItem(KEPT)); return it?.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
   return {
     has: (key) => !!key && (before ??= new Set(kept())).has(key),
     add(keys) {

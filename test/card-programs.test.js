@@ -2,6 +2,7 @@
 // (src/card-programs.js). The stand-in card links in its line, one after another, as his Pixel 10 does, or side by side beside it, as a Mac's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Session } from 'node:inspector';
 import { createLinks, createMet, nameOfTexts, theLinks } from '../src/card-programs.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { cardIsBusy } from '../src/first-draw.js';
@@ -134,6 +135,16 @@ test('what is kept from visit to visit is what was met last', () => {
   met().add(['used']); met().add(['new']);
   assert.deepEqual([met().has('used'), met().has('new'), met().has(many[0]), met().has(many[1])], [true, true, false, true]);
   assert.equal(createMet({ storage: () => box, browser: 'the next version' }).has('used'), false, 'another browser, or its next version, builds them again');
+});
+
+// (an error that is thrown while the page's script runs, and caught at once, cost every opening in a driven browser a quarter of a second: 0.33 s to the end of the script, and 0.50)
+test('a first visit, with nothing kept, throws nothing', () => {
+  const session = new Session(), thrown = [];
+  session.connect(); session.on('Debugger.paused', ({ params }) => { if (/xception/.test(params.reason)) thrown.push(params.data?.description?.split('\n')[0]); });
+  session.post('Debugger.enable'); session.post('Debugger.setPauseOnExceptions', { state: 'all' });
+  let known = null;
+  try { const met = createMet({ storage: () => drawer(), browser: 'one' }); known = met.has('x'); met.add(['x']); } finally { session.post('Debugger.disable'); session.disconnect(); }
+  assert.deepEqual([known, thrown], [false, []]);
 });
 
 test('of those that nobody waits for a card has one long one at a time in its line, and a short one behind it, which shows a card that links side by side: that one has them all', () => {
