@@ -855,7 +855,7 @@ export const CUSP_FILL_FS = `${GLSL_HEAD}in vec2 vUv;
 in vec2 vCssPos;
 flat in vec4 vNorm;
 flat in vec3 vTurn;                         // how far along the cusp's horocycles a place lies, by the chart (turnsAt)
-flat in vec2 vFoot;                         // on a half-plane: the cusp's foot, and how far from the top of the plane it is, 0: it is the top
+flat in vec2 vFoot;                         // on a half-plane: the cusp's foot, and how far from the top of the plane it is; or, 0 and less, it is the top or stands so near to it that its foot lies far out, and by these two its horocycles lean
 flat in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
 uniform int uStrips;                        // how many strips lie side by side in a turn of the cusp, 0: the disc has the one ink of its copy
@@ -879,7 +879,10 @@ vec2 turnsAt(vec2 css) {
     // (on a half-plane, by its own two numbers: the band is one, turned by a quarter. The cusp is its top, or a point of its foot)
     vec2 at = uChart == 4 ? bandW(css) : vec2(css.x - uCenter.x, uUhp.x - css.y) / uUhp.y;
     float high = max(1e-9, at.y);
-    if (vFoot.y <= 0.0) return vec2(vTurn.x + vTurn.y * at.x, vNorm.z / high);
+    if (vFoot.y <= 0.0) {
+      float r2 = dot(at, at) - 1.0, d = 1.0 - vFoot.y * r2 - 2.0 * vFoot.x * at.x;
+      return vec2((vTurn.x + vTurn.y * at.x + vTurn.z * r2) / d, vNorm.z * d / high);
+    }
     at.x -= vFoot.x;
     float r2 = max(1e-18, dot(at, at));
     return vec2(vTurn.x + vTurn.y * at.x / r2, 0.5 * vFoot.y * r2 / high);

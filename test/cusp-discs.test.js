@@ -122,6 +122,26 @@ test('a pixel up a cusp has the ink of the piece that it lies in, on every chart
   for (const [[chart, zoom], n] of asked) assert.ok(n > 25, `${chart} at ${zoom}: ${n} places asked`);
 });
 
+test('on the half-plane and the band a place up a cusp is told to a quarter of a px, whether the cusp is the top of the plane, or nearly, or stands at its foot', () => {
+  // (deep in a cusp all numbers of its own are small. By them alone one that stood up to six degrees off the top was taken for the top, Mon 28 Dec 2026: from four times on its strips were 7 to 16 px beside those of its tiles, and leapt there as a hand slid it past)
+  const R = rnd(31), off = []; let asked = 0;
+  for (const sig of ['22*∞', '3*∞', '222∞', '*23∞']) for (const chart of ['uhp', 'band']) for (const zoom of [1, 4, 15.9]) for (const lean of [0, 1e-5, 1e-3, 0.01, 0.03, 0.05, 0.08, 0.12, 0.4, 1.5, 3.1]) {
+    const { m, collar, beside, cusps } = layerOf(sig, subtilingOf), G = chartGeom(chart, W, H, 0.3, zoom), c = cusps[0], px = scaleAt(G, ORIGIN), long = Math.min(0.4, (14 + 50 * R()) / px), at0 = 0.5 * R(), home = toOrigin(placeAt(c, at0, long)), X0 = apply(home, c.X);
+    // (the cusp so far, in angle, from the way to the top, to one side and to the other)
+    const T = mul(rot(Math.atan2(G.cosA, G.sinA) + (R() < 0.5 ? lean : -lean) - Math.atan2(X0[1], X0[0])), home), own = discsOf(frameOf(G, m, collar), c.sheet, T, beside), X = apply(T, c.X);
+    const disc = own.find(({ inst: { aNorm: n } }) => Math.hypot(n[0] * TILES_LONG - X[0], n[1] * TILES_LONG - X[1]) < 1e-4 * X[2]); if (!disc) continue;
+    VS.set(disc.u); FS.set(disc.u); const { vNorm, vTurn, vFoot } = VS.run({ ...disc.inst, aCorner: [-1, -1] }); FS.set({ vNorm, vTurn, vFoot });
+    for (let k = 0; k < 12; k++) {
+      const x = W * R(), y = H * R(), p = unproject(G, x, y)?.p; if (!p) continue;
+      const near = turnsUp(apply(inv(T), p), c), turn = near.long * scaleAt(G, p); if (!(near.long < 0.45 && turn > 3)) continue;
+      const [at, tall] = FS.call('turnsAt', [x, y]), by = Math.abs(at - near.at - Math.round(at - near.at)) * turn; asked++;
+      if (by > 0.25 || Math.abs(tall * TILES_LONG / near.long - 1) > 0.01) off.push(`${sig}, ${chart} at ${zoom} times, the cusp ${lean} off the top: ${by.toFixed(1)} px beside, of a turn of ${turn.toFixed(0)}`);
+    }
+  }
+  assert.ok(asked > 1500, `${asked} places`);
+  assert.deepEqual(off.slice(0, 6), [], `${off.length} of ${asked} places`);
+});
+
 // (The first pictures of a visit are the 2D painter's, until the programs are there: it lays the arms of the tiles themselves, and past the last of them that colour)
 test('the strips up a cusp end in one colour, and the 2D painter is told the same one, for each cusp once', () => {
   const G = chartGeom('disc', W, H, 0, 1), turned = [1, 0, 0, 0, -1, 0, 0, 0, 1];
