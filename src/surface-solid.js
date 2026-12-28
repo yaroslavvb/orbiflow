@@ -5,7 +5,7 @@
 // light meets alike are still told apart. (Until Mon 28 Dec 2026 a face ended where the next began, and the tetrahedron's
 // three faces were one patch of colour.)
 //
-//   solidMesh(faces, { round }) -> { pos, nrm, tri, weld }
+//   solidMesh(faces, { round }) -> { pos, nrm, tri, weld, flat: true }
 //       faces    each the ring of its corners, [[x, y, z], ...]; two faces share an edge where they have its two corners. A
 //                ring may turn round its middle more than once (a pentagram), and may have corners that go in
 //       round    how far from an edge a face begins to bend, in the drawing's own units
@@ -127,7 +127,7 @@ export function solidMesh(faces, { round = 0.05 } = {}) {
       for (let i = 0; i < k; i++) { const j = (i + 1) % k; tri.push(outer[i], outer[j], half[j], outer[i], half[j], half[i], half[i], half[j], tip); }
     }
   }
-  return { pos, nrm, tri, weld };
+  return { pos, nrm, tri, weld, flat: true };
 }
 /**
  * The tip of the cap on a corner c, and the middle of what it stands on: the point nearest to the middle lines of all the rounded edges that come in there, the sharp ones counting most. So the rim of a

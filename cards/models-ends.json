@@ -1,0 +1,346 @@
+{
+  "models": {
+    "catenoid": {
+      "y": 1744,
+      "who": ["euler", "goldschmidt"],
+      "text": "Leonhard Euler asks which curve of given length, turned about a line, sweeps out the least surface, and finds that of a hanging chain. Soap film between two rings takes that shape. Stretched to two thirds of their width it snaps into two flat discs: the other answer, given by Gauss’s pupil Benjamin Goldschmidt in 1831.",
+      "sources": [
+        { "t": "Minimal surface of revolution (MathWorld)", "u": "https://mathworld.wolfram.com/MinimalSurfaceofRevolution.html" },
+        { "t": "L. Euler, Methodus inveniendi lineas curvas, chapter 5, § 47 (1744, in Latin)", "u": "https://archive.org/details/methodusinvenie00eule/page/198" },
+        { "t": "Carl Wolfgang Benjamin Goldschmidt (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Carl_Wolfgang_Benjamin_Goldschmidt" }
+      ]
+    },
+    "minding_neck": {
+      "y": 1840,
+      "who": ["minding", "lobachevsky", "beltrami"],
+      "text": "Ferdinand Minding, self-taught, works out triangles on surfaces of constant negative curvature, such as this hourglass: the rules of the sphere, its radius made imaginary. Nikolai Lobachevsky had printed them in the same journal three years before. It is Eugenio Beltrami who sees that the two agree, in 1868.",
+      "sources": [
+        { "t": "Ferdinand Minding (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Minding/" },
+        { "t": "Minding (Dictionary of Scientific Biography)", "u": "https://mathshistory.st-andrews.ac.uk/DSB/Minding.pdf" },
+        { "t": "Surface of revolution with constant total curvature (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/courbureconstante/courbure%20contsante.shtml" }
+      ]
+    },
+    "enneper": {
+      "y": 1864,
+      "who": ["enneper"],
+      "text": "Alfred Enneper of Göttingen gives a whole plane the shape of a saddle that, far out, runs through itself. Cut off just before that, its rim winds like the seam of a tennis ball. A wire bent so, dipped in soap, does not give his surface: the film takes one of two twin shapes, and a jolt throws it from one to the other.",
+      "sources": [
+        { "t": "Enneper surface (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/enneper/enneper.shtml" },
+        { "t": "A. Enneper, Analytisch-geometrische Untersuchungen, p. 108 (1864, in German)", "u": "https://archive.org/details/zeitschriftfurm12unkngoog/page/n115" },
+        { "t": "Alfred Enneper (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Alfred_Enneper" }
+      ]
+    },
+    "enneper_3": {
+      "y": 2000,
+      "who": ["wagon", "longhurst"],
+      "text": "At Breckenridge in Colorado the mathematician Stan Wagon, the sculptor Robert Longhurst and their team carve one out of packed snow, its topmost petal hanging over nothing. A television crew stands by as the last prop under it is taken away. It holds. They call it Rhapsody in White, and it wins second prize.",
+      "sources": [
+        { "t": "A Minimal Winter’s Tale (I. Peterson, The Mathematical Tourist)", "u": "https://mathtourist.blogspot.com/2020/12/a-minimal-winters-tale.html" },
+        { "t": "B. Collins, C. Séquin, S. Wagon and others, Whirled White Web (2003)", "u": "https://people.eecs.berkeley.edu/~sequin/PAPERS/Isama03_WWW.pdf" }
+      ]
+    },
+    "enneper_4": {
+      "y": 2012,
+      "who": ["hayward", "santangelo"],
+      "text": "At Amherst, the team of Ryan Hayward and Christian Santangelo prints dots on a film of gel, five times thinner than a hair, to tell every spot how far to swell. The pattern is round and shows no petals. In water the gel buckles into these four; other round patterns give three, five or six. Dried, it lies flat.",
+      "sources": [
+        { "t": "Custom shapes from swell gels (Physics Today, 2012)", "u": "https://physicstoday.aip.org/news/custom-shapes-from-swell-gels" },
+        { "t": "New technique for shaping thin gel sheets (ScienceDaily, 2012)", "u": "https://www.sciencedaily.com/releases/2012/03/120308143155.htm" },
+        { "t": "A. Košmrlj, lecture with the pictures of the gels (Princeton)", "u": "https://swh.princeton.edu/~akosmrlj/MAE545_F2015/lecture20_slides.pdf" }
+      ]
+    },
+    "enneper_5": {
+      "who": ["karcher", "weierstrass", "weber-m"],
+      "text": "Its kind has been “re-discovered many times”, says Hermann Karcher: Karl Weierstrass’s formula, fed with a fourth power, gives five petals. How far out they first meet is less plain. The radius seems to be the eighth root of a solution of a cubic equation, notes Matthias Weber, with a guess for every number of petals.",
+      "sources": [
+        { "t": "Enneper surface (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/enneper/enneper.html" },
+        { "t": "Higher order Enneper surfaces (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/higher-order-enneper-surfaces/" }
+      ]
+    },
+    "enneper_6": {
+      "y": 1987,
+      "when": "1980s",
+      "who": ["karcher"],
+      "text": "Hermann Karcher draws his surfaces on an Atari before it is the fashion. To see one like this from far off, he suggests, run round the equator, rising and falling a little on the way, and join every step to the centre of the Earth. Two petals make three rounds of it. Six petals make eleven, with six gentle hills.",
+      "sources": [
+        { "t": "Enneper surface (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/enneper/enneper.html" },
+        { "t": "R. Palais, The Visualization of Mathematics (Notices of the AMS, 1999)", "u": "https://www.ams.org/notices/199906/fea-palais.pdf" }
+      ]
+    },
+    "enneper_7": {
+      "y": 1964,
+      "who": ["osserman"],
+      "text": "Robert Osserman proves that an arrow standing on a minimal surface without an edge, carried all over it, sweeps the sphere of directions a whole number of times, or infinitely often. With seven petals the number is six. In 2002 he and the comedian Steve Martin discuss on stage why two banjos are like one slide rule.",
+      "sources": [
+        { "t": "D. Hoffman and H. Karcher, Complete embedded minimal surfaces of finite total curvature (arXiv, 1995)", "u": "https://arxiv.org/abs/math/9508213" },
+        { "t": "Robert Osserman (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Robert_Osserman" },
+        { "t": "Funny Numbers: a flyer for the film of the evening (University of Kentucky)", "u": "https://www.ms.uky.edu/~movies/2008_09/September.pdf" }
+      ]
+    },
+    "enneper_8": {
+      "who": ["weber-m"],
+      "text": "Matthias Weber admits to “a weakness for the baroque ornaments” that such petals make. Someone who lived in the sheet and measured only along it would find none: it is round as a disc, alike in every direction from the middle. Only its circles are too long: far out, close to 15 times as long as on a flat plane.",
+      "sources": [
+        { "t": "Higher order Enneper surfaces (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/higher-order-enneper-surfaces/" },
+        { "t": "k-noids with Enneper ends (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/spheres/k-noids-with-enneper-ends/" }
+      ]
+    },
+    "meeks_band": {
+      "y": 1981,
+      "who": ["meeks", "weber-m"],
+      "text": "William Meeks, then in Rio, finds the first one-sided minimal surface that goes on for ever with no sharp pinch. Round its middle runs an exact circle, and the band makes half a turn on the way. Having no edge, it must cross itself. Most colleagues frown on such surfaces, writes Matthias Weber: “I find them adorable.”",
+      "sources": [
+        { "t": "F. Forstnerič, Minimal surfaces for undergraduates (arXiv, 2021)", "u": "https://arxiv.org/abs/2101.01375" },
+        { "t": "Björling surfaces: the circle (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/bjorling-surfaces/circle/" },
+        { "t": "Non-orientable surfaces (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/non-orientable/" }
+      ]
+    },
+    "cylindroid": {
+      "y": 1830,
+      "when": "1830–71",
+      "who": ["hamilton", "plucker", "battaglini", "ball"],
+      "text": "A line turns about an axis and bobs up and down twice in every turn. Four people find it, each on his own: William Rowan Hamilton, Julius Plücker, Giuseppe Battaglini and Robert Ball, who hears of the others only after printing his paper. It has one line for every direction of the plane: a Möbius band without an edge.",
+      "sources": [
+        { "t": "R. S. Ball, A Treatise on the Theory of Screws (1900), p. 520", "u": "https://tekniskkulturarv.dk/book/eac086c0-013b-4646-a7b1-c615ed5540ab?page=550" },
+        { "t": "Model of a cylindroid, 1895–1900 (Science Museum Group)", "u": "https://collection.sciencemuseumgroup.org.uk/objects/co433232/model-of-a-cylindroid-1895-1900" },
+        { "t": "Plücker’s conoid (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/plucker/plucker.shtml" }
+      ]
+    },
+    "trinoid": {
+      "y": 1983,
+      "who": ["jorge", "meeks", "karcher"],
+      "text": "Luquésio Jorge and William Meeks set three half-catenoids on one body, and have such a surface for every number of mouths. They are the first, says Hermann Karcher, to begin as a picture in the mind, with a formula made to fit; of them all he likes this one best. Closed up, each mouth would be a single point.",
+      "sources": [
+        { "t": "H. Karcher, About the Symmetric 4-Noid (Virtual Math Museum)", "u": "https://virtualmathmuseum.org/docs/Symmetric_kNoid.pdf" },
+        { "t": "Jorge–Meeks k-noids (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/jorge-meeks-k-noids/" },
+        { "t": "k-noid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/K-noid" }
+      ]
+    },
+    "tetranoid": {
+      "y": 1995,
+      "who": ["xu"],
+      "text": "Youyu Xu asks which groups of turns a minimal surface can have, and answers: every finite one. A catenoid’s mouth can be set on each corner of a regular solid. Each pulls outward, and the pulls must cancel; from a tetrahedron’s corners four equal ones do. In print the author’s address is a stockbroker’s in New York.",
+      "sources": [
+        { "t": "Y. Xu, Symmetric minimal surfaces in R³ (Pacific Journal of Mathematics, 1995)", "u": "https://msp.org/pjm/1995/171-1/p12.xhtml" },
+        { "t": "S. Kato, M. Umehara and K. Yamada, An inverse problem of the flux for minimal surfaces (arXiv, 1997)", "u": "https://arxiv.org/abs/dg-ga/9709006" },
+        { "t": "Antiprismatic k-noids (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/spheres/antiprismatic-k-noids/" }
+      ]
+    },
+    "noid_4": {
+      "y": 1989,
+      "who": ["karcher", "hoffman", "wei"],
+      "text": "Hermann Karcher lets the four mouths lean together two by two. The body between them thins out, until the whole looks like two catenoids joined by a handle. The sight, he writes, convinced David Hoffman that adding handles might be promising. By 1993 the two of them and Fusheng Wei have put one into the helicoid.",
+      "sources": [
+        { "t": "H. Karcher, About the Symmetric 4-Noid (Virtual Math Museum)", "u": "https://virtualmathmuseum.org/docs/Symmetric_kNoid.pdf" },
+        { "t": "4-noids with two symmetry planes (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/spheres/4-noids-with-two-symmetry-planes/" },
+        { "t": "D. Hoffman, F. Wei and H. Karcher, Adding handles to the helicoid (1993)", "u": "https://arxiv.org/abs/math/9307226" }
+      ]
+    },
+    "noid_5": {
+      "y": 1991,
+      "who": ["lopez", "ros"],
+      "text": "From afar each mouth looks like a flat sheet, and sheets that are not parallel must meet: far out, all five run through one another. There is no mending it. Of the minimal punctured spheres whose curvature has a finite sum, Francisco López and Antonio Ros prove, only the plane and the catenoid keep clear of themselves.",
+      "sources": [
+        { "t": "López–Ros no-go theorem (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/lopez-ros/lopez-ros.html" },
+        { "t": "Finite Riemann (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/finite-riemann/" },
+        { "t": "Jorge–Meeks k-noids (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/jorge-meeks-k-noids/" }
+      ]
+    },
+    "noid_6": {
+      "y": 2001,
+      "who": ["weber-m", "jorge", "meeks"],
+      "text": "At a summer school in Berkeley Matthias Weber shows how to read a formula off this picture. “We see and hope”, he writes. From above, the middle is an umbrella with six ridges and six valleys: on one walk round it an upright arrow swings round five times. In six places the sheet runs off for ever. That is enough.",
+      "sources": [
+        { "t": "M. Weber, Classical Minimal Surfaces in Euclidean Space by Examples, section 4.4 (2001)", "u": "https://virtualmathmuseum.org/Surface/Minimal_Surfaces_2011_Matthias_Weber.pdf" },
+        { "t": "Jorge–Meeks k-noids (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/jorge-meeks-k-noids/" },
+        { "t": "k-noid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/K-noid" }
+      ]
+    },
+    "scherk_tower": {
+      "y": 1835,
+      "who": ["scherk", "collins-b"],
+      "text": "Two walls would cross, but a row of tunnels takes the place of the crossing, each a quarter-turn on from the last. Heinrich Scherk prints it among five new minimal surfaces, the first in 59 years. Long after, a wood carver in Missouri, Brent Collins, bends six storeys of it into a ring, unaware of the mathematics.",
+      "sources": [
+        { "t": "Scherk’s singly periodic surface (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/singly-periodic/scherks-singly-periodic-surface/" },
+        { "t": "C. H. Séquin, 15 Years of Scherk–Collins Saddle Chains (Berkeley, 2010)", "u": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2010/EECS-2010-41.pdf" },
+        { "t": "Heinrich Scherk (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Scherk/" }
+      ]
+    },
+    "ideal_tetrahedron": {
+      "y": 1994,
+      "who": ["rivin"],
+      "text": "All four corners lie infinitely far away. Someone living on the skin would notice no edge, as paper feels no fold, but four cusps that narrow for ever. Igor Rivin, who also wrote large parts of the program Mathematica, proves that every sphere with cusps is the skin of just one such solid, as long as flat ones count.",
+      "sources": [
+        { "t": "I. Rivin, Intrinsic geometry of convex ideal polyhedra in hyperbolic 3-space (arXiv)", "u": "https://arxiv.org/abs/math/0005234" },
+        { "t": "Ideal polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Ideal_polyhedron" },
+        { "t": "Igor Rivin (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Igor_Rivin" }
+      ]
+    },
+    "ideal_octahedron": {
+      "y": 1832,
+      "who": ["steiner", "hodgson", "rivin", "smith-wd"],
+      "text": "A book by Jakob Steiner poses 85 questions. The 77th asks which kinds of solid can have all corners on a sphere. Craig Hodgson, Igor Rivin and Warren Smith answer it in 1992: they take the sphere for the horizon of hyperbolic space, which puts the corners infinitely far away. This one’s faces then meet at right angles.",
+      "sources": [
+        { "t": "C. Hodgson, I. Rivin and W. Smith, A characterization of convex hyperbolic polyhedra and of convex polyhedra inscribed in the sphere (1992)", "u": "https://arxiv.org/abs/math/9210218" },
+        { "t": "Ideal polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Ideal_polyhedron" }
+      ]
+    },
+    "ideal_icosahedron": {
+      "who": ["farey", "klein"],
+      "text": "The triangles that join John Farey’s fractions fill half the plane. If only the remainder on division by 5 counts, twenty are left, five at each of twelve cusps: an icosahedron. Division by 3 gives a tetrahedron, by 4 an octahedron. By 7 there are 56 triangles and no solid, but Felix Klein’s surface with three handles.",
+      "sources": [
+        { "t": "R. Schwartz, Congruence Subgroups and Platonic Solids (Brown University)", "u": "https://www.math.brown.edu/~res/M123/congruence.pdf" },
+        { "t": "Modular curve (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Modular_curve" },
+        { "t": "Ideal polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Ideal_polyhedron" }
+      ]
+    },
+    "fermat_cubic": {
+      "y": 1990,
+      "who": ["hanson", "ewing", "greene"],
+      "text": "Andrew Hanson, a computer scientist in Indiana, wants to picture Fermat’s Last Theorem. John Ewing, a colleague, suggests complex numbers. For cubes the solutions are a torus with three punctures, in nine patches. In 1998 a stranger rings up: the physicist Brian Greene wants such pictures for his book on string theory.",
+      "sources": [
+        { "t": "A. Hanson, Illustrating String Theory Using Fermat Surfaces (slides, 2019)", "u": "https://homes.luddy.indiana.edu/hansona/papers/Brown-IGT-Sep19.pdf" },
+        { "t": "A. Hanson, A Construction for Computer Visualization of Certain Complex Curves (1994)", "u": "https://homes.luddy.indiana.edu/hansona/papers/CP2-94.pdf" },
+        { "t": "Fermat curve (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Fermat_curve" }
+      ]
+    },
+    "pseudosphere": {
+      "y": 1676,
+      "who": ["perrault", "leibniz", "huygens"],
+      "text": "The architect Claude Perrault drags his pocket watch across a table by its chain, the end of the chain following the edge. Leibniz looks on. In 1693 he tells Christiaan Huygens that he was the first to understand the curve; Huygens has his doubts. Turned about the edge it makes this horn, endless but of finite volume.",
+      "sources": [
+        { "t": "De curva Perraltii (Leibniz’s manuscripts, PHILIUMM project)", "u": "https://eman-archives.org/philiumm/node/12" },
+        { "t": "Tractrix (D. Darling’s encyclopedia)", "u": "https://daviddarling.info/encyclopedia/T/tractrix.html" },
+        { "t": "Pseudosphere (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Pseudosphere" }
+      ]
+    },
+    "helicoid": {
+      "y": 1776,
+      "who": ["meusnier", "meeks", "rosenberg"],
+      "text": "A plane twisted about a line in it climbs like a screw. Jean-Baptiste Meusnier, a young army engineer, finds it bent as evenly as soap film; later he designs an airship with three propellers for 80 men to turn. In 2005 it is proved that a whole plane can be minimal and clear of itself in two ways only: flat, and this.",
+      "sources": [
+        { "t": "Helicoid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Helicoid" },
+        { "t": "Jean Baptiste Meusnier (U.S. Centennial of Flight Commission)", "u": "https://centennialofflight.net/essay/Dictionary/Meusnier/DI33.htm" },
+        { "t": "W. Meeks and J. Pérez, The Riemann minimal examples, section 5.2 (arXiv, 2016)", "u": "https://arxiv.org/abs/1609.05660" }
+      ]
+    },
+    "costa": {
+      "y": 1982,
+      "who": ["costa", "hoffman", "hoffman-j", "meeks"],
+      "text": "Celso Costa’s thesis in Rio leaves open whether the sheet meets itself. David Hoffman hears of it by phone. After a night over computer pictures he and James Hoffman see that it does not; in a week he and William Meeks know how to prove it. Costa, turned novelist, has announced The Geometry of the Samba Dancer’s Hat.",
+      "sources": [
+        { "t": "R. Palais, The Visualization of Mathematics (Notices of the AMS, 1999)", "u": "https://www.ams.org/notices/199906/fea-palais.pdf" },
+        { "t": "The Costa Surface (C. Kiselman, Uppsala)", "u": "https://www2.math.uu.se/~cki26691/costaen.html" },
+        { "t": "Interview with Celso Costa (Pensares em Revista, 2024, in Portuguese)", "u": "https://www.e-publicacoes.uerj.br/pensaresemrevista/article/view/88585" }
+      ]
+    },
+    "chen_gackstatter": {
+      "y": 1981,
+      "who": ["chen-cc", "gackstatter", "lopez"],
+      "text": "Chi Cheng Chen in São Paulo and Fritz Gackstatter in Berlin want the least bent minimal surface with a handle, and set one into Enneper’s saddle. One number has to be exactly right; with any other the handle fails to close and the sheet repeats for ever. Francisco López proves in 1992 that nothing else does as well.",
+      "sources": [
+        { "t": "C. C. Chen and F. Gackstatter, Elliptic and hyperelliptic functions and complete minimal surfaces with handles (São Paulo, 1981)", "u": "https://repositorio.usp.br/item/000316402" },
+        { "t": "Chen–Gackstatter surface (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/tori/chen-gackstatter-surface/" },
+        { "t": "Chen–Gackstatter surfaces (MathWorld)", "u": "https://mathworld.wolfram.com/Chen-GackstatterSurfaces.html" }
+      ]
+    },
+    "genus_one_helicoid": {
+      "y": 1985,
+      "who": ["mellon", "hoffman", "wei", "karcher"],
+      "text": "Sarah Mellon sees the helicoid and Costa’s surface in a news article and models a helicoid with handles in clay. Eight years on, David Hoffman, Fusheng Wei and Hermann Karcher have one by computer. Hers is another, they note, but “the morphology was correct”. That one need not cross itself is proved only in 2004.",
+      "sources": [
+        { "t": "D. Hoffman, F. Wei and H. Karcher, Adding handles to the helicoid (1993)", "u": "https://arxiv.org/abs/math/9307226" },
+        { "t": "M. Weber, D. Hoffman and M. Wolf, An embedded genus-one helicoid (2004)", "u": "https://arxiv.org/abs/math/0401080" }
+      ]
+    },
+    "catenoid_enneper": {
+      "y": 1983,
+      "who": ["schoen-r", "chen-cc", "gackstatter", "weber-m"],
+      "text": "Richard Schoen proves that a catenoid cannot have a handle. Chi Cheng Chen and Fritz Gackstatter had listed one, with the words “if exist”. Two funnels leave no room; let one of them flare like Enneper’s saddle, and there is. Of a whole family Matthias Weber calls this one, with −1 and −1/2 in its formula, a curiosity.",
+      "sources": [
+        { "t": "Torus with one catenoid and one Enneper end (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/tori/torus-with-one-catenoid-and-one-enneper-end/" },
+        { "t": "Schoen no-go theorem (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/schoen_no-go_thm/schoen_no-go_thm.html" },
+        { "t": "C. C. Chen and F. Gackstatter, Elliptic and hyperelliptic functions and complete minimal surfaces with handles (São Paulo, 1981)", "u": "https://repositorio.usp.br/item/000316402" }
+      ]
+    },
+    "chen_gack_2": {
+      "y": 1982,
+      "who": ["chen-cc", "gackstatter", "thayer", "sato"],
+      "text": "The paper that puts a handle into Enneper’s surface puts in a second above the first. Edward Thayer goes on by computer, as far as 35. That there is no limit is proved in 1996 by Katsunori Sato, and again by Matthias Weber and Michael Wolf. As their number grows, it is thought, the saddle turns into Scherk’s tower.",
+      "sources": [
+        { "t": "Higher genus Chen–Gackstatter surfaces (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/higher-genus/higher-genus-chen-gackstatter-surfaces/" },
+        { "t": "D. Hoffman and H. Karcher, Complete embedded minimal surfaces of finite total curvature (arXiv, 1995)", "u": "https://arxiv.org/abs/math/9508213" },
+        { "t": "Chen–Gackstatter surfaces (MathWorld)", "u": "https://mathworld.wolfram.com/Chen-GackstatterSurfaces.html" }
+      ]
+    },
+    "hoffman_meeks": {
+      "y": 1990,
+      "who": ["hoffman", "meeks", "weber-m"],
+      "text": "A plane cuts a catenoid at the waist. The circle where they cross is cleared away and tunnels join the four edges: with one handle that is Costa’s surface, with two this. David Hoffman and William Meeks show that any number will do. It now “looks like a small step”, writes Matthias Weber, yet it “opened a door”.",
+      "sources": [
+        { "t": "Symmetrized Costa surface (Minimal Surface Repository, M. Weber)", "u": "https://minimalsurfaces.blog/home/repository/symmetrizations/symmetrized-costa-surface/" },
+        { "t": "D. Hoffman and H. Karcher, Complete embedded minimal surfaces of finite total curvature (arXiv, 1995)", "u": "https://arxiv.org/abs/math/9508213" },
+        { "t": "Costa–Hoffman–Meeks surface (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/costa-h-m/costa-h-m.html" }
+      ]
+    },
+    "hoffman_meeks_3": {
+      "y": 1990,
+      "who": ["hoffman", "meeks"],
+      "text": "From afar it is a catenoid with a flat sheet through its waist. Where they meet, four tunnels lead up, four down; with ever more, the crossing looks like Scherk’s tower. David Hoffman and William Meeks guess that such a surface, if clear of itself, has at most two openings more than handles. In 2025 that is still open.",
+      "sources": [
+        { "t": "D. Hoffman and H. Karcher, Complete embedded minimal surfaces of finite total curvature, 5.2 (arXiv, 1995)", "u": "https://arxiv.org/abs/math/9508213" },
+        { "t": "J. Pérez, Minimal Surfaces of Finite Genus, section 5 (arXiv, 2025)", "u": "https://arxiv.org/abs/2510.12319" },
+        { "t": "Costa–Hoffman–Meeks surface (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/costa-h-m/costa-h-m.html" }
+      ]
+    },
+    "riemann_stairs": {
+      "y": 1866,
+      "who": ["riemann", "hattendorff"],
+      "text": "Three months before he dies, Bernhard Riemann hands Karl Hattendorff a manuscript, formulas without text. It has all the minimal surfaces that level planes cut in circles: the catenoid, and endless stairs like this, sheets joined by slanting necks. Two storeys, one facing up, one down, are a torus with two punctures.",
+      "sources": [
+        { "t": "B. Riemann, Ueber die Fläche vom kleinsten Inhalt, with Hattendorff’s note", "u": "https://www.emis.de/classics/Riemann/Minimal.pdf" },
+        { "t": "W. Meeks and J. Pérez, The Riemann minimal examples (arXiv, 2016)", "u": "https://arxiv.org/abs/1609.05660" },
+        { "t": "Riemann’s surface (Virtual Math Museum, H. Karcher)", "u": "https://virtualmathmuseum.org/Surface/riemann/riemann.html" }
+      ]
+    }
+  },
+  "people": {
+    "goldschmidt": { "name": "Benjamin Goldschmidt", "born": 1807, "died": 1851, "tag": "astronomer, Göttingen; Gauss’s assistant" },
+    "lobachevsky": { "name": "Nikolai Lobachevsky", "born": 1792, "died": 1856, "tag": "geometer, Kazan" },
+    "enneper": { "name": "Alfred Enneper", "born": 1830, "died": 1885, "tag": "geometer, Göttingen" },
+    "wagon": { "name": "Stan Wagon", "born": 1951, "died": null, "tag": "mathematician, Macalester College" },
+    "longhurst": { "name": "Robert Longhurst", "born": 1949, "died": null, "tag": "sculptor in wood and stone, New York" },
+    "hayward": { "name": "Ryan Hayward", "born": null, "died": null, "tag": "polymer scientist, Amherst" },
+    "santangelo": { "name": "Christian Santangelo", "born": null, "died": null, "tag": "physicist, Amherst" },
+    "karcher": { "name": "Hermann Karcher", "born": 1938, "died": null, "tag": "geometer, Bonn" },
+    "weber-m": { "name": "Matthias Weber", "born": null, "died": null, "tag": "geometer, Indiana University" },
+    "osserman": { "name": "Robert Osserman", "born": 1926, "died": 2011, "tag": "geometer, Stanford" },
+    "meeks": { "name": "William H. Meeks", "born": 1947, "died": 2026, "tag": "geometer, Amherst" },
+    "plucker": { "name": "Julius Plücker", "born": 1801, "died": 1868, "tag": "mathematician and physicist, Bonn" },
+    "battaglini": { "name": "Giuseppe Battaglini", "born": 1826, "died": 1894, "tag": "mathematician, Naples" },
+    "ball": { "name": "Robert Ball", "born": 1840, "died": 1913, "tag": "astronomer, Dublin and Cambridge" },
+    "jorge": { "name": "Luquésio Jorge", "born": null, "died": null, "tag": "geometer, Brazil" },
+    "xu": { "name": "Youyu Xu", "born": null, "died": null, "tag": "geometer, New York" },
+    "wei": { "name": "Fusheng Wei", "born": null, "died": null, "tag": "geometer, Amherst" },
+    "lopez": { "name": "Francisco López", "born": null, "died": null, "tag": "geometer, Granada" },
+    "ros": { "name": "Antonio Ros", "born": 1957, "died": null, "tag": "geometer, Granada" },
+    "scherk": { "name": "Heinrich Scherk", "born": 1798, "died": 1885, "tag": "mathematician, Halle, Kiel and Bremen" },
+    "collins-b": { "name": "Brent Collins", "born": null, "died": null, "tag": "wood sculptor, Missouri" },
+    "rivin": { "name": "Igor Rivin", "born": 1961, "died": null, "tag": "geometer, Temple University" },
+    "hodgson": { "name": "Craig Hodgson", "born": null, "died": null, "tag": "geometer, Melbourne" },
+    "smith-wd": { "name": "Warren Smith", "born": null, "died": null, "tag": "mathematician, Princeton" },
+    "hanson": { "name": "Andrew Hanson", "born": null, "died": null, "tag": "computer scientist, Indiana University" },
+    "ewing": { "name": "John Ewing", "born": null, "died": null, "tag": "mathematician, Indiana University" },
+    "greene": { "name": "Brian Greene", "born": 1963, "died": null, "tag": "physicist, Columbia University" },
+    "perrault": { "name": "Claude Perrault", "born": 1613, "died": 1688, "tag": "physician and architect, Paris" },
+    "rosenberg": { "name": "Harold Rosenberg", "born": 1941, "died": null, "tag": "geometer, Paris and Rio de Janeiro" },
+    "hoffman-j": { "name": "James Hoffman", "born": null, "died": null, "tag": "graphics programmer, Amherst" },
+    "chen-cc": { "name": "Chi Cheng Chen", "born": null, "died": null, "tag": "geometer, São Paulo" },
+    "gackstatter": { "name": "Fritz Gackstatter", "born": null, "died": null, "tag": "geometer, Berlin" },
+    "mellon": { "name": "Sarah Mellon", "born": null, "died": null, "tag": "model maker in clay and wire" },
+    "schoen-r": { "name": "Richard Schoen", "born": 1950, "died": null, "tag": "geometer, Stanford" },
+    "thayer": { "name": "Edward Thayer", "born": null, "died": null, "tag": "geometer, Amherst" },
+    "sato": { "name": "Katsunori Sato", "born": null, "died": null, "tag": "geometer, Japan" },
+    "hattendorff": { "name": "Karl Hattendorff", "born": 1834, "died": 1882, "tag": "mathematician, Göttingen and Aachen" }
+  }
+}

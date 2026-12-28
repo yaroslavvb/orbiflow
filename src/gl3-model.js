@@ -7,7 +7,8 @@
 //     drawing can see of it faces out, also where it passes through itself.) Where it passes through itself runs a red
 //     line, as along the seam of the figure's cross-cap, with a bead where a line ends: at a pinch, or where three
 //     sheets meet.
-//   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside.
+//   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside. (So does a closed one that
+//     passes through itself so far that its inside is out: Morin's sphere, half way through being turned inside out: `both`.)
 //   - a sheet with one side has no two colours to keep apart, and is drawn in one: as the figure's own Möbius band.
 //   - a rim is a red rail, as a mirror's is on the figure.
 //   - a line that lies on the sheet, the edge of a tile or a circle, is cut into it in its own colour, deep. (Red says that something is no plain sheet there.)
@@ -17,20 +18,23 @@
 //     Borromean rings is o∗∗∗ with its wire, and o∞∞∞ without. Where nothing is said it is as the drawing was made (`ends`).
 
 import { movingShapes } from './printed-shapes.js';
-import { meshOf } from './surface-mesh.js';
+import { homeEye, meshOf } from './surface-mesh.js';
 import { TORUS } from './torus-shape.js';
 import { extrudeCurve, mirrorCol } from './gl3-mesh.js';
 import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
 
-/** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. */
-export const ROOM = 1.1;
+/** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. And how far above the drawing's middle the eye looks, as a share of its reach: the page's key lies over the top of the stage, and hid the point of all that was tall. */
+export const ROOM = 1.1, ABOVE = 0.11;
 
 const _p = [0, 0, 0], _n = [0, 0, 0];
 
 /** The pose of a drawing alone. made: its mesh and lines (a printed shape has none: the page's own sheet is drawn there; the donut is the page's own). cords: its rims are ends that run on for ever, not mirrors. */
 export function modelPose(id, made = id === 'torus' ? meshOf(TORUS) : null, cords) {
   if (!made && !movingShapes[id]) return null;
-  return made ? posedAs(id, made.centre, made.radius * ROOM, { made, cords }) : posedAs(id, [0, 0, 0], ROOM);
+  if (!made) return posedAs(id, [0, 0, 0], ROOM);
+  // (the donut opens under Unfold and is cut where it stands: it keeps to the middle)
+  const { up } = homeEye(), above = id === 'torus' ? 0 : ABOVE * made.radius;
+  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * ROOM, { made, cords });
 }
 /** A pose of one piece that is the drawing `id`, framed by a ball. */
 export function posedAs(id, centre, radius, more = null) {
@@ -70,23 +74,30 @@ export function emitModel(G, p, deco, th, beads) {
   if (p.model === 'torus') return emitTorus(G, meshOf(TORUS));
   const { made } = p;
   if (!made) return;
-  const { tri, left } = made, n = made.pos.length / 3;
+  const { left } = made, n = made.pos.length / 3;
   // (kind 3: its own colour, lit from whichever side it is seen; kind 1 with t = 1: the figure's outside and inside; kind 4 the same where t of it is left)
-  const two = made.sides === 2 && !made.closed, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = !two ? 3 : left ? 4 : 1;
-  G.room(n, tri.length);
+  const two = made.sides === 2 && (!made.closed || made.both), col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = !two ? 3 : left ? 4 : 1;
+  G.room(n, made.tri.length);
   const b0 = G.pn();
   for (let i = 0; i < n; i++) { if (left && !two) col[3] = left[i]; layPoint(G, made, 3 * i, col, !two ? 0 : left ? left[i] : 1, kind); }
-  // (what fades is laid last: what stands behind it is on the picture by then, and shows through)
-  const whole = (k) => !left || (left[tri[k]] >= 1 && left[tri[k + 1]] >= 1 && left[tri[k + 2]] >= 1);
-  for (const solid of left ? [true, false] : [true]) for (let k = 0; k < tri.length; k += 3) if (whole(k) === solid) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]);
+  const lay = (tri) => { for (let k = 0; k < tri.length; k += 3) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]); };
+  lay(made.tri);
+  // (what fades is drawn over all the rest, as the figure's own cusps are: what stands behind it is on the picture by then, and shows through)
+  if (made.fades) { G.faint(made.fades.at); lay(made.fades.tri); G.faint(null); }
   const red = mirrorCol(th), cords = p.cords ?? made.ends;
-  if (!(cords && left)) for (const rim of made.rims) extrudeCurve(G, rim.points, true, cords ? CORD : RAIL, cords ? cordCol(th) : red, 8);
+  if (!(cords && left)) for (const rim of made.rims) {
+    const runsOn = cords || rim.cord;
+    extrudeCurve(G, rim.points, rim.closed, runsOn ? CORD : RAIL, runsOn ? cordCol(th) : red, 8);
+    // (a mirror that stops where the drawing is cut off: rounded off there)
+    if (!rim.closed && !runsOn) for (const q of [rim.points[0], rim.points[rim.points.length - 1]]) beads.push({ c: q, r: RAIL, col: red });
+  }
   for (const line of made.lines) extrudeCurve(G, line.points, line.closed, LINE, lineCol(th), 6);
-  const ends = [];
+  // (a polyhedron's lines run from edge to edge, up to eighty of them: beads at their ends made matches of them, and they are only rounded off)
+  const ends = [], bead = made.flat ? SEAM : SEAM_BEAD;
   for (const line of made.seams) {
     extrudeCurve(G, line.points, line.closed, SEAM, red, 8);
     if (line.closed) continue;
     for (const q of [line.points[0], line.points[line.points.length - 1]]) if (!ends.some((e) => Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) < 1e-3)) ends.push(q);
   }
-  for (const q of ends) beads.push({ c: q, r: SEAM_BEAD, col: red });
+  for (const q of ends) beads.push({ c: q, r: bead, col: red });
 }

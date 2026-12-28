@@ -7,10 +7,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES } from '../src/surface-shapes.js';
-import { meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
+import { edgesOn, homeEye, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
 import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
-import { modelPose, emitModel, ROOM } from '../src/gl3-model.js';
+import { modelPose, emitModel, ABOVE, ROOM } from '../src/gl3-model.js';
+import { TORUS } from '../src/torus-shape.js';
+import { SEAM, SEAM_BEAD } from '../src/drawing-lines.js';
 import { parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
 import { encode, makeModel } from '../src/model.js';
@@ -222,10 +224,14 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
   assert.equal(modelPose('nothing'), null);
   const P = modelPose('boy', madeOf(SHAPES.boy));
   assert.equal(P.pieces.length, 1);
-  assert.deepEqual([P.pieces[0].shape, P.pieces[0].model, P.pieces[0].ends, P.centre, P.radius, P.model], ['model', 'boy', [], [0, 0, 0], MODEL_R * ROOM, 'boy']);
+  assert.deepEqual([P.pieces[0].shape, P.pieces[0].model, P.pieces[0].ends, P.radius, P.model], ['model', 'boy', [], MODEL_R * ROOM, 'boy']);
+  // (it stands a little below the middle of the picture, for the key over it; the donut, which Unfold opens where it stands, does not)
+  const { e, r, up } = homeEye(), along = (a) => P.centre.reduce((sum, c, i) => sum + c * a[i], 0);
+  assert.ok(Math.abs(along(up) - ABOVE * MODEL_R) < 1e-9 && Math.abs(along(e)) < 1e-9 && Math.abs(along(r)) < 1e-9, `it stands at ${P.centre}`);
+  assert.deepEqual(modelPose('torus').centre.map((c) => c + 0), meshOf(TORUS).centre.map((c) => c + 0));
   assert.equal(P.byId[0], P.pieces[0]);
   const lay = (id) => {
-    const G = { pts: 0, tris: 0, kinds: new Map(), room() {}, pn: () => G.pts, put(p, n, col, t, kind) { for (const x of [...p, ...n]) assert.ok(Number.isFinite(x)); G.pts++; const k = `${kind}/${t}/${col[3]}`; G.kinds.set(k, (G.kinds.get(k) || 0) + 1); }, tri(a, b, c) { assert.ok(a < G.pts && b < G.pts && c < G.pts && a >= 0 && b >= 0 && c >= 0); G.tris++; } };
+    const G = { pts: 0, tris: 0, faded: 0, ends: [], kinds: new Map(), room() {}, faint(at) { G.on = !!at; if (at) G.ends.push(at); }, pn: () => G.pts, put(p, n, col, t, kind) { for (const x of [...p, ...n]) assert.ok(Number.isFinite(x)); G.pts++; const k = `${kind}/${t}/${col[3]}`; G.kinds.set(k, (G.kinds.get(k) || 0) + 1); }, tri(a, b, c) { assert.ok(a < G.pts && b < G.pts && c < G.pts && a >= 0 && b >= 0 && c >= 0); G.tris++; if (G.on) G.faded++; } };
     const beads = [], th = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63] };
     emitModel(G, modelPose(id, madeOf(SHAPES[id])).pieces[0], {}, th, beads);
     return { G, beads };
@@ -248,6 +254,28 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
   assert.ok(ring.G.pts > ringMesh.pos.length / 3 && ring.beads.length === 0);
   // the Möbius band has one side: one colour
   assert.ok(lay('mobius').G.kinds.get('3/0/1') >= meshOf(SHAPES.mobius).pos.length / 3);
+  // a horn that fades is laid by itself, over all that stands behind it, and no triangle is laid twice
+  const horn = lay('pseudosphere'), sheet = madeOf(SHAPES.pseudosphere);
+  assert.deepEqual([horn.G.ends, horn.G.faded], [[sheet.fades.at], sheet.fades.tri.length / 3]);
+  assert.equal(sheet.tri.length + sheet.fades.tri.length, meshOf(SHAPES.pseudosphere).tri.length);
+  assert.deepEqual([lay('boy').G.ends, lay('ideal_octahedron').G.ends], [[], []], 'and nothing else is');
+  // a line on flat faces is rounded off and has no bead: a star polyhedron has up to eighty of them, and looked made of matches
+  for (const [id, r] of [['roman', SEAM_BEAD], ['great_icosahedron', SEAM]]) { const { beads } = lay(id); assert.ok(beads.length && beads.every((b) => b.r === r), id); }
+});
+
+test('one rim, in part a mirror and in part cut off: a strip that runs on for ever both ways has a rail along either side, and a cord across either end', () => {
+  const strip = { id: 'a strip', closed: false, sides: 2, front: 1, eye: { az: 0, el: 60 }, charts: () => [{ name: 'strip', u: [-1, 1], v: [-0.4, 0.4], n: [40, 16], f: (u, v) => [u, v, 0] }], cut: (p) => Math.abs(p[0]) > 0.999 };
+  assert.deepEqual(kindOf(meshOf(strip)).rims, 1);
+  const made = madeOf(strip), of = (cord) => made.rims.filter((r) => r.cord === cord), size = meshOf(strip).frame.size;
+  assert.deepEqual([of(false).length, of(true).length, made.rims.some((r) => r.closed)], [2, 2, false]);
+  for (const [cord, is] of [[false, 2], [true, 0.8]]) for (const r of of(cord)) assert.ok(Math.abs(long(r) - is * size) < 1e-4, `${long(r) / size} long`);
+  // (what it is stands on the surface too: a surface with no mirror at all has cords all round)
+  const lay = (cords) => { const G = { n: 0, room() {}, pn: () => G.n, put() { G.n++; }, tri() {}, faint() {} }, beads = [], th = { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63] }; emitModel(G, modelPose(strip.id, made, cords).pieces[0], {}, th, beads); return beads.length; };
+  assert.deepEqual([lay(false), lay(true)], [4, 0], 'a rail that stops is rounded off');
+  // where nothing is left to see of the sheet there is no rim: a trumpet has one, at its mouth
+  const horn = { ...strip, id: 'a trumpet', cut: null, charts: () => [{ name: 'horn', u: [0, 2 * Math.PI], v: [0, 1], n: [32, 20], wrapU: true, left: (u, v) => 1 - v, f: (u, v) => [(1.1 - v) * Math.cos(u), (1.1 - v) * Math.sin(u), 2 * v] }] };
+  assert.equal(kindOf(meshOf(horn)).rims, 2);
+  assert.deepEqual(edgesOn(horn).map((r) => [r.closed, r.cord]), [[true, false]]);
 });
 
 test('the chooser: what is in front, a choice kept for its surface, the figure while it is worked on, and the page told of every swap', () => {

@@ -26,7 +26,9 @@
 //                turnU          u closes on itself with v turned over: f(to, v) = f(from, PI - v), a Klein bottle's
 //                               tube (v from 0 round to 2 PI, n[1] even) }]
 //             World units; +z is up. A chart is defined a little beyond its patch as well (the normals are taken from it).
+//   both      a closed surface that shows both its sides, each in its colour (a sphere on its way to being turned inside out)
 //   ends      its rims are no edges but where an end that runs on for ever is cut off: no red rail
+//   cut(p)    the same of a part of a rim: true at a point of it, in the drawing's own axes, where the sheet ends only because the drawing does. The rest of the rim is a mirror's
 //   front     +1: chart 0 shows the figure's outside where du x dv points (a two-sided drawing with rims)
 //   eye       { az, el }, degrees: where it is best seen from, in its own axes: el above the plane of x and y, az
 //             round z from the side of -y towards +x. The stage's eye has its own home, so the mesh is turned to
@@ -40,9 +42,11 @@ import { BALLS } from './surface-shapes-balls.js';
 import { SOLIDS } from './surface-shapes-solids.js';
 import { POLYHEDRA } from './surface-shapes-polyhedra.js';
 import { TORI } from './surface-shapes-tori.js';
+import { HANDLES } from './surface-shapes-handles.js';
 import { EVERYDAY } from './surface-shapes-everyday.js';
 import { PAPER } from './surface-shapes-paper.js';
 import { ONE_SIDED } from './surface-shapes-onesided.js';
+import { FILMS } from './surface-shapes-films.js';
 import { ENDS } from './surface-shapes-ends.js';
 import { TUNNELS } from './surface-shapes-tunnels.js';
 import { PERIODIC } from './surface-shapes-periodic.js';
@@ -182,44 +186,6 @@ function punched() {
   ];
 }
 
-// "The following strange surface" (p. 104): a round sheet with three holes, and a half twist in each of the three
-// strips of paper between neighbouring holes, all three twisted the same way. A hole is an oval bent round the
-// centre: at the angle spread * sin(tau) from its axis, at the distance mid + deep * cos(tau). Charts: the outside
-// (six pieces: across a strip's outer end, round the outside of a hole, ...), the middle (six slices: a strip's inner
-// end, the inside of a hole, ...), and the three strips.
-const HOLES = { mid: 0.5, deep: 0.25, spread: 46 * DEG, inner: 140 * DEG }, STRIP_AT = [30 * DEG, 150 * DEG, 270 * DEG];
-// A strip's outer end is cut where its two sides (the rims of the two holes beside it) are farthest out along the
-// strip, plus a hair: any further round the holes and the strip's chart would fold back over itself.
-HOLES.outer = (() => {
-  const out = (tau) => (HOLES.mid + HOLES.deep * Math.cos(tau)) * Math.cos(60 * DEG - HOLES.spread * Math.sin(tau));
-  let best = 90 * DEG;
-  for (let tau = 90 * DEG; tau > 0; tau -= 0.05 * DEG) if (out(tau) > out(best)) best = tau;
-  return best + 3 * DEG;
-})();
-function strange() {
-  const H = HOLES, polar = (r, a) => [r * Math.cos(a), r * Math.sin(a), 0];
-  const hole = (axis, tau) => polar(H.mid + H.deep * Math.cos(tau), axis + H.spread * Math.sin(tau));
-  // one strip end as [across the strip (u = 0 .. 1, a straight cut), round the next hole (u = 0 .. 1)]
-  const pieces = (tau, outside) => STRIP_AT.flatMap((at) => {
-    const A = hole(at - 60 * DEG, tau), B = hole(at + 60 * DEG, -tau);
-    return [(u) => mix(A, B, u), outside ? (u) => hole(at + 60 * DEG, -tau + 2 * tau * u) : (u) => hole(at + 60 * DEG, TAU - tau - (TAU - 2 * tau) * u)];
-  });
-  const rimOut = pieces(H.outer, true), rimIn = pieces(H.inner, false);
-  const piece = (rim, b) => { const bb = mod(b, 6), k = Math.min(5, Math.floor(bb)); return rim[k](bb - k); };
-  const outside = (b, t) => { const p = piece(rimOut, b), a = Math.atan2(p[1], p[0]); return mix(p, [Math.cos(a), Math.sin(a), 0], t); };
-  const middle = (b, t) => { const p = piece(rimIn, b); return [p[0] * t, p[1] * t, 0]; };
-  const strip = (at) => (s, w) => {
-    const tau = H.inner + (H.outer - H.inner) * s, rho = H.mid + H.deep * Math.cos(tau), off = 60 * DEG - H.spread * Math.sin(tau);
-    const r = rho * Math.cos(off), h = w * rho * Math.sin(off), th = Math.PI * smoother(s), c = Math.cos(at), sn = Math.sin(at);
-    return [r * c - h * Math.cos(th) * sn, r * sn + h * Math.cos(th) * c, h * Math.sin(th)];
-  };
-  return [
-    { name: 'outside', f: outside, u: [0, 6], v: [0, 1], n: [6 * PER_PIECE, 6], wrapU: true },
-    { name: 'middle', f: middle, u: [0, 6], v: [0, 1], n: [6 * PER_PIECE, 6], wrapU: true, pole0: true },
-    ...STRIP_AT.map((at, m) => ({ name: 'strip ' + (m + 1), f: strip(at), u: [0, 1], v: [-1, 1], n: [28, PER_PIECE] })),
-  ];
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Additional immersions & historical surface models.
 
@@ -302,14 +268,15 @@ export const SHAPES = {
   annulus: { id: 'annulus', closed: false, sides: 2, charts: annulus, front: 1, eye: { az: -16, el: 30 } },
   mobius: { id: 'mobius', closed: false, sides: 1, charts: mobius, front: 1, eye: { az: -50, el: 35 } },
   eight: { id: 'eight', closed: false, sides: 1, charts: punched, front: -1, eye: { az: -8, el: 58 }, fair: 14 },
-  strange: { id: 'strange', closed: false, sides: 2, charts: strange, front: -1, eye: { az: -10, el: 58 }, fair: 14 },
   ...BALLS,      // spheres with curved skins
   ...SOLIDS,     // solids, each with the turns and mirrors of one group
   ...POLYHEDRA,  // stars and tunnels with flat faces, and the regular solids
   ...TORI,       // famous tori
+  ...HANDLES,    // two handles and more
   ...EVERYDAY,   // mugs, pretzels and trousers
   ...PAPER,      // folded from flat paper, and balls with seams
   ...ONE_SIDED,  // sheets with one side
+  ...FILMS,      // sheets that hang in knots and links
   ...ENDS,       // minimal surfaces and horns that run on for ever
   ...TUNNELS,    // the same with tunnels
   ...PERIODIC,   // three that fill space

@@ -87,7 +87,7 @@ test('the program that the worker is given is the one of these sources, and know
   for (const id of ['bottle', 'icosahedron', 'lawson', 'borromean_film']) {
     maker.want(id);
     const got = maker.have(id), own = answerTo({ want: 'mesh', id });
-    assert.deepEqual([got.tri.length, got.rims.length, got.lines.length, got.seams.length, got.closed, got.sides, got.ends], [own.tri.length, own.rims.length, own.lines.length, own.seams.length, own.closed, own.sides, own.ends], id);
+    assert.deepEqual([got.tri.length, got.rims.length, got.lines.length, got.seams.length, got.closed, got.sides, got.ends, got.both], [own.tri.length, own.rims.length, own.lines.length, own.seams.length, own.closed, own.sides, own.ends, own.both], id);
     assert.deepEqual(Array.from(got.pos), Array.from(own.pos), id);
   }
   // the donut is the page's own, and is there without being asked for

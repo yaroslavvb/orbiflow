@@ -5,7 +5,7 @@
 // and with the same light (gl3-shaders.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once,
 // and its mesh, half as fine as the stage's (ROUGH), 5 to 50.
 
-import { linesOf, meshOf, rimsOf, seamsOf, homeEye, MODEL_R, ROUGH } from './surface-mesh.js';
+import { edgesOn, linesOf, meshOf, seamsOf, homeEye, MODEL_R, ROUGH } from './surface-mesh.js';
 import { clamp01, lerp, smoothstep } from './gl-math.js';
 import { CORD, LINE, RAIL, SEAM, lineCol } from './drawing-lines.js';
 
@@ -15,9 +15,9 @@ import { CORD, LINE, RAIL, SEAM, lineCol } from './drawing-lines.js';
  * drawn before it is brought down to size (its edges are smooth by that). cords: its rims are ends that run on for ever, and no mirrors (gl3-model.js).
  */
 export function thumbOf(shape, size, inks, { over = 3, rough = size > 160 ? 1 : ROUGH, cords = !!shape.ends } = {}) {
-  const mesh = meshOf(shape, rough), red = redOf(inks), rims = cords && mesh.left ? [] : rimsOf(mesh);
-  const lines = [...linesOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: LINE, col: lineCol(inks) })), ...rims.map(({ points }) => ({ points, closed: true, r: cords ? CORD : RAIL, col: cords ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
-  return pictureOf({ ...mesh, two: shape.sides === 2 && !shape.closed }, lines, size, inks, over);
+  const mesh = meshOf(shape, rough), red = redOf(inks), rims = cords && mesh.left ? [] : edgesOn(shape, rough), runsOn = (rim) => cords || rim.cord;
+  const lines = [...linesOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: LINE, col: lineCol(inks) })), ...rims.map((rim) => ({ points: rim.points, closed: rim.closed, r: runsOn(rim) ? CORD : RAIL, col: runsOn(rim) ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
+  return pictureOf({ ...mesh, two: shape.sides === 2 && (!shape.closed || shape.both) }, lines, size, inks, over);
 }
 export const redOf = (inks) => inks.mirror || [0.85, 0.23, 0.2];
 

@@ -77,7 +77,7 @@ export function sweep(part, of) {
       assert.ok(n.front > 0.3 * n.on, `${id}: the outside's ink, ${JSON.stringify(n)}`);
       if (shape.closed ? !seamsOf(shape).length : shape.ends) assert.equal(n.red, 0, `${id}: red, ${JSON.stringify(n)}`); else if (!shape.closed) assert.ok(n.red > 0, `${id}: no red rim, ${JSON.stringify(n)}`);
       // (two inks only where a sheet has two sides and a rim to see the other one past)
-      if (shape.closed || shape.sides === 1) assert.ok(n.back <= 0.01 * n.on, `${id}: one ink, ${JSON.stringify(n)}`);
+      if ((shape.closed && !shape.both) || shape.sides === 1) assert.ok(n.back <= 0.01 * n.on, `${id}: one ink, ${JSON.stringify(n)}`);
     }
   });
 }

@@ -1,0 +1,235 @@
+{
+  "models": {
+    "torus": {
+      "y": -150,
+      "when": "about 150 BC",
+      "who": ["perseus"],
+      "text": "Perseus slices a ring with planes parallel to its axis, as others had sliced the cone, and finds three curves: an oval, an oval with a waist, and a figure eight like a horse’s hobble. He puts it in verse: “Three curves upon five sections finding, Perseus made offering to the gods”. Even his century is a guess.",
+      "sources": [
+        { "t": "Perseus (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Perseus/" },
+        { "t": "I. Bulmer-Thomas, Perseus (Dictionary of Scientific Biography)", "u": "https://www.encyclopedia.com/science/dictionaries-thesauruses-pictures-and-press-releases/perseus" },
+        { "t": "Spiric section (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Spiric_section" }
+      ]
+    },
+    "knotted": {
+      "y": 1867,
+      "who": ["tait", "kelvin", "kleckner", "irvine"],
+      "text": "Peter Tait fills his lecture room with smoke rings. William Thomson, later Lord Kelvin, watches and supposes that atoms are rings in the ether, each element knotted in its own way. In 2013 a knotted ring of whirling water, made in Chicago, comes apart into two plain ones. Knotted or plain, the skin is the same surface.",
+      "sources": [
+        { "t": "W. Thomson, On Vortex Atoms (1867)", "u": "https://zapatopi.net/kelvin/papers/on_vortex_atoms.html" },
+        { "t": "A vortex knot caught on camera (Physics Today, 2013)", "u": "https://physicstoday.aip.org/news/a-vortex-knot-caught-on-camera" },
+        { "t": "Vortex theory of the atom (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Vortex_theory_of_the_atom" }
+      ]
+    },
+    "clifford": {
+      "y": 1873,
+      "who": ["clifford", "klein"],
+      "text": "At a meeting in Bradford William Kingdon Clifford talks of a closed surface that is flat at every point. The report prints the title alone; a few lines elsewhere go unnoticed. Felix Klein, who was there, makes it known in 1890, eleven years after Clifford’s death. It lies in the 3-sphere; this is its shadow in space.",
+      "sources": [
+        { "t": "H. Samelson, π₃(S²), H. Hopf, W. K. Clifford, F. Klein (in History of Topology, 1999)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/samelson.pdf" },
+        { "t": "M. Epple, From quaternions to cosmology: spaces of constant curvature (2002)", "u": "https://arxiv.org/abs/math/0305023" },
+        { "t": "Clifford torus (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Clifford_torus" }
+      ]
+    },
+    "flat_torus": {
+      "y": 1954,
+      "who": ["nash", "kuiper", "borrelli"],
+      "text": "Dared by a colleague, John Nash proves that surfaces fit into space, every length kept, in ways thought impossible. Nicolaas Kuiper makes do with three dimensions: a flat square closes into a ring. Nobody sees one until Vincent Borrelli’s team computes it in 2012: waves upon waves, with tangent planes but no curvature.",
+      "sources": [
+        { "t": "Borrelli, Jabrane, Lazarus and Thibert, Flat tori in three-dimensional space (PNAS, 2012)", "u": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3358891/" },
+        { "t": "John Nash (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Nash/" },
+        { "t": "Nash embedding theorems (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Nash_embedding_theorems" }
+      ]
+    },
+    "umbilic_torus": {
+      "y": 1949,
+      "who": ["sturgeon", "zeeman", "ferguson"],
+      "text": "A man in a tale by Theodore Sturgeon walks an endless three-sided corridor and works out that its ends are joined after a third of a turn: the three sides are one. In 1976 Christopher Zeeman meets it again, as the set of cubic equations with a double root. Helaman Ferguson’s bronze at Stony Brook is 7.3 metres across.",
+      "sources": [
+        { "t": "Umbilic torus (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Umbilic_torus" },
+        { "t": "T. Sturgeon, What Dead Men Tell (Astounding, November 1949)", "u": "https://archive.org/details/Astounding_v44n03_1949-11_cape1736" },
+        { "t": "Umbilical point (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Umbilical_point" }
+      ]
+    },
+    "wente_torus": {
+      "y": 1984,
+      "who": ["wente", "hopf", "aleksandrov"],
+      "text": "A closed surface with the same mean curvature everywhere, as a soap bubble has, is a sphere if it has no handle, as Heinz Hopf proved, or never meets itself, as Aleksandr Aleksandrov did. Henry Wente of Toledo, Ohio, finds one with a handle, and it meets itself: three bubbles from outside, one sheet through them all.",
+      "sources": [
+        { "t": "The Wente Torus (University of Toledo)", "u": "https://www.utoledo.edu/nsm/mathstats/wente-torus.html" },
+        { "t": "H. Wente, Counterexample to a conjecture of H. Hopf (Pacific Journal of Mathematics, 1986)", "u": "https://msp.org/pjm/1986/121-1/pjm-v121-n1-p18-s.pdf" },
+        { "t": "Wente Torus (MathWorld)", "u": "https://mathworld.wolfram.com/WenteTorus.html" }
+      ]
+    },
+    "bonnet_torus": {
+      "y": 2018,
+      "who": ["sageman-furnas", "hoffmann", "bobenko", "bonnet"],
+      "text": "Andrew Sageman-Furnas returns from weeks of computing with a torus spiky as a paper rhino. “I’ve seen worse,” says Tim Hoffmann. With Alexander Bobenko they reach this one and its twin: equal lengths, equal mean curvature at every point, two shapes. Pierre Bonnet raised the question in 1867; no closed pair was known.",
+      "sources": [
+        { "t": "Two Twisty Shapes Resolve a Centuries-Old Topology Puzzle (Quanta Magazine, 2026)", "u": "https://www.quantamagazine.org/two-twisty-shapes-resolve-a-centuries-old-topology-puzzle-20260120/" },
+        { "t": "Bobenko, Hoffmann and Sageman-Furnas, Compact Bonnet pairs (arXiv)", "u": "https://arxiv.org/abs/2110.06335" }
+      ]
+    },
+    "hopf_torus": {
+      "y": 1927,
+      "when": "about 1927",
+      "who": ["hopf", "pinkall"],
+      "text": "Walking by the Spree in Berlin, Heinz Hopf sees why a map that puzzled him for years cannot be undone: any two of its circles are linked. In 1985 Ulrich Pinkall gathers the circles over one closed curve. They form a torus, and the right curve gives any torus there is, angles true. Three waves give the hexagonal one.",
+      "sources": [
+        { "t": "U. Pinkall, Hopf tori in S³ (Inventiones mathematicae, 1985)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/pinkall.pdf" },
+        { "t": "H. Samelson, π₃(S²), H. Hopf, W. K. Clifford, F. Klein (in History of Topology, 1999)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/samelson.pdf" }
+      ]
+    },
+    "stellarator": {
+      "y": 1951,
+      "who": ["spitzer"],
+      "text": "On a ski lift at Aspen the astronomer Lyman Spitzer thinks how magnets could hold the gas of a star in a ring: by twisting the ring. A climber, he calls the project Matterhorn. Its German heir, at Greifswald since 2015, is named after a peak in Bavaria. The ring is a bean in section, then a triangle, five times round.",
+      "sources": [
+        { "t": "Wendelstein 7-X (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Wendelstein_7-X" },
+        { "t": "Lyman Spitzer Jr. and the ultimate energy source (Princeton Alumni Weekly)", "u": "https://paw.princeton.edu/article/lyman-spitzer-jr-38-and-ultimate-energy-source" },
+        { "t": "Stellarator (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Stellarator" }
+      ]
+    },
+    "solenoid": {
+      "y": 1967,
+      "who": ["smale"],
+      "text": "A rubber ring is stretched to twice its length and laid twice round inside itself, and so on: two strands, four, eight, always one torus. What is left is a skein of endless threads: Stephen Smale’s example of a motion drawn neither to a point nor to a loop. Leopold Vietoris had described it in 1927; he lived to be 110.",
+      "sources": [
+        { "t": "Solenoid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Solenoid_(mathematics)" },
+        { "t": "Leopold Vietoris (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Vietoris/" }
+      ]
+    },
+    "eight_torus": {
+      "y": 1985,
+      "who": ["pinkall", "sequin"],
+      "text": "Let a sheet pass through itself, but never crease it. Every torus, knotted or not, can then be worked into the round one or this one, proves Ulrich Pinkall, and neither into the other. Its section, a figure eight, makes one full turn on the way round. In 2011 Carlo Séquin, once a designer of chips, draws the moves.",
+      "sources": [
+        { "t": "C. Séquin, Tori Story (Bridges, 2011)", "u": "https://static1.bridgesmathart.org/2011/cdrom/proceedings/24/paper_24.pdf" },
+        { "t": "U. Pinkall, Regular homotopy classes of immersed surfaces (Topology, 1985)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/pinkall2.pdf" },
+        { "t": "Carlo H. Séquin (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Carlo_H._S%C3%A9quin" }
+      ]
+    },
+    "blum_cyclide": {
+      "y": 1980,
+      "who": ["blum", "villarceau", "takeuchi-n"],
+      "text": "Through each point of a round ring go four circles that lie on it: two plain to see, and two slanting ones that the astronomer Yvon Villarceau found in 1848. Richard Blum finds a ring with six. Seven, he guesses, would leave only the sphere; Nobuko Takeuchi proves in 1987 that no torus has so many.",
+      "sources": [
+        { "t": "Pottmann, Shi and Skopenkov, Darboux cyclides and webs from circles (arXiv)", "u": "https://arxiv.org/abs/1106.1354" },
+        { "t": "Kataoka and Takeuchi, A system … describing a surface which contains many circles (Tokyo, 2012)", "u": "https://www.ms.u-tokyo.ac.jp/preprint/pdf/2012-10.pdf" },
+        { "t": "Villarceau circles (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Villarceau_circles" }
+      ]
+    },
+    "boy": {
+      "y": 1990,
+      "who": ["boy", "bryant", "kusner"],
+      "text": "Crooked strips of steel lie on the floor of a hall at Mercedes-Benz, and onlookers doubt that they can fit. With the rivets in the computed holes, the strips take the right shape by themselves. Werner Boy had no formula. This shape, by Robert Bryant and Robert Kusner, bends as little as a projective plane in space can.",
+      "sources": [
+        { "t": "H. Karcher and U. Pinkall, Die Boysche Fläche in Oberwolfach (1997, in German)", "u": "https://www.mfo.de/about-the-institute/history/boy-surface/karcher_pinkallboy_surface.pdf" },
+        { "t": "The Boy surface at Oberwolfach (MFO)", "u": "https://www.mfo.de/about-the-institute/history/boy-surface" },
+        { "t": "Boy’s surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Boy%27s_surface" }
+      ]
+    },
+    "roman": {
+      "y": 1863,
+      "who": ["kummer", "weierstrass", "steiner"],
+      "text": "Ernst Kummer finds it and is writing it up when Karl Weierstrass tells him whose it is: Jakob Steiner, dead since April, had found it on a holiday in Rome in 1844 and told no one else. It tormented Steiner that a second, imaginary piece might come with it, a “ghost image”. Later that year Kummer models it in plaster.",
+      "sources": [
+        { "t": "D. Rowe, Klein, Lie, and their early work on quartic surfaces (arXiv, 2019)", "u": "https://arxiv.org/abs/1912.02740" },
+        { "t": "E. Kummer, Ueber die Flächen vierten Grades, auf welchen Schaaren von Kegelschnitten liegen (1863, in German)", "u": "https://zenodo.org/records/1842033" },
+        { "t": "Roman surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Roman_surface" }
+      ]
+    },
+    "crosscap": {
+      "y": 1943,
+      "who": ["whitney", "bottema"],
+      "text": "One side, no edge, and a line where the sheet crosses itself, a pinch at either end. Give a surface in space a slight push, Hassler Whitney shows, and its only sharp points are such pinches. Oene Bottema finds in 1956 that a pinch explains why a little friction can upset a steady machine; for fifty years few notice.",
+      "sources": [
+        { "t": "H. Whitney, The general type of singularity of a set of 2n − 1 smooth functions of n variables (Duke, 1943)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/whitney3.pdf" },
+        { "t": "Kirillov and Verhulst, Paradoxes of dissipation-induced destabilization or who opened Whitney’s umbrella? (arXiv, 2009)", "u": "https://arxiv.org/abs/0906.1650" },
+        { "t": "H. Karcher, The Cross-Cap and Steiner’s Roman Surface (Virtual Math Museum)", "u": "https://virtualmathmuseum.org/docs/Cross-Cap.pdf" }
+      ]
+    },
+    "bottle": {
+      "y": 1890,
+      "who": ["heawood", "franklin-p"],
+      "text": "Percy Heawood, who will save Durham Castle from sliding down its cliff, finds a rule for how many colours maps need on closed surfaces other than the sphere. For this bottle it says seven. In 1934 Philip Franklin, Norbert Wiener’s brother-in-law, shows that six suffice. The rule, proved in 1968, has no other exception.",
+      "sources": [
+        { "t": "Heawood Conjecture (MathWorld)", "u": "https://mathworld.wolfram.com/HeawoodConjecture.html" },
+        { "t": "Philip Franklin (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Franklin/" },
+        { "t": "G. A. Dirac, Percy John Heawood (Journal of the London Mathematical Society, 1963)", "u": "https://mathshistory.st-andrews.ac.uk/LMS/heawood_lms_obit.pdf" }
+      ]
+    },
+    "fig8": {
+      "y": 1976,
+      "who": ["banchoff"],
+      "text": "Curl a Möbius band until its edge lies on its middle line. The one edge comes from both sides at once, meets itself, and the band is closed. Thomas Banchoff finds the shape in the 3-sphere. The usual bottle is a left-handed and a right-handed band sewn together; this one is two of the same hand.",
+      "sources": [
+        { "t": "G. Franzoni, The Klein bottle: variations on a theme (Notices of the AMS, 2012)", "u": "https://www.math-art.eu/Documents/pdfs/rtx120801076p.pdf" },
+        { "t": "C. Séquin, On the number of Klein bottle types (2013)", "u": "https://escholarship.org/uc/item/8ff968qk" },
+        { "t": "Klein bottle (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Klein_bottle" }
+      ]
+    },
+    "sudanese": {
+      "y": 1984,
+      "who": ["asimov", "lerner", "goodman", "lawson"],
+      "text": "Daniel Asimov and Doug Lerner film it on a Cray supercomputer: a Möbius band that never meets itself and whose one edge is a perfect circle. Sudan has no part in it. The name is Sue and Dan, for the topologists Sue Goodman and Asimov himself. It is half of a Klein bottle in the 3-sphere, from Blaine Lawson’s thesis.",
+      "sources": [
+        { "t": "The Sudanese Mobius Band (ACM SIGGRAPH history archive)", "u": "https://history.siggraph.org/animation-video-pod/the-sudanese-mobius-band-by-asimov-and-lerner/" },
+        { "t": "Sudanese surface (Mason Experimental Geometry Lab)", "u": "https://megl.science.gmu.edu/visualization/sudanese-surface/" },
+        { "t": "Möbius strip (Wikipedia)", "u": "https://en.wikipedia.org/wiki/M%C3%B6bius_strip" }
+      ]
+    },
+    "strange": {
+      "y": 2008,
+      "who": ["conway", "burgiel", "goodman-strauss"],
+      "text": "“But what should we make of the following strange surface?” ask John Conway, Heidi Burgiel and Chaim Goodman-Strauss, who have just proved what surfaces there are. A finger finds two rims; corners less edges plus faces of a map on it make −2; it has two sides: a torus with two holes. The inner rim is a trefoil knot.",
+      "sources": [
+        { "t": "Conway, Burgiel and Goodman-Strauss, The Symmetries of Things, p. 104 (publisher’s page)", "u": "https://www.routledge.com/The-Symmetries-of-Things/Conway-Burgiel-Goodman-Strauss/p/book/9781568812205" },
+        { "t": "G. Francis and J. Weeks, Conway’s ZIP Proof (1999)", "u": "https://www.maths.ed.ac.uk/~v1ranick/papers/francisweeks.pdf" },
+        { "t": "Trefoil knot (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Trefoil_knot" }
+      ]
+    },
+    "eight": {
+      "y": 2008,
+      "who": ["conway", "burgiel", "goodman-strauss"],
+      "text": "A sheet with two round holes has three edges and two sides. Half a twist in the strip between the holes joins two of the edges into one, an eight, and leaves one side. In The Symmetries of Things it is the last of seven examples: “just a punched Möbius band”. A pinwheel sent round either hole comes home reversed.",
+      "sources": [
+        { "t": "Conway, Burgiel and Goodman-Strauss, The Symmetries of Things, p. 106 (publisher’s page)", "u": "https://www.routledge.com/The-Symmetries-of-Things/Conway-Burgiel-Goodman-Strauss/p/book/9781568812205" },
+        { "t": "Möbius strip (Wikipedia)", "u": "https://en.wikipedia.org/wiki/M%C3%B6bius_strip" }
+      ]
+    }
+  },
+  "people": {
+    "perseus": { "name": "Perseus", "born": null, "died": null, "tag": "Greek geometer, 3rd or 2nd century BC" },
+    "tait": { "name": "Peter Guthrie Tait", "born": 1831, "died": 1901, "tag": "physicist, Edinburgh" },
+    "kleckner": { "name": "Dustin Kleckner", "born": null, "died": null, "tag": "physicist, University of Chicago" },
+    "irvine": { "name": "William Irvine", "born": null, "died": null, "tag": "physicist, University of Chicago" },
+    "borrelli": { "name": "Vincent Borrelli", "born": null, "died": null, "tag": "mathematician, Lyon" },
+    "sturgeon": { "name": "Theodore Sturgeon", "born": 1918, "died": 1985, "tag": "science-fiction writer, United States" },
+    "zeeman": { "name": "Christopher Zeeman", "born": 1925, "died": 2016, "tag": "topologist, Cambridge and Warwick" },
+    "wente": { "name": "Henry Wente", "born": 1936, "died": 2020, "tag": "mathematician, Toledo, Ohio" },
+    "hopf": { "name": "Heinz Hopf", "born": 1894, "died": 1971, "tag": "topologist, Berlin and Zürich" },
+    "sageman-furnas": { "name": "Andrew Sageman-Furnas", "born": null, "died": null, "tag": "mathematician, North Carolina State" },
+    "hoffmann": { "name": "Tim Hoffmann", "born": null, "died": null, "tag": "mathematician, TU Munich" },
+    "bobenko": { "name": "Alexander Bobenko", "born": 1960, "died": null, "tag": "mathematician, Leningrad and TU Berlin" },
+    "bonnet": { "name": "Pierre Ossian Bonnet", "born": 1819, "died": 1892, "tag": "geometer, Paris" },
+    "pinkall": { "name": "Ulrich Pinkall", "born": 1955, "died": null, "tag": "geometer, Bonn and TU Berlin" },
+    "spitzer": { "name": "Lyman Spitzer", "born": 1914, "died": 1997, "tag": "astrophysicist and climber, Princeton" },
+    "sequin": { "name": "Carlo Séquin", "born": 1941, "died": null, "tag": "computer scientist, Berkeley" },
+    "blum": { "name": "Richard Blum", "born": null, "died": null, "tag": "geometer, University of Saskatchewan" },
+    "villarceau": { "name": "Yvon Villarceau", "born": 1813, "died": 1883, "tag": "astronomer and engineer, Paris" },
+    "takeuchi-n": { "name": "Nobuko Takeuchi", "born": null, "died": null, "tag": "geometer, Tokyo" },
+    "bryant": { "name": "Robert Bryant", "born": 1953, "died": null, "tag": "geometer, Duke University" },
+    "kusner": { "name": "Robert Kusner", "born": null, "died": null, "tag": "geometer, Amherst" },
+    "kummer": { "name": "Ernst Kummer", "born": 1810, "died": 1893, "tag": "mathematician, Breslau and Berlin" },
+    "whitney": { "name": "Hassler Whitney", "born": 1907, "died": 1989, "tag": "topologist and climber, Harvard" },
+    "bottema": { "name": "Oene Bottema", "born": 1901, "died": 1992, "tag": "geometer, rector at Delft" },
+    "heawood": { "name": "Percy Heawood", "born": 1861, "died": 1955, "tag": "mathematician, Durham" },
+    "franklin-p": { "name": "Philip Franklin", "born": 1898, "died": 1965, "tag": "mathematician, MIT" },
+    "banchoff": { "name": "Thomas Banchoff", "born": 1938, "died": null, "tag": "geometer, Brown University" },
+    "asimov": { "name": "Daniel Asimov", "born": null, "died": null, "tag": "topologist, Berkeley" },
+    "lerner": { "name": "Doug Lerner", "born": null, "died": null, "tag": "programmer, Berkeley" },
+    "goodman": { "name": "Sue Goodman", "born": null, "died": null, "tag": "topologist, North Carolina" },
+    "lawson": { "name": "Blaine Lawson", "born": 1942, "died": null, "tag": "geometer, Berkeley and Stony Brook" }
+  }
+}

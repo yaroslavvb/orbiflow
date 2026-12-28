@@ -1,12 +1,10 @@
-// The makers of the drawings' meshes (Mon 28 Dec 2026): an equation (src/surface-level.js), flat faces (src/surface-solid.js),
-// a map of the whole sphere (src/surface-spread.js). Each is tried on shapes whose surface is known from the books, and what
+// The makers of the drawings' meshes (Mon 28 Dec 2026): an equation (src/surface-level.js) and flat faces (src/surface-solid.js). Each is tried on shapes whose surface is known from the books, and what
 // could go wrong unseen is counted: a point off the surface, a wall that touches the wall beside it, a rim with a notch, a
 // face that is not sewn to the next, a line in red where nothing passes through anything.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { levelMesh, within } from '../src/surface-level.js';
 import { solidMesh, crossingsOfFaces, facesOf } from '../src/surface-solid.js';
-import { spreadMesh } from '../src/surface-spread.js';
 import { meshOf, kindOf, rimsOf } from '../src/surface-mesh.js';
 
 const cube = (r) => [[-r, -r, -r], [r, r, r]];
@@ -103,14 +101,6 @@ test('flat faces: the edges are rounded by a hair, inside the solid, and every p
     assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-6);
     assert.ok(p[0] * n[0] + p[1] * n[1] + p[2] * n[2] > 0, 'lit from outside');
   }
-});
-
-test('a map of the whole sphere: the points come where it is drawn out', () => {
-  // (a ball with a long nose: the nose gets its points, and no edge is longer than asked)
-  const nose = ([x, y, z]) => { const s = 1 + 3 * Math.exp(-12 * (1 - z)); return [x, y, z * s]; }, mesh = spreadMesh(nose, { long: 0.2 }), L = edges(mesh);
-  assert.equal(surface(mesh), 'o0*0x0');
-  assert.ok(L.at(-1) <= 0.2 * 1.0001, `an edge of ${L.at(-1)}`);
-  assert.ok(mesh.pos.filter((v, i) => i % 3 === 2 && v > 1.2).length > 60, 'the nose has its own points');
 });
 
 test('flat faces: every triangle runs counter-clockwise for who stands outside, and no corner stands out', () => {

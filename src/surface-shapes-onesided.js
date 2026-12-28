@@ -1,265 +1,333 @@
-// surface-shapes-onesided.js — surfaces with one side: closed ones, which cannot stand in space without passing through themselves,
-// and Möbius bands of paper.
+// surface-shapes-onesided.js: surfaces with one side. Six closed ones, which cannot stand in space without passing through
+// themselves (a red line says where), and four Möbius bands, each in the red rail of its one rim: three of paper, and Boy's
+// surface with a hole.
+//
+// Two tools stand first. `evenly` makes the mesh of a sheet that its chart draws out ten times as wide in one place as in
+// another, as every surface is that is thrown here from the 3-sphere or turned inside out. `crossing` follows the line where
+// a sheet passes through itself, to the last digit.
 
 import { add3 as add, sub3 as sub, scale3 as mul, mix3 as mix, dot3 as dot, cross3 as cross, norm3 as norm, len3 as len } from './gl-math.js';
-import { solidMesh, crossingsOfFaces } from './surface-solid.js';
+import { solidMesh } from './surface-solid.js';
 
-const { PI, SQRT1_2, abs, cos, sin, sqrt, exp, log, hypot, atan2, round, floor, max, min } = Math, TAU = 2 * PI, DEG = PI / 180;
-
-// ---------------------------------------------------------------------------------------------------------------
-// Where a sheet passes through itself.
-
-/** The point of a chart, how it runs along its two numbers, and its normal. */
-function flat(f, u, v, e = 1e-4) {
-  const U = mul(sub(f(u + e, v), f(u - e, v)), 0.5 / e), V = mul(sub(f(u, v + e), f(u, v - e)), 0.5 / e);
-  return { P: f(u, v), U, V, N: cross(U, V) };
-}
-/**
- * The line along which a chart passes through itself, to the last digit: from two places a, b of it that lie in one point (nearly), on along both sheets by steps of h,
- * until it is back. Each step goes to where three planes meet: the two sheets' own, and one across the way (Newton).
- */
-export function crossing(f, a, b, h, most = 900) {
-  let [u, v] = a, [s, t] = b, p = f(u, v), way = null;
-  const points = [];
-  for (let k = 0; k < most; k++) {
-    let q = p;
-    for (let i = 0, on = way; i < 5; i++) {
-      const A = flat(f, u, v), B = flat(f, s, t), n = norm(cross(A.N, B.N));
-      if (!on) on = n;
-      const aa = dot(A.N, A.N), bb = dot(B.N, B.N), ab = dot(A.N, B.N), x = dot(A.N, sub(A.P, p)), y = dot(B.N, sub(B.P, p)), d = aa * bb - ab * ab;
-      q = add(add(p, mul(on, k ? h : 0)), add(mul(A.N, (x * bb - y * ab) / d), mul(B.N, (y * aa - x * ab) / d)));
-      const c = sub(q, A.P), e = sub(q, B.P);
-      u += dot(cross(c, A.V), A.N) / aa; v += dot(cross(A.U, c), A.N) / aa; s += dot(cross(e, B.V), B.N) / bb; t += dot(cross(B.U, e), B.N) / bb;
-      if (i === 4) { const m = norm(cross(A.N, B.N)); way = way && dot(m, way) < 0 ? mul(m, -1) : m; }
-    }
-    if (k > 3 && len(sub(q, points[0])) < 0.75 * h) return { closed: true, points, a: [u, v], b: [s, t], way };
-    points.push(q); p = q;
-  }
-  return { closed: false, points, a: [u, v], b: [s, t], way };
-}
+const { PI, SQRT1_2, abs, acos, atan, atan2, cos, floor, hypot, max, round, sin, sqrt, tan } = Math, TAU = 2 * PI;
 
 // ---------------------------------------------------------------------------------------------------------------
 // A mesh that lies evenly.
 
 /**
- * A surface that is thrown into space from the 3-sphere, or turned inside out, is ten times as wide in one place as in another, and the rows and columns of a chart lie as
- * unevenly. So a few triangles are cut up here until none has a side longer than `long`, and none along which the light turns by more than `bend`. It is always the longest
- * side of a triangle that is halved, for both that share it, so that no needles grow (Cecilia Rivara, Algorithms for refining triangular grids, 1984).
+ * A few triangles, cut up until none has a side longer than `long`, nor one that the sheet bulges away from by more than `off`. It is always the longest side of a triangle that is
+ * halved, for both that share it: so no needles grow (Cecilia Rivara, Algorithms for refining triangular grids, 1984).
  *   f(u, v)   the sheet
- *   first     the triangles to begin with: [{ v: the numbers of its three points, at: their places [u, v] }]. Where the chart is glued to itself a point has one number and two
- *             places; and as the sheet comes back there with its other side out, it is two points of the mesh, lit from either side (`weld` says that they are one).
+ *   first     the triangles to begin with (lattice, below): [{ v: the numbers of its three points, at: their places [u, v] }]. Where a chart is glued to itself a point has one
+ *             number and two places; and as the sheet comes back there with its other side out, it is two points of the mesh, lit from either side (`weld`: they are one).
  */
-export function evenly(f, first, long, bend = 0.3) {
-  const P = [], N = [], all = [], left = [], on = new Map(), E = 1e-6, key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
-  const see = (i, [u, v]) => {
-    const p = (P[i] = f(u, v)), n = cross(sub(f(u + E, v), p), sub(f(u, v + E), p));
-    if (dot(n, n) > 1e-30) { N[i] = norm(n); return; }
-    const q = f(u, v + 1e-3);                                                // (a pole)
-    N[i] = norm(cross(sub(f(u + E, v + 1e-3), q), sub(f(u, v + 1e-3 + E), q)));
+function evenly(f, first, long, off) {
+  // Points: where they are, how they are lit. Triangles: their three points, those points' places, for each side the same side in the neighbour (3 x triangle + side; -1 on a rim), the longest side.
+  const P = [], N = [], V = [], A = [], O = [], L = [], big = [], left = [], E = 1e-6, most = long * long, much = (8 * off) ** 2, key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
+  // (Its slopes are taken askew: along the diagonals of a square that is bent into a disc the chart has a crease, where to go along a and to go along b can be the same way.)
+  const see = (i, u, v) => {
+    const p = f(u, v), n = norm(cross(sub(f(u + E, v + 0.3 * E), p), sub(f(u - 0.3 * E, v + E), p)));
+    for (let c = 0; c < 3; c++) { P[3 * i + c] = p[c]; N[3 * i + c] = n[c]; }
   };
-  const far = (a, b) => { const p = P[a], q = P[b], x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2]; return sqrt(x * x + y * y + z * z); };
-  const turns = (a, b) => { const n = N[a], m = N[b]; return sqrt(max(0, 2 - 2 * abs(n[0] * m[0] + n[1] * m[1] + n[2] * m[2]))); };
-  const put = (v, at) => {
-    const [a, b, c] = v, l = [far(a, b), far(b, c), far(c, a)], k = [key(a, b), key(b, c), key(c, a)];
-    let s = 0;
-    for (const i of [1, 2]) if (l[i] > l[s] || (l[i] === l[s] && k[i] > k[s])) s = i;
-    const from = (x) => [x[s], x[(s + 1) % 3], x[(s + 2) % 3]], t = { v: from(v), at: from(at), k: from(k), gone: false };
-    for (const q of k) { const two = on.get(q); if (two) two.push(t); else on.set(q, [t]); }
-    all.push(t);
-    if (l[s] > long || (l[s] > 0.2 * long && max(turns(a, b), turns(b, c), turns(c, a)) > bend)) left.push(t);
+  const apart = (a, b) => (P[3 * a] - P[3 * b]) ** 2 + (P[3 * a + 1] - P[3 * b + 1]) ** 2 + (P[3 * a + 2] - P[3 * b + 2]) ** 2;
+  /** Does a side of this length squared, along which the light turns by an angle w, stand off the sheet too far? (Of an arc of length l the middle is l w / 8 off.) */
+  const bulges = (ll, a, b) => ll * (2 - 2 * abs(N[3 * a] * N[3 * b] + N[3 * a + 1] * N[3 * b + 1] + N[3 * a + 2] * N[3 * b + 2])) > much;
+  const judge = (t) => {
+    const a = V[3 * t], b = V[3 * t + 1], c = V[3 * t + 2], x = apart(a, b), y = apart(b, c), z = apart(c, a), m = max(x, y, z), k = max(x === m ? key(a, b) : 0, y === m ? key(b, c) : 0, z === m ? key(c, a) : 0);
+    L[t] = k === key(a, b) ? 0 : k === key(b, c) ? 1 : 2;                    // (of two sides of one length the same one to every triangle)
+    big[t] = m > most || bulges(x, a, b) || bulges(y, b, c) || bulges(z, c, a);
+    if (big[t]) left.push(t);
   };
-  for (const { v, at } of first) { v.forEach((i, c) => { if (!P[i]) see(i, at[c]); }); }
-  for (const { v, at } of first) put(v, at);
+  const meet = (e, o) => { O[e] = o; if (o >= 0) O[o] = e; };
+  /** A triangle is cut from the middle m of its side e to the corner over there. It keeps the half that begins at e; a new one, whose first side is the other half, gets the rest. */
+  const cut = (e, m) => {
+    const n = V.length, r = e % 3, j = r === 2 ? e - 2 : e + 1, k = r === 0 ? e + 2 : e - 1, u = (A[2 * e] + A[2 * j]) / 2, v = (A[2 * e + 1] + A[2 * j + 1]) / 2;
+    if (3 * m === P.length) see(m, u, v);
+    V.push(m, V[j], V[k]); A.push(u, v, A[2 * j], A[2 * j + 1], A[2 * k], A[2 * k + 1]);
+    V[j] = m; A[2 * j] = u; A[2 * j + 1] = v;
+    meet(n, -1); meet(n + 1, O[j]); meet(n + 2, j);
+    return n;
+  };
+  for (const { v, at } of first) for (const c of [0, 1, 2]) { V.push(v[c]); A.push(...at[c]); if (P[3 * v[c]] === undefined) see(v[c], ...at[c]); }
+  const side = new Map();
+  for (let e = 0; e < V.length; e++) { const k = key(V[e], V[e % 3 === 2 ? e - 2 : e + 1]); if (side.has(k)) meet(e, side.get(k)); else { side.set(k, e); O[e] = -1; } }
+  for (let t = 0; t < first.length; t++) judge(t);
   while (left.length) {
-    const t = left.pop();
-    while (!t.gone) {
-      // over the longest side to a neighbour whose own is longer still, and so on: the last two share theirs
-      let s = t, m = -1;
-      for (let o; (o = on.get(s.k[0]).find((x) => x !== s)) && o.k[0] !== s.k[0];) s = o;
-      const k = s.k[0], two = on.get(k);
-      on.delete(k);
-      for (const w of two) {
-        const { v: [a, b, c], at: [A, B, C] } = w, M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-        w.gone = true;
-        for (const q of [w.k[1], w.k[2]]) on.set(q, on.get(q).filter((x) => x !== w));
-        if (m < 0) { m = P.length; see(m, M); }
-        put([a, m, c], [A, M, C]); put([m, b, c], [M, B, C]);
-      }
-    }
+    let t = left.at(-1), e = 0, o = 0;
+    if (!big[t]) { left.pop(); continue; }
+    // over the longest side to the neighbour, for as long as the neighbour's own is longer still: the last two share theirs, and are cut first
+    for (;;) { e = 3 * t + L[t]; o = O[e]; const u = floor(o / 3); if (o < 0 || o === 3 * u + L[u]) break; t = u; }
+    const m = P.length / 3, same = V[o] === V[e], n = cut(e, m), w = o < 0 ? -1 : cut(o, m);
+    meet(e, same ? o : w);
+    if (o >= 0) meet(n, same ? w : o);
+    for (const i of o < 0 ? [e, n] : [e, n, o, w]) judge(floor(i / 3));
   }
-  const pos = [], nrm = [], tri = [], weld = [], as = [0, 1].map(() => new Int32Array(P.length).fill(-1));
-  for (const { v: [a, b, c], gone } of all) {
-    if (gone) continue;
-    const g = cross(sub(P[b], P[a]), sub(P[c], P[a]));
-    for (const i of [a, b, c]) {
-      const n = N[i], back = dot(g, n) < 0 ? 1 : 0, w = back ? -1 : 1;
-      if (as[back][i] < 0) { as[back][i] = weld.length; pos.push(P[i][0], P[i][1], P[i][2]); nrm.push(w * n[0], w * n[1], w * n[2]); weld.push(as[1 - back][i] < 0 ? weld.length : as[1 - back][i]); }
-      tri.push(as[back][i]);
+  const pos = [], nrm = [], tri = [], weld = [], as = [0, 1].map(() => new Int32Array(P.length / 3).fill(-1));
+  for (let t = 0; t < V.length; t += 3) {
+    const a = 3 * V[t], b = 3 * V[t + 1], c = 3 * V[t + 2], g = cross([P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]]);
+    for (let q = t; q < t + 3; q++) {
+      const i = V[q], w = g[0] * N[3 * i] + g[1] * N[3 * i + 1] + g[2] * N[3 * i + 2] < 0 ? -1 : 1, mine = as[w > 0 ? 0 : 1], other = as[w > 0 ? 1 : 0];
+      if (mine[i] < 0) { mine[i] = weld.length; weld.push(other[i] < 0 ? mine[i] : other[i]); for (let c = 3 * i; c < 3 * i + 3; c++) { pos.push(P[c]); nrm.push(w * N[c]); } }
+      tri.push(mine[i]);
     }
   }
   return { pos, nrm, tri, weld };
 }
-/** The triangles to begin with: nu x nv cells of a chart. point(i, j) says which one the point is that has the place (i, j) of the lattice, where it is glued to another. */
-function lattice([u0, u1], [v0, v1], nu, nv, point) {
-  const out = [], put = (...c) => { const v = c.map(([i, j]) => { const [p, q] = point(i, j); return p * (nv + 1) + q; }); if (v[0] !== v[1] && v[1] !== v[2] && v[2] !== v[0]) out.push({ v, at: c.map(([i, j]) => [u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv]) }); };
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { put([i, j], [i + 1, j], [i, j + 1]); put([i + 1, j], [i + 1, j + 1], [i, j + 1]); }
-  // (points of the lattice are numbered with gaps; the numbers are closed up here)
-  const as = new Map();
-  for (const { v } of out) v.forEach((p, c) => { if (!as.has(p)) as.set(p, as.size); v[c] = as.get(p); });
+
+/** The triangles to begin with: nu x nv cells of a chart. point(i, j): a name for the lattice's point there, one name where two are glued. (out, as: more of them, to a list that is begun.) */
+function lattice([u0, u1], [v0, v1], nu, nv, point, out = [], as = new Map()) {
+  const put = (...three) => {
+    const v = three.map(([i, j]) => { const k = point(i, j); if (!as.has(k)) as.set(k, as.size); return as.get(k); });
+    out.push({ v, at: three.map(([i, j]) => [u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv]) });
+  };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const a = [i, j], b = [i + 1, j], c = [i, j + 1], d = [i + 1, j + 1];
+    // (each cell is cut toward the middle: cut across two opposite corners that are glued, two sides would have the same two ends)
+    if (2 * i < nu === 2 * j < nv) { put(a, b, d); put(a, d, c); } else { put(a, b, c); put(b, d, c); }
+  }
   return out;
 }
-/** A disc whose rim is glued to itself, opposite points one: the projective plane; or (from > 0) a ring glued so along its inner... */
-const disc = (from, nu, nv) => lattice([0, TAU], [from, 1], nu, nv, (i, j) => (j === 0 && !from ? [0, 0] : [j === nv ? i % (nu / 2) : i % nu, j]));
-/** A tube that closes turned over: (u1, v) is (u0, PI - v). */
-const bottle = (nu, nv) => lattice([0, PI], [0, TAU], nu, nv, (i, j) => (i === nu ? [0, (nv + nv / 2 - j) % nv] : [i, j % nv]));
+/** A disc that is glued to itself along its rim, each point to the one opposite: as a square, a and b from -1 to 1, for in a round chart needles grow at the pole. */
+const disc = (n) => lattice([-1, 1], [-1, 1], n, n, (i, j) => (i && j && i < n && j < n ? `${i},${j}` : max(i * (n + 1) + j, (n - i) * (n + 1) + n - j)));
+const inDisc = (f) => (a, b) => (abs(a) < abs(b) ? f(PI / 2 - ((PI / 4) * a) / b, b) : f(a ? ((PI / 4) * b) / a : 0, a));
+/** A ring that is glued so along v = 1. */
+const ring = (nu, nv) => lattice([0, TAU], [0, 1], nu, nv, (i, j) => `${j === nv ? i % (nu / 2) : i % nu},${j}`);
+/** A tube that closes turned over: (PI, v) is (0, PI - v). */
+const bottle = (nu, nv) => lattice([0, PI], [0, TAU], nu, nv, (i, j) => (i === nu ? `0,${(nv + nv / 2 - j) % nv}` : `${i},${j % nv}`));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Where a sheet passes through itself.
+
+/** The sheet at a place: where it is, how it runs along the chart's two numbers, and its normal. */
+function flat(f, u, v, e = 1e-4) {
+  const U = mul(sub(f(u + e, v), f(u - e, v)), 0.5 / e), V = mul(sub(f(u, v + e), f(u, v - e)), 0.5 / e);
+  return { P: f(u, v), U, V, N: cross(U, V) };
+}
+/**
+ * The line along which it does: from two places a and b that lie in one point (nearly), by steps of h along both sheets, until it is back or `until` says so. Each step goes to where
+ * three planes meet, the two sheets' own and one across the way, and does so five times over (Newton).
+ */
+function crossing(f, a, b, h, until = () => false) {
+  const points = [];
+  let [u, v] = a, [s, t] = b, p = f(u, v), way = null;
+  for (let k = 0; k < 900; k++) {
+    let q = p, on = way;
+    for (let i = 0; i < 5; i++) {
+      const A = flat(f, u, v), B = flat(f, s, t), line = cross(A.N, B.N);
+      way = norm(line);
+      if (!on) on = way; else if (dot(way, on) < 0) way = mul(way, -1);
+      const a = cross(B.N, on), b = cross(on, A.N), d = dot(line, on);
+      q = add(p, mul(add(add(mul(a, dot(A.N, sub(A.P, p))), mul(b, dot(B.N, sub(B.P, p)))), mul(line, k ? h : 0)), 1 / d));
+      const c = sub(q, A.P), e = sub(q, B.P), aa = dot(A.N, A.N), bb = dot(B.N, B.N);
+      u += dot(cross(c, A.V), A.N) / aa; v += dot(cross(A.U, c), A.N) / aa; s += dot(cross(e, B.V), B.N) / bb; t += dot(cross(B.U, e), B.N) / bb;
+    }
+    if (until(q) || (k > 3 && len(sub(q, points[0])) < 0.75 * abs(h))) break;
+    points.push(q); p = q;
+  }
+  return points;
+}
+/** The line that leaves a point where three sheets or more meet, along two of them, and comes back to it. */
+const loop = (f, a, b, h) => { const points = crossing(f, a, b, h); return { closed: false, points: [...points, points[0]] }; };
+/** Lines, and what they become under the turns by 1 / n of a whole one about z. */
+const turned = (n, lines) => Array.from({ length: n }, (_, k) => { const c = cos((TAU * k) / n), s = sin((TAU * k) / n); return lines.map((l) => ({ ...l, points: l.points.map(([x, y, z]) => [c * x - s * y, s * x + c * y, z]) })); }).flat();
 
 // ---------------------------------------------------------------------------------------------------------------
 // The projective plane.
 
-// Kusner's surfaces (Rob Kusner, Conformal geometry and complete minimal surfaces, Bulletin AMS 17, 1987): for every odd p a minimal projective plane with p flat ends, the
-// plane w = r e^(it) with w and -1 / conj w one point; turned inside out about a point of its axis, each end closes to a smooth point. p = 3 is Boy's surface as Bryant and he
-// gave it (surface-shapes.js). This is p = 5. (The survey of Lopez and Martin, Publicacions Matematiques 43, 1999, p. 397, has the data; integrated here by hand.)
+// Kusner's surfaces (Rob Kusner, Conformal geometry and complete minimal surfaces, Bulletin AMS 17, 1987): for every odd p a minimal projective plane with p flat ends, whose points are the numbers
+// w = r e^(it), w and -1 / conj w one point. Turned inside out about a point of its axis (here the one at FIVE_C) each end closes, and all is smooth. p = 3 is Boy's surface as Bryant and he gave it;
+// this is p = 5. (Its data: Lopez and Martin, Complete minimal surfaces in R3, Publicacions Matematiques 43, 1999, p. 397. Integrated, with D = w^10 + 3/2 w^5 - 1, it is a, b and c below over |D|^2.)
 const FIVE_C = 0.8;
-export function fiveAt(t, r) {
-  const x = r * cos(t), y = r * sin(t), r2 = r * r, r5 = r2 * r2 * r, r9 = r5 * r2 * r2, r10 = r5 * r5;
-  const x5 = r5 * cos(5 * t), y5 = r5 * sin(5 * t), x9 = r9 * cos(9 * t), y9 = r9 * sin(9 * t), x10 = r10 * cos(10 * t), y10 = r10 * sin(10 * t);
-  const dr = x10 + 1.5 * x5 - 1, di = y10 + 1.5 * y5, dd = dr * dr + di * di || 1e-300;
-  const a = (-1.25 * ((y - y9) * dr - (x - x9) * di)) / dd, b = (-1.25 * ((x + x9) * dr + (y + y9) * di)) / dd, c = (y10 * dr - (1 + x10) * di) / dd - FIVE_C, g = a * a + b * b + c * c || 1e-300;
-  return [a / g, b / g, c / g];
+function fiveAt(t, r) {
+  const x = r * cos(t), y = r * sin(t), r5 = r ** 5, r9 = r ** 9, r10 = r5 * r5, x9 = r9 * cos(9 * t), y9 = r9 * sin(9 * t), x10 = r10 * cos(10 * t), y10 = r10 * sin(10 * t);
+  const dr = x10 + 1.5 * r5 * cos(5 * t) - 1, di = y10 + 1.5 * r5 * sin(5 * t), dd = dr * dr + di * di;
+  const a = -1.25 * ((y - y9) * dr - (x - x9) * di), b = -1.25 * ((x + x9) * dr + (y + y9) * di), c = y10 * dr - (1 + x10) * di - FIVE_C * dd, k = dd / (a * a + b * b + c * c);
+  return [a * k, b * k, c * k];
 }
-/** Lines and what they become under the turns by 1 / n of a whole turn about z. */
-const turned = (n, lines) => Array.from({ length: n }, (_, k) => { const c = cos((TAU * k) / n), s = sin((TAU * k) / n); return lines.map((l) => ({ closed: l.closed, points: l.points.map(([x, y, z]) => [c * x - s * y, s * x + c * y, z]) })); }).flat();
-// Its five ends all go through one point. Ten loops begin and end there, where two of the five sheets cross; and a ring goes round the axis.
-function fiveSeams() {
-  const r = 2 ** -0.2, loop = (k) => { const { points } = crossing(fiveAt, [0, r], [(k * TAU) / 5, r], 0.05); return { closed: false, points: [...points, points[0]] }; }, ring = crossing(fiveAt, [0.0262, 0.4938], [0.8639, 0.9063], 0.05);
-  return [...turned(5, [loop(1), loop(2)]), { closed: true, points: ring.points }];
+/** The five ends, where w^5 = 1/2, all go through one point. Any two of the five sheets there cross along a loop: ten in all. */
+const fiveSeams = () => turned(5, [1, 2].map((k) => loop(fiveAt, [0, 0.5 ** 0.2], [(k * TAU) / 5, 0.5 ** 0.2], 0.07)));
+
+// The Boy-cube (Jean-Pierre Petit, Le Topologicon, 1985, p. 47): Boy's surface with right angles alone, three slabs locked into each other. Fifteen faces: five lie level, [height, corners], and a third
+// of a turn about the direction (1, -1, 1) makes the other ten of them. (Read off the drawing of its faces on mathcurve.com. 28 corners - 42 edges + 15 faces = 1, the projective plane's number.)
+const LEVEL = [
+  [2, [[1, 1], [2, 1], [2, 4], [1, 4]]], [1, [[1, 2], [4, 2], [4, 3], [1, 3]]], [0, [[0, 0], [3, 0], [3, 3], [1, 3], [1, 4], [0, 4]]],
+  [-1, [[0, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 2], [0, 2]]], [-2, [[0, 2], [4, 2], [4, 3], [2, 3], [2, 4], [0, 4]]],
+];
+const third = ([x, y, z]) => [z + 2, 4 - x, 2 - y], thirds = (rings) => rings.flatMap((a) => { const b = a.map(third); return [a, b, b.map(third)]; });
+const boyCube = () => thirds(LEVEL.map(([z, ring]) => ring.map(([x, y]) => [x, y, z])));
+/** It passes through itself along three squares that have the corner (2, 2, 0) in common. They are rounded at the others as the slabs' own edges are (surface-solid.js). */
+function cubeSeams(by) {
+  const [O, a, b, c] = [[2, 2, 0], [2, 1, 0], [1, 1, 0], [1, 2, 0]], bent = (p, q, r) => [0, 0.25, 0.5, 0.75, 1].map((t) => mix(mix(mix(q, p, by), q, t), mix(q, mix(q, r, by), t), t));
+  return thirds([[O, ...bent(O, a, b), ...bent(a, b, c), ...bent(b, c, O), O]]).map((points) => ({ closed: false, points }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Klein bottle.
 
-// Ida (George Francis, Donna Cox and Ray Idaszak, Urbana, 1987; Francis, A Topological Picturebook): the Etruscan Venus, a Klein bottle of ovals with twelve pinch points,
-// taken along Apéry's way from the Roman surface to Boy's until all twelve are gone. t + pi and s turned over is the same point.
-export function idaAt(t, v) {
-  const s = v - PI / 2, c = cos(s), d = 1 - 0.5 * sin(3 * t) * sin(2 * s);
-  return [(0.5 * cos(2 * t) * c + cos(t) * sin(s)) / d, (0.5 * sin(2 * t) * c - sin(t) * sin(s)) / d, c / d];
+// Ida (George Francis, Donna Cox and Ray Idaszak, Urbana, about 1986; Francis, A Topological Picturebook, 1987). Steiner's Roman surface uncurls into the Etruscan Venus, a Klein bottle of ovals with
+// twelve pinch points; Apéry's way from the Roman surface to Boy's, taken there, removes all twelve, and leaves two of Boy's surfaces in one. (t + PI, -s) is (t, s) again.
+function idaAt(t, v) {
+  const s = v - PI / 2, c = cos(s), k = 1 / (1 - 0.5 * sin(3 * t) * sin(2 * s));
+  return [k * (0.5 * cos(2 * t) * c + cos(t) * sin(s)), k * (0.5 * sin(2 * t) * c - sin(t) * sin(s)), k * c];
+}
+/** Three sheets meet in a point above, where tan s = -1/2, and in one below; three loops at each. */
+function idaSeams() {
+  const v = PI / 2 - atan(0.5), above = loop(idaAt, [0, v], [TAU / 3, v], 0.06);
+  return turned(3, [above, { ...above, points: above.points.map((p) => mul(p, -1)) }]);
 }
 
-// Lawson's Klein bottle tau_2,1 (Blaine Lawson, Complete minimal surfaces in S3, Annals of Mathematics 92, 1970): a great circle of the 3-sphere that turns in two planes at
-// once, twice as fast in the one, (cos 2x cos y, sin 2x cos y, cos x sin y, sin x sin y). Thrown to space from the point (0, a, b, 0), as far from it as a point can be.
-const TAU_A = 1 / sqrt(3), TAU_B = sqrt(2 / 3);
-export function tauAt(x, v) {
-  const y = v - PI / 2, c = cos(y), s = sin(y), q2 = sin(2 * x) * c, q3 = cos(x) * s, d = 1 - TAU_A * q2 - TAU_B * q3;
-  return [(cos(2 * x) * c) / d, (sin(x) * s) / d, (TAU_B * q2 - TAU_A * q3) / d];
+// Lawson's Klein bottle, his tau_2,1 (Blaine Lawson, Complete minimal surfaces in S3, Annals of Mathematics 92, 1970, p. 351): a great circle of the 3-sphere that turns in two planes at once, twice as fast
+// in the one, sweeps out this minimal surface, (cos 2x cos y, sin 2x cos y, cos x sin y, sin x sin y). It is thrown to space from (0, LO, HI, 0), as far from it as a point can be, and each of
+// those circles is a circle here too. It passes through itself along one more, y = 0.
+const LO = sqrt(1 / 3), HI = sqrt(2 / 3);
+function tauAt(x, v) {
+  const y = v - PI / 2, c = cos(y), s = sin(y), q = sin(2 * x) * c, r = cos(x) * s, k = 1 / (1 - LO * q - HI * r);
+  return [k * cos(2 * x) * c, k * sin(x) * s, k * (HI * q - LO * r)];
 }
-const tauSeams = () => [{ closed: true, points: Array.from({ length: 160 }, (_, i) => tauAt((PI * i) / 160, PI / 2)) }];
+const tauSeams = () => [{ closed: true, points: Array.from({ length: 96 }, (_, i) => tauAt((PI * i) / 96, PI / 2)) }];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Lawson's surfaces.
+// Three cross-caps, and four.
 
-const DYCK = [[[-1.15, 0, 2], [-2.15, 1, 1], [3.05, 2, 0], [-1.74, 2, 1], [2.68, 2, 2], [-1.76, 3, 0]],
-  [[-0.71, 0, 0], [-0.56, 0, 1], [-0.42, 1, 0], [-1.27, 2, 0], [4.27, 2, 1], [1.23, 3, 0]],
-  [[3.2, 0, 0], [-3.5, 0, 1], [7.92, 1, 0], [-2.78, 1, 1], [4.99, 3, 0]],
-  [[1.2, 0, 1], [1.8, 1, 0], [-3.37, 3, 0]]];
-const FOUR = [[[4.36, 0, 0], [-9.71, 0, 1], [-5.04, 1, 0], [14.44, 1, 2], [3.8, 2, 0], [-2.61, 2, 1], [-6.57, 2, 3]],
-  [[-0.91, 0, 0], [-0.66, 0, 1], [-1.34, 0, 2], [5.32, 1, 2], [-1.98, 2, 0], [19.01, 2, 2], [1.16, 3, 0], [26.09, 3, 1]],
-  [[25.6, 0, 0], [-18.17, 0, 1], [14.54, 1, 0], [23.61, 3, 0]],
-  [[2.52, 0, 3], [-7.19, 1, 3]]];
-export function eta(m, ang, terms) {
-  const g = (PI * m) / (m + 1), cb = -cos(g), c = cos(ang), s = sin(ang);
-  const [p1, p2, p3, p4] = terms.map((list) => { const C = new Float64Array(16); for (const [x, i, j] of list) C[4 * i + j] = x; return (A, B) => C[0] + B * (C[1] + B * (C[2] + B * C[3])) + A * (C[4] + B * (C[5] + B * (C[6] + B * C[7])) + A * (C[8] + B * (C[9] + B * (C[10] + B * C[11])) + A * (C[12] + B * (C[13] + B * (C[14] + B * C[15]))))); });
-  return (u, b) => {
-    const q = round(u / 4), a = u - 4 * q, A = a * a, B = b * b, sa = sin((PI * a) / 2), ca = cos((PI * a) / 2), sb = sin((PI * b) / 2), cc = cos((PI * b) / 2);
-    const x1 = 2 * sb * cc * (1 - A) * (1 + A * p1(A, B)), x2 = sa * sb * (1 + (1 - A) * (1 - B) * p2(A, B)), x4 = sin(g * a) * cc * (1 + (1 - A) * B * p4(A, B));
-    const x3 = (1 - A) * (2 * sb * sb - 2 * B) + A * cb * (cc - 1 + B) - (1 - B) * cos(g * a) + B * ca + A * (1 - A) * B * (1 - B) * p3(A, B);
-    const d = 1 / (sqrt(x1 * x1 + x2 * x2 + x3 * x3 + x4 * x4) - c * x1 - s * x2), t = (TAU * q) / (m + 1), co = cos(t), si = sin(t);
-    return [(co * x3 - si * x4) * d, (si * x3 + co * x4) * d, (c * x2 - s * x1) * d];
+// Lawson's eta_m,1 (the same paper, section 8, Theorem 4): for every m a minimal surface of the 3-sphere with one side and m + 1 cross-caps. A soap film is spanned in a frame of four arcs of great circles, from
+// Q2 = (0, 0, 1, 0) over P1 = (1, 0, 0, 0) to -Q2, on along the circle x1 = x2 = 0 to Q1, at PI / (m + 1) from Q2, over to P2 = (0, 1, 0, 0), and back to Q2; half turns about its sides make the rest of
+// the surface, 4 (m + 1) such pieces. The film has no closed formula. Here the four pieces round -Q2 are a square, a and b from -1 to 1, where a -> -a and b -> -b are the half turns about the lines
+// a = 0 and b = 0. The first part of each coordinate has the film's sides exactly, each run along with a speed of its own (the first four numbers). The other sixteen add what is zero on the sides:
+// they make the area as small as it can be with so many (Ritz's way). It is 46.1417 for m = 2 and 59.991 for m = 3, and the surface lies within 0.0013 of a solution with 40 numbers, being 5 across.
+//   u         4 times the number of the square, and a
+//   off       how far from the point below the lines begin that would show through there
+function lawson(m, [k0, k1, k2, k3, ...n], off) {
+  const count = m + 1, g = (PI * m) / count, h = SQRT1_2;
+  const at = (u, b) => {
+    const q = round(u / 4), a = u - 4 * q, A = a * a, B = b * b, C = 1 - A, D = 1 - B, s0 = g * a * (1 + k0 * C), s1 = (PI / 2) * a * (1 + k1 * C), s2 = PI * b * (1 + k2 * D), s3 = (PI / 2) * b * (1 + k3 * D), c3 = cos(s3);
+    const x1 = C * (sin(s2) + A * b * D * (n[0] + n[1] * B + A * (n[2] + n[3] * B))), x2 = sin(s1) * sin(s3) + a * C * b * D * (n[4] + n[5] * B + A * (n[6] + n[7] * B));
+    const x3 = C * (1 - 2 * B - cos(s2)) - A * cos(g) * (c3 - D) - D * cos(s0) + B * cos(s1) + A * C * B * D * (n[8] + n[9] * B + A * (n[10] + n[11] * B));
+    const x4 = sin(s0) * c3 + a * C * B * D * (n[12] + n[13] * B + A * (n[14] + n[15] * B));
+    // onto the sphere, and into space from the point half way between P1 and P2, the square turned to its place about the axis through the two
+    const k = 1 / (sqrt(x1 * x1 + x2 * x2 + x3 * x3 + x4 * x4) - h * (x1 + x2)), t = (TAU * q) / count, c = cos(t), s = sin(t);
+    return [k * (c * x3 - s * x4), k * (s * x3 + c * x4), k * h * (x2 - x1)];
   };
+  /** The squares, glued where their borders lie in one place. */
+  const squares = (N, out = [], as = new Map()) => {
+    for (let q = 0; q < count; q++) lattice([4 * q - 1, 4 * q + 1], [-1, 1], N, N, (i, j) => (i % N && j % N ? `${q},${i},${j}` : at(4 * q - 1 + (2 * i) / N, -1 + (2 * j) / N).map((x) => round(1e5 * x)).join()), out, as);
+    return out;
+  };
+  /**
+   * The lines: the circle x1 = x2 = 0. From the two points of the axis where all the squares meet, one below and one inside, to that circle: four arcs for any two neighbouring squares. And where two
+   * squares lie opposite each other, the great circle that they share. (Below, the squares lie nearly level. Half of the lines run close under them there, and showed through as a star.)
+   */
+  const seams = () => {
+    const circle = (f, from, N) => ({ closed: !from, points: Array.from({ length: N }, (_, i) => f(from + ((TAU - 2 * from) * i) / (from ? N - 1 : N))) }), corner = ([x, y]) => { const t = (TAU / count) * round((atan2(y, x) * count) / TAU); return [cos(t), sin(t), 0]; };
+    let b = 0.4;
+    for (let i = 0; i < 5; i++) b -= (b * (1 + k2 * (1 - b * b)) - 0.5) / (1 + k2 * (1 - 3 * b * b));
+    const ways = [b, -b].flatMap((v) => [0.1, -0.1].map((step) => crossing(at, [0, v], [4, v], step, (q) => q[2] * v > 0))), under = ways[0][2][2] > ways[1][2][2] ? 0 : 1;
+    const arcs = ways.map((way, i) => ({ closed: false, points: [...way.filter((p) => i !== under || len(sub(p, way[0])) > off), corner(way.at(-1))] }));
+    const great = circle((t) => { const k = 1 / (1 - h * cos(t)); return [k * sin(t), 0, -k * h * cos(t)]; }, 0.56 * off, 100);
+    return [circle((t) => [cos(t), sin(t), 0], 0, 80), ...turned(count, arcs), ...(m % 2 ? turned(count, [great]).slice(0, count / 2) : [])];
+  };
+  return { mesh: (k) => evenly(at, squares(6), 0.22 / k, 0.0042 / k ** 2), seams };
 }
-/** The squares to begin with, cut n x n, glued where their borders lie in one place. */
-function squares(f, count, n) {
-  const out = [], as = new Map(), point = (q, i, j) => { const u = 4 * q - 1 + (2 * i) / n, v = -1 + (2 * j) / n, k = i && j && i < n && j < n ? `${q} ${i} ${j}` : f(u, v).map((x) => round(1e5 * x)).join(); if (!as.has(k)) as.set(k, as.size); return { v: as.get(k), at: [u, v] }; };
-  const put = (...c) => out.push({ v: c.map((p) => p.v), at: c.map((p) => p.at) });
-  for (let q = 0; q < count; q++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = point(q, i, j), b = point(q, i + 1, j), c = point(q, i, j + 1), d = point(q, i + 1, j + 1); put(a, b, c); put(b, d, c); }
-  return out;
-}
-export const dyckAt = eta(2, 45 * DEG, DYCK), fourAt = eta(3, 48 * DEG, FOUR);
+const DYCK = [0.084, -0.266, 0.17, -0.608, -3.33, 2.434, 1.978, -1.997, 0.222, -1.24, -0.696, -2.288, -5.397, 0.977, 2.833, -1.246, -4.065, 1.898, -1.192, 1.755];
+const FOUR = [0.133, -0.453, 0.317, -0.779, -3.479, 2.598, 1.656, -1.347, 0.134, -1.059, -0.327, -3.189, -8.654, 2.846, 5.295, -4.46, -6.455, 2.373, 0.633, 1.515];
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Möbius band.
 
-// Boy's surface with the point above its three lobes sent to infinity: a flat sheet that winds through itself in three tunnels. Kusner's surface with p = 3, turned inside out about its own middle.
-const CAP_FROM = 0.27;
-export function capAt(t, r) {
-  const x = r * cos(t), y = r * sin(t), r2 = r * r, r3 = r2 * r, r5 = r3 * r2, r6 = r3 * r3, q = sqrt(5);
-  const x3 = r3 * cos(3 * t), y3 = r3 * sin(3 * t), x5 = r5 * cos(5 * t), y5 = r5 * sin(5 * t), x6 = r6 * cos(6 * t), y6 = r6 * sin(6 * t);
-  const dr = x6 + q * x3 - 1, di = y6 + q * y3, dd = dr * dr + di * di || 1e-300;
-  const a = (-1.5 * ((y - y5) * dr - (x - x5) * di)) / dd, b = (-1.5 * ((x + x5) * dr + (y + y5) * di)) / dd, c = (y6 * dr - (1 + x6) * di) / dd, g = a * a + b * b + c * c || 1e-300;
-  return [a / g, b / g, c / g];
+// Boy's surface with the point above its three lobes sent to infinity: a flat sheet that winds through itself in three tunnels, the same from above and from below. In a round rim it is what Carlo Séquin calls
+// a Boy cap, and builds one-sided surfaces of every kind from (Cross-Caps, Boy Caps, Boy Cups, Bridges 2013). It is Kusner's surface with p = 3, turned inside out about its own middle, cut off CAP_R from
+// the axis, which is at r = capFrom(t); and its waves, which run on to infinity, are laid flat toward there.
+const CAP_R = 2.4, capFrom = (t) => 0.27704 - 0.013 * cos(3 * t) + 0.0008 * cos(6 * t);
+function capAt(t, v) {
+  const from = capFrom(t), r = from + (1 - from) * v, x = r * cos(t), y = r * sin(t), r3 = r ** 3, r5 = r ** 5, r6 = r3 * r3, x5 = r5 * cos(5 * t), y5 = r5 * sin(5 * t), x6 = r6 * cos(6 * t), y6 = r6 * sin(6 * t);
+  const dr = x6 + sqrt(5) * r3 * cos(3 * t) - 1, di = y6 + sqrt(5) * r3 * sin(3 * t), a = -1.5 * ((y - y5) * dr - (x - x5) * di), b = -1.5 * ((x + x5) * dr + (y + y5) * di), c = y6 * dr - (1 + x6) * di;
+  const k = (dr * dr + di * di) / (a * a + b * b + c * c), far = (k * k * (a * a + b * b)) / (CAP_R * CAP_R);
+  return [a * k, b * k, c * k * (1 - far * far)];
+}
+/** Where it passes through itself: three loops from its middle, where w^3 = (3 - sqrt 5) / 2. In the sheet's own deep shade, for red is its rim here. */
+function capLines() {
+  const v = (((3 - sqrt(5)) / 2) ** (1 / 3) - capFrom(0)) / (1 - capFrom(0));
+  return turned(3, [loop(capAt, [0, v], [TAU / 3, v], 0.04)]);
 }
 
 /**
- * A strip of paper of width 1 that runs straight and is rolled round rods, over and over: on by l, then by `turn` round a rod of radius q that lies at the angle g across it, above it (e = 1) or
- * below. Its rulings, [left end, right end], once round (the last is the first turned over), and its flat pieces. frame: how it runs to begin with, along t, with n above it.
+ * A strip of paper 1 wide, bent along straight lines alone, so that it stays flat paper: on by l, then by `turn` round a rod of radius q that lies at the angle g to it, above it (e = 1) or below; and so on.
+ * frame: how it begins, along t, across it b, and n above it. Its rulings once round, [one end, the other, its light], the last the first turned over; and its flat pieces.
  */
 function rolled(steps, [t, b, n], flats = 4, rolls = 16) {
-  const rulings = [], flat = [], cot = (g) => cos(g) / sin(g);
-  let p = [0, 0, 0], from = -cot(steps.at(-1).g);
+  const rulings = [], pieces = [], cot = (g) => 1 / tan(g), rule = (at, light) => rulings.push([at(-0.5), at(0.5), light]);
+  let p = [0, 0, 0], from = -cot(steps.at(-1).g);                            // (how far a ruling leans: at first as the last rod lies, turned over)
   for (const { l, g, q, e, turn = PI } of steps) {
-    const to = cot(g), at = (x, v, p0 = p, t0 = t, b0 = b) => add(p0, add(mul(t0, x), mul(b0, v))), a = add(mul(t, cos(g)), mul(b, sin(g))), axis = mul(a, g > 0 ? -e : e), way = [p, t, b];
-    flat.push({ l, from, to, at: (x, v) => at(x, v, ...way) });
-    for (let i = 0; i < flats; i++) { const x = i / flats; rulings.push([-0.5, 0.5].map((v) => at((1 - x) * v * from + x * (l + v * to), v))); }
-    const c = add(at(l, 0), mul(n, e * q)), arm = mul(n, -e * q), round = (w, th) => add(add(mul(w, cos(th)), mul(cross(axis, w), sin(th))), mul(axis, dot(axis, w) * (1 - cos(th))));
-    const on = (th) => ({ p: add(add(c, round(arm, th)), mul(a, q * th * abs(to))), t: round(t, th), b: round(b, th), n: round(n, th) });
-    for (let i = 0; i < rolls; i++) { const s = on((turn * i) / rolls); rulings.push([-0.5, 0.5].map((v) => at(v * to, v, s.p, s.t, s.b))); }
-    ({ p, t, b, n } = on(turn));
-    from = to;
+    const to = cot(g), was = from, [p0, t0, b0, n0] = [p, t, b, n], on = (x, v) => add(p0, add(mul(t0, x), mul(b0, v)));
+    pieces.push({ l, from, to, on });
+    for (let i = 0; i < flats; i++) rule((v) => on(v * was + (i / flats) * (l + v * (to - was)), v), n0);
+    const rod = add(mul(t0, cos(g)), mul(b0, sin(g))), axis = mul(rod, g > 0 ? -e : e), middle = add(on(l, 0), mul(n0, e * q));
+    const swing = (w, th) => add(add(mul(w, cos(th)), mul(cross(axis, w), sin(th))), mul(axis, dot(axis, w) * (1 - cos(th)))), along = (th) => add(add(middle, swing(mul(n0, -e * q), th)), mul(rod, q * th * abs(to)));
+    for (let i = 0; i < rolls; i++) { const th = (turn * i) / rolls; rule((v) => add(along(th), swing(add(mul(t0, v * to), mul(b0, v)), th)), swing(n0, th)); }
+    p = along(turn); [t, b, n] = [t0, b0, n0].map((w) => swing(w, turn)); from = to;
   }
-  rulings.push([-0.5, 0.5].map((v) => add(p, add(mul(t, v * from), mul(b, v)))));
-  return { rulings, flat };
+  rule((v) => add(p, add(mul(t, v * from), mul(b, v))), n);
+  return { rulings, pieces };
 }
-/** A band given by its rulings, as a chart. */
-const ruled = (R, across = 6) => ({ name: 'band', f: (u, v) => { const k = max(0, min(R.length - 2, floor(u))), x = u - k; return mix(mix(R[k][0], R[k + 1][0], x), mix(R[k][1], R[k + 1][1], x), v); }, u: [0, R.length - 1], v: [0, 1], n: [R.length - 1, across] });
-
-// Sadowsky's band (Michael Sadowsky, 1930: the first proof that a Möbius band can be bent from flat paper), a strip round three rods of the diameters d, d and 2d, that crosses each at 60 degrees. With
-// ever thinner rods it lies as a triangle, and is as short as a Möbius band of paper can be: sqrt 3 times its width (Richard Schwartz, The optimal paper Moebius band, 2023).
-function triangle(d = 0.12, l = 1.02) {
-  const s = (sqrt(3) * PI * d) / 2, g = 60 * DEG;
-  return rolled([{ l: l - s, g, q: d / 2, e: 1 }, { l: l - (PI * d) / sqrt(3), g: -g, q: d / 2, e: -1 }, { l: l - s, g, q: d, e: -1 }], [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+/** The mesh of a band of paper: a ruling is lit alike from end to end. (Asked of a chart, the light was wrong where many rulings of the elastic band run together on an edge.) */
+function paper(R, across = 6) {
+  const pos = [], nrm = [], tri = [], weld = [], row = across + 1, last = R.length - 1;
+  R.forEach(([p, q, n], i) => { for (let j = 0; j <= across; j++) { pos.push(...mix(p, q, j / across)); nrm.push(...n); weld.push(i < last ? i * row + j : across - j); } });
+  for (let i = 0; i < last; i++) for (let j = 0; j < across; j++) { const a = i * row + j, b = a + row; tri.push(a, b, a + 1, b, b + 1, a + 1); }
+  return { pos, nrm, tri, weld };
 }
 
-// The trihexaflexagon (Arthur Stone, Princeton, 1939): a strip of nine triangles, folded at every third, always the same way: three half twists. Each side of the hexagon lies over the next one, so
-// the strip climbs, by the angle s, and is rolled round a little more than half a turn.
-function flexagon(l = 1.8, q = 0.05) {
-  const at = (s) => { const g = atan2(sqrt(3) * cos(s), 1), turn = TAU - 2 * Math.acos((sqrt(3) / 2) * sin(s)); return { g, turn, l: (q * (2 * cos(s) - (turn / Math.tan(g)) * ((0.5 * sin(s)) / hypot(0.5, (sqrt(3) / 2) * cos(s))))) / sin(s) }; };
+// The triangular band: a strip round three rods of the diameters d, d and 2d, with which Michael Sadowsky proved in 1930 that a Möbius band can be bent from flat paper (translated by Hinz and Fried,
+// arXiv 1408.3034). The thinner the rods, the more it is a triangle, and the shorter it can be: sqrt 3 times its width in the end, and no smooth Möbius band of paper is as short as that
+// (Richard Schwartz, The optimal paper Moebius band, Annals of Mathematics 201, 2025). This one is 2.52 times as long as wide.
+function triangle(d = 0.08, l = 0.84) {
+  const g = PI / 3, s = (sqrt(3) * PI * d) / 2;
+  return rolled([{ l: l - s, g, q: d / 2, e: 1 }, { l: l - (PI * d) / sqrt(3), g: -g, q: d / 2, e: -1 }, { l: l - s, g, q: d, e: -1 }], [[1, 0, 0], [0, 1, 0], [0, 0, 1]]).rulings;
+}
+
+// The trihexaflexagon (Arthur Stone, Princeton, 1939): a strip of nine triangles folded at every third, always the same way, which is a Möbius band with three half twists. Each side of the hexagon lies over
+// the next one, so the strip climbs, by the angle s, and is rolled a little farther than half round. (Folded tight its three layers have no room for a rail in the middle: here the folds are open, l > sqrt 3.)
+function flexagon(l = 1.92, q = 0.075) {
+  const fold = (s) => { const g = atan2(sqrt(3) * cos(s), 1), turn = TAU - 2 * acos((sqrt(3) / 2) * sin(s)); return { g, turn, l: (q * (2 * cos(s) - (turn * sin(s)) / (2 * tan(g) * hypot(0.5, (sqrt(3) / 2) * cos(s))))) / sin(s) }; };
   let lo = 1e-4, hi = 1.2;
-  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (at(m).l > l) lo = m; else hi = m; }
-  const { g, turn } = at(lo), step = (e) => ({ l, g: -e * g, q, e, turn });
+  for (let i = 0; i < 50; i++) { const s = (lo + hi) / 2; if (fold(s).l > l) lo = s; else hi = s; }
+  const { g, turn } = fold(lo), step = (e) => ({ l, g: -e * g, q, e, turn });
   return rolled([step(-1), step(1), step(-1)], [[cos(lo), 0, sin(lo)], [0, 1, 0], [-sin(lo), 0, cos(lo)]]);
 }
-/** The creases inside a side: from the middle of its long edge to the ends of its short one. */
-const creases = ({ flat }) => flat.flatMap(({ l, from, to, at }) => { const v = to > from ? 0.5 : -0.5; return [-v * from, l - v * to].map((x) => ({ closed: false, points: Array.from({ length: 9 }, (_, i) => at(l / 2 + ((x - l / 2) * i) / 8, v - (2 * v * i) / 8)) })); });
+/** The creases between the three triangles of a side: from the middle of its long edge to the two ends of its short one. */
+const creases = ({ pieces }) => pieces.flatMap(({ l, from, to, on }) => { const v = to > from ? 0.5 : -0.5; return [-v * from, l - v * to].map((x) => ({ closed: false, points: [0, 1, 2, 3, 4, 5, 6].map((i) => on(l / 2 + ((x - l / 2) * i) / 6, v - (v * i) / 3)) })); });
 
-// ---------------------------------------------------------------------------------------------------------------
-// The Boy-cube.
-
-const LEVELS = [[0, [[0, 0], [3, 0], [3, 3], [1, 3], [1, 4], [0, 4]]], [-1, [[0, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 2], [0, 2]]], [-2, [[0, 2], [4, 2], [4, 3], [2, 3], [2, 4], [0, 4]]], [2, [[1, 1], [2, 1], [2, 4], [1, 4]]], [1, [[1, 2], [4, 2], [4, 3], [1, 3]]]];
-const WIDTHS = [0, 1.07, 2.03, 2.96, 4.05];
-function boyCube() {
-  const third = ([x, y, z]) => [z + 2, 4 - x, 2 - y], uneven = ([x, y, z]) => [WIDTHS[x], 4 - WIDTHS[4 - y], WIDTHS[z + 2] - 2];
-  return LEVELS.flatMap(([z, P]) => { const a = P.map(([x, y]) => [x, y, z]), b = a.map(third); return [a, b, b.map(third)]; }).map((ring) => ring.map(uneven));
+// The elastic band: what a strip of paper, 2 PI times as long as wide, springs into when its ends are glued after half a twist, the shape that costs least bending. Sadowsky asked for it in 1930; Eugene
+// Starostin and Gert van der Heijden found its equations and solved them (The shape of a Möbius strip, Nature Materials 6, 2007). Its middle line bends by BEND and its rulings lean by LEAN, two series of
+// cos (j + 1/2) x, where x runs from 0 to PI over half the strip and EASE slows it at the end: fitted to a solution of their problem, from which no edge is farther than 0.0022. The bending energy is 20.62
+// (20.616 is the least). Whatever the numbers were, the paper would be flat.
+const BEND = [1.6944, -0.7361, -0.2525, -0.1556, -0.0536, 0.1058], LEAN = [-0.0932, 0.7564, 0.1795, 0.0511, 0.0242, -0.0058], EASE = 0.6139;
+function elastic(n = 80) {
+  const sum = (list, x) => list.reduce((s, c, j) => s + c * cos((j + 0.5) * x), 0), half = [], x = (i) => (PI * i) / n, s = (i) => x(i) + EASE * sin(x(i));
+  let r = [0, 0, 0], t = [1, 0, 0], b = [0, 0, 1];
+  for (let i = 0; i <= n; i++) {
+    const d = mul(add(b, mul(t, sum(LEAN, x(i)))), 0.5);
+    half.push([sub(r, d), add(r, d), cross(b, t)]);
+    // the strip turns about its ruling, by as much as it bends in this step
+    const w = mul(add(b, mul(t, sum(LEAN, x(i + 0.5)))), sum(BEND, x(i + 0.5)) * (s(i + 1) - s(i))), a = len(w), u = mul(w, 1 / a), swing = (p, q) => add(add(mul(p, cos(q)), mul(cross(u, p), sin(q))), mul(u, dot(u, p) * (1 - cos(q))));
+    r = add(r, mul(swing(t, a / 2), s(i + 1) - s(i))); t = swing(t, a); b = swing(b, a);
+  }
+  // the other half is this one, turned half round the axis y and run back; the last ruling lies on that axis
+  for (const p of half[n].slice(0, 2)) p[0] = p[2] = 0;
+  const over = ([p, q, w]) => [-p, q, -w];
+  return [...half.slice(1).reverse().map(([p, q, light]) => [over(q), over(p), over(light)]), ...half];
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 
 export const ONE_SIDED = {
-  kusner_five: { id: 'kusner_five', closed: true, sides: 1, front: 1, eye: { az: 90, el: -50 }, mesh: (k) => evenly(fiveAt, disc(0, 20, 5), 0.12 / k, 0.3 / k), seams: fiveSeams },
-  ida: { id: 'ida', closed: true, sides: 1, front: 1, eye: { az: 40, el: 20 }, mesh: (k) => evenly(idaAt, bottle(12, 12), 0.16 / k, 0.3 / k), seams: () => [] },
-  lawson_klein: { id: 'lawson_klein', closed: true, sides: 1, front: 1, eye: { az: 45, el: -35 }, mesh: (k) => evenly(tauAt, bottle(12, 12), 0.2 / k, 0.3 / k), seams: tauSeams },
-  lawson_dyck: { id: 'lawson_dyck', closed: true, sides: 1, front: 1, eye: { az: 0, el: 10 }, mesh: (k) => evenly(dyckAt, squares(dyckAt, 3, 6), 0.2 / k, 0.35 / k), seams: () => [] },
-  lawson_four: { id: 'lawson_four', closed: true, sides: 1, front: 1, eye: { az: 20, el: 10 }, mesh: (k) => evenly(fourAt, squares(fourAt, 4, 6), 0.2 / k, 0.35 / k), seams: () => [] },
-  boy_cube: { id: 'boy_cube', closed: true, sides: 1, front: 1, eye: { az: 60, el: 30 }, mesh: () => solidMesh(boyCube(), { round: 0.06 }), seams: () => crossingsOfFaces(boyCube(), 0.06) },
-  paper_triangle: { id: 'paper_triangle', closed: false, sides: 1, front: 1, eye: { az: 0, el: 50 }, charts: () => [ruled(triangle().rulings)] },
-  hexaflexagon: { id: 'hexaflexagon', closed: false, sides: 1, front: 1, eye: { az: 0, el: 60 }, charts: () => [ruled(flexagon().rulings)], lines: () => creases(flexagon()) },
-  boy_cap: { id: 'boy_cap', closed: false, sides: 1, front: 1, eye: { az: 0, el: 72 }, mesh: (k) => evenly(capAt, disc(CAP_FROM, 18, 5), 0.2 / k, 0.3 / k) },
+  kusner_five: { id: 'kusner_five', closed: true, sides: 1, mesh: (k) => evenly(inDisc(fiveAt), disc(8), 0.13 / k, 0.0026 / k ** 2), front: 1, eye: { az: 54, el: -60 }, seams: fiveSeams },
+  boy_cube: { id: 'boy_cube', closed: true, sides: 1, mesh: () => solidMesh(boyCube(), { round: 0.06 }), front: 1, eye: { az: 49, el: 33 }, seams: () => cubeSeams(0.06) },
+  ida: { id: 'ida', closed: true, sides: 1, mesh: (k) => evenly(idaAt, bottle(12, 12), 0.18 / k, 0.0032 / k ** 2), front: 1, eye: { az: 46, el: 26 }, seams: idaSeams },
+  lawson_klein: { id: 'lawson_klein', closed: true, sides: 1, mesh: (k) => evenly(tauAt, bottle(12, 12), 0.24 / k, 0.0045 / k ** 2), front: 1, eye: { az: 55, el: -28 }, seams: tauSeams },
+  lawson_dyck: { id: 'lawson_dyck', closed: true, sides: 1, ...lawson(2, DYCK, 0.2), front: 1, eye: { az: 62, el: -24 } },
+  lawson_four: { id: 'lawson_four', closed: true, sides: 1, ...lawson(3, FOUR, 0.5), front: 1, eye: { az: 45, el: -20 } },
+  boy_cap: { id: 'boy_cap', closed: false, sides: 1, mesh: (k) => evenly(capAt, ring(18, 5), 0.18 / k, 0.0035 / k ** 2), front: 1, eye: { az: 8, el: 56 }, lines: capLines },
+  paper_triangle: { id: 'paper_triangle', closed: false, sides: 1, mesh: () => paper(triangle()), front: 1, eye: { az: 60, el: 52 } },
+  hexaflexagon: { id: 'hexaflexagon', closed: false, sides: 1, mesh: () => paper(flexagon().rulings), front: 1, eye: { az: -8, el: 56 }, lines: () => creases(flexagon()) },
+  elastic_band: { id: 'elastic_band', closed: false, sides: 1, mesh: () => paper(elastic(), 12), front: 1, eye: { az: 0, el: 70 } },
 };

@@ -16,6 +16,7 @@
 //       left          how much of the sheet is left to see at each point, 1 all and 0 none, where an end of it runs on for ever and fades; or null
 //   kindOf(mesh)      -> { chi, rims, orientable, handles, cross }: which surface it is, counted on the welded mesh
 //   rimsOf(mesh)      -> [{ closed: true, points }]: its rims, as lines along the mesh's own edge
+//   edgesOn(shape)    -> [{ closed, points, cord }]: the same as they are drawn: a mirror's rail, or a cord where the drawing only ends
 //   crossingsOf(mesh) -> [{ closed, points }]: where it passes through itself, as lines along the mesh's own crossing
 //   seamsOf(shape)    -> the same lines as the stage draws them: the drawing's own where it knows them exactly
 //   linesOf(shape)    -> the lines that lie on the sheet (its tiles, its circles), where the drawing has any
@@ -66,7 +67,10 @@ export function meshOf(shape, k = 1, frame = null) {
   if (shape.mesh && !shape.mesh.length) k = 1;
   const key = k === 1 ? shape.id : `${shape.id}|${k}`;
   if (cache.has(key)) return cache.get(key);
-  const mesh = framed(shape.mesh ? given(shape, k) : sewn(shape, k), shape.eye, frame);
+  const own = shape.mesh ? given(shape, k) : sewn(shape, k);
+  // (asked before it is turned: the drawing knows its own axes)
+  if (shape.cut) own.cut = Uint8Array.from({ length: own.pos.length / 3 }, (_, i) => (shape.cut(at3(own.pos, i)) ? 1 : 0));
+  const mesh = framed(own, shape.eye, frame);
   cache.set(key, mesh);
   return mesh;
 }
@@ -303,6 +307,23 @@ export function rimsOf(mesh) {
   return mesh.rims;
 }
 
+/**
+ * The rims as they are drawn: [{ closed, points, cord }]. A rim is a mirror's. But where the sheet ends only because the drawing does (`cut`, surface-shapes.js) it runs on, along a cord; and where nothing of it is left to
+ * see (`left`) it has no edge. So one rim may be drawn in pieces: a ramp that climbs for ever has a mirror along either side, and is cut off below and above.
+ */
+export function edgesOn(shape, k = 1) {
+  const mesh = meshOf(shape, k), { cut, left } = mesh;
+  if (shape.closed) return [];
+  if (!cut && !left) return rimsOf(mesh);
+  const { edges, endsOf } = edgesOf(mesh), rails = [], cords = [];
+  for (const [key, uses] of edges) {
+    if (uses.length !== 1) continue;
+    const [a, b] = endsOf(key);
+    if (!left || left[a] > 0.02 || left[b] > 0.02) (cut?.[a] && cut[b] ? cords : rails).push([a, b]);
+  }
+  return [rails, cords].flatMap((pairs, i) => chains(pairs, (v) => at3(mesh.pos, v)).map((l) => ({ ...l, cord: i === 1 })));
+}
+
 /** Where two triangles cross: the two ends of the segment they share, or null. (Möller's intervals on the line of the two planes.) */
 function crossOf(P, a, b) {
   const A = a.map((v) => at3(P, v)), B = b.map((v) => at3(P, v));
@@ -420,10 +441,23 @@ export function linesOf(shape, k = 1) {
   return mesh.lines;
 }
 
+/** The triangles of a mesh that are all there, and those that fade where an end of it runs on for ever: { tri, fades: { at, tri } or null }, at: the middle of them. The stage lays these over all the rest (gl3.js). */
+function apart({ pos, tri, left }) {
+  if (!left) return { tri, fades: null };
+  const whole = [], faded = [];
+  for (let k = 0; k < tri.length; k += 3) { const t = [tri[k], tri[k + 1], tri[k + 2]]; (t.every((v) => left[v] >= 1) ? whole : faded).push(...t); }
+  if (!faded.length) return { tri, fades: null };
+  return { tri: Uint32Array.from(whole), fades: { at: [0, 1, 2].map((i) => faded.reduce((sum, v) => sum + pos[3 * v + i], 0) / faded.length), tri: Uint32Array.from(faded) } };
+}
+
 /**
- * A drawing as the stage takes it (gl3-model.js, emitModel): its mesh, its rims, the lines on its sheet and those where it passes through itself, in plain numbers and lists. fine: there is no finer one of it.
+ * A drawing as the stage takes it (gl3-model.js, emitModel): its mesh, its rims, the lines on its sheet and those where it passes through itself, in plain numbers and lists. fine: there is no finer one of it. flat: it has
+ * faces, edges and corners (surface-solid.js).
  */
 export function madeOf(shape, k = 1, frame = null) {
-  const { pos, nrm, tri, left = null, centre, radius } = meshOf(shape, k, frame);
-  return { id: shape.id, closed: !!shape.closed, sides: shape.sides, ends: !!shape.ends, fine: k === 1 || !!(shape.mesh && !shape.mesh.length), pos, nrm, tri, left, centre, radius, rims: rimsOf(meshOf(shape, k)), lines: linesOf(shape, k), seams: seamsOf(shape, k) };
+  const mesh = meshOf(shape, k, frame), { pos, nrm, left = null, flat = false, centre, radius } = mesh, { tri, fades } = apart(mesh);
+  return {
+    id: shape.id, closed: !!shape.closed, sides: shape.sides, both: !!shape.both, ends: !!shape.ends, flat, fine: k === 1 || !!(shape.mesh && !shape.mesh.length),
+    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k), lines: linesOf(shape, k), seams: seamsOf(shape, k),
+  };
 }
