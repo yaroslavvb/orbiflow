@@ -161,7 +161,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     ? buildWaves(m, domain, null, loop.jetSet && loop.jetSet.waves ? loop.jetSet : null)
     : buildJets(m, domain));
   /** A new set takes the old one's place: the jets keep their strength (jets.js), the pebbles their time. */
-  const carrySet = (prev, next) => (next && next.waves ? carryWaves(prev, next) : carryJets(prev, next));
+  const carrySet = (prev, next, cutFrom = null) => (next && next.waves ? carryWaves(prev, next) : carryJets(prev, next, cutFrom));
 
   // Keep an unsuccessful plan's reason with the committed picture. A different
   // print can ask the shared planner for the same surface at a higher limit.
@@ -192,11 +192,11 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   }
 
   // Keep the natural layout when no count was chosen. Apply the current
-  // choice at commit, even if a slider rebuild started before the choice.
-  function installSet(m, set) {
+  // choice at commit, even if a slider rebuild started before the choice. (cutFrom: carryJets)
+  function installSet(m, set, cutFrom = null) {
     wellPlan = set && !set.waves ? jetWellPresets(set, loop.fluidDomain, sigToken(m)) : null;
     if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
-    loop.jetSet = set && carrySet(loop.jetSet, set);
+    loop.jetSet = set && carrySet(loop.jetSet, set, cutFrom);
     loop.turnBack = null;
     const turn = loop.jetSet && !loop.jetSet.waves ? turnFor(loop.fluidDomain) : null;
     if (turn) {

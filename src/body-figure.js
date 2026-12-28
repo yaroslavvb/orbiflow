@@ -22,10 +22,11 @@
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends)   the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
 //     twists(c)                the beads of its open cuts, that stand off from each other by the Twist, and the line across the cut c while its Twist is under the hand (body-twist.js)
+//     copyWord(), lieOn(word)  under "Time + Color": which copy of the pattern it lies on, for an address
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
 
-import { I3, inv, mul } from './hyp.js';
-import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, placesOf } from './body-map.js';
+import { apply, I3, inv, mul } from './hyp.js';
+import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, nearAlike, placeOn, placesOf, standOn, tieFor, tieTo, worthBy } from './body-map.js';
 import { arcsOn, cutBody, cutting, endAt, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
@@ -38,8 +39,10 @@ import { createRest, whole as atOnce } from './in-steps.js';
 import { doCut, makeModel, sigOf } from './model.js';
 import { cloneState, geometry } from './tree.js';
 import { wornShape, PAINTED } from './skin-sheet.js';
-import { tcStandAgain, tcStanding } from './tc-kernel.js';
-import { figureOf } from './printed-shapes.js';
+import { tcEachNow, tcStandAgain, tcStanding } from './tc-kernel.js';
+import { tcLive, tcUid } from './tc-store.js';
+import { valKey } from './tc-group.js';
+import { figureOf, homeShape, ownShape } from './printed-shapes.js';
 import { makeUnfold, printedUnfold, turnIn } from './printed-unfold.js';
 
 /** So long a cut takes to open, or to close, ms. */
@@ -103,6 +106,22 @@ function* making(model, pause) {
   /** The pieces on their way to where `open` has them: { from: where they stood, [[the cuts they were apart along, how much of the way that was], …], had: how much of each cut's cuffs was there, at: when it began (−1: with the next picture), done: 0 to 1 }. */
   let way = null, shade = null, lines = null, loop = null, loopFor = '';
   let said = '', m = null, toHome = null, parts = null, latest = model, active = null;
+  /**
+   * Under "Time + Color" one copy of the pattern is not as good as another. The shape lies on the copy that one point of it lies on, `point`, by its number: of those of the shape that the surface opens with the one nearest the middle. That is the same point whatever he
+   * cuts, and in the page of a link. lies: what the copy has (tc-group.js, valKey; '' while nobody has asked). due: what it is to have, once there is a plan to go by: where `bare` holds for the surface what it has on the shape that the page shows without the scissors,
+   * else `value`; or `asEver`, what a link shows that says nothing of it.
+   *
+   * inPatches: that is no one copy's. Until Sun 27 Dec 2026 each hexagon was told by its nearest copy, whatever colours that had, and on 22 surfaces of the catalogue a link of then has patches of another copy's. It has them still, for he may have sent it for what it shows:
+   * until he cuts the shape, sets another assignment, or puts the scissors away where it goes with them. A link of now always says on which copy the shape lies.
+   *
+   * law: the assignment that it was laid by, by its number. By another one it is laid anew: with the scissors on, 222∞ and ∗22∗ stood in other colours under a second one than without them.
+   *
+   * by: what tells the copies apart as it lies now (worthBy), or null: for the places of its points, and for the scrolls that it works out for itself (body-print.js, own).
+   */
+  const sheet = printedUnfold(home)?.mesh.at(1).places ?? base.P, point = nearestOf({ X: sheet, n: sheet.length / 3 }, [[0.01, 0.02, 1]])[0], has = (now, worth, h) => worth(apply(h, placeOn(body, now, point)));
+  const hasBare = (now, worth) => { const { view, mesh } = printedUnfold(now), { places } = mesh.at(1); return worth(apply(mul(inv(now.st.view), view), places.slice(3 * point, 3 * point + 3))); };
+  const isBare = (now) => !!printedUnfold(now) && ownShape(now) === homeShape(now);
+  let lies = '', due = { bare: isBare }, inPatches = false, law = 0, by = null;
   /** Which figure this is, and the how manieth body of it: an opening is made for one of them. */
   const name = ++count;
   let bodies = 0, lift = null;
@@ -120,14 +139,31 @@ function* making(model, pause) {
   /** The model's places on the mesh, where they are not those of the last call. */
   function tell(now) {
     latest = now;
-    const word = wordOf(now);
+    const plan = tcLive() ? tcEachNow().on : null, word = plan ? `${wordOf(now)}|${plan.uid}|${plan.base.key}` : wordOf(now);
     if (word === said && m) return;
     said = word;
-    const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n) });
+    const worth = worthBy(plan, asItStands(now));
+    if (worth && law !== plan.uid) { if (law) { due ??= { bare: isBare }; inPatches = false; } law = plan.uid; }
+    if (worth && due) lieAsDue(now, plan, worth);
+    by = inPatches ? null : worth;
+    const { uv, home: h } = placesOf(cut, now, { uv: new Float32Array(2 * cut.n), worth: by });
+    if (worth) lies = valKey(plan.vals[has(now, worth, h)]);
     toHome = h; parts = null; loopFor = '';
     let told = null;
     m = { pos, norm, uv, tri: cut.tri, body: token, step, get places() { return (told ??= lifted(now, word)); } };
   }
+  /** The sheet is laid on a copy that has what is due. */
+  function lieAsDue(now, plan, worth) {
+    const { asEver, bare, value } = due, vi = asEver ? worth(apply(standOn(body, now).home, placeOn(body, now, point, true))) : bare?.(now) ? hasBare(now, worth) : value === undefined ? -1 : plan.index.get(value) ?? 0;
+    due = null;
+    if (vi < 0) return;
+    const { root } = body, tie = (t) => { tieTo(body, t); cut.root = t; lift = null; };
+    tie(tieFor(body, now, worth, placeOn(body, now, point), vi));
+    inPatches = !!asEver && !nearAlike(cut, now, worth);
+    if (inPatches) tie(root);
+  }
+  /** Which copy it lies on, for an address, by what that has of the colours and the times: '' where it has shown none yet, and where it is in patches. */
+  const copyWord = () => (!inPatches && lies && worthBy(tcEachNow().on, asItStands(latest)) ? lies.replace('|', '_') : '');
   /** Where the points of the shape that he found lie in the pattern, all in one lift: Unfold lays them out so, and knows by them how the model's own frame has moved since. */
   function lifted(now, word = wordOf(now)) {
     if (lift?.word !== word || lift.body !== body) { const found = atOnce(foundOn(body)); lift = { word, body, places: placesOf(found, now, { places: new Float64Array(3 * found.n), whole: true }).places }; }
@@ -145,7 +181,7 @@ function* making(model, pause) {
     const shape = {
       id, kappa: 1, side: (cut.side ??= sideOf(round ? {} : worn, cut.X, cut.tri)), mesh: { at: () => mesh }, view, home: toHome, turn: turnIn(view), camera: () => view, figure,
       partsOf(rule) {
-        if (parts?.rule !== rule) { const d = dressed(cut, now, rule); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
+        if (parts?.rule !== rule) { const d = dressed(cut, now, rule, null, by); parts = { rule, made: { tri: d.tri, places: d.places, parts: [...d.parts, ...d.cuffs].map((x) => ({ ...x, from: 0 })) } }; }
         return parts.made;
       },
     };
@@ -311,17 +347,19 @@ function* making(model, pause) {
     if (!next) return null;
     const made = yield* withTwists(yield* cutting(next, now, { cuts }, pause), pause), spreads = new Map();
     if (stay.length && stay.length < made.cuts.length) spreads.set(stay.join(), yield* spreading(made, { cuts: stay }, pause));
-    ahead = { of, from, to, turn: turnOf(before, now), body: next, made, spreads };
+    ahead = { of, from, to, turn: turnOf(before, now), law: tcUid(), body: next, made, spreads };
     return made;
   }
   /** Is it this cut that was made ready? */
-  const foreseen = (before, now) => { if (!(ahead?.of === body && ahead.from === wordOf(before) && ahead.to === wordOf(now))) return false; const turn = turnOf(before, now); return ahead.turn.every((v, i) => Math.abs(v - turn[i]) < 1e-6 * (1 + Math.abs(v))); };
+  const foreseen = (before, now) => { if (!(ahead?.of === body && ahead.from === wordOf(before) && ahead.to === wordOf(now) && ahead.law === tcUid())) return false; const turn = turnOf(before, now); return ahead.turn.every((v, i) => Math.abs(v - turn[i]) < 1e-6 * (1 + Math.abs(v))); };
 
   /** The model has been cut another way, or one of its cuts was joined: every point of the body keeps its place in the pattern. before: the model as it was, { ...model }. false: there is no body for it. */
   function after(before, now) {
     latest = now;
     // (it stands open where it stood open, and what is new of it opens: cutAs)
-    const had = foreseen(before, now) ? ahead : null;
+    const had = foreseen(before, now) ? ahead : null, plan = tcEachNow().on, worth = worthBy(plan, asItStands(before));
+    // (each place of the pattern keeps what it has through a cut, and so does the one that the point lies on: whichever print is up, the plan is of the surface as it was, page-cuts.js, cutNow)
+    if (worth) { due = { value: valKey(plan.vals[has(before, worth, standOn(cut, before).home)]) }; inPatches = false; }
     if (had || !fits(body, now)) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
@@ -336,6 +374,8 @@ function* making(model, pause) {
 
   const figure = {
     id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, twists, choose, after, foresee, whole, formOf,
+    /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none (''); or anew (null: the scissors are put away, and the shape is kept for their next press). */
+    copyWord, lieOn(word) { due = word === null ? { bare: isBare } : word ? { value: word.replace('_', '|') } : { asEver: true }; inPatches = false; said = ''; },
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },

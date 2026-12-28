@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures } from '../src/chain-gl-kept.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures, layMoments, tapsOut } from '../src/chain-gl-kept.js';
 import { createChainGL } from '../src/chain-gl.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { bandMotion, chartGeomAt, projectInto, uhpBorelMotion, unproject } from '../src/chart.js';
@@ -32,19 +32,19 @@ const CHARTS = [
 ];
 const geomOf = ({ chart, W = 900, H = 620, angle = 0, zoom = 1 }) => chartGeomAt(chart, W, H, angle, undefined, undefined, undefined, zoom);
 
-/** The kept pictures over a card that does nothing but keep what it is told, by name. */
+/** The kept pictures over a card that does nothing but keep what it is told, by name; `draws`, what each draw was told, and `from`, the four pictures that it reads. */
 function made() {
-  const told = {}, draws = [], names = { prog: {}, u: new Proxy({}, { get: (_, name) => name }) };
-  let made = 0;
+  const told = {}, draws = [], bound = [], names = { prog: {}, u: new Proxy({}, { get: (_, name) => name }) };
+  let made = 0, unit = 0;
   const put = (name, ...v) => { told[name] = v.length > 1 ? v : v[0]; }, fours = (name, v) => { told[name] = Array.from({ length: v.length / 4 }, (_, i) => Array.from(v.subarray(4 * i, 4 * i + 4))); };
   const gl = {
-    TEXTURE0: 0, TEXTURE_2D: 1, activeTexture() {}, bindTexture() {}, uniform1i: put, uniform1f: put, uniform2f: put, uniform3f: put, uniform4f: put,
-    uniform1fv: (name, v) => put(name, Array.from(v)), uniform4fv: fours, drawArrays: () => draws.push({ ...told }),
+    TEXTURE0: 0, TEXTURE_2D: 1, activeTexture: (n) => { unit = n; }, bindTexture: (_, tex) => { bound[unit] = tex; }, uniform1i: put, uniform1f: put, uniform2f: put, uniform3f: put, uniform4f: put,
+    uniform1fv: (name, v) => put(name, Array.from(v)), uniform4fv: fours, drawArrays: () => draws.push({ ...told, from: [told.uSrc, told.uBegun, told.uEnded, told.uBefore].map((n) => bound[n]) }),
   };
   const kept = createKeptPictures({
     gl: () => gl, programs: { ask: () => [names], forget() {} },
     begin(p, src, fbo, w, h, { gW, gH }) { Object.assign(told, { uCssSize: [gW, gH], uDstInv: [1 / w, 1 / h], into: fbo }); return p.u; },
-    fit: (T, w, h) => (T && T.w === w && T.h === h ? T : { tex: {}, fbo: {}, w, h, at: ++made }),
+    fit: (T, w, h) => { if (T && T.w === w && T.h === h) return T; const tex = { at: ++made }; return { tex, fbo: { tex }, w, h }; },
   });
   return { kept, told, draws, made: () => made };
 }
@@ -58,14 +58,12 @@ function motionOf(G, px, a = 0, k = 0) {
 }
 const along = ({ X }, t) => psuToSO21Mat(genExp(X, t));
 
-/** Three frames of a flick whose last two steps are `before` and `now`; and what the pass of the third is told. (`alone`: the third without the two before it.) */
+/** Three frames of a flick whose last two steps are `before` and `now`; and what the pass that lays the moments of the third is told. (`alone`: the third without the two before it.) */
 function third(G, before, now, { px = 100, pxBefore = px, steps = 2, more = {}, alone = false } = {}) {
-  const it = made(), seen = { key: 'one', G, W: G.W, H: G.H, ...more }, w = 2 * G.W, h = 2 * G.H, to = { fbo: null, w, h };
-  it.kept.prepare(w, h);
-  for (let i = 0; i < (alone ? 0 : 2); i++) { it.kept.expose(to, {}, seen, before, planOf(pxBefore), 2, () => {}); it.kept.keep({}, 0, {}, seen, before, w, h); }
-  it.kept.expose(to, {}, seen, now, planOf(px, steps), 2, () => {});
-  // (what it writes is read here as the light that it is, and not as the canvas keeps it)
-  return { ...it, told: { ...it.told, uShown: 0 } };
+  const it = made(), seen = { key: 'one', G, W: G.W, H: G.H, ...more }, to = { fbo: null, w: 2 * G.W, h: 2 * G.H };
+  for (let i = 0; i < (alone ? 0 : 2); i++) it.kept.expose(to, { tex: {}, flip: 0 }, seen, before, planOf(pxBefore), 2, () => {});
+  it.kept.expose(to, { tex: {}, flip: 0 }, seen, now, planOf(px, steps), 2, () => {});
+  return { ...it, told: it.draws.filter((d) => d.uPictures > 0).pop() };
 }
 
 /** How large a point of the plane is drawn, px to its unit, by the chart's own measure (src/chart.js), and where; 0 past the rim, and outside of the window. `near`: it stands by the border of the two. */
@@ -88,18 +86,18 @@ test('each moment of a flick is read from that one of its step\'s two pictures w
     const from = [0, 0, 0, 0, 0];
     for (let i = 0; i < KEPT_MOMENTS; i++) {
       const t = (i + 1) / KEPT_MOMENTS * steps * STEP, past = t > STEP * (1 + 1e-9), pair = past ? homes.slice(1) : homes.slice(0, 2);
-      // (past the step the way is that of the step before, at this one's pace: the last moment stands where that step began)
-      const S = t <= STEP ? along(now, t) : mul3(along(now, STEP), along(before, (t - STEP) / (steps - 1)));
+      // (past the step the way is that of the step before, as it came)
+      const S = t <= STEP ? along(now, t) : mul3(along(now, STEP), along(before, t - STEP));
       sh.set({ uLight: Array.from({ length: KEPT_MOMENTS }, (_, k) => (k === i ? 1 : 0)) });
       for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 11; gx++) {
         const x = (gx + 0.5) / 11 * G.W, y = (gy + 0.5) / 9 * G.H, here = unproject(G, x, y);
         if (!here) continue;
         const own = sizeOf(G, here.p).size, places = pair.map((T) => sizeOf(G, apply3(T, apply3(S, here.p))));
-        const off = places.map(({ size }) => (size > 0 ? Math.abs(Math.log2(size / own)) : Infinity)), good = off.findIndex((d) => d < 0.4), nearest = off.slice().sort((a, b) => a - b);
+        const off = places.map(({ size }) => (size > 0 ? Math.abs(Math.log2(size / own)) : Infinity)), good = off.findIndex((d) => d < Math.log2(1.32)), nearest = off.slice().sort((a, b) => a - b);
         const k = good >= 0 ? good : nearest[0] < Infinity ? off.indexOf(nearest[0]) : -1;
         // (which of two it is, is a matter of rounding where they have it alike, or where it stands on the border of what one of them has)
-        if (off.some((d) => Math.abs(d - 0.4) < 0.01) || (good < 0 && nearest[1] - nearest[0] < 0.01) || places.some((p) => p.near)) continue;
-        const o = sh.run({ gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] }).o;
+        if (off.some((d) => Math.abs(d - Math.log2(1.32)) < 0.01) || (good < 0 && nearest[1] - nearest[0] < 0.01) || places.some((p) => p.near)) continue;
+        const o = sh.run({ gl_FragCoord: [x, G.H - y, 0, 1] }).o;
         from[k < 0 ? 4 : k + (past ? 2 : 0)]++;
         const { x: wx, y: wy } = k < 0 ? { x, y } : places[k], what = `${name}, moment ${i}, the pixel at ${x.toFixed(0)}, ${y.toFixed(0)}`;
         if (k >= 0) assert.equal(4 * o[2], k + (past ? 2 : 0), `${what}: read from picture ${4 * o[2]}, wanted ${k + (past ? 2 : 0)} (as large as it was seen but for ${off.map((d) => d.toFixed(2))} doublings)`);
@@ -119,7 +117,7 @@ test('the light of the moments is the exposure\'s own, and what none of the pict
   const sh = shader(KEPT_FS), even = () => [0.25, 0.5, 0.75, 1];
   sh.set({ ...told, uSrc: even, uBegun: even, uEnded: even, uBefore: even });
   for (const [x, y] of [[1, 1], [899, 5], [450, 300], [20, 600], [880, 615]]) {
-    const o = sh.run({ gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] }).o;
+    const o = sh.run({ gl_FragCoord: [x, G.H - y, 0, 1] }).o;
     o.forEach((v, i) => assert.ok(Math.abs(v - even()[i]) < 1e-5, `an even picture stays as it is at ${x}, ${y}: ${o}`));
   }
 });
@@ -139,7 +137,7 @@ test('the dark ring by a disc\'s rim stays where it is in a flick, and is not dr
     alone.set({ ...first, uSrc: picture });
     let worst = 0, was = 0, ring = 0;
     for (let i = 0; i < 24; i++) for (const d of [1.5, 3, 5, 9, 20, 60, 200]) {
-      const a = 2 * Math.PI * i / 24, r = G.Rpx - d, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a), pixel = { gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] };
+      const a = 2 * Math.PI * i / 24, r = G.Rpx - d, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a), pixel = { gl_FragCoord: [x, G.H - y, 0, 1] };
       worst = Math.max(worst, Math.abs(kept.run(pixel).o[0] - light(x, y)));
       was = Math.max(was, Math.abs(alone.run(pixel).o[0] - light(x, y)));
       if (d < 9) ring = Math.max(ring, Math.abs(light(x, y) - print));
@@ -149,20 +147,66 @@ test('the dark ring by a disc\'s rim stays where it is in a flick, and is not dr
   }
 });
 
+test('past its own step a flick goes back along the one before it as that came, and no two moments stand further apart than that one\'s pictures are drawn out, nor behind where it began', () => {
+  const G = geomOf({ chart: 'disc' }), whole = 2 * STEP / KEPT_MOMENTS, back = (px, before) => {
+    const go = new Float32Array(8 * KEPT_MOMENTS), light = new Float32Array(KEPT_MOMENTS), past = layMoments(G, motionOf(G, px), planOf(px), before, { go, light });
+    // (how far the last moment's place stands from where this step began, px in the middle: a motion by d there has the hyperbolic sine of d / 2 in it)
+    const [, , br, bi] = go.subarray(8 * (KEPT_MOMENTS - 1));
+    return [past, 2 * Math.asinh(Math.hypot(br, bi)) * G.originScale];
+  };
+  for (const [what, px, pxBefore, more, want] of [
+    ['a hand that goes on', 200, 200, { part: whole }, 200], ['one that meets a wall', 80, 240, { part: whole }, 240], ['one that comes from a wall', 240, 80, { part: whole }, 80],
+    ['one whose last picture had an exposure of one step', 80, 240, { part: whole / 2 }, 120], ['one whose last step was half as long', 200, 200, { part: whole, step: STEP / 2 }, 100],
+  ]) {
+    const [past, went] = back(px, { ...motionOf(G, pxBefore), ...more });
+    assert.equal(past, KEPT_MOMENTS / 2, what);
+    assert.ok(Math.abs(went - want) < 0.01 * want, `${what}: its last moment stands ${went.toFixed(1)} px back in the step before it, wanted ${want}`);
+  }
+});
+
+test('a picture is drawn out in two short passes whose taps stand evenly, and near enough to one another where a place goes twice as far as the plan tells', () => {
+  for (const px of [24, 100, 350, 600, 1100, 3000]) for (const steps of [1, 1.6, 2]) {
+    const [n, m] = tapsOut({ stepPx: px, steps });
+    assert.ok(2 * px * steps / KEPT_MOMENTS / (n * m) <= TAP_PITCH_PX, `${px} px, ${steps} steps: ${n} and ${m} taps`);
+    assert.ok(n + m <= 2 * Math.sqrt(2 * px * steps / KEPT_MOMENTS / TAP_PITCH_PX) + 4, `${px} px, ${steps} steps: ${n} + ${m} reads for each of its pixels`);
+  }
+});
+
 test('a picture is kept for the two that follow on it, and no other: rest, another print, another chart and another size let go of them', () => {
-  const G = geomOf({ chart: 'disc' }), W = G.W, H = G.H, it = made(), to = { fbo: null, w: 2 * W, h: 2 * H }, m = motionOf(G, 100), seen = { key: 'one', G, W, H };
-  it.kept.prepare(2 * W, 2 * H);
-  assert.equal(it.made(), 4, 'room for them, made at rest');
-  const out = [], frame = (what = seen) => { it.kept.expose(to, {}, what, m, planOf(100), 2, (tex, room) => out.push(room)); const of = it.told.uPictures; it.kept.keep({}, 0, {}, what, m, 2 * W, 2 * H); return of; };
-  assert.deepEqual([frame(), frame(), frame(), frame()], [1, 2, 3, 3], 'the first frame has its own alone; then one more, and two');
-  assert.equal(it.draws.filter((d) => d.uPictures === 0 && d.uShown === 0 && d.into).length, 8, 'each is kept as it was drawn, and as its step drew it out');
-  assert.ok(out.length === 3 && out[0] !== out[1] && out[0] === out[2], 'and is drawn out once more, along the step that follows it, and stays so for the next');
+  const G = geomOf({ chart: 'disc' }), W = G.W, H = G.H, it = made(), to = { fbo: null, w: 2 * W, h: 2 * H }, seen = { key: 'one', G, W, H }, shows = new Map([['sharp', '']]);
+  it.kept.prepare(2 * W, 2 * H, 2);
+  assert.equal(it.made(), 6, 'room for them, made at rest');
+  // What each room shows, in words: a picture by its number, and by the step that it is drawn out along.
+  let k = 0;
+  const frame = (what = seen, dpr = 2) => {
+    const n = it.draws.length, m = motionOf(G, 100), said = [];
+    shows.set('sharp', `${++k}`);
+    const tell = () => { for (const d of it.draws.splice(n)) { const from = d.from.map((tex) => shows.get(tex)); said.push({ ...d, from }); assert.ok(!d.into || !d.from.includes(d.into.tex), 'no pass reads what it writes'); if (d.into) shows.set(d.into.tex, d.uPictures ? 'moments' : from[0]); } };
+    it.kept.expose({ ...to, w: dpr * W, h: dpr * H }, { tex: 'sharp', flip: 1 }, what, m, planOf(100), dpr, (tex, room, back, taps, phase) => {
+      tell();
+      assert.notEqual(tex, room.tex, 'no pass reads what it writes');
+      const was = shows.get(tex), [n1, n2] = tapsOut(planOf(100)), part = 2 * STEP / KEPT_MOMENTS, first = !/ by/.test(was);
+      assert.deepEqual([back, taps, phase], first ? [part / n2, n1, 0.5] : [part, n2, 0], 'a part of the way: its last bit, and then so many of those');
+      shows.set(room.tex, first ? `${was} by` : `${was} ${k}`);
+    });
+    tell();
+    return said;
+  };
+  const of = (draws) => draws.find((d) => d.uPictures > 0), many = (draws) => of(draws).uPictures, frames = [frame(), frame(), frame(), frame()];
+  // (it is kept as it was drawn, the right way up; its moments are laid, as light; and those are brought to the canvas)
+  for (const draws of frames) assert.deepEqual(draws.map((d) => [d.uPictures > 0, d.uFlip, d.uShown, !!d.into]), [[false, 1, 0, true], [true, 0, 0, true], [false, 0, 2, false]]);
+  assert.deepEqual(frames.map(many), [1, 2, 3, 3], 'the first has its own alone; then one more, and two');
+  // (the two of its step, each drawn out along that; and the two of the step before, along that one)
+  assert.deepEqual(frames.map((draws) => of(draws).from.slice(0, [0, 1, 3, 4][many(draws)])), [['1 by 1'], ['2 by 2', '1 by 2', '1 by 1'], ['3 by 3', '2 by 3', '2 by 2', '1 by 2'], ['4 by 4', '3 by 4', '3 by 3', '2 by 3']]);
   it.kept.forget();
-  assert.deepEqual([frame(), frame()], [1, 2], 'after a rest it begins anew');
-  assert.deepEqual([frame({ ...seen, key: 'another' }), frame({ ...seen, key: 'another' })], [1, 2]);
+  assert.deepEqual([frame(), frame()].map(many), [1, 2], 'after a rest it begins anew');
+  assert.deepEqual([frame({ ...seen, key: 'another' }), frame({ ...seen, key: 'another' })].map(many), [1, 2]);
   const nearer = geomOf({ chart: 'disc', zoom: 1.01 });
-  assert.deepEqual([frame({ ...seen, G: nearer }), frame({ ...seen, G: nearer })], [1, 2]);
-  assert.equal(it.made(), 4, 'no moving frame made any');
+  assert.deepEqual([frame({ ...seen, G: nearer }), frame({ ...seen, G: nearer })].map(many), [1, 2]);
+  assert.equal(it.made(), 6, 'no moving frame made any');
+  // (one px to a css px, whatever the canvas has; and where it has fewer, as many)
+  const sizeAt = (dpr) => { const { uDstInv, uCssSize } = frame(seen, dpr)[0]; return uDstInv.map((x, i) => 1 / x / uCssSize[i]); };
+  for (const [dpr, want] of [[1, 1], [1.4, 1], [2, 1], [3, 1], [0.8, 0.8]]) sizeAt(dpr).forEach((x) => assert.ok(Math.abs(x - want) < 1e-9, `${x} px to a css px on a canvas that has ${dpr}`));
 });
 
 /**
@@ -224,19 +268,18 @@ test('the pane reads the pictures before it in a flick over the hyperbolic plane
     chain.prepareShutter('H', 'disc');
     const frame = (px, { key = 'a print', motion = {}, more = {} } = {}) => {
       const res = pane.draw(() => 0.5, { chart: 'disc', motion: { ...motionOf(disc, px), ...motion }, travelPx: 2 * px, pictureKey: key, ...more });
-      const of = (p) => ('uPictures' in p.u ? (p.u.uPictures ? 'before' : 'keep') : 'own');
+      const of = (p) => ('uPictures' in p.u ? (p.u.uPictures ? 'before' : 'copy') : 'own');
       return { ways: pane.passes.map(of).join(' '), res, passes: pane.passes.slice() };
     };
     frame(300);
     chain.noteSharpFrame();
     const before = pane.made();
-    // (its picture drawn out over a part of the way, and the last one; the moments of the whole, from those and the two of the step before; and it is kept, as it was drawn and drawn out)
-    const OWN = 'own own', FLICK = 'own own before keep keep', of = ({ passes }) => passes.find((p) => p.u.uPictures).u.uPictures;
-    const first = frame(300), second = frame(300), third = frame(300), out = third.passes[0].u, info = chain.blurInfo();
-    assert.deepEqual([first, second, third].map((f) => [f.ways, of(f)]), [['own before keep keep', 1], [FLICK, 2], [FLICK, 3]]);
-    assert.deepEqual(third.passes[1].u.uLabSpan, out.uLabSpan, 'the last picture is drawn out along this step');
-    // (the first pass fills a sixteenth of the exposure, from where a moment begins toward now: with the beginnings of the sixteen that is all of it, and nothing ahead of the pose)
-    assert.ok(out.uLabSpan[1] === 0 && Math.abs(out.uLabSpan[0] + third.res.steps * STEP / KEPT_MOMENTS) < 1e-12);
+    // (the last picture drawn out over a part of the way, in two short passes; this one, kept as it was drawn, and drawn out as well; the moments of the whole, from those and the two of the step before; and what they come to, brought to the canvas)
+    const OWN = 'own own', FLICK = 'own own copy own own before copy', of = ({ passes }) => passes.find((p) => p.u.uPictures).u.uPictures;
+    const first = frame(300), second = frame(300), third = frame(300), info = chain.blurInfo(), outs = third.passes.map((p) => p.u).filter((u) => !('uPictures' in u)), part = third.res.steps * STEP / KEPT_MOMENTS;
+    assert.deepEqual([first, second, third].map((f) => [f.ways, of(f)]), [['copy own own before copy', 1], [FLICK, 2], [FLICK, 3]]);
+    // (they fill a sixteenth of the exposure, from now back to where a moment began: with the beginnings of the sixteen that is all of it, and nothing ahead of the pose)
+    for (const [fill, lay] of [outs.slice(0, 2), outs.slice(2)]) assert.ok(fill.uLabSpan[0] === 0 && lay.uLabSpan[0] === 0 && Math.abs(lay.uLabSpan[1] + part) < 1e-12 && Math.abs(fill.uLabSpan[1] * lay.uTaps + part) < 1e-12, `${fill.uLabSpan} and ${lay.uLabSpan}`);
     assert.equal(info.passes, 2);
     assert.ok(300 / info.effectiveTaps <= TAP_PITCH_PX && info.blurSteps > 1.9, `its moments stand ${(300 / info.effectiveTaps).toFixed(2)} px apart over ${info.blurSteps} steps`);
     assert.equal(frame(300, { motion: { zoomLog: 0.02 } }).ways, OWN, 'a zoom has another chart in every picture');
@@ -293,16 +336,20 @@ const triangles = (() => {
   };
 })();
 
+/** The hand's steps on the strip, `px` a picture, where the picture stays upright: each of them is a motion of its own. */
+const level = (G, px) => { let depth = 1.9; return () => { const step = bandMotion(depth, [0, 0], [0.87 * px / G.S, Math.atan(Math.sinh(0.5 * px / G.S))]); depth = step.depth; return step.S; }; };
+
 test('the last picture of a flick is the mean of what it went through, from edge to edge of the window, and when no two steps of the hand are alike', () => {
-  const W = 900, H = 620, pane = paneOf(W, H), away = [], N = 200, CELLS = [8, 6], SPOTS = [[0.25, 0.3], [0.75, 0.7], [0.3, 0.8]];
+  const W = 900, H = 620, pane = paneOf(W, H), away = [], N = 200, CELLS = [8, 6], SPOTS = [[0.25, 0.3], [0.7, 0.75]];
   // The hand's steps: a slide in the half-plane; on the strip, where the picture stays upright, by which each of them is a motion of its own; and one that goes faster, and turns its way by so much at each step.
   const slide = (G, px) => () => uhpBorelMotion(0, [0, 1], [0.87 * px / G.S, 1 + 0.5 * px / G.S]).S;
-  const level = (G, px) => { let depth = 1.9; return () => { const step = bandMotion(depth, [0, 0], [0.87 * px / G.S, Math.atan(Math.sinh(0.5 * px / G.S))]); depth = step.depth; return step.S; }; };
   const free = (turn) => (G, px) => (i) => along(motionOf(G, px * (0.6 + 0.1 * i), 0.5 + turn * i, 0.02 * i), STEP);
+  // (one that meets a wall, as a cusp's is: its last step is a third of those before)
+  const wall = (G, px) => (i) => along(motionOf(G, i < 4 ? px : px / 3, 0.5), STEP);
   // (`edge`: the share of the window that stood wrong for want of the pictures before. The radial views are read in the first test: far out on them a triangle is narrower than a pixel)
   for (const [name, how, px, steps, edge = 0] of [
     ['the half-plane', { chart: 'uhp' }, 200, slide, 0.2], ['the strip', { chart: 'band' }, 200, level], ['the disc', { chart: 'disc' }, 200, free(0.1)], ['the disc three times as large', { chart: 'disc', zoom: 3 }, 200, free(0.1), 0.1],
-    ['the half-plane under a hand that turns', { chart: 'uhp' }, 120, free(0.9), 0.2],
+    ['the half-plane under a hand that turns', { chart: 'uhp' }, 120, free(0.9), 0.2], ['the disc under a hand that meets a wall', { chart: 'disc' }, 200, wall],
   ]) {
     const G = geomOf({ ...how, W, H }), off = {};
     for (const key of ['a print', '']) {
@@ -329,4 +376,27 @@ test('the last picture of a flick is the mean of what it went through, from edge
   }
   pane.restore();
   assert.deepEqual(away, []);
+});
+
+test('a thin line is drawn out evenly in a flick on the strip, where a place goes six times as far as the hand', () => {
+  // (each moment of it was a line by itself there: in one pass of 44 taps, all that a pass has, they stood 5 px apart)
+  const W = 1700, H = 1080, pane = paneOf(W, H), G = geomOf({ chart: 'band', W, H }), step = level(G, 350), way = (p, X, t) => apply3(along({ X }, t), p);
+  try {
+    pane.chain.prepareShutter('H', 'band');
+    pane.chain.noteSharpFrame();
+    let shown = [1, 0, 0, 0, 1, 0, 0, 0, 1], poses = [], X = null;
+    for (let i = 0; i < 4; i++) { X = genLog(so21StepToPSU(step(i)), STEP); shown = mul3(shown, along({ X }, -STEP)); poses.push({ X, shown }); }
+    // A place that goes that far in the last step, and where it stood half a step ago; there the line lies across its way.
+    const at = (x, y) => unproject(G, x, y).p, put = (p) => projectInto(G, p, [0, 0, 0]), places = [];
+    for (let y = 60; y < H; y += 60) for (let x = 60; x < W; x += 60) { const p = at(x, y), a = put(way(p, X, 0.495 * STEP)), b = put(way(p, X, 0.505 * STEP)); places.push({ x, y, px: 100 * Math.hypot(a[0] - b[0], a[1] - b[1]), p }); }
+    const { x, y, px, p } = places.sort((a, b) => a.px - b.px)[Math.floor(0.99 * places.length)], times = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
+    const mid = apply3(shown, way(p, X, 0.5 * STEP)), on = apply3(shown, way(p, X, 0.51 * STEP)), cosh = -times(mid, on), n = on.map((v, i) => (v - cosh * mid[i]) / Math.sqrt(cosh * cosh - 1));
+    // (it is two css px wide there, and light by its middle)
+    const a = put(p), next = way(p, X, 1e-3 * STEP), b = put(next), go = Math.hypot(b[0] - a[0], b[1] - a[1]), perUnit = go / Math.acosh(-times(p, next));
+    for (const pose of poses) pane.draw(([u, v]) => { const here = unproject(G, u * W, (1 - v) * H); return here ? Math.max(0, 1 - Math.abs(Math.asinh(times(n, apply3(pose.shown, here.p)))) * perUnit) : 0; }, { chart: 'band', motion: { X: pose.X }, pictureKey: 'a line' });
+    const light = Array.from({ length: 41 }, (_, i) => { const s = (i - 20) / 2 / go; return pane.light(x + s * (b[0] - a[0]), y + s * (b[1] - a[1])); });
+    const mean = light.reduce((sum, l) => sum + l, 0) / light.length;
+    assert.ok(px > 5.5 * 350 && mean > 1e-4, `the place at ${x}, ${y} goes ${px.toFixed(0)} px, and the line's light there is ${mean}`);
+    assert.ok(Math.max(...light) < 1.5 * mean && Math.min(...light) > 0.5 * mean, `over 20 px of its way the line has from ${(Math.min(...light) / mean).toFixed(2)} to ${(Math.max(...light) / mean).toFixed(2)} times its mean light`);
+  } finally { pane.restore(); }
 });

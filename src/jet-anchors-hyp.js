@@ -3,6 +3,7 @@
 
 import { mul, apply, mdot, horo, rot, det, dist, frameToward, tx, FLIP_X, I3, ORIGIN } from './hyp.js';
 import { cornerFrame } from './collars-h.js';
+import { acrossCut } from './tree.js';
 import { TileSet, knownWithin } from './tile-set.js';
 import { coshGap } from './tile-walk.js';
 import { tileHere } from './tile-locate.js';
@@ -168,6 +169,31 @@ function slotsOf({ st, geo }, feats) {
     }
   }
   return { slots, coneSlot, cuspSlot, rowSlot, edgeSlot, cornerSlot, points };
+}
+
+/** Where every pair of pants stands beside the pair `root`, whose frame is F: Map of its number to a frame. Over each cut by the way that its Length and its Twist go along with, so that no slider changes which copy it is, and no hand. */
+export function pantsAround({ st, sides, glueOf }, root, F = I3) {
+  const at = new Map([[root, F]]);
+  for (const [y, M] of at) st.pants[y].forEach((e, i) => {
+    const glue = glueOf[`${y}:${i}`], to = glue && acrossCut(sides, e.c, y, i).y;
+    if (glue && !at.has(to)) at.set(to, mul(M, glue));
+  });
+  return at;
+}
+/** Is the item of a tile (getJetMeta) what the slot (slotsOf) looks for? */
+const fills = (s, it) => (s.kind === 'cone' ? it.kind === CONE && it.f === s.f : s.kind === 'cusp' ? it.kind === CUSP && it.f === s.f : s.kind === 'corner' ? (it.kind === CORNER || it.kind === IDEAL) && it.k === s.k
+  : it.cStr === s.cStr && (s.kind === 'port' || s.kind === 'round' ? it.kind === ROW && it.s === 0 : it.kind === EDGE));
+/** The frames of the same features on the copies of their pairs of pants that stand in that tree: Map of `fi.sub` to a frame, in the frame of the pair `root`. */
+export function treeAnchors(model, root) {
+  const { st, geo } = model, meta = getJetMeta(geo, st), at = pantsAround(geo, root), out = new Map();
+  for (const s of slotsOf(model, featuresOf(model)).slots) for (const [y, M] of at) {
+    const it = meta[y][0].find((x) => fills(s, x));
+    if (!it) continue;
+    const B = mul(mul(M, geo.C[y]), it.F);
+    out.set(`${s.fi}.${s.sub || 0}`, s.cf ? mul(B, s.cf) : B);
+    break;
+  }
+  return out;
 }
 
 /** cosh(base + lim), each `lim` worked out once. */

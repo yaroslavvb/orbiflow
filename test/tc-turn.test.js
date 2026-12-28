@@ -319,6 +319,22 @@ test('the solve finds the flow at three steps for one of its pace, and then lets
   tcClear();
 });
 
+test('a stopped print whose piece goes while its picture is still being made has the rest of it made on the next, once that has stood, and is of the moment that it stopped at; one that is whole is left alone, and a print that runs begins anew', (t) => {
+  t.after(() => { delete globalThis.__perfRealNow; tcClear(); });
+  const { d } = lay('*442', 't4.r1.0.r2'), loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch: false, ready: false }), turnAwaited: () => false, setTurn() {} } });
+  let now = 1000, clock = 0; globalThis.__perfRealNow = () => now;
+  // (as fluid-step.js has it: the clock goes back by what is to come, and on with each step)
+  const begin = () => { assert.ok(solve.isDue() && solve.canBegin(false), 'it can begin'); clock -= solve.begin(); }, take = (n) => { for (let i = 0; i < n && solve.left() > 0; i++) { solve.took(); clock++; } }, slide = () => { for (let i = 0; i < 5; i++) { solve.arm(false, true); assert.ok(solve.isDue(), 'the rest is to come'); assert.equal(solve.left(), 0); assert.equal(solve.canBegin(false), false, 'not under the slider'); now += 100; } now += TURN_SOLVE.standMs; };
+  solve.arm(true, true); solve.follow(); now += TURN_SOLVE.standMs;
+  for (const [n, ran] of [0, 1, 100, 700].entries()) { if (n) slide(); begin(); take(ran); }
+  slide(); begin(); take(Infinity);
+  assert.deepEqual([solve.left(), clock], [0, 0], 'the picture is whole, and of the moment that it stopped at');
+  solve.arm(false, true); assert.equal(solve.isDue(), false, 'a whole one goes over as it is');
+  // (and before the solve has begun: a slider in the first second of a page that opens with its print stopped)
+  solve.arm(true, true); solve.follow(); slide(); begin(); take(Infinity); assert.deepEqual([solve.left(), clock], [0, 0]);
+  solve.begin(); solve.arm(false, false); assert.equal(solve.isDue(), false, 'a print that runs'); assert.equal(solve.ripe(true), false); now += TURN_SOLVE.standMs; assert.equal(solve.ripe(true), true);
+});
+
 test('which pieces the engine runs backwards: every one of the list, and none without a reversal', () => {
   for (const [sig, text] of CASES) { const { d } = lay(sig, text); assert.ok(turnFor(d) && turnFor(d) === d.tc.turn, `${sig} ${text}`); }
   for (const [sig, text] of [['*442', 't2.1.0.0'], ['332', 't3.1.2'], ['*∞∞', 't2.0.1'], ['*4.', 't2.0.1']]) assert.equal(turnFor(lay(sig, text).d), null, `${sig} ${text}: offsets alone`);

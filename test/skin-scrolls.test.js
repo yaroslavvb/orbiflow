@@ -91,7 +91,7 @@ function vectorsOf(source) {
 
 test('the programs that draw a figure ask for no more uniforms than a phone has room for', () => {
   // (224 vectors are all that WebGL2 promises, and some phones have no more: with one too many the figure would not be drawn there at all. In the first build of this there were 234, and what stands still about the scrolls
-  // comes in a texture since)
+  // comes in a texture since. That left room for two. With the numbers of the finer parts of an open tile told several to a vector there are 214, and the next one who needs a few has them)
   for (const [name, source] of [['a figure in its print', patchFragment(true)], ['the donut', patchFragment(false, true)]]) {
     const n = vectorsOf(source);
     assert.ok(n > 20 && n <= 224, `${name}: ${n} vectors of them`);

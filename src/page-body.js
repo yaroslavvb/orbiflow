@@ -8,6 +8,7 @@
 //   parts.body.has()              is the surface shown on such a figure?   parts.body.isScissors()  and is it there from the scissors alone, so that a page which opens without them has another?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
+//   parts.body.copyWord()         which copy of the pattern it lies on under "Time + Color", for the address
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
 //
 // A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
@@ -107,13 +108,16 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     const m = page.view.m;
     return lacks(m, laid()) && begin(m).steps ? (function* (job) { while (job.steps && some(job, 0)) yield; })(coming) : null;
   }
+  /** What an address with "Time + Color" says of the copy that the shape lies on, and for which state of the surface. The shape may be made later, when the Surface is put in front. (One that says nothing of it is of before Sun 27 Dec 2026, and opens as it did: body-figure.js, inPatches) */
+  let told = null;
   function take(look = null, later = false) {
     const m = page.view.m, how = look ?? laid(), { dec } = how;
+    if (look) told = look.tc ? { st: m.st, word: look.fig } : null;
     if (!canBeCut(m)) { shown = null; return false; }
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); if (told?.st === m.st && (look || told.word)) figure.lieOn?.(told.word); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     // (the donut is lent its one for the scissors, and once the rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
     if (!dec && figureOf(m)?.isLent && !figureOf(m).apart) { letGo(); shown = null; return true; }
@@ -218,9 +222,12 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   function letGo() {
     const m = page.view.m, made = figureOf(m);
     giveFigure(m, null);
+    made?.lieOn?.(null);
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
+  /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord). */
+  const copyWord = () => figureOf(page.view.m)?.copyWord?.() ?? '';
   const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
-  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors };
+  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
 }

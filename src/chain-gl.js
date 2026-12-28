@@ -30,7 +30,6 @@ import {
   FLOW_CHART_VS, FLOW_MAX_TAPS, FLOW_CHART_FS, FLOW_DISC_FAST_FS, FLOW_PLANE_FAST_FS, FLOW_ECHART_FS,
 } from './chain-gl-shaders.js';
 import { besideZoom } from './exposure.js';
-import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { WAY_PARTS, isDiscChart, echartOf, chartTravelPx, chartWay, chartSlides, zoomGrowth } from './e-chart-motion.js';
 import { fromAnchor, placeAt, setBall } from './ball-near.js';
 import {
@@ -42,7 +41,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
-import { KEPT_FS, KEPT_MOMENTS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
+import { KEPT_FS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
@@ -574,7 +573,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       soon('chain-gl.kept', () => firstDraw([keyOf({ name: 'flowKept', way })]));
     })),
   });
-  const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH); };
+  const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH, lastPreparedDpr); };
 
   // `echart`: e-chart-motion.js, echartOf; the motion's sphere turn is `motion.omega` (page-motion.js, buildFrameMotion), its
   // lattice in CSS px of the plane chart's scale (scaleE), which this pass takes back to plane units.
@@ -668,16 +667,11 @@ export function createChainGL(overlayCanvas, opts = {}) {
       return { passes: 1, taps: plan.taps1, effective: plan.taps1, jitter: plan.jitter, span: T, moments: plan.taps1, steps: 1 };
     }
     if (flick) {
-      const picture = { ...seen, G, W: gW, H: gH }, steps = plan.steps || 1, part = T * steps / KEPT_MOMENTS, most = isTouchDevice ? 24 : FLOW_MAX_TAPS;
-      const taps = Math.max(4, Math.min(most, Math.ceil(plan.stepPx * steps / KEPT_MOMENTS / TAP_PITCH_PX))), moments = KEPT_MOMENTS * taps;
-      const drawOut = (tex, to, flip = 0) => runPass(tex, to.fbo, to.w, to.h, {
-        ...baseArgs, tau0: -part, tau1: 0, z0: 0, z1: 0, zAll: 0, taps, phase: 0.5,
-        srcFlipY: flip, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
-      });
-      drawOut(srcTex, tmp, srcFlipY);
-      kept.expose({ fbo: null, w: dstW, h: dstH }, tmp.tex, picture, motion, plan, baseArgs.dpr, drawOut);
-      kept.keep(srcTex, srcFlipY, tmp.tex, picture, motion, dstW, dstH);
-      return { passes: 2, taps: Math.max(KEPT_MOMENTS, taps), effective: Math.floor(moments / steps), jitter: false, span: T, moments, steps };
+      const { moments, taps } = kept.expose({ fbo: null, w: dstW, h: dstH }, { tex: srcTex, flip: srcFlipY }, { ...seen, G, W: gW, H: gH }, motion, plan, baseArgs.dpr, (tex, to, back, taps, phase) => runPass(tex, to.fbo, to.w, to.h, {
+        ...baseArgs, tau0: 0, tau1: -back, z0: 0, z1: 0, zAll: 0, taps, phase,
+        srcFlipY: 0, srcLinear: 1, dstLinear: 1, jit: false, reprojPsu: null, srcRect: null, baseTheta: 0,
+      }));
+      return { passes: 2, taps, effective: Math.floor(moments / (plan.steps || 1)), jitter: false, span: T, moments, steps: plan.steps || 1 };
     }
     const n1 = plan.taps1, n2 = plan.taps2, parts = 1 + (plan.soft > 0 ? plan.soft : 0), zAll = zLog * parts;
     runPass(srcTex, tmp.fbo, tmp.w, tmp.h, {
@@ -1492,7 +1486,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     // as wide as the plane has it, however many pixels that is)
     // (lineField, with noLines for the picture that then goes without them: the thin lines, drawLineField)
     const field = opts.bandField || null, lines = opts.lineField || null, way = !!lines && !lines.ink, far = field || way ? 9 : 0;
-    if (way) { gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
+    if (lines) { gl.depthMask(true); gl.depthFunc(gl.LESS); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); }
     if (opts.clear !== false) { gl.disable(gl.BLEND); gl.clearColor(far, far, far, far); gl.clear(gl.COLOR_BUFFER_BIT); }
 
     Object.assign(sceneParams, {

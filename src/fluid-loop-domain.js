@@ -93,12 +93,13 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   const burstIn = { printKind: '' };
   function commitDomain(m, next, nextKey, nextTopo, preserve, remap, prebuiltJets = null) {
     strokeRound.clear();                                        // (they were laid out in the piece that goes)
+    const cutFrom = fluidDomainTopo !== nextTopo && remap ? { piece: loop.fluidDomain, M: remap.M } : null;
     loop.fluidDomain = next;
     loop.fluidDomainKey = nextKey;
     fluidDomainTopo = nextTopo;
     lastDomainRebuildFrame = loop.stepFrame;
     const printKind = deps.getPrintKind();
-    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null);
+    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null, cutFrom);
     if (printKind === 'clocks') {
       if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remap);
       loop.needsSeed = false;
@@ -117,7 +118,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
     }
     // (the film is of the piece that went: the solve, where one ran, is over, and the new piece's begins when it has stood)
-    solve.arm(!preserve);
+    solve.arm(!preserve, isPrintPaused());
     loop.fluidNeedsRender = true;
   }
 
@@ -145,6 +146,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     let newPicToDom = null;
     if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
       newPicToDom = picToDomMatrix(m, next);
+      // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
+      // had moved the picture meanwhile it fell back by as much)
+      pendingOldPicToDom = captureOldPicToDom() ?? pendingOldPicToDom;
     }
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {
@@ -169,7 +173,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
     if (domainShapeKey(m) !== staged.key) {
       deferredDomainPending = true;
-      pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
+      pendingOldPicToDom = captureOldPicToDom();
     } else {
       deferredDomainPending = false;
       pendingOldPicToDom = null;
@@ -255,7 +259,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   }
 
   function rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom) {
-    const effectiveOldPicToDom = pendingOldPicToDom || oldPicToDom;
+    // (what the caller has is of now, and one that waits of when it began to)
+    const effectiveOldPicToDom = oldPicToDom || pendingOldPicToDom;
     clearDeferredDomain();
     if (fluidDomainTopo !== nextTopo) lastRebuildCostMs = null;   // (another surface: its rebuild has not been timed)
 
@@ -264,8 +269,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       const prev = loop.fluidDomain;
       const next = buildFluidDomain(m);
       if (!next) return resetDomainEmpty(nextKey);
-      // (and after a Cut where time turns round: what the jets that run backwards have caught is on a film of the piece that goes, and half of the picture stood dark until the print ran again. A slider's many pieces wait for that)
-      const isCut = fluidDomainTopo !== nextTopo, keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && (otherLaw(prev, next) || (isCut && next.tc?.turns)));
+      const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
       // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
