@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMOUS } from '../src/famous-data.js';
-import { apply, dist, mul } from '../src/hyp.js';
+import { apply, det, dist, mul } from '../src/hyp.js';
 import { bestFoldWall } from '../src/fluid-domain-fold.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { makeModel, parseSignature, rangeOf, setLen, setTw } from '../src/model.js';
@@ -115,6 +115,29 @@ test('a ball of few features has twelve nozzles or so on the whole of it, and no
   assert.ok(n > 25, `${n} nozzles between the features of balls`);
   assert.equal(laid('1').set.jets.length, 12);
   assert.equal(laid('532').set.jets.length, 3);
+});
+
+test('no place stands on a mirror or beside it, nor by a point that the surface turns about: its own images are clear of it', () => {
+  // (a jet and its image on one spot are one jet, twice as strong; and under Time + Color, where the mirror moves the colour or the time, one of two inks)
+  // (a mirror or a glide, or a turn about a point, whose trace is under 3: on the hyperbolic plane what slides brings no point as near to itself as that, and a step out and back, which is none, is not told from it on a large piece)
+  const brings = (g) => det(g) < 0 || g[0] + g[4] + g[8] < 2.99;
+  let n = 0;
+  for (const sig of [...SURFACES, '*22x', '*23*', '*3*', '22**', '*2*2', '*45*67', '*22*2', '*22*33', '*ii*', 'o*22', '4*56', '33*23', '23*i']) {
+    const x = laid(sig), { d } = x;
+    if (!d) continue;
+    for (const j of between(x)) {
+      let near = Infinity;
+      if (d.kind === 'H') { const one = d.walls.map((w) => w.g); for (const g of [...one, ...one.flatMap((a) => one.map((b) => mul(a, b)))]) if (brings(g)) near = Math.min(near, dist(j.q, apply(g, j.q))); }
+      else if (d.kind === 'S') { for (const g of d.group) if (brings(g)) near = Math.min(near, Math.acos(Math.max(-1, Math.min(1, apply(g, j.p).reduce((c, v, i) => c + v * j.p[i], 0))))); }
+      else for (const { M, t } of d.syms) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const u = M[0] * j.uv[0] + M[1] * j.uv[1] + t[0] - j.uv[0], v = M[2] * j.uv[0] + M[3] * j.uv[1] + t[1] - j.uv[1], w = [u - Math.round(u) + a, v - Math.round(v) + b];
+        if (Math.abs(M[0] - 1) + Math.abs(M[3] - 1) + Math.abs(w[0]) + Math.abs(w[1]) > 1e-9) near = Math.min(near, Math.hypot(w[0] * d.e1[0] + w[1] * d.e2[0], w[0] * d.e1[1] + w[1] * d.e2[1]));
+      }
+      assert.ok(near > 2.4 * j.radius, `${sig}: ${j.name} is ${(near / j.radius).toFixed(2)} of its radii from its own image`);
+      n++;
+    }
+  }
+  assert.ok(n > 300, `${n} places`);
 });
 
 test('what was well filled has the jets that it had, to the last nozzle', () => {
