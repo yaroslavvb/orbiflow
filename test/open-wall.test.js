@@ -1,5 +1,6 @@
 // How far what Unfold has laid open may be thrown (src/open-wall.js), under every kind of hand: what is held stays under the hand wherever that takes it, and what is thrown, slid on a trackpad or let go of comes to rest in
 // sight. (Until Fri 25 Dec 2026 a wall held the hand too, and each of these had a way in which it went wrong. A reader who tried to break it found them: read each test's own words)
+// So it is on the plane and on the hyperbolic plane. A ball has no wall since Sun 27 Dec 2026, and turns as the Pattern's globe does: open-ball.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apart, clock, drag, notches, openSheet, swipe, twoFingers } from './_open-hand-helpers.js';
@@ -14,7 +15,7 @@ import { tcSigOf } from '../src/fluid-domain.js';
 const KAPPA = { H: 1, E: 0, S: -1 }, turned = (a, [x, y] = [1, 0]) => [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
 /** One surface of each kind that opens, and those that a fault was found on: on the sides of ∗442, 4∗2, ∗632, 3∗3 and 2∗3 lies the pane's middle, and 23∞, 237∞ and ∗22∞ have needles without an end. */
 const BENT = ['3333', '*237', 'ooo', 'oo', '2223', '23i', '237i', '*642', '*22222', 'o3', '333333', '4*3'], FLAT = ['442', '*442', '4*2', '*632', '3*3', '632', '333', '2222', 'o', '**', '22*', '*x', '22x'], ROUND = ['532', '*532', '33', '22', '2*3', 'x', '3*2'];
-const ALL = [...BENT, ...FLAT, ...ROUND], chartsOf = (sig) => (BENT.includes(sig) ? ['disc', 'klein'] : [null]);
+const ALL = [...BENT, ...FLAT, ...ROUND], WALLED = [...BENT, ...FLAT], chartsOf = (sig) => (BENT.includes(sig) ? ['disc', 'klein'] : [null]);
 const middleOf = (S) => S.picture().mid, far = (S) => (S.print.hand ? PLANES[KAPPA[S.m.kind]].dist([0, 0, 1], PLANES[KAPPA[S.m.kind]].unit([S.print.hand.by[2], S.print.hand.by[5], S.print.hand.by[8]])) : 0);
 /** Every picture from here on: how far the tile's middle goes in it, px. */
 function watched(S) {
@@ -27,12 +28,12 @@ const rests = (S, most = 400) => { let n = 0; do { S.frames(); n++; } while (S.d
 
 /**
  * How far out of sight the nearest place of what lies open is, px: told here from the places themselves, by where the page shows them. Of the tile and of the copies at rest, along the sides of the triangles that they are
- * drawn of. In sight is so much of half the pane's shorter side about its middle as open-wall.js says (SIGHT); along the plane's longer side, as near to its ends; and about the middle of a disc or a globe that stands
+ * drawn of. In sight is so much of half the pane's shorter side about its middle as open-wall.js says (SIGHT); along the plane's longer side, as near to its ends; and about the middle of a disc that stands
  * aside, or is smaller, or else anywhere in the pane that is not by its rim.
  */
 const sampled = new WeakMap(), HAIR = 0.03;
 function outOfSight(S) {
-  const { shape, tile } = S.told, kappa = KAPPA[S.m.kind], plane = PLANES[kappa], { uv, tri } = shape.flat, { size: [W, H], corner: [left, top], openW } = S.pane, { f, r, mid } = S.picture();
+  const { shape, tile } = S.told, kappa = KAPPA[S.m.kind], plane = PLANES[kappa], { uv, tri } = shape.flat, { size: [W, H], corner: [left, top], openW } = S.pane, { r, mid } = S.picture();
   if (!sampled.has(shape.copies)) {
     const at = (i) => (kappa ? plane.lift(uv[2 * i], uv[2 * i + 1]) : [uv[2 * i], uv[2 * i + 1], 1]), every = Math.max(1, Math.floor(tri.length / 480)), parts = tri.length < 60 ? 24 : 8, all = [];
     for (let t = 0; t < tri.length; t += 3 * every) for (let j = 0; j < 3; j++) for (let q = 0; q < parts; q++) { const a = at(tri[t + j]), b = at(tri[t + ((j + 1) % 3)]); all.push(plane.unit(a.map((v, i) => v + (q / parts) * (b[i] - v)))); }
@@ -48,9 +49,8 @@ function outOfSight(S) {
   };
   let least = Infinity;
   for (let i = 0; i < out && least > 0; i++) { const g = shape.copies.at(i, 1); for (const p of i ? few : some) {
-    const q = apply(g, p), xy = S.at(q);
-    // (on the globe not what is behind it)
-    if (!(kappa < 0 && apply(f.camera, q)[2] < 0) && xy.every(Number.isFinite)) least = Math.min(least, beyond(xy));
+    const xy = S.at(apply(g, p));
+    if (xy.every(Number.isFinite)) least = Math.min(least, beyond(xy));
   } }
   return least;
 }
@@ -98,7 +98,7 @@ test('a finger that comes to the rim of the disc and stays there has the picture
   }
 });
 
-test('what is thrown, slid on a trackpad or let go of out of sight comes to rest in sight, on every kind of surface and all along the way', () => {
+test('what is thrown, slid on a trackpad or let go of out of sight comes to rest in sight, on every kind of surface but a ball and all along the way', () => {
   // (one swipe at an ordinary pace, whose run goes 600 px on, had left nothing in the pane; and two strong ones nothing of the disc)
   const HANDS = {
     throw: (S, m, w) => { const [x, y] = turned(w, [90, 0]); for (let i = 0; i < 3; i++) { drag(S, [m[0] - x, m[1] - y], [m[0] + x, m[1] + y], { moves: 5, stay: 0 })(); S.frames(10); } },
@@ -106,7 +106,7 @@ test('what is thrown, slid on a trackpad or let go of out of sight comes to rest
     'let go of far out': (S, m, w) => { const [x, y] = turned(w, [330, 0]); for (let i = 0; i < 2; i++) { drag(S, [m[0] - x, m[1] - y], [m[0] + x, m[1] + y], { moves: 20, stay: 6 })(); S.frames(4); } },
   };
   let met = 0;
-  for (const [n, sig] of [...ALL, '22i', '*22i', 'ii', '22*'].entries()) for (const chart of chartsOf(sig)) for (const [j, tile] of [0, 0.3, 0.6].entries()) for (const [i, [name, hand]] of Object.entries(HANDS).entries()) {
+  for (const [n, sig] of [...WALLED, '22i', '*22i', 'ii', '22*'].entries()) for (const chart of chartsOf(sig)) for (const [j, tile] of [0, 0.3, 0.6].entries()) for (const [i, [name, hand]] of Object.entries(HANDS).entries()) {
     const size = [[1200, 800], [420, 700]][(n + i) % 2], S = openSheet(sig, { tile, chart, size, openW: j === 1 && size[0] > 1000 ? 860 : size[0] }), says = `${sig}${chart === 'klein' ? ' in klein' : ''} at ${tile}, ${name}`;
     hand(S, middleOf(S), S.disc.euclidSubtype === 'frieze' ? (n % 2) * Math.PI : 0.7 * n + 2.1 * i + 0.4 * j);
     const more = rests(S), out = outOfSight(S);
@@ -122,7 +122,7 @@ test('what is thrown, slid on a trackpad or let go of out of sight comes to rest
 
 test('what is let go of far out sets off softly, and comes in no faster than a strong flick goes', () => {
   // (from seven units off it set off with 44, 96 and 131 px a picture, and the meter of the page counted a pop of it)
-  for (const [sig, tile, chart, moves] of [['3333', 0.9, 'disc', 8], ['3333', 0, 'disc', 8], ['*237', 0, 'klein', 6], ['ooo', 0.3, 'klein', 6], ['442', 0, null, 3], ['532', 0.1, null, 4]]) {
+  for (const [sig, tile, chart, moves] of [['3333', 0.9, 'disc', 8], ['3333', 0, 'disc', 8], ['*237', 0, 'klein', 6], ['ooo', 0.3, 'klein', 6], ['442', 0, null, 3]]) {
     const S = openSheet(sig, { tile, chart, size: [1000, 1000] }), { mid, r } = S.picture(), R = 0.95 * Math.min(r || 420, 420), wall = () => S.parts.stage.sheetSeen().wall, says = `${sig} at ${tile}`; let lift = null;
     // (two strokes from side to side, the second before the picture is home)
     for (const a of [1.13, 1.2]) { lift?.(); lift = drag(S, [mid[0] - R * Math.cos(a), mid[1] - R * Math.sin(a)], [mid[0] + R * Math.cos(a), mid[1] + R * Math.sin(a)], { moves, stay: 14 }); }
@@ -140,7 +140,7 @@ test('what is let go of far out sets off softly, and comes in no faster than a s
 
 test('and from much farther off, where it has been brought many times nearer, it takes no longer', () => {
   // (two fingers take hold by the rim of a disc that has been drawn back, and part: it is ten times nearer then, and up to 13,600 px out of sight. At a flick's pace that took it 289 pictures, with nothing in the pane)
-  for (const [sig, chart, at, a] of [['3333', 'disc', 0.93, 2.5], ['2223', 'disc', 0.8, 0.3], ['2223', 'disc', 0.93, 2.5], ['*642', 'klein', 0.93, 2.5], ['532', null, 0.93, 2.5]]) {
+  for (const [sig, chart, at, a] of [['3333', 'disc', 0.93, 2.5], ['2223', 'disc', 0.8, 0.3], ['2223', 'disc', 0.93, 2.5], ['*642', 'klein', 0.93, 2.5]]) {
     const S = openSheet(sig, { tile: 0, chart, size: [1000, 1000] }), says = `${sig}, two fingers at ${at} of the radius`; notches(S, -4, S.picture().mid); S.frames(60);
     const { mid, r } = S.picture(), c = [mid[0] + at * r * Math.cos(a), mid[1] + at * r * Math.sin(a)], pair = (d) => [[c[0] - d, c[1]], [c[0] + d, c[1]]], lift = twoFingers(S, pair(14), pair(260), { moves: 30, stay: 14 });
     const { over, px } = S.parts.stage.sheetSeen().wall; assert.ok(over * px > 4000, `${says}: ${(over * px).toFixed(0)} px out of sight`);
@@ -152,15 +152,13 @@ test('and from much farther off, where it has been brought many times nearer, it
 test('how much farther it may go some way is told in px of the picture’s middle: so far it is in sight, and a little farther on it is not', () => {
   // (in the hyperbolic plane on 3333, whose tile lies in the middle of the Pattern: a finger takes that along a straight line, and a middle beside it along a bent one. And before its copies lie there: between two of them
   // a straight way may lead out and in again)
-  for (const [sig, tile, chart] of [['442', 0], ['*442', 0.3], ['o', 0], ['22i', 0], ['3333', 0], ['3333', 0, 'klein'], ['3333', 0.15], ['532', 0], ['x', 0]]) for (const a of sig === '22i' ? [0, Math.PI] : [0.4, 2, 4.1, 5.8]) {
+  for (const [sig, tile, chart] of [['442', 0], ['*442', 0.3], ['o', 0], ['22i', 0], ['3333', 0], ['3333', 0, 'klein'], ['3333', 0.15]]) for (const a of sig === '22i' ? [0, Math.PI] : [0.4, 2, 4.1, 5.8]) {
     const S = openSheet(sig, { tile, chart, size: [1000, 1000] }), kappa = KAPPA[S.m.kind], { f, r, mid } = S.picture(), half = kappa > 0 && f.pole ? 2 : 1, says = `${sig} at ${tile}, ${a}`, wall = () => S.parts.stage.sheetSeen().wall, [x, y] = [Math.cos(a), Math.sin(a)];
     // (a hand has to have a part in it)
     S.parts.openHand.put({ by: [1, 0, 1e-6, 0, 1, 0, kappa * 1e-6, 0, 1] }); S.frames(3);
     const room = wall().room(3000 * x, 3000 * y);
-    // (the tile of × is half of the globe, and goes farther than one finger takes it)
-    if (room === Infinity || (kappa < 0 && room / r > 1.4)) { assert.equal(sig, 'x', `${says}: ${room} px`); continue; }
-    // a finger that takes the middle there: where the disc or the globe has the place that is so far from it
-    const to = (px) => { const d = kappa ? r * (kappa > 0 ? Math.tanh(px / r) : Math.sin(Math.min(1.5, px / r))) : px; return [mid[0] + d * x, mid[1] + d * y]; }, over = (px) => { drag(S, mid, to(px), { moves: 6, stay: 30 }); const it = (wall().over * r) / half; S.say('pointerup', 1, to(px)); S.parts.openHand.comeBack(); S.frames(60); return it * (kappa ? 1 : Math.hypot(f.camera[0], f.camera[3])); };
+    // a finger that takes the middle there: where the disc has the place that is so far from it
+    const to = (px) => { const d = kappa ? r * Math.tanh(px / r) : px; return [mid[0] + d * x, mid[1] + d * y]; }, over = (px) => { drag(S, mid, to(px), { moves: 6, stay: 30 }); const it = (wall().over * r) / half; S.say('pointerup', 1, to(px)); S.parts.openHand.comeBack(); S.frames(60); return it * (kappa ? 1 : Math.hypot(f.camera[0], f.camera[3])); };
     assert.ok(room > 60, `${says}: ${room} px`);
     // (the finger is on the picture's middle, and the pane's is some px beside that)
     assert.ok(over(room - 12) < 0.5, `${says}: ${room.toFixed(0)} px are told, and 12 short of them it is out of sight`);
@@ -191,7 +189,7 @@ test('where the eye’s own way leads farther than a hand may go, a hand has it 
 });
 
 test('a throw slows down before the place that it may not pass, ends there and says that it is over', () => {
-  for (const [sig, tile, way] of [['442', 0, 0.2], ['3333', 0, 0.2], ['532', 0, 0.2], ['o', 0, 2.9], ['*442', 0, 0.8], ['oo', 0.4, 4], ['*237', 0.6, 1]]) {
+  for (const [sig, tile, way] of [['442', 0, 0.2], ['3333', 0, 0.2], ['o', 0, 2.9], ['*442', 0, 0.8], ['oo', 0.4, 4], ['*237', 0.6, 1]]) {
     const size = [900, 760], S = openSheet(sig, { tile, size }), m = middleOf(S), [x, y] = turned(way, [120, 0]), steps = watched(S), says = `${sig} at ${tile}`;
     const open = openSheet(sig, { tile, size, fenced: false }), free = watched(open);
     for (const Q of [S, open]) drag(Q, m, [m[0] + x, m[1] + y], { moves: 3, stay: 0 })();
@@ -219,7 +217,7 @@ test('the disc drawn back at the side and slid on a trackpad goes evenly, and th
   }
 });
 
-test('a disc or a globe that stands half out of the pane has what lies open in the half that is seen', () => {
+test('a disc that stands half out of the pane has what lies open in the half that is seen', () => {
   // (brought nearer at the one side of a phone's pane and drawn back at the other, it stands there, as the Pattern's own does)
   let half = 0;
   for (const [sig, chart] of [['3333', 'disc'], ['*237', 'klein'], ['ooo', 'klein'], ['oo', 'disc'], ['2223', 'disc']]) for (const tile of [0, 0.6]) for (const way of [1, -1]) {
@@ -257,7 +255,7 @@ test('a hand that goes from rim to rim of the disc a dozen times keeps all of it
 
 test('where the picture lies well in sight the way of Unfold asks no copy where it is', () => {
   // (the wall gathered all that were out for each place of the way: 2 ms a picture on 23∞ while Play or the thumb went on, for a slide that was over)
-  for (const sig of ['23i', '3333', '442', '532']) {
+  for (const sig of ['23i', '3333', '442']) {
     const S = openSheet(sig, { tile: 0.3 }), m = middleOf(S); drag(S, m, [m[0] + 60, m[1] - 20], { moves: 8, stay: 8 })(); rests(S);
     const { copies } = S.told.shape, { at } = copies, { unfold } = S.print; let asked = 0, own = false;
     // (not what the picture itself asks)

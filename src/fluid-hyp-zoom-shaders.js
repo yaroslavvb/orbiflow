@@ -504,8 +504,29 @@ ${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uInkLate;
 flat out mat3 vHome;
 flat out ivec3 vInk;
 ` + HYP_COMMON_GLSL + WALL_FOLD_GLSL + `
+// The texels of a tile over a wall come home to two places: near q, its middle's own, and near \`beyond\`, where that wall takes it. The copies near either are all that they ask, each texel folded by itself (vAll 2).
+// Where the circle comes to a second wall, on either side, by a corner of the piece or where the piece is small beside the tile, they ask every copy there is (vAll 1). Until Sun 27 Dec 2026 all the tiles over a wall
+// did: in his default view, half of the window's tiles, and that one pass was the dearest of a picture (2.3 ms on an M4, and 1.5 since).
+int wallsNear(vec3 q, float sinhC, out int last) {
+  int n = 0;
+  last = 0;
+  for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
+    if (i >= uWallCount) break;
+    vec3 w = texelFetch(uWallTex, ivec2(i, 0), 0).xyz;
+    if (q.z * w.z - q.x * w.x - q.y * w.y - q.z <= (sinhC * 1.02 + 1e-4) * sqrt(2.0 * max(1e-6, w.z - 1.0))) { n++; last = i; }
+  }
+  return n;
+}
+bool overOneWall(vec3 q, float sinhC, out vec3 beyond) {
+  int wall, back;
+  beyond = q;
+  if (wallsNear(q, sinhC, wall) != 1) return false;
+  beyond = mat3(texelFetch(uWallTex, ivec2(wall, 1), 0).xyz, texelFetch(uWallTex, ivec2(wall, 2), 0).xyz, texelFetch(uWallTex, ivec2(wall, 3), 0).xyz) * q;
+  beyond.z = sqrt(1.0 + dot(beyond.xy, beyond.xy));
+  return wallsNear(beyond, sinhC, back) == 1;
+}
 // (a stream's copy is listed uInkLate times as far as a soft spot's ink goes: STREAM_INK.late)
-void nameNearP(vec3 q, float circle, float minR) {
+void nameNearP(vec3 q, vec3 beyond, float circle, float minR) {
   float sinhC = sqrt(circle * (circle + 2.0));
   int ink = -1;
   float reach = 0.0;
@@ -518,8 +539,8 @@ void nameNearP(vec3 q, float circle, float minR) {
       float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : (uInkHow[of].z > 0.5 ? 7.0 * uInkLate * uInkLate : 7.0)) * r * r;
       reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
     }
-    float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
-    if (away <= reach * 1.02 + 4e-6 * q.z * at.z) nameCopy(i);
+    float away = min(q.z * at.z - q.x * at.x - q.y * at.y, beyond.z * at.z - beyond.x * at.x - beyond.y * at.y) - 1.0;
+    if (away <= reach * 1.02 + 4e-6 * max(q.z, beyond.z) * at.z) nameCopy(i);
   }
 }
 void main() {
@@ -544,11 +565,13 @@ void main() {
   foldHypDomain(uMNow * pMid, uWallTex, uWallCount, uMaxFoldSteps, uInradiusCosh, true, true, q, home, flip, inside);
   vHome = home * uMNow;
   vInk = gInk;
-  bool overWall = inside <= sqrt(circle * (circle + 2.0)) * 1.02 + 1e-4;
-  if (!overWall) nameNearP(q, circle, 0.85 * ${TEXEL_SIDE} * maxLam);
+  float sinhC = sqrt(circle * (circle + 2.0));
+  vec3 beyond = q;
+  bool overWall = inside <= sinhC * 1.02 + 1e-4, isListed = !overWall || overOneWall(q, sinhC, beyond);
+  if (isListed) nameNearP(q, beyond, circle, 0.85 * ${TEXEL_SIDE} * maxLam);
   vList = tileList;
-  vAll = overWall || tileCount > 16 ? 1 : 0;
-  if (!overWall && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vAll = !isListed || tileCount > 16 ? 1 : overWall ? 2 : 0;
+  if (vAll != 1 && tileCount == 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int c = gl_VertexID % 6;
   vec2 k = vec2(c == 1 || c == 2 || c == 4 ? 1.0 : 0.0, c == 2 || c == 4 || c == 5 ? 1.0 : 0.0);
   gl_Position = vec4(mix(lo, hi, k) * (2.0 / resF) - 1.0, 0.0, 1.0);

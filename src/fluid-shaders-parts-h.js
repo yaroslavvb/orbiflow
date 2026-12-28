@@ -483,11 +483,12 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
   vec3 groundShaded = ${fluidGroundGLSL('uDark')};
   vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));
   vec3 colLin = srgbToLin(clamp(shaded.rgb / max(1e-4, rimCov), 0.0, 1.0));
+  // (the mean of the whole piece, five reads, is seen along the rim and where the copies are a few pixels wide, and asked for there alone)
   vec4 infMean = vec4(0.0);
-  bool haveInf = false;
+  bool haveInf = false, atRim = isDiscRim && isOpaqueRim == 0 && distRim > -3.0;
   if (uHasLinMip > 0.5 && uUseMip > 0.5 && colorSym != 1) {
     float topLinLod = max(2.0, topLod - uLinMipShift);
-    infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
+    if (atRim || lod > topLod - 3.2) infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
     haveInf = true;
     if (lod - uCoarser > ${LIGHT_FROM} && (1.0 - cuspShare) > 0.01) {
       vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
@@ -498,7 +499,7 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
       colLin = mix(colLin, mipLin, lodW);
     }
     if (colorSym != 0) infMean = lightAsInk(infMean, true);
-  } else if (isDiscRim && uUseMip > 0.5) {
+  } else if (atRim && uUseMip > 0.5) {
     vec4 dm = sampleDomainInteriorMean(uDye, max(2.0, topLod - 2.5));
     float da = clamp(dm.a, 0.0, 1.0);
     if (da > 1e-4) {
@@ -511,7 +512,7 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
     }
     haveInf = true;
   }
-  if (isDiscRim && haveInf && isOpaqueRim == 0 && distRim > -3.0) {
+  if (atRim && haveInf) {
     float infA = clamp(infMean.a, 0.0, 1.0);
     float hasInf = smoothstep(0.004, 0.06, infA);
     if (hasInf > 0.0) {

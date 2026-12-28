@@ -9,11 +9,11 @@
 // with at(place) for texture and textureLod (at(place, n) for the n-th of its smaller copies), fetch(cell) for texelFetch, and `size` for textureSize. The
 // numbers of a uniform block are given by their own names, like the others. A shader that asks how much a number changes to the next texel (dFdx, dFdy) is
 // run for that one too, as a card works out four at a time. It is as much of the language as the passes of time that runs backwards use (src/fluid-turn-shaders.js, src/fluid-far-shaders.js): no
-// structs, no overloaded functions, no division of whole numbers; and it counts in doubles, where a card has 32 bits.
+// structs, no overloaded functions, no division of whole numbers (but beside a ^, which cuts what is no whole number); and it counts in doubles, where a card has 32 bits.
 
-const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%<>=!?:;,.(){}[\]])/gy;
+const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%^<>=!?:;,.(){}[\]])/gy;
 const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'sampler2DArray']);
-const PRECEDENCE = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
+const PRECEDENCE = { '||': 1, '&&': 2, '^': 3, '==': 4, '!=': 4, '<': 5, '>': 5, '<=': 5, '>=': 5, '+': 6, '-': 6, '*': 7, '/': 7, '%': 7 };
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
 
 /** f, a function of numbers, for vectors too: place by place, a number standing for a vector of itself. */

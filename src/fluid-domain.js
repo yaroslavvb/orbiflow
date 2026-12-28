@@ -3,17 +3,18 @@
 // surface has a file of its own beside this one. Pure ES module (zero DOM/WebGL).
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { mul, inv } from './hyp.js';
-import { norm3 } from './gl-math.js';
+import { apply, mul, inv } from './hyp.js';
+import { norm3, transpose3 } from './gl-math.js';
 import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
-import { tcPlan, tcApplies, tcToldFrom } from './tc-kernel.js';
+import { tcPlan, tcApplies, tcToldFrom, tcViewInto } from './tc-kernel.js';
 import { tcSetInfo, tcInfo, tcUid } from './tc-store.js';
 import { tcSigOf, domainShapeKey } from './fluid-domain-key.js';
 import { flatDomain, euclidGinv } from './fluid-domain-flat.js';
 import { hyperbolicDomain } from './fluid-domain-hyp.js';
 import { kernelDomainH } from './fluid-domain-kernel.js';
+import { picToDomMatrix } from './fluid-domain-frame.js';
 import { nowMs } from './browser.js';
 
 export { MAX_FLUID_WALLS, star238cWallSwapsFromMats, applyColorSwap };
@@ -72,6 +73,13 @@ export function picToPieceRaw(model, base) {
   if (!model || !base || base.kind !== 'H' || !base.C0) return null;
   const geo = model.geo || geometry(model.st);
   return mul(base.C0, inv(geo.M[base.domPants]));
+}
+
+/** Where the point y of the picture lies in the frame in which the plan `tc` knows its copies (tc-kernel.js, tcLocate): in the very copy that the view shows there. */
+export function tcPlaceOf(model, tc, y) {
+  if (model.kind === 'H') return apply(tcViewInto(tc, picToPieceRaw(model, tc.base), model.st), y);
+  const { Vi, view } = picToDomMatrix(model, tc.base);
+  return apply(Vi || transpose3(view), y);
 }
 
 /**
