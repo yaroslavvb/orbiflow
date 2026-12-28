@@ -56,7 +56,7 @@ test('on a card that links in its line the page never stands for an answer, and 
 test('nor does it stand as another print opens there: the Fluid, the Ripples, the Quotient', async () => {
   const names = ['fluid', 'waves', 'quotient'], runs = await Promise.all(names.map((name) => opened('--seconds', '2.5', '--address', `#k=3333&print=${name}`)));
   assert.deepEqual(runs.map(([visit], i) => [names[i], visit.errors, asked(visit)]), names.map((name) => [name, [], []]));
-  for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl' && !x.isAhead) || told.filter((x) => x.on === 'chain-gl').length > 20, `${names[i]}: the marks have their painter`);
+  for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl'), `${names[i]}: the marks have their painter`);
 });
 
 // (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
