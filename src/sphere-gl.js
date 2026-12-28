@@ -1555,8 +1555,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // 3D Globe (chartId === 0): SO(3) shutter or 4x RGSSAA at rest.
     if (chartId === GLOBE_ID) {
       const plan = globePlan;
+      // (and as far as its rim has gone in a zoom since the shutter opened: at the far end of the exposure it was so much larger or smaller, and lay aside of here)
+      const was = Math.exp(-grown * (1 + softNow)), rimTo = Math.max(Rpx, Rpx * was + Math.hypot(...about) * Math.abs(1 - was));
       // Circumscribed regular 12-gon radius: R / cos(pi/12) + 3 px AA margin
-      const meshR = (Rpx + 3.0) * 1.036;
+      const meshR = (rimTo + 3.0) * 1.036;
       const useMesh = meshR < 0.88 * Math.hypot(W, H) ? 1 : 0;
 
       const softZoom = zoomed ? softNow : 0, taps = directSphereTaps(globeTravelPx * (1 + softZoom), dpr, !!zoomed);

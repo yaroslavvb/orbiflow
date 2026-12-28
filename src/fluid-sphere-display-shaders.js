@@ -126,61 +126,40 @@ const MOMENTS_BY_TURN_GLSL = `      vec3 q = uStartRot * pScreen;
       dye /= float(taps);
       light /= float(taps);`;
 
-// … through a zoom, each at its own size of the ball …
+// … through a zoom, each at its own size of the ball, whose edge goes along: a moment in which the pixel stood beside the ball counts, and has no ink. (Until Mon 28 Dec 2026 such moments were left out, and the ball was cut where its edge stands now: in the
+// strip that this had crossed since the picture before, 13 to 17 px at 2.8 % a picture, the light was as far off as in a picture with no shutter, 5 % of white: QUEUE.md, item 17) …
 const MOMENTS_BY_ZOOM_GLSL = `      vec2 uvBase = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
-      float fSpan = tentT;
-      if (uSphereChart != 1 && uZoomAbout != vec2(0.0)) {
-        // (a hand takes the whole ball along: what comes in over the rim behind was not on it at the earlier moments)
-        vec2 v = (exp(uZoomLogDelta) - 1.0) * (uvBase - uZoomAbout);
-        float a = dot(v, v), b = dot(uvBase, v);
-        fSpan = min(tentT, (sqrt(max(0.0, b * b + a * (1.0 - dot(uvBase, uvBase)))) - b) / max(1e-12, a));
-      } else if (uSphereChart != 1 && uZoomLogDelta > 0.0) {
-        float r0 = length(uvBase);
-        fSpan = r0 < 1.0 ? min(tentT, -log(max(1e-6, r0)) / uZoomLogDelta) : 0.0;
-      }
-      // (as many of them for all of a slide: with fewer where less of it is, the numbers of moments stood along the rim ahead as fine lines)
-      int zoomTaps = fSpan < tentT && uZoomAbout == vec2(0.0) ? max(min(taps, 16), int(ceil(float(taps) * fSpan / max(1e-5, tentT)))) : taps;
-      float wSum = 0.0, invT = 1.0 / float(max(1, zoomTaps));
+      float wSum = 0.0, wAll = 0.0, soft = 0.0, invT = 1.0 / float(taps);
       vec3 groundS = ground * globeShade;
-      if (fSpan > 1e-6) {
-        for (int j = 0; j < 64; j++) {
-          if (j >= zoomTaps) break;
-          float u = (float(j) + ph) * invT, f = u * fSpan, wJ = softLight(f / tentT);
-          float gain = exp(uZoomLogDelta * f);
-          vec2 uvT = mix(uZoomAbout, uvBase, gain);
-          float r2T = dot(uvT, uvT);
-          vec3 pT;
-          float fT = f;
-          if (uSphereChart != 1 && r2T >= 1.0) {
-            if (j > 0) break;
-            pT = pScreen;
-            fT = 0.0;
-          } else if (uSphereChart == 0) {
-            pT = vec3(uvT, sqrt(max(0.0, 1.0 - r2T)));
-          } else if (uSphereChart == 4) {
-            pT = vec3(2.0 * sqrt(max(0.0, 1.0 - r2T)) * uvT, 1.0 - 2.0 * r2T);
-          } else {
-            pT = vec3(2.0 * uvT, 1.0 - r2T) / (1.0 + r2T);
-          }
-          vec3 w0 = normalize(uPicToDom * pT);
-          vec3 w1 = normalize(uPicToDomPrev * pT);
-          float cT = clamp(dot(w0, w1), -1.0, 1.0);
-          vec3 dT = w1 - cT * w0;
-          float sT = length(dT);
-          vec3 dir = sT > 1e-5 ? normalize(cos(atan(sT, cT) * fT) * w0 + sin(atan(sT, cT) * fT) * (dT / sT)) : w0;
-          vec4 d = textureLod(uDyeCube, dir, 0.0);
-          dye += wJ * d;
-          if (lit) light += wJ * sphereInkLight(d, groundS);
-          wSum += wJ;
+      for (int j = 0; j < 64; j++) {
+        if (j >= taps) break;
+        float u = (float(j) + ph) * invT, f = u * tentT, wJ = softLight(u);
+        vec2 uvT = mix(uZoomAbout, uvBase, exp(uZoomLogDelta * f));
+        float r2T = dot(uvT, uvT);
+        wAll += wJ;
+        if (uSphereChart != 1) {
+          float past = (sqrt(r2T) - 1.0) * uSphereScale;
+          wJ *= clamp(0.5 - past * uDpr, 0.0, 1.0);
+          if (wJ <= 0.0) continue;
+          soft += wJ * smoothstep(0.0, 2.0, -past * uDpr);
+          if (r2T >= 1.0) { uvT *= inversesqrt(r2T) * 0.9999; r2T = dot(uvT, uvT); }
         }
+        vec3 pT = uSphereChart == 0 ? vec3(uvT, sqrt(max(0.0, 1.0 - r2T))) : uSphereChart == 4 ? vec3(2.0 * sqrt(max(0.0, 1.0 - r2T)) * uvT, 1.0 - 2.0 * r2T) : vec3(2.0 * uvT, 1.0 - r2T) / (1.0 + r2T);
+        vec3 w0 = normalize(uPicToDom * pT);
+        vec3 w1 = normalize(uPicToDomPrev * pT);
+        float cT = clamp(dot(w0, w1), -1.0, 1.0);
+        vec3 dT = w1 - cT * w0;
+        float sT = length(dT);
+        vec3 dir = sT > 1e-5 ? normalize(cos(atan(sT, cT) * f) * w0 + sin(atan(sT, cT) * f) * (dT / sT)) : w0;
+        vec4 d = textureLod(uDyeCube, dir, 0.0);
+        dye += wJ * d;
+        if (lit) light += wJ * sphereInkLight(d, groundS);
+        wSum += wJ;
       }
-      if (wSum > 0.0) {
-        dye /= wSum;
-        light /= wSum;
-      } else {
-        dye = textureLod(uDyeCube, pWorld, 0.0);
-        if (lit) light = sphereInkLight(dye, groundS);
-      }`;
+      if (uSphereChart != 1) { rimCov = wSum / max(1e-5, wAll); rimSoft = soft / max(1e-5, wSum); }
+      if (rimCov <= 0.002) discard;
+      dye /= max(1e-5, wSum);
+      light /= max(1e-5, wSum);`;
 
 // … along the great circle that a pixel's place went by …
 const MOMENTS_BY_ARC_GLSL = `      vec3 pBefore = normalize(uPicToDomPrev * pScreen);
@@ -279,14 +258,14 @@ ${SPHERE_TENT_SCREEN_SETUP_GLSL}
   float tentT = (uOpen > 1.25 ? 0.5 * uOpen : uOpen) * (1.0 + uSoft);
   vec4 dye = vec4(0.0);
   vec3 light = vec3(0.0);
-  bool lit = taps > 1 && uLinearLight > 0.5;
+  bool lit = taps > 1 && uLinearLight > 0.5, zooms = taps > 1 && uDirect == 0 && uZoomLogDelta != 0.0;
   if (!onSheet(uSphereChart)) {
     vec3 pScreen = vec3(0.0, 0.0, 1.0);
-` + sphereChartScreenGLSL() + `
+` + sphereChartScreenGLSL().replaceAll('if (rimCov <= 0.002) discard;', 'if (rimCov <= 0.002 && !zooms) discard;') + `
     vec3 pWorld = normalize(uPicToDom * pScreen);
     if (uDirect != 0) {
 ${MOMENTS_BY_TURN_GLSL}
-    } else if (taps > 1 && uZoomLogDelta != 0.0) {
+    } else if (zooms) {
 ${MOMENTS_BY_ZOOM_GLSL}
     } else if (taps > 1) {
 ${MOMENTS_BY_ARC_GLSL}

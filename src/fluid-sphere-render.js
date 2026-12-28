@@ -326,6 +326,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     gl.uniform1f(u.uOpen, f.open > 0 ? f.tentT : 0);
     if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, way.radial);
     if (u.uZoomAbout != null) gl.uniform2f(u.uZoomAbout, way.radial ? -(f.before.zoomOffsetX || 0) / f.Gs.S : 0, way.radial ? (f.before.zoomOffsetY || 0) / f.Gs.S : 0);
+    // (the ball is drawn as far as its edge has gone since the shutter opened: at the far end of the exposure it was so much larger, and lay aside of here)
+    if (way.radial) { const was = Math.exp(-way.radial * f.tentT * (1 + one.soft)), aside = Math.hypot(f.before.zoomOffsetX || 0, f.before.zoomOffsetY || 0); gl.uniform1f(u.uMeshR, f.meshR + Math.max(0, f.Rpx * (was - 1) + aside * Math.abs(1 - was)) / 0.9659258262890683); }
     if (u.uSoft != null) gl.uniform1f(u.uSoft, one.soft);
     gl.uniform1f(u.uTurn, f.turn);
     if (u.uNoJit != null) gl.uniform1f(u.uNoJit, one.noJit ? 1.0 : 0.0);

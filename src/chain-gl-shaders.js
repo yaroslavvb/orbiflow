@@ -1427,10 +1427,22 @@ uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
 /**
  * The rim of a picture that is zoomed, or taken along whole by a hand, goes with the pattern inside: a place that it has crossed since the picture before has as much of the plane as it had for as long as it had it, and nothing for the
  * rest. The sharp picture has nothing there, so a moment that stands outside of the rim is one with no light in it, and it counts. Past 16 times it is so by itself (chain-gl-deep.js). Until Mon 28 Dec 2026 such moments were left out below,
- * and the picture was cut where the rim stands now: that edge stood sharp in a smeared picture, 10 to 16 px from the last one at 2.5 % a picture. hasPlane: does the place q, in the rim's radii from the middle, stand inside, by half a px?
+ * and the picture was cut where the rim stands now: that edge stood sharp in a smeared picture, 10 to 16 px from the last one at 2.5 % a picture.
+ * onPlane: is there anything at the place q, in the rim's radii from the middle? Inside of the rim, by half a px, there is, and outside of it where an earlier pass has laid something: that goes as the rim beside it does. (The sharp picture goes a few px
+ * past the rim, and is cut there.) Then q is a place of the plane, and `past`, how far outside of that it stood.
  */
 const RIM_GOES_GLSL = `
-bool hasPlane(vec2 q, float rimPx) { return dot(q, q) < 1.0 - min(0.0005, 1.0 / rimPx); }
+uniform float uFromSharp;   // 1.0 in the pass that reads the sharp picture itself
+bool onPlane(inout vec2 q, float rimPx, out vec2 past) {
+  float held = 1.0 - min(0.0005, 1.0 / rimPx), r2 = dot(q, q);
+  past = vec2(0.0);
+  if (r2 < held) return true;
+  if (uFromSharp > 0.5) return false;
+  vec2 on = q * sqrt(held / r2);
+  past = q - on;
+  q = on;
+  return true;
+}
 `;
 
 export const FLOW_CHART_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;
@@ -1534,7 +1546,7 @@ void main() {
           float s = float(j);
           vec2 posj = p0 + s * (a + (s - s1) * (ab + (s - s2) * (abc + (s - s3) * abcd)));
           if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-            if (!zooms || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+            if (!zooms || uFromSharp < 0.5 || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
             wSum += 1.0;
           }
         }
@@ -1549,7 +1561,7 @@ void main() {
         vec2 posj = plain && abs(m.y) + abs(m.z) < 1e-6 ? cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0))
           : bandFromW(uhpMobApply(m, w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
         if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-          if (!zooms || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+          if (!zooms || uFromSharp < 0.5 || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1576,7 +1588,7 @@ void main() {
         }
         vec2 posj = origin + uhpj * uUhp.y;
         if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-          if (uhpj.y > 0.0001) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+          if (uhpj.y > 0.0001 || uFromSharp < 0.5) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1613,11 +1625,11 @@ void main() {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       // (a hand zooms first, about the place that it leaves where it is, and slides and turns then)
-      vec2 qj = mix(uZoomPivot, q, zScale);
-      if (!hasPlane(qj, uRect.z)) continue;
+      vec2 qj = mix(uZoomPivot, q, zScale), past;
+      if (!onPlane(qj, uRect.z, past)) continue;
       vec2 wj = roundToW(qj, dot(qj, qj));
       if (uJit.x > 0.5) wj = labApply(own, wj);
-      vec2 posj = srcCenter + roundFromW(labApply(uTapsMat[j], wj)) * srcR;
+      vec2 posj = srcCenter + (roundFromW(labApply(uTapsMat[j], wj)) + past) * srcR;
       acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
     }
     o = encodeOut(acc * invN);
@@ -1720,10 +1732,10 @@ void main() {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
-      vec2 wj = mix(uZoomPivot, q, zScale);              // (the zoom first, as in the chart's pass)
-      if (!hasPlane(wj, uRect.z)) continue;
+      vec2 wj = mix(uZoomPivot, q, zScale), past;        // (the zoom first, as in the chart's pass)
+      if (!onPlane(wj, uRect.z, past)) continue;
       if (uJit.x > 0.5) wj = labApply(own, wj);
-      acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
+      acc += sampleLin(clamp(uvOrigin + (labApply(uTapsMat[j], wj) + past) * uvScale, vec2(0.0), vec2(1.0)));
     }
     blurLin = acc * invN;
   }
