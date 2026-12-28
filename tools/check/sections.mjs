@@ -352,6 +352,7 @@ export const FILES = [
   'ui/the-surface-is-made-ready-a-little-at-a-time.mjs',
   'meters/a-report-is-made-right-after-a-picture.mjs',
   'ui/a-print-chosen-on-the-surface-finds-its-program-built.mjs',
+  'ui/another-print-out-of-the-running-jets-comes-at-once.mjs',
   'pane/no-picture-makes-what-it-is-drawn-with.mjs',
   'fluid/from-the-first-picture-of-the-jets-on-no-frame-waits-for-their-programs.mjs',
   'ui/a-chip-writes-its-card-once-and-a-row-is-drawn-between-pictures.mjs',
