@@ -206,13 +206,6 @@ float deepBeyond(float s) {
 export const RIBBON_WIDTH_GLSL = `
 uniform vec2 uPen;
 uniform vec2 uLinePen;
-// How far out the place p is, by its third coordinate on the disc.
-float outAt(vec3 p) {
-  if (uDeepAxis.z < 0.5 || !(uFadeZ.y > uFadeZ.x)) return p.z;
-  float k;
-  proj(p, k);
-  return deepOut(k);
-}
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
   float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y, least = uLinePen.x * kWidth + uLinePen.y;
   float w = max((uThin > 2.5 ? 0.8 : 0.5) * least, min(w0, uWmax * pen));
@@ -223,6 +216,18 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
   float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0 / least) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / (0.5 * least)) : 1.0);
   float edgeFade = (uChart != 1 && uChart != 3 && uChart != 4 && uFadeZ.y > uFadeZ.x) ? (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, zRef)) : 1.0;
   vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade;
+}`;
+
+/**
+ * How far out the place p is, by its third coordinate on the disc: what goes out copy by copy goes by it. For the programs that lay a place of the plane, after PROJ_GLSL. (The fill of a cusp has the widths above for the lines in it, pixel by
+ * pixel, and lays no place. With this among them no card built that program, on Mon 28 Dec 2026, and without it the whole pattern was the 2D painter's.)
+ */
+export const OUT_AT_GLSL = `
+float outAt(vec3 p) {
+  if (uDeepAxis.z < 0.5 || !(uFadeZ.y > uFadeZ.x)) return p.z;
+  float k;
+  proj(p, k);
+  return deepOut(k);
 }`;
 
 /**
@@ -354,7 +359,7 @@ out float vCapPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}${OUT_AT_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec3 pCurr = T * aCurr;
@@ -405,7 +410,7 @@ out vec2 vLocalPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}${OUT_AT_GLSL}
 void main() {
   vec3 p = mat3(aT0, aT1, aT2) * uPt;
   float k, halfW, aaPad;
