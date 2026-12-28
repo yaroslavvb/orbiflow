@@ -200,8 +200,10 @@ test('the tails of a mark stay at their corners as the picture goes on, turns an
     ['444', 'disc', 'c2.1.0', 4, { slide: 0.05 }], ['444', 'uhp', 'c2.1.0', 4, { slide: 0.05 }], ['642', 'disc', 'c2.1.0', 6, { slide: 0.05 }], ['*642', 'disc', 'c2.1.0.0', 6, { slide: 0.05, turn: 1 }], ['666', 'band', 'c3.1.0', 6, { slide: 0.05 }]]) {
     const A = lit(sig, chart, 'turn', { tc, order, move }), { kind } = A.m, view = () => (kind === 'H' ? A.m.geo.M[0] : A.m.st.view), is = `${sig} ${chart} under ${tc}`;
     for (let i = 0; i < 9; i++) A.sharp();
-    const { tails: q, m } = A.over.state().mark, angles = ({ x, y, tails }) => tails.map((t) => { const [u, v] = t[t.length / 2 - 1]; return Math.atan2(v - y, u - x); }), apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const { tails: q, m, turn } = A.over.state().mark, angles = ({ x, y, tails }) => tails.map((t) => { const [u, v] = t[t.length / 2 - 1]; return Math.atan2(v - y, u - x); }), apart = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
     assert.ok(q > 1 && q < order, `${is}: ${order} over ${m}`);
+    // (as it is lit the generator's own begin at the corner that stands uppermost, as in the catalogue. The globe shows its marks aslant)
+    if (chart !== 'globe') assert.ok(apart(turn, -Math.PI / 2) < Math.PI / order + 1e-6, `${is}: the first tail at ${((turn * 180) / Math.PI).toFixed(0)} degrees`);
     let was = marksOn(A.canvas, q), from = view().slice(), here = 0;
     if (kind === 'E') { const [one] = angles(was[0]); for (const k of was) assert.ok(Math.min(...angles(k).map((a) => apart(a, one))) < 1e-6, `${is}: the marks lie one way`); }
     for (let i = 0; i < 90; i++) {

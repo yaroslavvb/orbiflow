@@ -323,7 +323,16 @@ export function tellScrews(grp, fig, marks, { tc, at, still }, was = null, since
 const toward = (kind, p, q) => headingAt(kind, p, kind === 'E' ? [q[0] - p[0], q[1] - p[1]] : q);
 const angleAt = (kind, p, u, v) => Math.atan2(dot3(p, cross3(u, v)), kind === 'H' ? mink(u, v) : dot3(u, v));
 /** Of a list the one with the least f, the first of those that are alike. */
-const leastOf = (list, f) => list.reduce((a, b) => (f(b) < f(a) - 1e-9 ? b : a));
+export const leastOf = (list, f) => list.reduce((a, b) => (f(b) < f(a) - 1e-9 ? b : a));
+/**
+ * The first `count` corners of the mark of the turn `fig`, each as a point hard by its centre, from its heading (near[2]) on,
+ * as the turn carries that round. (One with a mirror takes it to the other side of the ball, and is made twice.)
+ */
+export function cornersOf(kind, { M, near }, count) {
+  const fix = fixOf(kind), on = turnsOver(kind, M) ? mul3(M, M) : M, out = [near[2]];
+  while (out.length < count) out.push(fix(apply3(on, out[out.length - 1])));
+  return out;
+}
 /**
  * A screw with fewer `tails` than its mark has corners has them at every second corner, or third, and which of them is
  * nobody's to say but the picture's. The generator's own begin at its heading (near[2]). A copy's lie as near to that way
@@ -333,10 +342,7 @@ const leastOf = (list, f) => list.reduce((a, b) => (f(b) < f(a) - 1e-9 ? b : a))
  * its centre
  */
 function layTails({ kind, scale = 1 }, fig, marks, tails, was, since) {
-  const fix = fixOf(kind), back = since && invIso(kind, since), keyAt = (c) => keyOf(c, kind === 'E' ? GRID * scale : GRID), lies = new Map(), c0 = fig.centre;
-  // (the corners that the first tail may stand at, one after another as the turn carries the heading round. One with a mirror takes it to the other side of the ball, and is made twice)
-  const on = turnsOver(kind, fig.M) ? mul3(fig.M, fig.M) : fig.M, heads = [fig.near[2]];
-  while (heads.length < fig.order / tails) heads.push(fix(apply3(on, heads[heads.length - 1])));
+  const fix = fixOf(kind), back = since && invIso(kind, since), keyAt = (c) => keyOf(c, kind === 'E' ? GRID * scale : GRID), lies = new Map(), c0 = fig.centre, heads = cornersOf(kind, fig, fig.order / tails);
   for (const k of [fig, ...marks]) {
     const c = k.centre, its = k.C ? heads.map((x) => fix(apply3(k.C, x))) : heads, then = was?.get(keyAt(back ? fix(apply3(back, c)) : c)), lay = then ? (since ? apply3(since, then) : then) : k === fig && fig.near[2];
     // (the way that it is to lie, as the angle `aim` from the direction `from`)

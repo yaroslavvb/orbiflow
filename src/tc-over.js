@@ -25,7 +25,7 @@ import { tcPlaceOf } from './fluid-domain.js';
 import { nowMs, density } from './browser.js';
 import { combine3, smoothstep } from './gl-math.js';
 import { walkPlaces } from './clocks.js';
-import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, tellScrews, turnsOver, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
+import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, tellScrews, turnsOver, cornersOf, leastOf, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
 import { openShutter, stepsBack } from './lit-exposure.js';
@@ -790,6 +790,8 @@ export function createTcOverlay(deps) {
     if (v.mp && shown.fig.centre && !shown.fig.near[2]) {
       const own = markHeadingAt(m, v.mp.toPic(shown.fig.centre), deps.getTheta ? deps.getTheta() : []);
       headFigure(shown.fig, own && v.mp.fromPic(own), grp.scale || 1);
+      // (of its corners the uppermost, as it is lit: there the tails of a screw begin that has not one at each, as in the catalogue)
+      shown.fig.near[2] = leastOf(cornersOf(grp.kind, shown.fig, shown.fig.order), (x) => v.mp.at(x)?.[1] ?? Infinity);
     }
     if (v.mp) v.key = viewKey(v.mp, grp, disc, v.W, v.H, v.dpr);
     if (v.mp && shown.fig.centre) { v.under = underNow(v); v.key += v.under.key; }
