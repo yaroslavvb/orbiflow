@@ -182,7 +182,7 @@ canvas.map { display: block; width: 100%; aspect-ratio: 1.6; border-radius: 8px;
 .rounds-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .rounds-side p { margin: 0 0 6px; line-height: 1.4; }
 canvas.chart { display: block; width: 100%; height: 210px; }
-.round-keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin: 4px 10px 0 46px; }
+.round-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin: 4px 10px 0 46px; }
 .round-keys .fig-chip { min-width: 0; padding: 0; }
 @media (max-width: 759px) { .rounds-grid { grid-template-columns: minmax(0, 1fr); } .round-keys { margin: 4px 0 0; } }
 

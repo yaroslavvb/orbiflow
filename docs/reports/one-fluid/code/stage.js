@@ -1,6 +1,7 @@
 // stage.js — what the live figures stand on: a picture of a film with what is drawn over it, the clock that moves it, and the bar of time under it.
 import { painter } from './painter.js';
 import { flowAt, mod } from './films.js';
+import { jetAt } from './engine.js';
 import { el, onDensity, button } from './figs/ui.js';
 
 export const ORANGE = '#ff8a3c', BLUE = '#5ab4ff', PALE = 'rgba(255,255,255,.86)', DIM = 'rgba(255,255,255,.42)';
@@ -59,6 +60,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
       if (px < -1 || px > w + 1) continue;
       const q = Math.max(0.7, Math.min(w - 0.7, px));
       g.strokeStyle = plain ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.55)'; g.setLineDash(plain ? [] : [2, 6]); g.beginPath(); g.moveTo(q, 0); g.lineTo(q, h); g.stroke();
+      if (o.names && q > 20) { g.font = '13px system-ui, sans-serif'; g.textAlign = q > w - 20 ? 'right' : 'left'; g.textBaseline = 'bottom'; g.fillStyle = PALE; g.fillText('mirror', q > w - 20 ? q - 7 : q + 7, h - 7); }
     }
     g.setLineDash([]);
   }
@@ -73,9 +75,10 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
         g.strokeStyle = way > 0 ? ORANGE : BLUE; g.globalAlpha = on ? 1 : 0.55; g.lineWidth = on ? 2.4 : 1.6;
         g.beginPath(); g.arc(px, py, r, 0, 2 * Math.PI); g.stroke();
         // (which way the stream goes there: out of the mouth that blows, and into the one that catches. Mirrored and run backwards a heading keeps its part along the strip and turns the other)
-        const ux = sign * jet.dx, uy = way > 0 ? -jet.dy : jet.dy, l = r + 11, k0 = way > 0 ? r + 3 : -(l + 3), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 11 * ux, y1 = y0 + 11 * uy;
+        const out = (way > 0) !== !!o.back, turn = o.back ? -1 : 1, { dx, dy } = jetAt(jet, own, T), ux = turn * sign * dx, uy = turn * (way > 0 ? -dy : dy), l = r + 11, k0 = out ? r + 3 : -(l + 3), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 11 * ux, y1 = y0 + 11 * uy;
         g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - 5 * (ux + 0.7 * uy), y1 - 5 * (uy - 0.7 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - 5 * (ux - 0.7 * uy), y1 - 5 * (uy + 0.7 * ux)); g.stroke();
         g.globalAlpha = 1;
+        if (o.names) { g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = way > 0 ? ORANGE : BLUE; g.fillText(out ? 'blows' : 'catches', px, py + r + 7); }
       }
     });
     // (jets that are in no mirror: one that blows, or a pump, whose heading is into its mouth)
@@ -180,7 +183,8 @@ export function timeBar(parent, c, { film = () => null, mirrored = true } = {}) 
     if (f) {
       // (blowing on the upper rail, catching on the lower one: with several jets the two may go on at once)
       g.lineCap = 'butt'; g.lineWidth = 5;
-      for (const [jet, way] of [...f.scene.jets.map((j) => [j, 1]), ...(f.scene.shares === false && !f.scene.catches ? [] : f.scene.jets.map((j) => [j, -1])), ...(f.scene.also || []).map((j) => [j, 0])]) {
+      const jets = f.scene.jets.filter((j) => !j.score); // (one that swings is never quite still, and its film's bar has no stretches)
+      for (const [jet, way] of [...jets.map((j) => [j, 1]), ...(f.scene.shares === false && !f.scene.catches ? [] : jets.map((j) => [j, -1])), ...(f.scene.also || []).map((j) => [j, 0])]) {
         const a = way >= 0 ? jet.at : f.scene.tau - jet.at - jet.blow, Y = y + (way > 0 ? -2.5 : 2.5);
         for (const k of [-1, 0, 1]) { const from = Math.max(0, mod(a, T) + k * T), end = Math.min(T, mod(a, T) + jet.blow + k * T); if (end > from) { g.strokeStyle = way > 0 ? orange : blue; g.beginPath(); g.moveTo(px(from), Y); g.lineTo(px(end), Y); g.stroke(); } }
       }

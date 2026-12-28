@@ -153,7 +153,7 @@ export function createStrip({ nx = 128, ny = 80, w = 2, free = false } = {}) {
   }
 
   /** What stands in the mirror when time runs the other way: the place x is −x there. A speed that is mirrored and turned round keeps its part along x, and turns its part along y. */
-  function mirror(f, out) {
+  function mirrorAndTurn(f, out) {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out[j * nx + i] = f[j * nx + (i ? nx - i : 0)];
     for (let j = 0; j <= ny; j++) for (let i = 0; i < nx; i++) out[U + j * nx + i] = -f[U + j * nx + nx - 1 - i];
     return out;
@@ -161,15 +161,19 @@ export function createStrip({ nx = 128, ny = 80, w = 2, free = false } = {}) {
   const add = (a, b, out, k = 1) => { for (let i = 0; i < size; i++) out[i] = a[i] + k * b[i]; return out; };
   const norm2 = (f) => { let s = 0; for (let i = 0; i < size; i++) s += f[i] * f[i]; return s; };
   const apart2 = (a, b) => { let s = 0; for (let i = 0; i < size; i++) { const e = a[i] - b[i]; s += e * e; } return s; };
-  return { nx, ny, w, h, d, size, U, F, press, parting, carry, rub, spread, push, mirror, add, norm2, apart2, uAt, vAt };
+  return { nx, ny, w, h, d, size, U, F, press, parting, carry, rub, spread, push, mirrorAndTurn, add, norm2, apart2, uAt, vAt };
 }
 
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 /** How hard a jet blows at the time t of the loop, 0 to 1: it comes up, holds and goes down, once in a period. { at, blow } in seconds. */
 export const strength = ({ at, blow, rise = 0.12 }, t, T) => { const s = (((t - at) % T) + T) % T; return s >= blow ? 0 : smooth(s / rise) * smooth((blow - s) / rise); };
 
-/** Its push, as a gain of speed in a second. It brings the stream to about `speed`. `base`: what of it is there all the time. */
-export const force = (jet, t, T) => ((jet.base || 0) + (1 - (jet.base || 0)) * strength(jet, t, T)) * jet.speed * jet.speed / (2 * jet.r);
+/** The jet at the time t of the loop: where it heads then, and its push, as a gain of speed in a second. (`speed`: what the push brings the stream to. A jet that swings has a `score` in place of it: [heading x, y, push] at even moments of the loop.) */
+export function jetAt(jet, t, T) {
+  if (!jet.score) return { ...jet, force: strength(jet, t, T) * jet.speed * jet.speed / (2 * jet.r) };
+  const n = jet.score.length, s = ((((t / T) % 1) + 1) % 1) * n, i = Math.floor(s) % n, a = s - Math.floor(s), [p, q] = [jet.score[i], jet.score[(i + 1) % n]], [dx, dy, force] = p.map((v, k) => v + a * (q[k] - v));
+  return { ...jet, dx, dy, force };
+}
 
 /**
  * The solve. `scene`: { T (seconds), N (steps in a period), tau (seconds: the clocks of the two sides add up to it), friction (a second), viscosity, jets: [{ x, y, dx, dy, r, speed, at, blow }] },
@@ -178,20 +182,20 @@ export const force = (jet, t, T) => ((jet.base || 0) + (1 - (jet.base || 0)) * s
  */
 export function createSolver(strip, scene) {
   const { T, N, tau, friction, viscosity, shares = true, squeezes = false, also = [] } = scene, jets = [...scene.jets, ...also], dt = T / N, m = Math.round((tau / T) * N);
-  const { F, push, spread, press, mirror, add, carry, rub, d } = strip, recording = Array.from({ length: N }, F), caught = F(), wind = F(), slot = (i) => ((i % N) + N) % N;
+  const { F, push, spread, press, mirrorAndTurn, add, carry, rub, d } = strip, recording = Array.from({ length: N }, F), caught = F(), wind = F(), slot = (i) => ((i % N) + N) % N, jetsAt = (t) => jets.map((jet) => jetAt(jet, t, T));
   let blown = F(), next = F(), n = 0, moved = 0, whole = 0;
   const rounds = [];                                                   // (how much the recording still changed in each round)
 
   // step:
   function step() {
-    const now = slot(n), mirrored = slot(m - 1 - n);                   // where in the loop we are, and the mirrored moment (m: a mirror's delay)
+    const now = slot(n), mirrored = slot(m - 1 - n);                   // now, and the mirrored moment (m: a mirror's delay)
 
-    for (const jet of jets) push(blown, jet, force(jet, (n + 0.5) * dt, T) * dt);
+    for (const jet of jetsAt((n + 0.5) * dt)) push(blown, jet, jet.force * dt);
     spread(blown, (viscosity * dt) / d ** 2);
     if (!squeezes) press(blown);                                       // no squeezing: as much flows into every cell as out of it
     note(blown, recording[now]);
     recording[now].set(blown);
-    if (shares) mirror(recording[mirrored], caught);                   // left for right, and every arrow turned round
+    if (shares) mirrorAndTurn(recording[mirrored], caught);            // left for right, and every arrow turned round
     add(blown, caught, wind);
     carry(blown, wind, dt, next);
     rub(next, friction * dt);
@@ -208,5 +212,5 @@ export function createSolver(strip, scene) {
 /** The wind of the whole loop, from its recording. */
 export function windsOf(strip, film, m, shares = true) {
   const N = film.length, slot = (i) => ((i % N) + N) % N, c = strip.F();
-  return film.map((b, n) => (shares ? strip.add(b, strip.mirror(film[slot(m - 1 - n)], c), strip.F()) : b.slice()));
+  return film.map((b, n) => (shares ? strip.add(b, strip.mirrorAndTurn(film[slot(m - 1 - n)], c), strip.F()) : b.slice()));
 }

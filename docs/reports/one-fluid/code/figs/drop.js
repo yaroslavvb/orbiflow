@@ -19,7 +19,7 @@ export default function mount(node, { reduced }) {
   const c = clock({ T: scene.T, paint: (t) => { move(t); st.draw(t); }, reduced, at: 1.2, rate: 0.5 });
   const bar = timeBar(node, c, { film: () => film });
   const keys = row(node), line = readout(node);
-  const PLACES = { blown: [0.2, 0.16, 1.2], both: [0, -0.1, 1.5], neither: [0.55, -0.45, 1.2], caught: [-0.45, 0.2, 1.2] };
+  const PLACES = { blown: [0.2, 0.16, 1.2], both: [0, -0.1, 1.5], neither: [0.55, -0.45, 1.2], caught: [-0.2, 0.16, 1.8] };
   for (const [text, name] of [['A drop of orange', 'blown'], ['A drop of blue', 'caught'], ['A drop that is both', 'both'], ['A clear drop', 'neither']]) button(keys, { text, onClick: () => { const [x, y, t] = PLACES[name]; c.play(false); c.set(t); put(x, y, t); } });
 
   /** When a way goes through the mouth of a jet that is at work, or null. `way` 1: the one that blows; -1: the one that catches. */
@@ -27,7 +27,7 @@ export default function mount(node, { reduced }) {
     for (let i = 0; i + 1 < path.length; i++) for (let k = 0; k < 4; k++) {
       const a = path[i], b = path[i + 1], s = k / 4, t = a[2] + s * (b[2] - a[2]), own = way > 0 ? t : scene.tau - t; if (!(strength(jet, own, scene.T) > 0.05)) continue;
       const X = a[0] + s * (b[0] - a[0]) - way * jet.x, Y = a[1] + s * (b[1] - a[1]) - jet.y, e = X - film.w * Math.round(X / film.w);
-      if (e * e + Y * Y < 0.7 * jet.r * jet.r) return { i, t, after: Math.abs(t - drop.t) };
+      if (e * e + Y * Y < 2.2 * jet.r * jet.r) return { i, t, after: Math.abs(t - drop.t) };
     }
     return null;
   }

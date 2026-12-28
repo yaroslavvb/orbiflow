@@ -14,7 +14,7 @@ const SCENES = {
 const SAYS = {
   plain: 'Two plain mirrors. Nothing crosses either line, and every frame shows its tiles.',
   mixed: 'One of each, as in tc=t2.0.r0. The solid lines are still walls; through the dotted ones the fluid goes.',
-  turned: 'Both mirrors turn time round, as in tc=t2.r0.r0. The fluid goes through every line, and no frame shows a tile but two in each period.',
+  turned: 'Both mirrors turn time round, as in tc=t2.r0.r0. The fluid goes through every line. Only two frames of each period show a tile, at 0 and at 1.5 s.',
 };
 
 export default function mount(node, { reduced }) {
@@ -28,11 +28,11 @@ export default function mount(node, { reduced }) {
   const line = readout(node), meter = readout(node, 'num'); meter.node.removeAttribute('aria-live');
   /** The speed across the line at x, the mean of its size over the line. */
   function across(t, x) { let s = 0; const v = [0, 0], n = 40; for (let j = 0; j < n; j++) { flowAt(film, 'wind', x, ((j + 0.5) / n - 0.5) * film.h, t, v); s += Math.abs(v[0]); } return s / n; }
-  function say(t) { if (film) meter.say(`Speed across the lines now: ${across(t, 0).toFixed(2)} at the first, ${across(t, 1).toFixed(2)} at the second (units a second).`); }
+  function say(t) { if (film) meter.say(`Speed across the lines now: ${across(t, 0).toFixed(2)} at the first, ${across(t, 1).toFixed(2)} at the second (tile widths a second).`); }
   function load() {
     line.say(SAYS[kind]); const want = kind;
     wait?.done(); wait = solving(box);
-    filmFor(SCENES[want], { hear: wait.hear, first: true }).then((f) => { if (want !== kind) return; film = f; wait.done(); wait = null; st.show(f); c.again(); bar.draw(); node.dataset.ready = '1'; });
+    filmFor(SCENES[want], { hear: wait.hear, first: true }).then((f) => { if (want !== kind) return; film = f; wait.done(); wait = null; st.set({ much: want === 'plain' ? [1, 0] : [1, 1] }); st.show(f); c.again(); bar.draw(); node.dataset.ready = '1'; });
   }
   load();
   return { clock: c, start: () => c.start(), stop: () => c.stop(), still: () => c.still(), theme: () => bar.theme(), pick: (v) => { kind = v; load(); } };

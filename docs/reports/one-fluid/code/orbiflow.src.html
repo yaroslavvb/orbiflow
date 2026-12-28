@@ -1,20 +1,21 @@
 <h2 id="orbiflow">Back to Orbiflow</h2>
-<p>Your picture is this same program with three jets to a tile instead of one, on a taller strip. The figure below is the small program again, with the places, headings and times of Orbiflow’s own jets. Hold it beside the film at the top of the page.</p>
+<p>Your picture is this same program with three jets to a tile instead of one, on a taller strip. The figure below is the small program again, with Orbiflow’s own three: where they stand, how they swing and flash, and their inks. Hold it beside the film at the top of the page.</p>
 <figure class="fig">
   <div class="fig-mount" data-fig="three"></div>
   <figcaption>Three jets that blow and three that catch, solved in your browser on a coarse grid. Turn on <b>Mirrors and jets</b> to see where the tiles are, or color by kind to see which ink is which.</figcaption>
 </figure>
-<p>Orbiflow does the same eight things in a step, on the graphics card. What it does another way is there for speed, or for surfaces that are no strip:</p>
+<p>Orbiflow does the same eight things in a step, on the graphics card. What it does another way is there for speed, for memory, or for the look of the edges:</p>
 <div class="table-wrap"><table class="settings">
-  <thead><tr><th></th><th>This page</th><th>Orbiflow, for your view</th><th>Where</th></tr></thead>
+  <thead><tr><th></th><th>The small example</th><th>Orbiflow, for your view</th><th>Where</th></tr></thead>
   <tbody>
-    <tr><td>Cells of the flow</td><td>128 × 80</td><td>448 × 448</td><td><a href="@SRC@fluid-gl-grids.js"><code>fluid-gl-grids.js</code></a></td></tr>
-    <tr><td>No squeezing</td><td>solved exactly, as waves</td><td>14 rounds between neighboring cells, then a far part for what is left: a coarse sheet, summed over a circle about each place</td><td><a href="@SRC@fluid-far-gl.js"><code>fluid-far-gl.js</code></a></td></tr>
-    <tr><td>The recording</td><td>every step</td><td>36 pictures in a period of 6 s, one every ⅙ s; between two of them it takes a mean</td><td><a href="@SRC@fluid-turn-gl.js"><code>fluid-turn-gl.js</code></a></td></tr>
+    <tr><td>Cells of the flow</td><td>128 × 80</td><td>448 × 448 on a strong laptop, half as many a side on an iPad, 128 on a phone</td><td><a href="@SRC@plan-fluid.js"><code>plan-fluid.js</code></a></td></tr>
+    <tr><td>No squeezing</td><td>solved exactly, as waves</td><td>10 rounds between neighboring cells, then a far part for what is left: a coarse sheet, summed over a circle about each place</td><td><a href="@SRC@fluid-far-gl.js"><code>fluid-far-gl.js</code></a></td></tr>
+    <tr><td>The recording</td><td>every step, as fine as the flow</td><td>36 pictures in a period of 6 s, of 256 × 256 cells; between two of them it takes a mean</td><td><a href="@SRC@fluid-turn-gl.js"><code>fluid-turn-gl.js</code></a></td></tr>
     <tr><td>The mirrored moment</td><td>its own place in the loop</td><td>the last one there has been, \((2t-\tau)\bmod T\) ago</td><td><a href="@SRC@tc-turn.js"><code>tc-turn.js</code></a></td></tr>
     <tr><td>The solve</td><td>6 rounds</td><td>half a period in which all jets blow, so that there is something to see; 3 periods of the flow alone; 2 with its ink</td><td><a href="@SRC@fluid-turn-solve.js"><code>fluid-turn-solve.js</code></a></td></tr>
     <tr><td>Afterwards</td><td>the loop is closed and played</td><td>it goes on solving, and each period is written over the last</td><td><a href="@SRC@fluid-gl-step.js"><code>fluid-gl-step.js</code></a></td></tr>
     <tr><td>Friction</td><td>1.49 a second</td><td>the same; with much less the flow of some surfaces never repeats</td><td><a href="@SRC@jet-look.js"><code>jet-look.js</code></a></td></tr>
+    <tr><td>Top and bottom</td><td>walls that the fluid slides along</td><td>the flow is braked to nothing over the last 8 % of the height</td><td><a href="@SRC@fluid-shaders-sim.js"><code>fluid-shaders-sim.js</code></a></td></tr>
 <!-- ink rows -->
   </tbody>
 </table></div>

@@ -5,8 +5,8 @@ import { small } from '../scenes.js';
 import { stage, clock, timeBar, solving } from '../stage.js';
 
 const SAYS = [
-  'Round 1. The recording is still empty when the puff leaves, so it goes almost as if it were alone.',
-  'Round 2. Now there is a recording of round 1 to read, and the two puffs feel each other for the first time.',
+  'Round 1. The recording is empty when the puff leaves, so it goes alone until half time. From then on the first half of this very round is there to be read, and the puff meets its image.',
+  'Round 2. Now there is a recording from the start, and the puff feels its image all the way.',
   'Round 3. The puff meets a wind that is closer to its own mirror image.',
 ];
 export default function mount(node, { reduced }) {
@@ -21,7 +21,7 @@ export default function mount(node, { reduced }) {
   const line = readout(node);
   function draw() {
     const w = chart.clientWidth, h = 210, dpr = Math.min(3, window.devicePixelRatio || 1); if (!w) return;
-    if (chart.width !== Math.round(w * dpr)) { chart.width = Math.round(w * dpr); chart.height = Math.round(h * dpr); }
+    if (chart.width !== Math.round(w * dpr) || chart.height !== Math.round(h * dpr)) { chart.width = Math.round(w * dpr); chart.height = Math.round(h * dpr); }
     const C = colors(chart), L = 46, R = 10, T = 12, B = 24, y = (v) => T + (h - T - B) * (2 - Math.log10(Math.max(0.1, 100 * v))) / 3, x = (i) => L + (w - L - R) * (i + 0.5) / of;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = `12px ${C.font}`; g.textBaseline = 'middle';
     for (const p of [100, 10, 1, 0.1]) { g.strokeStyle = C.grid; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y(p / 100)); g.lineTo(w - R, y(p / 100)); g.stroke(); g.fillStyle = C.ink2; g.textAlign = 'right'; g.fillText(`${p} %`, L - 6, y(p / 100)); }

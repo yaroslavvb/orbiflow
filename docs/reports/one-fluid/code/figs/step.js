@@ -6,14 +6,14 @@ import { stage, timeBar, solving, ORANGE, BLUE } from '../stage.js';
 
 const B = '<b class="blown">blown half</b>', C = '<b class="caught">caught half</b>';
 const RULES = [
-  { name: 'Push', on: 'blown', acts: 'the blown half', text: `The jet that blows gives the fluid in its mouth a push. Only the ${B} gets it. At the jet that catches nothing is done, in this step or in any other.`, code: 'push(blown, jet, force * dt)' },
+  { name: 'Push', on: 'blown', acts: 'the blown half', text: `The jet that blows gives the fluid in its mouth a push. Only the ${B} gets it. At the jet that catches nothing is done, in this step or in any other. The stream stops there by itself: in the recording it started there, and the recording is read in reverse.`, code: 'push(blown, jet, force * dt)' },
   { name: 'Spread', on: 'blown', acts: 'the blown half', text: `Viscosity: each cell’s speed goes a little of the way to the mean of its neighbors. In one step that is too little to see.`, code: 'spread(blown, viscosity * dt)' },
-  { name: 'No squeezing', on: 'blown', acts: 'the blown half', text: `The push alone would pile fluid up in front of the jet <i class="heap">(yellow)</i> and thin it out behind <i class="thin">(violet)</i>. The pressure answers at once, everywhere: it moves the whole strip so that as much flows into every cell as out of it.`, code: 'press(blown)' },
-  { name: 'Record', on: 'film', acts: 'the recording', text: `The ${B} is written into the recording at the moment now, the black hand below. It writes over what stood there a period ago.`, code: 'recording[now] = blown' },
-  { name: 'Read the mirror', on: 'caught', acts: 'the caught half', text: `The recording is read at the mirrored moment, the white hand. What is found there is mirrored, left for right, and every arrow is turned round. That is the ${C}, all of it.`, code: 'caught = -mirror(recording[-now])' },
-  { name: 'Add', on: 'wind', acts: 'the wind', text: `The two halves are added, arrow by arrow. The sum is the wind. This is the only place where they meet.`, code: 'wind = blown + caught' },
-  { name: 'Carry', on: 'wind', acts: 'the blown half and the ink', text: `The wind carries everything one step along: the ink, and the ${B} of the flow itself. So the puff that was blown is turned aside by the one that will be caught. (Shown: ten steps at once.)`, code: 'blown = carry(blown, wind, dt)' },
-  { name: 'Rub', on: 'blown', acts: 'the blown half', text: `Friction takes 2.5 % off the ${B} in each step, which leaves less than a quarter of a motion after a second. The caught half is left alone. (Shown: half a second of it at once.)`, code: 'blown *= exp(-friction * dt)' },
+  { name: 'No squeezing', on: 'blown', acts: 'the blown half', text: `The push, and the carrying of the last step, leave places where more flows in than out <i class="heap">(yellow)</i> and places where more flows out than in <i class="thin">(violet)</i>. The pressure answers at once, everywhere: it moves the whole strip so that as much flows into every cell as out of it.`, code: 'press(blown)' },
+  { name: 'Record', on: 'film', acts: 'the recording', text: `The ${B} is written into the recording at the moment now, the solid hand below. It writes over what stood there a period ago.`, code: 'recording[now] = blown' },
+  { name: 'Read the mirror', on: 'caught', acts: 'the caught half', text: `The recording is read at the mirrored moment, the hollow hand. What is found there is mirrored, left for right, and every arrow is turned round. That is the ${C}, all of it.`, code: 'caught = -mirror(recording[-now])' },
+  { name: 'Add', on: 'wind', acts: 'the wind', text: `The two halves are added, arrow by arrow. The sum is the wind. It needs no pressure of its own, for where neither half squeezes the fluid, their sum does not either. This is the only rule in which the two halves meet.`, code: 'wind = blown + caught' },
+  { name: 'Carry', on: 'blown', acts: 'the blown half and the ink', text: `The wind carries everything one step along: the ink, and the ${B} of the flow itself. So the puff that was blown is turned aside by the one that will be caught. (Shown: ten steps at once. The ink of these figures is laid afterwards, along the finished wind.)`, code: 'blown = carry(blown, wind, dt)' },
+  { name: 'Rub', on: 'blown', acts: 'the blown half', text: `Friction takes 2.5 % off the ${B} in each step, which leaves less than a quarter of a motion after a second. The caught half is left alone. It grows by as much with no rule applied, because each step reads the recording one step earlier. (Shown: half a second of friction at once.)`, code: 'blown *= exp(-friction * dt)' },
 ];
 
 const mean = (a, b, k) => a + (b - a) * k, soft = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -71,12 +71,12 @@ export default function mount(node, { reduced }) {
 
   function draw(now) {
     if (!parts) return;
-    const k = reduced || reducedMotion() ? 1 : Math.min(1, (now - begun) / (rule === 4 ? 2200 : 1100)), s = soft(k), t = c.t;
+    const k = reduced || reducedMotion() ? (rule === 2 ? 0 : 1) : Math.min(1, (now - begun) / (rule === 4 ? 2200 : rule === 2 ? 2600 : 1100)), s = soft(k), t = c.t;
     const o = { dim: 0.34, flow: [], under: null, jets: true };
     let at = t;
     if (rule === 0) o.flow = [{ at: field('before'), colour: ORANGE, alpha: 0.55 }, { at: times(field('push'), s * 1.6), colour: '#ffffff', wide: 3 }];
     if (rule === 1) o.flow = [{ at: field('loose'), colour: ORANGE }];
-    if (rule === 2) { o.flow = [{ at: between(field('loose'), field('blown'), soft((k - 0.35) / 0.65)), colour: ORANGE }]; o.under = (g, to, w, h) => { g.globalAlpha = 1 - soft((k - 0.45) / 0.55); g.imageSmoothingEnabled = true; const [x0, y0] = to(-0.5 * film.w, 0.5 * film.h), [x1, y1] = to(0.5 * film.w, -0.5 * film.h); g.drawImage(map, x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1; }; }
+    if (rule === 2) { o.flow = [{ at: between(field('loose'), field('blown'), soft((k - 0.55) / 0.45)), colour: ORANGE }]; o.under = (g, to, w, h) => { g.globalAlpha = 1 - soft((k - 0.55) / 0.45); g.imageSmoothingEnabled = true; const [x0, y0] = to(-0.5 * film.w, 0.5 * film.h), [x1, y1] = to(0.5 * film.w, -0.5 * film.h); g.drawImage(map, x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1; }; }
     if (rule === 3) o.flow = [{ at: field('blown'), colour: ORANGE }];
     if (rule === 4) {
       // the recording as it lies there; turned over like a page, about the mirror; and then every arrow turned round
@@ -95,7 +95,7 @@ export default function mount(node, { reduced }) {
   function frame(now) {
     id = 0; if (!live) return;
     const more = draw(now);
-    if (c.playing && now - begun > (rule === 4 ? 4200 : 2600)) onward();
+    if (c.playing && now - begun > (rule === 4 ? 4200 : rule === 2 ? 4000 : 2600)) onward();
     if (more || c.playing) wake();
   }
   function wake() { if (live && !id) id = requestAnimationFrame(frame); }

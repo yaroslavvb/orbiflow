@@ -10,6 +10,7 @@ export default function mount(node, { reduced }) {
   const box = node.appendChild(document.createElement('div')); box.className = 'stage-box';
   let film = null, part = 'both', what = 'ink', flip = false, wait = null, scene = small(), jet = { ...HOME }, grip = null, later = 0;
   const st = stage(box, { label: 'A strip of fluid. An orange puff leaves the jet on the left and drifts past a blue one, which gathers and goes into the jet on the right.', hand });
+  st.set({ names: true });
   const c = clock({ T: scene.T, paint: (t) => st.draw(t), reduced, at: reduced ? 1 : 0.35 });
   const bar = timeBar(node, c, { film: () => film });
   const controls = row(node);
@@ -17,7 +18,7 @@ export default function mount(node, { reduced }) {
   chips(controls, { label: 'as', value: what, items: [{ value: 'ink', text: 'Ink' }, { value: 'flow', text: 'Flow' }], onChange: (v) => { what = v; set(); } });
   const turns = row(node);
   toggle(turns, { label: 'Flip left and right', onChange: (on) => { flip = on; set(); } });
-  toggle(turns, { label: 'Run it backward', onChange: (on) => { c.dir = on ? -1 : 1; if (!c.playing && !reduced) c.play(true); say(); } });
+  toggle(turns, { label: 'Run it backward', onChange: (on) => { c.dir = on ? -1 : 1; st.set({ back: on }); if (!c.playing && !reduced) c.play(true); say(); } });
   const line = readout(node), change = row(node, 'change');
   const aim = slider(change, { label: 'Aim', min: -90, max: 90, step: 5, value: Math.round(HOME.angle * 180 / Math.PI), format: (v) => `${v}°`, onInput: (v) => { jet.angle = v * Math.PI / 180; again(); } });
   const rub = slider(change, { label: 'Friction', min: 0.4, max: 3, step: 0.1, value: 1.5, format: (v) => `${v.toFixed(1)} a second`, onInput: (v) => { jet.friction = Math.abs(v - 1.5) < 0.05 ? FRICTION : v; again(); } });

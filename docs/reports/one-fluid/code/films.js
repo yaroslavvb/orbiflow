@@ -101,11 +101,11 @@ export function pathOf(film, x, y, t, span, { part = 'wind', every = film.T / fi
 
 /**
  * One step of a scene taken apart: every field that the engine has between its rules, for the step `n` of the solved film (solve.js, anatomyOf). `back`: instead of that the program
- * run backward from there (backwardOf). Solved by the worker, which keeps the scene's own film for it.
+ * run backward from there (backwardOf), without viscosity and friction where `back` is { bare: true }. Solved by the worker, which keeps the scene's own film for it.
  */
 let asked = 0; const answers = new Map(); let own = null;
-export function anatomy(scene, n, back = false) {
+export function anatomy(scene, n, back = null) {
   hire();
   if (worker) return new Promise((resolve) => { const id = ++asked; answers.set(id, resolve); worker.postMessage({ anatomy: id, back, scene, n }); });
-  return new Promise((resolve) => setTimeout(() => resolve((back ? backwardOf : anatomyOf)(own ||= {}, scene, n)), 0));
+  return new Promise((resolve) => setTimeout(() => resolve(back ? backwardOf(own ||= {}, scene, n, back.bare) : anatomyOf(own ||= {}, scene, n)), 0));
 }

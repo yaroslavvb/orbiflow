@@ -1,17 +1,18 @@
 // back.js — why nobody runs the fluid backward: the recording played in reverse, beside the program run in reverse from the same moment.
-import { el, readout, button, row } from './ui.js';
+import { el, chips, readout, button, row } from './ui.js';
 import { anatomy } from '../films.js';
-import { small } from '../scenes.js';
+import { thick } from '../scenes.js';
 
 const FROM = 1.5, TO = 0.2;
 export default function mount(node, { reduced }) {
-  const scene = small(), pair = node.appendChild(el('div', { class: 'pair' })), sides = ['The recording, played backward', 'The program, run backward'].map((name) => {
+  const scene = thick(), pair = node.appendChild(el('div', { class: 'pair' })), sides = ['The recording, played backward', 'The program, run backward'].map((name) => {
     const f = pair.appendChild(el('div', {})), c = el('canvas', { class: 'map', role: 'img', 'aria-label': `${name}: how fast the fluid is, place by place` }); f.append(el('p', { class: 'fig-label' }, name), c); return c;
   });
   const time = row(node), play = button(time, { text: '▶\uFE0E', title: 'Play or pause', onClick: () => { playing = !playing; if (playing && at >= last()) at = 0; show(); wake(); } }); play.classList.add('play');
   const slider = el('input', { type: 'range', min: 0, max: 100, step: 1, value: 0, 'aria-label': 'How far back', class: 'back-range' }); time.append(slider);
+  chips(time, { label: 'Viscosity and friction', value: 'with', items: [{ value: 'with', text: 'With them' }, { value: 'bare', text: 'Without them' }], onChange: load });
   const line = readout(node);
-  let data = null, at = 0, playing = !reduced, live = false, id = 0, before = 0, rest = 0;
+  let data = null, wanted = '', at = 0, playing = !reduced, live = false, id = 0, before = 0, rest = 0;
   const last = () => Math.round((FROM - TO) / data.dt);
   const pics = sides.map((c) => { const g = c.getContext('2d'); return { c, g, img: null }; });
   function show() {
@@ -20,8 +21,8 @@ export default function mount(node, { reduced }) {
     [told, run].forEach((f, k) => {
       const { c, g } = pics[k]; if (c.width !== nx) { c.width = nx; c.height = ny; }
       const img = pics[k].img ||= g.createImageData(nx, ny);
-      for (let j = 0; j < ny; j++) for (let x = 0; x < nx; x++) { const v = f[i * C + (ny - 1 - j) * nx + x], p = 4 * (j * nx + x); img.data[p] = Math.min(255, 1.25 * v); img.data[p + 1] = v; img.data[p + 2] = 0.72 * v; img.data[p + 3] = 255; }
-      g.putImageData(img, 0, 0);
+      for (let j = 0; j < ny; j++) for (let x = 0; x < nx; x++) { const v = 255 * (f[i * C + (ny - 1 - j) * nx + x] / 255) ** 0.65, p = 4 * (j * nx + x); img.data[p] = Math.min(255, 1.25 * v); img.data[p + 1] = v; img.data[p + 2] = 0.72 * v; img.data[p + 3] = 255; }
+      g.putImageData(img, 0, 0); const jet = scene.jets[0]; g.strokeStyle = '#ff8a3c'; g.lineWidth = 0.8; g.beginPath(); g.arc(nx * (0.5 + jet.x / 2), 0.5 * ny - jet.y * nx / 2, 4, 0, 7); g.stroke();
     });
     const t = (from - i) * dt, e = off[i];
     slider.max = last(); slider.value = i; play.textContent = playing ? '❚❚' : '▶\uFE0E'; play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
@@ -35,7 +36,8 @@ export default function mount(node, { reduced }) {
   }
   const wake = () => { if (live && !id) id = requestAnimationFrame(tick); };
   slider.addEventListener('input', () => { playing = false; at = +slider.value; show(); });
-  line.say('Solving…');
-  anatomy(scene, Math.round(FROM * scene.N / scene.T), true).then((d) => { data = d; show(); node.dataset.ready = '1'; });
-  return { to: (t) => { playing = false; at = Math.round((FROM - t) / data.dt); show(); return data.off[at]; }, start() { live = true; before = 0; wake(); }, stop() { live = false; cancelAnimationFrame(id); id = 0; }, still() { playing = false; show(); } };
+  /** The run with the two one-way rules, or without them. */
+  function load(way) { line.say('Solving…'); wanted = way; anatomy(scene, Math.round(FROM * scene.N / scene.T), { bare: way === 'bare' }).then((d) => { if (wanted !== way) return; data = d; at = Math.min(at, last()); show(); node.dataset.ready = '1'; }); }
+  load('with');
+  return { pick: load, to: (t) => { playing = false; at = Math.round((FROM - t) / data.dt); show(); return data.off[at]; }, start() { live = true; before = 0; wake(); }, stop() { live = false; cancelAnimationFrame(id); id = 0; }, still() { playing = false; show(); } };
 }

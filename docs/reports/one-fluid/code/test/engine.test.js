@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createStrip, createSolver, windsOf } from '../engine.js';
 import { solveScene, anatomyOf, backwardOf } from '../solve.js';
-import { small, three, jetOf, FRICTION, GRID } from '../scenes.js';
+import { small, thick, three, jetOf, FRICTION, GRID } from '../scenes.js';
 
 const strip = createStrip(GRID), { F, nx, ny, U, size } = strip, most = (a) => a.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
@@ -16,7 +16,7 @@ test('the pressure leaves no cell with more going in than out, and asks for noth
   const g = strip.press(f.slice()); assert.ok(Math.sqrt(strip.apart2(f, g) / strip.norm2(f)) < 1e-6);
 });
 test('a flow in the mirror, turned round: twice is the flow itself, and it squeezes nowhere where the flow does not', () => {
-  const f = strip.press(wild()), g = strip.mirror(f, F()); assert.equal(strip.apart2(strip.mirror(g, F()), f), 0); assert.ok(parting(g) < 1e-6);
+  const f = strip.press(wild()), g = strip.mirrorAndTurn(f, F()); assert.equal(strip.apart2(strip.mirrorAndTurn(g, F()), f), 0); assert.ok(parting(g) < 1e-6);
 });
 
 // The page's count of minus signs, tried on a flow that is made up: b, a sum of waves; c its image; w = b + c. The push f is what makes b obey the forward equation. Then c has to obey the backward one, with the push of the image.
@@ -41,7 +41,7 @@ const run = (scene) => { const s = createSolver(createStrip(scene.grid), scene);
 const whole = small(), solved = run(whole);
 test('the small example settles as its figure says, and its wind keeps the law to the last digit', () => {
   assert.equal(whole.rounds, 6); assert.ok(solved.rounds.at(-1) < 0.004, `${solved.rounds}`); for (let i = 1; i < 6; i++) assert.ok(solved.rounds[i] < 0.6 * solved.rounds[i - 1]);
-  const winds = windsOf(strip, solved.film, solved.m); for (const n of [0, 13, 60, 177]) assert.equal(strip.apart2(winds[n], strip.mirror(winds[solved.slot(solved.m - 1 - n)], F())), 0);
+  const winds = windsOf(strip, solved.film, solved.m); for (const n of [0, 13, 60, 177]) assert.equal(strip.apart2(winds[n], strip.mirrorAndTurn(winds[solved.slot(solved.m - 1 - n)], F())), 0);
 });
 test('a step taken apart is the step that the engine takes', () => {
   const kept = {}, a = anatomyOf(kept, whole, 47); assert.ok(a.most < 1e-3 && most(a.parting) > 1);
@@ -55,7 +55,11 @@ test('nothing crosses a plain mirror, and the fluid goes through one that turns 
   assert.ok(across(1) < 1e-3, `${across(1)}`); assert.ok(across(0) > 0.5);
 });
 test('the run backward goes wrong as its figure says', () => {
-  const { off, from } = backwardOf({}, whole, 90), at = (t) => off[from - Math.round(60 * t)]; assert.ok(at(1) > 0.08 && at(1) < 0.2); assert.ok(at(0.6) > 0.35 && at(0.6) < 0.65); assert.ok(at(0.25) > 10);
+  const kept = {}, s = thick(), [both, bare] = [false, true].map((b) => backwardOf(kept, s, 90, b).off), at = (off, t) => off[90 - Math.round(60 * t)];
+  // (down to 0.8 s both are off by what the program loses in its cells and steps; then the two rules make the one grow, and the other goes on as it was)
+  assert.ok(at(both, 1) < 0.2 && at(both, 0.8) < 0.35 && at(bare, 0.8) < 0.35); assert.ok(at(both, 0.6) > 8); assert.ok(at(bare, 0.6) < 0.55);
+  // (the way there is the solve's own)
+  assert.ok(s.viscosity / whole.viscosity > 3 && s.viscosity / whole.viscosity < 3.5);
 });
 test('the numbers in the words are the engine’s', () => {
   const page = readFileSync(new URL('../page.src.html', import.meta.url), 'utf8'), step = readFileSync(new URL('../figs/step.js', import.meta.url), 'utf8');
