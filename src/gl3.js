@@ -71,7 +71,8 @@ import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, createGlBuffer, sizeCanvas } from './gl-utils.js';
+import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
@@ -183,13 +184,12 @@ export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 /** The angle (radians) between two views. */
 const angleBetween = (p, q) => 2 * Math.acos(p && q ? Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])) : 1);
 
-export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null } = {}) {
+export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = () => {}, onFrame = null, onIdle = null, onStill = null, pacer = null, loop = null, perf: perfHooks = defaultPerf, isWheelZoomKey = () => false, sideKeysShift = () => false, onShadersReady = null, isUsed = () => true } = {}) {
   const isDomCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
-  const gl = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true }) : null;
-  // What has to be asked of the graphics card is asked here, before anything is being made (gl-utils.js, askAhead); and the name it
+  const gl = canvas && typeof canvas.getContext === 'function' ? openContext(canvas, 'surface', { antialias: true, alpha: true, premultipliedAlpha: true }, { isUsed, isDear: true, lost: contextLost, back: contextBack }) : null;
+  // What has to be asked of the graphics card is asked here, before anything is being made (openContext, by askAhead of gl-utils.js); and the name it
   // goes by, for its class.
   const stage3GpuClass = gl ? classifyGpu(readGlRenderer(gl), detectGovernorDevice(typeof window !== 'undefined' ? window : undefined, gl)).gpuClass : 'desktop_high';
-  askAhead(gl);
   let glFailed = false;
   const S = { ok: !!gl, gl: gl || null, canvas, pose: null, deco: null, tubeLines: [], theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.80, 0.16] }, times: { meshMs: 0, drawMs: 0, labelMs: 0 } };
   // Where the eye is: any view at all (turn.js), and how near. Until Thu 3 Dec 2026 it was an azimuth and an
@@ -381,7 +381,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const step = (list) => list.length > 0 && (list.shift()(), true);
   /** All of it is there, but for the programs, which are asked for. false where they cannot be made, and while the context is lost. */
   const ensureGl = () => {
-    if (!life) return false;
+    if (!life) { askBack(gl); return false; }
     while (step(asks) || step(meshes));
     plainProgs.want();
     return !glFailed;
@@ -2183,14 +2183,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.hasFirstDraws = () => !!ball && firsts.length > 0;
   S.near = (torus = false) => { if (ensureGl()) for (const p of progsOf(torus).slice(0, 2)) p.want(); };
   // The browser takes a page's context away when the card is reset or short of memory, an iPad's also while the page is put away. It gives one back only
-  // where it is asked to (preventDefault), and empty: all of the above is made again, and the figure drawn as soon as its programs are there. Until Thu 24 Dec
+  // where it is asked to (rooms.js), and empty: all of the above is made again, and the figure drawn as soon as its programs are there. Until Thu 24 Dec
   // 2026 nobody asked, and the Surface stayed blank until the page was loaded anew.
-  canvas.addEventListener?.('webglcontextlost', (e) => {
-    e.preventDefault();
+  function contextLost() {
     life = null;
     gpuFence?.onContextLost();
-  });
-  canvas.addEventListener?.('webglcontextrestored', () => {
+  }
+  function contextBack() {
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
@@ -2200,7 +2199,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     meshDirty = tileDirty = viewSet = warm = true;
     for (const fn of anew) fn();
     request();
-  });
+  }
   // (it is told between the layout and the painting of one frame, and the stage draws in the next: where Unfold puts the scissors away, or a phone is turned, one picture stood drawn out)
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { sizeDirty = true; rectDirty = true; standAsDrawn(true); request(); }).observe(canvas);
   return S;

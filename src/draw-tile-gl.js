@@ -21,7 +21,8 @@
 
 import { nowMs } from './browser.js';
 import { TILE_WALLS_MOST, TILE_BAND_PX } from './draw-tile.js';
-import { setTexParams, setAnisotropy, fitTarget, sizeCanvas, askAhead } from './gl-utils.js';
+import { setTexParams, setAnisotropy, fitTarget, sizeCanvas } from './gl-utils.js';
+import { noteUse, openContext } from './rooms.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { nearOf, setBall, BALL_GLSL, BALL_STEPS_GLSL } from './ball-near.js';
 
@@ -152,11 +153,11 @@ const named = (spec) => [...spec, { label: 'draw-tile-gl' }];
  *     pxW by pxH for a picture W by H css px: the canvas, or null),
  *   layOnto(list, { W, H, pxW, pxH, walls, bias, flip, cut }, dst) (with a context that is not this module's own: the
  *     meshes onto the framebuffer dst, pxW by pxH, over what it holds; `flip`: dst is kept upside down),
- *   lost(), counts() }
+ *   counts() }
  * `ext`: a WebGL 2 context of another module's to make the tiles in, where this one's own canvas is not wanted.
  */
 export function createTileGl(doc = typeof document !== 'undefined' ? document : null, ext = null, ready = null) {
-  let cv = null, gl = null, dead = false, prog = null, U = null, vao = null, vbo = null, ibo = null;
+  let cv = null, gl = null, prog = null, U = null, vao = null, vbo = null, ibo = null;
   let overP = null, overU = null, overVao = null, madeIn = null;
   let poleP = null, poleU = null, poleVao = null, poleVbo = null, poleTex = null, poleSide = 0;
   let tex = null, texCell = 0, texLayers = 0, vCap = 0, iCap = 0, scratch = null, made = 0, uploads = 0, draws = 0, aniso = null;
@@ -174,12 +175,10 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
       ext.canvas?.addEventListener?.('webglcontextlost', forget, { once: true });
       return (gl = ext);
     }
-    const c = cv = doc.createElement('canvas');
-    c.width = 2; c.height = 2;
-    gl = askAhead(c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));
-    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); forget(); dead = true; });
-    c.addEventListener('webglcontextrestored', () => { dead = false; });
-    return gl;
+    // (nobody sees that canvas: what stands on it is laid into the print's own in the same turn. One whose context was let go of, or taken, is forgotten, and the next who asks opens another)
+    cv = doc.createElement('canvas');
+    cv.width = 2; cv.height = 2;
+    return (gl = openContext(cv, 'draw tiles', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, { isUsed: () => false, letGo: forget }));
   }
   function furnish(tile, over) {
     prog = tile.prog;
@@ -222,7 +221,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
   }
   /** The context is lost, and what was made in it. */
   function forget() {
-    gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null;
+    cv = gl = null; prog = null; overP = null; poleP = null; poleTex = null; poleVao = null; poleVbo = null;
     tex = null; texCell = 0; texLayers = 0; layer.tex = null; layer.fbo = null; layer.w = 0; layer.h = 0; vCap = 0; iCap = 0;
     poleSide = 0;
     tilesMade.forget(); poleMade.forget();
@@ -232,7 +231,7 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
    * others: it answers only when it is through with all it was told, and under Play the pole's cell is new in every picture.
    */
   const wentWell = (fresh) => !gl.isContextLost() && (!fresh || gl.getError() === gl.NO_ERROR);
-  const ok = (atOnce = false) => (dead || !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready, atOnce) && !gl.isContextLost());
+  const ok = (atOnce = false) => { noteUse(gl); return !doc || (ext && ext.isContextLost()) ? false : tilesMade.ask(ready, atOnce) && !gl.isContextLost(); };
   const canPole = () => ok() && poleMade.ask(ready) && true;
 
   /** Another module's context as an upload finds it: the unit that is up, how pictures are unpacked, and what is bound on the first unit, where the upload goes. null in this module's own. */
@@ -472,15 +471,12 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
 
   /**
    * For a check: this module's own context taken away as a browser takes it (a tab put away on a phone loses its
-   * pictures), and given back a moment later. False where the context is another module's, or there is none.
+   * pictures). False where the context is another module's, or there is none.
    */
   function lose() {
-    if (ext || !gl) return false;
-    const e = gl.getExtension('WEBGL_lose_context');
-    if (!e) return false;
-    e.loseContext();
-    setTimeout(() => { try { e.restoreContext(); } catch { /* gone for good */ } }, 0);
-    return true;
+    const e = ext || !gl ? null : gl.getExtension('WEBGL_lose_context');
+    e?.loseContext();
+    return !!e;
   }
-  return { ok, canPole, setTiles, draw, layOnto, setPole, drawPole, layPoleOnto, lose, lost: () => dead, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
+  return { ok, canPole, setTiles, draw, layOnto, setPole, drawPole, layPoleOnto, lose, counts: () => ({ made, uploads, draws, cell: texCell, layers: texLayers, madeIn }) };
 }

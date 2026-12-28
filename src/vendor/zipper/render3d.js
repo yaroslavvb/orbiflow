@@ -214,6 +214,7 @@
 
 import { SURFACE_FRONT, SURFACE_BACK, SURFACE_OPACITY, GROUND, PRINT_FRONT, PRINT_BACK, hexToRgb } from '../folding/palette.js';
 import { createGpuFrameMonitor } from '../../gpu-monitor.js';
+import { openContext } from '../../rooms.js';
 import { openCanvasBounds } from '../../open-space.js';
 import { viewFromAzEl, makeCamera } from './render3d-camera.js';
 import { EXPOSE_LATE_MS } from './render3d-shutter.js';
@@ -246,9 +247,9 @@ function stubRenderer(labelLayer) {
   };
 }
 
-function contextOf(canvas) {
+function contextOf(canvas, how) {
   try {
-    return canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: true, preserveDrawingBuffer: false });
+    return openContext(canvas, canvas.id === 'zipc' ? 'zip' : 'unfold', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: true, preserveDrawingBuffer: false }, how);
   } catch { return null; }
 }
 
@@ -259,9 +260,10 @@ function contextOf(canvas) {
  * `cuts: true`: round holes can be cut into its sheet (R.setCuts); the two programs of its sheet are then its own.
  * `shutter`: is a frame in which only the camera moved exposed over its step (see "The shutter" at the top of the
  * file)? true (the default), false, a number (frames: 0 is off) or a function giving one of them; R.setShutter.
+ * `isUsed()`: is it on the page now? Out of sight its context may be let go of (rooms.js), and is asked for again by the next who wants to know whether it is ready().
  */
-export function createRenderer(canvas, { labelLayer = null, fast = false, shutter = true, cuts = false } = {}) {
-  const gl = contextOf(canvas);
+export function createRenderer(canvas, { labelLayer = null, fast = false, shutter = true, cuts = false, isUsed = () => true } = {}) {
+  const gl = contextOf(canvas, { isUsed, lost: onContextLost, back: onContextRestored });
   if (!gl) return stubRenderer(labelLayer);
 
   // ---- state that survives a lost context (everything is re-uploaded from here) ----
@@ -428,27 +430,27 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   }
 
   function onWheelSeen(e) { if (e.target === canvas) expo.wheelAt = performance.now(); }
-  function onContextLost(e) {
-    e.preventDefault();
-    pane.lost = true; pane.G = null; gpu.onContextLost();
+  let wasSeen = true;                      // was it in sight as its context went? Out of sight the page may have let go of it (rooms.js)
+  function onContextLost(isSeen) {
+    wasSeen = isSeen; pane.lost = true; pane.G = null; gpu.onContextLost();
     if (pane.rafId) { cancelAnimationFrame(pane.rafId); pane.rafId = 0; }
     hideLabels();
-    lostNote.show();
+    if (isSeen) lostNote.show();
   }
   function onContextRestored() {
     pane.lost = false; pane.ok = true; gpu.reinit(gl);
     begin();
+    stats.frames = 0; shot.valid = shot.exposed = false;
+    // (let go of while it was out of sight: the card makes the programs in its own time, as at the start, and the picture that was asked for meanwhile comes when they are there)
+    if (!wasSeen) { if (pane.needsDraw) schedule(); return; }
     ready(true);
     if (pane.lost) return;
     lostNote.hide();
-    stats.frames = 0; shot.valid = false; shot.exposed = false;
     resize();
     drawNow();
   }
 
   installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, resetView, schedule, invalidate });
-  canvas.addEventListener('webglcontextlost', onContextLost);
-  canvas.addEventListener('webglcontextrestored', onContextRestored);
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', resize);
     // (a wheel over the canvas that a listener of the page's takes before it gets here turns the view by setView: a motion)

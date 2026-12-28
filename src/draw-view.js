@@ -304,7 +304,7 @@ export function createDrawView(deps) {
     if (!source || (!sphere && !(chain && chain.isReady()))) return;
     // (what lays the strokes is still being made: the page is told when it is there, and comes here again)
     if (!(sphere ? shutter.prepare(primsFor, disc.sphereChart) : primsFor(chain.peekGL?.(), redrawn))) return;
-    const key = [restKind, source.width, source.height, state.set ? state.set.kind : '', tiles.isOn() ? tiles.atlas.key : ''].join('|');
+    const key = [restKind, source.width, source.height, state.set ? state.set.kind : '', tiles.isOn() ? tiles.atlas.key : '', sphere ? shutter.makings() : 0].join('|');
     wantKey = key;
     if (key === warmed || (warmTimer && key === warmKey)) return;
     cancelWarm();
@@ -596,7 +596,7 @@ export function createDrawView(deps) {
     },
     /** Which way the strokes are laid: 'auto' (from tiles where the drawing is heavy), or 'on' and 'off' for a check. */
     setTiles: (want) => {
-      // ('lose', for a check: the chip's pictures taken away as a browser takes them, and given back)
+      // ('lose', for a check: the chip's pictures taken away as a browser takes them)
       if (want === 'lose') return tiles.gl.lose() ? 'lost' : 'kept';
       state.tilesWant = want === 'on' || want === 'off' ? want : 'auto'; tiles.again(); stillKey = ''; shownKey = ''; if (on && !(baked > 0)) draw(); return state.tilesWant;
     },

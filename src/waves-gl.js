@@ -31,13 +31,14 @@ import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead, isLinked,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, isLinked,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
+import { noteUse, openContext } from './rooms.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -729,11 +730,15 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   if (typeof document === 'undefined' || !overlayCanvas) {
     return { canvas: null, isReady: () => false, isProgramReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
   }
-  const canvas = document.createElement('canvas');
-  canvas.className = 'waves-gl';
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.setAttribute('data-ss-comments', 'off');
-  canvas.style.visibility = 'hidden';
+  function newCanvas() {
+    const cv = document.createElement('canvas');
+    cv.className = 'waves-gl';
+    cv.setAttribute('aria-hidden', 'true');
+    cv.setAttribute('data-ss-comments', 'off');
+    cv.style.visibility = 'hidden';
+    return cv;
+  }
+  let canvas = newCanvas();
   if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas);
 
   let gl = null, tried = false, ready = false, lost = false, active = false;
@@ -901,7 +906,11 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   function init() {
     if (tried) return ready;
     tried = true;
-    gl = askAhead(canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }));
+    gl = openContext(canvas, 'ripples', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, {
+      isUsed: () => active, letGo,
+      lost() { cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); },
+      back() { forget(); if (active && init() && last) api.render(last); },
+    });
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
     vao = gl.createVertexArray();
@@ -917,14 +926,15 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     return true;
   }
   let fence = null, gpuFrameSeq = 0;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); });
-  canvas.addEventListener('webglcontextrestored', () => {
+  /** Nothing is held of what was made on the context. */
+  function forget() {
     cancelWarm(); cancelCompiles();
     lost = false; tried = false; ready = false; vao = null; wallUbo = null; srcUbo = null; frameUbo = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
     shutPool.length = 0; shutTmpPool.length = 0;
     for (const map of [progs, blurProgs, stagedBlur]) for (const k of Object.keys(map)) delete map[k];
-    if (active && init() && last) api.render(last);
-  });
+  }
+  /** The context is let go of, and the canvas with it (rooms.js): another has its place in the pane, and the Ripples open their own on that one when they are put on again. */
+  function letGo() { forget(); const old = canvas; canvas = newCanvas(); old.replaceWith(canvas); gl = last = null; log.frames = 0; }
 
   /** A hyperbolic ground's walls, as the shader folds across them (the fluid's own layout: fluid-shaders-sim.js). */
   function packWalls(domain) {
@@ -1115,7 +1125,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   }
 
   const api = {
-    canvas,
+    get canvas() { return canvas; },
     isReady: () => ready && !lost,
     isProgramReady: (kind) => Boolean(ready && !lost && progs[kind]),
     isActive: () => active && ready && !lost,
@@ -1133,6 +1143,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     /** One frame. -> whether it was drawn. */
     render(args) {
       if (!active || !ready || lost || !args || !args.set || !args.domain || !args.view) return false;
+      noteUse(gl);
       const { W, H, dpr = 1, dark = true, set, domain, picToDom, view } = args;
       if (!(W > 0) || !(H > 0) || !set.waves) return false;
       const K = domain.kind;

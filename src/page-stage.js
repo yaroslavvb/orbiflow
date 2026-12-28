@@ -12,6 +12,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
   let placeSeen = null;                                  // (where the figure stood in its pane in the last picture, as a hand has put it)
   return createStage3($('c3'), $('labels3'), {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
+    isUsed: () => !!parts.layout?.shown3(),
     sideKeysShift: () => !!parts.catalog,
     onTap: (end) => { if (!page.layout.decomposing) return; parts.cuts.choose(end ? parts.cuts.promote(endOf(end)) : null); },
     onChange: () => {

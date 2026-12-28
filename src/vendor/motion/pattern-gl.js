@@ -12,6 +12,7 @@ import { createFlowBlurPass } from './flow-blur.js';
 import { psuMaxTravel } from './motion-60hz.js';
 import { cross3, mix3 } from '../../gl-math.js';
 import { linkProgram as createProgram, createGlBuffer, createTex2D, createColorTex, setTexParams, attachTex2D, probeFormat, sizeCanvas } from '../../gl-utils.js';
+import { askBack, openContext } from '../../rooms.js';
 
 // the paper of The Folding's prints: teal, a light tone for the tile and a dark one for what is printed on it
 export const FRONT = hexToRgb(PRINT_FRONT[0]), FRONT_INK = hexToRgb(PRINT_FRONT[1]);
@@ -1097,31 +1098,22 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
   canvas2d.style.zIndex = '1';
   canvas2d.style.background = 'transparent';
 
-  let gl = null;
+  let gl = null, lost = false;
   try {
-    gl = glCanvas.getContext('webgl2', {
+    gl = openContext(glCanvas, 'commas', {
       alpha: true,
       antialias: false,
       depth: false,
       stencil: false,
       premultipliedAlpha: true,
       powerPreference: 'high-performance',
-    });
+    }, { isUsed: () => glCanvas.style.visibility !== 'hidden', lost() { lost = true; }, back() { lost = false; initResources(); }, again: changed });
     if (!gl) lastGlInitError = 'WebGL2 context unavailable';
   } catch (e) {
     lastGlInitError = (e && e.message) ? String(e.message) : 'WebGL2 init exception';
     gl = null;
   }
   if (!gl) { glCanvas.remove(); return null; }
-
-  let lost = false;
-
-  glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; changed(); });
-  glCanvas.addEventListener('webglcontextrestored', () => {
-    lost = false;
-    initResources();
-    changed();
-  });
 
   let bakeProg = null, mainProg = null, emptyVao = null;
   let polyTex = null, commaTex = null, bakeFbo = null;
@@ -1373,7 +1365,7 @@ export function createHyperbolicGL(canvas2d, changed = () => {}) {
   }
 
   return {
-    isReady: () => !lost && !!mainProg,
+    isReady: () => !!askBack(gl) && !lost && !!mainProg,
 
     lastScale: () => lastRenderScale,
 

@@ -240,6 +240,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     /** Whether the pressure is to have its far part here and the card is still making the programs; each is asked for by this. */
     isFarAwaited: () => ctx.farOn && ctx.farAwaited(),
     isActive: () => ctx.active && onCard(),
+    isComing: ctx.isComing,
     setPerf: ctx.bindPerf,
     setPaintShine(pts) { ctx.paintShine = Array.isArray(pts) ? pts : []; },
     finishGl: ctx.finishFluidGl,

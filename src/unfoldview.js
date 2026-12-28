@@ -576,7 +576,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (R) return;
     // (no layer of labels for the renderer: the points carry the page's marks, set down by placeMarks)
     const coarse = coarsePointer();
-    R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter });
+    R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter, isUsed: () => (open || closing) && !scene?.printed });
     if (typeof R.setTurn === 'function') R.setTurn(pictureDue);
     // (a frame the renderer draws of its own accord, the still that follows a motion: the marks go sharp with it)
     if (typeof R.onExpose === 'function') R.onExpose(() => { if (!making && (open || closing)) placeMarks(true); });

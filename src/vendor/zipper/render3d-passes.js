@@ -12,6 +12,7 @@ import {
 import { LINE_STRIDE, MARKER_STRIDE } from './render3d-lines.js';
 import { accumulateNormals, roundNormals, sortTriangles, probeSheets } from './render3d-mesh.js';
 import { warnOnce } from './render3d-messages.js';
+import { askBack } from '../../rooms.js';
 
 const MAX_ANISO = 16;              // a shape print's texture: anisotropic filtering up to this (where the GPU has it)
 
@@ -42,7 +43,8 @@ export function createPasses(pane, { fast }) {
   }
   /** Is there anything left to wait for before a frame can be drawn? The programs that are made are taken up here; `now`: the rest are waited for. */
   function ready(now = false) {
-    if (pane.G || pane.lost) return true;
+    if (pane.G) return true;
+    if (pane.lost) return !pane.ok || (!askBack(gl) && now);         // (its context is on the way back: rooms.js)
     const { scene, shutter } = card;
     if (!(scene.poll(now) || scene.failed()) || !(shutter.poll(now) || shutter.failed())) return false;
     if (gl.isContextLost()) return true;                 // (its event is on its way, and all is begun again once it is back)

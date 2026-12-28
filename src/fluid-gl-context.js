@@ -3,7 +3,8 @@
 
 import { classifyGpu, readGlRenderer } from './governor.js';
 import { deviceView } from './device-profile.js';
-import { probeFormat, createGlBuffer, askAhead } from './gl-utils.js';
+import { probeFormat, createGlBuffer } from './gl-utils.js';
+import { askBack, openContext } from './rooms.js';
 import { turnsOf } from './first-draw.js';
 import { NO_FRAME } from './fluid-gl-record.js';
 
@@ -73,16 +74,15 @@ export function installContext(ctx) {
   }
 
   function initResources() {
-    const gl = ctx.gl = canvas.getContext('webgl2', {
+    const gl = ctx.gl = openContext(canvas, 'fluid', {
       alpha: true,
       antialias: false,
       depth: false,
       stencil: false,
       premultipliedAlpha: true,
       powerPreference: 'high-performance',
-    });
+    }, { isUsed: () => ctx.activeWant || ctx.isKept(), isDear: true, lost, back });
     if (!gl) return false;
-    askAhead(gl);
     readCard(gl);
     ctx.parallelExt = gl.getExtension('KHR_parallel_shader_compile');
     ctx.hasParallelCompile = !!(ctx.parallelExt && typeof ctx.parallelExt.COMPLETION_STATUS_KHR === 'number');
@@ -111,7 +111,7 @@ export function installContext(ctx) {
 
   function ensureGL() {
     // (on a context that is lost nothing can be made: what is asked for meanwhile is made when it comes back, below)
-    if (ctx.lost) return false;
+    if (ctx.lost) { askBack(ctx.gl); return false; }
     if (ctx.ready) return true;
     if (initTried) return false;
     initTried = true;
@@ -123,9 +123,8 @@ export function installContext(ctx) {
     }
   }
 
-  canvas.addEventListener('webglcontextlost', (e) => {
+  function lost() {
     ctx.dyeEpoch++;
-    e.preventDefault();
     ctx.lost = true;
     ctx.ready = false;
     ctx.resources2DReady = false;
@@ -140,8 +139,8 @@ export function installContext(ctx) {
     canvas.style.visibility = 'hidden';
     if (ctx.perfHooks && typeof ctx.perfHooks.unregisterGl === 'function') ctx.perfHooks.unregisterGl('fluid');
     if (ctx.onGlChange) ctx.onGlChange(null);
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
+  }
+  function back() {
     ctx.lost = false;
     initTried = false;
     if (ctx.activeWant && ensureGL()) {
@@ -154,7 +153,7 @@ export function installContext(ctx) {
       }
       if (ctx.lastRenderArgs) ctx.render(ctx.lastRenderArgs);
     }
-  });
+  }
 
   /** Show the engine's canvas, over the page's own, or put it away. */
   function setVisible(on) {
@@ -167,8 +166,11 @@ export function installContext(ctx) {
     if (ctx.active) ctx.setPendingDomain();
   }
 
+  /** Is it to be shown, and its context on the way back? (Whoever waits for its picture asks for the context with that: the browser may have had none to give the time before.) */
+  const isComing = () => ctx.activeWant && ctx.lost && !askBack(ctx.gl);
+
   Object.assign(ctx, {
     resetPrevRenderInfo() { Object.assign(ctx.prevRenderInfo, NO_FRAME); },
-    setVisible,
+    setVisible, isComing,
   });
 }

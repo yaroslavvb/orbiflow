@@ -3,6 +3,7 @@
 
 import { layGround } from './print-canvas.js';
 import { shaderCompile } from './shader-compile.js';
+import { closeContext, openContext } from './rooms.js';
 
 /** How far apart two pictures of w by h pixels are, four bytes a pixel each, k pixels to a css pixel: { mean, most, over, block } (drawBeside says what they are). */
 function gapOf(A, B, w, h, k) {
@@ -37,14 +38,14 @@ function gapOf(A, B, w, h, k) {
  * them (programs-ahead.js): so a promise, of the first moment at which there is nothing left to make.
  */
 export async function drawBeside(state, view, o) {
-  const gl = document.createElement('canvas').getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
+  const gl = openContext(document.createElement('canvas'), 'draw beside', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: true });
   try {
     for (let tries = 0; ; tries++) {
       const out = sideBySide(state, view, o, gl);
       if (tries > 4 || !out.mesh?.making) return out;
       await shaderCompile.whenIdle();
     }
-  } finally { gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
+  } finally { closeContext(gl); }
 }
 function sideBySide(state, { prepare, time, canvas, groundBehind, cutAtRim, pole, tiles, meshFrame }, o, gl) {
   const shown = state.last;           // (the record of the frame on the screen: it comes back whatever is laid here)

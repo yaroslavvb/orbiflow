@@ -81,6 +81,7 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
       else if (stage.hasFirstDraws()) soon(350);
     };
     soon(650);
+    stage.whenAnew(() => soon(650));                                            // (its context was taken away, and holds nothing now: until Mon 28 Dec 2026 nothing was made ahead in it any more)
     // (the scissors bring it too, where there is room for both pictures)
     const hand = { comes(isDown) { isAtKey = true; if (!isNear()) return; soon(0); if (isDown) stage.near(isTorus()); }, leaves() { isAtKey = false; } };
     nearKey($('tab-surface'), hand);

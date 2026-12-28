@@ -31,7 +31,8 @@ import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas } from './gl-utils.js';
+import { askBack, noteUse, openContext } from './rooms.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -462,22 +463,26 @@ export function createFoldStage(under, redraw = null, lines = false, isForPress 
     context: open, specs: PROGRAM,
     furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive() || isForPress()) painter.draw(null, 2, 2, BLANK, false); }],
   });
-  const here = () => made.ask(redraw) && painter;
+  const here = () => { noteUse(g); return made.ask(redraw) && painter; };
+  /** Both are let go of (rooms.js): the next picture opens others. */
+  function letGo() { cv.remove(); cv = g = painter = fence = null; shown = up = false; made.forget(); }
   function open() {
-    if (g) return g.isContextLost() ? null : g;
+    if (g) return askBack(g);
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    g = askAhead(cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    // (kept between pictures: the page's probe of what is shown looks when it has time. An iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
+    g = openContext(cv, lines ? 'draw mirrors' : 'clocks fold', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
+      isUsed: () => shown, letGo, again: redraw,
+      lost() { shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); },
+      back() { fence.reinit(g); made.forget(); },
+    });
     if (!g) return null;
     // (the lines lie over the print's other canvases, whichever of them comes first: over Draw's own stands the chip's picture of it)
     let last = under;
     while (lines && last.nextElementSibling?.classList.contains('clocks')) last = last.nextElementSibling;
     under.parentElement.insertBefore(cv, last.nextSibling);
     fence = createGpuFenceTracker(g);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); if (redraw) redraw(); });
-    // (an iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
-    cv.addEventListener('webglcontextrestored', () => { fence.reinit(g); made.forget(); if (redraw) redraw(); });
     return g;
   }
   return {
