@@ -4,8 +4,11 @@
 // tiles' sheets go as far as the disc begins. What the page itself shows, print by print, is asked in the browser ("the cusps, in every print").
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { ORIGIN, apply, det, fromOrigin, inv, mdot, mul, rot, toOrigin } from '../src/hyp.js';
-import { makeModel, parseSignature } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
+import { cusped } from '../src/tree.js';
+import { locate } from '../src/tile-locate.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { turnsUp } from '../src/hyp-pieces.js';
@@ -24,7 +27,7 @@ import { swapGlobals } from './_dom.js';
 const typed = (sig) => makeModel(parseSignature(sig)), rnd = (seed) => { let s = seed; return () => (s = (s * 48271) % 2147483647) / 2147483647; };
 const layersOf = (print, name, sigs) => sigs.map((sig) => [`the ${name} of ${sig}`, sig, print]);
 const LAYERS = [
-  ...layersOf(subtilingOf, 'Quotient', ['23∞', '222∞', '∞∞∞', '2∞∞', '*23∞', '*∞∞∞', '3*∞', 'o∞', '22*∞', '∞2×', '*2∞3∞', 'ff∞']),
+  ...layersOf(subtilingOf, 'Quotient', ['23∞', '222∞', '∞∞∞', '2∞∞', '*23∞', '*∞∞∞', '3*∞', 'o∞', '22*∞', '∞2×', '*2∞3∞', 'ff∞', '∞∞∞∞', '22222∞', 'o∞∞', 'o2∞']),
   ...layersOf((m) => pantsOf(m, 'own'), 'Pants', ['23∞', '222∞', '∞∞∞', 'o∞', '22*∞', '*2∞3∞']), ...layersOf((m) => pantsOf(m, 'cross'), 'Pants, cut across,', ['22∞∞', 'o∞∞']),
 ];
 
@@ -69,6 +72,29 @@ test('the sheets of the tiles go a little way into the disc of a cusp and end th
     const has = (long) => c.sheet.pieces.filter((piece) => holds(piece.rim.map((e) => e.from), placeAt(c, (k + 0.5) / 80, long))).length;
     assert.deepEqual([has(0.8), has(0.5), has(0.47), has(0.4)], [1, 1, 1, 0], `${name}: pieces over a place ${(k + 0.5) / 80} of a turn along, by how far up it is`);
   }
+});
+
+// (Narrower than a tenth of a turn an arm ends, seven up the cusp, in one corner: its two are nearer each other than a ten-thousandth. The sheets that take it back down took that for a point, and on five surfaces of the page's list a wedge by every
+// cusp was bare in the Quotient, on Mon 28 Dec 2026. So every one of them is asked, as it opens and with its cuts slid)
+test('every surface of the page\'s list that has a point at infinity: each place of the plane lies on one piece of its tile\'s sheet, or in the disc of a cusp, and none is bare', () => {
+  const sigs = new Set(), walk = (x) => { if (typeof x === 'string') { if (/[∞i]/.test(x) && x.length < 14 && !/\s/.test(x)) sigs.add(x); } else if (x && typeof x === 'object') Object.values(x).forEach(walk); }, R = rnd(11), bare = []; let looked = 0;
+  walk(JSON.parse(fs.readFileSync(new URL('../data/supported-surfaces.json', import.meta.url))));
+  for (const sig of sigs) {
+    let m; try { m = typed(sig); } catch { continue; } if (m?.kind !== 'H' || !m.st || m.st.elementary || !cusped(m.st)) continue;
+    for (const slid of [false, true]) {
+      if (slid) for (const c of cutsOf(m)) { setLen(m, c.id, 0.4 + 2.4 * R()); setTw(m, c.id, 2 * R() - 1); } refresh(m); looked++;
+      for (const [name, collar] of [['Quotient', subtilingOf(m)], ['Pants', pantsOf(m, 'own')]]) {
+        const back = collar.byPar | 0; let none = 0;
+        for (let k = 0; k < 500; k++) {
+          const r = 3.2 * Math.sqrt(R()), a = 6.2832 * R(), p = [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)], t = locate(m.geo, p), sheet = t && sheetOf(collar[back && t.par ? t.y + back : t.y]); if (!sheet) continue;
+          const own = apply(inv(mul(t.M, m.geo.C[t.y])), p); if (!sheet.cusps.some((c) => turnsUp(own, c).long < TILES_LONG) && !sheet.pieces.some((piece) => holds(piece.rim.map((e) => e.from), own))) none++;
+        }
+        // (a place on the very line between two pieces may be told to lie on neither)
+        if (none > 1) bare.push(`${sig}${slid ? ', slid' : ''}, ${name}: ${none} of 500`);
+      }
+    }
+  }
+  assert.deepEqual(bare, []); assert.ok(looked >= 50, `${looked} shapes`);
 });
 
 const W = 900, H = 700;

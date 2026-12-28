@@ -104,13 +104,20 @@ function makeSheet(held) {
   const rises = (p) => { if (p[2] > top) top = p[2]; };
   // (the cusps, and what runs up each: `strips` of pieces and the `lines` between them, by where they stand in the turn of it)
   const cusps = held.flatMap(({ entry, at }) => (entry.cusps || []).map(({ X, along }) => ({ X: at ? apply(at, X) : X, along: at ? apply(at, along) : along, strips: [], lines: [] })));
-  /** The sides of a piece as far as the sheet goes. (A corner at an arm's end stands on the line that runs up it from the corner before it or from the one after, and is told from that: seven up a cusp there are three digits less) */
+  /**
+   * The sides of a piece as far as the sheet goes. (A corner at an arm's end stands on the line that runs up it from the corner before it or from the one after, and is told from that: seven up a cusp there are three digits less. An arm
+   * narrower than a tenth of a turn ends there in one corner, for its two had come within hyp-pieces.js's MERGE of each other: here they are two again, one on either line. Taken for a point it left a wedge of ∞∞∞∞ bare by every cusp)
+   */
   const sheetSides = (sides, inks) => {
     const verts = sides.map((side) => side.from), n = verts.length, up = cusps.length && sides.every((side) => side.straight) ? verts.map((p) => armEnd(cusps, p)) : [];
     if (!up.some(Boolean)) return sides;
-    const foot = (i) => verts[up[(i + n - 1) % n] ? (i + 1) % n : (i + n - 1) % n];
-    up.forEach((c, i) => { const k = (i + 1) % n; if (c && up[k] === c) { const [from, to] = [foot(i), foot(k)].map((p) => turnsUp(p, c).at).sort((a, b) => a - b); c.strips.push({ from, to, ...inks }); } });
-    return straightSides(verts.map((p, i) => (up[i] ? raisedTo(foot(i), up[i], ARM_LONG) : p)));
+    const by = (i) => verts[(i + n) % n], runs = (c, a, b) => { const [from, to] = [a, b].map((p) => turnsUp(p, c).at).sort((u, v) => u - v); c.strips.push({ from, to, ...inks }); };
+    return straightSides(verts.flatMap((p, i) => {
+      const c = up[i], before = up[(i + n - 1) % n] === c, after = up[(i + 1) % n] === c;
+      if (!c) return [p];
+      if (!before) runs(c, by(i - 1), by(after ? i + 2 : i + 1));
+      return (before || after ? [by(before ? i + 1 : i - 1)] : [by(i - 1), by(i + 1)]).map((foot) => raisedTo(foot, c, ARM_LONG));
+    }));
   };
   /** The same of a line. */
   const sheetLine = ([a, b], told) => [[a, b], [b, a]].map(([p, foot]) => { const c = armEnd(cusps, p); if (!c) return p; c.lines.push({ at: turnsUp(foot, c).at, ...told }); return raisedTo(foot, c, ARM_LONG); });
