@@ -556,7 +556,7 @@ export function createFbo(gl, w, h, internalFormat, format, type, filter = gl.LI
 }
 
 /**
- * Create a ping-pong pair of FBOs with `.read`, `.write`, and `.swap()`.
+ * Create a ping-pong pair of FBOs with `.read`, `.write`, and `.swap()`; `.take(x)`: the picture x is the one to read from now on, and the one that was it is given back.
  */
 export function createDoubleFbo(gl, w, h, internalFormat, format, type, filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE) {
   let a = createFbo(gl, w, h, internalFormat, format, type, filter, wrap);
@@ -567,6 +567,7 @@ export function createDoubleFbo(gl, w, h, internalFormat, format, type, filter =
     get read() { return a; },
     get write() { return b; },
     swap() { const t = a; a = b; b = t; },
+    take(x) { const was = a; a = x; return was; },
   };
 }
 

@@ -627,6 +627,47 @@ test('where time turns round, what the film shows goes over with the ink as the 
   }
 });
 
+/** Every pass from here on: { reads: the picture behind each of its samplers, into: its own picture }. */
+function watchPasses(gl) {
+  const units = {}, told = new Map(), pictures = new Map(), passes = [];
+  let prog = null, unit = 0, fbo = null;
+  const over = (name, tell) => { const was = gl[name]; gl[name] = (...a) => { tell(...a); return was(...a); }; };
+  over('useProgram', (p) => { prog = p; if (!told.has(p)) told.set(p, {}); });
+  over('activeTexture', (u) => { unit = u - gl.TEXTURE0; });
+  over('bindTexture', (_target, tex) => { units[unit] = tex; });
+  over('uniform1i', (to, x) => { if (to) told.get(prog)[to.name] = x; });
+  over('bindFramebuffer', (_target, f) => { fbo = f; });
+  over('framebufferTexture2D', (_target, _at, _kind, tex) => { pictures.set(fbo, tex); });
+  const samplers = (p) => p.uniforms.filter((_, i) => gl.getActiveUniform(p, i).type === gl.SAMPLER_2D);
+  over('drawArrays', () => passes.push({ reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
+  return passes;
+}
+
+test('at a zoom the window of finer ink keeps what the film showed in it too, when its piece goes', async () => {
+  // (Mon 28 Dec 2026. Its ink is a picture of its own, over which the film is laid for each frame. On a desk one lies over the middle of 22222 at a zoom of 1: at a slider's
+  //  first step the running Jets lost half of their backward plumes there, though the piece's own ink had taken the film)
+  for (const [sig, chart, tc] of [['o', 'plane', 't2.r0.r1'], ['o2', 'disc', 't2.r0']]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc} at a zoom of 4`;
+    try {
+      const passes = watchPasses(gl), ofWindow = ({ reads }) => reads.uInk && reads.uLayer;
+      await v.open(sig, chart, { tc, load: true }); await solveOut(v);
+      v.frames(4, { zoom: 4 });
+      await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
+      v.frames(90);
+      passes.length = 0; v.frames(1);
+      assert.equal(passes.filter(ofWindow).length, 1, `${name}: the window shows the film`);
+      passes.length = 0;
+      const [{ id, len }] = cutsOf(at.model); setLen(at.model, id, 1.02 * len); refresh(at.model); loop.ensureDomain(true, null, { force: true });
+      const k = passes.findIndex(ofWindow);
+      assert.ok(k >= 0, `${name}: it is laid once more as the piece goes`);
+      const { reads: { uInk: was }, into: now } = passes[k];
+      v.frames(2);
+      const next = passes.slice(k + 1).flatMap(({ reads }) => Object.values(reads)).find((tex) => tex === was || tex === now);
+      assert.ok(now && next === now, `${name}: and that picture is the window's ink from there on`);
+    } finally { v.restore(); }
+  }
+});
+
 test('a context that is lost and comes back has its reversal solved again', async () => {
   for (const stopped of [false, true]) {
     const v = visit(), name = stopped ? 'a print that stands' : 'one that runs';
