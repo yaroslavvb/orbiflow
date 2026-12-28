@@ -267,6 +267,28 @@ test('beside a funnel\'s tint, from an atlas that has neither, the bands go over
   assert.ok(seen.thinner > 8 && seen.waists > 40, JSON.stringify(seen));
 });
 
+// (By the line's own form and its slope no place is farther from it than a unit of the plane, and a unit has a px or two there: until Mon 28 Dec 2026 the whole rim of `of` had a ring of the waist's ink in the Pebbles, from two thirds of the
+// zoom on at which the painters change, and it went in the one picture in which they do.)
+test('by the rim no waist\'s line lies where the waist is far, nor where its copies have too few px to be told apart: on Klein\'s chart too', () => {
+  const sh = shader(DOMAIN_H_FS); let open = 0, crowded = 0;
+  for (const [sig, chart, zoom] of [['of', 'disc', 1.1], ['23f', 'disc', 1.3], ['22f', 'disc', 1.2], ['fff', 'disc', 1.4], ['of', 'klein', 1.1], ['23f', 'klein', 1.2]]) {
+    const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { M } = picToDomMatrix(m, dom), { funnels } = discCell({ kind: 'H', model: m, W, H, dpr, chart: 'disc', marks: false, collar: [], zoom: 1, Rpx: 329 }, dom, 2048, true, computeHypBakeZoom(dom));
+    const cuffs = packCuffs({ funnels, colors: Array(9).fill('#ffffff'), ground: '#000000' }, true), three = (l) => Array.from({ length: cuffs.n }, (_, i) => Array.from(l.slice(3 * i, 3 * i + 3)));
+    for (const law of [0.3, 1]) {
+      // (the atlas black, and only the lines white: what a pixel has is their share of it)
+      const { G, told } = inked(m, { chart, zoom, more: { uMirror: [0, 0, 0, 0], uField: () => [9, 9, 9, 9], uBandOver: 2, uBandLaw: [law, 1, zoom, 329], uCuffs: cuffs.n, uCuff: three(cuffs.way), uCuffInk: three(cuffs.ink) } });
+      sh.set({ ...told, uPicToDom: [0, 1, 2].map((c) => told.uPicToDom.slice(3 * c, 3 * c + 3)) });
+      for (let a = 0.013; a < 6.28; a += 0.043) for (const from of [0.4, 0.9, 1.4, 2.4]) {
+        const r = G.Rpx - from, x = G.cx + r * Math.cos(a), y = G.cy + r * Math.sin(a); if (!(x > 1 && y > 1 && x < W - 1 && y < H - 1)) continue;
+        const u = r / G.Rpx, z = chart === 'klein' ? 1 / Math.sqrt(1 - u * u) : (1 + u * u) / (1 - u * u), h = Math.sqrt(z * z - 1), p = [h * Math.cos(a), -h * Math.sin(a), z], { q } = foldPoint(dom, apply(M, p)), far = Math.min(...three(cuffs.way).map((l) => Math.abs(Math.asinh(mdot(q, l))))), got = sh.run({ gl_FragCoord: [x * dpr, (H - y) * dpr, 0, 1] })?.o[0] ?? 0;
+        if (far > 2.5 && from > 1.5) { open++; assert.ok(got < 0.01, `${sig} on ${chart}, ${law} of the way: ${got.toFixed(2)} of its ink ${from} px from the rim at ${x.toFixed(0)}, ${y.toFixed(0)}, ${far.toFixed(1)} from the nearest waist`); }
+        if (from < 1.5 && chart === 'disc') { crowded++; assert.ok(got < 0.01, `${sig}, ${law} of the way: ${got.toFixed(2)} of its ink ${from} px from the rim at ${x.toFixed(0)}, ${y.toFixed(0)}`); }
+      }
+    }
+  }
+  assert.ok(open > 100 && crowded > 1000, `${open} places far from every waist, ${crowded} right by the rim`);
+});
+
 // The folding has 56 steps, and beside a cusp each brings a pixel nearer by one mirror. Pixels farther to its side were left with no line: two black lobes stood at every cusp by the rim, and broken arcs in them.
 test('by the rim beside a cusp the lines go on where a pixel lies more mirrors from its piece than the folding has steps', () => {
   let far = 0, inky = 0;

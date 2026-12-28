@@ -341,9 +341,10 @@ void main() {
     vec4 b = bandsAt(uv, k, uBandLaw.w / (1.0 + q.z), qPic, dzDx, dzDy, pos), over = b + min(1.0, uBandOver) * c * (1.0 - b.a);
     for (int i = 0; i < uCuffs; i++) {
       // (half of it is 0.8 px of the atlas, chain-gl-shaders.js, FUNNEL_CUFF_FS; and as the bands go over to the other painter's width so does it, to 0.8 px of the picture. One of less than a pixel keeps that, and pales.
-      // Beside the bands the picture has it from the atlas; but a finer part's atlas has none, nor one that is without its bands, and there it is laid all along. px: how many a unit has across it)
-      float px = 1.0 / max(1e-9, length(vec2(lorentz(vx, uCuff[i]), lorentz(vy, uCuff[i])))), off = abs(lorentz(q, uCuff[i])) * px, wide = mix(0.8 * px * (1.0 + q.z) / uBandLaw.w, 0.8, uBandLaw.x);
-      over = mix(over, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, min(1.0, 2.0 * wide * uDpr)) * (uBandLaw.x > 0.0 && uBandOver < 1.5 ? b.a : 1.0));
+      // Beside the bands the picture has it from the atlas; but a finer part's atlas has none, nor one that is without its bands, and there it is laid all along, and goes by the rim as the thin lines do. s: the sinh of how far it lies,
+      // px: how many a unit has across it here. By s and its slope alone nothing lies farther from it than one unit, and by the rim the whole disc had a ring of its ink)
+      float s = abs(lorentz(q, uCuff[i])), px = sqrt(1.0 + s * s) / max(1e-9, length(vec2(lorentz(vx, uCuff[i]), lorentz(vy, uCuff[i])))), off = asinh(s) * px, wide = mix(0.8 * px * (1.0 + q.z) / uBandLaw.w, 0.8, uBandLaw.x);
+      over = mix(over, vec4(uCuffInk[i], 1.0), clamp(0.5 + (wide - off) * uDpr, 0.0, min(1.0, 2.0 * wide * uDpr)) * (uBandOver > 1.5 ? smoothstep(1.5, 3.0, px) : uBandLaw.x > 0.0 ? b.a : 1.0));
     }
     c = mix(c, over, uBandLaw.y * seen);
   }
