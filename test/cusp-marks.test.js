@@ -9,7 +9,7 @@ import { scene } from '../src/pattern.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { chartGeom, projectIdeal, viewRadius } from '../src/chart.js';
-import { CUSP_LEAST, cuspDot, cuspsSeenTo } from '../src/marks.js';
+import { CUSP_LEAST, cuspDot, cuspInward, cuspsSeenTo, cuspStandsIn } from '../src/marks.js';
 import { createKeptMarks } from '../src/marks-kept.js';
 import { psuBoostX, psuInv, psuToSO21 } from '../src/vendor/psu.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
@@ -57,9 +57,10 @@ function standing(sig, deep) {
 const asked = ({ m, sc, n }, chart, more = {}) => ({ kind: 'H', chart, model: m, scene: sc, colors: Array(n).fill('#8899aa'), names: Array(n).fill(null), collar: subtilingOf(m), print: 'quotient', rest: true, theme: 'dark', dark: true, ...more });
 /** The painters of a hyperbolic picture, by what the page asks the pane for. */
 const PAINTERS = { 'the strands\' (the Quotient)': { useDomainGL: false }, 'the folding painter\'s (Voronoi, the Pebbles)': { collar: [] }, 'one with a canvas of its own (the Scrolls)': { collar: [], fluid: true, underPaint: noop }, 'a flow (the Jets)': { collar: [], fluid: true } };
-/** The marks on the rim among what is laid: those whose middle is the place of a cusp that is large enough. */
+/** The marks on the rim among what is laid: those whose middle is the place of a cusp that is large enough; or stands in by the dot's radius, where the rim is the pane's own edge (the half-plane's foot, both edges of the band). */
 function marksOf(on, G, ideal) {
   const at = ideal.map((c) => projectIdeal(G, c.X)).filter((p) => !p.atInf && p.rad >= 2.5 && p.x > -5 && p.x < W + 5 && p.y > -5 && p.y < H + 5);
+  if ((G.chart === 'uhp' || G.chart === 'band') && G.zoom === 1) for (const p of at) { const [ix, iy] = cuspInward(G, p, G.cx, G.cy, [0, 0]); p.x += ix * cuspDot(p.rad); p.y += iy * cuspDot(p.rad); assert.ok(p.y > cuspDot(p.rad) - 0.01 && p.y < H - cuspDot(p.rad) + 0.01, 'whole in the pane'); }
   return { at, laid: at.map((p) => on.dots.filter(([x, y]) => Math.hypot(x - p.x, y - p.y) < 0.02)) };
 }
 
@@ -121,4 +122,14 @@ test('the cusps alone, for a picture that has the other marks in it: each that i
     }
   }
   assert.ok(asked > 5000, `${asked} cusps`);
+});
+
+test('where the rim is the pane\'s own edge the mark stands in by its radius, and as a zoom takes the rim off that edge it goes back to its place, and never by a leap', () => {
+  const marks = [[W / 2, H, 0, -1], [W / 2, 0, 0, 1]];
+  for (const [x, y, ix, iy] of marks) for (const r of [1.3, 3.6]) {
+    const stands = (beyond) => { const pt = { x, y: y - beyond * iy }; return pt.y + iy * cuspStandsIn({ chart: 'band', W, H }, pt, ix, iy, r); };
+    assert.ok(Math.abs(stands(0) - (y + iy * r)) < 1e-9, 'whole, and at the edge'); assert.equal(stands(-r), y + r * iy, 'the rim stands in by as much itself'); assert.equal(stands(-9), y + 9 * iy); assert.equal(stands(9), y - 9 * iy);
+    for (let b = -9; b < 9; b += 0.1) assert.ok(Math.abs(stands(b + 0.1) - stands(b)) < 0.21, `${b.toFixed(1)} px beyond`);
+  }
+  assert.equal(cuspStandsIn({ chart: 'disc', W, H }, { x: W / 2, y: H }, 0, -1, 3.6), 0, 'on a round rim it stands on it');
 });

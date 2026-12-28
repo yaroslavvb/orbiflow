@@ -3,6 +3,7 @@
 
 import { projectEuclidInto, seenScale } from './euclid-chart.js';
 import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
@@ -582,6 +583,15 @@ export function cuspInward(G, pt, cx, cy, out) {
   }
   out[0] = ix; out[1] = iy;
   return out;
+}
+/**
+ * How far in from its place the mark of radius r stands, (ix, iy) the way into the picture, where the rim is the pane's own edge, as the half-plane's foot is and both edges of the band: so far that it is whole. (Until Mon 28 Dec 2026 half of it lay beyond the
+ * pane, whoever laid it.) As a zoom takes the rim off that edge, to either side, it is less by as much.
+ */
+export function cuspStandsIn(G, pt, ix, iy, r) {
+  if (G.deep || !straightRim(G.chart)) return 0;
+  const room = iy < 0 ? G.H - pt.y : iy > 0 ? pt.y : ix > 0 ? pt.x : G.W - pt.x;
+  return Math.max(0, r - Math.abs(room));
 }
 
 /** Append a compact cusp-rotation horocyclic arc + directional arrowhead into `arcPath` and `headPath`. */

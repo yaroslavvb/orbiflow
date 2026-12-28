@@ -331,6 +331,7 @@ export const FILES = [
   'pane/what-is-laid-tile-by-tile-is-cheap-to-move.mjs',
   'meters/the-line-tells-of-a-card-that-is-behind-where-the-browser-does-not.mjs',
   'pane/every-print-goes-on-to-infinity-on-riemanns-sphere.mjs',
+  'pane/by-a-cusp-every-print-has-one-mark-and-one-tone.mjs',
   'pane/the-quotient-real-copies-of-a-bigger-group-the-fan-elsewhere.mjs',
   'ui/time-reversal-in-time-color.mjs',
   'ui/both-ways-of-time-stand-in-every-row.mjs',
