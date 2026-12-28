@@ -1,52 +1,101 @@
 // How fine the inks are where time runs backwards ("Time + Color" with a time reversal, the Jets; src/plan-film.js). His word of Mon 28 Dec 2026, of a strip at 1.5 times: "mini version looks a lot sharper".
 //
 // A frame is a walk to a picture of the film. So it is as fine as the film's pictures, and as the picture that it is drawn on. The film had the fluid's own square grid for a piece that is half as high again as it is wide: a texel to 1.6 by 2.4
-// pixels of his screen, where the top line called it sharp. And the picture that is shown had that grid too, whatever the zoom.
+// pixels of his screen, where the top line called it sharp. And the picture that is shown had that grid too, whatever the zoom. For some hours of that day the film then took all the memory that its class may have, on every piece: of ∗642 pictures of 1440 by 1248
+// texels were made for a shown one of 512 by 512, and a phone's film was three and four times as large as before. And a frame walks to the film at every place of that picture, twice: with one of 1280 by 1280 for 442 an iPad's card took two fifths longer for a frame.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmSides, shownSides } from '../src/plan-film.js';
+import { filmSides, filmFlowMost, shownSides } from '../src/plan-film.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
 
-const DEVICES = { desk: deviceView({ isPhone: false, isTouch: false }, 'desktop_high'), weak: deviceView({ isPhone: false, isTouch: false }, 'desktop_igpu'), tablet: deviceView({ isPhone: false, isTouch: true }, 'tablet_high'), phone: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid') };
-const ROOM = { desk: 210e6, weak: 120e6, tablet: 48e6, phone: 48e6 }, MOST = { desk: 2048, weak: 2048, tablet: 1280, phone: 1280 };
-/** Pieces as long and as wide as the catalogue's are, and some that are longer. */
-const PIECES = [[2, 3], [4, 4], [6.4, 6.4], [2, 2 * Math.sqrt(3)], [1.13, 1], [1, 1.92], [1, 3.5], [0.4, 0.7], [9, 1]];
+/**
+ * His devices, a desk with a weak card and a tablet with one: how many pixels a unit of the plane has there at a zoom of 1; how many cells a side the fluid's own ink has on a wallpaper, on a hyperbolic piece and on a face of the ball's cube (plan-fluid.js, dyeRes;
+ * plan-fluid-sphere.js, dyeFaceRes), and its flow; and the room of the film's ink.
+ */
+const DEVICES = {
+  laptop: { dev: deviceView({}, 'desktop_high'), px: 363, ink: { E: 1024, H: 512, S: 768 }, flow: 256, room: 210e6 },
+  'weak desk': { dev: deviceView({}, 'desktop_igpu'), px: 180, ink: { E: 512, H: 512, S: 512 }, flow: 256, room: 120e6 },
+  iPad: { dev: deviceView({ isTouch: true }, 'tablet_high'), px: 358, ink: { E: 1024, H: 1024, S: 768 }, flow: 192, room: 48e6 },
+  'weak tablet': { dev: deviceView({ isTouch: true }, 'mobile_mid'), px: 300, ink: { E: 1024, H: 512, S: 512 }, flow: 192, room: 48e6 },
+  'Pixel 9': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), px: 202, ink: { E: 384, H: 256, S: 256 }, flow: 128, room: 48e6 },
+  'Pixel 10': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), px: 216, ink: { E: 256, H: 256, S: 256 }, flow: 128, room: 48e6 },
+};
+/** Pieces of each kind, as long and as wide as the catalogue's are: his strip, 442, ∗632, the boxes of ∗642 and 23∞ in the disc, and the page of 432's ball. */
+const PIECES = { strip: ['E', [2, 3]], 442: ['E', [4, 4]], '∗632': ['E', [2, 2 * Math.sqrt(3)]], '∗642': ['H', [0.4619, 0.4]], '23∞': ['H', [0.55, 0.67]], ball: ['S', [0.6, 0.4787]] };
+/** What the screen asks for: a texel to a pixel in the plane, nothing on a hyperbolic piece, and on the ball as many as its cube has and a third more (fluid-sphere-turn.js, texelsShown). */
+const needOf = (kind, long, { px, ink }, zoom) => (kind === 'E' ? long.map((x) => x * px * zoom) : kind === 'S' ? long.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ink.S) : null);
+/** The sides of both, as the engine asks for them (fluid-turn-gl.js, sidesOf), and the finest that the film may be. */
+function plan(device, piece, { zoom = 1, near = PIECES[piece][0] === 'E' && zoom > 1.25, was = null, T = 6 } = {}) {
+  const { dev, ink } = DEVICES[device], [kind, long] = PIECES[piece], slots = turnSlots(T), most = filmSides(dev, long, slots, ink[kind]), need = needOf(kind, long, DEVICES[device], zoom);
+  const shown = shownSides(dev, { need, ink: ink[kind], film: most, near, was });
+  return { most, need, shown, film: filmSides(dev, long, slots, ink[kind], shown), long, ink: ink[kind], slots };
+}
+const ALL = Object.keys(DEVICES).flatMap((device) => Object.keys(PIECES).map((piece) => [device, piece])), area = ([w, h]) => w * h;
 
-test('the film takes the room that its class has and no more, and a texel of it is as long as it is wide on the surface', () => {
-  for (const [name, dev] of Object.entries(DEVICES)) for (const long of PIECES) for (const T of [3, 6, 12]) {
-    const slots = turnSlots(T), [w, h] = filmSides(dev, long, slots), bytes = 4 * w * h * slots, what = `${name}, ${long.map((x) => x.toFixed(2))}, ${T} s: ${w} x ${h}`;
-    assert.ok(bytes <= ROOM[name] * 1.001 || Math.min(w, h) === 128, `${what} takes ${(bytes / 1e6).toFixed(0)} MB`);
+test('the sides that each class of device gives the film, and the picture that is shown: of a piece of each kind as it opens, and of a strip and a wallpaper at one and a half times', () => {
+  const by = (x) => x.join(' x '), said = (device, piece, zoom) => { const { film, shown } = plan(device, piece, { zoom }); return `${by(film)}, shown ${by(shown)}`; };
+  assert.deepEqual(Object.fromEntries(Object.keys(DEVICES).map((d) => [d, Object.fromEntries(Object.keys(PIECES).map((p) => [p, said(d, p)]))])), {
+    laptop: { strip: '688 x 1040, shown 682 x 1024', 442: '816 x 816, shown 800 x 800', '∗632': '592 x 1040, shown 592 x 1024', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '800 x 640, shown 800 x 638' },
+    'weak desk': { strip: '432 x 640, shown 426 x 640', 442: '592 x 592, shown 640 x 640', '∗632': '368 x 640, shown 370 x 640', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '640 x 512, shown 640 x 510' },
+    iPad: { strip: '512 x 784, shown 534 x 800', 442: '640 x 640, shown 640 x 640', '∗632': '464 x 816, shown 462 x 800', '∗642': '640 x 560, shown 640 x 640', '23∞': '528 x 640, shown 640 x 640', ball: '640 x 512, shown 640 x 510' },
+    'weak tablet': { strip: '512 x 784, shown 534 x 800', 442: '640 x 640, shown 640 x 640', '∗632': '464 x 816, shown 462 x 800', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '640 x 512, shown 640 x 510' },
+    'Pixel 9': { strip: '336 x 512, shown 342 x 512', 442: '448 x 448, shown 512 x 512', '∗632': '336 x 592, shown 370 x 640', '∗642': '256 x 224, shown 256 x 256', '23∞': '208 x 256, shown 256 x 256', ball: '320 x 256, shown 320 x 256' },
+    'Pixel 10': { strip: '240 x 368, shown 266 x 400', 442: '288 x 288, shown 320 x 320', '∗632': '224 x 384, shown 230 x 400', '∗642': '256 x 224, shown 256 x 256', '23∞': '208 x 256, shown 256 x 256', ball: '320 x 256, shown 320 x 256' },
+  });
+  // (a desk had a window of finer ink here, and a fluid of its own in it: now both are as fine as the film's room allows)
+  assert.deepEqual([said('laptop', 'strip', 1.548), said('laptop', '442', 1.548), said('iPad', 'strip', 1.548), said('iPad', '442', 1.548)], ['1072 x 1616, shown 1066 x 1600', '1296 x 1296, shown 1280 x 1280', said('iPad', 'strip'), said('iPad', '442')]);
+});
+
+test('the film is within the room of its class, on all but a strong desk with no more texels than the fluid\'s own ink and two fifths, and a texel of it is as long as it is wide on the surface', () => {
+  for (const [device, piece] of ALL) for (const T of [3, 6, 12]) {
+    const { most: [w, h], long, ink, slots } = plan(device, piece, { T }), bytes = 4 * w * h * slots, { room, dev } = DEVICES[device], own = 4 * 1.4 * ink * ink * slots, may = device === 'laptop' ? room : Math.min(room, own), what = `${device}, ${piece}, ${T} s: ${w} x ${h}`;
+    assert.ok(bytes <= may * 1.001 && bytes > 0.88 * may, `${what} takes ${(bytes / 1e6).toFixed(0)} of ${(may / 1e6).toFixed(0)} MB`);
     assert.ok(Math.max(w, h) <= 2048 && w % 16 === 0 && h % 16 === 0, what);
-    if (Math.max(w, h) < 2032) assert.ok(bytes > 0.88 * ROOM[name], `${what} leaves room: ${(bytes / 1e6).toFixed(0)} MB`);
-    if (Math.min(w, h) > 128) { const a = w / long[0], b = h / long[1]; assert.ok(Math.abs(a / b - 1) < 16 / Math.min(w, h) + 1e-9, `${what}: ${a.toFixed(0)} and ${b.toFixed(0)} to a unit`); }
+    const a = w / long[0], b = h / long[1]; assert.ok(Math.abs(a / b - 1) < 16 / Math.min(w, h) + 1e-9, `${what}: ${a.toFixed(0)} and ${b.toFixed(0)} to a unit`);
+    assert.ok(filmFlowMost(dev) <= 256);
   }
-  // (his strip on his laptop: a texel to 1.23 pixels at his zoom, along and up)
-  assert.deepEqual(filmSides(DEVICES.desk, [2, 3], turnSlots(6)), [1088, 1632]);
+  // (a piece that is many times as long as it is wide has some texels across all the same)
+  assert.deepEqual(filmSides(DEVICES.laptop.dev, [40, 1], turnSlots(6), 1024), [2048, 128]);
 });
 
-test('the picture that is shown has a texel to a pixel, and at most a step and a quarter more, up to what its class can draw in each frame', () => {
-  for (const [name, dev] of Object.entries(DEVICES)) for (const long of PIECES) for (let px = 90; px < 5000; px *= 1.037) {
-    const need = long.map((x) => (px * x) / Math.max(...long)), first = shownSides(dev, need), most = MOST[name], what = `${name}, ${need.map((x) => x.toFixed(0))}: ${first}`;
-    assert.ok(Math.max(...first) <= most && Math.min(...first) >= 128, what);
-    if (px <= most) assert.ok(first.every((n, i) => n >= Math.floor(need[i]) - 1), `${what} is too coarse`);
-    if (px > 256) assert.ok(Math.max(...first) <= Math.max(256, 1.29 * px), `${what} is finer than it need be`);
-    const [a, b] = first.map((n, i) => n / long[i]); if (Math.min(...first) > 128) assert.ok(Math.abs(a / b - 1) < 2 / Math.min(...first), `${what}: a texel is square on the surface`);
+test('all that a film holds of a phone\'s or an iPad\'s memory is within one and a half times what it held before both inks were its own', () => {
+  // (megabytes of the film alone in the build d93ca20, as an engine with a card that keeps account of its textures has them)
+  const BEFORE = { iPad: { strip: 74, 442: 74, '∗642': 75, '23∞': 75, ball: 59 }, 'Pixel 9': { strip: 34, 442: 34, '∗642': 20, '23∞': 20, ball: 20 }, 'Pixel 10': { strip: 18, 442: 18, '∗642': 20, '23∞': 20, ball: 20 } };
+  for (const [device, list] of Object.entries(BEFORE)) for (const [piece, was] of Object.entries(list)) for (const zoom of [1, 1.548, 4]) {
+    // (the ink's pictures, two of it in its own numbers and on the ball a third, six pictures of the flow to each, and the layers with the picture that is of both, which on the ball is a cube of the fluid's)
+    const { film, shown, slots } = plan(device, piece, { zoom }), S = piece === 'ball', grid = S || /∗642|23/.test(piece) ? Math.min(DEVICES[device].flow, 160) : DEVICES[device].flow;
+    const now = (4 * slots * area(film) + 8 * (S ? 3 : 2) * area(film) + 6 * slots * 4 * grid ** 2 + 8 * (S ? 2 : 3) * area(shown)) / 1e6;
+    assert.ok(now < 1.45 * was, `${device}, ${piece} at ${zoom}: ${now.toFixed(0)} MB, and ${was} before`);
   }
 });
 
-test('one picture gives way to another where the screen asks for clearly more or clearly less, and never to and fro: a zoom that comes back finds the one it left', () => {
-  const dev = DEVICES.desk, at = (px, was) => shownSides(dev, [(2 * px) / 3, px], was);
-  let was = null, changes = 0;
-  for (const px of [700, 760, 830, 910, 1000, 1100, 1210, 1330, 1460, 1610, 1770, 1950, 2140, 1950, 1770, 1610, 1460, 1330, 1210, 1100, 1000, 910, 830, 760, 700]) {
-    const now = at(px, was); assert.ok(now[1] >= Math.min(px, 2048), `${px}: ${now}`); assert.ok(now[1] <= Math.max(1.29 * px, 1.25 * px * 1.28), `${px}: ${now} is kept too long`);
-    changes += was !== null && now[1] !== was[1]; was = now;
+test('the film is as fine as the picture that is shown and no finer, and that one no finer than the film but for a step; and both go as fine as the screen asks where there is room', () => {
+  for (const [device, piece] of ALL) for (let zoom = 0.2; zoom < 9; zoom *= 1.093) for (const near of piece === 'ball' ? [false] : [false, true]) {
+    const { film, most, shown, need } = plan(device, piece, { zoom, near }), free = device === 'laptop' && near, what = `${device}, ${piece} at ${zoom.toFixed(2)}${near ? ', near' : ''}: film ${film}, shown ${shown}`;
+    // (from a fortieth more on a walk would read nine places of it for one, and what is seen has hardly shorter edges)
+    if (Math.min(...film) > 128) assert.ok(film.every((n, i) => n <= 1.0201 * shown[i]), `${what}: finer than anybody sees`);
+    assert.ok(film.every((n, i) => n <= most[i]), what);
+    if (Math.min(...shown) > 128) assert.ok(area(shown) <= 1.36 * area(most), `${what}: more than there is to see`);
+    // (a strong desk has more to walk in a frame where it had a window of finer ink until then, whose fluid took it longer)
+    const frame = device === 'laptop' ? 0.7e6 : 0.43e6;
+    if (!free) assert.ok(area(shown) <= 1.005 * frame, `${what}: what a frame may walk`);
+    // (a hyperbolic piece is shown in a square, whatever its box: there the film goes by the side on which that is the coarser)
+    const [a, b] = film.map((n, i) => n / shown[i]); assert.ok(Math.max(a, b) >= 1 - 16 / Math.min(...film) || Math.max(...film.map((n, i) => n / most[i])) > 0.97, `${what}: softer than it need be`);
+    const cap = Math.sqrt(Math.min(free ? Infinity : frame, 1.35 * area(most)) * (Math.max(...shown) / Math.min(...shown)));
+    if (need && Math.max(...need) < cap / 1.26 && Math.min(...shown) > 128) assert.ok(shown.every((n, i) => n >= Math.floor(need[i]) - 1) && Math.max(...shown) <= Math.max(256, 1.29 * Math.max(...need)), `${what}: ${need.map((x) => x.toFixed(0))} asked`);
   }
-  assert.ok(changes <= 9, `${changes} changes on the way to three times and back`);
-  // (a hand that trembles about any size at all)
-  for (let px = 260; px < 2300; px *= 1.013) {
-    let last = at(px, null), n = 0;
-    for (let k = 0; k < 40; k++) { const now = at(px * (1 + 0.1 * Math.sin(k)), last); n += now[1] !== last[1]; last = now; }
-    assert.ok(n <= 1, `about ${px.toFixed(0)}: ${n} changes`);
+});
+
+test('a zoom to and fro by 6 % about any size at all changes nothing, on any device; and one that goes in and out again and again finds the same sizes each time', () => {
+  for (const [device, piece] of ALL) {
+    for (let zoom = 0.2; zoom < 9; zoom *= 1.021) {
+      // (whether a window would be there has two limits of its own, 1.25 and 1.08: plan-fluid-render.js, euclidChildEnter)
+      let was = plan(device, piece, { zoom }).shown, near = zoom > 1.25, n = 0;
+      for (let k = 0; k < 40; k++) { const z = zoom * (1 + 0.06 * Math.sin(k)); near = PIECES[piece][0] === 'E' && z > (near ? 1.08 : 1.25); const { shown } = plan(device, piece, { zoom: z, near, was }); n += shown.join() !== was.join(); was = shown; }
+      assert.ok(n <= 1, `${device}, ${piece} about ${zoom.toFixed(2)}: ${n} changes`);
+    }
+    let was = null; const rounds = [0, 1, 2].map(() => { const sizes = []; for (let k = -40; k <= 40; k++) { const { shown, film } = plan(device, piece, { zoom: 8 * 1.06 ** -Math.abs(k), was }), now = `${film} ${shown}`; was = shown; if (sizes.at(-1) !== now) sizes.push(now); } return sizes; });
+    assert.ok(rounds[1].length <= 13, `${device}, ${piece}: ${rounds[1].length - 1} changes from .8 to 8 and back`); assert.deepEqual(rounds[2], rounds[1], `${device}, ${piece}`);
   }
 });

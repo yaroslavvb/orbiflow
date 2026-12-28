@@ -45,7 +45,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null, turnWindow = false;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null, turnNear = false;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -72,13 +72,13 @@ export function installFilm(ctx) {
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // What is shown of a film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
-    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `window`: a zoom window reads the layers too); on the ball it
+    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `near`: the plane is so near that there would be a zoom's window without the film); on the ball it
     // is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
     // handed it (fluid-display-sphere.js); turnLayers gives a zoom window what it was made of. A frame that did not ask shows the fluid's own.
-    turnShow(need = null, window = false) {
-      turnPicture = null; turnNeed = need; turnWindow = window;
+    turnShow(need = null, near = false) {
+      turnPicture = null; turnNeed = need; turnNear = near; turnGL?.setSeen(need, near);
       const t = turnGain > 0 ? turnNow() : null, { sparks } = ctx, flat = ctx.currentDomain?.kind !== 'S';
-      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, window, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
+      if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, { need, near, own: flat ? ctx.shownDye() : null, stars: flat ? sparks.ink : null, shine: sparks.inkGain });
       if (t && !turnPicture) givenBack(t);
       return turnPicture;
     },
@@ -89,7 +89,7 @@ export function installFilm(ctx) {
      */
     filmIntoInk() {
       ctx.setPassState();
-      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, window: turnWindow, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
+      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, { need: turnNeed, near: turnNear, own: ctx.dyeFbo?.read, stars: null, shine: 0 });
       turnPicture = null;
       if (!both) return;
       const layer = turnGL.layers();
@@ -110,6 +110,8 @@ export function installFilm(ctx) {
     displayDye: () => turnPicture || ctx.shownDye(),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
+    /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */
+    shownSide: () => turnPicture?.w || ctx.texSide(ctx.DYE_RES),
     /**
      * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as the film's pictures have, or as the picture that is shown has, where that has fewer. 0: no film is wanted. (Known before there is a film: a zoom's window asks.)
      * Until Mon 28 Dec 2026 the page's meter was told the fluid's own grid for it, and called a strip sharp whose film had a texel to 2.4 pixels.
@@ -117,7 +119,7 @@ export function installFilm(ctx) {
     filmGrain(long) {
       const t = turnOn ? turnFor(ctx.currentDomain) : null, grain = ([w, h]) => Math.min(w / long[0], h / long[1]);
       if (!t) return 0;
-      const film = grain(filmSides(ctx.dev || {}, long, turnSlots(t.period)));
+      const film = grain(filmSides(ctx.dev || {}, long, turnSlots(t.period), ctx.DYE_RES));
       return turnPicture?.w ? Math.min(film, grain([turnPicture.w, turnPicture.h])) : film;
     },
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),

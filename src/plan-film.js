@@ -1,11 +1,13 @@
-// plan-film.js: how fine the inks are where time runs backwards ("Time + Color" with a time reversal, the Jets; fluid-turn-gl.js), by the device.
+// plan-film.js: how fine the inks are where time runs backwards ("Time + Color" with a time reversal, the Jets; fluid-turn-gl.js), by the device and by what is seen of them.
 //
-//   filmSides(dev, long, slots)      the two sides of a picture of the film's ink, in texels, for a piece `long` = [along, up] on the surface, where the film has so many `slots`
-//   filmFlowMost(dev)                the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
-//   shownSides(dev, need, was)       those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them, and the last one had `was` (null: there was none)
+//   filmSides(dev, long, slots, ink, shown)   the two sides of a picture of the film's ink, in texels, for a piece `long` = [along, up] on the surface, where the film has so many `slots` and the fluid's own ink `ink` cells a side; `shown`: the sides
+//                                             of the picture that is shown (null: the film is as fine as it may be)
+//   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
+//   shownSides(dev, { need, ink, film, near, was })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
+//                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`)
 //
 // Both inks are found in every picture by a walk to the film (fluid-walk-shaders.js). So what is seen is as fine as the film's pictures, which are made once and stay for a period, and as the picture that they are drawn on, which goes by the view.
-// The first is a matter of memory, the second of the card's time. This file imports nothing but the device's own question, and touches no canvas, no GL, no DOM and no clock.
+// The first is a matter of memory, the second of the card's time: a place of it is walked twice in every frame. This file imports nothing but the device's own question, and touches no canvas, no GL, no DOM and no clock.
 
 import { DEVICE_PREDICATES } from './device-profile.js';
 
@@ -13,30 +15,52 @@ const strong = DEVICE_PREDICATES.desktopHighNoTouch;
 
 /** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). */
 const roomOf = (dev) => (strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
-/** No picture has a longer side than this, in texels: of the film, and of the piece that is shown. */
-const MOST_FILM = 2048, mostShown = (dev) => (dev.isTouch ? 1280 : 2048);
+/**
+ * But on a strong desk a picture of the film has no more than so many times the texels of the fluid's own ink: that grid is what the card is known to bear. (More memory on a phone is a lost context. For some hours of Mon 28 Dec 2026 its film was three and four times as
+ * large as before)
+ */
+const OF_INK = 1.4;
+/** No picture of the film has a longer side than this. */
+const MOST_FILM = 2048;
+/**
+ * So many texels of the film stand at the most along one of the picture that is shown. From a fortieth more on, a walk reads nine places of the film for one (fluid-walk-shaders.js, between), and a frame of 442 took a laptop's card a tenth longer. What a finer film
+ * gives is less: with two fifths more texels each way an edge was 3.3 pixels wide on 442 for 3.7, and on ∗642 2.46 for 2.49. (Until Mon 28 Dec 2026 it was 5.3 and 2.65)
+ */
+const OVER = 1.02;
 /** A piece may be many times as long as it is wide. Then this is its other side at the least. */
 const LEAST = 128;
 
 /** (They have seven times as many cells as one can tell apart in a flow of these jets. Of 256 a side they take 46 MB, and of 192 a finger's device has 26) */
 export const filmFlowMost = (dev) => (dev.isTouch ? 192 : 256);
 
-const even = (x) => 2 * Math.round(x / 2);
-
 /** (A texel is as long as it is wide on the surface, so that the ink is as fine along the piece as up.) */
-export function filmSides(dev, [along, up], slots) {
-  const a = Math.min(Math.sqrt(roomOf(dev) / (4 * Math.max(1, slots)) / (along * up)), MOST_FILM / Math.max(along, up));
+export function filmSides(dev, [along, up], slots, ink, shown = null) {
+  const most = Math.min(roomOf(dev) / (4 * Math.max(1, slots)), strong(dev) ? Infinity : OF_INK * ink * ink), seen = shown ? OVER * Math.min(shown[0] / along, shown[1] / up) : Infinity;
+  const a = Math.min(Math.sqrt(most / (along * up)), MOST_FILM / Math.max(along, up), seen);
   return [along, up].map((x) => Math.max(LEAST, 16 * Math.floor((a * x) / 16)));
 }
 
 /** The longer side of the picture that is shown goes by these steps. */
 const STEPS = [256, 320, 400, 512, 640, 800, 1024, 1280, 1600, 2048];
-const least = (texels, most) => STEPS.find((n) => n >= texels || n >= most);
+/** The first of them that has so many texels, and none over the most. */
+const least = (texels, most) => STEPS.findLast((n, i) => n <= most && (i === 0 || STEPS[i - 1] < texels)) ?? STEPS[0];
 /**
- * A texel to a pixel of the screen, and up to a step more: one picture gives way to a finer one as soon as it has less than that, and to a coarser one when that has a quarter more. So a zoom that goes to and fro changes nothing, and the picture that goes
+ * So many texels it has in all, that a frame takes not much longer than when the caught ink alone was walked to (until Mon 28 Dec 2026): an M4's card takes some 3 ms for a million of them, and an iPad may have an M1. But in the plane a strong desk had a window of finer ink then from a zoom of
+ * 1.25 on, whose fluid took the card longer than all of this, and has none now until the film is soft: there the film alone is the bound. (On a ball or a hyperbolic piece the window is there with a film too. With all the texels that the film may have a frame of 432 in Peirce's
+ * square, 4.6 times nearer, took a laptop's card 1.8 times as long)
+ */
+const frameOf = (dev) => (strong(dev) ? 0.7e6 : 0.43e6);
+/** And it is no finer than the film, but for a step: there is nothing more to see. (With a film of 640 texels a side for 442 on an iPad the edges are as long with 800 of them as with 1280, and a frame takes the card a quarter longer with those) */
+const OF_FILM = 1.35;
+/**
+ * A texel to a pixel of the screen, and up to a step more, where there is time and film for it: one picture gives way to a finer one as soon as it has less than that, and to a coarser one when that has a quarter more. So a zoom that goes to and fro changes nothing, and the picture that goes
  * and the one that comes both have all that the screen shows.
  */
-export function shownSides(dev, [along, up], was = null) {
-  const long = Math.max(along, up), most = mostShown(dev), side = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) : 0));
+export function shownSides(dev, { need = null, ink, film, near = false, was = null }) {
+  const [along, up] = need || [ink, ink], long = Math.max(along, up), part = Math.min(along, up) / long;
+  const texels = Math.min(near && strong(dev) ? Infinity : frameOf(dev), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
+  if (!need && ink <= most) return [ink, ink];
+  const side = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) : 0));
   return [along, up].map((x) => Math.max(LEAST, x === long ? side : even((side * x) / long)));
 }
+const even = (x) => 2 * Math.round(x / 2);

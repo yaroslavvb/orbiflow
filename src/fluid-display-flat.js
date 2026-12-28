@@ -205,7 +205,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, grain > 0 && px < FILM_SOFT_PX * grain);
   const zoomGL = ctx.zoomGL;
   // (a film is shown on a picture with a texel to a pixel of the plane; in a chart of it that has as many as the ink)
-  const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null);
+  const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, ctx.flatNear);
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));
   if (filmed) pptGridOptsE.dyeRes = ctx.filmGrain(long) * eMax;
