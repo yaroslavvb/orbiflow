@@ -59,7 +59,7 @@ import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
 import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
-import { isInSight, wallOf, clearOfPane } from './open-wall.js';
+import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
 import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -71,12 +71,13 @@ import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
 import { openCanvasBounds } from './open-space.js';
 import { boxOnItsWay, heldPlace, onItsWay } from './picture-place.js';
-import { createLastPicture, FAR, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
+import { createLastPicture, LAST_FRAGMENT, LAST_VERTEX } from './last-picture.js';
+import { createGlobeShutter, FAR, GLOBE_GATHER } from './globe-shutter.js';
 import { createUprightPass, layOn, seenIn, UPRIGHT_FRAGMENT, UPRIGHT_VERTEX } from './open-upright.js';
 import { TORUS_UNIT, fluidTile, createFineTiles, createFinerTiles, createTorusTile } from './gl3-torus-tile.js';
 import { VS_BALL, FS_BALL, VS_PATCH, patchFragment, VS_BEAD, FS_BEAD } from './gl3-shaders.js';
@@ -95,6 +96,7 @@ const PLAIN = [[VS_BALL, FS_BALL], [VS_PATCH, patchFragment(false)], [VS_BEAD, F
 const PRINT = [
   [GLSL_HEAD + PRINTED_VERTEX, patchFragment(true)], [GLSL_HEAD + EDGE_VERTEX, GLSL_HEAD + EDGE_FRAGMENT], [GLSL_HEAD + PLAIN_VERTEX, GLSL_HEAD + PLAIN_FRAGMENT],
   [GLSL_HEAD + LAST_VERTEX, GLSL_HEAD + LAST_FRAGMENT], [GLSL_HEAD + SHUT_VERTEX, GLSL_HEAD + SHUT_FRAGMENT], [GLSL_HEAD + UPRIGHT_VERTEX, GLSL_HEAD + UPRIGHT_FRAGMENT],
+  [QUAD_VS, GLOBE_GATHER],
 ];
 const RULE = [[VS_PATCH, patchFragment(false, true)]];
 
@@ -263,7 +265,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const DEFAULT_CAP = new Float32Array([0, 0, 1, 0]);
   const STRIDE = 12 * 4;
   let gpuFence = null, gpuFrameSeq = 0;
-  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, scrolls = null, lastPicture = null, edgeShutter = null, uprightPass = null;
+  let ball = null, patch = null, bead = null, printPass = null, railPass = null, skinPatch = null, wear = null, scrolls = null, lastPicture = null, edgeShutter = null, uprightPass = null, globeShutter = null;
   let ico = null, ballMesh = null, hullMesh = null, beadMesh = null, everywhere = null;
   let pvao = null, pvb = null, prevPvb = null, pib = null;
   const fig = createFigureMesh(), { balls: cachedBallDraws, beads: cachedBeads, cutBands, faintEnds } = fig;
@@ -325,7 +327,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         gl.useProgram(ball.p); gl.uniformMatrix3fv(ball.u.uF, false, IDENT3); gl.useProgram(null);
         blur.attachPrograms(made.slice(3)); signs.give(made.at(-1));
       });
-      printProg = programs(PRINT, ([made, edge, plain, over, shut, lit]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); uprightPass = lit && createUprightPass(gl, lit); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
+      printProg = programs(PRINT, ([made, edge, plain, over, shut, lit, globe]) => { lastPicture = over && createLastPicture(gl, over); edgeShutter = made && shut && createEdgeShutter(gl, shut); uprightPass = lit && createUprightPass(gl, lit); globeShutter = globe && createGlobeShutter(gl, globe); if (made) printPass = createPrintPass(gl, made, TORUS_UNIT, edge && createEdgePass(gl, edge), plain && createPlainPass(gl, plain)); });
       skinProg = programs(RULE, ([made]) => { skinPatch = made; });
     },
     () => { signs = createSigns(gl); blur = createBlur3(gl, null, { perf: perfHooks, deferPrograms: true, card: stage3GpuClass }); blur.ask(); },
@@ -372,7 +374,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
     first(PLAIN[2], 'pale', () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
-    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()),
+    first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first(true), true)),
     ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),
     first(PLAIN[1], '3d', () => firstWith(patch, pvao)),
     first(RULE[0], '3d', () => { if (skinPatch) { gl.useProgram(skinPatch.p); wearing(false).wear.look(skinPatch.u); firstWith(skinPatch, pvao); } }),
@@ -1088,7 +1090,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (an only bead stays told from one moment of an exposure to the next: paintBody)
     if (cachedBeads.length) { gl.uniform3fv(bead.u.uC, cachedBeads[0].c); gl.uniform1f(bead.u.uR, cachedBeads[0].r); }
   }
-  /** Where a picture shows the far half of a ball it is told to the shutter, which has a pixel go as that half does (last-picture.js, FAR). All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
+  /** Where a picture shows the far half of a ball it is told to the shutter (globe-shutter.js, FAR). All of the near half stands before that place, and all of the far one behind it (open-edges.js, globeDepth). */
   const BETWEEN = Float32Array.of(0, 0, 0.2 - 1), tellFar = () => leaveBehind(BETWEEN, FAR / 255);
   /** The figure's own body: its balls, its ends and its beads, and (all) what fades where an end runs on for ever; of that with 'depth' its depth alone. */
   function paintBody(c, common, small, first, all = true) {
@@ -1562,22 +1564,32 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return { open: true, lying, steps, soft, step: step1, far, K, small, taps: small ? gatherTapCount(12, far, K, small, blur.mw, w) : one || FINE_TAPS };
   }
   function exposeSlide({ lying, steps, soft, K, small, taps }) {
-    const now = torusUnfold, mid = printFrame(lying(steps / 2), rectW, rectH, openW), way = backTo(printFrame(lying(steps), rectW, rectH, openW), mid), half = K >> 1;
+    const now = torusUnfold, at = (x) => printFrame(lying(x), rectW, rectH, openW), mid = at(steps / 2), marks = !!signed?.list.length;
+    // (one sees into a ball where something is open on its far half: globe-shutter.js. Of several moments each is smeared by itself then, for which half a pixel shows is another thing in each)
+    const globe = mid.ball && !mid.full && (K < 2 || blur.perMoment) && reachesFar(now.shape, now.tile, mid) ? globeShutter : null, each = !!globe && small && K > 1;
+    /** From where each place of the picture x steps ago had come there in half of that part of the exposure whose middle it is. */
+    const way = (x) => backTo(at(x + steps / (2 * (each ? K : 1))), at(x));
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     blur.shape(K, taps, soft);
     try {
       for (let k = 0; k < K; k++) {
-        torusUnfold = lying(steps * (1 - (k + 0.5) / K));
-        paint(cam, small, k === 0); if (mid.ball && k === half) tellFar(); paintSigns(cam); paintUpright(small);
-        if (small) blur.end(k, K); else blur.take();
-        if (k !== half) continue;
-        // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start. Which half of a ball it has there the moment says that was drawn just now)
-        torusUnfold = now;
-        blur.flat((x, y, shown) => lastPicture.ways(way, 2 * x, 2 * y, shown), small);
-        signWays(cam, cam, false, 1, lying(steps));
+        const x = steps * (1 - (k + 0.5) / K);
+        torusUnfold = lying(x);
+        paint(cam, small, k === 0); if (globe) tellFar(); paintSigns(cam); paintUpright(small);
+        if (!small) blur.take(); else if (!each) blur.end(k, K);
+        else {
+          blur.resolve();
+          torusUnfold = now; blur.flat(null, true); signWays(cam, cam, true, 1 / K, lying(steps));
+          blur.gatherMoment(k, globe.along(way(x), marks));
+        }
       }
     } finally { torusUnfold = now; }
-    blur.gather(K, small, K);
+    if (each) { blur.present(); return; }
+    // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
+    const come = way(steps / 2);
+    blur.flat(globe ? null : (x, y) => lastPicture.ways(come, 2 * x, 2 * y));
+    signWays(cam, cam, false, 1, lying(steps));
+    blur.gather(K, small, K, false, globe?.along(come, marks));
   }
   /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */
   const RECENT_MS = 108;
@@ -2213,7 +2225,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     life = {};
     glFailed = false; S.ok = true;               // (a card that is reset says of a program that it did not link, before the page is told of the loss)
     gpuFence?.reinit(gl);
-    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = edged = kept = moves = null;
+    ball = patch = bead = printPass = railPass = skinPatch = laidBody = lastPicture = edgeShutter = globeShutter = edged = kept = moves = null;
     asks = toAsk(); meshes = toMesh(); firsts = toDraw(); ways.clear();
     pvbCap = prevPvbCap = pibCap = prevTopo = 0;
     meshDirty = tileDirty = viewSet = warm = true;

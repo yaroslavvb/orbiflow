@@ -15,6 +15,7 @@
 //   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way; null: there is no wall, on a ball
 //   isInSight(shape, tile, now)                 does the pane show as much of what is open as a look of the page's meter can tell from nothing?
 //   ballInPane(shape, tile, now, pane)          of a ball: how much of what is open lies in the pane, in front or on the far side, 0 to 1
+//   reachesFar(shape, tile, now)                of a ball: is anything open on its far side?
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
@@ -325,6 +326,12 @@ export function ballInPane(shape, tile, { camera, x, y, shift }, { middle, half 
   let seen = 0, asked = 0;
   for (let i = 0; i < count; i += Math.ceil(count / COPIES)) { const M = mul(camera, copies.at(i, 1)); for (const p of few) { const q = apply(M, p); asked++; if (Math.abs(q[0] * x + shift[0] - middle[0]) < half[0] && Math.abs(q[1] * y + shift[1] - middle[1]) < half[1]) seen++; } }
   return seen / asked;
+}
+/** Does anything that is open on a ball, or is on its way, reach its far half? A copy goes no farther from its middle than the tile does, and has nothing there while that is so high above the rim. */
+export function reachesFar(shape, tile, { camera }) {
+  const { copies, mid, reach } = tileOf(shape, PLANES[-1]), low = Math.sin(Math.min(Math.PI / 2, reach));
+  for (let i = 0; i < copies.begun(tile); i++) { const g = copies.at(i, tile); if (g && apply(camera, apply(g, mid))[2] < low) return true; }
+  return false;
 }
 /** So little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const LEAST = 1e-5;

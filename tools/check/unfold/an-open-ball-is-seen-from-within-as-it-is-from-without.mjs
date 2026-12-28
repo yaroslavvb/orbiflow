@@ -46,7 +46,7 @@ section('his note of Sun 27 Dec 2026, 20:31, of a half open ball: what is seen o
       return { steps, moments, angle: (angle * 180) / Math.PI, ...Object.fromEntries(Object.entries(told3).map(([k, [d, n]]) => [k, { off: n ? d / n : 0, n }])) };
     }, [drag, at]);
     off.push(`${name}: ${got.within.off.toFixed(1)} within (${got.within.n}), ${got.front.off.toFixed(1)} in front, ${got.bare.off.toFixed(1)} on bare ground`);
-    ok(got.steps > 1 && got.angle > 1.5 && got.within.n > 1500 && got.within.off < 3.6 && got.bare.off < 2.5, `${name}, dragged at its rim: what is seen from within is the light of the pictures along its own way`, off.at(-1));
+    ok(got.steps > 1 && got.angle > 1.5 && got.within.n > 1500 && got.within.off < 2 && got.bare.off < 1.5, `${name}, dragged at its rim: what is seen from within is the light of the pictures along its own way`, off.at(-1));
     await ctx.close();
   }
   // ---- and a turn with Shift that rests at a stop: a ring, or a line, in yellow, where the stage has what stands upright
