@@ -5,19 +5,21 @@
 // opens like that anyhow, is said here: the chart, the place, the zoom, the marks and the print. The other way is mini's own fullLink.
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'chart', 'reach', 'pull', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'z', 'pan', 'ball'];
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
 export function miniHome(href, elsewhere = false) {
   return elsewhere || /spacesheep\./.test(new URL(href).hostname) ? 'https://spacesheep.dev/@yaroslavvb/orbiflow-mini' : new URL('orbiflow-mini/', href.replace(/[?#].*$/, '')).href;
 }
 
-/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not. */
-export function miniLink(words, { chart = '', v = '', marks = false } = {}, home = 'orbiflow-mini/') {
+/** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
+ *  generators, where the address has others. */
+export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
   if (chart) link.set('chart', chart);
+  if (tc) link.set('tc', tc);
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)
   link.set('marks', marks ? '1' : '0');
