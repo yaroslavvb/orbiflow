@@ -178,16 +178,20 @@ export function painter() {
     gl.uniform2f(even.of.part, w / frame.w, h / frame.h); gl.uniform2f(even.of.px, 1 / frame.w, 1 / frame.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  /** What a pixel of this film's ink costs the card, in milliseconds: the picture is painted very small and waited for, and twice as large each time until there is something to measure. */
+  /**
+   * What a pixel of this film's ink costs the card, in milliseconds: the picture is painted very small and waited for, and twice as large each time until there is something to measure.
+   * Whatever else the card has to do only makes it look dearer. So where it seems dear it is measured again now and then, and the least counts.
+   */
   function priceOf(what) {
-    const had = prices.get(what.film);
-    if (had !== undefined) return had;
+    const had = prices.get(what.film), now = performance.now();
+    if (had && (had.price < 5e-6 || now - had.at < 700)) return had.price;
     const timed = (w, h) => { const t0 = performance.now(); ink(frameOf('now', w, h), { ...what, w, h }); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t0; };
     timed(8, 8);                                                    // (a first picture also builds the program)
     const idle = timed(8, 8); let w = 64, h = Math.max(8, Math.round(64 * what.view[3] / what.view[2])), ms = timed(w, h) - idle;
     while (ms < 4 && w < 1500) { w *= 2; h *= 2; ms = timed(w, h) - idle; }
-    const price = Math.max(ms, 1e-3) / (w * h) * (one.slower || 1);  // (`slower`: a check's own, to see what a slow card does)
-    prices.set(what.film, price); if (prices.size > 40) prices.delete(prices.keys().next().value);
+    ms = Math.min(ms, timed(w, h) - idle);
+    const price = Math.min(had?.price ?? 1, Math.max(ms, 1e-3) / (w * h) * (one.slower || 1)); // (`slower`: a check's own, to see what a slow card does)
+    prices.set(what.film, { price, at: performance.now() }); if (prices.size > 40) prices.delete(prices.keys().next().value);
     return price;
   }
   /**

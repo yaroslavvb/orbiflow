@@ -29,7 +29,7 @@ export function mouth(g, [px, py], r, [ux, uy], out, long = 11) {
 export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, max = 620, hand = null, takes = null } = {}) {
   const canvas = el('canvas', { role: 'img', 'aria-label': label, class: 'stage' }), g = canvas.getContext('2d', { alpha: false });
   parent.append(canvas);
-  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0, due = 0, kept = null, told = false;
+  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0, due = 0, kept = null, blind = false;
   const half = () => [view[2], view[2] * h / w], scale = () => w / (2 * view[2]);
   /** From the strip to CSS pixels of the picture, and back from an event of the pointer. */
   const to = (x, y) => { const [a, b] = half(), s = o.flip ? -1 : 1; return [w * (0.5 + s * 0.5 * (x - view[0]) / a), h * (0.5 - 0.5 * (y - view[1]) / b)]; };
@@ -102,10 +102,10 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     if (kept && kept.film === film && kept.t === t && kept.w === canvas.width) { lay(t, kept.ink); return; }
     const P = film && painter(), [a, b] = half(), what = { ...o, film, t, view: [view[0], view[1], a, b], w: canvas.width, h: canvas.height };
     P?.drop(canvas);
+    if (film && !P && !blind) { blind = true; parent.after(el('p', { class: 'fig-readout' }, 'This browser gives the page no WebGL 2, which paints the ink. The arrows show the wind instead.')); }
     const bare = !P || (o.much && !o.much[0] && !o.much[1]), size = bare ? null : P.paint(what, moving ? fineness : 0, 1 / dpr), ready = ([W, H]) => keep(t, { from: P.canvas, at: P.canvas.height - H, W, H });
     lay(t, size && ready(size));
     if (size && !size[2] && !moving) P.refine(canvas, what, (fine) => lay(t, ready(fine)));
-    if (film && !P && !told) { told = true; parent.after(el('p', { class: 'fig-readout' }, 'This browser gives the page no WebGL 2, which paints the ink. The arrows show the wind instead.')); }
   }
   /** Where the ink stands still while much is drawn over it (`still`), it is painted once and kept. */
   function keep(t, ink) {
@@ -126,7 +126,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!film) return;
     o.under?.(g, to, t);
-    const flow = o.flow || (ink || told ? null : 'wind');
+    const flow = o.flow || (blind && !ink ? 'wind' : null);
     if (flow) for (const f of typeof flow === 'string' ? [{ at: (x, y, out) => flowAt(film, flow, x, y, t, out), colour: { blown: ORANGE, caught: BLUE, wind: WHITE }[flow] }] : flow) arrows(f);
     if (o.mirrors) mirrorLines();
     if (o.jets) mouths(t);

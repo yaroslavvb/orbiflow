@@ -31400,6 +31400,8 @@ By principle: 0, the class above, and not the balls and strips he named; 1, one 
 
 **Waiting for his look** · the laptop in Chrome: [his view of `∗•`](https://yaroslavvb.github.io/orbiflow/#k=*.&print=jets&tc=c2.1_t2.r0&eye=2.723_-0.483_1_-3.112), at the mirror; [his view of `432`](https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625), round the 4-fold centre; and [his view of `∗∞∞`](https://yaroslavvb.github.io/orbiflow/#k=*∞∞&print=jets&tc=t2.r0.r0&v=0.2356915_0_0&z=2.087), at the mirrors. Then [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&tc=t2.r0.0) and [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&tc=t2.r0.0.0).
 
+**His verdict**, Mon 28 Dec 2026, on `∗∞∞` at build `d93ca20`. About 08:50, with one plain mirror and one that turns time round (`tc=t2.0.r0`): *"looks really good"*. About 09:00, with both turning it (`tc=t2.r0.r0`): *"even better because there are no visible tiles. It seems like a continuous thing, yet there is symmetry"*. And about 09:05: *"mini vefrsion looks a lot sharper"*, which has an entry of its own (Hub #597). He has not spoken of `432` and `∗•` again.
+
 ## Sun 27 Dec 2026, about 17:28, typed · Orbiflow Mini: the friezes, the rosettes and every finite orbifold · Hub #590
 
 *"add support for frieze and spherical groups in orbiflow mini. Basically all finite orbifolds should be supported. Have them appear under long press like in the full version. Focus on refactoring and keeping the code small and compact. Refactor and simplify orbiflow for future maintenance if necessary."* · a few minutes later: *"Actually, can skip the Rosette for now. I don't want to introduce the extra dot symbol."* · and at about 19:18: *"Actually, also feel free to add the rosettes."*
@@ -32298,3 +32300,35 @@ The parts above were built in thirteen lanes, side by side, and joined over a da
 **What it costs.** Under Play the default view takes the card about a fifth less than it did. A surface that got more jets takes a little more for them (the table in its entry). The page is 0.8 % longer.
 
 **Not tried**, for all of it: his laptop's own card and its screen at 120, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Mon 28 Dec 2026, about 08:50 and 09:00, typed · A tutorial: how one Navier–Stokes fluid serves the jets that run forward and the jets that run backward · Hub #595
+
+*"ok this one [his link: `∗∞∞`, Jets, `tc=t2.0.r0`, `z=1.571`] looks really good. Make an in-depth interactive tutorial detailing the algorithm that's used to produce this. Maybe use a simpler example. Give a simpler interactive example showing how it's done. I've done a similar request in [How to find a time-symmetric animation](https://spacesheep.dev/@yaroslavvb/clockwork-orbits), but now I want a detailed explanation of how this incompressible, or how Navier-Stokes backward simulation, is done to enable this kind of symmetry. It seems like I'm sharing the fluid for forward and backward, so I am kind of confused about which rules are applied when."*
+
+*"Actually, this one is even better because there are no visible tiles. It seems like a continuous thing, yet there is symmetry -- [his link: `∗∞∞`, Jets, `tc=t2.r0.r0`, `v=0.5814556_0_0`, `z=1.548`]"*
+
+**Class.** An explanation, and no change of the page. The first sentence is his verdict on the release of Sun 27 Dec (Hub #586), and stands there too. The tutorial goes by the second view: both its mirrors turn time round, so no line stands still.
+
+**Telemetry.** Chrome 159 on the M5 Max, the Spacesheep page, build `d93ca20`: `∗∞∞` on the plane, zoom 1.55, picture 3434 × 1816, sixteen episodes round 09:04, 60 frames a second, 1 skip, no pop.
+
+**Built.** [One fluid, two directions of time](https://yaroslavvb.github.io/orbiflow/reports/one-fluid/) (`docs/reports/one-fluid/`, and `@yaroslavvb/one-fluid` on Spacesheep).
+
+- *His question first.* There is one wind, the sum of two halves. The blown half is solved by the ordinary rules, forward, everywhere and all the time. The caught half is never solved: it is the recording of the blown one, at the mirrored place and moment, turned round. So no rule changes from tile to tile.
+- *A small fluid* that the browser solves in the page: one jet, one mirror, a loop of 3 s, 128 × 80 cells, the pressure exact. The jet can be dragged and aimed, and the friction changed; it is solved anew each time.
+- *Nine figures*: his own view, taken apart (the whole, the blown ink, the caught ink, and the film flipped and run backward); the small strip; the three kinds of mirror pairs; what happens to a program that really runs backward; a step in its eight rules, one at a time; the rounds of the solve; a drop that can be dragged, with where it came from and where it will go; a rule left out, five ways; and the small program with Orbiflow's own three jets.
+- *The proof* that the image of a forward flow obeys the backward rules, by counting minus signs, and line by line in a fold.
+- *Back to Orbiflow*: what the app does another way, and in which file.
+- The older tutorial on the reversal has a line that leads here.
+
+**How it was checked.** Four readers who had not written it went over the mathematics, the words, the controls and the code, and named 81 faults; the first two were followed each by a second who tried to refute them, and all 33 stood. The derivation was right. Three of them would have led him wrong: viscosity and friction were called the whole difference between a jet that blows and one that catches (it is the stream that comes in, which is in the recording and in no rule); the run backward failed by the program's own coarse steps and not by the two rules it blamed (it has a control now, a switch that takes them away); and the last figure's jets leaned the wrong way. And the ink's painter was so long at one picture that the graphics chip of the machine it was tried on started anew 26 times in the forenoon. It measures the card now and never holds it for long.
+
+- *Unit tests*, 12 of 12 (`docs/reports/one-fluid/code/test/engine.test.js`): the pressure, the mirror, the proof on a flow that is made up, the law of the wind to the last digit, a step taken apart against the engine's own, what the films show, the plain mirror and the other, the run backward and its control, the numbers in the words, the desk that solves.
+- *The three jets* of the last figure beside `src/jets.js` at 360 moments: places, headings, pushes, colours and widths are the same to 0.1 %.
+- *The film* of his view is Orbiflow's own engine at build `d93ca20`, with no browser. Flipped and run backward it differs from itself by 4.4 of 255 in the mean of the lit places, and from its mirror image by 54.7.
+- *In Chrome on the mini*: opened in the middle, pressed at once, by touch at 393 px, by keys, with its drawing context taken away, without WebGL 2, without a worker, and in another page's frame; every figure looked at by day and by night, at a laptop's width and a phone's. In the mini's own WebKit every figure comes up and nothing is logged.
+
+**Not tried.** His laptop, the iPads, the phones. Firefox. A finger or a pencil in hand (touch was Chrome's emulation). The figures' speed on a card as weak as a phone's was tried as arithmetic only.
+
+The film and two rows of the table on Orbiflow follow the app when the ink of the reversed Jets changes (Hub #597).
+
+**Waiting for his look** · the laptop in Chrome: [the tutorial](https://yaroslavvb.github.io/orbiflow/reports/one-fluid/).
