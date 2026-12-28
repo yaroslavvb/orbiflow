@@ -138,7 +138,9 @@ test('an address says on which copy of the pattern the shape lies, for whenever 
   };
   const own = at({}).says(), other = ['0.1.2_0', '1.2.0_0', '2.0.1_0'].find((word) => word !== own);
   assert.match(own, /^\d\.\d\.\d_0$/);
-  assert.equal(at({ tc: 'c3.0.1.2' }).says(), '', 'an old one');
+  const old = at({ tc: 'c3.0.1.2' }); assert.equal(old.says(), '', 'an old one');
+  // (and as the scissors are put away and pressed again it is of one copy there too, though it is the same figure)
+  old.page.layout.decomposing = false; old.body.letGo(); assert.equal(old.body.has(), false); old.page.layout.decomposing = true; old.body.take(); assert.equal(old.says(), own);
   assert.equal(at({ tc: 'c3.0.1.2', fig: other }).says(), other);
   // (with the Pattern in front it is made when the Surface is asked for)
   for (const [look, word] of [[{ fig: other }, other], [{}, own]]) {

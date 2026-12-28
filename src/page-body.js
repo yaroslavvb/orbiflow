@@ -222,6 +222,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   function letGo() {
     const m = page.view.m, made = figureOf(m);
     giveFigure(m, null);
+    made?.lieOn?.(null);
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 

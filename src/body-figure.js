@@ -112,7 +112,7 @@ function* making(model, pause) {
    * else `value`; or `asEver`, what a link shows that says nothing of it.
    *
    * inPatches: that is no one copy's. Until Sun 27 Dec 2026 each hexagon was told by its nearest copy, whatever colours that had, and on 22 surfaces of the catalogue a link of then has patches of another copy's. It has them still, for he may have sent it for what it shows:
-   * until he cuts the shape, sets another assignment or presses the scissors anew. A link of now always says on which copy the shape lies.
+   * until he cuts the shape, sets another assignment, or puts the scissors away where it goes with them. A link of now always says on which copy the shape lies.
    *
    * law: the assignment that it was laid by, by its number. By another one it is laid anew: with the scissors on, 222∞ and ∗22∗ stood in other colours under a second one than without them.
    */
@@ -371,8 +371,8 @@ function* making(model, pause) {
 
   const figure = {
     id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, dashes, arcs, twists, choose, after, foresee, whole, formOf,
-    /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none. */
-    copyWord, lieOn(word = '') { due = word ? { value: word.replace('_', '|') } : { asEver: true }; said = ''; },
+    /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none (''); or anew (null: the scissors are put away, and the shape is kept for their next press). */
+    copyWord, lieOn(word) { due = word === null ? { bare: isBare } : word ? { value: word.replace('_', '|') } : { asEver: true }; inPatches = false; said = ''; },
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */
     fits: (now) => fits(body, now),
     get step() { return step; }, get apart() { return apart; }, get moving() { return !!way; }, get cuts() { return open; },
