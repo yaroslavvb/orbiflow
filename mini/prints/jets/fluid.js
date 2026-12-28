@@ -2,8 +2,8 @@
 // keeps a sheet of ink. A picture is the ink of now, found from that sheet by the winds since then.
 // Where time turns round, a view begins with a solve, which puts the flow and the ink on film.
 //
-// The source is GLSL with three functions and the uniforms that they read. nearby(p) lists the jets
-// that reach a texel, push(p,v) gives the flow after their push, and lay(p,…) the ink that they lay.
+// The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
+// reach a texel, push(p,v) gives the flow after their push, and lay(list,p,…) the ink that they lay.
 // One uniform, planes, is the number of pages of ink for each clock, one for all inks or one each.
 // The flow of the landing is solved already, and comes as an image.
 import { PERIOD, pictureHz } from '../../clock.js';

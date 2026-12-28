@@ -11,9 +11,20 @@ const hash =
 
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.
-// The fluid should carry it as one uninterrupted plume. Six times a second
-// the sheet on show is also the one that the next pictures are drawn from.
+// The fluid should carry it as one uninterrupted plume. Six times a second a sheet
+// of ink is kept, from which the next pictures are drawn. The pass of the ink reads it.
 function sample({ uv, points, tall, hz }) {
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  let kept;
+  gl.drawArrays = (...how) => {
+    const program = gl.getParameter(gl.CURRENT_PROGRAM),
+      sheet = gl.getUniformLocation(program, 'kept');
+    if (sheet) {
+      gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, sheet));
+      kept = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    }
+    WebGL2RenderingContext.prototype.drawArrays.apply(gl, how);
+  };
   const {
     gpu: { dyeRes: w },
     views: [
@@ -23,9 +34,8 @@ function sample({ uv, points, tall, hz }) {
       },
     ],
   } = draw(hz / 6);
-  const gl = document.querySelector('canvas').getContext('webgl2');
-  const program = gl.getParameter(gl.CURRENT_PROGRAM);
-  gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));
+  delete gl.drawArrays;
+  gl.bindTexture(gl.TEXTURE_2D, kept);
   // Two pages of so many texels in a row, and two rows. A texel is a square.
   const side = w / 2,
     high = 2 * Math.round((side * tall) / 2),

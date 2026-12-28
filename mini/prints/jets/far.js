@@ -29,7 +29,7 @@ export const farGLSL = `
   }
   vec4 farOf(vec2 p) {
     float reach = min(.5*${reach}.*texel().x*scale(p),.5), sum = 0.;
-    vec4 center = stand(lift(fromPage(fract(p*side))));
+    vec4 center = stand(lift(spotOf(p)));
     for (int i = 0; i < ${rings * spokes}; i++) {
       float ring = float(i/${spokes})+.5, r = ring/${rings}., angle = TAU/${spokes}.*(float(i%${spokes})+.5*ring);
       vec2 w = reach*r*vec2(cos(angle),sin(angle));

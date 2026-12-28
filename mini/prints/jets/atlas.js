@@ -87,8 +87,11 @@ const texels = `
     if (planes==1) return p;
     return (page(mod(pageId(p),phases),flowSide)+fract(p*side))/flowSide;
   }
+  // The place of p in the disc, and that of q from the same page on, beyond its edge too.
+  vec2 spotOf(vec2 p) { return fromPage(fract(p*side)); }
+  vec2 spotFrom(vec2 p, vec2 q) { return spotOf(p)+(q-p)*side*span; }
   // How long a short way on the page is on the surface, and the sides of a texel in the disc.
-  float scale(vec2 p) { return conformal(fromPage(fract(p*side))); }
+  float scale(vec2 p) { return conformal(spotOf(p)); }
   vec2 texel() { return (dx+dy)*side*span; }
   // Take a point to its home, if it has one. The lookup knows that of the middle of its
   // texel, and the point lies there as it does here, but for the turn that a velocity

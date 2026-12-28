@@ -11,6 +11,7 @@ import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
 import { COLORS } from '../palette.js';
 import { inkGLSL } from '../prints/jets/ink.js';
+import { ribbonGLSL } from '../prints/jets/ribbon.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { tolerance } from '../timing.js';
 import { decode } from '../viewer/link.js';
@@ -211,7 +212,7 @@ export function fluidMark() {
   let code;
   const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
   const { tones, lists, ...numbers } = uniforms;
-  const shaders = [walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
+  const shaders = [ribbonGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
   const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
   const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);
   return createHash('sha256').update(text).digest('hex').slice(0, 12);

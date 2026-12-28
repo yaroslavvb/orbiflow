@@ -30,12 +30,19 @@ export const inkGLSL = `
     vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
     return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
   }
+  // What still hangs in the air is in a picture and not in the fluid.
+  uniform float air;
+  vec4 aloft(vec2 p, vec4 ink) {
+    float shows = 1.;
+    vec4 hangs = air > 0. ? lay(listAt(p),p,p,-1.,0.,seconds,0.,shows) : vec4(0.);
+    return hangs+shows*ink;
+  }
   vec4 meet(vec2 p) {
     vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
     if (small == 1) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
     float lead = ink.a-other.a+2.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
-    return aloft(p,mix(other,ink,smoothstep(-soft,soft,lead)));
+    return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
 // Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
@@ -51,7 +58,6 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
     return dye;
   }
   return {
-    // What hangs in the air is in the picture and not in the fluid.
     show: (now, size) => draw(now, size, 1),
     keep(now, size) {
       draw(now, size, 0);
@@ -74,7 +80,7 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });
   const reel = range(count).map((i) => ({ sheet: sheet(), time: (i + 1 - count) * pause }));
-  const [copy, meet, spread] = ['read(kept,p)', 'meet(p)', 'spread(p)'].map(pass);
+  const [copy, meet, spread] = ['read(kept,p)', 'aloft(p,meet(p))', 'spread(p)'].map(pass);
   const [strong, spare] = range(2).map(() => inkSheet({ size: 64 * columns, format: 'RG16F' }));
   const ink = flowing(context, size);
   let dye;
@@ -100,12 +106,12 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
       const dawn = clamp((4 * now) / film.tick - 4, 0, 1);
       const walks = winds.around(now, now - kept.way, now + later.way);
-      const inputs = { dye, air: 1, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
+      const inputs = { dye, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
       run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => {
-        meet(strong, { ...inputs, strong: spare, small: 1 });
+        meet(strong, { ...inputs, strong: spare, small: 1, air: 0 });
         spread(spare, { strong });
         spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, small: 0 });
+        meet(dye, { ...inputs, strong, small: 0, air: 1 });
       });
       return dye;
     },
