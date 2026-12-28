@@ -9,13 +9,15 @@
 //   the hyperbolic plane   A pair of pants (tree.js) has room for five nozzles, one at each of its three ends and one in the middle
 //                          of each of its two hexagons. An end that is a feature has its own (jet-nozzles.js); one that is a cut has
 //                          a place here, on either side of it. The flare of a funnel has two rings of them.
-//   the plane              A cell has them a quarter, a half and three quarters of either of its steps on from its first nozzle.
-//   the ball               The emptiest spot is one, then the emptiest with that filled, and so on: no slider moves anything there.
+//   the plane              A wallpaper that a slider draws out has them a quarter, a half and three quarters of either of its steps
+//                          on from its first nozzle.
+//   what no slider moves   On a ball, in a strip, round a rosette's point and on a wallpaper of one shape the emptiest spot is one,
+//                          then the emptiest with that filled, and so on (TUNE.ball).
 //
-// Which of them have a nozzle: a place has as much of one as it is bare, none while the nearest of the features' nozzles is within
-// TUNE.full, all of it from TUNE.bare on. So 3333, and all that is as full as that when it opens, has none more than it had, and gets
-// them by degrees as a slider draws it out. A pair of pants that has too few of the features' for its area (TUNE.each) has one at a
-// place that is nearer to them as well (TUNE.near).
+// Which of the others have a nozzle: a place has as much of one as it is bare, none while the nearest of the features' nozzles is
+// within TUNE.full, all of it from TUNE.bare on. So 3333, and all that is as full as that when it opens, has none more than it had,
+// and gets them by degrees as a slider draws it out. A pair of pants that has too few of the features' for its area (TUNE.each) has
+// one at a place that is nearer to them as well (TUNE.near).
 //
 // A place moves with the shape. A Length carries it along, a Twist turns the two sides of a cut past one another, and nothing throws
 // a nozzle from one spot to another. Each has its number, its ink and its beat whichever others have a nozzle.
@@ -27,10 +29,11 @@ import { featuresOf } from './model.js';
 import { JET_INKS } from './ink-palette.js';
 import { roomBeside } from './jet-anchors-hyp.js';
 import { invIso } from './tc-group.js';
+import { ROSETTE_CELL } from './euclid-rosette.js';
 import { TUNE } from './jet-look.js';
 
-/** So many places a surface has at most, those near the middle of the fluid's piece first; and a ball. */
-export const MAX_BETWEEN = 48, MAX_ON_BALL = 8;
+/** So many places a surface has at most, those near the middle of the fluid's piece first; and one that no slider moves. */
+export const MAX_BETWEEN = 48, MAX_RIGID = 8;
 /** A place that has a nozzle has this much of one at the least: a thinner stream is lost on the flow's grid. */
 const LEAST = 0.2;
 
@@ -131,12 +134,11 @@ function placesOfPants(model, { domPants, C0 }) {
   return out;
 }
 
-// ---- the plane and the ball
+// ---- a wallpaper that a slider draws out
 
-/** The places of a wallpaper whose cell a slider draws out, on from its first nozzle J: { kind, J }. */
-function placesOfCell(model, domain, J) {
+/** The places of its cell, on from its first nozzle J: { kind, J }. */
+function placesOfCell(domain, J) {
   const [a, b, c, d] = domain.gaussU || [1, 0, 0, 1], { e1, e2 } = domain, k = a * d - b * c, out = [];
-  if (!J || domain.frieze || domain.rosette || (model.euclid && !(model.st.dim > 0))) return out;
   // (the two steps that the surface itself has: the piece may be told in others from one Length to the next. The half first, for each is held against those before it:
   // it is the farthest from the nozzles, and has filled by the time that the quarters have room)
   for (const [u, v] of [[d / k, -c / k], [-b / k, a / k]]) for (const part of [0.5, 0.25, 0.75]) {
@@ -146,28 +148,49 @@ function placesOfCell(model, domain, J) {
   return out;
 }
 
-/** Spots spread evenly over the ball. */
-const SPOTS = Array.from({ length: 800 }, (_, i) => { const z = 1 - (2 * i + 1) / 800, r = Math.sqrt(1 - z * z), a = i * Math.PI * (3 - Math.sqrt(5)); return [r * Math.cos(a), r * Math.sin(a), z]; });
-/** The frame at the point p of the ball, turned by `turn` from one that lies level. */
-function frameOnBall(p, turn) {
-  const t = norm3(cross3(Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], p)), l = cross3(p, t);
-  return mul([t[0], l[0], p[0], t[1], l[1], p[1], t[2], l[2], p[2]], rot(turn));
+// ---- what no slider moves: a ball, a strip, a rosette, a wallpaper of one shape
+
+const isRigid = ({ kind, euclid, st }) => kind === 'S' || (kind === 'E' && euclid && !(st.dim > 0));
+
+const sunflower = (n, at) => Array.from({ length: n }, (_, i) => at((i + 0.5) / n, i * Math.PI * (3 - Math.sqrt(5))));
+/** Spots spread evenly over the ball, and over a disc of radius 1. */
+const ON_BALL = sunflower(800, (x, a) => { const z = 1 - 2 * x, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; });
+const ON_DISC = sunflower(500, (x, a) => [Math.sqrt(x) * Math.cos(a), Math.sqrt(x) * Math.sin(a)]);
+/** Where a place of such a surface may stand: anywhere on a ball and in a cell, as near a rosette's point and a strip's middle line as the picture is sure to show it. */
+function spotsOf({ kind, rosette, frieze, stripHalf, e1, e2 }) {
+  if (kind === 'S') return ON_BALL;
+  if (rosette) return ON_DISC.map(([x, y]) => [ROSETTE_CELL / 2 + 2.4 * x, ROSETTE_CELL / 2 + 2.4 * y, 1]);
+  return Array.from({ length: 576 }, (_, i) => {
+    const u = ((i % 24) + 0.5) / 24, row = (Math.floor(i / 24) + 0.5) / 24, v = frieze ? (0.95 / stripHalf) * (row - 0.5) : row;
+    return [u * e1[0] + v * e2[0], u * e1[1] + v * e2[1], 1];
+  });
+}
+/** The k-th place of such a surface, at p, as the frame that its nozzle blows along. */
+function frameOn({ kind, rosette }, p, k) {
+  if (kind === 'S') {
+    const t = norm3(cross3(Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], p)), l = cross3(p, t);
+    return mul([t[0], l[0], p[0], t[1], l[1], p[1], t[2], l[2], p[2]], rot(0.5 + 2.4 * k));
+  }
+  // (about a rosette's point round it, one this way and the next that way, and a little inwards: what flows out of the picture is gone)
+  const c = ROSETTE_CELL / 2, turn = rosette ? Math.atan2(p[1] - c, p[0] - c) + (k % 2 ? -1.9 : 1.9) : 0.4 + 2.4 * k;
+  return mul([1, 0, p[0], 0, 1, p[1], 0, 0, 1], rot(turn));
 }
 
 /**
- * The places of a ball with nozzles at the points `taken`, for as long as there is a spot that is TUNE.ball from all of them: { kind, J }. One keeps half as far from its
- * own images: the emptiest spot is often on a mirror, or beside one, where the two would blow as one.
+ * The places of such a surface with nozzles at the points `taken`: the emptiest of its spots, then the emptiest with that filled, and so on, while the nearest nozzle is farther off than `limit`: { kind, J }. A place keeps half as far from its
+ * own images as from the others: the emptiest spot is often on a mirror, or beside one, where the two would blow as one.
  */
-function placesOnBall({ group }, taken) {
-  const near = new Float64Array(SPOTS.length).fill(-1), out = [];                                   // (the cosine of the way from each spot to the nearest nozzle)
-  const fill = (p) => { for (const g of group) { const q = apply(g, p); SPOTS.forEach((s, i) => { near[i] = Math.max(near[i], dot3(s, q)); }); } };
-  const others = group.filter((g) => g[0] + g[4] + g[8] < 3 - 1e-9), alone = (p) => others.every((g) => dot3(p, apply(g, p)) < Math.cos(TUNE.ball / 2));   // (all but the identity, the one whose trace is 3)
-  taken.forEach(fill);
-  for (;;) {
-    const i = near.indexOf(Math.min(...near));
-    if (out.length === MAX_ON_BALL || !(near[i] < Math.cos(TUNE.ball))) return out;
-    if (alone(SPOTS[i])) { out.push({ kind: 'middle', J: frameOnBall(SPOTS[i], 0.5 + 2.4 * out.length) }); fill(SPOTS[i]); } else near[i] = 1;
+function placesByEmptiness(domain, taken, { nearest, ownGap }, limit) {
+  const spots = spotsOf(domain), alone = spots.map((p) => ownGap(domain, p)), out = [];
+  let gaps = spots.map(nearest(domain, taken));
+  while (out.length < MAX_RIGID) {
+    const free = gaps.map((gap, i) => (alone[i] > 0.5 * gap ? gap : 0)), at = free.indexOf(Math.max(...free));
+    if (!(free[at] > limit)) break;
+    out.push({ kind: 'middle', J: frameOn(domain, spots[at], out.length) });
+    const way = nearest(domain, [spots[at]]);
+    gaps = gaps.map((gap, i) => Math.min(gap, way(spots[i])));
   }
+  return out;
 }
 
 // ----
@@ -175,18 +198,18 @@ function placesOnBall({ group }, taken) {
 /**
  * The places of a surface that have a nozzle, as anchors (jet-anchors.js) in the picture's frame, which P2D takes to the fluid's ground `domain`: { kind, fi, ink, B, share, gain, index }.
  *   own      the features' nozzles, with J their frames on that ground
- *   nearest  from points there to a function that says how far a point is from the nearest image of any of them
+ *   nearest  from points there to a function that says how far a point is from the nearest image of any of them, and `ownGap` how far one is from its own
  *   carries  whether the flow's grid can carry a stream at a point there
  *   all      those that have none just now too, with the share 0
  */
-export function placesBetween(model, domain, P2D, own, { nearest, carries }, all = false) {
+export function placesBetween(model, domain, P2D, own, { nearest, ownGap, carries }, all = false) {
   const K = domain.kind, taken = own.map((nz) => posOf(nz.J)), n = featuresOf(model).length, back = invIso(K, P2D);
   let list, share = () => 1;
-  if (K === 'S') list = placesOnBall(domain, taken);
+  if (isRigid(model)) list = placesByEmptiness(domain, taken, { nearest, ownGap }, K === 'S' ? TUNE.ball : domain.rosette ? TUNE.dot : TUNE.full);
   else if (K === 'E') {
-    list = placesOfCell(model, domain, own[0]?.J);
-    // (two of them may be images of one another, or nearly: each is held against those before it as well. A unit there is shorter in the picture)
-    share = ({ J }) => { const s = shareAt(nearest(domain, taken)(posOf(J)) / 1.175); if (s > 0) taken.push(posOf(J)); return s; };
+    list = own.length ? placesOfCell(domain, own[0].J) : [];
+    // (two of them may be images of one another, or nearly: each is held against those before it as well)
+    share = ({ J }) => { const s = shareAt(nearest(domain, taken)(posOf(J))); if (s > 0) taken.push(posOf(J)); return s; };
   } else {
     list = (model.st.elementary ? placesOfTube : placesOfPants)(model, domain).slice(0, MAX_BETWEEN);
     const way = nearest(domain, taken);

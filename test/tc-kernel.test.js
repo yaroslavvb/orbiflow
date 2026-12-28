@@ -108,8 +108,9 @@ test('the plane: ∗632, 333, 632, ∗442 and a torus under colours and times', 
 
 test('the placement meter counts every requested nozzle before applying the copy budget', () => {
   try {
+    // (its three corners' and one between them: jet-between.js)
     const { js } = lay('*632', 'g1_p6.103254.120453_t2.1.0');
-    assert.deepEqual(js.tc.coverage, { sources: 3, copies: 24, expected: 72, placed: js.jets.length });
+    assert.deepEqual(js.tc.coverage, { sources: 4, copies: 24, expected: 96, placed: js.jets.length });
   } finally { tcClear(); }
 });
 
@@ -122,7 +123,7 @@ test('large colour groups keep every corner, with and without the time shift', (
       const L = lay(sig, text), { js, d } = L, label = sig + ' ' + text;
       assertCarried(L, label);
       assert.equal(d.tc.N, 24);
-      assert.equal(js.jets.length, orders.length * 24);
+      assert.equal(js.jets.filter((j) => j.kind === 'corner').length, orders.length * 24);
       assert.equal(js.tc.coverage.placed, js.tc.coverage.expected);
       assert.equal(d.tc.jetPacketsPerStep, js.jets.length + js.wells.length);
       for (const [src, order] of orders.entries()) {
@@ -131,7 +132,7 @@ test('large colour groups keep every corner, with and without the time shift', (
         assert.ok(js.wells.some(w => w.src === src), label);
       }
       const a = jetPackets(js, 1.234), b = jetPackets(js, 1.234 + js.tc.period);
-      for (const { index: i } of js.jets) {
+      for (const i of js.jets.keys()) {
         assert.ok(!a[i].inkOnly && a[i].color.every((c, k) => near(c, b[i].color[k], 1e-9)), label);
         assert.ok(a[i].v || a[i].copies.length, label);
       }
@@ -174,12 +175,12 @@ test('Clocks to Jets on ** keeps a complete orbit of six permutations at six tim
       assert.equal(d.tc?.text, text, tcInfo().problem);
       assert.equal(d.tcCells, 18);
       const js = buildJets(m, d), gens = tcGens(base, a.set);
-      // (either mirror's jet in all 36 copies: until Sun 27 Dec 2026 there was room for 36 jets in all, and the second mirror had none)
-      assert.equal(js.jets.length, 72);
-      for (const src of [0, 1]) assert.equal(new Set(js.jets.filter(j => j.src === src).map(j => j.tcv)).size, 36);
+      // (either mirror's jet, and the one between them, in all 36 copies: until Sun 27 Dec 2026 there was room for 36 jets in all, and the second mirror had none)
+      assert.equal(js.jets.length, 108);
+      for (const src of [0, 1, 2]) assert.equal(new Set(js.jets.filter(j => j.src === src).map(j => j.tcv)).size, 36);
       assert.equal(d.tc.hold.list.length, 3);
       assertCarried({ d, js, gens, images: tcImages(a, gens.length), a }, text);
-      assert.equal(jetPackets(js, 1.234, 1 / 60).length, 72);
+      assert.equal(jetPackets(js, 1.234, 1 / 60).length, 108);
     }
   } finally { tcClear(); }
 });

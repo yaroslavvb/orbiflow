@@ -426,7 +426,8 @@ test('beyond twelve symmetries a rosette has no fluid: its commas only', () => {
 // ---------------------------------------------------------------------------------------------------------- the Jets
 test('the Jets of a rosette: the point\'s stream out, the dot\'s in, turned the other way', () => {
   const of = (text) => { const m = model(text), d = buildFluidDomain(m); return { m, d, set: buildJets(m, d) }; };
-  const kinds = (text) => of(text).set.jets.map((q) => q.kind + (Number.isFinite(q.order) && q.order > 1 ? q.order : '')).join(' ');
+  // (and where there is room round it more of them, that go round it: jet-between.js, test/jets-between.test.js)
+  const atPoint = (text) => of(text).set.jets.filter((q) => q.kind !== 'middle'), kinds = (text) => atPoint(text).map((q) => q.kind + (Number.isFinite(q.order) && q.order > 1 ? q.order : '')).join(' ');
   const rules = {
     '5.': 'cone5 dot',            // a cone point: its pinwheel; the dot: one jet (the turns make it n)
     '2.': 'cone2 dot dot',        // a half turn: its two arms are far apart, and the dot has two
@@ -437,10 +438,10 @@ test('the Jets of a rosette: the point\'s stream out, the dot\'s in, turned the 
     '.': 'dot dot dot',           // nothing but the plane: three, each in its own colour
   };
   for (const [text, want] of Object.entries(rules)) assert.equal(kinds(text), want, text);
-  assert.deepEqual(of('.').set.jets.map((q) => q.ink), [0, 1, 2], 'the plain plane: three colours');
-  assert.deepEqual(of('*.').set.jets.map((q) => q.ink), [0, 1, 1], 'the dot\'s two jets are one colour');
-  assert.deepEqual(of('2.').set.jets.map((q) => q.ink), [0, 1, 1]);
-  assert.deepEqual(of('5.').set.jets.map((q) => q.ink), [0, 1], 'the point\'s colour and the dot\'s');
+  assert.deepEqual(atPoint('.').map((q) => q.ink), [0, 1, 2], 'the plain plane: three colours');
+  assert.deepEqual(atPoint('*.').map((q) => q.ink), [0, 1, 1], 'the dot\'s two jets are one colour');
+  assert.deepEqual(atPoint('2.').map((q) => q.ink), [0, 1, 1]);
+  assert.deepEqual(atPoint('5.').map((q) => q.ink), [0, 1], 'the point\'s colour and the dot\'s');
   const C = [0.5, 0.5], from = (q) => [q.uv[0] - C[0], q.uv[1] - C[1]], out = (q) => from(q)[0] * q.ahead[0] + from(q)[1] * q.ahead[1], round = (q) => from(q)[0] * q.ahead[1] - from(q)[1] * q.ahead[0];
   for (const text of FLOWING) {
     const { m, d, set } = of(text), ro = rosetteOf(sig(text)), feats = featuresOf(m);
@@ -449,7 +450,7 @@ test('the Jets of a rosette: the point\'s stream out, the dot\'s in, turned the 
     assert.equal(jetRadius(d), ROSETTE_NOZZLE, `${text}: a rosette's nozzle`);
     // (every feature blows, in its own colour; the plain plane's one feature has three jets in three colours)
     if (ro.n > 1 || ro.mirror) for (const x of feats) assert.ok(set.jets.some((q) => q.fi === x.i && q.ink === x.i % JET_INKS.length), `${text}: ${x.name} has a jet in its colour`);
-    const dots = set.jets.filter((q) => q.kind === 'dot'), own = set.jets.filter((q) => q.kind !== 'dot');
+    const dots = set.jets.filter((q) => q.kind === 'dot'), own = set.jets.filter((q) => q.kind !== 'dot' && q.kind !== 'middle');
     assert.ok(dots.length >= 1, `${text}: the dot blows`);
     assert.equal(own.length, ro.n > 1 || ro.mirror ? 1 : 0, `${text}: what stands at the point has one jet`);
     for (const q of set.jets) {
@@ -493,7 +494,7 @@ test('the Jets of a rosette: the point\'s stream out, the dot\'s in, turned the 
     assert.ok(new Set(packets.filter((p) => !p.inkOnly).map((p) => p.color.map((v) => v.toFixed(2)).join())).size >= 2, `${text}: two colours at least`);
   }
   // (a jet of the plain plane blows past the middle, not at it: each of the three misses the point by a good way)
-  for (const q of of('.').set.jets) {
+  for (const q of atPoint('.')) {
     const miss = Math.abs(round(q)) * ROSETTE_CELL;
     assert.ok(miss > 0.3, `${q.name} passes the middle at ${miss.toFixed(2)}`);
   }
