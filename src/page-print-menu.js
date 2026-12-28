@@ -243,6 +243,8 @@ export function createPrintMenuUI(deps) {
     closePrintMenu,
     applyPrint,
     isPrintMenuOpen: () => printMenuOpen,
+    /** Is it, in its long form? */
+    isWholeListOpen: () => printMenuOpen && whole,
     isPrintTuning: () => !!printTuning,
     getListed: () => lines.all().map((b) => b.dataset.print),
   };

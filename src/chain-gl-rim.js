@@ -6,6 +6,10 @@
 // 22222; of what he saw on Fri 11 Dec, 22:04: "the outline of the thing just appears and disappears"). The ground there has the print's own light now, by as much as is missing
 // of it; and the folding painter, whose atlas has less than that so far out, has the same in its last three pixels (domain-gl-shaders.js, uPrintMean). His word for the rim, of
 // the Jets, Thu 17 Dec 2026, 09:55: "I want the rim to have the color of the location … at infinity".
+//
+// So by the rim there is one law for both, listLaw: which part of the print the list has at a place. The strands' painter has the rest of it as light in its ground. The folding one goes over to that picture by and by, from two thirds
+// on of the zoom at which that one takes over (domain-cell.js, bandLaw), as its widths do. Where the print has no light of its own there, beside a funnel and on a surface with a cusp, that painter's ground is bare, and the folding one
+// lets its picture go in the same ring.
 
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
 import { colorAt, linChanToSrgb, parseHexRgb, rgbToLin } from './gl-math.js';
@@ -96,12 +100,25 @@ export const meanInAtlas = (mean, light) => {
   return light || !(a > 0) ? [r, g, b, a] : [...[r, g, b].map((v) => linChanToSrgb(v / a) * a), a];
 };
 
+/**
+ * Which part of that print its list has at a place, where that ends sceneR from the middle, as gl-utils.js, listedAt, takes it: { past, fade }; null where the list leaves nothing of it out (a surface of handles alone has nothing but bands
+ * along its cuts, which are listed out to the rim).
+ */
+function listLaw({ way, filled }, sceneR) {
+  if (!(way > 0)) return null;
+  // (a copy's bands go out as a whole, by how far off its own middle is: for this law they end where the half of it is gone. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
+  const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO);
+  return { past: [Math.cosh(way), Math.sinh(way), filled ? Math.cosh(sceneR) : (from + to) / 2], fade: filled ? [from, to] : [0, 0] };
+}
 /** Tells the program `u` of the strands' ground of it. (A picture that the Surface wears is read only where the print is whole: disc.js, wholeTo.) */
 export function tellRim(gl, u, { collar, commas, weave, colors, ribbon, edgeRgb, gRgb, model, isDisc, sceneR, pxUnit, sharpLinear }) {
-  const mean = isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null, got = mean && mean.way > 0 ? mean : null;
-  // (a copy's bands go out as a whole, by how far off its own middle is: for the law of the ground they end where the half of it is gone. A fill goes out pixel by pixel: COMMA_FS, hypEdgeFade)
-  const from = Math.cosh(sceneR - FADE_FROM), to = Math.cosh(sceneR - FADE_TO), filled = got && got.filled;
-  gl.uniform4f(u.uPast, ...(got ? [Math.cosh(got.way), Math.sinh(got.way), filled ? Math.cosh(sceneR) : (from + to) / 2, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
-  gl.uniform2f(u.uFadeZ, ...(filled ? [from, to] : [0, 0]));
-  if (got) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => got.round[c] - g * got.round[3]));
+  const mean = isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null, law = mean && listLaw(mean, sceneR);
+  gl.uniform4f(u.uPast, ...(law ? [...law.past, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
+  gl.uniform2f(u.uFadeZ, ...(law ? law.fade : [0, 0]));
+  if (law) gl.uniform3f(u.uRound, ...rgbToLin(gRgb).map((g, c) => mean.round[c] - g * mean.round[3]));
+}
+/** The same for the folding painter's program, which comes to that one's picture: [listedAt's three, and 1 where it goes by a pixel's own place as well]. A print that nobody tells the light of (null) goes by that alone. */
+export function listedOf(mean, sceneR) {
+  const law = mean && listLaw(mean, sceneR);
+  return law ? [...law.past, mean.filled ? 1 : 0] : [0, 0, 0, mean ? 0 : 1];
 }

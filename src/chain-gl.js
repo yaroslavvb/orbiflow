@@ -19,7 +19,8 @@ import {
 } from './gl-utils.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, forgetTurns, nameOfTexts, turnsOf } from './first-draw.js';
-import { strandsShutter } from './plan-pane.js';
+import { theLinks } from './card-programs.js';
+import { strandsShutter, moversOf } from './plan-pane.js';
 import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import {
   GROUND_VS, GROUND_FS, RIBBON_VS, RIBBON_FS, DOT_VS, DOT_FS, BAND_FIELD_VS, BAND_FIELD_DOT_VS, BAND_FIELD_FS, LINE_FIELD_FS,
@@ -935,7 +936,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   let told = null;            // the picture at hand, as the pane tells of it: { kind, chart, alone, folds, isBall, names }
-  const laterDraws = [];
+  const laterDraws = [], keyOf = ({ name, way }) => `${name} ${way}`;
   /** Does the picture at hand need it, at rest or as it moves? Where nobody told of one, it may. */
   function isNeeded({ name, way }) {
     if (!told) return true;
@@ -960,9 +961,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
    * marks over it. folds: the folding painter is to have it, 'after' the painter of the strands, or 'first', where that one never draws it.
    */
   function foresee({ kind, chart = '', alone = false, folds = '', isBall = false, ...parts }) {
-    if (ready) return;
     told = { kind, chart, alone, folds, isBall, names: kind ? programsOfScene({ kind, alone, ...parts }) : new Set() };
-    for (const one of dueNow(laterDraws.splice(0))) turnsOf(gl).add({ ...one, last: false });
+    if (!ready) for (const one of dueNow(laterDraws.splice(0))) turnsOf(gl).add({ ...one, last: false });
   }
   let underNext = null;      // a first draw onto the shown canvas: the next picture at rest is painted over it (beginPicture)
   /**
@@ -971,30 +971,30 @@ export function createChainGL(overlayCanvas, opts = {}) {
    * shutters and then the folding painter's: it is a hand's first move there that would wait, 130 to 290 ms.
    * (None is made by itself onto a canvas that is shown, for the browser would show the empty canvas. What a picture at rest draws with has
    * its first draw there in one, as it is pressed. With a shutter none such draws: so the page paints its picture again, over that draw.)
-   * `only`: with this shutter, and no other program.
+   * `wanted`: these and no other, the first of them first ('program picture', as in PROGRAM_NAMES and the ways above).
    */
-  function firstDraw(only = '') {
+  function firstDraw(wanted = null) {
     if (!ready || lost) return false;
     const turns = turnsOf(gl);
     if (isUnderHand() || turns.busy()) return true;
     const isFree = ({ way }) => way !== 'canvas' || !active, take = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
-    const isOne = ({ name }) => (only ? name === only : isShutter(name));
-    let one = take((it) => isOne(it) && isFree(it));
-    if (!one && !underNext && (underNext = take(isOne))) { onShadersReady(); return true; }
-    if (!only) one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
+    const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name));
+    let one = take((it) => isFirst(it) && isFree(it));
+    if (!one && !underNext && (underNext = take(isFirst))) { onShadersReady(); return true; }
+    if (!wanted) one ||= take((it) => isFolding(it.name) && isFree(it)) || take(isFree);
     if (!one) return false;
     turns.add(one);
     if (!turns.busy()) gl.flush?.();     // (the card made it on an earlier visit, and nobody waits for it. Whether more wait behind it is asked in the next call)
     return true;
   }
   /**
-   * The shutter of the chart that has come up, where the card has not drawn with it yet: made between this view's pictures, and not left for
+   * What the picture that has come up needs as it moves, its own programs and the shutter of its chart, where the card has not drawn with them yet: made between this view's pictures, and not left for
    * a page that rests. A hand comes sooner, and a print that moves by itself never rests: 3333's Clocks, pressed into Klein's chart, stood
    * for 275 ms under the first move (the times of an M5; his ask of Wed 23 Dec 2026, "drops in frames, hitches").
    */
   function prepareShutter(kind, chart) {
-    const name = strandsShutter(kind, chart);
-    if (ready && laterDraws.some((one) => one.name === name)) soon('chain-gl.shutter', () => firstDraw(name));
+    const wanted = moversOf({ ...told, kind, chart });
+    if (ready && laterDraws.some((one) => wanted.includes(keyOf(one)))) soon('chain-gl.shutter', () => firstDraw(wanted));
   }
   /** A picture begins, whole, on the canvas. */
   function beginPicture(isMoving) {
@@ -1782,7 +1782,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Is the folding painter to have the picture at hand, of this kind of plane, once its programs are there? */
     willFold: (kind) => (told && told.kind === kind ? told.folds : ''),
     keepForRest: (draws) => { laterDraws.push(...draws); },
-    firstDraw: () => firstDraw(),
+    firstDraw,
+    /** May its programs be begun under a picture that moves, before one needs them? On a card that links in its line they would hold each picture: there only where it has made them all before (card-programs.js). */
+    mayComeAhead: () => [...CORE_PROGRAM_SPECS, ...LIGHT_PROGRAM_SPECS].every(([vs, fs]) => theLinks.mayBeAhead(vs, fs)),
     hasFirstDraws: () => ready && !lost && laterDraws.length > 0,
     prepareShutter,
     prewarmAll(wPx = 0, hPx = 0, dpr = poolDpr) {

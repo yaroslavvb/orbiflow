@@ -51,7 +51,7 @@ for (const kind of ['clocks', 'scrolls']) test(`moving ${kind} skips the second 
       rect: () => viewport, setChart: noop, moving: () => !state.rest,
       holding: no, fading: () => !!state.fading, canCarryNames: () => !!state.settled, chainGL: no, draw: (opts) => draws.push(opts),
     },
-    sceneCtrl: { buildSceneForCurrent() { builds++; scene = full; return { raw: scene, frames: [] }; } },
+    sceneCtrl: { sceneEnd: () => 6, buildSceneForCurrent() { builds++; scene = full; return { raw: scene, frames: [] }; } },
     spans: {}, pageFidelity: {}, fluid: { setOverlayDirty: noop }, paneBridge,
     playCtrl: { getPlay: no, hasWarmLine: () => true }, finishChainGl: noop,
     getModel: () => state.model, getFeats: () => [{ kind: 'cone', order: 2, name: 'A' }], getFeatAt: nil,
@@ -136,7 +136,7 @@ test('clamped animating frame keeps Clocks and Draw synced without drawing stati
     },
     stage: { loopState: () => ({ wantTick: false }) },
     motionPacer: { step: () => ({ draw: true, stepSec: 1 / 60, openSec: 0, frameT: 1 / 60 }) },
-    sceneCtrl: { wv: {}, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
+    sceneCtrl: { wv: {}, sceneEnd: () => 6, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
     spans: {},
     pageFidelity: {
       meter: { noteFrameLag: noop, syncPlayPacing: noop, fillEndSkipInfo: noop },
@@ -214,7 +214,7 @@ test('a page whose Surface wears the print as a rule comes to rest, though the l
     }),
     stage: { loopState: () => ({ wantTick: false }) },
     motionPacer: { step: () => ({ draw: true, stepSec: 1 / 60, openSec: 1 / 60, frameT: 1 / 60 }) },
-    sceneCtrl: { wv: {}, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
+    sceneCtrl: { wv: {}, sceneEnd: () => 6, buildSceneForCurrent: () => ({ raw: { cones: [], lines: [] }, frames: [] }) },
     spans: {}, paneBridge: { on: false }, playCtrl: { getPlay: no, hasWarmLine: () => true },
     pageFidelity: others({
       meter: others({}), governor: { noteMotion: noop, snapshot: () => ({ tier: 0, gpuClass: 'desktop_high', mode: 'locked' }) },

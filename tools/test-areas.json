@@ -658,6 +658,7 @@
     "src/slider-pace.js": "fluid",
     "src/smear.js": "model",
     "src/smooth.js": "motion",
+    "src/sphere-bands.js": "sphere3d",
     "src/sphere-chart.js": "sphere3d",
     "src/sphere-cube-faces.js": "sphere3d",
     "src/sphere-dashes.js": "sphere3d",
@@ -965,7 +966,8 @@
     "sec:7db7c74d9b6e": ["motion", "pane", "sphere3d", "ui"],
     "sec:cc6159672250": ["motion", "pane", "sphere3d", "ui"],
     "sec:02366ee6b8c6": ["motion", "pane", "sphere3d", "ui"],
-    "sec:fcf1470c1258": ["unfold"]
+    "sec:fcf1470c1258": ["unfold"],
+    "sec:d0dd3a7f8dbe": ["pane", "fluid"]
   },
   "retired": {},
   "smoke": {

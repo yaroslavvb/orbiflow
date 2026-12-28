@@ -206,7 +206,7 @@ export function createPageDraw2Plane(deps, {
     return { cones, cuts };
   }
 
-  /** An empty scene in the scene's place, in the form that buildSceneForCurrent gives (page-scene.js). */
+  /** An empty scene in the scene's place, in the form that buildSceneForCurrent gives (page-scene.js), with how far out a walked one would go: by the rim the folding painter comes to the picture that the strands' has there (chain-gl-rim.js). */
   function noScene({ m, times }, { chartNow, phase }, scenePlan) {
     const raw = makeEmptyScene(m.kind);
     page.pane.sc = raw;
@@ -215,7 +215,7 @@ export function createPageDraw2Plane(deps, {
     times.scene = 0;
     times.cones = 0;
     if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
-    return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0 };
+    return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0, rFade: m.kind === 'H' ? sceneCtrl.sceneEnd() : 0 };
   }
 
   function walkScene({ preRaw, base }, { chartNow, phase }, scenePlan, t1) {

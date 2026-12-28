@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
@@ -283,18 +283,16 @@ export const GROUND_FS = `${GLSL_HEAD}uniform vec2 uInvPxScale;
 ${CHART_RIM_UNIFORMS}uniform float uOpaqueRim;
 uniform vec3 uGround;
 uniform vec3 uRound;   // what the print adds to the ground's light where its copies are too small to be told apart (chain-gl-rim.js)
-uniform vec4 uPast;    // cosh and sinh of how far it lies from its point, cosh of how far out the points are drawn (0: the ground has nothing of it), and does this go into a picture that keeps light?
-uniform vec2 uFadeZ;   // where it is let go by the pixel's own place, as fills are (0: by its copy's, as bands are)
+uniform vec4 uPast;    // which part of it the list has at a place: listedAt's three (0: the ground has nothing of it); and does this go into a picture that keeps light?
+uniform vec2 uFadeZ;   // … and its last two: where it is let go by the pixel's own place, as fills are (0: by its copy's, as bands are)
 out vec4 o;
-${SHUTTER_LIGHT_GLSL}
-// By the disc's rim the ground has the light of what is missing there of the print. there: the part of what lies at a place whose points are drawn; for the points whose bands or stones lie there stand all round
-// it, as far off as those lie from their points.
+${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
+// By the disc's rim the ground has the light of what is missing there of the print.
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999), z = (1.0 + r2) / (1.0 - r2), there = acos(clamp((uPast.x - uPast.z / z) / uPast.y, -1.0, 1.0)) / 3.14159265;
-  if (uFadeZ.y > uFadeZ.x) there *= 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
-  vec3 more = uRound * (1.0 - there);
+  float r2 = min(dot(dd, dd), 0.99999);
+  vec3 more = uRound * (1.0 - listedAt((1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ));
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
 }
 void main() {

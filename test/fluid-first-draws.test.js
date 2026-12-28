@@ -13,7 +13,10 @@ import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
+import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
 import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
+import { LUT_SPECS } from '../src/sphere-chart.js';
+import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
@@ -53,7 +56,8 @@ function watchViewports(gl) {
   return astray;
 }
 
-const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6) };
+const CHARTS = Object.fromEntries(Object.entries(CHART_PROGRAMS).map(([name, [, fs]]) => ['chart ' + name, fs]));
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6), 'Peirce\'s table': LUT_SPECS[PEIRCE_ID][1], 'Lee\'s table': LUT_SPECS[LEE_ID][1] };
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
@@ -63,9 +67,9 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, told: [] }, stage2 = { dataset: {} };
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM, FAR, BALL],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -80,8 +84,8 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return !p.isSlow || !at.slow; if (key === gl.LINK_STATUS) { asked.links++; if (refuses === true || (refuses && refuses.test(p.tag))) return false; } return query(p, key); };
   gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
-  const link = gl.linkProgram;
-  gl.linkProgram = (p) => { p.isSlow = at.slow; return link(p); };
+  const link = gl.linkProgram, linked = [];
+  gl.linkProgram = (p) => { p.isSlow = at.slow; linked.push(p.tag); return link(p); };
   // (how much of the pressure's far part each step of the flow is given)
   const far = [], use = gl.useProgram;
   let prog = null, gain = 0;
@@ -89,6 +93,10 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; };
   const draw = gl.drawArrays;
   gl.drawArrays = (...a) => { if (!onto) painted++; if (/GRAD_SUB/.test(prog?.tag)) far.push(gain); draw(...a); };
+  // (whether a sheet of the ball is read by its table, or worked out at each pixel)
+  const setInt = gl.uniform1i;
+  let byTable = 0;
+  gl.uniform1i = (at_, x) => { if (at_?.name === 'uUsePeirceLut') byTable = x; setInt(at_, x); };
   const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
   // (two engines listen for the card's context, the fluid's and the Ripples', and here their canvases are one)
@@ -102,7 +110,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   };
   const loop = createFluidLoop({
     canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
-    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
+    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, handNear: (what) => what === at.near, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
@@ -139,7 +147,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
       watch.take();
       for (let i = 0; i < n; i++) {
         const was = events.programsCompiled;
-        asked.links = asked.targets = asked.made = painted = 0;
+        asked.links = asked.targets = asked.made = painted = linked.length = 0;
         frame++; inFrame = true;
         if (zoom) at.zoom = zoom;
         if (move) {
@@ -148,7 +156,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
         }
         const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : null);
         inFrame = false;
-        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, first: watch.take(), astray: astray.splice(0) });
+        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, byTable, linked: linked.splice(0), first: watch.take(), astray: astray.splice(0) });
       }
       return out;
     },
@@ -441,7 +449,7 @@ test('behind the Surface the programs are drawn with while the page stands still
 
 test('another chart of the same piece has what it draws with made beside the frames, and shows without it until then', async () => {
   for (const khr of [true, false]) {
-    for (const [sig, ...charts] of [['632', 'plane', 'riemann', 'proj', 'plane', 'riemann'], ['*642', 'disc', 'klein', 'uhp', 'band', 'disc'], ['*532', 'globe', 'stereo', 'lambert', 'globe']]) {
+    for (const [sig, ...charts] of [['632', 'plane', 'riemann', 'proj', 'plane', 'riemann'], ['*642', 'disc', 'klein', 'uhp', 'band', 'disc'], ['*532', 'globe', 'stereo', 'lambert', 'peirce', 'lee', 'mercator', 'globe']]) {
       const v = visit({ khr });
       try {
         await v.open(sig, charts[0], { load: true });
@@ -458,6 +466,57 @@ test('another chart of the same piece has what it draws with made beside the fra
         }
       } finally { v.restore(); }
     }
+  }
+});
+
+test('the table of Peirce\'s square, or of Lee\'s triangle, is made between two pictures, and none of the chart\'s frames waits for it: until it is there they work the map out', async () => {
+  // (∗332 from Mercator's strip to Peirce's square lost 22 pictures on his iPad on Thu 24 Dec 2026: the chart's first frame linked the program, asked after the link and after the picture it draws into, and drew it)
+  for (const khr of [true, false]) {
+    for (const [chart, table] of [['peirce', 'Peirce\'s table'], ['lee', 'Lee\'s table']]) {
+      const v = visit({ khr }), name = `*332 from Mercator's strip to ${chart}${khr ? '' : ', where the card does not say when a program is linked'}`, how = { window: true, links: 2 };
+      try {
+        await v.open('*332', 'mercator', { load: true });
+        v.frames(4);
+        v.turnTo(chart);
+        v.ahead();
+        const before = v.frames(6, { move: true });
+        holds(name, before, how);
+        assert.deepEqual([before.some((f) => f.byTable), before.some((f) => f.first.some(({ prog }) => prog.tag === table))], [false, false], name + ': its first frames have no table, and make none');
+        await shaderCompile.whenIdle();
+        assert.deepEqual(v.ahead().map(({ prog }) => prog.tag), [table], name + ': it is made after them');
+        const then = v.frames(6, { move: true });
+        holds(name + ' with its table', then, how);
+        assert.ok(then.every((f) => f.byTable), name + ': and read from then on');
+      } finally { v.restore(); }
+    }
+  }
+});
+
+test('what another view is drawn with is made whole while a hand is at the list of the views, or it is open: one program in a frame, one first draw at a time, and the press finds it there', async () => {
+  // (∗642's list has no view that wants a program of its own. On a card that links in its line only what it has made before: test/card-programs.test.js, mayBeAhead)
+  for (const [sig, from, ...charts] of [['632', 'plane', 'riemann', 'proj'], ['*442', 'proj', 'riemann', 'plane'], ['∞×', 'plane', 'ring', 'riemann'], ['*532', 'globe', 'peirce', 'lee', 'mercator']]) {
+    const v = visit();
+    try {
+      await v.open(sig, from, { load: true });
+      const idle = async (n) => { const all = []; for (let i = 0; i < n; i++) { all.push(...v.frames(2)); await shaderCompile.whenIdle(); } return all; };
+      await idle(40);                                                                   // (what any piece has made at idle)
+      const before = v.events.programsCompiled;
+      holds(`${sig}, with no hand near`, await idle(20), { still: true, window: true });
+      assert.equal(v.events.programsCompiled, before, `${sig}: nothing more is made for later`);
+      v.at.near = 'views';
+      v.ahead();
+      holds(`${sig}, with a hand at the views`, await idle(40), { still: true, window: true });
+      const made = v.events.programsCompiled - before;
+      assert.ok(made > 0, `${sig}: something is made`);
+      for (const chart of charts) {
+        v.turnTo(chart);
+        const pressed = v.frames(12), own = (tags) => tags.filter((tag) => /^chart |table$/.test(tag));   // (Riemann's sphere has a window of finer ink besides)
+        holds(`${sig}, pressed into ${chart}`, pressed, { still: true, window: true });
+        assert.deepEqual(own(pressed.flatMap((f) => [...f.linked, ...f.first.map(({ prog }) => prog.tag)])), [], `${sig} in ${chart}: what is begun there, or drawn with for the first time`);
+        if (chart === 'peirce' || chart === 'lee') assert.ok(pressed.every((f) => f.byTable), `${chart}: read by its table from the first picture on`);
+        await shaderCompile.whenIdle();
+      }
+    } finally { v.restore(); }
   }
 });
 

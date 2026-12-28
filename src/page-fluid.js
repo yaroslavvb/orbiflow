@@ -48,7 +48,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : isChoosing()),
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' ? !!parts.copies?.isNear('views') : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),

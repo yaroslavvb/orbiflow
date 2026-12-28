@@ -21,7 +21,7 @@ import { FAR_PROGRAMS, FAR_ON, farOnBall } from './fluid-far-shaders.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
-import { normEuclidChart } from './euclid-chart.js';
+import { euclidChartsFor, normEuclidChart } from './euclid-chart.js';
 import { INK_H_VS, INK_H_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import { firstDrawsOf } from './fluid-gl-warm.js';
 import { holdOf } from './fluid-gl-film.js';
@@ -87,13 +87,15 @@ const named = (head, parts) => Object.values(parts).map((name) => `${head}.${nam
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
 const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON);
 
+const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
+
 /**
  * What the piece `d` is drawn with besides, in the chart it opens in: the light of its ink where the picture shrinks it, the chart's
  * shutter and the sheet of a sphere that turns, the far part of the pressure where the fluid has one (`far`), and the hand's programs and the
  * film's where its assignment has any.
  */
 function alsoFor(d, chart, far) {
-  const hold = !!holdOf(d), turn = !!turnFor(d), H = d?.kind === 'H', type = d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper';
+  const hold = !!holdOf(d), turn = !!turnFor(d), H = d?.kind === 'H', type = typeOf(d);
   const bent = d?.kind === 'E' ? normEuclidChart(chart, type) : 'plane', sphere = bent === 'riemann';
   return [
     ...((H ? d.colorSym?.mode !== 1 && !d.hasFunnel : sphere && type === 'wallpaper') ? ['mip.light'] : []),
@@ -234,6 +236,16 @@ export function installPrograms(ctx) {
     return null;
   }
 
+  /**
+   * What the flat piece is drawn with in its other views, and is not there: while a hand is at their list, or it is open. Until Sun 27 Dec 2026 the first press
+   * of Riemann's sphere out of the running Jets had seven programs begun, and the pictures after it stood for 1.1 s in all.
+   */
+  function forViews() {
+    const d = ctx.currentDomain;
+    if (d?.kind !== 'E' || !ctx.handNear('views')) return [];
+    return [...new Set(euclidChartsFor(typeOf(d)).flatMap((chart) => alsoFor(d, chart, false)))].filter((key) => lacks(key) && mayComeAhead(SPECS[key]));
+  }
+
   /** One that a step waits for, null while it is being made. One that the card will not have is thrown: who asks then knows that there is nothing to wait for. */
   function orRefused(key) {
     const p = waitedProgram(key, 1);
@@ -250,9 +262,11 @@ export function installPrograms(ctx) {
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
-      const next = LAZY_WARM_LIST.find((entry) => !lazyBegun.has(entry.key) && !programs[entry.key] && !notNow(entry) && !lazyPending.some((it) => it.key === entry.key) && mayComeAhead(SPECS[entry.key]));
-      if (next && mayBegin()) { lazyBegun.add(next.key); lazyPending.push({ key: next.key, st: stage(next.key), made: null }); }
-      if (!next) drawPutOff();
+      const views = forViews(), isNew = (key) => !lazyBegun.has(key) && !programs[key] && !lazyPending.some((it) => it.key === key) && mayComeAhead(SPECS[key]);
+      const next = views.find(isNew) ?? LAZY_WARM_LIST.find((entry) => isNew(entry.key) && !notNow(entry))?.key;
+      if (next) { if (mayBegin()) { lazyBegun.add(next); lazyPending.push({ key: next, st: stage(next), made: null }); } }
+      else if (views.length) waitedProgram(views[0]);      // (they are linked, and drawn with one after another)
+      else drawPutOff();
       return;
     }
     if (ctx.asyncCompile) { drawPutOff(); return; }

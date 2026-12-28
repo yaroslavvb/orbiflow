@@ -97,6 +97,17 @@ float hypEdgeFade() {
   return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z);
 }`;
 
+/**
+ * Which part of what lies at a place of the disc the list of a print's copies has, by the rim, where that list ends (chain-gl-rim.js, listLaw). z: the third coordinate of the place; past: cosh and sinh of how far a thing lies from the
+ * point that it is listed by, and cosh of how far out those points are listed (0: it goes by its own place alone), for the points whose things lie at a place stand all round it, as far off as that; fade: from where to where it is let go
+ * by its own place as well (0: it is not). Both painters of the pattern go by it: the one that lays the list lights its ground with what is missing of the print, and the one that folds comes to the same picture before it gives way to that one.
+ */
+export const LISTED_GLSL = `
+float listedAt(float z, vec3 past, vec2 fade) {
+  float listed = past.z > 0.0 ? acos(clamp((past.x - past.z / z) / past.y, -1.0, 1.0)) / 3.14159265 : 1.0;
+  return fade.y > fade.x ? listed * (1.0 - smoothstep(fade.x, fade.y, z)) : listed;
+}`;
+
 /** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */
 export const GLOBE_SHADE_GLSL = 'mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0))';
 

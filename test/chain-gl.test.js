@@ -886,6 +886,26 @@ test('the shutter of a chart that comes up is made between its pictures, though 
   assert.deepEqual([await made(), asked], [[light], 1], 'on a canvas that is shown it waits for the pane\'s next picture, which is asked for');
 });
 
+// (out of the running Jets the painter had made nothing until Sun 27 Dec 2026, and out of a print at rest each program that the new print did not share with it was drawn with first under the first move of a hand)
+test('for a press that is near only what a print at rest waits for is drawn with, those of the short list first; and once that print is up, what it needs as it moves, though the page has not rested', async (t) => {
+  const { firstOfPress } = await import('../src/plan-pane.js');
+  const { gl, turns, next, chain } = onColdCard(t), kinds = { canvas: 'canvas', [gl.RGBA8]: 'shown', [gl.SRGB8_ALPHA8]: 'light' }, taken = () => { next(); return turns.splice(0).flatMap(({ drew }) => drew.map(({ into }) => kinds[into])); };
+  chain.foresee({ kind: '', alone: true });                                             // (the Jets, with no mark over them)
+  chain.open();
+  await isMade(chain);
+  assert.deepEqual(taken(), [], 'they need none of it');
+  const forPress = async (how) => { for (const until = Date.now() + 3000; chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc', ...how })) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); return taken(); };
+  assert.deepEqual(await forPress(), Array(5).fill('canvas'), 'the ground, the Weave\'s two and the Quotient\'s two');
+  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], Array(3).fill('light')], 'no more; and with the long list open the picture of one piece, for the painter that folds it');
+  // (the Quotient is pressed)
+  chain.foresee({ kind: 'H', chart: 'disc', collar: Object.assign([[{}]], { byTile: true }) });
+  chain.setVisible(true);
+  chain.prepareShutter('H', 'disc');
+  const made = []; for (const until = Date.now() + 3000; made.length < 6 && Date.now() < until;) { await new Promise((r) => setTimeout(r, 5)); made.push(...taken()); }
+  assert.deepEqual(made, ['shown', 'shown', 'shown', 'light', 'light', 'light'], 'its three programs into a picture that moves, its shutter and the two copies: what that one draws on the canvas waits for the next picture');
+  assert.ok(chain.hasFirstDraws(), 'and the rest is for a page that rests');
+});
+
 // (a finger from 0.4 s on: the strands were up at 0.65 s, and what the folding painter needs held the card for four more steps of 55 to 195 ms under it)
 test('what only the folding painter needs is not made under a hand that moves the picture, but when it lets go', async (t) => {
   let hand = true;

@@ -1,13 +1,14 @@
 // disc-rim.test.js — by the rim of Poincaré's disc, where the list of a print's copies ends, the strands' painter has the light of what is missing there (src/chain-gl-rim.js), and the folding painter, which has
-// the pattern itself, the same in its last pixels. So the disc has one outline whichever of the two draws it. Of his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the outline of the thing just appears and
-// disappears". (The two painters side by side: tools/check/pane/the-disc-and-kleins-chart-change-their-painter-at-a-zoom-of.mjs)
+// the pattern itself, the same in its last pixels, and comes to that one's picture as a zoom comes to where they change places. So the disc has one outline whichever of the two draws it. Of his note of Fri 11 Dec 2026, 22:04: "If I
+// zoom out, the outline of the thing just appears and disappears". (The two painters side by side: tools/check/pane/the-disc-and-kleins-chart-change-their-painter-at-a-zoom-of.mjs)
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
+import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { FADE_FROM, FADE_TO } from '../src/chain-gl-insts.js';
-import { meanInAtlas, meanOfPrint, tellRim } from '../src/chain-gl-rim.js';
+import { listedOf, meanInAtlas, meanOfPrint, tellRim } from '../src/chain-gl-rim.js';
 import { rimRgb } from '../src/chain-gl-geom.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 import { conesByFeature } from '../src/paint-2d.js';
@@ -88,9 +89,9 @@ test('what a print comes to is told by the group, and is what it has, place by p
 
 const W = 1000, R = 470, END = 5.8, ALL = { uChart: 0, uSize: [W, W], uCenter: [W / 2, W / 2], uRpx: R, uDpr: 1, uInvPxScale: [1, 1], uOpaqueRim: 0 };
 /** What the ground's program is told of a print whose list ends at END, over a ground of this colour, and the light it has at rho from the middle. */
-function groundOf(sh, frame, ground = [0, 0, 0], light = true) {
+function groundOf(sh, frame, ground = [0, 0, 0], light = true, sceneR = END) {
   const u = Object.fromEntries(['uPast', 'uRound', 'uFadeZ'].map((k) => [k, k])), set = { ...ALL, uGround: light ? rgbToLin(ground) : ground }, put = (k, ...v) => { set[k] = v; };
-  tellRim({ uniform4f: put, uniform3f: put, uniform2f: put }, u, { gRgb: ground, isDisc: true, sceneR: END, pxUnit: 0, sharpLinear: light, ...frame });
+  tellRim({ uniform4f: put, uniform3f: put, uniform2f: put }, u, { gRgb: ground, isDisc: true, sceneR, pxUnit: 0, sharpLinear: light, ...frame });
   sh.set(set);
   return { told: set, at: (rho) => sh.call('groundAt', [W / 2 + R * Math.tanh(rho / 2), W / 2]) };
 }
@@ -131,6 +132,24 @@ test('the folding painter has the same in its atlas\'s own light, and an atlas o
   assert.equal(kept[3], lin[3]);
   for (let c = 0; c < 3; c++) assert.ok(Math.abs(kept[c] / kept[3] - linChanToSrgb(lin[c] / lin[3])) < 1e-9);
   assert.deepEqual(meanInAtlas(null, true), [0, 0, 0, 0]);
+});
+
+// (Two mends of one fault met here on Sun 27 Dec 2026: the ground's light, and a folded picture that goes out by the rim before the other painter takes it over, into the bare ground that this one no longer had there.)
+test('as the widths go over to the other painter\'s, so does the folded picture by the rim, by the law of that one\'s ground: as much of the print as its list has at a place, and the print\'s own light for the rest', () => {
+  const ground = shader(GROUND_FS), fold = shader(DOMAIN_H_FS), LATE = 5, seen = { going: 0, whole: 0 };
+  for (const [sig, kind] of [['222222', 'chain'], ['3333', 'chain'], ['o33', 'chain'], ['222222', 'pebbles'], ['222222', 'drops']]) {
+    const { frame, told } = printed(sig, kind), lit = groundOf(ground, frame, [0, 0, 0], true, LATE), round = told.round, c = round.indexOf(Math.max(...round.slice(0, 3))), fade = [Math.cosh(LATE - FADE_FROM), Math.cosh(LATE - FADE_TO)];
+    // (a cell of one ink all over, so that each of its places has it: what is left of it is told by the pixel)
+    const ink = [0.9, 0.05, 0.4, 1], law = { ...ALL, uPicToDom: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], uDeepAxis: [0, 1, 0, 0], uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 1, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uDark: 1, uBakeTex: () => ink, uFadeZ: fade, uPrintMean: meanInAtlas(told, true), uPast: listedOf(told, LATE) };
+    for (const gone of [0, 0.5, 1]) for (let rho = LATE - 2.6; rho < LATE + 0.3; rho += 0.07) {
+      fold.set({ ...law, uBandLaw: [gone, 1, 1, R] });
+      const listed = 1 - lit.at(rho)[c] / round[c], got = fold.run({ gl_FragCoord: [W / 2 + R * Math.tanh(rho / 2), W / 2, 0, 1] }).o, part = 1 - gone * (1 - listed); if (listed > 0.02 && listed < 0.98) seen.going++; if (listed > 0.999) seen.whole++;
+      for (let k = 0; k < 3; k++) assert.ok(Math.abs(got[k] - (ink[k] * part + told.all[k] * (1 - part))) < 0.004, `${sig} ${kind}, ${gone} of the way, ${(LATE - rho).toFixed(2)} short of the list's end, which has ${(100 * listed).toFixed(0)} % of it there: ${got[k].toFixed(3)} of the light, for ${(ink[k] * part + told.all[k] * (1 - part)).toFixed(3)}`);
+    }
+  }
+  assert.ok(seen.going > 60 && seen.whole > 60, JSON.stringify(seen));
+  // (bands along a surface's cuts are listed out to the rim, and nothing goes; and a print whose light nobody tells goes by the pixel's own place alone, to the bare ground: test/folded-mirrors.test.js)
+  assert.deepEqual([listedOf(printed('oo').told, LATE), listedOf(printed('of').told, LATE), listedOf(null, LATE)], [[0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 1]]);
 });
 
 test('it is the ground of Poincaré\'s disc alone, where the list ends in sight, of the prints it can tell and of no surface that has an open end or a cusp there', () => {
