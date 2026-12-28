@@ -155,7 +155,8 @@ test('until the shape is made the page says of it what its own address said, ove
   // (a page that is loaded again with the Pattern in front has no shape yet. It dropped the word, and with the next Reload the shape was on another copy)
   const opened = () => {
     const it = tcPageOf(t, '3333', 'c3.0.1.2', false, true), at = pageOf(it.m, { mainTab: 'pattern' }, false, it.page); it.wear('scrolls');
-    at.body.take({ tab: 'pattern', dec: true, tc: 'c3.0.1.2', fig: '1.2.0_0' }); return { ...at, it, m: it.m };
+    // (the page sets the assignment after that, page-load.js: it has another number then)
+    at.body.take({ tab: 'pattern', dec: true, tc: 'c3.0.1.2', fig: '1.2.0_0' }); tcSet({ ...tcParse('c3.0.1.2'), sig: tcSigOf(it.m) }); at.body.under(); return { ...at, it, m: it.m };
   };
   const a = opened(); assert.equal(a.body.has(), false); assert.equal(a.body.copyWord(), '1.2.0_0');
   const was = before(a.m); doCut(a.m, { f: 0 }, { f: 2 }); a.body.changed(was); assert.equal(a.body.copyWord(), '1.2.0_0', 'after a cut');

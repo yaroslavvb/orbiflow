@@ -9,6 +9,7 @@
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
 //   parts.body.copyWord()         which copy of the pattern it lies on under "Time + Color", for the address
+//   parts.body.under()            the assignment is on that the address of take(look) has said it for
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
 //
 // A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
@@ -109,12 +110,12 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     const m = page.view.m;
     return lacks(m, laid()) && begin(m).steps ? (function* (job) { while (job.steps && some(job, 0)) yield; })(coming) : null;
   }
-  /** What an address with "Time + Color" says of the copy that the shape lies on: { st, law, word }, for which state of the surface and which assignment. The shape may be made later, when the Surface is put in front. (One that says nothing of it is of before Sun 27 Dec 2026, and opens as it did: body-figure.js, inPatches) */
+  /** What an address with "Time + Color" says of the copy that the shape lies on: { st, word, law }, for which state of the surface and under which assignment (by its number: it is set once this is said, and then page-load.js says so, `under`). The shape may be made later, when the Surface is put in front. (One that says nothing of it is of before Sun 27 Dec 2026, and opens as it did: body-figure.js, inPatches) */
   let told = null;
-  const toldNow = () => (told?.st === page.view.m.st && told.law === tcUid() ? told.word : '');
+  const toldNow = () => (told?.st === page.view.m.st && (told.law ?? tcUid()) === tcUid() ? told.word : ''), under = () => { if (told) told.law = tcUid(); };
   function take(look = null, later = false) {
     const m = page.view.m, how = look ?? laid(), { dec } = how;
-    if (look) told = look.tc ? { st: m.st, law: tcUid(), word: look.fig } : null;
+    if (look) told = look.tc ? { st: m.st, word: look.fig } : null;
     if (!canBeCut(m)) { shown = null; return false; }
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
@@ -232,5 +233,5 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord): until there is a shape, the one that the page's own address said. (A page that is loaded again with the Pattern in front has none yet: it said nothing, and with the next Reload the shape was on another copy) */
   const copyWord = () => { const figure = figureOf(page.view.m); return figure ? figure.copyWord?.() ?? '' : toldNow(); };
   const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
-  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
+  return { take, under, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
 }
