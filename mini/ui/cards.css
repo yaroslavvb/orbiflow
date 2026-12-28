@@ -18,47 +18,6 @@
   font-size: 12.5px;
 }
 
-/* The line of a slider has its value too, and under it a key for each of its stops, where the
-   middle of the thumb would be. */
-.slider {
-  grid-template-columns: 46px minmax(0, 1fr) 50px;
-  input {
-    height: 44px;
-    margin: 0;
-    cursor: pointer;
-    touch-action: pan-y;
-  }
-}
-.stops {
-  position: relative;
-  grid-column: 2;
-  height: calc(var(--target) - 4px);
-  margin-top: -4px;
-  button.stop {
-    position: absolute;
-    left: calc(8px + (100% - 16px) * var(--at));
-    translate: -50%;
-    min-width: 26px;
-    min-height: 100%;
-    padding: 6px 3px 0;
-    background: none;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: 12px;
-    &::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      width: 1.5px;
-      height: 5px;
-      background: currentColor;
-    }
-    &[aria-pressed='true'] {
-      color: var(--accent);
-      font-weight: 650;
-    }
-  }
-}
 .options {
   gap: 5px;
 }
@@ -78,4 +37,5 @@
 .aim {
   grid-template-columns: 112px 1fr;
   gap: 10px;
+  margin-top: 10px;
 }

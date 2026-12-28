@@ -1,67 +1,7 @@
-// The two controls of the card of Play, a slider and a dial.
-import { bearingOf, clamp, degrees, mod, shortest } from '../math.js';
+// The dial of Play, a circle on which one picks a direction.
+import { bearingOf, degrees, mod, shortest } from '../math.js';
 import { el } from './elements.js';
 import { dot, draw } from './icons.js';
-
-// One mouse notch, or enough accumulated trackpad travel, moves one step. A
-// side-to-side slide moves in the direction of the thumb.
-function notches(move) {
-  let rest = 0;
-  let last = 0;
-  return (e) => {
-    if (e.ctrlKey || e.metaKey) return;
-    e.preventDefault();
-    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
-    if (e.timeStamp - last > 180 || delta * rest < 0) rest = 0;
-    last = e.timeStamp;
-    rest += e.deltaMode ? Math.sign(delta) : clamp(delta / 36, -1, 1);
-    const n = Math.trunc(rest);
-    rest -= n;
-    if (n) move(n);
-  };
-}
-
-// A row with a name, a range and its value, and under it a key for each of its stops. read() gives the value
-// and its text, and so does each stop. A dragged thumb catches on a stop that is near, but an arrow or a notch
-// always takes one step.
-export function slider(id, name, [min, max], read, update, stops) {
-  let dragging = false;
-  const settle = () => (dragging = false);
-  const output = el('output.muted');
-  const input = el('input', {
-    ...{ id, type: 'range', ariaLabel: name, min, max, step: 0.01 },
-    onpointerdown: () => (dragging = true),
-    onpointerup: settle,
-    onpointercancel: settle,
-    onblur: settle,
-    onkeydown: settle,
-    oninput() {
-      const x = input.valueAsNumber;
-      const [near = x] = (dragging && stops.find(([at]) => Math.abs(at - x) < 0.075)) || [];
-      update(near);
-    },
-  });
-  function step(n) {
-    const before = input.value;
-    input.stepUp(n);
-    if (input.value !== before) update(input.valueAsNumber);
-  }
-  function live() {
-    const [value, text] = read();
-    input.value = value;
-    output.value = input.ariaValueText = text;
-  }
-  const keys = stops.map(([at, text]) =>
-    el('button.stop', text, {
-      label: name + ' ' + text,
-      style: `--at:${(at - min) / (max - min)}`,
-      ariaPressed: () => Math.abs(at - read()[0]) < 0.005,
-      onclick: () => update(at),
-    }),
-  );
-  const row = [el('span.muted', name), input, output, el('div.stops.keys', ...keys)];
-  return el('div.line.slider', { onwheel: notches(step), live }, ...row);
-}
 
 // The face of the dial, on a grid of 112 units. It has a dot for each tick, a larger one for a way, small arrows
 // outside and a large one, dotted when nobody has chosen it and bent for a turn.
@@ -121,7 +61,6 @@ export function dial(id, title, read, pick) {
       e.preventDefault();
       nudge(arrows[e.key]);
     },
-    onwheel: notches(nudge),
   });
   return ring;
 }

@@ -164,12 +164,14 @@ await probe(async (open) => {
   await page.mouse.wheel(0, -120);
   await page.waitForFunction(() => mini.frame().view.zoom > 1 && !mini.frame().exposure.pixels);
   await page.click('#play', { button: 'right' });
-  await page.click('.stop[title="Pace 1"]');
-  assert.equal(await page.inputValue('#pace'), '0');
-  await page.locator('#pace').press('ArrowRight');
-  assert.match(await page.evaluate(() => mini.link()), /rate=1\.01/);
-  await page.click('.stop[title="Pace 1"]');
-  assert.doesNotMatch(await page.evaluate(() => mini.link()), /rate=/);
+  for (const [pace, said] of [
+    ['0.33', /&rate=0\.33&/],
+    ['1', /^(?!.*rate=)/],
+  ]) {
+    await page.click(`[data-pace="${pace}"]`);
+    assert.match(await page.evaluate(() => mini.link()), said);
+    assert.equal(await page.locator('[data-pace][aria-pressed=true]').getAttribute('data-pace'), pace);
+  }
   await page.keyboard.press('Escape');
   await page.click('#view');
   await page.click('[data-chart="band"]');

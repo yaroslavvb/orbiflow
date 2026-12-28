@@ -2,11 +2,10 @@
 // to, and the card of Play with its pace and direction. All are made when they open. What can change
 // while one is open is a function.
 import './cards.css';
-import { exactRate, roundRate } from '../clock.js';
 import { shortest } from '../math.js';
 import { motionName, namesOf, placeName } from '../names.js';
 import { prints } from '../prints.js';
-import { dial, slider } from './controls.js';
+import { dial } from './dial.js';
 import { el, lit, option } from './elements.js';
 import { icon, nameTag } from './icons.js';
 
@@ -29,17 +28,14 @@ function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, 
   return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
 }
 
-const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n);
-// A value of the slider and its text. The slider is logarithmic. Its unit is a factor of four.
-const paceMark = (n) => [Math.log2(exactRate(n)) / 2, paceText(n)];
-const paceStops = [0.33, 0.5, 1, 4, 8].map(paceMark);
+// The paces that Play offers. A link can ask for any other.
 function paceRow({ state, change }) {
-  const read = () => paceMark(state.rate);
-  function update(x) {
-    const rate = roundRate(4 ** x);
-    if (rate !== state.rate) change({ rate });
+  function key(rate) {
+    const text = { 0.33: '⅓', 0.5: '½' }[rate] ?? String(rate);
+    const isOn = () => rate === state.rate;
+    return option('pace', rate, isOn, () => change({ rate }), text, { label: 'Pace ' + text });
   }
-  return slider('pace', 'Pace', [-1, 2], read, update, paceStops);
+  return el('div.line', el('span.muted', 'Pace'), el('div.keys', ...[0.33, 0.5, 1, 2, 4, 8, 16].map(key)));
 }
 
 // The dial shows the bearing of the selected path, and can set another. The rim has the ways to the next centers
