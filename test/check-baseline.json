@@ -1,6 +1,5 @@
 {
  "about": "The checks of tools/check.mjs that fail on main, each by its section and its words. tools/ratchet.mjs refuses a failure that is not named here. An entry leaves when its check passes (--tighten); one is put in only on purpose, with its reason (--accept). \"flaky\" marks a check that fails by turns: it stays in while it passes.",
  "recorded": {"at":"2026-12-11","build":"0249308","on":"the mini, headless Chrome, four workers","checks":2185,"failed":96},
- "failing": [
- ]
+ "failing": []
 }
