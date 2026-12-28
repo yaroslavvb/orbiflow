@@ -1,15 +1,16 @@
 // fluid-display-hyp-shut.js — a frame of the hyperbolic plane that moves: one sharp picture averaged along the isometry of
-// the step in two or three passes, or, where those cannot run, every moment folded in one.
+// the step in one to three passes, or, where those cannot run, every moment folded in one.
 
 import { bindDeepUniforms, deepAsChart, deepStepPx } from './hyp-deep-zoom.js';
 import { inv as hypInv, mul as hypMul } from './hyp.js';
 import { bindRadialUniform } from './radial-chart.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { movingScale, softFlowPlan } from './fluid-quality.js';
+import { movingScale, onePassMoments, softFlowPlan } from './fluid-quality.js';
 import { so21StepToPSU, genLog } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
+import { flag } from './flags.js';
 import {
   toColMajor3,
   invO21Mul,
@@ -227,7 +228,7 @@ function sizeHypShutter(ctx, frame, f) {
 
 // ---- the passes along the flow
 
-// (the frame's passes, first to last n0, n1 and n2 moments, over reachT steps of which `soft` are the soft end)
+// (the frame's passes, first to last n0, n1 and n2 moments, over reachT steps of which `soft` are the soft end; a pass of one moment is none)
 const passesOut = { n0: 1, n1: 0, n2: 0, passes: 2, reachT: 0, soft: 0 };
 
 // How many moments the frame has, in how many passes, and over how much of the way: told to the meter (ctx.lastFlowTaps).
@@ -248,11 +249,14 @@ function planHypPasses(ctx, frame, f) {
   if (soft > 0 || ((!shortPasses || couldExtend) && tentTravel > n0 * n1 * n2 * TAP_PITCH_PX)) {
     ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravel * (1 + soft), shortPasses));
   }
-  const passes = n0 > 1 ? 3 : 2;
+  // (a phone, and a tablet under a finger, read so few moments in their two passes that one is no gain)
+  const one = shortPasses || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravel * (1 + soft) * frame.curDpr * Math.max(f.shutW / frame.wPx, f.shutH / frame.hPx), soft);
+  if (one) { n0 = n1 = 1; n2 = one; }
+  const passes = n0 > 1 ? 3 : n1 > 1 ? 2 : 1;
   ctx.lastFlowTaps = {
     // Density is per camera step. A partial exposure packs the same
     // moments into a shorter distance and leaves part of the step bare.
-    n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(n0 * n1 * n2 / reachT + 1e-9), passes, jitter: false,
+    n0, n1, n2, total: (n0 > 1 ? n0 : 0) + (n1 > 1 ? n1 : 0) + n2, effective: Math.floor(n0 * n1 * n2 / reachT + 1e-9), passes, jitter: false,
     tentTravel, prevTravel: frame.stepBeforePx, steps: reachT,
   };
   // (the middle's way, or its turn or its zoom where that is more: the fastest place of a half-plane goes ten times as far)
@@ -368,7 +372,8 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   // (An earlier pass fills its intervals along this step, those of the step before too: a
   // seventh of a step at the most, or as much more as that one is longer. Then the first of
   // them begins ahead of this pose, by a quarter of an interval at the most.)
-  // Reuse the same two offscreen textures.
+  // Reuse the same two offscreen textures. (Where the last pass has moments enough by itself there is no
+  // earlier one, and it reads the sharp picture: onePassMoments.)
   const span1 = reachT / n2 * f.longer;
   let src = shutSharpFbo, dst = shutTmpFbo;
   if (n0 > 1) {
@@ -377,7 +382,8 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     src = shutTmpFbo;
     dst = shutSharpFbo;
   }
-  runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1, 0);
+  if (n1 > 1) runFlowPass(dst.fbo, shutW, shutH, src, srgbF, srgbF, 0.0, n1, -0.5 * span1, 0.5 * span1, 0);
+  else dst = src;
   runFlowPass(mainOutFbo, wPx, hPx, dst, srgbF, 0.0, 1.0, n2, -source.back, reachT - source.back, soft);
 }
 

@@ -1,6 +1,16 @@
 // ahead.js — Draw-ahead frame scheduler (requestFrame/cancelFrame): runs callbacks in a post-rAF task so heavy
 // rendering completes before the next BeginMainFrame deadline; setFramesAhead(false) reverts to direct rAF.
 
+import { defineFlag, flag } from './flags.js';
+
+/**
+ * How many ms the next picture's work stays behind the browser's own for this frame. 0, as it is: it follows at once. For a trial on his laptop (?opt=ahead.wait:4), whose losses under Play are the
+ * window server's (Sun 27 Dec 2026, 20:29: "a significant number of hitches"): it had nothing new to show for a refresh, with every picture of the page there in time. It lays the screen together on the
+ * same card, for the next refresh, just when a picture's work begins there; begun some ms later, that work leaves it the card first. Whether that is worth the time that the picture loses, only his
+ * card says.
+ */
+defineFlag('ahead.wait', 0, { type: 'number', min: 0, max: 8, desc: 'How many ms the next picture\'s work stays behind the browser\'s own for this frame (a trial)' });
+
 let on = true;                    // false: a callback runs inside requestAnimationFrame, as the browser calls it
 let port = null, posted = false, postSeq = 0, queue = [], nextId = 1;
 const waiting = new Map();        // our id -> { id, cb, raf, t }
@@ -51,16 +61,19 @@ function report(err) {
   if (typeof reportError === 'function') reportError(err);
   else setTimeout(() => { throw err; });
 }
-function flush() {
-  posted = false;
-  const list = queue;
-  queue = [];
-  // (the frame the browser asked for is out of the way now: its callbacks, and what the browser itself did to hand
-  // the picture over. How long that took, from the frame's own time, is what the page can know of being in time.)
+// (the frame the browser asked for is out of the way now: its callbacks, and what the browser itself did to hand
+// the picture over. How long that took, from the frame's own time, is what the page can know of being in time.)
+function tellHandover(list) {
   if (handover && list.length && list[0].t !== lastT && list.some((e) => e.cb)) {
     lastT = list[0].t;
     handover(lastT, performance.now() - lastT, list[0].rafLagMs);
   }
+}
+function flush() {
+  posted = false;
+  const list = queue;
+  queue = [];
+  tellHandover(list);
   for (let i = 0; i < list.length; i++) {
     const e = list[i], cb = e.cb;
     if (!cb) continue;
@@ -76,6 +89,15 @@ function flush() {
   }
   noteRest();
 }
+/** The task after the browser's frame: its handover is told of, and what waited for it is drawn, at once or `ahead.wait` ms from now. Until then it can be asked for (flush), as by a press or an older beat's picture. */
+function takeTurn(gen) {
+  if (!posted || gen !== postSeq) return;
+  const ms = flag('ahead.wait');
+  if (!(ms > 0)) { flush(); return; }
+  tellHandover(queue);
+  const go = () => { if (posted && gen === postSeq) flush(); };
+  if (hasPostTask()) scheduler.postTask(go, { priority: 'user-blocking', delay: ms }).catch(report); else setTimeout(go, ms);
+}
 function post() {
   if (posted) return;
   posted = true;
@@ -84,13 +106,13 @@ function post() {
   // Prefer Prioritized Task Scheduling at user-blocking priority when available (Chrome/Edge),
   // falling back to MessageChannel on Safari/WebKit and older runtimes.
   if (hasPostTask()) {
-    scheduler.postTask(() => { if (posted && gen === postSeq) flush(); }, { priority: 'user-blocking' }).catch(report);
+    scheduler.postTask(() => takeTurn(gen), { priority: 'user-blocking' }).catch(report);
     return;
   }
   // (made at the first use, and never in a test under node: an open port keeps a process alive)
   if (!port) {
     const ch = new MessageChannel();
-    ch.port1.onmessage = ({ data }) => { if (posted && data === postSeq) flush(); };
+    ch.port1.onmessage = ({ data }) => takeTurn(data);
     if (typeof ch.port1.unref === 'function') ch.port1.unref();
     port = ch.port2;
   }

@@ -74,7 +74,7 @@ function createMockWebGL2({ rows = false } = {}) {
   let activeTex = 0x84c0;
   let blendEnabled = false;
   let view = [0, 0, 0, 0], lastPayload = null;
-  const strips = new Map(), stripOf = (fbo) => { if (!strips.has(fbo)) strips.set(fbo, new Uint8Array(16 * 5 * 32)); return strips.get(fbo); };
+  const strips = new Map(), stripOf = (fbo) => { if (!strips.has(fbo)) strips.set(fbo, new Uint8Array(16 * 9 * 32)); return strips.get(fbo); };   // (thirty-two pictures: five rows each of what they changed, and four of how they look)
   const boundTex2D = new Map();
   const nextReadQueue = [];
   let syncStatus = 0x911c; // ALREADY_SIGNALED
@@ -352,15 +352,15 @@ test('attachGL handles missing WebGL2 / PBO gracefully and disposes cleanly', ()
   assert.equal(t.attachGL(gl, vao), true);
   assert.equal(t.get().gpuReady, true);
   assert.equal(gl.stats.programsCreated, 2);
-  assert.equal(gl.stats.texturesCreated, 3);
-  assert.equal(gl.stats.fbosCreated, 3);
+  assert.equal(gl.stats.texturesCreated, 11, 'ten small pictures and the strip');
+  assert.equal(gl.stats.fbosCreated, 11);
   assert.equal(gl.stats.buffersCreated, 3, 'two ordinary comparisons plus a boundary reserve');
 
   t.dispose();
   assert.equal(t.get().gpuReady, false);
   assert.equal(gl.stats.programsDeleted, 2);
-  assert.equal(gl.stats.texturesDeleted, 3);
-  assert.equal(gl.stats.fbosDeleted, 3);
+  assert.equal(gl.stats.texturesDeleted, 11);
+  assert.equal(gl.stats.fbosDeleted, 11);
   assert.equal(gl.stats.buffersDeleted, 3);
 });
 
@@ -5105,6 +5105,7 @@ test('the picture before is taken on to where the newer one stands: by half of t
   let t = 0; const frame = (part, exposed, wayPx = 30 * part) => pipe.sampleFrame({}, 512, 512, { deferReadback: true, maxBatchFrames: 32, moving: true, speedPx: 30, wayPx, shiftUv: [0.06 * part, 0], rotRad: 0.2 * part, warpZoom: Math.exp(0.1 * part), shuttering: exposed > 0, exposed }, t += 16);
   // it stands; sets out, exposed over its step; goes on, the second time over two steps; stops, and holds on to that; and is sharp
   frame(0, 0); frame(1, 1); frame(1, 1); frame(1, 2); frame(1, 2); frame(0, 1.7); frame(0, 0); frame(0, 0);
+  pipe.pollReadback(t, { flush: true });   // (they are held against each other together, as the batch goes)
   const parts = [0.5, 1, 0.5, 1, 0.15, 0.85, 0];
   assert.equal(taken.length, parts.length);
   parts.forEach((part, i) => [0.06, 0.2, 0.1].forEach((whole, k) => assert.ok(Math.abs(taken[i][k] - part * whole) < 1e-9, `picture ${i + 1}: ${taken[i][k]} of ${whole}, not ${part}`)));

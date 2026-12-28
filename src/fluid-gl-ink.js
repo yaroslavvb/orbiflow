@@ -98,17 +98,17 @@ const hypDistance = `
       float d2 = 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
       if (d2 > reach2) continue;`;
 
-/** Which of a tile's copies a texel asks, and the ink of one after another, in the order of the queue. */
+/** Which of a tile's copies a texel asks (vAll 1: every one there is), and the ink of one after another, in the order of the queue. */
 const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, stream = null }) => `
   vec4 cur = vec4(0.0);
   {
     int ink = -1;
     float wSum = 0.0, r2Inv = 1.0;
     bool hard = false;${stream ? `\n    bool swept = false;\n    ${stream.vars}` : ''}${hyperbolic ? hypReach(stream && stream.late) : ''}
-    int most = vAll != 0 ? ${INK_COPIES} : ${INK_LIST};
+    int most = vAll == 1 ? ${INK_COPIES} : ${INK_LIST};
     for (int n = 0; n < ${INK_COPIES}; n++) {
       if (n >= most) break;
-      int i = vAll != 0 ? n : int((vList[n >> 2] >> uint(8 * (n & 3))) & 255u);
+      int i = vAll == 1 ? n : int((vList[n >> 2] >> uint(8 * (n & 3))) & 255u);
       if (i >= uInkCount) break;
       vec4 at = uInkAt[i];${hyperbolic ? hypDistance : ''}
       int of = int(at.w + 0.5);
