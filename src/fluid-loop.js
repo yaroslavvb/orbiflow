@@ -533,12 +533,14 @@ export function createFluidLoop(deps) {
   function makeWay(print) {
     aside = { print, waves: !!loop.jetSet?.waves, epoch: inkEpoch() };
     paint.drop();
+    solve.rest(true);
     showEngine(false);
     loop.fluidOverlayDirty = true;
     ui.sync();
   }
   function goOn() {
     aside = null;
+    solve.rest(false);
     forgetFrame();
     if (isFluidPrint()) deps.onPaneOff?.();
     showEngine(!!ensureFluidDomain(true));

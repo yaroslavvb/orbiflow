@@ -329,6 +329,30 @@ test('which pieces the engine runs backwards: every one of the list, and none wi
   tcClear();
 });
 
+test('a solve whose print makes way for another a while stands as it is, with its bar away, and goes on from there; let go meanwhile, the next one has its bar', (t) => {
+  // (Unfold opens in the Quotient, and the Jets come back once it is shut: fluid-loop.js, makeWay. Their bar stood still over the open figure, for as long as one looked at that: Sun 27 Dec 2026)
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const { d } = lay('*442', 't4.r1.0.r2'), loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, told = [];
+  const solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch: false, ready: false }), turnAwaited: () => false, setTurn() {} } });
+  solve.progress.subscribe((s) => told.push(s));
+  solve.arm(false); solve.begin();
+  for (let i = 0; i < 40; i++) { solve.drive(); solve.took(); }
+  now += 2000; solve.frameSteps(); solve.told();
+  const { done, elapsedMs } = solve.progress.getState(), left = solve.left();
+  assert.ok(done === 40 && elapsedMs === 2000);
+  solve.rest(true); now += 60000;
+  const away = told.at(-1);
+  assert.deepEqual([away.active, away.dropped, solve.left()], [false, true, left], 'the bar goes without a word, and nothing of the solve is lost');
+  solve.rest(false);
+  assert.deepEqual([told.at(-1).active, told.at(-1).done, solve.progress.getState().elapsedMs], [true, 40, 2000], 'and it is there again, at the same place and with the same time');
+  // (the minute is no late frame, by which the solve would take fewer steps from then on)
+  const n = solve.frameSteps(); now += 17; assert.ok(solve.frameSteps() >= n);
+  solve.rest(true); solve.forget(); solve.arm(false); solve.begin();
+  assert.equal(solve.progress.getState().active, true);
+  tcClear();
+});
+
 test('a turn that moves the colours: the film\'s ink is turned as far as the jets\' own colours are moved', () => {
   // (a slide that turns time round and moves four colours on by one: no symmetry that turns time round leaves them)
   const { m, d, tc } = lay('o', 'c4.1.0_t2.r0.0'), turn = tc.turn;
