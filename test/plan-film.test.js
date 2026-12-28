@@ -5,26 +5,30 @@
 // texels were made for a shown one of 512 by 512, and a phone's film was three and four times as large as before. And a frame walks to the film at every place of that picture, twice: with one of 1280 by 1280 for 442 an iPad's card took two fifths longer for a frame.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmSides, filmFlowMost, shownSides } from '../src/plan-film.js';
+import { filmDev, filmSides, filmFlowMost, shownSides } from '../src/plan-film.js';
+import { inkPitchH } from '../src/fluid-ppt.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
 
 /**
- * His devices, a desk with a weak card and a tablet with one: how many pixels a unit of the plane has there at a zoom of 1; how many cells a side the fluid's own ink has on a wallpaper, on a hyperbolic piece and on a face of the ball's cube (plan-fluid.js, dyeRes;
+ * His devices, a laptop with another card than his, a desk with a weak one and a tablet with one: the picture's pixels, and how many a unit of the plane has there at a zoom of 1; how many cells a side the fluid's own ink has on a wallpaper, on a hyperbolic piece and on a face of the ball's cube (plan-fluid.js, dyeRes;
  * plan-fluid-sphere.js, dyeFaceRes), and its flow; and the room of the film's ink.
  */
 const DEVICES = {
-  laptop: { dev: deviceView({}, 'desktop_high'), px: 363, ink: { E: 1024, H: 512, S: 768 }, flow: 256, room: 210e6 },
-  'weak desk': { dev: deviceView({}, 'desktop_igpu'), px: 180, ink: { E: 512, H: 512, S: 512 }, flow: 256, room: 120e6 },
-  iPad: { dev: deviceView({ isTouch: true }, 'tablet_high'), px: 358, ink: { E: 1024, H: 1024, S: 768 }, flow: 192, room: 48e6 },
-  'weak tablet': { dev: deviceView({ isTouch: true }, 'mobile_mid'), px: 300, ink: { E: 1024, H: 512, S: 512 }, flow: 192, room: 48e6 },
-  'Pixel 9': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), px: 202, ink: { E: 384, H: 256, S: 256 }, flow: 128, room: 48e6 },
-  'Pixel 10': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), px: 216, ink: { E: 256, H: 256, S: 256 }, flow: 128, room: 48e6 },
+  'his laptop': { dev: { ...deviceView({}, 'desktop_high'), vast: true }, size: [3410, 2164], px: 363, ink: { E: 1024, H: 512, S: 768 }, flow: 256, room: 420e6 },
+  laptop: { dev: deviceView({}, 'desktop_high'), size: [3410, 2164], px: 363, ink: { E: 1024, H: 512, S: 768 }, flow: 256, room: 210e6 },
+  'weak desk': { dev: deviceView({}, 'desktop_igpu'), size: [1440, 900], px: 180, ink: { E: 512, H: 512, S: 512 }, flow: 256, room: 120e6 },
+  iPad: { dev: deviceView({ isTouch: true }, 'tablet_high'), size: [2752, 1788], px: 358, ink: { E: 1024, H: 1024, S: 768 }, flow: 192, room: 48e6 },
+  'weak tablet': { dev: deviceView({ isTouch: true }, 'mobile_mid'), size: [2160, 1620], px: 300, ink: { E: 1024, H: 512, S: 512 }, flow: 192, room: 48e6 },
+  'Pixel 9': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), size: [1008, 1969], px: 202, ink: { E: 384, H: 256, S: 256 }, flow: 128, room: 48e6 },
+  'Pixel 10': { dev: deviceView({ isPhone: true, isTouch: true }, 'mobile_mid'), size: [1081, 1881], px: 216, ink: { E: 256, H: 256, S: 256 }, flow: 128, room: 48e6 },
 };
 /** Pieces of each kind, as long and as wide as the catalogue's are: his strip, 442, ∗632, the boxes of ∗642 and 23∞ in the disc, and the page of 432's ball. */
 const PIECES = { strip: ['E', [2, 3]], 442: ['E', [4, 4]], '∗632': ['E', [2, 2 * Math.sqrt(3)]], '∗642': ['H', [0.4619, 0.4]], '23∞': ['H', [0.55, 0.67]], ball: ['S', [0.6, 0.4787]] };
-/** What the screen asks for: a texel to a pixel in the plane, nothing on a hyperbolic piece, and on the ball as many as its cube has and a third more (fluid-sphere-turn.js, texelsShown). */
-const needOf = (kind, long, { px, ink }, zoom) => (kind === 'E' ? long.map((x) => x * px * zoom) : kind === 'S' ? long.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ink.S) : null);
+/** What the screen asks for: a texel to a pixel in the plane; on a hyperbolic piece as many as its longer side takes in the middle of the disc, both ways; and on the ball as many as its cube has and a third more (fluid-sphere-turn.js, texelsShown). */
+const needOf = (kind, long, { px, ink, size }, zoom) => (kind === 'E' ? long.map((x) => x * px * zoom) : kind === 'S' ? long.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ink.S) : long.map(() => inkPitchH('disc', ...size, zoom, Math.max(...long), 1)));
+/** A desk with a strong card, and how many texels a frame may walk there at the best level. */
+const isStrong = (device) => /laptop/.test(device), frameOf = (device) => ({ 'his laptop': 2.6e6, laptop: 0.7e6 })[device] ?? 0.43e6;
 /** The sides of both, as the engine asks for them (fluid-turn-gl.js, sidesOf), and the finest that the film may be. */
 function plan(device, piece, { zoom = 1, near = PIECES[piece][0] === 'E' && zoom > 1.25, was = null, T = 6, level = 0 } = {}) {
   const { ink } = DEVICES[device], dev = { ...DEVICES[device].dev, level }, [kind, long] = PIECES[piece], slots = turnSlots(T), most = filmSides(dev, long, slots, ink[kind]), need = needOf(kind, long, DEVICES[device], zoom);
@@ -36,21 +40,31 @@ const ALL = Object.keys(DEVICES).flatMap((device) => Object.keys(PIECES).map((pi
 test('the sides that each class of device gives the film, and the picture that is shown: of a piece of each kind as it opens, and of a strip and a wallpaper at one and a half times', () => {
   const by = (x) => x.join(' x '), said = (device, piece, zoom) => { const { film, shown } = plan(device, piece, { zoom }); return `${by(film)}, shown ${by(shown)}`; };
   assert.deepEqual(Object.fromEntries(Object.keys(DEVICES).map((d) => [d, Object.fromEntries(Object.keys(PIECES).map((p) => [p, said(d, p)]))])), {
-    laptop: { strip: '688 x 1040, shown 682 x 1024', 442: '816 x 816, shown 800 x 800', '∗632': '592 x 1040, shown 592 x 1024', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '800 x 640, shown 800 x 638' },
-    'weak desk': { strip: '432 x 640, shown 426 x 640', 442: '592 x 592, shown 640 x 640', '∗632': '368 x 640, shown 370 x 640', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '640 x 512, shown 640 x 510' },
+    'his laptop': { strip: '864 x 1296, shown 854 x 1280', 442: '1632 x 1632, shown 1600 x 1600', '∗632': '752 x 1296, shown 740 x 1280', '∗642': '1040 x 896, shown 1024 x 1024', '23∞': '1328 x 1616, shown 1600 x 1600', ball: '1296 x 1040, shown 1280 x 1022' },
+    laptop: { strip: '688 x 1040, shown 682 x 1024', 442: '816 x 816, shown 800 x 800', '∗632': '592 x 1040, shown 592 x 1024', '∗642': '816 x 704, shown 800 x 800', '23∞': '656 x 800, shown 800 x 800', ball: '800 x 640, shown 800 x 638' },
+    'weak desk': { strip: '432 x 640, shown 426 x 640', 442: '592 x 592, shown 640 x 640', '∗632': '368 x 640, shown 370 x 640', '∗642': '400 x 352, shown 400 x 400', '23∞': '528 x 640, shown 640 x 640', ball: '640 x 512, shown 640 x 510' },
     iPad: { strip: '512 x 784, shown 534 x 800', 442: '640 x 640, shown 640 x 640', '∗632': '464 x 816, shown 462 x 800', '∗642': '640 x 560, shown 640 x 640', '23∞': '528 x 640, shown 640 x 640', ball: '640 x 512, shown 640 x 510' },
-    'weak tablet': { strip: '512 x 784, shown 534 x 800', 442: '640 x 640, shown 640 x 640', '∗632': '464 x 816, shown 462 x 800', '∗642': '512 x 448, shown 512 x 512', '23∞': '416 x 512, shown 512 x 512', ball: '640 x 512, shown 640 x 510' },
-    'Pixel 9': { strip: '336 x 512, shown 342 x 512', 442: '448 x 448, shown 512 x 512', '∗632': '336 x 592, shown 370 x 640', '∗642': '256 x 224, shown 256 x 256', '23∞': '208 x 256, shown 256 x 256', ball: '320 x 256, shown 320 x 256' },
-    'Pixel 10': { strip: '240 x 368, shown 266 x 400', 442: '288 x 288, shown 320 x 320', '∗632': '224 x 384, shown 230 x 400', '∗642': '256 x 224, shown 256 x 256', '23∞': '208 x 256, shown 256 x 256', ball: '320 x 256, shown 320 x 256' },
+    'weak tablet': { strip: '512 x 784, shown 534 x 800', 442: '640 x 640, shown 640 x 640', '∗632': '464 x 816, shown 462 x 800', '∗642': '640 x 560, shown 640 x 640', '23∞': '528 x 640, shown 640 x 640', ball: '640 x 512, shown 640 x 510' },
+    'Pixel 9': { strip: '336 x 512, shown 342 x 512', 442: '448 x 448, shown 512 x 512', '∗632': '336 x 592, shown 370 x 640', '∗642': '320 x 272, shown 320 x 320', '23∞': '256 x 320, shown 320 x 320', ball: '320 x 256, shown 320 x 256' },
+    'Pixel 10': { strip: '240 x 368, shown 266 x 400', 442: '288 x 288, shown 320 x 320', '∗632': '224 x 384, shown 230 x 400', '∗642': '320 x 272, shown 320 x 320', '23∞': '256 x 320, shown 320 x 320', ball: '320 x 256, shown 320 x 256' },
   });
   // (a desk had a window of finer ink here, and a fluid of its own in it: now both are as fine as the film's room allows)
+  assert.deepEqual([said('his laptop', 'strip', 1.548), said('his laptop', '442', 1.548)], ['1360 x 2048, shown 1366 x 2048', '1888 x 1888, shown 2048 x 2048']);
   assert.deepEqual([said('laptop', 'strip', 1.548), said('laptop', '442', 1.548), said('iPad', 'strip', 1.548), said('iPad', '442', 1.548)], ['1072 x 1616, shown 1066 x 1600', '1296 x 1296, shown 1280 x 1280', said('iPad', 'strip'), said('iPad', '442')]);
+});
+
+test('his laptop\'s card is known by its name, as every one of the largest of Apple\'s, and nothing else has as much', () => {
+  const dev = deviceView({}, 'desktop_high'), called = (glRenderer, more = dev) => filmDev({ dev: more, glRenderer, lastRenderTier: 0 }).vast;
+  for (const name of ['Apple M1 Max', 'Apple M2 Ultra', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M12 Max, Unspecified Version)']) assert.equal(called(name), true, name);
+  for (const name of ['Apple M4', 'Apple M5 Pro', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'Apple GPU', 'Intel(R) Arc(TM) 140T GPU', 'Maxwell', '', undefined]) assert.equal(called(name), false, String(name));
+  assert.equal(called('Apple M5 Max', deviceView({ isTouch: true }, 'tablet_high')), false, 'a tablet, whatever its card is called');
+  assert.deepEqual(filmDev({ dev, glRenderer: '', lastRenderTier: 2 }), { ...dev, level: 2, vast: false });
 });
 
 test('the film is within the room of its class, on all but a strong desk with no more texels than the fluid\'s own ink and two fifths, and a texel of it is as long as it is wide on the surface', () => {
   for (const [device, piece] of ALL) for (const T of [3, 6, 12]) {
-    const { most: [w, h], long, ink, slots } = plan(device, piece, { T }), bytes = 4 * w * h * slots, { room, dev } = DEVICES[device], own = 4 * 1.4 * ink * ink * slots, may = device === 'laptop' ? room : Math.min(room, own), what = `${device}, ${piece}, ${T} s: ${w} x ${h}`;
-    assert.ok(bytes <= may * 1.001 && bytes > 0.88 * may, `${what} takes ${(bytes / 1e6).toFixed(0)} of ${(may / 1e6).toFixed(0)} MB`);
+    const { most: [w, h], long, ink, slots } = plan(device, piece, { T }), bytes = 4 * w * h * slots, { room, dev } = DEVICES[device], own = 4 * 1.4 * ink * ink * slots, may = isStrong(device) ? room : Math.min(room, own), what = `${device}, ${piece}, ${T} s: ${w} x ${h}`;
+    assert.ok(bytes <= may * 1.001 && (bytes > 0.88 * may || Math.max(w, h) === 2048), `${what} takes ${(bytes / 1e6).toFixed(0)} of ${(may / 1e6).toFixed(0)} MB`);
     assert.ok(Math.max(w, h) <= 2048 && w % 16 === 0 && h % 16 === 0, what);
     const a = w / long[0], b = h / long[1]; assert.ok(Math.abs(a / b - 1) < 16 / Math.min(w, h) + 1e-9, `${what}: ${a.toFixed(0)} and ${b.toFixed(0)} to a unit`);
     assert.ok(filmFlowMost(dev) <= 256);
@@ -72,13 +86,13 @@ test('all that a film holds of a phone\'s or an iPad\'s memory is within one and
 
 test('the film is as fine as the picture that is shown and no finer, and that one no finer than the film but for a step; and both go as fine as the screen asks where there is room', () => {
   for (const [device, piece] of ALL) for (let zoom = 0.2; zoom < 9; zoom *= 1.093) for (const near of piece === 'ball' ? [false] : [false, true]) {
-    const { film, most, shown, need } = plan(device, piece, { zoom, near }), free = device === 'laptop' && near, what = `${device}, ${piece} at ${zoom.toFixed(2)}${near ? ', near' : ''}: film ${film}, shown ${shown}`;
+    const { film, most, shown, need } = plan(device, piece, { zoom, near }), free = isStrong(device) && near, what = `${device}, ${piece} at ${zoom.toFixed(2)}${near ? ', near' : ''}: film ${film}, shown ${shown}`;
     // (from a fortieth more on a walk would read nine places of it for one, and what is seen has hardly shorter edges)
     if (Math.min(...film) > 128) assert.ok(film.every((n, i) => n <= 1.0201 * shown[i]), `${what}: finer than anybody sees`);
     assert.ok(film.every((n, i) => n <= most[i]), what);
     if (Math.min(...shown) > 128) assert.ok(area(shown) <= 1.36 * area(most), `${what}: more than there is to see`);
     // (a strong desk has more to walk in a frame where it had a window of finer ink until then, whose fluid took it longer)
-    const frame = device === 'laptop' ? 0.7e6 : 0.43e6;
+    const frame = frameOf(device);
     if (!free) assert.ok(area(shown) <= 1.005 * frame, `${what}: what a frame may walk`);
     // (a hyperbolic piece is shown in a square, whatever its box: there the film goes by the side on which that is the coarser)
     const [a, b] = film.map((n, i) => n / shown[i]); assert.ok(Math.max(a, b) >= 1 - 16 / Math.min(...film) || Math.max(...film.map((n, i) => n / most[i])) > 0.97, `${what}: softer than it need be`);
@@ -90,17 +104,19 @@ test('the film is as fine as the picture that is shown and no finer, and that on
 test('at a lower level of the quality there is less to walk in a frame, and less to a picture of the film; and level 1, which every drag brings to a tablet or a phone, changes nothing there', () => {
   // (442 at one and a half times, at the levels 0 to 3)
   const said = (device) => [0, 1, 2, 3].map((level) => { const { film, shown } = plan(device, '442', { zoom: 1.548, level }); return `${film[0]}, shown ${shown[0]}`; });
-  assert.deepEqual(['laptop', 'weak desk', 'iPad', 'Pixel 9'].map(said), [
+  assert.deepEqual(['his laptop', 'laptop', 'weak desk', 'iPad', 'Pixel 9'].map(said), [
+    ['1888, shown 2048', '816, shown 800', '640, shown 640', '400, shown 400'],
     ['1296, shown 1280', '640, shown 640', '400, shown 400', '320, shown 320'],
     ['592, shown 640', '592, shown 640', '400, shown 400', '320, shown 320'],
     ['640, shown 640', '640, shown 640', '400, shown 400', '320, shown 320'],
     ['448, shown 512', '448, shown 512', '400, shown 400', '320, shown 320'],
   ]);
   for (const [device, piece] of ALL) for (const zoom of [1, 1.548, 4]) {
-    const desk = device === 'laptop', all = [0, 1, 2, 3].map((level) => plan(device, piece, { zoom, level })), what = `${device}, ${piece} at ${zoom}`;
+    const desk = isStrong(device), all = [0, 1, 2, 3].map((level) => plan(device, piece, { zoom, level })), what = `${device}, ${piece} at ${zoom}`;
     all.forEach(({ film, shown }, level) => {
-      const down = desk ? level : Math.max(0, level - 1), was = all[Math.max(0, level - 1)];
-      if (down) assert.ok(area(shown) <= 1.005 * (desk ? 0.7e6 : 0.43e6) * [1, 0.6, 0.35, 0.2][down], `${what}: ${shown} at level ${level}`);
+      // (his laptop's card has at level 1 what another strong one has at level 0)
+      const down = desk ? level : Math.max(0, level - 1), part = [1, 0.6, 0.35, 0.2][device === 'his laptop' ? Math.max(0, down - 1) : down], was = all[Math.max(0, level - 1)];
+      if (down) assert.ok(area(shown) <= 1.005 * (desk ? 0.7e6 : 0.43e6) * part, `${what}: ${shown} at level ${level}`);
       else assert.deepEqual([film, shown], [all[0].film, all[0].shown], what);
       assert.ok(area(shown) <= area(was.shown) && area(film) <= area(was.film), `${what}: more at level ${level}`);
     });

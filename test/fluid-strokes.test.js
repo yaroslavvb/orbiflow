@@ -18,6 +18,7 @@ import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { turnFor, turnEvery, turnSolveSteps, TURN_SOLVE } from '../src/tc-turn.js';
 import { resetFlags } from '../src/flags.js';
+import { inkPitchH } from '../src/fluid-ppt.js';
 
 const LAPTOP = { W: 1717, H: 908, dpr: 2, name: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)' };
 const PHONE = { W: 448, H: 875, dpr: 2.25, coarse: true, name: 'ANGLE (ARM, Mali-G715, OpenGL ES 3.2)' };
@@ -220,7 +221,8 @@ test('with steps of any length up to a twelfth of a second every picture of the 
 
 test('what a hand has drawn goes over to another grid of the ink with all else, and its picture is made once for all the strokes of some seconds', () => {
   for (const piece of PIECES) {
-    const e = open(piece).solve(), name = nameOf(piece);
+    // (a strong card, but none of the largest: there the film of a ball has one size at every level of these, and all that comes and goes is the hand's)
+    const e = open(piece, { ...LAPTOP, name: 'Apple M4' }).solve(), name = nameOf(piece);
     try {
       const sides = new Set();
       for (let k = 0; k < 3; k++) {
@@ -302,6 +304,24 @@ test('the screen\'s wish and the size of the picture that is shown keep their tw
       assert.ok(Math.abs(w / h - long[0] / long[1]) < 0.02 * (w / h), `${sig}: a picture of ${w} by ${h} for a piece of ${long.map((x) => x.toFixed(2))}`);
       assert.ok(shows.length > 0 && shows.every((x) => x.told.uDyeSides[0] === w && x.told.uDyeSides[1] === h), `${sig}: the display is told ${shows[0]?.told.uDyeSides} of a picture of ${w} by ${h}`);
       if (sig === '*∞∞') assert.ok(w !== h);
+    } finally { e.end(); }
+  }
+});
+
+test('a hyperbolic piece is shown on a picture with a texel to a pixel of its middle, by the chart and the zoom, within what the card may walk; and what draws it is told the side of that', () => {
+  // (until Mon 28 Dec 2026 it had the fluid's own grid whatever the view: 512 texels for the 800 pixels that *642 takes in the middle of his laptop's disc, and 512 on a phone that shows it in 300)
+  for (const [device, most] of [[LAPTOP, 1600], [PHONE, 320]]) {
+    const e = open(['*642', 't2.r0.0.0', 'disc'], device).solve(), seen = [];
+    try {
+      for (const [chart, zoom] of [['disc', 0.6], ['disc', 1], ['disc', 1.8], ['uhp', 1], ['klein', 1]]) {
+        Object.assign(e, { chart, zoom }); for (let k = 0; k < 8; k++) { e.step(); e.frame(); }
+        e.step(); const frame = e.frame(), px = inkPitchH(chart, device.W * device.dpr, device.H * device.dpr, zoom, Math.max(...e.d.domHalf), 1), [w, h] = e.f.turnStats().shownSides, what = `${device.W} by ${device.H}, ${chart} at ${zoom}: ${w} by ${h} for ${px.toFixed(0)} pixels`;
+        assert.ok(w === h && w >= Math.min(px, most) - 1 && (w < 1.6 * px || w === 256), what);
+        const { into } = frame.find((x) => x.tag === 'film show'), draws = frame.filter((x) => x.told.uDyeRes !== undefined && Object.values(x.reads).includes(into));
+        assert.ok(draws.length > 0 && draws.every((x) => x.told.uDyeRes === w), `${what}; the display is told ${draws[0]?.told.uDyeRes}`);
+        seen.push(w);
+      }
+      assert.ok(seen[0] <= seen[1] && seen[1] <= seen[2], `${seen}`);
     } finally { e.end(); }
   }
 });
