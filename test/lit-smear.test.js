@@ -4,55 +4,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createTcOverlay } from '../src/tc-over.js';
-import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
-import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
-import { makeModel, shift } from '../src/model.js';
-import { apply3, invIso, mul3, onH } from '../src/tc-group.js';
-import { slide } from '../src/hyp.js';
-import { stepSphere } from '../src/sphere.js';
+import { makeModel } from '../src/model.js';
+import { apply3, invIso } from '../src/tc-group.js';
 import { exposureWeights } from '../src/exposure.js';
 import { openShutter } from '../src/lit-exposure.js';
 import { smearOf } from '../src/smear.js';
 import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
 import { arrowHeadHalves } from '../src/marks.js';
 import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
-import { createPageMotion } from '../src/page-motion.js';
-import { createCameraAccumulator } from '../src/camera-accumulator.js';
-import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
-import { chartPane } from './support/chart-pane.js';
-import { litCanvas, lightness, average } from './support/lit-canvas.js';
+import { litCanvas, LitPath, lightness, average } from './support/lit-canvas.js';
+import { lit, W, H, BLUE, BLACK, WHITE } from './support/lit-view.js';
 
-const W = 1376, H = 894, turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1], degrees = (a) => (a * Math.PI) / 180;
-/** What stands under what is lit: the Quotient's blue, the black of the Jets, the white of the page by day; and what the page says of it (page-time-color.js, groundUnder). */
-const BLUE = { rgb: [0.29, 0.54, 0.73], light: 0.4 }, BLACK = { rgb: [0.02, 0.02, 0.03], light: 0.04 }, WHITE = { rgb: [0.95, 0.98, 0.97], light: 0.96 };
-
-/** A generator of the surface `sig` lit over a picture in `chart` (a turn of the `order`, or the first there is): go(s) moves the picture by the part s of `move`, moved() makes a picture that came so, sharp() one that stands. */
-function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1, order = 0 } = {}) {
-  const m = makeModel(sig), pane = chartPane(m, chart, { W, H, zoom }), base = baseFluidDomain(m), grp = tcGroup(base), canvas = litCanvas(), { kind } = m, acc = createCameraAccumulator();
-  const { snapshotCamera, buildFrameMotion } = createPageMotion({
-    page: { view: { m }, print: { kind: 'quotient' } }, activeEuclidChart: () => pane.euclidChart, getSphereChart: () => pane.sphereChart, motionPacer: { getConfig: () => ({ shutter: 2, gate: 0 }) },
-    disc: { euclidGeom: pane.euclidGeom, get scaleE() { return pane.euclidGeom().scaleE; } }, camAcc: acc,
-  });
-  const byH = (S) => { shift(m, S); acc.addH(so21StepToPSU(S), true); }, byE = (c, s, x, y) => { m.st.view = mul3([c, -s, x, s, c, y, 0, 0, 1], m.st.view); acc.addE([c, s, x, y], true); };
-  const go = (s) => {
-    const a = degrees((move.turn || 0) * s), d = (move.slide || 0) * s;
-    if (a) { if (kind === 'H') byH(turn(a)); else if (kind === 'E') byE(Math.cos(a), Math.sin(a), 0, 0); else stepSphere(m.st, 0, 0, a); }
-    if (d) { if (kind === 'H') byH(slide([0, 0, 1], onH([Math.sinh(d) * 0.8, Math.sinh(d) * 0.6, 1]))); else if (kind === 'E') byE(1, 0, 0.8 * d, 0.6 * d); else stepSphere(m.st, -0.6 * d, 0.8 * d, 0); }
-  };
-  globalThis.window = { devicePixelRatio: 2 };
-  const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ground: () => ground.light });
-  const gen = tcGenSets(base).flat().find((g) => g.what.type === type && (!order || g.what.order === order));
-  assert.ok(gen, `${sig} has a ${type}`);
-  let t = 1000;
-  const picture = (motion, rest) => over.frame((t += 1000 / 60), motion, rest);
-  over.show(gen.M);
-  return {
-    over, canvas, go, m, pane,
-    sharp: () => { picture(null, true); return canvas.ops; },
-    moved: () => { acc.beginFrame(snapshotCamera()); go(1); picture(buildFrameMotion({ openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60, taps: 12 }), false); return canvas.ops; },
-  };
-}
+globalThis.Path2D ??= LitPath;
 
 /** Numbers that look like chance and are the same at every run, 0 to 1. */
 function chances(seed = 7) { return () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; }
@@ -235,7 +198,7 @@ test('a curve keeps its bend in motion: a turn about a point at infinity and a g
     for (let i = 0; i < 9; i++) A.sharp();
     for (let i = 0; i < 3; i++) A.moved();
     B.go(3); for (let i = 0; i < 9; i++) B.sharp();
-    assert.ok(A.canvas.ops.some((o) => !o.line), `${sig} ${chart}: it moves`);
+    assert.ok(A.over.drew().exposed, `${sig} ${chart}: it moves`);
     const own = B.canvas.ops.filter((o) => o.line >= 3 && o.line < 4 && o.a === 1).flatMap((o) => o.rows);
     let n = 0;
     for (const row of own) for (let i = 1; i < row.length; i++) for (const u of [0.25, 0.75]) {

@@ -19,13 +19,15 @@ import { exposureShare } from './exposure.js';
  *  further than SLOW_PX has its heights within that, and needs few; and so does an edge, unless its ink stands out from the ground by more than SEEN_EDGE; and where there are many things those no larger than SMALL_PX have the least: more than MANY of them no more than MOST_OF_MANY, and three times as many, as the dashes of a line are, no more than MOST_OF_DASHES. */
 const CORNERS = 11000, MOST_HEIGHTS = 24, MOST_OF_EDGES = 8, SEEN_EDGE = 0.4, LEAST_HEIGHTS = 4, SLOW_HEIGHTS = 5, MANY = 12, MOST_OF_MANY = 9, MOST_OF_DASHES = 6;
 export const SLOW_PX = 5, SMALL_PX = 60;
+/** So much further than a dash or a line a round pen reaches at either end, in parts of its width: as much as there is in the round (smearOfBar). */
+export const PEN_REACH = 0.4;
 /** The end of a line that a round pen draws, from its tip on: how wide it is and how far beyond the line's own end, in parts of half its width. */
 const ROUND = [[0.4, 0.92], [0.8, 0.6]];
 /** A piece of a small thing with so many corners at the most is looked at in the rows of all of them, however few rows it is given: between two corners it is told to the hair, and a corner that no row meets is cut off. */
 const FEW_CORNERS = 12;
 
 /** For how much of the exposure the middle of a smear is covered by a thing `o` times as wide as its way is long. */
-const covered = (soft, o) => (o >= 1 ? 1 : 2 * exposureShare((0.5 + o / 2) * (1 + soft), soft) - 1);
+export const covered = (soft, o) => (o >= 1 ? 1 : 2 * exposureShare((0.5 + o / 2) * (1 + soft), soft) - 1);
 /** Steps of the tables below, over v = √(w / (w + d)): how much of its smear a thing takes itself (1: it stands). */
 const STEPS = 28;
 /** That, as the tables are asked: h px to either side, `go` px gone. */
@@ -35,9 +37,9 @@ const tables = new Map();
  * The smear at the height `e`, a share of the exposure, for a soft end `soft` (exposure.js): { from, at }. `from`: from which v on there is a
  * place that is covered for so long. at[v STEPS]: how far the rear of the region of such places stands beyond the middle of the thing's way, and
  * its front before it, in parts of that way. At ½ it is all that the thing ever covered; at −½, of a thing that goes less far than it is wide,
- * what it covered all the time.
+ * what it covered all the time. (`begin`: that at `from`)
  */
-function heightAt(soft, e) {
+export function heightAt(soft, e) {
   const part = Math.round(16 * soft) / 16, near = Math.round(25 * Math.log(e)), key = 1000 * part - near / 1000;
   let t = tables.get(key);
   if (t) return t;
@@ -46,10 +48,13 @@ function heightAt(soft, e) {
   const wide = (v) => (v < 1 ? (v * v) / (1 - v * v) : 1e9), least = (f, a, b) => { for (let i = 0; i < 13; i++) { const c = (a + b) / 2; if (f(c)) b = c; else a = c; } return b; };
   const from = least((v) => covered(part, wide(v)) >= share, 1e-3, 1);
   const reach = (v) => { const o = wide(v); return least((g) => upTo(0.5 + g + o) - upTo(0.5 + g) < 0.9999 * share, -Math.min(0.5, o / 2), 0.5); };
-  t = { from, at: Float64Array.from({ length: STEPS + 1 }, (_, i) => reach(Math.max(from, i / STEPS))) };
+  t = { from, at: Float64Array.from({ length: STEPS + 1 }, (_, i) => reach(Math.max(from, i / STEPS))), begin: reach(from) };
   tables.set(key, t);
   return t;
 }
+
+/** How far beyond the middle of its way the rear of a thing stands at a height, in parts of the way: `q`, partOf. */
+export const reachAt = ({ at }, q) => { const i = Math.min(STEPS - 1, Math.floor(q)); return at[i] + (q - i) * (at[i + 1] - at[i]); };
 
 // A thing is laid by its places, one beside another from its one side to its other: a line's are along it, a mark's or an arrowhead's across its way.
 //   x, y, nx, ny   where the place is, px, and the way across the thing there, a unit vector
@@ -74,8 +79,16 @@ export function between(a, b, t) {
 }
 
 // (one outline at a time, some thousand of them a picture: what one is made of is kept here, and nothing is made for it)
-const rear = [];
+const rear = [], cut = { x: 0, y: 0, nx: 0, ny: 0, go: 0, h: 0, q: 0, H: 0, Q: 0, d: null };
 let begun = false;
+/** As `between`, for an outline alone, that is done with the place before it asks for another. */
+function cutAt(a, b, t) {
+  const s = 1 - t;
+  cut.x = s * a.x + t * b.x; cut.y = s * a.y + t * b.y; cut.nx = s * a.nx + t * b.nx; cut.ny = s * a.ny + t * b.ny; cut.go = s * a.go + t * b.go; cut.h = s * a.h + t * b.h; cut.H = s * a.H + t * b.H;
+  // (the places of a small thing have one way between them)
+  if (a.d === b.d) cut.d = a.d; else { const d = new Float64Array(a.d.length); for (let i = 0; i < d.length; i++) d[i] = s * a.d[i] + t * b.d[i]; cut.d = d; }
+  return cut;
+}
 /** One place of an outline at the height `at`: its front goes into the path, its rear is kept for the way back. `h`, `q`: how far it reaches to either side, and partOf that; `out`: how far beyond the place, along the thing; `hair`: heightsOf. */
 function putPlace(ctx, { x, y, nx, ny, go, d }, h, q, out, at, hair, dpr) {
   // (many outlines, one hard on another, make an edge harder than one does: where the thing stands it is drawn in by a hair)
@@ -88,8 +101,8 @@ function putPlace(ctx, { x, y, nx, ny, go, d }, h, q, out, at, hair, dpr) {
   }
 }
 function closeOutline(ctx) {
+  // (it is filled, and a fill closes it. closePath() has Chrome look over all that the path holds by then: of the 60 ms that a picture of the glide of ∗642 took, Mon 28 Dec 2026, most were that)
   for (let i = rear.length - 2; i >= 0; i -= 2) ctx.lineTo(rear[i], rear[i + 1]);
-  if (begun) ctx.closePath();
   rear.length = 0; begun = false;
 }
 /** In which row a place of a small thing stands: how far beside the way that the thing goes, px. */
@@ -111,7 +124,7 @@ function outline(ctx, { places, round, rows }, dark, { from, at }, hair, dpr) {
   for (let k = 0; k <= last; k++) {
     // (how much wider it is there than one that covers a place for just so long)
     const c = places[k], h = dark ? c.H : c.h, is = A * h - B * Math.abs(c.go);
-    if (k && was < 0 !== is < 0) { const m = between(places[k - 1], c, was / (was - is)); putPlace(ctx, m, dark ? m.H : m.h, STEPS * from, drawn && drawn * (1 - (2 * (rowOf(m) - first)) / long), at, hair, dpr); any = true; if (is < 0) closeOutline(ctx); }
+    if (k && was < 0 !== is < 0) { const m = cutAt(places[k - 1], c, was / (was - is)); putPlace(ctx, m, dark ? m.H : m.h, STEPS * from, drawn && drawn * (1 - (2 * (rowOf(m) - first)) / long), at, hair, dpr); any = true; if (is < 0) closeOutline(ctx); }
     if (is >= 0) {
       if (round && k === 0) roundEnd(ctx, c, h, -1, A, B, at, hair, dpr);
       putPlace(ctx, c, h, dark ? c.Q : c.q, drawn && drawn * (1 - (2 * (rowOf(c) - first)) / long), at, hair, dpr); any = true;
@@ -127,7 +140,7 @@ function outline(ctx, { places, round, rows }, dark, { from, at }, hair, dpr) {
  * What is laid for a colour that was there for a share of the exposure, over a ground so light: red, green, blue and how strong it is, the first three times the last. It is what the average of light shows, each channel for itself, and as
  * strong as the one that shows the most of it.
  */
-function laidFor(rgb, own, ground, share) {
+export function laidFor(rgb, own, ground, share) {
   // (one as light as the ground that is told shows nothing over that. But the ground is told by the print, and here and there it is another one: such a colour is laid for as long as it was there. With nothing laid the grey outline of a round
   // picture was gone for the whole of a zoom over the Quotient, whose colours are as light as that grey, and by day the white under the line of the cut to come went out as a hand moved)
   if (rgb.every((c) => Math.abs(c - ground) <= 0.05)) return [...rgb.map((c) => own * share * c), own * share];
@@ -136,7 +149,7 @@ function laidFor(rgb, own, ground, share) {
   return [...out.map((x) => Math.max(0, x - (1 - a) * ground)), a];
 }
 /** An ink as a style: that of `is` (laidFor) where `over` is laid already, once a part `f` of it is laid over that. */
-const styleOver = (is, over, f) => `rgb(${[0, 1, 2].map((j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})`;
+export const styleOver = (is, over, f) => `rgb(${[0, 1, 2].map((j) => Math.round(255 * clamp((is[j] - (1 - f) * over[j]) / f, 0, 1)))})`;
 
 const looks = new Map();
 /**
@@ -144,9 +157,10 @@ const looks = new Map();
  * than the one before. (What is laid at the same speeds has the same ones picture after picture: they are kept.) `hair`: by how much wider than one edge all of theirs are where they lie one on another, pixels.
  * `stands`: how long the colour would be there at its full strength to show as much as each of its strengths does where a thing never leaves a place. Each has a height of its own, in place of the one nearest to it: a slow thing has one, two or
  * three heights, and by those alone a paler one was as strong as the strongest or half of itself. (A name that grew paler towards the rim under a slow drag did so in four steps: found before the release of Sun 27 Dec 2026.)
+ * `under`: another ink that is laid first wherever this one is, { rgb, own, ground, dark, by }, as the dark edge of a line that goes farther than it is wide: `dark(share)` says for how long it is there, under this one too, where this one is for a share of the time, and `by` what tells it from others.
  */
-function heightsOf(rgb, own, ground, n, top, stands) {
-  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}|${stands}`;
+export function heightsOf(rgb, own, ground, n, top, stands, under = null) {
+  const near = top < 1 ? Math.round(60 * Math.log(top)) : 0, key = `${rgb}|${own}|${ground}|${n}|${near}|${stands}${under ? `|${under.rgb}|${under.own}|${under.ground}|${under.by}` : ''}`;
   let all = looks.get(key);
   if (all) return all;
   // (by their numbers: the m-th shows a share (m / n) ** 1.6 of the longest, and is where a thing was for longer than half-way from the one below it)
@@ -154,7 +168,10 @@ function heightsOf(rgb, own, ground, n, top, stands) {
   let over = [0, 0, 0, 0], was = -0.15;                            // (what is laid already, and up to which number)
   all = [];
   for (const m of at) {
-    const is = laidFor(rgb, own, ground, most * (m / n) ** 1.6), f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
+    const share = most * (m / n) ** 1.6, is = laidFor(rgb, own, ground, share);
+    // (so much of it as, with what this one lets through, makes up its time)
+    if (under) laidFor(under.rgb, under.own, under.ground, clamp((under.dark(share) - own * share) / (1 - own * share || 1), 0, 1)).forEach((x, i) => { is[i] += (1 - is[3]) * x; });
+    const f = Math.min(1, (is[3] - over[3]) / (1 - over[3]));
     all.push({ e: most * (Math.max(0.1 * m, Math.min(was + 0.5, (was + m) / 2)) / n) ** 1.6, f, style: f > 0 ? styleOver(is, over, f) : '' });
     over = is; was = m;
   }
@@ -167,6 +184,11 @@ function heightsOf(rgb, own, ground, n, top, stands) {
 }
 /** The channel of a colour that is furthest from the ground: by that one it is told how much a paler thing shows. */
 const mainOf = (rgb, ground) => rgb.reduce((m, c) => (Math.abs(c - ground) > Math.abs(m - ground) ? c : m), ground);
+/** How much longer a thing that is so strong, `alpha`, has to be there than one at the ink's own strength, to show as much. */
+export function longerFor({ rgb, own }, ground, alpha) {
+  const main = mainOf(rgb, ground), light = (a) => lightIn(ground + a * (main - ground)) - lightIn(ground);
+  return light(own) / light(own * alpha) || 1 / alpha;
+}
 /** How strong a thing is laid, a part of its ink's own strength, that is there for a `share` of the time and is so strong, `alpha`, as it stands. */
 export function forShare({ rgb, own }, ground, alpha, share) {
   const all = own * (mainOf(rgb, ground) - ground), G = lightIn(ground);
@@ -195,7 +217,7 @@ export function fillSmears(ctx, things, { dark, rgb, own, ground, soft, dpr }) {
     let top = 0, px = 0;
     for (const t of sets[i]) {
       let g = by.get(t.alpha), wide = 0;
-      if (!g) by.set(t.alpha, (g = { k: light(own) / light(own * t.alpha) || 1 / t.alpha, all: [], stands: false }));
+      if (!g) by.set(t.alpha, (g = { k: longerFor({ rgb, own }, ground, t.alpha), all: [], stands: false }));
       g.all.push(t);
       for (const c of t.places) { const h = dark ? c.H : c.h, is = covered(soft, (2 * h) / Math.max(1e-9, Math.abs(c.go))); wide = Math.max(wide, 2 * h); top = Math.max(top, is / g.k); g.stands ||= is > 0.99; }
       px = Math.max(px, Math.min(wide, t.far) + (soft / (1 + soft)) * t.far);

@@ -16,14 +16,15 @@
 // their own.
 
 import { apply3, rodrigues, lerp, clamp, smoothstep } from './gl-math.js';
-import { project } from './chart.js';
-import { projectEuclid, ringRadius } from './euclid-chart.js';
+import { project, projectInto } from './chart.js';
+import { projectEuclid, projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { projectSphere, isSheetChart, sheetOf, sheetNear, sheetStep } from './sphere-chart.js';
 import { GLOBE_ID, PROJDISC_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { roundRim } from './chart-kinds.js';
 import { exposureSpan, parseCssColor } from './chain-gl-geom.js';
 import { softEnd } from './exposure.js';
-import { fillSmears, smearOf, smearOfDot, smearOfBar, laySmearedWords, laySpecks, between, partOf, forShare, SLOW_PX, SMALL_PX } from './smear.js';
+import { fillSmears, smearOf, smearOfDot, smearOfBar, laySmearedWords, laySpecks, between, partOf, forShare, PEN_REACH, SLOW_PX, SMALL_PX } from './smear.js';
+import * as HUNDREDS from './smear-many.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { genExp, eExp } from './vendor/motion/motion-60hz.js';
 import { psuToSO21 } from './vendor/psu.js';
@@ -50,6 +51,8 @@ const BEFORE = 24;
 /** A line is laid straight from one of its places to the next: no further than this beside itself, px, and further where there are MANY of them; and no longer than
  *  REACH_PX, for its way is not the same everywhere. */
 const BEND_PX = 0.15, BEND_OF_MANY_PX = 0.35, MANY = 40, REACH_PX = 64;
+/** From so many rows on lines are many. */
+const MANY_ROWS = 16;
 
 /** How much a row of points bends at its k-th, in turns of a radian a px, towards its left where that is positive (0 where it has no two neighbours). */
 function bendAt(row, k) {
@@ -177,7 +180,8 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
   }
   if (!(stepPx > 0)) return null;
   const soft = softEnd(stepPx * open, motion.shutter >= 0 ? motion.shutter : 2, before, Math.min(G.W, G.H)), steps = open * (1 + soft);
-  const evenly = (n) => placesAt(Array.from({ length: n }, (_, i) => (steps * (i + 1)) / n)), ofMarks = evenly(MARK_PLACES), ofLines = evenly(LINE_PLACES);
+  const evenly = (n) => placesAt(Array.from({ length: n }, (_, i) => (steps * (i + 1)) / n)), ofMarks = evenly(MARK_PLACES), ofLines = evenly(LINE_PLACES), straight = evenly(1);
+  const one3 = [0, 0, 0], two3 = [0, 0, 0];                        // (straightBack's own)
   /** From how far on a thing goes through the shutter. */
   const goes = held ? HELD_PX : TAP_PITCH_PX;
   let laid = false;
@@ -256,9 +260,10 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
     return out;
   }
   /** The way back of a line's vertex, or null. An end on the rim is no point of the picture: it goes as the line does hard by it, on the way to its neighbour `next`. */
-  function wayOnLine(v, next) {
-    const w = new Float64Array(2 * LINE_PLACES);
-    for (const t of next ? [0, 0.02, 0.1] : [0]) if (wayBack(t ? [lerp(v[0], next[0], t), lerp(v[1], next[1], t)] : v, ofLines, w)) { exposed(w); return w; }
+  function wayOnLine(v, next, set = ofLines) {
+    const w = new Float64Array(2 * set.s.length);
+    if (wayBack(v, set, w)) { exposed(w); return w; }
+    for (const t of next ? [0.02, 0.1] : []) if (wayBack([lerp(v[0], next[0], t), lerp(v[1], next[1], t)], set, w)) { exposed(w); return w; }
     return null;
   }
   /**
@@ -389,22 +394,82 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
     return out;
   }
   /**
+   * The way back of what stands at (x, y), the picture's point p, over all of the exposure and straight: [dx, dy] into `out`. → how far that is, px (0: it cannot be told). It is `wayBack` for the hundreds (smear-many.js), on a chart of the
+   * plane or of the hyperbolic plane: nothing is made for it.
+   */
+  function straightBack(p, x, y, out) {
+    const into = kind === 'H' ? projectInto : projectEuclidInto, { M: [M] } = straight;
+    let cx = 0, cy = 0;
+    if (chartMoves) { const at = first ? apply3(first, p) : p; into(was, at, one3); cx = one3[0]; cy = one3[1]; into(G, at, one3); cx = steps * (cx - one3[0]); cy = steps * (cy - one3[1]); }
+    if (M) { for (let i = 0; i < 9; i += 3) two3[i / 3] = M[i] * p[0] + M[i + 1] * p[1] + M[i + 2] * p[2]; into(G, two3, one3); cx += one3[0] - x; cy += one3[1] - y; }
+    const far = Math.sqrt(cx * cx + cy * cy), part = partExposed(far);
+    if (!Number.isFinite(far)) { out[0] = out[1] = 0; return 0; }
+    out[0] = part * cx; out[1] = part * cy;
+    return part * far;
+  }
+  /** What is told of hundreds of things (smear-many.js) painted in these inks; `how`: more of what lay() takes. */
+  function layMany(ctx, { core, halo = null, ground: under = ground, edgeOn = under, ...how }) {
+    const ink = inkOf(core), rim = halo && inkOf(halo), between = rim ? lerp(under, (rim.rgb[0] + rim.rgb[1] + rim.rgb[2]) / 3, rim.own) : under;
+    laid = HUNDREDS.lay(ctx, { core: ink, halo: rim, ground: under, edgeOn, soft, dpr, paler: (alpha, share) => forShare(ink, between, alpha, share), ...how }) || laid;
+  }
+  /** Marks by the hundred on a chart that keeps angles, as `shapes` has small things: `list` = [{ v, x, y, R, axes, sense, alpha }…] of one `order`, `size`: smear-many.js, mark (`core`). Those that did not move are given back. */
+  function manyMarks(ctx, list, { order, size, edge, ...look }) {
+    const still = [];
+    HUNDREDS.begin({ width: 1, edge, W: G.W, H: G.H });
+    for (const t of list) { const d = wayOnLine(t.v, null, straight); if (d && Math.hypot(d[0], d[1]) >= goes) HUNDREDS.mark(t.x, t.y, t.R, t.axes[0], t.axes[1], order, t.sense, size, d[0], d[1], t.alpha); else still.push(t); }
+    layMany(ctx, { ...look, most: 5, rimmed: 0.6, heads: false });
+    return still;
+  }
+  /** Arrowheads by the hundred, [{ x, y, ux, uy, size, v, alpha }…]: smear-many.js, head. Those that did not move are given back. */
+  function manyHeads(ctx, list, { edge, ...look }) {
+    const still = [];
+    HUNDREDS.begin({ width: 1, edge, W: G.W, H: G.H });
+    for (const t of list) { const d = wayOnLine(t.v, null, straight); if (d && Math.hypot(d[0], d[1]) >= goes) HUNDREDS.head(t.x, t.y, t.ux, t.uy, t.size, d[0], d[1], t.alpha); else still.push(t); }
+    layMany(ctx, look);
+    return still;
+  }
+  /** Lines as `lines` has them, by smear-many.js: each went straight, and the dashes of one that goes far are one line, so much the paler. `most`: those that go less far than so much, px. The rest is given back. */
+  function manyLines(ctx, sets, { width, edge, dash = null, stands = STANDS_PX, most, ...look }) {
+    const rest = [];
+    HUNDREDS.begin({ width, edge, dash, stands, most, W: G.W, H: G.H });
+    for (const set of sets) {
+      const kept = [];
+      for (const row of set.rows) {
+        const parts = row.length > 1 ? stretches(row, most ? BEND_PX : BEND_OF_MANY_PX) : [];
+        // (the dashes of a row that is given back are counted from its beginning: it is as it was)
+        if (most && parts.length !== 1) { kept.push(row); continue; }
+        for (const at of parts) {
+          at.forEach((v, k) => { const d = wayOnLine(v, at[k ? k - 1 : 1], straight); HUNDREDS.vertex(v[0], v[1], d ? d[0] : 0, d ? d[1] : 0); });
+          if (!HUNDREDS.end(set.alpha)) kept.push(parts.length > 1 ? at : row);
+        }
+      }
+      if (kept.length) rest.push({ ...set, rows: kept, part: kept.length < set.rows.length });
+    }
+    layMany(ctx, look);
+    return rest;
+  }
+  /**
    * Lines: `sets` = [{ rows, alpha }…], rows of vertices; { width, edge, dash, core, halo }: how wide the line is and its dark edge (both sides
    * together), and in what colours. `fromStart`: the painter counts the dashes from the line's beginning wherever that is; `from`: lengthBefore. Their ends are as the canvas has them. The rows that stand (`stands`: lineOf) are given back, as sets (`part`: others of the set moved).
    */
   function lines(ctx, sets, { width, edge, dash = null, fromStart = false, from = null, stands = STANDS_PX, ...look }) {
-    const still = [], things = [], bent = sets.reduce((n, t) => n + t.rows.length, 0) < MANY ? BEND_PX : BEND_OF_MANY_PX;
+    if (!(dash && fromStart)) {
+      if (sets.reduce((n, t) => n + t.rows.length, 0) >= MANY_ROWS) return manyLines(ctx, sets, { width, edge, dash, stands, ...look });
+      // (a line that goes slowly has its dashes from the pen, however few there are: each by itself they were a thousand outlines for seven lines of 4∗2)
+      if (dash) sets = manyLines(ctx, sets, { width, edge, dash, stands, most: HUNDREDS.PEN_PX, ...look });
+    }
+    const still = [], things = [];
     for (const set of sets) {
       const kept = [];
       for (const row of set.rows) {
-        const parts = row.length > 1 ? stretches(row, bent) : [];
+        const parts = row.length > 1 ? stretches(row, BEND_PX) : [];
         if (dash && fromStart) for (const at of parts) at.before = lengthBefore(row, at, from);
         const moved = parts.map((at) => lineOf(at, width, edge, !!dash, stands));
         // (a row that stands does so as a whole, for its ends to be as at rest)
         if (!moved.some(Boolean)) { kept.push(row); continue; }
         moved.forEach((t, i) => { if (t) { t.alpha = set.alpha; things.push(t); } else kept.push(parts[i]); });
       }
-      if (kept.length) still.push({ ...set, rows: kept, part: kept.length < set.rows.length });
+      if (kept.length) still.push({ ...set, rows: kept, part: set.part || kept.length < set.rows.length });
     }
     // (where there are too many dashes to draw them one by one, those of the lines that go far are one line, so much the paler. And so are those that run along their own line by most of a dash and a gap: there
     // one comes where the other was, and there is as much of them everywhere)
@@ -431,5 +496,5 @@ export function openShutter({ kind, G, was, motion, pointAt, before = 0, held = 
   }
   /** How a thing came that goes with no point of the picture, over the step: place(G, M) says where it stands on the chart G once the points have gone by M (null: they stand). */
   const back = (place) => { const a = place(was, first), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
-  return { kind, G, was, stepPx, soft, steps, goes, oneBack, shapes, specks, lines, stroke, back, laid: () => laid };
+  return { kind, G, was, stepPx, soft, steps, goes, oneBack, straightBack, shapes, specks, lines, layMany, manyMarks, manyHeads, stroke, back, laid: () => laid };
 }

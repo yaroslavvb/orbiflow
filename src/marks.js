@@ -463,16 +463,17 @@ export const ARROW_MIN_LEN = 14;
 
 /**
  * Append a crisp filled directional dart arrowhead at screen position (x, y) pointing along unit vector (ux, uy).
- * Proportions match the GLSL arrowhead SDF in CONE_FS (`n = -1`).
+ * Proportions match the GLSL arrowhead SDF in CONE_FS (`n = -1`). `one`: of thousands in one path. Its last side is drawn and
+ * the outline not closed: closePath() takes as long as the path has points by then, in Chrome.
  */
-export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE) {
+export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE, one = false) {
   const tip = 0.58 * size, back = -0.46 * size, notch = -0.20 * size, halfW = 0.44 * size;
   const nx = -uy, ny = ux;
   path.moveTo(x + tip * ux, y + tip * uy);
   path.lineTo(x + back * ux + halfW * nx, y + back * uy + halfW * ny);
   path.lineTo(x + notch * ux, y + notch * uy);
   path.lineTo(x + back * ux - halfW * nx, y + back * uy - halfW * ny);
-  path.closePath();
+  if (one) path.lineTo(x + tip * ux, y + tip * uy); else path.closePath();
 }
 
 /** The same as its two halves, each a row of points: one that has no notch. */
@@ -490,8 +491,8 @@ export function arrowHeadsPath(path, list) {
 }
 
 /**
- * Compute evenly spaced directional arrowhead placements `[{ x, y, ux, uy, ang }]` along a screen polyline
- * `pts = [[x, y], ...]`, respecting `forward` orientation and `minLen` / `spacing` / `edgeMargin` in CSS px.
+ * Compute evenly spaced directional arrowhead placements `[{ x, y, ux, uy, ang, seg, t }]` along a screen polyline
+ * `pts = [[x, y], ...]`, respecting `forward` orientation and `minLen` / `spacing` / `edgeMargin` in CSS px. `seg`, `t`: a part t of the way from the point pts[seg] to the next.
  */
 export function polylineArrowPlacements(pts, { spacing = 78, minLen = ARROW_MIN_LEN, edgeMargin = 14, forward = true, midOnly = false } = {}) {
   if (!pts || pts.length < 2) return [];
@@ -520,7 +521,7 @@ export function polylineArrowPlacements(pts, { spacing = 78, minLen = ARROW_MIN_
     const t = Math.max(0, Math.min(1, (s - s0) / dl));
     const ax = pts[seg][0], ay = pts[seg][1], bx = pts[seg + 1][0], by = pts[seg + 1][1];
     const ux = dirSign * ((bx - ax) / dl), uy = dirSign * ((by - ay) / dl);
-    out.push({ x: ax + t * (bx - ax), y: ay + t * (by - ay), ux, uy, ang: Math.atan2(uy, ux) });
+    out.push({ x: ax + t * (bx - ax), y: ay + t * (by - ay), ux, uy, ang: Math.atan2(uy, ux), seg, t });
   }
   return out;
 }

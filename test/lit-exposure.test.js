@@ -28,6 +28,9 @@ import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 import { stepRiemannView } from '../src/euclid-chart.js';
 import { chartPane, chartsOf } from './support/chart-pane.js';
+import { LitPath } from './support/lit-canvas.js';
+
+globalThis.Path2D ??= LitPath;
 
 const W = 1376, H = 894;                                       // (the iPad's window in his note)
 const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
