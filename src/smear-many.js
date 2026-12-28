@@ -141,8 +141,8 @@ function dashes(alpha, most) {
 /**
  * Strokes along the paths of `list`, in one ink, at each height of their smears as wide as what they are of covered beside itself for so long (smear.js, putPlace): the dark edges of small things, or, `dashed`, the dashes of lines. `under`: the ink that lies under them all along, where one does.
  *
- * At rest all copies of one strength are one path, and where two of them cross they are as light as either. Here they are several paths. So, where nothing else is on the canvas yet (`alone`, begin), those of the dashes each take away what the others have laid where they lie, the paler and wider ones first; without that a yellow dot came up
- * at every corner of the mirrors as the picture began to move.
+ * At rest all copies of one strength are one path, and where two of them cross they are as light as either. Here they are several paths. So, where nothing else is on the canvas yet (`alone`, begin), those of the dashes each take away what the others have laid where they lie, the paler and wider ones first; without that a lighter
+ * dot came up wherever two dashed lines cross, as the picture began to move.
  */
 function strokes(ctx, list, width, dashed, { rgb, own, ground, soft, dpr }, under = null) {
   const cap = ctx.lineCap, { dash, lap, alone } = look;
