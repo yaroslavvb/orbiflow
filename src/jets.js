@@ -53,11 +53,11 @@ function budgetOf(sources, tc) {
   if (!tc) return { jets: MAX_JETS, wells: MAX_WELLS };
   // A cone or mirror corner needs its own orbit. Apply the ordinary source
   // budget per piece, before copying. Coincident wells merge after colouring.
-  // Free flows need space for at least one complete orbit. Otherwise the
-  // emission loop could stop partway through the copies of its first jet.
   const centres = sources.some(s => s.kind === 'corner' || s.kind === 'cone');
   return {
-    jets: Math.max(TC_MAX_JETS, (centres ? MAX_JETS : 1) * tc.N),
+    // (each copy as many as the piece has by itself, and more as long as all together are not too many. Until Sun 27 Dec 2026 a surface of handles, cusps or mirrors
+    // alone had room for 36 in all: of oo's four one was left at 24 copies)
+    jets: tc.N * Math.max(MAX_JETS, Math.floor(TC_MAX_JETS / tc.N)),
     wells: centres ? Math.max(TC_MAX_WELLS, MAX_WELLS * tc.N) : TC_MAX_WELLS,
   };
 }

@@ -174,11 +174,12 @@ test('Clocks to Jets on ** keeps a complete orbit of six permutations at six tim
       assert.equal(d.tc?.text, text, tcInfo().problem);
       assert.equal(d.tcCells, 18);
       const js = buildJets(m, d), gens = tcGens(base, a.set);
-      assert.equal(js.jets.length, 36);
-      assert.equal(new Set(js.jets.map(j => j.tcv)).size, 36);
+      // (either mirror's jet in all 36 copies: until Sun 27 Dec 2026 there was room for 36 jets in all, and the second mirror had none)
+      assert.equal(js.jets.length, 72);
+      for (const src of [0, 1]) assert.equal(new Set(js.jets.filter(j => j.src === src).map(j => j.tcv)).size, 36);
       assert.equal(d.tc.hold.list.length, 3);
       assertCarried({ d, js, gens, images: tcImages(a, gens.length), a }, text);
-      assert.equal(jetPackets(js, 1.234, 1 / 60).length, 36);
+      assert.equal(jetPackets(js, 1.234, 1 / 60).length, 72);
     }
   } finally { tcClear(); }
 });
