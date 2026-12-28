@@ -8,7 +8,7 @@ import { H, dual, inverse } from './plane.js';
 function color(pieces) {
   const uses = (hue) => pieces.filter((p) => p.hue === hue).length;
   for (const piece of pieces) {
-    const taken = piece.ends.map((e) => e.bridge?.piece.hue);
+    const taken = piece.ends.map((e) => e.mate?.piece.hue);
     const free = range(6).filter((h) => !taken.includes(h));
     piece.hue = free.sort((a, b) => uses(a) - uses(b))[0];
   }
@@ -31,10 +31,11 @@ export function tilesOf(pieces, base) {
   const numberOf = ({ piece, hand }) => order.indexOf(piece) + (hand === hands[1] ? order.length : 0);
   const pose = (piece) => H.lift(piece.center);
   function tile(piece, hand) {
-    const sides = piece.sides.map((side) => {
+    const cuffs = piece.ends.filter((e) => e.cut).map((e) => e.outside);
+    const sides = [...piece.seams, ...cuffs].map((side) => {
       const line = apply(transpose(pose(piece)), dual(side));
-      const steps = piece[hand].filter(({ over }) => over === side);
-      const step = steps.find((s) => s.hand === hand) ?? steps[0];
+      // Over a twisted cuff there are two of them, and the first keeps the hand.
+      const step = piece[hand].find(({ over }) => over === side);
       if (!step) return { line };
       const motion = compose(inverse(pose(step.piece)), inverse(step.map), pose(piece));
       return { line, to: numberOf(step), motion };

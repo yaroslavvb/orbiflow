@@ -1,30 +1,25 @@
-// How a hyperbolic surface is cut into pairs of pants. Each has three ends. An end is
-// a cone point f0, a mirror corner k0 or a side of a cut. The name of a cut says
-// what it bounds. o0 is the waist of a handle, with its ports o0m and o0p, u0 that of a
-// funnel, m0 a plain mirror and x0 a crosscap. Other cuts have no name.
-// A t marks the reflected end of a doubled collar.
-import { range } from '../../math.js';
+// How a hyperbolic surface is cut into pairs of pants. Each has three ends. An end is a cone
+// point, a corner of a mirror or one side of a cut. A cut can bound a port of a handle, a funnel,
+// a plain mirror or a crosscap. All that shows on the surface has a name, which is its kind with
+// a number, such as cone0. Other cuts have none.
+import { range, total } from '../../math.js';
 
-const kinds = { o: 'port', u: 'funnel', m: 'mirror', x: 'cross' };
-const points = (letter, kind, orders) =>
-  orders.map((order, i) => ({ name: letter + i, kind, order, cusp: order === Infinity }));
-const sideOf = (end, side, kind = end.kind) => ({ ...end, name: end.name + side, side, kind });
+const pointsOf = (kind, orders) =>
+  orders.map((order, i) => ({ name: kind + i, kind, order, cusp: order === Infinity }));
 
-// Start with sides that touch a common incircle. Each vertex accounts for
-// two equal arcs between adjacent contact points. The radius then gives the
-// length of a cut directly, between the two lines that support it.
-function polygonLengths(orders) {
-  const weights = orders.map((m) => Math.cos(Math.PI / (2 * m)));
-  const contacts = (x) => weights.reduce((sums, w) => [...sums, sums.at(-1) + 2 * Math.asin(w * x)], [0]);
+// Start with sides that touch a common incircle. Each vertex accounts for two equal arcs
+// between adjacent contact points, so one of each makes half a turn. The radius r, with
+// x = 1 / cosh r, then gives the length of a cut directly, between the two lines that support it.
+function polygonLengths(ends) {
+  const arcs = (run, x) => total(run.map((end) => Math.asin(Math.cos(Math.PI / (2 * end.order)) * x)));
   let low = 0;
   let high = 1;
   for (let k = 0; k < 54; k++) {
     const x = (low + high) / 2;
-    if (contacts(x).at(-1) > 2 * Math.PI) high = x;
+    if (arcs(ends, x) > Math.PI) high = x;
     else low = x;
   }
-  const angle = contacts(high);
-  return (lo, hi) => 4 * Math.acosh(Math.max(1, Math.sin((angle[hi] - angle[lo]) / 2) / high));
+  return (run) => 4 * Math.acosh(Math.sin(arcs(run, high)) / high);
 }
 
 // The parts and the cuts between them, as they are made. Their order, including the
@@ -33,30 +28,30 @@ function workshop() {
   const parts = [];
   const cuts = [];
   function cut(name = '', length = 2.4, twist = 0) {
-    cuts.push({ name, length, twist });
-    return { name, kind: kinds[name[0]], cut: cuts.at(-1) };
+    cuts.push({ name, kind: name.replace(/\d+$/, ''), cut: { length, twist } });
+    return cuts.at(-1);
   }
   // Trade a run of ends for one cut, with a pair of pants at each junction.
-  const joiner = (ends, split, divide = (lo, hi) => hi - 1) =>
-    function join(lo = 0, hi = ends.length) {
-      if (hi - lo === 1) return ends[lo];
-      const mid = divide(lo, hi);
-      const triple = [join(lo, mid), join(mid, hi), split(lo, hi)];
-      parts.push(triple);
-      return triple[2];
-    };
+  function join(run, split, divide = (n) => n - 1) {
+    if (run.length === 1) return run[0];
+    const mid = divide(run.length);
+    const [a, b] = [run.slice(0, mid), run.slice(mid)].map((part) => join(part, split, divide));
+    const whole = split(run);
+    parts.push([a, b, whole]);
+    return whole;
+  }
   // Cut off a few ends one after another. Divide a longer list into thirds
   // around a central triple, then into halves. Give the number of the central one.
   function partition(ends, length, few, halve = Math.ceil) {
     const n = ends.length;
     const row = n <= few;
-    const split = (lo, hi) => cut('', length(lo, hi));
-    const join = joiner(ends, split, row ? undefined : (lo, hi) => halve((lo + hi) / 2));
-    const stops = row ? [0, n - 2, n - 1, n] : [0, n / 3, (2 * n) / 3, n].map(Math.floor);
-    parts.push([0, 1, 2].map((i) => join(stops[i], stops[i + 1])));
+    const [a, b] = row ? [n - 2, n - 1] : [n / 3, (2 * n) / 3].map(Math.floor);
+    const runs = [ends.slice(0, a), ends.slice(a, b), ends.slice(b)];
+    const split = (run) => cut('', length(run));
+    parts.push(runs.map((run) => join(run, split, row ? undefined : (size) => halve(size / 2))));
     return row ? 0 : parts.length - 1;
   }
-  return { parts, cuts, cut, joiner, partition };
+  return { parts, cuts, cut, join, partition };
 }
 
 export function planFor(signature) {
@@ -64,50 +59,48 @@ export function planFor(signature) {
   const units = orders.length + mirrors + handles + cross + funnels;
   // One polygon, or a crown around one other end, is half of its double.
   const doubled = corners.length > 0 && units + handles < 3;
-  const { parts, cuts, cut, joiner, partition } = workshop();
-  const cones = points('f', 'cone', orders);
-  const turns = points('k', 'corner', corners);
+  const { parts, cuts, cut, join, partition } = workshop();
+  const cones = pointsOf('cone', orders);
+  const turns = pointsOf('corner', corners);
   // The corners along each funnel, which has none, and each mirror.
   const rims = [...Array(funnels).fill([]), ...segments].map((cs) => turns.splice(0, cs.length));
   // A rim without corners is the cut of a funnel or of a plain mirror.
-  const names = rims.map((rim, i) => (rim.length ? '' : (i < funnels ? 'u' : 'm') + i));
+  const names = rims.map((rim, i) => (rim.length ? '' : (i < funnels ? 'funnel' : 'mirror') + i));
+  const points = [...cones, ...rims.flat()];
   // The default view starts from the piece numbered root.
-  const plan = { ...signature, rims, doubled, parts, cuts, root: 0 };
+  const plan = { ...signature, polygon: units === 1, doubled, parts, root: 0 };
 
   // Close the corners of a crown with its neck and the reflected neck. The
   // last cut is a quarter turn off the mirror.
   function collar(rim, neck) {
-    const leg = joiner(rim, (_, hi) => cut('', 2.4, hi === rim.length ? 0.25 : 0));
-    if (rim.length) parts.push([neck, sideOf(neck, 't'), leg()]);
+    const split = (run) => cut('', 2.4, run === rim ? 0.25 : 0);
+    if (rim.length) parts.push([neck, { ...neck, reflected: true }, join(rim, split)]);
   }
   // Features in a group share a number, and so a color in Pebbles and in the controls.
   // In a larger surface the corners along one mirror do. A handle shows both its ports.
   const alone = (ends) => ends.map((end) => [end]);
 
-  if (units === 1) {
-    plan.polygon = true;
-    partition(rims[0], polygonLengths(corners), 8);
-  } else if (units === cones.length) {
-    plan.root = partition(cones, polygonLengths(orders), 8);
+  if (units === 1 || units === cones.length) {
+    // A polygon, or a sphere of cones, which is two of them back to back.
+    plan.root = partition(points, polygonLengths(points), 8);
   } else if (doubled) {
     // The other end is the neck. Two crowns share the neck of the first.
-    const neck = cones[0] ?? cut(cross ? 'x0' : names.find(Boolean));
+    const neck = cones[0] ?? cut(cross ? 'cross0' : names.find(Boolean));
     rims.forEach((rim) => collar(rim, neck));
-    plan.root = parts.findIndex(([, twin]) => twin.side === 't');
-  } else if (units === 2 && !handles) {
-    plan.tube = true;
-  } else {
-    const waists = range(handles).map((i) => cut('o' + i, 2));
+    plan.root = parts.findIndex(([, twin]) => twin.reflected);
+  } else if (units > 2 || handles) {
+    // All others but an open tube, which has no pair of pants.
+    const waists = range(handles).map((i) => cut('port' + i, 2));
     const necks = names.map((name) => cut(name));
-    const caps = range(cross).map((i) => cut('x' + i));
-    const ports = waists.map((waist) => [sideOf(waist, 'm'), sideOf(waist, 'p', 'round')]);
+    const caps = range(cross).map((i) => cut('cross' + i));
+    const ports = waists.map((waist) => [waist, { ...waist, kind: 'round' }]);
     // Of only two units, a handle joins the other directly.
-    const links = ports.flatMap((pair) => (units === 2 ? pair : joiner(pair, () => cut('', 3.6))()));
+    const links = ports.flatMap((pair) => (units === 2 ? pair : join(pair, () => cut('', 3.6))));
     plan.root = partition([...links, ...cones, ...necks, ...caps], () => 3.6, 5, Math.floor);
     rims.forEach((rim, i) => collar(rim, necks[i]));
     const along = rims.map((rim, i) => (rim.length ? rim : [necks[i]]));
     plan.features = [...alone([...cones, ...ports.flat()]), ...along, ...alone(caps)];
   }
-  plan.features ??= alone([...cones, ...rims.flat(), ...cuts.filter((q) => q.name)]);
+  plan.features ??= alone([...points, ...cuts.filter((q) => q.name)]);
   return plan;
 }

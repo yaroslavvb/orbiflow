@@ -2,9 +2,10 @@
 // of the full app and the features. Each is known in the frame of a pair of
 // pants first, and `at` folds it home.
 import { I3, ORIGIN, TAU, apply, azimuth, compose, flip, placeOf, rotation } from '../../math.js';
-import { endNamed, placements } from './pieces.js';
+import { placements } from './pieces.js';
 import { H, inverse, slide } from './plane.js';
 
+const endNamed = (pieces, name) => pieces.flatMap((p) => p.ends).find((e) => e.name === name);
 const standing = (p, above) => H.frame(p, above, -TAU / 4);
 
 function defaultCamera(plan, pieces, root) {
@@ -12,7 +13,7 @@ function defaultCamera(plan, pieces, root) {
   const poses = placements(root, I3);
   const list = polygon ? corners : orders;
   function point(i, ideal = polygon) {
-    const end = endNamed(pieces, (polygon ? 'k' : 'f') + i);
+    const end = endNamed(pieces, (polygon ? 'corner' : 'cone') + i);
     const p = !end.cusp ? end.vertices[0] : ideal ? end.tip : placeOf(end.middle);
     return apply(poses.get(end.piece), p);
   }
@@ -35,12 +36,13 @@ function defaultCamera(plan, pieces, root) {
 }
 
 export function views(plan, pieces, poses, at) {
+  // The collar about a cone of order two is flat. Then look from the first piece that is not.
   let root = pieces[plan.root];
   if (plan.doubled && root.flat) root = pieces.find((p) => !p.flat);
   const opening = at(root, defaultCamera(plan, pieces, root));
 
   // A border or a crosscap can turn a view over.
-  const twoSided = !(plan.rims.length + plan.cross);
+  const twoSided = !(plan.funnels + plan.mirrors + plan.cross);
 
   // A saved view is the number of a piece with an angle, a distance and an angle.
   function savedView([index, a, d, b, ...rest], turned) {
@@ -61,8 +63,8 @@ export function views(plan, pieces, poses, at) {
       const [x, , , y] = compose(slide(-d), rotation(-a), seen);
       return [index, a, d, Math.atan2(y, x)];
     });
-    const [numbers] = found.filter(([, , d]) => d < 40).sort((p, q) => p[2] - q[2]);
-    return numbers && { numbers, turned };
+    const [numbers] = found.sort((p, q) => p[2] - q[2]);
+    return { numbers, turned };
   }
   return { opening, savedView, viewOf };
 }
@@ -77,12 +79,11 @@ function frameOf({ piece, kind, axis, middle, vertices: [p] }) {
   return H.frame(p, crown ? ORIGIN : next);
 }
 
-// Place the features in the cell. Both ports of a handle are seen from the first.
+// Place the features in the cell. The two ports of a handle share a name, and so the frame of the first.
 export function featuresOf({ features }, pieces, at) {
   return features.flatMap((group, number) =>
-    group.map(({ name }) => {
-      const { kind, order, cut } = endNamed(pieces, name);
-      const end = endNamed(pieces, name.replace(/p$/, 'm'));
+    group.map(({ name, kind, order, cut }) => {
+      const end = endNamed(pieces, name);
       return { number, kind, order, length: cut?.length, frame: at(end.piece, frameOf(end)) };
     }),
   );
