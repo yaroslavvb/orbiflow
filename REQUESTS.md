@@ -32391,3 +32391,15 @@ By principle:
 **His to say.** Whether the full app should get the ribbons too. It has the round spots of ink that he complained of, and his link was one of the full app, but he asked for Mini.
 
 **Waiting for his look** · the laptop in Chrome: [his view in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+
+## Mon 28 Dec 2026, typed: a table of the orbifolds, one row each
+
+His words (typed to session `5a5b2e5c`): "Create a table of orbifolds on Spaceship based on what's supported in Spaceship. For each orbifold, I want a canonical view of the pattern. I want the zip proof view, and I want the surfaces that are supported as images. … Each entry is clickable and should take me to the orbiflow app. Figure out an appropriate measure of complexity and sort them in that way."
+
+**Read as:** a page on Spacesheep of what Orbiflow supports. **The class:** every catalogued orbifold and every view of it that was named.
+
+**Built:** `tools/orbifold-table.mjs` takes the pictures from the committed build and writes the page; published privately as `@yaroslavvb/orbifold-table`. 149 rows: Pattern (Pebbles; Scrolls for the rosettes, which have no Pebbles), the ZIP proof before the first zip, the Surface's own figure and its other drawings. Sorted by Conway's cost, ties by the number of features.
+
+**By principle:** 0: all 149 catalogue entries, the pictures looked at on contact sheets. 4: the page at 1280 and at 390 px wide, nothing off the side. The others are untouched: nothing in `src/`.
+
+**Not tried:** his devices; the links were not each pressed on the live app (each is the address its picture was taken at, less the theme). Surfaces the catalogue does not list are not in the table.
