@@ -44,6 +44,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
 | `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
 | `page-pane.js` | the pane of its own (the canvas `#p2`, `vendor/motion/pattern-ext.js`) that draws the commas on the disc |
+| `page-tact.js` | the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
 | **A frame** | |
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
