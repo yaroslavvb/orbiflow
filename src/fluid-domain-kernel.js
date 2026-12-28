@@ -12,7 +12,8 @@ import {
   Z_FAR, elementOf, clipKleinDomain, wallOwners, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius,
 } from './fluid-domain-poly.js';
 import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from './fluid-domain-ends.js';
-import { inksCanCross, timesOf, noTimesOf, withInks } from './tc-inks.js';
+import { inksCanCross } from './color-sym.js';
+import { timesOf, noTimesOf, withInks } from './tc-inks.js';
 
 /** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid, where it lies round the surface's own point. */
 const KERNEL_RMAX = 0.93;

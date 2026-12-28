@@ -30,7 +30,7 @@ import {
 } from './tc-group.js';
 import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
-import { inksCanCross } from './tc-inks.js';
+import { inksCanCross } from './color-sym.js';
 import { nowMs } from './browser.js';
 
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
