@@ -32,26 +32,27 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     const turn = (i % 2 ? 0.75 : 0.25) * wedge;
     return [jet(home, turn, apart(radius, wedge), 3.6 / order ** 2, { sway: 0.4, wander: 0.25 })];
   }
-  // Run close along a mirror, so that a jet and its image are one sheet with a fold, however they sway,
-  // and share its push. A mirror that moves the clock or the inks would split it. Between two of those
-  // keep to the middle. On a sphere the four petals of a right angle would close into two, so spread
-  // them. The streams about a corner of high order are thinner.
+  // Run close along a mirror, so that a jet and its image are one wide sheet with a fold, however they
+  // sway, and share its push. A mirror that moves the clock or the inks would split it. Between two of
+  // those keep to the middle. On a sphere the four petals of a right angle would close into two, so
+  // spread them. The streams about a corner of high order are thinner.
   function corner({ home, order }) {
     const point = placeOf(home);
     const wedge = TAU / 2 / order;
-    const r = radius * clamp(3.2 / order, 0.45, 1);
     const vertex = vertices.find((v) => G.dist(v, point) < 1e-3);
     const [a, b] = ['from', 'to'].map((end) => walls.findIndex((w) => w[end] === vertex));
     const beside = [a, b].find((wall) => !moves(tc.shifts[wall]));
     const alone = beside == null;
+    const folded = !alone && !(kind === 'S' && order === 2);
     // The cell lies to the left of the first mirror and to the right of the
     // second. Look along one from its normal, for it may never end.
     const look = ({ normal }, turn) => G.frame(point, sum(point, G.dual(normal)), turn);
     const mirror = beside === b ? compose(look(walls[b], right), flip(1, -1)) : look(walls[a], left);
-    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0.06;
+    const share = alone ? 0.5 : folded ? 0.06 : 0.44;
+    const r = radius * clamp(3.2 / order, 0.45, 1) * (folded ? 1.25 : 1);
     const sway = Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    return [jet(mirror, share * wedge, out, 0, { radius: r, sway, force: share < 0.2 ? 0.5 : 1 })];
+    return [jet(mirror, share * wedge, out, 0, { radius: r, sway, force: folded ? 0.6 : 1 })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(compose(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
