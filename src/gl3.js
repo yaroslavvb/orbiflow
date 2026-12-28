@@ -365,7 +365,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     },
   });
   const firstWith = ({ p }, vao) => { gl.useProgram(p); gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0); };
-  const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); };
+  const print = (n) => () => printPass?.first(wearing(false).wear, n), laid = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); firstWith(patch, pvao); }, pale = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); };
   const toDraw = () => [                         // (those of a torus last: it takes them from the end)
     // (what the first picture of a print is drawn with, and the lines on it; and the same as it is smeared, which the second picture tries: openShutter, warming)
     first(PRINT[0], 'print0', print(0)), first(PLAIN[1], 'laid', laid),
@@ -373,7 +373,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     ...[[1, 1], [1, 2], [2, 3], [2, 4], [0, 5], [0, 6]].map(([of, n]) => first(PRINT[of], 'print' + n, print(n))),
     first(PLAIN[0], '3d', () => firstWith(ball, ballMesh.vao)),
     first(PLAIN[2], '3d', () => firstWith(bead, beadMesh.vao)),
-    first(PLAIN[2], 'pale', () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA); firstWith(bead, everywhere.vao); }),   // (paleBeside)
+    first(PLAIN[2], 'pale', pale), first(PLAIN[2], 'pale smeared', () => blur.first(pale)),   // (leaveBehind: paleBeside, and tellFar, of one moment and of several)
     first(PRINT[3], '3d', () => lastPicture?.draw(-1, -1, 1, 1, 0)), first(PRINT[5], '3d', () => uprightPass?.first()), first(PRINT[6], '3d', () => globeShutter?.first()), first(PRINT[6], 'sums', () => blur.first(() => globeShutter?.first('sums'), true)),
     first(PRINT[6], 'laid', () => globeShutter?.first('laid')), first(PRINT[6], 'laid smeared', () => blur.first(() => globeShutter?.first('laid'))),
     ...[1, 2].map((n) => first(PRINT[1], 'shut' + n, () => edgeShutter?.first(0, () => printPass?.first(wearing(false).wear, n)))), ...[1, 2].map((n) => first(PRINT[4], 'shut' + n, () => edgeShutter?.first(n))),

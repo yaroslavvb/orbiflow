@@ -28,18 +28,18 @@ const COMPLETION = 0x91B1;
  * `card.behind` looks from the last fence. `waits`: whatever else was asked while one was not, or while that process was behind;
  * `early`: the programs that were finished before they were linked; `beside`: how many were begun when each mesh was handed over;
  * `ways`: each draw onto the canvas, by its program, the slots of its corners, whether it is laid over what is there, and whether it has colour;
- * `gone`: what was used after a loss of the context (card.life) that had been made before it. `refused`: the programs that drew into the very picture that is bound where a program reads its own, which a card does not do. `card.reset`: it is being reset,
+ * `gone`: what was used after a loss of the context (card.life) that had been made before it. `refused`: the programs that drew into the very picture that is bound where a program reads its own, which a card does not do. `aside`: those that drew into a frame with no picture of its own, as a moment is drawn in, and how that was laid over what is there. `card.reset`: it is being reset,
  * and tells of no program that it linked; the page hears of the loss later.
  */
 function makeGl(canvas, { parallel = true } = {}) {
-  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), gone = [], refused = [], card = { behind: 0, life: 1, lost: false, reset: false };
+  const names = new Map(), given = new Set(), log = [], waits = [], early = [], begun = [], beside = [], ways = [], asked = new Map(), gone = [], refused = [], aside = new Set(), card = { behind: 0, life: 1, lost: false, reset: false };
   const linked = (p) => !parallel || asked.get(p) >= 3, busy = () => begun.some((p) => !linked(p));
-  let using = null, onto = null, corners = null, laid = false, colour = true, unit = null, read = null;
+  let using = null, onto = null, corners = null, laid = false, colour = true, unit = null, read = null, by = '';
   const ask = (what) => { log.push(what); if (busy() || card.behind) waits.push(what); };
-  const draw = () => { if (onto?.picture && onto.picture === read) refused.push(using.id); if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}${colour ? '' : ', with no colour'}`); } };
+  const draw = () => { if (onto?.picture && onto.picture === read) refused.push(using.id); if (onto && !onto.picture) aside.add(`${using.id}${laid ? ` by ${by}` : ''}`); if (!onto) { log.push('drawn by ' + using.id); ways.push(`${using.id}: ${[...corners?.slots ?? []].sort()}${laid ? ', laid over' : ''}${colour ? '' : ', with no colour'}`); } };
   const use = (x) => { if (x && x.life !== card.life) gone.push(x.make || 'Program'); return x; };
   const own = {
-    canvas, log, waits, early, begun, beside, ways, ask, card, gone, refused,
+    canvas, log, waits, early, begun, beside, ways, ask, card, gone, refused, aside, blendFunc: (a, b) => { by = [a, b].map((v) => [...names].find(([, n]) => n === v)?.[0]).join(); },
     isContextLost: () => card.lost,
     createShader: (type) => ({ type }), shaderSource: (s, src) => { s.src = src; }, attachShader: (p, s) => { (p.shaders ??= []).push(s); },
     createProgram: () => ({ id: begun.length + 1, life: card.life }),
@@ -174,6 +174,8 @@ test('where no picture is due each program has its first draw ahead, one in a tu
     const ahead = new Set(gl.ways), n = gl.ways.length;
     assert.ok(n >= 6 && ahead.size === n, `each way once: ${gl.ways.join(' | ')}`);
     assert.deepEqual([gl.waits, gl.early], [[], []]); assert.deepEqual(gl.refused, [], 'and none that the card refuses, for then it builds nothing');
+    // (into a moment's picture too: the sheet that lies open; and, of a ball that one sees into, its far half is told there and the page's ground is laid: gl3.js, tellFar)
+    for (const by of ['ONE,ONE_MINUS_SRC_ALPHA', 'ZERO,CONSTANT_ALPHA', 'ONE_MINUS_DST_ALPHA,ONE']) assert.ok([...gl.aside].some((way) => way.endsWith(by)), `and by ${by} into a moment's picture: ${[...gl.aside].join(' | ')}`);
     stage.setPose(pose); dress(stage); stage.render(900);
     const seen = gl.ways.slice(n);
     assert.ok(seen.length > 0, `${what} is drawn`);
