@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { makeModel, shift, settle } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { buildJets, jetPackets } from '../src/jets.js';
+import { buildJets, jetPackets, setJetLook, jetLook } from '../src/jets.js';
 import { mul, apply, inv, rot, tx, toDisc, fromDisc } from '../src/hyp.js';
 import { turnInk } from '../src/color-sym.js';
 import { sheetsOf, waysBetween, wayToSheet } from '../src/tc-inks.js';
@@ -278,6 +278,16 @@ test('a texel has the ink of the spots that are near it on its own sheet, and ne
   }
   tcClear();
   assert.ok(inked > 300 && listed > 300, `${inked} texels with ink, ${listed} by a list`);
+});
+
+test('stars are thrown on every sheet or on none of them, however many kinds of copy the assignment has', (t0) => {
+  const was = jetLook(); setJetLook('glow'); t0.after(() => setJetLook(was));
+  for (const [sig, law] of [['oo', 't3.1.0.0.0'], ['oo', 't8.1.0.0.0'], ['ooo', 'c2.0.0.1.0.0.0.0_t4.1.0.0.0.0.0.0'], ['oo', 'c5.1.0.0.0_t8.0.1.0.0']]) {
+    const { m, d } = pieceOf(sig, law), N = sheetsOf(d), set = buildJets(m, d), by = new Map(), what = `${sig} ${law}, ${d.tc.N} kinds of copy`;
+    for (let t = 0; t < 6; t += 1 / 60) for (const { sparks, sparkFrom, sparkRadial } of jetPackets(set, t, 1 / 60)) if (sparks && !sparkRadial) { const j = set.jets[sparkFrom], on = by.get(j.src) || new Set(); on.add(j.inkAt[2]); by.set(j.src, on); }
+    assert.ok(by.size && [...by.values()].every((on) => on.size === N), `${what}: ${[...by].map(([src, on]) => `the nozzle ${src} on ${on.size}`).join(', ') || 'none'} of ${N} sheets`);
+  }
+  tcClear();
 });
 
 test('the finer window of a zoom has every place from the sheet that the walls lead to, and lays a splat on its own sheet alone, by its passes and by its tiles', () => {

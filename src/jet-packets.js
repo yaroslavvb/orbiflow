@@ -180,8 +180,8 @@ function openMoment(set, t, dt, speed, turned) {
   now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
   now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
   now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
-  // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
-  now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
+  // Sparks have a fixed pool independent of dye. Never light only part of an orbit: a source has as many jets as the piece has copies (tc-inks.js, copiesOn), which with colours over the walls are fewer than there are kinds of copy.
+  now.jetSparkSlots = SPARK_SLOTS - SPARK_SLOTS % (set.tc?.coverage?.copies || 1);
 }
 function openStep(set, t, dt, speed, turned) {
   openMoment(set, t, dt, speed, turned);
