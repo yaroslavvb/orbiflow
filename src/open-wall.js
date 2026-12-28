@@ -1,12 +1,16 @@
 // open-wall.js — how far what Unfold has laid open may be thrown (page-open-hand.js). Pure: no DOM, no GL.
 //
 // What a hand holds is under the hand, and so in the pane: as long as it is held the picture goes where the hand takes it. But what is thrown, or slid by two fingers on a trackpad, or let go of somewhere, stays in
-// sight: some of the tile, or of its copies that have come to rest, lies near the middle of the pane (SIGHT), and of the disc or the globe, if that stands aside.
+// sight: some of the tile, or of its copies that have come to rest, lies near the middle of the pane (SIGHT), and of the disc, if that stands aside.
 // (Until the night of Thu 24 Dec 2026 one swipe at an ordinary pace, whose run goes 600 px on, left nothing in the pane. Until Fri 25 Dec what the pane has in its middle had to be the tile, under a hand that held it
 // too. Then two fingers that drew the picture back at the side lost it by up to 360 px, for the disc was not in the pane's middle any more; a finger that came to the disc's rim had the picture whirl; and on ∗442,
 // whose tile has the pane's middle on its side, a drag one way did nothing)
 //
-//   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way
+// So on the plane and on the hyperbolic plane, which go on without end, and what is lost there is lost. A ball has no wall. It goes round, from every place and over its poles, as the Pattern's globe does, and what lies open on its
+// far side is seen from within. (His note of Sun 27 Dec 2026, 20:31, of ∗332 half open: "navigation seems stuck sometimes. Like, if I'm rotating up, I'm not able to do it from all orientations, so navigation seems to be
+// different than navigation in the regular ball view of the pattern." Till then what is open was held within 37 degrees of the middle there, too: a swipe of 48 degrees went 3 to 48 of them, by where it began)
+//
+//   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way; null: there is no wall, on a ball
 //   isInSight(shape, tile, now)                 does the pane show as much of what is open as a look of the page's meter can tell from nothing?
 
 import { LANDS } from './printed-unfold.js';
@@ -14,9 +18,9 @@ import { I3, PLANES, apply } from './three-planes.js';
 
 /**
  * So far from the pane's middle the nearest of what is open may come to rest, of half the pane's shorter side: less in the disc, where a tile is the smaller the farther out it lies (with 0.6 what lay open of 3333 ended after
- * strong flicks as a cluster of 160 px far to one side). And in a disc or on a globe that is smaller than the pane no farther out than BOUND of its radius.
+ * strong flicks as a cluster of 160 px far to one side). And in a disc that is smaller than the pane no farther out than BOUND of its radius.
  */
-export const SIGHT = Object.freeze({ 1: 0.42, 0: 0.6, [-1]: 0.6 });
+export const SIGHT = Object.freeze({ 1: 0.42, 0: 0.6 });
 const BOUND = 0.6;
 /**
  * In the hyperbolic plane the middle of the picture goes no farther from the tile's than MOST: the copies that are gathered round it fill the disc out to seven units from the tile, and half of it at ten (open-copies.js,
@@ -47,7 +51,7 @@ function tileOf({ copies, flat, opens }, plane) {
 }
 
 /** How far a place is beyond a line, by what a x + b y - c z comes to there; and how far along and how far aside a place is that lies so far away. */
-const AWAY = { 1: Math.asinh, 0: (s) => s, [-1]: (s) => Math.asin(Math.max(-1, Math.min(1, s))) }, ALONG = { 1: [Math.cosh, Math.sinh], 0: [() => 1, (d) => d], [-1]: [Math.cos, Math.sin] };
+const AWAY = [(s) => s, Math.asinh], ALONG = [[() => 1, (d) => d], [Math.cosh, Math.sinh]];
 const past = ([a, b, c], [x, y, z]) => a * x + b * y - c * z;
 /** So far on the way from one place to another. */
 function onWay(plane, p, q, d) {
@@ -90,12 +94,12 @@ function stripFrom({ copies, lines, mid }, count, p, [u, v], wide) {
   return { away: Math.max(0, least - more), near: to(near), from: to(here + Math.sign(near - here) * Math.min(least, more)) };
 }
 
-/** How far from the middle a place is that the picture has so far out, of the way to its rim: in Klein's disc, in Poincaré's; and on the globe it is the arc that has that sine. */
+/** How far from the middle a place is that the picture has so far out, of the way to its rim: in Klein's disc, in Poincaré's. */
 const DEEP = [Math.atanh, (r) => 2 * Math.atanh(r)];
 /**
  * Where in the picture one looks for it, `at`, and how far round that it may lie, in the plane's own unit.
  * On the plane that is the pane's middle.   wide: the pane is longer than it is high, or the other way: so far to both sides along that, as a vector of the tile's plane
- * Of a disc or a globe that is all in the pane it is its own middle, wherever that stands: he may have drawn it back at the side. Of one that is larger it is the place that the pane has in its middle: there as many px are
+ * Of a disc that is all in the pane it is its own middle, wherever that stands: he may have drawn it back at the side. Of one that is larger it is the place that the pane has in its middle: there as many px are
  * fewer units. And where it stands half out of the pane it is in the middle of what the pane shows of it, a quarter of the way in from the edge and on.
  */
 function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
@@ -103,10 +107,10 @@ function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
   if (!kappa) { const s = Math.hypot(camera[0], camera[3]), more = (Math.max(a, b) - least) / (s * s); return { at: [...p, 1], round: (SIGHT[0] * least) / s, wide: (a > b ? [camera[0], camera[1]] : [camera[3], camera[4]]).map((v) => v * more) }; }
   // (shares of the picture's radius from here on, along the way from its middle to the pane's. By the rim all is small, and of a picture that is brought nearer one sees more of that)
   const rim = Math.sqrt(1 - (1 - BOUND * BOUND) * Math.min(1, least)), r = Math.hypot(...p), begins = r - 0.75 * Math.min(a / Math.abs(p[0] / r || 0), b / Math.abs(p[1] / r || 0));
-  let within = Math.min(BOUND, SIGHT[kappa] * least), far = Math.min(r, rim - within);
+  let within = Math.min(BOUND, SIGHT[1] * least), far = Math.min(r, rim - within);
   if (begins + within > far) { far = (Math.min(begins, rim - 0.1) + rim) / 2; within = rim - far; }
-  const [u, v] = p.map((c) => (r > 0 ? (c * far) / r : 0)), deep = kappa > 0 ? DEEP[+(pole > 0)] : Math.asin;
-  return { at: kappa < 0 ? [u, v, Math.sqrt(1 - u * u - v * v)] : pole ? PLANES[1].lift(u, v) : PLANES[1].unit([u, v, 1]), round: deep(far) - deep(far - within), wide: null };
+  const [u, v] = p.map((c) => (r > 0 ? (c * far) / r : 0)), deep = DEEP[+(pole > 0)];
+  return { at: pole ? PLANES[1].lift(u, v) : PLANES[1].unit([u, v, 1]), round: deep(far) - deep(far - within), wide: null };
 }
 
 /**
@@ -119,6 +123,7 @@ function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
  */
 export function wallOf(shape, tile, now, own, pane, given = 0) {
   const kappa = shape.kappa ?? 0, plane = PLANES[kappa], all = LANDS[kappa];
+  if (kappa < 0) return null;
   // (the plane is covered once all copies are out)
   if (!kappa && tile >= all) return { back: null, over: 0, room: () => Infinity };
   const open = tileOf(shape, plane), { mid } = open, count = shape.copies.landed(kappa ? Math.min(1, tile / all) : tile), here = sightOf(now, pane), was = sightOf(own, pane), placeAt = (camera, at) => plane.unit(apply(plane.inv(camera), at));
@@ -153,7 +158,7 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
   // (in the hyperbolic plane the Pattern's places are past the rest of the eye's own way; and each is made a place again to the last digit: by what was wanting to that the hand's part and the Pattern parted, a px in
   // ten strokes)
   const [p0, p1] = [stays, stands].map((q) => plane.unit(now.left ? apply(plane.inv(now.left), q) : q));
-  wall.back = kappa ? straight(plane, p0, p1) : [1, 0, (p1[0] - p0[0]) / now.step, 0, 1, strip ? 0 : (p1[1] - p0[1]) / now.step, 0, 0, 1];
+  wall.back = kappa ? straight(p0, p1) : [1, 0, (p1[0] - p0[0]) / now.step, 0, 1, strip ? 0 : (p1[1] - p0[1]) / now.step, 0, 0, 1];
   return wall;
 }
 /** So many places of the pane, of sixteen rows of sixteen. Of 3,039 looks at twelve views (Fri 25 Dec 2026) 942 were blank to the meter, 0.015 of spread or less, and none of those had as many; with two, 130 had. */
@@ -176,8 +181,8 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
 }
 /** So little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const LEAST = 1e-5;
-/** The motion that takes p to q the straight way. (By what the two come to together: made of the half turns about p and about the place in their middle it had six digits left by the disc's rim) */
-function straight({ kappa }, p, q) {
-  const J = kappa > 0 ? [1, 1, -1] : [1, 1, 1], sum = p.map((v, i) => v + q[i]), k = 2 + (kappa * p.reduce((s, v, i) => s + J[i] * (v - q[i]) ** 2, 0)) / 2;
-  return I3.map((e, i) => { const r = Math.floor(i / 3), c = i % 3; return e + kappa * J[c] * ((sum[r] * sum[c]) / k - 2 * q[r] * p[c]); });
+/** The motion of the hyperbolic plane that takes p to q the straight way. (By what the two come to together: made of the half turns about p and about the place in their middle it had six digits left by the disc's rim) */
+function straight(p, q) {
+  const J = [1, 1, -1], sum = p.map((v, i) => v + q[i]), k = 2 + p.reduce((s, v, i) => s + J[i] * (v - q[i]) ** 2, 0) / 2;
+  return I3.map((e, i) => { const r = Math.floor(i / 3), c = i % 3; return e + J[c] * ((sum[r] * sum[c]) / k - 2 * q[r] * p[c]); });
 }

@@ -502,7 +502,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
-   * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it
+   * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it, and on a ball
    */
   S.sheetSeen = (given) => {
     getRect();
