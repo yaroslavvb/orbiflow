@@ -7,7 +7,7 @@ import { patternUnder } from './_pattern-hand.js';
 import { rng } from './support.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { cutsOf, deepestCusp, doCut, makeModel, pan, parseSignature, rangeOf, refresh, setLen, setTw, settle, shift, turnHeld } from '../src/model.js';
-import { geometry } from '../src/tree.js';
+import { closedLines, geometry } from '../src/tree.js';
 import { locate, tileHere } from '../src/tile-locate.js';
 import { tilesAroundPoint } from '../src/tile-walk.js';
 import { cuttablePieces } from '../src/pants-cuts.js';
@@ -16,6 +16,8 @@ import { EUCLID_WALLPAPER_CHARTS, euclidScaleAt, projectEuclid, unprojectEuclid 
 import { modelOf } from '../src/flat.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
 import { levelLineIs } from '../src/band-line.js';
+import { build } from '../src/figure-layout.js';
+import { createPageAsk } from '../src/page-ask.js';
 import { buildFluidDomain, picToDomMatrix, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { foldPoint } from '../src/fluid-domain-fold.js';
 import '../src/fluid-loop.js';                                // (the flags that a rebuild goes by)
@@ -175,6 +177,28 @@ test('on the page: on the band the line that the picture stands by lies level un
     n++;
   }
   assert.ok(n > 60, `${n} sliders`);
+});
+
+test('on the page: a surface that a hand cuts on the band stands there by the loop that it was opened on, and that lies level under the cut\'s sliders too, though it is no cut\'s line', () => {
+  // (a Length of 1 more had the picture of 3333 lean by 14 degrees and a quarter of a Twist by 45, and the page knew no line for the next hand to go along. Found Mon 28 Dec 2026)
+  let loops = 0, n = 0;
+  for (const sig of ['3333', '22222', '2223', '2i3i', '33333', 'o33', 'xx22']) for (const [i, k] of [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3]]) {
+    const S = patternUnder(sig, { chart: 'band', slides: true }), { m, page, parts: { charts } } = S, ends = cuttablePieces(m.st)[0];
+    if (!ends[k]) continue;
+    doCut(m, ends[i], ends[k]); page.figure.L = build(createPageAsk(page, { fluidHasPiece: no }).viewOf());
+    /** How far the nearest closed line lies off the place where the page has the one that the picture stands by. */
+    const leans = () => { const d = charts.bandNow(), want = [0, Math.cosh(d), -Math.sinh(d)]; return Math.min(...closedLines(geometry(m.st), 7).flatMap(({ n }) => [1, -1].map((s) => Math.max(...want.map((v, j) => Math.abs(s * n[j] - v)))))); };
+    const says = `${sig}, cut round ${i} and ${k}`, was = tileIn(m.st, ORIGIN), line = levelLineIs(m, ORIGIN, Math.PI / 2, -charts.bandNow());
+    assert.ok(line && leans() < 1e-6, `${says}: it stands by a line`);
+    loops += !!line.round;
+    for (const [what, id, v] of S.sliders()) {
+      for (const u of [6, 15, 25]) { S.slide(what, id, v + u * (what === 'tw' ? 0.01 : 0.04), u === 25); assert.ok(!page.view.bandLost && leans() < 1e-6, `${says}, ${what} of ${id}: its line is ${leans().toFixed(3)} off level, ${u} steps on`); }
+      S.slide(what, id, v, true);
+      assert.ok(!was || went(m.st, was, ORIGIN).most < 1e-7, `${says}, ${what} of ${id}: taken back`);
+      n++;
+    }
+  }
+  assert.ok(loops > 12 && n > 50, `${loops} stood by a loop, ${n} sliders`);
 });
 
 /** Riemann's sphere with the plane's far side in front, and a place there beside its infinity, which is at 600, 335.8: the nearer to that, the farther one can go in. (The plane, and the sphere elsewhere, end at 8 times) */

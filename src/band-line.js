@@ -13,10 +13,11 @@
 // Everything is told in the coordinates of the picture as it stands: { kind, n (the line, its normal to the side that is to
 // be up), len (the repeat along it; 0: none), off (how far from the middle) }.
 
-import { ORIGIN, apply, dist, footOn, frameAt, frameToward, inv, mcross, mdot, mul, neg, rot, toOrigin, turnAbout, tx, unitPt } from './hyp.js';
+import { I3, ORIGIN, apply, dist, footOn, frameAt, frameToward, inv, mcross, mdot, mul, mulAll, neg, rot, toOrigin, turnAbout, tx, unitPt } from './hyp.js';
 import { closedLines, funnelAt, funnelled, isFunnel, isHalfFunnel, stepOf } from './tree.js';
-import { stepsTo } from './tile-locate.js';
+import { stepsTo, wayTo } from './tile-locate.js';
 import { rootTile } from './tile-walk.js';
+import { axisOf } from './weave.js';
 import { scene } from './pattern.js';
 import { settle, shift } from './model.js';
 import { combine3, wrapTurn } from './gl-math.js';
@@ -194,33 +195,59 @@ export function bandPlayLine(model) {
 // across the strip.
 
 /**
- * Which line of the surface the picture stands by: the one that is seen so from `at`, as the side of a tile: { steps, those to that tile from the one that the picture is told from (tree.js, stepOf); end, which of its three ends
- * the line is; sign, 1 or -1, by which its normal shows away from `at`; cut, whose line it is }. null: no cut's, no mirror's and no funnel's line lies so. It is asked before a slider changes the surface, for by those steps the
- * line is known whatever the slider makes of it, and however far it goes at once.
+ * Which line of the surface the picture stands by, the one that is seen so from `at`. A cut's, a mirror's or a funnel's is the side of a tile: { steps, those to that tile from the one that the picture is told from (tree.js, stepOf);
+ * end, which of its three ends the line is; sign, 1 or -1, by which its normal shows away from `at`; cut, whose line it is }. Any other is a loop's: { round, the steps once round it, sign }. null: no closed line lies so. It is asked
+ * before a slider changes the surface, for by those steps the line is known whatever the slider makes of it, and however far it goes at once.
  */
 export function levelLineIs({ geo }, at, way, far) {
   const A = toOrigin(at), c = Math.cos(way), s = Math.sin(way), goal = apply(inv(A), [Math.sinh(far) * c, Math.sinh(far) * s, Math.cosh(far)]);
+  /** That sign of a line which lies so, by its normal in the picture; 0 for another line. */
+  const liesSo = (n) => { const [a, b, d] = apply(A, n), along = a * c + b * s, sign = along < 0 ? -1 : 1; return Math.abs(b * c - a * s) > 1e-3 * Math.abs(along) || Math.abs(Math.asinh(sign * d) - far) > 1e-3 ? 0 : sign; };
   let line = null;
   const steps = stepsTo(geo, rootTile(geo), goal, ({ y, M }) => {
     for (const [end, { kind, n }] of geo.hex[y].end.entries()) {
-      if (kind !== 'cuff') continue;
-      const [a, b, d] = apply(A, apply(M, n)), along = a * c + b * s, sign = along < 0 ? -1 : 1;
-      if (Math.abs(b * c - a * s) > 1e-3 * Math.abs(along) || Math.abs(Math.asinh(sign * d) - far) > 1e-3) continue;
+      const sign = kind === 'cuff' && liesSo(apply(M, n));
+      if (!sign) continue;
       line = { end, sign, cut: String(geo.st.pants[y][end].c) };
       return [];
     }
     return null;
   }, 200);
-  return steps && { steps, ...line };
+  return steps ? { steps, ...line } : loopThere(geo, liesSo);
+}
+/**
+ * A surface that he cuts on the band stands there by the loop that it was opened on, and that is the new cut's own line in one half of the cuts. (Until Mon 28 Dec 2026 no slider held such a one: a Length of 1 more had the
+ * picture of 3333 lean by 14 degrees, and a quarter of a Twist by 45.)
+ */
+function loopThere(geo, liesSo) {
+  const { y, M } = rootTile(geo);
+  for (const reach of REACH.slice(2)) for (const { n, len } of closedLines(geo, reach)) {
+    if (!liesSo(n)) continue;
+    const foot = footOn(ORIGIN, n), F = frameAt(foot, mcross(n, foot)), round = wayTo(geo, y, mulAll(inv(M), F, tx(len), inv(F), M)), it = round && loopLine(geo, round), sign = it && liesSo(it);
+    return sign ? { round, sign } : null;
+  }
+  return null;
+}
+/** The line of the loop that these steps go round, by its normal in the picture. (From middle to middle: the origin of a long tile's own frame lies far off it) */
+function loopLine(geo, round) {
+  const { y, M } = rootTile(geo);
+  let t = { y, par: 0, Mc: I3 };
+  for (const via of round) { const { y, par, Mc } = stepOf(geo, t.y, t.par, via); t = { y, par, Mc: mul(t.Mc, Mc) }; }
+  const axis = axisOf(t.Mc);
+  return axis && apply(mul(M, geo.C[y]), axis.n);
+}
+/** The line of a tile's side, the same way. */
+function sideLine(geo, steps, end) {
+  let t = rootTile(geo);
+  for (const via of steps) { const { y, par, M } = stepOf(geo, t.y, t.par, via); t = { y, par, M: mul(t.M, M) }; }
+  return apply(t.M, geo.hex[t.y].end[end].n);
 }
 /**
  * The surface has changed under the picture (a slider), and what stood in the middle stands there still (slider-hold.js): { S, the turn about `at` that has that line lie the same way again, or null where it does; far, how far off
  * it is now }. So the line stays level. One that runs through the middle stays there while its length grows, and one that lies off it comes nearer or goes away. (Until Sun 27 Dec 2026 the line was held as far off as it was, and what
  * stood in the middle went up or down for it.)
  */
-export function heldLevel({ geo }, { steps, end, sign }, at, way) {
-  let t = rootTile(geo);
-  for (const via of steps) { const { y, par, M } = stepOf(geo, t.y, t.par, via); t = { y, par, M: mul(t.M, M) }; }
-  const [a, b, d] = apply(toOrigin(at), apply(t.M, geo.hex[t.y].end[end].n)), turn = wrapTurn(way - Math.atan2(sign * b, sign * a));
+export function heldLevel({ geo }, { steps, end, round, sign }, at, way) {
+  const [a, b, d] = apply(toOrigin(at), round ? loopLine(geo, round) : sideLine(geo, steps, end)), turn = wrapTurn(way - Math.atan2(sign * b, sign * a));
   return { S: Math.abs(turn) > 1e-12 ? turnAbout(at, turn) : null, far: Math.asinh(sign * d) };
 }
