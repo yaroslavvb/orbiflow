@@ -342,12 +342,12 @@ export function createPageCamera({ page, ask, parts }) {
   /** Keep the view as it stands. → takes the page back to it from a step S */
   function keepView() {
     const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide;
-    const view = st.view.slice(), root = st.root, stood = tcStanding(st), home = page.view.home, gone = page.view.gone, trip = page.view.trip;
+    const { view, root, _held } = st, stood = tcStanding(st), home = page.view.home, gone = page.view.gone, trip = page.view.trip;
     const M = clocksCam.M, B = parts.pane.B, p = glide && glide.p, lay = glide && glide.lay;
     const cam = geo ? { cam: copyOf(geo.cam), camPrev: copyOf(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
     return (S) => {
       const m = page.view.m;
-      m.st.view = view; m.st.root = root; tcStandAgain(m.st, stood);
+      m.st.view = view; m.st.root = root; m.st._held = _held; tcStandAgain(m.st, stood);
       page.view.home = home; page.view.gone = gone; page.view.trip = trip;
       clocksCam.M = M; parts.pane.B = B;
       if (page.hand.glide) { page.hand.glide.p = p; page.hand.glide.lay = lay; }

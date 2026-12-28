@@ -1,6 +1,7 @@
 // fluid-gl-film.js — "Time + Color" in the engine: when the hand on the flow (fluid-hold-gl.js) and time that runs backwards
 // (fluid-turn-gl.js) are made, what they are told, and what they say.
 
+import { blitSwap, setPlainCopy } from './fluid-gl-fold.js';
 import { createHoldGL, HOLD_RATE, HOLD_RATE_S } from './fluid-hold-gl.js';
 import { createTurnGL } from './fluid-turn-gl.js';
 import { turnFor } from './tc-turn.js';
@@ -78,6 +79,25 @@ export function installFilm(ctx) {
       if (t) turnPicture = turnGL.show(ctx, t, ctx.currentDomain, ctx.currentDomain.kind === 'S' ? null : ctx.shownDye());
       if (t && !turnPicture) givenBack(t);
       return turnPicture;
+    },
+    /**
+     * A flat or a hyperbolic piece is about to go, and the film with it: what that shows becomes the fluid's own ink, which the next piece takes over (fluid-gl-domain.js, setDomain). Until Sun 27 Dec 2026 the half of the picture that runs backwards was
+     * dark from a slider's first step on, and in a stopped print it stayed so: there no step comes by which its jets would catch anything again.
+     * A zoom's window has finer ink of its own, over which the film's is laid for each picture: what it shows becomes its ink too. (On a desk one lies over the middle of 22222 at a zoom of 1, and there the plumes went out all the same while the Jets ran)
+     */
+    filmIntoInk() {
+      ctx.setPassState();
+      const t = turnGain > 0 ? turnNow() : null, both = t && turnGL.show(ctx, t, ctx.currentDomain, ctx.dyeFbo?.read);
+      turnPicture = null;
+      if (!both) return;
+      const layer = turnGL.layer();
+      setPlainCopy(ctx.gl, ctx.ensureRemapP(), false, ctx.DYE_RES, both);
+      blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
+      for (const window of [ctx.zoomGL, ctx.hypZoomGL]) if (layer && window?.isActive() && window.showFilm(layer, ctx.simTime)) window.filmIntoInk();
+      ctx.setVp(0, 0);
+      ctx.setPassState();
+      // (what the eye is given on a flat piece is a picture of its own, the ink with the sparks in it: a stopped print makes it at no step)
+      ctx.sparks.layAgain();
     },
     /** The two for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
     ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps) },

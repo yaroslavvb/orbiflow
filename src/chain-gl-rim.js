@@ -82,7 +82,7 @@ export function sumOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edge
     if (!lays) { got = null; break; }
     got.filled ||= !!figures || by[f].some((s) => s.look === 'fill');
     for (const [inks, core, border, way, goes] of lays) {
-      const share = shareOf(x) / area, add = [0, 0, 0, share * (core + border)];
+      const share = shareOf(x), add = [0, 0, 0, share * (core + border)];
       for (const rgb of inks.map(parseHexRgb)) { const ink = rgbToLin(rgb), rim = rgbToLin(rimRgb(rgb, edgeRgb)); for (let c = 0; c < 3; c++) add[c] += (share * (core * ink[c] + border * rim[c])) / inks.length; }
       for (let c = 0; c < 4; c++) { all[c] += add[c]; if (goes) round[c] += add[c]; }
       if (goes) far += add[3] * way;
@@ -90,6 +90,8 @@ export function sumOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edge
   }
   if (got && !(all[3] > 0)) got = null;
   if (got && round[3] > 0) { got.way = far / round[3]; got.goes = round[3] / all[3]; }
+  // (to a piece's own area. That of 22f has none, and nobody asks for its light)
+  if (got && got.isLit) for (const sum of [all, round]) sum.forEach((v, c) => { sum[c] = v / area; });
   made.set(by, { key, got });
   return got;
 }

@@ -426,6 +426,8 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   out the tile stood still under a finger, and all 59 tests passed; of ten faults planted in lines that the helper has copies
   of none was seen (Fri 25 Dec 2026). Plant faults in the lines beside the ones that you test, and run the built page too: the
   page twin has no copies.
+- **A bound of our own on a hand is felt as a hand that is stuck** (his note of Sun 27 Dec 2026, 20:31). Ask first what is lost without it. On the plane a picture that is slid away is gone; a ball comes round again, and needs none. And
+  hold the two panes against each other under one hand before a gesture ships: the globe of the Pattern beside the open ball, twenty orientations each, showed in a minute what the wall's own tests had taken for right.
 
 ## 3. Measuring motion
 
@@ -748,6 +750,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   sharp as a line; one straight edge tells how far it goes across itself, and not which way, so a place is read with the places round it;
   with the hand beside the middle of a disc, one long step and many short ones do not go the same way; ten steps of a
   zoom are nearly four times, and the names have left the window; and a zoom that met its end does not come home, so Play gets a page of its own.
+- **A loss "in the first 100 ms" of a drag may be the end of it.** On 23 Dec 285 of 491 drags on his phone were said to lose a picture as the finger came
+  down. His flicks are 75 ms long, and the loss was at the lift (27 Dec 2026). Split a count by how long the thing lasted before you name the moment.
+- **A browser's clock has its reasons in its source.** Chrome's scheduler is public. An hour with it said why the phone's frames come as they do, and a
+  stand-in by its rules lost the same pictures as the phone, a whole and a half one, by the same milliseconds (`tools/lib/phone-clock.mjs`).
 
 ## 4. Numbers on the hyperbolic plane
 
@@ -899,6 +905,13 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
     (`src/slider-hold.js`). Chosen anew at every step, or at every stroke, the picture was not back when the slider was. And the middle
     is that of the pane: zoomed in about another place, the disc's own is thousands of px away, and a count made in the plane's unit
     does not see it.
+  - What goes along with the view has more than one door to hear of. A hand and Play move the picture (`moveView`), Play puts it on its
+    line anew as it goes (`standAt`), the page has it told from another tile (`settle`), and four places try a way on the surface itself
+    and take it back (`snapGeoPose`, `src/play-cusp.js`). The ink that a slider had left behind heard of none of them, and stood aside as
+    the slider was let go of. A test that only pans sees one door of the four: lead the page's own Play too (`test/_pattern-hand.js`).
+  - What two parts of the page do together may be nothing that a hand can ask for. The ink was mended under a slider while Play runs, and
+    counted, before a still of the built page showed that Play rests under the scissors, where alone the sliders are. Ask the built page
+    for the state first (`o.goOn(true)` says whether it goes).
   - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
     they open, and the offsets of a link hang on the last digit of such a one.
   - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:

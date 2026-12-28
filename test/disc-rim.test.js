@@ -193,6 +193,8 @@ test('of a print goes out by the rim what the other painter lets go: not what li
     assert.ok(Math.abs(sum.goes - goes / any) < 0.1 && sum.goes >= least && sum.goes <= most, `${sig} ${kind}: ${(100 * sum.goes).toFixed(0)} % of it goes, by the areas, and ${(100 * goes / any).toFixed(0)} place by place`);
     assert.equal(!!told, !/∞/.test(sig), `${sig}: a surface with a cusp has no light of the print's by its rim`);
   }
+  // (the piece of 22f has no area at all: told by that, what goes was no number, and the whole disc went out on the way to where the painters change)
+  for (const sig of ['22f', '23f', 'of', 'fff']) for (const kind of ['chain', 'pebbles']) { const { sum, told } = printed(sig, kind); assert.ok(sum.goes >= 0 && sum.goes < 1 && sum.way >= 0 && !told, `${sig} ${kind}: ${sum.goes} goes, ${sum.way} from its points`); }
 });
 
 // (Each law that this one came of fails here: with the folded picture up to the rim the worst cell of 222222's stones is 9 % of white off, with all of it into the bare ground 10, and where a cusp's stones went out with the rest it was 7 on 23∞ and 9 on 2∞∞. Now 2 to 4)
