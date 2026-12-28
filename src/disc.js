@@ -2046,7 +2046,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
   /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
-  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.({ isPhone: phoneForGlobeDraw() });
+  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.();
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
   D.firstDraw = () => {
     if (!chainGL) return false;
