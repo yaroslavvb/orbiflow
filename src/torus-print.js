@@ -572,10 +572,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const ruled = !!id && !!ruleOf(model, printKind), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     if (hand && painted) hand = toldFor(hand);
-    const wasCut = !!shape?.figure;
+    const wasCut = !!shape?.figure, wasLent = !!shape?.figure?.isLent;
     shape = cell && !(journey && isDonut()) ? own || printedNow(model, cell, hand) : null;
-    // (where the copies have colours by turns their repeat may lie another way round on the donut that the scissors open, with the waist round the tube: it goes over to that, and not at a stroke)
-    if (painted && shape?.figure?.isLent && !wasCut && !alike(model)) stage.keepLast?.();
+    // (where the copies have colours by turns their repeat may lie another way round on the donut that the scissors open, with the waist round the tube: it goes over to that, and back again, and not at a stroke)
+    if (painted && isDonut() && (shape?.figure?.isLent ? !wasCut : wasLent) && !alike(model)) stage.keepLast?.();
     // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has a shape of its own under the scissors alone, body-torus.js: else the stage knows it by its cell)
     if (!shape && isPainted(id)) cell = null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;

@@ -283,6 +283,28 @@ test('where the copies have colours by turns the donut goes over to the way roun
   } finally { tcClear(); }
 });
 
+test('and so it goes back from there as the rims have closed; with one ink for every copy it lies as it lay, and nothing goes over a flow', () => {
+  // (the page laid its last picture over the donut each time, page-surface-views.js, closes: the Jets stood still for a moment and were seen twice. Sun 27 Dec 2026)
+  const back = (kind, colours, sig = 'o') => {
+    const { m, print, page, said, last } = atTheEnd('o', { kind });
+    if (colours) tcSet({ ...tcParse(colours), sig: tcSigOf(m) });
+    giveFigure(m, createBodyFigure(m)); page.layout.decomposing = true;
+    print.reset('paint', 1); assert.ok(last().shape.figure.isLent);
+    said.kept.length = 0; page.layout.decomposing = false;
+    if (sig === 'o') giveFigure(m, null); else page.view.m = makeModel(sig);
+    print.reset('paint', 1); assert.ok(!last()?.shape?.figure);
+    const kept = said.kept.length;
+    print.reset('paint', 1);
+    return [kept, said.kept.length - kept];
+  };
+  try {
+    assert.deepEqual(back('jets', 'c3.1.2'), [1, 0]);
+    assert.deepEqual(back('jets', 'c3.1.2', '442'), [0, 0], 'another surface does not come from under it');
+    tcClear();
+    for (const kind of ['jets', 'clocks', 'quotient']) assert.deepEqual(back(kind, null), [0, 0], kind);
+  } finally { tcClear(); }
+});
+
 test('the lines of a print are as wide on the closed figure from the first picture on as they are when it opens', () => {
   // (the picture was laid before its stage was measured: too bold on the laptop, too fine on a phone, and at the press they changed at a stroke)
   const { print } = atTheEnd('*642', { chart: 'disc' }), was = print.px();

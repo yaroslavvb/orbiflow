@@ -4,6 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageBody } from '../src/page-body.js';
+import { createPageSurfaceViews } from '../src/page-surface-views.js';
+import { createBodyFigure } from '../src/body-figure.js';
 import { figureOf, giveFigure } from '../src/printed-shapes.js';
 import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
@@ -181,4 +183,24 @@ test('under Plain a surface that the bare figure shows otherwise is on the shape
   }
   // (and so it is in a page that its own address opens. With five decimals of a Length each of these was taken for one that had been slid, and with a cusp the two shapes are not alike: until Fri 25 Dec 2026)
   for (const name of ['∞∞∞∞', '22∞∞', '222∞', '2222∞', '3333', '2345', '33333', '2223']) assert.equal(pageOf(model(name)).body.ownInPlain(decode(encode(model(name)))), false, `${name}, by its address`);
+});
+
+test('as the rims of the donut have closed a print that runs goes on on the stage\'s own, and its last picture lies over that of one that stands', async (t) => {
+  // (found Sun 27 Dec 2026: under the last picture the Jets stood still for a moment, and were seen twice for a quarter of a second)
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const had = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 1; t.after(() => { globalThis.requestAnimationFrame = had; });
+  for (const [kind, unpainted, kept] of [['jets', false, 0], ['clocks', false, 0], ['waves', false, 0], ['quotient', false, 1], ['scrolls', false, 1], ['jets', true, 1]]) {
+    const m = model('o'), what = unpainted ? 'Plain' : kind, said = { last: 0, laid: 0 }, page = { view: { m, feats: [] }, print: { kind, unpainted, cut: 'own', torusMode: unpainted ? 'plane' : 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, figure: { phases: [] }, pane: {} };
+    giveFigure(m, createBodyFigure(m));
+    const figure = figureOf(m), parts = {
+      stage: { keepLast() { said.last++; } }, theme: { isDark: () => true }, guests: { unfNow: () => null, zipNow: () => null }, meters: { getSkipLog: () => null, fidelity: { resetMetrics() {}, suppress() {} } },
+      body: { pose: (p) => p, has: () => !!figureOf(m), ownInPlain: () => false, letGo() { giveFigure(m, null); } }, print: { syncTorus() { said.laid++; } },
+    };
+    const views = (parts.surfaceViews = createPageSurfaceViews({ page, parts, dom: { $: () => null } }));
+    views.load(); assert.equal(views.front(), 'torus');
+    figure.stand(0.5); page.pane.dirty3 = false; views.drawing(); t.mock.timers.tick(1100);
+    assert.deepEqual([figureOf(m), page.pane.dirty3, said.laid], [figure, true, 0], `${what}: they still close`);
+    figure.stand(0); views.drawing(); t.mock.timers.tick(1100);
+    assert.deepEqual([figureOf(m), said.laid, said.last], [null, 1, kept], what);
+  }
 });
