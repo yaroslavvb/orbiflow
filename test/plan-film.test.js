@@ -5,7 +5,7 @@
 // texels were made for a shown one of 512 by 512, and a phone's film was three and four times as large as before. And a frame walks to the film at every place of that picture, twice: with one of 1280 by 1280 for 442 an iPad's card took two fifths longer for a frame.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmDev, filmSides, filmFlowMost, shownSides } from '../src/plan-film.js';
+import { filmDev, filmSides, filmFlowMost, shownSides, windowSide } from '../src/plan-film.js';
 import { inkPitchH } from '../src/fluid-ppt.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
@@ -28,11 +28,11 @@ const PIECES = { strip: ['E', [2, 3]], 442: ['E', [4, 4]], '∗632': ['E', [2, 2
 /** What the screen asks for: a texel to a pixel in the plane; on a hyperbolic piece as many as its longer side takes in the middle of the disc, both ways; and on the ball as many as its cube has and a third more (fluid-sphere-turn.js, texelsShown). */
 const needOf = (kind, long, { px, ink, size }, zoom) => (kind === 'E' ? long.map((x) => x * px * zoom) : kind === 'S' ? long.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ink.S) : long.map(() => inkPitchH('disc', ...size, zoom, Math.max(...long), 1)));
 /** A desk with a strong card, and how many texels a frame may walk there at the best level. */
-const isStrong = (device) => /laptop/.test(device), frameOf = (device) => ({ 'his laptop': 2.6e6, laptop: 0.7e6 })[device] ?? 0.43e6;
+const isStrong = (device) => /laptop/.test(device), frameOf = (device, piece) => ({ 'his laptop': piece === 'ball' ? 1.5e6 : 2.6e6, laptop: 0.7e6 })[device] ?? 0.43e6;
 /** The sides of both, as the engine asks for them (fluid-turn-gl.js, sidesOf), and the finest that the film may be. */
 function plan(device, piece, { zoom = 1, near = PIECES[piece][0] === 'E' && zoom > 1.25, was = null, T = 6, level = 0 } = {}) {
   const { ink } = DEVICES[device], dev = { ...DEVICES[device].dev, level }, [kind, long] = PIECES[piece], slots = turnSlots(T), most = filmSides(dev, long, slots, ink[kind]), need = needOf(kind, long, DEVICES[device], zoom);
-  const shown = shownSides(dev, { need, ink: ink[kind], film: most, near, was });
+  const shown = shownSides(dev, { need, ink: ink[kind], film: most, near, was, ball: kind === 'S' });
   return { most, need, shown, film: filmSides(dev, long, slots, ink[kind], shown), long, ink: ink[kind], slots };
 }
 const ALL = Object.keys(DEVICES).flatMap((device) => Object.keys(PIECES).map((piece) => [device, piece])), area = ([w, h]) => w * h;
@@ -55,10 +55,12 @@ test('the sides that each class of device gives the film, and the picture that i
 
 test('his laptop\'s card is known by its name, as every one of the largest of Apple\'s, and nothing else has as much', () => {
   const dev = deviceView({}, 'desktop_high'), called = (glRenderer, more = dev) => filmDev({ dev: more, glRenderer, lastRenderTier: 0 }).vast;
-  for (const name of ['Apple M1 Max', 'Apple M2 Ultra', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M12 Max, Unspecified Version)']) assert.equal(called(name), true, name);
-  for (const name of ['Apple M4', 'Apple M5 Pro', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'Apple GPU', 'Intel(R) Arc(TM) 140T GPU', 'Maxwell', '', undefined]) assert.equal(called(name), false, String(name));
+  for (const name of ['Apple M3 Max', 'Apple M1 Ultra', 'Apple M2 Ultra', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M12 Max, Unspecified Version)']) assert.equal(called(name), true, name);
+  for (const name of ['Apple M4', 'Apple M5 Pro', 'Apple M1 Max', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Max, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'Apple GPU', 'Intel(R) Arc(TM) 140T GPU', 'Maxwell', '', undefined]) assert.equal(called(name), false, String(name));
   assert.equal(called('Apple M5 Max', deviceView({ isTouch: true }, 'tablet_high')), false, 'a tablet, whatever its card is called');
   assert.deepEqual(filmDev({ dev, glRenderer: '', lastRenderTier: 2 }), { ...dev, level: 2, vast: false });
+  // (and there alone, at the best level, a ball's window has a finer picture of the film than its ink is)
+  assert.deepEqual(Object.values(DEVICES).map(({ dev: d }) => [0, 1].map((level) => windowSide({ ...d, level }))), [[2560, 0], ...Array(6).fill([0, 0])]);
 });
 
 test('the film is within the room of its class, on all but a strong desk with no more texels than the fluid\'s own ink and two fifths, and a texel of it is as long as it is wide on the surface', () => {
@@ -92,7 +94,7 @@ test('the film is as fine as the picture that is shown and no finer, and that on
     assert.ok(film.every((n, i) => n <= most[i]), what);
     if (Math.min(...shown) > 128) assert.ok(area(shown) <= 1.36 * area(most), `${what}: more than there is to see`);
     // (a strong desk has more to walk in a frame where it had a window of finer ink until then, whose fluid took it longer)
-    const frame = frameOf(device);
+    const frame = frameOf(device, piece);
     if (!free) assert.ok(area(shown) <= 1.005 * frame, `${what}: what a frame may walk`);
     // (a hyperbolic piece is shown in a square, whatever its box: there the film goes by the side on which that is the coarser)
     const [a, b] = film.map((n, i) => n / shown[i]); assert.ok(Math.max(a, b) >= 1 - 16 / Math.min(...film) || Math.max(...film.map((n, i) => n / most[i])) > 0.97, `${what}: softer than it need be`);

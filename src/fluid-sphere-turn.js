@@ -73,8 +73,11 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
       return Object.assign(two, { side, texels: 12 * side * side, wipe() { targets.clearCubes([two.read]); }, free() { targets.deleteCube(two.read); targets.deleteCube(two.write); } });
     },
     inkSide: () => ball.dyeRes,
-    /** How many texels a layer of the film's wants along the page and up for the cube that is shown: four to three of the cube's, whose texel is a right angle by its side (a step on the page is √2 of itself in angle). */
-    texelsShown: () => page.half.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ball.dyeRes),
+    /**
+     * How many texels a layer of the film's wants along the page and up: for the cube that is shown four to three of its own, whose texel is a right angle by its side (a step on the page is √2 of itself in angle); and under a window, where a radian takes `px` pixels of the screen, one to a pixel, if
+     * that is more. (His view of 432 of Sun 27 Dec 2026, at 4.6 times in Peirce's square, had 3.3 pixels to a texel for some hours of the day after, and steps along every edge)
+     */
+    texelsShown: (px = 0) => page.half.map((h) => Math.max((4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ball.dyeRes, 2 * Math.SQRT2 * h * px)),
     /** How many texels the ink's cube has to a radian. */
     fine: () => (2 * ball.dyeRes) / Math.PI,
     /** What the shown cube is made of besides the film: another number, and another cube is to be made. */

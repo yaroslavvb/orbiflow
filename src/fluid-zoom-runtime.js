@@ -494,9 +494,11 @@ function createLateProgram(gl, rt, spec) {
  * that picture before it reads it and nothing reads it between two steps, so the film takes no memory here and
  * nothing of it can reach the window's ink.
  *   warm()               begin making the program (a film may come)
- *   show(ink, w, h, bind)   make the picture of `ink` (the window's ink, w by h): bind(u) sets what the program asks
- *                        besides uInk (unit 0) and uSize. Gives whether it was made.
- *   off()                no film is shown: tex(own) is the window's own ink again
+ *   show(ink, w, h, bind, finer)   make the picture of `ink` (the window's ink, w by h): bind(u) sets what the program asks
+ *                        besides uInk (unit 0) and uSize. `finer`: so many texels a side, if that is more than the ink has, on a picture
+ *                        of its own that stays until rest() (the ball's window: plan-film.js, windowSide). Gives whether it was made.
+ *   side()               how many texels a side the picture has that is shown; 0: the ink's
+ *   off()                no film is shown: tex(own) is the window's own ink again;  rest(): nor will one be soon
  *   tex(own)             the picture, or `own` where none was made for this frame
  *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk)
  *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
@@ -507,17 +509,21 @@ export function bindFilm(gl, rt, u, { much, gain, cells }, blown, caught, unit, 
   gl.uniform2f(u.uMuch, much[0], much[1]); gl.uniform1f(u.uGain, gain);
   gl.uniform2f(u.uCell, cell[0], cell[1]);
 }
-export function createZoomFilm(gl, rt, fs) {
+export function createZoomFilm(gl, rt, fs, inkFmt = null) {
   const late = createLateProgram(gl, rt, { fs, into: 'dye' });
-  let fbo = null, ok = false;
+  let fbo = null, ok = false, own = null;
+  const letOwn = () => { if (own) deleteFbo(gl, own); own = null; };
   return {
     warm() { late.get(); },
-    show(ink, w, h, bind) {
+    show(ink, w, h, bind, finer = 0) {
       ok = false;
       const p = late.get();
       if (!p || !ink || !(w > 0) || !(h > 0)) return false;
-      fbo = rt.getFbos().dyeTmpFbo || null;
+      if (own && own.w !== finer) letOwn();
+      if (finer > w && !own) { own = createSquareFbo(gl, finer, inkFmt); rt.setLastFbo(null); }
+      fbo = own || rt.getFbos().dyeTmpFbo || null;
       if (!fbo) return false;
+      if (own) w = h = finer;
       rt.setPassState();
       gl.useProgram(p.prog);
       gl.uniform1i(p.u.uInk, rt.bindTex(ink, 0));
@@ -530,10 +536,12 @@ export function createZoomFilm(gl, rt, fs) {
       ok = true;
       return true;
     },
+    side: () => (ok && own ? own.w : 0),
     off() { ok = false; fbo = null; },
-    tex: (own) => (ok && fbo ? fbo : own),
+    rest() { this.off(); letOwn(); },
+    tex: (ink) => (ok && fbo ? fbo : ink),
     intoInk() { if (ok && fbo) { const pics = rt.getFbos(); pics.dyeTmpFbo = pics.dye.take(fbo); } this.off(); },
     take: () => late.take(),
-    dispose() { fbo = null; ok = false; },
+    dispose() { this.rest(); },
   };
 }
