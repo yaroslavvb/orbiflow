@@ -153,8 +153,6 @@ await probe(async (open) => {
   await page.waitForFunction((id) => mini.frame().id > id + 30, id);
   assert.equal(page.url(), address);
   assert.match(await page.innerText('#meter'), /^\d+ fps\* · \d+ skips?$/);
-  await page.hover('#meter');
-  assert.match(await page.getAttribute('#meter', 'title'), /ms into a frame and has a blur of \d+\.\d px/);
   // A click on the line begins its count and an episode anew.
   const skips = (most) => +document.querySelector('#meter').textContent.match(/(\d+) skip/)[1] <= most;
   const counted = +(await page.innerText('#meter')).match(/(\d+) skip/)[1];

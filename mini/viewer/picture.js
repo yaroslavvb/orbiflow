@@ -11,7 +11,7 @@
 //                last refresh at which it still ran
 //   main.js      cpuMs, and watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before
-//                stood, lost, cause, idle, begun, skips, unseen and fps
+//                stood, lost, cause, idle, begun, skips and fps
 import { PERIOD } from '../clock.js';
 
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {

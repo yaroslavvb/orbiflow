@@ -1,27 +1,10 @@
-// The status line at the top of the toolbar: the fps, the skips and, for whoever asks,
-// what the last picture took. And the bar of a solve, in which nothing is counted.
+// The status line at the top of the toolbar, the fps and the skips. And the bar of a solve, in which
+// nothing is counted.
 import { el } from './elements.js';
 
-const ms = (x) => (x ? x.toFixed(1) : '?') + ' ms';
-const explain = ({ beat, taken, work, exposure, watched, unseen }) =>
-  [
-    `One skip is one picture left out, and the rate is ${beat.drawHz} less those of the last second.`,
-    `The last picture took the graphics card ${ms(work.ms)} of ${ms(1000 * beat.dt)}, came to the browser`,
-    `${ms(taken.ms)} into a frame and has a blur of ${exposure.pixels.toFixed(1)} px.`,
-    watched
-      ? `A program that sees this picture on the screen says that ${unseen} came in time and were left out.`
-      : '* The screen can still leave out one that came in time, above all on a Mac with two of them.',
-    'Click to reset.',
-  ].join(' ');
-
 export function status(recount) {
-  let latest;
-  const tell = () => latest && (line.title = explain(latest));
-  const line = el('button#meter', {
-    onpointerenter: tell,
-    onfocus: tell,
-    onclick: recount,
-  });
+  const title = '* A browser can still lose pictures that came in time. Click to reset.';
+  const line = el('button#meter', { title, onclick: recount });
   const task = 'Solving the time reversal…';
   const bar = el('div#solve.floating', { hidden: true, role: 'progressbar', ariaLabel: task }, task);
 
@@ -33,9 +16,7 @@ export function status(recount) {
   // Every picture that the account has judged, two or three after it was drawn.
   // The mark is orange while a skip holds the fps down. The star is for what a
   // page cannot know, unless it hears from the screen.
-  function report(picture) {
-    latest = picture;
-    const { beat, fps, skips, watched } = picture;
+  function report({ beat, fps, skips, watched }) {
     const rate = fps == null ? 'Idle' : fps + (watched ? ' fps' : ' fps*');
     const mood = fps == null ? 'idle' : fps < beat.drawHz ? 'slow' : 'ok';
     say(`${rate} · ${skips} ${skips === 1 ? 'skip' : 'skips'}`, mood);

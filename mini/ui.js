@@ -96,7 +96,7 @@ export function ui(viewer, recount) {
     viewer.follow(dir);
     if (!state.playing) change({ playing: true });
   }
-  behind(play, 'Pace and direction', (close) => [close, ...playCard({ ...viewer, go })]);
+  behind(play, 'Pace and direction', (close) => [close, playCard({ ...viewer, go })]);
   const visit = (placeId) => choose({ placeId }, recenter);
   const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);

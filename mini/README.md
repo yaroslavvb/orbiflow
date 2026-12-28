@@ -215,7 +215,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 `60 fps* · 0 skips` comes from one account. While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. Three witnesses say when a picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides.
 
-The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
+The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
 
 Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
 
@@ -228,7 +228,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `print`, `chart` | By id. A chart that the surface does not have gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
-| `rate` | Pace, negative for the other way | `1` |
+| `rate` | Pace | `1` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 

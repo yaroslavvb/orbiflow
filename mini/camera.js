@@ -185,8 +185,7 @@ export function camera(canvas, state, changed) {
     const [then, now] = [joined, (joined += dt)].map((age) => rise(age / 3));
     const onto = then < 1 ? leading(state, course, lead, (now - then) / (1 - then)) : () => I3;
     const along = headingOf(state, course);
-    const pace = exactRate(state.rate) * pose.way;
-    const seconds = (dt * pace) / lapse(state, Math.sign(pace));
+    const seconds = (dt * exactRate(state.rate) * pose.way) / lapse(state, pose.way);
     const [before, after] = play.step(G, dt, seconds, along, turns);
     // What is left of another way moves the view off the line, as a hand does.
     const go = (p, t) => {
@@ -261,7 +260,7 @@ export function camera(canvas, state, changed) {
     const speed = G.dist(ORIGIN, placeOf(old.motion(1)));
     const onLine = speed > 1e-6 && Math.abs(y) < 1e-2 && (state.playing || old === way);
     const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
-    const lasts = (path) => lapse({ ...state, path }, Math.sign(state.rate) * pose.way);
+    const lasts = (path) => lapse({ ...state, path }, pose.way);
     lead = onLine ? (seconds * lasts(old)) / lasts(way) : 0;
     [state.path, pose.course, joined, carried] = [way, course, 0, false];
   }

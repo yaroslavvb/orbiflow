@@ -168,7 +168,6 @@ test('Play brings a view onto the line of a dot without a leap', () => {
 test('centers go on to stand in the middle at every period, whichever dot is pressed and whenever', () => {
   for (const [sig, rate] of [
     ['*642', 1],
-    ['*642', -1],
     ['*442', 1],
     ['3333', 1],
   ]) {
@@ -203,26 +202,25 @@ test('at pace 1 a flower comes to the middle when it is as the last one was ther
     ['ii', 't3.1', 'cw'],
     ['ii', 't3.1', 'ccw'],
   ];
-  for (const [sig, tc, dir] of samples)
-    for (const rate of [1, -1]) {
-      const { app, step } = open(`#k=${sig}&tc=${tc}&print=clocks&rate=${rate}`);
-      const { state, eye } = app;
-      const { G } = state.scene;
-      app.follow(dir);
-      app.change({ playing: true });
-      step(60);
-      // What stands beside the middle, and the time of its clock in periods.
-      function look(periods) {
-        const { matrix, copy } = eye.pose();
-        const home = fold(state.scene, state.tc, { matrix: mul(matrix, G.slide(0.03, 0.7)), copy });
-        return { matrix: home.matrix, time: home.copy[2] * periods + home.copy[1] };
-      }
-      const periods = lapse(state, rate);
-      const first = look(0);
-      step(Math.round(360 * periods));
-      const then = look(periods);
-      const said = `${sig} ${tc} ${dir} at ${rate}, ${periods}`;
-      assert.ok(periods >= 0.5 && periods < 1.5 && same(then.matrix, first.matrix, 0.02), said);
-      assert.ok(Math.abs(mod(then.time - first.time + 0.5, 1) - 0.5) < 0.01, said);
+  for (const [sig, tc, dir] of samples) {
+    const { app, step } = open(`#k=${sig}&tc=${tc}&print=clocks`);
+    const { state, eye } = app;
+    const { G } = state.scene;
+    app.follow(dir);
+    app.change({ playing: true });
+    step(60);
+    // What stands beside the middle, and the time of its clock in periods.
+    function look(periods) {
+      const { matrix, copy } = eye.pose();
+      const home = fold(state.scene, state.tc, { matrix: mul(matrix, G.slide(0.03, 0.7)), copy });
+      return { matrix: home.matrix, time: home.copy[2] * periods + home.copy[1] };
     }
+    const periods = lapse(state, 1);
+    const first = look(0);
+    step(Math.round(360 * periods));
+    const then = look(periods);
+    const said = `${sig} ${tc} ${dir}, ${periods}`;
+    assert.ok(periods >= 0.5 && periods < 1.5 && same(then.matrix, first.matrix, 0.02), said);
+    assert.ok(Math.abs(mod(then.time - first.time + 0.5, 1) - 0.5) < 0.01, said);
+  }
 });

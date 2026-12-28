@@ -232,21 +232,21 @@ test('one skip takes one from the rate for a second, and half a skip begins one'
   for (let r = 28; r < 160; r += 2) draw(r);
   function lines() {
     meter.rest();
-    return [...new Set(said.splice(0).map(({ fps, skips, unseen }) => [fps, skips, unseen].join('/')))];
+    return [...new Set(said.splice(0).map(({ fps, skips }) => [fps, skips].join('/')))];
   }
-  assert.deepEqual(lines(), ['60/0/0', '59/1/0', '60/1/0']);
+  assert.deepEqual(lines(), ['60/0', '59/1', '60/1']);
 
   // A count from zero forgets the last second as well. Of the skip and a half
   // that the screen told of, no half is left for the next one.
   for (let r = 160; r < 180; r += 2) draw(r);
   meter.missed((170 * 1000) / 120, 3);
   draw(180);
-  assert.deepEqual(lines(), ['60/1/0', '58/3/2']);
+  assert.deepEqual(lines(), ['60/1', '58/3']);
   meter.clear();
   for (let r = 182; r < 200; r += 2) draw(r);
   draw(201);
   for (let r = 203; r < 380; r += 2) draw(r);
-  assert.deepEqual(lines(), ['60/0/0', '59/1/0', '60/1/0']);
+  assert.deepEqual(lines(), ['60/0', '59/1', '60/1']);
 });
 
 // Thirty pictures at 60 Hz. Say when the card is done with each, in ms after

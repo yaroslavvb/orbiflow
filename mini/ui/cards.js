@@ -34,9 +34,9 @@ const paceText = (n) => ({ 0.25: '¼', 0.33: '⅓', 0.5: '½' })[n] ?? String(n)
 const paceMark = (n) => [Math.log2(exactRate(n)) / 2, paceText(n)];
 const paceStops = [0.33, 0.5, 1, 4, 8].map(paceMark);
 function paceRow({ state, change }) {
-  const read = () => paceMark(Math.abs(state.rate));
+  const read = () => paceMark(state.rate);
   function update(x) {
-    const rate = roundRate(4 ** x * Math.sign(state.rate));
+    const rate = roundRate(4 ** x);
     if (rate !== state.rate) change({ rate });
   }
   return slider('pace', 'Pace', [-1, 2], read, update, paceStops);
@@ -85,13 +85,8 @@ function pathList(viewer) {
 }
 export function playCard(viewer) {
   const dial = viewer.state.scene.figure ? [] : [directionDial(viewer)]; // it goes only two ways
-  const dots =
-    ' A light dot leads to the next center of its kind in one period. Press a name again to let it go.';
-  const text = 'Choose a way to go, and Play starts.' + (dial[0] ? dots : '');
-  const note = el('p.muted', text, { hidden: true });
-  const help = el('button#help', '?', { label: 'About Play', onclick: () => (note.hidden = !note.hidden) });
   const aim = el('div.aim.line', ...dial, pathList(viewer));
-  return [help, note, el('div#play-card.card', paceRow(viewer), aim)];
+  return el('div#play-card.card', paceRow(viewer), aim);
 }
 
 export function placeList(viewer, choose) {
