@@ -78,11 +78,11 @@ test('n-1213-140445 & n-1213-144642: status bar omits (page) and holds script si
   const prevWin = globalThis.window;
   globalThis.window = { devicePixelRatio: 2 };
   t.after(() => { if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin; });
-  let fontPx = 11;
+  let fontPx = 11, painted = '';
   const ctx = {
     set font(v) { const m = /(\d+(?:\.\d+)?)px/.exec(v); if (m) fontPx = Number(m[1]); },
     get font() { return `${fontPx}px monospace`; },
-    setTransform() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
+    setTransform() {}, clearRect() { painted = ''; }, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText(s) { painted += s; },
     measureText: (s) => ({ width: s.length * fontPx * 0.56 }),
   };
   let canvasW = 336;
@@ -98,22 +98,25 @@ test('n-1213-140445 & n-1213-144642: status bar omits (page) and holds script si
   meter.setQualityNow({ tier: 0, mode: 'auto' });
   meter.sizeLatencyCanvas();
 
-  // 1) No "(page)" in status bar text
-  const face0 = meter.meterFace();
-  assert.doesNotMatch(face0.text, /\(page\)/, `unexpected (page) in "${face0.text}"`);
-  assert.equal(face0.scope, '');
+  // 1) No "(page)" in status bar text, nor any other word of what was timed: where that is the page alone the rate has an asterisk, and the
+  // rest is in the line's note. (His ask of Thu 17 Dec 2026, 12:36: "Simplify the telemetry line so it's shorter". The Hertz, the sharpness and the
+  // level of quality left it as well, and since Sat 19 Dec, 16:23, it counts hitches, a late start and a skip of one draw together)
+  assert.match(meter.meterFace().text, /^\S+ fps · 0 hitches · 0 pops$/);
+  const paintAs = (as) => { const { px } = meter.syncApi().paintAs(as); return { px, painted }; };
+  assert.equal(paintAs({ fps: '57', fpsUnit: 'fps*', hitchText: '3 hitches', pops: '1 pop', scope: ' (page)', hz: '120', grade: 'soft', quality: 'low' }).painted.replace(/\s*·\s*/g, ' · '), '57 fps* · 3 hitches · 1 pop', 'what is painted is the rate and the counts');
 
   // 2) At iPad width (336px), px stays 11 across rest, soft, blurry, pops, and ghosts
   const fits = [
-    meter.syncApi().paintAs({ fps: '60', hz: '120', skips: '0 skips', scope: '', pops: '0 pops', grade: 'sharp', ghost: '', quality: 'high' }),
-    meter.syncApi().paintAs({ fps: '60', hz: '120', skips: '14 skips', scope: '', pops: '0 pops', grade: 'soft', ghost: '25 ghosts', quality: 'high' }),
-    meter.syncApi().paintAs({ fps: '60', hz: '120', skips: '14 skips', scope: '', pops: '2 pops', grade: 'blurry', ghost: '89 ghosts', quality: 'medium' }),
-    meter.syncApi().paintAs({ fps: '60', hz: '120', skips: '0 skips', scope: '', pops: '0 pops', grade: 'sharp', ghost: '', quality: 'high' }),
+    paintAs({ fps: '60', hitchText: '0 hitches', pops: '0 pops', ghost: '' }),
+    paintAs({ fps: '60', hitchText: '14 hitches', pops: '0 pops', ghost: '25 ghosts' }),
+    paintAs({ fps: '60', hitchText: '114 hitches', pops: '2 pops', ghost: '89 ghosts' }),
+    paintAs({ fps: '60', hitchText: '0 hitches', pops: '0 pops', ghost: '' }),
   ];
+  assert.ok(fits[1].painted.includes('14 hitches') && fits[2].painted.includes('89 ghosts'), `each is painted: ${JSON.stringify(fits)}`);
   assert.deepEqual(fits.map((f) => f.px), [11, 11, 11, 11], `px changed across iPad zoom states: ${JSON.stringify(fits)}`);
 
-  // 3) On an ultra-narrow canvas (220px) where live paint MUST shrink px below 11, live px stays monotonic (never oscillates small -> large) until reset or resize
-  canvasW = 220;
+  // 3) On an ultra-narrow canvas (200px; 220 while the line had its other words) where live paint MUST shrink px below 11, live px stays monotonic (never oscillates small -> large) until reset or resize
+  canvasW = 200;
   meter.sizeLatencyCanvas();
   const narrowBasePx = meter.getMeterFit().px;
   const tBase = Math.ceil(performance.now()) + 1200;

@@ -7,6 +7,7 @@ import { judge } from '../tools/meter-canaries.mjs';
 import { judgeExposure } from '../tools/lib/canary-exposure.mjs';
 import { judgeScale } from '../tools/lib/canary-render-scale.mjs';
 import { GHOST_COUNT_JND } from '../src/ghost-model.js';
+import { PRINTS, runsOn } from '../src/print-kinds.js';
 
 test('captured frames, ghost counter and saved episodes must agree in both shutter states', () => {
   for (const off of [false, true]) {
@@ -51,9 +52,10 @@ test('the three reported views and the two Play ×16 controls remain in the swee
   assert.ok(sample.some(c => c.sig === '*237' && c.pane === 'surface' && c.hash.includes('dec=1')));
   assert.ok(sample.some(c => c.sig === 'x' && c.print === 'clocks' && c.motion === 'rest' && c.ambient));
   assert.deepEqual(sample.filter(c => c.motion === 'play16').map(c => c.sig), ['237', '442']);
-  for (const print of ['jets', 'waves', 'draw', 'clocks']) {
-    for (const motion of ['rest', 'play']) assert.ok(all.some(c => c.print === print && c.motion === motion && c.ambient));
-  }
+  // (by the page's own table, whether the bar lists a print or a link alone opens it, as it does the Ripples since Tue 15 Dec 2026)
+  const runs = PRINTS.filter(runsOn);
+  assert.ok(['jets', 'waves', 'draw', 'clocks'].every(p => runs.includes(p)));
+  for (const print of PRINTS) for (const motion of ['rest', 'play']) assert.ok(all.some(c => c.print === print && c.motion === motion && c.ambient === runs.includes(print)), print + ' ' + motion);
   for (const c of all) {
     const hash = new URLSearchParams(c.hash);
     assert.equal(hash.get('k'), c.sig);

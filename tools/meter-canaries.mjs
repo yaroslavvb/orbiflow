@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Known inputs for the visual meters (skips-ghosts-refactors, r5).
 // Run one case: node tools/meter-canaries.mjs --cell 442-plane-chain-play16
-// --list shows IDs, --full enumerates the menu, --devices all includes framed
+// --list shows IDs, --full has every print, --devices all includes framed
 // sizes, --engine both adds the Mac's WebKit. One guarded local page at a time.
 // The clock models a 60 Hz display. This is a sensor check, never a benchmark.
 // --exposure --devices pixel-10-frame compares Play x16 to captured pixels.

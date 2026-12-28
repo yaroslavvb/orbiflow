@@ -1020,11 +1020,13 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
       h.advance(2);
       h.flushFrameEnd();
       if (i % 10 === 0) {
-        const count = meter.syncMon.skips();
-        assert.ok(count > 0);
+        const count = meter.syncMon.skips(), late = meter.syncMon.hitches();
+        assert.ok(count > 0 && late > count, count + ' pictures are missing, by ' + late + ' draws that each came half a picture late');
         // (one account: what the rate has less than 60, this first second of Play has in skips. Until Sat 12 Dec 2026 it
-        // was 40 from the first frames on, with 8 skips counted in a second where 20 pictures were missing.)
-        assert.match(paints.at(-1), new RegExp((60 - count) + ' fps[*] · ' + count + ' skips? '));
+        // was 40 from the first frames on, with 8 skips counted in a second where 20 pictures were missing. The count beside
+        // the rate is of hitches since Sat 19 Dec 2026, the draws that came late or left a picture out, each once: his ask of
+        // 16:23 that day, "the skips and late should probably be unified")
+        assert.match(paints.at(-1), new RegExp('^' + (60 - count) + ' fps[*] · ' + late + ' hitch(es)? · '));
         assert.equal(notifications, count, 'the collector remains current');
       }
     }
@@ -1038,14 +1040,15 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
       h.advance(2);
       h.flushFrameEnd();
     }
-    const before = meter.syncMon.skips(), told = notifications;
+    const before = meter.syncMon.skips(), late = meter.syncMon.hitches(), told = notifications;
     meter.paintLatency(true);
     h.stepFrame(2000 + 23 * (1000 / 60));
     h.advance(2);
     h.flushFrameEnd();
     const count = meter.syncMon.skips();
     assert.equal(count, before + 2, 'two pictures were left out (three sixtieths of a second between two): one account, skip-account.js');
-    assert.match(paints.at(-1), new RegExp(' · ' + count + ' skips? '));
+    assert.equal(meter.syncMon.hitches(), late + 1, 'by one draw');
+    assert.match(paints.at(-1), new RegExp(' · ' + (late + 1) + ' hitch(es)? · '));
     assert.equal(notifications, told + 1, 'and the collector is told of them at once');
     assert.equal(otherWork, 0);
     draw = false;

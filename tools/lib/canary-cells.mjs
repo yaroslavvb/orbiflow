@@ -1,17 +1,13 @@
 // The visual meter checks use the same surface representatives and URL spelling as golden frames.
 // The caller chooses the screen and engine and starts Play after taking the initial meter readings.
-import { readFileSync } from 'node:fs';
 import { CHARTS } from '../../src/chart.js';
 import { euclidChartsFor, euclidSubtype } from '../../src/euclid-chart.js';
-import { rosetteStreams } from '../../src/euclid-rosette.js';
 import { makeModel, parseSignature } from '../../src/model.js';
-import { isMotif } from '../../src/motifs.js';
+import { PRINTS, runsOn } from '../../src/print-kinds.js';
+import { noPrintOn } from '../../src/print-on.js';
 import { sigTextOf } from '../../src/signature.js';
 import { sphereChartsFor, sphereSubtype } from '../../src/sphere-chart.js';
 import { SURFACES, cellId, hashOf } from './golden.mjs';
-
-// page-play.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
-const movesOnItsOwn = (p) => ['jets', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
 
 function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
   const spec = { sig, chart, print, motion };
@@ -25,7 +21,8 @@ function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
     pane, target: pane === 'surface' ? 'c3' : 'c2',
     // state().sig uses ×, ∞ and • for the URL's x, i and dot. Chart and print are literal.
     displaySig: sigTextOf(parseSignature(sig)),
-    ambient: pane === 'pattern' && motion !== 'drag' && movesOnItsOwn(print),
+    // (what goes on by itself gets a long clean interval at rest and under Play)
+    ambient: pane === 'pattern' && motion !== 'drag' && runsOn(print),
   };
 }
 
@@ -45,30 +42,20 @@ function sample() {
   ];
 }
 
-function listedPrints() {
-  const html = readFileSync(new URL('../../src/page.template.html', import.meta.url), 'utf8');
-  const prints = new Set(Array.from(html.matchAll(/\bdata-print=["']([^"']+)["']/g), (m) => m[1]));
-  if (!prints.size) throw new Error('No prints in the Orbiflow menu');
-  return prints;
-}
-
-// Mirror print-on.js's noPrintOn for the one family whose menu hides entries.
-function offered(model, print) {
-  if (!model.st.rosette || isMotif(print) || print === 'draw' || print === 'commas') return true;
-  return movesOnItsOwn(print) && rosetteStreams(model.st.rosette);
-}
-
+/**
+ * full: every print that a link can open, on each surface that has it. (The sweep went by the bar's list until Sun 27 Dec 2026. The Ripples
+ * and Commas left that on Tue 15 Dec at his word, a link opens them still, and the sweep had lost them.)
+ */
 export function canaryCells({ full = false } = {}) {
   const cells = sample();
   if (!full) return cells;
-  const prints = listedPrints();
   // 532 adds Lambert to the charts exercised on *532, whose fourth chart is the projective disc.
   for (const { sig } of [...SURFACES, { sig: '532' }]) {
     const model = makeModel(sig);
     const charts = model.kind === 'E' ? euclidChartsFor(euclidSubtype(model))
       : model.kind === 'S' ? sphereChartsFor(sphereSubtype(model)) : CHARTS;
-    for (const print of prints) {
-      if (!offered(model, print)) continue;
+    for (const print of PRINTS) {
+      if (noPrintOn(model, print)) continue;
       for (const chart of charts) {
         // Play belongs to Pattern. With Surface in front the same key can leave Play waiting.
         for (const motion of ['rest', 'drag', 'play', 'play16']) cells.push(cell(sig, chart, print, motion));
