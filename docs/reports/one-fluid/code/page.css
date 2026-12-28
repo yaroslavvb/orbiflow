@@ -172,6 +172,7 @@ pre.listing { font-size: 0.8rem; } pre.listing .note { color: var(--muted); }
 
 /* two maps side by side */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair > div { display: flex; flex-direction: column; justify-content: flex-end; }
 .pair p { margin: 0 0 6px; }
 canvas.map { display: block; width: 100%; aspect-ratio: 1.6; border-radius: 8px; background: #000; }
 .fig-row .play { flex: none; width: 48px; padding: 0; font-size: 0.9rem; }
