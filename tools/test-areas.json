@@ -412,6 +412,7 @@
     "src/meter-line.js": "meters",
     "src/meter-probes.js": "meters",
     "src/meter-words.js": "meters",
+    "src/mini-link.js": "ui",
     "src/mirror-cylinder.js": "unfold",
     "src/model.js": "model",
     "src/motifs.js": "ripples",
