@@ -826,7 +826,7 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   The picture says that the sources alone follow the offsets. The hand that holds a wallpaper's fluid
   (`holdOf`, `src/fluid-gl-film.js`) would do for a strip as it is, by its maps (not tried); a rosette's need not be whole numbers.
 - **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
-  which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
+  which loses next to nothing on its way through a period (since Sun 27 Dec by Orbiflow Mini's walk, `src/fluid-walk-shaders.js`), and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
   three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
   film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
   screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
@@ -842,10 +842,8 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   the motion's shutter.
 - **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's
   takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
-  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). It would be a splat that weakens ink, which the engine has none of.
-- **A nozzle has a dim cap for up to a sixth of a second when its puff begins or ends between two pictures of the film.**
-  One picture has it lit and the other dark, and neither says when it changed. It comes once a puff. With a picture every
-  second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).
+  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). In the film's walk it is a line (`lay`, `src/fluid-walk-shaders.js`), but both inks have to have it, and for the fluid's own
+  it would be a splat that weakens ink, which the engine has none of.
 - **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
   before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
 - **His devices.** The iPads, the phones and Safari were not tried.

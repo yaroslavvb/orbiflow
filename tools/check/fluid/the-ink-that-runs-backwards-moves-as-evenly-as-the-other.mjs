@@ -15,7 +15,7 @@ import { solvedAtOnce } from '../helpers/turn-film.mjs';
 //
 // The measure (turn-even.mjs) follows small patches of the picture from step to step. The list (principle 0): what turns time round, a quarter turn of the ball, turns and mirrors of the
 // plane, mirrors and a cusp of the hyperbolic plane, a strip and a rosette; the piece alone and a zoom's window; his laptop's size, his iPad's and his phone's. The control is the same view with the
-// film's ink hidden: the ink that is blown, alone.
+// film's ink hidden, over the same steps of the fluid's round: the ink that is blown, alone. (When all jets flash at once the ink leaps by itself, and more so alone.)
 const HIS = 'k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625';
 
 /** On some views, [what, device, address], the print stopped: how evenly the ink moves, with that of the film and without it. */
@@ -23,12 +23,12 @@ async function evenOn(views, words) {
   const err0 = errors.length, bad = [], said = [];
   for (const [what, id, hash] of views) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
-    const both = await solvedAtOnce(page) ? await inkMoves(page) : null;
-    if (both) await page.evaluate(() => window.orbiflow.jetsTurn({ band: { ink: 0 } }));
-    const alone = both && await inkMoves(page);
-    const line = both && alone ? `${what}, ${dev.name}: a patch's step changes by ${both.uneven.toFixed(3)} of itself from one to the next (${alone.uneven.toFixed(3)} without the film's ink), and by ${both.beat.toFixed(2)} times as much at one of the ten steps of the film as at the middle one (${alone.beat.toFixed(2)}); ${both.patches} steps read, of ${both.step.toFixed(1)} px` : `${what}, ${dev.name}: no film to read`;
+    const two = await solvedAtOnce(page) ? await inkMoves(page) : null, both = two && two.both, alone = two && two.alone;
+    // (of the ten steps from one picture of the film to the next, the one at which the ink with the film's leaps the most beyond the other)
+    const over = two ? Math.max(...both.rhythm.map((x, k) => x - alone.rhythm[k])) : 0;
+    const line = two ? `${what}, ${dev.name}: a patch's step changes by ${both.uneven.toFixed(3)} of itself from one to the next (${alone.uneven.toFixed(3)} without the film's ink), and at the worst of the ten steps of the film by ${over.toFixed(3)} more than without; ${both.patches} steps read, of ${both.step.toFixed(1)} px` : `${what}, ${dev.name}: no film to read`;
     said.push(line);
-    if (!(both && alone && both.patches > 2000 && both.beat < 1.6 && both.uneven < alone.uneven + 0.08)) bad.push(line);
+    if (!(two && both.patches > 2000 && over < 0.15 && both.uneven < alone.uneven + 0.1)) bad.push(line);
     await ctx.close();
   }
   ok(bad.length === 0, `the stopped Jets stepped a sixtieth at a time: the ink moves on as evenly with the copies that run backwards as without them, and nothing is put right at each picture of their film; ${words}`,

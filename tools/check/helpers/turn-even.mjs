@@ -69,25 +69,31 @@ export function evenness(pictures, w, h, { steps = 10 } = {}) {
 }
 
 /**
- * The same of the stopped Jets on a page, stepped a sixtieth at a time from one picture of the film to the one after the next and a little on. `by`: how many CSS px of the pane are one of the picture's
- * that is read. Gives null where the page has no film, or the time between two of its pictures is not a whole number of steps.
+ * The same of the stopped Jets on a page, stepped a sixtieth at a time from one picture of the film to the one after the next and a little on: { both, alone }, with the film's ink and without it, at the same
+ * steps. `by`: how many CSS px of the pane are one of the picture's that is read. Gives null where the page has no film, or the time between two of its pictures is not a whole number of steps.
  */
 export async function inkMoves(page, { frames = 24, by = 3 } = {}) {
   const read = await page.evaluate(async ({ frames, by, PICTURES }) => {
-    const f = window.orbiflow, steps = (60 * f.tc().period) / PICTURES, box = document.getElementById('stage2').getBoundingClientRect(), out = [];
+    const f = window.orbiflow, steps = (60 * f.tc().period) / PICTURES, box = document.getElementById('stage2').getBoundingClientRect(), out = [[], []];
     if (!Number.isInteger(steps) || !f.jetsTurn()) return null;
     let w = 0, h = 0;
-    for (let k = 0; k < frames; k++) {
-      f.jetsStep(1);
+    function look() {
       const { w: wide, data: d } = f.shot(), q = Math.max(1, Math.round((by * wide) / box.width)), high = d.length / 4 / wide;
       w = Math.floor(wide / q); h = Math.floor(high / q);
       const small = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const p = 4 * ((y * q + j) * wide + x * q + i); s += d[p] + d[p + 1] + d[p + 2]; } small[y * w + x] = Math.round(s / (3 * q * q)); }
       let text = ''; for (let i = 0; i < small.length; i += 8192) text += String.fromCharCode(...small.subarray(i, i + 8192));
-      out.push(btoa(text));
+      return btoa(text);
+    }
+    for (let k = 0; k < frames; k++) {
+      f.jetsStep(1);
+      for (const i of [0, 1]) { f.jetsTurn({ band: { ink: 1 - i } }); out[i].push(look()); }
       if (k % 4 === 3) await new Promise((r) => setTimeout(r, 0));           // (the page's own turn, now and then)
     }
+    f.jetsTurn({ band: { ink: 1 } });
     return { w, h, steps, out };
   }, { frames, by, PICTURES: TURN_SHOTS });
-  return read && evenness(read.out.map((text) => new Uint8Array(Buffer.from(text, 'base64'))), read.w, read.h, { steps: read.steps });
+  if (!read) return null;
+  const [both, alone] = read.out.map((list) => evenness(list.map((text) => new Uint8Array(Buffer.from(text, 'base64'))), read.w, read.h, { steps: read.steps }));
+  return { both, alone };
 }
