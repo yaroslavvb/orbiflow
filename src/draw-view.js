@@ -37,7 +37,7 @@ import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
 import { carrier, underHand } from './chart-carrier.js';
-import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
+import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, whenEmptied, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
@@ -102,6 +102,8 @@ export function createDrawView(deps) {
   let baked = 0, bakedNow = false, own = false, ownTaps = 0, ownSteps = 1, ownMarks = false, why = '';
   let shutTravelPx = 0, shutAt = -Infinity;
   let stillCv = null, stillKey = '', shownKey = '';
+  const emptied = () => { stillKey = ''; shownKey = ''; redrawn(); };
+  whenEmptied(canvas, emptied);
   const shutter = createClocksShutter(canvas, redrawn);
   let isMany = false, touches = 0;                           // (the picture that stands is the chip's to lay; and how often something changed that no key of it knows of)
   // (a hyperbolic surface's mirrors lie over the drawing as lines worked out at every pixel, on a canvas of their own at rest: the pane has
@@ -354,7 +356,7 @@ export function createDrawView(deps) {
   /** The strokes on a canvas of their own, made again only when they, the copies or the inks have changed. */
   function layStill(pr, key) {
     if (typeof document === 'undefined') return false;
-    if (!stillCv) stillCv = document.createElement('canvas');
+    if (!stillCv) stillCv = whenEmptied(document.createElement('canvas'), emptied);
     if (stillCv.width !== canvas.width || stillCv.height !== canvas.height) { stillCv.width = canvas.width; stillCv.height = canvas.height; stillKey = ''; }
     if (stillKey !== key) {
       const g = stillCv.getContext('2d'), dpr = canvas.width / Math.max(1, pr.W);

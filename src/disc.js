@@ -106,7 +106,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane drew, kept from draw to draw (src/pane-report.js, DREW): the readers below answer from it. */
   const drew = createDrew();
   let c2RimKey = '';
-  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
+  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; onAway?.(); });
   // The last picture: its zoom, in logarithm (the number itself ends at 1e299), where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
   // logarithm of the growth, and how far the middle went with it (setZoomAbout). A zoom that the page sets by itself is not in there: it is a leap.
   // (Past 16 times the chart's middle is far away, and it is how far what stands in the pane's middle has come: zoomedDeep. came: what of that the last picture was drawn with, for whoever asks where its places stood before; passed: it went through 16 times since)
