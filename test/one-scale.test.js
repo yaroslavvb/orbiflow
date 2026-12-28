@@ -179,10 +179,10 @@ test('the page has no Multiscale box: the Jets are at one scale, and the fluid c
   try {
     resetFlags(); rec.page();
     const sigs = { plain: '*632', rosette: '*5.', funnel: 'of' };
-    let m = makeModel(sigs.plain), print = 'jets';
+    let m = makeModel(sigs.plain), print = 'jets', dark = true;
     const loop = createFluidLoop({
       canvas: rec.overlay, getModel: () => m, getPrintKind: () => print, getChartKind: () => 'disc', getUhpAngle: () => 0,
-      isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: () => {},
+      isDark: () => dark, isShown2: () => true, isDecomposing: () => false, request: () => {},
       getDisc: () => ({ rect: () => ({ width: 800, height: 600 }), stop: () => {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
     });
     const told = [], fluid = loop.gl, setTuning = fluid.setTuning;
@@ -205,7 +205,7 @@ test('the page has no Multiscale box: the Jets are at one scale, and the fluid c
           print = kind; m = makeModel(sig);
           told.length = 0;
           loop.setMultiscale(on);
-          loop.applyOnPrintChange();
+          loop.applyOnPrintChange(print, true);
           loop.ensureDomain(true);
           loop.setViscosity(0.3); loop.setViscosity(undefined);
           loop.setJetsLook(loop.getJetsLook() === 'glow' ? 'fill' : 'glow');
@@ -222,25 +222,31 @@ test('the page has no Multiscale box: the Jets are at one scale, and the fluid c
         }
       }
       // under the Jets all pieces share the engine's setting: rosettes and funnels override the seep alone (each piece
-      // tuned once, in the same look and viscosity)
+      // tuned once, in the same look and viscosity). The seep is the look's dim floor, and under the glow on the dark ground no piece has it:
+      // his words of Wed 16 Dec 2026, "Make sure the background is black, completely black, like in Pavel, not just black tinted"
       print = 'jets';
-      const tuned = {};
-      for (const [what, sig] of Object.entries(sigs)) {
-        m = makeModel(sig); loop.applyOnPrintChange(); loop.ensureDomain(true);
-        told.length = 0; loop.setViscosity(undefined);
-        tuned[what] = told[told.length - 1].t;
+      for (const [ground, look, floor] of [['dark', 'glow', false], ['dark', 'fill', true], ['light', 'glow', true], ['light', 'fill', true]]) {
+        dark = ground === 'dark'; loop.setJetsLook(look);
+        const tuned = {}, says = `${look} on the ${ground} ground`;
+        for (const [what, sig] of Object.entries(sigs)) {
+          m = makeModel(sig); loop.applyOnPrintChange(print, true); loop.ensureDomain(true);
+          told.length = 0; loop.setViscosity(undefined);
+          tuned[what] = told[told.length - 1].t;
+        }
+        assert.ok(JET_ENGINE.seep > 0, `${says}: the look has a floor`);
+        assert.equal(tuned.plain.seep, floor ? JET_ENGINE.seep : 0, `${says}: a plain piece has ${floor ? 'the engine\'s seep' : 'none'}`);
+        assert.equal(tuned.plain.multiscale, on, `${says}: all domains share the engine setting`);
+        for (const what of ['rosette', 'funnel']) {
+          assert.equal(tuned[what].seep, 0, `${says}, ${what}: no seep`);
+          const { seep: _a, ...rest } = tuned[what], { seep: _b, ...restPlain } = tuned.plain;
+          assert.deepEqual(rest, restPlain, `${says}, ${what}: only the seep is its own`);
+        }
       }
-      assert.equal(tuned.plain.seep, JET_ENGINE.seep, 'a plain piece has the engine\'s seep');
-      assert.equal(tuned.plain.multiscale, on, 'all domains share the engine setting');
-      for (const what of ['rosette', 'funnel']) {
-        assert.equal(tuned[what].seep, 0, `${what}: no seep`);
-        const { seep: _a, ...rest } = tuned[what], { seep: _b, ...restPlain } = tuned.plain;
-        assert.deepEqual(rest, restPlain, `${what}: only the seep is its own`);
-      }
+      dark = true; loop.setJetsLook('glow');
     }
     assert.ok(fluidTuned > 0, 'the Fluid print was tuned too');
     loop.setMultiscale(true);
-    print = 'jets'; m = makeModel(sigs.plain); loop.applyOnPrintChange(); loop.ensureDomain(true);
+    print = 'jets'; m = makeModel(sigs.plain); loop.applyOnPrintChange(print, true); loop.ensureDomain(true);
     told.length = 0;
     loop.jetsTune({ engine: { multiscale: false } });
     assert.ok(loop.getMultiscale() === false && told.length >= 1 && told.every((x) => x.t.multiscale === false), 'a tool that tells the engine is heard as the choice');
@@ -297,19 +303,20 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
 
   const anchorGlsl = buildDyeAnchorBlock({ guardAndSample: 'vec4 parentCol = texture(uParentDye, uv);' });
   assert.ok(anchorGlsl.includes('rIn = 0.45 * r') && anchorGlsl.includes('rDiag = 0.70710678 * r'), '2-ring 9-tap parent dye low-pass anchor');
-  // (each window draws its anchor's rings at a radius of its own: the hyperbolic one 0.0028 and the sphere's 0.0020 over
-  // the window's half span, the flat one not the anchor's default; read in the shaders the windows compile)
+  // (each window draws its anchor's rings at a radius of its own: the hyperbolic one's and the ball's are 0.0028 over the
+  // window's half span, the flat one's not the anchor's default; read in the shaders the windows compile. The ball's was 0.0020 until
+  // Fri 18 Dec 2026, 4d5e27bc: its Jets were to be as crisp as those of ∗642, his notes of Sat 5 Dec, 15:38, and Mon 14 Dec, 15:14 and 16:12)
   const shadersOf = (table) => Object.values(table).filter((x) => typeof x === 'string');
   const radiusOf = (table) => shadersOf(table).filter((x) => x.includes('rIn = 0.45 * r')).map((x) => /vec2 r = ([^;]+);/.exec(x)[1]);
   assert.ok(radiusOf(HYP_ZOOM_SHADERS).length && radiusOf(HYP_ZOOM_SHADERS).every((r) => /0\.0028\s*\/\s*max\(\s*(?:vec2\(\s*0\.02\s*\)\s*,\s*uWinHalf|0\.02\s*,\s*uHalfR)\s*\)/.test(r)), 'the hyperbolic window\'s rings');
-  assert.ok(radiusOf(SPHERE_ZOOM_SHADERS).length && radiusOf(SPHERE_ZOOM_SHADERS).every((r) => /0\.0020\s*\/\s*max\(\s*0\.02\s*,\s*uHalfR\s*\)/.test(r)), 'the sphere window\'s rings');
+  assert.ok(radiusOf(SPHERE_ZOOM_SHADERS).length && radiusOf(SPHERE_ZOOM_SHADERS).every((r) => /0\.0028\s*\/\s*max\(\s*0\.02\s*,\s*uHalfR\s*\)/.test(r)), 'the sphere window\'s rings');
   const flatRings = radiusOf(ZOOM_SHADERS), anchorDefault = /vec2 r = ([^;]+);/.exec(buildDyeAnchorBlock({ guardAndSample: '' }))[1];
   assert.ok(flatRings.length && flatRings.every((r) => r !== anchorDefault), `the flat window's rings are its own (${flatRings[0]})`);
 
   // 2. End-to-end mock-WebGL2 verification on 3333 at zoom=6 with multiscale=false
   let nextId = 1;
   let curTag = '';
-  let lastVpW = 0;
+  let lastVpW = 0, lastVpH = 0, isVel = 0, flowSides = null;
   const shaderSrc = new Map();
   const progTag = new Map();
   const drawsByTag = new Map();
@@ -341,7 +348,8 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     attachShader: (p, s) => {
       if (s.uniforms) p.uniforms.push(...s.uniforms);
       const src = shaderSrc.get(s) || '';
-      if (src.includes('uDyeHat') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_MACCORMACK_DYE_FS');
+      if (src === HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS) progTag.set(p, 'HYP_ZOOM_SHIFT_INIT_FS');
+      else if (src.includes('uDyeHat') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_MACCORMACK_DYE_FS');
       else if (src.includes('uAnchorParent') && src.includes('lamHUv')) progTag.set(p, 'HYP_ZOOM_ADVECT_DYE_FS');
       else if (src.includes('hSymCurlFast') && src.includes('uParentVel')) progTag.set(p, 'HYP_ZOOM_VORTICITY_CASCADE_FS');
       else if (src === HYP_ZOOM_INK_SHADERS.HYP_ZOOM_INK_FS) progTag.set(p, 'HYP_ZOOM_INK_FS');
@@ -374,7 +382,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     bindFramebuffer: () => {},
     framebufferTexture2D: () => {},
     checkFramebufferStatus: () => 0x8cd5,
-    viewport: (_x, _y, w) => { lastVpW = w; },
+    viewport: (_x, _y, w, h) => { lastVpW = w; lastVpH = h; },
     scissor: () => {},
     clearColor: () => {},
     clear: () => {},
@@ -384,9 +392,10 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     blendColor: () => {},
     drawArrays: () => {
       if (curTag) drawsByTag.set(curTag, (drawsByTag.get(curTag) || 0) + 1);
-      if (curTag === 'HYP_ZOOM_INK_FS') splatViewports.push(lastVpW);
+      if (curTag === 'HYP_ZOOM_INK_FS') splatViewports.push([lastVpW, lastVpH]);
+      if (curTag === 'HYP_ZOOM_SHIFT_INIT_FS' && isVel) flowSides = [lastVpW, lastVpH];
     },
-    uniform1i: () => {}, uniform1iv: () => {}, uniform1f: () => {}, uniform1fv: () => {},
+    uniform1i: (at, v) => { if (at?.name === 'uIsVel') isVel = v; }, uniform1iv: () => {}, uniform1f: () => {}, uniform1fv: () => {},
     uniform2f: () => {}, uniform3f: () => {}, uniform4f: () => {},
     uniform2fv: () => {}, uniform3fv: () => {}, uniform4fv: () => {}, uniformMatrix3fv: () => {},
   };
@@ -431,7 +440,7 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     }
 
     drawsByTag.clear();
-    splatViewports.length = 0;
+    splatViewports.length = 0; flowSides = null;
     for (const sp of seedSplats) f.queueSplat(sp);
     f.step(1 / 60, { tier: 0, gpuClass: 'desktop_high', playing: true });
     f.render({
@@ -446,15 +455,19 @@ test('one-scale deep zoom (multi=0, zoom=6 on 3333) runs 2560 MacCormack child d
     assert.ok(fid.childBlend > 0.5, `child window blended in (blend=${fid.childBlend})`);
     assert.equal(drawsByTag.get('HYP_ZOOM_VORTICITY_CASCADE_FS') || 0, 0, 'multiscale=false suppresses child vorticity cascade');
     assert.ok((drawsByTag.get('HYP_ZOOM_MACCORMACK_DYE_FS') || 0) >= 1, 'multiscale=false runs 2nd-order MacCormack child dye advection at 2560');
-    assert.ok(splatViewports.length >= 1 && splatViewports.every((w) => w >= 2048),
-      `multiscale=false lays child dye splats directly at native child dyeRes instead of 512 coarse splat (got ${splatViewports.join(',')})`);
+    assert.ok(splatViewports.length >= 1 && splatViewports.every(([w]) => w >= 2048),
+      `multiscale=false lays child dye splats directly at native child dyeRes instead of 512 coarse splat (got ${splatViewports.join(', ')})`);
     assert.ok(fid.ppt <= 1.0, `zoom=6 child dye ppt=${fid.ppt} stays razor-sharp (<= 1.0)`);
-    // One scale transports the independent parent velocity to a 192²
-    // window. Its 2560² dye alone does not determine the velocity pitch.
+    // One scale transports the independent parent velocity to a window of
+    // its own size. Its 2560² dye alone does not determine the velocity pitch.
+    // (As many texels as 192², in the shape of the picture since Fri 18 Dec 2026, 579498be: a square window left up to half of them outside of it.
+    // The ink's texels are square, and the flow's are read the way they are longer)
+    const [flowW, flowH] = flowSides, [inkW, inkH] = splatViewports[0];
+    assert.ok(Math.abs(flowW * flowH / 192 ** 2 - 1) < 0.06 && Math.abs(Math.log((flowW / flowH) / (960 / 700))) < 0.1, `the window's flow is ${flowW} by ${flowH}`);
     const parent = computeViewportPptGrid(d3333, 'disc', {
       W: 960, H: 700, dpr: 2, zoom: 6, dyeRes: st.simRes, M: M.M, maxFoldSteps: st.maxFoldSteps,
     }).centerPpt;
-    const child = 0.94 * 700 * 6 * fid.childSpan / 192;
+    const child = 0.94 * 700 * 6 * fid.childSpan * Math.max(1 / flowW, inkH / inkW / flowH);
     const expected = parent + (child - parent) * fid.childBlend;
     assert.ok(Math.abs(fid.centerSimPpt - expected) < 1e-6, `center flow ${fid.centerSimPpt} vs ${expected}`);
     assert.ok(fid.simPpt >= fid.centerSimPpt && fid.simPpt < 31.3, 'the child refines projected spacing');

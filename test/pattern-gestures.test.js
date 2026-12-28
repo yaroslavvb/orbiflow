@@ -104,11 +104,13 @@ function makeGestureRig(opts = {}) {
 test('lockY enforces horizontal-only motion for frieze drag, wheel, and swipe', () => {
   const { canvas, D, pans } = makeGestureRig({ kind: 'E', lockY: true });
 
-  // Mouse drag diagonally: only horizontal delta passes through
-  canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 210, clientY: 220, target: canvas });
-  canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 260, clientY: 310, target: canvas });
-  D.step(16, 16);
-  canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, clientX: 260, clientY: 310, target: canvas });
+  // Mouse drag diagonally: only horizontal delta passes through. (The mouse has come to rest when it lets go, and each event says when it was.
+  // They told no time until Sun 27 Dec 2026, and the machine's own was theirs: one that took 4 ms from the press to the move had the mouse
+  // throw the strip, which then ran on under the wheel below)
+  canvas.emit('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 210, clientY: 220, timeStamp: 10, target: canvas });
+  canvas.emit('pointermove', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 260, clientY: 310, timeStamp: 30, target: canvas });
+  D.step(32, 16);
+  canvas.emit('pointerup', { type: 'pointerup', pointerId: 1, pointerType: 'mouse', button: 0, clientX: 260, clientY: 310, timeStamp: 230, target: canvas });
   assert.ok(pans.length >= 1, 'drag produced a pan');
   for (const p of pans) {
     assert.equal(p.to[1] - p.from[1], 0, 'mouse drag dy must be strictly 0 under lockY');
@@ -125,7 +127,7 @@ test('lockY enforces horizontal-only motion for frieze drag, wheel, and swipe', 
     deltaX: 0,
     deltaY: 120,
     ctrlKey: false,
-    timeStamp: 100,
+    timeStamp: 300,
     preventDefault() { prevented = true; },
   });
   assert.equal(taken, true);
@@ -140,10 +142,10 @@ test('lockY enforces horizontal-only motion for frieze drag, wheel, and swipe', 
     deltaX: 80,
     deltaY: 140,
     ctrlKey: false,
-    timeStamp: 120,
+    timeStamp: 320,
     preventDefault() {},
   });
-  for (let i = 1; i <= 30; i++) D.step(120 + i * 16, 16);
+  for (let i = 1; i <= 30; i++) D.step(320 + i * 16, 16);
   assert.ok(pans.length > 0, 'diagonal wheel produced horizontal steps');
   for (const p of pans) {
     assert.equal(p.to[1] - p.from[1], 0, 'wheel dy must be strictly 0 under lockY');

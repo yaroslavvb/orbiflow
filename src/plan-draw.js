@@ -42,6 +42,17 @@ export function planDrawSphereShutter(chart) {
   return STEREO;
 }
 
+/**
+ * Whether the chart has a place where all of a pattern that fills the plane runs together: Riemann's sphere, whose pole is the plane's
+ * infinity. The copies are smaller than a pixel round it, and Draw lays what it has there in one (src/draw-pole.js; his note of
+ * Thu 17 Dec 2026, 09:08: "there's still a big black hole in the middle"). A strip and a rosette leave most of the plane bare.
+ *   f.kind, f.euclidChart  as above
+ *   f.fills                the pattern fills the plane: it is of no strip, and no rosette
+ */
+export function planDrawPole(f) {
+  return f.kind === 'E' && f.euclidChart === 'riemann' && f.fills;
+}
+
 const PEIRCE = Object.freeze({ slides: true, mode: 2, turned: 6, span: 'S', globe: false });
 const GLOBE = Object.freeze({ slides: false, mode: 0, turned: 0, span: 'R', globe: true });
 const PROJDISC = Object.freeze({ slides: false, mode: 3, turned: 0, span: 'halfR', globe: false });

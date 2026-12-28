@@ -81,8 +81,11 @@ const SCALES = [1, 37.5, 412.25];
 // zooms over the span: none, one under the threshold (|z0| + |z1| <= 1e-6), small, a zoom out, one from an offset
 const ZOOMS = [[0, 0], [0, 4e-7], [0, 2e-6], [0, 0.03], [0, -0.2], [-0.05, 0.11]];
 
+// (a zero has no sign here. Since Fri 18 Dec 2026, 6e90a02d, a turn may begin at an angle of its own, which a frieze's ring asks for and the
+// slides here do not: a turn of -0 radians on from 0 is one of 0. The shader multiplies these numbers and adds them up: to it the two are one)
+const same = (a, b) => a === b || (Number.isNaN(a) && Number.isNaN(b));
 const sameBits = (a, b, n, what) => {
-  for (let i = 0; i < n; i++) if (!Object.is(a[i], b[i])) assert.fail(`${what}: entry ${i}: ${a[i]} against ${b[i]}`);
+  for (let i = 0; i < n; i++) if (!same(a[i], b[i])) assert.fail(`${what}: entry ${i}: ${a[i]} against ${b[i]}`);
 };
 
 test('the plane pass\'s taps (chain-gl.js) come out of fillPlaneTapMats to the last bit, with a zoom and without', () => {
