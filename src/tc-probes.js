@@ -35,6 +35,9 @@ function sourceE({ M, t }, u, v) {
  * permutation slots[i].perm, to the current dye at x. Unused pairs are zero.
  */
 export function makeTcProbes(domain, box) {
+  // (where the walls carry the colours, tc-inks.js, the ink is kept as the piece has it at home, and each pair of places has a map of its own between its two inks,
+  // which a slot has no room for. Nothing is measured there: read by the slots alone the law seemed broken on every such piece with times)
+  if (domain?.times) return null;
   const tc = domain?.tc, hold = tc?.hold, isH = domain?.kind === 'H';
   if (!Array.isArray(hold?.list) || !hold.list.length ||
       !Number.isFinite(tc.period) || tc.period <= 0 ||

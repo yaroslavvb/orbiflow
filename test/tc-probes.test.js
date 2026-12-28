@@ -35,6 +35,14 @@ function checkLayout(probes, slots) {
   }
 }
 
+test('where the walls carry the colours nothing is measured, for the ink is kept there as the piece has it at home', () => {
+  const boxOf = ({ domCenter: [cx, cy], domHalf: [hx, hy] }) => ({ cx, cy, hx, hy });
+  const walls = domainFor('oo', 'c2.1.0.0.0_t2.0.0.1.0'), copies = domainFor('oo', 't2.0.0.1.0');
+  assert.ok(walls.times && walls.times.N === 2 && walls.colorSym && !copies.times);
+  assert.equal(makeTcProbes(walls, boxOf(walls)), null);
+  assert.ok(makeTcProbes(copies, boxOf(copies)).count > 0, 'and with the times alone it is');
+});
+
 test('444 disc uses fixed solver coordinates and the forward colour at the correct delay', () => {
   const d = domainFor('444', 'c4.1.2_t2.0.1'), tc = d.tc;
   const [cx, cy] = d.domCenter, [hx, hy] = d.domHalf, box = { cx, cy, hx, hy };
