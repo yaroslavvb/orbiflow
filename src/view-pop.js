@@ -64,7 +64,8 @@ export function createViewPop(deps) {
     if (nowName) nowName.textContent = v.family ? (v.nameOf(v.now) || '') : '';
     viewsBox.hidden = v.ids.length === 0;
     // (more than six views: the styles draw them a little smaller where a mouse points, so that they stay one row)
-    if ((viewsBox.dataset.many === '1') !== (v.ids.length > 6)) { if (v.ids.length > 6) viewsBox.dataset.many = '1'; else delete viewsBox.dataset.many; }
+    const many = v.ids.length > 7 ? '2' : v.ids.length > 6 ? '1' : '';
+    if ((viewsBox.dataset.many || '') !== many) { if (many) viewsBox.dataset.many = many; else delete viewsBox.dataset.many; }
   }
   const take = (b) => takeView(b, { now: () => deps.views().now, onWhy: deps.onWhy, setView: (id) => { deps.setView(id); turnRow.begin(); sync(); } });
   viewsBox.addEventListener('click', (ev) => { const b = viewLineOf(ev, '.view-opt'); if (b) take(b); });

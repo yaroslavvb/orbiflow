@@ -302,6 +302,7 @@ export const FILES = [
   'scrolls/clocks-kagome-smooth-and-disc-zoom.mjs',
   'scrolls/his-notes-of-sat-19-dec-2026-on-the-clocks-in-the-band.mjs',
   'pane/the-band-hyperbolic-strip.mjs',
+  'pane/the-geodesic-strip.mjs',
   'fluid/safari-532-and-riemann-632-smooth.mjs',
   'motion/play-dialog-polish.mjs',
   'ui/ipad-safari-boot.mjs',
