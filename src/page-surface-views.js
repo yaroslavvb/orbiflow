@@ -26,6 +26,7 @@ import { drawingsOf, figureName, orbifoldKey, surfaceOf } from './surface-views.
 import { seamsOf } from './surface-mesh.js';
 import { modelPose, posedAs } from './gl3-model.js';
 import { isPainted, wornShape, wornUnderScissors } from './skin-sheet.js';
+import { runsOn } from './print-kinds.js';
 import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { dismissOutside } from './float-place.js';
@@ -282,8 +283,13 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     const figure = figureOf(page.view.m), wasBare = () => print.unpainted && isPainted(figure.id) && !!figure.home && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
     const rests = () => figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && (figure.isLent || wasBare());
     if (!figure || !rests()) return;
-    if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); return; }
-    afterPicture('bare again', () => { if (rests() && !figure.apart) { parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
+    // (where he has put another drawing in front meanwhile nobody closes its rims any more, or sees them)
+    const goesOn = () => (!!figure.apart || figure.moving) && parts.surfaceViews.front() === figure.id;
+    if (goesOn()) { page.pane.dirty3 = true; request(); return; }
+    // (closed, the donut of the scissors is the stage's own, point for point, and a print that runs goes on on that from picture to picture. Under its last one the Jets stood still for a moment, and were seen twice for a quarter of a
+    // second. Where their colours lie another way round there: torus-print.js, reset)
+    const runs = () => figure.isLent && !print.unpainted && runsOn(print.kind);
+    afterPicture('bare again', () => { if (rests() && !goesOn()) { if (!runs()) parts.stage.keepLast?.(); parts.body.letGo(); parts.print.syncTorus(true, false); } return false; }, 8);
   }
   const beaded = new WeakMap();
   /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */

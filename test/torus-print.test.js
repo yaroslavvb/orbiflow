@@ -118,6 +118,26 @@ test('the picture has as many pixels in the scissors\' small pane as in the larg
   assert.equal(density(), 1, 'and the Pattern has the screen\'s own');
 });
 
+test('as the scissors are put away the large pane has the pixels that are meant for it before anything is drawn there', () => {
+  // (found Sun 27 Dec 2026, on the live page too: for one frame after the press the Pattern was drawn 6600 px wide, more than a card gives, and the figure had the Pebbles or the Kagome torn in it, on o and on oo alike)
+  globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  for (const sig of ['o', 'oo']) {
+    const m = makeModel(sig), page = { view: { m, chartKind: 'disc' }, print: { kind: 'pebbles', cut: 'own', torusMode: 'paint' }, layout: { decomposing: true, mainTab: 'surface' }, pane: {} }, box = { left: 0, top: 0, width: 334, height: 328 };
+    const stage2 = { getBoundingClientRect: () => box, querySelectorAll: () => [] }, disc = { cellScale: 1, whole: 0, cover: 0, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} }, stage = { setTorusUnfold() {}, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 1100 };
+    let asked = 0;
+    const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, onCellChange: () => { asked++; } }), wide = () => { let px = 0; print.through(() => { px = Math.round(density() * box.width); }); return px; };
+    giveFigure(m, createBodyFigure(m));
+    print.reset('paint', 1);
+    const many = wide(); print.paint();
+    assert.ok(many > 2 * box.width, `${sig}: ${many} px in the small pane`);
+    page.layout.decomposing = false; box.width = box.height = 1082; asked = 0;
+    assert.equal(wide(), many, `${sig}: as many in the large one, from the first picture on`);
+    assert.ok(asked, 'and a picture is asked for, whoever saw that the pane is another');
+    print.paint(); asked = 0;
+    assert.equal(wide(), many); assert.equal(asked, 0, 'once');
+  }
+});
+
 test('the picture of a strip begins again where its print does, and has all of its width once', () => {
   for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) for (const kind of ['pebbles', 'kagome', 'jets', 'quotient']) for (const slid of [[0, 0], [0.3, 0.2], [-0.7, -0.4]]) {
     const m = makeModel(sig), V = m.st.view;
@@ -136,11 +156,11 @@ test('the picture of a strip begins again where its print does, and has all of i
 function atTheEnd(sig, { chart, kind = 'pebbles', marked = false } = {}) {
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const m = makeModel(sig), page = { view: { m, chartKind: 'disc', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
-  const said = { disc: [], stage: [] }, hears = (to, name) => (...v) => { said[to].push([name, ...v]); }, placed = { off: [0, 0], deep: null }, told = { lines: 0 };
+  const said = { disc: [], stage: [], kept: [] }, hears = (to, name) => (...v) => { said[to].push([name, ...v]); }, placed = { off: [0, 0], deep: null }, told = { lines: 0 };
   const box = { left: 0, top: 0, width: 900, height: 900 };
-  const stage = { setTorusUnfold: hears('stage', 'unfold'), setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 900 };
+  const stage = { setTorusUnfold: hears('stage', 'unfold'), keepLast: hears('kept', 'last'), setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 900 };
   const disc = { cellScale: 1, whole: 0, cover: 0, scaleE: 200, setChart: hears('disc', 'chart'), setZoom: hears('disc', 'zoom'), putAside: hears('disc', 'aside'), placed: () => placed, invalidateSize() {} };
-  const print = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: () => page.chart, marked: () => marked, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [] }, onLines: () => { told.lines++; } });
+  const print = createTorusPrint({ stage, disc, page, isDark: () => true, ownChart: () => page.chart, marked: () => marked, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [], querySelector: () => null }, onLines: () => { told.lines++; } });
   page.chart = chart;
   whole(makeOpen(m));
   print.reset('paint', 1); print.paint();
@@ -241,6 +261,61 @@ test('the donut that the scissors have open is told as the shape that is cut, an
   assert.equal(other.last(), null);
   page.layout.decomposing = true; print.reset('paint', 1);
   assert.ok(last().shape.figure, 'and the scissors have it open again');
+});
+
+test('where the copies have colours by turns the donut goes over to the way round that its print has under the scissors, and not at a stroke', () => {
+  // (three colours along the waist and across: the shortest sides of their repeat have it once round the ring, and the scissors cut the tube along it, body-torus.js. No slider is a reason to go over from one picture to another)
+  const open = (kind, colours) => {
+    const it = atTheEnd('o', { kind }), { m, print, page, said, last } = it, side = () => { const [ax, ay] = last().cell.basis; return Math.hypot(ax, ay); };
+    if (colours) tcSet({ ...tcParse(colours), sig: tcSigOf(m) });
+    print.reset('paint', 1); said.kept.length = 0;
+    giveFigure(m, createBodyFigure(m)); page.layout.decomposing = true;
+    print.reset('paint', 1);
+    const kept = said.kept.length;
+    for (const tw of [0.1, 0.2, 0.3]) { m.st.tw = tw; print.reset('paint', 1); }
+    return { kept, more: said.kept.length - kept, long: side() / m.st.len };
+  };
+  try {
+    assert.deepEqual(open('jets', 'c3.1.2'), { kept: 1, more: 0, long: 3 });
+    tcClear();
+    // (the Pebbles have inks of their own that come round after two copies, and those lie along the waist by themselves)
+    for (const [kind, long] of [['jets', 1], ['pebbles', 2], ['kagome', 1]]) assert.deepEqual(open(kind, null), { kept: 0, more: 0, long }, `the ${kind} with no colours by turns lie as they lay`);
+  } finally { tcClear(); }
+});
+
+test('shut once it has begun to open, the figure has the print that waited from its first picture on, and no bare one goes over that', () => {
+  // (Unfold opens in the Quotient, and the print of before is laid as it is shut: his note of Sun 27 Dec 2026, 11:49. What was open goes over it, a picture of its own: unfoldview.js. Within a second and a half of the press the
+  // page had the stage lay its last picture over the new print as well, asked after the Quotient was off: a teal shape with nothing on it)
+  for (const [sig, way, kept] of [['3333', [1], true], ['3333', [1, 0.999], false], ['3333', [1, 0.5, 0], false], ['442', [1, 0.9], false], ['532', [1, 0.9], false]]) {
+    const { print, page, said } = atTheEnd(sig, { kind: 'quotient' });
+    print.changes(); print.reset('paint', 1); print.paint();
+    for (const t of way) { print.unfold({ t, tile: 0 }); print.paint(); }
+    said.kept.length = 0;
+    print.unfold(null); page.print.kind = 'pebbles'; print.reset('paint', 1); print.paint();
+    assert.equal(said.kept.length > 0, kept, `${sig} by ${way}: ${kept ? 'shut as it stood closed yet, the Quotient on it goes over the Pebbles' : 'nothing goes over them but what was open'}`);
+  }
+});
+
+test('and so it goes back from there as the rims have closed; with one ink for every copy it lies as it lay, and nothing goes over a flow', () => {
+  // (the page laid its last picture over the donut each time, page-surface-views.js, closes: the Jets stood still for a moment and were seen twice. Sun 27 Dec 2026)
+  const back = (kind, colours, sig = 'o') => {
+    const { m, print, page, said, last } = atTheEnd('o', { kind });
+    if (colours) tcSet({ ...tcParse(colours), sig: tcSigOf(m) });
+    giveFigure(m, createBodyFigure(m)); page.layout.decomposing = true;
+    print.reset('paint', 1); assert.ok(last().shape.figure.isLent);
+    said.kept.length = 0; page.layout.decomposing = false;
+    if (sig === 'o') giveFigure(m, null); else page.view.m = makeModel(sig);
+    print.reset('paint', 1); assert.ok(!last()?.shape?.figure);
+    const kept = said.kept.length;
+    print.reset('paint', 1);
+    return [kept, said.kept.length - kept];
+  };
+  try {
+    assert.deepEqual(back('jets', 'c3.1.2'), [1, 0]);
+    assert.deepEqual(back('jets', 'c3.1.2', '442'), [0, 0], 'another surface does not come from under it');
+    tcClear();
+    for (const kind of ['jets', 'clocks', 'quotient']) assert.deepEqual(back(kind, null), [0, 0], kind);
+  } finally { tcClear(); }
 });
 
 test('the lines of a print are as wide on the closed figure from the first picture on as they are when it opens', () => {

@@ -25,7 +25,7 @@ export function createApplyPrint({
     if (typeof governor.resetForSwitch === 'function') governor.resetForSwitch();
     governor.resetWindow();
     governor.suppressMotionAdaptation(1500);
-    const wasFluid = fluidy(), jetsWere = !marksDefault();
+    const wasFluid = fluidy(), jetsWere = !marksDefault(), waits = page.choice.printAside?.kind === print.kind ? enginePrint(print.kind) : '';
     if (noPrintOn(m, kind)) kind = defaultPrintOf(m);
     else if (isWoven(kind) && !exact) kind = wovenKind();
     print.kind = kind;
@@ -34,7 +34,7 @@ export function createApplyPrint({
     listed(kind);
     syncPrintUI();
     page.pane.collarFor = '';
-    const isNowFluid = fluid.applyOnPrintChange(enginePrint(kind), wasFluid);
+    const isNowFluid = fluid.applyOnPrintChange(enginePrint(kind), wasFluid, waits);
     getPlayCtrl().syncAnimPause?.();
     if (explicit && !jetsWere && !marksDefault() && marksOn()) { page.choice.marksHis = false; page.pane.scStale = true; }
     getPlayCtrl().refreshSpeed();

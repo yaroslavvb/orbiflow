@@ -320,6 +320,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
   function through(draw, standing) {
+    // (the pane may be another one by now, and has the px that are meant for it before anything is drawn there. Until Sun 27 Dec 2026 they were settled after: as the scissors were put away the Pattern was drawn 6600 px
+    // wide for one frame, more than a card gives, and the figure had its print torn in it)
+    if (fill()) onCellChange?.();
     const from = rule || !(shape ?? donut()) || !(owns() || laid?.way === 'fine') ? null : laid?.from || null;
     // (the list of what is printed was made for the view it is seen from: made anew as the picture goes over to this one, and back)
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
@@ -371,7 +374,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return shape || shown ? { ...frame, shape: shown } : closed;
   }
   function unfold(frame) {
-    if (!frame && isShut() && journey) changes();
+    // (one that has begun to open is shut under the last picture of what was open, unfoldview.js, giveBack, and nothing goes over it here. The print that waited while Unfold was open comes to it by then, and for a second and a half after
+    // the press the figure without any, which nobody had seen, went over that: every print came back through a bare teal shape. Sun 27 Dec 2026)
+    if (!frame && journey) { if (isShut()) changes(); else changing = 0; }
     // (it is told where it stands at any change of the page, as from dark to light)
     if (frame?.t !== journey?.t || frame?.tile !== journey?.tile) settled = false;
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
@@ -569,7 +574,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const ruled = !!id && !!ruleOf(model, printKind), own = isPainted(id) && !ruled && owns() ? printedNow(model) : null;
     cell = own ? ownCell(own, printKind, disc) : isDiscShape(id) ? { disc: true } : id === PAINTED.S ? { disc: true, ball: true, lens: 1 } : id ? periodCell(model, printKind) || ownPlane(id) : null;
     if (hand && painted) hand = toldFor(hand);
+    const wasCut = !!shape?.figure, wasLent = !!shape?.figure?.isLent;
     shape = cell && !(journey && isDonut()) ? own || printedNow(model, cell, hand) : null;
+    // (where the copies have colours by turns their repeat may lie another way round on the donut that the scissors open, with the waist round the tube: it goes over to that, and back again, and not at a stroke)
+    if (painted && isDonut() && (shape?.figure?.isLent ? !wasCut : wasLent) && !alike(model)) stage.keepLast?.();
     // (a surface that is said to wear its print and has no figure for it after all is drawn bare. The donut has a shape of its own under the scissors alone, body-torus.js: else the stage knows it by its cell)
     if (!shape && isPainted(id)) cell = null;
     shapeView = seen = model.st?.view; shapeRoot = model.st?.root;

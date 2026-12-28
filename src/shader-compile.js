@@ -570,7 +570,7 @@ export function createShaderCompileManager({
       });
       return over;
     }
-    return { begin, linking, finish, want, isBegun: () => rests() || items.every((it) => it.isBegun) };
+    return { begin, linking, finish, want, isBegun: () => rests() || items.every((it) => it.isBegun), isThere: () => over };
   }
 
   /**
