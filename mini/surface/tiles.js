@@ -10,7 +10,15 @@ import { apply, cross, range, unit } from '../math.js';
 
 export const rays = (local, light, deep) =>
   [light, deep].flatMap((points, i) => points.map((p) => [...unit(apply(local, p).slice(0, 2)), i ? -1 : 1]));
-export const reflecting = (G, line, to = 0) => ({ line, to, motion: G.reflect(line) });
+const reflecting = (G, line, to = 0) => ({ line, to, motion: G.reflect(line) });
+
+// A tile that goes on without an end, on one side of a line and between two lines across it.
+export function column(G, frame, width) {
+  const [sine, , cosine] = G.polar(width, 0);
+  const end = [cosine, 0, -sine];
+  const sides = [[0, -1, 0], [-1, 0, 0], end].map((line) => reflecting(G, line));
+  return { entry: G.inverse(frame), list: [{ hue: 0, sides, rays: [] }] };
+}
 
 // A triangle between the mirrors of a group that holds the group of the surface. The line
 // between two corners of one order is a mirror of a bigger one still. A square is for a

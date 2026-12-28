@@ -118,14 +118,11 @@ small {
   letter-spacing: normal;
   white-space: nowrap;
 }
-.bar {
-  gap: 6px;
-}
 /* Each under one of the three keys above, where its menu opens. They keep their places when there
    is nothing for Time + Color, or a press for one of them would be a press for the next. */
 .tools {
   display: grid;
-  grid-template-columns: repeat(3, calc(var(--key) - 4px));
+  grid-template: calc(var(--key) - 4px) / repeat(3, calc(var(--key) - 4px));
   justify-content: end;
   margin: 6px 2px 0;
   gap: 10px;
@@ -136,9 +133,6 @@ small {
   border: 1px solid var(--line);
   border-radius: 10px;
   color: var(--ink);
-}
-.tools button {
-  height: calc(var(--key) - 4px);
 }
 button.floating {
   width: max(32px, var(--chip));

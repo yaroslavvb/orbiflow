@@ -1,21 +1,21 @@
 # The size of Orbiflow Mini
 
-The whole viewer has **9,426 lines in 98 files** on 25 December 2026, about 1,400 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 311,000 characters, 119,000 of them the picture that the landing plays from.
+The whole viewer has **9,615 lines in 98 files** on 27 December 2026, about 1,500 of them comments. Every runtime input is under this directory, and the browser loads one HTML file of about 319,000 characters, 119,000 of them the picture that the landing plays from.
 
 | Modules, each with its folder | Files | Lines |
 | --- | ---: | ---: |
-| A symbol, its cell and its group: `surface`, `catalog` | 21 | 1,765 |
-| Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 425 |
-| Time + Color: `time-color` | 5 | 261 |
-| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 14 | 1,816 |
-| Prints and inks: `prints`, `palette`, `compute` | 16 | 1,433 |
-| Renderer: `render` | 6 | 570 |
-| Account of the skips, and the report: `meter` | 5 | 491 |
-| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 435 |
-| Controls and styles: `ui` | 18 | 2,230 |
-| **Viewer** | **98** | **9,426** |
+| A symbol, its cell and its group: `surface`, `catalog` | 21 | 1,834 |
+| Geometry, words and names: `math`, `motions`, `fold`, `copies`, `words`, `names` | 6 | 452 |
+| Time + Color: `time-color` | 5 | 260 |
+| Camera, charts, hand, exposure and timing: `camera`, `charts`, `input`, `shutter`, `timing`, `clock` | 15 | 1,959 |
+| Prints and inks: `prints`, `palette`, `compute` | 16 | 1,421 |
+| Renderer: `render` | 6 | 563 |
+| Account of the skips, and the report: `meter` | 5 | 490 |
+| State, links and start: `main`, `viewer`, `landing`, `page.html` | 7 | 449 |
+| Controls and styles: `ui` | 17 | 2,187 |
+| **Viewer** | **98** | **9,615** |
 
-The build script adds 53 lines and `test/` about 4,800. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
+The build script adds 53 lines and `test/` about 5,400. Package metadata, documentation and generated output are not counted. esbuild and Prettier are development tools. No third-party code ships in the page.
 
 `npm run build` prints the count of today. [build.mjs](build.mjs) reads the complete files in the bundle graph before tree shaking and adds the HTML template once. This includes comments, blank lines, GLSL, CSS and the local SVG definitions. The title of the page rounds the number to the nearest thousand. The code keeps the style of Prettier at a width of 110 characters, so a line means the same in every row below.
 
@@ -62,5 +62,7 @@ The build script adds 53 lines and `test/` about 4,800. Package metadata, docume
 | 24 Dec 2026 | 9,378 | 90,508 | What the work on the speed of the full app had taught, where it applies here. Most surfaces share the programs that a graphics card builds, so a new one opens in a fraction of the time, and a picture asks less of the card, and next to nothing at rest. Every print is drawn at one instant, also the Clocks, whose ink knows how far it goes meanwhile. The ink of the Jets has square texels. A flick up a cusp and the blur of a slow hand come and go softly, and the clock and the count are right on slow and fast screens. That took some hundred lines, and five readers found more than that which said something twice or did too little |
 | 24 Dec 2026 | 9,394 | | A notch of a mouse's wheel zooms evenly, or turns with Shift, by the count of 120 that browsers give it and no longer by its pixels. The keys of the toolbar keep their places over a print that stands still |
 | 25 Dec 2026 | 9,426 | | A graphics card that cannot keep up gets half as many pixels, or a quarter, by a little at a time and until another view is opened. A page that plays in Node sends no report |
+| 27 Dec 2026 | 9,500 | | The friezes, the rosettes and every finite orbifold, under the long press as in the full app. A strip ends at two rims, which are walls of its cell, and a rosette is a ball seen from the pole that it does not have. With what eight readers found on the way that took about 230 lines, and a pass for simplicity gave back 150 of them. A motion is told by its four numbers in all three spaces, the observer alone puts equal mirrors in order, a view has one owner of textures, and the menus stand with the cards |
+| 27 Dec 2026 | 9,615 | | Play goes from center to center and keeps the beat. The dial has the ways from the center in the middle to the next ones of its kind, each takes a period, or as long as the clock there is late, and a press on another dot leads the view over without a leap and in time. That took some 155 lines, and thirteen simplifications gave back 40: a rosette is a row of the table of finite groups, and places come home by the fold that there is |
 
 The limit is 10,000 lines since 22 December 2026, when Minimal Slow became Orbiflow Mini, a playground for simple code that takes a feature from the full Orbiflow now and then. `npm test` fails above it. The [audit and design budget](https://github.com/yaroslavvb/orbiflow/blob/8c6b1a60/minimal/SIZE.md#earlier-audit-and-design-budget) of the rewrite, which aimed at 15,000, are in the history of this file.

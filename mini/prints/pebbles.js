@@ -1,11 +1,11 @@
 // Stones that lie close together, a few kinds to a surface and every copy of each. A point
 // of the picture belongs to the nearest one.
-import { homeOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, near, placeOf, range, times } from '../math.js';
+import { copiesOf, homeOf } from '../fold.js';
+import { ORIGIN, TIP, apply, dot, placeOf, range, times } from '../math.js';
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
-const spare = 48; // stones in the shader, beside one for each wall
+const spare = 80; // stones in the shader, beside one for each wall
 
 // A cusp is infinitely far, so its stone has a null vector, and a horocycle for a middle.
 const gap = (G, { p, cusp }, q) => (cusp ? Math.log(-G.form(p, q)) : G.dist(p, q));
@@ -22,7 +22,7 @@ function placesOf(scene, radius) {
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
 // how far apart the middles of two that meet can be.
 function stonesOf(scene) {
-  const { G, kind, center, walls, features, reach, inradius } = scene;
+  const { G, kind, figure, center, walls, features, reach, inradius } = scene;
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
@@ -32,17 +32,11 @@ function stonesOf(scene) {
   const widest = () => Math.max(...depths.slice(0, inner.length));
   const kinds = []; // the copies of each stone
 
-  // Lay a stone and its copies, as far around the cell as they can matter. Around a cell
-  // that reaches very far there is no end of them.
+  // Lay a stone and its copies, as far around the cell as they can matter.
   function lay(ink, p, cusp) {
-    const copies = [{ p, cusp, hand: 1, inks: [ink, ink] }];
-    for (const { p, hand } of copies)
-      for (const { inward, what } of walls) {
-        const copy = { ...copies[0], p: apply(inward, p), hand: what.flip ? -hand : hand };
-        const known = (c) => near(c.p, copy.p, 1e-5 * Math.max(1, copy.p[2]));
-        const close = gap(G, copy, center) < far + (open ? 4 : 2.5);
-        if (close && copies.length < 250 && !copies.some(known)) copies.push(copy);
-      }
+    const measure = (p) => gap(G, { p, cusp }, center);
+    const all = copiesOf(scene, p, measure, far + (open ? 4 : 2.5));
+    const copies = all.map(({ p, hand }) => ({ p, cusp, hand, inks: [ink, ink] }));
     for (const copy of copies) copy.gaps = places.map((q) => gap(G, copy, q));
     depths = depths.map((d, i) => copies.reduce((least, { gaps }) => Math.min(least, gaps[i]), d));
     kinds.push(copies);
@@ -60,15 +54,17 @@ function stonesOf(scene) {
   const lined = features.some((f) => !f.order);
   const least = lined ? Math.max(4, features.length) : 0;
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
+  // It can lie on a mirror, but a rim would cut it, and a cone has one already.
+  const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5;
   const own = inner.map((p) => {
-    const away = walls.map((w) => G.dist(p, apply(w.inward, p))).filter((d) => d > 1e-5);
+    const away = walls.filter((w) => !onMirror(w, p)).map((w) => G.dist(p, apply(w.inward, p)));
     return Math.min(9, ...away.map((d) => 0.75 * d));
   });
   while (kinds.length < least || widest() > most) {
     const room = own.map((d, i) => Math.sqrt(depths[i] * Math.min(d, depths[i])));
     const best = Math.max(...room);
-    const p = inner[room.findIndex((d) => d > best - 1e-6)];
-    lay(free(p, 2 * best), p);
+    const i = room.findIndex((d) => d > best - 1e-6);
+    lay(free(inner[i], 2 * depths[i]), inner[i]);
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
   // place each time that is far from every stone, as long as there are inks.
@@ -83,20 +79,20 @@ function stonesOf(scene) {
   // A stone that meets its own reflection has another ink there, unless it lies on the mirror.
   const across = 2 * widest();
   const stones = kinds.flat();
-  const mirrored = ({ p }) =>
-    walls.some((w) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5);
+  const mirrored = ({ p }) => walls.some((w) => onMirror(w, p));
   for (const copies of kinds) {
     const [{ p, cusp, inks }] = copies;
     const between = (q, d) => stones.filter((s) => gap(G, s, G.mix(p, q, 0.5)) < d / 2 + 1e-4).length > 2;
     const meets = (q, d = G.dist(p, q)) => d < across && !between(q, d);
     if (cusp || copies.some(mirrored) || !copies.some((c) => c.hand < 0 && meets(c.p))) continue;
-    const pair = [inks[0], free(p, across)];
+    const pair = [inks[0], free(p, 1.05 * across)];
     for (const copy of copies) copy.inks = copy.hand > 0 ? pair : pair.toReversed();
   }
 
-  // A stone shapes the picture only where it is less than some two times as far as the nearest.
+  // A stone shapes the picture only where it is less than some two times as far as the nearest. In the long
+  // and thin cell of a rosette the places lie too far apart to tell that well.
   for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, depths[i])));
-  const seen = stones.filter((s) => s.share < 1.8).sort((a, b) => a.share - b.share);
+  const seen = stones.filter((s) => s.share < (figure ? 3 : 1.8)).sort((a, b) => a.share - b.share);
   return { stones: seen.slice(0, spare + Math.max(3, walls.length)), across };
 }
 

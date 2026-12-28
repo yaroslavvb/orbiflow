@@ -7,7 +7,7 @@ import { turnFor } from './tc-turn.js';
 
 /** What the hand and the film say of themselves before there is one. */
 const NO_HOLD = { kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false };
-const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, wind: 0, bytes: 0, problem: '', stuck: false };
+const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, lag: 0, wind: 0, bytes: 0, problem: '', stuck: false };
 
 /** What an engine with no card answers. */
 export const filmStub = () => ({
@@ -43,7 +43,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGain = 0, turnNozzle = 0, turnPicture = null;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -52,7 +52,7 @@ export function installFilm(ctx) {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
     if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, createFbo: ctx.createFbo });
-    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle);
+    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock, turnGiven); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle); turnGL.setJets(turnJets);
     return t;
   }
 
@@ -110,17 +110,19 @@ export function installFilm(ctx) {
      * (`on`: it does not until it is asked for, and its pictures are let go when it is asked for no longer), whether there is to be a
      * film of it (`films`: none while the jets of all copies blow), the jets'
      * clock at the end of the step that follows, how much of the film's ink is shown (0: the fluid's own everywhere, while
-     * the film is kept), and the nozzles' radius. Only what is given is changed.
+     * the film is kept), the nozzles' radius, and the jets themselves, whose ink the film's walk lays on its way. Only what is given is changed.
      */
-    setTurn({ on, films, clock, gain, band, nozzle } = {}) {
+    setTurn({ on, films, clock, gain, band, nozzle, jets } = {}) {
       if (on !== undefined) {
         turnOn = !!on;
         if (!turnOn && turnGL) letTurnGo();
       }
       if (films !== undefined) turnFilms = !!films;
-      if (Number.isFinite(clock)) turnClock = clock;
+      // (each step of the jets lays their ink once, also where the ball's own steps are held back and two of these come to one)
+      if (Number.isFinite(clock)) { if (clock > turnClock) turnGiven++; turnClock = clock; }
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
+      if (jets !== undefined) turnJets = jets;
       if (band && turnGL) turnGL.setBand(band);
     },
     /** Whether there can be no film yet: the card is still making what it is drawn with, or no step has asked for it. (Asking has it made.) */

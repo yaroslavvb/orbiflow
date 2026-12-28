@@ -134,7 +134,7 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
    * "Time + Color" with a time reversal, for the checks: what the film is doing by which the jets of the copies that run backwards catch
    * (fluid-turn-gl.js, stats), how much of its ink the loop shows, how many of the jets stand in such copies and whether they
    * catch (they lay nothing then), and the solve: { left, total, steps (a frame), armed }. With { solve: true } the solve is run to its end
-   * now, as a shot does it; with { band: { ink, flow } } so much of the film's ink is shown, and so much of its flow is in the wind
+   * now, as a shot does it; with { band: { ink, own, flow } } so much of the film's ink is shown and of the fluid's own, and so much of the film's flow is in the wind
    * (fluid-turn-gl.js, setBand); with { at: [[x, y]…] }, points of the
    * picture in css pixels, `sides` says of each whether the copy it lies in runs backwards (1), forwards (0), or
    * that it is no point of the picture (-1).

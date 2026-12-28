@@ -2,7 +2,7 @@
 // by fades away in the same time, so that the picture bends and never turns a corner.
 import { azimuth, minus, mul, rotation, sum, times } from '../math.js';
 
-const rise = (age) => {
+export const rise = (age) => {
   const u = Math.min(1, age / 0.32);
   return u ** 3 * (10 - 15 * u + 6 * u * u);
 };

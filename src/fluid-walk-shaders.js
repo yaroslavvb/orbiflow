@@ -1,0 +1,204 @@
+// fluid-walk-shaders.js — how the film finds an ink where time runs backwards ("Time + Color" with a time reversal, the Jets; fluid-turn-gl.js): by a walk along the
+// wind, from the place that is asked for back to the one picture that is kept, with what the mouths have laid meanwhile laid on the way.
+//
+// It is Orbiflow Mini's way (mini/prints/jets/walk.js), taken over on Sun 27 Dec 2026: "in the mini it looks fine, so find way to port mini implementation back
+// into full". Until then the two pictures round a moment were each carried to it along the flow of the jets that blow, and faded into one another. But the wind that
+// moves the ink has what the catching jets do in it too. So between two pictures the ink went a way of its own, and was put right at the next one, six times a second.
+//
+// The walk goes by stretches of time whose ends stand still, whatever moment is shown (STRETCH of them to the time between two pictures): with steps that change from frame to frame
+// the mouths would flicker. The wind of a stretch is that of its middle. The kept pictures are made by the same walk (TURN_GROW_FS), so one follows from the other as every
+// frame between them does, and nothing leaps where the film goes from one to the next.
+//
+// The tables (their places are told finely: a sampler that says nothing of itself may give a phone a tenth of a percent):
+//   uPlaces   where the mouths stand of the jets that blow, every copy that reaches the piece: on a flat piece (u, v), on the hyperbolic plane a point of the hyperboloid, on the
+//             ball a direction in the page's own frame; and which source it is, with how many copies stand there in sixteenths behind that number
+//   uNear     for each texel the copies near it, by number from 1, the nearest first, four at the most
+//   uLaid     what each source lays in each stretch: its colour, and how wide; below 0 a well's, which has a rim; a row to a source
+//   uHome     where a place comes home once the walk has left the piece: on the hyperbolic plane the hand's own table (fluid-hold-shaders.js, HOLD_LUT_H_FS), on the ball the number of the
+//             symmetry that brings it (uTurns has those); a flat piece begins again past its sides
+
+import { GLSL_HDR, HYP_MINKOWSKI_GLSL, ROSETTE_GLSL } from './fluid-shaders-common.js';
+
+/** Into how many stretches the time between two pictures is parted, and how many a walk may have: a frame may come late, or ask a little past the newest picture. */
+export const STRETCH = 8, STRETCHES = 16;
+/** The copies' table has so many to a row. */
+export const PLACES_WIDE = 64;
+/** Half of a step of the fluid (seconds). The engine lays its spots at the beginning of a step, and the wind of the whole step carries them: what is laid is that much farther down the wind than its mouth. */
+export const HALF_STEP = 1 / 120;
+
+/**
+ * The ball's page (tc-turn.js, "The page"): a box of Lambert's equal-area map about its middle, [-uHalf, uHalf] each way. Where a place s of
+ * it stands on the ball, in the page's own frame (pageDir), and back (pagePlace; pageAt: from the ball itself; pageUv: in the picture of the
+ * page). And a flow v at such a place as the two numbers it has once the ball is rolled to bring the place to the page's middle (pageRolled),
+ * and back (pageFlow): they are as large as the flow is, at the point opposite the middle too, where a step on the page has no size.
+ */
+export const TURN_PAGE_GLSL = `
+uniform mat3 uPage;                      // (from the page's own frame to the ball)
+uniform vec2 uHalf;
+// (the corners of a page of the whole ball are the places at its rim; a hair within it, so that the point opposite keeps a side it lies on)
+vec2 pageIn(vec2 s) { return s * min(1.0, sqrt(1.9999 / max(1e-9, dot(s, s)))); }
+vec3 pageDir(vec2 at) { vec2 s = pageIn(at); float r2 = dot(s, s); return vec3(s * sqrt(2.0 - r2), 1.0 - r2); }
+// (past the equator 1 + z is told by what is small in it: the point opposite lies all round the page, and not at its middle)
+vec2 pagePlace(vec3 d) { return d.xy / sqrt(max(1e-12, d.z < 0.0 ? dot(d.xy, d.xy) / (1.0 - d.z) : 1.0 + d.z)); }
+vec2 pageAt(vec3 h) { return pagePlace(h * uPage); }
+vec2 pageUv(vec2 s) { return s / (2.0 * uHalf) + 0.5; }
+// (and so is v.z / √(1 + z), for v lies along the ball: but only well past the equator, for at it that is a small number by a small number)
+vec2 pageRolled(vec2 at, vec3 v) { vec2 s = pageIn(at); float z = 1.0 - dot(s, s); return v.xy - s * (z < -0.5 ? -dot(s, v.xy) / z : v.z / sqrt(1.0 + z)); }
+vec3 pageFlow(vec2 at, vec2 a) { vec2 s = pageIn(at); float k = dot(s, a); return vec3(a - k * s, -k * sqrt(2.0 - dot(s, s))); }
+`;
+
+// The piece as it lies in its own coordinates, and where a place of it is brought.
+const PIECE_GLSL = `
+uniform int uMode;                       // (1: a flat piece, 0: the hyperbolic plane, 2: the ball's page)
+uniform int uRes;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;
+uniform vec4 uInv;                       // (a flat piece: from the plane to its own coordinates)` + HYP_MINKOWSKI_GLSL + TURN_PAGE_GLSL + `
+// (where the place x of the grid is brought in t seconds by the flow v that stands at the place m)
+vec2 carried(vec2 x, float t, vec2 m, vec2 v) {
+  if (uMode == 2) return pageUv(pagePlace(normalize(pageDir((2.0 * x - 1.0) * uHalf) + t * pageFlow((2.0 * m - 1.0) * uHalf, v))));
+  return x + t * (uMode == 1
+    ? vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y)
+    : v / (2.0 * uDomHalf * lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf)));
+}`;
+
+// How far a copy of a mouth is from a place, squared, as the engine's splats measure it (fluid-shaders-splat.js): along the plane; on the hyperbolic plane 2 (cosh d - 1); on the ball the chord.
+const APART_GLSL = `
+uniform vec2 uE1, uE2;
+uniform int uFrieze;
+uniform highp sampler2D uPlaces;
+vec4 placeOf(int j) { return texelFetch(uPlaces, ivec2(j % ${PLACES_WIDE}, j / ${PLACES_WIDE}), 0); }
+vec3 lifted(vec2 x) { return uMode == 1 ? vec3(x, 0.0) : uMode == 2 ? pageDir((2.0 * x - 1.0) * uHalf) : fromDisc(uvToZ(x, uDomCenter, uDomHalf)); }
+float apart2(vec3 q, vec3 at) {
+  if (uMode == 0) return 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
+  vec3 d = q - at;
+  if (uMode == 1) { d.x -= floor(d.x + 0.5); if (uFrieze == 0) d.y -= floor(d.y + 0.5); vec2 w = d.x * uE1 + d.y * uE2; return dot(w, w); }
+  return dot(d, d);
+}`;
+
+/** The copies near each place of the piece: those that lay ink within half a texel of it (uReach: how far a mouth ever lays it), the nearest four. */
+export const TURN_NEAR_FS = GLSL_HDR + PIECE_GLSL + APART_GLSL + `
+uniform int uCount;
+uniform float uReach;
+out vec4 o;
+void main() {
+  vec2 x = gl_FragCoord.xy / float(uRes); vec3 q = lifted(x);
+  // (half of a texel's diagonal, as long as it is on the surface)
+  float half_ = 0.71 / float(uRes) * (uMode == 1 ? length(uE1) + length(uE2) : uMode == 2 ? 2.4 * (uHalf.x + uHalf.y) : (uDomHalf.x + uDomHalf.y) * lamH(x, uDomCenter, uDomHalf));
+  vec4 far = vec4(1e9); o = vec4(0.0);
+  for (int j = 0; j < uCount; j++) {
+    float d = sqrt(apart2(q, placeOf(j).xyz)), n = float(j + 1);
+    if (d > uReach + half_ || d >= far.w) continue;
+    if (d < far.x) { far = vec4(d, far.xyz); o = vec4(n, o.xyz); }
+    else if (d < far.y) { far = vec4(far.x, d, far.yz); o = vec4(o.x, n, o.yz); }
+    else if (d < far.z) { far = vec4(far.xy, d, far.z); o = vec4(o.xy, n, o.z); }
+    else { far.w = d; o.w = n; }
+  }
+}`;
+
+/** For the ball's page: which symmetry brings a place home, by its number in uTurns (0: it is at home), so that the piece's own point uP0 is the nearest of its images. */
+export const TURN_HOME_FS = GLSL_HDR + PIECE_GLSL + `
+uniform highp sampler2D uTurns;
+uniform int uCount;
+uniform vec3 uP0;
+out vec4 o;
+void main() {
+  vec3 d = pageDir((gl_FragCoord.xy / float(uRes) * 2.0 - 1.0) * uHalf);
+  float best = dot(d, uP0) + 1e-5; int k = 0;
+  for (int i = 1; i < uCount; i++) {
+    vec3 e = vec3(dot(texelFetch(uTurns, ivec2(0, i), 0).xyz, d), dot(texelFetch(uTurns, ivec2(1, i), 0).xyz, d), dot(texelFetch(uTurns, ivec2(2, i), 0).xyz, d));
+    float c = dot(e, uP0); if (c > best) { best = c; k = i; }
+  }
+  o = vec4(float(k), 0.0, 0.0, 1.0);
+}`;
+
+/** The walk. What uses it has GLSL_HDR before it. */
+export const WALK_GLSL = PIECE_GLSL + APART_GLSL + ROSETTE_GLSL + `
+uniform highp sampler2D uNear, uLaid, uHome, uTurns;
+uniform int uHomes;                      // (0: a place is never taken home)
+uniform int uOpen;                       // (1: a rosette's square, past which there is nothing)
+uniform float uStretch;                  // (seconds)
+uniform vec2 uSpots;                     // (how many spots a second the engine laid after that picture, one in each step of the jets: 60, and 30 on a page that gets no more frames; and the same of the film a period before)
+uniform float uLeast;                    // (no spot is narrower than about a cell of the fluid's ink: so wide it is where the surface is as large as its grid)
+const int STRETCHES = ${STRETCHES};
+vec2 home(vec2 x) {
+  if (uHomes == 0) return x;
+  ivec2 n = textureSize(uHome, 0), ij = clamp(ivec2(floor(x * vec2(n))), ivec2(0), n - 1); vec4 f = texelFetch(uHome, ij, 0);
+  if (uMode == 2) {
+    int k = int(f.x + 0.5); if (k == 0) return x;
+    vec3 d = pageDir((2.0 * x - 1.0) * uHalf);
+    return pageUv(pagePlace(vec3(dot(texelFetch(uTurns, ivec2(0, k), 0).xyz, d), dot(texelFetch(uTurns, ivec2(1, k), 0).xyz, d), dot(texelFetch(uTurns, ivec2(2, k), 0).xyz, d))));
+  }
+  // (the table knows the home of a texel's middle, and which way the x axis turns on the way there: the place lies beside that home as it lies beside the middle)
+  vec2 middle = (vec2(ij) + 0.5) / vec2(n), at = vec2(abs(f.x), f.y), off = at - middle;
+  if (f.x < -1.5 || dot(off, off) < 1e-8) return x;
+  vec2 w = (x - middle) * lamH(middle, uDomCenter, uDomHalf) * uDomHalf; float s = f.x < 0.0 ? -1.0 : 1.0;
+  return at + vec2(f.z * w.x - s * f.w * w.y, f.w * w.x + s * f.z * w.y) / (lamH(at, uDomCenter, uDomHalf) * uDomHalf);
+}
+// What \`part\` seconds leave of an ink at the place m: it thins out towards a strip's sides and a rosette's rim, at every step of the fluid's (fluid-shaders-sim.js, dyePostGLSL).
+// (In a funnel the picture as a whole does, the film's ink with it: fluid-veil.js)
+float thinned(vec2 m, float part) {
+  float each = uMode != 1 ? 1.0 : uFrieze != 0 ? smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y) : uRosette.x > 0.0 ? rosetteInk(m) : 1.0;
+  return each < 1.0 ? pow(each, 60.0 * part) : 1.0;
+}
+// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now; \`spots\`: how many a second.
+void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4 ink, inout float bare) {
+  ivec2 n = textureSize(uNear, 0); vec2 at = m;
+  if (uMode == 1) at = vec2(fract(m.x), uFrieze == 0 ? fract(m.y) : m.y);
+  vec4 near = texelFetch(uNear, clamp(ivec2(floor(at * vec2(n))), ivec2(0), n - 1), 0);
+  if (near.x < 0.5) return;
+  vec3 q = lifted(m); float least = uLeast * (uMode == 0 ? lamH(clamp(m, 0.0, 1.0), uDomCenter, uDomHalf) : 1.0);
+  vec4 of = vec4(-1.0), w = vec4(0.0); mat4 lays = mat4(0.0);
+  for (int k = 0; k < 4; k++) {
+    int j = int(near[k] + 0.5) - 1; if (j < 0) break;
+    vec4 place = placeOf(j); float source = floor(place.w);
+    vec4 l = texelFetch(uLaid, ivec2(i, row + int(source)), 0);
+    if (abs(l.a) <= 0.0) continue;
+    float r = max(abs(l.a), least), d = apart2(q, place.xyz) / (r * r);
+    of[k] = source; lays[k] = l; w[k] = 16.0 * (place.w - source) * (l.a > 0.0 ? (d < 14.0 ? exp(-d) : 0.0) : d < 1.0 ? 1.0 - smoothstep(0.42, 1.0, d) : 0.0);
+  }
+  // (the copies of one mouth count together, and for no more than a spot and a fifth: a jet and its image in a mirror are one plume)
+  vec3 sum = vec3(0.0); float all = 0.0;
+  for (int k = 0; k < 4; k++) {
+    if (w[k] <= 0.0) continue;
+    float same = 0.0; for (int l = 0; l < 4; l++) if (of[l] == of[k]) same += w[l];
+    float x = spots * part * (lays[k].a > 0.0 ? 1.5 : 0.14) * w[k] * min(1.2, same) / same;
+    sum += x * lays[k].rgb; all += x;
+  }
+  if (uFrieze != 0) { float in_ = smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y); sum *= in_; all *= in_; }
+  if (all < 1e-5) return;
+  float take = bare * (1.0 - exp(-all));
+  ink += take * left * vec4(sum / all, 1.0); bare -= take;
+}
+vec2 windOf(sampler2D a, sampler2D b, vec2 x, float k) { return mix(textureLod(a, x, 0.0).xy, textureLod(b, x, 0.0).xy, k); }
+// A walk from x back to the picture before: a and b, the wind at that picture and at the next one, \`whole\` seconds later; \`since\`: the seconds from that picture to now;
+// \`fade\`: what is left of an ink after a second of that time. It ends at p. Gives what was laid on the way; \`bare\`: how much of the place that leaves to the picture.
+// The wind of a stretch is asked for once, in its middle, and where that is the stretch before tells; the first has none before it, and one that begins where the walk has just come home. (Asked for at
+// the beginning of every stretch as well it gave the same ink to 0.1 of 255 in the mean, and a frame that shows two films took 3.5 ms for these 2.0 on a tablet's grid)
+vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade, int row, out vec2 p, out float bare) {
+  vec4 ink = vec4(0.0); float left = 1.0, spots = max(20.0, row == 0 ? uSpots.x : uSpots.y); vec2 v = vec2(0.0); bool asks = true; bare = 1.0; p = x;
+  for (int i = STRETCHES - 1; i >= 0; i--) {
+    float part = min(uStretch, since - float(i) * uStretch);
+    if (part <= 1e-6) continue;
+    float k = min(1.0, (float(i) + 0.5) * uStretch / whole);
+    if (asks) v = windOf(a, b, p, k);
+    vec2 m = carried(p, -0.5 * part, p, v), q;
+    v = windOf(a, b, m, k);
+    // (a spot is laid at the beginning of a step, and the wind of the whole step carries it: HALF_STEP)
+    lay(carried(m, -0.5 / spots, m, v), i, row, spots, part, left * pow(fade, 0.5 * part), ink, bare);
+    q = carried(p, -part, m, v); p = home(q); asks = p != q;
+    left *= pow(fade, part) * thinned(m, part);
+  }
+  bare *= left;
+  if (uOpen == 1 && max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) bare = 0.0;
+  return ink;
+}
+// Where the flow draws ink out into threads, neighbours come from places farther apart than they stand, and one reading would skip what lies between. The way in which
+// they come from the farthest, times how far, in parts of the picture; none where the next pixel has come home another way.
+vec2 between(vec2 p, float cells) {
+  vec2 x = cells * dFdx(p), y = cells * dFdy(p);
+  float a = x.x * x.x + y.x * y.x, b = x.x * x.y + y.x * y.y, d = x.y * x.y + y.y * y.y, l = 0.5 * (a + d) + sqrt(0.25 * (a - d) * (a - d) + b * b);
+  if (!(l > 1.05 && l < 36.0)) return vec2(0.0);
+  vec2 way = a > d ? vec2(l - d, b) : vec2(b, l - a);
+  return way * (sqrt(l - 1.0) / (3.0 * cells * max(1e-9, length(way))));
+}`;

@@ -24,7 +24,7 @@ import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
-import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { straightId, flatCell, discCell, atlasStretch, bandLaw, rimSeen, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
 import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
@@ -699,7 +699,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
-    if (u.uPrintMean !== undefined && u.uPrintMean !== null) gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.mean, entry.isSrgb));
+    if (u.uPrintSeen !== undefined && u.uPrintSeen !== null) { gl.uniform1f(u.uPrintSeen, p.mean ? p.meanSeen : 0); if (p.mean) gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.mean, entry.isSrgb)); }
     const bands = p.bandLaw ? entry.bands : null;
     if (u.uCuffs !== undefined && u.uCuffs !== null) gl.uniform1i(u.uCuffs, bands && entry.cuffs ? entry.cuffs.n : 0);
     if (u.uBands !== undefined && u.uBands !== null) {
@@ -998,11 +998,12 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         toColMajor3(M, mat3Buf);
         // (a mirror that the shader draws at every zoom is as the atlas would have it until the marks have gone over; the others come in as those over the picture do)
         const folds = !!where && where.folds, ink = folds || (straightId(G.chartId) && where) ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null;
+        const meanSeen = G.chartId === DISC_ID && !G.deep ? rimSeen({ Rpx: G.Rpx, zoom: G.zoom, finer: opts.finer, dpr, bakeSize, bakeZoom: entry.bakeZoom, domain }) : 0;
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
-          mean: G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null,
+          mean: meanSeen > 0 ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null, meanSeen,
           groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],

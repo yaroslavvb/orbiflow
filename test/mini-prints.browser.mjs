@@ -1,14 +1,13 @@
 // What the shaders of a print show, pixel by pixel, beside the same rule in numbers.
 //   node test/mini-prints.browser.mjs [page.html]
 import assert from 'node:assert/strict';
-import { charts } from '../mini/charts.js';
 import { homeOf } from '../mini/fold.js';
 import { apply, clamp, mix, mul, near, range, total } from '../mini/math.js';
 import { COLORS } from '../mini/palette.js';
 import { prints } from '../mini/prints.js';
 import pebbles from '../mini/prints/pebbles.js';
 import { surface } from '../mini/surface.js';
-import { pieceAt, stoneAt } from '../mini/test/kit.js';
+import { load, pieceAt, stoneAt } from '../mini/test/kit.js';
 import { EDGE_RIB, EDGE_WMAX } from '../src/hyp-pieces.js';
 import { CUT_RIB, CUT_WMAX, PANTS_INK } from '../src/pants-look.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
@@ -71,10 +70,10 @@ await probe(async (open) => {
   // the frame of the cell there in doubles, and the rule gets the length of a pixel too.
   async function look({ sig, chart: id, print, up }, ruleOf) {
     const scene = surface(sig);
-    const { G, kind } = scene;
+    const { G } = scene;
     const pose = up ? poseUp(scene, up) : undefined;
     const { matrix, center, radius } = await page.evaluate(show, { sig, print, chart: id, pose });
-    const chart = charts.find((c) => (id ? c.id === id : c.kind === kind));
+    const { chart } = load(`#k=${sig}${id ? '&chart=' + id : ''}`);
     const rule = ruleOf(scene);
     // One fold ends after a hundred steps, and up there a pixel can be thousands away.
     function home(frame) {
@@ -131,10 +130,13 @@ await probe(async (open) => {
     { sig: '632', chart: 'proj' },
     { sig: '3*2' },
     { sig: '532', chart: 'peirce' },
+    { sig: '*5.' },
     { sig: '23i', up: 4 },
     { sig: 'iiii', up: 4 },
     { sig: 'oii', chart: 'band', up: 4 },
     { sig: '*23i', chart: 'uhp', up: 4 },
+    { sig: '2*i' },
+    { sig: 'ix', chart: 'ring' },
   ])
     await compare({ ...view, print: 'quotient', around: 1 }, quotientOf);
   // So many places that some of them are on a cut.
@@ -185,6 +187,10 @@ await probe(async (open) => {
     { sig: '33' },
     { sig: '*532', chart: 'lee' },
     { sig: '23i', up: 4 },
+    { sig: '*22i' },
+    { sig: 'ii', chart: 'ring' },
+    { sig: '5.' },
+    { sig: '*2.', chart: 'riemann' },
   ])
     await compare({ ...view, print: 'pebbles', around: 4 }, pebblesOf);
 
@@ -205,17 +211,17 @@ await probe(async (open) => {
     return pixels.map((color, i) => ({ tone: lightness(color), far: Math.hypot(...steps[i]) }));
   }
   const lightOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
-  for (const sig of ['*642', '*237', '3333', '442', '*532'])
+  for (const sig of ['*642', '*237', '3333', '442', '*532', '22i', '*5.'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
       const show = (patch) => (mini.change(patch), draw(patch.print === 'jets' ? 240 : 3).views[0]);
       const { matrix, center, radius } = await phone.evaluate(show, { sig, print });
-      const { G, kind, marks } = surface(sig);
-      const { fromModel, edge } = charts.find((c) => c.kind === kind);
+      const { G, marks } = surface(sig);
+      const { fromModel, edge } = load('#k=' + sig).chart;
       const back = G.inverse(matrix);
       const spots = marks.points
         .map(({ at }) => fromModel(apply(back, at)))
-        .filter((z) => z && edge(z) > 0.4 && Math.hypot(...z) * radius < 200)
+        .filter((z) => z && edge(z) > 0.3 && Math.hypot(...z) * radius < 200)
         .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
       assert.ok(spots.length > 0, sig);
       for (const spot of spots) {

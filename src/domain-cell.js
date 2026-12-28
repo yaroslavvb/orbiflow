@@ -97,6 +97,15 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
 );
 
 /**
+ * How far a picture of the disc or of Klein's chart has gone over from the atlas's look to the other painter's, by its stretch s (atlasStretch; the other one draws it from 1 on) and its zoom: 0 to 1, over the last third of the way.
+ * At zoom 1 and below nothing changes; and where the other takes over within three hundredths of that there is no way to go, and the picture is the atlas's until it does.
+ */
+function goneOver(s, zoom) {
+  const one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
+  return s > from && from <= 0.97 ? Math.min(1, (s - from) / (1 - from)) : 0;
+}
+
+/**
  * How wide the field's bands are: [how far from the atlas's width to the other painter's, how much of the field is seen,
  * how many times its 11 px the widest is, how many CSS px the atlas's disc has], or null where the atlas is the picture.
  *
@@ -113,10 +122,18 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
   const most = Math.max(1, zoom);
   if (straightId(chartId)) return [1, 1, most, atlasRpx];
   if (finer > 1) return [0, 1, 1, atlasRpx];
-  const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
-  if (!(s > from) || from > 0.97) return null;
-  const t = Math.min(1, (s - from) / (1 - from));
-  return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
+  const t = goneOver(atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), zoom);
+  return t > 0 ? [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx] : null;
+}
+
+/**
+ * How much of what the print comes to by the rim (chain-gl-rim.js), which the other painter has there, is seen in the disc's last pixels in place of the atlas: 0 to 1, by the same way. The atlas has the stones and the bands
+ * themselves up to the rim, and as the disc opens they are seen: at any zoom there would be a plain ring, three pixels wide, round every disc. (A part of a picture that the Surface wears is drawn at zoom 1, disc.js, setPart; and what
+ * has a colour symmetry has this painter at every zoom: none for either.)
+ */
+export function rimSeen({ Rpx, zoom = 1, finer = 1, dpr, bakeSize, bakeZoom, domain }) {
+  const t = finer > 1 || domain.colorSym ? 0 : goneOver(atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), zoom);
+  return t * t * (3 - 2 * t);
 }
 
 /**

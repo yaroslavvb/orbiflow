@@ -90,7 +90,8 @@ export const SOFT_RATE = Object.freeze({ skirt: 0.42, core: 1.55, from: 0.24, to
  * frame was not enough (10, 32 and 9 at three moments), nor did it help that the lay read the flow as the carry does, or
  * that the dye was carried plainly (worse, 43): it is the length of a carry that leaves a tooth. At sixty the dye of narrow
  * jets like his goes in two carries, one with each of the fluid's steps. As many to each sixtieth of a long frame leave none
- * at any of the nineteen (Sun 27 Dec 2026: windowParts, fluid-gl-child-step.js).
+ * at any of the nineteen (Sun 27 Dec 2026: windowParts, fluid-gl-child-step.js). A card that is late has long frames too, and
+ * is not asked for that: it takes them at once, comb and all (createLongFrames, fluid-gl-pace.js).
  * What was tried on Sat 19 Dec 2026 before this, each measured at his view (∗238 in the band at 9.2×), and why it went:
  *   - a line by the piece's rate of 1.5 (blendInkIntoCurGLSL): twice as wide as the streak a window drew, with half
  *     as much light again;

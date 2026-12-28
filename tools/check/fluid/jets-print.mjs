@@ -149,8 +149,8 @@ section('Jets print', async () => {
   await J.evaluate(() => { window.orbiflow.setDecompose(true); window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 3 }); window.orbiflow.cut(); });
   await rest(J);
   const ranges = await J.locator('.card input[type=range]').count();
-  // (those at the features: the ones between them come by degrees where the slider makes room, src/jet-between.js, and test/jets.test.js holds how. As four of them come within a few of these steps the others
-  // grow narrower, by up to a tenth in one; and a jet takes a third of a second to follow its width, carryJets)
+  // (those at the features: the ones between them come by degrees where the slider makes room, src/jet-between.js, and test/jets.test.js holds how. As they come the others grow narrower, by up to 3.5 % in a step
+  // of these, and where the machine is busy the jets are laid anew once in several of them: a jet takes a third of a second to follow, carryJets, and how wide it streams just now is what is asked)
   const atFeatures = async () => (await look()).jets.jets.filter((x) => !['cut', 'middle', 'flare'].includes(x.kind));
   const sweep = async (idx, from, to, n) => {
     let pops = 0, reborn = 0, renamed = 0, worst = 0, prev = await atFeatures();
@@ -160,7 +160,7 @@ section('Jets print', async () => {
       await waitFrames(J, 1);
       const now = await atFeatures();
       if (now.map((x) => x.name).join() !== prev.map((x) => x.name).join()) renamed++;
-      else now.forEach((x, i) => { const d = Math.abs(x.radius - prev[i].radius) / prev[i].radius; worst = Math.max(worst, d); if (d > 0.12) pops++; if (x.live < 1) reborn++; });
+      else now.forEach((x, i) => { const d = Math.abs(x.wide - prev[i].wide) / prev[i].wide; worst = Math.max(worst, d); if (d > 0.08) pops++; if (x.live < 1) reborn++; });
       prev = now;
     }
     return { pops, reborn, renamed, worst, ms: (Date.now() - t0) / n };

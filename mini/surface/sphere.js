@@ -1,6 +1,6 @@
 // The finite groups by Conway type. Each gives its generating motions, an
 // observer off every axis and the named points.
-import { I3, ORIGIN, TAU, apply, cross, inv, mul, rotation, spaces, unit } from '../math.js';
+import { I3, ORIGIN, TAU, apply, cross, inv, mul, rotation, spaces, times, unit } from '../math.js';
 import { mirrored } from './tiles.js';
 import { featureIn, triangular } from './triangle.js';
 
@@ -13,7 +13,7 @@ const meridian = (longitude) => S.mirror(north, equator(longitude));
 const level = S.reflect(north);
 const feature = featureIn(S);
 // The triangles of *22n about the poles, and that of a cube.
-const lune = (n) => mirrored(S, [north, equator(0), equator(PI / n)]);
+const lune = (n, from = 0) => mirrored(S, [north, equator(from), equator(from + PI / n)]);
 const cube = mirrored(S, [north, unit([1, 0, 1]), unit([1, 1, 1])]);
 
 const anywhere = S.polar(0.44, 0.52);
@@ -41,9 +41,33 @@ function cornersOf(orders) {
 }
 function polyhedral(orders, mirrors) {
   orders.sort((a, b) => b - a);
-  const view = orders[1] > 2 ? solid : { center: S.polar(mirrors ? 0.95 : 0.85, PI / (2 * orders[0])) };
-  return { ...view, ...triangular(S, cornersOf(orders), orders, mirrors) };
+  // A hair off the middle puts two half turns in order, and two mirrors, which *223 and *22(10) have the
+  // other way round.
+  const half = mirrors && ![3, 10].includes(orders[0]) ? 1.9999 : 2.0001;
+  const view = orders[1] > 2 ? solid : { center: S.polar(mirrors ? 0.95 : 0.85, PI / (half * orders[0])) };
+  const corners = cornersOf(orders);
+  // The full app counts the two of order three in 332 the other way round.
+  if (String(orders) === '3,3,2') corners.splice(1, 0, corners.shift());
+  return { ...view, ...triangular(S, corners, orders, mirrors) };
 }
+
+// The plane of a rosette is a ball too, seen from its south pole. That one is infinitely far on the plane and
+// no point of the surface, but its end. Streams come in from there, off a ring around the middle.
+const upright = PI / 2;
+const end = (ring, tilt = 0.3) => ({ kind: 'end', frame: I3, ring, tilt });
+// A row has the steps, how far the observer stands from the upright, the middle, and the end with the angles
+// of its streams.
+const rosette = (steps, off, middle, ...ends) => ({
+  figure: 'rosette',
+  opening: I3,
+  center: S.polar(steps.length ? 0.95 : 0, upright + off),
+  steps,
+  features: [middle, ...ends],
+  tiles: middle.order ? lune(middle.order, upright) : cube,
+  // The full app saves the turn of a plane on which the middle stands at (3.2, 3.2).
+  savedView: ([, , a]) => (isFinite(a) ? rotation(-a) : undefined),
+  viewOf: ([c, , , s]) => ({ numbers: [...times(-3.2, [c + s, c - s]), -Math.atan2(s, c)] }),
+});
 
 // A row has the observer, the steps, the features and the tiles.
 const row = (center, steps, features, tiles) => ({ center, steps, features, tiles });
@@ -55,7 +79,7 @@ const families = {
   x: () => row(anywhere, [mul(rotation(PI), level)], [crosscap], cube),
   nn: (n) => row(S.polar(0.95, 0.27), [rotation(TAU / n)], poles('cone', n), lune(n)),
   '*nn': (n) =>
-    row(S.polar(1.05, PI / (2 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
+    row(S.polar(1.05, PI / (1.9999 * n)), [meridian(0), meridian(PI / n)], poles('corner', n), lune(n)),
   'n*': (n) => row(beside(n), [rotation(TAU / n), level], [feature('cone', north, n), mirror], lune(n)),
   nx: (n) =>
     row(beside(n), [mul(rotation(PI / n), level)], [feature('cone', north, n), crosscap], lune(2 * n)),
@@ -71,52 +95,46 @@ const families = {
     const chamber = cornersOf([4, 3, 2]).map(([x, y, z]) => [-x, y, z]);
     const cone = chamber[1];
     const cycle = S.turn(cone, 3);
-    // Use the dual tetrahedron in the same Coxeter chamber.
+    // Use the dual tetrahedron in the same Coxeter chamber. It has the pole of a mirror first, and
+    // there the two others meet.
     const dual = chamber.map((p) => apply(S.turn(cone), p));
-    const a = dual[0];
-    const b = apply(cycle, a);
-    const c = apply(cycle, b);
     return {
       ...solid,
-      steps: [S.reflect(a), S.reflect(b), S.reflect(c), cycle],
-      features: [feature('cone', cone, 3), feature('corner', b, 2)],
+      steps: [S.reflect(dual[0]), cycle],
+      features: [feature('cone', cone, 3), feature('corner', apply(cycle, dual[0]), 2)],
       tiles: mirrored(S, dual),
     };
+  },
+  '.': () => rosette([], 0, feature('free', north)),
+  '*.': () => rosette([meridian(upright)], PI / 2, feature('mirror', north), end([1.77, -1.3])),
+  'n.': (n) => rosette([rotation(TAU / n)], 0, feature('cone', north, n), end([(1.25 * PI) / n], 0.8)),
+  '*n.'(n) {
+    const wedge = PI / n;
+    // As in the full app the upright mirror comes first for ∗2• and ∗3• alone. A hair puts it there.
+    const off = wedge / (n < 4 ? 2.0001 : 1.9999);
+    const mirrors = [meridian(upright), meridian(upright + wedge)];
+    return rosette(mirrors, off, feature('corner', north, n), end([upright + 0.75 * wedge]));
   },
   nnn: (...orders) => polyhedral(orders, false),
   '*nnn': (...orders) => polyhedral(orders, true),
 };
 
-// A saved view is a quaternion. The full app turns by the opposite of the usual
-// sign of w.
+// A saved view is a quaternion, with the opposite of the usual sign of w. That is the four numbers of
+// the turn in another order, and the same change of order leads back.
+const reorder = ([a, b, c, d]) => [-d, c, b, -a];
+const viewOf = (m) => ({ numbers: reorder(S.spinor(m)) });
 function savedView(numbers) {
-  const q = numbers.slice(0, 4);
-  const size = Math.hypot(...q);
-  if (q.length !== 4 || !(size > 1e-8 && isFinite(size))) return;
-  const [x, y, z, w] = unit(q, size);
-  const skew = [0, -z, y, z, 0, -x, -y, x, 0];
-  const square = mul(skew, skew);
-  return I3.map((c, i) => c + 2 * (square[i] - w * skew[i]));
-}
-// Each row is the quaternion of the turn, multiplied by four times one of its entries. Take a row
-// where that entry is not small.
-function viewOf([a, b, c, d, e, f, g, h, i]) {
-  const rows = [
-    [1 + a - e - i, b + d, c + g, h - f],
-    [b + d, 1 + e - a - i, f + h, c - g],
-    [c + g, f + h, 1 + i - a - e, d - b],
-    [h - f, c - g, d - b, 1 + a + e + i],
-  ];
-  const [x, y, z, w] = unit(rows[rows[3][3] > 0.04 ? 3 : [a, e, i].indexOf(Math.max(a, e, i))]);
-  return { numbers: [x, y, z, -w] };
+  const four = reorder(numbers);
+  const size = Math.hypot(...four);
+  if (size > 1e-8 && isFinite(size)) return S.matrixOf(unit(four, size), 1);
 }
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  const found = family(...orders, ...corners);
+  const found = { opening: lateral, savedView, viewOf, ...family(...orders, ...corners) };
   // The full app never stands on a sphere behind a mirror, and both sides of one have
   // the same view.
   const mirror = found.steps.find((M) => S.hand(M) < 0);
-  const seen = (m) => (S.hand(m) > 0 ? viewOf(m) : mirror && viewOf(mul(mirror, m)));
-  return { opening: lateral, ...found, savedView, viewOf: seen };
+  const seen = (m) => (S.hand(m) > 0 ? found.viewOf(m) : mirror && found.viewOf(mul(mirror, m)));
+  return { ...found, viewOf: seen };
 }

@@ -61,18 +61,19 @@ function corner(G, a, b) {
 // matrices from local to world coordinates and back. The walls are in the order
 // of the faces, each with a description of the motion outward to the neighbor and
 // the one inward, which folds a point back. Going round the cell gives each its two corners, `from`
-// and `to`, or none where the cell is open.
-export function cellOf(G, { center, steps, faces }) {
+// and `to`, or none where the cell is open. The rims of a strip are walls that lead nowhere.
+export function cellOf(G, { center, steps, faces, rims = [] }) {
   const world = G.lift(center);
   const local = G.inverse(world);
   const observer = { G, center, world, local };
   const angle = (p) => azimuth(apply(local, p));
-  const walls = (faces ?? facesOf(observer, steps)).map((outward) => {
+  const walls = (faces ?? facesOf(observer, [...steps, ...rims])).map((outward) => {
     const image = apply(outward, center);
+    const rim = rims.some((m) => near(m, outward));
     return {
       ...bisector(observer, image),
       azimuth: angle(image),
-      what: describeIso(G, outward),
+      what: rim ? { type: 'rim', flip: true } : describeIso(G, outward),
       outward,
       inward: G.inverse(outward),
     };

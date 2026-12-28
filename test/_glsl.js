@@ -12,8 +12,8 @@
 // structs, no overloaded functions, no division of whole numbers; and it counts in doubles, where a card has 32 bits.
 
 const TOKEN = /\s+|(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(\+\+|--|[-+*/]=|[=!<>]=|&&|\|\||[-+*/%<>=!?:;,.(){}[\]])/gy;
-const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'sampler2D', 'samplerCube', 'sampler2DArray']);
-const PRECEDENCE = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6 };
+const TYPES = new Set(['void', 'float', 'int', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'sampler2DArray']);
+const PRECEDENCE = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
 
 /** f, a function of numbers, for vectors too: place by place, a number standing for a vector of itself. */
@@ -38,10 +38,10 @@ function times(a, b) {
 
 /** What the made functions call by $: the arithmetic, and the language's own functions. */
 const LIB = {
-  add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), neg: each((a) => -a),
+  add: each((a, b) => a + b), sub: each((a, b) => a - b), mul: times, div: each((a, b) => a / b), rest: each((a, b) => a % b), neg: each((a) => -a),
   get: (v, names) => (names.length === 1 ? v[PLACES[names]] : [...names].map((n) => v[PLACES[n]])),
   put(v, names, x) { const out = v.slice(); [...names].forEach((n, i) => { out[PLACES[n]] = names.length === 1 ? x : x[i]; }); return out; },
-  float: (x) => +x, int: (x) => Math.trunc(x), dFdx: null, dFdy: null, mat3: (...v) => ({ m: v.flat() }), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
+  float: (x) => +x, int: (x) => Math.trunc(x), dFdx: null, dFdy: null, mat3: (...v) => ({ m: v.flat() }), mat4: (x) => [0, 1, 2, 3].map((c) => [0, 1, 2, 3].map((r) => (r === c ? x : 0))), greaterThan: each((a, b) => a > b), any: (v) => v.some(Boolean), vec2: made(2), vec3: made(3), vec4: made(4), ivec2: made(2, true), ivec3: made(3, true),
   dot, length, normalize: (a) => { const l = length(a); return a.map((x) => x / l); },
   cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   inversesqrt: each((x) => 1 / Math.sqrt(x)), fract: each(fract), mod: each((x, y) => x - y * Math.floor(x / y)), clamp: each(clamp),
@@ -99,7 +99,7 @@ function translate(source) {
       if (has('.')) code = `$.get(${code}, '${next()}')`; else if (has('[')) { code = `${code}[${expression()}]`; eat(']'); } else return code;
     }
   }
-  const NAMES = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div' };
+  const NAMES = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rest' };
   function binary(least) {
     let left = primary();
     while (PRECEDENCE[peek()] >= least) {
@@ -114,9 +114,9 @@ function translate(source) {
     const yes = expression(); eat(':');
     return `(${c} ? ${yes} : ${expression()})`;
   }
-  /** `x = …`, `x.yz += …`, `k++`, or a call by itself. */
+  /** `x = …`, `x.yz += …`, `k++`, `k--`, or a call by itself. */
   function assignment() {
-    if (isName(peek()) && peek(1) === '++') { const name = next(); next(); return `${name}++`; }
+    if (isName(peek()) && /^(\+\+|--)$/.test(peek(1))) return next() + next();
     const start = at, whole = next(), cell = has('[') ? `[${expression()}]` : '', name = whole + cell;
     if (cell) eat(']');
     const part = has('.') ? next() : '';
@@ -151,7 +151,7 @@ function translate(source) {
   }
   function aFunction(name) {
     const params = [];
-    while (!has(')')) { const isOut = has('out'); has('in'); next(); params.push({ isOut, name: next() }); has(','); }
+    while (!has(')')) { const isOut = has('out') || has('inout'); has('in'); next(); params.push({ isOut, name: next() }); has(','); }
     functions.set(name, params.map((p) => p.isOut));
     const outer = params.filter((p) => p.isOut).map((p) => p.name), given = (value) => (outer.length ? `[${value || 'undefined'}, ${outer.join(', ')}]` : value);
     let body = statement(given);

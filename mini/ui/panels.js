@@ -6,13 +6,10 @@ import { icon } from './icons.js';
 // A long press, a right click and the down arrow all open what a key keeps
 // behind it. The click that ends the press is swallowed.
 export function hold(key, open) {
-  let start, timer, answered;
+  let start, timer, answered; // of the last press
   const cancel = () => clearTimeout(timer);
-  const lift = (e) => {
-    if (e.pointerId === start?.pointerId) cancel();
-  };
+  const lift = ({ isPrimary }) => isPrimary && cancel();
   function answer() {
-    cancel();
     if (!answered) open();
     answered = true;
   }
@@ -41,11 +38,7 @@ export function hold(key, open) {
       if (!e.repeat) open(true);
     },
   });
-  function swallow(e) {
-    if (!answered || !e.detail) return;
-    e.stopImmediatePropagation();
-    answered = false;
-  }
+  const swallow = (e) => answered && e.detail && e.stopImmediatePropagation();
   key.addEventListener('click', swallow, true);
   return key;
 }
