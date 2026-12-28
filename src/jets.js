@@ -15,7 +15,7 @@ import { JET_INKS } from './ink-palette.js';
 import { MAX_BETWEEN } from './jet-between.js';
 import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
-import { tcNozzles, timedJets } from './jet-copies.js';
+import { tellNozzles, tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';
 export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles, featureNozzles } from './jet-nozzles.js';
@@ -50,6 +50,11 @@ export function buildJets(model, domain, sc = null) {
   if (!tc && jets.length + wells.length > 24) domain.jetPacketsPerStep = jets.length + wells.length;
   const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
   return tc ? timedJets(domain, set, sources.filter((nz) => nz.share !== 0).length) : set;
+}
+
+/** What each jet has is told on the piece of a plan that no jets are laid for, as the Scrolls' or the Clocks' is, right before a cut and right after it: the next piece looks it up there (page-time-color.js, countOn). */
+export function tellJets(model, tc) {
+  if (tc?.each.of.size || tc?.each.word || tc?.prev?.tc.laid) tellNozzles(tc, jetNozzles(model, tc.base, null, tc));
 }
 
 /** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. */

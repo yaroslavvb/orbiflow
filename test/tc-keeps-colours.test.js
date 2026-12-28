@@ -5,84 +5,25 @@
 // the number that it had been made at, and all the scrolls had another colour at that one number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFluidLoop } from '../src/fluid-loop.js';
-import { createPageCuts } from '../src/page-cuts.js';
-import { createPageState } from '../src/page-state.js';
-import { createPageTimeColor } from '../src/page-time-color.js';
-import { pieceFrames } from '../src/print-canvas.js';
-import { baseFluidDomain, domainShapeKey, picToDomMatrix, picToPieceRaw, tcAddressText, tcPlanOn, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
-import { cutsOf, decode, encode, makeModel, pan, piecesOf, refresh, rootAt, ROOT_NEAR, setLen, setTw, settle, shift, sigOf, viewToken } from '../src/model.js';
+import { baseFluidDomain, domainShapeKey, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { cutsOf, decode, encode, makeModel, pan, piecesOf, setLen, setTw, sigOf, viewToken } from '../src/model.js';
 import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
 import { planeSublatticeVectors } from '../src/plane-sublattice.js';
-import { build } from '../src/figure-layout.js';
 import { createBodyFigure, figureAhead } from '../src/body-figure.js';
+import { makeUnfold, printedUnfold } from '../src/printed-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
+import { pieceFrames } from '../src/print-canvas.js';
 import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
-import { tcClear, tcGet, tcInfo, tcParse, tcSet, tcSetLiveTest, tcUid } from '../src/tc-store.js';
+import { tcClear, tcGet, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
-import { apply, mul, rot, tx } from '../src/hyp.js';
-import { resetFlags } from '../src/flags.js';
-import { takesTc } from '../src/print-kinds.js';
-import { I3 } from '../src/gl-math.js';
+import { apply, mul } from '../src/hyp.js';
 import { REMAP_FS } from '../src/fluid-shaders-fold.js';
-import { createProxyMockGl } from './_gl-mock.js';
+import { linkOf, openedAt, PLACES, pageOf } from './_tc-page.js';
 import { shader } from './_glsl-card.js';
-import { fakeCanvas, swapGlobals } from './_dom.js';
-import { rng } from './support.js';
 
-const noop = () => {}, quiet = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) });
-const onH = (x, y) => [x, y, Math.hypot(1, x, y)], PLACES = [[0, 0], [0.4, 0.1], [-0.3, 0.5], [0.9, 0.7], [-1.1, 0.2], [-0.5, -1.4], [2, 1], [-2, 1.5]].map(([x, y]) => onH(x, y));
-
-/** A page with the surface `sig` under the assignment `law`, opened in the Jets, and with the Clocks taken after that, as the page opens with them: the Jets' loop has its piece. (bare: opened in the Clocks, and it has none) */
-function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig), frame = null) {
-  const card = createProxyMockGl(), canvas = fakeCanvas({ gl: card, getAttribute() {}, without: ['parentElement', 'remove'] }), globals = swapGlobals({ document: { createElement: () => canvas } });
-  const end = () => { globals.restore(); tcClear(); resetFlags(); tcSetLiveTest(null); };
-  t?.after(end);
-  resetFlags(); tcSetRetryMs(0); tcClear();
-  const page = createPageState(), { print } = page, viewOf = () => ({ orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) });
-  let stopped = false;
-  page.view.m = m; print.kind = 'jets'; print.scrollFrame = frame;
-  // (as page.js has it: under another print the assignment waits, and nobody has a plan)
-  tcSetLiveTest(() => takesTc(print.kind));
-  const fluid = createFluidLoop({
-    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => print.kind, getChartKind: () => 'disc', getUhpAngle: () => 0, isPrintPaused: () => stopped,
-    isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: noop, getDisc: () => quiet({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
-  });
-  const ask = { fluidy: () => print.kind === 'jets', viewOf, isFeat: (e) => e.f !== undefined, onBand: () => false }, parts = { fluid, stage: quiet({ eye: null }), disc: quiet(), pane: quiet(), aim: { aim: {} }, meters: { getSkipLog: () => null } };
-  for (const k of ['body', 'printMenu', 'charts', 'url', 'popups', 'words', 'cards', 'layout', 'print', 'loop', 'scene']) parts[k] = quiet();
-  parts.timeColor = createPageTimeColor({ page, ask, parts, dom: { $: () => null } });
-  const cuts = createPageCuts({ page, ask, parts }), lot = rng(17);
-  const it = {
-    m, page, fluid, lot, end,
-    cutRound(x, y) { page.figure.L = build(viewOf()); page.choice.sel = [x, y]; cuts.cutNow(); },
-    join() { for (const { id } of cutsOf(m)) { page.figure.L = build(viewOf()); cuts.joinNow(id); } },
-    take(kind) { print.kind = kind; if (kind === 'jets') fluid.ensureDomain(true, null, { force: true }); },
-    /** The Jets are stopped, or run on;  card: what draws for them (a stand-in). */
-    stop(on = true) { stopped = on; }, card,
-    /** The value of the copy that each of a few places of the picture lies on, for the print that is up; null where there is no plan. */
-    look() {
-      if (print.kind === 'jets') { const d = fluid.getDomain(), P = picToDomMatrix(m, d), T = d.tc && (P.Vi ?? mul(d.midInv || I3, P.M)); return T && valuesAt(d.tc, T); }
-      const base = parts.timeColor.scrollBase(), tc = parts.timeColor.clocksPlan(m, base)?.tc;
-      return tc ? valuesAt(tc, pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM) : null;
-    },
-    go(d, a = m.st.elementary ? 0 : 6.28 * lot()) { for (let k = 0; k < 16; k++) { shift(m, mul(mul(rot(a), tx(d / 16)), rot(-a))); if (!m.st.elementary && !(rootAt(m)[2] < ROOT_NEAR)) settle(m); it.look(); } },
-    slider(to, steps, each = it.look) { const [{ id, len }] = cutsOf(m); for (let k = 1; k <= steps; k++) { setLen(m, id, len + ((to - len) * k) / steps, true); refresh(m); each(k); } setLen(m, id, to); each(steps); },
-    says: () => tcAddressText(m),
-    /** The piece that the scrolls stand on, and the assignment's plan on a piece. */
-    piece: () => parts.timeColor.scrollBase(), planOn: (base) => parts.timeColor.clocksPlan(m, base),
-    /** Does the view stand on another copy than the first? */
-    isAway: () => tcStanding(m.st).get(tcUid()).vi !== 0,
-  };
-  if (cut) { const { ends } = piecesOf(m).find((p) => p.ends.length > 3); it.cutRound(ends[0], ends[1]); }
-  tcSet({ ...tcParse(law), sig: tcSigOf(m) });
-  if (!bare) { it.take('jets'); it.look(); }
-  it.take('clocks');
-  assert.ok(it.look(), `${sig} takes ${law}: ${tcInfo().problem}`);
-  return it;
-}
-const valuesAt = (tc, T) => PLACES.map((x) => valKey(tc.vals[tcLocate(tc, apply(T, tc.kind === 'E' ? [x[0], x[1], 1] : x)).vi])).join(' ');
+const noop = () => {};
 
 /** What the address says opens the map that is on now: the values of the walls of the piece, by where they lead. */
 function opensTheSame(it, says) {
@@ -335,14 +276,14 @@ test('2222: neither the hand that holds the flow to an offset nor the film of a 
   assert.ok(cuts > 30, `${cuts}`);
 });
 
-// (their film is of the piece that goes: at a cut of the stopped Jets half of the picture went dark, and stayed so, on every surface that can be cut)
-test('where time turns round a cut of the stopped Jets has their picture made anew, with what the jets that run backwards have caught; while they run it is carried over', (t) => {
+// (their film is of the piece that goes: at a cut of the stopped Jets half of the picture went dark, and stayed so, on every surface that can be cut. For a day the picture was made anew there. Now what the film shows goes over with the ink, as under a slider: test/fluid-first-draws.test.js)
+test('a cut leaves the picture of the Jets as it is, whether they run or are stopped, where time turns round too', (t) => {
   for (const [sig, law, a, b] of [['2222', 'c2.1.0.0_t2.r0.0.0', 0, 3], ['2222', 't2.r0.1.r0', 1, 2], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0', 0, 3], ['22222', 'c2.1.1.0.0', 0, 3]]) for (const stopped of [true, false]) {
     const it = pageOf(t, sig, law), { gl } = it.fluid, had = gl.setDomain, kept = [], says = `${sig}, ${law}, ${stopped ? 'stopped' : 'running'}`;
     gl.setDomain = (piece, how) => { kept.push(!!how.preserve); return had(piece, how); };
     it.take('jets'); it.stop(stopped); kept.length = 0;
     it.cutRound({ f: a }, { f: b });
-    assert.deepEqual(kept, [!(stopped && law.includes('r'))], says);
+    assert.deepEqual(kept, [true], says);
     // (and a Join, which leaves the piece as it is, takes nothing away)
     it.join(); it.look(); assert.ok(kept.slice(1).every(Boolean), `${says}: and joined`);
   }
@@ -379,6 +320,32 @@ test('2222: the shape that is made after a cut has each colour and each time whe
     assert.equal(onShape(link), right, `${says}: by its link, ${hash}`); assert.equal(wordOf(again), wordOf(m), `${says}: which says the same again`);
   }
   assert.ok(said > 30 && silent > 0, `${said} links say how it was told, and for ${silent} it goes without saying`);
+});
+
+/** What a closed figure shows in the middle of each of its triangles: where that is on the shape, and the value of the copy that is seen there. */
+function shownOn({ m, piece, planOn }, figure) {
+  const { view, mesh } = figure.record(m), { pos, uv, tri } = mesh.at(1), base = piece(), { tc } = planOn(base), V = mul(pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM, view), out = [];
+  for (let j = 0; j < tri.length; j += 3) {
+    const ends = [0, 1, 2].map((k) => tri[j + k]), at = [0, 1, 2].map((k) => ends.reduce((s, i) => s + pos[3 * i + k] / 3, 0)), [x, y] = [0, 1].map((k) => ends.reduce((s, i) => s + uv[2 * i + k] / 3, 0)), q = 1 / (1 - x * x - y * y);
+    out.push({ at, has: valKey(tc.vals[tcLocate(tc, apply(V, [2 * x * q, 2 * y * q, (1 + x * x + y * y) * q])).vi]) });
+  }
+  return out;
+}
+
+test('the closed figure has the colours and the times that it has without the scissors when they are on, after a cut about any two ends too, and by the page\'s own link then', (t) => {
+  // (each hexagon of it was told by the copy that lies nearest the middle, whatever that has. With the scissors on 3333 had a patch of another colour, after a cut a tenth to all of the places had, and where two copies lie as near the last digits chose, of which an address has five)
+  let cuts = 0;
+  for (const [sig, law, pairs] of [['3333', 'c3.0.1.2', [[0, 1], [0, 2], [1, 3]]], ['22222', 'c2.0.1.1.0_t2.1.0.0.1', [[0, 3]]], ['222222', 'p3.102.021.102.021.102', [[0, 2]]], ['222∞', 'c2.1.0.1', [[0, 2]]]]) for (const pair of pairs) {
+    const it = pageOf(t, sig, law, false, true), { m } = it, says = `${sig} under ${law}, cut about ${pair}`; it.wear('scrolls'); whole(makeUnfold(m));
+    const right = shownOn(it, { record: printedUnfold }), some = right.filter((_, i) => i % Math.ceil(right.length / 200) === 0);
+    const same = (there, what) => { const other = some.filter(({ at, has }) => { let best = null, least = Infinity; for (const q of there) { const d = (q.at[0] - at[0]) ** 2 + (q.at[1] - at[1]) ** 2 + (q.at[2] - at[2]) ** 2; if (d < least) { least = d; best = q; } } return best.has !== has; }); assert.ok(other.length <= 0.04 * some.length, `${says}, ${what}: ${other.length} of ${some.length} places show another copy`); };
+    it.figure = createBodyFigure(m); same(shownOn(it, it.figure), 'with the scissors on');
+    const st = m.st; it.cutRound(...pair.map((f) => ({ f }))); assert.notEqual(m.st, st, says); cuts++;
+    same(shownOn(it, it.figure), 'after the cut');
+    const link = openedAt(t, linkOf(it)); link.figure = createBodyFigure(link.m); link.figure.lieOn(link.said.fig);
+    same(shownOn(link, link.figure), `by its link ${linkOf(it)}`); assert.equal(link.figure.copyWord(), link.said.fig, `${says}: which says the same again`);
+  }
+  assert.equal(cuts, 6);
 });
 
 test('2222: six numbers in an address that are of no pillow, or of one that is told from other points, change nothing', () => {
