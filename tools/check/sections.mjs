@@ -215,6 +215,7 @@ export const FILES = [
   'meters/the-meters-over-the-nets-list.mjs',
   'ui/an-old-tab-says-that-it-is-old-new-version-within-a-minute.mjs',
   'model/in-the-jets-a-surface-with-a-cusp-or-a-funnel-takes-offsets.mjs',
+  'model/oo-in-two-colours-is-seen-and-so-is-every-closed-surface.mjs',
   'unfold/no-unfolding-begins-with-a-fade-of-two-shapes-the-sheet.mjs',
   'unfold/the-closed-ball-of-zip-it-up-and-the-globe-of-copies-near.mjs',
   'sphere3d/on-the-shape-every-corner-of-a-mirror-that-one-sees-has-the.mjs',

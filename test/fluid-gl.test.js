@@ -5957,8 +5957,9 @@ test('n-1213-094926: Euclidean wallpaper Riemann pole uses linear-light mip chai
 
 // Every pass over the ink reads where its texels come home to. The table held four numbers of 32 bits a texel, twice the ink itself, and
 // a surface with narrow jets carries its ink twice in a step: 64 MB of it for a picture at 1024 (his ask of Wed 23 Dec 2026 about
-// rendering speed). Two numbers say all of it, but for *238c, whose copies are in other colours.
-test('the ink\'s table of the fold holds two numbers a texel, and four for the piece whose copies are in other colours', () => {
+// rendering speed). Two numbers say all of it. (*238c, whose copies are in other colours, had four until Sun 27 Dec 2026: then every surface could have such copies, and
+// the number of a copy's colours stands with the first of the two, tc-inks.test.js.)
+test('the ink\'s table of the fold holds two numbers a texel, also for a piece whose copies are in other colours', () => {
   const readers = { ...FLUID_SHADERS, INK_H_VS, INK_H_FS, SPARK_UPDATE_FS, SPARK_LIT_FS };
   let reads = 0;
   for (const [name, src] of Object.entries(readers)) {
@@ -5997,7 +5998,7 @@ test('the ink\'s table of the fold holds two numbers a texel, and four for the p
     };
     const sizes = new Set();
     for (const [k, tier] of [['3333', 0], ['*238c', 0], ['*642', 0], ['*238c', 3], ['3333', 3], ['*238c', 3], ['3333', 0], ['*642', 3], ['*238c', 0]]) {
-      assert.equal(tableOf(k, tier), k === '*238c' ? 'four' : 'two', `${k} at level ${tier}, ink of ${f.stats().dyeRes}`);
+      assert.equal(tableOf(k, tier), 'two', `${k} at level ${tier}, ink of ${f.stats().dyeRes}`);
       sizes.add(f.stats().dyeRes);
     }
     assert.ok(sizes.size > 1, 'the ink had two sizes, one put away while the other was in use');

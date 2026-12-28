@@ -245,7 +245,7 @@ test('colour symmetry: the fluid\'s passes and its painter carry the permutation
   // worked out in tc-inks.test.js)
   assert.ok(SIM.BAKE_FOLD_LUT_FS.includes(T));
   assert.match(SIM.BAKE_FOLD_LUT_FS, /if \(uColorSym != 0\) perm = crossInk\(perm, int\(uWallInv0\[best\]\.w \+ 0\.5\)\);/);
-  assert.match(SIM.BAKE_FOLD_LUT_FS, /o = vec4\(uvIn, 0\.0, uColorSym != 0 \? float\(inkCode\(perm\)\) \/ 64\.0 : 0\.0\);/);
+  assert.match(SIM.BAKE_FOLD_LUT_FS, /float code = uColorSym != 0 \? float\(inkCode\(perm\)\) : 0\.0;\s+o = vec4\(uvIn\.x \+ uInkBeside \* code, uvIn\.y, 0\.0, code \/ 64\.0\);/);
   assert.match(T, /return int\(f\.w \* 64\.0 \+ 0\.5\);/);
   // every pass that fills the texels beyond the walls permutes what it puts there
   for (const name of ['SYNC_DYE_FS', 'ADVECT_DYE_FS', 'MACCORMACK_DYE_FS', 'BATCH_SPLAT_DYE_FS']) {

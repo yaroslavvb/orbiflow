@@ -30,6 +30,7 @@ import {
 } from './tc-group.js';
 import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
+import { inksCanCross } from './tc-inks.js';
 import { nowMs } from './browser.js';
 
 /** Default bound on the number of copies of the surface's piece in the fluid's. */
@@ -944,13 +945,14 @@ export const tcSaidOn = (sig) => (last && last.sig === sig && last.uid === tcUid
  * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
  * again. The offsets are said in its piece's generators, and the next piece is carried over from it. (Until Fri 25 Dec 2026 the
  * card and the address went on saying them in the generators of the shape that the slider had come from: the link of o3 opened
- * another picture, and that of ∗3232 said "These offsets do not fit the group")
+ * another picture, and that of ∗3232 said "These offsets do not fit the group") `lacks`: what of it the print does not
+ * show, in words (fluid-domain-kernel.js), or nothing.
  */
-export function tcTakeUp(tc) {
-  if (!last || last.uid !== tc.uid || (last.tc === tc && !tcInfo().problem)) return;
+export function tcTakeUp(tc, lacks = '') {
+  if (!last || last.uid !== tc.uid || (last.tc === tc && tcInfo().problem === lacks)) return;
   goOnFrom(tc);
   expressIn(tc.base, tcEffective(tcGet()), tc.std);
-  tcSetInfo({ sig: tc.sig, problem: '', index: tc.N, gens: tc.gens.length });
+  tcSetInfo({ sig: tc.sig, problem: lacks, index: tc.N, gens: tc.gens.length });
 }
 
 /**
@@ -1154,8 +1156,9 @@ function planOf(base, sig, link, clocks) {
   // This lets the card distinguish the requested count from the renderer limit.
   const Q = imageOf(images, m, CLOCK_MAX_INDEX);
   if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies for the Clocks.');
-  if (!Q || Q.list.length > limit) {
-    const count = Q ? Q.list.length : 'over ' + CLOCK_MAX_INDEX;
+  // (the fluid needs a copy for each time alone where its walls can carry the colours: tc-inks.js)
+  const count = !Q ? 'over ' + CLOCK_MAX_INDEX : !clocks && inksCanCross({ kind: grp.kind, turns: Q.list.some((v) => v.r), vals: Q.list }) ? new Set(Q.list.map((v) => v.t)).size : Q.list.length;
+  if (!Q || count > limit) {
     return fail('Too many different copies for Jets (' + count + ' needed). This surface allows no more than ' + limit + '. Try fewer colors or time steps.');
   }
   const N = Q.list.length, { mul: mulTab, inv: invTab } = tablesOf(Q, m);

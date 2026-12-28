@@ -26,18 +26,11 @@ export function installGrids(ctx) {
   const grid = (res, fmt, filter = fmt.filter) => createFbo(res, res, fmt.internal, fmt.format, fmt.type, filter);
   const doubleGrid = (res, fmt) => createDoubleFbo(res, res, fmt.internal, fmt.format, fmt.type, fmt.filter);
 
-  const foldDyeGrid = (res, fmt) => Object.assign(grid(res, fmt, ctx.gl.NEAREST), { fmt });
   /**
-   * The ink's table of the fold in the numbers a texel that the piece asks for: four where its copies are in other colours, or two.
-   * Every pass over the ink reads it, and four of 32 bits are twice the ink itself: carried twice in a step (fluid-substeps.js) and
-   * mended each time, the ink of 1024 a side read 64 MB of it for a picture.
+   * The ink's table of the fold, in two numbers a texel where the card has such pictures (FOLD_DYE_GLSL). Every pass over the ink reads it, and four of 32 bits are twice the ink itself:
+   * carried twice in a step (fluid-substeps.js) and mended each time, the ink of 1024 a side read 64 MB of it for a picture.
    */
-  function fitFoldDye(domain) {
-    const fmt = domain.colorSym ? ctx.lutFmt : ctx.foldDyeFmt;
-    if (ctx.foldDyeFbo.fmt === fmt) return;
-    free(ctx.foldDyeFbo);
-    ctx.foldDyeFbo = foldDyeGrid(ctx.DYE_RES, fmt);
-  }
+  const foldDyeGrid = (res) => grid(res, ctx.foldDyeFmt, ctx.gl.NEAREST);
 
   /** All the grids of the plane's and the hyperbolic plane's fluid, at the sizes the engine has now. */
   function makeGrids() {
@@ -49,7 +42,7 @@ export function installGrids(ctx) {
     ctx.divFbo = grid(SIM_RES, scalarFmt, NEAREST);
     ctx.curlFbo = grid(SIM_RES, scalarFmt);
     ctx.foldSimFbo = grid(SIM_RES, lutFmt, NEAREST);
-    ctx.foldDyeFbo = foldDyeGrid(DYE_RES, ctx.foldDyeFmt);
+    ctx.foldDyeFbo = foldDyeGrid(DYE_RES);
   }
 
   /** The shutter's two pictures at that size: the sharp frame, and the first pass over it. */
@@ -126,7 +119,7 @@ export function installGrids(ctx) {
     else {
       ctx.dyeFbo = doubleGrid(res, ctx.dyeFmt);
       ctx.dyeTmpFbo = grid(res, ctx.dyeFmt);
-      ctx.foldDyeFbo = foldDyeGrid(res, ctx.foldDyeFmt);
+      ctx.foldDyeFbo = foldDyeGrid(res);
     }
     const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, res, ctx.dyeFmt);
     wrapAnew();
@@ -269,6 +262,6 @@ export function installGrids(ctx) {
     mark2DFbosDirty() { ctx.fbosClean2D = false; },
     /** The fields of a card's first grids are made clamped (createFbo). */
     wrapFromTheFirst() { wrapNowS = wrapNowT = ctx.gl.CLAMP_TO_EDGE; },
-    createFbo, makeGrids, fitFoldDye, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit,
+    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit,
   });
 }
