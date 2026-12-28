@@ -141,13 +141,16 @@ const REMAP_PLANE_GLSL = `  if (uMode == 1) {
     return;
   }`;
 
-// … and the sparks on the disc: each place that their picture holds goes over by itself, and home to the new piece. (Where they have sheets both have as many: uOldSheet is the one that is the new one's first.)
+// … and the sparks on the disc: each place that their picture holds goes over by itself, and home to the new piece. Where the old one had sheets (fluid-sheets.js) a pass takes over what was on one of them, uOldSquare: the square that it had, and how many of those stood
+// in a row. The new one's count of sheets begins on its first; or each goes to the sheet of its number (uSpread), as they are laid at first (fluid-shaders-sparks.js).
 const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
     vec4 s = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0);
     if (s.z >= 1.0e5) { o = s; return; }
-    vec3 qs = uRemapInv * fromDisc(uvToZ(s.xy, uOldDomCenter, uOldDomHalf));
+    vec2 at = s.xy * uOldSquare.z - uOldSquare.xy;
+    if (any(greaterThan(abs(at - 0.5), vec2(0.5)))) discard;
+    vec3 qs = uRemapInv * fromDisc(uOldDomCenter + (at * 2.0 - 1.0) * uOldDomHalf);
     qs.z = sqrt(1.0 + qs.x * qs.x + qs.y * qs.y);
-    ivec3 perm = ivec3(0, 0, uSheets == 0 ? 0 : (sheetAt(s.xy) + uSheets - uOldSheet) % uSheets);
+    ivec3 perm = ivec3(0);
     for (int step = 0; step < 48; step++) {
       if (step >= uMaxFoldSteps) break;
       int best = worstWallSim(qs);
@@ -155,6 +158,7 @@ const REMAP_SPARKS_GLSL = `  if (uIsVel == 2) {
       qs = overWallSim(qs, best);
       if (uSheets != 0) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
     }
+    if (uSpread != 0) perm.z = int(gl_FragCoord.x) % max(1, uSheets);
     vec2 uf = atOf(toDisc(qs), uNewDomCenter, uNewDomHalf);
     if (uf.x < 0.0 || uf.x > 1.0 || uf.y < 0.0 || uf.y > 1.0) { o = vec4(onSheet(vec2(0.5), 0), 1.0e4, s.w); return; }
     o = vec4(onSheet(clamp(uf, 0.001, 0.999), perm.z), s.z, s.w);
@@ -183,6 +187,8 @@ uniform mat3 uRemapInv;
 uniform mat3 uInkAfter;                  // (from the colours of the piece before to those of this one, where walls carry any: tc-inks.js, inkBetween)
 uniform vec3 uNewSquare;
 uniform int uOldSheet;
+uniform vec3 uOldSquare;
+uniform int uSpread;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 vec4 sampleDyeCrispClamp(sampler2D tex, vec2 uv, float res) {
 ` + REMAP_CATMULL_GLSL + `
