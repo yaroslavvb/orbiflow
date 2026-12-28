@@ -82,8 +82,8 @@ function createRing({ gl, createFbo, forgotten }) {
   let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), fades = new Float64Array(2), given = new Float64Array(2), gifts = 0, inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, shots = 0;
-  // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; the fluid's at the same size; and for how many pictures more a hand's stroke is looked for: what it draws may
-  //  be laid a step late)
+  // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; on the ball the fluid's, off its cube; and for how many pictures more a hand's stroke is looked for: what it
+  //  draws may be laid a step late)
   let own = [null, null], ownOf = [-1, -1], fluid = null, strokes = 0;
 
   function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; strokes = 0; lastStayed = -1e9; inked.fill(0); drawn.fill(0); forgotten(); }
@@ -174,7 +174,7 @@ function createRing({ gl, createFbo, forgotten }) {
     gave(times = gifts + 1) { gifts = times; },
     /**
      * The ink of the newest picture, which stays: the film's own, from the picture before by the walk between the two. `src`: the fluid's ink (on the ball its cube), of which each picture has a part, and which is taken whole
-     * where there is no picture before, and where a hand has drawn. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand, `aim(u, table)`: what the walk is told
+     * where there is no picture before, and where a hand has drawn. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand (null: the ink lies as the film does, and is read as it is), `aim(u, table)`: what the walk is told
      * of the piece and of what the mouths have laid; `laidAfter(t, every, out)`: that. Gives whether there was room.
      */
     growInk(ctx, { shot, grow, keep }, src, wrap, from, aim, laidAfter) {
@@ -183,12 +183,11 @@ function createRing({ gl, createFbo, forgotten }) {
       if (ownOf[1] !== newest) { own.reverse(); ownOf = [ownOf[1], newest]; }
       // (a film that has only begun, or that has a hole in it, has the fluid's ink)
       const on = dt > 0 && dt < 1.6 * every && ownOf[0] === before && !!inked[before] && !!laid[before], { u } = grow;
-      try { for (const i of [0, 1]) own[i] ||= ofInk(ctx, wrap); fluid ||= ofInk(ctx, wrap); } catch { return false; }
-      if (!fluid) return false;
-      take(ctx, shot, src, fluid, inkRes, (v) => from(v, true));
+      try { for (const i of [0, 1]) own[i] ||= ofInk(ctx, wrap); if (from) fluid ||= ofInk(ctx, wrap); } catch { return false; }
+      if (from) take(ctx, shot, src, fluid, inkRes, (v) => from(v, true));
       gl.useProgram(grow.prog);
       aim(u, on ? [laid[before]] : null);
-      gl.uniform1i(u.uInk, fluid.attach(0));
+      gl.uniform1i(u.uInk, (from ? fluid : src).attach(0));
       gl.uniform1i(u.uWas, own[0].attach(1));
       gl.uniform1i(u.uVA, (on ? wind[before] : wind[newest]).attach(2));
       gl.uniform1i(u.uVB, wind[newest].attach(3));
@@ -482,7 +481,7 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** The ink of the newest picture is made, by the walk from the one before. Where there is no room for that all of the film is given back. */
   function growInk(ctx, domain) {
-    const ball = ballOf(ctx, domain), from = ball ? ball.source() : { ink: ctx.dyeFbo.read, aim() {} };
+    const ball = ballOf(ctx, domain), from = ball ? ball.source() : { ink: ctx.dyeFbo.read, aim: null };
     const programs = { shot: programFor('shot', ball), grow: programFor('grow', ball), keep: programFor('keep', ball) };
     const done = ring.growInk(ctx, programs, from.ink, wrapOf(gl, domain), from.aim, (u, tables) => setWalk(ctx, u, domain, ball, tables), mouths.laidAfter);
     return done || !!noRoom();

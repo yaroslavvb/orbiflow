@@ -122,7 +122,7 @@ export const TOWARD = 0.1;
  * texels about the place: one that is free sharpens a little each time, and in a second every edge has teeth.
  */
 const TURN_GROW_FS = GLSL_HDR + `
-uniform sampler2D uInk;                  // (the fluid's, at the film's own size)
+uniform sampler2D uInk;                  // (the fluid's: on a flat or a hyperbolic piece its own picture, on the ball one of the page)
 uniform sampler2D uWas;                  // (the film's picture before)
 uniform sampler2D uVA;                   // (the wind then)
 uniform sampler2D uVB;                   // (and now)

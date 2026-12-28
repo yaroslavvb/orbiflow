@@ -414,7 +414,8 @@ test('each picture of the film, and each frame, is told what stands round its ti
         assert.equal(told.uDt > 0, kept.length > 1, `${name}: every picture but the first is made of the one before`);
         if (told.uDt > 0) {
           fade.set(last, left);
-          assert.deepEqual([reads.uWas, reads.uVA, reads.uVB, told.uDrawn, isDrawn && reads.uInk], [{ of: 'grow', at: last }, wind.get(last), wind.get(clock), isDrawn ? 1 : 0, isDrawn && { of: 'the fluid', at: clock }], `${name}: the picture at ${clock.toFixed(3)}`);
+          // (a tenth of every picture is the fluid's ink of that very moment)
+          assert.deepEqual([reads.uWas, reads.uVA, reads.uVB, told.uDrawn, reads.uInk], [{ of: 'grow', at: last }, wind.get(last), wind.get(clock), isDrawn ? 1 : 0, { of: 'the fluid', at: clock }], `${name}: the picture at ${clock.toFixed(3)}`);
           assert.ok(alike([told.uDt, told.uFade, told.uStretch, told.uSpots[0]], [clock - last, left, EVERY / 8, pace(last, clock)]) && laid(reads.uLaid, last, 0), `${name}: and the way to it at ${clock.toFixed(3)}`);
         }
       }
