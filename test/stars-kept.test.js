@@ -483,7 +483,8 @@ test('of a list of stars every one that shows is drawn once, by a mesh of its ow
         assert.ok(far < (small ? 0.41 : 0.205), `${said}: a chord of a ${sheet.many ? 'star' : 'tile'} that has ${px.toFixed(0)} pixels to the unit stands ${far.toFixed(2)} of the screen's pixels off its side at ${c[0].toFixed(0)}, ${c[1].toFixed(0)}`);
       }
     }
-    assert.ok(shown > 100 && (chart === 'klein' || chords > 5000), `${said}: ${shown} stars show, ${chords} chords`);
+    // (the sheet of a tile that runs into a cusp ends at the disc that fills it, chain-gl-cusps.js: the long sides of its arm are none of its own since Mon 28 Dec 2026)
+    assert.ok(shown > 100 && (chart === 'klein' || chords > (sig === '23i' ? 1000 : 5000)), `${said}: ${shown} stars show, ${chords} chords`);
   }
   assert.ok(off[0] > 0.15 && off[1] > 0.25, `the farthest off: ${off}`);
   setUhpViewport(null);
