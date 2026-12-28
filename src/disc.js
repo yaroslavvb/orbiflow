@@ -2111,8 +2111,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.marksOnly = () => marksOnly;
   D.chainGL = () => !!((chainGL && chainGL.isActive()) || (drew.domainInfo && drew.domainInfo.rendered));
   D.hasChainGL = () => !!(chainGL && chainGL.isReady());
-  /** Does the 2D canvas paint in the place of a painter in WebGL that is still to be begun (glSoon), or whose programs are on their way? (A picture comes as they are there: onShadersReady) */
-  D.awaitsPainter = () => !!glTask || !!chainGL?.isComing?.();
+  /** Does the 2D canvas paint in the place of a painter in WebGL that is still to be begun (glSoon), or whose programs are on their way? Or is it at what follows on its first picture? (A picture comes as they are there: onShadersReady) */
+  D.awaitsPainter = () => !!glTask || !!chainGL?.isComing?.() || !!chainGL?.isFollowed?.();
   D.canReprojectGL = () => !!(drew.usedRimOnly && chainGL && chainGL.hasSharpAnchor && chainGL.hasSharpAnchor());
   D.invalidateSharpAnchor = () => {
     drew.usedRimOnly = false;

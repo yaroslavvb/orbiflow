@@ -552,13 +552,14 @@ export function createChainGL(overlayCanvas, opts = {}) {
   });
 
   // The pictures before the one in hand, for the exposure of a flick (runPlannedBlur).
+  const ON_CANVAS = 'flowKept canvas';
   const kept = createKeptPictures({
     gl: () => gl, begin: beginBlurPass, fit: (T, w, h) => sizeTarget(T, w, h, true),
     programs: programsApart([[FLOW_CHART_VS, KEPT_FS]], ([program]) => ['light', 'canvas'].map((way) => () => {
       const draw = () => drawFirst(gl, emptyVao, program, { into: programs.kindOf(way) });
       if (way === 'light' || !active) { draw(); return; }
       programs.keepForRest([{ name: 'flowKept', way, draw }]);
-      soon('chain-gl.kept', () => programs.firstDraw([`flowKept ${way}`]));
+      soon('chain-gl.kept', () => programs.firstDraw([ON_CANVAS]) || programs.isKept(ON_CANVAS));
     })),
   });
   const prepareFlick = () => { if (flickAsked && ready && lastPreparedW >= 2 && isSrgbFboSupported()) kept.prepare(lastPreparedW, lastPreparedH, lastPreparedDpr); };
@@ -1640,6 +1641,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     isReady: () => (inited ? canDraw() : canUse),
     /** Is something on its way that this picture is drawn with? The 2D canvas stands in until it is there. */
     isComing: programs.isComing,
+    /** And what follows on that picture as it stands: the program of its flick, and the first draw with it onto the canvas, which goes under one picture more? */
+    isFollowed: () => kept.isComing() || programs.isKept(ON_CANVAS),
     /** The context opened and its programs begun, now, and the ball's if one is up: for a turn that draws no picture. */
     open: (ball = false) => ensureReady(true) && !!(!ball || !ready || ensureSpherePass()),
     isInitialized: () => inited && ready && !lost,

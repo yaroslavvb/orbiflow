@@ -1006,6 +1006,23 @@ test('and where a press brings that chart it waits for the folding painter\'s at
   assert.deepEqual([chain.isReady(), turns.flatMap(({ drew }) => drew).map(({ into }) => into)], [true, Array(3).fill(String(gl.SRGB8_ALPHA8))], 'its ground, cones and open lines');
 });
 
+// (Mon 28 Dec 2026: Unfold set out without it, and it fell into the way)
+test('what follows on a picture that stands is told of until it is made: the program of its flick, and the first draw with that onto the canvas, which goes under one picture more', async (t) => {
+  let asked = 0;
+  const { shaderCompile } = await import('../src/shader-compile.js'), { chain } = onColdCard(t, { onWanted() {}, onReady: () => { asked++; } });
+  chain.foresee(BY_TILE);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  chain.prepare2DTargets(900, 700, 900, 700, 1);
+  assert.deepEqual([chain.isComing(), chain.isFollowed()], [false, false], 'its picture is up, and nobody has asked for more');
+  asked = 0;
+  chain.prepareShutter('H', 'disc');
+  assert.deepEqual([chain.isComing(), chain.isFollowed()], [false, true]);
+  for (let i = 0; i < 400 && chain.isFollowed(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  assert.deepEqual([chain.isFollowed(), asked], [false, 1], 'the page is asked for the picture that its first draw goes under');
+});
+
 test('a context that is lost in the middle of them has no more, and all of them again when it is given back', async (t) => {
   const { turns, next, listeners, chain } = onColdCard(t);
   chain.foresee?.(QUOTIENT);

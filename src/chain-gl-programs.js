@@ -311,6 +311,8 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     isComing: () => isOpen && !isReady && !isRefused,
     told: () => told,
     keepForRest: (draws) => { laterDraws.push(...draws); },
+    /** Is that first draw ('program picture') still to be made, and no picture asked for that it goes under? */
+    isKept: (key) => laterDraws.some((one) => keyOf(one) === key),
     canBlur, hasMore,
     /** May those of these names be begun under a picture that moves, before one needs them? On a card that links in its line they would hold each picture: there only what it has made before (card-programs.js). */
     mayComeAhead: (names) => names.every((name) => isThere(name) || theLinks.mayBeAhead(...TEXTS[name])),
