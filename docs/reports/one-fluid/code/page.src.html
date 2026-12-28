@@ -21,7 +21,7 @@
 <p class="lede">In the Jets of ∗∞∞ below, half of the jets blow. The other half do the reverse: ink gathers from all over the strip, draws together into a plume and flies into the jet. Both kinds share one fluid. This page shows how that is done, and which rule acts on what.</p>
 
 <figure class="fig" id="animation">
-  <div class="fig-mount" data-fig="clip"></div>
+  <div class="fig-mount" data-fig="clip" data-opts='{"mirrors":[0.08,0.22,0.36,0.5,0.64,0.78,0.92]}'></div>
   <figcaption>Your view of ∗∞∞, one loop of 6 s, drawn by Orbiflow’s own engine. It has two mirrors to a tile, and both turn time round (<code>tc=t2.r0.r0</code>). Press <b>Flipped and run backward</b>: the frames then come in the opposite order, each of them flipped, and you cannot tell. <a href="https://spacesheep.dev/@yaroslavvb/orbiflow#k=%2Aii&amp;print=jets&amp;tc=t2.r0.r0&amp;v=0.5814556_0_0&amp;z=1.548">Open it live in Orbiflow</a>.</figcaption>
 </figure>
 
@@ -169,6 +169,7 @@
 <h2 id="code">The whole program</h2>
 <p>This is the step that the figures above run, as it stands in the page’s own source. The rest is what each name does: <a href="https://github.com/yaroslavvb/orbiflow/blob/main/docs/reports/one-fluid/code/engine.js"><code>engine.js</code></a>, some @LINES@ lines.</p>
 <pre class="listing"><code><!-- code:step --></code></pre>
+<p>To run it without a browser, in a copy of the repository: <code>node --test docs/reports/one-fluid/code/test/engine.test.js</code>. It solves the small example and checks what this page says of it, the numbers included.</p>
 <p class="small">The page and its figures are in <a href="https://github.com/yaroslavvb/orbiflow/tree/main/docs/reports/one-fluid/code"><code>docs/reports/one-fluid/code</code></a>. The two tutorials before this one: <a href="https://yaroslavvb.github.io/orbiflow/reports/time-reversal/">How to run time backwards in a symmetric animation</a>, which has the law for every group and the older way with a seam, and <a href="https://yaroslavvb.github.io/orbiflow/tenet/">Tenet</a>, where forward and backward jets meet without any symmetry.</p>
 
 </main>
