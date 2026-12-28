@@ -891,8 +891,10 @@ What the ghosting investigation of Sat 12 Dec 2026 cost
   - What is left beside a long cut and is cut by the nearest end may get a hidden cut of 17. Look for the end that leaves a
     short one before you refuse.
   - A Length slider held the line of its own cut in place, and beside a long one that is up to 11 off the middle: all that was in
-    sight flew away. Hold what is nearest to the middle, and one thing for the whole stroke (`nearestFoot`, `src/tree.js`). Chosen anew at
-    every step, the picture was not back when the slider was.
+    sight flew away. Hold what is nearest to the middle, and choose that once, for all sliders, until something else moves the picture
+    (`src/slider-hold.js`). Chosen anew at every step, or at every stroke, the picture was not back when the slider was. And the middle
+    is that of the pane: zoomed in about another place, the disc's own is thousands of px away, and a count made in the plane's unit
+    does not see it.
   - A surface that nobody has cut is told as it always was (`asOpened`, `src/tree.js`). Twenty cone points have a hidden cut of 8.3 as
     they open, and the offsets of a link hang on the last digit of such a one.
   - Once a cause was cured, parts of the mend before it looked needless and were taken out. One was not, and no sweep said so:

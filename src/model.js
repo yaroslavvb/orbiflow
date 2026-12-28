@@ -12,8 +12,9 @@
 
 import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
+import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
+import { turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
@@ -397,18 +398,34 @@ export function rangeOf(m) {
   return { lo: LEN_MIN, hi: LEN_MAX };
 }
 
-export function setLen(m, id, v, defer = false) {
+/**
+ * The tile that stands at the place `at` of the picture, the middle of its pane, is the one that the picture is told from, and what a slider leaves there is chosen (slider-hold.js); or it was before, and nothing but sliders has
+ * moved the picture since, though the page may have stood it on another tile (settle): then that hold goes on.
+ */
+export function holdStill(m, at) {
+  const { st } = m, was = st._held, goesOn = !!was && dist(was.at, at) < 1e-6;
+  if (m.kind !== 'H' || st.elementary || (goesOn && was.view === st.view)) return;
+  if (isGeoStale(m)) refresh(m);
+  if (goesOn && restand(m, was.view, was.root, 1e-5)) { was.view = st.view; return; }
+  if (hold(st, at).beyond > 1e-9) { settle(m, at); hold(st, at); }
+}
+/** The page itself has turned the picture by S about that place, as it lays the band's line level (page-charts.js): what is held goes round with it. */
+export const turnHeld = (m, S) => turnHold(m.st._held, S);
+/** A cut's Length and its Twist, as a slider sets them: what stands at the place `at` of the picture stays where it is. `defer`: the geometry is made up by the next frame. */
+export function setLen(m, id, v, defer = false, at = ORIGIN) {
   if (m.kind === 'B' || m.kind === 'S') return;
   m._rev = (m._rev || 0) + 1;
-  if (m.kind === 'E') { if (m.euclid) setLengthEuclid(m.st, v); else setLengthFlat(m.st, v); return; }
-  setLength(m.st, id, v);
+  if (m.kind === 'E') { if (m.euclid) setLengthEuclid(m.st, v, at); else setLengthFlat(m.st, v, at); return; }
+  holdStill(m, at);
+  setLength(m.st, id, v, at);
   if (!defer) refresh(m);
 }
 
-export function setTw(m, id, v, defer = false) {
+export function setTw(m, id, v, defer = false, at = ORIGIN) {
   if (m.kind === 'B' || m.kind === 'S') return;
   m._rev = (m._rev || 0) + 1;
-  if (m.kind === 'E') { if (m.euclid) setTwistEuclid(m.st, v); else setTwistFlat(m.st, v); return; }
+  if (m.kind === 'E') { if (m.euclid) setTwistEuclid(m.st, v, at); else setTwistFlat(m.st, v, at); return; }
+  holdStill(m, at);
   setTwist(m.st, id, v);
   if (!defer) refresh(m);
 }
@@ -597,10 +614,10 @@ export function cuspDepth(m) {
   return X ? depthIn(X) : -Infinity;
 }
 
-export function settle(m) {
+export function settle(m, at = ORIGIN) {
   if (m.kind !== 'H' || m.st.elementary) return;
   const was = m.geo?.M;
-  reroot(m.st, m.geo); standAt(m, m.st.view);
+  reroot(m.st, m.geo, at); standAt(m, m.st.view);
   tcToldAnew(m.st, was, m.geo);
 }
 
