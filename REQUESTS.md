@@ -33813,6 +33813,8 @@ By principle: 0, both apps, all prints, screens of 60 and 120, and every chart o
 
 **Waiting for his look** · the laptop in Chrome, after `node tools/frame-truth/present-live.mjs --install --picture`: [his view](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets&v=-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184&eye=-0.11_-1.356_1_-0.095), a scroll, and then M.
 
+**His verdict**, Mon 28 Dec 2026, 15:16, after the helper was installed with `--picture` and he had allowed it: *"Yes, it matches"* (asked whether the hitch count matches the skips he sees). His Chrome on the laptop, build `0136016`, on the Dell: in six episodes from 15:15:22 to 15:15:57 the page counted 15 lost pictures of 2,044, 3 of them the screen's own by the helper's word, and in four of the six the line had no star. His recording a little over an hour before had lost 15 in a second. What differs is not known; one thing that did is that the helper's four squares are gone. **Open:** why Chrome loses pictures.
+
 ## Mon 28 Dec 2026, 13:13, typed · n-1228-131347-1 · Orbiflow Mini: a very small round nozzle in place of the ribbons · Hub #603
 
 <!-- orbiflow-report visual 2026-12-28T13:13:47-08:00 44199 6c263d0e -->
