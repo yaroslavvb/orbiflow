@@ -10,6 +10,7 @@ import { I3, PLANES, mul } from '../src/three-planes.js';
 import { handOf, handToken } from '../src/open-hand.js';
 import { quatToMat3 } from '../src/sphere.js';
 import { createPrintPass } from '../src/gl3-printed.js';
+import { isInSight } from '../src/open-wall.js';
 
 const { inv } = PLANES[-1], DEG = Math.PI / 180;
 /** The fourteen, each by one of its own; and the places of the way: the tile alone, his two, and a little before the end. */
@@ -148,6 +149,13 @@ test('a ball that is turned so that what is open has left the pane shows its out
   assert.ok(up[0] === 0 && up[90] === 0 && up[45] === 1 && up[135] === 1, `in front ${up[0]}, above ${up[45]}, behind ${up[90]}, below ${up[135]}`);
   up.forEach((v, i) => assert.ok(!i || Math.abs(v - up[i - 1]) < 0.35, `from ${up[i - 1]} to ${v} in two degrees, at ${2 * i}`));
   for (const tile of [0.7, 0.94]) for (const turned of [...HIS, ...byLot(12)]) assert.deepEqual(drawn(ballAt('*332', tile, turned)), [0], `at ${tile} of the copies’ way`);
+});
+
+test('what lies open on the far side of a ball is in sight to the page’s meter, for a pane that is bare then to be known; and a tile that has been turned out of the pane is not', () => {
+  // (the near half alone was asked. Half open and turned by half a turn a ball shows its inside and little else, and the meter took all that for a pane with nothing to be seen in it: a picture that failed to come there would have been told of by nobody)
+  const sees = (S) => isInSight(S.told.shape, S.told.tile || 1e-9, S.picture().f), over = (deg) => about([1, 0, 0], deg * DEG);
+  for (const sig of ['332', '*332', '3*2', '432', '532']) for (const turned of [I3, over(180), about([0, 1, 0], Math.PI), ...HIS]) assert.ok(sees(ballAt(sig, 0.8, turned)), `${sig}, turned by ${apart(turned).toFixed(0)} degrees: some of it is seen`);
+  for (const sig of ['532', '*532', '*432']) for (const deg of [90, 180, 270]) assert.ok(!sees(ballAt(sig, 0, over(deg))), `the tile of ${sig}, turned up by ${deg} degrees, is out of the pane`);
 });
 
 test('a turn with Shift comes to rest where the pattern stands upright as it is seen on the open ball, by what of it is in the pane', () => {
