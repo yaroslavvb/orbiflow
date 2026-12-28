@@ -55,6 +55,7 @@ import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
+import { cusped, funnelled } from './tree.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
 
@@ -80,6 +81,8 @@ export function patDprOf(i, dpr, W, H) {
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
 const NOT_CHOSEN = new Set();
+/** What stands for a list of which nothing is known but that there is something in it (tellChain). */
+const SOMETHING = Object.freeze([Object.freeze({}), Object.freeze({ open: true })]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
@@ -206,10 +209,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
       && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+    // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
+    // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
+    const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
-      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: f.sc.funnels,
-      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, sceneIdeal: f.sc.ideal,
+      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
+      cones: or(f.conesShown, hasMarks), lines: or(f.linesShown, hasMarks), segs: f.segsShown, glides: f.glidesShown, sceneIdeal: or(f.sc.ideal, st && cusped(st)),
     });
   }
   const canUseChainGL = (collar) => {
