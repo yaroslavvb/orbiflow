@@ -94,6 +94,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   // A program for each kind of plane, made when a picture of that kind first asks for it, and the other one when the page rests. (Until Mon 28 Dec 2026 both were made for either.)
   let progH = null;
   let progE = null;
+  const awaited = new Set();                               // (the kinds of which a picture has asked for the program: it is told when that is there)
   const jobs = new Map(), SPECS = { H: [DOMAIN_H_VS, DOMAIN_H_FS], E: [DOMAIN_E_VS, DOMAIN_E_FS] };
   const isMade = (kind) => !!(kind === 'E' ? progE : kind === 'H' ? progH : null);
   /** Can it draw a picture of that kind (of any, without one)? The first to ask has the program made. */
@@ -170,6 +171,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   }
   /** That kind's program is begun, where it is still to be. One that the card would not have is not asked for again. quiet: no picture asks for it, and the page's progress bar says nothing of it. */
   function begin(kind, quiet = false) {
+    if (!quiet) awaited.add(kind);
     if (!SPECS[kind] || jobs.has(kind) || isMade(kind) || lost || disposed) return;
     const [vs, fs] = SPECS[kind];
     if (!asyncCompile) {
@@ -193,7 +195,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         canRenderSrgbFbo();
         const askTheRest = () => { if (cardIsBusy()) setTimeout(askTheRest, 50); else if (!lost && !disposed) canRenderField(); };
         askTheRest();
-        if (onShadersReady) onShadersReady();
+        if (onShadersReady && awaited.has(kind)) onShadersReady();
       },
       onError: () => jobs.set(kind, null),
       onCancel: () => jobs.set(kind, null),
@@ -202,6 +204,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   function forgetPrograms() {
     for (const job of jobs.values()) job?.cancel();
     jobs.clear();
+    awaited.clear();
     progH = progE = null;
   }
 
