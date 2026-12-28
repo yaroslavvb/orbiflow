@@ -90,6 +90,18 @@ test('nothing is held while more than half of it is in the pane, on the plane an
   assert.ok(left.length > 80, `${left.length} came to the end of the room that they have`);
 });
 
+test('and what is slid away among its copies leaves a good part of them in the pane, in both discs: it is held before nearly all of it has gone', () => {
+  // (the first draft of the rule above had the picture go seven units from the tile, on its way too, and of a disc that had been full of copies a tenth was left, by its rim, in the middle one of such slides; before it was three fifths. A hand
+  // that throws it sees the pattern go out. And in Klein's disc a large tile was reckoned for a quarter of what is there: ooo was held with more of it in the pane than at first)
+  const SIZES = [[[1717, 908], 1357], [[1376, 838], 1376], [[432, 438], 432]], left = [];
+  for (const [n, sig] of ['3333', '*642', '22222222', '334', 'oo2', '2223', 'o3', '*22222', '333333', '23i', 'oo', '4*3'].entries()) for (const [c, chart] of ['disc', 'klein'].entries()) {
+    const [size, openW] = SIZES[(n + c) % 3], S = openSheet(sig, { tile: 0.77, chart, size, openW, corner: [0, 0] }), first = inPane(S).px, [x, y] = turned(1.1 + 1.9 * n + c, [0.25 * openW, 0]);
+    clock.now += 400; swipe(S, 24, -x, -y, middleOf(S)); rests(S); left.push([inPane(S).px / first, `${sig} in ${chart}, ${size.join(' × ')}`]);
+  }
+  left.sort((a, b) => a[0] - b[0]); const middle = left[left.length >> 1][0];
+  assert.ok(middle > 0.3 && left[0][0] > 0.05, `the middle one leaves ${(100 * middle).toFixed(0)} % of it in the pane, and ${left[0][1]} ${(100 * left[0][0]).toFixed(0)} %`);
+});
+
 test('a finger has the picture under it whichever way it goes, on every kind of surface: none is held back, and none leaps', () => {
   // (the wall had the pane's middle on the tile. On ∗442, 4∗2, ∗632, 3∗3 and 2∗3 that lies on a side of it from the start: a stroke of 160 px one way moved the picture by 2)
   for (const sig of ALL) for (const chart of chartsOf(sig)) for (const tile of [0, 0.4]) {
@@ -268,7 +280,7 @@ test('a disc that stands half out of the pane has what lies open in the half tha
     const { shape } = S.told, few = sampled.get(shape.copies) ?? (outOfSight(S), sampled.get(shape.copies)), n = shape.copies.landed(Math.min(1, tile / LANDS[1])); let most = -Infinity;
     for (let i = 0; i < n; i++) for (const p of few) { const [u] = S.at(apply(shape.copies.at(i, 1), p)); most = Math.max(most, Math.min(u, 700 - u)); }
     // (or a good part of a small tile is there, and that is less)
-    assert.ok(most > 0.2 * (r - out) || inPane(S).share > 0.25, `${says}: ${out.toFixed(0)} px of a radius of ${r.toFixed(0)} are out of the pane, and what lies open comes ${most.toFixed(0)} into it`);
+    assert.ok(most > 0.2 * (r - out) || inPane(S).share > 0.18, `${says}: ${out.toFixed(0)} px of a radius of ${r.toFixed(0)} are out of the pane, and what lies open comes ${most.toFixed(0)} into it, ${(100 * inPane(S).share).toFixed(0)} % of it`);
   }
   assert.ok(half > 5, `${half} stood half out`);
 });

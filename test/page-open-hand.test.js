@@ -532,9 +532,9 @@ test('as the copies go in the picture comes in with them by and by, and where th
     for (let tile = 0.96; tile > 0.4; tile -= 0.018) { S.way(0, tile); S.frames(); look(); }
     let n = 0;
     while (S.frames() && n < 90) { n++; look(); }
-    // (and it neither sets off at a stroke nor stops at one, though a whole turn of copies is gone at one; and goes no faster than a strong flick, 50 px in a picture, which is a quarter of a unit and a little more here)
+    // (and it neither sets off at a stroke nor stops at one, though a whole turn of copies is gone at one)
     const most = Math.max(...steps), jerk = Math.max(...steps.slice(1).map((v, i) => Math.abs(v - steps[i])));
-    assert.ok(most > 0.05 && most < (sig === '442' ? 0.4 : 0.28) && jerk < 0.1, `${says}: by ${most.toFixed(2)} in one picture, and by ${jerk.toFixed(2)} more than in the one before`);
+    assert.ok(most > 0.05 && most < (sig === '442' ? 0.4 : 0.25) && jerk < 0.1, `${says}: by ${most.toFixed(2)} in one picture, and by ${jerk.toFixed(2)} more than in the one before`);
     assert.ok(n < 60 && over(S) < 2e-3 && S.print.hand && !S.disc.moving(), `${says}: ${n} pictures, ${over(S)} beyond`);
     // (and what he holds meanwhile stays where he has it: until Fri 25 Dec 2026 it was taken from under the finger)
     const Q = openSheet(sig, { tile: 0.97, fenced: true }); Q.parts.openHand.put({ by }); Q.frames(3);
