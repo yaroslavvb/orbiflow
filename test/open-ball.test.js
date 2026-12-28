@@ -9,6 +9,7 @@ import { clock, drag, notches, openSheet, pinchOf, showsAs, stopsOn, twoFingers 
 import { I3, PLANES, mul } from '../src/three-planes.js';
 import { handOf, handToken } from '../src/open-hand.js';
 import { quatToMat3 } from '../src/sphere.js';
+import { createPrintPass } from '../src/gl3-printed.js';
 
 const { inv } = PLANES[-1], DEG = Math.PI / 180;
 /** The fourteen, each by one of its own; and the places of the way: the tile alone, his two, and a little before the end. */
@@ -135,6 +136,18 @@ test('the link of a ball that is turned anywhere opens the same picture', () => 
     assert.ok(apart(T.picture().f.camera, S.picture().f.camera) < 2e-4, `${sig}, ${says}: ${apart(T.picture().f.camera, S.picture().f.camera)} degrees off`);
     assert.equal(handToken(T.parts.openHand.part(), -1), says);
   }
+});
+
+test('a ball that is turned so that what is open has left the pane shows its outline, more of it the less is left there; and none where the whole ball is in the pane, as in his view, or where no hand has turned it', () => {
+  // (a small tile is drawn large, and the ball round it larger than the pane. Of all the turns of ∗332 at its tile seven in a hundred leave nothing there)
+  const gl = new Proxy({ createBuffer: () => ({}), createVertexArray: () => ({}) }, { get: (o, k) => (k in o ? o[k] : /^[A-Z0-9_]+$/.test(String(k)) ? String(k) : () => null) }); let much = [];
+  const pass = createPrintPass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }, 3, { onSheet() {}, onCopies() {}, comes: () => 1, outline: (_, share) => much.push(share) }), camera = { VP: new Float32Array(16), P: new Float32Array(16).fill(1), eye: [0, 0, 5], q: [0, 0, 0, 1], dist: 5, tg: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0] };
+  const drawn = (S) => { much = []; pass(S.told, camera, ...PANE.size, () => {}, PANE.size[0], { theme: { ink: [0.9, 0.9, 0.93], mirror: [0.8, 0.2, 0.2], front: [0, 0, 0], back: [0, 0, 0] }, px: 2 }); return much; };
+  const S = ballAt('*332', 0); assert.deepEqual(drawn(S), [], 'no hand has turned it');
+  const up = []; for (let deg = 0; deg <= 360; deg += 2) { S.parts.openHand.comeBack(); S.frames(50); S.parts.openHand.put({ by: about([1, 0, 0], deg * DEG + 1e-6) }); S.frames(1); up.push(drawn(S)[0]); }
+  assert.ok(up[0] === 0 && up[90] === 0 && up[45] === 1 && up[135] === 1, `in front ${up[0]}, above ${up[45]}, behind ${up[90]}, below ${up[135]}`);
+  up.forEach((v, i) => assert.ok(!i || Math.abs(v - up[i - 1]) < 0.35, `from ${up[i - 1]} to ${v} in two degrees, at ${2 * i}`));
+  for (const tile of [0.7, 0.94]) for (const turned of [...HIS, ...byLot(12)]) assert.deepEqual(drawn(ballAt('*332', tile, turned)), [0], `at ${tile} of the copies’ way`);
 });
 
 test('a turn with Shift comes to rest where the pattern stands upright as it is seen on the open ball, by what of it is in the pane', () => {

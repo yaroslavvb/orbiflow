@@ -12,9 +12,10 @@
 //
 //   wallOf(shape, tile, now, own, pane, given)  { back, over, room(x, y) }: what is wanting where it has gone too far, and how much farther it may go some way; null: there is no wall, on a ball
 //   isInSight(shape, tile, now)                 does the pane show as much of what is open as a look of the page's meter can tell from nothing?
+//   ballInPane(shape, tile, now, pane)          of a ball: how much of what is open lies in the pane, in front or on the far side, 0 to 1
 
 import { LANDS } from './printed-unfold.js';
-import { I3, PLANES, apply } from './three-planes.js';
+import { I3, PLANES, apply, mul } from './three-planes.js';
 
 /**
  * So far from the pane's middle the nearest of what is open may come to rest, of half the pane's shorter side: less in the disc, where a tile is the smaller the farther out it lies (with 0.6 what lay open of 3333 ended after
@@ -113,9 +114,12 @@ function sightOf({ kappa, pole, x, y, shift, camera }, { middle, half }) {
   return { at: pole ? PLANES[1].lift(u, v) : PLANES[1].unit([u, v, 1]), round: deep(far) - deep(far - within), wide: null };
 }
 
+/** What is clear of a pane so wide, neither under the panel (openW: so much of the width is free) nor under the strip of keys (foot: so much of the height): { middle, half }, of its half width and its half height. */
+export const clearOfPane = (width, openW, foot = 0) => { const clear = (openW > 2 ? openW : width) / width; return { middle: [clear - 1, foot], half: [clear, 1 - foot] }; };
+
 /**
  *   now, own   the frames of the picture (printed-unfold.js, printFrame): as it stands, and as it would with no hand in it. The eye's own way may lead farther than a hand may go: to a copy that has the tile's colours
- *   pane       what is clear of it, { middle, half }, of its half width and its half height;   px: that half width
+ *   pane       what is clear of it (clearOfPane);   px: its half width
  *   given      so far beyond it may stand: as it stood before the hand did anything, for that comes in by and by (page-open-hand.js, stepIn)
  *   back       the motion that is wanting, in the Pattern's own frame, the shortest; null where nothing is. So what is slid on against the wall goes along it
  *   over       how far it stands beyond that, in the plane's own unit;   px: so many px such a unit has in the picture's middle
@@ -178,6 +182,24 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
     for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) { if (++seen >= ENOUGH) return true; break; } }
   }
   return false;
+}
+/**
+ * A small tile is drawn large, and the ball round it is larger than the pane then: turned straight up on his laptop, the lone tile of ∗332 is out of the pane for 104 of the 360 degrees, and that of ∗532 for 236. Where little of what is open is
+ * left there the ball shows its outline, as far as that is in the pane (gl3-printed.js). Each copy is asked at so many places round it, and on the way in from each to its middle; and of many copies so many.
+ */
+const ASKED = 17, INWARD = [1, 0.8, 0.6, 0.4, 0.2], COPIES = 8;
+/** Places all over a tile. */
+function placesOf({ ends, mid }) {
+  const { unit } = PLANES[-1], between = (p, q, s) => unit(p.map((v, i) => v + s * (q[i] - v)));
+  return Array.from({ length: ASKED }, (_, k) => { const at = (k * ends.length) / ASKED, i = Math.floor(at); return between(ends[i], ends[(i + 1) % ends.length], at - i); }).flatMap((p) => INWARD.map((s) => between(mid, p, s)));
+}
+export function ballInPane(shape, tile, { camera, x, y, shift }, { middle, half }) {
+  // (all of the ball is in the pane, and what is open on it)
+  if ([x, y].every((r, i) => Math.abs(shift[i] - middle[i]) + r <= half[i])) return 1;
+  const open = tileOf(shape, PLANES[-1]), { copies } = open, count = copies.landed(tile), few = (open.few ??= placesOf(open));
+  let seen = 0, asked = 0;
+  for (let i = 0; i < count; i += Math.ceil(count / COPIES)) { const M = mul(camera, copies.at(i, 1)); for (const p of few) { const q = apply(M, p); asked++; if (Math.abs(q[0] * x + shift[0] - middle[0]) < half[0] && Math.abs(q[1] * y + shift[1] - middle[1]) < half[1]) seen++; } }
+  return seen / asked;
 }
 /** So little more than the most is what the numbers make of it, a two-hundredth of a px. */
 const LEAST = 1e-5;
