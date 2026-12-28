@@ -33906,3 +33906,5 @@ By principle:
 **Not tried:** lost pictures on the iPad by Instruments with this build; screens of 75 and 90 Hz; the iPad Pro M1.
 
 **Waiting for his look** · the iPad app, `∗333` in the Jets, a drag and a fling.
+
+**His verdict** · Mon 28 Dec 2026, about 15:38, typed: *"Looks right"*. On the iPad Pro M4, build `bfa1f93a` (the source of `4811461f`): episodes 44586 and 44589, `∗333` moved by hand in the Jets and the Quotient a minute before, 4,944 pictures at 120 Hz with 4 skips by the app's own count, blurs of up to 49 px. No fling as fast as the one of 203 px was in them, so the soft ends stay as they are and his to say.
