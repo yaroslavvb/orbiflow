@@ -590,7 +590,7 @@ export function createClocksView(deps) {
     /**
      * What a closed figure is told of the scrolls, to work them out at each of its own pixels (skin-scrolls.js); null where there are none. px: about how far a scroll reaches there, CSS px.
      *   set, kinds, still, expo, dark, ground   as the painter of the hyperbolic picture is told them (clocks-fold-gl.js);   toPiece: from the model's home frame into the piece, the copies counted on
-     *   runs   does their time go on? The same record comes again for as long as nothing in it is another
+     *   runs   does their time go on?   isMade: has the painter that is to draw them in the Pattern got its programs, and drawn? The same record comes again for as long as nothing in it is another
      */
     worn(px) {
       const m = deps.getModel(), base = deps.getBase(), dark = isDark(), ground = groundRgb(dark);
@@ -602,7 +602,7 @@ export function createClocksView(deps) {
       const expo = clocksExposure(W, H, px);
       last = { ...last, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r };
       lastDrawAt = clock();
-      return (told = { set, t, view, runs, still, dark, ground, expo, kinds: kindsAt(set, still, t, false, expo), toPiece: mul3(F.toPieceM, view) });
+      return (told = { set, t, view, runs, isMade: set.kind !== 'H' || fold.isShown(), still, dark, ground, expo, kinds: kindsAt(set, still, t, false, expo), toPiece: mul3(F.toPieceM, view) });
     },
     /** How far a scroll reaches from its middle, by the measure of the plane; 0: there is none. */
     reach: () => (on && set ? set.r : 0),

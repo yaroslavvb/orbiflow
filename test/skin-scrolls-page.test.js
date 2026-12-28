@@ -1,6 +1,6 @@
 // skin-scrolls-page.test.js — the Clocks on a closed figure, on the whole built page in Node (tools/lib/page-twin/): what the stage is told in each picture, and what the page paints for it (src/torus-print.js, src/skin-scrolls.js).
-// Until Sun 27 Dec 2026 the Pattern's painter drew a picture of them in every frame, which was sent to the stage: one for all of the figure, and soft there. The figure works them out for itself now, and nothing is painted while they
-// run; a press of Unfold has the picture of the tile, as before; and where they stand one is painted, and the sharp ones of a rest, for the figure to open in.
+// Until Sun 27 Dec 2026 the Pattern's painter drew a picture of them in every frame, which was sent to the stage: one for all of the figure, and soft there. The figure works them out for itself now, closed and as it opens, and nothing
+// is painted for a closed one, whether they run or stand. From the press of Unfold on the tile has its picture, for what lies flat to wear.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,21 +44,23 @@ test('while they run nothing is painted for the closed figure: it is told in eve
   }
 });
 
-test('from the press of Unfold on it goes on so until the picture of the open tile is there, and shut again at once', async () => {
-  const got = await play('#k=3333&print=clocks&tab=surface', [['pressed', [run('o.unfold.open(0)'), ...rest(20)]], ['open', [run('o.unfold.to(0.3)'), ...rest(20)]], ['shut', [run('o.unfold.close()'), ...rest(60)]], ['runs', rest(20)]]);
-  assert.deepEqual(got.pressed.told, ['closed, shut, runs', 'open, shut, a picture'], 'never closed and bare, and never closed in a picture that is soft');
-  assert.ok(got.open.told.every((s) => s === 'open, on its way, a picture') && got.open.worn >= 15, JSON.stringify(got.open));
+test('from the press of Unfold on the tile has its picture, and the sheet goes on without it until it lies flat; and shut again it needs none', async () => {
+  const to = (j, n = 20) => [run(`o.unfold.to(${j})`), ...rest(n)];
+  const got = await play('#k=3333&print=clocks&tab=surface', [['pressed', [run('o.unfold.open(0)'), ...rest(20)]], ['opens', to(0.3)], ['flat', to(0.5)], ['its copies', to(0.8)], ['back', to(0.2)], ['shut', [run('o.unfold.close()'), ...rest(60)]], ['runs', rest(20)]]);
+  assert.deepEqual(got.pressed.told, ['closed, shut, runs', 'open, shut, runs'], 'never in a picture that is soft');
+  for (const name of ['opens', 'back']) assert.ok(got[name].told.at(-1) === 'open, on its way, runs' && got[name].worn >= 15, `${name}, and the picture is there for it to lie flat in: ${JSON.stringify(got[name])}`);
+  for (const name of ['flat', 'its copies']) assert.equal(got[name].told.at(-1), 'open, on its way, a picture', name);
   assert.equal(got.shut.told.at(-1), 'closed, shut, runs');
   assert.ok(got.runs.worn === 0 && got.runs.painted === 0, JSON.stringify(got.runs));
 });
 
-test('stopped, and as the Scrolls, they are worked out as well, and the figure has its sharp pictures to open in', async () => {
+test('stopped, and as the Scrolls, they are worked out as well, with nothing painted, and the picture of the tile is there when it is wanted', async () => {
   const got = await play('#k=3333&print=clocks&tab=surface', [['stopped', [run('o.setPrintPaused(true)'), ...rest(100)]], ['opened', [run('o.unfold.open(0)'), ...rest(20)]], ['shut', [run('o.unfold.close()'), ...rest(100)]], ['goes on', [run('o.setPrintPaused(false)'), ...rest(20)]], ['the Scrolls', [run('o.setPrint("scrolls")'), ...rest(100)]], ['the Chain', [run('o.setPrint("chain")'), ...rest(100)]]]);
   assert.equal(got.stopped.told.at(-1), 'closed, shut, stands');
-  assert.ok(got.stopped.worn >= 1 && got.stopped.coat > 0, `a picture, and the sharp ones: ${JSON.stringify(got.stopped)}`);
-  assert.equal(got.opened.told.at(-1), 'open, shut, a picture');
+  assert.deepEqual([got.stopped.worn, got.stopped.painted, got.stopped.coat], [0, 0, 0], 'no picture, and none of the sharp ones that another print has at rest');
+  assert.ok(got.opened.told.at(-1) === 'open, shut, stands' && got.opened.worn >= 1, JSON.stringify(got.opened));
   assert.equal(got.shut.told.at(-1), 'closed, shut, stands');
-  assert.deepEqual([got['goes on'].told.at(-1), got['goes on'].coat], ['closed, shut, runs', 0], 'and those of before are none of what runs');
-  assert.equal(got['the Scrolls'].told.at(-1), 'closed, shut, stands');
-  assert.equal(got['the Chain'].told.at(-1), 'closed, shut, a picture', 'another print has its picture');
+  assert.equal(got['goes on'].told.at(-1), 'closed, shut, runs');
+  assert.deepEqual([got['the Scrolls'].told.at(-1), got['the Scrolls'].coat], ['closed, shut, stands', 0]);
+  assert.ok(got['the Chain'].told.at(-1) === 'closed, shut, a picture' && got['the Chain'].coat > 0, 'another print has its picture, and its sharp ones');
 });

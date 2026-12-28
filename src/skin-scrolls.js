@@ -10,8 +10,8 @@
 // Nothing is painted for it and nothing sent to the card but what each kind of copy shows at the moment, five fours to a kind. (In WebKit a canvas sent to the card costs 6 to 8 ms.)
 //
 //   scrollsOn(worn, shape, rule, tile) -> what the stage is told: `worn` (clocks-view.js, worn) with the mesh in parts and where the way of each part's places begins; null where it cannot be
-//                                   shape: the closed figure's record; null: the donut, which the stage draws itself, and tile: from that one's tile to the plane (torus-print.js, cellOf, home)
-//                                   rule: the Quotient's, by which a hyperbolic mesh falls into hexagons (skin-print.js); no other surface needs one
+//                                   shape: the figure's record, closed or as it opens; null: the donut, which the stage draws itself, and tile: from that one's tile to the plane (torus-print.js, cellOf, home)
+//                                   rule: the Quotient's, by which a hyperbolic mesh falls into hexagons (skin-print.js), and by which an opening has its parts already; no other surface needs one
 //   SCROLL_SKIN_GLSL                scrollInk(q, qx, qy): the colour of the place q of a part, which goes by qx and qy from pixel to pixel
 //   createScrollWear(gl)         -> { look(u, worn, px), from(u, start) }: the program in use is told of it, as a rule's is (skin-shaders.js, createSkinWear). px: pixels of the picture being drawn to a CSS pixel
 //   noScrolls(gl, u, spare)         and a program that wears none is told so; spare: a texture unit that has a picture
@@ -53,7 +53,7 @@ function startOf({ set, toPiece }, M, c) {
 }
 export function scrollsOn(worn, shape, rule, tile = null) {
   if (!shape) return tile && { ...worn, made: null, starts: [startOf(worn, tile, [0.5, 0.5, 1])] };
-  const K = KAPPA[worn.set.kind], by = K > 0 ? rule : WHOLE[K];
+  const K = KAPPA[worn.set.kind], by = rule ?? WHOLE[K];
   if (!by) return null;
   const made = partsOf(shape, by), back = K > 0 ? inv : inv3, { tri, places } = made;
   return {
@@ -69,7 +69,7 @@ export function scrollsOn(worn, shape, rule, tile = null) {
 
 export const SCROLL_SKIN_GLSL = `${SHUTTER_LIGHT_GLSL}${SCROLL_LAID_GLSL}
 uniform highp sampler2D uScPiece;     // the piece, four places to a row (pieceOf): two rows of what the scroll is, then one to each of its walls: the line it is, on which what lies beyond it is above 0, and the kind of copy over it; and the way home over it, by columns
-uniform sampler2D uScTimes;           // the kind that a kind becomes over a wall
+uniform highp sampler2D uScTimes;     // the kind that a kind becomes over a wall
 uniform ivec2 uScOn;                  // how many rows that has (0: the figure wears no scrolls), and the kind of copy that the way of these places begins in
 uniform mat3 uScFrom;                 // and from their frame into the piece (it comes by its rows)
 uniform vec2 uScNow;                  // pixels to a CSS pixel; and from where the exposure goes, in steps back from now
