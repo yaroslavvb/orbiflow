@@ -180,6 +180,18 @@ test('a zoom opens the window of finer ink where it is the finer of the two, and
   assert.ok(shut > 60 && open > 60, `${open} views with a window, ${shut} without`);
 });
 
+// (The geodesic strip, Mon 28 Dec 2026. What the Jets lay farthest out is as tall there as it is, and where the piece's own ink shows it a nozzle has no side: told by the coarsest place alone, straight off the line, the window was worth nothing at zoom 1)
+test('on a desk the geodesic strip has its window of finer ink where the band has it, at a short Length and at a long one', () => {
+  const on = desk(1717, 908);
+  try {
+    for (const sig of ['k=ff&c=0.8_0_1', 'k=ff&c=2.4_0_1', 'k=ff&c=5_0_1', 'fx', 'f*', '22f']) for (const chart of ['band', 'geodesic']) {
+      const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 40; i++) got = frame();
+      // (straight off the line, at the last of the Jets, a texel of the strip's window may be the taller: 4.2 px for 3.1 at a Length of .8)
+      assert.ok(got.childActive && got.worstPpt < Math.max(1.66, 1.45 * got.parentWorstPpt), `${sig} in ${chart}: ${got.worstPpt.toFixed(2)} px to a texel at the worst, the piece's own ink has ${got.parentWorstPpt.toFixed(2)}, and the window is ${got.childActive ? 'open' : 'shut'}`);
+    }
+  } finally { on.close(); }
+});
+
 // (a phone's half-plane has a larger window than its other views have, and which of the two stands was told by the window's longer side: one of 832 texels by 320 was taken for the half-plane's, thrown away and made anew in every frame, and never
 //  seen. That was the band's on a phone in full screen, and the geodesic strip's on any. Mon 28 Dec 2026)
 test('on a phone the window of finer ink stays from frame to frame however long the screen is', () => {

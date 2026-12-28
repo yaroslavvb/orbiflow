@@ -8,7 +8,7 @@ import {
   unproject, viewRadius,
 } from '../src/chart.js';
 import { STRIP_HALF, STRIP_REACH, STRIP_ZOOM_MIN, bandHeight, isStripChart, isStripGeom, stripAt, stripPoint, stripSides } from '../src/strip-chart.js';
-import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, isRadialChart, radialPlaceAt } from '../src/radial-chart.js';
+import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL, bindRadialUniform, isRadialChart, radialPlaceAt } from '../src/radial-chart.js';
 import { liesLevel, straightRim } from '../src/chart-kinds.js';
 import { isOpenCenteredView } from '../src/open-space.js';
 import { nextChart } from '../src/page-views.js';
@@ -117,7 +117,7 @@ test('a line of the plane is drawn through its points: every place of it on the 
 });
 
 test('for the card the strip is what it is for the page: a pixel\'s point and that point\'s place, how far a px goes there, the two scales, and a slide along the line that takes every place as far', () => {
-  const toss = tosses(7), sh = shader(`${RADIAL_GLSL}${RADIAL_PIXEL_GLSL}`);
+  const toss = tosses(7), sh = shader(RADIAL_GLSL + RADIAL_UNITS_GLSL + STRIP_SLIDE_GLSL + RADIAL_PIXEL_GLSL);
   let n = 0;
   each((G, what) => {
     bindRadialUniform({ uniform4f: (loc, ...v) => sh.set({ [loc]: v }) }, { uRadial: 'uRadial' }, G);

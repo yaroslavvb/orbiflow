@@ -2,7 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
-import { RADIAL_GLSL } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
 import { BALL_GLSL, BALL_BACK_GLSL } from './ball-near.js';
@@ -110,7 +110,7 @@ vec4 toNdc(vec2 pos, vec2 size) {
   return vec4((2.0 * pos.x) / size.x - 1.0, 1.0 - (2.0 * pos.y) / size.y, 0.0, 1.0);
 }`;
 
-export const PROJ_GLSL = RADIAL_GLSL + `
+export const PROJ_GLSL = RADIAL_GLSL + `${RADIAL_UNITS_GLSL}
 vec2 proj(vec3 p, out float k) {
   if (uChart == 3) {
     k = uRpx;
@@ -260,7 +260,7 @@ float acrossPx(vec3 p, vec2 P, vec2 bn, float k) {
 // (in a radial view a unit has one scale along the radius and another across it. radialWay: at the place q the two, in the
 //  rim's radii, and the unit way straight off the line with the normal n, told by its part along the radius and across it.
 //  So many units off the line are so many px as the two scales make of that way. The geodesic strip's two are off its own line and along that.)
-const RADIAL_WAY_GLSL = `
+const RADIAL_WAY_GLSL = RADIAL_UNITS_GLSL + `
 vec4 radialWay(vec3 q, vec3 n) {
   if (isStrip()) {
     float c = sqrt(1.0 + q.y * q.y);
@@ -1555,7 +1555,7 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${RIM_GOES_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${STRIP_SLIDE_GLSL}${RIM_GOES_GLSL}
 // (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
 //  returned are in the rim's radii)
 vec2 roundToW(vec2 q, float r2) {

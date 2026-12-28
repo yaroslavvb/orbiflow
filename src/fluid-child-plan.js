@@ -332,8 +332,8 @@ const bandHalves = (S, W, H) => [Math.max(W, H) / (2 * S * HYP_WIN_OPAQUE), Math
  * at a zoom of 1, whatever the zoom, for a grid that went with it would be made anew all the way.
  */
 export function winResAtOne(g, W, H, half, dpr) {
-  const unitPx = (g.originScale / g.zoom) * dpr, [hx, hy] = g.chartId === BAND_ID ? bandHalves(g.S / g.zoom, W, H) : isStripGeom(g) ? stripHalves(g.S / g.zoom, W, H) : [2 * half, 2 * half];
-  return 64 * Math.ceil((2 * Math.sqrt(hx * hy) * unitPx) / (64 * WIN_PX) - 1e-6);
+  const strip = isStripGeom(g), unitPx = (g.originScale / g.zoom) * dpr, [hx, hy] = g.chartId === BAND_ID ? bandHalves(g.S / g.zoom, W, H) : strip ? stripHalves(g.S / g.zoom, W, H) : [2 * half, 2 * half];
+  return 64 * Math.ceil((2 * Math.sqrt(hx * hy) * unitPx) / (64 * (strip ? STRIP_PX : WIN_PX)) - 1e-6);
 }
 // The band's.
 function bandWindow(g, W, H) {
@@ -349,12 +349,17 @@ function bandWindow(g, W, H) {
   };
 }
 
-/** Such halves for the geodesic strip, whose line is in the pane's middle. It has the band's places at other heights (strip-chart.js), so its window lies on the band. */
-const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(BAND_MOST, bandHeight(Math.min(W, H) / (2 * S)) / HYP_WIN_OPAQUE)];
-// The strip's: about what of it the pane shows, from its foot to its head, wherever its line stands.
+// The geodesic strip has the band's places at other heights (strip-chart.js), so its window lies on the band.
+/** As far out as this: what the band shows there small is as tall here as it is, and the last of the Jets, 2.45 off the line, is in the window whole. */
+const STRIP_MOST = 1.54;
+/** The px of a texel in its middle. The unit takes less of the pane here than on the band, and what lies d off the line is cosh d times as tall, its texels with it: with these the window has as many as the band's on the same pane, and up to a fifth more. */
+const STRIP_PX = 1.1;
+/** The halves of that window where the line is in the pane's middle. */
+const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(STRIP_MOST, bandHeight(Math.min(W, H) / (2 * S)) / HYP_WIN_OPAQUE)];
+// It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands.
 function stripWindow(g, W, H) {
-  const win = bandWindow(g, W, H), [lo, hi] = stripSides(g).map((d) => Math.max(-BAND_MOST, Math.min(BAND_MOST, bandHeight(d))));
-  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [win.winHalf[0], (hi - lo) / (2 * HYP_WIN_OPAQUE)] } : noWindow(win.wantHalfR);
+  const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room);
+  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [win.winHalf[0], (hi - lo) / 2] } : noWindow(win.wantHalfR);
 }
 
 /**

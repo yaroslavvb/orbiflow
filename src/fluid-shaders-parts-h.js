@@ -173,7 +173,7 @@ float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, floa
     // (the strip's two: S straight off its line, and S / cosh d along it)
     vec2 p = (pos - center) / max(1.0, rpx);
     float along, across;
-    if (isStrip()) { along = uRadial.z; across = along / cosh(offStrip(vec2(p.x, -p.y))); }
+    if (isStrip()) { along = uRadial.z; across = along / cosh(uRadial.y * (uRadial.w > 0.5 ? p.x : p.y)); }
     else {
       float r = min(length(p), 0.9995);
       float rho = radialRho(r);

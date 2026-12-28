@@ -3,7 +3,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
-import { RADIAL_GLSL } from './radial-chart.js';
+import { RADIAL_GLSL, STRIP_SLIDE_GLSL } from './radial-chart.js';
 import { GLSL_HDR } from './fluid-shaders-common.js';
 import { MOBIUS_H_APPLY_GLSL } from './fluid-shaders-parts-h.js';
 
@@ -169,7 +169,7 @@ uniform float uTapW[${FLOW_H_MOST}];
 uniform float uShaped;
 uniform float uFirstSpan;  // the time from one moment to the next, by the first one's from this picture's own (visibleTap)
 out vec4 o;
-` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + `
+` + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + RADIAL_GLSL + STRIP_SLIDE_GLSL + `
 // (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
 vec2 radialToW(vec2 q) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
 vec2 radialFromW(vec2 w) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }

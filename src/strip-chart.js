@@ -26,8 +26,8 @@ import { STRIP } from './radial-chart.js';
 export const isStripChart = (chart) => chart === 'geodesic';
 export const isStripGeom = (G) => G.chartId === RADIAL_ID && G.rk === STRIP;
 
-/** So many units off the line the pane's nearer sides are at zoom 1: the whole of what a print lays on such a surface is in sight, but for the last of the Jets. */
-export const STRIP_HALF = 2.2;
+/** So many units off the line the pane's nearer sides are at zoom 1: the whole of what a print lays on such a surface is in sight, the last of the Jets with it, which come to 2.45 whatever the Length is. */
+export const STRIP_HALF = 2.5;
 /** So far off the line the middle of the picture goes at the most, in the plane's unit: beyond there is nothing that a print has. */
 export const STRIP_REACH = 3;
 /** And so far the picture is made smaller: twice as much of the ends as holds what a print lays there, and twice as many repeats. */

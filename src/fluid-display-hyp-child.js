@@ -1,7 +1,8 @@
 // fluid-display-hyp-child.js — the fine window of the hyperbolic plane (fluid-hyp-zoom-gl.js) in a frame: where it should
 // stand, whether the picture asks for one, and its step.
 
-import { unproject as unprojectHyp, projectInto } from './chart.js';
+import { chartGeom, unproject as unprojectHyp, projectInto } from './chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
@@ -93,6 +94,7 @@ const gain = { of: '', times: 1 };
 /**
  * How many times as fine the window's ink would be as the piece's under it at the worst of this view (windowGain), with the texels that it has at rest, a tablet's more than in motion. Asked again where the zoom has gone a 24th of an octave
  * or the chart an eighth of the pane, and not as a hand drags the plane under it (`M`), so that a window neither comes nor goes by that. Past 16 times the piece's texels are many px each.
+ * The geodesic strip's window lies on the band, and what it is worth is told in that picture: straight off the line a texel of the one is as much taller on the strip as a texel of the other.
  */
 function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
   const { W, H, chart, uhpAngle, zoom, G, curDpr } = frame, { currentDomain: domain, DYE_RES, dyeOnly } = ctx;
@@ -100,10 +102,10 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
   const of = [domain.key, chart, W, H, curDpr, Math.round(24 * Math.log2(zoom)), Math.round((8 * G.cx) / W), Math.round((8 * G.cy) / H), DYE_RES, G.ra, !!dyeOnly].join();
   if (of === gain.of) return gain.times;
   const base = ctx.hypWindowSizes(), mode = hypPlan.winMode || WIN_DISC, even = mode === WIN_BAND, highWall = domain.walls?.length >= 12, halves = halvesOf(hypPlan, reach);
-  const texels = hypZoomDyeRes(ctx.devGl, { ...base, atRest: true, maxDyeRes: 0, highWall, isUhp, dyeOnly, zoom, wantRes, even });
+  const texels = hypZoomDyeRes(ctx.devGl, { ...base, atRest: true, maxDyeRes: 0, highWall, isUhp, dyeOnly, zoom, wantRes, even }), on = isStripGeom(G) ? chartGeom('band', W, H) : G;
   const win = freshWindow(mode, halves || [reach, reach], !!halves, texels, highWall && !even ? texels : 4096);
   gain.of = of;
-  return (gain.times = windowGain(domain, chart, { W, H, zoom, uhpAngle, G, M, dpr: curDpr, dyeRes: DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS },
+  return (gain.times = windowGain(domain, on.chart, { W, H, zoom: on.zoom, uhpAngle, G: on, M, dpr: curDpr, dyeRes: DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS },
     { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, ...win }));
 }
 

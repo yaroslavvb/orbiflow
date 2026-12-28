@@ -261,7 +261,7 @@ void main() {
   } else if (uChart == 5) {
     // (the shorter of its two scales too)
     float r = min(length(pos - uCenter) / uRpx, 0.9995), rho = radialRho(r), along = radialDr(rho), least = min(along, r > 1e-4 ? r / sinh(rho) : along);
-    if (isStrip()) least = uRadial.z / cosh(offStrip(vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx));
+    if (isStrip()) least = uRadial.z / cosh(uRadial.y * (uRadial.w > 0.5 ? pos.x - uCenter.x : pos.y - uCenter.y) / uRpx);
     upp = 1.0 / (max(1e-5, least) * uRpx * uDpr);
   } else {
     vec2 z = (pos - uCenter) / uRpx;

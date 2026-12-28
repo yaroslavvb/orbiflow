@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { chartGeom, funnelView, project, projectInto, scalesAt, unproject } from '../src/chart.js';
 import { carrier } from '../src/chart-carrier.js';
 import { bindRadialUniform } from '../src/radial-chart.js';
-import { bandHeight, stripAt, stripPoint } from '../src/strip-chart.js';
+import { bandHeight, stripAt, stripPoint, stripSides } from '../src/strip-chart.js';
 import { RIBBON_VS, WEAVE_VS, FLOW_CHART_FS, FUNNEL_VS } from '../src/chain-gl-shaders.js';
 import { KEPT_FS } from '../src/chain-gl-kept.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
@@ -187,7 +187,9 @@ test('the fluid\'s fine window lies on the band, over what the pane shows of the
       if (Math.abs(y) < 1.4 && (Math.abs(s - cx) > hx || Math.abs(y - cy) > hy)) out++;
     }
     assert.equal(out, 0, `${what}: ${out} places of the pane out of it`);
-    assert.ok(hy <= 1.65 && hx < 1.25 * Math.max(G.W, G.H) / (2 * G.S), `${what}: ${hx} by ${hy}`);
+    assert.ok(cy + hy <= Math.PI / 2 && cy - hy >= -Math.PI / 2 && hx < 1.25 * Math.max(G.W, G.H) / (2 * G.S), `${what}: ${hx} by ${hy}`);
+    // (its picture is whole to .912 of the way out, and the last of the Jets, 2.45 off the line, is there wherever the pane shows it)
+    for (const d of stripSides(G).map((d) => Math.max(-2.45, Math.min(2.45, d)))) assert.ok(Math.abs(bandHeight(d) - cy) < 0.912 * hy, `${what}: ${d} off the line stands ${((bandHeight(d) - cy) / hy).toFixed(3)} of the way out`);
     assert.ok(winResAtOne(G, G.W, G.H, 0.9, 2) > 256 && fromWin(WIN_BAND, cx, cy, [0, 0, 0]).every(Number.isFinite));
     const domain = baseFluidDomain(makeModel('ff')), grid = computeViewportPptGrid(domain, 'geodesic', { W: G.W, H: G.H, zoom: G.zoom, G, dpr: 2, dyeRes: 1024 });
     assert.ok(grid.samples.length > 20 && grid.centerPpt > 0 && Number.isFinite(grid.worstPpt), `${what}: ${JSON.stringify([grid.samples.length, grid.centerPpt, grid.worstPpt])}`);

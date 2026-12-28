@@ -204,13 +204,13 @@ export function radialRoom(kind, n, rpx, T, c, u) {
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
  * radialNorm of the two, and for the strip 1 where it stands upright). Each program that includes this declares the uniform through it.
- * The strip has its places here too (strip-chart.js: how far along its line, and how far off it), and for whoever asks after a unit radialUnits has
- * what all five have at a place.
+ * The strip has its places here too (strip-chart.js: how far along its line, and how far off it). arsinh: a card whose asinh takes the logarithm of
+ * x + sqrt(x x + 1) has no digit left where x is a large number below nothing.
+ * (What few programs need stands in texts of its own below. A phone's card takes the time of all of them before the first picture, which every sign makes longer.)
  */
 export const RADIAL_GLSL = `
 uniform vec4 uRadial;
 bool isStrip() { return uRadial.x > ${STRIP - 0.5}; }
-// (asinh by a card that takes the logarithm of x + sqrt(x x + 1) has no digit left where x is a large number below nothing)
 float arsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 float radialRho(float r) {
   int kind = int(uRadial.x + 0.5);
@@ -234,8 +234,6 @@ float radialDr(float rho) {
   float c = cosh(rho * uRadial.z);
   return uRadial.z / (c * c);
 }
-// (how far off its line the strip has the place k)
-float offStrip(vec2 k) { return uRadial.y * (uRadial.w > 0.5 ? -k.x : k.y); }
 // (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
 vec3 radialToQ(vec2 k) {
   if (isStrip()) {
@@ -258,8 +256,12 @@ vec2 radialFromQ(vec3 q) {
   if (sh < 1e-6) return q.xy * radialDr(0.0);
   return (q.xy / sh) * radialR(asinh(sh));
 }
-// (the two scales that such a view has at the place q, in the rim's radii to a unit: the first one's, that of a step out from the middle, or straight off the strip's line; the other's, across that;
-//  and the way on the screen, y up, that the first of them goes)
+`;
+/**
+ * After it, for whoever asks after a unit: the two scales that any of the five has at the place q, in the rim's radii to a unit, the first one's, that of a step out from the middle, or straight off the strip's line, and the other's, across that; and the
+ * way on the screen, y up, that the first of them goes.
+ */
+export const RADIAL_UNITS_GLSL = `
 vec4 radialUnits(vec3 q) {
   if (isStrip()) return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + q.y * q.y), uRadial.w > 0.5 ? vec2(-1.0, 0.0) : vec2(0.0, 1.0));
   float sh = length(q.xy);
@@ -267,8 +269,12 @@ vec4 radialUnits(vec3 q) {
   float rho = asinh(sh);
   return vec4(radialDr(rho), radialR(rho) / sh, q.xy / sh);
 }
-// (where a move g of the plane, a pair of complex numbers as Poincare's disc has it, takes the place k of the strip where it slides the plane along the strip's line: every place goes as far, and the
-//  digits that the disc has not for a place far along are not asked for)
+`;
+/**
+ * And for a shutter: where a move g of the plane, a pair of complex numbers as Poincaré's disc has it, takes the place k of the strip where it slides the plane along the strip's line (slidesStrip). Every place goes as far, and the digits that the disc
+ * has not for a place far along are not asked for.
+ */
+export const STRIP_SLIDE_GLSL = `
 bool slidesStrip(vec4 g) { return isStrip() && abs(g.y) + abs(g.w) < 1e-6 * g.x; }
 vec2 slidOnStrip(vec4 g, vec2 k) {
   float by = uRadial.z * log((g.x + g.z) / (g.x - g.z));

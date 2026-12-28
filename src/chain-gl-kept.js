@@ -43,7 +43,7 @@
 // Past 16 times the same is done by the places of the camera that the picture has there (chain-gl-deep.js), by a program of its own.
 
 import { ENCODE_PREMUL_GLSL, GLSL_HEAD, LAB_APPLY_GLSL } from './gl-utils.js';
-import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, bindRadialUniform } from './radial-chart.js';
 import { exposureWeights } from './exposure.js';
 import { TAP_PITCH_PX } from './exposure-spacing.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
@@ -134,7 +134,7 @@ void main() {
 export const KEPT_FS = keptFs(`uniform int uChart;
 uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
 uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
-${LAB_APPLY_GLSL}${RADIAL_GLSL}
+${LAB_APPLY_GLSL}${RADIAL_GLSL}${RADIAL_UNITS_GLSL}
 // (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones)
 bool isStraight() { return uChart == 1 || uChart == 4; }
 bool isUpright() { return uCssSize.y > uCssSize.x; }
