@@ -6,7 +6,7 @@ import {
   MARK_MAX, MARK_UNIT, MARK_UNIT_MIN, MARK_ROOM, MARK_FADE,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FLOOR, MARK_FADE_LO, MARK_FADE_HI, MARK_FADE_MULTS,
   markFadeBucket, markRefScale, markLocalRadius, screenScaleAt, markArrowSize,
-  markRadius, markUnits, marked, cornerRadius, markShape, markAngle, markPath, LENS_LONG, LENS_WIDE, turnTails, tailLong, TAIL_WIDE,
+  markRadius, markUnits, marked, cornerRadius, markShape, markAngle, markPath, LENS_LONG, LENS_WIDE, turnTails, screwTails, tailPieces, tailLong, TAIL_WIDE, TAIL_INSET, LENS_SWEEP,
   ARROW_SIZE, ARROW_MIN_LEN, arrowHeadPath, polylineArrowPlacements, traceArrowHeadsOnPolyline, cuspArcParams, traceCuspArrow, clipSegmentRect, hypLineScreenRuns, transInk, transInk4,
 } from '../src/marks.js';
 import { makeModel, featuresOf, parseSignature } from '../src/model.js';
@@ -147,44 +147,68 @@ test('a mark has no more than its point\'s room: a share of the way to the neare
   assert.deepEqual(markUnits([], 2, true), [MARK_UNIT, MARK_UNIT]);
 });
 
-test('a turn\'s mark has tails that point the way it turns: at every corner a bar that prolongs the side arriving there, as the Tables draw a screw axis', () => {
-  // (his notes of Fri 11 Dec 2026, 15:37 and 18:26: "use the crystallographic symbol which shows the direction of
-  // rotation because I'm doing everything cyclically ... look at my polar groups catalog"; "the symbols should
-  // indicate direction". The catalogue's marks: enumerate/correspondence_symbols.py of the Animated Groups site.)
-  const TAU = 2 * Math.PI, x = 40, y = 30, r = 10, ang = -Math.PI / 2;
-  for (const n of [3, 4, 5, 6, 7, 8, 9]) {
-    const rr = cornerRadius(n, r), corner = (k) => [x + rr * Math.cos(ang + (TAU * k) / n), y + rr * Math.sin(ang + (TAU * k) / n)];
-    for (const sense of [1, -1]) {
-      const tails = turnTails(n, x, y, r, ang, sense);
-      assert.equal(tails.length, n, `order ${n}: a tail at every corner`);
-      tails.forEach((q, k) => {
-        const v = corner(k), before = corner(k + sense), dx = q[1][0] - q[0][0], dy = q[1][1] - q[0][1], l = Math.hypot(dx, dy);
-        // it lies along the line of the side that arrives at the corner, and goes on past the corner
-        const ex = v[0] - before[0], ey = v[1] - before[1], el = Math.hypot(ex, ey);
-        assert.ok(Math.abs((dx * ey - dy * ex) / (l * el)) < 1e-9 && dx * ex + dy * ey > 0, `order ${n}: the tail prolongs the side`);
-        assert.ok(Math.abs(((q[0][0] - v[0]) * ey - (q[0][1] - v[1]) * ex) / el) < 1e-9, `order ${n}: on the side's own line`);
-        assert.ok(Math.hypot(q[1][0] - x, q[1][1] - y) > rr + 0.3 * r, `order ${n}: it ends well outside the core`);
-        assert.ok(Math.abs(Math.hypot(q[1][0] - v[0], q[1][1] - v[1]) - Math.min(tailLong(n) * r, 0.9 * el)) < 1e-9, `order ${n}: as long as the Tables make it`);
-        // its body hangs on the core's side of that line, and is as wide as the Tables' bar
-        assert.ok(Math.abs(Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]) - TAIL_WIDE * r) < 1e-9 && (q[3][0] - q[0][0]) * (x - v[0]) + (q[3][1] - q[0][1]) * (y - v[1]) > 0, `order ${n}: the bar hangs towards the middle`);
-        // the way it points round the middle: on a screen (y down) counter-clockwise is a negative cross product
-        const z = (v[0] - x) * dy - (v[1] - y) * dx;
-        assert.ok(sense > 0 ? z < 0 : z > 0, `order ${n}: the tails point ${sense > 0 ? 'counter-clockwise' : 'clockwise'}`);
-      });
-      // the mark of the other sense is this one in a mirror
-      const other = turnTails(n, x, y, r, ang, -sense), flip = (p) => [2 * x - p[0], p[1]];
-      for (const q of tails) assert.ok(other.some((o) => o.every((p, i) => Math.hypot(p[0] - flip(q[i])[0], p[1] - flip(q[i])[1]) < 1e-9)), `order ${n}: the two senses are mirror images`);
-    }
-    // a turn of the whole mark by one corner is the mark
-    const a = turnTails(n, x, y, r, ang, 1), b = turnTails(n, x, y, r, ang + TAU / n, 1);
-    for (const q of a) assert.ok(b.some((o) => o.every((p, i) => Math.hypot(p[0] - q[i][0], p[1] - q[i][1]) < 1e-9)), `order ${n}: the mark has the turn's own symmetry`);
+// His catalogue of polar groups draws the screw n over m so (the Animated Groups repository, enumerate/correspondence_symbols.py, which has the orders of the International Tables, 2, 3, 4 and 6): `corners`, how many of the core's have a tail, one for each
+// height of the stair; `walk`, which way the outline is walked for the side that a tail prolongs, 1 counter-clockwise; and the two of a lens go on along its arcs. Copied from there number by number, for the page is not to have a rule of its own.
+const CATALOGUE = {
+  2: { 0: [0, 1], 1: [2, -1] }, 3: { 0: [0, 1], 1: [3, 1], 2: [3, -1] }, 4: { 0: [0, 1], 1: [4, 1], 2: [2, -1], 3: [4, -1] },
+  6: { 0: [0, 1], 1: [6, 1], 2: [3, 1], 3: [2, -1], 4: [3, -1], 5: [6, -1] },
+};
+const TAU = 2 * Math.PI;
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+/** Which way round (x, y) the outline of a tail points, 1 for counter-clockwise on a screen, whose y runs down. */
+const pointsRound = (q, x, y) => { const [a, b] = [q[q.length / 2 - 2], q[q.length / 2 - 1]]; return Math.sign((b[0] - a[0]) * (a[1] - y) - (b[1] - a[1]) * (a[0] - x)); };
+
+test('a turn\'s mark is the screw n over m of the International Tables, for every order and every rise: as many tails as the stair has heights, at corners evenly spread, each prolonging the side that arrives there; and none where nothing rises', () => {
+  // (his word of Mon 28 Dec 2026, 12:39: "catalog screw is fine with no coloring. However, when adding cyclic coloring, make the generator reflected with the screw". Until then the tails pointed the way the turn goes, whatever it did to the colors, by his notes of Fri 11 Dec)
+  const x = 40, y = 30, r = 10, ang = -Math.PI / 2;
+  // (its lengths, in shares of the module of the set, 12 units there)
+  assert.deepEqual([tailLong(3), tailLong(4), tailLong(6), 12 * TAIL_WIDE, 12 * TAIL_INSET, (LENS_SWEEP * 180) / Math.PI].map((v) => Math.round(100 * v) / 100), [0.82, 0.68, 0.62, 2.1, 2, 32]);
+  for (let n = 2; n <= 12; n++) for (let m = 0; m < n; m++) {
+    const tails = turnTails(n, m, x, y, r, ang), is = `${n} over ${m}`, count = m ? n / gcd(n, m) : 0, walk = 2 * m < n ? 1 : -1, told = CATALOGUE[n]?.[m];
+    assert.equal(tails.length, count, `${is}: a tail for each height`);
+    assert.equal(screwTails(n, m), count);
+    if (told) assert.deepEqual(told, [count, m ? walk : 1], `${is}: as his catalogue has it`);
+    const rr = n === 2 ? LENS_LONG * r : cornerRadius(n, r);
+    tails.forEach((q, k) => {
+      // (the corners of the core, on a screen: the angle falls as one goes counter-clockwise)
+      const a = ang + (TAU * k) / count, v = [x + rr * Math.cos(a), y + rr * Math.sin(a)], end = q[q.length / 2 - 1], off = (p, u, w) => ((p[0] - u[0]) * (w[1] - u[1]) - (p[1] - u[1]) * (w[0] - u[0])) / Math.hypot(w[0] - u[0], w[1] - u[1]);
+      assert.equal(pointsRound(q, x, y), walk, `${is}: the tails point ${walk > 0 ? 'counter-clockwise' : 'clockwise'}`);
+      assert.ok(Math.abs(Math.hypot(end[0] - q[q.length / 2][0], end[1] - q[q.length / 2][1]) - TAIL_WIDE * r) < 1e-9, `${is}: as wide as the Tables' bar`);
+      if (n === 2) return;
+      assert.equal(q.length, 4);
+      const b = a + (walk * TAU) / n, from = n >= 10 ? [v[0] - Math.sin(a) * walk, v[1] + Math.cos(a) * walk] : [x + rr * Math.cos(b), y + rr * Math.sin(b)];
+      assert.ok(Math.abs(off(q[0], from, v)) < 1e-9 && Math.abs(off(end, from, v)) < 1e-9, `${is}: along the side that arrives at the corner`);
+      assert.ok((end[0] - q[0][0]) * (v[0] - from[0]) + (end[1] - q[0][1]) * (v[1] - from[1]) > 0, `${is}: and on past it`);
+      assert.ok(Math.abs(Math.hypot(q[0][0] - v[0], q[0][1] - v[1]) - TAIL_INSET * r) < 1e-9, `${is}: begun within the core`);
+      // (and where a ring has many, shorter than from one to the next)
+      const long = Math.hypot(end[0] - v[0], end[1] - v[1]), room = 1.8 * rr * Math.sin(Math.PI / (n >= 10 ? count : n));
+      assert.ok(Math.abs(long - Math.min(tailLong(n) * r, room)) < 1e-9 && long > 0.45 * r, `${is}: as long as the Tables make it, ${long.toFixed(2)}`);
+      assert.ok(Math.sign(off(q[2], from, v)) === Math.sign(off([x, y], from, v)), `${is}: its body hangs on the core's side`);
+    });
+    // seen from its other side it is the screw n over n - m; and a turn of the whole mark by a tail's place is the mark
+    const other = turnTails(n, m && n - m, x, y, r, ang), like = (list, q, f) => list.some((o) => o.every((p, i) => Math.hypot(p[0] - f(q[i])[0], p[1] - f(q[i])[1]) < 1e-9));
+    if (2 * m !== n) for (const q of tails) assert.ok(like(other, q, (p) => [2 * x - p[0], p[1]]), `${is}: the mirror image of ${n} over ${n - m}`);
+    for (const q of count ? turnTails(n, m, x, y, r, ang + TAU / count) : []) assert.ok(like(tails, q, (p) => p), `${is}: the mark comes back after a turn by one of ${count}`);
   }
-  // a half turn goes neither way; no sense, no tails; a ring (ten and more) has six along it
-  assert.equal(turnTails(2, x, y, r, ang, 1).length, 0);
-  assert.equal(turnTails(4, x, y, r, ang, 0).length, 0);
-  const ring = turnTails(12, x, y, r, ang, 1);
-  assert.equal(ring.length, 6);
-  for (const q of ring) { const v = q[0], dx = q[1][0] - q[0][0], dy = q[1][1] - q[0][1]; assert.ok((v[0] - x) * dy - (v[1] - y) * dx < 0, 'a ring\'s tails go the way of the turn too'); }
+  assert.equal(turnTails(4, 1, x, y, 0, ang).length, 0);
+  assert.equal(turnTails(4, undefined, x, y, r, ang).length, 0);
+});
+
+test('the lens of 2 over 1 has two hooked tails: its sides go on past the tips, clockwise, as far round as in the catalogue, and a painter that takes convex pieces alone gets the same', () => {
+  const r = 10, a1 = LENS_LONG * r, deep = (LENS_WIDE * r) / 2, R = (a1 * a1 + deep * deep) / (2 * deep);
+  const [q, w] = turnTails(2, 1, 0, 0, r, -Math.PI / 2), half = q.length / 2;
+  // (it stands upright, as the catalogue's does: the left side climbs into the top tip, on a circle about a point to the right of the middle)
+  for (const [x, y] of q.slice(0, half)) assert.ok(Math.abs(Math.hypot(x - (R - deep), y) - R) < 1e-9, 'its outer side is the circle of the lens\'s side');
+  for (const [x, y] of q.slice(half)) assert.ok(Math.abs(Math.hypot(x - (R - deep), y) - (R - TAIL_WIDE * r)) < 1e-9, 'and its inner one hangs inside of that');
+  const at = ([x, y]) => Math.atan2(y, x - (R - deep)), tip = at([0, -a1]), round = (p) => ((at(p) - tip + 3 * Math.PI) % TAU) - Math.PI;
+  assert.ok(Math.abs(round(q[half - 1]) - LENS_SWEEP) < 1e-9 && Math.abs(round(q[0]) + (TAIL_INSET * r) / R) < 1e-9, 'from within the tip to 32 degrees past it');
+  assert.ok(q[half - 1][0] > 0 && q[half - 1][1] < -a1, 'the top one curls to the right');
+  q.forEach((p, i) => assert.ok(Math.hypot(p[0] + w[i][0], p[1] + w[i][1]) < 1e-9, 'and the bottom one is it turned by half a round'));
+  const area = (p) => p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + (x * v - y * u) / 2; }, 0), pieces = tailPieces(q);
+  assert.ok(pieces.length > 1 && Math.abs(pieces.reduce((s, p) => s + Math.abs(area(p)), 0) - Math.abs(area(q))) < 1e-9, 'its pieces are all of it');
+  for (const p of pieces) p.forEach((_, i) => { const [a, b, c] = [0, 1, 2].map((k) => p[(i + k) % 4]); assert.equal(Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])), Math.sign(area(p)), 'and convex'); });
+  const [bar] = turnTails(4, 1, 0, 0, r, 0);
+  assert.deepEqual(tailPieces(bar), [bar], 'a straight one is a piece by itself');
 });
 
 test('arrow helpers: dart arrowhead, polyline spacing, cusp horocycle arc, and chart geodesic runs', () => {

@@ -9,6 +9,7 @@ import { createTcOverlay } from '../src/tc-over.js';
 import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, traceCurve } from '../src/tc-copies.js';
 import { tcGenShapes } from '../src/tc-over.js';
 import { apply3, fixOf, gapOf, invIso, mul3, permCycles, permShift } from '../src/tc-group.js';
+import { tailsPath, screwTails } from '../src/marks.js';
 import { tcGroup, tcGenSets, tcLocate, tcPillowAnew } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
@@ -320,7 +321,7 @@ function cardRows(t) {
   t.after(() => { if (asked) globalThis.requestAnimationFrame = asked; else delete globalThis.requestAnimationFrame; });
   /**
    * The surface `sig` in the print `kind` with the assignment `text` on ('': none), cut round two of its points where `cut` has them; the card is
-   * open at `tab`, and `does({ m, page, pane, own })` is asked. (The card is shut whatever comes of that: its clock would go on, and the file never end.)
+   * open at `tab`, and `does({ m, page, pane, own, pop })` is asked. (The card is shut whatever comes of that: its clock would go on, and the file never end.)
    */
   function on({ sig, kind, text = '', cut = [], tab = 'time' }, does) {
     const m = makeModel(sig), page = createPageState(), pane = paneOf(m.kind, { scale: scaleFor(tcGroup(baseFluidDomain(m))) });
@@ -338,7 +339,7 @@ function cardRows(t) {
       page.print.scrollFrame = scrollFrameAfter(before, oldBase, m, own.tcBase()); own.countOn();
     }
     own.tcDialog.open(tab);
-    try { does({ m, page, pane, own }); } finally { own.tcDialog.close(); tcClear(); }
+    try { does({ m, page, pane, own, pop }); } finally { own.tcDialog.close(); tcClear(); }
   }
   return { on, over };
 }
@@ -413,6 +414,39 @@ test('the generator that a row of the card lights does what the row says, wherev
     });
   }
   assert.ok(lit > 800 && elsewhere > 200 && near > 300, `${lit} lit ones were followed, ${near} of them by how near they stand, and another copy than the home one was in the middle ${elsewhere} times`);
+});
+
+// His word of Mon 28 Dec 2026, 12:39: "catalog screw is fine with no coloring. However, when adding cyclic coloring, make the generator reflected with the screw." Until then the mark of a turn that a row lit had tails the way it goes, whatever the row said of it.
+test('a turn that a row of the card lights is the screw that the row says, seen from its other side where the copy that is lit goes the other way round; and the mark in the row is the same one. The colors come first, then the time, and in the Scrolls there is none', (t) => {
+  const { on, over } = cardRows(t);
+  let screws = 0, back = 0, plain = 0;
+  for (const [sig, text] of [['333', ''], ['333', 'c3.1.1'], ['333', 'c3.2.2_t3.1.1'], ['442', 'c4.1.1'], ['442', 'c4.3.1'], ['442', 'c2.1.0_t4.1.1'], ['632', 'c6.1.2'], ['632', 'c3.1.2'], ['2222', 'c2.1.1.0'], ['2222', 't4.r3.r1.r2'], ['4*2', 'c4.0.1'], ['4*2', 't4.r0.1'], ['3*3', 'c3.0.2'], ['5.', 'c5.2'], ['532', 'p5.24310.12034'], ['432', 'c2.1.0'], ['55', 'c5.3'],
+    ['3333', 'c3.1.1.1'], ['444', 'c4.1.2'], ['444', 't4.1.2'], ['4*4', 'c4.0.3'], ['*642', 'c2.1.0.0'], ['3333', 'p4.2130.2013.1203'], ['88i', 'c8.1.3']]) for (const kind of ['clocks', 'scrolls', 'draw']) {
+    on({ sig, kind, text, tab: 'color' }, ({ m, pop, own }) => {
+      const card = own.tcDialog.state(), rows = pop.innerHTML.split('<div class="tc-gen').filter((r) => r.includes('class="tc-name"')), base = own.scrollBase(), gens = tcGenSets(base)[0];
+      for (let step = 0; step < 5; step++) {
+        dragOn(m, step, tcGroup(base).scale || 1);
+        card.gens.forEach((row, i) => {
+          const { type, order: n } = gens[i].what, is = `${sig} ${text} in ${kind}, the row of ${row.label}, place ${step}`, its = (rows[i].match(/<path /g) || []).length;
+          if (type !== 'turn') return;
+          over(i);
+          for (let k = 0; k < 8; k++) own.tcOverlay.frame(1000 + 16 * k);
+          const { mark } = own.tcOverlay.state();
+          // (permutations have no number in the row: the two marks are of one screw, and have a tail each time that something changes)
+          if (row.perm) { if (mark) assert.equal(rows[i].includes(tailsPath(n, mark.sense < 0 && mark.m ? n - mark.m : mark.m, 5.2)) && its === (mark.tails ? 2 : 1), row.perm !== 'e' || its === 1, is); return; }
+          // (by the row's own words: by how many colors of all it goes on, or by how much of the period later)
+          const rise = (n * (row.col ? row.col / card.n : kind === 'scrolls' || row.back ? 0 : row.time / card.m)) % n;
+          assert.equal(its, rise ? 2 : 1, `${is}: its mark in the card`);
+          assert.ok(rows[i].includes(tailsPath(n, rise, 5.2)), `${is}: with those tails`);
+          if (!mark) return;
+          assert.equal(mark.m, mark.sense < 0 && rise ? n - rise : rise, is); assert.equal(mark.tails, screwTails(n, rise), is);
+          if (rise) screws++; else plain++;
+          if (rise && mark.sense < 0) back++;
+        });
+      }
+    });
+  }
+  assert.ok(screws > 300 && back > 3 && plain > 100, `${screws} screws, ${back} of them from their other side, and ${plain} plain ones`);
 });
 
 // (after a Cut the rows are of the piece that these prints go on with. What was lit was the same generator of the surface's new piece, about another

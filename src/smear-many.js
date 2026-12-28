@@ -13,7 +13,7 @@
 
 import { heightAt, heightsOf, covered, laidFor, styleOver, partOf, reachAt, SLOW_PX, PEN_REACH } from './smear.js';
 import { clamp, lerp } from './gl-math.js';
-import { arrowHeadPath, arrowHeadHalves, turnTails } from './marks.js';
+import { arrowHeadPath, arrowHeadHalves, turnTails, tailPieces } from './marks.js';
 import { sphereMarkPieces } from './sphere-marks.js';
 
 /** The heights of a sort of things have about so many corners in all; and in one ink with a small thing its dark edge is there for no more than UNDER_MOST of the time. */
@@ -224,11 +224,11 @@ function outlineOf(from, to, alpha, far, sort = -1) {
 
 const ANGLES = 120, shapes = new Map(), lies = new Map();
 const areaOf = (p) => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - y * u; }, 0) / 2;
-/** A shape 1 px large with its heading along x, by its convex pieces, all of them the same way round: what lies over another is one with it. An arrowhead (marks.js), or the mark of a turn (sphere-marks.js): its `order`, which way its tails go, and how large it is beside them. */
-function shapeOf(order, sense = 0, core = 1) {
-  const key = `${order}|${sense}|${core}`;
+/** A shape 1 px large with its heading along x, by its convex pieces, all of them the same way round: what lies over another is one with it. An arrowhead (marks.js), or the mark of a turn (sphere-marks.js): its `order`, the screw that its tails make of it, and how large it is beside them. */
+function shapeOf(order, screw = 0, core = 1) {
+  const key = `${order}|${screw}|${core}`;
   let is = shapes.get(key);
-  if (!is) shapes.set(key, (is = { key, head: order === 'head', pieces: (order === 'head' ? arrowHeadHalves(0, 0, 1, 0, 1) : [...sphereMarkPieces(order, 0, 0, core, [1, 0, 0, 1]), ...turnTails(order, 0, 0, 1, 0, sense)]).map((p) => (areaOf(p) < 0 ? p.slice().reverse() : p)) }));
+  if (!is) shapes.set(key, (is = { key, head: order === 'head', pieces: (order === 'head' ? arrowHeadHalves(0, 0, 1, 0, 1) : [...sphereMarkPieces(order, 0, 0, core, [1, 0, 0, 1]), ...turnTails(order, screw, 0, 0, 1, 0).flatMap(tailPieces)]).map((p) => (areaOf(p) < 0 ? p.slice().reverse() : p)) }));
   return is;
 }
 /** How much of the convex piece p is in the row `row` beside its way, [from, to] along it, or null. */
@@ -281,8 +281,8 @@ function smallThing(shape, x, y, ux, uy, size, dx, dy, alpha) {
 }
 /** An arrowhead whose point is at (x, y) + 0.58 `size` (ux, uy). */
 export const head = (x, y, ux, uy, size, dx, dy, alpha) => smallThing(shapeOf('head'), x, y, ux, uy, size, dx, dy, alpha);
-/** The mark of a turn of an order, R px large: `sense`, which way its tails go, `core`, how large it is itself beside them. */
-export const mark = (x, y, R, ux, uy, order, sense, core, dx, dy, alpha) => smallThing(shapeOf(order, sense, core), x, y, ux, uy, R, dx, dy, alpha);
+/** The mark of a turn of an order, R px large: `screw`, the m of the screw order over m that its tails make of it (0: none), `core`, how large it is itself beside them. */
+export const mark = (x, y, R, ux, uy, order, screw, core, dx, dy, alpha) => smallThing(shapeOf(order, screw, core), x, y, ux, uy, R, dx, dy, alpha);
 
 // (one outline at a time: its rear is kept for the way back)
 let rear = new Float64Array(256);

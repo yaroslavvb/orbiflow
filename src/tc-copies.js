@@ -13,11 +13,12 @@
 // All in the frame of the fluid's domain, as points of the model (the plane, the sphere, the hyperboloid). No canvas.
 
 import { mdot as mink, mcross } from './hyp.js';
-import { apply3, mul3, invIso, moveOf, fixOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
+import { apply3, mul3, invIso, moveOf, fixOf, flipsIso, riseOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
 import { step as pointAlong } from './draw-geom.js';
 import { clockCopies } from './clocks.js';
 import { tcLocate } from './tc-kernel.js';
-import { combine3 } from './gl-math.js';
+import { otherSide, screwTails } from './marks.js';
+import { combine3, wrapPi } from './gl-math.js';
 
 const TAU = 2 * Math.PI;
 
@@ -123,7 +124,8 @@ export function copiesInView(grp, at, W, H, from = null, most = 900) {
  * What the generator is drawn by: { line, dashed, centre, near, way, horo }, each null where it has none.
  *   line    E: { n, c }, the line { x : n·x = c } with n a unit vector; S, H: the unit normal of { x : ⟨x, n⟩ = 0 }
  *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point; and a third, hard by
- *           the centre, in the direction in which the mark lies (headFigure). A copy has the images of all three
+ *           the centre, in the direction in which the mark lies (headFigure). A copy has the images of all three. `M`: the
+ *           turn itself, and `sense` 1 where it goes counter-clockwise there, -1 where it goes the other way
  *   way     [p0, M p0] of a slide of the plane, which has no line of its own
  *   horo    H, a turn about a point at infinity: { n, p, A }, the curve s ↦ exp(s A) p it moves the piece's point p
  *           along (n: that point at infinity, a lightlike vector)
@@ -140,7 +142,7 @@ export function figureOf(kind, p0, M, shapes) {
       : w.type === 'semi' ? { type: 'semi', a: w.a.slice(), m: w.m.slice(), b: w.b.slice() }
         : { type: 'ray', a: w.a.slice(), d: w.d.slice() };
   }
-  if (shapes.centre) { out.centre = shapes.centre.slice(); out.near = shapes.near ? shapes.near.map((x) => x.slice()) : null; }
+  if (shapes.centre) { out.centre = shapes.centre.slice(); out.near = shapes.near ? shapes.near.map((x) => x.slice()) : null; out.M = Array.from(M); out.sense = out.near ? Math.sign(dot3(out.centre, cross3(...out.near))) : 0; }
   if (kind === 'H' && what.type === 'limit') {
     // (M is unipotent: its logarithm ends with the second term)
     const D = M.map((x, i) => x - (i % 4 === 0 ? 1 : 0)), D2 = mul3(D, D), A = D.map((x, i) => x - D2[i] / 2);
@@ -245,7 +247,7 @@ const FAR_OFF = 74, FAR_BY = 8;
 /** Does the way from a to b go along the line of the normal n as footH has its direction, or against it? (The hyperbolic plane.) */
 const alongH = (n, [a, b]) => { const { d } = footH(n, a); return mink(onH(b), d) > mink(onH(a), d); };
 /**
- * The generator's copies in the copies of the piece `list` ([{ M }…]): { lines, lineDirs, marks: [{ centre, near }…], ways, horos },
+ * The generator's copies in the copies of the piece `list` ([{ M }…]): { lines, lineDirs, marks: [{ centre, near, C }…], ways, horos },
  * the generator itself left out, each once. The lines of the plane are flatCopies' own.
  *
  * `was`: what this gave for the picture before. A line that was in it goes the way that it went: where a symmetry of the surface turns a line round, as a mirror across it does, a glide along it goes either way, and which of them it is is only
@@ -283,12 +285,66 @@ export function figureCopies(grp, fig, list, was = null, since = null) {
     }
     if (fig.centre) {
       const c = fix(apply3(C, fig.centre));
-      if (once('c', keyOf(c, unit))) out.marks.push({ centre: c, near: fig.near ? fig.near.map((x) => fix(apply3(C, x))) : null });
+      if (once('c', keyOf(c, unit))) out.marks.push({ centre: c, near: fig.near ? fig.near.map((x) => fix(apply3(C, x))) : null, C });
     }
     if (fig.way) { const a = fix(apply3(C, fig.way[0])); if (once('w', keyOf(a, unit))) out.ways.push([a, fix(apply3(C, fig.way[1]))]); }
     if (fig.horo) { const n = apply3(C, fig.horo.n); if (once('h', keyOf(n))) out.horos.push({ n, C }); }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// a turn under a colouring or a timing: the crystallographers' screw n over m (marks.js, turnTails)
+
+/** Does the symmetry C turn the surface over? (On the hyperbolic plane by four of its numbers, which say so far out as well: there its determinant has no digits left.) */
+export const turnsOver = (kind, C) => (kind === 'S' ? flipsIso(kind, C) : C[0] * C[4] - C[1] * C[3] < 0);
+
+/**
+ * What the colours and the times that a picture has make of the turn `fig` (figureOf) and of its copies `marks`
+ * (figureCopies): each is given `m`, the screw n over m that it is as one sees it in the generators' frame.
+ *   under   { tc, at(x), still }: the plan that the picture is drawn by (tc-kernel.js), the number of the value of the copy
+ *           that it shows at the place x, and whether the print has no times
+ * A copy's own value is asked for, and not the generator's taken over: a mirror that turns time round makes of a quarter
+ * of a turn that comes a quarter of the period later one the other way round, a quarter sooner, which is the same screw;
+ * and permutations of the colours need not commute.
+ * → how the marks lie, for the next picture's `was` (layTails; `since`: figureCopies), or null where all their corners are alike
+ */
+export function tellScrews(grp, fig, marks, { tc, at, still }, was = null, since = null) {
+  const { N, mul, inv, vals, m: parts } = tc, { kind, p0 } = grp, n = fig.order, fix = fixOf(kind), to = fix(apply3(fig.M, p0));
+  // (from: the copy that lies at the piece's own point, or at its image; to: the one that the turn makes of it)
+  const screw = (from, to, sense) => { const m = riseOf(n, vals[mul[at(to) * N + inv[at(from)]]], parts, still); return sense < 0 ? otherSide(n, m) : m; };
+  fig.m = screw(p0, to, fig.sense);
+  for (const k of marks) k.m = fig.m && screw(fix(apply3(k.C, p0)), fix(apply3(k.C, to)), turnsOver(kind, k.C) ? -fig.sense : fig.sense);
+  const tails = screwTails(n, fig.m);
+  return tails && tails < n ? layTails(grp, fig, marks, tails, was, since) : null;
+}
+
+/** The direction from the point p of the model to the point q, and the angle from the direction u to v there, counter-clockwise, radians. */
+const toward = (kind, p, q) => headingAt(kind, p, kind === 'E' ? [q[0] - p[0], q[1] - p[1]] : q);
+const angleAt = (kind, p, u, v) => Math.atan2(dot3(p, cross3(u, v)), kind === 'H' ? mink(u, v) : dot3(u, v));
+/** Of a list the one with the least f, the first of those that are alike. */
+const leastOf = (list, f) => list.reduce((a, b) => (f(b) < f(a) - 1e-9 ? b : a));
+/**
+ * A screw with fewer `tails` than its mark has corners has them at every second corner, or third, and which of them is
+ * nobody's to say but the picture's. The generator's own begin at its heading (near[2]). A copy's lie as near to that way
+ * as its corners let them, the one told from the other along the line between the two centres: so on the plane they are all
+ * parallel, as on a plate of his catalogue. And a mark that was in the picture before lies as it lay, by `was`. (By the copy
+ * of the piece that is met first the tails leap from corner to corner as the picture goes on.) → the heading of each mark, by
+ * its centre
+ */
+function layTails({ kind, scale = 1 }, fig, marks, tails, was, since) {
+  const fix = fixOf(kind), back = since && invIso(kind, since), keyAt = (c) => keyOf(c, kind === 'E' ? GRID * scale : GRID), lies = new Map(), c0 = fig.centre;
+  // (the corners that the first tail may stand at, one after another as the turn carries the heading round. One with a mirror takes it to the other side of the ball, and is made twice)
+  const on = turnsOver(kind, fig.M) ? mul3(fig.M, fig.M) : fig.M, heads = [fig.near[2]];
+  while (heads.length < fig.order / tails) heads.push(fix(apply3(on, heads[heads.length - 1])));
+  for (const k of [fig, ...marks]) {
+    const c = k.centre, its = k.C ? heads.map((x) => fix(apply3(k.C, x))) : heads, then = was?.get(keyAt(back ? fix(apply3(back, c)) : c)), lay = then ? (since ? apply3(since, then) : then) : k === fig && fig.near[2];
+    // (the way that it is to lie, as the angle `aim` from the direction `from`)
+    const [from, aim] = lay ? [toward(kind, c, lay), 0] : [toward(kind, c, c0).map((x) => -x), angleAt(kind, c0, toward(kind, c0, c), toward(kind, c0, fig.near[2]))];
+    k.near[2] = leastOf(its, (x) => Math.abs(wrapPi(tails * (angleAt(kind, c, from, toward(kind, c, x)) - aim))));
+    lies.set(keyAt(c), k.near[2]);
+  }
+  return lies;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
