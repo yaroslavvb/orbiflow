@@ -449,7 +449,7 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
         getParameter: (what) => ({ 0x8824: most, 0x8cdf: most, 0x0d33: 16384, 0x1f01: name })[what] ?? null,
         attachShader(p, sh) { attachShader(p, sh); if (sh.type === g.FRAGMENT_SHADER) p.samplers = uniformDeclsOf(sh.src).filter(({ type }) => samples[type]); },
         getProgramParameter: (p, what) => (what === g.LINK_STATUS && refuses && p.tag === refuses ? false : getProgramParameter(p, what)),
-        useProgram(p) { prog = p; }, uniform1i(l, v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } }, uniform2f(l, ...v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } },
+        useProgram(p) { prog = p; }, uniform1i(l, v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } }, uniform2f(l, ...v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } }, uniform3f(l, ...v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } },
         activeTexture(u) { unit = u - g.TEXTURE0; }, bindTexture(target, tex) { (bound[unit] ||= {})[target] = tex; },
         texImage2D(target, _level, internal, w, h) { put(target, target, internal, w, h); }, texImage3D(target, _level, internal, w, h, layers) { put(target, target, internal, w, h, layers); },
         deleteTexture(tex) { sizes.delete(tex); },
@@ -617,6 +617,8 @@ test('a step keeps the flow and the wind that it makes, and each tenth a picture
         }
         assert.deepEqual(of(frame, 'layer').map(({ reads }) => [reads.uIA, reads.uVA, reads.uVB]), [['film keep', 'film pageShot', 'film pageShot']], name + ': the layer is of one picture, and of the wind since');
         assert.deepEqual(names(frame).slice(0, 3), ['film layer', 'film ballShow3', 'film ballShow3'], name);
+        // (one frame in ten falls on a picture's own moment, and goes back to the picture before that: a plain copy would be sharper than the frames beside it)
+        for (const { told } of of(frame, 'layer')) assert.ok(told.uT1[1] > 0.5 / 60 && told.uT1[1] < 1 / 6 + 1e-6, `${name}: ${told.uT1[1]} s since the picture`);
         assert.deepEqual(step.filter(({ tag, reads }) => tag === 'other' && reads.uWind === 'film ballWind6').length > 0, names(step).length > 0, name + ': the wind carries the flow');
         assert.deepEqual(frame.filter(({ tag }) => tag === 'the ball').map(({ reads }) => reads.uDyeCube), ['film ballShow3'], name + ': the ball shows it');
       }

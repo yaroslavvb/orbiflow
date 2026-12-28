@@ -449,3 +449,21 @@ test('the walk is told where each kind of piece lies, and where it ends', () => 
   }
   tcClear();
 });
+
+test('the farther a walk has come from a picture, the more of the card\'s own reading there is in the ink: threads are not sharper before each picture of the film than after it', () => {
+  // (a wave of five cells, read half a cell beside its cells' middles, where the two ways to read it are farthest apart. The cubic keeps it, the card's own takes a fifth of it)
+  const N = 40, whole = 1 / 6, wave = (i) => 0.5 + 0.4 * Math.sin((2 * Math.PI * i) / 5), kept = { size: [N, N], at: ([u]) => { const x = u * N - 0.5, i = Math.floor(x + 1e-9), f = x - i, a = Math.cbrt(wave(i)), b = Math.cbrt(wave(i + 1)); return Array(4).fill(a + Math.max(0, f) * (b - a)); } };
+  const layer = glsl(TURN_PROGRAMS.layer[1]), cubic = (f) => [-0.5 * f ** 3 + f * f - 0.5 * f, 1.5 * f ** 3 - 2.5 * f * f + 1, -1.5 * f ** 3 + 2 * f * f + 0.5 * f, 0.5 * f ** 3 - 0.5 * f * f];
+  const seen = (since) => {
+    // (the wind has brought each place half a cell since the picture, however long ago that is)
+    const wind = { at: () => [0.5 / N / since, 0, 0, 1] };
+    return Array.from({ length: 10 }, (_, k) => layer({ ...BARE, uRes: N, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT1: [whole, since, 1], uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uIA: kept, uVA: wind, uVB: wind, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE }, [k + 15.5, 20.5]).o[0]);
+  };
+  for (const steps of [1, 4, 10]) {
+    const soft = 0.4 * Math.sqrt(steps / 10), got = seen(steps / 60);
+    got.forEach((x, k) => {
+      const i = k + 14, four = [-1, 0, 1, 2].map((d) => Math.cbrt(wave(i + d))), w = cubic(0.5), fine = four.reduce((s, c, j) => s + w[j] * c, 0) ** 3, plain = ((four[1] + four[2]) / 2) ** 3;
+      assert.ok(Math.abs(x - (fine + soft * (plain - fine))) < 2e-3, `${steps} steps from the picture, cell ${i}: ${x.toFixed(4)}, and ${(fine + soft * (plain - fine)).toFixed(4)} of ${fine.toFixed(4)} and ${plain.toFixed(4)}`);
+    });
+  }
+});
