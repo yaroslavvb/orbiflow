@@ -88,13 +88,21 @@ export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
 }
 
 /**
- * How far the atlas is stretched on the screen, as a share of what it bears: past 1 the other painter draws (isCrisp).
+ * How far the atlas is stretched on the screen, as a share of what it bears: 1 where a texel has about a pixel.
  * With the cell given, its far end counts too, where the atlas is coarsest (farTexels).
  */
 export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Math.max(
   (0.94 * Rpx * dpr) / (0.5 * bakeSize * bakeZoom),
   domain ? FAR_TEXELS / Math.max(1e-6, farTexels(domain, bakeSize, Rpx * dpr)) : 0,
 );
+
+/**
+ * How far it may be stretched until the other painter draws, `one` being how far it is at zoom 1: as far as it bears, but to 1.2 times at the least. What the two have otherwise goes over on the way there and nothing changes at zoom 1 (bandLaw),
+ * so where the other took over just past zoom 1 it all changed in one picture: at his laptop's size the bands of 222222 were nearly twice as wide from 1.02 times on, 21 % of white in 2,100 cells of 8 px (Mon 28 Dec 2026). A texel has 1.3 px at the most then.
+ */
+export const bearsTo = (one) => (one < 1 ? Math.max(1, 1.2 * one) : 1);
+/** So much of that way is done at a zoom at which it is stretched so far: past 1 the other painter draws (isCrisp). */
+export const worn = (stretch, zoom) => stretch / bearsTo(stretch / zoom);
 
 /**
  * How wide the field's bands are: [how far from the atlas's width to the other painter's, how much of the field is seen,
@@ -115,8 +123,8 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
   if (straightId(chartId)) return [1, 1, most, atlasRpx];
   if (finer > 1) return [0, 1, 1, atlasRpx];
   const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
-  if (!(s > from) || from > 0.97) return null;
-  const t = Math.min(1, (s - from) / (1 - from));
+  if (!(s > from)) return null;
+  const t = Math.min(1, (s - from) / (bearsTo(one) - from));
   return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
 }
 
@@ -126,7 +134,7 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
  *
  * In the atlas they are `swell` times as wide as they should be in the middle (domain-bake.js, bakedSwell), and the thinner the farther out their copy lies; and a small point there has its shape, where the
  * other painter has a dot. So whatever is changed at one zoom changes in one frame, somewhere in the picture. The one comes in as the other goes, over a third more of zoom: from SWOLLEN on, or from two thirds
- * of where the other painter takes over (stretch: atlasStretch, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
+ * of where the other painter takes over (stretch: worn, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
  * hundredths of where this would begin the marks are the atlas's until it does. (laid: so much more than `gone` that a line that is in both keeps its light)
  */
 export function marksLook(swell, stretch) {

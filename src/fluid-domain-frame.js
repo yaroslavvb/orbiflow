@@ -13,9 +13,9 @@ import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
 
 /**
- * Picture-to-domain transport matrix (bounded near the domain origin even after large panning).
+ * Picture-to-domain transport matrix (bounded near the domain origin even after large panning). at: which place of the picture lies in the piece by it, and not in a copy; without a word its middle.
  */
-export function picToDomMatrix(model, domain) {
+export function picToDomMatrix(model, domain, at = ORIGIN) {
   if (domain.kind === 'S') {
     return {
       kind: 'S',
@@ -44,7 +44,7 @@ export function picToDomMatrix(model, domain) {
   // (∗238c keeps the colours of its tile with its state. Under an assignment tcViewInto has gone to the copy already, whose colours are told from the piece's own: tc-inks.js)
   let colorPerm = domain.colorSym ? ((!domain.tc && model.st && model.st.colorPerm) || inkHome(domain.colorSym)).slice() : null;
   for (let s = 0; s < 64; s++) {
-    const bestWall = bestFoldWall(walls, T[2], T[5], T[8]);
+    const bestWall = bestFoldWall(walls, ...(at === ORIGIN ? [T[2], T[5], T[8]] : apply(T, at)));
     if (!bestWall) break;
     T = tidy(mul(bestWall.gInv, T));
     if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);

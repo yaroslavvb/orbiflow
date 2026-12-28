@@ -196,7 +196,7 @@ const sigOf = (st) => st.pants.map((pp) => pp.map((e) => (e.f !== undefined ? 'f
 // a motion's axis; a line against a tile; how far two tiles are apart
 
 /** { len, n, glide } of a motion that slides along a line (n: the line's unit normal); null for any other (a turn, a mirror, a motion that keeps a cusp). */
-function axisOf(g) {
+export function axisOf(g) {
   const rev = det(g) < 0, tr = g[0] + g[4] + g[8], ch = rev ? (tr + 1) / 2 : (tr - 1) / 2;
   // (a motion that keeps a cusp has ch = 1, and after a long product a little more: no class is as short as 0.001)
   if (!(ch > 1 + 1e-6)) return null;

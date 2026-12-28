@@ -25,7 +25,7 @@ import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
-import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
+import { straightId, flatCell, discCell, atlasStretch, worn, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
 import { flatMarksOf } from './flat-marks.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, PLANE_ID, PROJ_ID } from './chart-ids.js';
 import { straightRim } from './chart-kinds.js';
@@ -457,7 +457,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   function marksOf(opts, domain) {
     if (domain.kind !== 'H' || opts.marks === false) return null;
     if (straightRim(opts.chart)) return { gone: 1, laid: 1, folds: false, up: false };
-    const { finer = 1 } = opts, look = marksLook(bakedSwell(opts.chart, opts.zoom), atlasStretch(chartGeomOf(opts).Rpx / finer, dprOf(opts), resolvedBakeSize(opts), computeHypBakeZoom(domain), domain));
+    const { finer = 1 } = opts, G = chartGeomOf(opts), look = marksLook(bakedSwell(opts.chart, opts.zoom), worn(atlasStretch(G.Rpx / finer, dprOf(opts), resolvedBakeSize(opts), computeHypBakeZoom(domain), domain), G.zoom / finer));
     const all = !(opts.omitGen && opts.omitGen.omit), up = all && !!opts.model && (opts.model.st.corners || []).includes(Infinity);
     return { ...look, folds: all && (up || look.laid > 0), up };
   }
@@ -615,9 +615,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     const dpr = dprOf(opts), bakeSize = resolvedBakeSize(opts), G = chartGeomOf(opts);
     if (opts.kind === 'H') {
       if (G.chartId === UHP_ID) return false; // UHP top can magnify arbitrarily
-      const dom = resolveDomain(opts), { finer = 1 } = opts;
       // (a part of a picture that the Surface wears, disc.js, setPart: bands from a field are sharp at any size)
-      return atlasStretch(midRpx(G) / (finer > 1 && hasField(opts, dom, G) ? finer : 1), dpr, bakeSize, computeHypBakeZoom(dom), dom) <= 1;
+      const dom = resolveDomain(opts), { finer = 1 } = opts, large = finer > 1 && hasField(opts, dom, G) ? finer : 1;
+      const stretch = atlasStretch(midRpx(G) / large, dpr, bakeSize, computeHypBakeZoom(dom), dom);
+      return (straightId(G.chartId) ? stretch : worn(stretch, G.zoom / large)) <= 1;                 // (on the band the two have one width, and nothing to go over)
     }
     if (opts.kind === 'E') {
       if (lawOf(opts)) return true;

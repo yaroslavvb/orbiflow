@@ -218,8 +218,8 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
 
 /** What he has drawn, under Draw (draw-word.js). The last word, and by far the longest: where an address is cut off on its way, nothing else is lost. */
 const drawnWords = ({ drawn }) => (drawn ? ['drawn=' + drawn] : []);
-/** An address without that word, for the page's record (page-report.js): what somebody draws is his, and goes to those that he gives a link to. */
-export const undrawn = (address) => address.replace(/&drawn=[\w-]*/, '');
+/** An address without that word, for the page's record (page-report.js): what somebody draws is his, and goes to those that he gives a link to. (All of it, whatever came into it on its way) */
+export const undrawn = (address) => address.replace(/&drawn=[^&]*/g, '');
 
 /** Which plane a kind of surface has its pattern in (three-planes.js). */
 const KAPPA = { H: 1, E: 0, S: -1 };

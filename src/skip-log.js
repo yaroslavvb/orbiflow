@@ -1643,7 +1643,8 @@ export function createSkipLogger(deps = {}) {
       episodeJsErrors++;
       try {
         let msg = '';
-        if (ev?.message) { const src = ev.filename ? String(ev.filename).split('/').pop() : ''; msg = src ? `${ev.message} @${src}:${ev.lineno || 0}` : ev.message; }
+        // (in Safari the page's own script is named by the page's address as it was opened, and that has his drawing in it: page-address.js, undrawn)
+        if (ev?.message) { const src = ev.filename ? String(ev.filename).split('#')[0].split('/').pop() : ''; msg = src ? `${ev.message} @${src}:${ev.lineno || 0}` : ev.message; }
         else if (ev && ev.reason !== undefined) msg = typeof ev.reason?.message === 'string' ? ev.reason.message : String(ev.reason);
         const clean = msg.replace(/\s+/g, ' ').trim().slice(0, 120);
         if (clean && episodeJsErrorMsgs.length < 3 && !episodeJsErrorMsgs.includes(clean)) episodeJsErrorMsgs.push(clean);
