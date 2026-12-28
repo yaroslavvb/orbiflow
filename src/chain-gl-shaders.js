@@ -422,8 +422,10 @@ ${CHART_RIM_UNIFORMS}uniform float uReach;
 out vec2 vAt;
 flat out vec2 vA;
 flat out vec2 vB;
+flat out float vCopy;
 ${PROJ_GLSL}${NDC_GLSL}
 void lay(vec2 pos, vec2 a, vec2 b) {
+  vCopy = float(gl_InstanceID);
   vAt = (pos - uCenter) / uRpx;
   vA = (a - uCenter) / uRpx;
   vB = (b - uCenter) / uRpx;
@@ -466,16 +468,25 @@ export const BAND_FIELD_FS = `${FIELD_FS_HEAD}void main() {
 ${FIELD_FOOT_GLSL}  o = vec4(d);
 }`;
 
-// ---- The thin lines' field (domain-gl.js, bakeLines), by the same strips: the way from each place to the nearest line, and
-// not how far it is. A line is thinner than a texel wherever the half-plane shows the domain large. How far it is has a
-// kink on the line itself, and between two texels it never came down to nothing: the line fell into beads. The way to it
-// goes straight through nothing there. The nearest line is kept by the depth; a second pass with an ink lays the inks of
-// the lines that lie there within uNear of the nearest (two neighbours' outlines lie on each other) as they are painted.
+// ---- The thin lines' field (domain-gl.js, bakeLines), by the same strips: of the line nearest to each place the way to it and
+// its own way there, and not how far it is. A line is thinner than a texel wherever the half-plane shows the domain large. How
+// far it is has a kink on the line itself, and between two texels it never came down to nothing: the line fell into beads. By the
+// two ways a pixel between the texels has the line itself (domain-gl-shaders.js, lineOff). The nearest line is kept by the depth.
+// A second pass with an ink lays there the inks of all lines that lie on that one, within uNear (two neighbours' outlines lie on
+// each other), as they are painted: each copy of a line once, however often its strip comes over the place in a bend. (Until Mon
+// 28 Dec 2026 a line as far off on the other side was laid as well, and a bend's own twice: where outlines meet they had dark dots.)
 export const LINE_FIELD_FS = `${FIELD_FS_HEAD}uniform vec4 uInk;
-uniform float uNear;
+uniform float uNear, uTurn;     // … and the line's number among those that are laid
+uniform highp sampler2D uWay;   // the way to the nearest line, as the first pass has kept it
+flat in float vCopy;
 void main() {
-${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d - uNear, 0.0, 1.0);
-  o = uInk.a > 0.0 ? uInk : vec4(foot - vAt, 0.0, 0.0);
+${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d, 0.0, 1.0);
+  o = vec4(foot - vAt, ab / max(1e-9, length(ab)));
+  if (uInk.a > 0.0) {
+    if (2.0 * length(o.xy - texelFetch(uWay, ivec2(gl_FragCoord.xy), 0).xy) > uNear * (1.0 - dot(foot, foot))) discard;
+    gl_FragDepth = 1.0 - (4096.0 * uTurn + vCopy + 1.0) / 1048576.0;
+    o = uInk;
+  }
 }`;
 
 // Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE, lowBy). low: 1 over how high the place lies in the camera's half-plane

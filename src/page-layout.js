@@ -7,6 +7,7 @@
 //   startLayout()           the page's first layout, and what a window that changes its shape asks for
 //   rowKeys(), standReset() the keys beside the field are those of the picture in front, and the target stands with it
 //   shown2(), shown3()      is the pattern in sight, and the surface; both(), figureAlone()
+//   frontPane()             how large the picture in front is, px, whichever of the two that is
 //   patternNeeded()         is the pattern painted: in sight, or worn by the Surface
 // and wholeWindow(parts): on a wide window the picture takes all of it
 
@@ -126,6 +127,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
 
   /** The Surface alone is in front: its figure, Unfold or Zip it up. */
   const figureAlone = () => !both() && page.layout.mainTab === 'surface';
+  const frontPane = () => (slotMain ? { width: slotMain.clientWidth, height: slotMain.clientHeight } : null);
   /** The figure, or the patch of Zip it up, as it stands when it is opened. (Unfold is seen through the figure's camera; what a hand has done with its open tile and the copies is taken back; and at its end the Pattern stands there, and goes home.) */
   const resetFigure = () => { if (parts.print.lent()) parts.places.wayHome(); else if (parts.openHand.on()) parts.openHand.comeBack(); else (parts.guests.zipNow() || stage).resetView(); };
   /**
@@ -249,6 +251,6 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
 
   return {
     wideMq, shortSideMq, syncDecOff, roomy, both, shown2, shown3, patternNeeded, defaultTabOf, bookOver, surfaceForBad, invalidateLayouts, redrawAll,
-    setMain, figureAlone, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
+    setMain, figureAlone, frontPane, resetFigure, setDecompose, toyDue, cardsAreTabs, syncOpen, setToy, fitMain, startLayout,
   };
 }

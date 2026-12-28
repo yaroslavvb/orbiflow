@@ -10,9 +10,10 @@ import { FAMOUS } from '../src/famous-data.js';
 import { apply, det, dist, inv, mul, posOf, toDisc, tx } from '../src/hyp.js';
 import { bestFoldWall } from '../src/fluid-domain-fold.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
-import { canCutM, doCut, makeModel, parseSignature, rangeOf, setLen, setTw } from '../src/model.js';
+import { canCutM, decode, doCut, encode, makeModel, pan, parseSignature, piecesOf, rangeOf, setLen, setTw, viewToken } from '../src/model.js';
 import { buildJets, carryJets, JET_INKS, jetNozzles, MAX_JETS, TC_MAX_JETS, TUNE } from '../src/jets.js';
 import { countOf, shareAt } from '../src/jet-between.js';
+import { tcPillowAnew } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 
 const model = (sig, change) => { const m = makeModel(parseSignature(sig)); change?.(m); return m; };
@@ -98,10 +99,11 @@ test('no jet on a flare blows over the edge of the fluid\'s ground, where its in
   }
 });
 
-test('a cut gives no jet the name of one that stood elsewhere: the places of new pairs of pants come up from nothing, and those that stay go on', () => {
-  let there = 0, anew = 0, cuts = 0;
-  for (const sig of ['oo', 'ooo', '33333', '4444', 'iiii']) {
-    const ends = model(sig).st.pants.flat().filter((e) => e.f !== undefined || (e.s !== undefined && e.c !== undefined));
+test('a cut gives no jet the name of one that stood elsewhere: the places of new pairs of pants come up from nothing, and those that stay go on, under another name too', () => {
+  // (each place on a funnel's flare has another name after a cut, for the funnel is in another pair of pants: all of them went out and came up again, the half of them that had not moved too)
+  let there = 0, anew = 0, cuts = 0, renamed = 0;
+  for (const sig of ['oo', 'ooo', '33333', '4444', 'iiii', 'ffff', '222f']) {
+    const { pants, cuts: its } = model(sig).st, ends = pants.flat().filter((e) => e.f !== undefined || (e.c !== undefined && (e.s !== undefined || its[e.c].open)));
     ends.forEach((x, i) => ends.slice(i + 1).forEach((y) => {
       const m = model(sig); if (!canCutM(m, x, y).ok) return;
       const a = lay(m), P = picToDomMatrix(m, a.d).M; a.set.jets.forEach((j) => { j.live = 1; });
@@ -115,9 +117,76 @@ test('a cut gives no jet the name of one that stood elsewhere: the places of new
         there++;
         assert.ok(Math.min(...was.copies.map((c) => dist(c.q, q))) < 0.3 * j.radius, `${sig} cut about ${JSON.stringify([x, y])}: ${j.name} stands elsewhere`);
       }
+      // (as the loop has it, which knows the piece of before: fluid-loop-domain.js, commitDomain)
+      carryJets(a.set, b.set, { piece: a.d, M: mul(P, Q) });
+      for (const j of between(b)) {
+        const q = foldPoint(a.d, apply(mul(P, Q), j.q)).q, own = a.set.jets.some((o) => o.name === j.name), stood = own || between(a).some((o) => o.copies.some((c) => dist(c.q, q) < 0.02));
+        assert.equal(j.live, stood ? 1 : 0, `${sig} cut about ${JSON.stringify([x, y])}: ${j.name}`); if (stood && !own) renamed++;
+      }
     }));
   }
-  assert.ok(cuts > 30 && there > 60 && anew > 60, `${cuts} cuts: ${there} jets that stay, ${anew} new ones`);
+  assert.ok(cuts > 30 && there > 60 && anew > 60 && renamed > 40, `${cuts} cuts: ${there} jets that stay, ${anew} new ones, ${renamed} that stay under another name`);
+});
+
+/** The cuts that can be made of a surface, about any two ends. */
+const cutsIn = (m) => piecesOf(m).filter((p) => (p.ends || []).length > 3).flatMap(({ ends }) => ends.flatMap((x, i) => ends.slice(i + 1).map((y) => [x, y])));
+const stands = (d) => `${d.kind} ${d.ink} ${d.index}`;
+
+test('a jet between the features that stands where one stood before a cut has its ink and its beat, after a second cut too; and the link has every jet that the page has', () => {
+  // (by its place in the list, which a cut writes anew, 245 of 475 had another ink; and those of a second cut's page, 21 of 52)
+  let cuts = 0, stay = 0, other = 0, links = 0;
+  for (const sig of ['oo', 'ooo', 'oooo', 'o33', 'oo22', '33333', '333333', '234567', 'xxxxx', 'ooo2', 'o3333', 'ffff', 'off', 'oof', '222f']) {
+    for (const pair of cutsIn(model(sig)).slice(0, 6)) {
+      const m = model(sig);
+      for (let k = 0; k < 2; k++) {
+        const ends = k ? cutsIn(m)[0] : pair; if (!ends) break;
+        const was = lay(m), P = picToDomMatrix(m, was.d).M; try { if (!doCut(m, ...ends).fresh) break; } catch { break; }
+        const now = lay(m), over = mul(P, inv(picToDomMatrix(m, now.d).M)), says = `${sig}, cut about ${JSON.stringify(pair)}${k ? ' and once more' : ''}`; cuts++;
+        for (const j of between(now)) {
+          const own = was.set.jets.find((o) => o.id === j.id), q = foldPoint(was.d, apply(over, j.q)).q;
+          // (its pair of pants stays, and with it all that it has)
+          if (own) assert.equal(stands(j), stands(own), `${says}: ${j.name}`);
+          const there = between(was).find((o) => o.copies.some((c) => dist(c.q, q) < 0.02)); if (!there) continue;
+          stay++; if (there.ink !== j.ink) other++;
+        }
+        const link = lay(decode(`${encode(m)}&v=${viewToken(m)}`)); links++;
+        assert.deepEqual(link.set.jets.map(stands), now.set.jets.map(stands), `${says}: by its link`);
+      }
+    }
+  }
+  assert.ok(cuts > 60 && stay > 200 && links === cuts, `${cuts} cuts, ${stay} jets that stand where one stood, ${links} links`);
+  // (what is left falls on a place of another pair, by the symmetry of the surface as it opens: it is no place that stays)
+  assert.ok(other < 0.05 * stay, `${other} of ${stay} have another ink`);
+});
+
+/** The places of a flat piece in the picture: each jet between the features with all of its images there. */
+function inPlane({ m, d, set }) {
+  const [a, b, c, e, f, g] = m.st.view, round = [-3, -2, -1, 0, 1, 2, 3];
+  return between({ set }).map((j) => ({ says: stands(j), at: d.syms.flatMap(({ M, t }) => round.flatMap((h) => round.map((k) => {
+    const u = M[0] * j.uv[0] + M[1] * j.uv[1] + t[0] + h, v = M[2] * j.uv[0] + M[3] * j.uv[1] + t[1] + k, x = u * d.e1[0] + v * d.e2[0], y = u * d.e1[1] + v * d.e2[1];
+    return [a * x + b * y + c, e * x + f * y + g];
+  }))) }));
+}
+/** Of the places `now` those that stand where one of `was` stood, and that they have what that one had. */
+function keptOf(was, now, says) {
+  let n = 0;
+  for (const j of now) for (const o of was) if (o.at.some(([x, y]) => Math.hypot(x, y) < 3 && j.at.some(([p, q]) => Math.hypot(p - x, q - y) < 0.01))) { n++; assert.equal(j.says, o.says, says); }
+  return n;
+}
+
+test('the places of a wallpaper whose cell is drawn out keep their ink and their beat wherever a hand has taken the picture, and those of 2222 through a cut', () => {
+  // (they were set out from the copy of the first nozzle that is nearest to the picture's middle: a hand, then a step of the slider, and two of them had taken each other's ink)
+  const next = row(5), long = (sig) => model(sig, (m) => setLen(m, 0, rangeOf(m).hi - 0.01));
+  let moved = 0, cut = 0;
+  for (const sig of ['2222', 'o', 'xx', '2*22', '22x', '22*', '**', '*x', '*2222']) for (let k = 0; k < 6; k++) {
+    const m = long(sig), was = inPlane(lay(m)), back = m.st.view.slice(); pan(m, [0, 0], [4 * next() - 2, 4 * next() - 2]);
+    const now = lay(m); m.st.view = back; assert.ok(was.length > 0, sig); moved += keptOf(was, inPlane(now), `${sig}, moved ${k}`);
+  }
+  for (const pair of [[0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]) for (const len of [0.5, 0.6, 2.6, 3, 3.4]) {
+    const m = model('2222', (x) => setLen(x, 0, len)), was = inPlane(lay(m)), { st } = m; try { doCut(m, ...pair.map((f) => ({ f }))); } catch { continue; } m.st.view = tcPillowAnew(st, m.st, buildFluidDomain(m));
+    cut += keptOf(was, inPlane(lay(m)), `2222 cut about ${pair}`);
+  }
+  assert.ok(moved > 60 && cut > 0, `${moved} places after a hand, ${cut} after a cut`);
 });
 
 test('a wallpaper whose cell a slider draws out is filled at both ends of it', () => {

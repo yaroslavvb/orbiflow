@@ -413,14 +413,14 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
    * domain to the nearest of them, and the ink there (chain-gl-ribbons.js, drawLineField). In the atlas a line is a
    * pixel and a quarter wide at the domain's own scale, so near the top it was drawn five times as wide, and the net of the
    * pieces' outlines stood out while a hand moved the picture and was gone when it stopped (his note of Fri 11 Dec 2026,
-   * 22:04: "the outline of the thing just appears and disappears"). 8 MB, for any number of features.
+   * 22:04: "the outline of the thing just appears and disappears"). 12 MB, for any number of features.
    */
   function bakeLines(bakeOpts, law) {
     const size = BAND_FIELD_SIZE;
-    const made = linesPictures(size, bakeOpts.srgb, (ink) => chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink }, nearer: FIELD_NEARER * bakeOpts.nearer }));
+    const made = linesPictures(size, bakeOpts.srgb, (ink, way) => chainGL.renderToFbo(fieldFbo, size, size, { ...bakeOpts, lineField: { reach: LINE_REACH, ink, way }, nearer: FIELD_NEARER * bakeOpts.nearer }));
     return made && { way: made[0], ink: made[1], law: [2 * law.rib, law.wmax], under: law.under };
   }
-  /** Those two pictures, with one depth behind them: fieldFbo holds each while draw(ink) lays it. Null where a draw says no. */
+  /** Those two pictures, with one depth behind them: fieldFbo holds each while draw(ink, the first of them) lays it. Null where a draw says no. */
   function linesPictures(size, srgb, draw) {
     const made = [], near = gl.createRenderbuffer();
     if (!fieldFbo) { fieldFbo = gl.createFramebuffer(); totalFboAllocs += 1; }
@@ -435,10 +435,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       for (const ink of [false, true]) {
         const tex = ink
           ? createColorTex(gl, size, size, srgb)
-          : createTex2D(gl, size, size, gl.RG16F, gl.RG, gl.HALF_FLOAT, gl.LINEAR);
+          : createTex2D(gl, size, size, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST);
         made.push(tex);
         hold(tex, near);
-        if (!draw(ink)) throw new Error('no field');
+        if (!draw(ink, made[0])) throw new Error('no field');
       }
       return made;
     } catch {
@@ -540,7 +540,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     // (and the half-plane's thin lines: the atlas then goes without them. The disc's and Klein's once their width goes over to the other painter's: goesOver)
     const wantLines = fields && (uhp || !!opts.apart) && !wantBands && !!fieldLinesOf(bakeInputOpts) && canRenderField();
     // (and in a finer part the atlas has the lines at the funnels' waists no more: the shader's are all there are. So too once widths go over)
-    const wantCuffs = wantBands && (opts.finer > 1 || !!opts.apart) && domain.hasFunnel;
+    const wantCuffs = domain.hasFunnel && (wantBands ? opts.finer > 1 || !!opts.apart : wantLines && !!opts.apart);
     const key = buildDomainBakeKey(bakeInputOpts, domain, bakeSize, bakeZoom) + (wantBands ? (uhp ? '|bands' : '|field') : wantLines ? '|lines' : '') + (wantCuffs ? '|waists' : '');
     const layField = (entry, bakeOpts, bands) => {
       entry.fields = bakeField(bakeOpts, bands);
@@ -580,7 +580,10 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       if (wantCuffs) bakeOpts = { ...bakeOpts, collar: [] };
     }
     // (what has lines under it has no ground of its own: the shader puts that under them both)
-    if (wantLines && (entry.lines = bakeLines(bakeOpts, fieldLinesOf(bakeOpts)))) bakeOpts = { ...bakeOpts, noLines: true, drawGround: !entry.lines.under };
+    if (wantLines && (entry.lines = bakeLines(bakeOpts, fieldLinesOf(bakeOpts)))) {
+      if (wantCuffs) entry.cuffs = packCuffs(bakeOpts, entry.isSrgb);
+      bakeOpts = { ...bakeOpts, noLines: true, drawGround: !entry.lines.under, noCuffs: !!entry.cuffs };
+    }
     const ok = chainGL.renderToFbo(entry.fbo, bakeSize, bakeSize, bakeOpts);
     if (!ok) {
       deleteBakeEntry(entry);
@@ -715,7 +718,11 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     }
     if (u.uBandLaw !== undefined && u.uBandLaw !== null) gl.uniform4fv(u.uBandLaw, p.widths || AS_BAKED);
     const { bands, lines } = p;
-    if (u.uCuffs !== undefined && u.uCuffs !== null) gl.uniform1i(u.uCuffs, bands && entry.cuffs ? entry.cuffs.n : 0);
+    const cuffs = (bands || p.over === 2) && entry.cuffs ? entry.cuffs : null;
+    if (u.uCuffs !== undefined && u.uCuffs !== null) {
+      gl.uniform1i(u.uCuffs, cuffs ? cuffs.n : 0); gl.uniform1f(u.uBandOver, p.over || 0);
+      if (cuffs) { gl.uniform3fv(u.uCuff, cuffs.way); gl.uniform3fv(u.uCuffInk, cuffs.ink); }
+    }
     if (u.uBands !== undefined && u.uBands !== null) {
       gl.uniform1i(u.uBands, bands ? bands.n : 0);
       // (a sampler with nothing of its own to read looks at the atlas, which is bound)
@@ -725,8 +732,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       gl.uniform3fv(u.uBand, bands.law);
       gl.uniform3fv(u.uBandInk, bands.ink);
       gl.uniform1f(u.uBandLeast, bands.least);
-      gl.uniform1f(u.uBandOver, p.over);
-      if (entry.cuffs) { gl.uniform3fv(u.uCuff, entry.cuffs.way); gl.uniform3fv(u.uCuffInk, entry.cuffs.ink); }
     }
     const held = bands ? entry.fields.slice() : lines ? [lines.way, lines.ink] : [];
     if (p.marked) held.push(p.marked.tex);
@@ -1017,7 +1022,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         }
         toColMajor3(M, mat3Buf);
         // (a mirror that the shader draws at every zoom is as the atlas would have it until the marks have gone over; the others come in as those over the picture do)
-        const isBare = apart && domain.hasFunnel && !!entry.fields, folds = !!where && where.folds, ink = folds || (straightId(G.chartId) && where) ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null;
+        const isBare = apart && domain.hasFunnel && !!(entry.fields || entry.cuffs), folds = !!where && where.folds, ink = folds || (straightId(G.chartId) && where) ? parseCssColor(opts.mirrorInk || null, mirrorInk4(!!opts.dark)) : null;
         submitDomainHPass(domain, entry, {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,

@@ -7,8 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPageState } from '../src/page-state.js';
 import { createPageUrl } from '../src/page-url.js';
-import { decode, piecesOf, cutsOf } from '../src/model.js';
-import { tcStandOn } from '../src/tc-kernel.js';
+import { decode, doCut, encode, piecesOf, cutsOf, refresh, setLen } from '../src/model.js';
+import { offsetsOpen, offsetsWith } from '../src/tc-group.js';
+import { tcEachAsked, tcGens, tcRows, tcStandOn } from '../src/tc-kernel.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
@@ -18,7 +21,7 @@ function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   let puts = 0;
-  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '' };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
@@ -28,7 +31,7 @@ function pageAt(run) {
     const page = createPageState();
     page.view.m = decode('k=246');
     const parts = {
-      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null }, body: { isScissors: () => false },
+      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null }, body: { isScissors: () => false, copyWord: () => says.fig },
       layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },
@@ -208,6 +211,39 @@ test('the address says how 2222 lies after its cuts where nothing else does, und
   // (until Sat 26 Dec 2026 only beside an assignment: in the page of the link the names on its points stood on their heads, and after a second cut the bands went round it another way)
   const said = (copy) => { page.view.m = decode('k=2222&e=01.32_2_0_1'); if (copy) tcStandOn(page.view.m.st, copy); return /copy=([^&]*)/.exec(url.fullAddress())?.[1] ?? ''; };
   assert.deepEqual(['', '-1_0_0_-1_0_1', '1_0_0_1_1_0', '-1_0_0_-1_1_1'].map(said), ['', '-1_0_0_-1_0_1', '', '-1_0_0_-1_1_1']);
+}));
+
+test('the address says what each jet has and on which copy of the pattern the cut shape lies, beside the assignment that they have it of, where the surface does not open so by itself; and no print without colours says either', () => pageAt(({ page, url, says }) => {
+  // (after a cut the page alone knew: test/jets-keep.test.js)
+  page.view.m = decode('k=3333'); tcSet({ ...tcParse('c3.0.1.2'), sig: tcSigOf(page.view.m) });
+  try {
+    const said = (kind, word) => { page.print.kind = kind; tcEachAsked(word); return /tc=[^&]*(?:&each=[^&]*)?(?:&fig=[^&]*)?/.exec(url.fullAddress())?.[0] ?? ''; };
+    assert.equal(said('jets', 'c012'), 'tc=c3.0.1.2&each=c012');
+    for (const kind of ['scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
+    assert.equal(said('jets', ''), 'tc=c3.0.1.2'); assert.equal(said('weave', 'c012'), '');
+    says.fig = '1.2.0_0'; assert.equal(said('scrolls', ''), 'tc=c3.0.1.2&fig=1.2.0_0'); assert.equal(said('weave', 'c012'), '');
+  } finally { tcClear(); }
+}));
+
+test('beside an assignment the address has each Length and Twist to the last digit, and else to five decimals; and one that the surface opens with has five, for it is read as that one', () => pageAt(({ page, url }) => {
+  // (the offsets are said in the generators of the surface's piece, which go by the last digits. Until Mon 28 Dec 2026 the page of a link of `ooo`, cut round two ends of its handles, had eight generators for nine offsets, and showed no colours at all)
+  const m = (page.view.m = decode('k=ooo')), ends = piecesOf(m).find((p) => p.ends.length > 3).ends, cut = [ends[0], ends[2]]; doCut(m, ...cut); page.print.kind = 'jets';
+  const gens = (n) => tcGens(baseFluidDomain(n)).length, read = () => decode(url.fullAddress()), k = gens(m), rows = tcRows(baseFluidDomain(m), 0), i = Array.from({ length: k }, (_, g) => g).find((g) => offsetsOpen(rows, k, 2, g).length > 1);
+  assert.notEqual(gens(read()), k, 'without colours it has five decimals, and other generators');
+  tcSet({ ...tcParse(`c2.${offsetsWith(rows, new Array(k).fill(0), 2, i, 1).join('.')}`), sig: tcSigOf(m) });
+  try {
+    const lengths = (n) => cutsOf(n).map(({ len, tw }) => [len, tw]);
+    assert.deepEqual(lengths(read()), lengths(m)); assert.equal(gens(read()), k);
+    // (of a half a cut leaves a hair more: 0.5000000000000142. That was cut back to the half in the page of the link, and on oo22 the offsets were another map there)
+    const said = (tw) => cutsOf(decode(encode(m, true).replaceAll(`_${cutsOf(m).at(-1).tw}_`, `_${tw}_`))).at(-1).tw; assert.deepEqual(['0.5000000000000142', '-0.5000000000000142', '0.7', '-3'].map(said), [0.5000000000000142, -0.5000000000000142, 0.5, -0.5]);
+    page.print.kind = 'weave'; assert.match(url.fullAddress(), /&c=(?:-?\d+(?:\.\d{1,5})?_?|[a-z]\d|\/)+&/, 'a print that shows none');
+    // (as they open, and slid: 3333 opens at a Length of 2.633915793849634, and the square torus at 1.4142135623730951)
+    for (const [sig, law, short] of [['3333', 'c3.0.1.2', /&c=2\.63392_0_0&/], ['o', 'c2.1.0', /&e=1\.41421_0&/], ['*2222', 'c2.1.0.0.0', /&e=\d(\.\d{1,5})?&/], ['ooo', 'c2.1.0.0.0.0.0.0', /&c=(?:-?\d+(?:\.\d{1,5})?_?|[a-z]\d|\/)+&/]]) {
+      const n = (page.view.m = decode(`k=${sig}`)), its = ({ euclid, st }) => (euclid ? [st] : Object.values(st.cuts)).map(({ len, tw }) => [len, tw]); page.print.kind = 'scrolls'; tcSet({ ...tcParse(law), sig: tcSigOf(n) });
+      assert.match(url.fullAddress(), short, sig); assert.deepEqual(its(read()), its(n), `${sig}, as it opens`);
+      setLen(n, 1, Math.cbrt(1.3) * its(n)[0][0]); refresh(n); assert.match(url.fullAddress(), /[ce]=\d\.\d{9,}/, `${sig}, slid`); assert.deepEqual(its(read()), its(n), `${sig}, slid`);
+    }
+  } finally { tcClear(); }
 }));
 
 test('the page\'s script takes its own element out of the document before it does anything else', () => {

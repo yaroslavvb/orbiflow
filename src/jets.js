@@ -3,7 +3,7 @@
 // Where they stand, what they emit and how they look have files of their own, given out here too. Pure ES module (zero
 // DOM/WebGL).
 
-import { apply, mdot, toDisc } from './hyp.js';
+import { apply, dist, mdot, toDisc } from './hyp.js';
 import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
@@ -15,7 +15,7 @@ import { JET_INKS } from './ink-palette.js';
 import { MAX_BETWEEN, isBetween } from './jet-between.js';
 import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
-import { tcNozzles, timedJets } from './jet-copies.js';
+import { tellNozzles, tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';
 export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles, featureNozzles } from './jet-nozzles.js';
@@ -51,6 +51,11 @@ export function buildJets(model, domain, sc = null) {
   if (!tc && jets.length + wells.length > 24) domain.jetPacketsPerStep = jets.length + wells.length;
   const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
   return tc ? timedJets(domain, set, sources.filter((nz) => nz.share !== 0).length) : set;
+}
+
+/** What each jet has is told on the piece of a plan that no jets are laid for, as the Scrolls' or the Clocks' is, right before a cut and right after it: the next piece looks it up there (page-time-color.js, countOn). */
+export function tellJets(model, tc) {
+  if (tc?.each.of.size || tc?.each.word || tc?.prev?.tc.laid) tellNozzles(tc, jetNozzles(model, tc.base, null, tc));
 }
 
 /** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. */
@@ -105,8 +110,8 @@ function pushesAt(z, t, l) {
   return { ahead: [mdot(t, tb.e1), mdot(t, tb.e2)], left: [mdot(l, tb.e1), mdot(l, tb.e2)] };
 }
 
-/** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). */
-const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
+/** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). `beatBy`: the number that a jet has its beat by (jet-packets.js): which nozzle it is of, or the number that is a place's own, whatever others there are (jet-between.js). */
+const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, beatBy: nz.index ?? nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
 
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
@@ -282,13 +287,15 @@ export const FADE_SEC = 0.8, WIDTH_SEC = 0.35;
  * the jets with it: a jet that was streaming goes on at the strength and the width it had, and one that was not
  * there (the print has just opened; a feature came in from the rim; a place between the features has room now) starts from
  * nothing and comes up over FADE_SEC. Nothing of the jets changes at a stroke.
+ * A cut gives the places between the features other pairs of pants, and so other names, and leaves many of them where they are: those out on a funnel's flare, all but where the seams come to it elsewhere. Such a jet goes on as well. `cutFrom`: { piece, M }, the
+ * piece of before and what carries a point of this one there.
  */
-export function carryJets(prev, next) {
+export function carryJets(prev, next, cutFrom = null) {
   if (!next || !next.jets) return next;
   const old = new Map();
   if (prev && prev.jets && prev.kind === next.kind) for (const j of prev.jets) old.set(j.name, j);
   for (const j of next.jets) {
-    const o = old.get(j.name);
+    const o = old.get(j.name) ?? (cutFrom && old.size && isBetween(j) ? stoodAt(prev, cutFrom, j) : null);
     j.live = o ? (o.live === undefined ? 1 : o.live) : 0;
     j.wide = o ? (o.wide === undefined ? o.radius : o.wide) : j.radius;
   }
@@ -297,6 +304,12 @@ export function carryJets(prev, next) {
   for (const w of next.wells || []) { const o = oldW.get(w.name); w.live = o ? (o.live === undefined ? 1 : o.live) : 0; }
   if (prev && prev.tick) next.tick = prev.tick;
   return next;
+}
+
+/** The jet of before that stood where the jet j between the features stands now. */
+function stoodAt(prev, { piece, M }, { q }) {
+  const p = foldPoint(piece, apply(M, q)).q;
+  return prev.jets.find((o) => isBetween(o) && [o, ...o.copies].some((c) => dist(c.q, p) < 0.02));
 }
 
 /** `dt` seconds of that: the jets that are coming up come up, and a width that changed follows. */

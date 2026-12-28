@@ -73,7 +73,7 @@ uniform highp sampler2D uScTimes;     // the kind that a kind becomes over a wal
 uniform ivec2 uScOn;                  // how many rows that has (0: the figure wears no scrolls), and the kind of copy that the way of these places begins in
 uniform mat3 uScFrom;                 // and from their frame into the piece (it comes by its rows)
 uniform vec2 uScNow;                  // pixels to a CSS pixel; and from where the exposure goes, in steps back from now
-// (few uniforms: a phone has room for 224 vectors of them, and the program that draws the figure takes 215 without these. test/skin-scrolls.test.js counts them)
+// (few uniforms: a phone has room for 224 vectors of them, and the program that draws the figure takes 207 without these. test/skin-scrolls.test.js counts them)
 vec4 scOf(int x, int y) { return texelFetch(uScPiece, ivec2(x, y), 0); }
 /** The vector of a place, brought onto the plane, the ball or the hyperboloid: a triangle's inside is a mix of its corners'. */
 vec3 scrollSheet(vec3 p) { float K = scOf(0, 0).w; return K > 0. ? p*inversesqrt(max(1e-12, p.z*p.z - dot(p.xy, p.xy))) : K < 0. ? normalize(p) : p/p.z; }
