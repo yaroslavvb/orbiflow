@@ -20,7 +20,7 @@
 // A place moves with the shape. A Length carries it along, a Twist turns the two sides of a cut past one another, and nothing throws
 // a nozzle from one spot to another. Each has its number, its ink and its beat whichever others have a nozzle.
 
-import { FLIP_Y, ROT_PI, apply, dist, frameToward, mdot, mul, mulAll, pointOn, posOf, rot, tx, unitPt } from './hyp.js';
+import { FLIP_Y, ROT_PI, apply, dist, frameToward, mdot, mul, mulAll, pointOn, posOf, rot, tx, unitLn, unitPt } from './hyp.js';
 import { clamp, cross3, dot3, norm3 } from './gl-math.js';
 import { acrossCut, geometry, seamsMirror } from './tree.js';
 import { featuresOf } from './model.js';
@@ -60,16 +60,21 @@ function pantsAround({ st, sides, glueOf }, root, F) {
 /** Is this a cut with surface on its other side? (A handle's waist is a feature, and so are a mirror, a crosscap and a funnel.) */
 const isCut = (c) => !!c && [c.o, c.mir, c.cross].every((x) => x === undefined);
 
-/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there. Under a mirror that runs through the hexagon (the top of a collar, tree.js) it is the middle of the half. */
-function middlesOf({ st, hex, C }, y) {
-  const H = hex[y], pp = st.pants[y], e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
-  const F = pp[1].twin ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
-  // (where the seams are mirrors the other hexagon is this one's image)
-  if (seamsMirror(st) || (!pp[1].twin && pp.some((x) => x.k !== undefined))) return [F];
-  return [F, mul(mul(H.refl[2], F), FLIP_Y)];
+/** The mirrors in which a point of the hexagon of the pair of pants y has images of its own, as lines: the seams where they are mirrors, and the one that runs through the top of a collar (tree.js) and swaps its first two ends. */
+function mirrorsOf({ st, hex }, y) {
+  const pp = st.pants[y], { w } = hex[y];
+  if (pp[1].twin) return [unitLn(w[0].map((v, i) => v - w[1][i]))];
+  return seamsMirror(st) || pp.some((e) => e.k !== undefined) ? w : [];
 }
-/** How far the middle p of the hexagon H is from its images in the three seams: the other hexagon's, or where the seams are mirrors its own. */
-const backToBack = (H, p) => 2 * Math.asinh(Math.min(...H.w.map((n) => -mdot(p, n))));
+/** How far the point p is from its nearest image in one of these lines. */
+const acrossTo = (lines, p) => 2 * Math.asinh(Math.min(...lines.map((n) => Math.abs(mdot(p, n)))));
+
+/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there: of the one alone where the other is its image, and in a collar's top, which has a mirror through it, of the half. */
+function middlesOf({ st, hex, C }, y) {
+  const H = hex[y], top = st.pants[y][1].twin, e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
+  const F = top ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
+  return !top && mirrorsOf({ st, hex }, y).length ? [F] : [F, mul(mul(H.refl[2], F), FLIP_Y)];
+}
 
 /** How many of the features' nozzles stand in the pair of pants y: one to an end that is a feature, and two to a cusp. Those of a flat pair count for the one that it is joined to, for it has no room of its own. */
 function ownIn({ st, hex, sides }, y) {
@@ -100,27 +105,28 @@ const nameOf = (e) => (e.f !== undefined ? `f${e.f}` : e.k !== undefined ? `k${e
  * The places of a hyperbolic surface: { kind, J, gain, inks, roomy, clear }.
  *   inks   those that their pair of pants has already
  *   roomy  whether it has few of the features' nozzles for its area
- *   clear  how far a middle is from the places before it in its pair and from its own images: on a long thin neck they run together
+ *   clear  how far it is from its own images in the mirrors, and a middle from the places before it in its pair: on a long thin neck they run together
  */
 function placesOfPants(model, { domPants, C0 }) {
   const { st } = model, geo = model.geo || geometry(st), out = [];
   const inkAt = new Map(featuresOf(model).flatMap((x) => (x.corners ? x.corners.map((k) => ({ k })) : [x.end]).map((e) => [nameOf(e), x.i % JET_INKS.length])));
   for (const [y, M] of pantsAround(geo, domPants, C0)) {
-    const H = geo.hex[y], inks = new Set(st.pants[y].map((e) => inkAt.get(nameOf(e)))), roomy = 2 * H.area > TUNE.each * ownIn(geo, y);
-    const put = (kind, F, gain, clear = Infinity) => out.push({ kind, J: mul(M, F), gain, inks, roomy, clear });
+    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), roomy = 2 * H.area > TUNE.each * ownIn(geo, y);
+    const put = (kind, F, gain, clear) => out.push({ kind, J: mul(M, F), gain, inks, roomy, clear });
     if (!H.flat) {
-      const cuts = st.pants[y].flatMap((e, i) => {
-        // (beside an arc, which runs from mirror to mirror, it is the middle)
-        const c = e.twin ? null : st.cuts[e.c], part = c?.arc === undefined ? TUNE.beside : 0.25, { K, len } = H.end[i];
+      const mirrors = mirrorsOf(geo, y), middles = middlesOf(geo, y), cuts = pp.flatMap((e, i) => {
+        // (beside an arc, which runs from mirror to mirror, it is the middle: a quarter of the length on from a seam that is a mirror, and by the seam in a collar's top, whose mirror stands half way between two)
+        const c = e.twin ? null : st.cuts[e.c], part = c?.arc === undefined || pp[1].twin ? TUNE.beside : 0.25, { K, len } = H.end[i];
         return isCut(c) ? [beside(K, part * len, awayFrom(roomBeside(H, i, part)), 0.35)] : [];
-      }), middles = middlesOf(geo, y), back = backToBack(H, posOf(middles[0]));
-      for (const F of cuts) put('cut', F, 1.25);
+      });
+      for (const F of cuts) put('cut', F, 1.25, acrossTo(mirrors, posOf(F)));
       middles.forEach((F, i) => {
-        const p = posOf(F), others = cuts.map((C) => dist(p, posOf(C)));
-        put('middle', mul(F, rot(0.5 + Math.PI * i)), 1, Math.min(...others, i === middles.length - 1 ? back : Infinity));
+        const p = posOf(F);
+        // (the second is the first one's image in each of the three seams)
+        put('middle', mul(F, rot(0.5 + Math.PI * i)), 1, Math.min(acrossTo(mirrors, p), i ? acrossTo(H.w, posOf(middles[0])) : Infinity, ...cuts.map((C) => dist(p, posOf(C)))));
       });
     }
-    st.pants[y].forEach((e, i) => { const c = e.twin ? null : st.cuts[e.c]; if (c?.open) for (const F of onFlare(H.end[i].K, c.len, -1, c.halfFunnel === undefined ? 1 : 0.5)) put('flare', F); });
+    pp.forEach((e, i) => { const c = e.twin ? null : st.cuts[e.c]; if (c?.open) for (const F of onFlare(H.end[i].K, c.len, -1, c.halfFunnel === undefined ? 1 : 0.5)) put('flare', F, 1, Infinity); });
   }
   return out;
 }
