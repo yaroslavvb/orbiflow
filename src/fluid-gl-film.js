@@ -91,6 +91,8 @@ export function installFilm(ctx) {
       if (!both) return;
       setPlainCopy(ctx.gl, ctx.ensureRemapP(), false, ctx.DYE_RES, both);
       blitSwap(ctx, ctx.dyeFbo, ctx.DYE_RES);
+      // (what the eye is given on a flat piece is a picture of its own, the ink with the sparks in it: a stopped print makes it at no step)
+      ctx.sparks.layAgain();
     },
     /** The two for the ball's step, which asks for them at their places in it (fluid-sphere-step.js). */
     ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps) },

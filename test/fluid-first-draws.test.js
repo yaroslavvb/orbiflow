@@ -607,13 +607,15 @@ test('where time turns round, what the film shows goes over with the ink as the 
       at.stopped = stopped; v.frames(2);
       const passes = [], told = {}, { useProgram: use, drawArrays: draw } = gl, was = loop.getDomain(), sets = ['uniform1i', 'uniform3f', 'uniform4f'].map((k) => [k, gl[k]]); let prog = null;
       gl.useProgram = (p) => { prog = p; use(p); }; for (const [k, set] of sets) gl[k] = (to, ...x) => { if (to) told[to.name] = x.length > 1 ? x : x[0]; set(to, ...x); };
-      gl.drawArrays = (...a) => { passes.push(prog.tag === 'REMAP_FS' ? (told.uIsVel ? 'the flow over' : told.uMode === 1 && String([told.uEuclidU, told.uEuclidT ?? [0, 0, 0]]) === '1,0,0,1,0,0,0' ? 'a copy' : 'the ink over') : prog.tag); draw(...a); };
+      gl.drawArrays = (...a) => { passes.push(prog.tag === 'REMAP_FS' ? (told.uIsVel ? 'the flow over' : told.uMode === 1 && String([told.uEuclidU, told.uEuclidT ?? [0, 0, 0]]) === '1,0,0,1,0,0,0' ? 'a copy' : 'the ink over') : prog.uniforms.includes('uShown') ? 'the sparks on it' : prog.tag); draw(...a); };
       const clock = loop.jetsTurn().clock; act(at.model); loop.ensureDomain(true, null, { force: true });
       assert.notEqual(loop.getDomain(), was, `${name}: another piece`);
       // (a torus that a Length has reshaped has its fields as they lay, stretched with it. Every other piece has them laid over anew)
       const first = passes.findIndex((x) => /over$|BAKE/.test(x)), shows = passes.indexOf('film show');
       assert.ok(shows >= 0 && shows < first, `${name}: the picture with the film in it is made while the piece is still there: ${passes}`);
       assert.equal(passes[shows + 1], 'a copy', `${name}: and is the ink from there on`); if (sig !== 'o') assert.ok(passes.indexOf('the ink over') > shows, `${name}: which goes over`);
+      // (on a flat piece the eye is given a picture of its own, the ink with the sparks on it, and no step makes that while the print stands: by the ink alone half of 2222 was dark all the same)
+      if (chart === 'plane') { const last = passes.reduce((k, x, i) => (x === 'a copy' || /over$/.test(x) ? i : k), -1); assert.ok(passes.indexOf('the sparks on it', last) > last, `${name}: and is shown: ${passes}`); }
       // (and a print that stands is left at that: none of its steps is taken again)
       if (stopped) { v.frames(30); assert.equal(loop.jetsTurn().clock, clock, `${name}: it stands`); assert.equal(loop.jetsTurn().solve.left, 0); }
       if (act === CUT) continue;
