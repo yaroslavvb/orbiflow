@@ -1,0 +1,95 @@
+// The drawings of a surface are made beside the page, by a worker (src/surface-maker.js, surface-worker.js, surface-made.js): the board of the torus has twenty of them, and one may take half a second.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMaker } from '../src/surface-maker.js';
+import { answerTo } from '../src/surface-made.js';
+import { SURFACE_WORKER_SOURCE } from '../src/surface-worker-data.js';
+import { SHAPES } from '../src/surface-shapes.js';
+import { madeOf, meshOf, ROUGH } from '../src/surface-mesh.js';
+import { listed } from '../src/surface-views.js';
+
+/** A worker that answers when it is told to. */
+function slow() {
+  const asked = [], w = { url: '', terminated: false, postMessage: (ask) => asked.push(ask), terminate() { w.terminated = true; } };
+  return { w, asked, answer: (it = { id: asked.at(-1).id, fine: !asked.at(-1).coarse }, error = '') => w.onmessage({ data: { it, error } }) };
+}
+const said = ({ want, id, coarse }) => (want === 'picture' ? `picture ${id}` : `${coarse ? 'coarse' : 'fine'} ${id}`);
+
+test('what is needed now is made first, then the pictures, then what may be needed next; one at a time', () => {
+  const { w, asked, answer } = slow(), came = [], pics = [], maker = createMaker({ start: () => w, onMade: (id, fine) => came.push(`${id}${fine ? '' : '~'}`) });
+  maker.picture({ id: 'a', px: 64, inks: {} }, () => pics.push('a'));
+  maker.picture({ id: 'b', px: 64, inks: {} }, () => pics.push('b'));
+  maker.ahead(['a', 'b']);
+  assert.deepEqual(asked.map(said), ['picture a'], 'the worker has one question, and the rest wait on the page, where they can still change places');
+  maker.want('b');
+  assert.equal(maker.have('b'), null);
+  answer(new Uint8ClampedArray(4)); answer(); answer(); answer(new Uint8ClampedArray(4)); answer();
+  assert.deepEqual(asked.map(said), ['picture a', 'coarse b', 'fine b', 'picture b', 'fine a'], 'b is not made twice');
+  assert.deepEqual([came, pics], [['b~', 'b', 'a'], ['a', 'b']]);
+  assert.ok(maker.have('b').fine && maker.have('a').fine);
+  // asked again it is there
+  maker.want('b');
+  assert.equal(asked.length, 5);
+});
+
+test('a board that is put away takes its questions with it, and not the drawing that was pressed', () => {
+  const { w, asked, answer } = slow(), maker = createMaker({ start: () => w });
+  for (const id of ['a', 'b', 'c']) maker.picture({ id }, () => {});
+  maker.ahead(['a', 'b', 'c']); maker.want('c');
+  maker.rest();
+  answer(new Uint8ClampedArray(4)); answer(); answer();
+  assert.deepEqual(asked.map(said), ['picture a', 'coarse c', 'fine c']);
+  assert.equal(maker.state().waiting, 0);
+});
+
+test('a worker that falls over, or none at all: the same program runs on the page, and nothing is lost', () => {
+  const { w, asked } = slow(), came = [], here = (ask) => ({ it: { id: ask.id, fine: !ask.coarse }, error: '' });
+  const maker = createMaker({ start: () => w, onMade: (id) => came.push(id), source: 'self.onmessage = ({ data }) => self.postMessage({ it: { id: data.id, fine: !data.coarse }, error: "" });' });
+  maker.want('a');
+  assert.equal(asked.length, 1);
+  w.onerror({ preventDefault() {} });
+  assert.deepEqual([came, w.terminated, maker.state().here, maker.have('a').fine], [['a', 'a'], true, true, true]);
+  // (with none the answer is there at once)
+  const alone = createMaker({ start: () => null, source: 'self.onmessage = ({ data }) => self.postMessage({ it: { id: data.id, fine: !data.coarse }, error: "" });' });
+  alone.want('b');
+  assert.ok(alone.have('b').fine);
+  const own = createMaker({ answer: here }); own.want('c');
+  assert.ok(own.have('c').fine);
+});
+
+test('a drawing that cannot be made is no drawing: it is said once, and not asked for again', (t) => {
+  const warned = []; t.mock.method(console, 'warn', (m) => warned.push(m));
+  let n = 0;
+  const maker = createMaker({ answer: () => { n++; return { it: null, error: 'no such surface' }; } });
+  assert.equal(maker.failed('a'), false);
+  maker.want('a'); maker.want('a');
+  maker.ahead(['a']);
+  assert.deepEqual([maker.have('a'), maker.failed('a'), n, warned.length], [null, true, 1, 1]);
+});
+
+test('the fine mesh stands just where the coarse one stood, so that nothing jumps when it comes', () => {
+  for (const id of ['boy', 'lawson', 'costa', 'coffee_mug']) {
+    const coarse = answerTo({ want: 'mesh', id, coarse: true }), fine = answerTo({ want: 'mesh', id });
+    assert.deepEqual([coarse.fine, fine.fine, coarse.centre, coarse.radius], [false, true, fine.centre, fine.radius], id);
+    assert.ok(fine.tri.length > 1.5 * coarse.tri.length, id);
+    assert.deepEqual(meshOf(SHAPES[id], ROUGH).frame, meshOf(SHAPES[id]).frame, id);
+  }
+  // one that has flat faces alone has one mesh for both
+  assert.equal(answerTo({ want: 'mesh', id: 'cube', coarse: true }).fine, true);
+  assert.equal(answerTo({ want: 'mesh', id: 'nothing' }), null);
+});
+
+test('the program that the worker is given is the one of these sources, and knows every drawing that is listed', () => {
+  assert.equal(/<\/script/i.test(SURFACE_WORKER_SOURCE), false);
+  assert.equal(/\bhttps?:\/\//i.test(SURFACE_WORKER_SOURCE), false);
+  for (const { id } of listed()) assert.match(SURFACE_WORKER_SOURCE, new RegExp(`\\b${id}\\b`), id);
+  const maker = createMaker({ start: () => null });
+  for (const id of ['bottle', 'icosahedron', 'lawson', 'borromean_film']) {
+    maker.want(id);
+    const got = maker.have(id), own = answerTo({ want: 'mesh', id });
+    assert.deepEqual([got.tri.length, got.rims.length, got.lines.length, got.seams.length, got.closed, got.sides, got.ends], [own.tri.length, own.rims.length, own.lines.length, own.seams.length, own.closed, own.sides, own.ends], id);
+    assert.deepEqual(Array.from(got.pos), Array.from(own.pos), id);
+  }
+  // the donut is the page's own, and is there without being asked for
+  assert.deepEqual(Array.from(maker.have('torus').pos), Array.from(madeOf(SHAPES.torus).pos));
+});

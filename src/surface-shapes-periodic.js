@@ -8,8 +8,8 @@
 // gyroid, which has no mirror and no straight line. Ninety-six of them make the piece that repeats, a surface with three handles.
 //
 // They are drawn by the first terms of their Fourier series, cos x + cos y + cos z = 0 and its two sisters, as crystallographers
-// draw them (von Schnering and Nesper, Nodal surfaces of Fourier series, 1991): less than a hundredth of a cell from the minimal
-// surface itself on P and the gyroid.
+// draw them (von Schnering and Nesper, Nodal surfaces of Fourier series, 1991). These have the symmetries of the minimal surfaces
+// exactly, and lie so near to them that the eye finds no difference.
 
 import { levelMesh, within } from './surface-level.js';
 

@@ -27,7 +27,7 @@ export const ACCOUNTS = ['pants', 'orbifold'];
 /** The fields a card's connections lead to (src/cards.js has their words and their signs). */
 export const FIELDS = ['number', 'algebra', 'analysis', 'topology', 'physics', 'chemistry', 'biology', 'crystals', 'art', 'craft', 'building', 'games', 'computing', 'music', 'nature', 'everyday'];
 /** How long each thing may be, in characters: the card's layout is made for these. */
-export const MAX = { name: 30, hook: 140, head: 48, text: 240, linkHead: 40, why: 36, tag: 40, short: 20, events: 7, links: 4, kin: 5, sources: 4, modelText: 300, modelSources: 3 };
+export const MAX = { name: 30, hook: 140, head: 48, text: 240, linkHead: 40, why: 36, tag: 40, short: 20, events: 7, links: 4, kin: 5, sources: 4, modelText: 320, modelSources: 3 };
 
 // What the cards do not say. The owner's two rules (never the area, never the scissors), words of praise and of
 // hearsay, the names of groups and of crystal classes, and the marks of careless typing.
@@ -68,8 +68,8 @@ export function collect(dir = DIR) {
   return { cards, people, models, from, clashes, files };
 }
 
-/** Everything in the put-together cards that the brief forbids, each a line of text. `full`: every surface, kind and account must have its card. */
-export function problemsOf({ cards, people, models = {}, clashes = [] }, list = listOf(), { full = true } = {}) {
+/** Everything in the put-together cards that the brief forbids, each a line of text. `full`: every surface, kind and account must have its card, and every drawing (`drawn`) its story. */
+export function problemsOf({ cards, people, models = {}, clashes = [] }, list = listOf(), { full = true, drawn = new Set(listed().map((d) => d.id)) } = {}) {
   const out = [...clashes], ids = new Set(list.map((e) => e.id));
   const say = (where, what) => out.push(`${where}: ${what}`);
   const text = (where, s, max) => {
@@ -144,7 +144,6 @@ export function problemsOf({ cards, people, models = {}, clashes = [] }, list = 
     for (const k of ['events', 'links', 'kin', 'sources']) if ((c[k] || []).length > MAX[k]) say(`${at}.${k}`, `more than ${MAX[k]}`);
   }
   // (a model is one of the drawings of a surface: src/surface-views.js. Its year, who made it, and what it is, with a page to read more on)
-  const drawn = new Set(listed().map((d) => d.id));
   for (const [id, m] of Object.entries(models)) {
     const at = `models.${id}`;
     if (!drawn.has(id)) say(at, 'no such drawing in src/surface-views.js');

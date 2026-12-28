@@ -48,6 +48,7 @@ function ears(ring, n) {
 }
 
 const PARTS = 4;                                                             // into how many strips a rounded edge is cut
+const NARROW = 2;                                                            // a face's corner is drawn in by this many roundings at the most: in a narrow one (a star's point) the edges' roundings grow slim
 const keyOf = (p) => p.map((x) => Math.round(x * 1e5)).join();
 
 export function solidMesh(faces, { round = 0.05 } = {}) {
@@ -57,10 +58,12 @@ export function solidMesh(faces, { round = 0.05 } = {}) {
   for (const [fi, f] of F.entries()) {
     const k = f.ring.length;
     // the face, drawn in from its edges: each corner along the middle of its two edges
+    f.wide = [];
     f.inner = f.ring.map((p, i) => {
-      const a = norm(sub(f.ring[(i + k - 1) % k], p)), b = norm(sub(f.ring[(i + 1) % k], p)), over = dot(cross(b, a), f.n) >= 0 ? 1 : -1, c = Math.min(1, Math.max(-1, dot(a, b))), half = Math.sqrt((1 - c) / 2);
-      const mid = add(a, b), l = len(mid);
-      return add(p, l < 1e-6 ? mul(cross(f.n, b), round) : mul(mid, (over * round) / (half * l)));
+      const A = sub(f.ring[(i + k - 1) % k], p), B = sub(f.ring[(i + 1) % k], p), a = norm(A), b = norm(B), over = dot(cross(b, a), f.n) >= 0 ? 1 : -1, c = Math.min(1, Math.max(-1, dot(a, b))), half = Math.sqrt((1 - c) / 2);
+      const mid = add(a, b), l = len(mid), far = Math.min(round / half, NARROW * round, 0.42 * len(A), 0.42 * len(B));
+      f.wide.push(over > 0 ? Math.acos(c) : 2 * Math.PI - Math.acos(c));
+      return add(p, l < 1e-6 ? mul(cross(f.n, b), round) : mul(mid, (over * far) / l));
     });
     f.at = f.inner.map((p) => put(p, f.n));
     if (f.turns > 1 || f.turns < -1) { const c = put(f.m, f.n); f.at.forEach((v, i) => tri.push(c, v, f.at[(i + 1) % k])); } else for (const [a, b, c] of ears(f.inner, f.n)) tri.push(f.at[a], f.at[b], f.at[c]);
@@ -85,22 +88,26 @@ export function solidMesh(faces, { round = 0.05 } = {}) {
         if (dot(n, add(fa.n, nb)) < 0) n = mul(n, -1);
         run.push(t === 0 ? vx : t === PARTS && !same ? vy : put(at, n, t === PARTS ? vy : -1));
       }
-      return run;
+      // (and where its middle line runs, for the corner: beside the edge, and from how far along it)
+      return Object.assign(run, { beside: mul(add(sub(x, e), sub(y, e)), 0.25), s: Math.abs(s) });
     });
     for (let t = 0; t < PARTS; t++) tri.push(rows[0][t], rows[0][t + 1], rows[1][t + 1], rows[0][t], rows[1][t + 1], rows[1][t]);
     // (the two ends of the strip are where the corner's own piece begins: from which corner of which face to which)
-    for (const [row, c, i, j] of [[rows[0], p, a0, b0], [rows[1], q, a1, b1]]) {
+    for (const [row, c, i, j, way] of [[rows[0], p, a0, b0, along], [rows[1], q, a1, b1, mul(along, -1)]]) {
       const ck = keyOf(c);
       if (!corners.has(ck)) corners.set(ck, { c, runs: [] });
-      corners.get(ck).runs.push({ run: row, from: `${A.fi},${i}`, to: `${B.fi},${j}` });
+      // (at its second end from A over to B, at its first from B to A: either way counter-clockwise round the corner for who stands outside, and so is the cap)
+      const first = c === p, run = first ? Object.assign(row.slice().reverse(), { beside: row.beside, s: row.s }) : row, ends = [`${A.fi},${i}`, `${B.fi},${j}`], [from, to] = first ? ends.reverse() : ends;
+      corners.get(ck).runs.push({ run, from, to, way });
     }
   }
   // the corners: the strips' ends round one corner, ring by ring (a corner where two sheets of faces only touch has two rings), each closed by a cap
+  const wideAt = (at) => { const [f, i] = at.split(',').map(Number); return F[f].wide[i]; };
   for (const { c, runs } of corners.values()) {
     const left = runs.slice();
     while (left.length) {
-      const first = left.pop(), ring = first.run.slice(0, -1).map((v) => ({ v, n: nrm.slice(3 * v, 3 * v + 3) }));
-      let at = first.to, sign = dirOf(nrm, first.run.at(-1), F[+first.to.split(',')[0]].n);
+      const first = left.pop(), on = [first], ring = first.run.slice(0, -1).map((v) => ({ v, n: nrm.slice(3 * v, 3 * v + 3) }));
+      let at = first.to, sign = dirOf(nrm, first.run.at(-1), F[+first.to.split(',')[0]].n), gap = 2 * Math.PI - wideAt(at);
       while (at !== first.from) {
         const k = left.findIndex((r) => r.from === at || r.to === at);
         if (k < 0) throw new Error('surface-solid: the faces round a corner do not close');
@@ -108,15 +115,33 @@ export function solidMesh(faces, { round = 0.05 } = {}) {
         const s = sign * dirOf(nrm, run[0], here);
         ring.push(...run.slice(0, -1).map((v) => ({ v, n: mul(nrm.slice(3 * v, 3 * v + 3), s) })));
         at = r.from === at ? r.to : r.from;
+        on.push(r); gap -= wideAt(at);
         sign = s * dirOf(nrm, run.at(-1), F[+at.split(',')[0]].n);
       }
-      const m = mul(ring.reduce((s, { v }) => add(s, pos.slice(3 * v, 3 * v + 3)), [0, 0, 0]), 1 / ring.length), sum = ring.reduce((s, { n }) => add(s, n), [0, 0, 0]), up = len(sum) > 1e-6 ? norm(sum) : norm(sub(c, m)), top = add(m, mul(sub(c, m), 0.5));
-      // two rows: half way up it is bent as far as the light needs
-      const outer = ring.map(({ v, n }) => put(pos.slice(3 * v, 3 * v + 3), n, weld[v])), half = ring.map(({ v, n }) => { const p = pos.slice(3 * v, 3 * v + 3), u = add(mul(p, 0.5), mul(m, 0.5)); return put(add(u, mul(sub(c, m), 0.375)), norm(add(n, up))); }), tip = put(top, up), k = ring.length;
+      const [top, m] = tipOf(c, on, gap), sum = ring.reduce((s, { n }) => add(s, n), [0, 0, 0]), up = len(sum) > 1e-6 ? norm(sum) : norm(sub(c, m)), k = ring.length;
+      // two rows: the one half way up is where a curve is by then that leaves the strip's end along the sheet there and comes in level at the tip, and is lit as that curve is
+      const outer = ring.map(({ v, n }) => put(pos.slice(3 * v, 3 * v + 3), n, weld[v])), half = ring.map(({ v, n }) => {
+        const p = pos.slice(3 * v, 3 * v + 3), w = sub(top, p), both = add(n, up), mid = norm(sub(both, mul(w, (2 * dot(w, both)) / (dot(w, w) || 1))));
+        return put(add(mul(add(p, top), 0.5), mul(sub(mul(up, dot(w, up)), mul(n, dot(w, n))), 1 / 8)), norm(add(both, mul(mid, 2))));
+      }), tip = put(top, up);
       for (let i = 0; i < k; i++) { const j = (i + 1) % k; tri.push(outer[i], outer[j], half[j], outer[i], half[j], half[i], half[i], half[j], tip); }
     }
   }
   return { pos, nrm, tri, weld };
+}
+/**
+ * The tip of the cap on a corner c, and the middle of what it stands on: the point nearest to the middle lines of all the rounded edges that come in there, the sharp ones counting most. So the rim of a
+ * ring, or of a tunnel, runs on through its corners; half way from the corner to the middle of the strips' ends it would be a knob on every corner of a cube, and a nick in every such rim. Where
+ * the corner stands out on all sides, that is where its faces leave a gap laid flat, it is drawn in from there as far as a ball would be.
+ */
+function tipOf(c, edges, gap) {
+  const A = [[1e-12, 0, 0], [0, 1e-12, 0], [0, 0, 1e-12]], b = [0, 0, 0], m = [0, 0, 0];
+  for (const { way: t, run: { beside: o, s } } of edges) {
+    const w = len(o);
+    for (let i = 0; i < 3; i++) { b[i] += w * o[i]; m[i] += (s * t[i] + o[i]) / edges.length; for (let j = 0; j < 3; j++) A[i][j] += w * ((i === j) - t[i] * t[j]); }
+  }
+  const x = cross(A[1], A[2]), y = cross(A[2], A[0]), z = cross(A[0], A[1]), p = mul(add(add(mul(x, b[0]), mul(y, b[1])), mul(z, b[2])), 1 / dot(A[0], x));
+  return [add(c, add(p, mul(sub(m, p), 0.65 * Math.max(0, Math.min(1, 2 * gap))))), add(c, m)];
 }
 /** Does the light of point v lean the way n does (1), or the other way (-1)? */
 const dirOf = (nrm, v, n) => (nrm[3 * v] * n[0] + nrm[3 * v + 1] * n[1] + nrm[3 * v + 2] * n[2] >= 0 ? 1 : -1);

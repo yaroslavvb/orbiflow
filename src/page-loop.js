@@ -52,6 +52,7 @@ export function createPageLoop(deps) {
     getSphereChart,
     getPatZoom,
     getDrawing,
+    isDrawingComing,
     getActiveTouchPtrs,
     ensureGeoFresh,
     ensureLayoutFresh,
@@ -83,7 +84,7 @@ export function createPageLoop(deps) {
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
   const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
-    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, shown3, touch, landed, pageFidelity,
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing, shown3, touch, landed, pageFidelity,
   });
   const camAcc = createCameraAccumulator();
   const { stepFluid } = createPageFluidStep({

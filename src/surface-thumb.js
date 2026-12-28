@@ -5,52 +5,24 @@
 // and with the same light (gl3-shaders.js, shade), a triangle at a time into a depth buffer. A drawing costs 5 to 15 ms once,
 // and its mesh, half as fine as the stage's (ROUGH), 5 to 50.
 
-import { meshOf, rimsOf, seamsOf, homeEye, MODEL_R, ROUGH } from './surface-mesh.js';
-import { RAIL } from './gl3-mesh.js';
-import { standing } from './gl3-printed.js';
-import { leftAt } from './rim.js';
+import { linesOf, meshOf, rimsOf, seamsOf, homeEye, MODEL_R, ROUGH } from './surface-mesh.js';
 import { clamp01, lerp, smoothstep } from './gl-math.js';
-import { CORD, SEAM } from './gl3-model.js';
+import { CORD, LINE, RAIL, SEAM, lineCol } from './drawing-lines.js';
 
 /**
  * The picture of a drawing (surface-shapes.js): size x size pixels, RGBA, clear where the drawing is not.
  * inks: { front, back, mirror, cord } as the stage has them (each [r, g, b] from 0 to 1). over: how many times finer it is
- * drawn before it is brought down to size (its edges are smooth by that).
+ * drawn before it is brought down to size (its edges are smooth by that). cords: its rims are ends that run on for ever, and no mirrors (gl3-model.js).
  */
-export function thumbOf(shape, size, inks, over = 3, rough = size > 160 ? 1 : ROUGH) {
-  const mesh = meshOf(shape, rough), red = redOf(inks), rims = shape.ends && mesh.left ? [] : rimsOf(mesh);
-  const lines = [...rims.map(({ points }) => ({ points, closed: true, r: shape.ends ? CORD : RAIL, col: shape.ends ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
+export function thumbOf(shape, size, inks, { over = 3, rough = size > 160 ? 1 : ROUGH, cords = !!shape.ends } = {}) {
+  const mesh = meshOf(shape, rough), red = redOf(inks), rims = cords && mesh.left ? [] : rimsOf(mesh);
+  const lines = [...linesOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: LINE, col: lineCol(inks) })), ...rims.map(({ points }) => ({ points, closed: true, r: cords ? CORD : RAIL, col: cords ? inks.cord || inks.front : red })), ...seamsOf(shape, rough).map(({ points, closed }) => ({ points, closed, r: SEAM, col: red }))];
   return pictureOf({ ...mesh, two: shape.sides === 2 && !shape.closed }, lines, size, inks, over);
 }
-const redOf = (inks) => inks.mirror || [0.85, 0.23, 0.2];
-
-/**
- * The page's own shape of a surface, as it stands on the stage: `record` is what the printed pass has of it (skin-sheet.js, wornShape; body-figure.js, printedNow). In the figure's two inks, without its
- * print; as large as goes into the picture. oneSided: it has a cross-cap, and so one ink. (Until Mon 28 Dec 2026 its tile was a sign for it, a ball with a mark for each handle, cross-cap and mirror.)
- */
-export function figureThumb(record, { oneSided = false } = {}, size, inks, over = 3) {
-  const { pos: P, norm: N, tri } = record.mesh.at(1), n = P.length / 3, stand = standing(record), axes = [stand.r, stand.u, stand.e], out = (p) => [0, 1, 2].map((i) => axes[0][i] * p[0] + axes[1][i] * p[1] + axes[2][i] * p[2]);
-  const ends = record.ends || [], rails = record.rails || [], seams = record.seams || [], left = ends.length ? new Float32Array(n) : null, { r, up } = homeEye(), box = [Infinity, -Infinity, Infinity, -Infinity], pos = new Float32Array(3 * n), nrm = new Float32Array(3 * n), far = [];
-  for (let i = 0; i < n; i++) {
-    const p = [P[3 * i], P[3 * i + 1], P[3 * i + 2]], q = out(p), x = r[0] * q[0] + r[1] * q[1] + r[2] * q[2], y = up[0] * q[0] + up[1] * q[1] + up[2] * q[2];
-    pos.set(q, 3 * i); nrm.set(out([N[3 * i], N[3 * i + 1], N[3 * i + 2]]), 3 * i);
-    if (left && (left[i] = leftAt(ends, p)) < 0.2) continue;
-    box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], y); box[3] = Math.max(box[3], y);
-  }
-  // (which way its light leads is not the same on every sheet: out of what it encloses, or on a plate, which encloses nothing, to the eye)
-  let round = 0, all = 0, ahead = 0;
-  const { e } = homeEye(), c = record.centre ? out(record.centre) : [0, 0, 0];
-  for (let i = 0; i < 3 * n; i += 3) { const d = [pos[i] - c[0], pos[i + 1] - c[1], pos[i + 2] - c[2]]; round += d[0] * nrm[i] + d[1] * nrm[i + 1] + d[2] * nrm[i + 2]; all += Math.hypot(d[0], d[1], d[2]); ahead += e[0] * nrm[i] + e[1] * nrm[i + 1] + e[2] * nrm[i + 2]; }
-  if ((Math.abs(round) > 0.2 * all ? round : ahead) < 0) for (let i = 0; i < 3 * n; i++) nrm[i] = -nrm[i];
-  // (its middle in the picture's middle, and out to the same edge as a model)
-  const k = MODEL_R / (Math.hypot(box[1] - box[0], box[3] - box[2]) / 2 || 1), cx = (box[0] + box[1]) / 2, cy = (box[2] + box[3]) / 2, mid = [0, 1, 2].map((i) => r[i] * cx + up[i] * cy), to = (q) => q.map((v, i) => k * (v - mid[i]));
-  for (let i = 0; i < 3 * n; i++) pos[i] = k * (pos[i] - mid[i % 3]);
-  const line = (l, rad) => ({ points: l.points.map((p) => to(out(p))), closed: !!l.closed, r: rad, col: redOf(inks) });
-  return pictureOf({ pos, nrm, tri, left, two: !oneSided && (rails.length > 0 || ends.length > 0), byLight: true }, [...rails.map((l) => line(l, RAIL)), ...seams.map((l) => line(l, SEAM))], size, inks, over);
-}
+export const redOf = (inks) => inks.mirror || [0.85, 0.23, 0.2];
 
 /** A mesh and the lines on it, painted. two: it shows its inside in an ink of its own: which side the eye sees is told by the way that its triangles run, or (byLight) by its light. */
-function pictureOf({ pos, nrm, tri, left = null, two = false, byLight = false }, lines, size, inks, over) {
+export function pictureOf({ pos, nrm, tri, left = null, two = false, byLight = false }, lines, size, inks, over) {
   const W = Math.max(1, Math.round(size)) * over, n = pos.length / 3, F = byLight ? new Int8Array(n) : null;
   const { e, r, up } = homeEye(), s = (0.47 * W) / MODEL_R, half = W / 2;
   const l0 = [e[0] + 0.75 * up[0] - 0.5 * r[0], e[1] + 0.75 * up[1] - 0.5 * r[1], e[2] + 0.75 * up[2] - 0.5 * r[2]], ll = Math.hypot(l0[0], l0[1], l0[2]), L = [l0[0] / ll, l0[1] / ll, l0[2] / ll];

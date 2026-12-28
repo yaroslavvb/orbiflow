@@ -44,7 +44,7 @@ export function createPageAbout({ page, parts, dom: { $, infoBtn } }) {
       parts.surfaceViews.set(drawing);
       parts.url.address();
     },
-    paint: (el, drawing) => parts.surfaceViews.picture(el, drawing, 56),
+    paint: (el, drawing, cords) => parts.surfaceViews.picture(el, drawing, 56, cords),
     onTry: (text) => { try { const r = parseSignature(text); if (r && r.orders) parts.load.load(makeModel(r)); } catch { /* ignore */ } },
     onOpen: () => { parts.popups.closePopups(); parts.chrome.hostFoot(); },
     onChange: () => {

@@ -1,6 +1,7 @@
 // gl3-mesh.js — Procedural 3D mesh builders (icosphere, spikes, crosscaps, mirror plates,
 // tubes/strips/rosettes, and WebGL-free buildExtendedMesh) extracted from gl3.js.
 
+import { RAIL } from './drawing-lines.js';
 import { roundPoint } from './round-plate.js';
 import { CUSP_FADE, END_COLS, HORN_LEN, cuspHalf, cuspLeft, cuspTint, plateSheet } from './open-end.js';
 import { bandPoint, bandRim, columnsFor, cornerFeats, cornerSpots, cupOf, endRows, skirtOf, tubePlace, tubeRims } from './rim.js';
@@ -95,8 +96,8 @@ const cuffCol = (deco, th, ...keys) => (keys.some((k) => chosen(deco, k)) ? th.h
 const CUFF = 0.03;
 /** A cone point's own part is in its feature's colour. */
 const coneCol = (deco, th, ic) => (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink;
-/** How thick a mirror is drawn (a red rail along the edge of the sheet), and how large the bead at its corner. */
-export const RAIL = 0.028;
+/** How large the bead is at a mirror's corner. (RAIL: how thick the mirror is drawn, a red rail along the edge of the sheet.) */
+export { RAIL };
 export const CORNER_BEAD = 0.048;
 /** A corner is seen while a part of its bead is: to so far from the bead's middle (gl3-names.js, what hides a mark). */
 export const BEAD_SEEN = 0.75 * CORNER_BEAD;

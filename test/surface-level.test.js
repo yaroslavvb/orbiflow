@@ -104,3 +104,18 @@ test('a map of the whole sphere: the points come where it is drawn out', () => {
   assert.ok(L.at(-1) <= 0.2 * 1.0001, `an edge of ${L.at(-1)}`);
   assert.ok(mesh.pos.filter((v, i) => i % 3 === 2 && v > 1.2).length > 60, 'the nose has its own points');
 });
+
+test('flat faces: every triangle runs counter-clockwise for who stands outside, and no corner stands out', () => {
+  // (until the afternoon of Mon 28 Dec 2026 the caps on the corners ran either way, so that a carton cut open showed specks of its inside; and each was a knob in the outline)
+  const V = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z]))), cube = facesOf(V, [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]), { pos, nrm, tri } = solidMesh(cube, { round: 0.1 });
+  const at = (L, v) => [L[3 * v], L[3 * v + 1], L[3 * v + 2]];
+  for (let k = 0; k < tri.length; k += 3) {
+    const [a, b, c] = [tri[k], tri[k + 1], tri[k + 2]], [p, q, r] = [a, b, c].map((v) => at(pos, v)), u = q.map((x, i) => x - p[i]), v = r.map((x, i) => x - p[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const light = [a, b, c].map((w) => at(nrm, w)).reduce((s, w) => s.map((x, i) => x + w[i]));
+    assert.ok(n[0] * light[0] + n[1] * light[1] + n[2] * light[2] >= -1e-9, `triangle ${k / 3}`);
+  }
+  // seen along a diagonal the corner is rounded off: nothing reaches past where a ball of that radius would, by more than a hair
+  let far = 0;
+  for (let i = 0; i < pos.length / 3; i++) far = Math.max(far, Math.hypot(...at(pos, i)));
+  assert.ok(far < Math.sqrt(3) - 0.3 * 0.1 && far > Math.sqrt(3) * 0.9 , String(far));
+});

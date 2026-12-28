@@ -12,12 +12,14 @@
 //                     a cross-cap's rim, two charts' common side). Points of a drawing that merely lie in the same
 //                     place, where the surface passes through itself, stay apart.
 //       place(p)      a point of the drawing's own axes (surface-shapes.js), where the mesh has it
-//       k             1, or ROUGH for one with half as many points each way: for the small pictures, and four to eight times as fast to make
+//       k             1, or ROUGH for a coarser one: for the small pictures, and two to eight times as fast to make
 //       left          how much of the sheet is left to see at each point, 1 all and 0 none, where an end of it runs on for ever and fades; or null
 //   kindOf(mesh)      -> { chi, rims, orientable, handles, cross }: which surface it is, counted on the welded mesh
 //   rimsOf(mesh)      -> [{ closed: true, points }]: its rims, as lines along the mesh's own edge
 //   crossingsOf(mesh) -> [{ closed, points }]: where it passes through itself, as lines along the mesh's own crossing
 //   seamsOf(shape)    -> the same lines as the stage draws them: the drawing's own where it knows them exactly
+//   linesOf(shape)    -> the lines that lie on the sheet (its tiles, its circles), where the drawing has any
+//   madeOf(shape, k)  -> all of this as the stage takes it: plain numbers and lists, that a worker can hand over
 
 import { HOME_EYE } from './round-plate.js';
 import { viewOf, axesOf } from './turn.js';
@@ -59,24 +61,26 @@ function given(shape, k) {
 
 /** How fine a drawing's mesh is for its small picture, 64 px across: half as fine as on the stage. */
 export const ROUGH = 0.5;
-/** The mesh of a drawing. It is made once and kept: nothing in it depends on the page. (A maker that takes no number has one mesh for both.) */
-export function meshOf(shape, k = 1) {
+/** The mesh of a drawing. It is made once and kept: nothing in it depends on the page. (A maker that takes no number has one mesh for both.) frame: another mesh's of the same drawing, to stand just where that one does. */
+export function meshOf(shape, k = 1, frame = null) {
   if (shape.mesh && !shape.mesh.length) k = 1;
   const key = k === 1 ? shape.id : `${shape.id}|${k}`;
   if (cache.has(key)) return cache.get(key);
-  const mesh = framed(shape.mesh ? given(shape, k) : sewn(shape, k), shape.eye);
+  const mesh = framed(shape.mesh ? given(shape, k) : sewn(shape, k), shape.eye, frame);
   cache.set(key, mesh);
   return mesh;
 }
 
 /** A drawing that comes as charts, sewn together where they meet. */
 function sewn(shape, fine = 1) {
-  const charts = shape.charts(), pos = [], nrm = [], tri = [], chartOf = [], grids = [], border = [], left = charts.some((c) => c.left) ? [] : null;
+  const charts = shape.charts(),
+    // (of a coarser one, one chart has `fine` times as many points in all: half as many each way showed corners in an outline 26 px across. Several have half as many each way, so that their sides still meet point for point)
+    thin = charts.length > 1 ? fine : Math.sqrt(fine), pos = [], nrm = [], tri = [], chartOf = [], grids = [], border = [], left = charts.some((c) => c.left) ? [] : null;
   const parent = [];
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const union = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[Math.max(i, j)] = Math.min(i, j); };
   charts.forEach((c, ci) => {
-    const [u0, u1] = c.u, [v0, v1] = c.v, [nu, nv] = fine === 1 ? c.n : c.n.map((n) => Math.max(4, 2 * Math.round((fine * n) / 2))), loopU = !!c.wrapU;
+    const [u0, u1] = c.u, [v0, v1] = c.v, [nu, nv] = fine === 1 ? c.n : c.n.map((n) => Math.max(4, 2 * Math.round((thin * n) / 2))), loopU = !!c.wrapU;
     if ((c.across1 || c.turnU) && (c.across1 ? nu : nv) % 2) throw new Error(`surface-mesh: chart ${c.name} of ${shape.id} needs an even count`);
     const cols = loopU ? nu : nu + 1, rows = c.wrapV ? nv : nv + 1, base = pos.length / 3;
     const uAt = (i) => u0 + ((u1 - u0) * i) / nu, vAt = (j) => v0 + ((v1 - v0) * j) / nv, hu = (0.25 * (u1 - u0)) / nu, hv = (0.25 * (v1 - v0)) / nv;
@@ -138,17 +142,49 @@ function sewn(shape, fine = 1) {
   for (let i = 0; i < n; i++) weld[i] = find(i);
   const mesh = { id: shape.id, closed: !!shape.closed, pos: Float64Array.from(pos), nrm: Float64Array.from(nrm), tri: new Uint32Array(tri), chartOf: new Int32Array(chartOf), signs: new Int8Array(charts.length).fill(1), grids, weld, left };
   if (!shape.closed || shape.weld) wind(mesh, shape.front || 1);
+  if (shape.fair) smoothed(mesh, Math.max(1, Math.round(shape.fair * thin * thin)));
   return mesh;
 }
 
+/**
+ * A sheet put together from flat pieces and twisted strips (Conway's strange surfaces), its creases smoothed out: each point toward the middle of its neighbours and most of the way back, `times` over
+ * (Taubin, A signal processing approach to fair surface design, 1995), a rim's along the rim. Its light is that of the faces round it then.
+ */
+function smoothed(mesh, times) {
+  const { pos, nrm, tri, weld } = mesh, { edges, endsOf } = edgesOf(mesh), near = new Map(), rim = new Map(), P = Float64Array.from(pos);
+  for (const [k, uses] of edges) { const [a, b] = endsOf(k); for (const [p, q] of [[a, b], [b, a]]) put(uses.length === 1 ? rim : near, p, q); }
+  const all = [...new Set(weld)].filter((v) => near.has(v) || rim.has(v)), list = all.map((v) => rim.get(v) ?? near.get(v)), to = new Float64Array(3 * all.length);
+  for (let t = 0; t < times; t++) for (const by of [0.5, -0.53]) {
+    all.forEach((v, i) => { const N = list[i]; for (let k = 0; k < 3; k++) { let s = 0; for (const q of N) s += P[3 * q + k]; to[3 * i + k] = P[3 * v + k] + by * (s / N.length - P[3 * v + k]); } });
+    all.forEach((v, i) => { for (let k = 0; k < 3; k++) P[3 * v + k] = to[3 * i + k]; });
+  }
+  for (let v = 0; v < weld.length; v++) for (let k = 0; k < 3; k++) pos[3 * v + k] = P[3 * weld[v] + k];
+  // (a sheet with one side has points that are one and are lit two ways: each face counts for a point the way that point was lit)
+  const round = new Map(), was = Float64Array.from(nrm);
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]].map((v) => at3(pos, v)), n = cross(sub(b, a), sub(c, a));
+    for (let k = 0; k < 3; k++) put(round, weld[tri[t + k]], n);
+  }
+  for (let v = 0; v < weld.length; v++) {
+    const m = at3(was, v), s = [0, 0, 0];
+    for (const n of round.get(weld[v]) ?? []) { const w = dot(n, m) < 0 ? -1 : 1; for (let k = 0; k < 3; k++) s[k] += w * n[k]; }
+    const l = len(s);
+    if (l > 1e-14) for (let k = 0; k < 3; k++) nrm[3 * v + k] = s[k] / l;
+  }
+}
+
 /** The mesh as the stage has it: the side it is best seen from (`eye`) to the stage's home eye, its middle at the origin, and as large as every other drawing. */
-function framed(mesh, eye) {
-  const n = mesh.pos.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const x = mesh.pos[3 * i + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
-  const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-  let far = 0;
-  for (let i = 0; i < n; i++) far = Math.max(far, Math.hypot(mesh.pos[3 * i] - mid[0], mesh.pos[3 * i + 1] - mid[1], mesh.pos[3 * i + 2] - mid[2]));
-  const turn = turnOf(eye), size = MODEL_R / (far || 1);
+function framed(mesh, eye, frame) {
+  const n = mesh.pos.length / 3, turn = turnOf(eye);
+  if (!frame) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const x = mesh.pos[3 * i + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+    const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+    let far = 0;
+    for (let i = 0; i < n; i++) far = Math.max(far, Math.hypot(mesh.pos[3 * i] - mid[0], mesh.pos[3 * i + 1] - mid[1], mesh.pos[3 * i + 2] - mid[2]));
+    frame = { mid, size: MODEL_R / (far || 1) };
+  }
+  const { mid, size } = mesh.frame = frame;
   mesh.place = (p) => turn([(p[0] - mid[0]) * size, (p[1] - mid[1]) * size, (p[2] - mid[2]) * size]);
   for (let i = 0; i < n; i++) {
     const p = mesh.place(at3(mesh.pos, i)), q = turn(at3(mesh.nrm, i));
@@ -161,16 +197,16 @@ function framed(mesh, eye) {
   return mesh;
 }
 
-/** Every edge of the welded mesh: Map 'a,b' (a < b, welded points) -> [{ t: triangle, way: +1 from a to b, -1 back }]. */
+/** Every edge of the welded mesh: Map a * n + b (a < b, welded points, of n) -> [{ t: triangle, way: +1 from a to b, -1 back }]. (By a number: by the words 'a,b' a mesh of 14,000 triangles took a tenth of a second.) */
 function edgesOf(mesh) {
-  const { tri, weld } = mesh, edges = new Map(), live = [];
+  const { tri, weld } = mesh, n = weld.length, edges = new Map(), live = [];
   for (let t = 0; t < tri.length / 3; t++) {
     const a = weld[tri[3 * t]], b = weld[tri[3 * t + 1]], c = weld[tri[3 * t + 2]];
     if (a === b || b === c || a === c) continue;                            // (a sliver at a pole)
     live.push(t);
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) put(edges, p < q ? `${p},${q}` : `${q},${p}`, { t, way: p < q ? 1 : -1 });
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) put(edges, p < q ? p * n + q : q * n + p, { t, way: p < q ? 1 : -1 });
   }
-  return { edges, live };
+  return { edges, live, endsOf: (k) => [Math.floor(k / n), k % n] };
 }
 
 /**
@@ -209,12 +245,12 @@ function wind(mesh, front) {
  * faces, a rim that branches).
  */
 export function kindOf(mesh) {
-  const { edges, live } = edgesOf(mesh), { tri, weld } = mesh, points = new Set();
+  const { edges, live, endsOf } = edgesOf(mesh), { tri, weld } = mesh, points = new Set();
   for (const t of live) for (let k = 0; k < 3; k++) points.add(weld[tri[3 * t + k]]);
   const rimAt = new Map();
   for (const [k, uses] of edges) {
-    if (uses.length > 2) throw new Error(`surface-mesh: ${mesh.id}: the edge ${k} has ${uses.length} faces`);
-    if (uses.length === 1) for (const v of k.split(',')) rimAt.set(v, (rimAt.get(v) || 0) + 1);
+    if (uses.length > 2) throw new Error(`surface-mesh: ${mesh.id}: the edge ${endsOf(k)} has ${uses.length} faces`);
+    if (uses.length === 1) for (const v of endsOf(k)) rimAt.set(v, (rimAt.get(v) || 0) + 1);
   }
   for (const [v, deg] of rimAt) if (deg !== 2) throw new Error(`surface-mesh: ${mesh.id}: its rim branches at ${v}`);
   const rims = rimsOf(mesh).length, chi = points.size - edges.size + live.length;
@@ -259,8 +295,8 @@ function chains(pairs, at) {
 /** The rims: closed lines along the mesh's edge. */
 export function rimsOf(mesh) {
   if (mesh.rims) return mesh.rims;
-  const { edges } = edgesOf(mesh), pairs = [];
-  for (const [k, uses] of edges) if (uses.length === 1) pairs.push(k.split(',').map(Number));
+  const { edges, endsOf } = edgesOf(mesh), pairs = [];
+  for (const [k, uses] of edges) if (uses.length === 1) pairs.push(endsOf(k));
   mesh.rims = chains(pairs, (v) => at3(mesh.pos, v));
   return mesh.rims;
 }
@@ -369,7 +405,23 @@ function eased(line, step = 0.012, times = 3) {
  */
 export function seamsOf(shape, k = 1) {
   const mesh = meshOf(shape, k);
-  if (!shape.closed) return [];
+  // (on a sheet with a rim they are not looked for: Plücker's conoid knows its own)
+  if (!shape.closed && !shape.seams) return [];
   if (!mesh.seams) mesh.seams = shape.seams ? shape.seams().map((l) => ({ closed: !!l.closed, points: l.points.map(mesh.place) })) : crossingsOf(mesh).map((l) => eased(l));
   return mesh.seams;
+}
+
+/** The lines that a drawing has on its sheet, as the mesh has it: [{ closed, points }]. They say nothing of the surface but how it is tiled, or what lies straight on it. */
+export function linesOf(shape, k = 1) {
+  const mesh = meshOf(shape, k);
+  if (!mesh.lines) mesh.lines = shape.lines ? shape.lines().map((l) => ({ closed: !!l.closed, points: l.points.map(mesh.place) })) : [];
+  return mesh.lines;
+}
+
+/**
+ * A drawing as the stage takes it (gl3-model.js, emitModel): its mesh, its rims, the lines on its sheet and those where it passes through itself, in plain numbers and lists. fine: there is no finer one of it.
+ */
+export function madeOf(shape, k = 1, frame = null) {
+  const { pos, nrm, tri, left = null, centre, radius } = meshOf(shape, k, frame);
+  return { id: shape.id, closed: !!shape.closed, sides: shape.sides, ends: !!shape.ends, fine: k === 1 || !!(shape.mesh && !shape.mesh.length), pos, nrm, tri, left, centre, radius, rims: rimsOf(meshOf(shape, k)), lines: linesOf(shape, k), seams: seamsOf(shape, k) };
 }

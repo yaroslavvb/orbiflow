@@ -1,5 +1,5 @@
 // gl3-model.js: another drawing of the whole surface on the stage (surface-shapes.js), as one piece of a pose:
-// { shape: 'model', model: 'boy' }. The stage lays it into its own mesh (gl3-figure.js, lay) as it does a plate or a
+// { shape: 'model', model: 'boy', made }. made: its mesh and its lines (surface-mesh.js, madeOf), which a worker makes (surface-maker.js). The stage lays it into its own mesh (gl3-figure.js, lay) as it does a plate or a
 // tube, and so it is turned, lit and smeared as the figure is, with the figure's inks.
 //
 // What the colours say, as on the figure:
@@ -10,34 +10,31 @@
 //   - a sheet with two sides and a rim shows the figure's two colours, its outside and its inside.
 //   - a sheet with one side has no two colours to keep apart, and is drawn in one: as the figure's own Möbius band.
 //   - a rim is a red rail, as a mirror's is on the figure.
-//   - an end that runs on for ever (`ends`) is no mirror. A wide one is cut off along a thin cord in the page's ink; a horn
+//   - a line that lies on the sheet, the edge of a tile or a circle, is cut into it in its own colour, deep. (Red says that something is no plain sheet there.)
+//   - an end that runs on for ever is no mirror. A wide one is cut off along a thin cord in the page's ink; a horn
 //     fades, as the figure's own cusps do (the mesh's `left`). Until Mon 28 Dec 2026 Costa's surface stood in three red rings.
+//     Which of the two a rim is, the surface says that the drawing stands for (surface-views.js, `cords`): the film in the
+//     Borromean rings is o∗∗∗ with its wire, and o∞∞∞ without. Where nothing is said it is as the drawing was made (`ends`).
 
 import { movingShapes } from './printed-shapes.js';
-import { SHAPES } from './surface-shapes.js';
-import { meshOf, rimsOf, seamsOf } from './surface-mesh.js';
-import { extrudeCurve, mirrorCol, RAIL } from './gl3-mesh.js';
+import { meshOf } from './surface-mesh.js';
+import { TORUS } from './torus-shape.js';
+import { extrudeCurve, mirrorCol } from './gl3-mesh.js';
+import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
 
-/** How thick the line is where a drawing passes through itself, and how large the bead at its end. */
-export const SEAM = 0.021, SEAM_BEAD = 0.034;
-/** How thick the cord is where a wide end is cut off, and its colour: the page's ink, let down a little by the sheet's own. */
-export const CORD = 0.019;
-export const cordCol = (th) => { const ink = th.ink || [0.13, 0.13, 0.16], front = th.front || [0.5, 0.79, 0.75]; return ink.map((v, i) => 0.78 * v + 0.22 * front[i]); };
 /** The room the stage leaves round a drawing: its frame is this much wider than the drawing reaches. */
 export const ROOM = 1.1;
 
 const _p = [0, 0, 0], _n = [0, 0, 0];
 
-/** The piece of a pose that is this drawing, and the pose of it alone. */
-export function modelPose(id) {
-  const shape = SHAPES[id];
-  if (!shape && !movingShapes[id]) return null;
-  const mesh = shape ? meshOf(shape) : { centre: [0, 0, 0], radius: 1 };
-  return posedAs(id, mesh.centre, mesh.radius * ROOM);
+/** The pose of a drawing alone. made: its mesh and lines (a printed shape has none: the page's own sheet is drawn there; the donut is the page's own). cords: its rims are ends that run on for ever, not mirrors. */
+export function modelPose(id, made = id === 'torus' ? meshOf(TORUS) : null, cords) {
+  if (!made && !movingShapes[id]) return null;
+  return made ? posedAs(id, made.centre, made.radius * ROOM, { made, cords }) : posedAs(id, [0, 0, 0], ROOM);
 }
 /** A pose of one piece that is the drawing `id`, framed by a ball. */
-export function posedAs(id, centre, radius) {
-  const piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [] };
+export function posedAs(id, centre, radius, more = null) {
+  const piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [], ...more };
   return { pieces: [piece], byId: { 0: piece }, centre, radius, tubes: [], model: id };
 }
 
@@ -70,22 +67,23 @@ function emitTorus(G, mesh) {
 
 /** Lay the drawing into the stage's mesh. */
 export function emitModel(G, p, deco, th, beads) {
-  const shape = SHAPES[p.model];
-  if (!shape) return;
-  const mesh = meshOf(shape), { tri } = mesh, n = mesh.pos.length / 3;
-  if (p.model === 'torus') return emitTorus(G, mesh);
+  if (p.model === 'torus') return emitTorus(G, meshOf(TORUS));
+  const { made } = p;
+  if (!made) return;
+  const { tri, left } = made, n = made.pos.length / 3;
   // (kind 3: its own colour, lit from whichever side it is seen; kind 1 with t = 1: the figure's outside and inside; kind 4 the same where t of it is left)
-  const two = shape.sides === 2 && !shape.closed, { left } = mesh, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = !two ? 3 : left ? 4 : 1;
+  const two = made.sides === 2 && !made.closed, col = two ? [0, 0, 0, 0] : [th.front[0], th.front[1], th.front[2], 1], kind = !two ? 3 : left ? 4 : 1;
   G.room(n, tri.length);
   const b0 = G.pn();
-  for (let i = 0; i < n; i++) { if (left && !two) col[3] = left[i]; layPoint(G, mesh, 3 * i, col, !two ? 0 : left ? left[i] : 1, kind); }
+  for (let i = 0; i < n; i++) { if (left && !two) col[3] = left[i]; layPoint(G, made, 3 * i, col, !two ? 0 : left ? left[i] : 1, kind); }
   // (what fades is laid last: what stands behind it is on the picture by then, and shows through)
   const whole = (k) => !left || (left[tri[k]] >= 1 && left[tri[k + 1]] >= 1 && left[tri[k + 2]] >= 1);
   for (const solid of left ? [true, false] : [true]) for (let k = 0; k < tri.length; k += 3) if (whole(k) === solid) G.tri(b0 + tri[k], b0 + tri[k + 1], b0 + tri[k + 2]);
-  const red = mirrorCol(th);
-  if (!(shape.ends && left)) for (const rim of rimsOf(mesh)) extrudeCurve(G, rim.points, true, shape.ends ? CORD : RAIL, shape.ends ? cordCol(th) : red, 8);
+  const red = mirrorCol(th), cords = p.cords ?? made.ends;
+  if (!(cords && left)) for (const rim of made.rims) extrudeCurve(G, rim.points, true, cords ? CORD : RAIL, cords ? cordCol(th) : red, 8);
+  for (const line of made.lines) extrudeCurve(G, line.points, line.closed, LINE, lineCol(th), 6);
   const ends = [];
-  for (const line of seamsOf(shape)) {
+  for (const line of made.seams) {
     extrudeCurve(G, line.points, line.closed, SEAM, red, 8);
     if (line.closed) continue;
     for (const q of [line.points[0], line.points[line.points.length - 1]]) if (!ends.some((e) => Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) < 1e-3)) ends.push(q);

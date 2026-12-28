@@ -1,7 +1,7 @@
 // cards.js — Lookup, person/field indexing, and cross-linking for the ⓘ info card data (`cards-data.js`).
 
 import { CARDS, PEOPLE, MODELS } from './cards-data.js';
-import { drawingsOf } from './surface-views.js';
+import { copiesIn, drawingsOf } from './surface-views.js';
 import { parseSignature, classifySignature, orderText } from './signature.js';
 import { keyOfSig, list, nameOf, turnText, word } from './describe.js';
 import { LOOKS } from './famous-signs.js';
@@ -184,8 +184,11 @@ export function readingOf(sig) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- models
-/** The models of a surface in space, as its card tells of them: its drawings (surface-views.js) that have a story, in the board's order: [{ id, name, y, when, who, text, sources }]. */
-export const modelsOf = (sig) => { try { return sig ? drawingsOf(sig).filter((d) => MODELS[d.id]).map((d) => ({ ...MODELS[d.id], ...d })) : []; } catch { return []; } };
+/**
+ * The models of a surface in space, as its card tells of them: its drawings (surface-views.js) that have a story, in the board's order: [{ id, name, y, when, who, text, sources, base, copies }].
+ * copies: of a cover, how many of the surface make it up (copiesIn).
+ */
+export const modelsOf = (sig) => { try { return sig ? drawingsOf(sig).filter((d) => MODELS[d.id]).map((d) => ({ ...MODELS[d.id], ...d, ...(d.base ? { copies: copiesIn(d.base, sig) } : {}) })) : []; } catch { return []; } };
 
 // ---------------------------------------------------------------------------------------------------------- people
 /** When a person lived: "1849–1925", "born 1940", "died 1925", or ''. A year before our era is written "300 BC". */

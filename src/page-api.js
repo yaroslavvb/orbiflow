@@ -302,7 +302,7 @@ const stateApi = ({
   parts: {
     stage, disc, fluid, pane, play, input: { penTaps }, pen: getPenHover, about: { about }, theme: { isDark },
     layout: { shown2: isShown2, shown3: isShown3 }, url: { fullAddress }, scene: { evalKagomeStatus },
-    guests: { unfoldKey, unfoldWhy, guestKinds }, chrome: { isFull },
+    guests: { unfoldKey, unfoldWhy, guestKinds }, chrome: { isFull }, surfaceViews,
     printMenu: { getListed, getViscosity, getMultiscale, isPrintTuning }, meters: { meter }, loop: { isFluidBare },
   },
 }) => ({
@@ -362,7 +362,7 @@ const stateApi = ({
       full: isFull(),
       open: openCard ? Number(openCard.dataset.cut) : page.choice.openCut,
       dark: isDark(),
-      settling: figureWaits || print.torusMode === 'coming' || (isShown2() && !isFluidBare() && disc.namesPending()),
+      settling: figureWaits || print.torusMode === 'coming' || (isShown3() && surfaceViews.coming()) || (isShown2() && !isFluidBare() && disc.namesPending()),
       theta: print.theta.slice(),
       canCut: !$('cut').disabled,
     };

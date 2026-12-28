@@ -9,8 +9,7 @@
 // name it. test/surface-views.test.js counts every drawing's handles, cross-caps and rims on its mesh and holds it to
 // the line it is listed on: a drawing cannot be listed under a surface it is not.
 
-import { SHAPES } from './surface-shapes.js';
-import { parseSignature } from './signature.js';
+import { chiOf, parseSignature } from './signature.js';
 
 /**
  * The drawings of each surface, in the order the board shows them. A surface is written as one types it; however it is typed on the page, its drawings are found (surfaceKey).
@@ -19,79 +18,224 @@ import { parseSignature } from './signature.js';
  * Not here: * and **. The page's own figure of each already is its familiar drawing, a dome and a cylinder (round-plate.js, tube.js).
  */
 const MODELS = {
-  x: ['boy', 'roman', 'crosscap'],
-  xx: ['bottle', 'fig8'],
-  o: ['torus', 'knotted', 'clifford'],
-  '*x': ['sudanese'],
-  oo: ['theta2'],
-  ooo: ['triple3', 'tetra3'],
-  oooo: ['great_dodecahedron', 'prism4'],
-  ooooooo: ['octa7'],
-  'o**': ['strange'],                          // "the following strange surface", The Symmetries of Things, p. 104
-  '**x': ['eight'],                            // "this strange-looking surface", p. 106
-  oiii: ['costa'],
-  oi: ['torus_cusp'],
-  oii: ['torus_2cusp'],
-  iii: ['trinoid'],
+  1: ['morin', 'horned_sphere', 'fox_artin', 'great_icosahedron', 'great_stellated'],
+  x: ['boy', 'roman', 'crosscap', 'kusner_five', 'heptahedron', 'boy_cube', 'boy9'],
+  xx: ['bottle', 'fig8', 'lawson_klein', 'ida', 'klein_stein', 'flat_klein'],
+  xxx: ['lawson_dyck', 'cervone'],
+  xxxx: ['lawson_four', 'cubohemioctahedron'],
+  o: ['torus', 'coffee_mug', 'clifford', 'hopf_torus', 'flat_torus', 'umbilic_torus', 'wente_torus', 'bonnet_torus', 'knotted', 'solenoid', 'stellarator', 'kaleidocycle', 'szilassi', 'csaszar', 'diplotorus', 'torculo', 'octahemioctahedron', 'dodeca_ring', 'eight_torus', 'bagel_half', 'blum_cyclide'],
+  oo: ['lawson', 'utah_teapot', 'handcuffs', 'knotted_wye', 'stewart_g2', 'origami_genus2'],
+  ooo: ['eightfold_way', 'pretzel', 'klein_tetra', 'klein_snub', 'dyck_octahedra', 'cubicuboctahedron', 'rulpidon', 'leonardo_tetra', 'mizhaev'],
+  oooo: ['great_dodecahedron', 'stellated_dodeca', 'dodecadodeca', 'gordan_tunnels', 'shirt_button', 'leonardo_prism'],
+  ooooo: ['tanglecube', 'menger', 'leonardo_cube', 'grunbaum_g5', 'ditrigonal'],
+  oooooo: ['clebsch', 'boole_stott'],
+  ooooooo: ['seven_wheel', 'wiffle_ball', 'leonardo_octa', 'stewart_g7', 'hurwitz_g7'],
+  // sheets with mirrors: the rims are red
+  '*': ['hyperbolic_disc', 'enneper'],
+  '**': ['hopf_band', 'schwarz_lantern', 'catenoid'],
+  '***': ['trousers', 'ring_chain'],
+  '****': ['t_shirt'],
+  '*x': ['sudanese', 'paper_triangle', 'elastic_band', 'recycling_symbol', 'hexaflexagon', 'trefoil_moebius', 'boy_cap'],
+  '**x': ['eight'],
+  'o*': ['trefoil_page', 'figure_eight_film'],
+  'o**': ['strange', 'solomon_page'],
+  'o***': ['borromean_film', 'triple_page'],
+  'oo*': ['cinquefoil_page'],
+  'oo**': ['hexafoil_page'],
+  '*3333': ['schwarz_film'],
+  '*222222': ['hexagon_film'],
+  // folded from flat paper
+  2222: ['tetra_pak', 'tea_bag', 'pillow_tetra'],
+  '4*2': ['cone_442'],
+  '3*3': ['cone_333'],
+  '2*22': ['cone_2222'],
+  '22*': ['open_carton'],
+  // surfaces of revolution with one or two points of the sphere's
+  3: ['tannery_pear'],
+  23: ['tannery_lemon'],
+  22: ['spindle_2'],
+  33: ['spindle_3'],
+  // surfaces that run on for ever
+  '.': ['enneper', 'helicoid'],
+  ii: ['catenoid', 'hopf_band'],
+  ix: ['meeks_band', 'cylindroid', 'trefoil_moebius'],
+  ff: ['catenoid', 'minding_neck'],
+  iii: ['trinoid', 'ring_chain'],
+  fff: ['bell_bottoms', 'trinoid'],
+  ffi: ['bell_bottoms', 'trinoid'],
+  fii: ['bell_bottoms', 'trinoid'],
+  iiii: ['ideal_tetrahedron', 'tetranoid', 'noid_4'],
+  ffff: ['monkey_pants', 'tetranoid', 'noid_4'],
+  oi: ['chen_gackstatter', 'genus_one_helicoid', 'trefoil_page', 'figure_eight_film'],
+  of: ['genus_one_helicoid', 'chen_gackstatter'],
+  oii: ['catenoid_enneper', 'solomon_page'],
+  off: ['catenoid_enneper'],
+  oiii: ['costa', 'fermat_cubic', 'borromean_film', 'triple_page'],
+  ooi: ['chen_gack_2', 'cinquefoil_page'],
+  oof: ['chen_gack_2'],
+  ooii: ['hexafoil_page'],
+  ooiii: ['hoffman_meeks'],
+  oooiii: ['hoffman_meeks_3'],
   '23i': ['pseudosphere'],
-  '222i': ['pillow_horn'],
 };
+/** A cover that goes on without end: a piece of it is drawn. */
+const ENDLESS = 'endless';
 /**
  * The covers that stand for a surface in the books: a solid, or a map on a surface with handles, whose own symmetries are the ones that the signature names. So many copies
- * of the surface make it up: 120 of ∗532 the icosahedron.
+ * of the surface make it up: 120 of ∗532 the icosahedron. How many is worked out from what it is a surface of itself, which is typed before it; only where that is flat, and its Euler number 0, the
+ * number is typed too ('o:48'), as for the plane with its middle kept, a rosette's ('.:3').
  */
 const COVERS = {
-  '*532': ['icosahedron', 'dodecahedron'],
-  532: ['icosahedron', 'dodecahedron'],
-  '*432': ['cube', 'octahedron'],
-  432: ['cube', 'octahedron'],
-  '*332': ['tetrahedron', 'trunc_tetra'],
-  332: ['tetrahedron', 'trunc_tetra'],
+  '*532': { 1: ['icosahedron', 'dodecahedron', 'soccer_ball', 'great_icosahedron', 'great_stellated'] },
+  532: { 1: ['snub_dodecahedron', 'icosahedron', 'dodecahedron', 'soccer_ball'] },
+  '*432': { 1: ['cube', 'octahedron', 'kelvin_cell'] },
+  432: { 1: ['snub_cube', 'brazuca', 'cube', 'octahedron'] },
+  '*332': { 1: ['tetrahedron', 'trunc_tetra'] },
+  332: { 1: ['tetartoid', 'trionda', 'tetrahedron', 'trunc_tetra'] },
+  '3*2': { 1: ['pyritohedron', 'volleyball', 'jessen'] },
+  '2*2': { 1: ['tennis_ball', 'sphericon', 'oloid', 'weaire_phelan'] },
+  '2*3': { 1: ['durer_solid'] },
+  '*222': { 1: ['monge_ellipsoid'] },
+  222: { 1: ['disphenoid'] },
+  '*223': { 1: ['associahedron'] },
+  223: { 1: ['schoenhardt'] },
+  '*225': { 1: ['c70'] },
+  225: { 1: ['twisted_prism_5'] },
+  '*226': { 1: ['snow_crystal'] },
+  226: { 1: ['twisted_prism_6'] },
+  '*22': { 1: ['gomboc', 'heart'] },
+  '*33': { 1: ['meissner'] },
+  22: { 1: ['steffen'] },
+  '2x': { 1: ['morin'] },
+  '3x': { x: ['boy'] },
+  '5x': { x: ['kusner_five'] },
+  '2*': { 1: ['perfect_box_2'] },
+  '*': { 1: ['scutoid'] },
+  x: { 1: ['perfect_box'] },
+  '(15)x': { 1: ['noperthedron'] },
+  '*3': { 3: ['tannery_pear'] },
+  '*23': { 23: ['tannery_lemon'] },
+  // the wallpapers: a torus of eight triangles and four hexagons, flat in its own metric, and the square torus
+  '*632': { 'o:48': ['octahemioctahedron'] },
+  632: { 'o:42': ['szilassi', 'csaszar'], 'o:24': ['octahemioctahedron'] },
+  '*333': { 'o:24': ['octahemioctahedron'] },
+  333: { 'o:12': ['octahemioctahedron'] },
+  '3*3': { 'o:24': ['octahemioctahedron'] },
+  '*442': { 'o:8': ['clifford', 'flat_torus'] },
+  442: { 'o:4': ['clifford', 'flat_torus'] },
+  '*2222': { 'o:4': ['torus'], 'o:8': ['octahemioctahedron'] },
+  2222: { 'o:2': ['torus'] },
+  '22x': { 'o:8': ['octahemioctahedron'] },
+  // the strips
+  'i*': { 'ii:2': ['catenoid'] },
+  '*ii': { 'ii:2': ['catenoid'] },
+  '22i': { 'ii:2': ['catenoid', 'hopf_band'] },
+  '2*i': { 'ii:4': ['catenoid'] },
+  '*22i': { 'ii:4': ['catenoid'] },
+  // the hyperbolic triangles: maps on closed surfaces
+  '*237': { ooo: ['eightfold_way', 'klein_tetra', 'klein_snub'], ooooooo: ['seven_wheel', 'hurwitz_g7'] },
+  237: { ooo: ['eightfold_way', 'klein_tetra', 'klein_snub'], ooooooo: ['seven_wheel', 'hurwitz_g7'] },
+  337: { ooo: ['eightfold_way'] },
+  '*238': { ooo: ['dyck_octahedra'], ooooo: ['grunbaum_g5'] },
+  238: { ooo: ['dyck_octahedra'], ooooo: ['grunbaum_g5'] },
+  '*248': { ooo: ['dyck_octahedra'] },
+  248: { ooo: ['dyck_octahedra'] },
+  '*288': { ooo: ['dyck_octahedra'] },
+  288: { ooo: ['dyck_octahedra'] },
+  '*433': { ooo: ['dyck_octahedra'] },
+  433: { ooo: ['dyck_octahedra'] },
+  '3*4': { ooo: ['dyck_octahedra'] },
+  '*245': { oooo: ['gordan_tunnels', 'dodecadodeca'] },
+  245: { oooo: ['gordan_tunnels', 'dodecadodeca'] },
+  '*552': { oooo: ['great_dodecahedron', 'stellated_dodeca'] },
+  552: { oooo: ['great_dodecahedron', 'stellated_dodeca'] },
+  '*335': { ooooo: ['ditrigonal'] },
+  335: { ooooo: ['ditrigonal'] },
+  '*642': { [ENDLESS]: ['schwarz_p', 'schwarz_d', 'mucube'], oo: ['lawson'], oooooo: ['clebsch', 'boole_stott'], xxxx: ['cubohemioctahedron'] },
+  642: { [ENDLESS]: ['gyroid', 'schwarz_p', 'schwarz_d', 'mucube'], oo: ['lawson'], oooooo: ['clebsch', 'boole_stott'] },
+  '2*32': { [ENDLESS]: ['mucube', 'schwarz_p'], oo: ['lawson'] },
+  '4*3': { [ENDLESS]: ['schwarz_p', 'schwarz_d'], oo: ['lawson'] },
+  // pillows and polygons
+  '*3333': { [ENDLESS]: ['schwarz_d'], oo: ['lawson'] },
+  3333: { oo: ['lawson'] },
+  '*222222': { [ENDLESS]: ['schwarz_d'], oo: ['lawson'] },
+  222222: { oo: ['lawson'], ooo: ['eightfold_way'] },
+  '*22222': { oo: ['lawson'] },
+  22222: { oo: ['lawson'] },
+  '*2223': { oo: ['lawson'] },
+  2223: { oo: ['lawson'] },
+  '*2233': { oo: ['lawson'], ooo: ['leonardo_tetra'] },
+  2233: { oo: ['lawson'], ooo: ['eightfold_way'] },
+  o2: { oooo: ['great_dodecahedron'] },
+  o22: { oooo: ['great_dodecahedron'] },
+  o33: { ooo: ['eightfold_way'] },
+  '*22*': { oo: ['lawson'] },
+  '23*': { oo: ['lawson'] },
+  '23x': { oo: ['lawson'] },
+  '**xx': { [ENDLESS]: ['schwarz_p'] },
+  // with cusps and funnels
+  '23i': { oi: ['trefoil_page'], iii: ['trinoid'], iiii: ['ideal_tetrahedron'], iiiiii: ['ideal_octahedron'], iiiiiiiiiiii: ['ideal_icosahedron'] },
+  '*23i': { iii: ['trinoid'], iiii: ['ideal_tetrahedron'], iiiiii: ['ideal_octahedron'], iiiiiiiiiiii: ['ideal_icosahedron'] },
+  '24i': { iiii: ['noid_4'], oii: ['solomon_page'] },
+  '25i': { iiiii: ['noid_5'], ooi: ['cinquefoil_page'] },
+  '26i': { iiiiii: ['noid_6'], ooii: ['hexafoil_page'] },
+  '33i': { iii: ['trinoid'], oiii: ['triple_page', 'fermat_cubic'] },
+  '2ii': { iii: ['trinoid'] },
+  '3ii': { iiii: ['ideal_tetrahedron'] },
+  '22ii': { iiii: ['ideal_tetrahedron', 'noid_4'] },
+  '222i': { iiii: ['ideal_tetrahedron'], oi: ['chen_gackstatter'] },
+  '*iii': { iii: ['trinoid'] },
+  iiii: { [ENDLESS]: ['scherk_tower'] },
+  oii: { [ENDLESS]: ['riemann_stairs'] },
+  '22f': { 'ff:2': ['minding_neck'] },
+  '23f': { fff: ['trinoid'] },
+  '222f': { ffff: ['monkey_pants', 'tetranoid'] },
+  '2f*': { ffff: ['noid_4'] },
+  '*|*|*': { fff: ['bell_bottoms', 'trinoid'] },
+  // the rosettes: a flower with so many petals
+  ...Object.fromEntries([3, 4, 5, 6, 7, 8].flatMap((n) => [[`${n}.`, { [`.:${n}`]: [`enneper_${n}`] }], [`*${n}.`, { [`.:${2 * n}`]: [`enneper_${n}`] }]])),
+  '2.': { '.:2': ['enneper', 'helicoid'] },
+  '*2.': { '.:4': ['enneper'] },
+  '*.': { '.:2': ['enneper'] },
 };
 /** What a drawing that an old link names is called now, or the one that took its place. */
-export const RENAMED = {};
-
+export const RENAMED = { theta2: 'lawson', triple3: 'pretzel', tetra3: 'leonardo_tetra', prism4: 'leonardo_prism', octa7: 'leonardo_octa', torus_cusp: 'chen_gackstatter', torus_2cusp: 'catenoid_enneper', pillow_horn: 'ideal_tetrahedron' };
 /** What each drawing is called. */
 export const DRAWING_NAMES = {
-  boy: 'Boy’s surface',
-  roman: 'Roman surface',
-  crosscap: 'Cross-cap',
-  bottle: 'Klein bottle',
-  fig8: 'Figure-8 bottle',
-  torus: 'Torus',
-  knotted: 'Knotted torus',
-  clifford: 'Clifford torus',
-  sudanese: 'Sudanese band',
-  theta2: 'Theta pretzel',
-  triple3: 'Triple torus',
-  tetra3: 'Tetrahedral torus',
-  great_dodecahedron: 'Great dodecahedron',
-  prism4: 'Prism torus',
-  octa7: 'Octahedral torus',
-  costa: 'Costa’s minimal surface',
-  torus_cusp: 'Punctured torus',
-  torus_2cusp: 'Twice-punctured torus',
-  trinoid: 'Three-ended surface',
-  pseudosphere: 'Pseudosphere',
-  pillow_horn: 'Pillow horn',
-  icosahedron: 'Icosahedron',
-  dodecahedron: 'Dodecahedron',
-  cube: 'Cube',
-  octahedron: 'Octahedron',
-  tetrahedron: 'Tetrahedron',
-  trunc_tetra: 'Truncated tetrahedron',
-  strange: 'The strange surface',
-  eight: 'Figure-eight hole',
+  morin: 'Morin surface', horned_sphere: 'Horned sphere', fox_artin: 'Fox–Artin sphere', great_icosahedron: 'Great icosahedron', great_stellated: 'Great stellated dodecahedron',
+  boy: 'Boy’s surface', roman: 'Roman surface', crosscap: 'Cross-cap', kusner_five: 'Five-fold Boy', heptahedron: 'Heptahedron', boy_cube: 'Boy-cube', boy9: 'Nine-corner Boy',
+  bottle: 'Klein bottle', fig8: 'Figure-8 bottle', lawson_klein: 'Lawson’s bottle', ida: 'Ida surface', klein_stein: 'Klein stein', flat_klein: 'Flat Klein bottle',
+  lawson_dyck: 'Lawson’s Dyck surface', cervone: 'Cervone’s polyhedron', lawson_four: 'Lawson’s four caps', cubohemioctahedron: 'Cubohemioctahedron',
+  torus: 'Torus', coffee_mug: 'Coffee mug', clifford: 'Clifford torus', hopf_torus: 'Hopf torus', flat_torus: 'Flat torus', umbilic_torus: 'Umbilic torus', wente_torus: 'Wente torus', bonnet_torus: 'Bonnet torus', knotted: 'Knotted torus',
+  solenoid: 'Smale’s solenoid', stellarator: 'Wendelstein 7-X', kaleidocycle: 'Kaleidocycle', szilassi: 'Szilassi polyhedron', csaszar: 'Császár polyhedron', diplotorus: 'Diplotorus', torculo: 'Mazzocchio', octahemioctahedron: 'Octahemioctahedron',
+  dodeca_ring: 'Dodecahedron ring', eight_torus: 'Figure-eight torus', bagel_half: 'Linked bagel half', blum_cyclide: 'Blum’s cyclide',
+  lawson: 'Lawson’s surface', utah_teapot: 'Utah teapot', handcuffs: 'Linked handcuffs', knotted_wye: 'Knotted Y', stewart_g2: 'Stewart’s toroid', origami_genus2: 'Hyperbolic origami',
+  eightfold_way: 'The Eightfold Way', pretzel: 'Pretzel', klein_tetra: 'Schulte–Wills polyhedron', klein_snub: 'Klein snub cube', dyck_octahedra: 'Dyck’s map', cubicuboctahedron: 'Small cubicuboctahedron', rulpidon: 'Rulpidon', leonardo_tetra: 'Leonardo’s tetrahedron', mizhaev: 'Eight touching faces',
+  great_dodecahedron: 'Great dodecahedron', stellated_dodeca: 'Star dodecahedron', dodecadodeca: 'Dodecadodecahedron', gordan_tunnels: 'Gordan’s map', shirt_button: 'Four-hole button', leonardo_prism: 'Leonardo’s prism',
+  tanglecube: 'Tanglecube', menger: 'Menger’s sponge', leonardo_cube: 'Leonardo’s cube', grunbaum_g5: 'Grünbaum’s polyhedron', ditrigonal: 'Ditrigonal icosidodecahedron',
+  clebsch: 'Clebsch’s surface', boole_stott: 'Boole Stott’s polyhedron',
+  seven_wheel: 'Macbeath’s surface', wiffle_ball: 'Wiffle ball', leonardo_octa: 'Leonardo’s octahedron', stewart_g7: 'Stewart’s seven holes', hurwitz_g7: 'Hurwitz polyhedron',
+  hyperbolic_disc: 'Hyperbolic disc', enneper: 'Enneper’s surface', hopf_band: 'Hopf band', schwarz_lantern: 'Schwarz lantern', catenoid: 'Catenoid', trousers: 'Pair of pants', ring_chain: 'Chain of rings', t_shirt: 'T-shirt',
+  sudanese: 'Sudanese band', paper_triangle: 'Triangular band', elastic_band: 'Elastic band', recycling_symbol: 'Recycling symbol', hexaflexagon: 'Trihexaflexagon', trefoil_moebius: 'Trefoil band', boy_cap: 'Boy cap', eight: 'Figure-eight hole',
+  trefoil_page: 'Trefoil page', figure_eight_film: 'Figure-eight knot', strange: 'The strange surface', solomon_page: 'Solomon’s knot', borromean_film: 'Borromean rings', triple_page: 'Three linked rings', cinquefoil_page: 'Cinquefoil page', hexafoil_page: 'Hexafoil page',
+  schwarz_film: 'Schwarz’s film', hexagon_film: 'Hexagon film', tetra_pak: 'Tetra Pak', tea_bag: 'Tea bag', pillow_tetra: 'Pillow tetrahedron', cone_442: 'Paper cone', cone_333: 'Paper cone, 120°', cone_2222: 'Paper cone, 180°', open_carton: 'Open carton',
+  tannery_pear: 'Tannery’s pear', tannery_lemon: 'Tannery’s lemon', spindle_2: 'Spindle', spindle_3: 'Slender spindle', helicoid: 'Helicoid', meeks_band: 'Meeks’ Möbius band', cylindroid: 'Plücker’s conoid', minding_neck: 'Minding’s hourglass',
+  trinoid: 'Trinoid', bell_bottoms: 'Bell-bottoms', ideal_tetrahedron: 'Ideal tetrahedron', tetranoid: 'Tetranoid', noid_4: 'Four-noid', noid_5: 'Five-noid', noid_6: 'Six-noid', monkey_pants: 'Monkey pants',
+  chen_gackstatter: 'Chen–Gackstatter surface', genus_one_helicoid: 'Genus-one helicoid', catenoid_enneper: 'Catenoid–Enneper surface', costa: 'Costa’s surface', fermat_cubic: 'Fermat’s cubic', chen_gack_2: 'Chen–Gackstatter II', hoffman_meeks: 'Hoffman–Meeks surface', hoffman_meeks_3: 'Hoffman–Meeks II', pseudosphere: 'Pseudosphere',
+  icosahedron: 'Icosahedron', dodecahedron: 'Dodecahedron', soccer_ball: 'Soccer ball', snub_dodecahedron: 'Snub dodecahedron', cube: 'Cube', octahedron: 'Octahedron', kelvin_cell: 'Kelvin’s cell', snub_cube: 'Snub cube', brazuca: 'Brazuca', tetrahedron: 'Tetrahedron', trunc_tetra: 'Truncated tetrahedron', tetartoid: 'Tetartoid', trionda: 'Trionda',
+  pyritohedron: 'Pyritohedron', volleyball: 'Volleyball', jessen: 'Jessen’s icosahedron', tennis_ball: 'Tennis ball', sphericon: 'Sphericon', oloid: 'Oloid', weaire_phelan: 'Weaire–Phelan cell', durer_solid: 'Dürer’s solid', monge_ellipsoid: 'Monge’s ellipsoid', disphenoid: 'Isosceles tetrahedron', associahedron: 'Associahedron', schoenhardt: 'Schönhardt’s polyhedron',
+  c70: 'Rugby-ball molecule', twisted_prism_5: 'Twisted prism', twisted_prism_6: 'Six-sided twisted prism', snow_crystal: 'Snow crystal', gomboc: 'Gömböc', heart: 'Heart surface', meissner: 'Meissner tetrahedron', steffen: 'Steffen’s polyhedron', perfect_box_2: 'Second perfect box', perfect_box: 'Perfect parallelepiped', scutoid: 'Scutoid', noperthedron: 'Noperthedron',
+  schwarz_p: 'Schwarz’s P surface', schwarz_d: 'Schwarz’s D surface', gyroid: 'Gyroid', mucube: 'Petrie’s mucube', ideal_octahedron: 'Ideal octahedron', ideal_icosahedron: 'Ideal icosahedron', scherk_tower: 'Scherk’s tower', riemann_stairs: 'Riemann’s staircase',
+  enneper_3: 'Three-petal Enneper', enneper_4: 'Four-petal Enneper', enneper_5: 'Five-petal Enneper', enneper_6: 'Six-petal Enneper', enneper_7: 'Seven-petal Enneper', enneper_8: 'Eight-petal Enneper',
 };
 
 /**
  * The surface that a signature's features lie on: { handles, cross, rims, bare, key }. sig: what model.js sigOf or
  * signature.js parseSignature gives. A handle beside a cross-cap is two cross-caps more (the classification's own
- * rule), so every surface has one key. bare: nothing lies on it, no cone point, no corner, no open end. null: no
- * surface at all (a bad orbifold).
+ * rule), so every surface has one key. bare: nothing lies on it, no cone point, no corner, no open end.
  */
 export function surfaceOf(sig) {
-  if (!sig || sig.bad || sig.kind === 'B') return null;
+  if (!sig) return null;
   const mirrors = sig.mirrors || [], rims = mirrors.length;
   let handles = sig.handles || 0, cross = sig.cross || 0;
   if (cross > 0) { cross += 2 * handles; handles = 0; }
@@ -100,9 +244,9 @@ export function surfaceOf(sig) {
 }
 
 const ordersKey = (orders) => orders.map((x) => (x === Infinity ? 'i' : x)).join(',');
-/** Canonical orbifold key including cone points, mirror corners, and cusps (used to match feature-specific 3D shapes). */
+/** By what lies on it a surface is told from the others with the same handles, rims and cross-caps: its cone points and cusps, the corners of its mirrors, its funnels; and a strip and a rosette from the sphere with the same points. */
 export function orbifoldKey(sig) {
-  if (!sig || sig.bad || sig.kind === 'B' || sig.funnels || sig.halfFunnels || sig.frieze || sig.rosette) return '';
+  if (!sig) return '';
   const mirrors = sig.mirrors || [];
   const orders = (sig.orders || []).slice().sort((a, b) => a - b);
   const canonMirror = (m) => {
@@ -114,37 +258,53 @@ export function orbifoldKey(sig) {
     forms.sort();
     return forms[0];
   };
-  const { handles, cross } = surfaceOf(sig), mKey = mirrors.map(canonMirror).sort().join('|');
-  return `o${handles}*${mKey}x${cross}:${ordersKey(orders)}`;
+  // (every mirror leaves its star, one with no corner too: until Mon 28 Dec 2026 22∗ had the key of 22)
+  const { handles, cross } = surfaceOf(sig), stars = mirrors.map((m) => '*' + canonMirror(m)).sort().join('');
+  return `o${handles}${stars}x${cross}:${ordersKey(orders)}` + (sig.funnels ? `~f${sig.funnels}` : '') + (sig.halfFunnels ? `~h${sig.halfFunnels}` : '') + (sig.rosette ? '~r' : '') + (sig.frieze ? '~z' : '');
 }
 
 /** By which a surface has its drawings: its handles, rims and cross-caps, and where anything lies on it that too. */
 export const surfaceKey = (sig) => { const s = surfaceOf(sig); return !s ? '' : s.bare ? s.key : orbifoldKey(sig); };
+/** Every line of the two lists: [{ typed, id, base }]. base: null for a model of the surface itself; for a cover the surface that it is, or 'endless'. */
+export const lines = () => [
+  ...Object.entries(MODELS).flatMap(([typed, ids]) => ids.map((id) => ({ typed, id, base: null }))),
+  ...Object.entries(COVERS).flatMap(([typed, of]) => Object.entries(of).flatMap(([base, ids]) => ids.map((id) => ({ typed, id, base })))),
+];
+/** What a cover is itself, as one types it: `base` without its number. */
+export const baseOf = (base) => base.split(':')[0];
+/** How many copies of the surface `sig` make up a cover that is the surface `base`: their Euler numbers say it. null where the cover has no end. */
+export function copiesIn(base, sig) {
+  if (!base || base === ENDLESS) return null;
+  if (base.includes(':')) return Number(base.split(':')[1]);
+  const [a, b] = chiOf(parseSignature(base)), [c, d] = chiOf(sig), n = (a * d) / (b * c);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 let found = null;
-/** The lists above by that key: { key -> [ids] }. */
+/** The lists above by that key: { key -> [{ id, base }] }, the models first. */
 function byKey() {
   if (found) return found;
   found = new Map();
-  for (const list of [MODELS, COVERS]) for (const [typed, ids] of Object.entries(list)) { const k = surfaceKey(parseSignature(typed)); found.set(k, [...(found.get(k) || []), ...ids]); }
+  for (const { typed, id, base } of lines()) { const k = surfaceKey(parseSignature(typed)); if (!found.has(k)) found.set(k, []); found.get(k).push({ id, base }); }
   return found;
 }
 
 /**
- * The other drawings of the surface or orbifold of this signature: [{ id, name }], none where the page knows none.
+ * The other drawings of the surface or orbifold of this signature: [{ id, name, cords, base }], none where the page knows none. base: of a cover, what it is itself (lines).
+ * cords: where the drawing has rims, whether they are ends that run on for ever, cut off along a cord, and not mirrors. The surface says it, not the drawing: the film in the Borromean rings is o∗∗∗, and
+ * without its wire o∞∞∞.
  */
 export function drawingsOf(sig) {
   const key = surfaceKey(sig);
-  return !key ? [] : (byKey().get(key) || []).filter((id) => SHAPES[id]).map((id) => ({ id, name: DRAWING_NAMES[id] || id }));
+  return !key ? [] : (byKey().get(key) || []).map(({ id, base }) => ({
+    id, name: DRAWING_NAMES[id] || id, cords: base ? base === ENDLESS || !baseOf(base).includes('*') : !(sig.mirrors || []).length, ...(base ? { base } : {}),
+  }));
 }
 
-/** Every drawing that is listed, once, with the first surface that it is listed under, and whether as a cover of it: [{ id, typed, cover }]. (The tests, and the builder of the cards.) */
-export function listed() {
-  const seen = new Set(), out = [];
-  for (const [list, cover] of [[MODELS, false], [COVERS, true]]) for (const [typed, ids] of Object.entries(list)) for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, typed, cover }); }
-  return out;
-}
-/** Every line of the two lists: [{ typed, id, cover }]. (The tests.) */
-export const lines = () => [[MODELS, false], [COVERS, true]].flatMap(([list, cover]) => Object.entries(list).flatMap(([typed, ids]) => ids.map((id) => ({ typed, id, cover }))));
+/** A name as a tile writes it: a long word of a solid may be broken where its parts meet (Octahemi-octahedron), and nowhere else. */
+export const brokenName = (name) => name.replace(/(hemi|dodeca|cubi|icosi)(?=[a-z]{6})/gi, '$1\u00ad');
+
+/** Every drawing that is listed, once: [{ id }]. (The tests, and the builder of the cards.) */
+export const listed = () => [...new Set(lines().map((l) => l.id))].map((id) => ({ id }));
 
 const count = (n, one, many) => (n === 1 ? `a ${one}` : `${['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || n} ${many}`);
 /** What the page's own figure of this surface is: "Sphere with a handle and two mirrors". */

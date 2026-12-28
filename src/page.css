@@ -1048,6 +1048,7 @@ html.full:not([data-full-seen="1"]) .fps-meter { pointer-events: none; }
 .ab-modpic { display: block; width: 56px; height: 56px; background: center / contain no-repeat; pointer-events: none; }
 .ab-modtold { margin-top: 10px; padding: 11px 14px 6px; border-radius: 16px; background: var(--a-soft); }
 .ab-modwhen { margin-right: 3px; color: var(--a-ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+.ab-more > .ab-modcopies { margin-top: -3px !important; color: var(--a-ink); font-size: 13.5px; font-weight: 600; }
 .ab-modend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .ab-modend .ab-quiet { padding: 0 6px; font-weight: 550; }
 .ab-show-s { min-height: 38px; margin-right: 6px; padding: 0 15px; border-radius: 19px; font-size: 13.5px; }

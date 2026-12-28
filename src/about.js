@@ -19,7 +19,7 @@ const PLACES = { card: cardHtml, person: personHtml, field: fieldHtml, people: e
  *               (unfoldview.js, told), or null; tries: a bad one's neighbours);
  *   canShow(id) the page opens that card's surface;   onShow(id) put it on the page;   onTry(text) a neighbour;
  *   onModel(drawing, id) put that model in front, of the surface of card `id`, or (null) of the one on the page;
- *   paint(el, drawing) a model's small picture behind an element;
+ *   paint(el, drawing, cords) a model's small picture behind an element (cords: how its rims are drawn, surface-views.js);
  *   onOpen() before the sheet comes up;   onChange() the address is to be
  *   written again (the sheet came or went, or stands somewhere else);   from: what a closing sheet hands the focus to.
  */
@@ -40,7 +40,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onModel = ()
   let painting = 0;
   function pictures() {
     const mine = ++painting, left = [...body.querySelectorAll('[data-drawing]')];
-    const step = () => { if (mine !== painting || !open) return; const el = left.shift(); if (!el) return; try { paint(el, el.dataset.drawing); } catch { /* a picture less */ } setTimeout(step, 0); };
+    const step = () => { if (mine !== painting || !open) return; const el = left.shift(); if (!el) return; try { paint(el, el.dataset.drawing, 'cords' in el.dataset); } catch { /* a picture less */ } setTimeout(step, 0); };
     if (left.length) setTimeout(step, 0);
   }
   function render({ keepScroll = false } = {}) {
