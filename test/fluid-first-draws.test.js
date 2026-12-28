@@ -670,7 +670,7 @@ test('a ball whose fluid runs backwards has the programs of its film with its ow
         assert.ok(films(/^film ballShow/) >= 8, name + ' comes to show its film');
         holds(name + ' solving', solved, { window: true, still: true, links: 3 });
         const late = solved.flatMap(({ first }) => first.map(({ prog }) => prog.tag.replace(/\d$/, ''))).filter((tag) => /^film /.test(tag)).sort();
-        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film keep', 'film layer', 'film pageShot', 'film pageShot', 'film pageStrong'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
+        assert.deepEqual(late, later ? ['film ballShow', 'film ballWind', 'film grow', 'film keep', 'film layer', 'film near', 'film pageHome', 'film pageShot', 'film pageShot'] : [], name + ': the film\'s programs that are drawn with first beside the frames');
         holds(name + ' at rest', v.frames(6), { window: true, still: true });
         holds(name + ' under Play', v.frames(6, { move: true, playing: true }), { window: true });
         holds(name + ' under a hand', v.frames(6, { move: true }), { window: true });

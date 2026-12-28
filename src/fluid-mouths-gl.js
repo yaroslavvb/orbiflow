@@ -1,0 +1,152 @@
+// fluid-mouths-gl.js — what the film's walk is told of the piece it is on ("Time + Color" with a time reversal; fluid-turn-gl.js, fluid-walk-shaders.js): where the mouths
+// stand of the jets and wells that lay ink, which of them are near each place, what each of them lays in each stretch of time, and how a place comes home once the
+// walk has left the piece.
+//
+// The first two and the last are of the piece and its jets, and made once for them. What the mouths lay goes by the time alone (jet-packets.js, inkAt), so a picture of the film has a
+// table of its own for the stretches that come after it, and that is the same when the next picture is made and in every frame that is shown from the first.
+
+import { inkMouths, inkReach, inkAt } from './jet-packets.js';
+import { PLACES_WIDE, STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
+import { freeTargets } from './fluid-kept-gl.js';
+import { apply3, mul3, transpose3, len3, sub3 } from './gl-math.js';
+
+/** A mouth's ink is worth nothing farther out than so many of its radii: e to the minus nine. */
+const REACH = 3;
+/** A jet of the hyperbolic plane has so many copies in the engine's passes (fluid-shaders-splat.js, MAX_SPLAT_COPIES), the nearest: the film lays as many. */
+const COPIES_H = 12;
+const IDENTITY = [{ M: [1, 0, 0, 1], t: [0, 0] }];
+
+/** The places of `list`, each once, with how many of the list stand there: a mouth on a mirror is its own image, and the engine's splats count both. `apart(a, b)`: the square of how far two are apart. */
+function onceEach(list, apart) {
+  const out = [];
+  for (const p of list) { const there = out.find((e) => apart(e.p, p) < 1e-8); if (there) there.times++; else out.push({ p, times: 1 }); }
+  return out;
+}
+/** The places of the mouths on a flat piece: each at every image under the piece's own turns and mirrors, (u, v) in its own coordinates. */
+function placesE({ o }, { syms, frieze }) {
+  const wrap = (x) => x - Math.floor(x), off = (x) => x - Math.round(x);
+  const all = (Array.isArray(syms) && syms.length ? syms : IDENTITY).map(({ M, t }) => { const u = M[0] * o.uv[0] + M[1] * o.uv[1] + t[0], v = M[2] * o.uv[0] + M[3] * o.uv[1] + t[1]; return [wrap(u), frieze ? v : wrap(v), 0]; });
+  return onceEach(all, (a, b) => off(a[0] - b[0]) ** 2 + (frieze ? a[1] - b[1] : off(a[1] - b[1])) ** 2);
+}
+/** On the hyperbolic plane: the copies that the engine's splats have. */
+const placesH = ({ o }) => onceEach(o.copies.slice(0, COPIES_H).map((c) => c.q), (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 - (a[2] - b[2]) ** 2);
+/**
+ * On the ball: the directions, in the page's own frame, at which the page shows the mouth: the place d of the page has the film's ink of G B d (tc-turn.js), so a mouth at p, or at any
+ * of its images under the piece's symmetries, is seen at Bᵀ Gᵀ p. Those outside of the page's box by more than a mouth's reach are left out.
+ */
+function placesS({ o }, { group, B, half, G }, reach) {
+  const back = transpose3(mul3(G, B)), out = [];
+  for (const g of group) {
+    const d = apply3(back, apply3(g, o.copies[0].p)), n = Math.sqrt(Math.max(1e-12, 1 + d[2]));
+    if (d[2] > -0.999 && (Math.abs(d[0] / n) > half[0] + reach || Math.abs(d[1] / n) > half[1] + reach)) continue;
+    if (!out.some((e) => len3(sub3(e, d)) < 1e-4)) out.push(d);
+  }
+  return out.map((p) => ({ p, times: 1 }));
+}
+
+/**
+ * The mouths of the jets `set` as the walk's table of places has them: { list: [[x, y, z, source and how many stand there]…], mouths, reach }. `page`: the ball's { B, half, G, group }.
+ * `gone`: mouths that are no more, and in the film still.
+ */
+export function mouthPlaces(set, domain, page = null, gone = []) {
+  const mouths = [...inkMouths(set), ...gone], reach = REACH * inkReach(mouths), list = [];
+  mouths.forEach((m, k) => {
+    const at = domain.kind === 'E' ? placesE(m, domain) : domain.kind === 'S' ? placesS(m, page, reach) : placesH(m);
+    // (the source's number, and the count in sixteenths behind it)
+    for (const { p, times } of at) list.push([p[0], p[1], p[2], k + Math.min(times, 15) / 16]);
+  });
+  return { list, mouths, reach };
+}
+
+const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
+/** Whether two mouths are one, also where the jets have been laid anew, or are of another size (each picture of the film knows how wide they were then). */
+const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+/** So many mouths that are no more are kept at the most, the last ones: a hand on a slider may lay the jets anew many times in a period. */
+const GONE = 32;
+
+/** `createFbo` as the engine's. */
+export function createMouths({ gl, createFbo }) {
+  const sheets = new Map();                                              // (small tables of numbers, written from here: { tex, w, h } by name)
+  let set = null, key = '', of = null, live = 0, nearFbo = null, homeFbo = null, homes = 0, both = new Float32Array(0);
+
+  /** A table of w by h times four numbers, written whole: into the one there is, where it has that size. */
+  function write(name, w, h, numbers) {
+    const was = sheets.get(name), sheet = was || { tex: gl.createTexture() };
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet.tex);
+    if (was && was.w === w && was.h === h) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, numbers); return; }
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, numbers);
+    sheets.set(name, Object.assign(sheet, { w, h }));
+  }
+  const bind = (loc, name, unit) => { if (loc == null) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, sheets.get(name).tex); gl.uniform1i(loc, unit); };
+  function letGo() {
+    freeTargets(gl, [nearFbo, homeFbo, ...sheets.values()]);
+    forget();
+  }
+  function forget() { sheets.clear(); nearFbo = homeFbo = of = null; key = ''; homes = 0; }
+
+  /** The ball: which symmetry brings each place of the page home, by the program `home`. None is asked for where the page is the whole ball. */
+  function bakeHome(ctx, { prog, u }, page, res, setPiece) {
+    if (page.group.length < 2) return;
+    const { group, B, p0 } = page, Bi = transpose3(B), turns = new Float32Array(12 * group.length);
+    // (the one that moves nothing first, for its number says that a place is at home)
+    [...group].sort((a, b) => b[0] + b[4] + b[8] - a[0] - a[4] - a[8]).forEach((g, k) => { const m = mul3(Bi, mul3(g, B)); for (let r = 0; r < 3; r++) turns.set([m[3 * r], m[3 * r + 1], m[3 * r + 2], 0], 4 * (3 * k + r)); });
+    write('turns', 3, group.length, turns);
+    const { internal, format, type } = ctx.dyeFmt;
+    homeFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
+    gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, group.length); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
+    ctx.blit(homeFbo.fbo, res, res);
+    homes = 1;
+  }
+
+  return {
+    /** Whether the jets are others than those that the tables are of. */
+    isOf: (jets, piece) => of && jets === set && piece === key,
+    /**
+     * The tables are made for the jets `jets` on the piece `piece` (its key). `res`: cells a side of the list of the mouths near a place; `setPiece(u)`: how the piece is told to a program;
+     * `page`: the ball's; `near`, `home`: the programs. Throws where the card has no room. Gives `moved(table)`: what a table of the mouths before says by the numbers of these, where the piece is
+     * the same and its film goes on; null: there were none. (Another number of wells: those that are no more keep a row, for in the film they still lay; and so do those that were no more before.)
+     */
+    fit(ctx, { jets, piece, domain, page, res, near, home, setPiece }) {
+      const was = of && piece === key ? of.mouths : null, now = inkMouths(jets), gone = was ? was.filter((m) => !now.some((k) => isSame(k, m))).slice(0, GONE) : [];
+      letGo();
+      of = mouthPlaces(jets, domain, page, gone); set = jets; key = piece; live = now.length;
+      const n = of.list.length, rows = Math.max(1, Math.ceil(n / PLACES_WIDE)), numbers = new Float32Array(4 * PLACES_WIDE * rows);
+      of.list.forEach((p, i) => numbers.set(p, 4 * i));
+      write('places', PLACES_WIDE, rows, numbers);
+      const { internal, format, type } = ctx.dyeFmt, { prog, u } = near;
+      nearFbo = createFbo(res, res, internal, format, type, gl.NEAREST);
+      gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uReach, of.reach); bind(u.uPlaces, 'places', 1);
+      ctx.blit(nearFbo.fbo, res, res);
+      if (page) bakeHome(ctx, home, page, res, setPiece);
+      const rowOf = of.mouths.map((m) => (was ? was.findIndex((w) => isSame(w, m)) : -1)), wide = 4 * STRETCHES;
+      return { moved: was && ((table) => { const out = new Float32Array(wide * Math.max(1, rowOf.length)); rowOf.forEach((j, k) => { if (j >= 0) out.set(table.subarray(wide * j, wide * (j + 1)), wide * k); }); return out; }) };
+    },
+    /** What each source lays in the stretches that come after the time t (seconds), `every` of them long together eight: a table for lay(), into `out` where that is as large. */
+    laidAfter(t, every, out = null) {
+      const wide = 4 * STRETCHES, size = wide * Math.max(1, of.mouths.length), table = out && out.length === size ? out : new Float32Array(size), lay = of.mouths.slice(0, live);
+      for (let i = 0; i < STRETCHES; i++) inkAt(set, lay, t + ((i + 0.5) * every) / STRETCH + HALF_STEP, table, 4 * i, wide);
+      return table.fill(0, wide * live);
+    },
+    /** The tables told to a program of the walk, on the units from `unit` on (five of them): what is laid by one or two pictures of the film; `home`: the hyperbolic plane's own table, else the ball's. */
+    tell(u, unit, tables, home = null) {
+      const n = Math.max(1, of.mouths.length);
+      // (room for two, always: a frame that asks for a film a period before has a second one, and the table keeps its size)
+      if (both.length !== 8 * STRETCHES * n) both = new Float32Array(8 * STRETCHES * n);
+      tables.forEach((t, k) => both.set(t, 4 * STRETCHES * n * k));
+      write('laid', STRETCHES, 2 * n, both);
+      bind(u.uPlaces, 'places', unit); bind(u.uLaid, 'laid', unit + 1);
+      if (u.uNear != null) gl.uniform1i(u.uNear, nearFbo.attach(unit + 2));
+      const table = home || (homes ? homeFbo : null);
+      if (u.uHomes != null) gl.uniform1i(u.uHomes, table ? 1 : 0);
+      // (a sampler that is not asked still needs a picture of its kind)
+      if (u.uHome != null) gl.uniform1i(u.uHome, (table || nearFbo).attach(unit + 3));
+      if (u.uTurns != null) bind(u.uTurns, homes ? 'turns' : 'places', unit + 4);
+      return n;
+    },
+    drop: letGo,
+    lost: forget,
+    bytes: () => (nearFbo ? 8 * nearFbo.w * nearFbo.h : 0) + (homeFbo ? 8 * homeFbo.w * homeFbo.h : 0) + [...sheets.values()].reduce((sum, { w, h }) => sum + 16 * w * h, 0),
+  };
+}

@@ -829,10 +829,12 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   mirror keeps its law least of all strips, 26 of 255 over four periods.
 - **A wallpaper that "Time + Color" makes long has the ink of one cell** (`dyeRes`, `src/plan-fluid.js`; `stripInk` is the strips' rule): on the laptop `o` in thirds rests at 1.8 px to a texel, `333` in thirds at 1.9.
 - **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
-  which loses next to nothing on its way through a period, and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
+  which loses next to nothing on its way through a period (since Sun 27 Dec by Orbiflow Mini's walk, `src/fluid-walk-shaders.js`), and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
   three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
   film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
   screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
+  And a jet that blows ends in a hard rim in such a window (`src/stream-ink.js`), where one that catches is soft: of two mirrored plumes the one has a knob and the other a glow (seen on his ∗∞∞ of Sun 27 Dec 2026, 2.1 times zoomed, while
+  the print runs; in a stopped one the window stays shut, and both are soft).
 - **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
   the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
   Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.
@@ -845,12 +847,20 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   the motion's shutter.
 - **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's
   takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
-  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). It would be a splat that weakens ink, which the engine has none of.
-- **A nozzle has a dim cap for up to a sixth of a second when its puff begins or ends between two pictures of the film.**
-  One picture has it lit and the other dark, and neither says when it changed. It comes once a puff. With a picture every
-  second step it is gone, at five times the memory (the entry of Tue 22 Dec 2026, Hub #538).
-- **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
-  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
+  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). In the film's walk it is a line (`lay`, `src/fluid-walk-shaders.js`), but both inks have to have it, and for the fluid's own
+  it would be a splat that weakens ink, which the engine has none of.
+- **Some curls end in small teeth, in both inks.** On his `432` of Sun 27 Dec 2026, 4.6 times zoomed, the pale curl that a jet by the 4-fold centre draws some 2.5 s after its flash
+  has a ragged side for a second or two, steps of 10 to 20 px on the laptop. The ink that is blown has it, and at the mirrored moment the ink that is caught, a little sharper; the page of before has it too. It is not how the film
+  reads its ink or its wind, nor in how many steps it walks (tried: four times as many, and two smoother readings of the wind). Not looked for: what in the ball's flow draws it, and whether `432` with no reversal has it.
+- **A rosette and a strip are still settling when their solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
+  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. It is the ink of before the solve, which fades with a half-life of some three seconds (measured on ∗∞∞ and ∗• on
+  Sun 27 Dec 2026: 7 to 10 of 255 at first, half of that every three seconds). So for the first round, six seconds, the two sides of a mirror are up to twice as far apart. Not tried: more of the solve's last part, or an ink that
+  is set ahead by what two rounds of it say.
+- **On his devices nothing reads the equation, the beat or the line.** The checks of Sun 27 Dec 2026 (`tools/check/fluid/one-mirror-that-turns-time-round.mjs`) read them off the picture, in Chrome on the mini. The page's own meter reads sixteen
+  numbers of a picture and keeps none, so it can tell of none of the three (principle 10). It would need a small picture eight times in a period, and the places where the generator carries it.
+- **Sparks keep no law.** The jets that blow throw them where chance sends them, and the jets that catch take none in. They could be kept for a period and played back on the other side.
+- **Both inks could be the film's.** The film has every picture of the ink for a period, and the ink that is blown is its newest, walked on to now. Shown from there on both sides, the two would be each other's to the last digit, for one walk more in
+  each frame. The fluid's own would be kept for a stroke and for a zoom's window. Not tried.
 - **His devices.** The iPads, the phones and Safari were not tried.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.
