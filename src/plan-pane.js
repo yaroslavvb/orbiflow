@@ -194,8 +194,10 @@ export function likelyNext({ on = 'H', kind = '', chart = '', names = [] }) {
   const plane = on === 'E' ? 'E' : 'H';
   return [...names, ...[strandsShutter(kind, chart)].filter(Boolean), ...(kind ? COPIES : []), ...LISTED[plane], ...MARKS, ...COPIES, ...SHUTTERS[plane]];
 }
-/** The first draws of the others, which the folding painter has, and its picture of one piece. */
-const FOLDED = ['canvas', 'light'], PIECE = ['ground', 'ribbon', 'comma'];
+/** The first draws of the others, which the folding painter has. */
+const FOLDED = ['canvas', 'light'];
+/** What the prints of the long list are drawn with: the folding painter's picture of one piece. */
+export const PIECE = ['ground', 'ribbon', 'comma'];
 /**
  * The first draws that a print's first picture waits for, whichever of the list a press brings: on the canvas for a pattern that stands, or as Play moves it (`moves`); `whole`: the long list is open. (Each holds the card for 20 to
  * 200 ms, so no more is made ahead under a picture that moves. What a print that stands needs as a hand takes it is made while it stands: chain-gl.js, prepareShutter.)

@@ -888,9 +888,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return flowBlur;
   }
 
-  /** Whether the programs of a frame's shutter stand: a chart's own, the fast ones, or the gated one (made when asked). */
-  function hasShutter(useChartBlur, useFastBlur) {
-    if (!programs.canBlur()) return false;
+  /** Whether the programs of a moving frame's shutter stand: a chart's own, the fast ones, or the gated one (made when asked). What is still to be made for them is, from here on. `folded`: the painter that folds the picture has it. */
+  function hasShutter(useChartBlur, useFastBlur, folded = false) {
+    if (!programs.canBlur({ folded, asks: true })) return false;
     if (useChartBlur) return !!flowChartP;
     if (useFastBlur) return !!(programs.told()?.kind === 'E' ? flowPlaneFastP : flowDiscFastP);
     const gated = ensureFlowBlur();
@@ -1196,9 +1196,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const tierIdx = tierIdxOf(drsTier);
     const useFastBlur = !motion || !(motion.gate > 0);
     const useChartBlur = !isEuclid && G.chartId !== DISC_ID;
-    const blurCapable = hasShutter(useChartBlur, useFastBlur) && !G.deep;
     const travel = computeMotionTravel(kind, G, W, H, motion, scaleE);
-    let useBlur = !!(motion && motion.open > 0 && blurCapable && travel >= 1.5);
+    let useBlur = !!(motion && motion.open > 0 && travel >= 1.5 && !G.deep && hasShutter(useChartBlur, useFastBlur));
     const blurRamp = useBlur ? blurOnsetRamp(travel) : 0;
     if (blurRamp <= 0.02) useBlur = false;
     const blurMotion = useBlur ? rampedMotion(motion, blurRamp) : motion;
@@ -1370,7 +1369,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const kind = opts.kind || 'H', isEuclid = kind === 'E', scaleE = opts.scaleE ?? 1;
     const ech = isEuclid && opts.echart && isDiscChart(opts.echart.id) ? opts.echart : null;
     const G = chartGeomAt(opts.chart || 'disc', W, H, opts.uhpAngle || 0, opts.cx, opts.cy, opts.Rpx, opts.zoom ?? 1, opts.deep || null);
-    if (ech ? !chartShutter.ask() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true)) return false;
+    if (ech ? !chartShutter.ask() : !hasShutter(!isEuclid && G.chartId !== DISC_ID, true, true)) return false;
 
     const motion = opts.motion;
     const rawTravel = Number.isFinite(opts.travelPx) ? opts.travelPx
@@ -1711,7 +1710,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Whether the flat charts' shutter has its program. The first to ask has it made. */
     prepareChartShutter: () => ensureReady() && !!chartShutter.ask(),
     /** May a picture that another painter has made go through the shutter (applyBlurToFbo): that of the plane, or that of its round charts? */
-    canShut: (isRound) => (!isRound || !!chartShutter.ask()) && programs.canBlur(),
+    canShut: (isRound) => (!isRound || !!chartShutter.ask()) && programs.canBlur({ folded: true, asks: true }),
     /** ... and the fields theirs: null while they are made, false where the card has none. */
     prepareFields: (told = null) => (ensureReady() ? fieldPrograms.ask(told) && true : null),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),

@@ -1063,7 +1063,7 @@ test('a card that refuses one of them has no painter, whether that is found with
 // (Mon 28 Dec 2026. 3333's Quotient, as a visit opens on it, is drawn with seven programs and stood behind all nineteen, 300,000 signs of text; the Jets and a ball, which are drawn with none, behind the same: QUEUE.md, item 50)
 test('the card makes what the picture at hand is drawn with, and that picture waits for no more; the others while the page rests, one at a time, first those that a hand is likely to ask for', async (t) => {
   const drawnWith = async (told) => { const it = onColdCard(t, { onWanted() {} }); it.chain.foresee(told); it.chain.open(); await isMade(it.chain); assert.ok(it.chain.isReady(), JSON.stringify(told)); return it; };
-  const { links, chain } = await drawnWith(BY_TILE), shutterOf = { disc: 'flow_disc_fast', uhp: 'flow_chart', klein: 'flow_chart', plane: 'flow_plane_fast' };
+  const { gl, links, turns, next, chain } = await drawnWith(BY_TILE), shutterOf = { disc: 'flow_disc_fast', uhp: 'flow_chart', klein: 'flow_chart', plane: 'flow_plane_fast' };
   assert.deepEqual(links.slice().sort(), ['cone', 'copy', 'copy', 'flow_disc_fast', 'ground', 'sheet_fill', 'sheet_line']);
   for (const [kind, chart] of [['H', 'disc'], ['H', 'uhp'], ['H', 'klein'], ['E', 'plane']]) {
     assert.deepEqual((await drawnWith({ ...WEAVE, kind, chart })).links.sort(), ['copy', 'copy', shutterOf[chart], 'ground', 'kagome_poly', 'weave'], `the Weave on ${kind} ${chart}`);
@@ -1071,9 +1071,18 @@ test('the card makes what the picture at hand is drawn with, and that picture wa
   for (const nothing of [{ kind: '', on: 'S' }, { kind: '', on: 'H', alone: true }]) assert.deepEqual((await drawnWith(nothing)).links, [], 'a ball, and the Jets with no mark over them');
 
   chain.setVisible(true);
+  next(); turns.length = 0;
   const had = links.length, most = [];
-  for (const until = performance.now() + 60000; chain.firstDraw() && performance.now() < until;) { const n = links.length; await new Promise((r) => setTimeout(r, 2)); most.push(links.length - n); }
+  let first = null;                                                                    // (what was linked by the time that the other charts' shutter was drawn with)
+  for (const until = performance.now() + 60000; chain.firstDraw() && performance.now() < until;) {
+    const n = links.length;
+    await new Promise((r) => setTimeout(r, 2));
+    most.push(links.length - n);
+    next();
+    if (!first && turns.some(({ drew }) => drew.some(({ into }) => into === String(gl.SRGB8_ALPHA8)))) first = links.slice(had);
+  }
   assert.ok(Math.max(...most) <= 1, 'one between two turns');
+  assert.deepEqual(first, ['weave', 'kagome_poly', 'line', 'flow_chart', 'ribbon', 'kagome_poly'], 'what a list of prints or of charts can bring (the figures\' fragments are the Kagome\'s); a cusp\'s and a funnel\'s come behind what those are drawn with');
   assert.deepEqual(links.slice(had, had + 4), ['weave', 'kagome_poly', 'line', 'flow_chart'], 'another print of the short list, the marks, and what another chart goes through');
   assert.deepEqual([links.length, chain.firstDraw()], [19, false], 'and in the end all of them are there');
 });
@@ -1122,6 +1131,43 @@ test('a print that a press brings waits for what it is drawn with at rest, and t
   assert.deepEqual([chain.isReady(), links.length], [true, 2]);
   chain.foresee({ ...BY_TILE, chart: 'klein' });
   assert.deepEqual([chain.isReady(), chain.canShut(false)], [true, false], 'another chart is drawn with the same at rest: it has a shutter of its own');
+});
+
+// (Mon 28 Dec 2026, on a card that had not met them. The first rest of a picture asked for its shutter, and nobody else did: under Play there is no rest, and Klein's chart and the Weave, pressed there, went on sharp for as long as it played, 0 of 360
+// pictures in six seconds through the shutter where all had been from the third of a second on; and what a finger took at once was sharp for the whole of that drag)
+test('a picture that moves and lacks its shutter asks for it and has it between the pictures that follow, though the page does not rest: under Play, under a hand, and where the painter that folds has it', async (t) => {
+  const VORONOI = { kind: 'H', chart: 'klein', cones: [{}], collar: [[{ strands: 2 }]], folds: 'after' };
+  for (const [name, hand, told, folded] of [
+    ['a chart, under Play', false, { ...BY_TILE, chart: 'klein' }], ['and under a hand', true, { ...BY_TILE, chart: 'klein' }], ['a print, under Play', false, WEAVE], ['and under a hand', true, WEAVE],
+    ['a print that is folded, under Play', false, VORONOI, true], ['and under a hand', true, VORONOI, true],
+  ]) {
+    await t.test(`${told.chart}: ${name}`, async (t) => {
+      let isUnderHand = false;
+      const { gl, turns, next, chain } = onColdCard(t, { onWanted() {}, isUnderHand: () => isUnderHand }), wait = () => new Promise((r) => setTimeout(r, 5)), paint = () => {
+        assert.ok(chain.render({
+          W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: told.chart, ground: '#000000', edge: '#333944', ink: '#dddddd', ribbon: 0.075, collar: [], byF: [], rims: [],
+          colors: ['#335588', '#cc6622'], selC: new Set(), selK: new Set(), n: 2, orders: [2, 3], cones: [], lines: [], sceneR: 4, drsTier: 0, motion: { kind: 'H', X: { k: 0, br: 2, bi: 0 }, open: 1 / 30, step: 1 / 60, frameT: 1 / 60, tent: true, taps: 12 },
+        }));
+        return chain.blurInfo().blurActive;
+      }, isShut = () => (folded ? chain.canShut(false) : paint());
+      chain.foresee(BY_TILE);
+      chain.open();
+      await isMade(chain);
+      chain.setVisible(true);
+      isUnderHand = hand;
+      chain.foresee(told);
+      for (let i = 0; i < 400 && !chain.isReady(); i++) await wait();
+      next(); turns.length = 0;
+      assert.equal(isShut(), false, 'as it is pressed it is drawn sharp, and holds nothing');
+      let n = 1;
+      while (n < 400 && !isShut()) { n++; await wait(); }
+      assert.ok(n < 400, 'and a few pictures later it goes through the shutter');
+      next();
+      const drew = turns.flatMap(({ drew }) => drew).map(({ into }) => into).filter((into) => into !== 'canvas'), isLight = (into) => into === String(gl.SRGB8_ALPHA8);
+      // (the shutter of its chart; the Weave's two as they are painted in a picture that moves; and the bands of a print that is folded, for that painter's picture of one piece, which waits for the hand)
+      assert.deepEqual([drew.filter(isLight).length, drew.filter((into) => !isLight(into)).length], told === WEAVE ? [0, 2] : [folded && !hand ? 2 : 1, 0], 'for what that one needs, and no more');
+    });
+  }
 });
 
 // (Mon 28 Dec 2026: Klein's chart 0.4 s after the first picture of 3333's Quotient had the canvas's painter for 0.8 to 1.5 s, until the shutter of that chart was there too)
