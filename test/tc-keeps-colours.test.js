@@ -16,9 +16,9 @@ import { makeUnfold, printedUnfold } from '../src/printed-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
 import { pieceFrames } from '../src/print-canvas.js';
-import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
+import { tcCopyWord, tcGroup, tcLocate, tcRows, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { tcClear, tcGet, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
-import { valKey } from '../src/tc-group.js';
+import { offsetsOpen, offsetsWith, valKey } from '../src/tc-group.js';
 import { apply, mul } from '../src/hyp.js';
 import { REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { linkOf, openedAt, PLACES, pageOf } from './_tc-page.js';
@@ -358,6 +358,19 @@ test('and so it has them under another assignment that he sets while the scissor
       const bare = shownOn(it, { record: printedUnfold }, 23), on = shownOn(it, it.figure, 3), other = bare.filter(({ at, has }) => on.reduce((best, q) => { const d = Math.hypot(...q.at.map((v, k) => v - at[k])); return d < best.d ? { d, has: q.has } : best; }, { d: Infinity }).has !== has);
       assert.ok(other.length <= 0.1 * bare.length, `${sig} under ${law}, after ${laws[0]}: ${other.length} of ${bare.length} places show another copy`);
     }
+  }
+});
+
+test('an assignment that is put on after a cut finds the closed figure whole: it has the colours of one copy, as its link has them', (t) => {
+  // (where no colours are on each place of the shape is told by the nearest copy, and the sheet was sewn so: put on then, they stood on it in patches of several copies, on 22222 in a quarter of the places)
+  for (const [sig, law, i, j] of [['22222', 'c2.1.1.0.0', 0, 3], ['222∞', 'c2.1.1.0', 0, 2], ['2223', 'c2.0.1.1', 0, 2]]) {
+    const it = pageOf(t, sig, law, false, true), { m } = it, { ends } = piecesOf(m).find((p) => p.ends.length > 3); it.wear('weave'); tcClear();
+    it.figure = createBodyFigure(m); it.figure.record(m); it.cutRound(ends[i], ends[j]); it.figure.record(m);
+    // (the least offsets that its generators take now)
+    const base = baseFluidDomain(m), k = tcGroup(base).std.length, rows = tcRows(base, 0), g = Array.from({ length: k }, (_, x) => x).find((x) => offsetsOpen(rows, k, 2, x).length > 1); tcSet({ ...tcParse(`c2.${offsetsWith(rows, new Array(k).fill(0), 2, g, 1).join('.')}`), sig: tcSigOf(m) }); it.wear('scrolls');
+    const now = shownOn(it, it.figure), link = createBodyFigure(m); link.lieOn(it.figure.copyWord()); const right = shownOn(it, link, 23);
+    const other = right.filter(({ at, has }) => now.reduce((best, q) => { const d = Math.hypot(...q.at.map((v, x) => v - at[x])); return d < best.d ? { d, has: q.has } : best; }, { d: Infinity }).has !== has);
+    assert.ok(other.length <= 0.04 * right.length, `${sig}: ${other.length} of ${right.length} places show another copy`);
   }
 });
 

@@ -485,18 +485,21 @@ const CARRIED = 1.75, FOLDED = 0.01;
  * FINER times the points: a dark band of Klein's surface is as thin as some of these edges are long, and had teeth.
  */
 const MISSED = 1e-3, FINER = 1.6;
+/** So far from its middle, cosh, a sheet is sewn in one lift. Farther out numbers begin to say too little. (Six cuts, Joins and sliders one after the other never brought a sheet there in 48 walks, eighteen of them in 2 of 15) */
+const ONE_LIFT = 1e3;
 const _middle = { W: new Float64Array(6), S: new Float64Array(3), deep: null }, _place = new Float64Array(3);
 /**
- * A mesh of the closed body with the places its points have in the model. Every Twist winds the sheet up, and in one lift it would soon lie so far out that its
- * numbers say nothing: so each triangle is told in the lift in which the hexagon of its first corner is told (standOn), and the corners beyond a side of that
- * hexagon by the way over it. A point whose triangles are told in several lifts is there once for each: the sheet is sewn there, too.
+ * A mesh of the closed body with the places its points have in the model: each triangle in the lift in which the hexagon of its first corner is told (standOn), and the corners beyond a side of that hexagon by the way over it. A point whose
+ * triangles are told in several lifts is there once for each: the sheet is sewn there, too.
+ * That is the sheet's one lift, as far as numbers say something (ONE_LIFT): every Twist winds it up. So an assignment that is put on after a cut finds it whole. Until Mon 28 Dec 2026 each hexagon was told by its nearest copy where no colours were on, and the shape stood
+ * in patches of several copies' colours then after 19 of 78 first cuts, on 9 of 24 surfaces, in 5 to 52 % of its places.
  * -> { base: the closed body so, home, marked: the edges to be halved first, missed: [edge, by how much] of those that the map bends between, folded: how large a part of the
  *      print is turned over }
  * fresh: the triangles that the last halving has made; how far the map bends on the others is known already.
  */
 function* toldAnew(mesh, model, fresh, pause) {
-  // (under "Time + Color" in a lift where it has the colours that it has here: the next sheet is sewn of what this one shows. standOn)
-  const { tiles, tile, twin } = mesh, { list } = tiles, { at, home } = standOn(mesh, model, false, worthBy(tcEachNow().on, model)), Q = inHexagons(mesh, model), at3 = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
+  // (under "Time + Color" in a lift where it has the colours that it has here, and that is no farther out than it need be: the next sheet is sewn of what this one shows. standOn)
+  const { tiles, tile, twin } = mesh, { list } = tiles, worth = worthBy(tcEachNow().on, model), { at, home } = standOn(mesh, model, worth ? false : ONE_LIFT, worth), Q = inHexagons(mesh, model), at3 = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
   /** Where the tile b stands when a stands where it is told: by the shortest way over the tiles between them. */
   const ways = new Map(), beside = (a, b) => {
     const key = a * SPAN + b;

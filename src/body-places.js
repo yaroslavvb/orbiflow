@@ -223,7 +223,7 @@ export const fits = (body, model) => !!body && !!model && model.kind === 'H' && 
  *
  * The print is the same at every copy of a place. So each hexagon, front or back, is told by the copy of it that stands nearest the middle: a sheet in one lift
  * would run far out as the Twists wind it up, where the print is small and numbers are short. `whole`: in one lift all the same, for whoever lays the sheet out
- * (Unfold): neighbours on it are then neighbours in the pattern, over the cuts and seams too.
+ * (Unfold): neighbours on it are then neighbours in the pattern, over the cuts and seams too. A number: so as far as that from the middle, cosh, and by the nearest beyond (body-map.js, toldAnew).
  *
  * `worth` (worthBy): under "Time + Color" the copies have colours and times of their own, and each tile is told by the nearest copy that has what it has itself in one lift. So the shape has the colours that it has without the scissors, where it is one sheet, however it
  * is cut. Until Sun 27 Dec 2026 it was the nearest there too: 3333 had a patch of another colour as the scissors were pressed, and after a cut a tenth to all of its places had.
@@ -242,7 +242,7 @@ export function standOn(body, model, whole = false, worth = null) {
     if (!best.has(name)) best.set(name, word(worth ? [t, ...(moreOf(tiles).get(key) ?? [])].sort((a, b) => mid(a)[8] - mid(b)[8]).find((b) => has(b) === has(t)) : nearest(t)));
     return best.get(name);
   }
-  return { at: whole ? word : told, home, homeBy, alike: (t) => has(nearest(t)) === has(t) };
+  return { at: whole === true ? word : whole ? (t) => (mid(t)[8] < whole ? word(t) : told(t)) : told, home, homeBy, alike: (t) => has(nearest(t)) === has(t) };
 }
 /** Does the sheet have the same colours and times with each hexagon told by its nearest copy as it has in its one lift? */
 export const nearAlike = (body, model, worth) => [...new Set(body.tile)].every(standOn(body, model, false, worth).alike);
