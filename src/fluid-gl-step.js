@@ -239,6 +239,9 @@ function laySplats(ctx) {
   }
 }
 
+/** Does a pass of the pressure make two rounds on this piece (PRESSURE_FS)? Not on a slanted lattice, where a round asks nine cells and two of them eighty-one. */
+const pairsRounds = (domain) => domain.kind === 'H' || !(Math.abs(domain.Ginv?.[1] ?? 0) > 1e-6);
+
 /** The flow: its eddies, and the pressure that keeps it from thinning or thickening anywhere. */
 function solveFlow(ctx, stepOpts, tuning) {
   const { gl, velFbo, pressureFbo, curlFbo, divFbo, foldSimFbo, SIM_RES } = ctx, { dt2D, fuse } = S;
@@ -281,10 +284,14 @@ function solveFlow(ctx, stepOpts, tuning) {
   u = prep2D(ctx, ctx.pressureP, SIM_RES);
   gl.uniform1i(u.uDivergence, divFbo.attach(1));
   bindFuseFold(gl, u, 'uFoldSim', foldSimFbo, 2, fuse);
-  for (let i = 0; i < S.pressureIters; i++) {
-    if (u.uPrevScale != null) gl.uniform1f(u.uPrevScale, (fuse && i === 0) ? 0.8 : 1.0);
+  const together = flag('fluid.roundsTogether') && pairsRounds(ctx.currentDomain) ? 2 : 1;
+  for (let done = 0; done < S.pressureIters;) {
+    const rounds = Math.min(together, S.pressureIters - done);
+    if (u.uPrevScale != null) gl.uniform1f(u.uPrevScale, (fuse && done === 0) ? 0.8 : 1.0);
+    if (u.uRounds != null) gl.uniform1i(u.uRounds, rounds);
     gl.uniform1i(u.uPressure, pressureFbo.read.attach(0));
     blitSwap(ctx, pressureFbo, SIM_RES);
+    done += rounds;
   }
 
   const far = ctx.farPart?.() || null;

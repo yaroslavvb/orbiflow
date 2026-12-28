@@ -1,8 +1,9 @@
 // fluid-display-flat-shut.js — a frame of a flat surface that moves as one motion of the plane (or a ring that turns): one
-// sharp picture averaged along that motion in two or three passes. And the display's own pass, which paints the sharp one.
+// sharp picture averaged along that motion in one to three passes. And the display's own pass, which paints the sharp one.
 
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { softFlowPlan } from './fluid-quality.js';
+import { onePassMoments, softFlowPlan } from './fluid-quality.js';
+import { flag } from './flags.js';
 import { eLog, eMaxTravelPx, buildPlaneLattice } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { resolveBlurPlan, TAP_PITCH_PX, fillPlaneTapMats } from './chain-gl-geom.js';
@@ -204,7 +205,7 @@ const flatFlowBudgetS = { currentDomain: null, flowXE: null, tapCap: 0, tierR: 0
 const flatFlowBudgetOut = { rosetteTouchSpin: false, kTaps: 0, isTouch: false };
 const flatFlowTapsS = { tentTravelE: 0, fastTouchShut: false, rosetteTouchSpin: false, FLOW_MAX_TAPS, planE: null, currentDomain: null, flowTravelE: 0 };
 const flatFlowTapsOut = { n1: 0, n2: 0, useJitE: false, few: false };
-// (the frame's passes, first to last n0, n1 and n2 moments, over reachE steps of which `soft` are the soft end)
+// (the frame's passes, first to last n0, n1 and n2 moments, over reachE steps of which `soft` are the soft end; a pass of one moment is none)
 const passesOut = { n0: 1, n1: 0, n2: 0, passesE: 2, reachE: 0, soft: 0, useJitE: false };
 
 /** How far a flat picture's exposure of `px` goes, as its glow takes it (fluid-bloom-gl.js): a unit of a flat pattern is a quarter of the curved plane's, beside its streams. */
@@ -260,13 +261,16 @@ function planFlatPasses(ctx, frame, lowTierE, f) {
   if (soft > 0 || (couldExtend && tentTravelE > n1 * n2 * TAP_PITCH_PX)) {
     ({ n0, n1, n2 } = softFlowPlan({ n1, n2 }, tentTravelE * (1 + soft), fTaps.few));
   }
-  const passesE = n0 > 1 ? 3 : 2, momentsE = n0 * n1 * n2;
+  // (as on the hyperbolic plane; and moments that stand so near want no jitter)
+  const one = fTaps.few || !flag('fluid.onePassShutter') ? 0 : onePassMoments({ n0, n1, n2 }, tentTravelE * (1 + soft) * frame.curDpr, soft);
+  if (one) { n0 = n1 = 1; n2 = one; }
+  const passesE = n0 > 1 ? 3 : n1 > 1 ? 2 : 1, momentsE = n0 * n1 * n2;
   // (the plan's jitter is of its n1 * n2 moments; where the soft end changed them, the same rule of the moments taken)
-  const useJitE = soft > 0 ? !!(currentDomain.rosette && flowTravelE > momentsE * 0.9) : fTaps.useJitE;
+  const useJitE = one ? false : soft > 0 ? !!(currentDomain.rosette && flowTravelE > momentsE * 0.9) : fTaps.useJitE;
   // (tentTravel: the way the picture goes over the step it is exposed over, T, its soft end left out; flowTravelE is
   //  over the whole of `open`. `steps`: the whole exposure in those steps; `effective`: the moments in one of them)
   ctx.lastFlowTaps = {
-    n0, n1, n2, total: (n0 > 1 ? n0 : 0) + n1 + n2, effective: Math.floor(momentsE / (1 + soft) + 1e-9), passes: passesE, jitter: useJitE,
+    n0, n1, n2, total: (n0 > 1 ? n0 : 0) + (n1 > 1 ? n1 : 0) + n2, effective: Math.floor(momentsE / (1 + soft) + 1e-9), passes: passesE, jitter: useJitE,
     // A rotation cap can shorten the base step. Keep the actual
     // camera span separate from the normalized profile above.
     tentTravel: tentTravelE, prevTravel, steps: 1 + soft, coveredSteps: reachE,
@@ -343,7 +347,8 @@ export function exposeFlatFlow(ctx, frame, F, f) {
     srcE = shutTmpFbo;
     dstE = shutSharpFbo;
   }
-  runPlanePass(srcE, dstE.fbo, -0.5 * span1, 0.5 * span1, n1, shutTmpSrgb, useJitE && n0 === 1, 0);
+  if (n1 > 1) runPlanePass(srcE, dstE.fbo, -0.5 * span1, 0.5 * span1, n1, shutTmpSrgb, useJitE && n0 === 1, 0);
+  else dstE = srcE;   // (the last pass has moments enough by itself: onePassMoments)
   runPlanePass(dstE, F.mainOutFbo, 0, reachE, n2, false, false, soft);
   countPasses(ctx, passesE);
 }
