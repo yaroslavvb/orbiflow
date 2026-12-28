@@ -315,7 +315,7 @@ test('Principle 0 sweep: handles, funnels, cross-caps, and Euclidean translation
         sc, n: feats.length, selC: new Set(), selK: new Set(), byF: new Array(feats.length).fill([]), chosen: null, tags: { at: 0, list: [] },
         funnels: m.kind === 'H' ? (sc.funnels || []) : [],
         conesShown, linesShown, segsShown: marksOff ? [] : (sc.segs || []), glidesShown, idealShown,
-        showRungs: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glDrewCones: false, glDrewCommas: false,
+        showRungs: false, glDrewLines: false, glDrewSegs: false, glDrewCones: false, glDrewCommas: false,
         RIB: 0.08, markStats, generatorStroke: false,
       };
       const art = paint2d.paintPattern(ctx, p);
@@ -498,7 +498,7 @@ test('disc-paint-2d shrinks cone marks and ring badges proportionally on *642 an
         funnels: sc.funnels || [], n: feats642.length, selC: new Set(), selK: new Set(), byF: new Array(feats642.length).fill([]),
         V: m642.view, chart, isUhp: chart === 'uhp', isKlein: chart === 'klein', isDisc: chart === 'disc', chartScale: chart === 'uhp' ? G.S : G.Rpx,
         dark: true, isFluid: false, marksOff: false, over: false, usedGL: false, isDomainGL: false, fastLod: false, showRungs: false,
-        glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
+        glDrewLines: false, glDrewSegs: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
         chosen: null, tags: { at: 0, list: [] }, markStats,
         ink: '#fff', ground: '#000', edge: '#000', colors: feats642.map((f) => f.color || '#0072B2'),
       };
@@ -524,7 +524,7 @@ test('disc-paint-2d shrinks cone marks and ring badges proportionally on *642 an
       funnels: scHG.funnels || [], n: featsHG.length, selC: new Set(), selK: new Set(), byF: new Array(featsHG.length).fill([]),
       V: mHG.view, chart: 'disc', isUhp: false, isKlein: false, isDisc: true, chartScale: G.Rpx,
       dark: false, isFluid: false, marksOff: false, over: false, usedGL: false, isDomainGL: false, fastLod: false, showRungs: false,
-      glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
+      glDrewLines: false, glDrewSegs: false, glDrewCones: false, glDrewCommas: false, RIB: 0.08,
       chosen: null, tags: { at: 0, list: [] }, markStats: msHG,
       ink: '#111', ground: '#fff', edge: '#fff', colors: featsHG.map((f) => f.color || '#0072B2'),
     };

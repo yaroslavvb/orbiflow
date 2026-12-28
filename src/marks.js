@@ -2,7 +2,7 @@
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
 import { projectEuclidInto, seenScale } from './euclid-chart.js';
-import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
@@ -560,6 +560,13 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
+/** So large (px, projectIdeal's rad) a cusp's horocycle is on the screen at the least for the cusp to have its mark, and how high its ideal point then stands at the most, where the chart tells that by the height alone. */
+export const CUSP_LEAST = 2.5;
+export function cuspsSeenTo(G) {
+  let lo = 1, hi = 1e9;
+  for (let i = 0; i < 40; i++) { const z = Math.sqrt(lo * hi); if (projectIdeal(G, [z, 0, z]).rad < CUSP_LEAST) hi = z; else lo = z; }
+  return hi;
+}
 /** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */

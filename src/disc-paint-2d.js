@@ -10,7 +10,7 @@
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineSeen } from './chart.js';
-import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, cuspDot, cuspInward, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
+import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
@@ -19,10 +19,12 @@ import { calmMotion, density } from './browser.js';
 import { clamp01, mod, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, bothBeyond, strokeChosen, chosenLook, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, fillFadedMarks, fadedRim, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
-import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
+import { MOST_MARKS, shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
+/** A cusp so far beside the pane, px, may still reach into it with the arc about it. And a small one of these arcs as a speck: how far in from the cusp its middle lies, and the radius of a dot with as much ink, px. */
+const OUT_PX = 32, ARROW_IN = 6, ARROW_DOT = 2.3;
 /**
  * Past 16 times the camera's own middle may lie outside of the picture, by the rim, and a name stands on the copy nearest the picture's: `to` tells a place about that one, `from` tells it back. null where the
  * two are one. (Until Fri 25 Dec 2026 the names went by the camera's: none was left in the picture as the zoom passed 16.)
@@ -1590,10 +1592,13 @@ export function createDiscPaint2D() {
 
   /** The arrows of the turns about the cusps, [{ x, y, ix, iy, rad, v }…]: an arc beside the dot, and a head at its end. */
   function paintCuspArrows(ctx, list, ink) {
-    const shut = shutterOn(ctx), size = 5.2, arcs = new Path2D(), heads = new Path2D();
-    if (!shut) for (const { x, y, ix, iy, rad } of list) traceCuspArrow(arcs, heads, x, y, ix, iy, rad, { size });
+    const shut = shutterOn(ctx), size = 5.2, arcs = new Path2D(), heads = new Path2D(), lay = ({ x, y, ix, iy, rad }) => traceCuspArrow(arcs, heads, x, y, ix, iy, rad, { size });
+    if (!shut) list.forEach(lay);
     else {
-      const core = inkAt(ink, 0.82), turns = list.map(({ x, y, ix, iy, rad, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha: 1, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; });
+      // (along the rim they are small and by the hundred: in motion the most of them go as specks with as much ink, as the marks beside them do. Each in its shape they were three quarters of what the cusps' marks cost)
+      const core = inkAt(ink, 0.82), few = [...list].sort((a, b) => b.rad - a.rad), specks = few.splice(MOST_MARKS).map((m) => ({ m, v: Object.assign([m.x + ARROW_IN * m.ix, m.y + ARROW_IN * m.iy], { back: m.v.back }), r: ARROW_DOT, alpha: 1 }));
+      if (specks.length) for (const { m } of shut.specks(ctx, specks, { core })) lay(m);
+      const turns = few.map(({ x, y, ix, iy, rad, v }) => { const a = cuspArcParams(x, y, ix, iy, rad); return { v, alpha: 1, a, polys: () => arrowHeadHalves(a.tipX, a.tipY, a.ux, a.uy, size) }; });
       shut.stroke(ctx, turns.flatMap(({ a, v }) => cameBy(rowsBy((pen) => pen.arc(a.cx, a.cy, a.hR, a.a0, a.a1)), v.back)), { width: 1.15, core });
       for (const { a } of shut.shapes(ctx, turns, { edge: 0, core })) arrowHeadPath(heads, a.tipX, a.tipY, a.ux, a.uy, size);
     }
@@ -1602,19 +1607,25 @@ export function createDiscPaint2D() {
   }
 
   function paintRimAndCusps(ctx, p, ideal) {
-    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, ink, over, marksOff, selC, glDrewIdeal } = p;
+    const { o, G, W, H, cx, cy, Rpx, isUhp, isBand, dark, over } = p;
     ctx.restore();
     if (o.kind === 'H' && !over && !(G && G.deep)) strokeRim(ctx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!(G && G.upright), G.xLeft, G.xRight, H);
-    // (and the cusps themselves: a dot on the rim for each whose horocycle is a few pixels across, in its colour when chosen)
-    if ((!glDrewIdeal || (p.isDomainGL && selC.size > 0)) && ideal.length) {
-      const selOnly = glDrewIdeal && p.isDomainGL;
+    paintCusps(ctx, p, ideal);
+  }
+
+  /**
+   * The marks of the cusps `ideal`, [{ f, X }]: for each whose horocycle is a few pixels across a dot on the rim, with an arc that turns about it, and lit when chosen. They are the pane's own over every
+   * painter's picture, and so one mark in all the prints. Until Mon 28 Dec 2026 each painter had its own: the strands' was cut off at the rim that it stands on, by half in the Quotient, and to three slivers in the
+   * Weave; the folding painter had it in its picture of one piece, where it grew with that up the cusp, to three times its size in Voronoi and in the Pebbles. p: the picture's chart as the painters here have it, and what is chosen.
+   */
+  function paintCusps(ctx, p, ideal) {
+    const { G, W, H, cx, cy, dark, ink, over, marksOff, selC } = p;
+    if (ideal.length) {
       const shut = shutterOn(ctx), lit = [], dots = [], arrows = [];
       for (const c of ideal) {
         const on = selC.has(c.f);
-        if (selOnly && !on) continue;
         const pt = projectIdeal(G, c.X);
-        if (pt.atInf || pt.rad < 2.5) continue;
-        if (isBand && G.upright ? (pt.y < -10 || pt.y > H + 10) : ((isUhp || isBand) && (pt.x < -10 || pt.x > W + 10))) continue;
+        if (pt.atInf || pt.rad < CUSP_LEAST || pt.x < -OUT_PX || pt.x > W + OUT_PX || pt.y < -OUT_PX || pt.y > H + OUT_PX) continue;
         const x = pt.x, y = pt.y, r = cuspDot(pt.rad);
         if (marksOff && !on) continue;
         // (over a picture in motion: it goes along the rim, from where its cusp was)
@@ -1685,5 +1696,5 @@ export function createDiscPaint2D() {
     }
   }
 
-  return { paintPattern, paintOverlay };
+  return { paintPattern, paintOverlay, paintCusps };
 }

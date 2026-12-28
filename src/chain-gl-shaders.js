@@ -534,12 +534,6 @@ float sdSeg(vec2 p, vec2 a, vec2 b) {
 }
 float outside(vec2 p) {
   float n = vShape.x;
-  if (n < -1.5) {
-    float da = mod(atan(p.y, p.x) - vShape.y + 3.14159265359, 6.28318530718) - 3.14159265359;
-    return abs(da) <= 0.78
-      ? abs(length(p) - vRad) - 0.65
-      : length(p - vRad * vec2(cos(vShape.y + sign(da) * 0.78), sin(vShape.y + sign(da) * 0.78))) - 0.65;
-  }
   if (n < -0.5) {
     vec2 u = vec2(cos(vShape.y), sin(vShape.y)), lp = vec2(dot(p, u), abs(dot(p, vec2(-u.y, u.x))));
     vec2 a = vec2(0.58 * vRad, 0.0), b = vec2(-0.46 * vRad, 0.44 * vRad), c = vec2(-0.20 * vRad, 0.0);
@@ -573,7 +567,7 @@ void main() {
     float sCov = clamp(0.5 - (abs(dist - vRad) - 0.5 * vStrokeW) * uDpr, 0.0, 1.0) * vStroke.a;
     outC = vec4(vStroke.rgb * sCov, sCov) + outC * (1.0 - sCov);
   }
-  // (the dots of the cusps stand on the rim itself, where no mark is seen below 16 times: past that they came in all at once, a row of white ones)
+  // (toward the rim no mark is seen below 16 times: past that they came in all at once, a row of white ones. The dots of the cusps, which stand on the rim itself, are the pane's: disc-paint-2d.js, paintCusps)
   float lit = uDeepAxis.z > 0.5 && (uChart == 0 || uChart == 2) ? deepLit(deepLow(deepScreenToQPic(vCssPos, uSize))) : 1.0;
   outC *= rimCov * hypEdgeFade() * lit;
   if (outC.a <= 0.002) discard;

@@ -195,7 +195,7 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
   let moved = 0;
   chain.reproject = () => { moved++; return true; };
   chain.render = () => true;
-  chain.blurInfo = () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true });
+  chain.blurInfo = () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true });
   chain.setVisible = () => {};
   D.draw({
     kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })],
@@ -211,7 +211,7 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
 // (a finer part of what the open tile wears goes by it: torus-print.js, paintParts)
 test('the disc says how far out the strands\' last picture has its print whole: they let go of it over the last 0.65 of their list', async (t) => {
   const D = await withDisc(t, makeGL()), chain = D.getChainGL(), sc = { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] };
-  Object.assign(chain, { isReady: () => true, render: () => true, setVisible() {}, blurInfo: () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true }) });
+  Object.assign(chain, { isReady: () => true, render: () => true, setVisible() {}, blurInfo: () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true }) });
   const draw = (sceneR) => { D.draw({ kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })], scene: sc, useDomainGL: false, rest: true, sceneR }); return D.wholeTo(); };
   assert.equal(draw(5), 4.35); assert.equal(D.renderPath(), ROWS['strands-gl'].path); assert.equal(draw(2.4), Infinity, 'a list so short has no such end'); assert.equal(draw(undefined), Infinity);
 });

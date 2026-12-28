@@ -93,24 +93,28 @@ export function drawStoneDiscs(ctx, frame, fillStrands, f, colLin, cullPxMin) {
 /** The disc of the tiles round a cusp begins on the horocycle so long (1: that of the cusp's X, hyp-pieces.js, cuspsOf): whatever lies in no tile's outline lies up some cusp from there (pants.js, CUSP_TRIM). A smaller one than so, px, its radius, is left out. */
 const TILES_LONG = 0.5, LEAST_PX = 1;
 
+/** The turns as they were told, by the cusp of the one sheet: { b, turn }, b that of the other. */
+const turns = new WeakMap();
 /**
  * One turn of the i-th cusp that a tile runs into, from its own arm, half of the turn, and that of the tile beside it, its mirror image, which is the other half the other way round. front, back: the sheets of the two (tile-sheet.js; one and the
  * same but for a print with a tone of its own for the back of a pair of pants). -> { strips: [{ to, ink }], lines: [{ at, look, ink, twice }] }, in turns of the cusp and in the order round it; null where nothing runs up it.
  * twice: the two tiles beside a line both have it, and lay it one over the other.
  */
 export function turnOf(front, back, i) {
-  const a = front.cusps[i], b = back.cusps[i], strips = [], lines = [];
+  const a = front.cusps[i], b = back.cusps[i], had = turns.get(a);
+  if (had && had.b === b) return had.turn;
+  const strips = [], lines = [], told = (turn) => { turns.set(a, { b, turn }); return turn; };
   const all = [...a.strips.map(({ from, ink }) => ({ from, ink: front.inks[ink] })), ...b.strips.map(({ to, flip }) => ({ from: 1 - to, ink: back.inks[flip] }))].sort((p, q) => p.from - q.from);
-  if (!all.length) return null;
+  if (!all.length) return told(null);
   all.forEach(({ ink }, k) => {
     const to = k + 1 < all.length ? all[k + 1].from : 1, last = strips[strips.length - 1];
     if (last && last.ink.hex === ink.hex) last.to = to; else strips.push({ to, ink });
   });
   for (const line of [...a.lines.map(({ at, look, ink }) => ({ at, look: front.looks[look], ink: front.inks[ink] })), ...b.lines.map(({ at, look, flip }) => ({ at: 1 - at, look: back.looks[look], ink: back.inks[flip] }))]) {
-    const had = lines.find(({ at }) => Math.abs(line.at - at - Math.round(line.at - at)) < 1e-4);
-    if (had) had.twice = true; else lines.push(line);
+    const same = lines.find(({ at }) => Math.abs(line.at - at - Math.round(line.at - at)) < 1e-4);
+    if (same) same.twice = true; else lines.push(line);
   }
-  return { strips, lines };
+  return told({ strips, lines });
 }
 
 const strips = new Float32Array(4 * CUSP_STRIPS), seams = new Float32Array(4 * CUSP_STRIPS), laws = new Float32Array(3 * CUSP_STRIPS);
@@ -135,10 +139,14 @@ function tellTurn(ctx, frame, turn) {
  * (All of the tiles round a cusp tell of it, and one will do: the turns of it are alike)
  */
 export function drawTileDiscs(ctx, frame, each, backOf) {
-  const { G, W, H, collar, model } = frame, { gl } = ctx, deep = G.deep ? deepWindow(G.deep, W, H) : null, mid = deep ? deep.c : [0, 0, 1], told = new Set(), groups = new Map();
+  const { G, W, H, collar, model, isDisc, isKlein, useCull } = frame, { gl } = ctx, deep = G.deep ? deepWindow(G.deep, W, H) : null, mid = deep ? deep.c : [0, 0, 1], told = new Set(), groups = new Map();
+  // (in a round picture most of the tiles stand by cusps that are too small, and those are told by one number)
+  const highest = !deep && useCull && (isDisc || isKlein) ? (TILES_LONG * G.Rpx) / LEAST_PX : Infinity;
   const visit = (sheet, T) => {
     for (let i = 0; i < sheet.cusps.length; i++) {
-      const { X, along } = sheet.cusps[i], x = T[0] * X[0] + T[1] * X[1] + T[2] * X[2], y = T[3] * X[0] + T[4] * X[1] + T[5] * X[2], z = T[6] * X[0] + T[7] * X[1] + T[8] * X[2];
+      const { X, along } = sheet.cusps[i], z = T[6] * X[0] + T[7] * X[1] + T[8] * X[2];
+      if (z > highest) continue;
+      const x = T[0] * X[0] + T[1] * X[1] + T[2] * X[2], y = T[3] * X[0] + T[4] * X[1] + T[5] * X[2];
       if (!showsDisc(frame, deep, x / TILES_LONG, y / TILES_LONG, z / TILES_LONG, LEAST_PX)) continue;
       const key = Math.round((2e5 * x) / z) * 1e6 + Math.round((2e5 * y) / z);
       if (told.has(key)) continue;

@@ -158,7 +158,6 @@ test('2D rest rendering (disc-paint-2d) paints 3*3 flipped pebbles with distinct
       glDrewCones: false,
       glDrewLines: false,
       glDrewSegs: false,
-      glDrewIdeal: false,
       hasRingOrder: false,
       commaStats: { round: 0, plain: 0 },
       markStats: { n: {}, big: {}, dots: 0 },
@@ -579,7 +578,7 @@ test('all 2D and WebGL2 pebble painters agree across o, hyperbolic 3*4, and sphe
         sc, n, byF, selC: new Set(), selK: new Set(), RIB: 0.075,
         conesShown: [], linesShown: [], segsShown: [], glidesShown: [], idealShown: [],
         funnels: null, showRungs: false, usedGL: false, glWeave: false, glCommas: false,
-        glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, hasRingOrder: false,
+        glDrewCones: false, glDrewLines: false, glDrewSegs: false, hasRingOrder: false,
         commaStats: { round: 0, plain: 0 }, markStats: { n: {}, big: {}, dots: 0 },
         tags: { list: [], fresh: false, picked: true, force: false },
       };

@@ -1,8 +1,8 @@
-// _line-records.js — the group's lines as the graphics card is handed them (drawLinesAndIdealLayer, src/chain-gl-lines.js),
+// _line-records.js — the group's lines as the graphics card is handed them (drawLinesLayer, src/chain-gl-lines.js),
 // taken down by a card that only keeps them, beside the dashes the painter of a picture at rest lays for the same scene.
 // For test/disc-dashes.test.js, and for the browser's check that has the card draw them.
 
-import { drawLinesAndIdealLayer } from '../src/chain-gl-lines.js';
+import { drawLinesLayer } from '../src/chain-gl-lines.js';
 import { LINE_FLOATS } from '../src/chain-gl-insts.js';
 import { CHARTS, chartGeom } from '../src/chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
@@ -42,10 +42,10 @@ export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.1
     const frame = {
       drawLines: true, W, H, G, zoom, scaleE, model: m, scene: sc, view: m.st.view, isEuclid: flat, isEuclidRing: false, isFluidMarks: false, fluidMarks: false,
       isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
-      gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: null, colors: [], ideal: null, selK: null, selC: new Set(),
+      gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: null, colors: [], selK: null, selC: new Set(),
       useCull: false, marksOff: true, pen: 1, laid: 1, fboDpr: 1, sceneR: 3.2, chartRpx: G.Rpx,
     };
-    drawLinesAndIdealLayer(ctx, frame);
+    drawLinesLayer(ctx, frame);
     const records = Array.from({ length: ctx.count }, (_, i) => Array.from(ctx.lineBuf.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS)));
     return { G, model: m, scene: sc, scaleE, records, rest: flat ? restDashesFlat(m, sc, G, scaleE, zoom, W, H) : restDashesHyp(m, sc, G, frame, W, H) };
   } finally { page.restore(); }

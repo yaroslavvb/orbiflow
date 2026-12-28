@@ -21,6 +21,7 @@ import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
+import { psuInv, psuToSO21 } from './vendor/psu.js';
 import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
@@ -78,6 +79,7 @@ export function patDprOf(i, dpr, W, H) {
 /** Whether a draw has names to write; whether anything of it is chosen (the scissors' points and cuts) or lit (o.mark); whether a cone point it shows has its order told by a ring. */
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+const NOT_CHOSEN = new Set();
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
 export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
@@ -203,7 +205,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
       collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: f.sc.funnels,
-      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, ideal: f.idealShown,
+      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, sceneIdeal: f.sc.ideal,
     });
   }
   const canUseChainGL = (collar) => {
@@ -899,7 +901,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     over: false, sc: null, n: 0, selC: null, selK: null, byF: null, chosen: false, conesShown: null, linesShown: null,
     segsShown: null, glidesShown: null, idealShown: null, RIB: 0, hasAnyWeaveE: false, hasAnyCollarE: false,
     euclidBaseOpts: null, usedGL: false, glWeave: false, glCommas: false, funnels: null, showRungs: false,
-    hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
+    hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false,
     world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
     blur: null, ringBase: '', hasRingBase: false, patScale: 1,
     p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null, onTop: false, ringGoes: false, tintOver: false,
@@ -915,8 +917,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** What the plane's GL drew and what #c2 would lay over it, for its rim's choice (src/plan-pane.js planOverlay). */
   const planeDrew = {
-    usedGL: false, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glInfo: null,
-    marksOff: false, conesShown: null, linesShown: null, glidesShown: null, segsShown: null, idealShown: null,
+    usedGL: false, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glInfo: null,
+    marksOff: false, conesShown: null, linesShown: null, glidesShown: null, segsShown: null,
     captureSharp: undefined, kind: '', over: false, showRungs: false, preview: null, rest: true, names: null, tags: 0,
     tagsFresh: false, tagsForce: false, hasRingOrder: false, hasSelOverlay: false,
   };
@@ -1353,7 +1355,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
         cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-        lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
+        lines: linesShown, segs: segsShown, glides: glidesShown, lod: 0, sceneR: o.sceneR || 0,
         onGeneratorDraw: o.onGeneratorDraw, openTint: f.ringGoes,
       };
       if (plan.mesh && P.get('mesh').draw(o, f)) return;
@@ -1428,7 +1430,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: 'E', ground, edge, dark, ribbon: RIB,
       byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone, onTop: f.onTop,
       motion, cones: conesShown, mark: null, ink, mirrorInk: o.mirrorInk || null,
-      funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null,
+      funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       gap: o.gap || 0.5, levelGap: o.levelGap || 0,
       chart: D.euclidChart, euclidChart: D.euclidChart, euclidSubtype: D.euclidSubtype,
@@ -1676,7 +1678,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, deep: o.kind === 'H' ? deepState : null, kind: o.kind, ground, edge, dark, ribbon: RIB,
         byF, collarByF: chainGL.laysTiles?.(o.collar) ? null : copiesByTile(o, sc), rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
-        funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
+        funnels, lines: linesShown, segs: segsShown, glides: glidesShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer, folded: D.folded,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
@@ -1714,8 +1716,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
     const glDrewSegs = !!(glInfo && (glInfo.drewSegs || glInfo.drewOverlay));
-    // (over a print on a canvas of its own the cusps' dots are the pane's, in motion too: the card's shutter ends at the rim, and of a dot that stands on it half was gone, or all of it)
-    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay)) && !o.fluid;
     if (usedGL && glInfo && glInfo.blurActive && !marksOff) {
       if ((!glDrewCones && conesShown?.length > 0)
         || (!glDrewLines && !over && (linesShown?.length > 0 || glidesShown?.length > 0))
@@ -1725,7 +1725,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     f.usedGL = usedGL; f.glWeave = glWeave; f.glCommas = glCommas; f.funnels = funnels; f.showRungs = showRungs;
     f.hasRingOrder = hasRingOrder; f.glInfo = glInfo; f.glDrewCones = glDrewCones; f.glDrewLines = glDrewLines;
-    f.glDrewSegs = glDrewSegs; f.glDrewIdeal = glDrewIdeal;
+    f.glDrewSegs = glDrewSegs;
 
     if (o.kind === 'H' && (isUhp || isBand) && !over && sc && sc.tiles) {
       const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache);
@@ -1784,21 +1784,24 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
+      lines: linesShown, segs: segsShown, glides: glidesShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ ...planeShutter(o), paintMesh: o.underMesh, marks: marksOpts });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
     return usedGL;
   }
 
+  /** The marks of the cusps on #c2, over the picture f: they are the pane's own, whoever painted that (disc-paint-2d.js, paintCusps). With none of them chosen: what is chosen has all of the 2D layer. */
+  const layCusps = ({ G, dark, ink }, cusps) => painter2D.paintCusps(baseCtx, { G, W, H, cx, cy, dark, ink, selC: NOT_CHOSEN }, cusps);
+
   /**
    * The plane's #c2 where the GL drew it all (drawPlane): the marks' count left for later, and the rim kept with no
-   * overlay to lay, where the plan says so. Its lines as they stood in D.draw; it answers true where D.draw returned.
+   * overlay to lay but the cusps' marks, where the plan says so. Its lines as they stood in D.draw; it answers true where D.draw returned.
    */
   function planeRimOnly(o, f) {
     const { G, chart, uhpAngle, isUhp, isBand, isDisc, dark, marksOff, over, selC, selK, conesShown, linesShown } = f;
     const { segsShown, glidesShown, idealShown, usedGL, showRungs, hasRingOrder, glInfo, glDrewCones, glDrewLines } = f;
-    const { glDrewSegs, glDrewIdeal } = f;
+    const { glDrewSegs } = f;
     if (usedGL && glDrewCones) {
       drew.pendingMarkStats = {
         conesShown,
@@ -1828,16 +1831,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // #c2 is to be laid over it (src/plan-pane.js planOverlay)
     const rest = o.rest === undefined ? true : !!o.rest;
     planeDrew.usedGL = usedGL; planeDrew.glDrewCones = glDrewCones; planeDrew.glDrewLines = glDrewLines;
-    planeDrew.glDrewSegs = glDrewSegs; planeDrew.glDrewIdeal = glDrewIdeal; planeDrew.glInfo = glInfo;
+    planeDrew.glDrewSegs = glDrewSegs; planeDrew.glInfo = glInfo;
     planeDrew.marksOff = marksOff; planeDrew.conesShown = conesShown; planeDrew.linesShown = linesShown;
-    planeDrew.glidesShown = glidesShown; planeDrew.segsShown = segsShown; planeDrew.idealShown = idealShown;
+    planeDrew.glidesShown = glidesShown; planeDrew.segsShown = segsShown;
     planeDrew.captureSharp = o.captureSharp; planeDrew.kind = o.kind; planeDrew.over = over; planeDrew.showRungs = showRungs;
     planeDrew.preview = o.preview; planeDrew.rest = rest; planeDrew.names = o.names; planeDrew.tags = tags.list.length;
     planeDrew.tagsFresh = tags.fresh; planeDrew.tagsForce = tags.force; planeDrew.hasRingOrder = hasRingOrder;
     planeDrew.hasSelOverlay = hasChosen(o, selC, selK);
     if (planOverlay('plane', planeDrew) === 'rim') {
       const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
-      if (c2RimKey !== rimKey) {
+      const cusps = o.kind === 'H' && !!idealShown?.length;
+      if (cusps || c2RimKey !== rimKey) {
         resetBaseCtx();
         const hasRim = o.kind === 'H' && !over && !deepState;
         if (hasRim && chartWent(baseCtx)) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
@@ -1848,8 +1852,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);
           baseCtx.lineWidth = 1.2; baseCtx.strokeStyle = dark ? '#5d6b68' : '#7d8a87'; baseCtx.stroke();
         }
-        c2RimKey = rimKey;
+        c2RimKey = cusps ? '' : rimKey;
       }
+      if (cusps) layCusps(f, idealShown);
       if (rest) { tags.fresh = false; tags.force = false; tags.picked = true; }
       drew.patScale = 1.0;
       drew.usedRimOnly = true;
@@ -1867,7 +1872,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { G, lod, drsTier, fastLod, chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, dark, ground, ink, edge, isFluid } = f;
     const { marksOff, underPaint, over, sc, n, selC, selK, byF, conesShown, linesShown, segsShown, glidesShown } = f;
     const { idealShown, RIB, usedGL, glWeave, glCommas, funnels, showRungs, hasRingOrder, glDrewCones } = f;
-    const { glDrewLines, glDrewSegs, glDrewIdeal } = f;
+    const { glDrewLines, glDrewSegs } = f;
     openBase();
 
     const chartScale = isUhp || isBand ? G.S : Rpx;
@@ -1896,7 +1901,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
-      usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, hasRingOrder,
+      usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, hasRingOrder,
       commaStats: drew.commaStats, markStats: drew.markStats, tags,
     };
     const funnelArt = painter2D.paintPattern(ctx, p2d);
@@ -2130,11 +2135,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     drew.renderPath = ROWS.reproject.path;
     if (shutterOver({ kind: 'H', dark, motion }, stepped)) c2RimKey = '';
     const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + (deepState ? `d${deepState.mode}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
-    if (c2RimKey !== rimKey) {
+    const cusps = drew.shownRef?.ideal || NONE;
+    if (cusps.length || c2RimKey !== rimKey) {
       resetBaseCtx();
       if (!deepState) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
-      c2RimKey = rimKey;
+      c2RimKey = cusps.length ? '' : rimKey;
     }
+    // (the marks of its cusps lie where that picture has moved them to)
+    if (cusps.length) { const M = psuToSO21(psuInv(reprojPsu)); layCusps({ G: geom(), dark, ink: themePalette({ dark }).ink }, cusps.map((c) => ({ f: c.f, X: apply(M, c.X) }))); }
     drew.patScale = 1.0;
     return true;
   }

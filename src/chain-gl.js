@@ -157,7 +157,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   let lastPreparedW = 0, lastPreparedH = 0, lastPreparedDpr = 0;
   let lastBlurActive = false, lastBlurTaps = 0, lastBlurEffectiveTaps = 0, lastBlurPasses = 0, lastBlurJitter = false;
   let lastBlurSteps = 0; // the exposure's length in steps of the frame: 1 for the step's own box, up to 2 with a soft end
-  let lastDrewCones = false, lastDrewLines = false, lastDrewSegs = false, lastDrewIdeal = false, lastDrewOverlay = false;
+  let lastDrewCones = false, lastDrewLines = false, lastDrewSegs = false, lastDrewOverlay = false;
   let lastDrsScale = 1.0, lastSphereFaceSize = 0, lastSphereBaseFaceSize = 0, lastSpherePpt = 1.0, lastMarksInTex = true, lastPxPerCss = 0;
 
   // The way of the frame drawn before, in CSS px over its own step: the soft end of a fast frame's exposure reaches no
@@ -202,7 +202,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
   }
 
   function resetDrewMeta(marksInTex = true) {
-    lastDrewCones = lastDrewLines = lastDrewSegs = lastDrewIdeal = lastDrewOverlay = false;
+    lastDrewCones = lastDrewLines = lastDrewSegs = lastDrewOverlay = false;
     lastDrsScale = 1.0;
     lastMarksInTex = marksInTex;
   }
@@ -270,7 +270,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     gl,
     instBuf, fineInstBuf, loInstBuf, midInstBuf, tinyInstBuf, coneBuf, funnelBuf, cuspBuf, lineBuf, flatBuf, weaveBuf, kagomeVtxBuf,
     kagEnx, kagEny, kagCellPool, kagCells, _p3, _pA, _pB,
-    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, drewIdeal: false, bareByRim: false },
+    _frame: {}, _sceneRes: { drewCones: false, drewLines: false, drewSegs: false, bareByRim: false },
     _rimByF: [], _activeStrands: [], _fillStrands: [], _batches: [],
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
@@ -1352,7 +1352,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const {
       W, H, dpr, cx, cy, Rpx, scaleE = 1, kind = 'H', ground, edge, dark, ribbon, collar, byF, collarByF = null, rims, colors, selC, selK = null, n,
       motion = null, cones = null, mark = null, ink = null, mirrorInk = null, funnels = null, orders = null, frames = null, markUnit = null,
-      lines = null, segs = null, glides = null, ideal = null, sceneIdeal = null, marksOff = false,
+      lines = null, segs = null, glides = null, sceneIdeal = null, marksOff = false,
       weave = null, woven = false, gap = 0.5, levelGap = 0, commas = null,
       chart = 'disc', uhpAngle = 0, zoom = 1, deep = null, magnify = false, lod = 0, drsTier = 0, sceneR = 0, px = null, finer = 1, folded = false,
     } = args;
@@ -1404,7 +1404,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       W, H, targetW, targetH, fboDpr, G, isEuclid, sharpLinear,
       ground, edge, dark, ribbon, collar, byF, collarByF, rims, colors, selC, selK, litBands: null, n,
       cones, mark, ink, mirrorInk, funnels, orders, frames, markUnit,
-      lines, segs, glides, ideal, sceneIdeal: sceneIdeal || ideal, weave, woven, gap, levelGap, commas,
+      lines, segs, glides, sceneIdeal, weave, woven, gap, levelGap, commas,
       nearer: !args.sliding && isNearer(zoom * finer, G.chartId === UHP_ID) ? 1 : 0, scaleE, zoom, magnify, scene: args.scene || null, model: args.model || null, view: args.view || null,
       lod, sceneR, useBlur, travel,
       drawGround: true, drawCones: true, drawLines: true, useCull: true, wholeBands: false, laid: 1, px, finer, folded, bandField: null, lineField: null, noLines: false, noCuffs: false, noFunnelFill: false, marksOff: !!marksOff,
@@ -1414,7 +1414,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const sceneRes = renderSceneContent(layerCtx, sceneParams);
     if (asShown) layAsLight(keptSlot);
     lastDrewCones = sceneRes.drewCones; lastDrewLines = sceneRes.drewLines;
-    lastDrewSegs = sceneRes.drewSegs; lastDrewIdeal = sceneRes.drewIdeal; lastDrewOverlay = true;
+    lastDrewSegs = sceneRes.drewSegs; lastDrewOverlay = true;
 
     let savedAnchor = false;
     if (useBlur) {
@@ -1446,7 +1446,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       sharpAnchorMeta = {
         W, H, dpr, cx: G.cx, cy: G.cy, Rpx: G.Rpx, chartId: G.chartId, flipped: false,
         drewCones: lastDrewCones, drewLines: lastDrewLines, drewSegs: lastDrewSegs,
-        drewIdeal: lastDrewIdeal, drewOverlay: lastDrewOverlay, drsScale: lastDrsScale, pxPerCss: lastPxPerCss,
+        drewOverlay: lastDrewOverlay, drsScale: lastDrsScale, pxPerCss: lastPxPerCss,
       };
     } else clearAnchor();
 
@@ -1509,8 +1509,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lines: opts.lines !== undefined ? opts.lines : (scOpt && scOpt.lines) || null,
       segs: opts.segs !== undefined ? opts.segs : (scOpt && scOpt.segs) || null,
       glides: opts.glides !== undefined ? opts.glides : (scOpt && scOpt.glides) || null,
-      ideal: opts.ideal !== undefined ? opts.ideal : (scOpt && scOpt.ideal) || null,
-      sceneIdeal: opts.sceneIdeal || (scOpt && scOpt.ideal) || opts.ideal || null,
+      sceneIdeal: opts.sceneIdeal || (scOpt && scOpt.ideal) || null,
       weave: opts.weave || null, woven: !!opts.woven, gap: opts.gap ?? 0.5, levelGap: opts.levelGap || 0, commas: opts.commas || null,
       nearer: opts.nearer || 0, scaleE, zoom, magnify: false, scene: scOpt, model: opts.model || null, view: opts.view || opts.model?.st?.view || null,
       lod: opts.lod || 0, sceneR: opts.sceneR || 0, useBlur: false, travel: 0,
@@ -1589,7 +1588,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lastArgs = null; lastSphereArgs = null; clearAnchor();
       setBlurMetaFromInfo(res, plan.passes, res.taps);
       lastDrewCones = !!opts.drewCones; lastDrewLines = opts.drewLines !== false;
-      lastDrewSegs = opts.drewSegs !== false; lastDrewIdeal = !!opts.drewIdeal;
+      lastDrewSegs = opts.drewSegs !== false;
       lastDrewOverlay = opts.drewOverlay !== false;
       lastDrsScale = opts.drsScale ?? 1.0; lastPxPerCss = opts.pxPerCss ?? dpr;
     }
@@ -1712,7 +1711,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         selC: marks.selC, selK: marks.selK, n: marks.n,
         cones: marks.cones, mark: marks.mark, ink: marks.ink, mirrorInk: marks.mirrorInk,
         funnels: marks.funnels || null, orders: marks.orders, frames: marks.frames, markUnit: marks.markUnit,
-        lines: marks.lines, segs: marks.segs, glides: marks.glides, ideal: marks.ideal,
+        lines: marks.lines, segs: marks.segs, glides: marks.glides,
         weave: null, woven: false, gap: 0.5, levelGap: 0, commas: null,
         scaleE, zoom, scene: marks.scene || null, model: marks.model || null, view: marks.view || null, lod: marks.lod || 0,
         useBlur: true, travel: effTravel2d,
@@ -1760,7 +1759,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
         lastDrewCones = !!marksRes.drewCones;
         lastDrewLines = !!marksRes.drewLines;
         lastDrewSegs = !!marksRes.drewSegs;
-        lastDrewIdeal = !!marksRes.drewIdeal;
         lastDrewOverlay = true;
         if (marks.onGeneratorDraw) marks.onGeneratorDraw(false, lastBlurActive);
         lastDrsScale = patScale;
@@ -1794,7 +1792,6 @@ export function createChainGL(overlayCanvas, opts = {}) {
     lastDrewCones = marksRes ? !!marksRes.drewCones : true;
     lastDrewLines = marksRes ? !!marksRes.drewLines : (isRingE && !paintMesh);
     lastDrewSegs = marksRes ? !!marksRes.drewSegs : (isRingE && !paintMesh);
-    lastDrewIdeal = marksRes ? !!marksRes.drewIdeal : false;
     lastDrewOverlay = !!marksRes || (isRingE && !paintMesh);
     if (marks?.onGeneratorDraw && marksRes) marks.onGeneratorDraw(!!marksRes.submitted, lastBlurActive, marksRes.generatorLine);
     lastDrsScale = usedPatScale;
@@ -1852,7 +1849,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       blurJitter: lastBlurActive && lastBlurPasses === 1 && lastBlurJitter,
       jitter: lastBlurActive && lastBlurPasses === 1 && lastBlurJitter,
       marksInTex: lastMarksInTex, drewCones: lastDrewCones, drewLines: lastDrewLines,
-      drewSegs: lastDrewSegs, drewIdeal: lastDrewIdeal, drewOverlay: lastDrewOverlay,
+      drewSegs: lastDrewSegs, drewOverlay: lastDrewOverlay,
       drsScale: lastDrsScale, pxPerCss: lastPxPerCss, sphereFaceSize: lastSphereFaceSize,
       sphereBaseFaceSize: lastSphereBaseFaceSize,
       ppt: lastSphereFaceSize > 0 ? lastSpherePpt : +(1 / Math.max(0.25, lastDrsScale || 1)).toFixed(3),
@@ -1906,7 +1903,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
         gpuTimer.endFrame();
       }
       lastDrewCones = meta.drewCones; lastDrewLines = meta.drewLines; lastDrewSegs = meta.drewSegs;
-      lastDrewIdeal = meta.drewIdeal; lastDrewOverlay = meta.drewOverlay;
+      lastDrewOverlay = meta.drewOverlay;
       lastDrsScale = meta.drsScale; lastPxPerCss = meta.pxPerCss; lastSphereFaceSize = 0;
       markDefaultFboDrawn();
       return true;
@@ -1938,7 +1935,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
       lastBlurTaps = info.blurTaps || 0; lastBlurEffectiveTaps = info.effectiveTaps || lastBlurTaps;
       lastBlurSteps = info.blurSteps > 0 ? info.blurSteps : (lastBlurActive ? 1 : 0);
       lastBlurJitter = !!info.blurJitter; lastMarksInTex = info.marksInTex !== false;
-      lastDrewCones = lastDrewLines = lastDrewSegs = lastDrewOverlay = true; lastDrewIdeal = false;
+      lastDrewCones = lastDrewLines = lastDrewSegs = lastDrewOverlay = true;
       lastDrsScale = 1.0; lastPxPerCss = dpr;
       markDefaultFboDrawn();
       return true;
