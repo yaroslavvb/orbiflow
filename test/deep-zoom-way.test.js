@@ -652,7 +652,7 @@ test('a window that is held or fades keeps its place on the surface as the zoom 
 test('the picture in which a zoom comes out of the deep camera is exposed as the ones beside it, about the place under the pointer', () => {
   const [W, H] = [1200, 800], pace = { openSec: 2 / 60, stepSec: 1 / 60, frameT: 1 / 60 };
   for (const chart of ['disc', 'klein']) for (const [x, y] of [[0.5, 0.5], [0.3, 0.7]]) {
-    let zoomed = [0, 0, 0]; const pic = picture('*642', chart, W, H, 0, { addZoom: (...by) => { zoomed = zoomed.map((v, i) => v + by[i]); } });
+    let zoomed = [0, 0, 0]; const pic = picture('*642', chart, W, H, 0, { addZoom: (...by) => { zoomed = zoomed.map((v, i) => v + by[i]); }, addH: noop, reframe: noop });
     const domain = buildFluidDomain(pic.m), disc = { get zoom() { return pic.disc.zoom; }, cx: pic.disc.cx, cy: pic.disc.cy, Rpx: pic.disc.Rpx, deep: pic.disc.deep };
     try {
       while (pic.z() < 17) pic.camera.zoomPattern(1.05, x * W, y * H, Math.log(1.05));

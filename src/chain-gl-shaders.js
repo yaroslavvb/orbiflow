@@ -1391,7 +1391,8 @@ export const KAGOME_POLY_FS = COMMA_FS;
 // Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2) and the band (uChart == 4).
 export const FLOW_CHART_VS = QUAD_VS;
 
-const FLOW_COMMON_HEAD = `${GLSL_HEAD}uniform sampler2D uSrc;
+/** What every pass of the shutter is told: the picture it reads, its size, and its moments. */
+export const FLOW_COMMON_HEAD = `${GLSL_HEAD}uniform sampler2D uSrc;
 uniform float uSrcFlipY;
 uniform float uSrcLinear;
 uniform float uDstLinear;

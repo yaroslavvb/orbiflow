@@ -73,6 +73,7 @@
     "src/cards.js": "ui",
     "src/carve.js": "unfold",
     "src/centre-pop.js": "ui",
+    "src/chain-gl-deep.js": "pane",
     "src/chain-gl-geom.js": "pane",
     "src/chain-gl-insts.js": "pane",
     "src/chain-gl-kept.js": "pane",

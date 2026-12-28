@@ -107,8 +107,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
   // The last picture: its zoom, where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
   // logarithm of the growth, and how far the middle went with it (setZoomAbout). A zoom that the page sets by itself is not in there: it is a leap.
+  // (Past 16 times the chart's middle is far away, and it is how far what stands in the pane's middle has come: zoomedDeep. came: what of that the last picture was drawn with, for whoever asks where its places stood before; passed: it went through 16 times since)
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });
-  let drawn = { zoom: 0, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom;
+  let drawn = { zoom: 0, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom, came = null, passed = false;
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
   let domainGLPass = null, foldingAsked = false, glTask = null;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
@@ -431,7 +432,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.sphereGeom = () => { ensureSize(); return sphereGeom(); };
   /** The hyperbolic chart as it stands, for chart.js's projectInto (the Clocks print carries thousands of points a frame by it). */
-  D.hypGeom = () => { ensureSize(); return geom(); };
+  D.hypGeom = () => { ensureSize(); return came ? { ...geom(), came } : geom(); };
   D.setPeircePan = (pan) => { D.peircePan = Array.isArray(pan) && pan.length >= 2 ? [pan[0] || 0, pan[1] || 0] : [0, 0]; };
   // The pane supplies both values on every draw, including while panning.
   function setEuclidChart(chart, subtype = D.euclidSubtype) {
@@ -532,6 +533,36 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     zoomed = { log: zoomed.log + Math.log(nz / prevZ), x: zoomed.x + cx - prevCx, y: zoomed.y + cy - prevCy };
     syncUhpViewport();
     return D.zoom;
+  };
+  /** The page has set the zoom by itself: the picture came to it by no way that a shutter could show. */
+  D.leapt = () => { zoomed = noZoom; };
+  /** A hand has zoomed the deep camera by `by`, in logarithm, about the place (x, y) px from the pane's middle; or, by nothing, it has taken the whole picture (x, y) px along. */
+  D.zoomedDeep = (by, x, y) => {
+    const back = Math.exp(-zoomed.log), way = by ? Math.expm1(-by) : 1;
+    zoomed = { log: zoomed.log + by, x: zoomed.x + back * way * x, y: zoomed.y + back * way * y };
+  };
+  /**
+   * A hand's zoom goes through 16 times, into the deep camera d or out of it (null) to the chart at the zoom z with its middle shifted by `off`: what its zooms have made since the last picture goes over with it, and so
+   * does that picture. For a zoom about a place is the same to both, whether it is told by the chart's middle or by the pane's. (A straight chart has a middle of its own, about which it is zoomed: there what was made is
+   * taken for a zoom about the hand, (x, y) px from the pane's middle.)
+   * → on the way out what they made, { by, in logarithm, x, y: the place that it left where it was }
+   */
+  D.passDeep = (d, { z = D.zoom, off = MIDDLE, x = 0, y = 0 } = {}) => {
+    const { log, x: wasX, y: wasY } = zoomed, grown = -Math.expm1(-log), round = !straightRim(D.chart);
+    const goOver = (side) => ({ log, x: round ? wasX + side * grown * (0.5 * W - cx) : 0, y: round ? wasY + side * grown * (0.5 * H - cy) : 0 });
+    if (d) {
+      const made = goOver(1);
+      D.setDeep(d);
+      zoomed = round ? made : { log, x: -grown * x, y: -grown * y };
+    } else {
+      D.setDeep(null);
+      D.setViewOffset(...off);
+      D.setZoom(z);
+      zoomed = goOver(-1);
+    }
+    drawn = { ...drawn, zoom: D.zoom * Math.exp(-log), cx: cx - zoomed.x, cy: cy - zoomed.y, deep: !!d };
+    passed = true;
+    return { by: log, x: 0.5 * W - (grown ? wasX / grown : 0), y: 0.5 * H - (grown ? wasY / grown : 0) };
   };
   D.viewOffset = () => [viewOffX, viewOffY];
   /** The middle of the pane, px: where the picture's own stands that nothing has shifted. */
@@ -831,8 +862,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** For the checks: the names as last drawn. */
   D.names = () => tags.list.map((t) => ({ kind: t.kind, f: t.f, x: t.x, y: t.y, a: t.a, goal: t.goal, seen: t.seen }));
 
-  /** Has a zoom a shutter as the picture stands? It has none past 16 times, whose camera goes by another centre. */
-  D.exposesZoom = (kind = D.kind) => !deepState && (kind === 'H' || kind === 'S' || kind === 'E');
+  /** Has a zoom a shutter as the picture stands? (Past 16 times too, since Mon 28 Dec 2026: chain-gl-deep.js) */
+  D.exposesZoom = (kind = D.kind) => kind === 'H' || kind === 'S' || kind === 'E';
 
   /**
    * A frame's motion with the zoom made since the frame drawn before it (`zoomLog`, and its way on the screen), where
@@ -851,6 +882,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // picture has no labels. Never compare across a change of surface.
     if (drawn.model !== model) labelTracker.reset();
     labelTracker.begin(kind, chartKey, W, H);
+    came = kind === 'H' && (deepState || passed) && stepped?.zoomAbout ? { by: Math.exp(-stepped.zoomLog), x: (deepState ? 0.5 * W : cx) + stepped.zoomAbout[0], y: (deepState ? 0.5 * H : cy) + stepped.zoomAbout[1] } : null;
+    passed = false;
     drawn = { zoom: D.zoom, cx, cy, kind, chart: chartKey, model, deep: !!deepState }; zoomed = noZoom;
     return stepped;
   }
@@ -861,10 +894,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return span ? { ...m, open: span, zoomTravelPx: (m.zoomTravelPx * span) / m.open } : m;
   };
   function zoomStep(motion, shuts, kind, chartKey, model) {
-    const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
+    // (past 16 times by the pane's middle, whose way is a hand's alone)
+    const was = drawn, made = zoomed, inDeep = !!deepState && kind === 'H', grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = inDeep ? made.x : cx - was.cx, dy = inDeep ? made.y : cy - was.cy;
     // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's. A flat surface's globes, which may have their middle far outside, are told from a place of the pane, wentAt)
-    const globe = kind === 'E' && roundRim(kind, chartKey), from = globe ? intoPane(cx, cy, W, H) : MIDDLE, went = wentAt(grew, dx, dy, ...from), zoomLog = zoomOrSlide(grew, ...went, (globe ? 0 : 2 * Rpx) + W + H);
-    // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
+    const globe = kind === 'E' && roundRim(kind, chartKey), from = globe ? intoPane(cx, cy, W, H) : MIDDLE, went = wentAt(grew, dx, dy, ...from), zoomLog = zoomOrSlide(grew, ...went, (globe || inDeep ? 0 : 2 * Rpx) + W + H);
+    // (a picture that no hand has brought into the deep camera or out of it, passDeep, is another one, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.
     // And a middle that went anywhere but with that zoom belongs to a pane of another size)
@@ -872,8 +906,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       || was.kind !== kind || was.chart !== chartKey || was.model !== model) return motion;
     const given = motion && motion.open > 0 ? motion : { kind, X: { k: 0, br: 0, bi: 0 }, open: D.shutter / 60, step: 1 / 60, shutter: D.shutter, frameT: 1 / 60, tent: true, passes: 2, taps: 12 };
     // (round: a chart whose middle a zoom about a point carries along, as a ball's and the flat plane's two globes)
-    const grown = 1 - Math.exp(-zoomLog), round = kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey), plane = kind === 'E' && !round;
-    const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? cx + zoomAbout[0] : 0, py = round ? cy + zoomAbout[1] : 0;
+    // (and past 16 times every chart: there the place is told from the pane's middle)
+    const grown = 1 - Math.exp(-zoomLog), round = inDeep || (kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey)), plane = kind === 'E' && !round, [ox, oy] = inDeep ? [0.5 * W, 0.5 * H] : [cx, cy];
+    const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? ox + zoomAbout[0] : 0, py = round ? oy + zoomAbout[1] : 0;
     // (how far the farthest thing in sight goes: the far side of the disc, or of the window; over the whole time that the shutter is open, as the way of a slide is given)
     const zoomVisR = round ? Math.min(kind !== 'S' || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
       : Math.min(plane ? Infinity : Math.hypot(0.5 * W, isHalfPlane(chartKey) ? H : 0.5 * H), 0.46 * Math.hypot(fitWidth(), H));
@@ -988,8 +1023,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const activeChartKey = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : chart;
     // (at every zoom: until Thu 24 Dec 2026 not up to 1.05 on the disc and on Klein's, where the last picture is shown again, moved, in
     // turn with a drawn one, and moved had the blur that the drawn one lacked)
-    // (and one that a hand takes along whole has a shutter past 16 times too, where a zoom has none)
-    const zoomShuts = !o.over && (D.exposesZoom(o.kind) || D.zoom === drawn.zoom);
+    const zoomShuts = !o.over && D.exposesZoom(o.kind);
+    // (past 16 times the picture has a shutter of its own: made at rest from three times on, and else on the way, for a hand goes there from ten times on in half a second)
+    if (o.kind === 'H' && D.zoom > (o.rest === false ? 10 : 3) && !isRadialChart(chart)) chainGL?.prepareDeepShutter?.();
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
     // (what is laid over the picture on #c2 goes through a shutter of its own: pane-shutter.js. A rim that was laid so is laid anew)

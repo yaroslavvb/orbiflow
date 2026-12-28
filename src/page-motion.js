@@ -70,9 +70,11 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
       return { kind: 'S', omega, peirceVel, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, tent: true };
     }
     if (m.kind === 'H') {
-      if (Math.abs(fr.H[1]) + Math.abs(fr.H[2]) + Math.abs(fr.H[3]) < 1e-12) return null;
+      // (past 16 times a unit has so many px that a slide of all the window is a thousand-millionth of one: there it is none that takes nothing by a ten-thousandth of a px)
+      const moved = Math.abs(fr.H[1]) + Math.abs(fr.H[2]) + Math.abs(fr.H[3]), deep = disc.deep?.();
+      if (deep ? !(moved * deep.scalePx > 1e-4) : moved < 1e-12) return null;
       const X = genLog(fr.H, p.stepSec);
-      if (genIsZero(X)) return null;
+      if (!deep && genIsZero(X)) return null;
       return { kind: 'H', X, open: p.openSec, step: p.stepSec, shutter: cfg.shutter, frameT: p.frameT, gate: cfg.gate, taps: p.taps, tent: true };
     }
     if (m.kind === 'E') {

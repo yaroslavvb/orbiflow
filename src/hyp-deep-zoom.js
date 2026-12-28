@@ -927,22 +927,13 @@ float deepPxPerUnitAt(vec2 pos, vec2 sizePx) {
   return numer;
 }
 // (by the rim the frame is a half-plane, in which the place vRef px over it stands at the height 1)
-vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
+vec2 deepUvBy(vec2 pos, vec2 sizePx, float vRef) {
   int dm = int(uDeepAxis.z + 0.5);
   vec2 d = pos - 0.5 * sizePx;
-  if (dm == 2) {
-    float s = max(1.0, uDeepRim.w);
-    vec2 u = vec2(d.x / (2.0 * s), -d.y / (2.0 * s));
-    float r2 = dot(u, u);
-    if (r2 >= 0.999) { u *= inversesqrt(r2) * sqrt(0.999); r2 = 0.999; }
-    float k = 1.0 / max(1e-4, 1.0 - r2);
-    return vec3(2.0 * u * k, (1.0 + r2) * k);
-  }
   vec2 n = uDeepAxis.xy;
   float tx = d.x * n.y - d.y * n.x;
   float eps = uDeepRim.x - (d.x * n.x + d.y * n.y);
   float kap = max(0.0, uDeepRim.y);
-  float u = 0.0, v = 1.0;
   if (dm == 1) {
     float halfK = 0.5 * kap;
     float r2 = tx * tx + eps * eps;
@@ -950,44 +941,44 @@ vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
     float a = 1.0 - halfK * eps;
     float b = halfK * tx;
     float invD2 = 1.0 / max(1e-12, a * a + b * b);
-    u = (tx * invD2) / vRef;
-    v = max(1e-4, (numer * invD2) / vRef);
-  } else if (dm == 3) {
+    return vec2((tx * invD2) / vRef, max(1e-4, (numer * invD2) / vRef));
+  }
+  if (dm == 3) {
     float r2 = tx * tx + eps * eps;
     float numer = max(1e-3, eps - 0.5 * kap * r2);
     float denK = max(1e-6, 2.0 - kap * eps);
     float sqR = sqrt(vRef);
-    u = (sqrt(2.0 * kap) * tx) / (denK * sqR);
-    v = max(1e-4, (2.0 * sqrt(numer)) / (denK * sqR));
-  } else {
-    float epsC = max(1e-2, eps);
-    float ek = clamp(epsC * kap, 0.0, 3.1414);
-    float xk = clamp(tx * kap, -12.0, 12.0);
-    float denom = max(1e-6, cosh(xk) + cos(ek));
-    float sincX = abs(xk) < 1e-3 ? (1.0 + xk * xk * (1.0 / 6.0)) : sinh(xk) / xk;
-    float sincE = abs(ek) < 1e-3 ? (1.0 - ek * ek * (1.0 / 6.0)) : sin(ek) / ek;
-    u = (2.0 * tx * sincX) / (denom * vRef);
-    v = max(1e-4, (2.0 * epsC * sincE) / (denom * vRef));
+    return vec2((sqrt(2.0 * kap) * tx) / (denK * sqR), max(1e-4, (2.0 * sqrt(numer)) / (denK * sqR)));
   }
-  float ur2 = u * u + v * v;
-  return vec3(u / v, (ur2 - 1.0) / (2.0 * v), (ur2 + 1.0) / (2.0 * v));
+  float epsC = max(1e-2, eps);
+  float ek = clamp(epsC * kap, 0.0, 3.1414);
+  float xk = clamp(tx * kap, -12.0, 12.0);
+  float denom = max(1e-6, cosh(xk) + cos(ek));
+  float sincX = abs(xk) < 1e-3 ? (1.0 + xk * xk * (1.0 / 6.0)) : sinh(xk) / xk;
+  float sincE = abs(ek) < 1e-3 ? (1.0 - ek * ek * (1.0 / 6.0)) : sin(ek) / ek;
+  return vec2((2.0 * tx * sincX) / (denom * vRef), max(1e-4, (2.0 * epsC * sincE) / (denom * vRef)));
+}
+vec3 deepScreenToQBy(vec2 pos, vec2 sizePx, float vRef) {
+  if (int(uDeepAxis.z + 0.5) == 2) {
+    vec2 d = pos - 0.5 * sizePx;
+    float s = max(1.0, uDeepRim.w);
+    vec2 u = vec2(d.x / (2.0 * s), -d.y / (2.0 * s));
+    float r2 = dot(u, u);
+    if (r2 >= 0.999) { u *= inversesqrt(r2) * sqrt(0.999); r2 = 0.999; }
+    float k = 1.0 / max(1e-4, 1.0 - r2);
+    return vec3(2.0 * u * k, (1.0 + r2) * k);
+  }
+  vec2 uv = deepUvBy(pos, sizePx, vRef);
+  float ur2 = dot(uv, uv);
+  return vec3(uv.x / uv.y, (ur2 - 1.0) / (2.0 * uv.y), (ur2 + 1.0) / (2.0 * uv.y));
 }
 vec3 deepScreenToQPic(vec2 pos, vec2 sizePx) { return deepScreenToQBy(pos, sizePx, max(1.0, uDeepRim.z)); }
 `;
 
 export const DEEP_H_PROJECT_GLSL = `
-vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
+// (where the place (u, v) of that half-plane is shown, and how many px the plane's unit has there)
+vec2 deepFromUv(float u, float v, vec2 sizePx, out float k) {
   int dm = int(uDeepAxis.z + 0.5);
-  if (dm == 2) {
-    float s = max(1.0, uDeepRim.w);
-    k = (2.0 * s) / max(1.0, 1.0 + p.z);
-    return vec2(0.5 * sizePx.x + k * p.x, 0.5 * sizePx.y - k * p.y);
-  }
-  float den = p.y > 0.0
-    ? (1.0 + p.x * p.x) / max(1e-6, p.z + p.y)
-    : max(1e-6, p.z - p.y);
-  float u = p.x / den;
-  float v = 1.0 / den;
   float vRef = max(1.0, uDeepRim.z);
   float kap = max(0.0, uDeepRim.y);
   float tx = 0.0, eps = 0.0;
@@ -1028,6 +1019,17 @@ vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
   }
   vec2 n = uDeepAxis.xy;
   return 0.5 * sizePx + vec2(tx * n.y + (uDeepRim.x - eps) * n.x, -tx * n.x + (uDeepRim.x - eps) * n.y);
+}
+vec2 deepProject(vec3 p, vec2 sizePx, out float k) {
+  if (int(uDeepAxis.z + 0.5) == 2) {
+    float s = max(1.0, uDeepRim.w);
+    k = (2.0 * s) / max(1.0, 1.0 + p.z);
+    return vec2(0.5 * sizePx.x + k * p.x, 0.5 * sizePx.y - k * p.y);
+  }
+  float den = p.y > 0.0
+    ? (1.0 + p.x * p.x) / max(1e-6, p.z + p.y)
+    : max(1e-6, p.z - p.y);
+  return deepFromUv(p.x / den, 1.0 / den, sizePx, k);
 }
 /**
  * How many px the plane's unit has at the place pos of Klein's disc along the way bn on the screen, k the mean of the two scales there (deepProject): R w^2 toward the rim and R w along it, w = sqrt(1 - r^2). Far from

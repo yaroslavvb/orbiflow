@@ -32,6 +32,8 @@
 //
 // The first frame of a flick has none before it and is averaged from its own. A zoom has another chart in every picture, and
 // goes as every slower picture does.
+//
+// Past 16 times the same is done by the places of the camera that the picture has there (chain-gl-deep.js), by a program of its own.
 
 import { ENCODE_PREMUL_GLSL, GLSL_HEAD, LAB_APPLY_GLSL } from './gl-utils.js';
 import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
@@ -39,6 +41,7 @@ import { exposureWeights } from './exposure.js';
 import { fadeZ } from './chain-gl-insts.js';
 import { genExp4, uhpMob4 } from './chain-gl-geom.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
+import { DEEP_PLACES_GLSL, bindDeepPlaces, deepMotion } from './chain-gl-deep.js';
 
 /**
  * From how long a step on, css px, a picture is kept and the ones before it are read: there the exposure's soft end is whole, and reaches two steps back. As
@@ -52,7 +55,8 @@ export const stepAtMiddle = (G, { X, step }) => 2 * Math.hypot(X.br, X.bi) * ste
 /** The moments that are laid over the exposure, each picture drawn out over what lies between two of them. (An even number: exposure.js, exposureWeights.) */
 export const KEPT_MOMENTS = 16;
 
-export const KEPT_FS = `${GLSL_HEAD}uniform sampler2D uSrc;      // this frame's picture, with which its step ended, as light
+/** The pass, by the places of a kind of picture (`places`: its functions placeAt, drawnAt, moved, printAt, isPastRim and coverAt, and what they are told). */
+const keptFs = (places) => `${GLSL_HEAD}uniform sampler2D uSrc;      // this frame's picture, with which its step ended, as light
 uniform sampler2D uBegun;                            // the one before it, with which this step began: both drawn out along this step
 uniform sampler2D uEnded;                            // that one again, with which the step before ended
 uniform sampler2D uBefore;                           // … and the one before that, with which it had begun: both drawn out along that step
@@ -62,14 +66,50 @@ uniform int uPast;                                   // the first of the moments
 uniform vec2 uCssSize;
 uniform vec2 uDstInv;
 uniform float uShown;                                // onto the canvas, so many of its px to a css px; 0: into a picture kept as light
-uniform int uChart;
-uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
-uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
-uniform vec2 uFadeZ;                                 // from where to where its print goes out toward the rim, by the third coordinate of a place; 0: it does not
 uniform vec4 uGo[${2 * KEPT_MOMENTS}];               // to where the place that a pixel showed as each moment began stands in the picture that its step ended with, and in the one that it began with
 uniform float uLight[${KEPT_MOMENTS}];
 out vec4 o;
-${ENCODE_PREMUL_GLSL}${LAB_APPLY_GLSL}${RADIAL_GLSL}
+${ENCODE_PREMUL_GLSL}${places}
+vec4 exposed(vec2 css, vec4 now) {
+  vec2 w = placeAt(css);
+  float own, size, sum = 0.0;
+  drawnAt(w, own);
+  vec4 light = vec4(0.0);
+  for (int i = 0; i < ${KEPT_MOMENTS}; i++) {
+    // (the newer of the step's two pictures, where it has the place about as large as it was seen, a third larger or a quarter smaller at the most; or else the one
+    // that comes nearer to that. What stands far smaller there is mostly its lines, a pixel wide at any size, and dark)
+    bool past = i >= uPast;
+    vec2 at = vec2(0.0);
+    float least = 1e9, part = 0.0;
+    int from = -1;
+    for (int k = 0; k < 2; k++) {
+      if (k + (past ? 2 : 1) > uPictures) break;
+      vec2 there = moved(uGo[2 * i + k], w), seenAt = drawnAt(there, size);
+      if (size <= 0.0) continue;
+      float off = abs(log2(size / own));
+      if (off < least) { least = off; at = seenAt / uCssSize; part = uLight[i] * printAt(there); from = k; }
+      if (off < 0.4) break;
+    }
+    if (from < 0) continue;
+    light += part * (past ? (from == 0 ? texture(uEnded, at) : texture(uBefore, at)) : from == 0 ? texture(uSrc, at) : texture(uBegun, at));
+    sum += part;
+  }
+  // (and the ring itself stays as it stands now)
+  return sum > 1e-4 ? mix(now, light / sum, printAt(w)) : now;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy * uDstInv, css = uv * uCssSize;
+  o = texture(uSrc, uFlip > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv);
+  if (uPictures > 0 && !isPastRim(css)) o = exposed(css, o);
+  // (a round chart is cut at its rim as the other shutters cut it)
+  if (uShown > 0.0) o = encodePremul(o) * coverAt(css);
+}`;
+
+export const KEPT_FS = keptFs(`uniform int uChart;
+uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
+uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
+uniform vec2 uFadeZ;                                 // from where to where its print goes out toward the rim, by the third coordinate of a place; 0: it does not
+${LAB_APPLY_GLSL}${RADIAL_GLSL}
 // (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones)
 bool isStraight() { return uChart == 1 || uChart == 4; }
 bool isUpright() { return uCssSize.y > uCssSize.x; }
@@ -126,40 +166,21 @@ float printAt(vec2 p) {
   float s = dot(p, p), left = 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, (1.0 + s) / max(1e-7, 1.0 - s));
   return left * left * left * left;
 }
-vec4 exposed(vec2 css, vec4 now) {
-  vec2 w = placeAt(css);
-  float own, size, sum = 0.0;
-  drawnAt(w, own);
-  vec4 light = vec4(0.0);
-  for (int i = 0; i < ${KEPT_MOMENTS}; i++) {
-    // (the newer of the step's two pictures, where it has the place about as large as it was seen, a third larger or a quarter smaller at the most; or else the one
-    // that comes nearer to that. What stands far smaller there is mostly its lines, a pixel wide at any size, and dark)
-    bool past = i >= uPast;
-    vec2 at = vec2(0.0);
-    float least = 1e9, part = 0.0;
-    int from = -1;
-    for (int k = 0; k < 2; k++) {
-      if (k + (past ? 2 : 1) > uPictures) break;
-      vec2 there = moved(uGo[2 * i + k], w), seenAt = drawnAt(there, size);
-      if (size <= 0.0) continue;
-      float off = abs(log2(size / own));
-      if (off < least) { least = off; at = seenAt / uCssSize; part = uLight[i] * printAt(there); from = k; }
-      if (off < 0.4) break;
-    }
-    if (from < 0) continue;
-    light += part * (past ? (from == 0 ? texture(uEnded, at) : texture(uBefore, at)) : from == 0 ? texture(uSrc, at) : texture(uBegun, at));
-    sum += part;
-  }
-  // (and the ring itself stays as it stands now)
-  return sum > 1e-4 ? mix(now, light / sum, printAt(w)) : now;
+float coverAt(vec2 css) { return isStraight() ? 1.0 : clamp(0.5 - (length(css - uRound.xy) - uRound.z) * max(1.0, uShown), 0.0, 1.0); }`);
+
+/** The same past 16 times, by the camera's own places. (There a print is laid as far as the window goes, and does not end in a ring by the rim.) */
+export const KEPT_DEEP_FS = keptFs(`${DEEP_PLACES_GLSL}
+vec2 turned(vec2 css) { return vec2(css.x, uCssSize.y - css.y); }
+bool isPastRim(vec2 css) { return deepDistRimAt(turned(css), uCssSize) > 0.5; }
+vec2 placeAt(vec2 css) { return deepPlaceAt(asRim(turned(css))); }
+vec2 moved(vec4 m, vec2 p) { return deepMoved(m, p); }
+vec2 drawnAt(vec2 p, out float size) {
+  vec2 css = turned(deepShownAt(p, size)), room = min(css, uCssSize - css);
+  if (min(room.x, room.y) < 0.0) size = 0.0;
+  return css;
 }
-void main() {
-  vec2 uv = gl_FragCoord.xy * uDstInv, css = uv * uCssSize;
-  o = texture(uSrc, uFlip > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv);
-  if (uPictures > 0 && !isPastRim(css)) o = exposed(css, o);
-  // (a round chart is cut at its rim as the other shutters cut it)
-  if (uShown > 0.0) o = encodePremul(o) * (isStraight() ? 1.0 : clamp(0.5 - (length(css - uRound.xy) - uRound.z) * max(1.0, uShown), 0.0, 1.0));
-}`;
+float printAt(vec2 p) { return 1.0; }
+float coverAt(vec2 css) { return clamp(0.5 - deepDistRimAt(turned(css), uCssSize) * max(1.0, uShown), 0.0, 1.0); }`);
 
 /**
  * The ways of a frame's exposure, for the shader: `go`, to where the place that a pixel showed as each of the moments began stands in the picture that its step ended with,
@@ -171,7 +192,7 @@ void main() {
  *            null: it is not known, and the way goes on as this one came
  */
 export function layMoments(G, motion, plan, before, { go, light }) {
-  const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, along = (X, t) => (straight ? uhpMob4(X, t, G.cosA, G.sinA) : genExp4(X, t));
+  const straight = G.chartId === UHP_ID || G.chartId === BAND_ID, along = (X, t) => (G.deep ? deepMotion(G.deep, X, t) : straight ? uhpMob4(X, t, G.cosA, G.sinA) : genExp4(X, t));
   const steps = plan.steps || 1, reach = plan.span * steps, paceOf = ({ X }) => Math.hypot(X.k, X.br, X.bi);
   const faster = before && reach > motion.step ? Math.min(paceOf(motion) / paceOf(before), before.step / (reach - motion.step)) : 1;
   let past = KEPT_MOMENTS;
@@ -189,15 +210,16 @@ export function layMoments(G, motion, plan, before, { go, light }) {
  * o: { gl()             the pane's context
  *      begin            chain-gl.js, beginBlurPass: a pass over the whole of a picture
  *      fit(T, w, h)     a picture kept as light, w x h: T itself, or made anew at another size
- *      programs         programs-ahead.js, of KEPT_FS }
+ *      programs, deepPrograms   programs-ahead.js, of KEPT_FS and, past 16 times, of KEPT_DEEP_FS }
  * What a picture shows (`seen`): { key: a name for all but its pose, G, W, H, and of one that ends in a ring of bare ground by its rim sceneR, how far out its print goes }.
  */
-export function createKeptPictures({ gl: context, begin, fit, programs }) {
+export function createKeptPictures({ gl: context, begin, fit, programs, deepPrograms = programs }) {
   // The last picture as it was drawn, with its step; the two of that step, drawn out along it; room for the last one drawn out along this step; and how many pictures of this flick there were.
   let last = null, ended = null, before = null, begun = null, have = 0;
   const ways = { go: new Float32Array(8 * KEPT_MOMENTS), light: new Float32Array(KEPT_MOMENTS) };
-  const program = () => (programs.ask() || [])[0] || null;
-  const nameOf = ({ key, G, W, H }, w, h) => [key, W, H, w, h, G.chartId, G.cx, G.cy, G.Rpx, G.S, G.y0, G.uhpAngle, G.rk, G.ra].join('|');
+  const program = (G) => ((G.deep ? deepPrograms : programs).ask() || [])[0] || null;
+  // (past 16 times the chart is the camera's: one that a zoom has moved has other places)
+  const nameOf = ({ key, G, W, H }, w, h) => [key, W, H, w, h, G.chartId, ...(G.deep ? [G.deep.mode, G.deep.logZ, G.deep.nx, G.deep.ny, G.deep.h0Px, G.deep.vRefPx] : [G.cx, G.cy, G.Rpx, G.S, G.y0, G.uhpAngle, G.rk, G.ra])].join('|');
 
   /** Draw with the four pictures into what the program was begun for. What else it is told is told before. */
   function draw(u, textures) {
@@ -210,7 +232,7 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     for (const unit of [3, 2, 1, 0]) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, null); }
   }
-  const beginInto = (src, to, { W, H }) => begin(program(), src, to.fbo, to.w, to.h, { gW: W, gH: H });
+  const beginInto = (src, to, { G, W, H }) => begin(program(G), src, to.fbo, to.w, to.h, { gW: W, gH: H });
   /** The picture `src` (`flip`: it stands on its head) into a smaller one. */
   function copy(src, flip, to, seen) {
     const gl = context(), u = beginInto(src, to, seen);
@@ -226,7 +248,7 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
    * pass, for another picture. `dpr`: the canvas's px to a css px. Only where it is a flick's (isFlick).
    */
   function expose(to, src, seen, motion, plan, dpr, drawOut) {
-    const gl = context(), { G, H } = seen, z = seen.sceneR > 0 ? fadeZ(G, seen.sceneR) : null;
+    const gl = context(), { G, H } = seen, z = seen.sceneR > 0 && !G.deep ? fadeZ(G, seen.sceneR) : null;
     if (have && last.name !== nameOf(seen, to.w, to.h)) have = 0;
     if (have) drawOut(last.tex, begun);
     const past = layMoments(G, motion, plan, have ? last : null, ways), u = beginInto(src, to, seen);
@@ -234,11 +256,14 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
     gl.uniform1i(u.uPast, past);
     gl.uniform1f(u.uFlip, 0);
     gl.uniform1f(u.uShown, dpr);
-    gl.uniform1i(u.uChart, G.chartId);
-    gl.uniform3f(u.uRound, G.cx, H - G.cy, G.Rpx);
-    gl.uniform2f(u.uStraight, H - G.y0, G.S);
-    bindRadialUniform(gl, u, G);
-    gl.uniform2f(u.uFadeZ, ...(z || [0, 0]));
+    if (G.deep) bindDeepPlaces(gl, u, G);
+    else {
+      gl.uniform1i(u.uChart, G.chartId);
+      gl.uniform3f(u.uRound, G.cx, H - G.cy, G.Rpx);
+      gl.uniform2f(u.uStraight, H - G.y0, G.S);
+      bindRadialUniform(gl, u, G);
+      gl.uniform2f(u.uFadeZ, ...(z || [0, 0]));
+    }
     gl.uniform4fv(u.uGo, ways.go);
     gl.uniform1fv(u.uLight, ways.light);
     draw(u, [src, have ? begun.tex : src, have ? ended.tex : src, have > 1 ? before.tex : src]);
@@ -256,13 +281,13 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
 
   return {
     expose, keep,
-    /** Is a picture whose step takes its middle so many css px one of a flick, as the ones before it stand? And is the program there. */
-    isFlick: (px) => px >= (have ? STAYS_PX : FLICK_PX) && !!program(),
+    /** Is a picture whose step takes its middle so many css px one of a flick, as the ones before it stand? And is the program there, for a chart of the geometry G. */
+    isFlick: (px, G) => px >= (have ? STAYS_PX : FLICK_PX) && !!program(G),
     /** What comes next does not follow on the pictures that are kept: it rests, or is drawn otherwise. */
     forget() { have = 0; },
     /** At rest, on a screen of w x h: the program begun and room made, for a frame that moves makes nothing. */
     prepare(w, h) { programs.ask(); fitAll(w, h); },
     /** The context is gone, and all that stood on it. */
-    lost() { last = ended = before = begun = null; have = 0; programs.forget(); },
+    lost() { last = ended = before = begun = null; have = 0; programs.forget(); deepPrograms.forget(); },
   };
 }

@@ -1,8 +1,8 @@
 // camera-accumulator.js — how far the camera has gone: in the frame that is being drawn, and in the window that the
 // meters look at. page-camera.js adds each move to it, once; the frame's exposure and the meters read it.
 
-import { eI, eMul } from './vendor/motion/motion-60hz.js';
-import { psuI, psuMul } from './vendor/psu.js';
+import { eI, eMul, so21StepToPSU } from './vendor/motion/motion-60hz.js';
+import { psuI, psuInv, psuMul } from './vendor/psu.js';
 
 /**
  * Unified per-frame and per-fidelity-window camera-delta accumulator.
@@ -60,6 +60,16 @@ export function createCameraAccumulator() {
       frame.zoomDx += dx;
       frame.zoomDy += dy;
     },
+    /**
+     * The hyperbolic picture is told from another frame from now on, to which the motion S takes the places of the one before: what it has moved so far is told in that. (Past 16 times each step of a zoom takes the frame along.)
+     * null: it is another kind of place there, and what it has moved is no more told of.
+     */
+    reframe(S) {
+      const g = S && so21StepToPSU(S);
+      for (const slot of [frame, fid]) if (slot.H[1] || slot.H[2] || slot.H[3]) slot.H = g ? psuMul(psuMul(g, slot.H), psuInv(g)) : psuI();
+    },
+    /** The page has set the zoom by itself, and the picture came by no way. */
+    leapt() { frame.zoomLogDelta = frame.zoomDx = frame.zoomDy = 0; frame.H = psuI(); },
     addSlide(sd) {
       pendingSlideDelta += sd;
       fid.slideDelta += sd;
