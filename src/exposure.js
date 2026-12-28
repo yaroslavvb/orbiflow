@@ -251,3 +251,5 @@ export function ringSoftEnd(
  * moment, and not at the two ends of the step alone. (The slide is the step's at the size of now.)
  */
 export const besideZoom = (u, grown) => (Math.abs(grown) > 1e-6 ? -Math.expm1(-grown * u) / Math.expm1(grown) : u);
+/** … and of one that is laid after the zoom, as the shutters of the round views take the two, and the geodesic strip's, which goes with them. */
+export const afterZoom = (u, grown) => (Math.abs(grown) > 1e-6 ? Math.expm1(grown * u) / Math.expm1(grown) : u);

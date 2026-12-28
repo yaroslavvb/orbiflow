@@ -12,10 +12,11 @@ export const FLOW_H_MOST = 24;
 
 // Keep the radius decision outside the hot pan loop. Both paths use the
 // same inverse camera move, visibility weights and linear-light average.
-const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
-      vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? radialFromW(wj) : wj;
+// (`from`: the place that w is, as the picture has it)
+const discFlowPosition = (from) => `vec2 wj = mobiusApplyH(uTapsMat[j], w);
+      vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? (slidesStrip(uTapsMat[j]) ? slidOnStrip(uTapsMat[j], ${from}) : radialFromW(wj)) : wj;
       vec2 posj = uRect.xy + (pj + past) * uRect.z;`;
-const discFlowTap = `${discFlowPosition}
+const discFlowTap = (from) => `${discFlowPosition(from)}
       float weight = shown > 0.0 && cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
@@ -146,7 +147,7 @@ uniform sampler2D uSrc;
 uniform float uSrcFlipY;
 uniform float uSrcLinear;
 uniform float uDstLinear;
-uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band
+uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band, 5: a radial view, or the geodesic strip (radial-chart.js)
 uniform vec4 uRect;      // (cx, H - cy, Rpx, log radius change) in Y-up CSS px
 uniform vec2 uRadiusStep; // First projected scale and factor per tap in this pass
 uniform vec2 uZoomOffset; // Current centre minus pivot, disc radii, Y up
@@ -272,7 +273,7 @@ ${FLOW_HALF_PLANE_GLSL}
     if (!cropped && uSrcLinear > 0.5 && uSrcFlipY <= 0.5) {
       for (int j = 0; j < ${FLOW_H_MOST}; j++) {
         if (j >= uTaps) break;
-        ${discFlowPosition}
+        ${discFlowPosition('q')}
         float weight = uShaped > 0.5 ? uTapW[j] : 1.0;
         acc += weight * texture(uSrc, clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
         wSum += weight;
@@ -280,7 +281,7 @@ ${FLOW_HALF_PLANE_GLSL}
     } else {
       for (int j = 0; j < ${FLOW_H_MOST}; j++) {
         if (j >= uTaps) break;
-        ${discFlowTap}
+        ${discFlowTap('q')}
       }
     }
   } else {
@@ -297,7 +298,7 @@ ${FLOW_HALF_PLANE_GLSL}
       past = vec2(0.0);
       if (rr >= held) { vec2 on = qt * sqrt(held / rr); past = qt - on; qt = on; rr = held; }
       vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : uChart == 5 ? radialToW(qt) : qt;
-      ${discFlowTap}
+      ${discFlowTap('qt')}
     }
   }
   o = finishFlow(acc, wSum, uv0Src) * rimCov;

@@ -3,6 +3,7 @@
 // chart.js (the hyperbolic plane's), euclid-chart.js and sphere-chart.js; their numbers are chart-ids.js.
 
 import { isRadialChart } from './radial-chart.js';
+import { isStripChart } from './strip-chart.js';
 
 /** Is it one of the ball's sheets, the maps that cover the plane with the ball over and over and that a hand slides:
  *  Peirce's square, Lee's triangle, Mercator's strip? (By its name or its number; sphere-chart.js has what each is.) */
@@ -10,6 +11,8 @@ export { isSheetChart } from './sphere-chart.js';
 
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
+/** Does the picture lie level by a line of the surface: the band, and the geodesic strip? A hand slides it and turns nothing there, and Play goes along that line. */
+export const liesLevel = (chart) => chart === 'band' || isStripChart(chart);
 /** Does Unfold lay a surface out in this one: the two discs, the globe, the plane? A Pattern in any other comes up at the end round what lies there (torus-print.js, endOf). */
 export const unfoldsOnto = (chart) => ['disc', 'klein', 'globe', 'plane'].includes(chart);
 /** Is it one of the two charts that lay the sphere out flat in a disc, the projective one and Lambert's? */

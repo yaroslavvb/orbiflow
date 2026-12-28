@@ -15,7 +15,9 @@
 // from before. None of these four keeps angles: along the radius the picture's scale is R f'(rho), across it
 // R f(rho)/sinh(rho), R the rim's radius in px. A line of the plane is neither a circle nor straight in them: it is
 // drawn through its points (chart.js, radialCurve). Pure: no DOM.
-
+//
+// The geodesic strip (strip-chart.js) is no radial view, but to a painter it is one more of its kind: it has two scales at a
+// place as well, and its way out, along which the first of them goes, is straight off the surface's own line.
 
 import { RADIAL_ID } from './chart-ids.js';
 
@@ -25,6 +27,8 @@ const INDEX = { equi: 0, log: 1, area: 2, soft: 3 };
 /** A chart's number among the radial ones (what the shaders are told), or -1. */
 export const radialIndex = (chart) => (INDEX[chart] === undefined ? -1 : INDEX[chart]);
 export const isRadialChart = (chart) => INDEX[chart] !== undefined;
+/** The geodesic strip's number beside those four, for the painters: strip-chart.js has its places and its scales. */
+export const STRIP = 4;
 
 /**
  * Each chart's one number: its least, its most, and what it is where the surface's tile is not known. For the three
@@ -170,6 +174,12 @@ export function radialScales(kind, n, sh, out) {
 export const radialLeast = (kind, a, rho) => Math.min(radialDr(kind, a, rho), radialAcross(kind, a, rho));
 /** The most of either within `by` of there. (Both fall on the way out but for one: along its radius the equal-area disc grows.) */
 export const radialMost = (kind, a, rho, by = 0) => Math.max(radialDr(kind, a, Math.max(0, rho - by)), radialDr(kind, a, rho + by), radialAcross(kind, a, Math.max(0, rho - by)));
+/** What the view does at a place, by the one number s that its scales go by there: radialPlace of the shaders, below, which says what the four are. */
+export function radialPlaceAt({ rk, ra, rn }, s) {
+  if (rk === STRIP) { const far = Math.asinh(s); return [rn, rn / Math.sqrt(1 + s * s), rn * far, far]; }
+  const rho = Math.acosh(Math.max(1, -s));
+  return [radialDr(rk, ra, rho), radialAcross(rk, ra, rho), radialR(rk, ra, rho), rho];
+}
 /** How far out radialLeast is still `least`: 0 where it is less in the middle, and Infinity where it is more at the rim of a view that ends there. */
 export function radialLeastTo(kind, a, least) {
   let lo = 0, hi = radialEnds(kind) ? a : 40;
@@ -193,10 +203,15 @@ export function radialRoom(kind, n, rpx, T, c, u) {
 
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
- * radialNorm of the two, unused). Each program that includes this declares the uniform through it.
+ * radialNorm of the two, and for the strip 1 where it stands upright). Each program that includes this declares the uniform through it.
+ * The strip has its places here too (strip-chart.js: how far along its line, and how far off it), and for whoever asks after a unit radialUnits has
+ * what all five have at a place.
  */
 export const RADIAL_GLSL = `
 uniform vec4 uRadial;
+bool isStrip() { return uRadial.x > ${STRIP - 0.5}; }
+// (asinh by a card that takes the logarithm of x + sqrt(x x + 1) has no digit left where x is a large number below nothing)
+float arsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 float radialRho(float r) {
   int kind = int(uRadial.x + 0.5);
   if (kind == 0) return r * uRadial.y;
@@ -219,8 +234,15 @@ float radialDr(float rho) {
   float c = cosh(rho * uRadial.z);
   return uRadial.z / (c * c);
 }
+// (how far off its line the strip has the place k)
+float offStrip(vec2 k) { return uRadial.y * (uRadial.w > 0.5 ? -k.x : k.y); }
 // (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
 vec3 radialToQ(vec2 k) {
+  if (isStrip()) {
+    vec2 at = uRadial.y * (uRadial.w > 0.5 ? vec2(k.y, -k.x) : k);
+    float c = cosh(at.y);
+    return vec3(sinh(at.x) * c, sinh(at.y), cosh(at.x) * c);
+  }
   float r = length(k);
   if (r < 1e-6) return vec3(k / max(radialDr(0.0), 1e-9), 1.0);
   float rho = radialRho(min(r, 0.99995));
@@ -228,9 +250,29 @@ vec3 radialToQ(vec2 k) {
 }
 // (and where the picture shows a point q of the hyperboloid: in the rim's radii from the middle, y up)
 vec2 radialFromQ(vec3 q) {
+  if (isStrip()) {
+    vec2 at = uRadial.z * vec2(arsinh(q.x * inversesqrt(1.0 + q.y * q.y)), arsinh(q.y));
+    return uRadial.w > 0.5 ? vec2(-at.y, at.x) : at;
+  }
   float sh = length(q.xy);
   if (sh < 1e-6) return q.xy * radialDr(0.0);
   return (q.xy / sh) * radialR(asinh(sh));
+}
+// (the two scales that such a view has at the place q, in the rim's radii to a unit: the first one's, that of a step out from the middle, or straight off the strip's line; the other's, across that;
+//  and the way on the screen, y up, that the first of them goes)
+vec4 radialUnits(vec3 q) {
+  if (isStrip()) return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + q.y * q.y), uRadial.w > 0.5 ? vec2(-1.0, 0.0) : vec2(0.0, 1.0));
+  float sh = length(q.xy);
+  if (sh < 1e-6) return vec4(vec2(radialDr(0.0)), 1.0, 0.0);
+  float rho = asinh(sh);
+  return vec4(radialDr(rho), radialR(rho) / sh, q.xy / sh);
+}
+// (where a move g of the plane, a pair of complex numbers as Poincare's disc has it, takes the place k of the strip where it slides the plane along the strip's line: every place goes as far, and the
+//  digits that the disc has not for a place far along are not asked for)
+bool slidesStrip(vec4 g) { return isStrip() && abs(g.y) + abs(g.w) < 1e-6 * g.x; }
+vec2 slidOnStrip(vec4 g, vec2 k) {
+  float by = uRadial.z * log((g.x + g.z) / (g.x - g.z));
+  return k + (uRadial.w > 0.5 ? vec2(0.0, by) : vec2(by, 0.0));
 }
 `;
 
@@ -238,19 +280,28 @@ vec2 radialFromQ(vec3 q) {
  * And for a painter that works out each pixel by its own point (clocks-fold-gl.js), after RADIAL_GLSL:
  *   radialPixel(k, rpx, q, dqDx, dqDy)   that point, and how far it goes for a css px to the right and for one down, where the rim's
  *                 radius has rpx of them. What lies more than 12 out, in the soft disc's last thousandth, is taken there: a card's numbers end soon after.
- *   radialPlace(z)   what the view does at a place, z the cosh of its way from the middle: (a unit along the radius and one across it, in the
- *                 rim's radii; the radius that the place is drawn at; and that way itself)
+ *   radialPlace(s)   what the view does at a place, by the one number that its scales go by there (clocks-fold-gl.js, sizeVector: less the cosh of its way from the middle, or the sinh of its way off the
+ *                 strip's line): (a unit along the first of the two and one across it, in the rim's radii; how far out the place is drawn; and that way itself)
  */
 export const RADIAL_PIXEL_GLSL = `
 void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
+  if (isStrip()) {
+    q = radialToQ(clamp(k, -12.0 * uRadial.z, 12.0 * uRadial.z));
+    // (a step along the line is as much longer on the surface as the place is far off it)
+    float c = sqrt(1.0 + q.y * q.y), px = uRadial.y / rpx;
+    vec3 on = px * vec3(q.z, 0.0, q.x), off = px * vec3(q.x * q.y / c, c, q.z * q.y / c);
+    dqDx = uRadial.w > 0.5 ? -off : on; dqDy = uRadial.w > 0.5 ? -on : -off;
+    return;
+  }
   float r = length(k), rho = min(radialRho(min(r, 0.99995)), 12.0), sh = sinh(rho), ch = cosh(rho);
   vec2 e = r > 1e-12 ? k / r : vec2(1.0, 0.0);
   q = vec3(e * sh, ch);
   vec3 along = vec3(e * ch, sh) / (rpx * radialDr(rho)), across = vec3(-e.y, e.x, 0.0) * ((r > 1e-5 ? sh / r : 1.0 / radialDr(0.0)) / rpx);
   dqDx = e.x * along - e.y * across; dqDy = -e.y * along - e.x * across;
 }
-vec4 radialPlace(float z) {
-  float sh = sqrt(max(0.0, z * z - 1.0)), rho = asinh(sh), r = radialR(rho);
+vec4 radialPlace(float s) {
+  if (isStrip()) { float far = arsinh(s); return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + s * s), uRadial.z * far, far); }
+  float z = max(1.0, -s), sh = sqrt(z * z - 1.0), rho = asinh(sh), r = radialR(rho);
   return vec4(radialDr(rho), sh > 1e-3 ? r / sh : radialDr(0.0), r, rho);
 }
 `;
@@ -261,6 +312,6 @@ vec4 radialPlace(float z) {
  */
 export function bindRadialUniform(gl, u, G) {
   if (!u || u.uRadial == null) return;
-  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, 0);
+  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, G.rk === STRIP && G.upright ? 1 : 0);
   else gl.uniform4f(u.uRadial, 0, 1, 1, 0);
 }

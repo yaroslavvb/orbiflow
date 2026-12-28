@@ -2,7 +2,8 @@
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
 import { projectEuclidInto, seenScale } from './euclid-chart.js';
-import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineEnd, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
@@ -953,7 +954,7 @@ function geodesicPoint(p0, v0, s) {
 
 /**
  * The hyperbolic geodesic `rawN` where it shows, for any hyperbolic chart (`disc`, `uhp`, `klein`, `band`, `equi`,
- * `log`, `area`, `soft`): { p0, v0, sMin, sMax }, its points `geodesicPoint(p0, v0, s)` for s in [sMin, sMax];
+ * `log`, `area`, `soft`, `geodesic`): { p0, v0, sMin, sMax }, its points `geodesicPoint(p0, v0, s)` for s in [sMin, sMax];
  * null where nothing of it does.
  */
 function hypLineSeen(G, flags, rawN) {
@@ -974,7 +975,7 @@ function hypLineSeen(G, flags, rawN) {
     [sMin, sMax] = run;
   } else if (G && G.chartId === RADIAL_ID) {
     if (!radialLineSeen(G, [n0, n1, n2])) return null;
-    const seen = G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
+    const seen = isStripGeom(G) ? radialLineEnd(G) : G.rk !== 3 ? G.ra : 2 * G.ra * Math.atanh(0.9997);
     const sBound = Math.acosh(Math.max(1, Math.cosh(seen) / w));
     sMin = -sBound; sMax = sBound;
   } else if (isBand) {
@@ -1134,6 +1135,7 @@ function radialReachOver(G, least) {
 function lineReachOver(G, p0, v0, least) {
   const { chartId, S, Rpx } = G;
   if (!(least > 0) || G.deep) return [-Infinity, Infinity];                   // (the deep camera's frame is not the chart's)
+  if (isStripGeom(G)) return reachOfCosh(p0[1], v0[1], Math.sqrt(Math.max(0, (S / least) ** 4 - 1)));
   if (chartId === RADIAL_ID) return reachOfCosh(p0[2], v0[2], radialReachOver(G, least));
   if (chartId === UHP_ID) return reachOfCosh(p0[2] - G.sinA * p0[0] - G.cosA * p0[1], v0[2] - G.sinA * v0[0] - G.cosA * v0[1], S / least);
   if (chartId === BAND_ID) return reachOfCosh(p0[1], v0[1], Math.sqrt((S / least) ** 2 - 1));

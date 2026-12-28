@@ -184,7 +184,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const [dx, dy] = [xy[0] - stroke.px[0], xy[1] - stroke.px[1]], d = Math.hypot(dx, dy);
     // (how far the hand went, as a length of the surface: by the smaller of the chart's sizes at the two ends)
     const grew = extendLine(stroke.line, u.P, stroke.step / Math.min(u.least, stroke.least));
-    if (stroke.two && fr.radial && d > 0) { widen(fr.radial.middle, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
+    if (stroke.two && fr.radial && d > 0) { widen(fr.radial, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
     stroke.px = xy; stroke.least = u.least; stroke.far += d;
     return grew;
   }
@@ -192,8 +192,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * How wide the line is, in a radial view: a length of the surface has two sizes at the press there, along the radius and across it, and a line is as wide as the way straight across it has them. So the pen's width is
    * told by the ways that the hand went, each by how far. By the lesser of the two, as a dot has it, a pen of 9 px left a line of 50 px round the middle of oo, and one that hid the whole of the middle tile.
    */
-  function widen([cx, cy], dx, dy, d) {
-    const s = stroke, ex = s.px[0] + 0.5 * dx - cx, ey = s.px[1] + 0.5 * dy - cy, r = Math.hypot(ex, ey), round = r > 1e-6 ? (ex * dy - ey * dx) / (r * d) : 0;
+  function widen({ middle: [cx, cy], way }, dx, dy, d) {
+    const s = stroke, ex = way ? way[0] : s.px[0] + 0.5 * dx - cx, ey = way ? way[1] : s.px[1] + 0.5 * dy - cy, r = Math.hypot(ex, ey), round = r > 1e-6 ? (ex * dy - ey * dx) / (r * d) : 0;
     s.wide += d * Math.hypot(s.two[0] * round, s.two[1] * Math.sqrt(Math.max(0, 1 - round * round))); s.gone += d;
     s.style = { ...s.style, w: (s.pen * s.gone) / s.wide };
   }

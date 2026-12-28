@@ -4,6 +4,7 @@
 import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
 import { projectInto, projectIdeal, funnelView, bandLineScale, radialRunEnd } from './chart.js';
 import { radialAcross } from './radial-chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
 import { discLine } from './arcs.js';
 import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-deep-zoom.js';
@@ -203,7 +204,7 @@ function deepRecord(G, n, s0, s1) {
  * page-scene-reach.js, radialReach. The marks over a print with a canvas of its own have no such end, and are all there.)
  */
 export function axisSeen(G, sceneR, n) {
-  if (!(sceneR > 0)) return 1;
+  if (!(sceneR > 0) || isStripGeom(G)) return 1;
   const t = Math.max(0, Math.min(1, radialAcross(G.rk, G.ra, Math.asinh(Math.abs(n[2]))) / radialAcross(G.rk, G.ra, sceneR - 0.15) / 5 - 1));
   return t * t * (3 - 2 * t);
 }

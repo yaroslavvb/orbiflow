@@ -7,6 +7,7 @@ import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { radialMost, radialScales } from './radial-chart.js';
+import { isStripGeom, stripOut } from './strip-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
@@ -28,6 +29,8 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *                    Fri 11 Dec 2026, 22:04: it "just appears and disappears").
  *   both(P, x, out)  a radial view alone (radial-chart.js), null elsewhere: it has two scales at a place, and presses a far copy to a
  *                    thin one along the radius. How many px a unit has there [along the radius, across it]; `put` tells the lesser, and these two as out[4] and out[5]
+ *                    The geodesic strip (strip-chart.js) is told as one of them, whose first scale goes straight off its line: rim.way says that way, [right, down], the same at every
+ *                    place, and there is no rim to be cut at
  * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
  * pane has none of them.
  */
@@ -104,6 +107,17 @@ export function carrier(disc, kind) {
         out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
+    } else if (isStripGeom(G)) {
+      const { cx, cy, Rpx, S, upright } = G;
+      put = (P, x, out) => {
+        at(P, x);
+        const c = Math.sqrt(1 + t[1] * t[1]), along = S * Math.asinh(t[0] / c), off = S * Math.asinh(t[1]);
+        const ox = upright ? cx - off : cx + along, oy = upright ? cy - along : cy - off;
+        out[0] = ox; out[1] = oy; out[2] = S / c; out[3] = 1; out[4] = S; out[5] = S / c;
+        return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+      };
+      const both = (P, x, out) => { at(P, x); out[0] = S; out[1] = S / Math.sqrt(1 + t[1] * t[1]); return out; };
+      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G, way: stripOut(G) }, reach: (P, x, r) => r * S, both, put, whole: true };
     } else if (G.chartId === RADIAL_ID) {
       const { cx, cy, Rpx, rk, ra, rn } = G, two = [0, 0];
       put = (P, x, out) => {
@@ -214,12 +228,12 @@ export const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math
 /**
  * What a hand on the picture asks of its chart, C the carrier (or null) and `placeAt(x, y)` the pane's own way back from the screen:
  *   scaleAt(p)   how many px a unit has at the point p of the picture; 0 where the chart does not show it. In a radial view, which has two scales there, their mean, as Klein's disc tells it
- *   radial       null but in such a view: { middle: [x, y] of the picture, scalesAt(p): [along the radius, across it], placeAt, onScreen(p) } (draw-hand.js)
+ *   radial       null but in such a view: { middle: [x, y] of the picture, way: the geodesic strip's own (carrier, both), scalesAt(p): [along the radius, across it], placeAt, onScreen(p) } (draw-hand.js)
  */
 export function underHand(C, placeAt) {
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], scalesAt = C?.both ? (p) => C.both(I, p, [0, 0]) : null;
   return {
     scaleAt: (p) => { if (!C || !C.put(I, p, o)) return 0; if (!scalesAt) return o[2]; const [a, b] = scalesAt(p); return Math.sqrt(a * b); },
-    radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
+    radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], way: C.rim.way ?? null, scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
   };
 }

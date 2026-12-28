@@ -94,7 +94,7 @@ export function createClocksWalk(deps) {
     // within the WALK_PAD / WALK_LEAST margin instead of rewalking 2400 copies on every wheel tick.
     mid.stand = pic.onDisc
       ? W + '|' + H + '|' + chartKey
-      : W + '|' + H + '|' + zoom + '|' + chartKey + '|' + mid.x.toFixed(1) + '|' + mid.rpx.toFixed(1);
+      : W + '|' + H + '|' + zoom + '|' + chartKey + '|' + mid.x.toFixed(1) + '|' + mid.y.toFixed(1) + '|' + mid.rpx.toFixed(1);
     if (outgrown(pic)) walkAnew(pic);
     // Keep the walk in its own frame. Use the single scratch matrix for each copy below instead of
     // allocating a matrix and wrapper for every copy in every frame. Only state() needs the view later.

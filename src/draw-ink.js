@@ -405,7 +405,7 @@ export function createDrawInk() {
    * (Which way it goes at a place: as the stretch before and the one after say, the shorter of them the more)
    */
   function lean() {
-    const [cx, cy] = [C.rim.cx, C.rim.cy];
+    const { cx, cy, way } = C.rim;
     for (let i = 0; i < nRun; i++) {
       if (OK[i] !== 1) continue;
       let dx = 0, dy = 0, one = 0;
@@ -414,7 +414,7 @@ export function createDrawInk() {
         const bx = X[i + 1] - X[i], by = Y[i + 1] - Y[i], two = bx * bx + by * by;
         if (!(one > 1e-12)) { dx = bx; dy = by; } else if (two > 1e-12) { const k = Math.sqrt(two / one); dx = k * dx + bx / k; dy = k * dy + by / k; }
       }
-      const ex = X[i] - cx, ey = Y[i] - cy, turned = ex * dy - ey * dx, all = (ex * ex + ey * ey) * (dx * dx + dy * dy), u = all > 1e-18 ? (turned * turned) / all : 0;
+      const ex = way ? way[0] : X[i] - cx, ey = way ? way[1] : Y[i] - cy, turned = ex * dy - ey * dx, all = (ex * ex + ey * ey) * (dx * dx + dy * dy), u = all > 1e-18 ? (turned * turned) / all : 0;
       if (dx !== 0 || dy !== 0) S[i] = Math.sqrt(A[i] * A[i] * u + B[i] * B[i] * (1 - u));
     }
   }

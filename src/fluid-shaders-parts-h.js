@@ -170,11 +170,16 @@ float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, floa
     // (a radial view, radial-chart.js: along the radius a unit has rpx f', across it rpx f / sinh. Across is the
     //  smaller far out, by much: the level is taken between the two, a quarter of the way from the smaller, so that
     //  what is drawn far out is neither a blur of the whole tile nor a glitter of single samples)
+    // (the strip's two: S straight off its line, and S / cosh d along it)
     vec2 p = (pos - center) / max(1.0, rpx);
-    float r = min(length(p), 0.9995);
-    float rho = radialRho(r);
-    float along = radialDr(rho);
-    float across = r > 1e-4 ? r / max(1e-6, sinh(rho)) : along;
+    float along, across;
+    if (isStrip()) { along = uRadial.z; across = along / cosh(offStrip(vec2(p.x, -p.y))); }
+    else {
+      float r = min(length(p), 0.9995);
+      float rho = radialRho(r);
+      along = radialDr(rho);
+      across = r > 1e-4 ? r / max(1e-6, sinh(rho)) : along;
+    }
     float lo = max(1e-7, min(along, across)), hi = max(along, across);
     screenMetric = 1.0 / (lo * pow(hi / lo, 0.25) * max(1.0, rpx));
   } else {

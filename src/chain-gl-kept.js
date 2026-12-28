@@ -173,9 +173,10 @@ vec2 drawnAt(vec2 p, out float size) {
     css = uRound.xy + (isUpright() ? vec2(-z.y, z.x) : z);
     size = p.y * inversesqrt(max(1e-20, s));
   } else if (uChart == 5) {
-    float far = max(1e-6, 2.0 * sqrt(s) / below), rho = asinh(far), r = radialR(rho);
-    css = uRound.xy + p * (2.0 / below * r / far * uRound.z);
-    size = r < 1.0 ? sqrt(r / far * radialDr(rho)) : 0.0;
+    vec3 q = vec3(2.0 * p, 1.0 + s) / below;
+    vec2 k = radialFromQ(q), two = radialUnits(q).xy;
+    css = uRound.xy + k * uRound.z;
+    size = dot(k, k) < 1.0 ? sqrt(two.x * two.y) : 0.0;
   } else {
     css = uRound.xy + (uChart == 2 ? 2.0 * p / (1.0 + s) : p) * uRound.z;
     size = uChart == 2 ? pow(below / (1.0 + s), 1.5) : below;
