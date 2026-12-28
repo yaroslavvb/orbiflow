@@ -111,7 +111,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     const { disc } = parts, G = m.kind === 'E' ? disc.euclidGeom() : null, on = (p, near) => disc.toScreen(p, near);
     if (G?.chartId === RING_ID) return { kind: 'ring', c: G.ringKappa, on, unit: 1 };
     // (Riemann's sphere is turned as a ball, and shows the plane's places on it. What Unfold has laid open lies as yet a little beside the Pattern: page-camera.js, inPattern)
-    const ball = G?.chartId === RIEMANN_ID, own = m.kind === 'H' && disc.isElsewhere() ? parts.loop.torusPrint.inPattern : (p) => p;
+    const ball = G?.chartId === RIEMANN_ID, own = m.kind !== 'E' && disc.isElsewhere() ? parts.loop.torusPrint.inPattern : (p) => p;
     const at = ball ? (u, v) => disc.toPoint(u, v)?.s2 : (u, v) => { const q = disc.toPoint(u, v); return q && own(q.p); }, c = at(x, y);
     return c ? { kind: ball ? 'S' : m.kind, c, at, on: ball ? ([u, v, w]) => (w > 0 ? [G.cx + G.Rpx * u, G.cy - G.Rpx * v] : null) : on, unit: ball ? 1 / G.Rpx : disc.unitAt(c) } : null;
   }

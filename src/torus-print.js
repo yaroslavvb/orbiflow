@@ -679,8 +679,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function carriedBy(M) { if (hand) { hand = carried(hand, M); stoodAnew(); } }
   /** The Pattern as it stood before the hand goes by M, and what lies slid stays where it is. (Another copy may lie open there, as with no hand) */
   function wentBefore(M) { hand = toldFor(goneBefore(hand, M)); stoodAnew(); }
-  /** Where a place of the open picture is in the Pattern, in the hyperbolic plane: past what is left of the eye's own way (printed-unfold.js, eyeLeft). */
-  function inPattern(p) { const left = eyeNow(); if (!left) return p; const [x, y] = apply(inv(left), p); return [x, y, Math.hypot(1, x, y)]; }
+  /** Where a place of the open picture is in the Pattern, in the hyperbolic plane and on a ball: past what is left of the eye's own way. In the one that comes after the hand (printed-unfold.js, eyeLeft), on the other before it. */
+  function inPattern(p) {
+    if (shown?.kappa < 0 && flat()) { const by = hand?.by ?? I3; return apply(mul(mul(by, shown.goes), PLANES[-1].inv(mul(by, shown.camera(told.tile)))), p); }
+    const left = eyeNow(); if (!left) return p; const [x, y] = apply(inv(left), p); return [x, y, Math.hypot(1, x, y)];
+  }
   /** What is left of that way now, as a motion; null where there is none. */
   const eyeNow = () => (shown?.kappa > 0 && flat() ? eyeLeft(shown, shown.camera(told.tile)) : null);
   function standsAt(zoom, off) { if (hand) { hand = { ...hand, zoom, off }; stoodAnew(); } }
