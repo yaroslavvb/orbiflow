@@ -17,6 +17,8 @@ import { packDomainWalls } from '../src/domain-bake.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { SPARK_SHADERS, SPARK_N, SPARK_EMITTERS } from '../src/fluid-gl.js';
 import { twistRgb, turnInk, inkOfCode } from '../src/color-sym.js';
+import { sheetsOf } from '../src/tc-inks.js';
+import { acrossOf, onSheet, offSheet } from '../src/fluid-sheets.js';
 import { shader } from './_glsl-card.js';
 
 const RES = 1024;
@@ -36,9 +38,9 @@ function pieceOf(sig, tc = '') {
   return buildFluidDomain(m);
 }
 
-/** What the engine tells the two programs of the piece `d` (fluid-sparks-gl.js, drawPoints), for one speck of the radius rho. */
+/** What the engine tells the two programs of the piece `d` (fluid-sparks-gl.js, drawPoints), for one speck of the radius rho. (Of the picture's RES texels the piece has as many as a square of its sheets, where it has any: fluid-sheets.js) */
 function programsOf(d, rho) {
-  const H = d.kind === 'H', [hx, hy] = H ? d.domHalf : [0, 0];
+  const H = d.kind === 'H', across = acrossOf(sheetsOf(d)), [hx, hy] = H ? d.domHalf.map((x) => across * x) : [0, 0];
   let [ta, tb, tc, td] = [(2 * hx) / RES, 0, 0, (2 * hy) / RES];
   if (!H) [ta, tb, tc, td] = [d.e1[0] / RES, d.e1[1] / RES, d.e2[0] / RES, d.e2[1] / RES];
   const det = Math.abs(ta * td - tb * tc), s = 0.5 * (ta * ta + tb * tb + tc * tc + td * td), sigma = Math.sqrt(s - Math.sqrt(Math.max(0, s * s - det * det)));
@@ -46,7 +48,7 @@ function programsOf(d, rho) {
   const walls = H ? packDomainWalls(d).buf : null, syms = d.syms || [{ M: [1, 0, 0, 1], t: [0, 0] }], basis = d.colorSym?.basis;
   const cols = (m) => [0, 1, 2].map((c) => [...m.slice(3 * c, 3 * c + 3)]);
   const said = {
-    uMode: H ? 0 : 1, uRes: RES, uMany: 1, uSpeckFrom: SPARK_N, uFirst: SPARK_N, uDomCenter: H ? d.domCenter : [0, 0], uDomHalf: H ? d.domHalf : [0, 0], uSigma: sigma, uTexel: [ta, tb, tc, td],
+    uMode: H ? 0 : 1, uRes: RES, uMany: 1, uSpeckFrom: SPARK_N, uFirst: SPARK_N, uDomCenter: H ? d.domCenter : [0, 0], uDomHalf: [hx, hy], uSheets: sheetsOf(d), uSigma: sigma, uTexel: [ta, tb, tc, td],
     uScale: 1, uGain: 1, uSpecks: 1, uSpeckLife: 40, uSpeckHalo: 0, uSpeckRad: rho, uTime: 0, uRosette: d.rosette ? [0.5 * d.rosette.rim, 0.5 * d.rosette.fade, 0.03] : [0, 0, 0], uFrieze: d.frieze ? 1 : 0,
     uSymCount: syms.length, uSymM: syms.map((y) => [...y.M]), uSymT: syms.map((y) => [...y.t]), uTint: Array.from({ length: SPARK_EMITTERS }, () => [1, 1, 1, 1]), uRad: new Array(SPARK_EMITTERS).fill(rho), uLife: 1,
     ...(walls ? { uWallW: four(walls, 0), uWallInv0: four(walls, 1), uWallInv1: four(walls, 2), uWallInv2: four(walls, 3) } : null),
@@ -75,8 +77,8 @@ function lightAt({ fs }, squares, p) {
   for (const s of squares) {
     const x = (p[0] - s.at[0]) * RES, y = (p[1] - s.at[1]) * RES;
     if (Math.abs(x) > s.reach || Math.abs(y) > s.reach) continue;
-    const o = fs.run({ vCol: s.corner.vCol, vInvRho: s.corner.vInvRho, vWhole: s.corner.vWhole, vAt: [x, y] }).o;
-    best = best.map((v, i) => Math.max(v, o[i]));
+    const o = fs.run({ gl_FragCoord: [p[0] * RES, p[1] * RES, 0, 1], vCol: s.corner.vCol, vInvRho: s.corner.vInvRho, vWhole: s.corner.vWhole, vAt: [x, y], vOn: s.corner.vOn })?.o;
+    if (o) best = best.map((v, i) => Math.max(v, o[i]));
   }
   return best;
 }
@@ -232,6 +234,39 @@ test('a spark that goes over a wall goes on in the colour that it has', () => {
         seen++;
       }
       assert.ok(seen >= 6, `${name}: ${seen} places`);
+    }
+  } finally { tcClear(); tcSetRetryMs(400); }
+});
+
+// Where each time of "Time + Color" has a sheet of the piece's pictures to itself (src/fluid-sheets.js) what lies over a wall is a place on another sheet, and beside a square of the picture lies the next one.
+test('on a piece with a sheet for each time a star by a wall is whole on the sheet that the wall leads to, and nothing of it is on any other; and a speck that goes over a wall goes on there', () => {
+  tcSetRetryMs(0);
+  try {
+    for (const [sig, tc] of [['oo', 't3.1.0.0.0'], ['ooo', 'c2.0.0.1.0.0.0.0_t2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oi', 't8.1.0']]) {
+      const d = pieceOf(sig, tc), N = sheetsOf(d), rho = 0.05, P = programsOf(d, rho), name = `${sig} ${tc}`, uvOf = (q) => inDisc(q).map((v, k) => (v - d.domCenter[k]) / (2 * d.domHalf[k]) + 0.5), up = shader(SPARK_SHADERS.SPARK_UPDATE_FS), [hx, hy] = d.domHalf.map((x) => acrossOf(N) * x);
+      assert.ok(N > 1, `${name} has sheets`);
+      const four = (from) => { const { buf } = packDomainWalls(d); return Array.from({ length: MAX_FLUID_WALLS }, (_, i) => Array.from(buf.subarray(4 * (from * MAX_FLUID_WALLS + i), 4 * (from * MAX_FLUID_WALLS + i) + 4))); };
+      up.set({ uMode: 0, uRes: RES, uDomCenter: d.domCenter, uDomHalf: [hx, hy], uSheets: N, uColorSym: d.colorSym.mode, uDt: 1 / 60, uLife: 5, uSpeckFrom: SPARK_N, uSpecks: 40, uSpeckLife: 1e3, uVelocity: () => [0, 0, 0, 0], uFoldDye: () => [0.5, 0.5, 0, 0], uWallCount: d.walls.length, uWallW: four(0), uWallInv0: four(1), uWallInv1: four(2), uWallInv2: four(3) });
+      let seen = 0, on = 0, other = 0, moved = 0;
+      d.walls.forEach((wall, i) => {
+        const q = byWall(wall, 0.004), past = byWall(wall, -0.004), s = i % N, uv = uvOf(q);
+        if (foldPoint(d, q).steps || !uv.every((v) => v > 0.02 && v < 0.98)) return;
+        const f = foldPoint(d, past, 400, [0, 0, s]), to = f.colorPerm[2], squares = squaresOf(P, onSheet(N, s, ...uv)), over = squares.find((x) => x.image === i + 1), [u, v, sheet] = over ? offSheet(N, ...over.at) : [];
+        if (f.steps !== 1 || !over) return;
+        assert.ok(sheet === to && Math.hypot(u - uvOf(apply(wall.gInv, q))[0], v - uvOf(apply(wall.gInv, q))[1]) < 1e-4, `${name}: over the wall ${i} it stands on the sheet ${sheet}, and the wall leads from ${s} to ${to}`);
+        // (light by light: beside the star itself, and beside its image, on every sheet)
+        for (let k = 0; k < N; k++) for (const [at, mine] of [[uv, s], [uvOf(f.q), to]]) {
+          const light = lightAt(P, squares, onSheet(N, k, ...at))[3];
+          if (k === mine) { assert.ok(light > 0.5, `${name}: the wall ${i}, on the sheet ${k}: ${light}`); on++; }
+          // (the two ends of a wall may be one place of the disc on two sheets, and near one another)
+          else if (!(k === s && farH(f.q, q) < 2 * rho) && !(k === to && farH(f.q, q) < 2 * rho)) { assert.equal(light, 0, `${name}: the wall ${i}, on the sheet ${k}`); other++; }
+        }
+        // a speck that is past the wall, on the sheet s: the next step has it at home, on the sheet that the wall leads to
+        const got = offSheet(N, ...up.run({ gl_FragCoord: [SPARK_N + 3.5, 0.5, 0, 1], uState: () => [...onSheet(N, s, ...uvOf(past)), 10, 0] }).o);
+        if (uvOf(past).every((x) => x > 0.01 && x < 0.99)) { assert.ok(got[2] === to && Math.hypot(got[0] - uvOf(f.q)[0], got[1] - uvOf(f.q)[1]) < 1e-3, `${name}: the speck past the wall ${i} is on ${got[2]}, and ${to} is asked`); moved++; }
+        seen++;
+      });
+      assert.ok(seen >= 6 && on >= 12 && other >= 6 && moved >= 4, `${name}: ${seen} walls, ${on} places with light, ${other} without, ${moved} specks`);
     }
   } finally { tcClear(); tcSetRetryMs(400); }
 });

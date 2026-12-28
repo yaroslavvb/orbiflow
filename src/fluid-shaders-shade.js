@@ -172,14 +172,17 @@ vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
 `;
 export const LIN_MIP_HELPER_GLSL = SRGB_GLSL + LIN_MIP_OPTICAL_GLSL;
 
-/** The fine eddies of an enlarged picture (msCascade), after buildCatmull5TapGLSL: the ink read again a little along them. `res`: the picture's side. */
-export const fineEddiesGLSL = (res) => `
+/**
+ * The fine eddies of an enlarged picture (msCascade), after buildCatmull5TapGLSL: the ink read again a little along them. `res`: the picture's side. Where the picture has sheets of the piece (fluid-sheets.js) they go by the piece: `at` is the place on it,
+ * `side` its own side, and `per` what a way there is on the picture.
+ */
+export const fineEddiesGLSL = (res, { at = 'uv', side = res, per = '' } = {}) => `
   if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
     float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float edgeFade = smoothstep(0.0, 0.025, min(min(${at}.x, 1.0 - ${at}.x), min(${at}.y, 1.0 - ${at}.y)));
     float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
     if (act > 0.004) {
-      vec3 ms = msCascade(uv, ${res}, ppt, simTime, act);
+      vec3 ms = msCascade(${at}, ${side}, ppt, simTime, act);${per}
       if (dot(ms.xy, ms.xy) > 1e-12) {
         vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
         resCol = mix(resCol, adv, 0.65);

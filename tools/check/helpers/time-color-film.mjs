@@ -1,5 +1,10 @@
 // The film of the Jets under "Time + Color" as a section reads it: the card and its keys, and whether the picture has the law of the assignment.
-import { waitFrames } from '../harness.mjs';
+import { waitFrames, rest } from '../harness.mjs';
+import { makeModel } from '../../../src/model.js';
+import { baseFluidDomain, foldPoint, picToPieceRaw, tcPlanOn, tcSigOf } from '../../../src/fluid-domain.js';
+import { tcSet, tcClear, tcParse } from '../../../src/tc-store.js';
+import { tcLocate, tcViewInto } from '../../../src/tc-kernel.js';
+import { apply } from '../../../src/hyp.js';
 
 const T = 6, PER = 12;                                    // (the period, s; pictures read in one)
 /** Until the Jets run. */
@@ -105,4 +110,77 @@ export const inksMoved = async (pg, gen, by, n, reach) => {
     }
     return { seen, right, wrong };
   }, { at, by, n });
+};
+
+/**
+ * An assignment put on by the keys of the card: `count` 'n' colours or 'm' parts of the period, so many, and the value `val` for the generator `gen`. What is not as it has to be, in words, or '': its text, that it has `kinds` kinds of copy, that so many
+ * `copies` of the surface are held for them, that nothing is said to be wrong with it, and that the address has it.
+ */
+export const putOn = async (pg, count, many, gen, val, { text, kinds, copies }) => {
+  await jetsReady(pg); await rest(pg);
+  await pg.evaluate((tab) => window.orbiflow.tcCard(tab), count === 'n' ? 'color' : 'time'); await waitFrames(pg, 8);
+  await pressKey(pg, count, null, many);
+  await pressKey(pg, count === 'n' ? 'col' : 'time', gen, val);
+  await pg.waitForFunction((n) => window.orbiflow.tc().index === n, kinds, { timeout: 6000 }).catch(() => null);
+  await waitFrames(pg, 6);
+  const now = await saidOf(pg), laid = await pg.evaluate(() => window.orbiflow.tc().copies);
+  return now.text === text && now.index === kinds && laid === copies && !now.problem && !/No solution/.test(now.words) && now.address.includes('tc=' + text) ? '' : `"${now.text}", ${now.index} kinds of copy, ${laid} on the piece, "${now.problem}", ${now.address}`;
+};
+
+/** On a page with a clock of its own (stepped-at.mjs) that is zoomed in: whether the window of finer ink is `on`, and at how many places it shows an `other` ink than the piece's own under it, of those `seen`; from one state of the fluid, drawn with the window and without. */
+export const underWindow = (pg) => pg.evaluate(async () => {
+  const o = window.orbiflow; await window.__step.frames(200);
+  const on = !!o.fluid().hypZoomActive, a = o.shot().data.slice(); o.flags.set({ 'fluid.hypZoom': false }); const b = o.shot().data;
+  let seen = 0, other = 0;
+  // (an ink told by its hue, in degrees, where that is plain in both. By its strongest channel, as it was asked at first, azure was two inks where it goes over from blue to cyan: with ten jets on oo in place of four
+  // that line was 2 % of the places, on Sun 27 Dec 2026, and nothing was wrong there)
+  const hue = (d, i) => { const c = [d[i], d[i + 1], d[i + 2]], hi = Math.max(...c), wide = hi - Math.min(...c), k = c.indexOf(hi); return wide < 70 ? null : 60 * (2 * k + (c[(k + 1) % 3] - c[(k + 2) % 3]) / wide); };
+  for (let i = 0; i < a.length; i += 4 * 7) { const x = hue(a, i), y = hue(b, i); if (x === null || y === null) continue; seen++; if (Math.abs(((x - y + 900) % 360) - 180) > 40) other++; }
+  return { on, seen, other };
+});
+
+/** On such a page: the first Length's slider moved from 1.2 to `to` in 56 steps, a picture to each. Of every step how much of the picture changes in it (`far`, a share), on how many copies and sheets the assignment is, and what is said to be wrong. */
+export const lengthSlid = (pg, to) => pg.evaluate(async (to) => {
+  const o = window.orbiflow, S = window.__step, bar = document.querySelector('#cards .card input[type="range"][id^="len"]'), steps = 56, rows = [];
+  const put = (v) => { bar.value = String(v); bar.dispatchEvent(new Event('input', { bubbles: true })); };
+  await S.frames(150);
+  let was = o.shot().data.slice();
+  for (let k = 1; k <= steps; k++) {
+    await S.frame(() => put(1.2 + ((to - 1.2) * k) / steps));
+    const now = o.shot().data; let far = 0, n = 0;
+    for (let i = 0; i < now.length; i += 4 * 11) { n++; if (Math.abs(now[i] - was[i]) + Math.abs(now[i + 1] - was[i + 1]) + Math.abs(now[i + 2] - was[i + 2]) > 120) far++; }
+    rows.push({ far: far / n, copies: o.tc().copies, sheets: o.tc().sheets, problem: o.tc().info.problem }); was = now.slice();
+  }
+  return rows;
+}, to);
+
+/**
+ * How much the light changes over two pixels in a picture of the Jets in the disc after so many frames of a page on a clock of its own (stepped-at.mjs), of 255: `over` a wall between two copies of different times, at `between` places, and `within` a copy.
+ * The surface stands as its name opens it, and the copies are told by the group itself (src/tc-kernel.js).
+ */
+export const overWalls = async (pg, frames = 700) => {
+  const at = await pg.evaluate(async (frames) => {
+    const O = window.orbiflow; await window.__step.frames(frames);
+    const m = O.model(), v = O.paintView(), s = O.shot(), box = document.getElementById('stage2').getBoundingClientRect();
+    return { sig: O.state().sig, text: O.tc().text, view: m.st.view, root: m.st.root, cx: v.cx, cy: v.cy, R: v.Rpx || v.R, w: s.w, h: s.data.length / 4 / s.w, k: s.w / box.width };
+  }, frames);
+  const m = makeModel(at.sig); m.st.view = at.view; m.st.root = at.root; tcSet({ ...tcParse(at.text), sig: tcSigOf(m) });
+  const base = baseFluidDomain(m), { tc } = tcPlanOn(m, base, true), raw = tcViewInto(tc, picToPieceRaw(m, base), m.st), pairs = { over: [], within: [] };
+  tcClear();
+  const copyAt = (x, y) => {
+    const X = (x / at.k - at.cx) / at.R, Y = -(y / at.k - at.cy) / at.R, r2 = X * X + Y * Y;
+    if (r2 > 0.7) return null;
+    const q = apply(raw, [2 * X, 2 * Y, 1 + r2].map((c) => c / (1 - r2)));
+    return { time: tc.vals[tcLocate(tc, q).vi].t, home: foldPoint(base, q, 400).M };
+  };
+  for (let y = 20; y < at.h - 24; y += 4) for (let x = 20; x < at.w - 24; x += 4) {
+    const a = copyAt(x, y), b = a && copyAt(x + 2, y);
+    if (!b) continue;
+    if (a.time !== b.time) pairs.over.push(x, y); else if (a.home.every((c, i) => Math.abs(c - b.home[i]) < 1e-6 * (1 + Math.abs(c)))) pairs.within.push(x, y);
+  }
+  const [over, within] = await pg.evaluate((lists) => {
+    const { data, w } = window.orbiflow.shot(), light = (x, y) => data.slice(4 * (y * w + x), 4 * (y * w + x) + 3);
+    return lists.map((l) => { let sum = 0; for (let i = 0; i < l.length; i += 2) { const p = light(l[i], l[i + 1]), q = light(l[i] + 2, l[i + 1]); sum += (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2])) / 3; } return sum / Math.max(1, l.length / 2); });
+  }, [pairs.over, pairs.within]);
+  return { over, within, between: pairs.over.length / 2 };
 };

@@ -18,6 +18,8 @@ import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { BAKE_FOLD_LUT_FS, REMAP_FS } from '../src/fluid-shaders-fold.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
+import { CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-shaders-sim.js';
+import { DISPLAY_CACHED_H_FS } from '../src/fluid-shaders-display-h.js';
 import '../src/fluid-gl.js';   // (the flags that the tiles go by)
 import { createFluidInk, INK_H_VS, INK_H_FS, INK_COPIES, INK_INKS, INK_TILE } from '../src/fluid-gl-ink.js';
 import { installGrids } from '../src/fluid-gl-grids.js';
@@ -127,6 +129,40 @@ test('every texel comes home to the place and to the sheet that the group says, 
       if (d.tc.n > 1) assert.deepEqual(permOfPlace(d.tc.n, [Math.round(64 * ink[3]) % d.tc.n, Math.floor(Math.round(64 * ink[3]) / d.tc.n)]), permOfPlace(d.tc.n, f.colorPerm), `${what}: and its colours`);
     }
     assert.ok(had.far > 80 && had.home > 80 && had.edge < 0.05 * had.far, `${what}: ${JSON.stringify(had)}`);
+  }
+  tcClear();
+});
+
+test('a step of the flow and of the ink does on every sheet what it does on a picture of the piece alone, and reads nothing of another, however hard the flow blows; nor does the picture in a coarser copy of the ink', () => {
+  const rnd = dice(13), side = 128, { d } = pieceOf('oo', 't5.0.0.1.0'), N = sheetsOf(d), A = acrossOf(N), res = A * side, asked = [];
+  // (fields that change from place to place and are others on every sheet)
+  const flow = (u, v, s, by) => [by * Math.sin(9 * u + s), by * Math.cos(7 * v + 2 * s), 0, 1], ink = (u, v, s) => [0.3 + 0.2 * Math.sin(5 * u + s), 0.4 + 0.2 * Math.cos(4 * v + 2 * s), 0.25 + 0.03 * s, 0.6];
+  const on = (n, w, field, s) => (at, _lod, whole) => { const [u, v, t] = offSheet(n, ...(whole ? at.map((x) => (x + 0.5) / w) : at)); if (n) asked.push(t); return field(u, v, n ? t : s); };
+  for (const [name, text] of Object.entries({ CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS })) {
+    const sheeted = shader(text), alone = shader(text), reads = [...text.matchAll(/uniform sampler2D (\w+);/g)].map((m) => m[1]).filter((x) => !/^uFold|^uVeil/.test(x)), carrier = name === 'ADVECT_VEL_FS' ? 'uWind' : /DYE/.test(name) ? 'uVelocity' : ''; let seen = 0, most = 0;
+    for (let i = 0; i < 240; i++) {
+      const s = Math.floor(N * rnd()), p = [0, 1].map(() => Math.floor(side * (0.02 + 0.96 * rnd())) + 0.5), corner = [(s % A) * side, Math.floor(s / A) * side], by = i % 3 ? 3 : 900, uHasFunnel = i % 2;
+      if (Math.hypot(...p.map((x, k) => d.domCenter[k] + ((2 * x) / side - 1) * d.domHalf[k])) > 0.94) continue;
+      const step = { uMode: 0, uDt: 1 / 60, uDissip: 1, uFuseSync: 1, uFoldDye: () => [-1000, 0, 1, 0], uSeepRate: 0.1, uSeepCap: 0.9, uSeepReach: 2, uHasFunnel, uCurlStrength: 2, uVelSmooth: 0.1, uRounds: 1 + (i % 2), uPrevScale: 0.9, uFarGain: 0.5, uFarSteps: [1, 0, 0, 1] }, folded = carrier ? 1 : 0;
+      const of = (n, w) => Object.fromEntries(reads.map((x, k) => [x, on(n, w, x.startsWith('uDye') ? ink : (u, v, t) => flow(u, v, t, x === carrier ? by : 1 + k), s)]));
+      asked.length = 0;
+      sheeted.set({ ...told(d, side), ...step, ...of(N, res), uFoldSim: () => [(corner[0] + p[0]) / res, (corner[1] + p[1]) / res, folded, 0] });
+      alone.set({ ...told(d, side), ...step, ...of(0, side), uFoldSim: () => [p[0] / side, p[1] / side, folded, 0], uSheets: 0, uRes: side, uDomHalf: d.domHalf });
+      const got = sheeted.run({ gl_FragCoord: [corner[0] + p[0], corner[1] + p[1], 0, 1] }).o, want = alone.run({ gl_FragCoord: [...p, 0, 1] }).o, what = `${name}, ${p} of the sheet ${s}${uHasFunnel ? ', a funnel\'s' : ''}${carrier && `, wind ${by}`}`;
+      assert.ok(asked.length && asked.every((t) => t === s), `${what}: the sheets ${[...new Set(asked)]} are read`);
+      // (driven to the side of the box it is held half a texel farther in where another sheet begins there)
+      assert.ok(near(got, want, carrier && by > 9 ? 0.05 : 2e-4), `${what}: ${got} for ${want}`);
+      seen++; most = Math.max(most, Math.abs(want[0]));
+    }
+    assert.ok(seen > 150 && most > 0.005, `${name}: ${seen} texels, ${most} at the most`);
+  }
+  // (a copy of the ink so many levels down: a reading is mixed from the two texels whose middles are next to it, either way, and they lie in the square, down to where one is an eighth of its side)
+  const read = shader(DISPLAY_CACHED_H_FS);
+  for (const [n, side] of [[2, 1024], [3, 832], [5, 832], [8, 704], [12, 256]]) for (let k = 0; k < 60; k++) {
+    const lod = rnd() * (Math.log2(side) - 4), s = Math.floor(n * rnd()), cell = 2 ** Math.ceil(lod) / side;
+    read.set({ uSheets: n, uDyeRes: side * acrossOf(n) });
+    const [u, v, on] = offSheet(n, ...read.call('heldAtLod', onSheet(n, s, rnd(), rnd()), 0.001, lod, side));
+    assert.ok(on === s && [u, v, 1 - u, 1 - v].every((x) => x / cell > 0.499), `${n} sheets of ${side}, ${lod.toFixed(1)} levels down: ${u}, ${v} of the sheet ${on}, for ${s}`);
   }
   tcClear();
 });

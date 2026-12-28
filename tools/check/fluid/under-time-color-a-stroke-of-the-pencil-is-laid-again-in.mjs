@@ -35,6 +35,9 @@ section('his note of Fri 11 Dec 2026, 18:31 ("if there\'s a half delay in the mi
     ['23i', 't3.1.0', 3, [2, 4]],
     ['*23i', 't2.1.0.0', 2, [3]],
     ['fff', 't2.1.0', 2, [3]],
+    // (where each time has a sheet of the fluid's pictures to itself, src/fluid-sheets.js, the stroke is laid at its own place on every other sheet)
+    ['oo', 't3.1.0.0.0', 3, [2, 4]],
+    ['ooo', 't2.1.0.0.0.0.0.0', 2, [3]],
   ];
   for (const [sig, text, kinds, waits] of cases) {
     const later = waits.filter((w) => w > 0), now = waits.filter((w) => w === 0).length;

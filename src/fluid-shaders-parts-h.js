@@ -129,7 +129,7 @@ function buildSampleDyeClampedGLSL(resType, { withCascade = true } = {}) {
   const params = withCascade
     ? `sampler2D tex, vec2 uv, ${resType} res, int filt, float mag, float ppt, float simTime`
     : `sampler2D tex, vec2 uv, ${resType} res, int filt`;
-  const cascade = withCascade ? fineEddiesGLSL(isVec2 ? 'max(res.x, res.y)' : 'res') : '';
+  const onPiece = { at: 'offSheet(uv)', side: 'pieceSide()', per: '\n      ms.xy /= float(sheetsAcross());' }, cascade = !withCascade ? '' : isVec2 ? fineEddiesGLSL('max(res.x, res.y)') : fineEddiesGLSL('res', onPiece);
   return `vec4 ${fnName}(${params}) {
   if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
   ${resType} eps = 0.5 / res;
