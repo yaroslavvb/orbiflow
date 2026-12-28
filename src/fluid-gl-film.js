@@ -45,7 +45,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null, turnWindow = false;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnStands = false, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null, turnNeed = null, turnWindow = false;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -68,7 +68,7 @@ export function installFilm(ctx) {
     /** At a step's end. (A step is another fluid: the picture with the film in it is made again before the next frame is drawn.) `keeps`: the ink has moved in this step, and the film keeps it. */
     turnInk(keeps = true) { turnPicture = null; const t = turnNow(); if (t) { turnGL.ink(ctx, t, ctx.currentDomain, keeps); givenBack(t); } },
     /** The picture for what a hand draws while there is a film (fluid-turn-gl.js, strokesOf), or null. */
-    turnStrokes: (begins) => (turnGL && turnOn ? turnGL.strokes(ctx, ctx.currentDomain, begins) : null),
+    turnStrokes(begins) { const t = turnGL && turnNow(); return t ? turnGL.strokes(ctx, t, ctx.currentDomain, begins) : null; },
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // What is shown of a film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
@@ -105,18 +105,20 @@ export function installFilm(ctx) {
     ballFilm: { wind: (keeps, far) => ctx.turnWind(keeps, far), keep: (keeps) => ctx.turnInk(keeps), strokes: (begins) => ctx.turnStrokes(begins) },
     /** Whether the ball's step works for a film: one is wanted, and this card is not known to be without the room for it. */
     ballFilmed() { const d = ctx.currentDomain, t = turnOn ? turnFor(d) : null; return !!t && !turnGL?.isStuck(ctx, t, d); },
+    /** Whether the step that comes is one on a print that stands (the jets' clock is where it was at the last): such a step is taken for a hand alone, and no other may follow it. */
+    turnStands: () => turnStands,
     /** Whether the film's own programs are there: the ball's window begins its own after them, so that no frame begins two. */
     turnMade: () => !!turnGL?.made(),
     displayDye: () => turnPicture || ctx.shownDye(),
     /** Whether that is a film's: its edges are a pixel or two wide, and the display reads the ink beside each pixel for its relief. */
     filmShown: () => !!turnPicture,
     /**
-     * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as the film's pictures have, or as the picture that is shown has, where that has fewer. 0: no film is wanted. (Known before there is a film: a zoom's window asks.)
+     * How fine the ink of a film is on a piece `long` = [along, up] on the surface: so many texels to a unit of it as the film's pictures have, or as the picture that is shown has, where that has fewer. 0: no film is wanted, or this card is known to have none (its own ink is on show then, and has a zoom's window as anywhere). (Known before there is a film: a zoom's window asks.)
      * Until Mon 28 Dec 2026 the page's meter was told the fluid's own grid for it, and called a strip sharp whose film had a texel to 2.4 pixels.
      */
     filmGrain(long) {
       const t = turnOn ? turnFor(ctx.currentDomain) : null, grain = ([w, h]) => Math.min(w / long[0], h / long[1]);
-      if (!t) return 0;
+      if (!t || turnGL?.isStuck(ctx, t, ctx.currentDomain)) return 0;
       const film = grain(filmSides(ctx.dev || {}, long, turnSlots(t.period)));
       return turnPicture?.w ? Math.min(film, grain([turnPicture.w, turnPicture.h])) : film;
     },
@@ -153,7 +155,7 @@ export function installFilm(ctx) {
       }
       if (films !== undefined) turnFilms = !!films;
       // (each step of the jets lays their ink once, also where the ball's own steps are held back and two of these come to one)
-      if (Number.isFinite(clock)) { if (clock > turnClock) turnGiven++; turnClock = clock; }
+      if (Number.isFinite(clock)) { turnStands = clock === turnClock; if (clock > turnClock) turnGiven++; turnClock = clock; }
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
       if (jets !== undefined) turnJets = jets;

@@ -426,7 +426,7 @@ function account({ d, turn }) {
   /** A step of the fluid of dt seconds with the jets `set`, and its frame, in which there is so much of the film: what each program was told (of the two layers `blown` and `caught`). `blew`: what carried the ink in it; `hand`: a stroke is drawn in it. */
   return { ctx, film, go(set, dt, gain, hand = false) {
     passes.length = 0; clock += dt; film.setClock(clock); film.setGain(gain); film.setJets(set);
-    const strokes = film.strokes(ctx, d, hand); if (strokes) strokes.read.is = stamp('strokes');
+    const strokes = film.strokes(ctx, turn, d, hand); if (strokes) strokes.read.is = stamp('strokes');
     const blew = film.wind(ctx, turn, d, true, true) ? 'wind' : 'flow'; film.ink(ctx, turn, d, true);
     film.show(ctx, turn, d, { need: null, own: ctx.dyeFbo.read, stars: null, shine: 0 });
     return { clock, blew, strokes: !!strokes, ...Object.fromEntries(passes.map((p) => [p.prog === 'layer' ? (p.told.uTurned ? 'caught' : 'blown') : p.prog, p])) };
@@ -490,7 +490,8 @@ test('each picture of the film, and both inks of each frame, are told what stand
         assert.deepEqual(reads[ink], { of: 'keep', at: before }, `${name}: the film of ${s.toFixed(3)} in the frame at ${clock.toFixed(3)}`);
         assert.ok(alike([...(next ? way : way.slice(1)), told.uSpots[spots]], [...(next ? [next - before] : []), s - before, fade.get(before), pace(before, end)]) && laid(reads.uLaid, before, n ? told.uRow2 : 0), `${name}: and the way to it, in the frame at ${clock.toFixed(3)}`);
         blew(pass, before, n, clock);
-        if (pass === blown) { assert.deepEqual([told.uDrawn, fresh && reads.uIB], [fresh ? 2 : 0, fresh && { of: 'strokes', at: clock }], `${name}: a stroke of now, in the frame at ${clock.toFixed(3)}`); over += fresh; }
+        // (in every frame since it was drawn until the film has it, and in the frame of that very step, which goes back to the picture before. Until Mon 28 Dec 2026 that one had none of it: a stroke went out four times a second)
+        if (pass === blown) { const seen = fresh || drawn.at(-1) === clock; assert.deepEqual([told.uDrawn, seen && reads.uIB], [seen ? 2 : 0, seen && { of: 'strokes', at: clock }], `${name}: a stroke of now, in the frame at ${clock.toFixed(3)}`); over += seen; }
         else if (!n) { const has = drawn.includes(next); assert.deepEqual([told.uDrawn, has && reads.uIB], [has ? 1 : 0, has && { of: 'keep', at: next }], `${name}: a stroke, in the frame at ${clock.toFixed(3)}`); strokes += has; }
         assert.equal(told.uHueN > 0, pass === caught && !!turn.hues, `${name}: the colours are turned in the ink that is going to be caught alone`);
         frames++; seconds += n;

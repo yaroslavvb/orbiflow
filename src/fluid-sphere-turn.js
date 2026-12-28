@@ -8,8 +8,8 @@ import { turnOnBall } from './fluid-turn-shaders.js';
 import { turnPage } from './tc-turn.js';
 import { toColMajor3, mul3 } from './gl-math.js';
 
-/** `ball`: what the engine's parts share (fluid-sphere-gl.js). */
-export function createSphereTurn(gl, ball, { formats, targets, folds, setPassState }) {
+/** `ball`: what the engine's parts share (fluid-sphere-gl.js); `moveInk(was, now)`: what lies on the one double cube of ink goes over to the other, whatever their sides. */
+export function createSphereTurn(gl, ball, { formats, targets, folds, setPassState, moveInk }) {
   const flowW = () => formats.mrtWidth(), inkW = () => formats.dyeMrtWidth(flowW());
   // (the page, for a window's shader too: its frame by columns, its two half sides; and the frame of the partners' places)
   const page = { cols: new Float32Array(9), half: [0, 0], B: null }, partners = new Float32Array(9);
@@ -65,10 +65,11 @@ export function createSphereTurn(gl, ball, { formats, targets, folds, setPassSta
       pass(p, wind, ball.velCube.read, folds.simTable(w), w, (u) => { setPace(u); bind(u); });
       return wind;
     },
-    /** What a hand draws while there is a film (fluid-turn-gl.js, strokesOf), on a double cube as the ink's own is, empty; or null. */
-    strokes() {
+    /** What a hand draws while there is a film (fluid-turn-gl.js, strokesOf), on a double cube as the ink's own is, empty or with what lies on `was`, one of another side; or null. */
+    strokes(was = null) {
       let two = null; const side = ball.dyeRes;
       try { two = targets.createDoubleCubeFbo(side, formats.vecFmt, true); } catch { return null; }
+      if (was) { setPassState(); moveInk(was, two); }
       return Object.assign(two, { side, texels: 12 * side * side, wipe() { targets.clearCubes([two.read]); }, free() { targets.deleteCube(two.read); targets.deleteCube(two.write); } });
     },
     inkSide: () => ball.dyeRes,
