@@ -115,9 +115,11 @@ export function createRooms({ plan = () => planRooms(globalThis.navigator?.userA
     seeTaken(); lookLater();
   }
 
+  /** Its painter has been asked for a picture: it is not the one that was put away longest ago. */
+  function noteUse(gl) { const it = roomOf(gl); if (it) it.at = ++turn; return it; }
   /** `gl`, where it is there. Where it is away it is asked for, and its painter hears when it has come: null until then. */
   function askBack(gl) {
-    const it = roomOf(gl);
+    const it = noteUse(gl);
     if (!it || it.isOpen) return gl?.isContextLost?.() ? null : gl;
     want(it);
     return null;
@@ -164,9 +166,7 @@ export function createRooms({ plan = () => planRooms(globalThis.navigator?.userA
   }
 
   return {
-    openContext, askBack,
-    /** Its painter has been asked for a picture: it is not the one that was put away longest ago. */
-    noteUse(gl) { const it = roomOf(gl); if (it) it.at = ++turn; },
+    openContext, askBack, noteUse,
     /** One that was opened for a moment is let go of, for good. */
     closeContext(gl) { const it = roomOf(gl); if (it) { rooms.delete(it); it.ext?.loseContext?.(); } },
     /** Is there a room for every painter? Then one may be opened before its picture is asked for. */

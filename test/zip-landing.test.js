@@ -183,7 +183,7 @@ test('the renderer cuts the loops\' holes into the sheet of Zip it up\'s pane al
     assert.equal(frag.replace(cut, '').replace(asks, ''), program[1], 'the fragment program, and first of all the cut');
   }
   const read = (f) => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
-  assert.match(read('vendor/zipper/stage.js'), /createRenderer\(canvas, \{ labelLayer, cuts: true \}\)/);
+  assert.match(read('vendor/zipper/stage.js'), /createRenderer\(canvas, \{ labelLayer, cuts: true, isUsed \}\)/);
   assert.ok(!/cuts/i.test(/createRenderer\([^;]*;/.exec(read('unfoldview.js'))[0]), 'Unfold asks for no cuts');
   assert.ok(ZIPPED.every(({ steps }) => steps.steps.every((s) => s.info.newRims.length <= MOST_CUTS)), 'no zip leaves more holes than can be cut');
 });

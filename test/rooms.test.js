@@ -152,6 +152,10 @@ test('the one that goes is the one that was put away longest ago; none that is i
   assert.deepEqual(open(), ['clocks ball', 'clocks fold', 'clocks shutter', 'draw tiles', 'fluid', 'pattern', 'surface'], 'the Ripples went: the fluid, the Surface and the pattern were used before them, and are dear');
   show(['pattern', 'draw mirrors']);
   assert.ok(!open().includes('clocks shutter') && open().includes('clocks fold'), 'the painter that was asked for again since is not the next');
+  // (a painter that only looks whether its context is there, before each picture, has been asked for one)
+  rooms.askBack(page['clocks ball'].gl);
+  show(['pattern', 'commas']);
+  assert.ok(open().includes('clocks ball') && !open().includes('clocks fold'), open().join());
   // (six are in sight at once, and one more is asked for: one that is dear, and out of sight, goes; and when all are in sight, none does)
   const few = browserOf({ keeps: 16 }), small = pageOn(few, { plan: () => roomFor(5) });
   small.show(['pattern', 'clocks fold', 'draw mirrors', 'draw tiles']); small.show(['surface', 'pattern', 'clocks fold', 'draw mirrors', 'draw tiles']);

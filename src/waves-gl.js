@@ -731,12 +731,12 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     return { canvas: null, isReady: () => false, isProgramReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
   }
   function newCanvas() {
-    const cv = document.createElement('canvas');
-    cv.className = 'waves-gl';
-    cv.setAttribute('aria-hidden', 'true');
-    cv.setAttribute('data-ss-comments', 'off');
-    cv.style.visibility = 'hidden';
-    return cv;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'waves-gl';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.setAttribute('data-ss-comments', 'off');
+    canvas.style.visibility = 'hidden';
+    return canvas;
   }
   let canvas = newCanvas();
   if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas);
