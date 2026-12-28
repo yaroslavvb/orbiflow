@@ -9,10 +9,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
-import { HALF_STEP } from '../src/fluid-walk-shaders.js';
 import { GLSL_HDR, STEEPEN_GLSL } from '../src/fluid-shaders-common.js';
 
-const grow = glsl(TURN_PROGRAMS.grow[1]), SIXTH = 1 / 6;
+const grow = glsl(TURN_PROGRAMS.grow[1]), SIXTH = 1 / 6, HALF_STEP = 1 / 120;
 const goesRound = (i, n) => ((i % n) + n) % n;
 
 /** A picture of n by n cells that goes round, read between its cells, and its smaller copies. */
@@ -66,8 +65,8 @@ test('an edge that has gone soft in the fluid\'s ink stays sharp in the film\'s,
   const truth = picture(n, (x) => sharp(from(x, PICTURES * SIXTH))), off = (p) => Math.sqrt(p.cells.reduce((s, c, i) => s + (c[1] - truth.cells[i][1]) ** 2, 0) / n / n);
   // (the steepest place of an edge that is one or two cells wide has a third of the ink and more to the next cell)
   const steepest = (p) => Math.max(...p.cells.map((c, i) => Math.abs(c[1] - p.cells[(i + 1) % (n * n)][1])));
-  assert.ok(off(was) < 0.5 * off(had), `the film's is ${off(was).toFixed(3)} from what it should be, the fluid's ${off(had).toFixed(3)}`);
-  assert.ok(steepest(was) > 1.6 * steepest(had), `${steepest(was).toFixed(2)} from a cell to the next, and ${steepest(had).toFixed(2)} in the fluid's`);
+  assert.ok(off(was) < 0.14 * off(had), `the film's is ${off(was).toFixed(3)} from what it should be, the fluid's ${off(had).toFixed(3)}`);
+  assert.ok(steepest(was) > 2.6 * steepest(had), `${steepest(was).toFixed(2)} from a cell to the next, and ${steepest(had).toFixed(2)} in the fluid's`);
   assert.ok(was.cells.every((c) => c.every((x) => x >= 0 && x <= 0.8)), 'and no cell has more ink than there was, or less than none');
 });
 

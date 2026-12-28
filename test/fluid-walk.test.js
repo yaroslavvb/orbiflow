@@ -14,11 +14,13 @@ import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, foldPoint } from '../src/fluid-domain.js';
 import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { turnFor, turnPage } from '../src/tc-turn.js';
+import { turnFor, turnPage, turnTimes, TURN_SHOTS } from '../src/tc-turn.js';
+import { createTurnGL } from '../src/fluid-turn-gl.js';
+import { BATCH_SPLAT_DYE_FS } from '../src/fluid-shaders-splat.js';
 import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
-import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES, HALF_STEP } from '../src/fluid-walk-shaders.js';
+import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { GLSL_HDR } from '../src/fluid-shaders-common.js';
@@ -37,6 +39,8 @@ function lay(sig, text) {
 const VIEWS = [['*442', 't2.0.0.r0'], ['442', 't2.r0.0'], ['o', 't2.r0.r1'], ['4*2', 't2.r0.0'], ['*∞∞', 't2.r0.0'], ['*5.', 't2.r0.r0'], ['6.', 't2.r0'], ['*642', 't2.r0.0.0'], ['4444', 't2.r0.r0.r0'], ['22222', 't2.r0.r0.0.0'], ['23∞', 't2.0.r0'], ['fff', 't2.r0'],
   ['*', 't2.r0'], ['432', 't2.r0.0'], ['*532', 't2.r0.r0.r0'], ['*432', 't2.0.0.r0']];
 const far = (a, b) => Math.hypot(...a.map((x, i) => x - b[i])), wrap = (x) => x - Math.floor(x);
+/** Half of a step of the fluid, which takes a sixtieth of a second: written out here, and not asked of the source. */
+const HALF_STEP = 1 / 120;
 
 test('what the walk lays at a moment is what the engine\'s own splats are given in that step: the same mouths, colours and widths', () => {
   let packets = 0, wells = 0;
@@ -219,7 +223,7 @@ test('a jet at rest in an even wind has a stream with no dents in it, as wide an
 
 test('two copies of one mouth at one place lay a spot and a fifth and no more, two mouths their own colours by weight; and a well lays a flat spot with a rim, slowly', () => {
   const still = { at: () => [0, 0, 0, 1] }, at = [0.5, 0.5], since = 1 / 48, part = 60 * since;
-  const lays = (places, laid) => probe({ ...BARE, uA: still, uB: still, uAt: at, uWhole: 1 / 6, uSince: since, uNear: table(1, 1, () => places.map((_, i) => i + 1).concat([0, 0, 0, 0]).slice(0, 4)), uPlaces: table(PLACES_WIDE, 1, (i) => places[i] || [0, 0, 0, 0]), uLaid: table(16, laid.length, (_, j) => laid[j]) }, [0.5, 0.5]).o;
+  const lays = (places, laid) => probe({ ...BARE, uLeast: 0.05, uA: still, uB: still, uAt: at, uWhole: 1 / 6, uSince: since, uNear: table(1, 1, () => places.map((_, i) => i + 1).concat([0, 0, 0, 0]).slice(0, 4)), uPlaces: table(PLACES_WIDE, 1, (i) => places[i] || [0, 0, 0, 0]), uLaid: table(16, laid.length, (_, j) => laid[j]) }, [0.5, 0.5]).o;
   const near = (a, b, why) => assert.ok(far(a, b) < 1e-9, `${why}: ${a}, and ${b}`), full = (much) => 1 - Math.exp(-much * part), red = [1, 0, 0, 0.1], blue = [0, 0, 1, 0.1];
   near(lays([[...at, 0, 1 / 16]], [red]), [full(1.5), 0, 0, full(1.5)], 'one');
   near(lays([[...at, 0, 2 / 16]], [red]), [full(1.8), 0, 0, full(1.8)], 'two that stand at one place, a mouth on a mirror');
@@ -268,4 +272,180 @@ test('the walk lays as many spots a second as the engine has laid, each half of 
     const off = Math.hypot(at[0] - blown / 96 - blown / (2 * pace) - mouth[0], 0.01) / wide, share = 1 - Math.exp(-(pace / 48) * 1.5 * Math.exp(-off * off));
     assert.ok(far(o, [...colour.map((c) => c * share), share]) < 1e-6, `${pace} a second, ${k}: ${o} and ${share}`);
   }
+});
+
+test('the walk in time: the wind of a stretch is that of its middle, a late frame is walked all the way, and what each stretch lays has its own colour, fades since, lies under what came later, and stands half a step down the wind', () => {
+  const run = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform sampler2D uA, uB; uniform float uWhole, uSince, uFade; out vec4 o; out vec4 end;' + WALK_GLSL + `
+void main() { vec2 p; float bare; vec4 ink = walk(uA, uB, uAt, uWhole, uSince, uFade, 0, p, bare); o = ink; end = vec4(p, bare, 1.0); }`), whole = 1 / 6, at = [0.52, 0.47], even = (v) => ({ at: () => [...v, 0, 1] });
+  // (a wind that is the same everywhere and another at the next picture: from where it brings a place in t seconds is a sum. A frame may ask a little past the newest picture: there the wind stays as it was)
+  const A = [0.4, -0.3], B = [-0.5, 0.6];
+  for (const n of [1, 3, 8, 10]) {
+    const t = n / 48, k = Math.min(t, whole), { end } = run({ ...BARE, uA: even(A), uB: even(B), uAt: at, uWhole: whole, uSince: t, uFade: 1 }, [0.5, 0.5]);
+    assert.ok(far(end.slice(0, 2), at.map((x, i) => x - A[i] * k - (B[i] - A[i]) * k * k / (2 * whole) - B[i] * (t - k))) < 1e-9, `${n} stretches: it ends at ${end.slice(0, 2)}`);
+  }
+  // (a well that lays another colour in each stretch, on ink that rests: a frame six and a half stretches after the picture)
+  const colour = (i) => [0.1 * i, 1 - 0.1 * i, 0.5], since = 6.5 / 48, fade = 0.2, mouth = { ...BARE, uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...at, 0, 1 / 16]), uWhole: whole };
+  const { o, end } = run({ ...mouth, uA: even([0, 0]), uB: even([0, 0]), uAt: at, uSince: since, uFade: fade, uLaid: table(STRETCHES, 1, (i) => [...colour(i), -0.1]) }, [0.5, 0.5]), want = [0, 0, 0, 0];
+  let bare = 1, age = 0;
+  for (let i = 6; i >= 0; i--) { const part = i === 6 ? 0.5 / 48 : 1 / 48, much = bare * (1 - Math.exp(-8.4 * part)) * fade ** (age + part / 2); [...colour(i), 1].forEach((c, j) => { want[j] += much * c; }); bare *= Math.exp(-8.4 * part); age += part; }
+  assert.ok(far(o, want) < 1e-9 && Math.abs(end[2] - bare * fade ** since) < 1e-9, `${o} and ${end[2]} left bare, for ${want} and ${bare * fade ** since}`);
+  // (the engine lays a spot at the beginning of a step and carries it by the wind of the whole step: its middle is a hundred-and-twentieth of a second down the wind from the mouth)
+  const v = [0.6, 0.25], beside = (t) => run({ ...mouth, uA: even(v), uB: even(v), uAt: at.map((x, i) => x + v[i] * (1 / 120 + t)), uSince: 1e-4, uFade: 1, uLaid: table(STRETCHES, 1, () => [1, 1, 1, 0.1]) }, [0.5, 0.5]).o[3];
+  assert.ok(Math.abs(beside(0.08) / beside(-0.08) - 1) < 2e-3 && beside(0) > 1.1 * beside(0.08), `the spot's two sides have ${beside(0.08)} and ${beside(-0.08)}`);
+});
+
+test('over a bare place a walk of one step lays what the engine\'s own splat lays there: a spot of the same shape, no narrower than a cell, no more than a spot and a fifth of it; and past the side at which the piece begins again too', () => {
+  const splat = glsl(BATCH_SPLAT_DYE_FS), listed = glsl(TURN_NEAR_FS), still = { at: () => [0, 0, 0, 1] }, colour = [0.2, 0.9, 0.45], N = 192;
+  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['442', 't2.r0.0'], ['*642', 't2.r0.0.0'], ['22222', 't2.r0.r0.0.0']]) {
+    const { d, set } = lay(sig, text), { list, mouths, reach } = mouthPlaces(set, d), isE = d.kind === 'E', c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], name = `${sig} ${text}`, inDisc = (q) => q.map((v, i) => c[i] + (2 * v - 1) * h[i]);
+    const piece = { uMode: isE ? 1 : 0, uDomCenter: c, uDomHalf: h, uInv: d.inv, uE1: d.e1, uE2: d.e2, uFrieze: 0 }, places = table(PLACES_WIDE, 4, (i, j) => list[j * PLACES_WIDE + i] || [0, 0, 0, 0]), near = table(N, N, (i, j) => listed({ ...piece, uRes: N, uCount: list.length, uReach: reach, uPlaces: places }, [i + 0.5, j + 0.5]).o);
+    // (a grid as fine as can be, and one whose cells are a little wider than the mouths)
+    const side = 0.85 * (isE ? Math.max(Math.hypot(...d.e1), Math.hypot(...d.e2)) : h[0] + h[1]);
+    let tried = 0;
+    for (const cells of [1e6, (isE ? 1 : 3) * side / (1.2 * inkReach(mouths))]) mouths.forEach(({ o, well }, k) => {
+      const wide = (well ? 1 : 0.8) * o.radius, copies = list.filter((p) => Math.floor(p[3]) === k).flatMap((p) => Array(Math.round(16 * (p[3] - k))).fill([p[0], p[1], p[2], 0]));
+      for (let n = 0; n < 12; n++) {
+        const [x, y, z] = copies[n % copies.length], a = 2.399963 * n + k, r = 2 * wide * Math.sqrt((n + 0.1) / 12), u = r * Math.cos(a), v = r * Math.sin(a);
+        const q = isE ? [x + d.inv[0] * u + d.inv[1] * v, y + d.inv[2] * u + d.inv[3] * v] : [x + u, y + v].map((w, i) => 0.5 + (w / (1 + z) - c[i]) / (2 * h[i])), at = isE ? q.map(wrap) : q;
+        if (at.some((w) => w < 0.005 || w > 0.995) || (!isE && Math.hypot(...inDisc(q)) > 0.93)) continue;
+        const want = splat({ ...piece, uRes: cells, uTarget: NONE, uFoldDye: NONE, uFuseSync: 0, uColorSym: 0, uJetCount: 1, uJetRange: [0, copies.length, 0, wide], uJetColor: [...colour, well ? 1 : 0], uBatchQ: copies.flat() }, at.map((w) => w * cells)).o;
+        // (a flat piece begins again past its sides, and a walk may go a long way)
+        const got = probe({ ...BARE, ...piece, uA: still, uB: still, uAt: isE ? q.map((w, i) => w + (n + i) % 3 - 1) : q, uWhole: 1 / 6, uSince: 1 / 60, uLeast: side / cells, uNear: near, uPlaces: places, uLaid: table(STRETCHES, mouths.length, (_, j) => (j === k ? [...colour, well ? -wide : wide] : [0, 0, 0, 0])) }, [0.5, 0.5]).o;
+        assert.ok(far(got, want) < 0.012, `${name}, ${cells.toFixed(0)} cells: ${got} at ${q} beside the mouth ${k}, where the engine lays ${want}`);
+        tried += want[3] > 0.05;
+      }
+    });
+    assert.ok(tried > 30, `${name}: ${tried} places with ink`);
+  }
+  tcClear();
+});
+
+test('the layer has two films while the lag has just come round, each with its own picture, wind and what was laid, at its own pace; the mean of what is pressed together; and a stroke that is in the next picture alone comes in by degrees', () => {
+  const layer = glsl(TURN_PROGRAMS.layer[1]), even = (...v) => ({ size: [64, 64], at: () => v }), kept = (of) => ({ size: [64, 64], at: (x) => of(x).map(Math.cbrt) }), whole = 1 / 6, still = even(0, 0, 0, 1), dot = [32.5, 20.5];
+  const told = { ...BARE, uRes: 64, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uVA: still, uVB: still, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE };
+  // (two films of one colour each: the one is carried from the left half of its picture, the other from the right half; and in each a mouth lays an ink of its own at that place)
+  const halves = (a, b) => kept(([x]) => (x < 0.5 ? a : b)), first = halves([0.4, 0, 0, 0.4], [0, 0, 0.4, 0.4]), second = halves([0, 0.3, 0, 0.3], [0.1, 0.1, 0.1, 0.1]), at = dot.map((x) => x / 64), since = 1 / 24, since2 = 1 / 16;
+  const two = { ...told, uIA: first, uT1: [whole, since, 1], uVA: even(6, 0, 0, 1), uVB: even(6, 0, 0, 1), uIA2: second, uT2: [whole, since2, 1], uVA2: even(-4, 0, 0, 1), uVB2: even(-4, 0, 0, 1) };
+  const got = layer({ ...two, uW2: 0.25 }, dot).o, one = [0.4, 0, 0, 0.4], other = [0.1, 0.1, 0.1, 0.1];
+  assert.ok(far(got, one.map((x, i) => x + 0.25 * (other[i] - x))) < 1e-9, `three quarters of the one film and a quarter of the other: ${got}`);
+  const mouths = { ...told, uIA: kept(() => [0, 0, 0, 0]), uIA2: kept(() => [0, 0, 0, 0]), uVA2: still, uVB2: still, uT1: [whole, since, 1], uT2: [whole, since2, 1], uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...at, 0, 1 / 16]), uSpots: [60, 30], uRow2: 1, uLaid: table(STRETCHES, 2, (_, j) => (j ? [0, 1, 0, -0.1] : [1, 0, 0, -0.1])) };
+  const a = 1 - Math.exp(-0.14 * 60 * since), b = 1 - Math.exp(-0.14 * 30 * since2), lain = layer({ ...mouths, uW2: 0.25 }, dot).o;
+  assert.ok(far(lain, [0.75 * a, 0.25 * b, 0, 0.75 * a + 0.25 * b]) < 1e-9, `and so what was laid after each: ${lain}`);
+  // (stripes three cells wide, pressed together two and a half times: fluid-turn-ink.test.js has it of the film's next picture)
+  const n = 48, rate = Math.log(2.5) / whole, presses = { at: ([x, y]) => [-rate * (x - 0.5), rate * (y - 0.5), 0, 1] }, stripes = { size: [n, n], at: ([x]) => { const s = Math.cbrt(0.5 + 0.5 * Math.sin(2 * Math.PI * 16 * x)); return [s, s, s, s]; } };
+  for (let i = 18; i < 30; i++) { const c = layer({ ...told, uRes: n, uIA: stripes, uVA: presses, uVB: presses, uT1: [whole, whole, 1] }, [i + 0.5, 24.5]).o[0]; assert.ok(Math.abs(c - 0.5) < 0.25, `the cell ${i} has ${c.toFixed(2)}, and not their mean`); }
+  // (a hand has drawn between the two pictures. It is seen as it was drawn when the next one comes, and not before)
+  const line = [0.9, 0.3, 0.6, 1], drawn = (t, on, next = line) => layer({ ...told, uIA: kept(() => [0, 0.2, 0, 0.2]), uIB: kept(() => next), uDrawn: on, uT1: [whole, t, 1] }, dot).o;
+  assert.ok(far(drawn(whole, 1), line) < 1e-9 && far(drawn(whole, 1, [0, 0.27, 0, 0.27]), [0, 0.27, 0, 0.27]) < 1e-9 && far(drawn(0, 1), [0, 0.2, 0, 0.2]) < 1e-9 && far(drawn(whole / 2, 1), [0.45, 0.25, 0.3, 0.6]) < 1e-9 && far(drawn(whole, 0), [0, 0.2, 0, 0.2]) < 1e-9, `a stroke: ${drawn(whole, 1)}, half way ${drawn(whole / 2, 1)}`);
+});
+
+test('a mouth that has just appeared, and one whose width is on its way to another, lay in the walk what the engine\'s splats lay', () => {
+  for (const [sig, text] of VIEWS) {
+    const { set } = lay(sig, text), mouths = inkMouths(set), out = new Float32Array(4 * mouths.length), name = `${sig} ${text}`;
+    mouths.forEach(({ o, well }, i) => { o.live = [0.35, 0.8, 1][i % 3]; if (!well) o.wide = [1.6, 0.6][i % 2] * o.radius; });
+    for (let k = 0; k < 20; k++) {
+      const t = 1 + k * 0.313, packets = jetPackets(set, t, 1 / 60, undefined, true);
+      inkAt(set, mouths, t, out);
+      mouths.forEach(({ o, well }, i) => {
+        const mine = well ? packets.find((p) => p.inkOnly && (p.uv ? p.uv === o.uv : p.copies === o.copies)) : packets[set.jets.indexOf(o)], wide = Math.abs(out[4 * i + 3]);
+        assert.ok(wide <= inkReach(mouths) + 1e-6, `${name}: none is wider than is said`);
+        if (mine) assert.ok(Math.abs(mine.dyeRadius - wide) < 1e-6, `${name} at ${t.toFixed(2)}: ${mine.dyeRadius} and ${wide}`);
+      });
+    }
+  }
+  tcClear();
+});
+
+/** The film's engine on a card that draws nothing and writes down what each pass is told: its numbers, and behind each sampler what was drawn there last ({ of, at }: what, and at which clock) or the table that was written there. */
+function account({ d, turn }) {
+  const units = [], passes = [], stamp = (of) => ({ of, at: clock }), fmt = {};
+  let prog = '', told = {}, unit = 0, clock = 0.004;                              // (so that no moment that is asked for is that of a picture)
+  const gl = new Proxy({}, { get(_, k) {
+    if (k === 'TEXTURE0') return 0;
+    if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
+    if (k === 'useProgram') return (p) => { prog = p; told = {}; };
+    if (/^uniform/.test(k)) return (name, ...v) => { told[name] = ArrayBuffer.isView(v[1]) ? Array.from(v[1]) : v.length > 1 ? v : v[0]; };
+    if (k === 'activeTexture') return (n) => { unit = n; };
+    if (k === 'bindTexture') return (_target, t) => { units[unit] = t; };
+    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { units[unit].is = Array.from(a.at(-1)); };
+    return () => ({});
+  } });
+  const createFbo = (w, h) => { const f = { w, h, attach(n) { units[n] = f; return n; } }; return Object.assign(f, { fbo: f }); }, fluid = (of) => ({ read: Object.defineProperty(createFbo(64, 64), 'is', { get: () => stamp(of) }) });
+  const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9], ctx = {
+    SIM_RES: 64, DYE_RES: 128, dev: {}, velFmt: fmt, dyeFmt: fmt, lutFmt: fmt, displayUvFmt: fmt, dyeFade: 0.999, brushQueued: 0, inradiusCosh: 1.2, domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
+    velFbo: fluid('flow'), dyeFbo: fluid('the fluid'), dyeTmpFbo: createFbo(128, 128), foldSimFbo: createFbo(64, 64), farRefused: () => false, farAwaited: () => false,
+    blit(to) {
+      const reads = Object.fromEntries(Object.entries(told).filter(([, v]) => units[v]).map(([k, v]) => [k, units[v].is]));
+      passes.push({ prog, told, reads });
+      to.is = prog === 'shot' ? reads.uSrc : { ...stamp(prog), ...(told.uPreM && { G: told.uPreM }) };
+    },
+  };
+  const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: name, u: new Proxy({}, { get: (_, k) => k }) }) });
+  /** A step of the fluid of dt seconds with the jets `set`, and its frame, in which there is so much of the film: what each program was told. `blew`: what carried the ink in it. */
+  return { ctx, go(set, dt, gain) { passes.length = 0; clock += dt; film.setClock(clock); film.setGain(gain); film.setJets(set); const blew = film.wind(ctx, turn, d, true, true) ? 'wind' : 'flow'; film.ink(ctx, turn, d, true); film.show(ctx, turn, d, ctx.dyeFbo.read); return { clock, blew, ...Object.fromEntries(passes.map((p) => [p.prog, p])) }; } };
+}
+
+test('each picture of the film, and each frame, is told what stands round its time: the picture before, the wind at that one and at the next, how long ago, how fast an ink fades, what the mouths of that time laid after it and how often, and a hand\'s stroke; and the same of the film a period before', () => {
+  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0']]) {
+    const s = lay(sig, text), { d, turn, set } = s, T = turn.period, EVERY = T / TURN_SHOTS, tau = turn.at * turn.part, p = account(s), { ctx } = p, box = ctx.domainBox(), isH = d.kind === 'H', name = `${sig} ${text}`;
+    const alike = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 3e-5), turned = Array.from(toColMajor3(turn.G, new Float32Array(9)));
+    // (some steps are longer than others, as on a busy machine. In the middle a hand draws; then the first well goes, and the Trail slider is moved)
+    const wells = inkMouths(set).filter((m) => m.well).map((m) => m.o), others = { ...set, wells: wells.slice(1) }, was = inkMouths(set), now = inkMouths(others), rows = [...now, was.find((m) => m.o === wells[0])], STROKE = 750, CHANGE = 850;
+    // (`kept`: when the film had a picture of its ink; `fade`: what is left of an ink a second after each; `wind`: what carried the ink at each clock; `drawn`: the pictures in which a stroke is looked for)
+    const kept = [], fade = new Map(), wind = new Map(), drawn = [], step = new Map(), pace = (a, b) => (step.get(b) - step.get(a)) / (b - a);
+    let changed = Infinity, frames = 0, seconds = 0, strokes = 0, clockWas = 0, places = null;
+    /** What the mouths laid after the picture taken at t, a row to a mouth, by the jets of that time. (The engine lays a spot at the beginning of a step, and the wind of the step carries it: half a step.) */
+    const laidAfter = (t) => (changed === Infinity ? was : rows).flatMap((m) => Array.from({ length: STRETCHES }, (_, i) => { const jets = t < changed ? set : others; return inkMouths(jets).some((k) => k.o === m.o) ? Array.from(inkAt(jets, [m], t + ((i + 0.5) * EVERY) / 8 + 1 / 120, new Float32Array(4))) : [0, 0, 0, 0]; }).flat());
+    const laid = (table, t, from) => { const want = laidAfter(t), at = 4 * STRETCHES * from; return alike(table.slice(at, at + want.length), want); };
+    for (let k = 1; clockWas < 4.4 * T; k++) {
+      if (k === STROKE) ctx.brushQueued++;
+      if (k === CHANGE) { changed = clockWas - 1e-9; ctx.dyeFade = 0.99; }
+      const gain = k % 7 ? 1 : 0.4, { clock, blew, near, grow, layer, show } = p.go(k < CHANGE ? set : others, [1, 1, 1.5, 1, 2][k % 5] / 60, gain), last = kept.at(-1), left = ctx.dyeFade ** 60;
+      clockWas = clock; wind.set(clock, { of: blew, at: clock }); step.set(clock, k);
+      if (near) {
+        const { list, reach } = k < CHANGE ? mouthPlaces(set, d) : mouthPlaces(others, d, null, [rows.at(-1)]);
+        places = near.reads.uPlaces;
+        assert.ok(alike([near.told.uCount, near.told.uReach], [list.length, reach]) && alike(places.slice(0, 4 * list.length), list.flat()), `${name}: where the mouths stand, at ${clock.toFixed(3)}`);
+      }
+      for (const of of [grow, layer]) if (of?.told.uStretch) assert.ok(of.reads.uPlaces === places && of.reads.uTurns === places && of.reads.uNear.of === 'near', `${name}: the tables of the mouths, at ${clock.toFixed(3)}`);
+      if (grow) {
+        const { reads, told } = grow, isDrawn = k >= STROKE && drawn.length < 2;
+        kept.push(clock); fade.set(clock, left); if (isDrawn) drawn.push(clock);
+        assert.equal(told.uDt > 0, kept.length > 1, `${name}: every picture but the first is made of the one before`);
+        if (told.uDt > 0) {
+          fade.set(last, left);
+          assert.deepEqual([reads.uWas, reads.uVA, reads.uVB, told.uDrawn, isDrawn && reads.uInk], [{ of: 'grow', at: last }, wind.get(last), wind.get(clock), isDrawn ? 1 : 0, isDrawn && { of: 'the fluid', at: clock }], `${name}: the picture at ${clock.toFixed(3)}`);
+          assert.ok(alike([told.uDt, told.uFade, told.uStretch, told.uSpots[0]], [clock - last, left, EVERY / 8, pace(last, clock)]) && laid(reads.uLaid, last, 0), `${name}: and the way to it at ${clock.toFixed(3)}`);
+        }
+      }
+      if (!layer || clock < 2.4 * T) continue;
+      const { at, at2, w2 } = turnTimes(clock, tau, T), { reads, told } = layer;
+      assert.deepEqual([show.told.uMuch, show.reads.uLayer], [[1, gain], { of: 'layer', at: clock }], `${name}: how much of the two is shown at ${clock.toFixed(3)}`);
+      for (const [s, ink, a, b, way, from, spots] of [[at, 'uIA', 'uVA', 'uVB', told.uT1, 0, told.uSpots[0]], ...(w2 > 0 ? [[at2, 'uIA2', 'uVA2', 'uVB2', told.uT2, told.uRow2, told.uSpots[1]]] : [])]) {
+        const before = kept.filter((t) => t <= s).at(-1), next = kept.find((t) => t > before) ?? clock;
+        assert.deepEqual([reads[ink], reads[a], reads[b]], [{ of: 'keep', at: before }, wind.get(before), wind.get(next)], `${name}: the film of ${s.toFixed(3)} in the frame at ${clock.toFixed(3)}`);
+        assert.ok(alike([...way, spots], [next - before, s - before, fade.get(before), pace(before, next)]) && laid(reads.uLaid, before, from), `${name}: and the way to it, in the frame at ${clock.toFixed(3)}`);
+        if (ink === 'uIA') { const has = drawn.includes(next); assert.deepEqual([told.uDrawn, has && reads.uIB], [has ? 1 : 0, has && { of: 'keep', at: next }], `${name}: a stroke, in the frame at ${clock.toFixed(3)}`); strokes += has; }
+        frames++; seconds += ink === 'uIA2';
+      }
+      // (a place that the walk has left the piece of the hyperbolic plane by comes home by the table of no motion, and goes to its partner by the turn's)
+      assert.deepEqual([told.uHomes, isH && reads.uHome.G, isH && alike(reads.uLut.G, turned)], isH ? [1, [1, 0, 0, 0, 1, 0, 0, 0, 1], true] : [0, false, false], `${name}: the way home`);
+      // (no spot is narrower than the fluid's own ink has it: fluid-shaders-splat.js, minR)
+      assert.ok(Math.abs(told.uLeast * 128 - 0.85 * (isH ? box.hx + box.hy : Math.max(Math.hypot(...d.e1), Math.hypot(...d.e2)))) < 1e-6, `${name}: the least a spot is wide`);
+    }
+    assert.ok(frames > 500 && seconds > 20 && strokes > 5 && drawn.length === 2 && wells.length > 1, `${name}: ${frames} looks at the film, ${seconds} of them a period back, ${strokes} with a stroke`);
+  }
+  tcClear();
+});
+
+test('the walk is told where each kind of piece lies, and where it ends', () => {
+  for (const [sig, text] of VIEWS) {
+    const s = lay(sig, text), { d, set } = s, { rim, fade } = d.rosette || { rim: 0, fade: 0 };
+    if (d.kind === 'S') continue;
+    const p = account(s), box = p.ctx.domainBox(), want = d.kind === 'E' ? { uMode: 1, uInv: d.inv, uE1: d.e1, uE2: d.e2, uFrieze: +!!d.frieze, uOpen: +!!d.rosette, uRosette: [rim / 2, fade / 2, rim ? 0.035 : 0], uHomes: 0 } : { uMode: 0, uDomCenter: [box.cx, box.cy], uDomHalf: [box.hx, box.hy], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uHomes: 1 };
+    let told = null;
+    for (let k = 0; k < 45; k++) { const { grow } = p.go(set, 1 / 60, 1); if (grow?.told.uStretch) told = grow.told; }
+    for (const [name, x] of Object.entries(want)) assert.deepEqual([told[name]].flat(), [x].flat(), `${sig} ${text}: ${name}`);
+  }
+  tcClear();
 });

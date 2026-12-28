@@ -37,3 +37,15 @@ test('a picture of one colour, and one with stripes alone, say nothing: a patch 
   const stripes = Array.from({ length: 12 }, (_, k) => picture((x) => [x - k, 0]).map((_, i) => 128 + 100 * Math.sin(0.4 * ((i % W) - k))));
   assert.equal(evenness(stripes, W, H).patches, 0);
 });
+
+test('nor do stripes that something faint lies across: a patch is followed only where it has as much to hold it by along them as across', () => {
+  const stripes = Array.from({ length: 12 }, (_, k) => picture(() => [0, 0]).map((_, i) => 128 + 100 * Math.sin(0.4 * ((i % W) - k)) + 3 * Math.sin(0.35 * Math.floor(i / W) + 1.9 * k)));
+  assert.equal(evenness(stripes, W, H).patches, 0);
+});
+
+test('a patch in a hundred that is lost and found elsewhere says nothing of how evenly the ink moves', () => {
+  // (a dot of nine pixels that stands somewhere else in each picture)
+  const dots = eddy().map((p, k) => { const out = p.slice(), x = 12 + ((47 * k) % (W - 24)), y = 12 + ((31 * k) % (H - 24)); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) out[(y + j) * W + x + i] = 255; return out; });
+  const r = evenness(dots, W, H);
+  assert.ok(r.patches > 3000 && r.uneven < 0.13, `uneven ${r.uneven.toFixed(3)} of ${r.patches} steps of patches`);
+});

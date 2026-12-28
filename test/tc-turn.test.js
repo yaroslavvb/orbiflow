@@ -295,7 +295,7 @@ test('the solve takes as many steps a frame as its frames bear', () => {
 test('the solve finds the flow at three steps for one of its pace, and then lets the ink follow; where there is no ink yet the jets of all copies blow some before it', () => {
   const { d } = lay('*442', 't4.r1.0.r2'), T = turnFor(d).period;
   for (const touch of [false, true]) {
-    const loop = { fluidDomain: d, jetClock: 0, jetSet: null, turnGain: 0, turnCatches: false }, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn() {} } });
+    const loop = { fluidDomain: d, jetClock: 0, jetSet: { radius: 0.05, jets: [] }, turnGain: 0, turnCatches: false }, told = {}, solve = createTurnSolve({ deps: {}, loop, turnWanted: () => true, fluidGL: { turnStats: () => ({ touch, ready: false }), turnAwaited: () => false, setTurn(now) { Object.assign(told, now); } } });
     // (`flowed`: the steps that the ink has flowed on a field that was empty; null: on one that was not)
     for (const flowed of [null, 0, 72, 1000]) {
       solve.arm(flowed !== null);
@@ -311,6 +311,7 @@ test('the solve finds the flow at three steps for one of its pace, and then lets
         frames.push(of);
       }
       assert.deepEqual(ran, { first, flow: turnSolveSteps(T) - turnInkSteps(T), ink: turnInkSteps(T) });
+      assert.deepEqual([told.jets === loop.jetSet, told.nozzle], [true, 0.05], 'the film is told of the jets themselves, whose ink its walk lays');
       assert.ok(frames.every((f) => [f.first, f.flow, f.ink].filter(Boolean).length === 1), 'no frame has steps of two parts');
       if (!first) assert.equal(frames[0].flow, TURN_SOLVE.light * createTurnPace(touch).n);
     }

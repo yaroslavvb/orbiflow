@@ -14,7 +14,8 @@ import { createMockGl, mountCanvas, uniformDeclsOf } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcInfo, tcParse } from '../src/tc-store.js';
-import { turnFor, turnHues, inkStrength, turnMeet, turnSolveSteps, turnInkSteps } from '../src/tc-turn.js';
+import { turnFor, turnHues, inkStrength, turnMeet, turnSolveSteps, turnInkSteps, turnTimes } from '../src/tc-turn.js';
+import { inkMouths, inkAt } from '../src/jet-packets.js';
 import { buildJets, jetPackets, jetRadius, JET_ENGINE, tcInk, tcRecolour } from '../src/jets.js';
 import { apply3, cross3, dot3, norm3, scale3, add3, sub3, transpose3 } from '../src/gl-math.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
@@ -448,7 +449,7 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
         getParameter: (what) => ({ 0x8824: most, 0x8cdf: most, 0x0d33: 16384, 0x1f01: name })[what] ?? null,
         attachShader(p, sh) { attachShader(p, sh); if (sh.type === g.FRAGMENT_SHADER) p.samplers = uniformDeclsOf(sh.src).filter(({ type }) => samples[type]); },
         getProgramParameter: (p, what) => (what === g.LINK_STATUS && refuses && p.tag === refuses ? false : getProgramParameter(p, what)),
-        useProgram(p) { prog = p; }, uniform1i(l, v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } },
+        useProgram(p) { prog = p; }, uniform1i(l, v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } }, uniform2f(l, ...v) { if (l) { if (!told.has(l.p)) told.set(l.p, {}); told.get(l.p)[l.name] = v; } },
         activeTexture(u) { unit = u - g.TEXTURE0; }, bindTexture(target, tex) { (bound[unit] ||= {})[target] = tex; },
         texImage2D(target, _level, internal, w, h) { put(target, target, internal, w, h); }, texImage3D(target, _level, internal, w, h, layers) { put(target, target, internal, w, h, layers); },
         deleteTexture(tex) { sizes.delete(tex); },
@@ -459,7 +460,7 @@ function createCard({ name, most = 8, floats = true, room = Infinity, refuses = 
         drawArrays() {
           const own = onto ? onto.at.slice(0, onto.n) : [], { tag, samplers } = prog, at = told.get(prog) || {};
           const reads = Object.fromEntries(samplers.map(({ name, type }) => [name, drewLast.get((bound[at[name] || 0] || {})[samples[type]])]));
-          draws.push({ tag, faces: own.length, size: own.length ? sizes.get(own[0]).size : 'canvas', view, reads });
+          draws.push({ tag, faces: own.length, size: own.length ? sizes.get(own[0]).size : 'canvas', view, reads, told: { ...at } });
           for (const tex of own) drewLast.set(tex, tag);
         },
       };
@@ -536,11 +537,15 @@ test('the film of a ball is within its memory on every device, and the card hold
         assert.equal(e.f.turnStats().bytes, 0, name + ': all of it is given back');
         assert.ok(Math.abs(held - e.card.bytes() - st.bytes) < 1, `${name}: and that was all that the card held of it, ${held - e.card.bytes()} and ${st.bytes}`);
       }
-      // three in a row, with no moment without a film between them
-      for (const [sig, text] of [['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) { e.lay(sig, text); e.solve(); }
-      const { bytes } = e.f.turnStats(), held = e.card.bytes();
-      e.f.setTurn({ on: false, gain: 0 });
-      assert.ok(Math.abs(held - e.card.bytes() - bytes) < 1, 'of the first two nothing is left');
+      // three in a row, with no moment without a film between them, and twice: what the card holds without a film is no more the second time (the engine keeps some tables of the last pieces)
+      const without = [0, 1].map(() => {
+        for (const [sig, text] of [['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) { e.lay(sig, text); e.solve(); }
+        const { bytes } = e.f.turnStats(), held = e.card.bytes();
+        e.f.setTurn({ on: false, gain: 0 });
+        assert.ok(Math.abs(held - e.card.bytes() - bytes) < 1, 'the third is given back');
+        return e.card.bytes();
+      });
+      assert.equal(without[1], without[0], 'of the first two nothing is left');
     } finally { e.restore(); }
   }
 });
@@ -750,4 +755,59 @@ test('a context that is lost takes the film with it, and on the new one it fills
     const { frame } = e.go();
     assert.equal(frame.find(({ tag }) => tag === 'the ball').reads.uDyeCube, 'film ballShow3');
   } finally { e.restore(); }
+});
+
+test('on every kind of piece the film is told of the jets that blow and how often they lay, and a place that has left the piece is brought home; jets that are laid anew leave nothing of the old ones on the card, and with the film all of it goes', () => {
+  const e = engineOn(LAPTOP);
+  try {
+    for (const [sig, text, chart] of [['432', 'c2.1.0_t2.r0.0', 'globe'], ['*442', 't2.0.0.r0', 'plane'], ['*642', 't2.r0.0.0', 'disc']]) {
+      e.on.chart = chart;
+      e.lay(sig, text);
+      for (let k = 0; k < WHOLE; k++) { e.step(); e.frame(); }
+      e.card.take();
+      assert.ok(e.f.turnStats().ready, sig);
+      const { m, d } = e.on, held = e.card.bytes();
+      for (let k = 0; k < 4; k++) {
+        e.on.set = buildJets(m, d);
+        // (a step of the ball may be put off to the next)
+        const { step, frame } = [e.go(), e.go()].reduce((a, b) => ({ step: [...a.step, ...b.step], frame: [...a.frame, ...b.frame] })), near = of(step, 'near');
+        assert.ok(near.length === 1 && near[0].told.uCount >= e.on.set.jets.length / 2, `${sig}: ${near.length} lists of the mouths, of ${near[0]?.told.uCount}`);
+        assert.ok(of(frame, 'layer').every(({ told }) => told.uHomes === (d.kind === 'E' ? 0 : 1) && Math.abs(told.uSpots[0] - 60) < 1e-6), `${sig}: the way home, and sixty spots a second`);
+      }
+      assert.equal(e.card.bytes(), held, `${sig}: the jets were laid anew four times`);
+      const { bytes } = e.f.turnStats();
+      e.f.setTurn({ on: false, gain: 0 });
+      assert.equal(held - e.card.bytes(), bytes, `${sig}: what the card held of the film is what is said`);
+    }
+  } finally { e.restore(); }
+});
+
+test('a nozzle that catches has on the ball the ink that its partner lays, and no other place has any: the mouths stand on the film\'s page where it shows them', () => {
+  const dry = { ink: () => [0, 0, 0, 0], flow: () => [0, 0, 0] }, rnd = rng(12), smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  for (const [sig, text] of [['432', 'c2.1.0_t2.r0.0'], ['*532', 't2.r0.r0.r0'], ['22', 't2.r0']]) {
+    const s = lay(sig, text), { d, turn } = s, set = buildJets(s.m, d), mouths = inkMouths(set), images = mouths.map(({ o }) => d.group.map((g) => apply3(g, o.copies[0].p))), p = filmOnPaper(s, dry), name = nameOf(sig, text, s);
+    p.film.setJets(set);
+    for (let k = 0; k < WHOLE; k++) p.step();
+    const cube = p.show(), { at } = turnTimes(p.clock(), turn.at * turn.part, PERIOD), before = pictureBefore(at), one = new Float32Array(4), least = 0.85 * 1.6 / 64;       // (a cell of the ink's faces, 64 a side: no spot is narrower)
+    /** What the mouths have laid at the place y since that picture, on a fluid that rests: the newest first, and the older under it. */
+    const lain = (y) => {
+      const ink = [0, 0, 0, 0]; let bare = 1;
+      for (let i = Math.ceil(48 * (at - before) - 1e-6) - 1; i >= 0; i--) {
+        const part = Math.min(1 / 48, at - before - i / 48), sum = [0, 0, 0]; let all = 0;
+        mouths.forEach((m, k) => { const [r, g, b, w] = inkAt(set, [m], before + (i + 0.5) / 48 + 1 / 120, one), x = Math.min(...images[k].map((q) => dot3(sub3(q, y), sub3(q, y)))) / Math.max(Math.abs(w), least) ** 2, much = w > 0 ? 90 * part * Math.exp(-x) : w < 0 ? 8.4 * part * (1 - smooth((x - 0.42) / 0.58)) : 0; all += much; [r, g, b].forEach((c, j) => { sum[j] += much * c; }); });
+        const take = bare * (1 - Math.exp(-all)); if (all > 0) [...sum.map((c) => c / all), 1].forEach((c, j) => { ink[j] += take * c; }); bare -= take;
+      }
+      return ink;
+    };
+    let caught = 0, none = 0;
+    for (const { at: dot, x } of p.places(4000, 64, rnd)) {
+      const f = lain(apply3(turn.G, x)), want = turnMeet([0, 0, 0, 0], [...(turn.p ? tcRecolour(s.tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]]);
+      if (want[3] > 0.2 ? caught >= 16 : none >= 16) continue;
+      if (want[3] > 0.2) caught++; else none++;
+      const got = cube.now.face(...dot);
+      assert.ok(apart(got, want) < 0.05, `${name}: ${got.map((c) => c.toFixed(2))} at ${x.map((c) => c.toFixed(2))}, and the partner has laid ${want.map((c) => c.toFixed(2))}`);
+    }
+    assert.ok(caught > 10 && none > 10, `${name}: ${caught} places with ink, ${none} without`);
+  }
+  tcClear();
 });
