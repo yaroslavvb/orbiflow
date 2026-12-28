@@ -76,7 +76,7 @@ test('open, its two rims stand as far apart everywhere as a handle\'s, the cuffs
 });
 
 test('it is cut where the ring comes nearest to the home eye, and there the gap is bare from rim to rim', () => {
-  // ("I want the cut facing the camera", he said of The Twist of O, 28 Nov. Cut at the ring's side, one looks through the gap onto the inside of the tube, and past Twist .2 a bead is out of sight)
+  // ("I want the cut facing the camera", he said of The Twist of O, 28 Nov. Cut anywhere else round the ring, one looks through the gap into the end behind it, and sees no ground there)
   const { f, shape } = torus(), { cut } = f, { pos } = shape.mesh.at(1), { r, u, e } = axesOf(shape.start), eye = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el)).e;
   const deep = (i) => [0, 1, 2].reduce((s, k) => s + eye[k] * (r[k] * pos[3 * i] + u[k] * pos[3 * i + 1] + e[k] * pos[3 * i + 2]), 0), rowOf = (i) => Math.round(1e6 * cut.at[2 * i]), rows = new Map();
   // (the tube's outermost line, on which every row has one point: how far round it is, and how near to the eye)

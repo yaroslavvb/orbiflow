@@ -50,7 +50,7 @@ export function alongWaist({ v1, v2 }, [a, b]) {
 const TAU = 2 * Math.PI, smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 /** The grid of the stage's own drawing: so many steps round the ring, and so many round the tube. */
 const [LONG, SHORT] = SHAPES.torus.charts()[0].n;
-/** So many of its steps round the ring the cut stands from where the grid begins: a few steps short of facing the home eye, so that one looks into the one end, as into a handle's. */
+/** So many of its steps round the ring the cut stands from where the grid begins: a step or two aside from facing the home eye, so that one looks a little into the one end, as into a handle's. */
 const AT = 87;
 /** To either side of the cut so many steps round the ring are told anew, for a row of points to lie along the edge of the cuff: so many rows on the cuff, and so many from there to the first of the grid's own. */
 const BESIDE = 12, ON_CUFF = 4, OFF_CUFF = 10, NEAR = ON_CUFF + OFF_CUFF, ROWS = LONG - 2 * BESIDE + 2 * NEAR;
