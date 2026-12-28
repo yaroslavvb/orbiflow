@@ -22,8 +22,8 @@
 
 import { apply3, mul3 } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
-import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, CLOCK_FAINT, SCROLL, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
-import { BAKE_HALF, SCROLL_FULL_GLSL, bakeStep, edgeAt, fillScrollTextures, packKinds } from './clocks-ball-gl.js';
+import { CLOCK_DOT, CLOCK_WHOLE, CLOCK_EDGE, CLOCK_EDGED, clockRimColor, clockRimRing, outFrom, roomAt } from './clocks.js';
+import { BAKE_HALF, SCROLL_LAID_GLSL, bakeStep, edgeAt, fillScrollTextures, inksOf, packKinds, tellFronts } from './clocks-ball-gl.js';
 import { radialSeen, unproject } from './chart.js';
 import { SCREEN_TO_Q_GLSL, DOMAIN_MAX_FOLD_STEPS } from './domain-gl-shaders.js';
 import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, bindRadialUniform, radialAcross, radialLeast, radialMost, radialR } from './radial-chart.js';
@@ -31,7 +31,8 @@ import { packDomainWalls } from './domain-bake.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, bindTex2D, createGlBuffer, setTexParams, sizeCanvas } from './gl-utils.js';
+import { askBack, noteUse, openContext } from './rooms.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -59,7 +60,6 @@ uniform highp usampler2D uTimes;  // the kind that a kind becomes over a wall (t
 uniform vec3 uSizeBy;            // what the chart's scale at a place goes by, as a vector of the picture's frame (sizeVector)
 uniform vec3 uAt, uAlong, uAcross;             // the scroll's place in the piece, and its two directions
 uniform float uReach, uGrow;     // its reach; and how much larger than a pixel's own the scale at its scroll's place may be
-uniform sampler2D uScroll;
 uniform vec4 uGround;            // the ground, and 1 where it is laid under the picture; 0 where what is there is to be seen between
 uniform float uFaint;            // how strong a scroll's own ink is laid on the ground where it is empty (clocks.js, CLOCK_FAINT)
 uniform vec3 uTint;              // the ink of the outlines
@@ -74,7 +74,7 @@ uniform vec3 uRingInk;
 uniform vec2 uRing[${RING_STOPS}];             // the merged rim: a radius and how much of it there is
 uniform int uRingN;
 out vec4 o;
-${SHUTTER_LIGHT_GLSL}${SCROLL_FULL_GLSL}${SCREEN_TO_Q_GLSL}${RADIAL_GLSL}${RADIAL_PIXEL_GLSL}
+${SHUTTER_LIGHT_GLSL}${SCROLL_LAID_GLSL}${SCREEN_TO_Q_GLSL}${RADIAL_GLSL}${RADIAL_PIXEL_GLSL}
 ${worstWallGLSL('worstWall', 'uWallCount')}
 float form(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 /** css px to the plane's unit where the vector of the scale (uSizeBy, folded with the pixel) has this product with the place. */
@@ -104,8 +104,6 @@ float dotOn(float s, float t, float h, float size) {
   float n = length(d), by = length(d / half_);
   return clamp(0.5 + (by > 1e-6 ? (1.0 - n) * n / by : half_.y) * uDpr, 0.0, 1.0);
 }
-/** So much of an ink over what is there. (The picture is kept as a canvas is handed on: how much of the ground is covered, and its colours times that.) */
-void lay(inout vec4 c, vec3 ink, float a) { c += (vec4(ink, 1.0) - c) * a; }
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float beyond = uChart == 1 ? pos.y - uUhp.x : uChart == 4 ? abs(uSize.y > uSize.x ? pos.x - uCenter.x : pos.y - uCenter.y) - 1.57079632679 * uUhp.y : length(pos - uCenter) - uRpx;
@@ -165,26 +163,7 @@ void main() {
       ux = vec2(f * dA.x + A * df.x, -(f * dB.x + B * df.x)) / uReach; uy = vec2(f * dA.y + A * df.y, -(f * dB.y + B * df.y)) / uReach;
     }
     float body = clamp((size - ${CLOCK_DOT.toFixed(2)}) / ${(CLOCK_WHOLE - CLOCK_DOT).toFixed(2)}, 0.0, 1.0);
-    if (body > 0.0 && dot(p, p) < ${(BAKE_HALF * BAKE_HALF).toFixed(4)}) {
-      vec4 t = textureLod(uScroll, p * ${(0.5 / BAKE_HALF).toFixed(8)} + 0.5, 0.0);
-      // (the way across the band, and from here to its other edge: clocks-ball-gl.js, scrollsAt)
-      float h = max(1e-4, length(t.zw)), far = max(2.0 * h + t.x, -t.x), e = t.z / h;
-      vec2 n = vec2(sqrt(max(0.0, 0.5 + 0.5 * e)), (t.w < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 0.5 - 0.5 * e)));
-      float one = max(1e-6, length(vec2(dot(n, ux), dot(n, uy)))), edge = clamp((size - ${CLOCK_EDGE.toFixed(2)}) / ${(CLOCK_EDGED - CLOCK_EDGE).toFixed(2)}, 0.0, 1.0);
-      float wide = (0.75 + 0.25 * edge) * uDpr, half_ = 0.5 * wide * one;
-      if (t.x < half_ + 0.5 * one) {
-        float in_ = clamp(0.5 - t.x / one, 0.0, 1.0) - clamp(0.5 - far / one, 0.0, 1.0);
-        if (in_ > 0.0) {
-          float full = scrollFull(p, ux, uy, vec2(0.0), t.y, kind, uBack.x, uBack.y);
-          vec3 ink = texelFetch(uKind, ivec2(0, kind), 0).rgb;
-          // (what a front goes by in the exposure is averaged as light, as everything that moves is)
-          if (full <= 0.0) lay(c, ink, uFaint * in_ * body);
-          else lay(c, full >= 1.0 ? ink : lightOut(mix(lightIn(mix(uGround.rgb, ink, uFaint)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
-        }
-        float most = min(1.0, wide), line = clamp((half_ + 0.5 * one - abs(t.x)) / one, 0.0, most) + clamp((half_ + 0.5 * one - far) / one, 0.0, most);
-        lay(c, uTint, uLineA * edge * min(1.0, line));
-      }
-    }
+    layScroll(c, uGround.rgb, uFaint, vec4(uTint, uLineA), p, ux, uy, kind, body, clamp((size - ${CLOCK_EDGE.toFixed(2)}) / ${(CLOCK_EDGED - CLOCK_EDGE).toFixed(2)}, 0.0, 1.0), uDpr, uBack);
     if (body < 1.0) {
       // (a round dot in the scroll's place, half its reach across at least; what is left of it as the scroll comes)
       float there = dotOn(mine, its, s2 / (1.0 + sqrt(1.0 + s2)), size) * (1.0 - body) * min(1.0, (size - ${FOLD_LEAST.toFixed(2)}) / ${(FOLD_DOT_FULL - FOLD_LEAST).toFixed(2)});
@@ -333,7 +312,6 @@ export const foldPainter = painterAhead({
   specs: PROGRAM, before: bakeStep, make: (gl, [P]) => createFoldPainter(gl, P),
   rehearse: [(painter, gl) => onSmallPicture(gl, (dst) => painter.draw(dst, 2, 2, BLANK, true))],
 });
-const INK_DARK = [1, 1, 1], INK_LIGHT = [20 / 255, 30 / 255, 45 / 255];
 /** (P: the program, as programs-ahead.js hands it on. For the tests too, which run the shader's text by what it is told here: test/_fold-card.js) */
 export function createFoldPainter(gl, P) {
   const tex = (min, mag) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); setTexParams(gl, gl.TEXTURE_2D, min, mag, gl.CLAMP_TO_EDGE); return t; };
@@ -383,11 +361,9 @@ export function createFoldPainter(gl, P) {
     gl.uniform1i(u.uN, set.N); gl.uniform3fv(u.uSizeBy, sizeVector(G));
     gl.uniform3fv(u.uAt, set.q); gl.uniform3fv(u.uAlong, set.fr[0]); gl.uniform3fv(u.uAcross, set.fr[1]);
     gl.uniform1f(u.uReach, over ? 0 : set.r); gl.uniform1f(u.uGrow, Math.exp((G.chartId === KLEIN_ID ? 1.5 : 1) * set.r));
-    // (the inks as clocks-paint.js has them, and their strengths as a canvas keeps them, in 255ths)
-    const tint = dark ? INK_DARK : INK_LIGHT;
-    gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform1f(u.uFaint, Math.round(255 * CLOCK_FAINT) / 255);
-    gl.uniform3fv(u.uTint, tint); gl.uniform1f(u.uLineA, (dark ? 107 : 128) / 255);
-    gl.uniform1f(u.uTotal, SCROLL.total); gl.uniform1f(u.uDPhi, still ? 0 : expo.dPhi); gl.uniform2f(u.uBack, still || !(expo.dPhi > 0) ? 0 : 1 + expo.soft, 0);
+    gl.uniform4f(u.uGround, bg[0] / 255, bg[1] / 255, bg[2] / 255, backed ? 1 : 0); gl.uniform2f(u.uBack, tellFronts(gl, u, pic), 0);
+    const { faint, tint: [red, green, blue, much] } = inksOf(dark);
+    gl.uniform1f(u.uFaint, faint); gl.uniform3f(u.uTint, red, green, blue); gl.uniform1f(u.uLineA, much);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
     gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); gl.uniform1f(u.uMirrorHalf, 0.5 * mirrorPen(true));
     const isRadial = G.chartId === RADIAL_ID;
@@ -477,28 +453,36 @@ export function drawFold(gl, dst, w, h, pic, backed = !!pic && !pic.over) {
  *   hide(), isShown(), canvas(), getGpuMetrics()
  * The stage's own ground is seen between the scrolls, as on the canvas under it. `redraw()`: asks the page for its picture anew, once a
  * program is there that was not when it was asked for. `lines`: the canvas has the mirrors' lines alone (foldLines), over a drawing.
+ * `isForPress()`: a press may be about to bring its print, under a picture that moves (page-copies.js).
  */
-export function createFoldStage(under, redraw = null, lines = false) {
+export function createFoldStage(under, redraw = null, lines = false, isForPress = () => false) {
   let cv = null, g = null, painter = null, shown = false, up = false, fence = null, frames = 0;
   // (the context too: in the print's first picture it stood 13 ms in the way, and up to 190. No first draw while the pattern
-  // moves: this canvas has the picture that stands, and the driver would have held those that move to build what they do not use)
+  // moves, unless this print may be the next: this canvas has the picture that stands, and the driver would have held those that move to build what they do not use)
   const made = programsAhead({
     context: open, specs: PROGRAM,
-    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive()) painter.draw(null, 2, 2, BLANK, false); }],
+    furnish: ([P]) => [bakeStep, () => { painter = createFoldPainter(g, P); }, () => { if (!loop.isActive() || isForPress()) painter.draw(null, 2, 2, BLANK, false); }],
   });
-  const here = () => made.ask(redraw) && painter;
+  const here = () => { noteUse(g); return made.ask(redraw) && painter; };
+  /** Both are let go of (rooms.js): the next picture opens others. */
+  function letGo() { cv.remove(); cv = g = painter = fence = null; shown = up = false; made.forget(); }
   function open() {
-    if (g) return g.isContextLost() ? null : g;
+    if (g) return askBack(g);
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = lines ? 'clocks clocks-lines' : 'clocks clocks-fold'; cv.setAttribute('aria-hidden', 'true'); cv.hidden = true;
-    g = askAhead(cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }));   // (kept between pictures: the page's probe of what is shown looks when it has time)
+    // (kept between pictures: the page's probe of what is shown looks when it has time. An iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
+    g = openContext(cv, lines ? 'draw mirrors' : 'clocks fold', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true }, {
+      isUsed: () => shown, letGo, again: redraw,
+      lost() { shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); },
+      back() { fence.reinit(g); made.forget(); },
+    });
     if (!g) return null;
-    under.parentElement.insertBefore(cv, under.nextSibling);
+    // (the lines lie over the print's other canvases, whichever of them comes first: over Draw's own stands the chip's picture of it)
+    let last = under;
+    while (lines && last.nextElementSibling?.classList.contains('clocks')) last = last.nextElementSibling;
+    under.parentElement.insertBefore(cv, last.nextSibling);
     fence = createGpuFenceTracker(g);
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; fence.onContextLost(); made.forget(); if (redraw) redraw(); });
-    // (an iPad takes the contexts of a page that was put away: when it has this one again, the picture is this painter's again)
-    cv.addEventListener('webglcontextrestored', () => { fence.reinit(g); made.forget(); if (redraw) redraw(); });
     return g;
   }
   return {

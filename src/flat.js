@@ -192,30 +192,26 @@ export function cutFlat(st0, x, y) {
 }
 export function joinFlat(st0) { const st = cloneFlat(st0); st.vis = 0; return st; }
 
-/** Horizontal model shift of the flat-view centre under twist delta `dtw` at cut length `len`. */
-export function twistAnchorShift(V, len, dtw) {
-  if (!dtw || !(len > 0) || !Array.isArray(V) || V.length < 6) return 0;
-  const d = V[0] * V[4] - V[1] * V[3];
-  if (!(Math.abs(d) > 1e-12) || !Number.isFinite(d)) return 0;
-  const oy = (V[3] * V[2] - V[0] * V[5]) / d;
-  const dx = -(oy / (AREA / len)) * len * dtw;
-  return Number.isFinite(dx) ? dx : 0;
+/**
+ * How far the plane goes, by its own measure, for the place `at` of the picture that V shows to stay where it is while the Length and the Twist go from those of `was` to those of `now`: [x, y]. A slider stretches a flat pattern
+ * evenly, so that a place of it is as many steps along its lattice as before. (Until Sun 27 Dec 2026 a Twist alone kept the picture's middle, and a Length the plane's own first point, which a hand may have slid far away.)
+ */
+export function shiftOf(V, at, was, now) {
+  const det = V[0] * V[4] - V[1] * V[3], ax = at[0] - V[2], ay = at[1] - V[5], x = (V[4] * ax - V[1] * ay) / det, y = (V[0] * ay - V[3] * ax) / det;
+  const k = now.len / was.len, up = (y * was.len) / AREA;
+  return [x - k * x - up * now.len * ((now.tw || 0) - (was.tw || 0)), y - y / k];
 }
-
-/** Keep the model point at the flat view's centre anchored when twist changes by `dtw`. */
-export function anchorTwistView(st, dtw) {
-  const dx = twistAnchorShift(st.view, st.len, dtw);
-  if (dx) st.view = mul(st.view, move(dx, 0));
+/** The Length and the Twist of a flat surface as a slider sets them ({ len, tw }): what stands at the place `at` of the picture stays there. */
+export function reshapeFlat(st, now, at = [0, 0]) {
+  const was = { len: st.len, tw: st.tw };
+  Object.assign(st, now);
+  const shift = shiftOf(st.view, at, was, st);
+  if (shift[0] || shift[1]) st.view = mul(st.view, move(...shift));
+  st.heldAt = at;                      // (a piece of the fluid of a moment ago lies in the picture as this one does: fluid-domain-frame.js)
+  return st;
 }
 
 /** Set the cut's length: within the page's range, or as far beyond it as the cut already stands (a cut is made as long as it comes out, and its slider must not snap it back into the range at the first touch). */
-export function setLengthFlat(st, len) { st.len = Math.max(Math.min(FLAT_LEN_MIN, st.len), Math.min(Math.max(FLAT_LEN_MAX, st.len), len)); return st; }
-export function setTwistFlat(st, tw) {
-  if (!Number.isFinite(tw)) return st;
-  const prev = Number.isFinite(st.tw) ? st.tw : 0;
-  const next = Math.max(-0.5, Math.min(0.5, tw));
-  st.tw = next;
-  anchorTwistView(st, next - prev);
-  return st;
-}
+export const setLengthFlat = (st, len, at) => reshapeFlat(st, { len: Math.max(Math.min(FLAT_LEN_MIN, st.len), Math.min(Math.max(FLAT_LEN_MAX, st.len), len)) }, at);
+export const setTwistFlat = (st, tw, at) => (Number.isFinite(tw) ? reshapeFlat(st, { tw: Math.max(-0.5, Math.min(0.5, tw)) }, at) : st);
 export { wrapTw as wrapTwFlat };

@@ -88,7 +88,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const radius = (typeof disc?.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H) * zoom;
     // (from: the place that a step of the whole picture is told from, from the chart's middle. For a flat surface's two globes that is a place of the pane: exposure.js, wentAt)
     // (reach: and no zoom of a hand goes about a place that is farther from there)
-    const globe = pic.kind === 'E' && roundRim(pic.kind, chart), from = globe ? intoPane(cx, cy, W, H) : [0, 0], reach = (globe ? 0 : 2 * radius) + W + H;
+    const globe = pic.kind === 'E' && roundRim(pic.kind, chart), from = globe ? intoPane(cx, cy, W, H) : [0, 0], reach = (globe || deep ? 0 : 2 * radius) + W + H;
     return { pic, key: loop.fluidDomainKey, chart, uhp, zoom, deep, camera, cx, cy, from, radius, baseRadius: radius / zoom, W, H, at, shut: false, riemannView: rvCopy, reach };
   }
 
@@ -100,9 +100,6 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     && (pic.kind !== 'E' || !grew || !disc?.exposesZoom || disc.exposesZoom(pic.kind))
     && Number.isFinite(frameMotion?.zoomLogDelta)
     && Math.abs(frameMotion.zoomLogDelta - grew) < 1e-8;
-  // (The frame in which a zoom comes out of the deep camera. The hand's account has only what it went after that, page-camera.js, zoomDeep; on a round chart all
-  // of it is a zoom of the screen, as in the frames before and after. On the band and in the half-plane the picture is laid anew there, and that frame is drawn sharp)
-  const cameOut = (now, was, dZoom, frameMotion) => !!was && !!was.camera && !now.deep && roundRim('H', now.chart) && Math.abs(dZoom) < 0.3 && dZoom * (frameMotion?.zoomLogDelta || 0) > 0;
 
   // Riemann's sphere turned under a plane that may have stood: its way (camPx), and the pose before.
   function sphereTurnPx(now, was, disc, W, H) {
@@ -113,30 +110,17 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
 
   // This frame's zoom, put into `before` for what draws the frame. Gives how far it carried the picture, CSS px.
   function zoomTravelPx(before, now, was, grew, dZoom, pivotZoom, deep, disc, frameMotion) {
-    const { pic, chart, cx, cy, W, H, radius } = now;
+    const { pic, chart, W, H, radius } = now, [cx, cy] = now.deep ? [0.5 * W, 0.5 * H] : [now.cx, now.cy];
     let px;
     if (pivotZoom) {
-      if (deep && !now.deep && was.camera) {
-        // (where the chart's own middle stood by the camera that it came out of)
-        const { h0Px, nx, ny } = was.camera, far = was.radius - h0Px, fraction = -Math.expm1(-dZoom);
-        before.zoomOffsetX = (cx - 0.5 * W + far * nx) / fraction;
-        before.zoomOffsetY = (cy - 0.5 * H + far * ny) / fraction;
-        px = radialTravelPx(dZoom, radius, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
-      } else if (deep) {
-        // (the hand's account has the place that a zoom of this camera went about; and of a slide the way itself)
-        const far = !now.deep ? 0 : now.zoom === was.zoom ? -1 / Math.expm1(-dZoom) : 1;
-        before.zoomOffsetX = far * (frameMotion.zoomDx || 0);
-        before.zoomOffsetY = far * (frameMotion.zoomDy || 0);
-        px = radialTravelPx(dZoom, Math.hypot(W, H) * 0.5, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
-      } else {
-        // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
-        // the previous draw. Keep this in CSS pixels until sampling.
-        const fraction = -Math.expm1(-dZoom), went = wentAt(grew, cx - was.cx, cy - was.cy, ...now.from);
-        before.zoomOffsetX = went[0] / fraction - now.from[0];
-        before.zoomOffsetY = went[1] / fraction - now.from[1];
-        const r = !roundRim(pic.kind, chart) ? Infinity : (pic.kind === 'E' && disc.euclidGeom?.()?.Rpx) || radius;
-        px = radialTravelPx(dZoom, r, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
-      }
+      // C(t) = pivot + (C - pivot) exp(-t dZoom), with t=1
+      // the previous draw. Keep this in CSS pixels until sampling.
+      // (past 16 times by what stands in the pane's middle, which has no other account than the hand's; and so has a picture that a zoom has brought there, or back, in this frame: camera-accumulator.js)
+      const fraction = -Math.expm1(-dZoom), went = deep ? [frameMotion.zoomDx || 0, frameMotion.zoomDy || 0] : wentAt(grew, cx - was.cx, cy - was.cy, ...now.from);
+      before.zoomOffsetX = went[0] / fraction - now.from[0];
+      before.zoomOffsetY = went[1] / fraction - now.from[1];
+      const r = now.deep || !roundRim(pic.kind, chart) ? Infinity : (pic.kind === 'E' && disc.euclidGeom?.()?.Rpx) || radius;
+      px = radialTravelPx(dZoom, r, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY);
     } else {
       px = radialTravelPx(dZoom, isSphereDiscChart(chart) ? radius : Infinity, cx, cy, W, H);
     }
@@ -208,10 +192,10 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
     const exactStep = exactStepForPic(pic, frameMotion);
     if (!was && exactStep === null) return bare();
 
-    const deep = now.deep || !!(was && was.deep), grew = was ? Math.log(now.zoom / Math.max(1e-6, was.zoom)) : 0;
-    // (of a zoom of the deep camera the hand's account has the place that it went about, and not how far the middle did)
-    const dZoom = !was || (deep && grew) ? grew : zoomOrSlide(grew, ...wentAt(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0, ...now.from), now.reach);
-    const zoomStep = madeByZoom(pic, disc, grew, dZoom, frameMotion) || cameOut(now, was, dZoom, frameMotion);
+    // (as a zoom goes through 16 times by how much a hand has zoomed: the half-plane numbers its zoom by the height of its middle, and has another number after the camera than before it)
+    const deep = now.deep || !!(was && was.deep), grew = !was ? 0 : now.deep !== was.deep ? frameMotion?.zoomLogDelta || 0 : now.deep ? now.camera.logZ - was.camera.logZ : Math.log(now.zoom / Math.max(1e-6, was.zoom));
+    const dZoom = !was ? grew : zoomOrSlide(grew, ...wentAt(grew, frameMotion?.zoomDx || 0, frameMotion?.zoomDy || 0, ...now.from), now.reach);
+    const zoomStep = madeByZoom(pic, disc, grew, dZoom, frameMotion);
     // A zoom about a pointer moves both the radius and centre. Match
     // their measured changes to the input accumulated since the last draw.
     // Holding a stationary pinch cannot reuse that displacement. (A ball is zoomed about its own middle, which goes along with a hand alone.)

@@ -14,9 +14,10 @@ import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
-import { bindCommonDisplayHUniforms, drawHypPicture } from './fluid-display-hyp-shut.js';
+import { bindCommonDisplayHUniforms, drawHypPicture, prepareDeepSlide } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { sheetsOf } from './tc-inks.js';
 
 /**
  * What the steps of one frame hand to each other: one record, written again at every frame (none is made for it).
@@ -68,7 +69,9 @@ function paintShockVelocity(ctx, frame, out, F) {
     maxFoldSteps: ctx.MAX_FOLD_STEPS,
     inradiusCosh: ctx.inradiusCosh,
     domCenter: [ctx.domCx, ctx.domCy],
-    domHalf: [ctx.domHx, ctx.domHy],
+    domHalf: [ctx.across * ctx.domHx, ctx.across * ctx.domHy],
+    colorSym: ctx.currentDomain.colorSym || null,
+    onSheet: sheetsOf(ctx.currentDomain) ? frame.picToDom?.colorPerm?.[2] || 0 : 0,
     forceSync: shockForceSyncNow(ctx, frame),
   });
 }
@@ -93,6 +96,7 @@ function mipHypDye(ctx, frame, F) {
 function paintHypPicture(ctx, frame, F) {
   const { wPx, hPx, useBilinear, shut } = frame;
   const { gl, uvCache } = ctx;
+  prepareDeepSlide(ctx, frame);
   try {
     if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
@@ -134,10 +138,12 @@ function sampleFold(ctx, frame, out, F) {
   }
 }
 
-// The part of the canvas that a round picture of radius r (CSS px) is in: left, bottom, right and top, of 1.
+// The part of the canvas that a round picture of radius r (CSS px) is in: left, bottom, right and top, of 1. In the midst of a zoom it is in all that it was in over the two steps that its exposure may reach back, for the
+// rim is exposed too (fluid-shaders-flow-h.js).
 const box = [0, 0, 1, 1];
-function roundBox({ W, H, cx, cy }, r) {
-  box[0] = (cx - r) / W; box[1] = 1 - (cy + r) / H; box[2] = (cx + r) / W; box[3] = 1 - (cy - r) / H;
+function roundBox({ W, H, cx, cy, shut, before }, r) {
+  const f = Math.exp(-2 * ((shut && before?.zoomLogDelta) || 0)), x = cx + (f - 1) * (before?.zoomOffsetX || 0), y = cy + (f - 1) * (before?.zoomOffsetY || 0), R = f * r;
+  box[0] = Math.min(cx - r, x - R) / W; box[1] = 1 - Math.max(cy + r, y + R) / H; box[2] = Math.max(cx + r, x + R) / W; box[3] = 1 - Math.min(cy - r, y - R) / H;
   return box;
 }
 

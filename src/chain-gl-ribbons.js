@@ -1,8 +1,8 @@
 // chain-gl-ribbons.js — the ribbons of the chainmail as the chain renderer draws them: a strand at its three sizes, the
-// fills, the discs at a cusp, and the bands and lines of a field.
+// fills, and the bands and lines of a field. (The disc of a stone at a cusp: chain-gl-cusps.js)
 
 import { scaleMax } from './chart.js';
-import { deepPixelScale, deepProjectInto, deepSquare, deepUnproject, deepWindow, writeDeepNormal } from './hyp-deep-zoom.js';
+import { deepPixelScale, deepProjectInto, deepUnproject } from './hyp-deep-zoom.js';
 import { inkAsInLight, rimRgb } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb } from './gl-math.js';
 import { ringStep } from './paint-2d.js';
@@ -10,6 +10,7 @@ import { FINE_PX } from './smooth.js';
 import { radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
+import { drawStoneDiscs } from './chain-gl-cusps.js';
 
 const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0], NO_BAND = Object.freeze({});
 
@@ -114,69 +115,9 @@ function drawRibbonBatchPass(ctx, frame, { poly, entry, geom, instCount, vbo, by
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, entry.collapsed ? 4 : geom.vertCount, instCount);
 }
 
-function drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin) {
-  const { isEuclid, isDisc, isUhp, isKlein, G, W, H, sceneIdeal, useCull } = frame;
-  if (isEuclid || !sceneIdeal || !sceneIdeal.length || !ctx.cuspFillP) return;
-  let cuspE = 0;
-  for (let fi = 0; fi < fillStrands.length; fi++) {
-    const e = fillStrands[fi].poly.cuspE;
-    if (e > 0) cuspE = cuspE > 0 ? Math.max(cuspE, e) : e;
-  }
-  if (!(cuspE > 0)) return;
-  let capCount = 0;
-  for (let i = 0; i < sceneIdeal.length; i++) if (sceneIdeal[i].f === f) capCount++;
-  if (!capCount) return;
-  const { gl, cuspFillP, cuspVbo, cuspVao } = ctx;
-  ctx.ensureCuspCap(capCount);
-  const buf = ctx.cuspBuf;
-  let count = 0;
-  const invE = 1 / cuspE, deep = G.deep ? deepWindow(G.deep, W, H) : null, seen = [0, 0, 0];
-  for (let i = 0; i < sceneIdeal.length; i++) {
-    const item = sceneIdeal[i];
-    if (item.f !== f || !item.X) continue;
-    const x0 = item.X[0] * invE, x1 = item.X[1] * invE, x2 = item.X[2] * invE;
-    if (deep) {
-      // (past 16 times: the disc as the camera has it on its own half-plane, 1 / a high over the rim, by the square of the window that it is seen in)
-      const { c, r } = deep, a = x2 - x1, high = a > 1e-9 * x2 ? 1 / a : Infinity;
-      if ((x2 * c[2] - x0 * c[0] - x1 * c[1]) * Math.exp(-r) > 1.02 || !deepSquare(G.deep, W, H, high < Infinity ? x0 * high : 0, high, high, seen)) continue;
-    } else if (useCull) {
-      if (isDisc) {
-        const rPx = G.Rpx / (1 + x2);
-        if (rPx < cullPxMin * 0.5) continue;
-        const sx = G.cx + rPx * x0, sy = G.cy - rPx * x1;
-        if (sx + rPx < -24 || sx - rPx > W + 24 || sy + rPx < -24 || sy - rPx > H + 24) continue;
-      } else if (isKlein) {
-        const d2 = 1 + x2 * x2, rPx = G.Rpx / Math.sqrt(d2);
-        if (rPx < cullPxMin * 0.5) continue;
-        const k = G.Rpx * (x2 / d2), sx = G.cx + k * x0, sy = G.cy - k * x1;
-        if (sx + rPx < -24 || sx - rPx > W + 24 || sy + rPx < -24 || sy - rPx > H + 24) continue;
-      } else if (isUhp) {
-        const rx = G.cosA * x0 - G.sinA * x1, ry = G.sinA * x0 + G.cosA * x1, a = x2 - ry;
-        if (a > 1e-5) {
-          const rPx = G.S / a;
-          if (rPx < cullPxMin * 0.5) continue;
-          const cxPx = G.cx + G.S * (rx / a);
-          if (cxPx + rPx < -24 || cxPx - rPx > W + 24 || G.y0 - 2 * rPx > H + 24) continue;
-        }
-      }
-    }
-    const o = count * 16;
-    buf[o] = x0; buf[o + 1] = x1; buf[o + 2] = x2; buf[o + 3] = 0;
-    buf[o + 4] = 0; buf[o + 5] = 0; buf[o + 6] = 0; buf[o + 7] = 0;
-    buf[o + 8] = 0; buf[o + 9] = 0; buf[o + 10] = 0; buf[o + 11] = 0;
-    buf[o + 12] = colLin[0]; buf[o + 13] = colLin[1]; buf[o + 14] = colLin[2]; buf[o + 15] = 1;
-    if (deep) { writeDeepNormal(buf, o, G.deep, x0, x1, x2); buf[o + 7] = seen[0]; buf[o + 10] = seen[1]; buf[o + 11] = seen[2]; }
-    count++;
-  }
-  if (!count) return;
-  uploadSubBuf(gl, cuspVbo, buf, count * 16);
-  bindChartProgram(ctx, frame, cuspFillP, cuspVao, false, frame.chartRpx, true);
-  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-}
-
 function drawFillStrandList(ctx, frame, fillStrands, f, baseList, extraList, totalAt, colLin, cullPxMin, flipFilter, highCount, cosetFilter) {
   if (!fillStrands.length) return;
-  if (flipFilter >= 0 && cosetFilter <= 0) drawCuspHorodisks(ctx, frame, fillStrands, f, colLin, cullPxMin);
+  if (flipFilter >= 0 && cosetFilter <= 0) drawStoneDiscs(ctx, frame, fillStrands, f, colLin, cullPxMin);
   const { gl, commaP, instVbo } = ctx;
   const { W, H, G, isEuclid, isDisc, isUhp, scaleE } = frame;
   // The smooth edges still need their transforms after the fill. The fill
@@ -511,14 +452,14 @@ export function drawBandField(ctx, frame, feats) {
 /**
  * The thin lines of a print (the pieces' faint outlines, the pebbles' rims) as a field: the way to the nearest of them
  * (LINE_FIELD_FS), or with `ink` the colour they have there, laid in the order and at the strength drawRibbonsLayer has.
- * Into a picture with a depth buffer, which the first of the two passes leaves for the second.
+ * Into a picture with a depth buffer. The second of the two passes is handed what the first one laid, `way`.
  */
-export function drawLineField(ctx, frame, { reach, ink }) {
+export function drawLineField(ctx, frame, { reach, ink, way = null }) {
   const { gl, lineFieldP } = ctx, { collar, n, colors, edgeRgb, sharpLinear } = frame;
   gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(ink ? gl.LEQUAL : gl.LESS);
-  gl.depthMask(!ink);
+  let turn = 0;
   if (ink) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ink ? way : null);
   for (let f = n - 1; f >= 0; f--) {
     const got = collar[f];
     if (!got) continue;
@@ -526,8 +467,9 @@ export function drawLineField(ctx, frame, { reach, ink }) {
     const cosetCols = cosetColsOf(got);
     const runEdge = (poly, hex, flipFilter, cosetFilter) => {
       const c = ink ? toColor3(rimRgb(parseHexRgb(hex), edgeRgb), sharpLinear) : [0, 0, 0];
-      const progs = { strip: lineFieldP, tell: ({ u }) => { gl.uniform4f(u.uInk, a * c[0], a * c[1], a * c[2], ink ? a : 0); gl.uniform1f(u.uNear, ink ? LINE_NEAR : 0); } };
+      const progs = { strip: lineFieldP, tell: ({ u }) => { gl.uniform4f(u.uInk, a * c[0], a * c[1], a * c[2], ink ? a : 0); gl.uniform1f(u.uNear, LINE_NEAR); gl.uniform1f(u.uTurn, turn); gl.uniform1i(u.uWay, 0); } };
       layFieldStrips(ctx, frame, progs, f, poly, reach, flipFilter, cosetFilter);
+      turn++;
     };
     for (const poly of strandsOf(got)) {
       if (!poly || poly.look !== 'edge') continue;
@@ -545,7 +487,6 @@ export function drawLineField(ctx, frame, { reach, ink }) {
       }
     }
   }
-  gl.depthMask(true);
-  gl.depthFunc(gl.LESS);
+  gl.bindTexture(gl.TEXTURE_2D, null);
   gl.disable(gl.DEPTH_TEST);
 }

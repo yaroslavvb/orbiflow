@@ -5,7 +5,7 @@ import { dot3 } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
 import { cellAt, TUNE } from './jets.js';
-import { isAlone, colorAtHome } from './tc-inks.js';
+import { isAlone, colorAtHome, sheetsOf } from './tc-inks.js';
 
 function planeSite(d, jet, dx, dy, radius, taken) {
   const [ia, ib, ic, id] = d.inv;
@@ -28,7 +28,8 @@ function planeSite(d, jet, dx, dy, radius, taken) {
   return { uv: [u, v] };
 }
 
-const hyperbolicCopies = (d, q, radius) => codeCopies(d, nearbySplatCopies(d, q, [0, 0], radius));
+/** The copies of a well at the place q, which is on the sheet `at` where the piece has some (fluid-sheets.js). */
+const hyperbolicCopies = (d, q, radius, at) => codeCopies(d, nearbySplatCopies(d, q, [0, 0], radius), at);
 
 // A wider well may reach across an additional seam. The plane already
 // draws all its images and a sphere's copy list is independent of radius.
@@ -37,8 +38,8 @@ export function widerWell(well, domain, scale) {
   const radius = well.radius * scale;
   if (domain.kind !== 'H') return { ...well, radius };
   const copies = [];
-  for (const c of hyperbolicCopies(domain, well.copies[0].q, radius)) {
-    if (!copies.some(k => -mdot(k.q, c.q) < Math.cosh(0.5 * well.radius))) copies.push(c);
+  for (const c of hyperbolicCopies(domain, well.copies[0].q, radius, well.copies[0].s)) {
+    if (!copies.some(k => k.s === c.s && -mdot(k.q, c.q) < Math.cosh(0.5 * well.radius))) copies.push(c);
   }
   return { ...well, radius, copies };
 }
@@ -60,12 +61,12 @@ function site(d, jet, distance, angle, radius, taken) {
     const f = foldPoint(d, p), q = f.q, z = toDisc(q);
     // Match the native well's rim and coarse-grid guards (jets.js, layWell).
     if (!(z[0] ** 2 + z[1] ** 2 < 0.9955) || (isAlone(d) && cellAt(d, z) > TUNE.wellCoarse * radius)) return null;
-    copies = hyperbolicCopies(d, q, radius);
+    copies = hyperbolicCopies(d, q, radius, sheetsOf(d) ? jet.copies[0].s + f.colorPerm[2] : 0);
     inkAt = f.colorPerm;
   }
   if (!copies.length) return null;
   const near = d.kind === 'H'
-    ? (c, k, r) => -mdot(c.q, k.q) < Math.cosh(r)
+    ? (c, k, r) => c.s === k.s && -mdot(c.q, k.q) < Math.cosh(r)
     : (c, k, r) => dot3(c.p, k.p) > Math.cos(r);
   for (const w of taken) if (w.copies.some(c => near(copies[0], c, radius + w.radius))) return null;
   // Mirror and cone stabilizers can put several copies on the same spot.

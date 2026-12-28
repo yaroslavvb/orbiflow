@@ -43,9 +43,10 @@ export function createFluidRecord(overlayCanvas, opts) {
     asyncCompile: !!(opts && opts.asyncCompile),
     onShadersReady: opts && typeof opts.onReady === 'function' ? opts.onReady : null,
     holdOff: opts && typeof opts.holdOff === 'function' ? opts.holdOff : null,   // (whether the programs' first draws wait, though the card is free: first-draw.js)
-    // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, or at the 'sliders')
+    // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', at the 'sliders', or at the tab of the 'figure')
     handNear: opts && typeof opts.handNear === 'function' ? opts.handNear : () => false,
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,
+    isKept: opts && typeof opts.isKept === 'function' ? opts.isKept : () => false,    // (whether its ink waits out of sight for its print to come back)
     knobsGetter: opts && typeof opts.getKnob === 'function' ? opts.getKnob : null,
     perfHooks: opts && opts.perf ? opts.perf : null,
     spanSplat: -1, spanPressure: -1, spanAdvect: -1, spanRender: -1,
@@ -63,7 +64,8 @@ export function createFluidRecord(overlayCanvas, opts) {
     inkGL: null, inkFailed: false,
 
     // ---- the pictures (fluid-gl-grids.js)
-    SIM_RES: BASE_SIM_RES, DYE_RES: DYE_RES_FLAT,
+    // (how fine the piece itself is, in cells a side: its flow and its ink. Where it has sheets, fluid-sheets.js, that is a square of a picture, of which there are `across` in a row and `down` in a column that have any)
+    SIM_RES: BASE_SIM_RES, DYE_RES: DYE_RES_FLAT, across: 1, down: 1,
     resources2DReady: false, fbosClean2D: false,
     velFbo: undefined, windFbo: null, pressureFbo: undefined, divFbo: undefined, curlFbo: undefined, foldSimFbo: undefined,
     dyeFbo: undefined, dyeTmpFbo: undefined, foldDyeFbo: undefined,

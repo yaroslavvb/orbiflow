@@ -10,6 +10,7 @@ import { makeModel, parseSignature, decode } from './model.js';
 import { named } from './page-address.js';
 import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
+import { nearKey } from './float-place.js';
 
 export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
   const { fluid, disc, stage } = parts;
@@ -62,7 +63,7 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
    * hand comes to the Surface's tab; but for what this card has made on an earlier visit, which takes next to nothing.
    */
   function warmStageLater() {
-    let isAtKey = false, dwells = 0, timer = 0;
+    let isAtKey = false, timer = 0;
     /** Is a hand about to ask for it? */
     const isNear = () => isAtKey && !parts.layout.shown3();
     // (the pause between two strokes of a scroll is no rest)
@@ -80,14 +81,11 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
       else if (stage.hasFirstDraws()) soon(350);
     };
     soon(650);
-    // (a mouse rests on the key a moment before it presses it, and one that only passes over it asks for nothing; a finger is down on it for
-    //  some 80 ms. The scissors bring it too, where there is room for both pictures)
-    const comes = () => { clearTimeout(dwells); isAtKey = true; if (isNear()) soon(0); };
-    for (const [key, isIts] of [[$('tab-surface'), () => true], [$('dec'), () => parts.layout.roomy()]]) {
-      key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch' && isIts()) dwells = setTimeout(comes, 80); });
-      key?.addEventListener('pointerleave', () => { clearTimeout(dwells); isAtKey = false; });
-      key?.addEventListener('pointerdown', () => { if (!isIts()) return; comes(); if (isNear()) stage.near(isTorus()); });
-    }
+    stage.whenAnew(() => soon(650));                                            // (its context was taken away, and holds nothing now: until Mon 28 Dec 2026 nothing was made ahead in it any more)
+    // (the scissors bring it too, where there is room for both pictures)
+    const hand = { comes(isDown) { isAtKey = true; if (!isNear()) return; soon(0); if (isDown) stage.near(isTorus()); }, leaves() { isAtKey = false; } };
+    nearKey($('tab-surface'), hand);
+    nearKey($('dec'), { ...hand, can: () => parts.layout.roomy() });
   }
 
   let pageBooted = false;

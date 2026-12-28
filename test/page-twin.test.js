@@ -254,6 +254,17 @@ test('the card and the screen are those of the device: what a shader declares, w
   assert.deepEqual((await saidBy(script, { safari: true })).slice(2), ['Apple GPU false', 'false false 2 1705', 'Macintosh Apple Computer, Inc.']);
 });
 
+// (It never lost one until Mon 28 Dec 2026, and the page's ways back from a loss were played by no walk.)
+test('a drawing context is lost as a browser loses one: the page hears of it in a later task, and has it back only where it held the event back and asks after it', async () => {
+  const lines = await saidBy(`const c = document.getElementById('c2'), g = c.getContext('webgl2'), own = g.getExtension('WEBGL_lose_context'), told = (way) => () => console.log(way, g.isContextLost());
+    let keeps = false;
+    c.addEventListener('webglcontextlost', (e) => { if (keeps) e.preventDefault(); told('lost')(); setTimeout(() => { own.restoreContext(); setTimeout(told('a moment on'), 40); }, 0); });
+    c.addEventListener('webglcontextrestored', told('back'));
+    keeps = true; own.loseContext(); own.restoreContext(); told('at once')();
+    setTimeout(() => { keeps = false; own.loseContext(); }, 120);`, { steps: rest(20) });
+  assert.deepEqual(lines, ['at once true', 'lost true', 'back false', 'a moment on false', 'lost true', 'a moment on true']);
+});
+
 // (Until Thu 24 Dec 2026 it knew no usampler2D: the painter of the Clocks on a hyperbolic surface was never made in the twin.)
 test('the card knows every kind of uniform that a shader of the page declares', async () => {
   const kinds = new Set(), dir = path.join(REPO, 'src'), declared = /\buniform\s+(?:(?:highp|mediump|lowp)\s+)?((?:[iu]?sampler|[biu]?vec|mat)\w+|float|u?int|bool)\b/g;

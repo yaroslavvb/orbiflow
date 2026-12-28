@@ -13,9 +13,13 @@ import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
+import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
+import { FLOW_PLANE_FAST_FS } from '../src/chain-gl-shaders.js';
 import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
+import { LUT_SPECS } from '../src/sphere-chart.js';
+import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
 import { shaderCompile } from '../src/shader-compile.js';
-import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
+import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
@@ -23,7 +27,7 @@ import { resetFlags } from '../src/flags.js';
 import { setKnobs } from '../src/knobs.js';
 import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
-import { createMockGl, mountCanvas } from './_gl-mock.js';
+import { createMockGl, mountCanvas, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
@@ -53,7 +57,8 @@ function watchViewports(gl) {
   return astray;
 }
 
-const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6) };
+const CHARTS = Object.fromEntries(Object.entries(CHART_PROGRAMS).map(([name, [, fs]]) => ['chart ' + name, fs]));
+const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).map(([name, [, fs]]) => ['film ' + name, fs])), FAR = Object.fromEntries(Object.entries(FAR_PROGRAMS).map(([name, [, fs]]) => ['far ' + name, fs])), BALL = { 'the ball\'s GRAD_SUB': buildSphereMrtShader('GRAD_SUB_FS', 6), 'Peirce\'s table': LUT_SPECS[PEIRCE_ID][1], 'Lee\'s table': LUT_SPECS[LEE_ID][1] };
 
 /**
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
@@ -63,9 +68,9 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
-  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, told: [] }, stage2 = { dataset: {} };
+  const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM, FAR, BALL],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, { FLOW_PLANE_FAST_FS }],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -80,8 +85,8 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.getProgramParameter = (p, key) => { if (key === 0x91B1) return !p.isSlow || !at.slow; if (key === gl.LINK_STATUS) { asked.links++; if (refuses === true || (refuses && refuses.test(p.tag))) return false; } return query(p, key); };
   gl.checkFramebufferStatus = (...a) => { asked.targets++; return status(...a); };
   gl.createFramebuffer = (...a) => { asked.made++; return make(...a); };
-  const link = gl.linkProgram;
-  gl.linkProgram = (p) => { p.isSlow = at.slow; return link(p); };
+  const link = gl.linkProgram, linked = [];
+  gl.linkProgram = (p) => { p.isSlow = at.slow; linked.push(p.tag); return link(p); };
   // (how much of the pressure's far part each step of the flow is given)
   const far = [], use = gl.useProgram;
   let prog = null, gain = 0;
@@ -89,6 +94,10 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; };
   const draw = gl.drawArrays;
   gl.drawArrays = (...a) => { if (!onto) painted++; if (/GRAD_SUB/.test(prog?.tag)) far.push(gain); draw(...a); };
+  // (whether a sheet of the ball is read by its table, or worked out at each pixel)
+  const setInt = gl.uniform1i;
+  let byTable = 0;
+  gl.uniform1i = (at_, x) => { if (at_?.name === 'uUsePeirceLut') byTable = x; setInt(at_, x); };
   const canvas = mountCanvas(gl), watch = watchFirstDraws(gl), astray = watchViewports(gl);
   canvas.overlayCanvas.setAttribute = () => {};
   // (two engines listen for the card's context, the fluid's and the Ripples', and here their canvases are one)
@@ -102,7 +111,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
   };
   const loop = createFluidLoop({
     canvas: canvas.overlayCanvas, stage2, asyncCompile: true, getModel: () => at.model, getPrintKind: () => at.print, getChartKind: () => at.chart, isPrintPaused: () => at.stopped,
-    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, getDisc: () => disc, getRiemannView: () => at.riemann,
+    getUhpAngle: () => 0, isDark: () => true, isShown2: () => at.shown || (at.figure && loop.isAwaited()), isToBeWorn: () => at.figure, isDecomposing: () => true, handNear: (what) => what === at.near, getDisc: () => disc, getRiemannView: () => at.riemann,
     getMotionShutter: () => 1, request() {}, later() {}, cancelLater() {},
     onPaneOff() { if (!loop.isAwaited?.()) at.told.push('the pane is put away'); }, onArrive() { at.told.push('the picture is there'); },
   });
@@ -139,7 +148,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
       watch.take();
       for (let i = 0; i < n; i++) {
         const was = events.programsCompiled;
-        asked.links = asked.targets = asked.made = painted = 0;
+        asked.links = asked.targets = asked.made = painted = linked.length = 0;
         frame++; inFrame = true;
         if (zoom) at.zoom = zoom;
         if (move) {
@@ -148,7 +157,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
         }
         const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : null);
         inFrame = false;
-        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, first: watch.take(), astray: astray.splice(0) });
+        out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, byTable, linked: linked.splice(0), first: watch.take(), astray: astray.splice(0) });
       }
       return out;
     },
@@ -208,6 +217,41 @@ for (const khr of [true, false]) {
     }
   });
 }
+
+// (Mon 28 Dec 2026, QUEUE.md, item 50. A first draw takes as long as what the card has to build for it. Of the 1.6 s of the four programs that a visit opens with on the hyperbolic plane, on an M4 that had never
+// seen them, one second went into the moments of an exposure that another program makes, the eddies of a second scale that the page does not have, and a way to read light of which the card has no need)
+test('the display\'s programs are given to the card without what no picture of the page asks of them, and none that takes several moments in its one pass is made', async () => {
+  const display = new Set(['DISPLAY_H_FS', 'DISPLAY_H_FAST_FS', 'DISPLAY_E_FS'].map((name) => FLUID_SHADERS[name])), eddies = /uniform float (uMsCascade|uCascadeAmp);/, given = [];
+  for (const [sig, chart, opts] of PICTURES) {
+    const v = visit(), name = `${sig} in ${chart} ${opts?.tc || ''}`, { shaderSource } = v.gl;
+    given.length = 0;
+    v.gl.shaderSource = (shader, text) => { given.push(text); shaderSource(shader, text); };
+    try {
+      await v.open(sig, chart, { ...opts, load: true });
+      v.frames(6); v.frames(12, { move: true, playing: true }); v.frames(12, { move: true }); v.frames(40);
+      v.frames(12, { zoom: 6, move: true }); v.frames(12);
+      const shown = given.filter((text) => display.has(wholeText(text)));
+      assert.ok(given.length > 20, name);
+      assert.deepEqual(given.filter((text) => eddies.test(text)).map((text) => text.length), [], `${name}: none has the eddies`);
+      assert.deepEqual(shown.filter((text) => !/const int uTaps = 0;/.test(text)).length, 0, `${name}: the display shows one place to a pixel`);
+      assert.ok(given.every((text) => !/uniform float uSrcLinear;/.test(text) || !text.includes('uTapsMat')), `${name}: and the shutter's passes read light as the card keeps it`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a step that no passes of a shutter can take, for the card refuses their program, is exposed by the display all the same; until that is there it is drawn sharp, and at no moment two programs are begun for it', async () => {
+  for (const [sig, chart, refuses] of [['2222', 'proj', /^chart shut/], ['632', 'plane', /FLOW_PLANE_FAST_FS/]]) {
+    const v = visit({ refuses }), name = `${sig} in ${chart}`, moments = () => v.loop.stats().flowTaps?.effective;
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(3);
+      const seen = [], most = [];
+      for (let i = 0; i < 24; i++) { const [{ begun }] = v.frames(1, { move: true }); seen.push(moments()); most.push(begun); }
+      assert.ok(seen[0] === 1 && seen.at(-1) > 1 && seen.every((n, i) => !i || n >= seen[i - 1]), `${name}: ${seen}`);
+      assert.ok(Math.max(...most) <= 1, `${name}: ${most}`);
+    } finally { v.restore(); }
+  }
+});
 
 test('the first step of the Jets has the far part of the pressure: its programs are made with those of the first picture', async () => {
   // (made later, the flow would run without it for some steps, and it would come in by degrees after them)
@@ -321,6 +365,9 @@ test('what only a slider or a cut draws with is drawn with where the picture sta
     const slid = /^(REMAP_FS into (33325|34836)|SYNC_DYE_FS)/;
     await v.open('2345', 'disc', { load: true });
     assert.deepEqual(names(v.ahead()).filter((what) => slid.test(what)), [], 'the first picture does not wait for it');
+    v.at.near = 'figure';
+    assert.deepEqual(names(v.frames(90).flatMap(({ first }) => first)).filter((what) => slid.test(what)), [], 'nor does what the Surface is drawn with, while a hand is at its tab');
+    v.at.near = '';
     const stood = v.frames(180), at = stood.flatMap(({ first }, i) => (names(first).some((what) => slid.test(what)) ? [i] : []));
     holds('2345 at rest', stood, { still: true });
     assert.equal(at.length, 3, `at the pictures ${at}`);
@@ -441,7 +488,7 @@ test('behind the Surface the programs are drawn with while the page stands still
 
 test('another chart of the same piece has what it draws with made beside the frames, and shows without it until then', async () => {
   for (const khr of [true, false]) {
-    for (const [sig, ...charts] of [['632', 'plane', 'riemann', 'proj', 'plane', 'riemann'], ['*642', 'disc', 'klein', 'uhp', 'band', 'disc'], ['*532', 'globe', 'stereo', 'lambert', 'globe']]) {
+    for (const [sig, ...charts] of [['632', 'plane', 'riemann', 'proj', 'plane', 'riemann'], ['*642', 'disc', 'klein', 'uhp', 'band', 'disc'], ['*532', 'globe', 'stereo', 'lambert', 'peirce', 'lee', 'mercator', 'globe']]) {
       const v = visit({ khr });
       try {
         await v.open(sig, charts[0], { load: true });
@@ -458,6 +505,57 @@ test('another chart of the same piece has what it draws with made beside the fra
         }
       } finally { v.restore(); }
     }
+  }
+});
+
+test('the table of Peirce\'s square, or of Lee\'s triangle, is made between two pictures, and none of the chart\'s frames waits for it: until it is there they work the map out', async () => {
+  // (∗332 from Mercator's strip to Peirce's square lost 22 pictures on his iPad on Thu 24 Dec 2026: the chart's first frame linked the program, asked after the link and after the picture it draws into, and drew it)
+  for (const khr of [true, false]) {
+    for (const [chart, table] of [['peirce', 'Peirce\'s table'], ['lee', 'Lee\'s table']]) {
+      const v = visit({ khr }), name = `*332 from Mercator's strip to ${chart}${khr ? '' : ', where the card does not say when a program is linked'}`, how = { window: true, links: 2 };
+      try {
+        await v.open('*332', 'mercator', { load: true });
+        v.frames(4);
+        v.turnTo(chart);
+        v.ahead();
+        const before = v.frames(6, { move: true });
+        holds(name, before, how);
+        assert.deepEqual([before.some((f) => f.byTable), before.some((f) => f.first.some(({ prog }) => prog.tag === table))], [false, false], name + ': its first frames have no table, and make none');
+        await shaderCompile.whenIdle();
+        assert.deepEqual(v.ahead().map(({ prog }) => prog.tag), [table], name + ': it is made after them');
+        const then = v.frames(6, { move: true });
+        holds(name + ' with its table', then, how);
+        assert.ok(then.every((f) => f.byTable), name + ': and read from then on');
+      } finally { v.restore(); }
+    }
+  }
+});
+
+test('what another view is drawn with is made whole while a hand is at the list of the views, or it is open: one program in a frame, one first draw at a time, and the press finds it there', async () => {
+  // (∗642's list has no view that wants a program of its own. On a card that links in its line only what it has made before: test/card-programs.test.js, mayBeAhead)
+  for (const [sig, from, ...charts] of [['632', 'plane', 'riemann', 'proj'], ['*442', 'proj', 'riemann', 'plane'], ['∞×', 'plane', 'ring', 'riemann'], ['*532', 'globe', 'peirce', 'lee', 'mercator']]) {
+    const v = visit();
+    try {
+      await v.open(sig, from, { load: true });
+      const idle = async (n) => { const all = []; for (let i = 0; i < n; i++) { all.push(...v.frames(2)); await shaderCompile.whenIdle(); } return all; };
+      await idle(40);                                                                   // (what any piece has made at idle)
+      const before = v.events.programsCompiled;
+      holds(`${sig}, with no hand near`, await idle(20), { still: true, window: true });
+      assert.equal(v.events.programsCompiled, before, `${sig}: nothing more is made for later`);
+      v.at.near = 'views';
+      v.ahead();
+      holds(`${sig}, with a hand at the views`, await idle(40), { still: true, window: true });
+      const made = v.events.programsCompiled - before;
+      assert.ok(made > 0, `${sig}: something is made`);
+      for (const chart of charts) {
+        v.turnTo(chart);
+        const pressed = v.frames(12), own = (tags) => tags.filter((tag) => /^chart |table$/.test(tag));   // (Riemann's sphere has a window of finer ink besides)
+        holds(`${sig}, pressed into ${chart}`, pressed, { still: true, window: true });
+        assert.deepEqual(own(pressed.flatMap((f) => [...f.linked, ...f.first.map(({ prog }) => prog.tag)])), [], `${sig} in ${chart}: what is begun there, or drawn with for the first time`);
+        if (chart === 'peirce' || chart === 'lee') assert.ok(pressed.every((f) => f.byTable), `${chart}: read by its table from the first picture on`);
+        await shaderCompile.whenIdle();
+      }
+    } finally { v.restore(); }
   }
 });
 
@@ -599,6 +697,75 @@ test('where the card has no room for the film\'s own ink, the film is given back
   }
 });
 
+test('where time turns round, what the film shows goes over with the ink as the piece does, under a slider and at a cut, in a print that stands and in one that runs', async () => {
+  // (the film is of the piece that goes. Half of the picture was dark from a slider's first step on, and in a print that stands until it ran again)
+  const LENGTH = (m) => { const [{ id, len }] = cutsOf(m); setLen(m, id, 1.1 * len); refresh(m); }, TWIST = (m) => { const [{ id, tw }] = cutsOf(m); setTw(m, id, (tw || 0) + 0.07); refresh(m); }, CUT = (m) => { doCut(m, { f: 1 }, { f: 2 }); };
+  for (const [sig, chart, tc, act, stopped] of [['o', 'plane', 't2.r0.r1', LENGTH, true], ['o2', 'disc', 't2.r0', LENGTH, true], ['o2', 'disc', 't2.r0', TWIST, false], ['2222', 'plane', 'c2.1.0.0_t2.r0.0.0', CUT, true], ['22222', 'disc', 'c2.1.0.1.0_t2.r0.0.r0.0', CUT, true], ['22222', 'disc', 'c2.1.0.1.0_t2.r0.0.r0.0', CUT, false]]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc}, ${act === CUT ? 'a cut' : act === TWIST ? 'a Twist' : 'a Length'}, ${stopped ? 'stopped' : 'running'}`;
+    try {
+      await v.open(sig, chart, { tc, load: true }); await solveOut(v); v.frames(60);
+      assert.deepEqual([loop.jetsTurn().ready, loop.jetsTurn().shown], [true, 1], `${name}: the film is shown`);
+      at.stopped = stopped; v.frames(2);
+      const passes = [], told = {}, { useProgram: use, drawArrays: draw } = gl, was = loop.getDomain(), sets = ['uniform1i', 'uniform3f', 'uniform4f'].map((k) => [k, gl[k]]); let prog = null;
+      gl.useProgram = (p) => { prog = p; use(p); }; for (const [k, set] of sets) gl[k] = (to, ...x) => { if (to) told[to.name] = x.length > 1 ? x : x[0]; set(to, ...x); };
+      gl.drawArrays = (...a) => { passes.push(prog.tag === 'REMAP_FS' ? (told.uIsVel ? 'the flow over' : told.uMode === 1 && String([told.uEuclidU, told.uEuclidT ?? [0, 0, 0]]) === '1,0,0,1,0,0,0' ? 'a copy' : 'the ink over') : prog.uniforms.includes('uShown') ? 'the sparks on it' : prog.tag); draw(...a); };
+      const clock = loop.jetsTurn().clock; act(at.model); loop.ensureDomain(true, null, { force: true });
+      assert.notEqual(loop.getDomain(), was, `${name}: another piece`);
+      // (a torus that a Length has reshaped has its fields as they lay, stretched with it. Every other piece has them laid over anew)
+      const first = passes.findIndex((x) => /over$|BAKE/.test(x)), shows = passes.indexOf('film show');
+      assert.ok(shows >= 0 && shows < first, `${name}: the picture with the film in it is made while the piece is still there: ${passes}`);
+      assert.equal(passes[shows + 1], 'a copy', `${name}: and is the ink from there on`); if (sig !== 'o') assert.ok(passes.indexOf('the ink over') > shows, `${name}: which goes over`);
+      // (on a flat piece the eye is given a picture of its own, the ink with the sparks on it, and no step makes that while the print stands: by the ink alone half of 2222 was dark all the same)
+      if (chart === 'plane') { const last = passes.reduce((k, x, i) => (x === 'a copy' || /over$/.test(x) ? i : k), -1); assert.ok(passes.indexOf('the sparks on it', last) > last, `${name}: and is shown: ${passes}`); }
+      // (and a print that stands is left at that: none of its steps is taken again)
+      if (stopped) { v.frames(30); assert.equal(loop.jetsTurn().clock, clock, `${name}: it stands`); assert.equal(loop.jetsTurn().solve.left, 0); }
+      if (act === CUT) continue;
+      passes.length = 0; act(at.model); loop.ensureDomain(true, null, { force: true }); assert.ok(passes.length && !passes.includes('film show'), `${name}: at the next step there is no film any more`);
+    } finally { v.restore(); }
+  }
+});
+
+/** Every pass from here on: { reads: the picture behind each of its samplers, into: its own picture }. */
+function watchPasses(gl) {
+  const units = {}, told = new Map(), pictures = new Map(), passes = [];
+  let prog = null, unit = 0, fbo = null;
+  const over = (name, tell) => { const was = gl[name]; gl[name] = (...a) => { tell(...a); return was(...a); }; };
+  over('useProgram', (p) => { prog = p; if (!told.has(p)) told.set(p, {}); });
+  over('activeTexture', (u) => { unit = u - gl.TEXTURE0; });
+  over('bindTexture', (_target, tex) => { units[unit] = tex; });
+  over('uniform1i', (to, x) => { if (to) told.get(prog)[to.name] = x; });
+  over('bindFramebuffer', (_target, f) => { fbo = f; });
+  over('framebufferTexture2D', (_target, _at, _kind, tex) => { pictures.set(fbo, tex); });
+  const samplers = (p) => p.uniforms.filter((_, i) => gl.getActiveUniform(p, i).type === gl.SAMPLER_2D);
+  over('drawArrays', () => passes.push({ reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
+  return passes;
+}
+
+test('at a zoom the window of finer ink keeps what the film showed in it too, when its piece goes', async () => {
+  // (Mon 28 Dec 2026. Its ink is a picture of its own, over which the film is laid for each frame. On a desk one lies over the middle of 22222 at a zoom of 1: at a slider's
+  //  first step the running Jets lost half of their backward plumes there, though the piece's own ink had taken the film)
+  for (const [sig, chart, tc] of [['o', 'plane', 't2.r0.r1'], ['o2', 'disc', 't2.r0']]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc} at a zoom of 4`;
+    try {
+      const passes = watchPasses(gl), ofWindow = ({ reads }) => reads.uInk && reads.uLayer;
+      await v.open(sig, chart, { tc, load: true }); await solveOut(v);
+      v.frames(4, { zoom: 4 });
+      await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
+      v.frames(90);
+      passes.length = 0; v.frames(1);
+      assert.equal(passes.filter(ofWindow).length, 1, `${name}: the window shows the film`);
+      passes.length = 0;
+      const [{ id, len }] = cutsOf(at.model); setLen(at.model, id, 1.02 * len); refresh(at.model); loop.ensureDomain(true, null, { force: true });
+      const k = passes.findIndex(ofWindow);
+      assert.ok(k >= 0, `${name}: it is laid once more as the piece goes`);
+      const { reads: { uInk: was }, into: now } = passes[k];
+      v.frames(2);
+      const next = passes.slice(k + 1).flatMap(({ reads }) => Object.values(reads)).find((tex) => tex === was || tex === now);
+      assert.ok(now && next === now, `${name}: and that picture is the window's ink from there on`);
+    } finally { v.restore(); }
+  }
+});
+
 test('a context that is lost and comes back has its reversal solved again', async () => {
   for (const stopped of [false, true]) {
     const v = visit(), name = stopped ? 'a print that stands' : 'one that runs';
@@ -667,4 +834,26 @@ test('where the card does not say when a program is linked, a zoom at which the 
     v.frames(60);
     assert.ok(v.loop.stats().zoomActive, '442 at zoom 6 has a window');
   } finally { v.restore(); }
+});
+
+// (Found by the browser's checks on Mon 28 Dec 2026, before it went live: since that day a display has another text at one scale than at two. As the fluid was told of the other number through the page's API its display went, nobody asked
+// for the new one, and the picture stood from there on)
+test('told through the page\'s API to be of several scales, and of one again, the fluid goes on, and has its window where a zoom has one', async () => {
+  for (const [sig, chart, zoom] of [['442', 'plane', 8], ['442', 'plane', 1], ['*442', 'riemann', 4], ['∞×', 'ring', 1], ['3333', 'disc', 8], ['23∞', 'uhp', 3], ['24∞', 'disc', 1], ['532', 'globe', 6]]) {
+    const v = visit(), name = `${sig} in ${chart} at ${zoom}`, window = () => { const s = v.loop.stats(); return !!(s.zoomActive || s.hypZoomActive || s.sphereZoomActive); };
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(60, { zoom });
+      const had = window();
+      if (zoom > 6) assert.ok(had, `${name}: there is a window`);
+      for (const many of [true, false]) {
+        v.loop.setMultiscale(many);
+        await shaderCompile.whenIdle();
+        assert.equal(v.loop.isAwaited(), false, `${name}: with ${many ? 'several scales' : 'one'} its programs are there`);
+        const seen = v.frames(60, { zoom });
+        assert.ok(seen.every(({ drew }) => drew), `${name}: with ${many ? 'several scales' : 'one'} ${seen.filter(({ drew }) => !drew).length} of 60 frames are not drawn`);
+        assert.equal(window(), had, `${name}: with ${many ? 'several scales' : 'one'} the window`);
+      }
+    } finally { v.restore(); }
+  }
 });

@@ -2,19 +2,20 @@
 // went between the two.
 
 import { I3, ORIGIN, mul, apply, inv, det, toDisc, fromDisc, tidy } from './hyp.js';
-import { twistAnchorShift } from './flat.js';
+import { goneSince, heldView } from './slider-hold.js';
+import { shiftOf } from './flat.js';
 import { invE } from './euclid-model.js';
-import { geometry } from './tree.js';
+import { geometry, pantsFrom, tubeAt } from './tree.js';
 import { inkHome, crossInk } from './color-sym.js';
 import { sheetStep } from './sphere-chart.js';
-import { tcViewInto } from './tc-kernel.js';
+import { tcStandAgain, tcViewInto } from './tc-kernel.js';
 import { transpose3, mul3, maxAbsDiff3 } from './gl-math.js';
 import { bestFoldWall } from './fluid-domain-fold.js';
 
 /**
- * Picture-to-domain transport matrix (bounded near the domain origin even after large panning).
+ * Picture-to-domain transport matrix (bounded near the domain origin even after large panning). at: which place of the picture lies in the piece by it, and not in a copy; without a word its middle.
  */
-export function picToDomMatrix(model, domain) {
+export function picToDomMatrix(model, domain, at = ORIGIN) {
   if (domain.kind === 'S') {
     return {
       kind: 'S',
@@ -24,31 +25,47 @@ export function picToDomMatrix(model, domain) {
     };
   }
   if (domain.kind === 'E') {
-    const V = model.st.view, Vi = invE(V);
-    // Keep deferred fluid domains aligned with their own twist while st.view tracks model.st.tw.
-    if (domain.tw !== undefined && model.st && Number.isFinite(model.st.tw) && model.st.tw !== domain.tw) {
-      const dx = twistAnchorShift(V, model.st.len || domain.len, model.st.tw - domain.tw);
-      if (dx) Vi[2] += dx;
+    const { st } = model, Vi = invE(st.view);
+    // (under a slider the piece may be of the shape of a moment ago, and lies in the picture as that shape would: what the slider leaves where it is stands in both. flat.js, reshapeFlat)
+    if (domain.len !== undefined && st.len > 0 && (st.len !== domain.len || st.tw !== domain.tw)) {
+      const [x, y] = shiftOf(st.view, st.heldAt || [0, 0], st, domain);
+      Vi[2] -= x; Vi[5] -= y;
     }
     return { kind: 'E', Vi };
   }
   const geo = model.geo || geometry(model.st);
-  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(geo.M[domain.domPants]));
+  const { M: pants, on } = pantsIn(model.st, geo, domain);
+  let T = mul(domain.tc ? domain.tc.base.C0 : domain.C0, inv(pants));
   // (a colouring or a timing is on, tc-kernel.js: the fluid's piece is several copies of the surface's own, and the
   // view keeps to the copy it stands on while the page moves it from tile to tile. `mid`: that piece may have a middle
   // of its own, fluid-domain-kernel.js, openDomainH)
-  if (domain.tc) { T = tcViewInto(domain.tc, T, model.st); if (domain.mid) T = mul(domain.mid, T); }
+  if (domain.tc) { T = tcViewInto(domain.tc, T, on); if (domain.mid) T = mul(domain.mid, T); }
   const walls = domain.walls || [];
   // (∗238c keeps the colours of its tile with its state. Under an assignment tcViewInto has gone to the copy already, whose colours are told from the piece's own: tc-inks.js)
   let colorPerm = domain.colorSym ? ((!domain.tc && model.st && model.st.colorPerm) || inkHome(domain.colorSym)).slice() : null;
   for (let s = 0; s < 64; s++) {
-    const bestWall = bestFoldWall(walls, T[2], T[5], T[8]);
+    const bestWall = bestFoldWall(walls, ...(at === ORIGIN ? [T[2], T[5], T[8]] : apply(T, at)));
     if (!bestWall) break;
     T = tidy(mul(bestWall.gInv, T));
     if (colorPerm && bestWall.colorSwap) colorPerm = crossInk(domain.colorSym, colorPerm, bestWall.colorSwap);
   }
   T = tidy(T);
   return { kind: 'H', M: T, flip: det(T) < 0, ...(colorPerm ? { colorPerm } : null) };
+}
+
+/**
+ * Where the pair of pants that the piece stands on is in the picture: { M, and `on`, by whose word the copy is told that this one is on (tc-kernel.js, tcStanding) }. Under a slider the piece may be of the shape of a moment ago, for up
+ * to ten pictures (slider-pace.js). It lies as that shape would then, by the slider's own hold: so the ink in the middle stays there with all the rest, and need not be brought back each time that a new piece is made. (Until Sun 27 Dec
+ * 2026 it went with the frame of its pants, some 11 px in ten pictures of a quick Length.) So it does as a hand takes the picture along meanwhile, or the page turns it on the band, and as the slider is let go of: the page has the
+ * picture told from the tile at its own middle then, and in one that is zoomed in that is another than the one that stands in the middle of the pane.
+ */
+function pantsIn(st, geo, { geo: its, domPants, len }) {
+  if (len !== undefined) { const now = st.cuts[1].len; return { M: len === now ? geo.M[domPants] : tubeAt(st, st.heldAt ?? ORIGIN, len, now), on: st }; }
+  const held = st._held;
+  if (held?.now !== st.view || !its || its.st !== st || its._cutsVer === geo._cutsVer) return { M: geo.M[domPants], on: st };
+  const S = goneSince(held), view = heldView(held, its.hex[held.root]), on = held.step ? (held.on ??= {}) : st;
+  if (held.step) tcStandAgain(on, held.stood);
+  return { M: pantsFrom(its, held.root, S ? mul(S, view) : view)[domPants], on };
 }
 
 /** Points of the picture by which a travel is measured: its middle and four round it. */

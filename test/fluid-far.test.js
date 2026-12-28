@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
+import { ONE_SQUARE } from './_fluid-card.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
@@ -26,7 +27,7 @@ function laid(d, res) {
   const told = {}, gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(k) ? ([name, on], ...v) => { (told[name] ||= {})[on] = v.length > 1 ? v : v[0]; } : () => ({})) });
   const program = (name) => ({ prog: {}, u: new Proxy({}, { get: (_, on) => [name, on] }) }), createFbo = (w, h) => ({ w, h, attach: () => 0 }), fmt = { internal: 'R16F' };
   const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.96, d.rBox || 0.96];
-  const ctx = { SIM_RES: res, scalarFmt: fmt, lutFmt: fmt, velFbo: { read: createFbo(1, 1) }, pressureFbo: { read: createFbo(1, 1) }, blit() {}, domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }) };
+  const ctx = { ...ONE_SQUARE, SIM_RES: res, scalarFmt: fmt, lutFmt: fmt, velFbo: { read: createFbo(1, 1) }, pressureFbo: { read: createFbo(1, 1) }, blit() {}, domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }) };
   const out = createFarGL({ gl, createFbo }).lay(ctx, d, program);
   return { ...told, out, half: h };
 }

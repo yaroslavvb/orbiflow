@@ -9,7 +9,8 @@ import {
   anyCuspVisible,
 } from './fluid-gl-cusps.js';
 import { bindHypScreenUniforms, bindInks } from './fluid-display-uniforms.js';
-import { inkCode } from './color-sym.js';
+import { inkCode, wallCode } from './color-sym.js';
+import { sheetsOf } from './tc-inks.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { UHP_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -45,7 +46,7 @@ export function uhpPeriodPx(domain, M, G, before = null) {
   return 0;
 }
 
-// (the picture of this frame, by every number that says where its pixels fall, and in whose colours)
+// (the picture of this frame, by every number that says where its pixels fall, on which sheet, and in whose colours)
 const staticUvCand = new Float64Array(30);
 
 // Whether the picture stands where it stood a frame ago, by those numbers: kept in the cache's key, whose streak counts the
@@ -67,7 +68,7 @@ function standsStill(ctx, frame, M) {
     cand[22] = 0; cand[23] = 0; cand[24] = 0; cand[25] = 0; cand[26] = 0; cand[27] = 0; cand[28] = 0;
   }
   const colorSym = ctx.currentDomain?.colorSym, perm = frame.picToDom?.colorPerm;
-  cand[29] = colorSym && perm ? inkCode(colorSym, perm) : 0;
+  cand[29] = colorSym && perm ? wallCode(colorSym, inkCode(colorSym, perm), sheetsOf(ctx.currentDomain) && perm[2]) : 0;
   let sameKey = !frame.shut;
   for (let i = 0; sameKey && i < 30; i++) sameKey = staticUvKey[i] === cand[i];
   if (sameKey) {

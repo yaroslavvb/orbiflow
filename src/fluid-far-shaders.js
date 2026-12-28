@@ -2,7 +2,7 @@
 // rounds of the pressure have left on a coarse sheet, and the pressure of that.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, HYP_MINKOWSKI_GLSL, WALL_UBO_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL, worstWallGLSL } from './fluid-shaders-common.js';
 import { buildFaceShader } from './fluid-sphere-cube.js';
 
 /** The circle about a place reaches so many texels of the coarse sheet, and has so many places: on each of its rings, and rings. */
@@ -41,6 +41,7 @@ uniform float uReach;                    // (how far the circle is)
 float farShare(vec2 z) { return uEnds.y > 0.0 ? 1.0 - smoothstep(uEnds.x, uEnds.y, dot(z, z)) : 1.0; }
 float circleAt(vec2 uv) { return min(0.5 * uReach * lamH(uv, uDomCenter, uDomHalf), 0.5); }`;
 
+// (On a sheet, fluid-sheets.js, a place is held as far in as the pressure's slope is asked for, and half a texel: what is read is mixed from the two next to it)
 /** How much the flow still parts once the pressure's slope is off it, in the mean over a square of two coarse texels: from what crosses the four sides. (The texel alone would take short waves for long ones.) `place`: where a place of the sheet is on the piece. */
 const surplusFS = (own, place, across, mean = '') => GLSL_HDR + own + `
 uniform sampler2D uVelocity;
@@ -66,7 +67,7 @@ const SURPLUS_E_FS = surplusFS(FLAT_GLSL + `
 uniform vec4 uSteps;                     // (the sheet's two steps in the piece's: the first's two numbers, and the second's. Their determinant is 1 or -1)`, 'uSteps.xy * at.x + uSteps.zw * at.y', `  v -= vec2(uInv.x * g.x + uInv.z * g.y, uInv.y * g.x + uInv.w * g.y);
   v = vec2(uInv.x * v.x + uInv.y * v.y, uInv.z * v.x + uInv.w * v.y);
   return (uSteps.x * uSteps.w - uSteps.y * uSteps.z) * vec2(uSteps.w * v.x - uSteps.z * v.y, uSteps.x * v.y - uSteps.y * v.x);`);
-const SURPLUS_H_FS = surplusFS(DISC_GLSL, 'at', `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
+const SURPLUS_H_FS = surplusFS(DISC_GLSL, '(uSheets == 0 ? at : heldOnSheet(gl_FragCoord.xy / uRes, at, 1.5 * uTexel * float(sheetsAcross())))', `  float l = lamH(clamp(uv, 0.0, 1.0), uDomCenter, uDomHalf);
   return (v * l - g * (0.5 * (uDomHalf.x + uDomHalf.y) / uDomHalf)) / (2.0 * uDomHalf);`, `  float l = lamH(uv, uDomCenter, uDomHalf);
   sum *= farShare(uvToZ(uv, uDomCenter, uDomHalf)) / (l * l);
 `);
@@ -88,20 +89,23 @@ void main() {
 /**
  * On the hyperbolic plane a place of the circle comes home across the walls, which is the same way in every step: a table has where, a block of
  * FAR_PLACES cells for each texel of the sheet (in the sheet's own coordinates; below 0 where it does not come home or is off the grid).
+ * (Where the piece has sheets of its own, one for each time, fluid-sheets.js, this coarse one is cut in squares as its pictures are: `on`, the one that the place is on.)
  */
 const PLACES_H_FS = GLSL_HDR + WALL_UBO_GLSL + DISC_GLSL + `
 uniform int uWallCount;
-out vec4 o;` + CIRCLE_GLSL + worstWallGLSL('worstWallFar') + `
-vec2 homeOf(vec2 z, vec2 w) {
+out vec4 o;` + CIRCLE_GLSL + COLOR_SYM_UNIFORMS_GLSL + COLOR_TURN_GLSL + worstWallGLSL('worstWallFar') + `
+vec2 homeOf(vec2 z, vec2 w, int on) {
   vec2 n = w + z, d = vec2(1.0 + dot(z, w), z.x * w.y - z.y * w.x), y = vec2(dot(n, d), n.y * d.x - n.x * d.y) / dot(d, d);
   if (dot(y, y) >= 0.985) return vec2(-1.0);
   vec3 q = fromDisc(y);
+  ivec3 perm = ivec3(0, 0, on);
   for (int k = 0; k < 24; k++) {
     int best = worstWallFar(q);
     if (best < 0) {
-      vec2 uv = (toDisc(q) - uDomCenter) / (2.0 * uDomHalf) + 0.5;
-      return any(greaterThan(abs(uv - 0.5), vec2(0.5))) ? vec2(-1.0) : uv;
+      vec2 at = atOf(toDisc(q), uDomCenter, uDomHalf);
+      return any(greaterThan(abs(at - 0.5), vec2(0.5))) ? vec2(-1.0) : onSheet(at, perm.z);
     }
+    if (uSheets != 0) perm = crossInk(perm, int(uWallInv0[best].w + 0.5));
     q = mat3(uWallInv0[best].xyz, uWallInv1[best].xyz, uWallInv2[best].xyz) * q;
     q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   }
@@ -109,7 +113,7 @@ vec2 homeOf(vec2 z, vec2 w) {
 }
 void main() {
   vec2 block = vec2(${FAR_PLACES.map((n) => n.toFixed(1)).join(', ')}), cell = floor(gl_FragCoord.xy / block), place = floor(gl_FragCoord.xy) - cell * block, uv = (cell + 0.5) / uRes;
-  o = vec4(homeOf(uvToZ(uv, uDomCenter, uDomHalf), circleAt(uv) * placeOnCircle(place.x, place.y)), 0.0, 1.0);
+  o = vec4(homeOf(uvToZ(uv, uDomCenter, uDomHalf), circleAt(uv) * placeOnCircle(place.x, place.y), sheetAt(uv)), 0.0, 1.0);
 }`;
 /** And the pressure there: the places of a ring all at once, and then what the sheet has at them. */
 const FAR_H_FS = GLSL_HDR + DISC_GLSL + `

@@ -175,6 +175,40 @@ planStrands.asks = done(['collarGL', 'outlineOnly', 'effTravelE', 'effTravelPsu'
 
 /** The shutter that a picture of the plane goes through in chain-gl while it moves, by the name of its program there: the flat plane's, the disc's, or the one that every other hyperbolic chart has. */
 export const strandsShutter = (kind, chart) => (kind === 'E' ? 'flowPlaneFast' : kind !== 'H' ? '' : chart === 'disc' ? 'flowDiscFast' : 'flowChart');
+/** The first draws that a picture waits for as it moves ('program picture', as chain-gl.js names them): of the programs of its scene, or of the painter that folds it, of its shutter and of the two copies that one is given. */
+export function moversOf({ kind, chart, names = [], folds = '' }) {
+  const shutter = strandsShutter(kind, chart);
+  return [...(folds ? [`fold${kind} light`] : [...names].map((name) => `${name} shown`)), `${shutter} light`, `${shutter} canvas`, 'meshCopy light', 'gather light'];
+}
+/** What the prints of the short list are drawn with, by the kind of plane: the Weave, the Quotient (chain-gl-layers.js, programsOfScene). */
+const LISTED = { H: ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine'], E: ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon'] };
+/** The shutters of a kind of plane, the copies that each of them is given, and the marks. */
+const SHUTTERS = { H: ['flowDiscFast', 'flowChart'], E: ['flowPlaneFast'] }, COPIES = ['meshCopy', 'gather'], MARKS = ['cone', 'line'];
+/** Is it the shutter of a kind of plane that is not the one that is up (`on`: a ball is neither)? */
+export const isShutterElsewhere = (name, on) => Object.entries(SHUTTERS).some(([kind, names]) => kind !== on && names.includes(name));
+/** All that such a print is drawn with, at rest and then as it moves, the marks over it too: what is linked where one may be about to be pressed. */
+export const linkedForPress = (kind, chart) => (LISTED[kind] ? [...LISTED[kind], ...MARKS, strandsShutter(kind, chart), ...COPIES] : []);
+/**
+ * The strands' programs (chain-gl-programs.js) in the order in which a hand is likely to ask for them where a picture stands: what that one needs as it moves; another print of the short list; the marks, and
+ * another chart. (The rest, behind these, are what a print of the long list, another surface or a cusp brings.) on: the kind of surface, whoever draws it; kind, chart, names: the picture, where this painter does.
+ */
+export function likelyNext({ on = 'H', kind = '', chart = '', names = [] }) {
+  const plane = on === 'E' ? 'E' : 'H';
+  return [...names, ...[strandsShutter(kind, chart)].filter(Boolean), ...(kind ? COPIES : []), ...LISTED[plane], ...MARKS, ...COPIES, ...SHUTTERS[plane]];
+}
+/** The first draws of the others, which the folding painter has. */
+const FOLDED = ['canvas', 'light'];
+/** What the prints of the long list are drawn with: the folding painter's picture of one piece. */
+export const PIECE = ['ground', 'ribbon', 'comma'];
+/**
+ * The first draws that a print's first picture waits for, whichever of the list a press brings: on the canvas for a pattern that stands, or as Play moves it (`moves`); `whole`: the long list is open. (Each holds the card for 20 to
+ * 200 ms, so no more is made ahead under a picture that moves. What a print that stands needs as a hand takes it is made while it stands: chain-gl.js, prepareShutter.)
+ */
+export function firstOfPress({ kind, chart, moves = false, whole = false }) {
+  if (!LISTED[kind]) return [];
+  const names = [...new Set([...LISTED[kind], ...(whole ? PIECE : [])])];     // (the strands have a print of the long list until the painter that folds it is there)
+  return [...(moves ? moversOf({ kind, chart, names }) : names.map((name) => `${name} canvas`)), ...(whole ? [`fold${kind} ${FOLDED[+moves]}`, ...PIECE.map((name) => `${name} light`)] : [])];
+}
 
 /**
  * Whether the plane's picture, where no GL row drew it, is painted on the pool for chain-gl's 2D shutter (wants2DBlur:
@@ -203,10 +237,10 @@ planShutter.asks = done(['shutterOpens']);
  * shown) (src/disc.js:664 at BASE).
  * A flat chart the folding pass drew (d): glCones, glLines, glSegs (what it drew of the marks), hasNames, hasPreview,
  * hasRing (a ring's order among the marks), hasSelOverlay (a choice to lay over), marksOff, chosen (:830).
- * The plane a GL row drew (d): usedGL, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, glInfo (its engine's answer),
- * marksOff, conesShown, linesShown, glidesShown, segsShown, idealShown (the scene's lists shown), captureSharp, kind,
+ * The plane a GL row drew (d): usedGL, glDrewCones, glDrewLines, glDrewSegs, glInfo (its engine's answer),
+ * marksOff, conesShown, linesShown, glidesShown, segsShown (the scene's lists shown), captureSharp, kind,
  * over, showRungs, preview, rest (the hand is at rest), names, tags, tagsFresh, tagsForce (the names' tags: how many,
- * fresh, forced), hasRingOrder, hasSelOverlay (:1015-1033).
+ * fresh, forced), hasRingOrder, hasSelOverlay (:1015-1033). (The marks of the cusps are laid over the rim either way: disc.js, layCusps)
  */
 export function planOverlay(world, d) {
   if (world === 'sphere') return d.skipMarksDraw && !d.hasNamesS ? 'rim' : 'full';
@@ -229,9 +263,8 @@ export function planOverlay(world, d) {
       const hasRungs = d.showRungs;
       const hasSegs = !d.glDrewSegs && !d.over && !!(d.segsShown && d.segsShown.length);
       const hasPreview = !!(d.preview && d.preview.a);
-      const hasIdeal = !d.glDrewIdeal && !!(d.kind === 'H' && d.idealShown && d.idealShown.length);
       const hasNames = !!(d.names && (d.tags > 0 || d.tagsFresh || d.tagsForce || (d.rest && d.names.some(Boolean))));
-      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasIdeal && !hasNames && !d.hasRingOrder && !d.hasSelOverlay) return 'rim';
+      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasNames && !d.hasRingOrder && !d.hasSelOverlay) return 'rim';
     }
     return 'full';
   }

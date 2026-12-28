@@ -6,7 +6,7 @@ import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatr
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
-import { inkBetween } from './tc-inks.js';
+import { waysBetween } from './tc-inks.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
 import { SLIDER_SLOW_WAIT, sliderWait, sliceSharesTurn } from './slider-pace.js';
@@ -32,11 +32,18 @@ function domainTopologyKey(m, shapeKey) {
 
 /** Two pieces of one surface in one shape, whatever assignment each is for (domainShapeKey has the assignment's number in it). */
 const sameShapeH = (a, b) => !!(a && b && a.kind === 'H' && b.kind === 'H' && shapeOfKey(a.key) === shapeOfKey(b.key));
-// (how the ink goes over from the one to the other: from the new piece's frame to the old one's, and from the old one's colours to the new one's)
+/**
+ * The place of the picture where the two are laid on one another. Under a slider the ink goes over from the piece of a moment ago to the next as one picture, and stays in sight where the next one lies; its other copies have it from there.
+ * So it lies in the middle of the pane then, which the slider holds (slider-hold.js), and not in that of the disc: in a picture that is zoomed in these may be two copies. Until Mon 28 Dec 2026 four fifths of the pane leapt under a
+ * Length of 22222 with each new piece, once in nine pictures and as the slider was let go of.
+ */
+const laidAt = (m, a, b) => { const { st } = m, held = st._held; return st.elementary ? st.heldAt : held && held.now === st.view && shapeOfKey(a.key) !== shapeOfKey(b.key) ? held.at : undefined; };
+// (how the ink goes over from the one to the other: `M`, from the new piece's frame to the old one's, and `ways`, the same with the colours and for every sheet of the new one, tc-inks.js, waysBetween; `from` and `to`, the ways from the
+// picture into either, by which the window of finer ink goes over)
 const computeRemapH = (prevDom, nextDom, oldPic, newPic = null, m = null) => {
   if (!prevDom || prevDom.kind !== 'H' || !nextDom || nextDom.kind !== 'H' || !oldPic || !oldPic.M) return null;
-  const np = newPic || (m ? picToDomMatrix(m, nextDom) : null);
-  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ink: inkBetween(prevDom, oldPic, nextDom, np) } : null;
+  const np = newPic || (m ? picToDomMatrix(m, nextDom, laidAt(m, prevDom, nextDom)) : null);
+  return np && np.M ? { M: mul(oldPic.M, inv(np.M)), ways: waysBetween(prevDom, oldPic, nextDom, np), from: oldPic.M, to: np.M } : null;
 };
 // While the Jets run, a picture is carried into a piece under another assignment ("Time + Color") and the jets lay
 // the new one over it within seconds. While they are stopped nothing would: the picture would go on showing the old
@@ -62,10 +69,10 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
-  function captureOldPicToDom() {
+  function captureOldPicToDom(at = undefined) {
     const m = deps.getModel();
     if (!usesFluidLayer() || !m || m.kind !== 'H' || !loop.fluidDomain || loop.fluidDomain.kind !== 'H') return null;
-    return picToDomMatrix(m, loop.fluidDomain);
+    return picToDomMatrix(m, loop.fluidDomain, at);
   }
 
   function clearDeferredDomain() {
@@ -93,12 +100,13 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   const burstIn = { printKind: '' };
   function commitDomain(m, next, nextKey, nextTopo, preserve, remap, prebuiltJets = null) {
     strokeRound.clear();                                        // (they were laid out in the piece that goes)
+    const cutFrom = fluidDomainTopo !== nextTopo && remap ? { piece: loop.fluidDomain, M: remap.M } : null;
     loop.fluidDomain = next;
     loop.fluidDomainKey = nextKey;
     fluidDomainTopo = nextTopo;
     lastDomainRebuildFrame = loop.stepFrame;
     const printKind = deps.getPrintKind();
-    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null);
+    settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null, cutFrom);
     if (printKind === 'clocks') {
       if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remap);
       loop.needsSeed = false;
@@ -110,14 +118,15 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         jetGrid: jetVelocityGrid(next, loop.jetSet),
         preserve,
         remapM: remap?.M ?? null,
-        remapInk: remap?.ink ?? null,
+        remapWays: remap?.ways ?? null,
+        over: remap,
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
       });
       if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
     }
     // (the film is of the piece that went: the solve, where one ran, is over, and the new piece's begins when it has stood)
-    solve.arm(!preserve);
+    solve.arm(!preserve, isPrintPaused());
     loop.fluidNeedsRender = true;
   }
 
@@ -144,7 +153,11 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     }
     let newPicToDom = null;
     if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
-      newPicToDom = picToDomMatrix(m, next);
+      const at = laidAt(m, loop.fluidDomain, next);
+      newPicToDom = picToDomMatrix(m, next, at);
+      // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
+      // had moved the picture meanwhile it fell back by as much)
+      pendingOldPicToDom = captureOldPicToDom(at) ?? pendingOldPicToDom;
     }
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {
@@ -169,7 +182,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
     if (domainShapeKey(m) !== staged.key) {
       deferredDomainPending = true;
-      pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
+      pendingOldPicToDom = captureOldPicToDom();
     } else {
       deferredDomainPending = false;
       pendingOldPicToDom = null;
@@ -255,7 +268,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   }
 
   function rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom) {
-    const effectiveOldPicToDom = pendingOldPicToDom || oldPicToDom;
+    // (what the caller has is of now, and one that waits of when it began to)
+    const effectiveOldPicToDom = oldPicToDom || pendingOldPicToDom;
     clearDeferredDomain();
     if (fluidDomainTopo !== nextTopo) lastRebuildCostMs = null;   // (another surface: its rebuild has not been timed)
 
@@ -264,8 +278,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       const prev = loop.fluidDomain;
       const next = buildFluidDomain(m);
       if (!next) return resetDomainEmpty(nextKey);
-      // (and after a Cut where time turns round: what the jets that run backwards have caught is on a film of the piece that goes, and half of the picture stood dark until the print ran again. A slider's many pieces wait for that)
-      const isCut = fluidDomainTopo !== nextTopo, keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && (otherLaw(prev, next) || (isCut && next.tc?.turns)));
+      const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
       // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
@@ -294,7 +307,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       lastSeenDomainKey = nextKey;
       // (the offsets are said for the piece that the print stands on, and the pencil's ink over the Clocks lies on another one since a Cut. Until Sat 26 Dec 2026 the two said them anew in turn, twice in every picture, and the
       // address was never written while that ink was there)
-      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc, loop.fluidDomain.lacks);
+      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc);
       return loop.fluidDomain;
     }
 

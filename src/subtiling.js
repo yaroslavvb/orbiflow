@@ -31,7 +31,7 @@
 import { I3, apply, dist, mdot, mul, unitPt, frameToward, leftOf, offAxis } from './hyp.js';
 import { stripHeight } from './collars-h.js';
 import {
-  clipConvex, normalsOf, partsOf, wholeOf, fillStrand, curveFill, hypLineStrand, cutStrand, entryOf, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
+  clipConvex, normalsOf, partsOf, wholeOf, cuspsOf, fillStrand, curveFill, hypLineStrand, cutStrand, entryOf, sampleHypSeg, innerSides, midOf, segsOf, pantsColouring, shapeKey,
   EDGE_RIB as SUB_EDGE_RIB, EDGE_WMAX as SUB_EDGE_WMAX,
 } from './hyp-pieces.js';
 import { kaleidoOf, kaleidoInfo } from './kaleido.js';
@@ -160,7 +160,7 @@ function tileEntry(H, Ci, pieces, [light, deep], strips = null) {
   const { cuffs, seams } = partsOf(H);
   for (const [a, b] of seams) { const ln = seamLine(apply(Ci, a), apply(Ci, b), deep); if (ln) lines.push(ln); }
   for (const [a, b] of cuffs) { const ln = cutStrand(apply(Ci, a), apply(Ci, b)); if (ln) lines.push(ln); }
-  return { entry: entryOf([...strands, ...lines]), fills: fills + (strips ? strips.fills.length : 0), strips: strips ? strips.fills.length : 0 };
+  return { entry: entryOf([...strands, ...lines], cuspsOf(H, Ci)), fills: fills + (strips ? strips.fills.length : 0), strips: strips ? strips.fills.length : 0 };
 }
 
 /** What the layer is for a hyperbolic model with pairs of pants: built once for a shape, kept with the model while the shape stands. */

@@ -13,7 +13,7 @@
 //   env.restore();                 // puts document back
 //
 // What it records (events): programs linked; draws, all and by the tag of their fragment shader (its key in one of
-// `shaders`, else 'unknown'; or what `tagOf` says of its source; with `shaders: null` a program has no tag at all);
+// `shaders`, else 'unknown'; or what `tagOf` says of its source, told whole: wholeText; with `shaders: null` a program has no tag at all);
 // uniforms by tag (`uniforms: 'program'`: what the program held at each draw; `'tag'`: uniform1i and uniform1f as they
 // are set); programs, framebuffers, textures and vertex arrays deleted; texture uploads (texSubImageCalls;
 // texSubImages too, made at the first); uniform blocks bound; the unit of uDisplayUv.
@@ -56,6 +56,11 @@ export const uniformDeclsOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|m
   .flatMap((m) => m[2].split(',').map((one) => ({ name: one.trim().replace(/\[.*/, ''), type: GLSL_UNIFORM_TYPES[m[1]] || 0 })));
 export const uniformNamesOf = (src) => uniformDeclsOf(src).map(({ name }) => name);
 
+/** The whole text of a shader that was given with some of its uniforms written in (src/gl-utils.js, withFacts): a program goes by the name of that one here. */
+export const wholeText = (src) => src.replace(/\bconst (\w+) (u[A-Z]\w*) = [^;\n]*;/g, 'uniform $1 $2;');
+/** ... and what those are, by name. */
+export const factsOf = (src) => Object.fromEntries([...src.matchAll(/\bconst \w+ (u[A-Z]\w*) = ([^;\n]*);/g)].map(([, name, value]) => [name, Number(value)]));
+
 /** Assert balanced (), {}, and [] in GLSL source text. */
 export function checkBalanced(src, label, assert) {
   let par = 0, br = 0, sq = 0;
@@ -93,10 +98,11 @@ export function createMockGl({
   const uniformTypes = new Map();
   const lastUniforms = new Map();
   let curProg = null;
-  const tagShader = tagOf || ((src) => {
+  const nameOf = tagOf || ((src) => {
     for (const table of shaders) for (const [k, v] of Object.entries(table)) if (v === src) return k;
     return 'unknown';
   });
+  const tagShader = (src) => nameOf(wholeText(src));
   // uniforms: 'program' keeps what each program was given and copies it under the tag at each draw.
   const keep = (loc, val) => {
     if (!loc || !loc.p) return;

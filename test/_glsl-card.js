@@ -4,7 +4,7 @@
 //   const sh = shader(WEAVE_VS);                       the text of a vertex or a fragment shader (the part of the language that src/ uses)
 //   sh.set({ uChart: 0, uSize: [900, 700], ... });     uniforms and inputs, by their names: vectors as arrays, a matrix by its columns, a sampler
 //                                                      as a function (uv) -> [r, g, b, a]. What was never told is nought. They stay until they are told anew
-//   sh.run({ aStrip: [-1, 1] })                        a corner, or a pixel (gl_FragCoord): { gl_Position, every `out` by its name }, or null where it is thrown away
+//   sh.run({ aStrip: [-1, 1] })                        a corner, or a pixel (gl_FragCoord): { gl_Position, every `out` by its name, the depth where the text tells it }, or null where it is thrown away
 //   sh.call('proj', [x, y, z], 0)                      a function of it alone, with the uniforms as they stand: what it returns; where it has `out` places, [that, ...those]
 //
 // (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not.)
@@ -51,9 +51,15 @@ const OPS = { '+': each((a, b) => f(a + b)), '-': sub, '*': each((a, b) => f(a *
 const INTS = { '+': each((a, b) => (a + b) | 0), '-': each((a, b) => (a - b) | 0), '*': each(Math.imul), '/': each((a, b) => (a / b) | 0), '%': each((a, b) => a % b), '&': each((a, b) => a & b), '|': each((a, b) => a | b), '^': each((a, b) => a ^ b), '<<': each((a, b) => a << b), '>>': each((a, b) => a >> b) };
 const same = (a, b) => (Array.isArray(a) ? a.every((x, i) => same(x, b[i])) : a === b);
 
+/** What a piece of a program says once, however often it is brought along: between an #ifndef of a name that is defined there and its #endif. */
+export function saidOnce(src) {
+  const said = new Set();
+  return src.replace(/^[ \t]*#ifndef (\w+)\n[ \t]*#define \1\n([\s\S]*?)^[ \t]*#endif[^\n]*$/gm, (_, name, text) => (said.has(name) ? '' : (said.add(name), text)));
+}
+
 /** The text in words, the comments left out. */
 function wordsOf(src) {
-  const text = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/^\s*#[^\n]*$/gm, ' ');
+  const text = saidOnce(src).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/^\s*#[^\n]*$/gm, ' ');
   return text.match(/(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?[fuU]?|[A-Za-z_]\w*|<<=|>>=|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\^\^|[-+*/%&|^]=|[^\s\w]/g) || [];
 }
 
@@ -184,7 +190,7 @@ function read(src) {
 
   // ---- the text itself: what it is told and hands on, its own numbers, its functions
   const told = new Map(), handed = [];
-  for (const [n, t] of [['gl_Position', 'vec4'], ['gl_FragCoord', 'vec4'], ['gl_FragDepth', 'float'], ['gl_PointSize', 'float'], ['gl_VertexID', 'int'], ['gl_InstanceID', 'int'], ['gl_FrontFacing', 'bool']]) { const v = newName(t, n); told.set(n, { ...v, first: nought(t) }); if (n === 'gl_Position') handed.push(n); }
+  for (const [n, t] of [['gl_Position', 'vec4'], ['gl_FragCoord', 'vec4'], ['gl_FragDepth', 'float'], ['gl_PointSize', 'float'], ['gl_VertexID', 'int'], ['gl_InstanceID', 'int'], ['gl_FrontFacing', 'bool']]) { const v = newName(t, n); told.set(n, { ...v, first: nought(t) }); if (n === 'gl_Position' || (n === 'gl_FragDepth' && src.includes(n))) handed.push(n); }
   const names = (kind, more) => { for (const d of more) { told.set(d.n, { ...d.v, first: nought(d.t, d.many) }); if (kind === 'out') handed.push(d.n); } };
   while (at < w.length) {
     if (take(';')) continue;

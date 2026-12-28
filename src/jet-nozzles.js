@@ -10,8 +10,9 @@ import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { tcLocate } from './tc-kernel.js';
+import { invIso } from './tc-group.js';
 import { TUNE } from './jet-look.js';
-import { anchorsIn } from './jet-anchors.js';
+import { anchorsIn, homesOf } from './jet-anchors.js';
 
 /** One step along a frame's heading, in each geometry (a frame's columns: its heading, its left, its place). */
 const STEP = {
@@ -23,9 +24,9 @@ const SINE = { H: Math.sinh, E: (x) => x, S: Math.sin }, ASINE = { H: Math.asinh
 
 /** The fluid's grid on a hyperbolic domain, as the engine lays it (fluid-gl.js: 128 cells across on a phone, 160 elsewhere). */
 const GRID = 128;
-/** How large one cell of that grid is at the point z of the domain's disc, in the surface's own measure. */
+/** How large one cell of that grid is at the point z of the domain's disc, in the surface's own measure. (`ownHalf`: a piece whose box was made larger for a square of its own, tc-inks.js, carries the jets that it did without) */
 export const cellAt = (domain, z) => {
-  const h = domain.domHalf || [domain.rBox || 0.9, domain.rBox || 0.9];
+  const h = domain.ownHalf || domain.domHalf || [domain.rBox || 0.9, domain.rBox || 0.9];
   return ((h[0] + h[1]) / GRID) * (2 / (1 - Math.min(0.985, z[0] * z[0] + z[1] * z[1])));
 };
 
@@ -192,13 +193,23 @@ export function jetFrames(model, domain, sc = null) {
  * { kind, fi, J, sway, tilt, gain } with J the frame (origin where the ink enters, x axis the way it blows).
  * Those at the features come first, and after them those between (jet-between.js), each with the `share` of a nozzle that it
  * has. Under an assignment (`tc`) that may be 0: the place has none just now, and what it would have is told all the same.
+ * Under an assignment each has a name besides, `id`, its feature's and its place among that one's nozzles, or its own (jet-between.js); `on`, the frame of its feature, which it stands beside, the farther the wider it is; and `way`: the symmetry that
+ * has carried it here from the copy of its feature that is the feature's own (jet-anchors.js, homesOf; none where that has none).
  */
 export function jetNozzles(model, domain, sc = null, tc = null) {
   if (!model || !domain || model.kind === 'B') return [];
   const found = anchorsIn(model, domain, sc), own = nozzlesAt(model, domain, found, null, []);
   // (the features' nozzles as they stand alone, whatever assignment is on, say where there is room for more; and with more of them all are smaller)
-  const between = placesBetween(model, domain, found.P2D, own, { nearest: nearestOf, ownGap, carries: (d, p) => gridCarries(d, toDisc(foldPoint(d, p).q)) }, !!tc);
+  const between = placesBetween(model, domain, found.P2D, firstAtHome(model, domain, found, own), { nearest: nearestOf, ownGap, carries: (d, p) => gridCarries(d, toDisc(foldPoint(d, p).q)) }, !!tc);
   return tc || between.length ? nozzlesAt(model, domain, found, tc, between) : own;
+}
+/**
+ * The features' nozzles `own` with the first of a wallpaper's on its feature's own copy, whichever one the picture shows: the places of the cell are set out from there (jet-between.js). From the copy in sight two of them took each other's ink once a hand
+ * had moved the picture and a slider the walls.
+ */
+function firstAtHome(model, domain, { anchors: [a], P2D }, own) {
+  const D = domain.kind === 'E' && a && own.length ? mul(P2D, a.B) : null, F = D && homesOf(model, domain)(a, D);
+  return F ? [{ ...own[0], J: mul(mul(F, invIso('E', D)), own[0].J) }, ...own.slice(1)] : own;
 }
 
 /** Those at the features alone (the Ripples' pebbles fall there: waves.js). */
@@ -213,15 +224,17 @@ function nozzlesAt(model, domain, { anchors: features, P2D }, tc, between) {
   const all = { K, domain, tc, anchors: features, P2D, bodiless, ...framesIn(K) };
   const count = anchors.reduce((n, a) => n + (a.share !== undefined ? (a.kind === 'flare' ? 0 : countOf(a.share)) : a.kind === 'free' ? (K === 'S' ? 4 : 2) : twice(all, a) ? 2 : onLine(all, a)), 0);
   const flare = K !== 'H' ? 0 : anchors.reduce((s, a) => s + (isFunnel(a) && a.len > 0 ? (a.kind === 'halfFunnel' ? 0.5 : 1) * a.len * Math.sinh(TUNE.flare) : 0), 0);
-  const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [];
+  const r0 = jetBase(model, domain, count, flare) * TUNE.wide, out = [], home = tc ? homesOf(model, domain) : null;
   for (const a of anchors) {
     const D = mul(P2D, a.B);
     if (!D.every(Number.isFinite)) continue;
     const r = K === 'H' ? Math.min(2.2 * r0, Math.max(r0, 1.3 * cellAt(domain, toDisc(foldPoint(domain, [D[2], D[5], D[8]]).q)))) : r0;
     // (`r`: a nozzle's radius at this feature, `r0` anywhere on the surface. `push` lays one nozzle; what it is told in `more` stands over the rest)
     const push = (J, more) => out.push({ kind: a.kind, fi: a.fi, order: a.order, part: (a.kind === 'corner' || a.kind === 'ideal-corner') && a.sub ? a.sub : 0, J, radius: r, base: r0, sway: 0.45, gain: 1, ...more });
-    const lay = LAY[a.kind];
+    const lay = LAY[a.kind], first = out.length;
     if (lay) lay({ ...all, a, D, r, r0, out, push });
+    const F = home?.(a, D), way = F ? mul(D, invIso(K, F)) : null;
+    if (home) for (let i = first; i < out.length; i++) Object.assign(out[i], { id: a.id ?? `${a.fi}.${a.sub || 0}.${i - first}`, on: D, way });
   }
   return out;
 }

@@ -1,6 +1,6 @@
 // cusp-stones.test.js — the stone that the Pebbles have at a cusp, and at a corner at infinity, in the half-plane and on the band, whose pictures go on past the pane on every side and so have a list of what comes in.
 // A stone there is a row of strips, one for each turn of the cusp, each from its stretch of the rim nine down the cusp; and past the rim one disc, which a GL painter lays where the cusp's own point is listed
-// (src/chain-gl-ribbons.js, drawCuspHorodisks). His ask of Thu 24 Dec 2026, 20:11, for a pass over the page; found on Fri 25 Dec, as the crowns' new stones were read:
+// (src/chain-gl-cusps.js, drawStoneDiscs). His ask of Thu 24 Dec 2026, 20:11, for a pass over the page; found on Fri 25 Dec, as the crowns' new stones were read:
 //   - a point beside the picture was left out, however far its disc came in, and what the strips did not cover was black: the corners of the band on ∞ff, zoomed in;
 //   - high up in a cusp nothing was listed at all, and the whole half-plane was black: six up at zoom 1.2, three at zoom 3;
 //   - with the strips' own length for its reach such a stone left nothing out: every tile of the walk and every neck was listed on 22∗∞;

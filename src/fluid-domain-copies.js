@@ -134,10 +134,14 @@ function getNearbyGroup(domain, maxRHyp) {
   const walls = domain.walls || [], dc = boxCenter(domain), dh = boxHalf(domain);
   const reach = nearbyReach(domain, walls, dc, dh, maxRHyp);
   const count = walkNearbyGroup(walls, dc, dh, reach);
-  const group = { mats: _nbKMats.slice(0, count * 9), count, maxQ2: reach.coshRhoQ, maxRHyp: reach.effRHyp };
+  const group = { mats: _nbKMats.slice(0, count * 9), count, maxQ2: reach.coshRhoQ, maxRHyp: reach.effRHyp, on: null };
+  if (domain.colorSym?.sheets) group.on = Uint8Array.from({ length: count }, (_, i) => sheetsOver(domain, group.mats, 9 * i));
   domain._nearbyGroup = group;
   return group;
 }
+
+/** So many sheets on (fluid-sheets.js) the element whose matrix begins at `o` leads: told by where it carries the piece's middle, which no wall goes through. A place on a wall, or a cone point, is its own image over that, and says nothing of it. */
+const sheetsOver = (domain, mats, o) => foldPoint(domain, [mats[o + 2], mats[o + 5], mats[o + 8]], 400).colorPerm[2];
 
 /** How far that group is looked for: a point of the piece lies within rhoQ of its middle, the box within rhoBox. */
 function nearbyReach(domain, walls, dc, dh, maxRHyp) {
@@ -295,8 +299,8 @@ function carriedSplat(g0, g1, g2, g3, g4, g5, g6, g7, g8, two) {
   return { q, a, l: [b0 * te10 + b1 * te11 - b2 * te12, b0 * te20 + b1 * te21 - b2 * te22] };
 }
 
-/** The copies of the splat kept[0] by the cached group, a flat scan. */
-function copiesFromGroup(kept, two, { mats, count }, dc, dh, rHyp22) {
+/** The copies of the splat kept[0] by the cached group, a flat scan. (`on`: so many sheets on each of them leads, where the piece has some: then of the images that fall on one place one is kept for each sheet.) */
+function copiesFromGroup(kept, two, { mats, count, on }, dc, dh, rHyp22) {
   const q = kept[0].q, qB0 = q[0], qB1 = q[1], qB2 = q[2];
   const dc0 = dc[0], dc1 = dc[1], dh0 = dh[0], dh1 = dh[1];
   const looseMargin = rHyp22 * 0.5;
@@ -313,7 +317,10 @@ function copiesFromGroup(kept, two, { mats, count }, dc, dh, rHyp22) {
     const g3 = mats[o + 3], g4 = mats[o + 4], g5 = mats[o + 5];
     const qK1 = g3 * qB0 + g4 * qB1 + g5 * qB2;
     if (Math.abs(qK1 - dc1 * onePlusZ) > (dh1 + looseMargin) * onePlusZ + 1e-5) continue;
-    if (reachesBox(qK0, qK1, dc, dh, rHyp22, 0)) kept.push(carriedSplat(g0, g1, g2, g3, g4, g5, g6, g7, g8, two));
+    if (!reachesBox(qK0, qK1, dc, dh, rHyp22, 0) || (on && kept.some((c) => (c.on || 0) === on[i] && Math.hypot(c.q[0] - qK0, c.q[1] - qK1) < 1e-6 * qN2))) continue;
+    const copy = carriedSplat(g0, g1, g2, g3, g4, g5, g6, g7, g8, two);
+    if (on) copy.on = on[i];
+    kept.push(copy);
   }
 }
 
@@ -406,8 +413,23 @@ export function nearbySplatCopies2(domain, qIn, vA, vB, rHyp, maxCopies = MAX_SP
   return nearbySplatCopiesImpl(domain, qIn, vA, vB, rHyp, maxCopies);
 }
 
-/** Each copy told by the colours that the piece has where it stands (`c`, a number: color-sym.js, inkCode), on a piece whose walls change them. */
-export function codeCopies(domain, copies) {
-  if (domain.colorSym) for (const c of copies) c.c = inkCode(domain.colorSym, foldPoint(domain, c.q).colorPerm);
+/** What a copy `c` of a splat is told by, its colours and its sheet (codeCopies), put on the copy `to` that is made of it. */
+export function toldOf(c, to) {
+  if (c.c !== undefined) to.c = c.c;
+  if (c.s !== undefined) to.s = c.s;
+  return to;
+}
+
+/**
+ * Each copy told by the colours that the piece has where it stands (`c`, a number: color-sym.js, inkCode), on a piece whose walls change them. And where it has sheets, by the one that it is on (`s`), the splat itself being on the sheet `at`: a
+ * place over a wall that leads so many sheets on is seen from the sheet that is so many before.
+ */
+export function codeCopies(domain, copies, at = 0) {
+  const { colorSym: sym } = domain;
+  if (sym) for (const c of copies) {
+    const { colorPerm: perm } = foldPoint(domain, c.q);
+    c.c = inkCode(sym, perm);
+    if (sym.sheets) c.s = (at + sym.sheets - (c.on ?? perm[2])) % sym.sheets;
+  }
   return copies;
 }

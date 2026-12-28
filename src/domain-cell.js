@@ -49,7 +49,7 @@ export function flatCell(opts, domain, bakeSize, isSrgb) {
   return {
     ...cell, kind: 'E', Rpx: 0.5 * canonW, scaleE: cssScale, sceneR: canonR, scene: raw, frames,
     commas: opts.commas ? { ...opts.commas, frames } : null, weave, woven: !!(weave && opts.woven),
-    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), ideal: [], rims: raw.rims || [], funnels: [],
+    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), rims: raw.rims || [], funnels: [],
   };
 }
 
@@ -83,12 +83,12 @@ export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   return {
     ...cell, kind: 'H', drawGround: !domain.colorSym, Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
     commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
-    drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
+    drawCones: marks.cones.length > 0, ...marks, glides: null, rims: all.rims, funnels: all.funnels,
   };
 }
 
 /**
- * How far the atlas is stretched on the screen, as a share of what it bears: past 1 the other painter draws (isCrisp).
+ * How far the atlas is stretched on the screen, as a share of what it bears: 1 where a texel has about a pixel.
  * With the cell given, its far end counts too, where the atlas is coarsest (farTexels).
  */
 export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Math.max(
@@ -97,13 +97,12 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
 );
 
 /**
- * How far a picture of the disc or of Klein's chart has gone over from the atlas's look to the other painter's, by its stretch s (atlasStretch; the other one draws it from 1 on) and its zoom: 0 to 1, over the last third of the way.
- * At zoom 1 and below nothing changes; and where the other takes over within three hundredths of that there is no way to go, and the picture is the atlas's until it does.
+ * How far it may be stretched until the other painter draws, `one` being how far it is at zoom 1: as far as it bears, but to 1.2 times at the least. What the two have otherwise goes over on the way there and nothing changes at zoom 1 (bandLaw),
+ * so where the other took over just past zoom 1 it all changed in one picture: at his laptop's size the bands of 222222 were nearly twice as wide from 1.02 times on, 21 % of white in 2,100 cells of 8 px (Mon 28 Dec 2026). A texel has 1.3 px at the most then.
  */
-function goneOver(s, zoom) {
-  const one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
-  return s > from && from <= 0.97 ? Math.min(1, (s - from) / (1 - from)) : 0;
-}
+export const bearsTo = (one) => (one < 1 ? Math.max(1, 1.2 * one) : 1);
+/** So much of that way is done at a zoom at which it is stretched so far: past 1 the other painter draws (isCrisp). */
+export const worn = (stretch, zoom) => stretch / bearsTo(stretch / zoom);
 
 /**
  * How wide the field's bands are: [how far from the atlas's width to the other painter's, how much of the field is seen,
@@ -114,7 +113,8 @@ function goneOver(s, zoom) {
  * frame, on two surfaces in three by more than 5 % of white at the iPad's size: the atlas has a band as wide as the
  * domain in the middle has it, smaller in every copy further out, and the other painter 11 px wherever there is the room
  * (his note of Fri 11 Dec 2026, 22:04: "If I zoom out, the, the outline of the thing just appears and disappears"). So
- * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes.
+ * over the last third of that zoom a band goes from the one width to the other. At zoom 1 and below nothing changes. So do the thin
+ * lines of a print of figures (fieldLinesOf; domain-gl.js, goesOver), and all of the picture by the rim, where the other painter's ends.
  * finer: a part of a picture that the Surface wears, painted so many times as large (disc.js, setPart). That one is drawn at
  * zoom 1, so here too the bands are as wide as the atlas has them, and all from the field, whose edges are sharp at any size.
  */
@@ -122,18 +122,10 @@ export function bandLaw({ chartId, Rpx, zoom = 1, finer = 1, dpr, bakeSize, bake
   const most = Math.max(1, zoom);
   if (straightId(chartId)) return [1, 1, most, atlasRpx];
   if (finer > 1) return [0, 1, 1, atlasRpx];
-  const t = goneOver(atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), zoom);
-  return t > 0 ? [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx] : null;
-}
-
-/**
- * How much of what the print comes to by the rim (chain-gl-rim.js), which the other painter has there, is seen in the disc's last pixels in place of the atlas: 0 to 1, by the same way. The atlas has the stones and the bands
- * themselves up to the rim, and as the disc opens they are seen: at any zoom there would be a plain ring, three pixels wide, round every disc. (A part of a picture that the Surface wears is drawn at zoom 1, disc.js, setPart; and what
- * has a colour symmetry has this painter at every zoom: none for either.)
- */
-export function rimSeen({ Rpx, zoom = 1, finer = 1, dpr, bakeSize, bakeZoom, domain }) {
-  const t = finer > 1 || domain.colorSym ? 0 : goneOver(atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), zoom);
-  return t * t * (3 - 2 * t);
+  const s = atlasStretch(Rpx, dpr, bakeSize, bakeZoom, domain), one = s / zoom, from = one < 1 ? Math.max(2 / 3, one) : 2 / 3;
+  if (!(s > from)) return null;
+  const t = Math.min(1, (s - from) / (bearsTo(one) - from));
+  return [t * t * (3 - 2 * t), Math.min(1, 8 * t), most, atlasRpx];
 }
 
 /**
@@ -142,7 +134,7 @@ export function rimSeen({ Rpx, zoom = 1, finer = 1, dpr, bakeSize, bakeZoom, dom
  *
  * In the atlas they are `swell` times as wide as they should be in the middle (domain-bake.js, bakedSwell), and the thinner the farther out their copy lies; and a small point there has its shape, where the
  * other painter has a dot. So whatever is changed at one zoom changes in one frame, somewhere in the picture. The one comes in as the other goes, over a third more of zoom: from SWOLLEN on, or from two thirds
- * of where the other painter takes over (stretch: atlasStretch, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
+ * of where the other painter takes over (stretch: worn, 1 there), as the bands do (bandLaw), if that is sooner. Up to a swell of 1 nothing changes, and where the other painter takes over within three
  * hundredths of where this would begin the marks are the atlas's until it does. (laid: so much more than `gone` that a line that is in both keeps its light)
  */
 export function marksLook(swell, stretch) {
@@ -241,7 +233,7 @@ export function fieldBandsOf(o, tinted = false, rings = false) {
 }
 
 /**
- * The thin lines of a picture of figures, for the field of the moving half-plane, or null where it has none or not of one
+ * The thin lines of a picture of figures, for the field that the shader lays them from (domain-gl.js, bakeLines), or null where it has none or not of one
  * width: { rib (half the width, the plane's unit), wmax (the widest, CSS px), under (they lie under the figures) }. The
  * faint outlines of the pieces under the Scrolls, the Commas and the Pinwheels, and the rims of the Pebbles.
  */

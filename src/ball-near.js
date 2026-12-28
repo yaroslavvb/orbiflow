@@ -268,10 +268,3 @@ vec3 ballFrom(vec2 w) {
   return (vec3(s - (uBall1.y * lean) * p, -lean) - (0.5 * uBall1.x * s2) * vec3(p, uBall1.z)) / (1.0 + 0.25 * uBall1.x * uBall1.x * s2);
 }
 `;
-/** How many times the way v goes from the place d (px from the anchor) until it comes to the ball's edge: fluid-shaders-common.js, rimAhead, by the ball's own numbers. */
-export const BALL_AHEAD_GLSL = `
-float ballAhead(vec2 d, vec2 v) {
-  float room = ballRoom(d), b = dot(uBall0.zw + uBall1.x * d, v), a = max(1e-30, uBall1.x * dot(v, v)), q = sqrt(max(0.0, b * b + a * room));
-  return b > 0.0 ? room / (q + b) : (q - b) / a;
-}
-`;

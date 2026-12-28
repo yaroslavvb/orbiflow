@@ -18,6 +18,8 @@ import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { softEnd } from '../src/exposure.js';
 import { parseHexRgb, rgbToLin, toColMajor3 } from '../src/gl-math.js';
 import { createTape, createTapeGL, readShaderInterface } from '../tools/lib/gl-tape.mjs';
+import { shaderCompile } from '../src/shader-compile.js';
+import { firstBusy } from '../src/shader-progress-ui.js';
 
 function gcd(a, b) {
   let x = Math.abs(a), y = Math.abs(b);
@@ -1052,7 +1054,7 @@ test('sphere-gl: the projective (3) and equal-area (4) discs are drawn as discs 
 test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targets with zero mid-zoom allocations and no per-frame rebake under Play', () => {
   const tape = createTape({ keep: true });
   const gl = createTapeGL({ tape });
-  let createdTex = 0, createdFbo = 0, createdRb = 0, createdBuf = 0, createdProg = 0, drawZoomCalls = 0;
+  let createdTex = 0, createdFbo = 0, createdRb = 0, createdBuf = 0, createdProg = 0, drawZoomCalls = 0, drawn = 0;
   const count = (name, fn) => {
     const orig = gl[name];
     gl[name] = function (...a) { fn(a); return orig.apply(this, a); };
@@ -1062,12 +1064,17 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
   count('createRenderbuffer', () => { createdRb++; });
   count('createBuffer', () => { createdBuf++; });
   count('linkProgram', () => { createdProg++; });
+  count('drawArrays', () => { drawn++; });
 
   const pass = createSphereCubemapPass(gl, gl.createVertexArray());
   assert.equal(createdProg, 4, 'rest, pass1, pass2, zoomPatch compiled up front');
   // Pre-warm pipelines while idle before switching onto sphere, and the flat charts' programs once a ball is up
   assert.equal(pass.warmPipelines({ ...LAPTOP }), true);
-  assert.equal(createdProg, 4, 'a flat chart of the ball is two presses away from another surface');
+  assert.deepEqual([createdProg, drawn], [4, 0], 'a flat chart of the ball is two presses away from another surface, and so is a hand that turns it');
+  assert.deepEqual([pass.warmStep(), drawn > 0], [true, true], 'while that page rests they are made, the turn\'s and then the deep zoom\'s: a finger may take the ball that a press brings at once');
+  assert.deepEqual([pass.warmStep(), createdProg], [false, 4]);
+  const ahead = drawn;
+  assert.deepEqual([pass.warmStep(), drawn], [false, ahead], 'once');
   assert.equal(pass.warmPipelines({ ...LAPTOP, onBall: true }), true);
   assert.equal(createdProg, 10, 'adds the flat charts\' two and Peirce\'s table, the two sheets\' and Lee\'s, at idle');
 
@@ -1120,6 +1127,17 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
   }
   assert.equal(createdBuf - bufBeforeTurn, 0, 'deep-zoom Play reuses marksZoomVbo warmed by warmMarks');
   assert.equal(drawZoomCalls, 2, 'deep-zoom Play rebakes only on first motion marks transition, not every rotating frame');
+});
+
+// Mon 28 Dec 2026: with the painter of the pattern opened by a press of the Weave, "Compiling sphere pattern shaders… 0 / 4 · 0%" stood over ∗642 in the disc, on the live page too.
+test('sphere-gl: the page\'s bar tells of the ball\'s programs where a ball is up, and says nothing of them where they are made beside another surface', () => {
+  const bar = firstBusy(shaderCompile);
+  for (const isBall of [true, false]) {
+    const pass = createSphereCubemapPass(createTapeGL({ tape: createTape() }), {}, { asyncCompile: true, isNext: () => isBall });
+    assert.deepEqual([shaderCompile.getState().active, bar.getState().active], [true, isBall], isBall ? 'a ball' : 'another surface');
+    pass.dispose();
+    assert.equal(shaderCompile.getState().active, false);
+  }
 });
 
 test('sphere-gl: the triangles that a stone of a ball is filled with meet side to side, so no ground shows between two of them', () => {

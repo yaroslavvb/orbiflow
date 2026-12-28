@@ -36,7 +36,7 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
 export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
-  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes;
+  let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null;
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
   const gateOut = { wallCountDom: 0, highWall: false, effEnterPpt: ENTER_PPT, effExitPpt: EXIT_PPT, effMinDwell: HYP_ZOOM_MIN_DWELL_S, effExitCooldown: 1.0 };
@@ -114,7 +114,8 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
     if (!walls.are(f.domain)) {
       // (the window's own camera goes with the piece's frame: under a slider another middle was a leap of its picture)
       const into = walls.upload(f.domain);
-      if (into) { win.M = hypMul(into, win.M); lastRequested &&= hypMul(into, lastRequested); }
+      if (into && wentTo !== f.domain) { win.M = hypMul(into, win.M); lastRequested &&= hypMul(into, lastRequested); }
+      wentTo = null;
     }
     const under = childC === I3 ? camera.slice() : hypMul(camera, childC);
     f.M = walls.homeOf(under);
@@ -299,6 +300,18 @@ export function createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, ma
       }
       st.valid = true;
       return true;
+    },
+
+    /**
+     * The piece `domain` takes the ink over as it and the last one lie under one picture: `from` and `to` are the ways from that picture into the last one and into this one (fluid-loop-domain.js, computeRemapH). The window's ink is not laid anew, and its
+     * cameras go over the same way. Until Mon 28 Dec 2026 they stayed as they were, and under a slider that leaves the picture's middle where it is the window's picture leapt with each new piece, by some 60 px.
+     */
+    goesOver(domain, { from, to }) {
+      if (!(win.halfR > 0) || walls.are(domain)) return;
+      const over = (M) => hypMul(to, walls.shiftOf(from, M));
+      win.M = over(win.M); lastCamera = over(lastCamera); lastRequested &&= over(lastRequested);
+      if (pausedAnchor) pausedAnchor.camera = over(pausedAnchor.camera);
+      wentTo = domain;
     },
 
     // Resolve wall crossings relative to the camera at pause. The grid

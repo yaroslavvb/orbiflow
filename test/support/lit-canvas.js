@@ -11,9 +11,9 @@ const rgba = (style) => {
 /** A row, kept, with the box it lies in: a point outside that need not be looked at. */
 const boxed = (row) => { const q = row.slice(); q.box = row.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]); return q; };
 const near = ([x, y], { box }, by) => x > box[0] - by && x < box[2] + by && y > box[1] - by && y < box[3] + by;
-/** How far p is from the row of points, px, and how far along it that is. */
-function toRow([x, y], row) {
-  let best = Infinity, at = 0, run = 0;
+/** How far p is from the row of points, px, and how far along it that is, from the way `from` on. */
+function toRow([x, y], row, from = 0) {
+  let best = Infinity, at = 0, run = from;
   for (let i = 1; i < row.length; i++) {
     const [ax, ay] = row[i - 1], ux = row[i][0] - ax, uy = row[i][1] - ay, l = Math.hypot(ux, uy), t = l > 0 ? Math.max(0, Math.min(1, ((x - ax) * ux + (y - ay) * uy) / (l * l))) : 0, d = Math.hypot(x - ax - t * ux, y - ay - t * uy);
     if (d < best) { best = d; at = run + t * l; }
@@ -57,14 +57,14 @@ export const litDocument = () => ({ createElement: () => {
 } });
 
 /**
- * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), cap (how its ends are), dash, rgb, a, corners };
+ * The canvas: { ctx, clear(), ops, at(p, ground) }. `ops`: what was filled and stroked since the last clear(), { rows, line (its width; 0: filled), cap (how its ends are), dash, from (how far on its dashes begin), rgb, a, corners, out (it takes away what is there) };
  * at(p, ground): what it shows at the point p over a ground [r, g, b], stored values. `pictures`: a small picture may be laid on it (litDocument), { picture, box } among the ops; without, that is an error.
  */
 export function litCanvas({ pictures = false } = {}) {
   let rows = [], ops = [];
-  const s = { globalAlpha: 1, lineWidth: 1, lineCap: 'butt', fillStyle: '#000000', strokeStyle: '#000000' }, saved = [];
+  const s = { globalAlpha: 1, globalCompositeOperation: 'source-over', lineWidth: 1, lineCap: 'butt', lineDashOffset: 0, fillStyle: '#000000', strokeStyle: '#000000' }, saved = [];
   let dash = [];
-  const put = (line, style, path = null) => { const [r, g, b, a] = rgba(style), all = path ? path.rows : rows; ops.push({ rows: all.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], rgb: [r, g, b], a: a * s.globalAlpha, corners: all.reduce((n, q) => n + q.length, 0) }); };
+  const put = (line, style, path = null) => { const [r, g, b, a] = rgba(style), all = path ? path.rows : rows; ops.push({ rows: all.map(boxed), line, cap: line ? s.lineCap : '', dash: line ? dash : [], from: line ? s.lineDashOffset : 0, out: s.globalCompositeOperation === 'destination-out', rgb: [r, g, b], a: a * s.globalAlpha, corners: all.reduce((n, q) => n + q.length, 0) }); };
   const own = {
     beginPath() { rows = []; }, moveTo(x, y) { rows.push([[x, y]]); }, lineTo(x, y) { rows[rows.length - 1].push([x, y]); }, closePath() {},
     arc(x, y, r) { rows.push(Array.from({ length: 48 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 24), y + r * Math.sin((i * Math.PI) / 24)])); },
@@ -72,7 +72,7 @@ export function litCanvas({ pictures = false } = {}) {
     roundRect(x, y, w, h, r) { rows.push([[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r], [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r]]); },
     measureText: (text) => ({ width: LETTER * String(text).length }), fillText(text, x, y) { const was = rows; rows = barsOf(text, x, y).map(([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); put(0, s.fillStyle); rows = was; },
     clearRect() { ops = []; },
-    drawImage(canvas, sx, sy, sw, sh, x, y, w, h) { if (!pictures) throw new Error('a small picture was laid'); ops.push({ rows: [], corners: 0, picture: canvas.shows, from: [sx, sy, sw, sh], box: [x, y, w, h], a: s.globalAlpha }); },
+    drawImage(canvas, sx, sy, sw, sh, x, y, w, h) { if (!pictures) throw new Error('a small picture was laid'); ops.push({ rows: [], corners: 0, picture: canvas.shows, of: [sx, sy, sw, sh], box: [x, y, w, h], a: s.globalAlpha }); },
     save() { saved.push({ ...s }); }, restore() { Object.assign(s, saved.pop()); }, setTransform() {}, clip() {}, rect() {},
   };
   // (a strength over 1 is not taken, as on a real one)
@@ -80,16 +80,19 @@ export function litCanvas({ pictures = false } = {}) {
   return {
     ctx, get ops() { return ops; }, clear() { ops = []; },
     at(p, ground) {
-      let c = ground;
-      for (const { rows: rs, line, cap, dash: d, rgb, a, picture, from, box } of ops) {
+      // (what is laid is a picture by itself, over the ground as the page has it: a stroke may take away from it)
+      let c = [0, 0, 0], all = 0;
+      const lay = (rgb, a, out = false) => { c = c.map((x, i) => (1 - a) * x + (out ? 0 : a * rgb[i])); all = (1 - a) * all + (out ? 0 : a); };
+      for (const { rows: rs, line, cap, dash: d, from, rgb, a, out, picture, of, box } of ops) {
         if (picture) {
-          const i = Math.floor(from[0] + ((p[0] - box[0]) * from[2]) / box[2]), j = Math.floor(from[1] + ((p[1] - box[1]) * from[3]) / box[3]), q = 4 * (j * picture.width + i);
-          if (p[0] >= box[0] && p[0] < box[0] + box[2] && p[1] >= box[1] && p[1] < box[1] + box[3]) c = c.map((x, n) => x + ((a * picture.data[q + 3]) / 255) * (picture.data[q + n] / 255 - x));
+          const i = Math.floor(of[0] + ((p[0] - box[0]) * of[2]) / box[2]), j = Math.floor(of[1] + ((p[1] - box[1]) * of[3]) / box[3]), q = 4 * (j * picture.width + i);
+          if (p[0] >= box[0] && p[0] < box[0] + box[2] && p[1] >= box[1] && p[1] < box[1] + box[3]) lay([0, 1, 2].map((n) => picture.data[q + n] / 255), (a * picture.data[q + 3]) / 255);
           continue;
         }
-        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0, past = lap && u > d[0] ? Math.min(u - d[0], lap - u) : 0; return (cap === 'round' ? Math.hypot(far, past) : past ? Infinity : far) < line / 2; }) : inside(p, rs);
-        if (on) c = c.map((x, i) => x + a * (rgb[i] - x));
+        const on = line ? rs.some((r) => { if (!near(p, r, line)) return false; const [far, along] = toRow(p, r, from), lap = d.length ? d[0] + d[1] : 0, u = lap ? along % lap : 0, past = lap && u > d[0] ? Math.min(u - d[0], lap - u) : 0; return (cap === 'round' ? Math.hypot(far, past) : past ? Infinity : far) < line / 2; }) : inside(p, rs);
+        if (on) lay(rgb, a, out);
       }
+      c = c.map((x, i) => x + (1 - all) * ground[i]);
       return c;
     },
   };

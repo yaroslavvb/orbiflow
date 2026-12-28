@@ -1030,7 +1030,8 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
   if (gl.RGBA16F && gl.HALF_FLOAT) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE, 0, gl.RGBA, gl.HALF_FLOAT, null);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    // (where its program was made ahead the page does not ask: such a picture is one that a card with the extension draws into, and the answer comes when it is through with all it has)
+    ok = !!made || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   }
   if (!ok && extFloat && extFloatLinear && gl.RGBA32F && gl.FLOAT) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PEIRCE_LUT_SIZE, PEIRCE_LUT_SIZE, 0, gl.RGBA, gl.FLOAT, null);
@@ -1081,5 +1082,7 @@ export function createPeirceLut(gl, emptyVao = null, lutCache = peirceLutCache, 
   // the picture, `gl-error`; Sun 13 Dec 2026)
   const entry = { tex, prog, refs: 0 };
   lutCache.set(gl, entry);
+  // (it goes with its context, whoever still holds it: the same `gl` comes back and has none. The Jets in Peirce's square and in Lee's triangle were black from then on, until Mon 28 Dec 2026)
+  gl.canvas?.addEventListener?.('webglcontextlost', () => { if (lutCache.get(gl) === entry) lutCache.delete(gl); }, { once: true });
   return makeHandle(entry);
 }

@@ -18,7 +18,7 @@ import { tcLocate } from './tc-kernel.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
-import { marked, turnTails, arrowHeadPath, arrowHeadHalves, polylineArrowPlacements, markLocalRadius, hypBasePx, hypArrowSpec, euclidArrowSpec, arrowStep } from './marks.js';
+import { marked, turnTails, arrowHeadPath, polylineArrowPlacements, markLocalRadius, arrowStep } from './marks.js';
 import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { nowMs, density } from './browser.js';
@@ -27,8 +27,10 @@ import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
-import { openShutter } from './lit-exposure.js';
+import { openShutter, stepsBack } from './lit-exposure.js';
+import { createLitCopies, copyAlpha, eighth, lineAt, arrowPeriod, anchorOf, apartOn, partOfHead, COPY, MANY_LINES, MANY_MARKS } from './lit-copies.js';
 import { listedRound, riemannLineRadius, projectEuclid } from './euclid-chart.js';
+import { project } from './chart.js';
 import { layDisc } from './paint-2d.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -166,10 +168,8 @@ function sampleSphereWallPts(w) {
 
 /** How large a turn's mark is drawn over the picture (the radius markShape takes, px): twice the pane's own marks, to be found on a busy picture. */
 const TURN_MARK_PX = 9.5;
-/** Its copies: a line's width and a mark's radius (px; the generator's own line is 3 px), and how strong they are beside it. */
-export const COPY_LINE_PX = 1.5, COPY_MARK_PX = 5.6, COPY_ALPHA = 0.62;
-/** How strong a copy `px` wide is drawn: not at all up to `a` px, COPY_ALPHA from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
-const copyAlpha = (px, a, b) => COPY_ALPHA * smoothstep(a, b, px);
+/** Its copies (lit-copies.js): a line is COPY.width px wide, where the generator's own is 3 px, and a mark's radius is so many px. */
+export const COPY_MARK_PX = 5.6;
 
 /** The point a part `t` of the shortest way from a to b. */
 function between(kind, a, b, t) {
@@ -384,8 +384,12 @@ function fromPicture(kind, m, d, P) {
   return invIso(kind, kind === 'E' ? m.st.view : P.view);
 }
 
-/** A line's point at the length s from its point p, with the unit direction d there (the plane, the hyperbolic plane). */
-const lineAt = (kind, p, d, s) => (kind === 'E' ? pointAlong('E', p, d, s) : onH(pointAlong('H', p, d, s)));
+/** Of the arrowheads that crowd towards a rim a line by itself has those in a moving picture that stand so far apart, px. */
+const CLOSE_PX = 2;
+/** Has the list (copiesFor) many lines? */
+const manyIn = (c) => !!c && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
+/** What goes along a line has arrowheads on it. */
+const goesAlong = (fig) => fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
 
 /**
  * A dashed line's row, begun so that a dash begins where it passes the middle of the window: a moving picture has more of the line beyond the window than one
@@ -398,22 +402,17 @@ function dashRow(row, W, H, lap) {
   const cut = foot % lap, i = long.findIndex((x) => x > cut), t = i > 0 ? (cut - long[i - 1]) / (long[i] - long[i - 1]) : 0;
   return i > 0 && cut > 0 ? [[0, 1].map((k) => row[i - 1][k] + t * (row[i][k] - row[i - 1][k])), ...row.slice(i)] : row;
 }
-/** So many arrowheads go through the shutter in a picture, about. */
-const MOST_HEADS = 320;
-/** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
-const eighth = (alpha) => Math.ceil(8 * alpha) / 8;
-
 /** Arrowheads of one strength, a dark edge under them. */
 function drawHeads(ctx, ink, list, alpha, size, edge) {
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = ink.halo; ctx.lineWidth = edge; ctx.fillStyle = ink.image;
   if (typeof Path2D === 'function') {
     const p = new Path2D();
-    for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size);
+    for (const pl of list) arrowHeadPath(p, pl.x, pl.y, pl.ux, pl.uy, size * (pl.part || 1));
     ctx.stroke(p); ctx.fill(p);
   } else {
     ctx.beginPath();
-    for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size);
+    for (const pl of list) arrowHeadPath(ctx, pl.x, pl.y, pl.ux, pl.uy, size * (pl.part || 1));
     ctx.stroke(); ctx.fill();
   }
 }
@@ -480,12 +479,14 @@ export function createTcOverlay(deps) {
   if (!canvas || typeof canvas.getContext !== 'function') return { show() {}, hide() {}, frame() {}, isOn: () => false, carry: () => null, omitFilter: () => null, drew: () => null, state: () => ({ on: false }) };
   const ctx = canvas.getContext('2d');
   let shown = null, last = null, t0 = 0, drawnKey = '', omitCache = null;
+  const litCopies = createLitCopies();
   let stood = new Map();                 // (where each thing of the last picture stood: wentPx)
   let way = null, seat = { G: null, t: -Infinity, stepPx: 0 };   // (the motion of the page's last picture; and how its chart stood, when, and how far it had gone)
   let walk = { grp: null, key: '', most: 0, list: [] };   // (the copies of the piece in the view: the same ones for every generator)
   const MOST = 900;                      // (how many copies of the piece are walked to, at the most)
   let held = null, stayed = null;        // (the copy that the last picture had lit, where that was in the picture: { grp, at: PLACES, each with the point of the generator's own frame that it showed, deep: past 16 times, stayed }; and
                                          //  the symmetry that this one has it by still, sameCopy)
+  let told = null, kept = null;          // (where the piece's own point stood in the last picture, { grp, p }, a point of the picture; and the symmetry by which this one tells of the surface as that did, keptFrame)
   const PLACES = [0.2, 0.5, 0.8].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [x, y]));
   /**
    * The symmetry that leaves what is lit at the copy where the last picture had it, however the camera tells of the surface now (from: fromPicture): the places of the window hardly move from one picture to the
@@ -503,15 +504,28 @@ export function createTcOverlay(deps) {
     return best;
   }
 
+  /**
+   * The symmetry that leaves the surface told as the last picture told it, whichever copy of the piece lies in the middle by now (from: fromPicture; `motion`: how the picture came since, null: it stands). As a picture slides, the middle goes over one wall of the piece after another, and
+   * with it the frame that the generators and the list of their copies are told in. The list has the copies that the window showed: by the new frame it was laid turned over, or turned round, and on the band, in the half-plane and far in on a disc a tenth to a third of the lines at the window's sides were gone
+   * for that picture, one in three on ∗237 (found by a reader, Mon 28 Dec 2026). null: that cannot be said.
+   */
+  function keptFrame(grp, from, motion) {
+    if (!told || told.grp !== grp) return null;
+    const M = motion ? stepsBack('H', motion, null, -1) : null, x = onH(apply3(from, M ? apply3(M, told.p) : told.p)), set = walkOf(grp), { g } = tcLocate(set, x);
+    return gapOf('H', x, onH(apply3(g, grp.p0))) < 0.1 * set.step ? g : null;
+  }
+  /** Is the symmetry M the one that does nothing? */
+  const isOne = (M) => M.every((v, i) => Math.abs(v - (i % 4 ? 0 : 1)) < 1e-6);
+
   /** The place of the picture in the middle of the window, where that is not its own: past 16 times the deep camera's lies far outside of the window. */
   const middleOf = (kind) => {
     const G = kind === 'H' ? geomOf(deps.getDisc(), 'hypGeom') : null, T = G && G.deep ? deepMiddle(G.deep, G.W, G.H).T : null;
     return T ? [T[2], T[5], T[8]] : [0, 0, 1];
   };
 
-  /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view. */
-  function homeMotion(kind, d, grp, P, m, from) {
-    stayed = null;
+  /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view; and as the picture goes, the one that leaves it told as it was until its copies are looked for anew (keptFrame). */
+  function homeMotion(kind, d, grp, P, m, from, motion) {
+    stayed = null; kept = null;
     if (kind === 'E') {
       const steps = homeSteps(m, d, grp.p0);
       return steps && slideOf(d, steps);
@@ -526,9 +540,10 @@ export function createTcOverlay(deps) {
     //  stays lit, as the zoom passes 16 in and out too: it leapt to another mirror there. Out again it stays until the tile in the middle of the chart, whose copy is lit below 16 times, is another one)
     const disc = deps.getDisc(), G = geomOf(disc, 'hypGeom'), deep = !!(G && G.deep), was = held && held.grp === grp && (deep || held.deep || held.stayed) ? held : null, as = was && sameCopy(was, from, disc);
     if (as && (deep || was.deep || !(G.cx >= 0 && G.cx <= G.W && G.cy >= 0 && G.cy <= G.H) || as.every((v, i) => Math.abs(v - was.stayed[i]) < 1e-6 * (1 + Math.abs(v))))) return (stayed = as);
-    if (!deep || !d.walls) return null;
-    const over = invIso('H', foldPoint(d, apply3(P.M, middleOf('H'))).M);
-    return d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
+    const over = deep && d.walls ? invIso('H', foldPoint(d, apply3(P.M, middleOf('H'))).M) : null, home = over && d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
+    kept = keptFrame(grp, from, motion);
+    // (past 16 times it goes by whether what is lit is still in the picture, above)
+    return !deep && kept && shown.copies && !shown.again && deps.defer && !isOne(kept) ? kept : home;
   }
 
   /**
@@ -564,13 +579,13 @@ export function createTcOverlay(deps) {
    * model's measure: on the hyperbolic plane, and on a globe, where it is the angle from the point that faces the eye; 0 on the
    * plane).
    */
-  function mapsOf(m, d, grp, disc) {
+  function mapsOf(m, d, grp, disc, motion = null) {
     // (an assignment on the surface's own piece: the copies are counted from the one that the picture is told from, tcViewInto, and it is
     //  not brought home by the walls, for that would lose the count)
     const kind = grp.kind, tc = shown.row && !d.tc ? deps.getPlan() : null, P = deps.picToDom(m, tc ? { ...d, tc, walls: [] } : d);
     if (!P) return null;
-    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m, from);
-    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, middleOf(kind))), home) : home, hi = h ? invIso(kind, h) : null;
+    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m, from, motion);
+    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, middleOf(kind))), home) : home, hi = h ? invIso(kind, h) : null, since = kept && h !== kept ? (hi ? mul3(hi, kept) : kept) : null;
     const to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
     const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
@@ -580,10 +595,17 @@ export function createTcOverlay(deps) {
     const globe = ball ? geomOf(disc, 'euclidGeom') : null, round = listedRound(globe), mid = fromPic(round ? [round[0], round[1], 1] : [0, 0, 1]);
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
     const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) * Math.sqrt(Math.max(1, Math.min(150, globe.zoom / 8))) : reach;
+    // (the chart as it stands, asked once: the pane reckons it anew for each point that it is asked for, and there are thousands. A ball's sheets show a point more than once, and which of its places is meant is the pane's to say)
+    const chart = kind === 'S' ? null : geomOf(disc, GEOM[kind]), put = !chart ? (p) => disc.toScreen(p) : kind === 'H' ? (p) => project(chart, p) : (p) => projectEuclid(chart, p);
     const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
     return {
-      at: (x) => { const q = toPicModel(x), s = globe ? projectEuclid(globe, q) : disc.toScreen(q); if (!s || (globe && !(s[2] > 1e-9 && Number.isFinite(s[0] + s[1])))) return null; s[2] = q; return s; },
+      /** The matrix that takes a point of the generators' frame to the picture's. */
+      to: h ? mul3(to, h) : to,
+      at: (x) => { const q = toPicModel(x), s = put(q); if (!s || !Number.isFinite(s[0] + s[1]) || (globe && !(s[2] > 1e-9))) return null; s[2] = q; return s; },
       toPic: toPicModel,
+      /** The surface is told as in the last picture, though another copy of its piece lies in the middle now. And where it is told otherwise: the matrix that takes a point of that picture's frame to this one's. */
+      stays: !!h && h === kept,
+      since: since && !isOne(since) ? since : null,
       /** A direction at a point of the picture, as the generators' frame has it. */
       fromPic: (v) => { const x = apply3(from, v); return hi ? apply3(hi, x) : x; },
       /** The point of the model in the middle of the chart (E, H), and how far from it the picture shows anything. */
@@ -655,16 +677,19 @@ export function createTcOverlay(deps) {
       const e = s && mp.at(d);
       return e ? { px: 10 * Math.hypot(e[0] - s[0], e[1] - s[1]), dir: Math.atan2(e[1] - s[1], e[0] - s[0]) } : { px: 0, dir: 0 };
     };
-    const was = shown.copies;
+    const was = shown.copies, again = shown.again;
     const sameReach = !mp.globe || (was && Math.abs((was.lineReach || 0) - mp.lineReach) <= 0.1 * mp.lineReach);
-    if (was && was.grp === grp && was.W === W && was.H === H && was.chart === disc.euclidChart + '|' + disc.chart && sameReach) {
+    shown.again = false;
+    if (!again && was && was.grp === grp && was.W === W && was.H === H && was.chart === disc.euclidChart + '|' + disc.chart && sameReach) {
       if (few) return was;
-      const s = mp.at(was.mid), { px, dir } = stepOn(was.mid, s);
-      if (s && Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) < 0.3 * was.px && px > 0.9 * was.px && px < 1.1 * was.px) {
-        const turned = !was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180);
-        // (asked for once, and by soon(): on a screen of 120 Hz a print that takes all of its time leaves no turn over, loop.js)
-        if (turned && deps.defer && !shown.looking) { shown.looking = true; (deps.soon || deps.defer)(lookAgain); }
-        if (!turned || deps.defer) return was;
+      const s = mp.at(was.mid), { px, dir } = stepOn(was.mid, s), gone = s ? Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) / was.px : Infinity, grown = Math.abs(Math.log(px / was.px));
+      const stands = gone < 0.3 && grown < 0.1, turned = mp.stays || (!was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180));
+      // (one look between two pictures, asked for by soon(): on a screen of 120 Hz a print that takes all of its time leaves no turn over, loop.js. A picture that has not gone a whole step yet waits for it as well: until Mon 28 Dec 2026 the
+      //  one that had gone a third of one looked for them itself, at Play ×8 one in three)
+      if (stands && !turned) return was;
+      if (deps.defer && (stands || (!still && gone < 1 && grown < 0.4))) {
+        if (!shown.looking) { shown.looking = true; (deps.soon || deps.defer)(lookAgain); }
+        return was;
       }
     }
     // (the middle of the picture, and not of a ball or a disc that was zoomed in about a pointer: that has its own outside the window, a
@@ -683,7 +708,7 @@ export function createTcOverlay(deps) {
       const from = mp.limb ? walkPlaces(W, H, mp.limb).map(mp.back).filter(Boolean) : mid;
       walk = { grp, key, most, list: copiesInView(grp, mp.at, W, H, from, most) };
     }
-    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list);
+    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list, was && was.grp === grp ? was : null, mp.since);
     const own = fig.line && !fig.wall && kind === 'E' ? fig.line : null;
     for (const l of flat) {
       if (!own || Math.hypot(l.n[0] - own.n[0], l.n[1] - own.n[1]) > 1e-6 || Math.abs(l.c - own.c) > 1e-6 * set.scale) {
@@ -702,19 +727,34 @@ export function createTcOverlay(deps) {
     const o = at.length && [0, 1].map((k) => at.reduce((sum, x) => sum + x[k], 0) / at.length);
     return o && { o, reach: 1.25 * Math.max(...at.map((x) => Math.hypot(x[0] - o[0], x[1] - o[1]))) };
   }
+  /** What the hundreds of copies `c` that a picture in motion has in the view v are laid by (lit-copies.js, layLines). */
+  function manyOf({ grp: { kind }, grp, mp, disc, W, H }, c, ink = null) {
+    const { fig } = shown, arrows = goesAlong(fig), far = kind === 'H' ? mp.reach + 1.5 : mp.reach;
+    // (as far as its arrowheads are looked for. On the soft disc, whose rim is the plane's infinity, those go farther out than the lines do at rest)
+    const long = arrows && kind === 'H' ? 2 * far : far, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, long, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
+    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows, ink };
+  }
   function lookAgain() {
     if (shown) shown.looking = false;
     if (!shown || !shown.copies) return;
+    // (told from the copy of the piece that lies in the middle by now: homeMotion)
+    shown.again = true;
     const v = viewNow();
-    if (v.mp) { shown.copies = null; copiesFor(v); drawnKey = ''; deps.again?.(); }
+    if (!v.mp) { shown.again = false; return; }
+    const c = copiesFor(v);
+    tellOf(v);
+    if (shown.many) litCopies.ready(manyOf(v, c));
+    drawnKey = ''; deps.again?.();
   }
   /** A point of the hyperbolic plane one unit from x (any way). */
   const gone = (x) => { const p = onH(x), l = Math.hypot(p[0], p[1]); return lineAt('H', p, l > 1e-9 ? [-p[1] / l, p[0] / l, 0] : [1, 0, 0], 1); };
   /** A point on S^2 orthogonal to x. */
   const goneS = (x) => { const ref = Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]; return unit3(cross3(x, ref)); };
 
-  /** The generator's figure made, if it is not yet, and the view it is seen in: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
-  function viewNow() {
+  /** What the next picture asks of this one: keptFrame. */
+  const tellOf = ({ grp, mp }) => { told = grp.kind === 'H' ? { grp, p: mp.toPic(grp.p0) } : null; };
+  /** The generator's figure made, if it is not yet, and the view it is seen in, that came by `motion`: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
+  function viewNow(motion = null) {
     const m = deps.getModel(), d = deps.getDomain(shown?.row), grp = deps.getGroup(shown?.row), disc = deps.getDisc();
     const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, key: '' };
     if (!shown || !disc || !fits(m, d, grp)) return v;
@@ -722,7 +762,7 @@ export function createTcOverlay(deps) {
       shown.shapes = tcGenShapes(grp.kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = null; drawnKey = '';
       shown.fig = shown.shapes ? figureOf(grp.kind, grp.p0, shown.M, shown.shapes) : null;
     }
-    v.mp = shown.shapes ? mapsOf(m, d, grp, disc) : null;
+    v.mp = shown.shapes ? mapsOf(m, d, grp, disc, motion) : null;
     // (the mark lies as the pane's own mark of this point does, and turns with the surface)
     if (v.mp && shown.fig.centre && !shown.fig.near[2]) {
       const own = markHeadingAt(m, v.mp.toPic(shown.fig.centre), deps.getTheta ? deps.getTheta() : []);
@@ -737,18 +777,22 @@ export function createTcOverlay(deps) {
    * has no shutter). `rest`: the pattern is drawn sharp again after a motion, and so is this, though the view is the same.
    */
   function draw(now, motion = null, rest = true) {
-    const v = viewNow(), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
+    const v = viewNow(motion), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
-    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; stood = new Map(); drawnKey = ''; return; }
+    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; told = null; stood = new Map(); drawnKey = ''; return; }
+    tellOf(v);
     // (the picture under it moves by itself; this one is drawn again only where the view has changed)
     if (key === drawnKey && !(last && last.exposed && rest)) return;
-    drawnKey = key;
     const kind = grp.kind, { shapes, fig } = shown;
     // (the shutter that the pattern under it went through: lit-exposure.js)
     const shutter = motion ? openShutter({
       kind, G: geomOf(disc, GEOM[kind]), was: seat.G, motion, pointAt: (x, y) => { const q = disc.toPoint(x, y); return q && q.p; },
       before: now - seat.t <= 60 ? seat.stepPx : 0, held: now - seat.t <= 60 && !!last && last.exposed, ground: deps.ground ? deps.ground() : 0.4, dpr,
     }) : null;
+    // (the first picture that goes, by less than a hair, leaves many copies as they lie: that is as near as if they were laid anew, and the next one goes on from it. As at rest, with thousands of arrowheads, they took a picture's time and more, and those that crowd by the rim were thinned out for that one picture)
+    const goes = !!shutter && (shutter.stepPx * shutter.steps >= shutter.goes || (now - seat.t <= 60 && seat.stepPx > 0));
+    if (shutter && !goes && drawnKey && last && !last.exposed && manyIn(shown.copies)) { last = { ...last, sharpPx: 0, stepPx: shutter.stepPx, steps: shutter.steps, t: now - t0 }; return; }
+    drawnKey = key;
     // (what has just gone out of the window still has the end of its way in it)
     const pad = 20 + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -781,51 +825,30 @@ export function createTcOverlay(deps) {
       if (!dir || (kind !== 'E' && kind !== 'H')) return null;
       // (the heads stand at whole periods from the point c0 of the line, whose direction there is u; sMid: where along it
       // the middle of the picture is; sgn: which way the generator goes)
-      let c0 = dir[0], u, period, sMid, span, sgn = 1;
-      if (kind === 'E') {
-        const eG = geomOf(disc, 'euclidGeom'), z = Math.max(1e-6, disc.zoom || 1);
-        period = euclidArrowSpec((eG && eG.scaleE ? eG.scaleE : 100) / z, spacingPx).periodE;
-        const dx0 = dir[1][0] - c0[0], dy0 = dir[1][1] - c0[1], l0 = Math.hypot(dx0, dy0) || 1;
-        u = [dx0 / l0, dy0 / l0];
-        sMid = (mp.mid[0] - c0[0]) * u[0] + (mp.mid[1] - c0[1]) * u[1]; span = reachE * 1.4;
-      } else {
-        period = hypArrowSpec(hypBasePx(geomOf(disc, 'hypGeom')), 0, spacingPx).periodH;
-        const q0 = onH(dir[0]), q1 = onH(dir[1]), foot = footH(l, q0);
-        c0 = foot.c0; u = foot.d;
-        sgn = mink(q1, u) < mink(q0, u) ? -1 : 1;
-        sMid = Math.asinh(mink(mp.mid, u)); span = mp.reach + 1.5;
-      }
+      const period = arrowPeriod(kind, geomOf(disc, GEOM[kind]), disc.zoom, spacingPx), { from: c0, u, sgn, mid: sMid } = anchorOf(kind, l, dir, mp.mid), span = kind === 'E' ? 1.4 * reachE : mp.reach + 1.5;
       const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
-      const stepK = arrowStep(k1 - k0 + 1, 96);
-      for (let k = Math.ceil(k0 / stepK) * stepK; k <= k1; k += stepK) {
-        const s = k * period, q = lineAt(kind, c0, u, s), p = at(q);
-        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) continue;
+      const put = (k, p, q, part = 1) => {
+        if (!p || p[0] < -16 || p[0] > W + 16 || p[1] < -16 || p[1] > H + 16) return;
         // (which way the line goes there, by two points beside it: on the plane they are measured from q)
-        const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : s, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
-        if (!pA || !pB) continue;
+        const o = kind === 'E' ? q : c0, s0 = kind === 'E' ? 0 : k * period, pA = at(lineAt(kind, o, u, s0 - 1e-3)), pB = at(lineAt(kind, o, u, s0 + 1e-3));
+        if (!pA || !pB) return;
         const vx = sgn * (pB[0] - pA[0]), vy = sgn * (pB[1] - pA[1]), vl = Math.hypot(vx, vy);
-        if (vl > 1e-6) out.push({ v: p, x: p[0], y: p[1], ux: vx / vl, uy: vy / vl });
-      }
+        if (vl > 1e-6) out.push({ v: p, x: p[0], y: p[1], ux: vx / vl, uy: vy / vl, part });
+      };
+      // (in a picture in motion those alone that stand apart, each the smaller the nearer it has its neighbours: lit-copies.js. There are few such lines, and so nearly all of their heads)
+      if (shutter) { apartOn((k) => lineAt(kind, c0, u, k * period), at, k0, k1, CLOSE_PX, W, H, (k, p, q, by, near) => { const part = partOfHead(near, CLOSE_PX); if (part > 0.1) put(k, p, q, part); }); return out; }
+      const stepK = arrowStep(k1 - k0 + 1, 96);
+      for (let k = Math.ceil(k0 / stepK) * stepK; k <= k1; k += stepK) { const q = lineAt(kind, c0, u, k * period); put(k, at(q), q); }
       return out;
     };
-    /**
-     * Arrowheads, `lists` = [{ list, alpha }…], a dark edge under them. Those of a moving picture go through the shutter all together. Where they crowd,
-     * towards a rim, one of those that stand in one place of their own size does, and of a larger one where there are still too many: at rest they are a row of
-     * teeth there, and in motion one light.
-     */
+    /** Arrowheads, `lists` = [{ list, alpha }…], a dark edge under them. Those of a moving picture go through the shutter all together. */
     const heads = (lists, size, edge) => {
       ctx.lineJoin = 'round';
       const drawn = lists.filter(({ list, alpha }) => list && list.length && eighth(alpha) > 0);
       for (const { list } of drawn) arrows += list.length;
       let still = drawn;
       if (shutter) {
-        let all = drawn.flatMap(({ list, alpha }) => list.map((h) => [h, eighth(alpha)]));
-        for (let cell = size; cell < 9 * size; cell *= 1.5) {
-          const taken = new Set();
-          all = all.filter(([h]) => { const place = Math.round(h.x / cell) + 9999 * Math.round(h.y / cell), first = !taken.has(place); if (first) taken.add(place); return first; });
-          if (all.length < MOST_HEADS) break;
-        }
-        const stood = shutter.shapes(ctx, all.map(([h, alpha]) => ({ h, v: h.v || [h.x, h.y], alpha, polys: () => arrowHeadHalves(h.x, h.y, h.ux, h.uy, size) })), { edge, core: ink.image, halo: ink.halo });
+        const stood = shutter.manyHeads(ctx, drawn.flatMap(({ list, alpha }) => list.map((h) => ({ ...h, h, v: h.v || [h.x, h.y], size: size * (h.part || 1), alpha: eighth(alpha) }))), { edge, core: ink.image, halo: ink.halo });
         still = [...new Set(stood.map((t) => t.alpha))].map((alpha) => ({ list: stood.filter((t) => t.alpha === alpha).map((t) => t.h), alpha }));
       }
       for (const { list, alpha } of still) drawHeads(ctx, ink, list, eighth(alpha), size, edge);
@@ -939,7 +962,8 @@ export function createTcOverlay(deps) {
     const marks = (list, edge) => {
       for (const k of list) placeOf(k.of).at.push([k.x, k.y]);
       const pieces = (k) => [...sphereMarkPieces(n, k.x, k.y, sizeOf(k), k.axes), ...k.tails];
-      const stand = shutter ? shutter.shapes(ctx, list.map((k) => ({ k, v: k.v, alpha: eighth(k.alpha), polys: () => pieces(k) })), { edge, core: ink.image, halo: ink.halo }).map((t) => t.k) : list;
+      const inks = { edge, core: ink.image, halo: ink.halo }, stand = !shutter ? list : peirceG && list.length > MANY_MARKS ? shutter.manyMarks(ctx, list.map((k) => ({ ...k, alpha: eighth(k.alpha), k })), { ...inks, order: n, size: sizeOf({ R: 1 }) }).map((t) => t.k)
+        : shutter.shapes(ctx, list.map((k) => ({ k, v: k.v, alpha: eighth(k.alpha), polys: () => pieces(k) })), inks).map((t) => t.k);
       for (const k of stand) sharp.add(k.of);
       if (stand.length) paintMarks(ctx, stand, edge);
     };
@@ -952,9 +976,11 @@ export function createTcOverlay(deps) {
 
     // -- the copies, under the generator itself
     const set = walkOf(grp), tally = { lines: 0, marks: 0, ways: 0, horos: 0 };
-    const wantArrows = fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
+    const wantArrows = goesAlong(fig);
     if (set.walls.length) {
       const c = copiesFor(v, rest && !motion), sets = [], arrowSets = [];
+      // (of a picture in motion hundreds of them are laid by a painter of their own; not of one that goes less than a hair, unless the one before went too)
+      const flat = goes && kind !== 'S' && !mp.globe, many = shown.many = flat && manyIn(c);
       const add = (of, t, px, what, oriented = false) => {
         const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {
@@ -968,12 +994,16 @@ export function createTcOverlay(deps) {
         const bins = [[], [], [], []], mults = [0.07, 0.22, 0.55, 1.0], aRows = [];
         cutByGap(t.rows, mp.globe, gap, bins, oriented ? aRows : null);
         let any = false;
-        for (let bi = 0; bi < 4; bi++) if (bins[bi].length) { sets.push({ of, rows: bins[bi], alpha: COPY_ALPHA * mults[bi] }); any = true; }
-        if (aRows.length) arrowSets.push({ rows: aRows, alpha: COPY_ALPHA });
+        for (let bi = 0; bi < 4; bi++) if (bins[bi].length) { sets.push({ of, rows: bins[bi], alpha: COPY.alpha * mults[bi] }); any = true; }
+        if (aRows.length) arrowSets.push({ rows: aRows, alpha: COPY.alpha });
         if (any) tally.lines++;
       };
       const anchoredCopyArrows = [];
-      if (fig.wall) {
+      if (many) {
+        const laid = litCopies.layLines(ctx, shutter, manyOf(v, c, ink));
+        for (const k of ['lines', 'ways', 'horos']) tally[k] += laid[k];
+        arrows += laid.arrows;
+      } else if (fig.wall) {
         for (const w of c.walls || []) {
           const t = wallOf(w);
           if (t) add(w, t, t.size > 0 ? set.step * t.size : (t.long > 13 ? 13 : t.long), 'lines');
@@ -988,27 +1018,29 @@ export function createTcOverlay(deps) {
             if (useAnchored) {
               const px = (kind === 'E' ? l.gap || 1e9 : set.step) * t.size;
               const alpha = t.long > 0 ? copyAlpha(px, 4, 13) : 0;
-              if (alpha > 0.02) anchoredCopyArrows.push({ list: anchoredLineArrows(l, dir, 92), alpha });
+              if (alpha > 0.02) anchoredCopyArrows.push({ list: anchoredLineArrows(l, dir, COPY.spacing), alpha });
             }
           }
         }
       }
-      for (const h of c.horos) { const t = trace(horoCurve(fig.horo, h.C)); add(h, t, t.long / 3, 'horos', true); }
-      for (const w of c.ways) { const t = trace(wayCurve(w)); add(w, t, t.long, 'ways', true); }
-      stroke(sets, COPY_LINE_PX, 2, fig.dashed ? [6, 5] : null);
-      if (arrowSets.length) arrowheads(arrowSets, 6.5, 2.0, { spacing: 92, minLen: 16, edgeMargin: 12 });
-      heads(anchoredCopyArrows, 6.5, 2.0);
+      if (!many) for (const h of c.horos) { const t = trace(horoCurve(fig.horo, h.C)); add(h, t, t.long / 3, 'horos', true); }
+      if (!many) for (const w of c.ways) { const t = trace(wayCurve(w)); add(w, t, t.long, 'ways', true); }
+      stroke(sets, COPY.width, COPY.edge, fig.dashed ? COPY.dash : null);
+      if (arrowSets.length) arrowheads(arrowSets, COPY.head, COPY.headEdge, { spacing: COPY.spacing, minLen: 16, edgeMargin: 12 });
+      heads(anchoredCopyArrows, COPY.head, COPY.headEdge);
       // (marks closer together than this would cover the picture: the more of them, the smaller and the paler)
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
-      const refPx = c.px > 1 ? Math.max(28, c.px) : 0;
-      for (const k of c.marks) {
+      const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px));
+      // (of the hundreds that there are in a picture in motion those few are looked at that it shows)
+      const of = flat && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
+      if (seen && seen.length > MANY_MARKS) { litCopies.layMarks(ctx, shutter, seen, of); tally.marks = seen.length; placeOf(c).at = seen.map((t) => [t.x, t.y]); }
+      else for (const k of seen ? seen.map((t) => c.marks[t.i]) : c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
         if (!s && !peirceG) continue;
         const px = peirceG ? peirceG.S * set.step * 0.7 : (q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9);
         const alpha = copyAlpha(px, crowd, 1.8 * crowd);
         if (!(alpha > 0.02)) continue;
-        const rad = refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px);
-        const ms = marksAt(k, rad, alpha);
+        const ms = marksAt(k, radius(px), alpha);
         for (const t of ms) { list.push(t); tally.marks++; }
       }
       marks(list, 2.6);
@@ -1077,7 +1109,7 @@ export function createTcOverlay(deps) {
     } finally {
       ctx.restore();
     }
-    if (again) { drawnKey = ''; draw(now, motion, rest); }                  // (it has gone out of the picture: another one)
+    if (again) { drawnKey = ''; told = null; draw(now, motion, rest); }     // (it has gone out of the picture: another one)
   }
 
   /**
@@ -1114,7 +1146,7 @@ export function createTcOverlay(deps) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.row === !!look.row && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
     shown = { M: Array.from(M), row: !!look.row, shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
-    drawnKey = ''; way = null; held = null; seat = { G: null, t: -Infinity, stepPx: 0 };
+    drawnKey = ''; way = null; held = null; told = null; seat = { G: null, t: -Infinity, stepPx: 0 };
     t0 = nowMs();
     canvas.hidden = false;
     deps.defer?.(first);

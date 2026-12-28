@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
@@ -15,7 +15,10 @@ uniform float uRpx;
 uniform float uDpr;
 uniform int uChart;
 uniform vec4 uUhp;
-${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}`;
+${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}
+// (past 16 times: the third coordinate that a place has on the disc, where the plane's unit has k px. The camera tells a place by its own frame, and the copies go out toward the rim by the disc's: chain-gl-insts.js, sceneEnds)
+float deepOut(float k) { return 1.0 / max(1e-9, uDeepRim.y * k) - 1.0; }
+`;
 
 // The band (uChart == 4, chart.js): the half-plane whose point at infinity is the strip's endless end, through a logarithm,
 // w = e^(x + i y) turned by a quarter. On portrait canvases (uSize.y > uSize.x) the strip is rotated 90 deg CCW upright.
@@ -216,6 +219,18 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
 }`;
 
 /**
+ * How far out the place p is, by its third coordinate on the disc: what goes out copy by copy goes by it. For the programs that lay a place of the plane, after PROJ_GLSL. (The fill of a cusp has the widths above for the lines in it, pixel by
+ * pixel, and lays no place. With this among them no card built that program, on Mon 28 Dec 2026, and without it the whole pattern was the 2D painter's.)
+ */
+export const OUT_AT_GLSL = `
+float outAt(vec3 p) {
+  if (uDeepAxis.z < 0.5 || !(uFadeZ.y > uFadeZ.x)) return p.z;
+  float k;
+  proj(p, k);
+  return deepOut(k);
+}`;
+
+/**
  * How many px the plane's unit has across a ribbon or a line at a corner of its strip: p the place of the plane, P where it stands on the screen, bn the way across there, k the scale that proj tells. In Klein's disc and in a
  * radial view a unit has one scale along the radius and another across it, and a line the one that its normal makes of the two. (Both the ribbons and the lines of the sheets, chain-gl-sheets.js, go by it. Each had it for itself
  * until Fri 25 Dec 2026, and in both every line of Klein's disc was gone past 16 times: in the deep camera's window uRpx is 1)
@@ -283,24 +298,17 @@ export const GROUND_FS = `${GLSL_HEAD}uniform vec2 uInvPxScale;
 ${CHART_RIM_UNIFORMS}uniform float uOpaqueRim;
 uniform vec3 uGround;
 uniform vec3 uRound;   // what the print adds to the ground's light where its copies are too small to be told apart (chain-gl-rim.js)
-uniform vec4 uPast;    // cosh and sinh of how far it lies from its point, cosh of how far out the points are listed (0: the ground has nothing of it), and does this go into a picture that keeps light?
-uniform vec2 uFadeZ;   // from where to where it is let go
-uniform int uByCopy;   // by its copy's middle, as bands are; 0: by the pixel's own place, as fills are
+uniform vec4 uPast;    // which part of it the list has at a place: listedAt's three (0: the ground has nothing of it); and does this go into a picture that keeps light?
+uniform vec2 uFadeZ;   // … from where to where it is let go
+uniform int uByCopy;   // … and is that by how far off its copy's middle is, as bands are? 0: by the pixel's own place, as fills are
 out vec4 o;
-${SHUTTER_LIGHT_GLSL}
-// By the disc's rim the ground has the light of what is missing there of the print. drawnTo: the part of what lies at a place whose points stand no farther out than that; for the points whose bands or stones lie
-// there stand all round it, as far off as those lie from their points. goneAt: the same for the bands of which so much are gone.
-float drawnTo(float end, float z) { return acos(clamp((uPast.x - end / z) / uPast.y, -1.0, 1.0)) / 3.14159265; }
-float goneAt(float part, float z) { return drawnTo(mix(uFadeZ.x, uFadeZ.y, part), z); }
+${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
+// By the disc's rim the ground has the light of what is missing there of the print.
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999), z = (1.0 + r2) / (1.0 - r2), there;
-  if (uPast.x * z + uPast.y * sqrt(z * z - 1.0) <= uFadeZ.x) return uGround;   // (far inside every one is there)
-  // (the bands' copies go out one by one, by the smoothstep of RIBBON_WIDTH_GLSL: Gauss's six places for its slope. With one place, where half of a copy is gone, the light began in one step: on 222222, 13 px from the rim,
-  // it went from none to 36 of 255 in a pixel and a half, and stood there as a ring with an edge)
-  if (uByCopy > 0) there = 0.0379377 * (goneAt(0.0641299, z) + goneAt(0.9358701, z)) + 0.1662694 * (goneAt(0.2041499, z) + goneAt(0.7958501, z)) + 0.2957929 * (goneAt(0.3953504, z) + goneAt(0.6046496, z));
-  else there = drawnTo(uPast.z, z) * (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, z));
+  float r2 = min(dot(dd, dd), 0.99999), there = listedAt(uDeepAxis.z > 0.5 ? deepOut(deepPxPerUnitAt(pos, uSize)) : (1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
+  if (there >= 1.0) return uGround;
   vec3 more = uRound * (1.0 - there);
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
 }
@@ -351,7 +359,7 @@ out float vCapPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${ACROSS_PX_GLSL}${RIBBON_WIDTH_GLSL}${OUT_AT_GLSL}
 void main() {
   mat3 T = mat3(aT0, aT1, aT2);
   vec3 pCurr = T * aCurr;
@@ -365,7 +373,7 @@ ${STRIP_WAYS_GLSL}
   vec2 sumN = n1 + n2;
 ${STRIP_MITER_GLSL}
   float halfW, aaPad;
-  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), outAt(T * uCenterPt), halfW, aaPad, vVis);
   vec2 tangent = aMeta.y > 0.5 ? u2 : u1;
   vec2 pos = PCurr + bn * (aMeta.x * aaPad * miter) + tangent * (aMeta.z * aaPad);
 
@@ -402,12 +410,12 @@ out vec2 vLocalPx;
 out float vHalfW;
 out float vVis;
 out vec2 vCssPos;
-${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}
+${PROJ_GLSL}${NDC_GLSL}${RIBBON_WIDTH_GLSL}${OUT_AT_GLSL}
 void main() {
   vec3 p = mat3(aT0, aT1, aT2) * uPt;
   float k, halfW, aaPad;
   vec2 P = proj(p, k);
-  ribbonWidthAndVis(k, p.z, halfW, aaPad, vVis);
+  ribbonWidthAndVis(k, outAt(p), halfW, aaPad, vVis);
   vec2 off = aCorner * aaPad;
   vec2 pos = P + off;
   vLocalPx = off;
@@ -429,8 +437,10 @@ ${CHART_RIM_UNIFORMS}uniform float uReach;
 out vec2 vAt;
 flat out vec2 vA;
 flat out vec2 vB;
+flat out float vCopy;
 ${PROJ_GLSL}${NDC_GLSL}
 void lay(vec2 pos, vec2 a, vec2 b) {
+  vCopy = float(gl_InstanceID);
   vAt = (pos - uCenter) / uRpx;
   vA = (a - uCenter) / uRpx;
   vB = (b - uCenter) / uRpx;
@@ -473,16 +483,25 @@ export const BAND_FIELD_FS = `${FIELD_FS_HEAD}void main() {
 ${FIELD_FOOT_GLSL}  o = vec4(d);
 }`;
 
-// ---- The thin lines' field (domain-gl.js, bakeLines), by the same strips: the way from each place to the nearest line, and
-// not how far it is. A line is thinner than a texel wherever the half-plane shows the domain large. How far it is has a
-// kink on the line itself, and between two texels it never came down to nothing: the line fell into beads. The way to it
-// goes straight through nothing there. The nearest line is kept by the depth; a second pass with an ink lays the inks of
-// the lines that lie there within uNear of the nearest (two neighbours' outlines lie on each other) as they are painted.
+// ---- The thin lines' field (domain-gl.js, bakeLines), by the same strips: of the line nearest to each place the way to it and
+// its own way there, and not how far it is. A line is thinner than a texel wherever the half-plane shows the domain large. How
+// far it is has a kink on the line itself, and between two texels it never came down to nothing: the line fell into beads. By the
+// two ways a pixel between the texels has the line itself (domain-gl-shaders.js, lineOff). The nearest line is kept by the depth.
+// A second pass with an ink lays there the inks of all lines that lie on that one, within uNear (two neighbours' outlines lie on
+// each other), as they are painted: each copy of a line once, however often its strip comes over the place in a bend. (Until Mon
+// 28 Dec 2026 a line as far off on the other side was laid as well, and a bend's own twice: where outlines meet they had dark dots.)
 export const LINE_FIELD_FS = `${FIELD_FS_HEAD}uniform vec4 uInk;
-uniform float uNear;
+uniform float uNear, uTurn;     // … and the line's number among those that are laid
+uniform highp sampler2D uWay;   // the way to the nearest line, as the first pass has kept it
+flat in float vCopy;
 void main() {
-${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d - uNear, 0.0, 1.0);
-  o = uInk.a > 0.0 ? uInk : vec4(foot - vAt, 0.0, 0.0);
+${FIELD_FOOT_GLSL}  gl_FragDepth = clamp(d, 0.0, 1.0);
+  o = vec4(foot - vAt, ab / max(1e-9, length(ab)));
+  if (uInk.a > 0.0) {
+    if (2.0 * length(o.xy - texelFetch(uWay, ivec2(gl_FragCoord.xy), 0).xy) > uNear * (1.0 - dot(foot, foot))) discard;
+    gl_FragDepth = 1.0 - (4096.0 * uTurn + vCopy + 1.0) / 1048576.0;
+    o = uInk;
+  }
 }`;
 
 // Past 16 times: how much of a line, and of a mark on the disc and on Klein's chart, is left at a place by the rim, as below (hyp-deep-zoom.js, LINES_FADE, lowBy). low: 1 over how high the place lies in the camera's half-plane
@@ -541,12 +560,6 @@ float sdSeg(vec2 p, vec2 a, vec2 b) {
 }
 float outside(vec2 p) {
   float n = vShape.x;
-  if (n < -1.5) {
-    float da = mod(atan(p.y, p.x) - vShape.y + 3.14159265359, 6.28318530718) - 3.14159265359;
-    return abs(da) <= 0.78
-      ? abs(length(p) - vRad) - 0.65
-      : length(p - vRad * vec2(cos(vShape.y + sign(da) * 0.78), sin(vShape.y + sign(da) * 0.78))) - 0.65;
-  }
   if (n < -0.5) {
     vec2 u = vec2(cos(vShape.y), sin(vShape.y)), lp = vec2(dot(p, u), abs(dot(p, vec2(-u.y, u.x))));
     vec2 a = vec2(0.58 * vRad, 0.0), b = vec2(-0.46 * vRad, 0.44 * vRad), c = vec2(-0.20 * vRad, 0.0);
@@ -580,7 +593,7 @@ void main() {
     float sCov = clamp(0.5 - (abs(dist - vRad) - 0.5 * vStrokeW) * uDpr, 0.0, 1.0) * vStroke.a;
     outC = vec4(vStroke.rgb * sCov, sCov) + outC * (1.0 - sCov);
   }
-  // (the dots of the cusps stand on the rim itself, where no mark is seen below 16 times: past that they came in all at once, a row of white ones)
+  // (toward the rim no mark is seen below 16 times: past that they came in all at once, a row of white ones. The dots of the cusps, which stand on the rim itself, are the pane's: disc-paint-2d.js, paintCusps)
   float lit = uDeepAxis.z > 0.5 && (uChart == 0 || uChart == 2) ? deepLit(deepLow(deepScreenToQPic(vCssPos, uSize))) : 1.0;
   outC *= rimCov * hypEdgeFade() * lit;
   if (outC.a <= 0.002) discard;
@@ -739,6 +752,11 @@ void main() {
   o = outC;
 }`;
 
+/** In so many strips a turn of a cusp may lie side by side, and so many lines between them (chain-gl-cusps.js, turnOf). */
+export const CUSP_STRIPS = 12;
+
+// The disc of a cusp, what lies up it from one of its horocycles on. aNorm: its null vector for that horocycle, and how long that is; aTint: its one ink; aCol: for one with strips, by what a place is told along
+// the cusp's horocycles (chain-gl-cusps.js, putDisc; past 16 times aCol.w and aMeta are the square of the window that shows the disc).
 export const CUSP_FILL_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aNorm;
 layout(location=2) in vec4 aCol;
@@ -747,8 +765,10 @@ layout(location=4) in vec4 aTint;
 ${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
 out vec2 vCssPos;
-out vec4 vNorm;
-out vec4 vTint;
+flat out vec4 vNorm;
+flat out vec3 vTurn;
+flat out vec2 vFoot;
+flat out vec4 vTint;
 ${NDC_GLSL}
 void main() {
   vec2 uv, pos;
@@ -827,17 +847,88 @@ void main() {
     uv = mix(lo, hi, 0.5 * aCorner + 0.5);
     pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
   }
-  vUv = uv; vCssPos = pos; vNorm = aNorm; vTint = aTint;
+  vUv = uv; vCssPos = pos; vNorm = aNorm; vTurn = aCol.xyz; vFoot = aMeta.xy; vTint = aTint;
   gl_Position = toNdc(pos, uSize);
 }`;
 
 export const CUSP_FILL_FS = `${GLSL_HEAD}in vec2 vUv;
 in vec2 vCssPos;
-in vec4 vNorm;
-in vec4 vTint;
+flat in vec4 vNorm;
+flat in vec3 vTurn;                         // how far along the cusp's horocycles a place lies, by the chart (turnsAt)
+flat in vec2 vFoot;                         // on a half-plane: the cusp's foot, and how far from the top of the plane it is; or, 0 and less, it is the top or stands so near to it that its foot lies far out, and by these two its horocycles lean
+flat in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
+uniform int uStrips;                        // how many strips lie side by side in a turn of the cusp, 0: the disc has the one ink of its copy
+uniform vec4 uStrip[${CUSP_STRIPS}];        // of each: its ink, as light, and how far in the turn it goes
+uniform int uSeams;                         // how many lines stand between them
+uniform vec4 uSeam[${CUSP_STRIPS}];         // of each: its ink, as the picture keeps it, and where it stands in the turn
+uniform vec3 uSeamLaw[${CUSP_STRIPS}];      // … twice half its width in the plane's unit, the widest it is, px, and 1 where two tiles lay it one over the other
+uniform float uShown;                       // 1: the picture keeps the values of the screen, 0: light
 out vec4 o;
-${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
+${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}${SHUTTER_LIGHT_GLSL}${LAW_INK_GLSL}
+float uRib2, uWmax;
+const float uThin = 3.0;
+const vec2 uPass = vec2(0.0);
+${RIBBON_WIDTH_GLSL}
+// How long the horocycle through the place q of a radial view is, for the cusp the way n: q.z - dot(q.xy, n), but in numbers that do not cancel out far from the middle.
+float lowOf(vec3 q, vec2 n) { float sh = length(q.xy); vec2 d = q.xy / max(1e-9, sh) - n; return 1.0 / (q.z + sh) + 0.5 * sh * dot(d, d); }
+// Where a place of the picture lies by the cusp: how far along its horocycles, in turns, and how long the one through it is, beside the disc's own. (n: the way to the cusp, a unit vector, and at: the place from the cusp's own point on.)
+vec2 turnsAt(vec2 css) {
+  if (uDeepAxis.z > 0.5) { float l = max(1e-12, -deepBeside(css, vNorm.xyz)); return vec2(deepBeside(css, vTurn) / (l * vNorm.w), l); }
+  if (uChart == 1 || uChart == 4) {
+    // (on a half-plane, by its own two numbers: the band is one, turned by a quarter. The cusp is its top, or a point of its foot)
+    vec2 at = uChart == 4 ? bandW(css) : vec2(css.x - uCenter.x, uUhp.x - css.y) / uUhp.y;
+    float high = max(1e-9, at.y);
+    if (vFoot.y <= 0.0) {
+      float r2 = dot(at, at) - 1.0, d = 1.0 - vFoot.y * r2 - 2.0 * vFoot.x * at.x;
+      return vec2((vTurn.x + vTurn.y * at.x + vTurn.z * r2) / d, vNorm.z * d / high);
+    }
+    at.x -= vFoot.x;
+    float r2 = max(1e-18, dot(at, at));
+    return vec2(vTurn.x + vTurn.y * at.x / r2, 0.5 * vFoot.y * r2 / high);
+  }
+  vec2 n = vNorm.xy / vNorm.z, at = vec2(css.x - uCenter.x, uCenter.y - css.y) / uRpx, t = vec2(-n.y, n.x);
+  if (uChart == 5) { vec3 q = radialToQ(at); float d = lowOf(q, n); return vec2(vTurn.x + vTurn.y * dot(q.xy, t) / d, vNorm.z * d); }
+  at -= n;
+  float r2 = max(1e-18, dot(at, at)), nearer = max(1e-9, -dot(at, n)), within = max(1e-12, 2.0 * nearer - r2);
+  return uChart == 2 ? vec2(vTurn.x + vTurn.y * dot(at, t) / nearer, vNorm.z * nearer * inversesqrt(within)) : vec2(vTurn.x + 2.0 * vTurn.y * dot(at, t) / r2, vNorm.z * r2 / within);
+}
+// The strips and the lines at a place: as much of each strip as a pixel covers of it. Where two strips together are four pixels wide they begin to go over to their mean, for through finer ones the rows of the pixels show, as stars.
+vec3 stripsAt(vec2 css) {
+  const vec2 e = vec2(0.5, 0.0);
+  vec2 here = turnsAt(css);
+  // (a turn is so many css px long here, and a pixel so much of it)
+  float turn = 1.0 / max(1e-9, length(vec2(turnsAt(css + e.xy).x - turnsAt(css - e.xy).x, turnsAt(css + e.yx).x - turnsAt(css - e.yx).x))), g = 1.0 / (turn * uDpr);
+  float a = here.x - 0.5 * g, b, from = 0.0;
+  a -= floor(a); b = a + min(1.0, g);
+  vec3 c = vec3(0.0), mean = vec3(0.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uStrips) break;
+    float to = uStrip[i].w;
+    c += uStrip[i].rgb * (clamp(b, from, to) - clamp(a, from, to) + clamp(b - 1.0, from, to) - from);
+    mean += uStrip[i].rgb * (to - from);
+    from = to;
+  }
+  c = mix(mean, c / (b - a), clamp(turn * uDpr / float(max(1, uStrips)) - 1.0, 0.0, 1.0));
+  if (uShown > 0.5) c = lightOut(c);
+  // (the lines keep their width as they close in: all together they would cover the end of the cusp, a dark spot. They cover a sixth of it at the most, or where the disc begins as much as beside it, up to twice that: so the strips end
+  //  in one tone. told: how far each line is seen by itself, and not as its share in that tone)
+  float halfW[${CUSP_STRIPS}], ink[${CUSP_STRIPS}], pad, cover = 0.0;
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams) break;
+    uRib2 = uSeamLaw[i].x; uWmax = uSeamLaw[i].y;
+    ribbonWidthAndVis(max(1.3, turn / (here.y * vNorm.w)), 1.0, halfW[i], pad, ink[i]);
+    cover += 2.0 * halfW[i] * ink[i] / turn;
+  }
+  float seen = min(1.0, max(0.167, min(0.333, cover) * smoothstep(0.4, 1.0, here.y)) / max(1e-6, cover)), told = clamp(turn * uDpr / (2.0 * float(max(1, uSeams))) - 1.0, 0.0, 1.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams) break;
+    float wide = 2.0 * halfW[i] / turn;
+    float on = min(1.0, seen * ink[i] * mix(wide, lawInk(here.x - uSeam[i].w, wide, g), told));
+    c = mix(c, uSeam[i].rgb, on * (1.0 + uSeamLaw[i].z * (1.0 - on) * told));
+  }
+  return c;
+}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -849,7 +940,7 @@ void main() {
   } else if (uChart == 5) {
     vec3 q = radialToQ(uv);
     vec4 way = radialWay(q, vNorm.xyz);
-    sd = -log(max(1e-9, vNorm.z * q.z - dot(vNorm.xy, q.xy))) / length(way.zw / way.xy);
+    sd = -log(vNorm.z * lowOf(q, vNorm.xy / vNorm.z)) / length(way.zw / way.xy);
   } else if (uChart == 1 || uChart == 4) {
     float rx = uChart == 4 ? -vNorm.y : (uUhp.z * vNorm.x - uUhp.w * vNorm.y);
     float ry = uChart == 4 ? vNorm.x : (uUhp.w * vNorm.x + uUhp.z * vNorm.y);
@@ -869,9 +960,10 @@ void main() {
     sd = rc - length(vUv - vNorm.xy * rc);
   }
   float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
-  float a = areaCov * rimCov * vTint.a * hypEdgeFade();
+  // (a stone goes out by the rim with all that is listed. The strips are of no list: they go up to the cusp)
+  float a = areaCov * rimCov * vTint.a * (uStrips > 0 ? 1.0 : hypEdgeFade());
   if (a <= 0.002) discard;
-  o = vec4(vTint.rgb * a, a);
+  o = vec4((uStrips > 0 ? stripsAt(vCssPos) : vTint.rgb) * a, a);
 }`;
 
 /** A line past 16 times that the deep camera bends, all but Klein's by the rim (mode 3), which is straight there as in the whole chart (chain-gl-lines.js, deepRecord). */
@@ -1096,7 +1188,7 @@ void main() {
 
   // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
   // lines of a frieze's ring alone are dashed along the screen, by sPx)
-  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
+  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0, aside = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   // (past 16 times: the place as the deep camera has it, 1 over how high it lies in the camera's half-plane, and how much of a line is left there by the rim)
   vec3 q = vec3(0.0, 0.0, 1.0);
@@ -1164,7 +1256,7 @@ void main() {
       vec4 way = radialWay(q, vP0.xyz);
       float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
       sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
-      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y));
+      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y)); aside = uRpx / length(way.zw / way.xy);
       if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
     } else if (vDash.z > 0.5) {
       vec2 pa = vCssPos - vEndA.xy, pb = vCssPos - vEndA.zw;
@@ -1212,6 +1304,9 @@ void main() {
   if (vDash.x <= 0.0) {
     if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
     if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
+    // (in a radial view by the px to the next line at this very place, chain-gl-lines.js, radialTip: whole at 3.2, and gone at one)
+    if (vTip0.w < 0.0) fade = min(fade, clamp((vTip0.x * exp(-vTip0.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
+    if (vTip1.w < 0.0) fade = min(fade, clamp((vTip1.x * exp(-vTip1.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
   }
   float a = cov * rimCov * fade * lit * vColor.a * hypEdgeFade();
   if (a <= 0.002) discard;
@@ -1398,7 +1493,8 @@ export const KAGOME_POLY_FS = COMMA_FS;
 // Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2) and the band (uChart == 4).
 export const FLOW_CHART_VS = QUAD_VS;
 
-const FLOW_COMMON_HEAD = `${GLSL_HEAD}uniform sampler2D uSrc;
+/** What every pass of the shutter is told: the picture it reads, its size, and its moments. */
+export const FLOW_COMMON_HEAD = `${GLSL_HEAD}uniform sampler2D uSrc;
 uniform float uSrcFlipY;
 uniform float uSrcLinear;
 uniform float uDstLinear;
@@ -1407,6 +1503,30 @@ uniform vec2 uDstInv;
 uniform int uTaps;
 uniform vec2 uJit;
 uniform vec4 uTapsMat[${FLOW_MAX_TAPS}];
+`;
+
+/**
+ * The rim of a picture that is zoomed, or taken along whole by a hand, goes with the pattern inside: a place that it has crossed since the picture before has as much of the plane as it had for as long as it had it, and nothing for the
+ * rest. The sharp picture has nothing there, so a moment that stands outside of the rim is one with no light in it, and it counts. Past 16 times it is so by itself (chain-gl-deep.js). Until Mon 28 Dec 2026 such moments were left out below,
+ * and the picture was cut where the rim stands now: that edge stood sharp in a smeared picture, 10 to 16 px from the last one at 2.5 % a picture.
+ * onPlane: is there anything at the place q, in the rim's radii from the middle? Inside of the rim, by half a px, there is, and outside of it where an earlier pass has laid something: that goes as the rim beside it does. (The sharp picture goes a few px
+ * past the rim, and is cut there.) Then q is a place of the plane, and `past`, how far outside of that it stood.
+ * rimWent: how the place q was to the disc over the exposure: 1, inside all along, as most of it, and then no moment of it asks for the rim; 0, the rim went by; -1, beside it all along, as most of a window, and asks nothing of the picture.
+ * uFromSharp: 1 in the pass that reads the sharp picture itself. uGrownAll: by how much the zoom of the whole exposure makes larger, less one. (Said here and not in the text: a program's first draws are shared out by how long its text is, first-draw.js.)
+ */
+const RIM_GOES_GLSL = `
+uniform float uFromSharp, uGrownAll;
+float rimWent(vec2 q, vec2 pivot, float rimPx) { float out1 = length(q) - 1.0, way = uGrownAll * length(q - pivot) + 2.0 / rimPx; return out1 > way ? -1.0 : out1 < -way ? 1.0 : 0.0; }
+bool onPlane(inout vec2 q, float rimPx, out vec2 past) {
+  float held = 1.0 - min(0.0005, 1.0 / rimPx), r2 = dot(q, q);
+  past = vec2(0.0);
+  if (r2 < held) return true;
+  if (uFromSharp > 0.5) return false;
+  vec2 on = q * sqrt(held / r2);
+  past = q - on;
+  q = on;
+  return true;
+}
 `;
 
 export const FLOW_CHART_FS = `${FLOW_COMMON_HEAD}uniform float uApplyRim;
@@ -1423,7 +1543,7 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${RIM_GOES_GLSL}
 // (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
 //  returned are in the rim's radii)
 vec2 roundToW(vec2 q, float r2) {
@@ -1456,6 +1576,7 @@ vec2 bandFromW(vec2 w, float zs) {
   vec2 z = vec2(0.5 * log(max(1e-20, dot(w, w))), atan(-w.x, w.y)) * (zs * uUhp.y);
   return uRect.xy + (uCssSize.y > uCssSize.x ? vec2(-z.y, z.x) : z);
 }
+bool inBand(vec2 css) { return abs(uCssSize.y > uCssSize.x ? css.x - uRect.x : css.y - uRect.y) < 1.5706 * uUhp.y; }
 /** The place on the band, css px, of the pass's moment j. */
 vec2 bandAt(int j, vec2 w, float ph, float invN) {
   return bandFromW(uhpMobApply(uTapsMat[j], w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
@@ -1482,15 +1603,16 @@ void main() {
 
   if (uFast == 1 && uLabGate.y <= 0.0) {
     vec2 invCss = 1.0 / uCssSize;
+    bool zooms = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;     // (which takes the rim along: RIM_GOES_GLSL)
     if (uChart == 4) {
       bool bandUpright = uCssSize.y > uCssSize.x;
-      if (abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) >= 1.5706 * uUhp.y) { o = encodeOut(sampleLin(uv0)); return; }
+      if (!zooms && abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) >= 1.5706 * uUhp.y) { o = encodeOut(sampleLin(uv0)); return; }
       vec2 w = bandToW(cssPos);
       if (uJit.x > 0.5) {
         vec4 gs = labExp((uLabSpan.y - uLabSpan.x) * ph * invN);
         w = uhpMobApply(vec4(gs.x + gs.z, gs.y - gs.w, -gs.y - gs.w, gs.x - gs.z), w);
       }
-      bool plain = uJit.x <= 0.5 && abs(uZoomSpan.x) + abs(uZoomSpan.y) <= 1e-6;
+      bool plain = uJit.x <= 0.5 && !zooms;
       vec4 acc = vec4(0.0);
       float wSum = 0.0;
       if (uJit.x <= 0.5 && uTaps > 7) {
@@ -1508,7 +1630,7 @@ void main() {
           float s = float(j);
           vec2 posj = p0 + s * (a + (s - s1) * (ab + (s - s2) * (abc + (s - s3) * abcd)));
           if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-            acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+            if (!zooms || uFromSharp < 0.5 || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
             wSum += 1.0;
           }
         }
@@ -1523,7 +1645,7 @@ void main() {
         vec2 posj = plain && abs(m.y) + abs(m.z) < 1e-6 ? cssPos + (bandUpright ? vec2(0.0, ds) : vec2(ds, 0.0))
           : bandFromW(uhpMobApply(m, w), exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN)));
         if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
-          acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+          if (!zooms || uFromSharp < 0.5 || inBand(posj)) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1532,7 +1654,7 @@ void main() {
     }
     if (uChart == 1) {
       vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
-      if (uhp.y <= 0.0001) { o = encodeOut(sampleLin(uv0)); return; }
+      if (uhp.y <= 0.0001 && !zooms) { o = encodeOut(sampleLin(uv0)); return; }
       if (uJit.x > 0.5) {
         vec4 gs = labExp((uLabSpan.y - uLabSpan.x) * ph * invN);
         float pr = uUhp.z * gs.z - uUhp.w * gs.w, pi = uUhp.w * gs.z + uUhp.z * gs.w;
@@ -1541,18 +1663,16 @@ void main() {
       vec4 acc = vec4(0.0);
       float wSum = 0.0;
       vec2 origin = vec2(uRect.x, uUhp.x);
-      bool hasZoomU = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         vec2 uhpj = uhpMobApply(uTapsMat[j], uhp);
-        if (hasZoomU) {
+        if (zooms) {
           float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
           uhpj = vec2(uhpj.x * zScale, 1.0 - (1.0 - uhpj.y) * zScale);
         }
-        if (uhpj.y <= 0.0001) continue;
         vec2 posj = origin + uhpj * uUhp.y;
-        if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= uUhp.x && posj.y <= uCssSize.y) {
-          acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
+        if (posj.x >= 0.0 && posj.x <= uCssSize.x && posj.y >= 0.0 && posj.y <= uCssSize.y) {
+          if (uhpj.y > 0.0001 || uFromSharp < 0.5) acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
           wSum += 1.0;
         }
       }
@@ -1560,22 +1680,22 @@ void main() {
       return;
     }
     vec2 q = (cssPos - uRect.xy) / uRect.z;
-    float rimCov = uApplyRim > 0.5 ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
-    if (uApplyRim > 0.5 && rimCov <= 0.002) { o = vec4(0.0); return; }
+    float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
+    float went = zooms ? rimWent(q, uZoomPivot, uRect.z) : 1.0;
+    if (rimCov <= 0.002 || went < 0.0) { o = vec4(0.0); return; }
     float r2 = dot(q, q);
-    if (r2 >= 0.9999) {
+    if (r2 >= 0.9999 && !zooms) {
       if (uApplyRim <= 0.5) { o = uSrcRect.w > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
       q *= inversesqrt(r2) * 0.999;
       r2 = dot(q, q);
     }
-    vec2 w = roundToW(q, r2);
+    vec2 w = zooms ? q : roundToW(q, r2);
     vec4 own = uJit.x > 0.5 ? labExp((uLabSpan.y - uLabSpan.x) * ph * invN) : vec4(1.0, 0.0, 0.0, 0.0);
     if (uJit.x > 0.5) w = labApply(own, w);
     vec2 srcCenter = uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy;
     float srcR = uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z;
     vec4 acc = vec4(0.0);
-    bool hasZoomK = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
-    if (!hasZoomK) {
+    if (!zooms) {
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
         vec2 wj = labApply(uTapsMat[j], w);
@@ -1586,23 +1706,19 @@ void main() {
       o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
       return;
     }
-    float wSumK = 0.0;
+    float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, ph * invN)), zStep = exp((uZoomSpan.y - uZoomSpan.x) * invN);
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
-      float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
       // (a hand zooms first, about the place that it leaves where it is, and slides and turns then)
-      vec2 qj = mix(uZoomPivot, q, zScale);
-      float rj = dot(qj, qj);
-      if (rj < 0.9995) {
-        vec2 wj = roundToW(qj, rj);
-        if (uJit.x > 0.5) wj = labApply(own, wj);
-        vec2 posj = srcCenter + roundFromW(labApply(uTapsMat[j], wj)) * srcR;
-        acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
-        wSumK += 1.0;
-      }
+      vec2 qj = mix(uZoomPivot, q, zScale), past = vec2(0.0);
+      zScale *= zStep;
+      if (went < 0.5 && !onPlane(qj, uRect.z, past)) continue;
+      vec2 wj = roundToW(qj, dot(qj, qj));
+      if (uJit.x > 0.5) wj = labApply(own, wj);
+      vec2 posj = srcCenter + (roundFromW(labApply(uTapsMat[j], wj)) + past) * srcR;
+      acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
     }
-    vec4 outCol = wSumK > 0.0 ? encodeOut(acc / wSumK) : encodeOut(sampleLin(uv0));
-    o = uApplyRim > 0.5 ? vec4(outCol.rgb * rimCov, outCol.a * rimCov) : outCol;
+    o = encodeOut(acc * invN);
     return;
   }
 
@@ -1662,15 +1778,18 @@ uniform vec2 uZoomSpan;
 uniform vec2 uZoomPivot;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RIM_GOES_GLSL}
 void main() {
   vec2 uv0 = gl_FragCoord.xy * uDstInv;
   vec2 cssPos = uv0 * uCssSize;
-  float rimCov = uApplyRim > 0.5 ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
-  if (uApplyRim > 0.5 && rimCov <= 0.002) { o = vec4(0.0); return; }
-  vec2 w = (cssPos - uRect.xy) / uRect.z;
+  bool zooms = abs(uZoomSpan.x) + abs(uZoomSpan.y) > 1e-6;
+  float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - (length(cssPos - uRect.xy) - uRect.z) * max(1.0, uDpr), 0.0, 1.0) : 1.0;
+  if (rimCov <= 0.002) { o = vec4(0.0); return; }
+  vec2 w = (cssPos - uRect.xy) / uRect.z, q = w;
+  float went = zooms ? rimWent(q, uZoomPivot, uRect.z) : 1.0;
+  if (went < 0.0) { o = vec4(0.0); return; }
   float wR2 = dot(w, w), rimAlpha = 1.0;
-  if (wR2 >= 0.9999) {
+  if (wR2 >= 0.9999 && !zooms) {
     if (uApplyRim <= 0.5) {
       if (wR2 >= 1.04) { o = uSrcRect.w > 0.5 ? vec4(0.0) : encodeOut(sampleLin(uv0)); return; }
       rimAlpha = 1.0 - smoothstep(0.9999, 1.04, wR2);
@@ -1679,7 +1798,6 @@ void main() {
   }
   float invN = 1.0 / float(uTaps);
   float ph = uTapPhase;
-  vec2 q = w;
   vec4 own = vec4(1.0, 0.0, 0.0, 0.0);
   if (uJit.x > 0.5) {
     ph = ${tapNoiseGlsl('uJit.y')};
@@ -1690,27 +1808,23 @@ void main() {
   vec2 uvOrigin = (uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy) * invCss;
   vec2 uvScale = vec2(uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z) * invCss;
   vec4 acc = vec4(0.0);
-  vec4 blurLin;
-  if (abs(uZoomSpan.x) + abs(uZoomSpan.y) <= 1e-6) {
+  if (!zooms) {
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
       acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], w) * uvScale, vec2(0.0), vec2(1.0)));
     }
-    blurLin = acc * invN;
   } else {
-    float wSumZ = 0.0;
+    float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, ph * invN)), zStep = exp((uZoomSpan.y - uZoomSpan.x) * invN);
     for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
       if (j >= uTaps) break;
-      float zScale = exp(mix(uZoomSpan.x, uZoomSpan.y, (float(j) + ph) * invN));
-      vec2 wj = mix(uZoomPivot, q, zScale);              // (the zoom first, as in the chart's pass)
-      if (dot(wj, wj) < 0.9995) {
-        if (uJit.x > 0.5) wj = labApply(own, wj);
-        acc += sampleLin(clamp(uvOrigin + labApply(uTapsMat[j], wj) * uvScale, vec2(0.0), vec2(1.0)));
-        wSumZ += 1.0;
-      }
+      vec2 wj = mix(uZoomPivot, q, zScale), past = vec2(0.0);              // (the zoom first, as in the chart's pass)
+      zScale *= zStep;
+      if (went < 0.5 && !onPlane(wj, uRect.z, past)) continue;
+      if (uJit.x > 0.5) wj = labApply(own, wj);
+      acc += sampleLin(clamp(uvOrigin + (labApply(uTapsMat[j], wj) + past) * uvScale, vec2(0.0), vec2(1.0)));
     }
-    blurLin = wSumZ > 0.0 ? (acc / wSumZ) : sampleLin(uv0);
   }
+  vec4 blurLin = acc * invN;
   vec4 outCol = (uApplyRim <= 0.5 && rimAlpha < 0.999)
     ? encodeOut(mix(uSrcRect.w > 0.5 ? vec4(0.0) : sampleLin(uv0), blurLin, rimAlpha))
     : encodeOut(blurLin);

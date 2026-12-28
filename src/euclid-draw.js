@@ -19,10 +19,10 @@ import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
+import { PROJ_MAX_R, apartOf, coverFar, lightOf, listEnd, smallOf, underFar } from './euclid-far.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
-const PROJ_MAX_R = 18;
 const RING_HALF = 8; // Math.PI * (8 / Math.PI)
 const SIGHT_PX = 40;        // what is this near to the picture is traced: half a line's width, an arrowhead
 const NAME_LEAST = 40;      // a feature's name stands only where a unit of the plane is drawn this many css pixels long or longer
@@ -1001,9 +1001,11 @@ export function createEuclidDrawer(labelTracker) {
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
     const mW = mirrorPen(isFluid);
     p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE), view: o.model?.st?.view || null };
-    const mirrors = { paths: fourPaths(), heads: null, mask: 0 };
-    const crosses = { paths: fourPaths(), heads: new Path2D(), mask: 0 };
-    const slides = { paths: fourPaths(), heads: new Path2D(), mask: 0 };
+    // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
+    const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
+    const mirrors = { paths: fourPaths(), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
+    const crosses = { paths: fourPaths(), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
+    const slides = { paths: fourPaths(), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
     const selMirrors = [];
     // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
     const lay = (l, kind) => {
@@ -1013,7 +1015,7 @@ export function createEuclidDrawer(labelTracker) {
         selMirrors.push((pen) => traceLineInto(pen, l.p, l.t, p));
         return true;
       }
-      const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? l.step : 0);
+      const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
       kind.mask |= drawn;
       return drawn !== 0;
     };
@@ -1030,8 +1032,7 @@ export function createEuclidDrawer(labelTracker) {
     //  strip: his note of Mon 7 Dec 2026, 17:02, of 22∞ on its strip: "I don't understand what this dashed line means. Does it need to be there? It's not a generator". Until then it was dashed.
     //  The tint beyond the band, above, is what shows where the band ends.)
 
-    for (const l of linesShown || NONE) {
-      if (!l || !l.p || !l.t) continue;
+    for (const l of all) {
       if (l.mirror) {
         if (lay(l, mirrors) && sampled && !p.generatorLine) sample('mirror', mInk4, l);
       } else if (l.cross) lay(l, crosses);
@@ -1062,11 +1063,8 @@ export function createEuclidDrawer(labelTracker) {
       ctx.fillStyle = tInkE;
       ctx.fill(slides.heads);
     }
-    if (crosses.mask || (glidesShown && glidesShown.length)) {
-      for (const g of glidesShown || NONE) {
-        if (!g || !g.p || !g.t) continue;
-        crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? g.step : 0);
-      }
+    if (crosses.mask || glides.length) {
+      for (const g of glides) crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
       if (crosses.mask) {
         ctx.save();
         ctx.setLineDash([7, 5]);
@@ -1319,6 +1317,34 @@ export function createEuclidDrawer(labelTracker) {
     drawNames(ctx, names, plate, textWidths, labelTracker);
   }
 
+  /** The print itself, whatever it is made of. */
+  function paintPrint(ctx, p) {
+    paintWeave(ctx, p);
+    if (outlinesFirst(p.o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
+    else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
+  }
+
+  // ---- Past the last copies, toward the plane's infinity (euclid-far.js)
+  // what the light was made of that the print has on the whole, and it: a surface that is moved is the same one
+  let farIs = null;
+  function farLight(p) {
+    const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), ...(o.collar || NONE), ...polys];
+    if (farIs && is.length === farIs.is.length && is.every((v, i) => v === farIs.is[i])) return farIs.css;
+    const { o: small, G, side } = smallOf(p, p.G), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
+    if (!g || !g.getImageData) return null;
+    cv.width = cv.height = side;
+    g.fillStyle = q.ground; g.fillRect(0, 0, side, side);
+    paintPrint(g, q);
+    farIs = { is, css: lightOf(g, side) };
+    return farIs.css;
+  }
+  function paintFar(ctx, p, lay) {
+    const { G, chartId } = p;
+    if (p.isFluid || p.overlayOnly || p.over || !(chartId === PROJ_ID || chartId === RIEMANN_ID) || G.subtype !== 'wallpaper' || listedRound(G)) return;
+    const end = listEnd(p), css = end > 0 ? farLight(p) : null;
+    if (css) lay(ctx, G, end, css);
+  }
+
   return function drawEuclidProjected(ctx, opts) {
     const o = opts || {};
     const G = o.euclidGeom;
@@ -1330,9 +1356,10 @@ export function createEuclidDrawer(labelTracker) {
     openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
     paintOpenTint(ctx, p);
     if (o.tint === 'only') { ctx.restore(); return { markStats, commaStats }; }
-    paintWeave(ctx, p);
-    if (outlinesFirst(o.collar)) { paintCollarsEuclid(ctx, p); paintCommasEuclid(ctx, p); }
-    else { paintCommasEuclid(ctx, p); paintCollarsEuclid(ctx, p); }
+    const woven = !!(o.weave && o.weave.length);
+    if (woven) paintFar(ctx, p, underFar);
+    paintPrint(ctx, p);
+    if (!woven) paintFar(ctx, p, coverFar);
     // (the Riemann sphere's limb, where no fluid runs. It stands still while what is under it moves: of a picture that goes through a shutter it is laid on what comes out, disc.js, blurRound)
     if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark, [p.W, p.H]);
     paintLines(ctx, p);

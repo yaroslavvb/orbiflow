@@ -118,17 +118,19 @@ section('his notes of Fri 4 Dec 2026: where a kaleidoscope stands', async () => 
     await rest(S);
     const info = () => S.evaluate(() => { const i = document.getElementById('len1'); if (!i) return null; const r = i.getBoundingClientRect(), o = i.closest('.row').querySelector('output'), q = o ? o.getBoundingClientRect() : null; return { v: Number(i.value), span: Number(i.max) - Number(i.min), x: r.left, y: r.top + r.height / 2, w: r.width, num: q && q.width > 0 ? [q.left + q.width / 2, q.top + q.height / 2] : null, twist: !!document.getElementById('tw1') }; });
     const a = await info();
-    let fwd = NaN, back = NaN, shape = NaN;
+    let fwd = NaN, back = NaN, shape = NaN, home = NaN;
     if (a) {
+      const len = async () => (await state(S)).cuts[0].len, was = await len();
       await S.mouse.move(a.x + a.w / 2, a.y);
       for (let i = 0; i < 8; i++) { await S.mouse.wheel(-6, 0); await S.waitForTimeout(16); }
       await S.waitForTimeout(450); await rest(S);
-      const b = await info(); fwd = ((b.v - a.v) / a.span) * a.w;
+      const b = await info(); fwd = ((b.v - a.v) / a.span) * a.w; shape = Math.abs((await len()) - b.v);
       if (b.num) { await S.mouse.move(b.num[0], b.num[1]); for (let i = 0; i < 8; i++) { await S.mouse.wheel(6, 0); await S.waitForTimeout(16); } await S.waitForTimeout(450); await rest(S); }
       const c = await info(); back = ((c.v - b.v) / a.span) * a.w;
-      shape = Math.abs((await state(S)).cuts[0].len - c.v);
+      // (the knob goes by hundredths, and the surface opens with a Length that is none: where the knob is back at its place the cut is as long as it was, since Mon 28 Dec 2026)
+      home = Math.abs((await len()) - (c.v === a.v ? was : c.v));
     }
-    ok(a && !a.twist && Math.abs(fwd - 48) < 1.5 && Math.abs(back + 48) < 1.5 && shape < 1e-6, 'two fingers dragged 48 px sideways over the Length of ∗2223\'s arc, which has no Twist beside it, move its knob as far, and back from the number at the row\'s end; the shape follows', `(${fwd.toFixed(1)} px, then ${back.toFixed(1)} px; the cut is ${shape.toExponential(0)} from the slider)`);
+    ok(a && !a.twist && Math.abs(fwd - 48) < 1.5 && Math.abs(back + 48) < 1.5 && shape < 1e-6 && home < 1e-9, 'two fingers dragged 48 px sideways over the Length of ∗2223\'s arc, which has no Twist beside it, move its knob as far, and back from the number at the row\'s end; the shape follows', `(${fwd.toFixed(1)} px, then ${back.toFixed(1)} px; the cut is ${shape.toExponential(0)} from the slider, and ${home.toExponential(0)} from where it was)`);
     await ctx.close();
   }
   // ---- a phone

@@ -27,7 +27,12 @@ import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { stepSphere, panPeirce } from '../src/sphere.js';
 import { stepRiemannView } from '../src/euclid-chart.js';
+import { chartGeom, projectIdeal } from '../src/chart.js';
+import { deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { chartPane, chartsOf } from './support/chart-pane.js';
+import { LitPath } from './support/lit-canvas.js';
+
+globalThis.Path2D ??= LitPath;
 
 const W = 1376, H = 894;                                       // (the iPad's window in his note)
 const turn = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
@@ -304,4 +309,22 @@ test('a turn brings its copies with it: after a quarter of one as many are drawn
     const fresh = bench(m, pane); fresh.light(g.M);
     assert.ok(Math.abs(drawn(b.over) - drawn(fresh.over)) <= 1, `${sig} ${chart}: ${drawn(b.over)} copies, ${drawn(fresh.over)} of one lit then (${first} before)`);
   }
+});
+
+test('what stands on the rim, and is no point of the picture, comes with a zoom past 16 times as the picture does: the mark of a cusp', () => {
+  // (each zoom there has a camera of its own, and a place of the picture before is told from this one's: beforeZoom. The points of the picture were, and the marks of the cusps, which have been the pane's own since the same day, stood sharp on the rim of a picture that was smeared)
+  const hand = [560, 210]; let asked = 0;
+  for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const by of [0.04, -0.05]) {
+    // (with the rim in the window, or at its foot)
+    const out = chart === 'disc' || chart === 'klein' ? 16 * 0.47 * Math.min(W, H) - 240 : 0, G = chartGeom(chart, W, H, 0, 16, W, -0.8 * out, -0.6 * out), d0 = enterDeepFromChart(G, W, H, Math.log(16.5)).deep, { deep, S_picToOld } = stepDeepZoom(d0, W, H, by, ...hand, G.RpxBase, G.SBase);
+    const now = { ...G, W, H, deep, came: { by: Math.exp(-by), x: hand[0], y: hand[1] } }, was = { ...G, W, H, deep: d0 }, still = { k: 0, br: 0, bi: 0 };
+    const shutter = openShutter({ kind: 'H', G: now, was, motion: { X: still, open: 2 / 60, step: 1 / 60, frameT: 1 / 60, shutter: 2, zoomLog: by }, pointAt: (x, y) => deepUnproject(deep, W, H, x, y)?.p });
+    for (const along of [-300, 0, 260]) {
+      const { nx, ny, h0Px } = deep, near = deepUnproject(deep, W, H, W / 2 + (h0Px - 30) * nx + along * ny, H / 2 + (h0Px - 30) * ny - along * nx, true).p, X = [near[0], near[1], Math.hypot(near[0], near[1])];
+      const from = projectIdeal(was, apply3(S_picToOld, X)), to = projectIdeal(now, X), way = shutter.back((g, M) => { const q = projectIdeal(g, M ? apply3(M, X) : X); return [q.x, q.y]; }), said = `${chart}, a zoom by ${by}, ${along} px along the rim`;
+      assert.ok(Math.hypot(from.x - to.x, from.y - to.y) > 3, `${said}: it has moved`); asked++;
+      assert.ok(Math.hypot(way[0] - from.x + to.x, way[1] - from.y + to.y) < 0.5, `${said}: it came ${way.map((v) => v.toFixed(1))} px, and stood ${(from.x - to.x).toFixed(1)}, ${(from.y - to.y).toFixed(1)} from here`);
+    }
+  }
+  assert.equal(asked, 24);
 });

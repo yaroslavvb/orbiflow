@@ -18,7 +18,11 @@
 //                   for each zoom that comes to rest, not by halves of it (warmKeyS; n-1223-125114). And since 25 Dec 2026
 //                   with the marks laid over the folded picture on the disc and on Klein's chart too, wherever the painter
 //                   says so (marksLaid, marksOverUhp: domain-gl.js, marksOf; Hub #570), and with its picture of the cell
-//                   with them and the one without, and their list, made ahead at rest (both).
+//                   with them and the one without, and their list, made ahead at rest (both). And since 27 Dec 2026 with how
+//                   far out a scene would go told where none is walked: by the rim the folding painter comes to the picture
+//                   that the strands' has there (sceneR; chain-gl-rim.js); and with the painters told by what a sharp picture
+//                   of the view is told apart (pictureKey): in a flick they read the two before it too (chain-gl-kept.js;
+//                   QUEUE.md, item 52).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -206,7 +210,7 @@ function draw2(preRaw = null, motion = null, allowOnlyLines = false) {
 draw2.warmedKey = '';
 const wv = { W: null, at: '', picked: null, pile: null };
 const tilerSync = { model: null, epoch: 0, r: 4.2, cam: null };
-const sceneCtrl = { sceneRadius: () => 4 };
+const sceneCtrl = { sceneRadius: () => 4, sceneEnd: () => 4 };
 let bareFluidRimKey = '', lastDrawnDark = true, sphereCanonCache = null, sphereViewSceneCache = null;
 let markUnitsFor = '', markUnitsCached = null, lastFrameReproj = false, geoWorkerSeq = 0, inLodStill = false, restTimer = 0;
 const isInLodStill = () => inLodStill;
@@ -320,6 +324,9 @@ const buildSceneForCurrent = (preRaw = null, sliding = false, moving = false, al
   CUR_SC = again ? SC2 : SC1;
   return { raw: CUR_SC, frames: FRAMES, euclidCommas: (again ? X.builtFixed2 : X.builtFixed) ? FIXED : null, onlyLines: again ? X.builtOnlyLines2 : X.builtOnlyLines, rBase: X.rBase, rFade: X.rBase && X.rBase + 0.25 };
 };
+
+// (the cusps alone, for a picture of the folding painter: a list that the old draw2 did not ask for, since that painter had their marks: test/cusp-marks.test.js asks for it. No surface here has any)
+const cusped = () => false, cuspsNow = () => [];
 
 // the predicates read once a frame now (their calls are not counted: see the head of this file)
 const fluidy = () => X.fluidy, strandy = () => X.strandy, figured = () => X.figured, woven = () => X.woven;
@@ -942,7 +949,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     frames = [];
     euclidCommas = (m.kind === 'E' && m.euclid && figured(print.kind)) ? fixedEuclidFigures(m.st, styleOf()) : null;
     onlyLinesUsed = false;
-    sceneR = 0;
+    sceneR = m.kind === 'H' ? sceneCtrl.sceneEnd() : 0;
     setScStale(true);
     times.scene = 0;
     times.cones = 0;
@@ -1046,7 +1053,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     drsTier: fullOverlay ? 0 : lodGov.drsTier, fluid: fluidOn, fluidOverlaySkip: false, marks: marksOn(), zoom: patZoom, sceneR,
     onGeneratorDraw: fluidy() && marksOn() ? onGeneratorDraw : null,
     exposeGenerators: fluidy() && marksOn() && fstate.fluidShutNow,
-    captureSharp,
+    captureSharp, pictureKey: anchorKey,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
     useDomainGL: useDomainGLNow, sliding,
   };
@@ -1410,11 +1417,11 @@ function lookOf(f, t1) {
   const chartNow = chartOnDisc();
   const marks = marksOn();
   const omitGen = omitGenOf(marks);
-  // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane)
+  // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane, and the shutter of a flick, chain-gl-kept.js)
   const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
   // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
   const view = {
-    kind: m.kind, st: m.st, euclid: m.euclid, encKey,
+    kind: m.kind, st: m.st, euclid: m.euclid, cusped: m.kind === 'H' && cusped(m.st), encKey,
     chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
     print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
     marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
@@ -1511,8 +1518,10 @@ function noScene({ m, times }, { chartNow, phase }, scenePlan) {
   page.pane.scStale = true;
   times.scene = 0;
   times.cones = 0;
+  // (but for the cusps, whose marks are no painter's: disc.js, layCusps)
+  if (scenePlan.cusps) { const t0 = performance.now(); raw.ideal = cuspsNow(); times.scene = performance.now() - t0; }
   if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
-  return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0 };
+  return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0, rFade: m.kind === 'H' ? sceneCtrl.sceneEnd() : 0 };
 }
 
 function walkScene({ preRaw, base }, { chartNow, phase }, scenePlan, t1) {
@@ -1570,7 +1579,7 @@ function makeMarkUnits({ m, feats, encKey }, extraCorners, sc) {
   markUnitsFor = encKey;
 }
 
-function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, built, sc, drawPlan) {
+function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
   const { m, feats, print, active, motion, fluidyPrint, base } = f;
   const commas = figuresOf(f, extraCorners, built, drawPlan);
   let bandGroups = null;
@@ -1606,7 +1615,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, buil
     // Only a moving print whose own camera shutter ran needs a second,
     // transparent pass for the marks on top.
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
-    captureSharp: drawPlan.captureSharp,
+    captureSharp: drawPlan.captureSharp, pictureKey: anchorKey,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
     useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
   };
@@ -2050,8 +2059,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), '10b2c25befb7a0ce2b0c2c854ab8dcbdcf298135', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), '0ecf1302f0a0286a59f87b0fdd8a452730751211', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade, the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, and the marks laid over the folded picture, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), 'b3ecc8fd81b22a3a25317afb99bef686aecd71fc', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), '42900203a8d787e112d744222d2e2d601bb4472b', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 
@@ -2520,7 +2529,7 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
   X = Object.assign(WORK, PLAIN); X.m = decode('k=3333');
   const pageLoop = createPageLoop(withPage({
     disc, fluid, playCtrl, paneBridge, pageFidelity, spans: {}, finishChainGl,
-    sceneCtrl: { wv, weaveOf, chainOf, buildSceneForCurrent, sceneRadius: () => 4 },
+    sceneCtrl: { wv, weaveOf, chainOf, buildSceneForCurrent, sceneRadius: () => 4, sceneEnd: () => 4 },
     getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getChartKind, getSphereChart, getUhpAngle, getRiemannView,
     getPatZoom, getSlideUntil, getPendingSlide, getGlide, getSharpAnchor, setSharpAnchor, getCollar, setCollar, getCollarFor, setCollarFor, getCollarFast, setCollarFast,
     getSc, setSc, setScStale, getTagsSeeded, setTagsSeeded, setDirty2, getCutInkCached, ensureGeoFresh, ensureCommas, figureTheta, activeChart, activeEuclidChart, isFrieze, isRosette, isDark,

@@ -98,14 +98,14 @@ test('re-rooting and moving a coordinate keep what they promise', () => {
     }
     const root = locate(geo, ORIGIN);
     assert.ok(root && root.y === st.root);
-    // a length change with the cut on the standing pants keeps the cut's line
+    // a length change with the cut on the standing pants keeps what stands in the middle, here the cut's line, brought there (slider-hold.js; until Sun 27 Dec 2026 it kept that line wherever it was)
     const c = st.pants[st.root].find((e) => e.c !== undefined);
     if (c) {
-      const i = st.pants[st.root].findIndex((e) => e.c === c.c);
-      const K0 = mul(st.view, geo.hex[st.root].end[i].K);
+      const i = st.pants[st.root].findIndex((e) => e.c === c.c), F = mul(mul(st.view, geo.hex[st.root].end[i].K), tx(0.3 * st.cuts[c.c].len)), n = (g) => apply(mul(st.view, g.hex[st.root].end[i].K), [0, 1, 0]);
+      st.view = mul(inv(F), st.view);
+      const line = n(geo);
       setLength(st, c.c, st.cuts[c.c].len * 1.2);
-      const g2 = geometry(st);
-      assert.ok(matDiff(mul(st.view, g2.hex[st.root].end[i].K), K0) < 1e-8);
+      assert.ok(Math.max(...n(geometry(st)).map((v, k) => Math.abs(v - line[k]))) < 1e-7);
     }
   }
 });

@@ -5,8 +5,10 @@
 // pane's shutter while it moves: disc.draw, disc.blurInfo and disc.renderPath are laid round here, once for each view.
 //
 //   clocksSync()   the view of the print that is up is on, and the other off
+//   scrollsWorn(px)   what the Surface's closed figure is told of the Clocks or the Scrolls, to work them out for itself
 //   painting()     a hand is painting, with Draw or in the fluid
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
+//   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views', or to bring the 'figure'
 
 import { loop, request, pictureDue } from './loop.js';
 import { requestFrame, cancelFrame } from './ahead.js';
@@ -19,6 +21,7 @@ import { createClocksView } from './clocks-view.js';
 import { createDrawView } from './draw-view.js';
 import { createDrawUi } from './draw-ui.js';
 import { blurInfoUnder } from './pane-report.js';
+import { nearKey } from './float-place.js';
 
 /**
  * Lay a view of copies round the pane. While the view is on, the pane paints its copies under the marks, through its own
@@ -56,7 +59,7 @@ function layRound(disc, view, between = () => {}) {
 export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const { disc, fluid } = parts, { clocksCam } = parts.camera;
   const print = page.print;
-  const { paintingTorus } = ask;
+  const { paintingTorus, fluidy } = ask;
 
   /** What either view asks of the page. */
   const asked = {
@@ -65,7 +68,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     onIdle: () => parts.meters.endStreak('pattern'),
     getModel: () => page.view.m, getBase: parts.timeColor.scrollBase, getPlan: parts.timeColor.clocksPlan, getDisc: () => disc,
     rawToPiece: picToPieceRaw, foldedToPiece: scrollToPiece,
-    dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw),
+    dark: parts.theme.isDark, asSeen: (draw) => !fluid.isAwaited() && parts.loop.asSeen(draw), isForPress: () => isForPress(),
+    isRuled: () => !!parts.loop.isPrintRuled?.(),
   };
   let drawnAt = 0;                                                              // (when the pattern was last drawn, by the pane or by a view alone)
   /** A frame that a view draws while the pattern stands is the pattern's to the meters; the Surface that wears the print is painted anew by it. */
@@ -132,17 +136,48 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     // (where a pointer's event is on the picture: a pencil reports several places between two frames)
     placeOf: (e) => { const r = disc.rect(), x = e.clientX - r.left, y = e.clientY - r.top; return { at: disc.toPoint(x, y), xy: [x, y] }; },
     redraw: () => redraw('draw'),
-    onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); },
+    onAct: (what) => { parts.meters.getSkipLog()?.recordAction('draw-' + what); }, retell: () => parts.url.touch(),
   });
   const painting = () => (print.kind === 'draw' ? drawUi.isPainting() : fluid.isPainting());
   // What one press can bring is made before it, once nothing has been drawn for a second: the programs of a print's first
   // picture on a chart were linked in that picture, and it stood for 60 to 225 ms (his ask of Wed 23 Dec 2026, 12:40). One
   // thing at a time, and none while anything moves, by itself or by a hand: the card is held by every program it has not met,
-  // 20 to 200 ms, and with it each picture of the page. Under Play the press itself has them made. Not what is two presses
+  // 20 to 200 ms, and with it each picture of the page. Not what is two presses
   // away, and nothing while the Surface is in front: the painters of the copies have a WebGL2 context each, and a phone has
   // little room (on Android these are not opened ahead at all: clocks-view.js, prepareAhead).
-  const STILL_MS = 1000;
+  //
+  // Under the Jets, the Clocks and Play that second never comes, and until Sun 27 Dec 2026 every press out of the home view set out cold: a
+  // softer stand-in for 0.6 to 2.5 s, and then a jump. There it is begun when a press is near: a hand is at the key of the prints or of the views, or
+  // their list is open. A card that links beside its line does that behind the pictures. One that links in its line, a phone's, would hold each of
+  // them, and the open list with them: there only what it has made on an earlier visit. And of the first draws those alone that a print at rest
+  // needs: the rest, a shutter's among them, hold the card for longest, and are made when that print has rested.
+  //
+  // And a print that runs by itself is no hand. Once nothing has been made and nobody has touched the page for a while the pane's painter is opened beside it, and what the short list is drawn with is linked, one program
+  // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
+  // on an earlier visit.)
+  const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
+  const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
+  /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'? */
+  const isNear = (what) => hand[what] || !!LISTS[what]?.();
+  /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
+  const isForPress = () => loop.isActive() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
+  /** One first draw more of those that a print waits for as it is pressed. True while there may be more. */
+  const drawForPress = () => isNear('prints') && disc.firstDrawForPress({ moves: !!parts.play.getPlay(), whole: parts.printMenu.isWholeListOpen() });
   const up = { kind: '', chart: '', print: '' };
+  // (beside: how far that has come, 'soon', 'now' or 'done'; and since when nothing else has been made)
+  const beside = { is: 'done', from: 0 };
+  /** Has the print run by itself for a while, with no hand on the page and nothing else that moves? */
+  const isCalm = () => !disc.hasHand() && !disc.moving() && !page.hand.glide && !parts.play.getPlay() && performance.now() - Math.max(beside.from, page.hand.lastInputAt || 0) >= CALM_MS;
+  /** A step of what goes on beside it: how long until the next, ms. */
+  function goBeside() {
+    // (the Surface's own go first: they are finished one after another between the pictures, and each waits for whatever is being linked. Joined as they were, the print of the Surface was drawn with 0.6 s after a mouse had come to its tab, for 0.2)
+    const isMaking = shaderCompile.getState().active || parts.stage.isComing(page.view.m?.st?.key === 'o');
+    if (isMaking && beside.is === 'soon') beside.from = performance.now();
+    // (a hand at the Surface's tab has the programs of that figure drawn with, one after another, and each waits for what is being made here: page-boot.js, warmStageLater)
+    if (isMaking || hand.figure || !isCalm()) return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+    beside.is = disc.prepareAside() ? 'now' : 'done';
+    return beside.is === 'now' ? ASIDE_MS : STILL_MS;
+  }
   let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
     if (disc.hasNamesToCome()) loop.afterPicture('names', disc.nameAhead, 2);
@@ -152,29 +187,44 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (!parts.layout.shown2()) return;
     if (up.kind !== kind || up.chart !== chart || up.print !== print.kind) {
       up.kind = kind; up.chart = chart; up.print = print.kind;
+      beside.is = 'soon'; beside.from = performance.now();
+      const copies = () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw');
       due = kind === 'B' ? [] : [
-        () => disc.prepareGL(),
+        () => { disc.prepareGL(); if (isForPress()) copies(); },                // (the Clocks have a context of their own: where a press is near both are begun at once)
         () => disc.prepareAhead(),
-        () => clocksView.prepareAhead(usesScrollLayout(print.kind) && print.kind !== 'draw'),
+        copies,
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
-        () => disc.firstDraw(),                                                 // (one at a time: as long as it says that there may be more)
+        ...(kind === 'S' ? [] : [() => !isForPress() && disc.prepareBall()]),   // (one of them at a time, and not under a picture that moves)
+        () => !isForPress() && disc.firstDraw(),                                // (one at a time: as long as it says that there may be more)
       ];
     }
     // (not for each view once: a context that the browser took away has them all before it again when it is given back)
-    if (!due.length && disc.hasFirstDraws()) due = [() => disc.firstDraw()];
-    if (due.length && !aheadTimer) aheadTimer = setTimeout(prepareAhead, STILL_MS);
+    if (!due.length && disc.hasFirstDraws()) due = [() => !isForPress() && disc.firstDraw()];
+    if (due.length && !aheadTimer) aheadIn(STILL_MS);
+  }
+  /** The next of them so much later; and where a picture moves right after one of its pictures, or in a turn of its own where they leave no time over (the press comes a second later). */
+  function aheadIn(ms) {
+    clearTimeout(aheadTimer);
+    aheadTimer = setTimeout(() => { if (isForPress()) loop.soon('ahead', prepareAhead, 100, 2); else prepareAhead(); }, ms);
   }
   function prepareAhead() {
     aheadTimer = 0;
     if (!parts.layout.shown2()) { up.kind = ''; return; }
     if (loop.isPaused()) return;                                                // (the page sleeps, and nothing in it wakes by itself: its next picture asks again)
-    let wait = loop.isActive() ? STILL_MS : drawnAt + STILL_MS - performance.now();
+    const isNow = isForPress();
+    let wait = isNow ? 0 : !loop.isActive() ? drawnAt + STILL_MS - performance.now() : beside.is === 'done' ? STILL_MS : goBeside(), more = false;
     if (!(wait > 0)) {
-      wait = 100;                                                               // (first what the picture that is up waits for itself)
-      if (!shaderCompile.getState().active && due.length) { if ((isOwn = due[0]() === true)) wait = 24; else due.shift(); }
+      wait = isNow ? 24 : 100;                                                  // (first what the picture that is up waits for itself)
+      if (!shaderCompile.getState().active) {
+        more = isNow && drawForPress();                                         // (as soon as a painter is there, before the next one is begun)
+        if (!more && due.length && !(more = due[0]() === true)) due.shift();
+        if ((isOwn = more)) wait = 24;
+      }
     }
-    if (due.length) aheadTimer = setTimeout(prepareAhead, wait);
+    if (due.length || more) aheadIn(wait);
   }
+  for (const [what, id] of [['prints', 'print-pick'], ['views', 'views-key']]) nearKey($(id), { comes() { hand[what] = true; aheadIn(0); }, leaves() { hand[what] = false; } });
+  nearKey($('tab-surface'), { comes() { hand.figure = true; }, leaves() { hand.figure = false; } });
   let drawWasOn = null;
   function clocksSync() {
     if (fluid.isAwaited()) return;                                              // (they stand, as they are, until the fluid that was put on has a picture: fluid-loop.js, arrive)
@@ -202,5 +252,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const mirrorsUnder = () => usesScrollLayout(print.kind) && !page.choice.sel.length && page.choice.active === null && !page.choice.pv
     && !parts.pane.on && !parts.timeColor.tcOverlay?.omitFilter?.() && (print.kind === 'draw' ? drawView : clocksView).foldsMirrors();
 
-  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder };
+  /** The Clocks or the Scrolls, for a closed figure that works them out for itself (clocks-view.js, worn); null in any other print. The Pattern may never have been drawn in this one yet. */
+  function scrollsWorn(px) {
+    if (!usesScrollLayout(print.kind) || print.kind === 'draw') return null;
+    parts.cuts.ensureGeoFresh(); clocksSync();
+    return clocksView.worn(px);
+  }
+
+  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, isNear };
 }

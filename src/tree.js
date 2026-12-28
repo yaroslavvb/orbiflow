@@ -7,6 +7,7 @@ import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
 import { alongWaist, glide, tilesWithin } from './tile-walk.js';
 import { beyondSides, locate } from './tile-locate.js';
+import { goTo, heldView, holdOf } from './slider-hold.js';
 
 // (read by tile-walk.js; defined here, so that the page's list of flags keeps its order)
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
@@ -514,6 +515,8 @@ function spreadRootMatrices(st, sides, glueOf) {
   }
   return M;
 }
+/** Where every pair of pants of this geometry stands in the picture that has the pair `root` at `view`: told from there, from cut to cut. */
+export const pantsFrom = ({ st, sides, glueOf }, root, view) => spreadRootMatrices({ ...st, root, view }, sides, glueOf);
 
 /** FLIP_X, and after it D: the one of the two ways to lie across a cut, or the other. */
 const turned = (D) => (D === ROT_PI ? FLIP_Y : ROT_PI);
@@ -691,8 +694,8 @@ const atBorder = (geo, t, x, near = 1e-7) => { const loc = apply(inv(t.M), x); r
 
 /** The frame of a tile near the picture's middle made a motion again. Of a long tile what is put right at the origin of its own frame, which lies far off it, is wrong here: so what stands in the middle stays there. */
 export const neatTile = (geo, M) => (geo.long ? inv(tidy(inv(M))) : tidyHigh(M));
-/** Stand the tree on the tile that holds the picture's centre, so that numbers stay small. The pattern does not change. */
-export function reroot(st, geo = null) {
+/** Stand the tree on the tile that holds the picture's centre, or the place `at` of it, so that numbers stay small. The pattern does not change. */
+export function reroot(st, geo = null, at = ORIGIN) {
   if (st.elementary) {
     const L = st.cuts[1].len, p = apply(inv(st.view), ORIGIN);
     const s = alongWaist(p);
@@ -724,17 +727,17 @@ export function reroot(st, geo = null) {
   const hintFrom = (h && h.root === st.root && geo.M && geo.M[h.root])
     ? { y: h.y, par: h.par, M: tidyHigh(mul(geo.M[h.root], h.rel)) }
     : null;
-  let t = (hintFrom && locate(geo, ORIGIN, hintFrom, maxSteps, null, 1e-9, false, null, out))
-    || locate(geo, ORIGIN, null, maxSteps, null, 1e-9, false, null, out);
+  let t = (hintFrom && locate(geo, at, hintFrom, maxSteps, null, 1e-9, false, null, out))
+    || locate(geo, at, null, maxSteps, null, 1e-9, false, null, out);
   if (!t && out.funnel) {
     // In an open funnel no tile is under the middle: the page stands on the tile at the foot of the middle on the
     // funnel's cuff (with two cone points of order 2 and a funnel, 22f, every tile is a segment of the cuff's own
     // line, and the middle is in the funnel wherever it is: that is the tile it always stands on).
-    const ft = out.funnel, n = apply(ft.M, geo.hex[ft.y].end[out.end].n), foot = footOn(ORIGIN, n);
+    const ft = out.funnel, n = apply(ft.M, geo.hex[ft.y].end[out.end].n), foot = footOn(at, n);
     t = locate(geo, foot, ft, 4000, plain, 1e-7, true, null, {}) || locate(geo, foot, ft, 4000, null, 1e-7, true, null, {});
   }
   if (!t) return st;
-  if (!out.funnel && !plain(t) && atBorder(geo, t, ORIGIN)) t = locate(geo, ORIGIN, null, 4000, plain) || t;
+  if (!out.funnel && !plain(t) && atBorder(geo, t, at)) t = locate(geo, at, null, 4000, plain) || t;
   // (tidy: a motion reached by a long walk back from far away is no longer exactly a motion; make it one again)
   const oldView = st.view;
   if (t.par === 0) { st.root = t.y; st.view = neatTile(geo, t.M); }
@@ -745,11 +748,11 @@ export function reroot(st, geo = null) {
     // At high altitude (deep inside a cusp), refl[2] can reflect across the far bottom seam away from ORIGIN;
     // prefer whichever self-seam (y===t.y, par===0) keeps ORIGIN closest to the root tile.
     if (Math.abs(t.M[8]) > 512 && geo.nb && geo.nb[t.y] && geo.nb[t.y][1]) {
-      let bestErr = beyondSides(H, bestM, ORIGIN);
+      let bestErr = beyondSides(H, bestM, at);
       for (const r of geo.nb[t.y][1]) {
         if (r.y !== t.y || r.par !== 0) continue;
         const cand = mul(t.M, r.M);
-        const err = beyondSides(H, cand, ORIGIN);
+        const err = beyondSides(H, cand, at);
         if (err < bestErr - 1e-6) { bestErr = err; bestM = cand; }
       }
     }
@@ -855,7 +858,7 @@ export function advanceStar238cPerm(st, geo, oldView, newView) {
 // ---------------------------------------------------------------------------------------------------------------
 // moving a coordinate
 
-/** Set a cut's twist. The side of the cut that holds the picture's centre stays where it is. */
+/** Set a cut's twist. The tile that the picture is told from stays where it is. */
 export function setTwist(st, c, tw) {
   if (!st.cuts[c] || isMirror(st, c) || isCross(st, c) || isArc(st, c) || st.elementary) return st;
   st.cuts[c].tw = Math.max(-TW_HALF, Math.min(TW_HALF, tw));
@@ -863,45 +866,30 @@ export function setTwist(st, c, tw) {
   return st;
 }
 
-const footFrame = (H, i, second) => (second ? mul(H.end[i].K, tx(H.end[i].len / 2)) : H.end[i].K);
-/** Of the feet where a seam of a hexagon meets a cut, as [the end that is the cut, is it the second of that end's two?], the one whose seam or cut runs nearest by p. */
-function nearestFoot(H, p) {
-  let least = Infinity, foot = null;
-  H.end.forEach((E, i) => {
-    for (const second of E.K ? [false, true] : []) {
-      const q = apply(inv(footFrame(H, i, second)), p), off = Math.min(Math.abs(q[0]), Math.abs(q[1]));
-      if (off < least) { least = off; foot = [i, second]; }
-    }
-  });
-  return foot;
+/** The hexagon of the tile that the picture is told from. */
+const rootHex = (st) => hexagon(st.pants[st.root].map((e) => endSpec(st, e)), isLong(st));
+/** What a slider is to leave where it is (slider-hold.js): of the tile that the picture is told from, by how near its sides stand to the place `at` of the picture. */
+export function hold(st, at = ORIGIN) {
+  st._held = { at, root: st.root, view: st.view, now: st.view, ...holdOf(rootHex(st), st.view, at) };
+  return st._held;
 }
-
 /**
- * Set a cut's length. If the standing pair of pants has that cut, the cut's line stays where it is. Not so where a cut has left long tiles: there that line may be 11 off the middle of the picture, all that was in sight
- * flew away by whole units at a hundredth of the slider, and it was not always back when the slider was. There the foot stays that is nearest to the middle.
+ * Set a cut's length. What stands nearest to the place `at` of the picture stays where it is, by one hold for as long as nothing but sliders has moved the picture. (Until Sun 27 Dec 2026 the line of the slider's own cut
+ * stayed, or beside a cut longer than any slider makes the foot of a seam that was nearest. Either may lie two to five from the middle, and at one Length in eight what stood there went by a tenth at a hundredth of the slider.)
  */
-export function setLength(st, c, len) {
-  len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
-  if (st.elementary || !st.pants.length) {
-    if (st.cuts[c]) st.cuts[c].len = len;
-    st._cutsVer = (st._cutsVer || 0) + 1;
-    return st;
-  }
-  const i = st.pants[st.root].findIndex((e) => e.c === Number(c) || e.c === c);
-  if (i < 0) {
-    if (st.cuts[c]) st.cuts[c].len = len;
-    st._cutsVer = (st._cutsVer || 0) + 1;
-    return st;
-  }
-  const long = isLong(st), told = () => hexagon(st.pants[st.root].map((e) => endSpec(st, e)), long), was = told();
-  // (one foot for the whole stroke, as long as nothing else has moved the picture: with another one halfway a slider that is taken back would not bring back what was there)
-  const held = st._held && st._held.view === st.view && st._held.c === c ? st._held.foot : null, foot = held || (long ? nearestFoot(was, apply(inv(st.view), ORIGIN)) : [i, false]), before = footFrame(was, ...foot);
-  st.cuts[c].len = len;
-  st.view = mulAll(st.view, before, inv(footFrame(told(), ...foot)));
-  if (held || long) { st.view = inv(tidy(inv(st.view))); st._held = { c, foot, view: st.view }; }
+export function setLength(st, c, len, at = ORIGIN) {
+  const cut = st.cuts[c];
+  if (!cut) return st;
+  const was = cut.len, held = st.elementary ? null : st._held?.view === st.view ? st._held : hold(st, at);
+  cut.len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
   st._cutsVer = (st._cutsVer || 0) + 1;
+  // (a tube has no tile: the place on its waist under the middle stays, at the same share of the way round)
+  if (st.elementary) { st.view = tubeAt(st, at, cut.len, was); st.heldAt = at; }
+  else if (st.pants[st.root].some((e) => String(e.c) === String(c))) held.view = held.now = st.view = heldView(held, rootHex(st));
   return st;
 }
+/** How a tube lies that is `len` long round, for one of a length of `was` that lies as the view says: the place on its waist under `at` stands in both. */
+export const tubeAt = ({ view }, at, len, was) => mul(view, tx(alongWaist(apply(inv(view), at)) * (1 - len / was)));
 
 /** True when deferred cut changes mutated m.st.cuts without refreshing m.geo yet. */
 export function isGeoStale(m) {
@@ -911,7 +899,7 @@ export function isGeoStale(m) {
 /** Move the picture: the motion V is applied to everything. */
 export function moveView(st, V) {
   const next = mul(V, st.view);
-  st.view = st.elementary ? tubeView(st, next) : tidyHigh(next);
+  goTo(st, st.elementary ? tubeView(st, next) : tidyHigh(next));
   return st;
 }
 

@@ -229,7 +229,7 @@ parts.places = createPagePlaces(all);
     fluidy, strandy, woven, figured, styleOf, marksOn: renderMarks, cutNo, carvedSide,
     hint, movedInSight, flushSlide, standInPane, stepHand, stepGlide, stepPlay, paneBuild, panePush,
     touch, getTimes: () => times, isFeat, schedulePlayWarm,
-    busy, onPaint: () => parts.guests.unfNow()?.wearAnew(), scrollReach: () => parts.copies?.clocksView.reach?.() ?? 0,
+    busy, onPaint: () => parts.guests.unfNow()?.wearAnew(), scrollReach: () => parts.copies?.clocksView.reach?.() ?? 0, scrollsWorn: (px) => parts.copies?.scrollsWorn(px) ?? null,
     landed: () => parts.print.syncTorus(false, false),              // (a cut's figure has come to rest: it may wear its print again)
     page,
   });

@@ -23,7 +23,7 @@ function tab(B, at = [0, 0, 1]) {
   };
   const ui = { cur: null, sig: '', kind: '', set: null, locate: null, pickedId: null, pickedM: null }, said = { shown: 0 };
   let fr = { sig: SIG[B.kind], kind: B.kind, set: {}, locate: null, start: () => ({ c: at, r: 0.5 }) };
-  const pick = (id) => { ui.pickedId = id; }, parts = { bar: { soon() {}, sayState() {} }, hand: { forget() {} }, acts: { pick, pickedItem: () => ui.cur?.items.find((x) => x.id === ui.pickedId) ?? null, showPicked: () => { said.shown++; } } };
+  const pick = (id) => { ui.pickedId = id; }, parts = { bar: { soon() {}, sayState() {} }, hand: { forget() {} }, acts: { pick, pickedItem: () => ui.cur?.items.find((x) => x.id === ui.pickedId) ?? null, showPicked: () => { said.shown++; }, retell() {} } };
   const keep = createDrawKeep({ ui, parts, store, view: { frame: () => fr, touch() {} } });
   const T = { ui, keep, said, sleeps: false, to: (sig) => { fr = { ...fr, sig, set: {} }; keep.frame(); }, wake: () => { T.sleeps = false; keep.heard(); }, names: () => ui.cur.items.map(nameOf), changed: () => { ui.cur.starter = false; keep.save(); } };
   B.tabs.push(T);

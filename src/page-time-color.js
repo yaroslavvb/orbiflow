@@ -19,6 +19,7 @@ import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
 import { tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
 import { tcApplies, tcGroup, tcTakeUp } from './tc-kernel.js';
+import { tellJets, tellJetsOnce } from './jets.js';
 import { createTcDialog } from './tc-ui.js';
 import { createTcOverlay } from './tc-over.js';
 import { groundUnder } from './plan-pane.js';
@@ -105,7 +106,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     const uid = tcUid();
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
-      try { plan = tcPlanOn(model, base, waits); } catch { /* no plan, and tcInfo says why */ }
+      try { plan = tcPlanOn(model, base, waits); if (plan) tellJetsOnce(model, plan.tc); } catch { /* no plan, and tcInfo says why */ }
       const problem = !plan && tcAddressText(model)
         ? 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.') : '';
       const previous = clocksPlanMemo.problem;
@@ -147,8 +148,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   /**
    * The copies are counted on to the surface as it is now, whatever print is up. The page asks for it right before a cut and right after it: a cut has other pairs of pants, and its pieces are laid over the last one of before
    * (tc-kernel.js, tcCutAnew), which has to have this very shape. (Under a print without colours the assignment waits, and a slider that moved there had been seen by nobody: after a cut the Jets came back in other colours,
-   * Fri 25 Dec 2026)
+   * Fri 25 Dec 2026) And what each jet has is told there and here, for the Jets to have it when they are up again.
    */
-  const countOn = () => { if (!fluidy() && tcApplies(tcSigOf(page.view.m), true)) clocksPlan(page.view.m, scrollBase(), true); };
+  const countOn = () => { if (!fluidy() && tcApplies(tcSigOf(page.view.m), true)) tellJets(page.view.m, clocksPlan(page.view.m, scrollBase(), true)?.tc); };
   return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow, countOn };
 }

@@ -27,7 +27,8 @@
 
 import { warmClockMesh } from './clocks-mesh-gl.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
-import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SHUTTER_LIGHT_GLSL, SRGB_GLSL, setTexParams, attachTex2D, clearTarget, sizeCanvas } from './gl-utils.js';
+import { askBack, noteUse, openContext } from './rooms.js';
 import { onSmallPicture, programsAhead } from './programs-ahead.js';
 import { RING_BAND_HALF, SOFT_SPAN_PX, ringOuterRadius, softEnd } from './exposure.js';
 import { cornerFrom } from './chart-common.js';
@@ -376,6 +377,7 @@ export const COPY_LIFT_BY_NIGHT = 1.3;
  *     programs-ahead.js's painterAhead). The first to ask has all of it made, its context too, in the turns between pictures:
  *     in the first picture of a sphere that turned they held it 65 ms, and up to 290. Where the ball lies on a sheet (`chart`) the
  *     program for its turn there comes after them
+ *   isRefused()     there is no card to draw it, or that has refused it: nothing is coming
  *   turnsOnSheet()  whether that one is there
  *   blur({ src, W, H, mode, geom: [cx, cy, scale], axis, angle, slide, grown, sheet, taps, soft })   true if the picture was drawn
  *     (`sheet`: { chart, pan }, the sheet that the ball is turned on, by its number, and how far that has been slid. `past`: how far ink
@@ -384,10 +386,11 @@ export const COPY_LIFT_BY_NIGHT = 1.3;
  *     `src`: `overlay`, the canvas of the marks, and `dark`, the theme it is seen in)
  *   hide()                                                                       the canvas put away
  *   isShown()
+ *   makings()   how often it was made: with another context nothing of what was rehearsed before is there
  */
 export function createClocksShutter(under, ready = null) {
   let cv = null, gl = null, prog = null, tex = null, loc = null, shown = false;
-  let fence = null, frameSeq = 0;
+  let fence = null, frameSeq = 0, makings = 0;
   let overlayTex = null, overlayTexW = 0, overlayTexH = 0, overlayCv = null, overlayCtx = null;
   let target = null, targetW = 0, targetH = 0;
   let lit = null, short = null, passes = 1, moments = 0;       // (the picture as light, and the short exposures: lightTarget)
@@ -401,30 +404,33 @@ export function createClocksShutter(under, ready = null) {
     context: () => gl, specs: [[QUAD_VS, SHEET_FRAG, { label: 'clocks-shutter-sheet' }]],
     furnish: ([P]) => { onSheet = P; const draw = () => { gl.useProgram(P.prog); gl.uniform1i(P.u.uSharp, 0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.viewport(0, 0, 2, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); }; return [draw, intoPicture(draw, true)]; },
   });
-  const canDraw = () => !!made.ask(ready);
+  const canDraw = () => { noteUse(gl); return !!made.ask(ready); }, isRefused = () => made.ask(ready) === false;
   const turnsOnSheet = () => canDraw() && !!gl.createVertexArray && !!madeForSheets.ask(ready);
   const prepare = (mesh = null, chart = '') => { layer = mesh || layer; if (isSheetChart(chart)) { isForSheet = true; turnsOnSheet(); } return canDraw() && (!mesh || mesh(gl, ready) !== null); };
+  const anew = () => { made.forget(); madeForSheets.forget(); };
+  const nothing = () => { shown = false; target = lit = short = overlayTex = onSheet = null; anew(); };
+  /** The canvas and its context are let go of (rooms.js): the next picture opens others. */
+  function letGo() { nothing(); cv.remove(); cv = gl = prog = tex = loc = fence = null; }
   function open() {
-    if (gl) return gl.isContextLost() ? null : gl;
+    if (gl) return askBack(gl);
     if (typeof document === 'undefined' || !under || !under.parentElement) return null;
     cv = document.createElement('canvas');
     cv.className = 'clocks clocks-gl';
     cv.setAttribute('aria-hidden', 'true');
     cv.hidden = true;
     under.parentElement.insertBefore(cv, under.nextSibling);
-    // (the picture is kept between frames: the page's own probe of what is shown looks at this canvas when it has time to)
+    // (the picture is kept between frames: the page's own probe of what is shown looks at this canvas when it has time to. Where the context is taken, as an iPad does with a page that was put away, the turning
+    // sphere is sharp until it is given back)
     const options = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true };
-    gl = askAhead(cv.getContext('webgl2', options)) || cv.getContext('webgl', options);
+    gl = openContext(cv, `${under.id === 'drawing' ? 'draw' : 'clocks'} shutter`, options, {
+      isUsed: () => shown, letGo, again: ready, lost() { nothing(); cv.hidden = true; fence.onContextLost(); }, back() { fence.reinit(gl); anew(); },
+    }) || cv.getContext('webgl', options);
     if (!gl) { cv.remove(); return null; }
     fence = createGpuFenceTracker(gl);
-    // (made ahead, it can be taken away before its first picture, as an iPad does with a page that was put away: the turning
-    // sphere is sharp until it is given back)
-    const anew = () => { made.forget(); madeForSheets.forget(); if (ready) ready(); };
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shown = false; cv.hidden = true; target = lit = short = overlayTex = onSheet = null; fence.onContextLost(); anew(); });
-    cv.addEventListener('webglcontextrestored', () => { fence.reinit(gl); anew(); });
     return gl;
   }
   function furnish(P) {
+    makings++;
     prog = P.prog; loc = P.u;
     const at = gl.getAttribLocation(prog, 'aPos');
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -700,7 +706,7 @@ export function createClocksShutter(under, ready = null) {
     gl.flush?.();
     return true;
   }
-  return { prepare, turnsOnSheet, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, isShown: () => shown, canvas: () => cv };
+  return { prepare, isRefused, turnsOnSheet, blur, present, warm, rehearse, hide, getGpuMetrics, passes: () => passes, moments: () => moments, makings: () => makings, isShown: () => shown, canvas: () => cv };
 }
 
 /**

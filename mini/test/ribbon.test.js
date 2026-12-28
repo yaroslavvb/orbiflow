@@ -122,7 +122,8 @@ test('what hangs in the air covers the ink of a picture, and is not in a sheet t
       return cover;
     }
     const given = { seconds: 7, SLIT: 1.6, listAt: () => [1, 0, 0, 0], lay };
-    const finish = (show, a) => whole(() => shader(['finish'], { ...given, show }).finish(0, ink(a)));
+    const finish = (show, a) =>
+      whole(() => shader(['finish', 'visible'], { ...given, show }).finish(0, ink(a)));
     close(finish(0, 0.1), [0.05, 0.025, 0, 0.1]);
     close(finish(1, 0.1), range(4).fill(cover), 'thin ink stays');
     const thick = [0.4, 0.2, 0, 0.8].map((v) => cover + (1 - cover) * v);

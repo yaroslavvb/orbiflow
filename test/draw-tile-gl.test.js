@@ -53,16 +53,16 @@ test('a drawing of many strokes has its tiles in the first picture that asks: th
   } finally { globalThis.document = was; }
 });
 
-test('its context lost and given back, or another module\'s: made anew, by the next to ask', async () => {
+test('its context lost, or another module\'s and given back: made anew, by the next to ask', async () => {
   const p = page(), T = createTileGl(p.doc);
   T.ok(); await shaderCompile.whenIdle();
   assert.equal(T.ok(), true);
   p.canvases[0].lose(true);
-  assert.deepEqual([T.ok(), T.canPole(), T.lost()], [false, false, true]);
-  p.canvases[0].lose(false);
-  assert.equal(T.ok(), null);
+  assert.deepEqual([T.ok(), T.canPole()], [null, null], 'on a canvas of its own, and nobody waits for the first one');
   await shaderCompile.whenIdle();
   assert.deepEqual([T.ok(), p.n.contexts, T.counts().made], [true, 2, 2]);
+  p.canvases[0].lose(false);
+  assert.deepEqual([T.ok(), p.n.contexts], [true, 2], 'nor does it matter that it comes back after all');
 
   const gl = p.context(), was = p.n.links, E = createTileGl(p.doc, gl);
   assert.equal(E.ok(), null); await shaderCompile.whenIdle();

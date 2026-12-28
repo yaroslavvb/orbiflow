@@ -342,12 +342,12 @@ export function createPageCamera({ page, ask, parts }) {
   /** Keep the view as it stands. → takes the page back to it from a step S */
   function keepView() {
     const st = page.view.m.st, geo = page.view.m.geo, glide = page.hand.glide;
-    const view = st.view.slice(), root = st.root, stood = tcStanding(st), home = page.view.home, gone = page.view.gone, trip = page.view.trip;
+    const { view, root, _held } = st, stood = tcStanding(st), home = page.view.home, gone = page.view.gone, trip = page.view.trip;
     const M = clocksCam.M, B = parts.pane.B, p = glide && glide.p, lay = glide && glide.lay;
     const cam = geo ? { cam: copyOf(geo.cam), camPrev: copyOf(geo.camPrev), camEpoch: geo.camEpoch || 0 } : null;
     return (S) => {
       const m = page.view.m;
-      m.st.view = view; m.st.root = root; tcStandAgain(m.st, stood);
+      m.st.view = view; m.st.root = root; m.st._held = _held; tcStandAgain(m.st, stood);
       page.view.home = home; page.view.gone = gone; page.view.trip = trip;
       clocksCam.M = M; parts.pane.B = B;
       if (page.hand.glide) { page.hand.glide.p = p; page.hand.glide.lay = lay; }
@@ -465,9 +465,9 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- a zoom
 
-  /** What a zoom tells the exposure, the pane and the address: by how much, in logarithm, and how far the chart's own middle went with it. */
+  /** What a zoom tells the exposure, the pane and the address: by how much, in logarithm, and how far the chart's own middle went with it, or past 16 times what stands in the pane's (camera-accumulator.js). */
   function noteZoom(by, dx, dy) {
-    parts.loop.camAcc.addZoom(by, dx, dy);
+    parts.loop.camAcc.addZoom(by, dx, dy, !!disc.deep());
     if (page.hand.inTick) return;
     if (parts.pane.on) parts.pane.panePush(false);
     parts.url.touch();
@@ -502,17 +502,20 @@ export function createPageCamera({ page, ask, parts }) {
     parts.play?.reframe(S);
     carryMarks(S);
     disc.carry(S);
-    // (into the camera and out of it, the hand's places on the band and in the half-plane are of another kind, hand-chart.js: it takes hold anew)
-    disc.reframe(onward || !straightRim(chartKind()) ? S : null);
+    // (into the camera and out of it, the hand's places on the band and in the half-plane are of another kind, hand-chart.js: it takes hold anew. And so is the slide that brings the place under the hand back there, to the exposure)
+    const same = onward || !straightRim(chartKind()) ? S : null;
+    disc.reframe(same);
+    parts.loop.camAcc.reframe(same);
     parts.pane.settleAll();
     if (!onward) forgetCam(m);
     page.view.moves++;
   }
-  /** Go in at the view as it is. */
-  function enterDeep(W, H) {
-    const { deep, T_enter } = enterDeepFromChart(disc.hypGeom(), W, H, page.view.patLogZoom);
+  /** Go in at the view as it is, for a zoom about the place (ax, ay) of the pane. */
+  function enterDeep(W, H, ax, ay) {
+    const { deep, T_enter } = enterDeepFromChart(disc.hypGeom(), W, H, page.view.patLogZoom), round = !straightRim(chartKind());
     applyDeepShift(T_enter);
-    disc.setDeep({ ...deep, mid: disc.freeMid() });
+    parts.loop.camAcc.passZoom(0.5 * W - (round ? disc.cx() : ax), 0.5 * H - (round ? disc.cy() : ay), round ? 1 : 0);
+    disc.passDeep({ ...deep, mid: disc.freeMid() }, { x: ax - 0.5 * W, y: ay - 0.5 * H });
     return disc.deep();
   }
   /**
@@ -548,13 +551,22 @@ export function createPageCamera({ page, ask, parts }) {
     }
     return d;
   }
-  /** Out of the deep camera, to the chart at this zoom. */
-  function leaveDeep(logZ, viewOffset) {
-    disc.setDeep(null);
-    disc.setViewOffset(...viewOffset);
+  /** Out of the deep camera, to the chart at this zoom. → what a hand's zoom there has made since the last picture (camera-accumulator.js, passZoom) */
+  function leaveDeep(logZ, off, W, H) {
     page.view.patLogZoom = logZ;
     page.view.patZoom = safeLinearZoom(logZ);
-    disc.setZoom(page.view.patZoom);
+    disc.passDeep(null, { z: page.view.patZoom, off });
+    const round = !straightRim(chartKind());
+    return parts.loop.camAcc.passZoom(round ? disc.cx() - 0.5 * W : 0, round ? disc.cy() - 0.5 * H : 0, round ? 1 : 0);
+  }
+  /**
+   * What a zoom of the deep camera by `by`, in logarithm, about the place (x, y) px from the pane's middle is on the straight chart that the picture has come out to: that is zoomed about a place of its own, and the slide beside it brings the place under the
+   * hand back. The exposure hears of it as of any zoom there. (Until Mon 28 Dec 2026 the one picture in which a zoom came out on the band or in the half-plane stood sharp among smeared ones.)
+   */
+  function tellSlideBeside({ by, x, y }, W, H) {
+    const G = halfPlane(), at = pointUnder(0.5 * W + x, 0.5 * H + y, G), f = Math.exp(by), was = at && (G ? [f * at[0], 1 + f * (at[1] - 1)] : [f * at[0], f * at[1]]);
+    const back = was && (G ? uhpBorelMotion(page.view.uhpAngle, at, was) : bandMotion(parts.charts.bandNow(), at, was));
+    if (back) parts.loop.camAcc.addH(so21StepToPSU(inv(back.S)), page.hand.inTick);
   }
   function zoomDeep(logZ, x, y) {
     if (Math.abs(logZ - page.view.patLogZoom) < 1e-11) return false;
@@ -565,16 +577,21 @@ export function createPageCamera({ page, ask, parts }) {
     const { width: W, height: H } = disc.rect(), RpxBase = disc.RpxBase(), SBase = disc.SBase();
     // (about the middle of the part that the panel leaves free, where there is no pointer: as in zoomPlain. Until Sun 27 Dec 2026 what stood there went 78 px aside as Play was zoomed by half)
     const [midX, midY] = disc.middle(), ax = Number.isFinite(x) ? x : midX, ay = Number.isFinite(y) ? y : midY;
-    const from = disc.deep() || enterDeep(W, H), to = Math.max(logZ, Math.min(from.logZ, DEEP_EXIT_LOG_Z)), out = to <= DEEP_EXIT_LOG_Z;
+    const from = disc.deep() || enterDeep(W, H, ax, ay), to = Math.max(logZ, Math.min(from.logZ, DEEP_EXIT_LOG_Z)), out = to <= DEEP_EXIT_LOG_Z;
     const d = stepDeep(from, to - from.logZ, { W, H, ax, ay, RpxBase, SBase });
+    const by = to - from.logZ, came = -Math.expm1(-by);
+    disc.zoomedDeep(by, ax - 0.5 * W, ay - 0.5 * H);
+    parts.loop.camAcc.addZoom(by, came * (0.5 * W - ax), came * (0.5 * H - ay), true);        // (noteZoom, below, tells the rest of it)
     if (out) {
       const at = exitDeepToChart(d, W, H, RpxBase, SBase, disc.fitW()), held = chartKind() === 'band' ? deepUnproject(d, W, H, ax, ay) : null;
       // (the camera stands upright on the rim, and the half-plane's chart may stand turned: that turn is put back)
       applyDeepShift(chartKind() === 'uhp' ? mul(at.T_exit, rot(page.view.uhpAngle)) : at.T_exit);
-      leaveDeep(at.logZ, [at.viewOffX, at.viewOffY]);
+      const made = leaveDeep(at.logZ, [at.viewOffX, at.viewOffY], W, H);
       // (the strip lies in the middle of the picture again, and the place is brought back under the pointer, as in zoomPlain)
       const was = held && toBand(apply(inv(at.T_exit), held.p)), now = held && pointUnder(ax, ay, null);
       if (was && now && Math.hypot(was[0] - now[0], was[1] - now[1]) > 1e-9) movePattern(was, now, true, true);
+      // (which is no way that the picture came)
+      if (straightRim(chartKind())) { parts.loop.camAcc.reframe(null); if (made) tellSlideBeside(made, W, H); }
     } else {
       disc.setDeep(d);
       page.view.patLogZoom = d.logZ;
@@ -584,8 +601,7 @@ export function createPageCamera({ page, ask, parts }) {
     page.pane.sharpAnchor = null;
     disc.invalidateSharpAnchor();
     pane.setZoom(page.view.patZoom, { sync: false });
-    // (the frame that comes out of it is drawn sharp: it stood in the camera's frame before, and the shutter would take the way between the two for the picture's)
-    if (out) noteZoom(0, 0, 0); else noteZoom(to - from.logZ, 0.5 * W - ax, 0.5 * H - ay);
+    noteZoom(0, 0, 0);
     page.pane.scStale = true;
     page.pane.dirty2 = true;
     fluid.markDirty();
@@ -686,6 +702,7 @@ export function createPageCamera({ page, ask, parts }) {
     dx += short * nx; dy += short * ny;
     const nearer = stepDeep(deep, Math.LN2, { ...at, ax: 0.5 * W - dx, ay: 0.5 * H - dy });
     disc.setDeep({ ...stepDeep(nearer, -Math.LN2, { ...at, ax: 0.5 * W + dx, ay: 0.5 * H + dy }), logZ: deep.logZ });
+    disc.zoomedDeep(0, dx, dy);
     page.pane.scStale = true;
     return [dx, dy];
   }
@@ -738,6 +755,8 @@ export function createPageCamera({ page, ask, parts }) {
     const m = page.view.m, next = clampPatZoom(z);
     if (m && m.kind === 'H' && (disc.deep() || next > Math.exp(DEEP_ENTER_LOG_Z))) {
       zoomPattern(next / Math.max(1e-12, page.view.patZoom), NaN, NaN, Math.log(next) - page.view.patLogZoom);
+      disc.leapt();
+      parts.loop.camAcc.leapt();
     } else {
       page.view.patZoom = next;
       page.view.patLogZoom = Math.log(next);

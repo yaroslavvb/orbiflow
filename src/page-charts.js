@@ -8,16 +8,18 @@
 //   the ring                    a frieze closed on itself: how many of its repeats stand on it, and its geometry
 //   the half-plane              the line that a catalogue's picture is zoomed along (openAxis)
 //   the band                    the line of the surface that lies level in it, and how far the middle is off that line
+//   placeInMiddle()             the place of the pattern in the middle of its pane, which a slider leaves where it is; around a slider's
+//                               step noteLine() and holdBand() keep the band's line level
 
 import { request } from './loop.js';
-import { fence, forgetCam } from './model.js';
+import { fence, forgetCam, turnHeld } from './model.js';
 import { takesTc } from './print-kinds.js';
-import { chartOf, chartGeom, defaultHypChart, isHypChart, isRadialChart, defaultUhpAngle } from './chart.js';
+import { chartOf, chartGeom, defaultHypChart, isHypChart, isRadialChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
 import { DEEP_ENTER_LOG_Z, deepInPane, deepMiddle, safeLinearZoom, stepDeepAside } from './hyp-deep-zoom.js';
-import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel } from './band-line.js';
+import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
 import { standOf, standSphere } from './sphere.js';
-import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom } from './euclid-chart.js';
+import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom, euclidScaleAt, unprojectEuclid } from './euclid-chart.js';
 import { apply, mul, rot, tidy, turnOf, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { catalogAxis } from './uhp-axis.js';
@@ -25,6 +27,10 @@ import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { unfoldsOnto, straightRim } from './chart-kinds.js';
+import { placeUnit } from './place-hand.js';
+
+/** So many CSS px has a unit of the plane where something of the pattern can be seen. */
+const SEEN_PX = 12;
 
 /** The charts that an address asks for, before any surface is up. */
 export function chartsFromAddress(page, href) {
@@ -76,11 +82,31 @@ export function createPageCharts({ page, ask, parts }) {
   };
   const syncLockY = () => { disc.lockY = isFrieze(page.view.m) && activeEuclidChart() === 'plane'; };
 
+  /**
+   * The place of the pattern that stands in the middle of its pane, by how it stands there also while the Surface is in front of it: what a slider leaves where it is (slider-hold.js). Where there is nothing of the pattern, or it
+   * is too small to be seen, as by a rim and far out on Riemann's sphere, it is the nearest place that can be: over the screen towards the chart's own middle, and then through the plane towards the picture's.
+   */
+  function placeInMiddle() {
+    // (with the Surface in front it has the small pane, and in one of another shape the half-plane's middle is another place: a slider that was taken back there left the picture .06 of the plane's unit aside. Found Sun 27 Dec 2026)
+    const { width: W, height: H } = (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || disc.rect();
+    const flat = isKind('E'), { off, deep } = disc.placed(), zoom = page.view.patZoom, fitW = W + 2 * disc.freeMid(), aside = off.map((v) => v * placeUnit(fitW, H));
+    const G = flat ? euclidChartGeom(activeEuclidChart(), W, H, { subtype: flatSubtype(), zoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView: page.view.riemannView, fitW, panX: aside[0], panY: aside[1] })
+      : chartGeom(page.view.chartKind, W, H, page.view.uhpAngle, zoom, fitW, ...aside, deep);
+    const placeAt = flat ? unprojectEuclid : unproject, pxAt = flat ? euclidScaleAt : scaleAt;
+    let at = null;
+    for (let f = 1; f > 0 && !at; f = deep ? 0 : f - 1 / 64) at = placeAt(G, G.cx + f * (fitW / 2 - G.cx), G.cy + f * (H / 2 - G.cy));
+    let [x, y] = at && Number.isFinite(at.p[0] + at.p[1]) ? at.p : ORIGIN;
+    for (;;) {
+      const p = [x, y, flat ? 1 : Math.hypot(1, x, y)];
+      if (pxAt(G, p) >= SEEN_PX || !(Math.hypot(x, y) > 1e-3)) return p;
+      x *= 0.9; y *= 0.9;
+    }
+  }
+
   // THE BAND (chart.js; his note of Sat 12 Dec 2026, 22:03). The picture stands on it by a line of the surface
   // (band-line.js): level, and bandDepth under the middle of the picture, 0 as it opens. bandLost: something else than a
-  // hand has moved the picture, and where the line lies is looked up when it is next wanted. bandIs: which line of the
-  // surface it is, asked as a slider is taken; undefined: not asked yet.
-  const bandNow = () => { if (page.view.bandLost) { page.view.bandLost = false; page.view.bandIs = undefined; const go = parts.play.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
+  // hand has moved the picture, and where the line lies is looked up when it is next wanted.
+  const bandNow = () => { if (page.view.bandLost) { page.view.bandLost = false; const go = parts.play.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
   /** For the checks: which line it is, the repeat along it, how far the middle is above it, and how far the nearest line of its kind lies off the place that says (0: it is there). */
   function bandState() {
     if (!onBand()) return null;
@@ -97,13 +123,34 @@ export function createPageCharts({ page, ask, parts }) {
   /** Stand the picture on the band's line: the copy of it that is nearest, level across the middle. */
   function openBand() {
     goBy(() => (onBand() ? toBandView(page.view.m) : null));
-    page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
+    page.view.bandDepth = 0; page.view.bandLost = false;
   }
-  /** A slider has changed the surface: its line stays where it lay. */
+  /** The strip's own middle line, as it is seen from the middle of the pane (band-line.js): `way`, `far`, and `up`, 1 where that way is up in the strip. Past 16 times the camera says how near the strip's edge is, and where (hyp-deep-zoom.js). */
+  function stripThere() {
+    const { deep } = disc.placed();
+    if (!deep) return { way: Math.PI / 2, far: 0, up: 1 };
+    const { mode, nx, ny, h0Px, kap } = deep;
+    return { way: mode === 2 ? Math.atan2(ny, -nx) : Math.PI / 2, far: Math.asinh(1 / Math.tan(h0Px * kap)), up: nx + ny };
+  }
+  /** A slider is about to change the surface: which of its lines the picture stands by. (A tube's one line stays where it is, whatever its Length: tree.js, setLength) */
+  function noteLine() {
+    const m = page.view.m, held = m.st._held;
+    if (!onBand() || !held || held.line !== undefined) return;
+    const { way, far, up } = stripThere();
+    // (past 16 times a hand slides the picture as it likes, and it stands by none then)
+    held.line = page.view.bandLost && disc.placed().deep ? null : levelLineIs(m, held.at, way, far - up * bandNow());
+  }
+  /** It has, and what stood in the middle of the picture stands there still (slider-hold.js): the picture is turned about that, so that its line lies level again. */
   function holdBand() {
-    if (!onBand()) return;
-    const S = heldLevel(page.view.m, bandNow(), page.view.bandIs || null);
-    if (S) parts.camera.moveStep({ S, depthAt: () => page.view.bandDepth }, 0, true, true);
+    const m = page.view.m, held = m.st._held;
+    if (!onBand() || m.st.elementary) return;
+    if (!held?.line) { page.view.bandLost = true; return; }
+    const { way, far, up } = stripThere(), to = heldLevel(m, held.line, held.at, way), depth = up * (far - to.far);
+    if (to.S) {
+      if (!parts.camera.moveStep({ S: to.S, depthAt: () => depth, allowExcursion: true }, 0, true, true)) { page.view.bandLost = true; return; }
+      turnHeld(m, to.S);
+    }
+    page.view.bandDepth = depth;
   }
   /**
    * Leaving the band for another chart. On the band the picture is turned so that its line lies level; every other chart has
@@ -274,7 +321,7 @@ export function createPageCharts({ page, ask, parts }) {
         : nextChart(page.view.chartKind));
 
   return {
-    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, bandNow, bandState, holdBand, setChartParam,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand, setChartParam,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

@@ -105,10 +105,33 @@ test('a lost context begins them again', (t) => {
   const card = cardOf(), R = createRenderer(card.canvas, {});
   card.made = true; R.ready();
   for (const f of card.canvas.heard.webglcontextlost) f({ preventDefault() {} });
-  assert.equal(R.ready(), true, 'nothing to wait for while there is no context');
+  assert.deepEqual([R.ready(), R.ready(true)], [false, true], 'who waits goes on waiting, for it is on its way back; and who cannot wait goes on without it');
   card.log.length = 0;
   for (const f of card.canvas.heard.webglcontextrestored) f({});
   assert.deepEqual([card.calls('linkProgram'), R.ok, R.stats.frames], [10, true, 1]);
+});
+
+// (Mon 28 Dec 2026: of 226 pictures of a visit three stood empty, Zip it up opened a second time at a place on its way)
+test('a guest whose context was let go of while it was shut is drawn once its programs are there again, however soon it was opened', async (t) => {
+  const frame = frames(t), card = cardOf();
+  let isOpen = true;
+  const R = createRenderer(card.canvas, { isUsed: () => isOpen });
+  card.made = true; R.render();
+  isOpen = false;
+  for (const f of card.canvas.heard.webglcontextlost) f({ preventDefault() {} });
+  isOpen = true; card.made = false;
+  assert.equal(R.ready(true), true, 'it is opened at once, and has no picture yet');
+  R.setMarkers([]); frame();
+  card.log.length = 0;
+  for (const f of card.canvas.heard.webglcontextrestored) f({});
+  for (let i = 0; i < 3; i++) frame();
+  // (whether a context is lost the browser knows by itself)
+  assert.deepEqual([R.stats.frames, card.askedSince().filter((q) => q !== 'isContextLost')], [0, []], 'the card is not waited for');
+  card.made = true;
+  // (a caller that draws by himself, as this one did above, is left to it for a few pictures)
+  await new Promise((ok) => { setTimeout(ok, 200); });
+  for (let i = 0; i < 3; i++) frame();
+  assert.equal(R.stats.frames, 1);
 });
 
 test('the program that lays the figure\'s print on the sheet is begun with its maker, and waited for by the first who needs it', (t) => {
@@ -248,6 +271,21 @@ test('nothing is painted for it under an Unfold that plays, nor in a frame that 
   assert.equal(w.painted.length, 5);
   w.busy = false; w.go(3000);
   assert.equal(w.painted.length, 6);
+});
+
+// (Mon 28 Dec 2026, ∗642 opened out of the Jets: the program of a flick follows on the first picture of the Quotient, and came when the way had set out. The picture that it wants was painted as that passed the tile, in the middle of the motion)
+test('a picture that is asked for on the way is painted while the tile rests, and not where the way goes on from it at once', (t) => {
+  for (const [hash, passes, more] of [['k=x', false, 1], ['k=*642', true, 0]]) {
+    const w = pageOf(t, hash);
+    w.go(4000);
+    const { length } = w.painted;
+    w.busy = true; w.print.unfold({ t: 0.5, tile: 0, passes });
+    w.print.painterCame(); w.go(1000);
+    assert.equal(w.painted.length, length, `${hash}: none on the way`);
+    w.print.unfold({ t: 0, tile: 0, passes }); w.go(100);
+    assert.equal(w.painted.length, length + more, `${hash}: at the tile`);
+    t.mock.reset(); t.mock.timers.reset();
+  }
 });
 
 test('programs that the warming began, and that come when it is over, have a picture painted with them at the next rest', (t) => {

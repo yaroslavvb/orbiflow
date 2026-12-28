@@ -4,7 +4,7 @@
 // What the pattern shows: euclid-scene.js, euclid-collars.js, euclid-prints.js.)
 
 import { mul } from './hyp.js';
-import { AREA, move, FLAT_LEN_MIN, FLAT_LEN_MAX, wrapTwFlat, anchorTwistView } from './flat.js';
+import { AREA, move, FLAT_LEN_MIN, FLAT_LEN_MAX, wrapTwFlat, reshapeFlat } from './flat.js';
 import { fine } from './sphere.js';
 import { metaOf, euclidKey, featuresOfKey, modelOfEuclid } from './euclid-model.js';
 import { FRIEZE_PERIOD, AXIS_KEEP, BAND, rosetteMiddle, ROSETTE_REACH, rosetteLocked, rosetteHold, rosetteOfKey } from './euclid-rosette.js';
@@ -43,24 +43,20 @@ export function rangeEuclid(st) {
   return meta ? { lo: meta.lo, hi: meta.hi } : { lo: FLAT_LEN_MIN, hi: FLAT_LEN_MAX };
 }
 
-export function setLengthEuclid(st, len) {
+export function setLengthEuclid(st, len, at) {
   const meta = metaOf(st.key);
   if (!meta || meta.dim === 0 || !Number.isFinite(len)) return st;
-  st.len = Math.max(Math.min(meta.lo, st.len), Math.min(Math.max(meta.hi, st.len), len));
+  reshapeFlat(st, { len: Math.max(Math.min(meta.lo, st.len), Math.min(Math.max(meta.hi, st.len), len)) }, at);
   st.L = st.len;
   return st;
 }
 
-export function setTwistEuclid(st, tw) {
+export function setTwistEuclid(st, tw, at) {
   const meta = metaOf(st.key);
   if (!meta || !meta.hasTwist || !Number.isFinite(tw)) return st;
-  const prev = Number.isFinite(st.tw) ? st.tw : 0;
   // Both ends of the slider describe the same lattice, with different
   // winding coordinates. Keep the chosen frame, including on reopening.
-  const next = tw >= -0.5 && tw <= 0.5 ? tw : wrapTwFlat(tw);
-  st.tw = next;
-  anchorTwistView(st, next - prev);
-  return st;
+  return reshapeFlat(st, { tw: tw >= -0.5 && tw <= 0.5 ? tw : wrapTwFlat(tw) }, at);
 }
 
 export function cutsEuclid(st) {
@@ -185,12 +181,12 @@ export const num = (v) => String(Math.round(v * 1e5) / 1e5);
  */
 export const numOf = (text, opens) => (text === num(opens) ? opens : Number(text));
 
-/** size: how a number of it is written (model.js, encode). */
+/** size(x, opens): how a number of it is written, where the surface opens with that one (model.js, encode). */
 export function encodeEuclid(st, size = num) {
   const meta = metaOf(st.key);
   if (!meta || meta.dim === 0) return '';
-  if (meta.hasTwist) return `&e=${size(st.len)}_${size(st.tw)}`;
-  return `&e=${size(st.len)}`;
+  if (meta.hasTwist) return `&e=${size(st.len, meta.len0)}_${size(st.tw, 0)}`;
+  return `&e=${size(st.len, meta.len0)}`;
 }
 
 export function decodeEuclid(st, q) {
@@ -198,7 +194,8 @@ export function decodeEuclid(st, q) {
   const e = typeof q.get === 'function' ? q.get('e') : q.e;
   if (e) {
     const parts = String(e).split('_'), len = numOf(parts[0], st.len), tw = numOf(parts[1], st.tw);
-    if (Number.isFinite(len)) setLengthEuclid(st, len);
+    // (a link that names no place was made where the plane's own first point stands as the surface opens, for no Length moved that until Sun 27 Dec 2026: it opens there still)
+    if (Number.isFinite(len)) { const { view } = st; setLengthEuclid(st, len); st.view = view; }
     if (Number.isFinite(tw)) setTwistEuclid(st, tw);
   }
   const v = typeof q.get === 'function' ? q.get('v') : q.v;

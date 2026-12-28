@@ -9,6 +9,11 @@ import assert from 'node:assert/strict';
 
 import { createPainters, checkRow, ROW_FIELDS, PATHS, LAYERS } from '../src/pane-painters.js';
 import { ROWS } from '../src/plan-pane.js';
+import { programsOfScene } from '../src/chain-gl-layers.js';
+import { featuresOf, makeModel, parseSignature } from '../src/model.js';
+import { makeEmptyScene } from '../src/page-scene.js';
+import { scene } from '../src/pattern.js';
+import { sceneByFeature } from '../src/scene-by-feature.js';
 
 const row = (name, more = {}) => ({ name, path: '2d', layer: 'c2', caps: () => true, draw: () => true, drew: null, warm: null, release: null, ...more });
 
@@ -195,7 +200,7 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
   let moved = 0;
   chain.reproject = () => { moved++; return true; };
   chain.render = () => true;
-  chain.blurInfo = () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true });
+  chain.blurInfo = () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true });
   chain.setVisible = () => {};
   D.draw({
     kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })],
@@ -211,7 +216,7 @@ test('D.reprojectGL is the row reproject: the same answer, the path it keeps wri
 // (a finer part of what the open tile wears goes by it: torus-print.js, paintParts)
 test('the disc says how far out the strands\' last picture has its print whole: they let go of it over the last 0.65 of their list', async (t) => {
   const D = await withDisc(t, makeGL()), chain = D.getChainGL(), sc = { cones: [{ f: 0, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] };
-  Object.assign(chain, { isReady: () => true, render: () => true, setVisible() {}, blurInfo: () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true }) });
+  Object.assign(chain, { isReady: () => true, render: () => true, setVisible() {}, blurInfo: () => ({ blurActive: false, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true }) });
   const draw = (sceneR) => { D.draw({ kind: 'H', chart: 'disc', colors: ['#345'], names: null, collar: [Object.assign([Object.assign([], { look: 'mail' })], { strands: true })], scene: sc, useDomainGL: false, rest: true, sceneR }); return D.wholeTo(); };
   assert.equal(draw(5), 4.35); assert.equal(D.renderPath(), ROWS['strands-gl'].path); assert.equal(draw(2.4), Infinity, 'a list so short has no such end'); assert.equal(draw(undefined), Infinity);
 });
@@ -279,4 +284,36 @@ test('at the first rest of a view the pane has the shutter of the chart that is 
   D.kind = 'E'; D.euclidChart = 'plane'; D.prepareGLTargets();
   D.euclidChart = 'riemann'; D.prepareGLTargets();
   assert.deepEqual([asked[0], asked[1], asked[2][0], asked[3], asked.length], [['H', 'disc'], ['H', 'klein'], 'E', 'round', 4]);
+});
+
+// Found on Mon 28 Dec 2026 by the browser's checks, before it went live: a picture that the folding painter has comes without its scene, so nobody told the strands' painter of the funnels, the cusps and the marks that it draws the same print
+// with, from the zoom on at which the two change places. The 2D canvas had the first such zoom of a visit for some pictures, and it has other edges: 33 % of white in a cell of 23f's Pebbles. The class: every kind of end and of mark.
+test('a picture that the folding painter has tells of all that the strands\' painter draws the same print with', async (t) => {
+  const D = await withDisc(t, makeGL()), chain = D.getChainGL(), folding = D.painters.get('folding'), there = folding.caps; let told = null;
+  Object.assign(chain, { isInitialized: () => false, foresee: (x) => { told = x; } });
+  t.after(() => { folding.caps = there; });
+  const strip = (look, more) => Object.assign([[0, 0, 1], [0.2, 0, Math.hypot(1, 0.2)], [0, 0.2, Math.hypot(1, 0.2)]], { look, ...more }), collar = [Object.assign([strip('mail'), strip('fill', { cuspE: 1 })], { strands: true })];
+  const names = (x) => [...programsOfScene(x)].sort();
+  const tell = (m, chart, scene, { isThere = true, ...more } = {}) => {
+    folding.caps = () => isThere; told = null; D.kind = m.kind; if (m.kind === 'H') D.setChart(chart, 0);
+    try { D.draw({ kind: m.kind, chart, colors: ['#345'], names: null, collar, scene, model: m, useDomainGL: false, rest: true, print: 'pebbles', ...more }); } catch { /* (a card that does nothing: what the pane told of came before) */ }
+    return names(told);
+  };
+  let asked = 0; const ends = new Set();
+  for (const sig of ['23∞', '*23∞', '22*∞', '23f', '3f*', '*|*|*', '*2|*3', '∞∞∞', '∞ff', 'o∞', '*2223', '237', 'oo', 'o**', '2222', '*442', '3*3', 'xx', '**']) {
+    const m = makeModel(parseSignature(sig)), feats = featuresOf(m), flat = m.kind === 'E';
+    const lists = flat ? { cones: [{}], lines: [{ open: true }] } : sceneByFeature(scene(m, 5, { cache: false, skipSegs: true }), m, feats, new Map(feats.map((x) => [x.key, x])), feats.map(() => null));
+    const whole = names({ kind: m.kind, collar, cones: lists.cones, lines: lists.lines, funnels: lists.funnels, sceneIdeal: lists.ideal });
+    for (const chart of flat ? ['plane'] : ['disc', 'uhp', 'band', 'klein']) {
+      const got = tell(m, chart, makeEmptyScene(m.kind)), lacks = whole.filter((name) => !got.includes(name));
+      assert.deepEqual(lacks, [], `${sig}, ${chart}: nobody told of ${lacks}`);
+      asked++; for (const name of whole) ends.add(name);
+      // (with its marks put away it tells of none; and one that the strands' painter draws itself, before the other is there, of what is in its scene and of no more)
+      const bare = tell(m, chart, makeEmptyScene(m.kind), { marks: false });
+      assert.ok(!bare.includes('cone') && !bare.includes('line') && !bare.includes('flat'), `${sig}, ${chart}: ${bare}`);
+      assert.deepEqual(tell(m, chart, makeEmptyScene(m.kind), { isThere: false }), names({ kind: m.kind, collar }), `${sig}, ${chart}, at the first picture`);
+    }
+  }
+  assert.ok(asked > 50, `${asked} views`);
+  assert.deepEqual(['cone', 'cuspFill', 'flat', 'funnel', 'funnelCuff', 'line'].filter((name) => !ends.has(name)), []);
 });

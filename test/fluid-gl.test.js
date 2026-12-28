@@ -40,8 +40,9 @@ import { tcGens, tcPillowAnew, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { offsetsWith } from '../src/tc-group.js';
 import { FOLD_AT_HOME_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { SPARK_UPDATE_FS, SPARK_LIT_FS } from '../src/fluid-shaders-sparks.js';
-import { createMockGl, watchPasses } from './_gl-mock.js';
+import { createMockGl, watchPasses, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
+import { ONE_SQUARE } from './_fluid-card.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
 
@@ -380,7 +381,7 @@ test('3• Riemann and the other projected Euclidean charts have their shutter d
   }
 });
 
-test('an early drag uses the existing exposure while the projected shutter links and is drawn with, one program at a time', async () => {
+test('an early drag is drawn sharp while the projected shutter links and is drawn with, one program at a time, and no other is made for the meantime', async () => {
   // (with the sheet of a turning Riemann sphere, whose four programs come the same way, and without)
   for (const sheet of [true, false]) {
     const env = createMockWebGL2Env();
@@ -423,7 +424,7 @@ test('an early drag uses the existing exposure while the projected shutter links
       };
       assert.deepEqual(eachFrame(20), { begun: 1, links: 0, drawn: 0 }, 'one is begun in a frame, and none is waited for');
       assert.equal(waits, 0);
-      assert.ok(polls > 0 && f.stats().flowTaps?.effective >= 2 && !(f.stats().flowTaps.sheet > 0));
+      assert.ok(polls > 0 && f.stats().flowTaps?.effective === 1 && !(f.stats().flowTaps.sheet > 0));
       complete = true;
       assert.deepEqual(eachFrame(24), { begun: 0, links: 1, drawn: 1 }, 'then one is taken in a frame, and drawn with');
       assert.equal(waits, 0);
@@ -2727,7 +2728,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
   const origDrawArrays = env.gl.drawArrays.bind(env.gl);
   env.gl.shaderSource = (s, src) => {
     for (const [k, v] of Object.entries(FLUID_SHADERS)) {
-      if (v === src) s._tag = k;
+      if (v === wholeText(src)) s._tag = k;
     }
     return origShaderSource(s, src);
   };
@@ -3809,7 +3810,7 @@ test('geodesics dyeOnly fast path skips velocity/pressure PDE passes and uses 51
   env.gl.useProgram = (p) => {
     if (p && p._fsSrc) {
       for (const [k, src] of Object.entries({ ...FLUID_SHADERS, INK_H_FS })) {
-        if (src === p._fsSrc) { usedTags.push(k); break; }
+        if (src === wholeText(p._fsSrc)) { usedTags.push(k); break; }
       }
     }
     origUseProg(p);
@@ -4191,7 +4192,7 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
   const prevWin = globalThis.window;
   const prevScreen = globalThis.screen;
   const shutInternalFormats = [];
-  const srcLinearWrites = [];
+  const texts = new Map();
   const dstLinearWrites = [];
   const filterWrites = [];
   const drawsByTag = new Map();
@@ -4208,7 +4209,7 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
   env.gl.getFramebufferAttachmentParameter = null;
   env.gl.shaderSource = (s, src) => {
     for (const [k, v] of Object.entries(FLUID_SHADERS)) {
-      if (v === src) s._tag = k;
+      if (v === wholeText(src)) { s._tag = k; texts.set(k, src); }
     }
     return origShaderSource(s, src);
   };
@@ -4227,7 +4228,6 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
     return origUseProgram(p);
   };
   env.gl.uniform1f = (loc, v) => {
-    if (loc && loc.name === 'uSrcLinear') srcLinearWrites.push({ tag: curTag, v });
     if (loc && loc.name === 'uDstLinear') dstLinearWrites.push({ tag: curTag, v });
     return origU1f(loc, v);
   };
@@ -4258,7 +4258,6 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
     const M1 = { kind: 'H', M: [cp, 0, sp, 0, 1, 0, sp, 0, cp], flip: false };
 
     shutInternalFormats.length = 0;
-    srcLinearWrites.length = 0;
     dstLinearWrites.length = 0;
     filterWrites.length = 0;
     assert.equal(f.render({
@@ -4268,7 +4267,7 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
 
     assert.ok(shutInternalFormats.filter((x) => x.internalformat === env.gl.SRGB8_ALPHA8).length >= 2, 'allocates both shutSharpFbo and shutTmpFbo as SRGB8_ALPHA8');
     assert.ok(dstLinearWrites.some((x) => x.tag === 'DISPLAY_H_FAST_FS' && x.v === 1), 'Pass 0 outputs linear into SRGB8_ALPHA8 shutSharpFbo');
-    assert.ok(srcLinearWrites.some((x) => x.tag === 'FLOW_FLUID_H_FS' && x.v === 1), 'Pass 1 samples shutSharpFbo with hardware sRGB decode (uSrcLinear=1)');
+    assert.ok(drawsByTag.get('FLOW_FLUID_H_FS') >= 1 && /const float uSrcLinear = 1\.0;/.test(texts.get('FLOW_FLUID_H_FS')), 'Pass 1 samples shutSharpFbo with hardware sRGB decode, and there is no other way in it');
     assert.equal(filterWrites[filterWrites.length - 1], 1, 'tablet_high UHP fullscreen shutter forces bilinear Pass 0 (uFilter=1)');
 
     const ft = f.stats().flowTaps;
@@ -4983,7 +4982,7 @@ test('mobile_low skips bloom/sparks compiles, pools shut/uvCache/grid FBOs acros
   env.gl.createTexture = () => { texCreates++; return origCreateTex(); };
   env.gl.deleteTexture = (t) => { texDeletes++; origDeleteTex(t); };
   env.gl.shaderSource = (s, src) => {
-    for (const [k, v] of Object.entries(FLUID_SHADERS)) if (v === src) s._tag = k;
+    for (const [k, v] of Object.entries(FLUID_SHADERS)) if (v === wholeText(src)) s._tag = k;
     return origShaderSource(s, src);
   };
   env.gl.attachShader = (p, s) => {
@@ -5080,7 +5079,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
   env.gl.createFramebuffer = () => { fboCreates++; return origCreateFbo(); };
   env.gl.deleteFramebuffer = (f) => { fboDeletes++; origDeleteFbo(f); };
   env.gl.shaderSource = (s, src) => {
-    for (const [k, v] of Object.entries(FLUID_SHADERS)) if (v === src) s._tag = k;
+    for (const [k, v] of Object.entries(FLUID_SHADERS)) if (v === wholeText(src)) s._tag = k;
     if (!s._tag && typeof src === 'string' && src.includes('uHypChildDye') === false && src.includes('foldHypDomain')) s._tag = 'HYP';
     return origShaderSource(s, src);
   };
@@ -5180,7 +5179,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
       createFbo: (w) => { holdAllocs++; return { fbo: { w }, tex: {}, attach: () => 0 }; },
     });
     const velFbo = { read: { attach: () => 0 }, write: { fbo: {} }, swap: () => {} };
-    const ctx160 = { SIM_RES: 160, velFmt: { internal: 1, format: 2, type: 3 }, lutFmt: { internal: 1, format: 2, type: 3 }, velFbo, inradiusCosh: 1.2, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), blit: () => {} };
+    const ctx160 = { ...ONE_SQUARE, SIM_RES: 160, velFmt: { internal: 1, format: 2, type: 3 }, lutFmt: { internal: 1, format: 2, type: 3 }, velFbo, inradiusCosh: 1.2, domainBox: () => ({ cx: 0, cy: 0, hx: 1, hy: 1 }), blit: () => {} };
     const ctx192 = { ...ctx160, SIM_RES: 192 };
     const hE = { kind: 'E', key: 'k1', part: 2, list: [{ parts: 1, M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] }] };
     hold.setClock(0); hold.step(ctx160, 1 / 60, hE);
@@ -5391,7 +5390,7 @@ test('touch Jets defer other surfaces during a gesture and only request fallback
         submitted.push(src);
         return source(shader, src);
       };
-      const count = (name) => submitted.filter((s) => s === FLUID_SHADERS[name]).length;
+      const count = (name) => submitted.filter((s) => wholeText(s) === FLUID_SHADERS[name]).length;
       const f = createFluidGL(env.overlayCanvas), m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m);
       f.setVisible(true);
       f.setDomain(dom, { preserve: false, burst: false });

@@ -29,14 +29,14 @@ import { radialTravelPx, softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { globeMarkRadius, sphereMarkFade, chartMarkSize } from './sphere-marks.js';
 import { featureCount, conesByFeature, collarPlaces } from './paint-2d.js';
-import { plainBandW, plainBandEdge, kagomeBandW, kagomeBandEdge, kagomeBandHalo, globePatchReach, sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
+import { sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
+import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { sphereMarksWithout } from './gen-omit.js';
 import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris } from './sphere-cube-faces.js';
 import { GLOBE_SPECS, CHART_SPECS, SHEET_SPECS } from './sphere-gl-shaders.js';
 import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSphereTaps, shutterWeight, sphereTurnBank, directSphereRotations, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments } from './sphere-shutter.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
-const EDGE_MIN = 0.85;
 /** The triangles of a zoomed ball are made once for every zoom: none of their lines stands farther than this from its curve, in radians, a quarter of a px where the ball's radius has 8,000 (an iPad's at 8 times has 6,200). */
 const ZOOM_WITHIN = 3e-5;
 
@@ -104,8 +104,7 @@ function commaColor(p, colors, edge) {
 /** Which generator the page has left out, if it has. */
 const omitKeyOf = (o) => (o.omitGen && o.omitGen.omit ? o.omitGen.omit.key : '');
 
-// Widths and radii in px as angles on a ball of radius `rRef` px.
-const pxToHalfAng = (wPx, rRef) => Math.max(0.0012, (0.5 * wPx) / rRef);
+// A radius in px as an angle on a ball of radius `rRef` px.
 const coneMarkAng = (rRef) => globeMarkRadius(rRef) / rRef;
 
 /**
@@ -304,6 +303,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       label: 'Compiling sphere pattern shaders',
       priority: 1,
       patient: true,                                         // (the canvas has the picture until they are there)
+      quiet: !isNext(),                                      // (nobody waits for them beside another surface: the page's bar stood over the Weave of ∗642, pressed out of the Jets, and told of "sphere pattern shaders")
       isCancelled: () => disposed,
       // (the still ball's program and the one that ends a turn draw onto the canvas, and are made there one by one as long as nothing is
       // shown on it: the ball's first picture made both, 131 ms on an M5)
@@ -889,15 +889,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const kagomePatchesPre = [];
     if (o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
       const bands = o.sphereWeave.bands;
+      /** A band's colours, and the half widths of the ground it clears round itself, of its edge and of its body. */
+      const coats = (b) => { const at = weaveCoats(b, o.woven, rRef); return { color: b.color, edgeColor: edgeTint(b.color, edge), haloH: at.halo, edgeH: at.edge, bodyH: at.body }; };
       if (o.woven) {
-        /** A band's colours, and the half widths of its body, of its edge and of the ground it clears round itself. */
-        const coats = (b) => {
-          const w = kagomeBandW(b, rRef);
-          return {
-            color: b.color, edgeColor: edgeTint(b.color, edge),
-            haloH: pxToHalfAng(kagomeBandHalo(w), rRef), edgeH: pxToHalfAng(kagomeBandEdge(w), rRef), bodyH: pxToHalfAng(w, rRef),
-          };
-        };
         for (let bi = 0; bi < bands.length; bi++) {
           const b = bands[bi];
           const base = buildBaseRibbon(b.pts, true);
@@ -908,28 +902,18 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           }
         }
         forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], null, { bothHemispheres: true }, (band, q, tVec, near, bUnder, sinCross) => {
-          const angHalf = globePatchReach(bands, near, bUnder, sinCross, rRef);
+          const angHalf = patchReach(bands, near, bUnder, sinCross, rRef);
           const bH = buildBaseRibbon(sampleArcS2(q, tVec, angHalf, 8), false);
-          const bE = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * 1.04, 8), false);
-          const bB = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * 1.08, 8), false);
+          const bE = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * PATCH_EDGE, 8), false);
+          const bB = buildBaseRibbon(sampleArcS2(q, tVec, angHalf * PATCH_BODY, 8), false);
           if (bH && bE && bB) {
             kagomePatchesPre.push({ q, bH, bE, bB, ...coats(band) });
           }
         });
       } else {
         for (const b of bands) {
-          const w = plainBandW(b, rRef);
           const base = buildBaseRibbon(b.pts, true);
-          if (base) {
-            weaveBandsPre.push({
-              base,
-              color: b.color,
-              edgeColor: edgeTint(b.color, edge),
-              haloH: 0,
-              edgeH: pxToHalfAng(plainBandEdge(w), rRef),
-              bodyH: pxToHalfAng(w, rRef),
-            });
-          }
+          if (base) weaveBandsPre.push({ base, ...coats(b) });
         }
       }
     }
@@ -957,8 +941,6 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         for (const poly of strands) {
           if (!poly || poly.length < 2) continue;
           const open = !!poly.open, look = poly.look || 'mail';
-          const rib = poly.rib || RIB_S, wmax = poly.wmax || 11;
-          const wPx = Math.max(0.9, Math.min(wmax, rib * 2 * rRef));
           const itCol = poly.color || col;
           const itEdgeCol = edgeTint(itCol, edge);
           const itFlipCol = poly.flipColor || flipCol || null;
@@ -985,19 +967,8 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           } else {
             const base = buildBaseRibbon(poly, !open, within);
             if (!base) continue;
-            let borderH = 0, bodyH = 0, hiH = 0;
-            if (look === 'edge') {
-              borderH = pxToHalfAng(Math.max(EDGE_MIN, Math.min(wmax, wPx)), rRef);
-            } else if (look === 'plain') {
-              bodyH = pxToHalfAng(Math.max(0.8, Math.min(wmax, wPx)), rRef);
-              if (sel) hiH = pxToHalfAng(wPx + 4, rRef);
-            } else {
-              const mailW = Math.max(1.0, Math.min(wmax, wPx));
-              bodyH = pxToHalfAng(mailW, rRef);
-              borderH = pxToHalfAng(mailW + Math.max(1.1, mailW * 0.34), rRef);
-              if (sel) hiH = pxToHalfAng(wPx + Math.max(4, wPx * 0.9), rRef);
-            }
-            items.push({ look, base, open, copyCenters: centersOf([base.cx, base.cy, base.cz]), borderH, bodyH, hiH, col: itCol, edgeCol: itEdgeCol, flipCol: itFlipCol, flipEdgeCol: itFlipEdgeCol, hasFlip });
+            const { edge: borderH, body: bodyH, glow } = strandCoats(poly, RIB_S, rRef);
+            items.push({ look, base, open, copyCenters: centersOf([base.cx, base.cy, base.cz]), borderH, bodyH, hiH: sel ? glow : 0, col: itCol, edgeCol: itEdgeCol, flipCol: itFlipCol, flipEdgeCol: itFlipEdgeCol, hasFlip });
           }
         }
         // (which copies are mirror images, where any strand has a colour of its own for those)
@@ -1428,7 +1399,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // the six faces again, smaller, in the middle of the gesture, 30 ms of it, and again at the stop for the marks)
     const wantFace = isPhone ? 512 : ((2 * Math.max(Rpx, refBase) * dpr > 960) ? 1536 : 1024);
     const faceSize = Math.max(512, Math.min(maxTexSize, wantFace));
-    const rBucket = Math.max(80, Math.round(refBase / 24) * 24);
+    const rBucket = bandRadius(refBase);
     return { faceSize, rBucket, key: buildBakeKey(o, canonScene, faceSize, rBucket, false), maxCache: isPhone ? 3 : 6 };
   }
 
@@ -1585,8 +1556,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // 3D Globe (chartId === 0): SO(3) shutter or 4x RGSSAA at rest.
     if (chartId === GLOBE_ID) {
       const plan = globePlan;
+      // (and as far as its rim has gone in a zoom since the shutter opened: at the far end of the exposure it was so much larger or smaller, and lay aside of here)
+      const was = Math.exp(-grown * (1 + softNow)), rimTo = Math.max(Rpx, Rpx * was + Math.hypot(...about) * Math.abs(1 - was));
       // Circumscribed regular 12-gon radius: R / cos(pi/12) + 3 px AA margin
-      const meshR = (Rpx + 3.0) * 1.036;
+      const meshR = (rimTo + 3.0) * 1.036;
       const useMesh = meshR < 0.88 * Math.hypot(W, H) ? 1 : 0;
 
       const softZoom = zoomed ? softNow : 0, taps = directSphereTaps(globeTravelPx * (1 + softZoom), dpr, !!zoomed);
@@ -1768,18 +1741,36 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     if (!entry.left.length) { entry.left = null; entry.paint = null; }
   }
 
+  let sides = null;                                      // (how large a turn's map is here and a deep zoom's patch, as the pane said at its last rest)
   function warmPipelines({ lowTier = false, isPhone = false, onBall = false } = {}) {
+    sides = [mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone)];
     if (!shadersReady || disposed || !restP) return false;
-    warmMotion(mapSideMost(lowTier, isPhone), zoomSideWanted(lowTier, isPhone));
-    // (and the flat charts', where a ball is up: until they are there the canvas's painter draws the sheet, with other widths,
-    // and the first press on Mercator's strip showed one picture and then the other)
-    if (onBall) { flat.ask(); sheets.ask(); }
+    if (onBall) {
+      // (on another surface the programs are linked and no more: these draws are a ball's as it moves, and fell under an Unfold there, Mon 28 Dec 2026. They come while that page rests: warmStep)
+      warmMotion(...sides);
+      // (and the flat charts': until they are there the canvas's painter draws the sheet, with other widths,
+      // and the first press on Mercator's strip showed one picture and then the other)
+      flat.ask(); sheets.ask();
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
     gl.bindTexture(gl.TEXTURE_2D, null);
     return true;
+  }
+
+  /**
+   * The first draws of a ball as it moves, one to a call, while the page rests on another surface: a press may bring a ball, and a finger take it at once. True while there may be more, or the programs are on their way.
+   * (With none of them made ahead, 532 was pressed out of 3333's Quotient four seconds into a visit, and the first move of a hand there stood for 282 ms, where it had for 111: on the tests' card, Mon 28 Dec 2026.)
+   */
+  function warmStep() {
+    if (!sides || disposed || (warmed && zoomWarmed)) return false;
+    if (!shadersReady) return !!compileJob;
+    if (cardIsBusy()) return true;
+    const more = warmMotionPipelines(...sides);
+    turnsOf(gl).sent();
+    return more;
   }
 
   function invalidate() {
@@ -1814,7 +1805,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   return {
     render,
     warmMarks,
-    warmPipelines,
+    warmPipelines, warmStep,
     /**
      * The programs of the flat charts, asked for before the first picture that needs them: of all of them, for each is one press away,
      * whichever is up. (Until Fri 25 Dec 2026 of the one that was up, and the globe has none. The marks have them made too; with those off

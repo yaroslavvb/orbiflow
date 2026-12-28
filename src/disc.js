@@ -21,6 +21,7 @@ import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
 import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
+import { psuInv, psuToSO21 } from './vendor/psu.js';
 import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
 import { shaderCompile } from './shader-compile.js';
@@ -36,7 +37,7 @@ import { setUhpViewport, setUhpCollarForTiles } from './pattern.js';
 import { uhpCollarInfo } from './disc-uhp-collar.js';
 import { createDrew, blurInfoOf, lodStateOf } from './pane-report.js';
 import { createPainters } from './pane-painters.js';
-import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay } from './plan-pane.js';
+import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress, linkedForPress } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
 import { nowMs, density } from './browser.js';
@@ -45,7 +46,7 @@ import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
 import { nameAhead, hasNamesToCome } from './copy-labels.js';
-import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDisc, NONE } from './paint-2d.js';
+import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
@@ -54,6 +55,7 @@ import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
+import { cusped, funnelled } from './tree.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
 
@@ -78,9 +80,12 @@ export function patDprOf(i, dpr, W, H) {
 /** Whether a draw has names to write; whether anything of it is chosen (the scissors' points and cuts) or lit (o.mark); whether a cone point it shows has its order told by a ring. */
 const hasNames = (o) => !!(o.names && o.names.some(Boolean));
 const hasChosen = (o, selC, selK) => selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0);
+const NOT_CHOSEN = new Set();
+/** What stands for a list of which nothing is known but that there is something in it (tellChain). */
+const SOMETHING = Object.freeze([Object.freeze({}), Object.freeze({ open: true })]);
 const hasRingOrders = (o, cones) => !!(o.orders && o.orders.some(isRingOrder)) && cones.length > 0;
 
-export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null } = {}) {
+export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEnd = () => {}, onReset = () => {}, onMotion = () => {}, onTurn = () => {}, onZoom = () => {}, onPlace = null, turnStops = () => null, isWheelZoomKey = () => false, isPainting = () => false, onPaintStart = () => {}, onPaintMove = () => {}, onPaintEnd = () => {}, asyncCompile = false, onShadersReady = null, onAway = null } = {}) {
   const clampPatZoom = (z) => (Number.isFinite(z) && z > 0 ? Math.max(0.35, aside || D.kind === 'H' || D.kind === 'E' ? z : Math.min(8.0, z)) : 1);
   let deepState = null;
   // Where a zoom about another place than the middle has brought the picture, and the deep camera, are the Pattern's own. While the disc paints what the Surface wears (torus-print.js, lay) they are put
@@ -104,13 +109,16 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** What the pane drew, kept from draw to draw (src/pane-report.js, DREW): the readers below answer from it. */
   const drew = createDrew();
   let c2RimKey = '';
-  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; });
-  // The last picture: its zoom, where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
+  canvas.addEventListener('contextrestored', () => { c2RimKey = ''; onAway?.(); });
+  // The last picture: its zoom, in logarithm (the number itself ends at 1e299), where the chart's middle stood in it, and what it showed (withZoomStep). And what a hand's zooms have made since: the
   // logarithm of the growth, and how far the middle went with it (setZoomAbout). A zoom that the page sets by itself is not in there: it is a leap.
+  // (Past 16 times the chart's middle is far away, and it is how far what stands in the pane's middle has come: zoomedDeep. came: what of that the last picture was drawn with, for whoever asks where its places stood before; passed: it went through 16 times since)
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });
-  let drawn = { zoom: 0, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom;
-  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
-  let domainGLPass = null, foldingAsked = false, glTask = null;
+  let drawn = { log: NaN, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom, came = null, passed = false;
+  // (onAway: its context has gone, or has just come back and holds nothing. The picture is painted on the 2D canvas until its programs are there again)
+  canvas.addEventListener('contextrestored', () => { onAway?.(); });            // (and that canvas has come back empty)
+  const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onAway, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
+  let domainGLPass = null, foldingAsked = false, glTask = null, isTold = false;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;
   function uploadEuclidCanvas(gl, srcCanvas) {
     if (!gl || typeof gl.createTexture !== 'function' || !srcCanvas) return null;
@@ -187,23 +195,27 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     begin();
   }
   /**
-   * While chain-gl's programs are being made it is told what this picture would be drawn with: those have their first draws first, and
-   * the painter is ready with them (chain-gl.js, foresee). Of a sphere, and of a fluid without marks, it draws nothing. `folds`: one that
+   * While chain-gl has programs to be made it is told what this picture would be drawn with: those come first, and the painter is ready
+   * for the picture with them (chain-gl-programs.js, foresee). Of a sphere, and of a fluid without marks, it draws nothing. `folds`: one that
    * the folding painter has, once it is there (plan-pattern.js, planPainter: none of whole pieces side by side, no weave and no marks over
    * another painter's print): 'after' the painter of the strands, or 'first' in a chart of the whole flat plane, which nobody else draws
    * on the card (planFlat).
    */
   function tellChain(o, f) {
-    if (!chainGL || chainGL.isInitialized()) return;
-    const alone = !!o.fluid, isBall = o.kind === 'S';
-    if (isBall || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, isBall }); return; }
+    if (!chainGL || (chainGL.isInitialized() && !chainGL.hasFirstDraws())) return;
+    isTold = true;
+    const alone = !!o.fluid;
+    if (o.kind === 'S' || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, on: o.kind }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !isRadialChart(f.chart))
       && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+    // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
+    // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
+    const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
     chainGL.foresee({
       kind: o.kind, chart: f.chart, alone, folds: !folds ? '' : isProjected ? 'first' : 'after',
-      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: f.sc.funnels,
-      cones: f.conesShown, lines: f.linesShown, segs: f.segsShown, glides: f.glidesShown, ideal: f.idealShown,
+      collar: o.collar, weave: o.weave, woven: o.woven, commas: o.commas, funnels: or(f.sc.funnels, st && funnelled(st)),
+      cones: or(f.conesShown, hasMarks), lines: or(f.linesShown, hasMarks), segs: f.segsShown, glides: f.glidesShown, sceneIdeal: or(f.sc.ideal, st && cusped(st)),
     });
   }
   const canUseChainGL = (collar) => {
@@ -431,7 +443,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   D.sphereGeom = () => { ensureSize(); return sphereGeom(); };
   /** The hyperbolic chart as it stands, for chart.js's projectInto (the Clocks print carries thousands of points a frame by it). */
-  D.hypGeom = () => { ensureSize(); return geom(); };
+  D.hypGeom = () => { ensureSize(); return came ? { ...geom(), came } : geom(); };
   D.setPeircePan = (pan) => { D.peircePan = Array.isArray(pan) && pan.length >= 2 ? [pan[0] || 0, pan[1] || 0] : [0, 0]; };
   // The pane supplies both values on every draw, including while panning.
   function setEuclidChart(chart, subtype = D.euclidSubtype) {
@@ -532,6 +544,34 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     zoomed = { log: zoomed.log + Math.log(nz / prevZ), x: zoomed.x + cx - prevCx, y: zoomed.y + cy - prevCy };
     syncUhpViewport();
     return D.zoom;
+  };
+  /** The page has set the zoom by itself: the picture came to it by no way that a shutter could show. */
+  D.leapt = () => { zoomed = noZoom; };
+  /** A hand has zoomed the deep camera by `by`, in logarithm, about the place (x, y) px from the pane's middle; or, by nothing, it has taken the whole picture (x, y) px along. */
+  D.zoomedDeep = (by, x, y) => {
+    const back = Math.exp(-zoomed.log), way = by ? Math.expm1(-by) : 1;
+    zoomed = { log: zoomed.log + by, x: zoomed.x + back * way * x, y: zoomed.y + back * way * y };
+  };
+  /**
+   * A hand's zoom goes through 16 times, into the deep camera d or out of it (null) to the chart at the zoom z with its middle shifted by `off`: what its zooms have made since the last picture goes over with it, and so
+   * does that picture. For a zoom about a place is the same to both, whether it is told by the chart's middle or by the pane's. (A straight chart has a middle of its own, about which it is zoomed: there what was made is
+   * taken for a zoom about the hand, (x, y) px from the pane's middle.)
+   */
+  D.passDeep = (d, { z = D.zoom, off = MIDDLE, x = 0, y = 0 } = {}) => {
+    const { log, x: wasX, y: wasY } = zoomed, grown = -Math.expm1(-log), round = !straightRim(D.chart);
+    const goOver = (side) => ({ log, x: round ? wasX + side * grown * (0.5 * W - cx) : 0, y: round ? wasY + side * grown * (0.5 * H - cy) : 0 });
+    if (d) {
+      const made = goOver(1);
+      D.setDeep(d);
+      zoomed = round ? made : { log, x: -grown * x, y: -grown * y };
+    } else {
+      D.setDeep(null);
+      D.setViewOffset(...off);
+      D.setZoom(z);
+      zoomed = goOver(-1);
+    }
+    drawn = { ...drawn, log: logZoom - log, cx: cx - zoomed.x, cy: cy - zoomed.y, deep: !!d };
+    passed = true;
   };
   D.viewOffset = () => [viewOffX, viewOffY];
   /** The middle of the pane, px: where the picture's own stands that nothing has shifted. */
@@ -831,8 +871,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** For the checks: the names as last drawn. */
   D.names = () => tags.list.map((t) => ({ kind: t.kind, f: t.f, x: t.x, y: t.y, a: t.a, goal: t.goal, seen: t.seen }));
 
-  /** Has a zoom a shutter as the picture stands? It has none past 16 times, whose camera goes by another centre. */
-  D.exposesZoom = (kind = D.kind) => !deepState && (kind === 'H' || kind === 'S' || kind === 'E');
+  /** Has a zoom a shutter as the picture stands? (Past 16 times too, since Mon 28 Dec 2026: chain-gl-deep.js) */
+  D.exposesZoom = (kind = D.kind) => kind === 'H' || kind === 'S' || kind === 'E';
 
   /**
    * A frame's motion with the zoom made since the frame drawn before it (`zoomLog`, and its way on the screen), where
@@ -851,7 +891,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // picture has no labels. Never compare across a change of surface.
     if (drawn.model !== model) labelTracker.reset();
     labelTracker.begin(kind, chartKey, W, H);
-    drawn = { zoom: D.zoom, cx, cy, kind, chart: chartKey, model, deep: !!deepState }; zoomed = noZoom;
+    came = kind === 'H' && (deepState || passed) && stepped?.zoomAbout ? { by: Math.exp(-stepped.zoomLog), x: (deepState ? 0.5 * W : cx) + stepped.zoomAbout[0], y: (deepState ? 0.5 * H : cy) + stepped.zoomAbout[1] } : null;
+    passed = false;
+    drawn = { log: logZoom, cx, cy, kind, chart: chartKey, model, deep: !!deepState }; zoomed = noZoom;
     return stepped;
   }
   /** The motion with that zoom in it, over the step and no longer, and nothing noted: for the pane of the Commas, which draws just before this one (page-loop.js, syncPane). */
@@ -861,10 +903,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return span ? { ...m, open: span, zoomTravelPx: (m.zoomTravelPx * span) / m.open } : m;
   };
   function zoomStep(motion, shuts, kind, chartKey, model) {
-    const was = drawn, made = zoomed, grew = was.zoom > 0 ? Math.log(D.zoom / was.zoom) : 0, dx = cx - was.cx, dy = cy - was.cy;
+    // (past 16 times by the pane's middle, whose way is a hand's alone)
+    const was = drawn, made = zoomed, inDeep = !!deepState && kind === 'H', grew = logZoom - was.log || 0, dx = inDeep ? made.x : cx - was.cx, dy = inDeep ? made.y : cy - was.cy;
     // (a hand that takes the whole picture along, shiftBy: exposure.js has its way as a zoom's. A flat surface's globes, which may have their middle far outside, are told from a place of the pane, wentAt)
-    const globe = kind === 'E' && roundRim(kind, chartKey), from = globe ? intoPane(cx, cy, W, H) : MIDDLE, went = wentAt(grew, dx, dy, ...from), zoomLog = zoomOrSlide(grew, ...went, (globe ? 0 : 2 * Rpx) + W + H);
-    // (a picture on the way into the deep camera or out of it has a part of the hand's step in each of two cameras, and stands sharp)
+    const globe = kind === 'E' && roundRim(kind, chartKey), from = globe ? intoPane(cx, cy, W, H) : MIDDLE, went = wentAt(grew, dx, dy, ...from), zoomLog = zoomOrSlide(grew, ...went, (globe || inDeep ? 0 : 2 * Rpx) + W + H);
+    // (a picture that no hand has brought into the deep camera or out of it, passDeep, is another one, and stands sharp)
     if (was.deep !== !!deepState && Math.abs(zoomLog) > 1e-4) return null;
     // (only the zoom that a hand made, and the whole of it: Reload under Play takes the zoom back at once, and that is no way to show.
     // And a middle that went anywhere but with that zoom belongs to a pane of another size)
@@ -872,8 +915,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       || was.kind !== kind || was.chart !== chartKey || was.model !== model) return motion;
     const given = motion && motion.open > 0 ? motion : { kind, X: { k: 0, br: 0, bi: 0 }, open: D.shutter / 60, step: 1 / 60, shutter: D.shutter, frameT: 1 / 60, tent: true, passes: 2, taps: 12 };
     // (round: a chart whose middle a zoom about a point carries along, as a ball's and the flat plane's two globes)
-    const grown = 1 - Math.exp(-zoomLog), round = kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey), plane = kind === 'E' && !round;
-    const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? cx + zoomAbout[0] : 0, py = round ? cy + zoomAbout[1] : 0;
+    // (and past 16 times every chart: there the place is told from the pane's middle)
+    const grown = 1 - Math.exp(-zoomLog), round = inDeep || (kind === 'E' ? roundRim(kind, chartKey) : !straightRim(chartKey)), plane = kind === 'E' && !round, [ox, oy] = inDeep ? [0.5 * W, 0.5 * H] : [cx, cy];
+    const zoomAbout = round ? went.map((v, i) => from[i] - v / grown) : null, px = round ? ox + zoomAbout[0] : 0, py = round ? oy + zoomAbout[1] : 0;
     // (how far the farthest thing in sight goes: the far side of the disc, or of the window; over the whole time that the shutter is open, as the way of a slide is given)
     const zoomVisR = round ? Math.min(kind !== 'S' || isSphereDiscChart(chartKey) ? Rpx + Math.hypot(...zoomAbout) : Infinity, Math.hypot(Math.max(px, W - px), Math.max(py, H - py)))
       : Math.min(plane ? Infinity : Math.hypot(0.5 * W, isHalfPlane(chartKey) ? H : 0.5 * H), 0.46 * Math.hypot(fitWidth(), H));
@@ -899,7 +943,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     over: false, sc: null, n: 0, selC: null, selK: null, byF: null, chosen: false, conesShown: null, linesShown: null,
     segsShown: null, glidesShown: null, idealShown: null, RIB: 0, hasAnyWeaveE: false, hasAnyCollarE: false,
     euclidBaseOpts: null, usedGL: false, glWeave: false, glCommas: false, funnels: null, showRungs: false,
-    hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false,
+    hasRingOrder: false, glInfo: null, glDrewCones: false, glDrewLines: false, glDrewSegs: false,
     world: '', scS: null, viewS: null, nS: 0, omitS: null, refSc: null, marksRefSc: null, useViewOnRef: false, Gs: null,
     blur: null, ringBase: '', hasRingBase: false, patScale: 1,
     p2d: null, commonGLOpts: null, glChain: false, glKagome: false, o: null, Ge: null, viewE: null, onTop: false, ringGoes: false, tintOver: false,
@@ -915,8 +959,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** What the plane's GL drew and what #c2 would lay over it, for its rim's choice (src/plan-pane.js planOverlay). */
   const planeDrew = {
-    usedGL: false, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glDrewIdeal: false, glInfo: null,
-    marksOff: false, conesShown: null, linesShown: null, glidesShown: null, segsShown: null, idealShown: null,
+    usedGL: false, glDrewCones: false, glDrewLines: false, glDrewSegs: false, glInfo: null,
+    marksOff: false, conesShown: null, linesShown: null, glidesShown: null, segsShown: null,
     captureSharp: undefined, kind: '', over: false, showRungs: false, preview: null, rest: true, names: null, tags: 0,
     tagsFresh: false, tagsForce: false, hasRingOrder: false, hasSelOverlay: false,
   };
@@ -940,7 +984,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     shutterOpens: () => chainGL.opens2D(planeShutter(f.o)),
   };
   /** What chain-gl's shutter for a finished picture (blurCanvas2D, opens2D) is told of the frame in hand: on the plane, and in the ring. */
-  const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion });
+  const planeShutter = (o) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, deep: deepState, drsTier: f.drsTier, kind: o.kind, chart: f.chart, uhpAngle: f.uhpAngle, motion: f.effMotion, pictureKey: o.pictureKey });
   // (the ring's turn, how far its middle went, and a zoom are one motion of the plane that it lies in: chain-gl-geom.js, fillPlaneTapMats)
   const ringShutter = (o, motion = f.effMotion) => ({ W, H, dpr, cx, cy, Rpx, scaleE: D.scaleE, zoom: D.zoom, kind: 'E', chart: 'plane', euclidChart: 'ring', euclidGeom: f.Ge, uhpAngle: 0,
     motion, travelPx: Math.hypot(ringTravelPx(motion.X, motion.open, f.Ge, W, H, cx, cy, 1.5, f.viewE?.[5] || 0) + Math.hypot(motion.X.br || 0, motion.X.bi || 0) * motion.open * D.scaleE, motion.zoomTravelPx || 0) });
@@ -988,8 +1032,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const activeChartKey = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : chart;
     // (at every zoom: until Thu 24 Dec 2026 not up to 1.05 on the disc and on Klein's, where the last picture is shown again, moved, in
     // turn with a drawn one, and moved had the blur that the drawn one lacked)
-    // (and one that a hand takes along whole has a shutter past 16 times too, where a zoom has none)
-    const zoomShuts = !o.over && (D.exposesZoom(o.kind) || D.zoom === drawn.zoom);
+    const zoomShuts = !o.over && D.exposesZoom(o.kind);
+    // (past 16 times the picture has a shutter of its own: made at rest from three times on, and else on the way, for a hand goes there from ten times on in half a second)
+    if (o.kind === 'H' && D.zoom > (o.rest === false ? 10 : 3) && !isRadialChart(chart)) chainGL?.prepareDeepShutter?.();
     const effMotion = withZoomStep(o.motion || null, zoomShuts, o.kind, activeChartKey, o.model || null);
     if (o.underPaint) o.shown = effMotion;            // (what a print with a canvas of its own exposes there on a ball: clocks-view.js, draw-view.js)
     // (what is laid over the picture on #c2 goes through a shutter of its own: pane-shutter.js. A rim that was laid so is laid anew)
@@ -999,6 +1044,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
     // which world draws, and the bad orbifold's and the sphere's painters in turn (src/plan-pane.js planPane)
     view.kind = o.kind; view.euclidChart = D.euclidChart; view.isFluid = isFluid; view.sphereCanonScene = !!o.sphereCanonScene;
+    if (o.kind === 'S') tellChain(o, f);
     view.chainReady = !!(chainGL && chainGL.isReady()); view.rendersSphere = !!(chainGL && typeof chainGL.renderSphere === 'function');
     const plan = planPane(view);
     f.world = plan.world;
@@ -1007,7 +1053,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (plan.world === 'bad') return walk(o, f, plan);
 
     // ---- Spherical orbifolds ('S'): 3D globe (orthographic), Stereographic, or Peirce Quincuncial
-    if (plan.world === 'sphere') { tellChain(o, f); return drawSphere(o, f, plan); }
+    if (plan.world === 'sphere') return drawSphere(o, f, plan);
 
     // o.underPaint(ctx): a print that has a canvas of its own under this one, and no fluid (the Clocks,
     // clocks-view.js). While the picture moves it is asked to draw itself onto the pattern's canvas here, so that it
@@ -1053,6 +1099,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.chosen = chosen; f.conesShown = conesShown; f.linesShown = linesShown; f.segsShown = segsShown;
     f.glidesShown = glidesShown; f.idealShown = idealShown; f.RIB = RIB;
     tellChain(o, f);
+    view.chainReady = !!(chainGL && chainGL.isReady());                  // (for this picture, now that it has been told of it)
 
     if (plan.world === 'projected') return drawProjected(o, f);
     return drawPlane(o, f);
@@ -1254,7 +1301,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     if (isFluid && o.fluidOverlaySkip) return true;
     setSphereShown(f, scSMarks);
-    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, collarWmax, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
+    spherePainter.paintSphereGlobe(ctx, { o, scS, viewS, nS, W, H, cx, cy, Rpx, dark, ground, edge, ink, isFluid, marksOff, rim, commaStats: drew.commaStats, markStats: drew.markStats });
     c2RimKey = rimKey;
     return true;
   }
@@ -1292,7 +1339,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       view: viewE, scene: sc, byF, n, colors: o.colors, orders: o.orders || null,
       markUnit: o.markUnit || null, selC, selK, mark: o.mark || null, marksOff,
       conesShown, linesShown, segsShown, glidesShown,
-      collar: o.collar || NONE, commas: o.commas || null, weave: o.weave || null, woven: !!o.woven,
+      collar: o.collar || NONE, commas: o.commas || null, weave: o.weave || null, woven: !!o.woven, print: o.print, model: o.model || null,
       names: o.names || null, over,
       preview: o.preview || null, cutInk: o.cutInk || null,
       levelGap: o.levelGap || 0, lod,
@@ -1353,7 +1400,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         ground, edge, dark, ribbon: RIB, byF, colors: o.colors, selC, selK, n,
         cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-        lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, lod: 0, sceneR: o.sceneR || 0,
+        lines: linesShown, segs: segsShown, glides: glidesShown, lod: 0, sceneR: o.sceneR || 0,
         onGeneratorDraw: o.onGeneratorDraw, openTint: f.ringGoes,
       };
       if (plan.mesh && P.get('mesh').draw(o, f)) return;
@@ -1428,7 +1475,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, kind: 'E', ground, edge, dark, ribbon: RIB,
       byF, rims: sc.rims, colors: o.colors, selC, selK, n, marksAlone, onTop: f.onTop,
       motion, cones: conesShown, mark: null, ink, mirrorInk: o.mirrorInk || null,
-      funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null,
+      funnels: null, lines: linesShown, segs: segsShown, glides: glidesShown,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
       gap: o.gap || 0.5, levelGap: o.levelGap || 0,
       chart: D.euclidChart, euclidChart: D.euclidChart, euclidSubtype: D.euclidSubtype,
@@ -1676,11 +1723,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         W, H, dpr, cx, cy, Rpx, fitW: fitWidth(), scaleE: D.scaleE, zoom: D.zoom, deep: o.kind === 'H' ? deepState : null, kind: o.kind, ground, edge, dark, ribbon: RIB,
         byF, collarByF: chainGL.laysTiles?.(o.collar) ? null : copiesByTile(o, sc), rims: sc.rims, colors: o.colors, selC, selK, n, scene: sc, model: o.model || null, view: o.model?.st?.view || null,
         motion: effMotion, cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
-        funnels, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
+        funnels, lines: linesShown, segs: segsShown, glides: glidesShown, sceneIdeal: sc.ideal || null, marksOff: !!marksOff,
         orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
         gap: o.gap || 0.5, levelGap: (o.levelGap || 0) / D.finer, finer: D.finer, folded: D.folded,
         chart, uhpAngle, lod, drsTier, sceneR: o.sceneR || 0, magnify: o.kind === 'E' && D.euclidSubtype === 'wallpaper',
-        captureSharp: !!o.captureSharp, px: o.px || null, sliding: !!o.sliding,
+        captureSharp: !!o.captureSharp, px: o.px || null, sliding: !!o.sliding, pictureKey: o.pictureKey,
         // (is this a picture that another one follows at rest? page-lod.js, finishRestTimer. What the Surface has painted for itself is one by itself)
         rest: apart || o.rest !== false,
       };
@@ -1714,8 +1761,6 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
     const glDrewSegs = !!(glInfo && (glInfo.drewSegs || glInfo.drewOverlay));
-    // (over a print on a canvas of its own the cusps' dots are the pane's, in motion too: the card's shutter ends at the rim, and of a dot that stands on it half was gone, or all of it)
-    const glDrewIdeal = !!(glInfo && (glInfo.drewIdeal || glInfo.drewOverlay)) && !o.fluid;
     if (usedGL && glInfo && glInfo.blurActive && !marksOff) {
       if ((!glDrewCones && conesShown?.length > 0)
         || (!glDrewLines && !over && (linesShown?.length > 0 || glidesShown?.length > 0))
@@ -1725,7 +1770,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     }
     f.usedGL = usedGL; f.glWeave = glWeave; f.glCommas = glCommas; f.funnels = funnels; f.showRungs = showRungs;
     f.hasRingOrder = hasRingOrder; f.glInfo = glInfo; f.glDrewCones = glDrewCones; f.glDrewLines = glDrewLines;
-    f.glDrewSegs = glDrewSegs; f.glDrewIdeal = glDrewIdeal;
+    f.glDrewSegs = glDrewSegs;
 
     if (o.kind === 'H' && (isUhp || isBand) && !over && sc && sc.tiles) {
       const info = uhpCollarInfo(o, sc, byF, n, RIB, usedGL, uhpCollarInfoCache);
@@ -1784,21 +1829,24 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       scene: f.sc, model: o.model || null, view: o.model?.st?.view || null,
       cones: conesShown, mark: o.mark || null, ink, mirrorInk: o.mirrorInk || null,
       orders: o.orders || null, frames: (o.commas && o.commas.frames) || null, markUnit: o.markUnit || null,
-      lines: linesShown, segs: segsShown, glides: glidesShown, ideal: null, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
+      lines: linesShown, segs: segsShown, glides: glidesShown, funnels: f.funnels, lod, sceneR: o.sceneR || 0,
     };
     const usedGL = chainGL.blurCanvas2D({ ...planeShutter(o), paintMesh: o.underMesh, marks: marksOpts });
     if (usedGL) drew.renderPath = ROWS.mesh.path;
     return usedGL;
   }
 
+  /** The marks of the cusps on #c2, over the picture f: they are the pane's own, whoever painted that (disc-paint-2d.js, paintCusps). With none of them chosen: what is chosen has all of the 2D layer. */
+  const layCusps = ({ G, dark, ink }, cusps) => painter2D.paintCusps(baseCtx, { G, W, H, cx, cy, dark, ink, selC: NOT_CHOSEN }, cusps);
+
   /**
    * The plane's #c2 where the GL drew it all (drawPlane): the marks' count left for later, and the rim kept with no
-   * overlay to lay, where the plan says so. Its lines as they stood in D.draw; it answers true where D.draw returned.
+   * overlay to lay but the cusps' marks, where the plan says so. Its lines as they stood in D.draw; it answers true where D.draw returned.
    */
   function planeRimOnly(o, f) {
     const { G, chart, uhpAngle, isUhp, isBand, isDisc, dark, marksOff, over, selC, selK, conesShown, linesShown } = f;
     const { segsShown, glidesShown, idealShown, usedGL, showRungs, hasRingOrder, glInfo, glDrewCones, glDrewLines } = f;
-    const { glDrewSegs, glDrewIdeal } = f;
+    const { glDrewSegs } = f;
     if (usedGL && glDrewCones) {
       drew.pendingMarkStats = {
         conesShown,
@@ -1828,19 +1876,21 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // #c2 is to be laid over it (src/plan-pane.js planOverlay)
     const rest = o.rest === undefined ? true : !!o.rest;
     planeDrew.usedGL = usedGL; planeDrew.glDrewCones = glDrewCones; planeDrew.glDrewLines = glDrewLines;
-    planeDrew.glDrewSegs = glDrewSegs; planeDrew.glDrewIdeal = glDrewIdeal; planeDrew.glInfo = glInfo;
+    planeDrew.glDrewSegs = glDrewSegs; planeDrew.glInfo = glInfo;
     planeDrew.marksOff = marksOff; planeDrew.conesShown = conesShown; planeDrew.linesShown = linesShown;
-    planeDrew.glidesShown = glidesShown; planeDrew.segsShown = segsShown; planeDrew.idealShown = idealShown;
+    planeDrew.glidesShown = glidesShown; planeDrew.segsShown = segsShown;
     planeDrew.captureSharp = o.captureSharp; planeDrew.kind = o.kind; planeDrew.over = over; planeDrew.showRungs = showRungs;
     planeDrew.preview = o.preview; planeDrew.rest = rest; planeDrew.names = o.names; planeDrew.tags = tags.list.length;
     planeDrew.tagsFresh = tags.fresh; planeDrew.tagsForce = tags.force; planeDrew.hasRingOrder = hasRingOrder;
     planeDrew.hasSelOverlay = hasChosen(o, selC, selK);
     if (planOverlay('plane', planeDrew) === 'rim') {
-      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
-      if (c2RimKey !== rimKey) {
+      const rimKey = o.kind + '|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|' + (over ? 1 : 0) + '|' + (deepState ? `d${deepState.mode}:${deepState.logZ.toFixed(3)}:${deepState.h0Px.toFixed(1)}:${deepState.nx.toFixed(4)}:${deepState.ny.toFixed(4)}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
+      const cusps = o.kind === 'H' && !!idealShown?.length;
+      if (cusps || c2RimKey !== rimKey) {
         resetBaseCtx();
-        const hasRim = o.kind === 'H' && !over && !deepState;
-        if (hasRim && chartWent(baseCtx)) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
+        const hasRim = o.kind === 'H' && !over;
+        if (hasRim && deepState) strokeDeepRim(baseCtx, G, 1.2, dark);
+        else if (hasRim && chartWent(baseCtx)) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark, isUhp, G.y0, W, isBand, G.yTop, !!G.upright, G.xLeft, G.xRight, H);
         else if (hasRim) {
           // (strokeRim's stroke, paint-2d.js, written out: test/pane-tape.test.js spoils these two lines' text)
           baseCtx.beginPath();
@@ -1848,8 +1898,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           else if (isUhp) { baseCtx.moveTo(0, G.y0); baseCtx.lineTo(W, G.y0); } else baseCtx.arc(cx, cy, Rpx, 0, TAU);
           baseCtx.lineWidth = 1.2; baseCtx.strokeStyle = dark ? '#5d6b68' : '#7d8a87'; baseCtx.stroke();
         }
-        c2RimKey = rimKey;
+        c2RimKey = cusps ? '' : rimKey;
       }
+      if (cusps) layCusps(f, idealShown);
       if (rest) { tags.fresh = false; tags.force = false; tags.picked = true; }
       drew.patScale = 1.0;
       drew.usedRimOnly = true;
@@ -1867,7 +1918,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { G, lod, drsTier, fastLod, chart, uhpAngle, isUhp, isBand, isKlein, isRadial, isDisc, dark, ground, ink, edge, isFluid } = f;
     const { marksOff, underPaint, over, sc, n, selC, selK, byF, conesShown, linesShown, segsShown, glidesShown } = f;
     const { idealShown, RIB, usedGL, glWeave, glCommas, funnels, showRungs, hasRingOrder, glDrewCones } = f;
-    const { glDrewLines, glDrewSegs, glDrewIdeal } = f;
+    const { glDrewLines, glDrewSegs } = f;
     openBase();
 
     const chartScale = isUhp || isBand ? G.S : Rpx;
@@ -1896,7 +1947,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
-      usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, hasRingOrder,
+      usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, hasRingOrder,
       commaStats: drew.commaStats, markStats: drew.markStats, tags,
     };
     const funnelArt = painter2D.paintPattern(ctx, p2d);
@@ -2026,7 +2077,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** The context and the programs, now, where they are still to be begun (glSoon). The ball has no folding pass. */
   D.prepareGL = () => {
     // (the canvas has its size before its context: given after, it waits until the card is through with all it was sent)
-    if (chainGL && !chainGL.isInitialized()) { ensureSize(); if (W > 0 && H > 0) syncChainGLSize(); }
+    if (chainGL && !chainGL.isInitialized()) {
+      ensureSize();
+      if (W > 0 && H > 0) syncChainGLSize();
+      if (!isTold) tellChain({ kind: D.kind, fluid: true }, { marksOff: true });     // (ahead of any picture of the pane's own, under a fluid that is up alone)
+    }
     if (!chainGL || !chainGL.open(D.kind === 'S') || domainGLPass || !(foldingAsked || D.kind !== 'S')) return;
     domainGLPass = createDomainGLPass(chainGL.getGL(), chainGL.getEmptyVao(), chainGL, { asyncCompile, onReady: onShadersReady });
   };
@@ -2038,8 +2093,21 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
+  /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
+  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.();
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
-  D.firstDraw = () => !!chainGL && chainGL.firstDraw();
+  D.firstDraw = () => {
+    if (!chainGL) return false;
+    const folds = chainGL.isInitialized() && domainGLPass;
+    // (before all else the program of the painter that folds, for the plane that is up: Riemann's sphere and the long list are its. The other plane's comes behind everything)
+    return !!folds?.prepare?.(D.kind || 'H') || chainGL.firstDraw() || !!folds?.prepare?.();
+  };
+  /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
+  D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linkedForPress(D.kind, D.chart) });
+  /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */
+  D.prepareAside = () => !!chainGL && theLinks.isBeside() && (chainGL.isInitialized() ? chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart }), { links: linkedForPress(D.kind, D.chart), isAside: true }) : (D.prepareGL(), true));
+  /** May what a press near brings be made under a picture that moves? (chain-gl-programs.js) */
+  D.mayComeAhead = () => !!chainGL && chainGL.mayComeAhead(linkedForPress(D.kind, D.chart));
   /** Whether it has any to make: all of them again, once its context was taken away and given back. */
   D.hasFirstDraws = () => !!chainGL && chainGL.hasFirstDraws();
   /** The names of the picture as a motion has them, a little at a time (copy-labels.js). True while there may be more. */
@@ -2098,8 +2166,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.marksOnly = () => marksOnly;
   D.chainGL = () => !!((chainGL && chainGL.isActive()) || (drew.domainInfo && drew.domainInfo.rendered));
   D.hasChainGL = () => !!(chainGL && chainGL.isReady());
-  /** Does the 2D canvas paint in the place of a painter in WebGL that is still to be begun (glSoon), or whose programs are on their way? (A picture comes as they are there: onShadersReady) */
-  D.awaitsPainter = () => !!glTask || !!chainGL?.isComing?.();
+  /** Does the 2D canvas paint in the place of a painter in WebGL that is still to be begun (glSoon), or whose programs are on their way? Or is it at what follows on its first picture? (A picture comes as they are there: onShadersReady) */
+  D.awaitsPainter = () => !!glTask || !!chainGL?.isComing?.() || !!chainGL?.isFollowed?.();
   D.canReprojectGL = () => !!(drew.usedRimOnly && chainGL && chainGL.hasSharpAnchor && chainGL.hasSharpAnchor());
   D.invalidateSharpAnchor = () => {
     drew.usedRimOnly = false;
@@ -2115,22 +2183,26 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     ensureSize();
     if (Number.isFinite(zoom) && zoom > 0 && zoom !== D.zoom) {
       D.zoom = zoom;
+      logZoom = Math.log(zoom);
       Rpx = RpxBase * D.zoom;
       D.scaleE = scaleEOf();
     }
     // (the zoom's own shutter, as a drawn frame has it. A frame that then cannot be moved is drawn, at this same zoom:
     // it is given back what the frame before it had, and takes the step itself)
-    const was = [drawn, zoomed], stepped = withZoomStep(motion, true, 'H', chart, drawn.model);
+    const was = [drawn, zoomed, passed], stepped = withZoomStep(motion, true, 'H', chart, drawn.model);
     const ok = chainGL.reproject({ W, H, dpr, cx, cy, Rpx, chart, uhpAngle, zoom: D.zoom, motion: stepped, reprojPsu });
-    if (!ok) { [drawn, zoomed] = was; return false; }
+    if (!ok) { [drawn, zoomed, passed] = was; return false; }
     drew.renderPath = ROWS.reproject.path;
     if (shutterOver({ kind: 'H', dark, motion }, stepped)) c2RimKey = '';
     const rimKey = 'H|' + chart + '|' + W + '|' + H + '|' + dpr + '|' + dark + '|' + uhpAngle + '|0|' + (deepState ? `d${deepState.mode}` : `${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`);
-    if (c2RimKey !== rimKey) {
+    const cusps = drew.shownRef?.ideal || NONE;
+    if (cusps.length || c2RimKey !== rimKey) {
       resetBaseCtx();
       if (!deepState) strokeRim(baseCtx, cx, cy, Rpx, 1.2, dark);
-      c2RimKey = rimKey;
+      c2RimKey = cusps.length ? '' : rimKey;
     }
+    // (the marks of its cusps lie where that picture has moved them to)
+    if (cusps.length) { const M = psuToSO21(psuInv(reprojPsu)); layCusps({ G: geom(), dark, ink: themePalette({ dark }).ink }, cusps.map((c) => ({ f: c.f, X: apply(M, c.X) }))); }
     drew.patScale = 1.0;
     return true;
   }
@@ -2186,7 +2258,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   P.add({ ...ROWS['flat-2d'], caps: always, draw: rowFlat2D, drew: null, warm: null, release: null });
   P.add({ ...ROWS.pool, caps: always, draw: byWorld(poolProjected, poolPlane), drew: null, warm: null, release: null });
   P.add({ ...ROWS['sphere-gl'], caps: () => !!(chainGL && chainGL.isReady() && typeof chainGL.renderSphere === 'function'), draw: rowSphereGL, drew: chainTold, warm: D.warmSphereMarks, release: null });
-  P.add({ ...ROWS.folding, caps: () => !!(domainGLPass && domainGLPass.render && (!domainGLPass.isReady || domainGLPass.isReady())), draw: byWorld(foldingProjected, foldingPlane), drew: () => drew.domainInfo, warm: D.warmDomainGL, release: null });
+  P.add({ ...ROWS.folding, caps: () => !!(domainGLPass && domainGLPass.render && (!domainGLPass.isReady || domainGLPass.isReady(D.kind))), draw: byWorld(foldingProjected, foldingPlane), drew: () => drew.domainInfo, warm: D.warmDomainGL, release: null });
   P.add({ ...ROWS['strands-gl'], caps: chainReady, draw: rowStrands, drew: chainTold, warm: null, release: null });
   P.add({ ...ROWS.mesh, caps: chainReady, draw: byWorld(meshRing, meshPlane), drew: chainTold, warm: null, release: null });
   P.add({ ...ROWS['2d-blur'], caps: chainReady, draw: byWorld(blurRing, blurPlane), drew: chainTold, warm: null, release: null });

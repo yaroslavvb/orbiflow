@@ -132,7 +132,9 @@ section('his notes of Sun 13 Dec 2026 (n-1213-113603, n-1213-160748): 2222 Kagom
           };
         }, print);
         notes.push(`${print}: z=${res.z} prog=${res.programs} tex=${res.textures} walks=${res.walkSamples} dom=${res.domHits}/${res.domMisses} clPops=${res.pops} fidPops=${res.fidPops}`);
-        if (!(res.z >= 10) || res.pops !== 0 || res.textures !== 0 || res.programs !== 0 || res.lost !== 0) {
+        // (from ten times on, and at rest from three, the one pass is asked for by which a picture past 16 times is exposed: src/disc.js, prepareDeepShutter. It has a program and its first draws into two small pictures, once in
+        //  a visit, since Mon 28 Dec 2026. Until then every picture there stood sharp)
+        if (!(res.z >= 10) || res.pops !== 0 || res.textures > 2 || res.programs > 1 || res.lost !== 0) {
           bad.push(`${print}: ${JSON.stringify(res)}`);
         }
         if (print === 'clocks' && res.walkSamples > 15) bad.push(`clocks walkSamples=${res.walkSamples} > 15`);
@@ -141,7 +143,7 @@ section('his notes of Sun 13 Dec 2026 (n-1213-113603, n-1213-160748): 2222 Kagom
         await ctx.close();
       }
     }
-    ok(bad.length === 0, '*732 disc gradual zoom across clocks, chain, and kagome keeps 0 allocations, cached walks, crisp domainGL, and 0 pops',
+    ok(bad.length === 0, '*732 disc gradual zoom across clocks, chain, and kagome makes nothing but the one pass that a picture past 16 times is exposed by, and keeps cached walks, crisp domainGL, and 0 pops',
       bad.join('; ') || notes.join(' | '));
   }
 

@@ -2,7 +2,7 @@
 // copies are left out, because the picture does not show them.
 //
 //   sceneRadius()   how far out the list of what is printed goes; the weave's bands (page-weave.js) and the list of tiles
-//                   (page-tiler.js) go as far
+//                   (page-tiler.js) go as far; and sceneEnd(), how far in the pane as it stands, where the painters let their picture go
 //   walkOf(want)    the walk for a scene that is wanted (page-scene.js, buildSceneForCurrent): its radius (rBase), where its
 //                   picture is let go toward the rim (rFade), the rest by the names scene() reads it by, whether there is
 //                   nothing to walk for (empty), and what the kept tiles of a print laid by them are told, where they serve (stars)
@@ -48,7 +48,7 @@ function pastCut(m, to, most) {
   const q = Math.exp(-depth), C = Math.cosh(to);
   return Math.max(arms, q < C ? Math.min(most, Math.acosh((C * C + q * q) / (2 * q))) : 0);
 }
-/** How far out the arms of the tiles round a cusp are looked for in Poincaré's disc and in Klein's: past it one is a hair at the rim, and there are thousands. */
+/** How far out the arms of the tiles round a cusp are looked for in Poincaré's disc and in Klein's, where the 2D painter lays them: past it one is a hair at the rim, and there are thousands. */
 const ARMS_TO = 3.6;
 
 /**
@@ -79,7 +79,7 @@ function pieceSize(collar) {
 
 /**
  * How far a feature's strands go from the middle of the frame they are given in (hyperbolic), worked out once for each: `all` their points; `rim`, those of a stone at a cusp to its rim alone; and `disc`, how
- * large the disc is that a GL painter lays for what is past that rim, by the length of its horocycle (chain-gl-ribbons.js, drawCuspHorodisks; 0: it has none). The strip that such a stone is made of runs nine
+ * large the disc is that a GL painter lays for what is past that rim, by the length of its horocycle (chain-gl-cusps.js, drawStoneDiscs; 0: it has none). The strip that such a stone is made of runs nine
  * down the cusp. With that for its reach nothing was left out of the half-plane's list and the band's: 5,600 tiles on 22∗∞ in place of 4,300.
  */
 const strandReaches = new WeakMap();
@@ -135,6 +135,12 @@ export function createPageSceneReach({
     return Math.min(7.4, Math.max(whole, cuff, before, cut, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
+  /** (a small pane beside the figure needs no more than this; where it paints the surface, what it leaves out is black on a handle) */
+  function sceneEnd() {
+    const r = sceneRadius(), isSmall = both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint';
+    return isSmall && !(page.view.m.kind === 'H' && isRadialChart(page.view.chartKind)) ? Math.min(r, 3.6) : r;
+  }
+
   /**
    * Is something of the window told by what may lie far out of it? Past 16 times the walk ends with the window (hyp-deep-zoom.js, deepViewRadius), and for
    * this it goes as far out as it did before, 6.6 (far inside, in mode 2, it always ended there): what runs into a cusp, for the outlines of the tiles
@@ -182,9 +188,7 @@ export function createPageSceneReach({
   /** (what stands in `want`: the model, buildSceneForCurrent's arguments by their names, and the page's parts as it found them) */
   function walkOf(want) {
     const { m, preRaw, disc, lodGov, governor } = want, radial = m.kind === 'H' && isRadialChart(page.view.chartKind) ? radialReach() : null;
-    let rBase = radial ? radial.walk : sceneRadius();
-    // (a small pane beside the figure needs no more; where it paints the surface, what it leaves out is black on a handle)
-    if (both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint' && !radial) rBase = Math.min(rBase, 3.6);
+    let rBase = radial ? radial.walk : sceneEnd();
     const fluidOn = fluidy() && want.fluid.hasDomain();
     const slimFluid = !want.inLodStill && fluidOn && flowAlone(m);
     const onlyLines = !!(want.allowOnlyLines && slimFluid && !preRaw);
@@ -227,8 +231,9 @@ export function createPageSceneReach({
     // (reach: a flat scene has the places that lie as far past the picture as the strands in hand go from theirs, euclid-scene.js and flat.js, far. The figures, and the chain that stands in for a fluid, go no farther than it has them anyway)
     const hung = m.kind === 'E' && strandy() && page.pane.collar, reach = hung ? hung.reduce((far, p) => Math.max(far, (p && p.reach) || 0), 0) : 0;
     // (rFade: the painters let their picture go over the last 0.65 before it, a radial view's over the last 0.35: chain-gl-insts.js, setFadeZUniform)
-    // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms: in the half-plane and the band from where their edges are out of the picture)
-    const byTile = m.kind === 'H' && !preRaw && !!(page.pane.collar && page.pane.collar.byTile), corner = uhpCull && disc.cornerAt ? disc.cornerAt() : rBase;
+    // (arms: a print laid tile by tile is to have the tiles that show by a cusp's arm alone, tile-walk.js, cuspArms: in the half-plane and the band from where their edges are out of the picture. But the strands' painter has a disc
+    // of its own for all that runs up a cusp, chain-gl-cusps.js, and asks for none: on 23∞ in the disc they were 1.8 ms of a picture's 1.9)
+    const byTile = m.kind === 'H' && !preRaw && !!(page.pane.collar && page.pane.collar.byTile) && !disc.isGlActive?.(), corner = uhpCull && disc.cornerAt ? disc.cornerAt() : rBase;
     const arms = byTile && corner < Infinity ? (radial ? radial.to : Math.min(corner, ARMS_TO)) : 0;
     const alone = !preRaw && !want.whole && !marksAlone && tilesAlone(m);
     // (a print laid by tiles has them from its own short list, and the marks over it, where they are shown, from theirs)
@@ -353,5 +358,5 @@ export function createPageSceneReach({
     return { Rpx, kMin: moving ? 0.65 : 0.25, segKMin: moving ? 0.85 : 0.35 };
   }
 
-  return { sceneRadius, walkOf };
+  return { sceneRadius, sceneEnd, walkOf };
 }

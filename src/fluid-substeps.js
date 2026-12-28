@@ -1,5 +1,7 @@
 // fluid-substeps.js — how many steps of the fluid a frame needs for its narrowest jets, and the splats of one of them.
 
+import { toldOf } from './fluid-domain-copies.js';
+
 /**
  * Determine how many simulation substeps a frame needs so narrow, high-speed
  * jets (such as those of orbifold corners of order >= 7, `*248`, `*238`)
@@ -70,7 +72,7 @@ export function buildSubstepSplatQueue(queue, velScale, includeOnce = true) {
           const v3 = cp.v && cp.v.length > 2 ? [v[0], v[1], cp.v[2] * velScale] : v;
           scaled[ci] = { p: cp.p, v: v3 };
         } else {
-          scaled[ci] = cp.c !== undefined ? { q: cp.q, v, c: cp.c } : { q: cp.q, v };
+          scaled[ci] = toldOf(cp, { q: cp.q, v });
         }
       }
       copyPkt.copies = scaled;

@@ -543,6 +543,8 @@ export function virtualClockInitScript(opts = {}) {
   // as many frames on every machine (tools/lib/frames.mjs has had the same since Wed 23 Dec 2026). Nothing of the wait is timed.
   const GL2 = env.WebGL2RenderingContext ? env.WebGL2RenderingContext.prototype : null;
   const origCard = GL2 ? { linkProgram: GL2.linkProgram, deleteProgram: GL2.deleteProgram, fenceSync: GL2.fenceSync } : null;
+  // (what the clock itself asks of the card goes past whoever counts what the page asks of it, tools/lib/frame-count.mjs)
+  const asks = Object.fromEntries((GL2 ? ['isContextLost', 'isSync', 'getSyncParameter', 'getExtension', 'getProgramParameter'] : []).map((k) => { const f = GL2[k]; return [k, (gl, ...a) => f.apply(gl, a)]; }));
   const linking = new Map(), fences = [];
   if (GL2) {
     GL2.linkProgram = function (p) { linking.set(p, this); return origCard.linkProgram.call(this, p); };
@@ -558,10 +560,10 @@ export function virtualClockInitScript(opts = {}) {
   });
   async function cardThrough(limitMs = 20000) {
     const until = realNow() + limitMs;
-    for (const [gl, sync] of fences.splice(0)) while (realNow() < until && !gl.isContextLost() && gl.isSync(sync) && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) await tick();
+    for (const [gl, sync] of fences.splice(0)) while (realNow() < until && !asks.isContextLost(gl) && asks.isSync(gl, sync) && asks.getSyncParameter(gl, sync, gl.SYNC_STATUS) !== gl.SIGNALED) await tick();
     for (const [p, gl] of [...linking]) {
-      const ext = gl.getExtension('KHR_parallel_shader_compile');
-      while (ext && realNow() < until && !gl.isContextLost() && linking.has(p) && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) await breathe(1);
+      const ext = asks.getExtension(gl, 'KHR_parallel_shader_compile');
+      while (ext && realNow() < until && !asks.isContextLost(gl) && linking.has(p) && !asks.getProgramParameter(gl, p, ext.COMPLETION_STATUS_KHR)) await breathe(1);
       linking.delete(p);
     }
   }

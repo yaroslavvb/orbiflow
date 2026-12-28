@@ -224,7 +224,9 @@ export function planeMeshOld({ o, conesShown, selC, selK, marksOff, chosen, tags
 }
 
 /** What #c2 kept over the plane the GL drew (planeRimOnly): its rim alone where the old conditions held, else the 2D layer. */
-export function planeKeepsOld({ usedGL, glDrewCones, marksOff, conesShown, glInfo, o, glDrewLines, over, linesShown, glidesShown, showRungs, glDrewSegs, segsShown, glDrewIdeal, idealShown, tags, selC, selK, hasRingOrder }) {
+export function planeKeepsOld({ usedGL, glDrewCones, marksOff, conesShown, glInfo, o, glDrewLines, over, linesShown, glidesShown, showRungs, glDrewSegs, segsShown, tags, selC, selK, hasRingOrder }) {
+  // (hasIdeal, below, asks for the marks of the cusps where the GL had not drawn them. Since Mon 28 Dec 2026 no GL painter draws them, and the pane lays them over the rim that it keeps: disc.js, layCusps. So there are none to ask for)
+  const glDrewIdeal = false, idealShown = null;
   let keeps = 'full';
   //<<< src/disc.js:1015-1033
     if (usedGL && (glDrewCones || (marksOff && !conesShown.length && !!glInfo && (!!glInfo.blurActive || !!o.captureSharp)))) {

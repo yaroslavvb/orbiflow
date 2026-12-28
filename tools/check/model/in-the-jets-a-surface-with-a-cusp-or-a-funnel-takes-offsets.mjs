@@ -15,6 +15,8 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
     ['∗23∞, half a period on a mirror', 'k=*23i&print=jets', ['m', 2], [0, 1], 't2.1.0.0', 2, 1 / 2, 1.6],
     ['23 with a funnel, half a period on the half turn', 'k=23f&print=jets', ['m', 2], [1, 1], 't2.0.1', 2, 1 / 2, 1.6],
     ['three funnels, half a period on the slide along one', 'k=fff&print=jets', ['m', 2], [0, 1], 't2.1.0', 2, 1 / 2, 2.6],
+    // (three copies are too large for the grid, and each time has a sheet of the fluid's pictures: src/fluid-sheets.js, since Mon 28 Dec 2026)
+    ['three funnels, a third of a period on that slide', 'k=fff&print=jets', ['m', 3], [0, 1], 't3.1.0', 3, 1 / 3, 2.6],
   ];
   for (const [name, hash, [count, parts], [gen, val], text, copies, cost, reach] of cases) {
     const { ctx, page } = await openBare(ipad, hash);
@@ -44,24 +46,31 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
   ok(!laws.length, 'the film has the assignment\'s law: the picture where the generator carries a place is the picture at that place as much of the period earlier as the generator costs, or at once in another ink as strong, to less than four tenths of what lies between two such moments, or places', `(${said.join('; ')})`);
   ok(!rounds.length, 'each address it wrote opens on the same assignment', rounds.join(' || ') || `(${cases.length} of ${cases.length})`);
 
-  // ---- an assignment whose piece the fluid's grid cannot hold is refused, and says so for itself alone
+  // ---- an assignment whose piece the fluid's grid cannot hold is refused, and says so for itself alone: since Mon 28 Dec 2026 one that turns time round (tc-inks.js, canHaveSheets)
   {
-    const { ctx, page } = await openBare(ipad, 'k=fff&print=jets&tc=t3.1.0');
+    const { ctx, page } = await openBare(ipad, 'k=off&print=jets&tc=t2.r0.0.0');
     await ready(page); await rest(page);
     const no = await say(page);
     await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
     const open = await say(page);
-    // (a third is no number of halves. Until Sat 19 Dec 2026 another count threw such an offset away; at his word of that day, "losing time offsets and
-    //  constraints being silently ignored", it stays, the card says so, and Clear is what puts it down)
-    await press(page, 'm', null, 2);
-    const kept = await say(page);
     await page.tap('#tc-pop [data-act="none"]'); await waitFrames(page, 8);
     await press(page, 'm', null, 2);
     await press(page, 'time', 0, 1);
     await page.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 6000 }).catch(() => null);
     const yes = await say(page);
-    ok(no.index === 1 && no.problem === 'The piece of surface that 3 copies make is too large for the fluid.' && open.words.includes(no.problem) && open.offers > 0 && kept.text === 't3.1.0' && /No solution with these delays in 2 parts\. Clear Time first/.test(kept.words) && yes.index === 2 && yes.text === 't2.1.0' && !yes.problem,
-      'three funnels with a third of a period on a slide: the card says that this piece of three copies is too large for the fluid, and half a period on the same surface is taken', `("${no.problem}", ${no.index} copy; ${open.offers} keys; two parts pressed on it, ${kept.text}, "${(/No solution[^.]*\.[^.]*\./.exec(kept.words) || ['nothing said'])[0]}"; cleared, then ${yes.text}, ${yes.index} copies "${yes.problem}")`);
+    ok(no.index === 1 && no.problem === 'The piece of surface that 2 copies make is too large for the fluid.' && open.words.includes(no.problem) && open.offers > 0 && yes.index === 2 && yes.text === 't2.1.0.0' && !yes.problem,
+      'a handle and two funnels with time turned round on a slide: the card says that this piece of two copies is too large for the fluid, and half a period on the same surface is taken', `("${no.problem}", ${no.index} copy; ${open.offers} keys; cleared, then ${yes.text}, ${yes.index} copies "${yes.problem}")`);
+    await ctx.close();
+  }
+  // (a third is no number of halves. Until Sat 19 Dec 2026 another count threw such an offset away; at his word of that day, "losing time offsets and constraints being silently ignored", it stays, the card says so, and Clear is what
+  //  puts it down)
+  {
+    const { ctx, page } = await openBare(ipad, 'k=fff&print=jets&tc=t3.1.0');
+    await ready(page); await rest(page);
+    await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
+    await press(page, 'm', null, 2);
+    const kept = await say(page);
+    ok(kept.text === 't3.1.0' && kept.index === 3 && /No solution with these delays in 2 parts\. Clear Time first/.test(kept.words), 'three funnels with a third of a period on a slide, and two parts pressed on it: the offset stays, and the card says that it is no number of halves', `(${kept.text}, ${kept.index} copies, "${(/No solution[^.]*\.[^.]*\./.exec(kept.words) || ['nothing said'])[0]}")`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

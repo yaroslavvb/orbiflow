@@ -1,7 +1,7 @@
 // chain-gl-lines.js — the lines as the chain renderer draws them: mirrors, glides, cuts and rungs with their dashes and
-// arrows, the sides of a crown, the dots of the cusps.
+// arrows, the sides of a crown.
 
-import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, cuspDot, cuspInward, cuspArcParams, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
+import { markArrowOpts, mirrorInk4, transInk4, mirrorPen, dashPen, clipSegmentRect, hypLineScreenRuns, polylineArrowPlacements, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, hypLineArrowPlacements, euclidLineArrowPlacements } from './marks.js';
 import { projectInto, projectIdeal, funnelView, bandLineScale, radialRunEnd } from './chart.js';
 import { radialAcross } from './radial-chart.js';
 import { projectEuclidInto, ringRadius } from './euclid-chart.js';
@@ -10,11 +10,17 @@ import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
-import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, faded, inkOf, MARK_GLOW, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
+import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, faded, inkOf, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
-/** The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. */
+/**
+ * The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. `turn`: in a radial view, by the room that it has at each place (LINE_FS): half a turn about the corner where the line comes nearest
+ * the middle, in the plane's own measure, and whether the corner lies along the line (1) or against it (-1).
+ */
 function writeLineTip(buf, o, rOff, lOff, tip) {
-  if (tip && tip.r1 > 0) {
+  if (tip && tip.turn > 0) {
+    buf[o + rOff] = tip.turn; buf[o + rOff + 1] = tip.along; buf[o + rOff + 2] = 0; buf[o + rOff + 3] = -1;
+    buf[o + lOff] = 0;
+  } else if (tip && tip.r1 > 0) {
     const r0sq = tip.r0 * tip.r0, r1sq = tip.r1 * tip.r1;
     buf[o + rOff] = tip.x; buf[o + rOff + 1] = tip.y; buf[o + rOff + 2] = r0sq;
     buf[o + rOff + 3] = 1 / Math.max(1e-5, r1sq - r0sq);
@@ -330,7 +336,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   }
 }
 
-const endA = [0, 0, 0], endB = [0, 0, 0];
+const endA = [0, 0, 0], endB = [0, 0, 0], tipA = { turn: 0, along: 1 }, tipB = { turn: 0, along: 1 };
 
 /** Where the ends of the kept stretches (marks-kept.js, Stretches) stand in the picture, two numbers for each. */
 function endsInPicture(ctx, G, { ends, top }) {
@@ -364,6 +370,8 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     tipCache.set(T, tip);
     return tip;
   };
+  // (a radial view keeps no angle: there is no such circle, and each place of the line is asked for its own room, radial-chart.js, radialRoom)
+  const radialTip = (into, T, n0, n1, n2) => { into.turn = T[2] / (2 * Math.sqrt(1 + n2 * n2)); into.along = n1 * T[0] - n0 * T[1] < 0 ? -1 : 1; return into; };
   if (G.deep) {
     // (its own camera: each stretch as far as the window shows it)
     const sight = deepSight(G.deep, W, H), radius = deepRadius(G.deep, W, H);
@@ -398,10 +406,12 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     }
     if (!Number.isFinite(ax + ay + bx + by)) continue;
     if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
-    const off = useCull && bothBeyond(ax, ay, bx, by, W, H);
+    // (in a radial view both ends may lie far past the rim, to one side of the window, and the line go through the middle of the picture: how far it is seen says radialRun. Until Mon 28 Dec 2026 a third of the lines about a corner of ∗∞∞∞ were left out
+    // in the log view for that, and half in the equidistant one)
+    const off = useCull && !isRadial && bothBeyond(ax, ay, bx, by, W, H);
     if (!isUhp && off) continue;
-    const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
-    const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
+    const tip0 = tips && tips.length > 0 && !isRadial ? makeTip(tips[0]) : null;
+    const tip1 = tips && tips.length > 1 && !isRadial ? makeTip(tips[1]) : null;
     if ((thin || off) && !((tip0 && tip0.atInf) || (tip1 && tip1.atInf))) continue;
     let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
     const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
@@ -419,7 +429,7 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     if (isBand) { const t = n0; n0 = -n1; n1 = t; }
     if (isRadial) {
       const run = radialRun(G, n0, n1, a, b);
-      if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tip0, tip1);
+      if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tips ? radialTip(tipA, tips[0], n0, n1, n2) : null, tips && tips.length > 1 ? radialTip(tipB, tips[1], n0, n1, n2) : null);
       continue;
     }
     if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
@@ -431,9 +441,9 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
   }
 }
 
-export function drawLinesAndIdealLayer(ctx, frame) {
+export function drawLinesLayer(ctx, frame) {
   if (!frame.drawLines) return;
-  const { W, H, G, isEuclid, isEuclidRing, isFluidMarks, isKlein, isRadial, dark, sharpLinear, gRgb, gCol, mirrorInk, ideal } = frame;
+  const { W, H, G, isEuclid, isEuclidRing, isFluidMarks, isKlein, isRadial, dark, sharpLinear, gRgb, gCol, mirrorInk } = frame;
   const { gl, lineP, lineVbo, lineVao, lineStripVao, lineLongVao } = ctx;
 
   let lineCount = 0;
@@ -488,53 +498,4 @@ export function drawLinesAndIdealLayer(ctx, frame) {
     }
     drawConeInsts(ctx, frame, arrowInsts.length, isEuclidRing ? 0.0 : 1.0, frame.fluidMarks && isEuclid);
   }
-
-  if (!isEuclid && ideal && ideal.length) drawIdealCusps(ctx, frame);
-}
-
-/** The dots of the cusps on the rim, and by each large enough the arc that turns about it. */
-function drawIdealCusps(ctx, frame) {
-  const { W, H, G, isUhp, isBand, dark, sharpLinear, gRgb, gCol, inkLin, ideal, selC, useCull } = frame;
-  const hiCuspCol = toColor4Over(inkOf(MARK_GLOW, dark), sharpLinear, gRgb, gCol);
-  let hiCount = 0;
-  const inkItems = [], cuspArrows = [];
-  for (let i = 0; i < ideal.length; i++) {
-    const c = ideal[i], pt = projectIdeal(G, c.X);
-    if (pt.atInf || pt.rad < 2.5) continue;
-    if (useCull) {
-      const x0 = isBand && G.upright ? G.xLeft : 0, x1 = isBand && G.upright ? G.xRight : W;
-      const y0 = isBand ? G.yTop : 0, y1 = isUhp || isBand ? G.y0 : H;
-      if (pt.x < x0 - 32 || pt.x > x1 + 32 || pt.y < y0 - 32 || pt.y > y1 + 32) continue;
-    }
-    const on = selC.has(c.f);
-    if (on) hiCount++;
-    inkItems.push(pt.x, pt.y, cuspDot(pt.rad), on ? 1 : 0);
-    if (!frame.marksOff && pt.rad >= 5) {
-      const [ix, iy] = cuspInward(G, pt, G.cx, G.cy, ctx._p3);
-      const ca = cuspArcParams(pt.x, pt.y, ix, iy, pt.rad, false);
-      if (ca) cuspArrows.push(ca, Math.atan2(-iy, -ix));
-    }
-  }
-  const totalDots = hiCount + (inkItems.length >> 2) + cuspArrows.length;
-  if (!totalDots) return;
-  ctx.ensureConeCap(totalDots);
-  const coneBuf = ctx.coneBuf;
-  let cnt = 0;
-  if (hiCount > 0) {
-    for (let i = 0; i < inkItems.length; i += 4) {
-      if (inkItems[i + 3]) writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2] + 2.6, 0, hiCuspCol, ZERO4);
-    }
-  }
-  const ink4 = [inkLin[0], inkLin[1], inkLin[2], frame.laid];
-  const cuspArrow4 = [inkLin[0], inkLin[1], inkLin[2], 0.82 * frame.laid];
-  for (let i = 0; i < inkItems.length; i += 4) {
-    writeConeInst(coneBuf, cnt++, inkItems[i], inkItems[i + 1], inkItems[i + 2], 0, ink4, ZERO4);
-  }
-  for (let i = 0; i < cuspArrows.length; i += 2) {
-    const ca = cuspArrows[i], base = cuspArrows[i + 1];
-    writeConeInst(coneBuf, cnt++, ca.cx, ca.cy, ca.hR, 0, cuspArrow4, ZERO4, -2, base);
-    writeConeInst(coneBuf, cnt++, ca.tipX, ca.tipY, 5.2, 0, cuspArrow4, ZERO4, -1, ca.tipAng);
-  }
-  frame.submitted = true;
-  drawConeInsts(ctx, frame, cnt, 0.0, false);
 }

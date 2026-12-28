@@ -2,7 +2,9 @@
 // the last frame's time went into.
 
 import { sigText } from './model.js';
+import { undrawn } from './page-address.js';
 
+const inBar = () => (typeof location !== 'undefined' ? undrawn(location.hash || '') : '');
 const windowSays = (name) => (typeof window !== 'undefined' && window[name] ? String(window[name]) : '');
 
 /**
@@ -36,7 +38,7 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
       jetsLook: print.kind === 'jets' ? (fluid.getJetsLook() || '') : '', zoom: page.view.patZoom,
       tier: governor.tier, toy: !!ui.toy, decomposing: !!ui.decomposing,
       surfaceView: ui.surfaceView,
-      playing: playCtrl.getPlay()?.kind === 'go', url: typeof location !== 'undefined' ? (location.hash || '') : '',
+      playing: playCtrl.getPlay()?.kind === 'go', url: inBar(),
     };
   }
 
@@ -59,7 +61,7 @@ export function createPageReport(deps, { meter, governor, paintMode, getFrameRes
     getBuildId: () => windowSays('__ORBIFLOW_BUILD__'),
     getBuildTs: () => windowSays('__ORBIFLOW_BUILD_TS__') || String(globalThis.__ORBIFLOW_BUILD_TS__ || ''),
     getBuildMark: () => windowSays('__ORBIFLOW_BUILD_MARK__'),
-    getAddressHash: () => { const now = addressNow(); return now ? '#' + now : typeof location !== 'undefined' ? (location.hash || '') : ''; },
+    getAddressHash: () => { const now = addressNow(); return now ? '#' + undrawn(now) : inBar(); },
     getView: view, getFramePhase: framePhase,
   };
 }

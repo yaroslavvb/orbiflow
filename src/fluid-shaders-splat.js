@@ -5,6 +5,7 @@ import {
   GLSL_HDR, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL, blendInkIntoCurGLSL, E_SYM_MATS_GLSL, COLOR_TWIST_GLSL, INK_CODES,
   FOLD_DYE_GLSL, SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
+import { SHEET_RANGE_GLSL } from './fluid-sheets.js';
 
 // (the copies of one splat; and of a batch, the copies of all its jets together, and the jets)
 export const MAX_SPLAT_COPIES = 12;
@@ -114,11 +115,11 @@ uniform vec2 uE2;
 uniform int uFrieze;
 uniform float uStripHalf;`;
 
-// The pushes of all of a step's jets at once, and the same flow in every copy of the piece (uFuseSync).
+// The pushes of all of a step's jets at once, and the same flow in every copy of the piece (uFuseSync). Where the piece has sheets the copies are packed sheet by sheet (SHEET_RANGE_GLSL, fluid-sheets.js).
 export const BATCH_SPLAT_VEL_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldSim;
 uniform int uBatchCount;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + `
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 uv = gl_FragCoord.xy / float(uRes);
@@ -158,8 +159,9 @@ void main() {
     float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
     float minR = 1.15 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
     vec3 q = fromDisc(z);
-    for (int i = 0; i < ${MAX_BATCH_COPIES}; i++) {
-      if (i >= uBatchCount) break;
+    ivec2 mine = ofSheet(sheetAt(uvDom), uBatchCount);
+    for (int i = mine.x; i < ${MAX_BATCH_COPIES}; i++) {
+      if (i >= mine.y) break;
       vec4 bq = uBatchQ[i];
       float rEff = max(bq.w, minR);
       float ch = q.z * bq.z - q.x * bq.x - q.y * bq.y;
@@ -203,7 +205,7 @@ ${JET_OF_BATCH_GLSL}
 // The ink of all of a step's jets at once, one after another in their order, each in the colours of its copy.
 export const BATCH_SPLAT_DYE_FS = BATCH_COMMON_UNIFORMS_GLSL + `
 uniform sampler2D uFoldDye;
-out vec4 o;` + HYP_MINKOWSKI_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
+out vec4 o;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
 float batchSplatW(float arg, float hard) {
   if (hard > 0.5) return arg < 1.0 ? (1.0 - smoothstep(0.42, 1.0, arg)) : 0.0;
   return arg < 14.0 ? exp(-arg) : 0.0;
@@ -221,8 +223,10 @@ void main() {
     float avgH = 0.5 * (uDomHalf.x + uDomHalf.y);
     float minR = 0.85 * (2.0 * avgH / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
     vec3 q = fromDisc(z);
+    ivec2 mine = ofSheet(sheetAt(uvDom), ${MAX_BATCH_COPIES});
     for (int j = 0; j < ${MAX_BATCH_JETS}; j++) {
 ${JET_OF_BATCH_GLSL}
+      if (iStart < mine.x || iStart >= mine.y) continue;
       float isHard = uJetColor[j].w;
       if (uColorSym != 0) {
         float wOf[${INK_CODES}];

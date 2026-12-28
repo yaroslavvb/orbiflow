@@ -24,20 +24,21 @@ import { PEIRCE_GLSL, SHEET_GLSL, sheetStep } from './sphere-chart.js';
 import { riemannTurnPx } from './euclid-chart.js';
 import { planeStood } from './riemann-sheet.js';
 import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
-import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
+import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, bindDeepUniforms, deepStepPx } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead, isLinked,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, isLinked,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
 import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
+import { noteUse, openContext } from './rooms.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -542,13 +543,18 @@ export const BLUR_H = blurShader({
   uniforms: `uniform int uChart;
 uniform vec4 uUhp;
 uniform mat3 uPrevFromNow;
-${HYP_SCREEN_TO_Q_GLSL}`,
+${HYP_SCREEN_TO_Q_GLSL}${DEEP_H_PROJECT_GLSL}`,
   setup: `  vec3 qPic = screenToQPic(pos);
   vec3 qPrev = uPrevFromNow * qPic;
   qPrev.z = sqrt(1.0 + dot(qPrev.xy, qPrev.xy));`,
   at: `    vec3 qt = mix(qPic, qPrev, tau);
     qt.z = sqrt(1.0 + dot(qt.xy, qt.xy));`,
-  place: `    if (uChart == 1) {
+  place: `    if (uDeepAxis.z > 0.5) {
+      // (past 16 times by the camera that the picture has there)
+      float k;
+      posAt = deepProject(qt, uSize, k);
+      if (deepDistRimAt(posAt, uSize) > 0.0) ok = 0.0;
+    } else if (uChart == 1) {
       float rx = uUhp.z * qt.x - uUhp.w * qt.y;
       float ry = uUhp.w * qt.x + uUhp.z * qt.y;
       float uy = 1.0 / max(1e-4, qt.z - ry);
@@ -729,11 +735,15 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   if (typeof document === 'undefined' || !overlayCanvas) {
     return { canvas: null, isReady: () => false, isProgramReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
   }
-  const canvas = document.createElement('canvas');
-  canvas.className = 'waves-gl';
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.setAttribute('data-ss-comments', 'off');
-  canvas.style.visibility = 'hidden';
+  function newCanvas() {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'waves-gl';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.setAttribute('data-ss-comments', 'off');
+    canvas.style.visibility = 'hidden';
+    return canvas;
+  }
+  let canvas = newCanvas();
   if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas);
 
   let gl = null, tried = false, ready = false, lost = false, active = false;
@@ -901,7 +911,11 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   function init() {
     if (tried) return ready;
     tried = true;
-    gl = askAhead(canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }));
+    gl = openContext(canvas, 'ripples', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, {
+      isUsed: () => active, letGo,
+      lost() { cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); },
+      back() { forget(); if (active && init() && last) api.render(last); },
+    });
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
     vao = gl.createVertexArray();
@@ -917,14 +931,15 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     return true;
   }
   let fence = null, gpuFrameSeq = 0;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); });
-  canvas.addEventListener('webglcontextrestored', () => {
+  /** Nothing is held of what was made on the context. */
+  function forget() {
     cancelWarm(); cancelCompiles();
     lost = false; tried = false; ready = false; vao = null; wallUbo = null; srcUbo = null; frameUbo = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
     shutPool.length = 0; shutTmpPool.length = 0;
     for (const map of [progs, blurProgs, stagedBlur]) for (const k of Object.keys(map)) delete map[k];
-    if (active && init() && last) api.render(last);
-  });
+  }
+  /** The context is let go of, and the canvas with it (rooms.js): another has its place in the pane, and the Ripples open their own on that one when they are put on again. */
+  function letGo() { forget(); const old = canvas; canvas = newCanvas(); old.replaceWith(canvas); gl = last = null; log.frames = 0; }
 
   /** A hyperbolic ground's walls, as the shader folds across them (the fluid's own layout: fluid-shaders-sim.js). */
   function packWalls(domain) {
@@ -1063,7 +1078,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   /** The picture's step since the frame before (`bef`), told to the blur's program. -> how far it goes on the screen, CSS px. */
   function setStep(bu, args, bef) {
     // (a zoom of the same step is one of the screen, about the chart's middle or the point under the hand: fluid-shutter.js, zoomTravelPx)
-    const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.cx ?? view.cx ?? 0.5 * args.W, cy = G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
+    // (past 16 times that is told from the pane's middle)
+    const { view } = args, G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.deep ? 0.5 * args.W : G.cx ?? view.cx ?? 0.5 * args.W, cy = G.deep ? 0.5 * args.H : G.chartId === UHP_ID && args.domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * args.H;
     // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, and the card's exp(x) - 1 is 0 there, by which the moments divide)
     const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
     gl.uniform1f(bu.uGrown, grown);
@@ -1075,6 +1091,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     if (domain.kind === 'H') {
       const G = view.geom;
       setHypUniforms(bu, G);
+      bindDeepUniforms(gl, bu, G);
       // The shutter looks back: at a place it wants what stood there on the way from the frame before, and that
       // is now farther on, where the step carried it. So the map given is the step itself (before -> now), and the
       // taps walk from the place along it. (Until Sat 12 Dec 2026 the map was its inverse and the taps took what
@@ -1082,6 +1099,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const P = bef.M || picToDom.M, Q = picToDom.M;
       mul3(inv3(Q, scratchA), P, scratchB);
       gl.uniformMatrix3fv(bu.uPrevFromNow, false, colMajor(scratchB));
+      if (G.deep) return deepStepPx(G.deep, W, H, scratchB).far;
       const d0 = Math.acosh(Math.max(1, scratchB[8]));
       const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
       return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx);
@@ -1115,7 +1133,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
   }
 
   const api = {
-    canvas,
+    get canvas() { return canvas; },
     isReady: () => ready && !lost,
     isProgramReady: (kind) => Boolean(ready && !lost && progs[kind]),
     isActive: () => active && ready && !lost,
@@ -1133,6 +1151,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     /** One frame. -> whether it was drawn. */
     render(args) {
       if (!active || !ready || lost || !args || !args.set || !args.domain || !args.view) return false;
+      noteUse(gl);
       const { W, H, dpr = 1, dark = true, set, domain, picToDom, view } = args;
       if (!(W > 0) || !(H > 0) || !set.waves) return false;
       const K = domain.kind;
@@ -1160,8 +1179,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;
-      // (the blur knows the charts and not the deep camera: past 16 times a moving picture has none, and is painted on the canvas itself)
-      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before) && !(K === 'H' && view.geom.deep);
+      const canShut = !!(shut && shut.open > 0 && shut.taps > 1 && shut.before);
       const useShut = !!(canShut && blurProgramFor(K));
       const bwPx = useShut ? Math.max(2, Math.round(wPx * shutSlow)) : wPx;
       const bhPx = useShut ? Math.max(2, Math.round(hPx * shutSlow)) : hPx;

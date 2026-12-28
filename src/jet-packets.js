@@ -5,6 +5,7 @@ import { TAU } from './hyp.js';
 import { clamp, mix3 } from './gl-math.js';
 import { JET_INKS } from './ink-palette.js';
 import { MAX_JETS, TUNE } from './jet-look.js';
+import { toldOf } from './fluid-domain-copies.js';
 
 /** The ink a jet or a well is drawn in: its own of JET_INKS, or under a colour symmetry the ink of its slot (buildJets). */
 export const inkOfJet = (jet) => jet.hue || JET_INKS[jet.ink % JET_INKS.length];
@@ -88,7 +89,7 @@ const FULL = 0.2;
  */
 export function jetBloom(set, j, v = null) {
   if (set.tc && set.tc.period > 0) {
-    const { period, m } = set.tc, full = FULL - GOLD * (j.src || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
+    const { period, m } = set.tc, full = FULL - GOLD * (j.beatBy || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
     return { every: period, at: period * (!!v?.r !== !!j.tcr ? part - full : part + full) };
   }
   const every = FLASH_SEC + 0.43 * (j.index % 5);
@@ -179,8 +180,8 @@ function openMoment(set, t, dt, speed, turned) {
   now.period = set.tc && set.tc.period > 0 ? set.tc.period : 0;
   now.bands = now.period > 0 ? 2 * Math.max(1, Math.round(now.period / (2 * TUNE.band))) : 0;
   now.wellSlot0 = Math.max(MAX_JETS, set.jets.length);
-  // Sparks have a fixed pool independent of dye. Never light only part of an orbit.
-  now.jetSparkSlots = set.tc ? SPARK_SLOTS - SPARK_SLOTS % set.tc.N : SPARK_SLOTS;
+  // Sparks have a fixed pool independent of dye. Never light only part of an orbit: a source has as many jets as the piece has copies (tc-inks.js, copiesOn), which with colours over the walls are fewer than there are kinds of copy.
+  now.jetSparkSlots = SPARK_SLOTS - SPARK_SLOTS % (set.tc?.coverage?.copies || 1);
 }
 function openStep(set, t, dt, speed, turned) {
   openMoment(set, t, dt, speed, turned);
@@ -194,7 +195,7 @@ const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0 };
 /** That, for the jet j at the time t. `back`: its round runs backwards ("Time + Color"). */
 function readBeat(j, t, back) {
   if (now.period > 0) {
-    const s = j.src || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
+    const s = j.beatBy || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
     beat.ph = frac(0.5 * (now.bands * ck.ph + 0.37 * s)) * 2;
     beat.fl = now.flashing ? flashAt(fph) : 0;
     beat.dark = now.flashing ? darkAt(fph) : 0;
@@ -259,9 +260,7 @@ function jetPacket(j, ji) {
     const jc = j.copies, nc = jc.length, copies = new Array(nc), isH = kind === 'H';
     for (let ci = 0; ci < nc; ci++) {
       const c = jc[ci], vx = ca * c.a[0] + sa * c.l[0], vy = ca * c.a[1] + sa * c.l[1];
-      copies[ci] = isH
-        ? (c.c !== undefined ? { q: c.q, v: [vx, vy], c: c.c } : { q: c.q, v: [vx, vy] })
-        : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
+      copies[ci] = isH ? toldOf(c, { q: c.q, v: [vx, vy] }) : { p: c.p, v: [vx, vy, ca * c.a[2] + sa * c.l[2]] };
     }
     // (the sphere's window keeps its soft spot: STREAM_INK's note, fluid-zoom-core.js, has what a ribbon did there)
     pkt = isH ? { kind: 'H', copies, color, colorWas, radius: r, dyeRadius, stream: true } : { kind: 'S', splats: copies, copies, color, radius: r, dyeRadius };

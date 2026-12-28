@@ -2,6 +2,8 @@
 // throws some (jet-packets.js), scattered round its nozzle.
 
 import { SPARK_N, SPARK_EMITTERS } from './fluid-shaders-sim.js';
+import { onSheet } from './fluid-sheets.js';
+import { sheetsOf } from './tc-inks.js';
 
 /** `deps`: how the pool asks its engine (fluid-sparks-gl.js): the piece of surface and the box of its grid. */
 export function createSparkBirths(deps) {
@@ -33,14 +35,16 @@ export function createSparkBirths(deps) {
     at.w -= Math.floor(at.w);
     return true;
   }
-  /** The same from the nozzle at x0, y0 of Poincaré's disc; false outside the grid's box. */
-  function onDisc({ domCx, domCy, domHx, domHy }, x0, y0, ox, oy) {
+  /** The same from the nozzle at x0, y0 of Poincaré's disc, on the sheet `s` of so many `sheets` where the piece has any (fluid-sheets.js); false outside the grid's box. */
+  function onDisc({ domCx, domCy, domHx, domHy }, sheets, s, x0, y0, ox, oy) {
     const lam = 2 / Math.max(0.03, 1 - x0 * x0 - y0 * y0);
     const px = x0 + ox / lam;
     const py = y0 + oy / lam;
     at.u = (px - domCx) / (2 * domHx) + 0.5;
     at.w = (py - domCy) / (2 * domHy) + 0.5;
-    return at.u > 0.004 && at.u < 0.996 && at.w > 0.004 && at.w < 0.996 && !(px * px + py * py > 0.98);
+    const isIn = at.u > 0.004 && at.u < 0.996 && at.w > 0.004 && at.w < 0.996 && !(px * px + py * py > 0.98);
+    if (sheets) [at.u, at.w] = onSheet(sheets, s, at.u, at.w);
+    return isIn;
   }
 
   function spawn(pkt) {
@@ -79,7 +83,7 @@ export function createSparkBirths(deps) {
       const ox = rr * Math.cos(ph);
       const oy = rr * Math.sin(ph);
       let th = th0 === null ? ph : th0 + spread * (2 * rand() - 1);
-      if (!(flat ? onTorus(d, x0, y0, ox, oy) : onDisc(box, x0, y0, ox, oy))) continue;
+      if (!(flat ? onTorus(d, x0, y0, ox, oy) : onDisc(box, sheetsOf(d), pkt.copies[0].s, x0, y0, ox, oy))) continue;
       th -= TWO_PI * Math.floor(th / TWO_PI);
       const o = 4 * waiting++;
       rows[o] = at.u;

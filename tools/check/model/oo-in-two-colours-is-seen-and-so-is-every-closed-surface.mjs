@@ -2,11 +2,11 @@ import { contextOf, pick } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
 import { steppedAt } from '../helpers/stepped-at.mjs';
 import { jetsAlone } from '../helpers/jets-alone.mjs';
-import { jetsReady, saidOf, pressKey, filmLaw, inksMoved } from '../helpers/time-color-film.mjs';
+import { jetsReady, saidOf, putOn, filmLaw, inksMoved, underWindow, lengthSlid } from '../helpers/time-color-film.mjs';
 
 // The fluid of an assignment ran on as many copies of the surface as it has values, and of a surface with a handle two reach out of its grid: "The piece of the surface that two copies make is too
 // large". Now its walls carry the colours (src/tc-inks.js), and there are copies for the times alone, round a middle of their own where that is nearer (src/fluid-domain-kernel.js). The class in
-// plain Node, every closed surface in 2 to 8 colours and with each Length at either end: test/tc-inks.test.js. Here the picture is looked at.
+// plain Node, every closed surface in 2 to 8 colours and with each Length at either end: test/tc-inks.test.js. Here the picture is looked at. (Where no middle is near enough for the times: an-offset-in-time-whose-copies-do-not-fit-has-a-sheet-for-each.mjs)
 const HIS = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=jets&v=0_1.5360032682_0.4952253908_-1.4594378369&eye=-0.144_-0.4_1_0.296';
 // [name, address, the count of colours or of parts, generator and part pressed, the text, kinds of copy, copies on the piece, what it costs in periods]
 const CASES = [
@@ -25,14 +25,8 @@ section('his note of Sun 27 Dec 2026, 15:01, in the Jets ("I just tried to make 
   const off = [], laws = [], inks = [], said = [];
   for (const [name, hash, [count, parts], [gen, val], text, kinds, copies, cost] of CASES) {
     const { ctx, page } = await openBare(laptop, hash);
-    await jetsReady(page); await rest(page);
-    await page.evaluate((tab) => window.orbiflow.tcCard(tab), count === 'n' ? 'color' : 'time'); await waitFrames(page, 8);
-    await pressKey(page, count, null, parts);
-    await pressKey(page, count === 'n' ? 'col' : 'time', gen, val);
-    await page.waitForFunction((n) => window.orbiflow.tc().index === n, kinds, { timeout: 6000 }).catch(() => null);
-    await waitFrames(page, 6);
-    const now = await saidOf(page), laid = await page.evaluate(() => window.orbiflow.tc().copies);
-    if (!(now.text === text && now.index === kinds && laid === copies && !now.problem && !/No solution/.test(now.words) && now.address.includes('tc=' + text))) off.push(`${name}: "${now.text}", ${now.index} kinds of copy, ${laid} on the piece, "${now.problem}", ${now.address}`);
+    const wrong = await putOn(page, count, parts, gen, val, { text, kinds, copies });
+    if (wrong) off.push(`${name}: ${wrong}`);
     const f = await filmLaw(page, gen, cost, REACH);
     said.push(`${name}: ${f.law.toFixed(1)} against ${f.moments.toFixed(1)} at ${f.places} places`);
     if (!(f.places >= 100 && f.moments > 3 && f.law < 0.4 * f.moments)) laws.push(said[said.length - 1]);
@@ -48,16 +42,7 @@ section('his note of Sun 27 Dec 2026, 15:01, in the Jets ("I just tried to make 
     const rows = [];
     for (const [name, hash] of [['oo', `${HIS}&tc=c2.1.0.0.0&z=3`], ['o33', 'k=o33&print=jets&tc=c3.1.0.0&z=2.5'], ['oo in the half-plane', 'k=oo&print=jets&chart=uhp&tc=c3.1.1.0.0&z=3']]) {
       const { ctx, page } = await steppedAt(pick('laptop')[0], hash, '');
-      rows.push({ name, ...await page.evaluate(async () => {
-        const o = window.orbiflow; await window.__step.frames(200);
-        const on = !!o.fluid().hypZoomActive, a = o.shot().data.slice(); o.flags.set({ 'fluid.hypZoom': false }); const b = o.shot().data;
-        let seen = 0, other = 0;
-        // (an ink told by its hue, in degrees, where that is plain in both. By its strongest channel, as it was asked at first, azure was two inks where it goes over from blue to cyan: with ten jets on oo in place of four
-        // that line was 2 % of the places, on Sun 27 Dec 2026, and nothing was wrong there)
-        const hue = (d, i) => { const c = [d[i], d[i + 1], d[i + 2]], hi = Math.max(...c), wide = hi - Math.min(...c), k = c.indexOf(hi); return wide < 70 ? null : 60 * (2 * k + (c[(k + 1) % 3] - c[(k + 2) % 3]) / wide); };
-        for (let i = 0; i < a.length; i += 4 * 7) { const x = hue(a, i), y = hue(b, i); if (x === null || y === null) continue; seen++; if (Math.abs(((x - y + 900) % 360) - 180) > 40) other++; }
-        return { on, seen, other };
-      }) });
+      rows.push({ name, ...await underWindow(page) });
       await ctx.close();
     }
     ok(rows.every((r) => r.on && r.seen > 2000 && r.other <= 0.01 * r.seen), 'zoomed in, the window of finer ink shows each place in the ink that the piece itself has there', `(${rows.map((r) => `${r.name}: ${r.other} of ${r.seen} in another${r.on ? '' : ', and no window'}`).join('; ')})`);
@@ -73,19 +58,7 @@ section('his note of Sun 27 Dec 2026, 15:01, in the Jets ("I just tried to make 
   {
     const slide = async (tc) => {
       const { ctx, page } = await steppedAt(pick('laptop')[0], `k=oo&p=aAc.cbB&c=1.2_0_1_o0/2_0_2_o1/3.6_0_0&print=jets&dec=1${tc ? '&tc=' + tc : ''}`, '');
-      const out = await page.evaluate(async () => {
-        const o = window.orbiflow, S = window.__step, bar = document.querySelector('#cards .card input[type="range"][id^="len"]'), steps = 56, rows = [];
-        const put = (v) => { bar.value = String(v); bar.dispatchEvent(new Event('input', { bubbles: true })); };
-        await S.frames(150);
-        let was = o.shot().data.slice();
-        for (let k = 1; k <= steps; k++) {
-          await S.frame(() => put(1.2 + (1.6 * k) / steps));
-          const now = o.shot().data; let far = 0, n = 0;
-          for (let i = 0; i < now.length; i += 4 * 11) { n++; if (Math.abs(now[i] - was[i]) + Math.abs(now[i + 1] - was[i + 1]) + Math.abs(now[i + 2] - was[i + 2]) > 120) far++; }
-          rows.push({ far: far / n, copies: o.tc().copies, problem: o.tc().info.problem }); was = now.slice();
-        }
-        return rows;
-      });
+      const out = await lengthSlid(page, 2.8);
       await ctx.close(); return out;
     };
     const inked = await slide('c2.1.0.0.0'), bare = await slide(''), most = (rows) => Math.max(...rows.map((r) => r.far)), at = inked.findIndex((r, k) => k > 0 && r.copies !== inked[k - 1].copies);
@@ -94,21 +67,15 @@ section('his note of Sun 27 Dec 2026, 15:01, in the Jets ("I just tried to make 
     ok(at > 0 && inked[at].far <= 1.5 * near + 0.005 && most(inked) <= 1.5 * most(bare) + 0.01, 'and the picture makes no leap where the one takes the place of the other, nor anywhere', `(${pct(inked[at].far)} of it changes in that step, ${pct(near)} at the most in the steps about it; at the most ${pct(most(inked))} in one, and ${pct(most(bare))} without colours)`);
   }
 
-  // ---- what is still too large says so, in plain words, for itself alone; and colours stay without it
+  // ---- what is still too large says so, in plain words: a generator that turns time round, for which two copies are needed side by side (tc-inks.js, canHaveSheets)
   {
-    const said = [];
-    for (const tc of ['t2.1.0.0.0.0.0.0', 'c2.1.0.0.0.0.0.0_t2.1.0.0.0.0.0.0']) {
-      const { ctx, page } = await openBare(laptop, 'k=ooo&print=jets&tc=' + tc);
-      await jetsReady(page); await rest(page);
-      const s = await saidOf(page);
-      // (four seconds of the jets, for ink enough to look at)
-      await page.evaluate(() => { for (let i = 0; i < 4; i++) window.orbiflow.jetsStep(60); window.orbiflow.tcCard('color'); }); await waitFrames(page, 8);
-      said.push({ problem: s.problem, foot: await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ')), inks: tc[0] === 'c' ? await inksMoved(page, 0, 1, 2, 3) : null });
-      await ctx.close();
-    }
-    const [no, some] = said, large = 'The piece of surface that 2 copies make is too large for the fluid.', most = 'The colors are shown without the times. ' + large;
-    ok(no.problem === large && no.foot.includes('No solution found. ' + large), 'half a period on a handle of ooo: two copies are too large round any middle, and the picture says so', `("${no.problem}")`);
-    ok(some.problem === most && some.foot.includes(most) && some.inks.seen >= 30 && some.inks.right >= 0.97 * some.inks.seen, 'the same with two colours: they are shown, and the picture says that the times are not', `("${some.problem}"; ${share(some.inks)} places in the ink that they should have)`);
+    const { ctx, page } = await openBare(laptop, 'k=ooo&print=jets&tc=t2.r0.0.0.0.0.0.0'), large = 'The piece of surface that 2 copies make is too large for the fluid.';
+    await jetsReady(page); await rest(page);
+    const { problem } = await saidOf(page);
+    await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
+    const foot = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+    ok(problem === large && foot.includes('No solution found. ' + large), 'time turned round on a handle of ooo: two copies are too large round any middle, and the picture says so', `("${problem}")`);
+    await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

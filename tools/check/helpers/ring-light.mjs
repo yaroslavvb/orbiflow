@@ -33,19 +33,30 @@ export function ringLight() {
       const q = 4 * ((r * N) | 0); s[q] += LIN[d[i]]; s[q + 1] += LIN[d[i + 1]]; s[q + 2] += LIN[d[i + 2]]; s[q + 3]++;
     }
     const sum = [0, 0, 0, 0], rings = []; for (let i = 0; i < N; i++) { const n = s[4 * i + 3] || 1; rings.push(lab(s[4 * i] / n, s[4 * i + 1] / n, s[4 * i + 2] / n)); for (let c = 0; c < 4; c++) sum[c] += s[4 * i + c]; }
-    return { rings, all: lab(sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]) };
+    return { rings, all: lab(sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]), R: band ? 0 : R };
   };
   K.told = () => { const b = O.disc.blurInfo() || {}; return { blur: !!b.blurActive, sharpMarks: !!b.unblurredMarks, path: O.disc.renderPath() }; };
+  /**
+   * A frame's light as it would be without what the disc's own edge takes from it. The edge goes through the shutter with a zoom since Mon 28 Dec 2026, as the print does (until then it stood sharp at its new place). Where
+   * the disc grows, the strip that its edge has crossed shows the picture for half of the exposure, in the mean: the last ring has so much less light, and so has the whole. By his own pinch here that is 1.9 of L* in the
+   * last ring, with no pop in it. What is left once that is taken off is what a hand would see.
+   */
+  const asWhole = (now, was) => {
+    const went = now.blur && now.R > was.R ? 1 - was.R / now.R : 0; if (!went) return now;
+    const more = ([l, a, b], lost) => { const k = 1 / Math.cbrt(1 - lost); return [(l + 16) * k - 16, a * k, b * k]; };
+    return { ...now, rings: now.rings.map((x, i) => (i === RINGS - 1 ? more(x, Math.min(0.5, went * RINGS / 2)) : x)), all: more(now.all, went) };
+  };
   /** (the first ring, a few hundred pixels, is left out) */
   const step = (a, b) => { let ring = 0, at = 0; for (let i = 1; i < RINGS; i++) { const e = Math.hypot(a.rings[i][0] - b.rings[i][0], a.rings[i][1] - b.rings[i][1], a.rings[i][2] - b.rings[i][2]); if (e > ring) { ring = e; at = i; } } return { ring, at: (at + 0.5) / RINGS, all: b.all[0] - a.all[0] }; };
   const pane = () => document.getElementById(document.getElementById('stage2').dataset.pane === '1' ? 'p2' : 'c2');
   K.wheel = (dx, dy, ctrlKey = false) => { const c = pane(), q = c.getBoundingClientRect(), v = O.paintView(); c.dispatchEvent(new WheelEvent('wheel', { deltaX: dx, deltaY: dy, deltaMode: 0, ctrlKey, clientX: q.left + v.cx, clientY: q.top + v.cy, bubbles: true, cancelable: true })); };
   K.seam = async (hand) => {
-    const F = [{ ...K.read(), ...K.told() }]; let on = true, stood = 0;
+    const seen = [{ ...K.read(), ...K.told() }]; let on = true, stood = 0;
     for (let i = 0; i < 200 && (on || stood < 14); i++) {
-      await S.frame(() => { on = on && !!hand(i); }); F.push({ ...K.read(), ...K.told() });
-      const st = O.state(); stood = !on && !F[F.length - 1].blur && !st.moving && !st.settling ? stood + 1 : 0;
+      await S.frame(() => { on = on && !!hand(i); }); seen.push({ ...K.read(), ...K.told() });
+      const st = O.state(); stood = !on && !seen[seen.length - 1].blur && !st.moving && !st.settling ? stood + 1 : 0;
     }
+    const F = seen.map((now, i) => (i ? asWhole(now, seen[i - 1]) : now));
     const at = (from, to) => { let k = -1; for (let i = 1; i < F.length; i++) if (F[i - 1].blur === from && F[i].blur === to) { k = i; if (!from) break; } return k < 0 ? { ring: 0, at: 0, all: 0 } : step(F[k - 1], F[k]); };
     const mid = []; for (let i = 1; i < F.length; i++) if (F[i - 1].blur && F[i].blur) mid.push(step(F[i - 1], F[i]).ring); mid.sort((a, b) => a - b);
     // (a painter that gives way to another does so in frames with no exposure too: the worst of those counts as an end)

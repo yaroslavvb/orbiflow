@@ -7,6 +7,7 @@ import { RADIAL_GLSL } from './radial-chart.js';
 import { fluidGroundGLSL, buildCatmull5TapGLSL, CLAMP_TAPS_GLSL, worstWallGLSL, overWallXYGLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { LIN_MIP_HELPER_GLSL, fineEddiesGLSL } from './fluid-shaders-shade.js';
 import { starsAtGLSL } from './fluid-shaders-sparks.js';
+import { SHEETS_GLSL } from './fluid-sheets.js';
 
 // (a copied piece of surface, "Time + Color", has no grids of its own for its cusps: uCuspCount is -1 there, and uCuspDye0
 // says how much of the ink is shown at each place of its box: fluid-veil.js)
@@ -77,14 +78,14 @@ float gCuspWCount = 0.0;
 float cuspInkShare() {
   return gCuspWCount > 0.0 ? clamp(gCuspWSum / gCuspWCount, 0.0, 1.0) : 0.0;
 }
-vec4 veilInkH(vec4 base, vec2 uv) {
-  float left = textureLod(uCuspDye0, uv, max(0.0, gTapLod + log2(float(textureSize(uCuspDye0, 0).x) / float(uDyeRes)))).r;
+vec4 veilInkH(vec4 base, vec2 at) {
+  float left = textureLod(uCuspDye0, at, max(0.0, gTapLod + log2(float(textureSize(uCuspDye0, 0).x) / pieceSide()))).r;
   gCuspWSum += 1.0 - left;
   return base * left;
 }
 vec4 blendCuspInkH(vec4 base, vec3 q) {
   gCuspWCount += 1.0;
-  if (uCuspCount < 0) return veilInkH(base, (q.xy / (1.0 + q.z) - uDomCenter) / (2.0 * uDomHalf) + 0.5);
+  if (uCuspCount < 0) return veilInkH(base, (q.xy / (1.0 + q.z) - uDomCenter) * float(sheetsAcross()) / (2.0 * uDomHalf) + 0.5);
   if (uCuspCount == 0) return base;` + BEST_CUSP_SEARCH_GLSL + `
   if (bestC < 0 || bestS <= 0.60) return base;
   vec4 cInk = vec4(0.0);
@@ -107,9 +108,9 @@ const dyeMipBody = (base) => `
   bool blendMip = useMip > 0.5 && lod > 0.15;
   vec4 mipCol = vec4(0.0);
   if (blendMip) {
-    float topLod = log2(max(2.0, res));
+    float topLod = log2(max(2.0, pieceSide()));
     float epsM = min(0.25, (0.5 * exp2(min(lod, 4.0))) / res);
-    mipCol = clamp(textureLod(tex, clamp(uv, vec2(epsM), vec2(1.0 - epsM)), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
+    mipCol = clamp(textureLod(tex, heldAtLod(uv, epsM, min(lod, topLod - 1.0), pieceSide()), min(lod, topLod - 1.0)), vec4(0.0), vec4(1.0));
     if (lod > topLod - 3.2) {
       vec4 avgCol = sampleDomainInteriorMean(tex, max(2.0, topLod - 2.5));
       mipCol = mix(mipCol, avgCol, smoothstep(topLod - 3.2, topLod - 0.8, lod));
@@ -128,7 +129,7 @@ function buildSampleDyeClampedGLSL(resType, { withCascade = true } = {}) {
   const params = withCascade
     ? `sampler2D tex, vec2 uv, ${resType} res, int filt, float mag, float ppt, float simTime`
     : `sampler2D tex, vec2 uv, ${resType} res, int filt`;
-  const cascade = withCascade ? fineEddiesGLSL(isVec2 ? 'max(res.x, res.y)' : 'res') : '';
+  const onPiece = { at: 'offSheet(uv)', side: 'pieceSide()', per: '\n      ms.xy /= float(sheetsAcross());' }, cascade = !withCascade ? '' : isVec2 ? fineEddiesGLSL('max(res.x, res.y)') : fineEddiesGLSL('res', onPiece);
   return `vec4 ${fnName}(${params}) {
   if (uHasFunnel != 0 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) return vec4(0.0);
   ${resType} eps = 0.5 / res;
@@ -140,9 +141,14 @@ ${buildCatmull5TapGLSL({ uvExpr: 'uv', resExpr: 'res', prepCoords: CLAMP_TAPS_GL
 }
 
 // The piece's ink at a place: read sharp (sampleDyeClamped), or, where many of its texels fall on a pixel, at the level that the
-// pixel's size on the surface asks (hypConformalLod, sampleDyeClampedLod).
-export const SAMPLE_CLAMPED_GLSL = `
+// pixel's size on the surface asks (hypConformalLod, sampleDyeClampedLod). pieceSide: how many texels a side the piece has, of the uDyeRes of its picture (fewer where that has sheets: fluid-sheets.js). heldAtLod: a place held so far
+// inside of the picture, `least` at least, that a coarser copy of the ink, `lod` levels down, has nothing from beyond its side; past the side of a sheet's square begins another.
+export const SAMPLE_CLAMPED_GLSL = SHEETS_GLSL + `
 uniform int uHasFunnel;
+float pieceSide() { return float(uDyeRes / sheetsAcross()); }
+vec2 heldAtLod(vec2 uv, float least, float lod, float side) {
+  return uSheets == 0 ? clamp(uv, vec2(least), vec2(1.0 - least)) : heldOnSheet(uv, uv, clamp(0.5 * exp2(ceil(lod)) / side, least, 0.5));
+}
 ${buildSampleDyeClampedGLSL('float')}
 ${buildSampleDyeClampedGLSL('vec2')}
 // (the band, chart 4: how many CSS px the plane's unit has across the strip. uhp.y: on its middle line)
@@ -180,13 +186,19 @@ float hypPixelLength(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, floa
 }
 float hypConformalLod(vec2 pos, int chart, vec4 uhp, vec2 center, float rpx, float dpr, vec2 uvDom, vec2 domCenter, vec2 domHalf, float res) {
   float metric = hypPixelLength(pos, chart, uhp, center, rpx, dpr);
-  vec2 zDom = domCenter + (uvDom * 2.0 - 1.0) * domHalf;
+  vec2 zDom = domCenter + (offSheet(uvDom) * 2.0 - 1.0) * (domHalf / float(sheetsAcross()));
   float domScaleZ = 0.5 * max(1e-4, 1.0 - min(dot(zDom, zDom), 0.9995));
   float texPerPhys = metric * domScaleZ * res / (2.0 * max(1e-3, min(domHalf.x, domHalf.y)));
-  float maxLod = max(5.5, log2(max(2.0, res)));
+  float maxLod = max(5.5, log2(max(2.0, res / float(sheetsAcross()))));
   return texPerPhys > 1.0 ? clamp(log2(texPerPhys), 0.0, maxLod) : 0.0;
 }
 vec4 sampleDomainInteriorMean(sampler2D tex, float mipLod) {
+  if (uSheets != 0) {
+    // (of every sheet the middle, twice as wide a texel of it: where so many copies fall on a pixel there are some of each)
+    vec4 all = vec4(0.0);
+    for (int s = 0; s < uSheets; s++) all += textureLod(tex, onSheet(vec2(0.5), s), mipLod + 1.0);
+    return clamp(all / float(uSheets), vec4(0.0), vec4(1.0));
+  }
   return clamp(
     0.36 * textureLod(tex, vec2(0.5, 0.5), mipLod)
     + 0.16 * (
@@ -282,7 +294,7 @@ ${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);'], FOLD_ARGS)}
 }
 vec2 computeHypUvDom(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh, vec2 domCenter, vec2 domHalf) {
   vec3 q = foldHypQ(pos, chart, uhpParam, center, rpx, picToDom, wallCount, maxFoldSteps, inradiusCosh);
-  return zToUv(toDisc(q), domCenter, domHalf);
+  return zToUv(toDisc(q), domCenter, domHalf, 0);
 }`;
 
 // The zoom window in the picture (fluid-hyp-zoom-gl.js): where it lies, and its ink laid over the piece's, less and less towards
@@ -374,19 +386,32 @@ vec3 foldHypQColor(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, m
   vec3 q = picToDom * qPic;
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   ivec3 perm = ivec3(uColorPerm0 + 0.5);
-${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (uColorSym != 0) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
+${foldHomeGLSL('  ', 'q', ['q = overWallFast(q, best);', 'if (wallsTell()) perm = stepColorPerm(perm, best);'], FOLD_ARGS)}
   permOut = perm;
   return q;
 }`;
 
+// Where a point q that is home lies in the piece's pictures, on the sheet that the walls have led to (perm.z) where they have any; a funnel's ends beyond them.
+export const DOM_UV_H_GLSL = `
+vec2 domUvOf(vec3 q, ivec3 perm) {
+  if (uHasFunnel == 0) return zToUv(toDisc(q), uDomCenter, uDomHalf, perm.z);
+  vec2 at = atOf(toDisc(q), uDomCenter, uDomHalf);
+  return uSheets == 0 ? at : any(greaterThan(abs(at - 0.5), vec2(0.5))) ? vec2(-1.0) : onSheet(at, perm.z);
+}`;
+
 // The same for a picture at rest, whose pixel shows one place: what the copy has that it lies in (inkIs, first of all; `lod`: at which of the ink's coarser copies it is
 // read, for where the copies are some pixels wide the colours of all of them are seen as one), then its ink with the stars that lie on it.
+//
+// inkSlope tells the relief its slopes by the ink two pixels to every side. A card's own difference is one for two pixels, and the shine goes by the eighteenth power of it: along a steep edge that made a row of bright teeth, two pixels each, as
+// along the arms of ∗642's star three times in by the rim (QUEUE.md, item 64; until Mon 28 Dec 2026). Where the ink is another layer's, or too coarse or too fine for a relief, it says nothing. (uReliefRead: is it asked for in this picture?
+// fluid-display-hyp-shut.js)
 export const INK_AT_REST_GLSL = `
+uniform float uReliefRead;
 ivec3 gInkHere = ivec3(0);
 float gInksAsOne = 0.0;
 void inkIs(ivec3 perm, float lod) {
   gInkHere = perm;
-  gInksAsOne = smoothstep(float(uDyeRes > 512 ? 7.2 : 6.2), float(uDyeRes > 512 ? 9.4 : 8.4), lod);
+  gInksAsOne = smoothstep(float(pieceSide() > 512.0 ? 7.2 : 6.2), float(pieceSide() > 512.0 ? 9.4 : 8.4), lod);
 }
 vec3 inkHere(vec3 rgb) {
   vec3 c = inkTurned(rgb, gInkHere);
@@ -399,6 +424,20 @@ vec4 inkAtRest(vec4 dye, vec2 uv) {
     gHypSparkCount = 1.0;
   }
   return vec4(inkHere(dye.rgb), dye.a);
+}
+float reliefAt(vec2 uv, float level) {
+  vec4 ink = textureLod(uDye, uv, level);
+  return reliefOf(uColorSym != 0 ? vec4(inkHere(ink.rgb), ink.a) : ink);
+}
+void inkSlope(vec2 uv, float mag, float lod) {
+  vec2 right = 2.0 * dFdx(uv), up = 2.0 * dFdy(uv);
+  // (asked of the picture, and not of each pixel, how steep it is there: behind such a question the compiler for the card on a Mac died of this program, and the page lost its contexts)
+  if (uReliefRead > 0.5 && uCuspCount == 0 && uHypChildParams.y <= 0.001) {
+    // (at the ink's coarser copy that the picture itself is read from; and not over a wall that takes the place elsewhere)
+    float level = uUseMip > 0.5 ? max(0.0, lod) : 0.0, step = max(length(right), length(up)) * float(uDyeRes);
+    float here = 2.0 * reliefAt(uv, level), r = reliefAt(uv + right, level), l = reliefAt(uv - right, level), u = reliefAt(uv + up, level), d = reliefAt(uv - up, level);
+    gSlope = vec4(0.25 * (r - l), 0.25 * (u - d), 0.25 * max(abs(r + l - here), abs(u + d - here)), step > 96.0 ? 0.0 : (1.0 - smoothstep(0.4, 0.6, mag)) * (1.0 - smoothstep(4.2, 6.2, lod)));
+  }
 }`;
 
 // The levels of the ink's coarser copies from which its light is averaged (uLinMip): from the first on the average is mixed in, from the
@@ -406,10 +445,9 @@ vec4 inkAtRest(vec4 dye, vec2 uv) {
 const LIGHT_FROM = '1.2', LIGHT_ALONE = '2.6';
 
 // The ink of one moment of an exposure, at a place that is home: averaged as light (uLinMip) where many texels fall on a pixel.
-export const SAMPLE_TAP_H_GLSL = `
+export const SAMPLE_TAP_H_GLSL = DOM_UV_H_GLSL + `
 vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
-  vec2 zTap = toDisc(qTap);
-  vec2 uvTap = uHasFunnel != 0 ? ((zTap - uDomCenter) / (2.0 * uDomHalf) + 0.5) : zToUv(zTap, uDomCenter, uDomHalf);
+  vec2 uvTap = domUvOf(qTap, perm);
   if (uHypSparkGain > 0.0 && uHypChildParams.y > 0.001) {
     vec4 s = hypSpark(uvTap);
     gHypSparkSum += uColorSym != 0 ? applyColorSym3(s, perm) : s;
@@ -417,9 +455,9 @@ vec4 sampleTapRawH(vec2 pos, vec3 qTap, ivec3 perm) {
   }
   float lodTap = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvTap, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
   if (uHasLinMip > 0.5 && uUseMip > 0.5 && uColorSym != 1 && uHasFunnel == 0 && lodTap > ${LIGHT_FROM}) {
-    float topLod = log2(max(2.0, float(uDyeRes)));
+    float topLod = log2(max(2.0, pieceSide()));
     float topLinLod = max(2.0, topLod - uLinMipShift);
-    vec4 m = textureLod(uLinMip, clamp(uvTap, vec2(0.002), vec2(0.998)), max(0.0, lodTap - uLinMipShift));
+    vec4 m = lightAt(uvTap, lodTap);
     if (lodTap > topLod - 3.2) {
       vec4 infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
       m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lodTap));
@@ -467,6 +505,11 @@ export const rimSetupH = (opaque = false, needSoft = true) => `
 // three inks in slots have no such average. By the mean of the ink itself, as there, the rim of 3333 in three colours had a third of its light: Sun 27 Dec 2026.)
 export const HYP_RIM_FINISH_GLSL = LIN_MIP_HELPER_GLSL + `
 uniform float uCoarser;
+// (the light at a place, averaged over so many texels of the ink as its copy \`lod\` levels down has)
+vec4 lightAt(vec2 uv, float lod) {
+  float l = max(0.0, lod - uLinMipShift);
+  return textureLod(uLinMip, heldAtLod(uv, 0.002, l, pieceSide() * exp2(-uLinMipShift)), l);
+}
 vec4 lightAsInk(vec4 m, bool ofAll) {
   float a = clamp(m.a, 0.0, 1.0);
   if (a <= 1e-4) return m;
@@ -478,7 +521,7 @@ bool onlyLightH(float lod) {
 }
 vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim, float rimCov, float cuspShare, int colorSym, int isOpaqueRim) {
   if (uOverlay > 0.5 || uHasFunnel != 0) return shaded;
-  float topLod = log2(max(2.0, float(uDyeRes)));
+  float topLod = log2(max(2.0, pieceSide()));
   bool isDiscRim = uChart == 0 || uChart == 2;
   vec3 groundShaded = ${fluidGroundGLSL('uDark')};
   vec3 gLin = srgbToLin(clamp(groundShaded, 0.0, 1.0));
@@ -491,7 +534,7 @@ vec4 applyHyperbolicRimAndMip(vec4 shaded, vec2 uvDom, float lod, float distRim,
     if (atRim || lod > topLod - 3.2) infMean = sampleDomainInteriorMean(uLinMip, max(1.0, topLinLod - 2.0));
     haveInf = true;
     if (lod - uCoarser > ${LIGHT_FROM} && (1.0 - cuspShare) > 0.01) {
-      vec4 m = textureLod(uLinMip, clamp(uvDom, vec2(0.002), vec2(0.998)), max(0.0, lod - uLinMipShift));
+      vec4 m = lightAt(uvDom, lod);
       if (lod > topLod - 3.2) m = mix(m, infMean, smoothstep(topLod - 3.2, topLod - 0.8, lod));
       if (colorSym != 0) m = lightAsInk(m, false);
       vec3 mipLin = linMipOpticalLin(m, groundShaded);

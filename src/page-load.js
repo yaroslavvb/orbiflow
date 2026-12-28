@@ -19,7 +19,7 @@ import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
 import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
-import { tcStandOn } from './tc-kernel.js';
+import { tcEachAsked, tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
 import { printedShape } from './printed-shapes.js';
@@ -134,7 +134,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The band opens on its line, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
     const m = page.view.m;
-    page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined;
+    page.view.bandDepth = 0; page.view.bandLost = false;
     if (onBand()) {
       if (look && look.viewed) {
         // (how the picture has come from its opening place: another chart asks it, to stand the picture its own way, leaveBand)
@@ -202,7 +202,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); } else if (tcGet().sig) tcClear(); }
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig) tcClear(); }
     else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
     // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
@@ -283,6 +283,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // (typed or chosen, with the scissors on: that figure is made in steps, page-print.js, takeUp)
     parts.body.take(look, !look);
     parts.surfaceViews.load(look ? look.sv : null);
+    parts.copies.drawUi.open(look ? look.drawn : null, surfaceWas === null && look?.whose?.lent === false);
     // (Plain goes on to the next surface as a print does: his yes of Wed 23 Dec 2026. It is let go where the Pattern comes to the front: page-layout.js, setMain)
     print.unpainted = look ? !!look.unpainted : print.unpainted;
     restWeave();

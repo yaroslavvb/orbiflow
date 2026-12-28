@@ -28,13 +28,14 @@ import { isMotif } from './motifs.js';
 import { geoWorker } from './geo-worker-client.js';
 import { createReproRunner } from './repro.js';
 import { tcSigOf, tcAddressText } from './fluid-domain.js';
-import { copiesOn } from './tc-inks.js';
+import { copiesOn, sheetsOf } from './tc-inks.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
 import { PRINTS, figured } from './print-kinds.js';
 import { pantsInfo } from './pants-print.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
+import { roomsNow } from './rooms.js';
 
 /** A call that asks when it is given nothing, and sets when it is given something. */
 const askOrSet = (ask, set) => (v) => (v === undefined ? ask() : set(v));
@@ -70,6 +71,7 @@ const engineApi = ({ parts: { meters: { governor, holdTier } } }) => ({
     knob,
     define: defineKnob,
   },
+  rooms: () => roomsNow(),                                                       // (whose drawing contexts are open, away or asked for)
   loop: {
     stats: () => loop.stats(),
     stages: () => loop.stageNames(),
@@ -102,14 +104,15 @@ const inkApi = ({ setJetStyle, setJetWells, setWaveInks, parts: { fluid } }) => 
 const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, currentLoopProblem } } }) => ({
   // (tc-store.js: the assignment that is on, as an address says it. With a text, that one is put on for the surface that
   // is up; with '', none. `info` is what the fluid's builder had to say of it, `index` how many kinds of copy of the surface's
-  // piece there are under it, and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js.)
+  // piece there are under it, and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js. `sheets`: on how many sheets of its pictures those lie, fluid-sheets.js; 0 where they
+  // lie side by side.)
   tc: (text) => {
     const m = page.view.m;
     if (text !== undefined && m) { const a = text ? tcParse(String(text)) : null; if (a) tcSet({ ...a, sig: tcSigOf(m) }); else tcClear(); }
     const a = tcGet(), d = fluid.getDomain();
     return {
       text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic,
-      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
+      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
       card: tcDialog.state(), over: tcOverlay.state(),
     };
   },
@@ -144,7 +147,7 @@ function drawDoings(view, ui) {
     hit: at((x, y) => ui.hitAt(x, y)),     // (the ids of the things of the tool in hand that it would be on: what a tap there chooses)
     copy: at((x, y) => ui.copyAt(x, y)),   // (the middle of the copy that a tap there would put the two places on)
     // (for a check, draw-view.js. 'tiles': which way the strokes are laid, 'auto', 'on' or 'off'; 'lose' takes the chip's
-    // pictures away as a browser does and gives them back. 'mesh': whether a moving frame is laid by the chip, 'auto' or
+    // pictures away as a browser does. 'mesh': whether a moving frame is laid by the chip, 'auto' or
     // 'off'. 'beside': a promise of this moment's frame laid by the canvas and by the chip, and how far apart the two are)
     tiles: (way) => view.setTiles(String(way)),
     mesh: (way) => view.setMesh(String(way)),

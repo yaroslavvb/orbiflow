@@ -337,7 +337,8 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
       // The stage owns both the mesh and the changing print. Leave it visible
       // for the whole journey, including a pause with the fluid still running.
       setAlpha(0, 1, 0);
-      host.unroll({ t: state.t, tile: state.tile, foot: footNow() });
+      // (passes: from its tile the way goes on at once)
+      host.unroll({ t: state.t, tile: state.tile, foot: footNow(), passes: route.length > 0 && !route[0].rest });
       return;
     }
     // (a card that does not make the sheet's programs, which is known when they are taken up: the page's own figure stays, wherever the thumb stands)
@@ -576,7 +577,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
     if (R) return;
     // (no layer of labels for the renderer: the points carry the page's marks, set down by placeMarks)
     const coarse = coarsePointer();
-    R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter });
+    R = createRenderer(els.canvas, { labelLayer: null, fast: coarse, shutter: pageShutter, isUsed: () => (open || closing) && !scene?.printed });
     if (typeof R.setTurn === 'function') R.setTurn(pictureDue);
     // (a frame the renderer draws of its own accord, the still that follows a motion: the marks go sharp with it)
     if (typeof R.onExpose === 'function') R.onExpose(() => { if (!making && (open || closing)) placeMarks(true); });

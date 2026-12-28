@@ -420,11 +420,11 @@ test('what #c2 keeps over the plane the GL drew: planOverlay against the old con
   const seen = new Set();
   for (let i = 0; i < PLANE_CELLS; i++) {
     const c = {
-      usedGL: rnd() < 0.8, glDrewCones: rnd() < 0.5, glDrewLines: rnd() < 0.5, glDrewSegs: rnd() < 0.5, glDrewIdeal: rnd() < 0.5,
+      usedGL: rnd() < 0.8, glDrewCones: rnd() < 0.5, glDrewLines: rnd() < 0.5, glDrewSegs: rnd() < 0.5,
       marksOff: rnd() < 0.5, cones: pick(rnd, [0, 0, 1]), glInfo: pick(rnd, [null, {}, { blurActive: true }, { blurActive: false }]),
       captureSharp: pick(rnd, [undefined, false, true]), kind: pick(rnd, ['H', 'E']), over: rnd() < 0.2,
       linesShown: pick(rnd, LINES), glidesShown: pick(rnd, [null, [], [{}]]), showRungs: rnd() < 0.2, segsShown: pick(rnd, [null, [], [{}]]),
-      preview: pick(rnd, [null, {}, { a: 1 }]), idealShown: pick(rnd, [null, [], [{}]]), rest: pick(rnd, [undefined, true, false]),
+      preview: pick(rnd, [null, {}, { a: 1 }]), rest: pick(rnd, [undefined, true, false]),
       names: pick(rnd, [null, [], [null], ['P₂']]), tags: pick(rnd, [0, 0, 0, 1]), tagsFresh: rnd() < 0.15, tagsForce: rnd() < 0.15,
       selC: pick(rnd, [0, 0, 0, 1]), selK: pick(rnd, [0, 0, 0, 1]), mark: pick(rnd, [null, null, new Set(), new Set([0])]), hasRingOrder: rnd() < 0.2,
     };
@@ -434,12 +434,12 @@ test('what #c2 keeps over the plane the GL drew: planOverlay against the old con
     const old = legacy.planeKeepsOld({
       usedGL: c.usedGL, glDrewCones: c.glDrewCones, marksOff: c.marksOff, conesShown, glInfo: c.glInfo, o, glDrewLines: c.glDrewLines, over: c.over,
       linesShown: c.linesShown, glidesShown: c.glidesShown, showRungs: c.showRungs, glDrewSegs: c.glDrewSegs, segsShown: c.segsShown,
-      glDrewIdeal: c.glDrewIdeal, idealShown: c.idealShown, tags, selC, selK, hasRingOrder: c.hasRingOrder,
+      tags, selC, selK, hasRingOrder: c.hasRingOrder,
     });
     // (the record as planeRimOnly fills it: rest and hasSelOverlay are its lines, moved there word for word)
     const d = {
-      usedGL: c.usedGL, glDrewCones: c.glDrewCones, glDrewLines: c.glDrewLines, glDrewSegs: c.glDrewSegs, glDrewIdeal: c.glDrewIdeal, glInfo: c.glInfo,
-      marksOff: c.marksOff, conesShown, linesShown: c.linesShown, glidesShown: c.glidesShown, segsShown: c.segsShown, idealShown: c.idealShown,
+      usedGL: c.usedGL, glDrewCones: c.glDrewCones, glDrewLines: c.glDrewLines, glDrewSegs: c.glDrewSegs, glInfo: c.glInfo,
+      marksOff: c.marksOff, conesShown, linesShown: c.linesShown, glidesShown: c.glidesShown, segsShown: c.segsShown,
       captureSharp: o.captureSharp, kind: o.kind, over: c.over, showRungs: c.showRungs, preview: o.preview, rest: o.rest === undefined ? true : !!o.rest,
       names: o.names, tags: tags.list.length, tagsFresh: tags.fresh, tagsForce: tags.force, hasRingOrder: c.hasRingOrder,
       hasSelOverlay: selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0),
@@ -485,6 +485,18 @@ test('strandsShutter: the flat plane has a shutter of its own and the disc one, 
     assert.equal(plan_.strandsShutter('H', chart), chartGeomAt(chart, 900, 700, 0, 450, 350, 330).chartId === DISC_ID ? 'flowDiscFast' : 'flowChart', chart);
   }
   assert.deepEqual([plan_.strandsShutter('E', 'plane'), plan_.strandsShutter('')], ['flowPlaneFast', ''], 'and a picture that has nothing of it none');
+});
+
+// (src/chain-gl-programs.js makes them one at a time while the page rests. The Jets draw none of these, and what stands there is a surface all the same)
+test('likelyNext: what the picture at hand is drawn with, and moves through, comes first; then the short list of its plane, the marks and the other charts', () => {
+  const from = (told) => [...new Set(plan_.likelyNext(told))];
+  assert.deepEqual(from({ on: 'H', kind: 'H', chart: 'uhp', names: new Set(['ground', 'cone']) }).slice(0, 6), ['ground', 'cone', 'flowChart', 'meshCopy', 'gather', 'weave']);
+  assert.deepEqual(from({ on: 'E' }), ['ground', 'weave', 'kagomePoly', 'comma', 'ribbon', 'cone', 'line', 'meshCopy', 'gather', 'flowPlaneFast']);
+  assert.ok(from({ on: 'H' }).indexOf('sheetFill') < from({ on: 'H' }).indexOf('flowDiscFast') && !from({ on: 'H' }).includes('flowPlaneFast'));
+  // (and what is linked where a press may be near: what the prints of the short list are drawn with, at rest and as they move)
+  assert.deepEqual(plan_.linkedForPress('H', 'klein'), ['ground', 'weave', 'kagomePoly', 'sheetFill', 'sheetLine', 'cone', 'line', 'flowChart', 'meshCopy', 'gather']);
+  for (const [kind, chart] of [['H', 'disc'], ['H', 'band'], ['E', 'plane']]) assert.ok(plan_.linkedForPress(kind, chart).every((name) => from({ on: kind }).includes(name)));
+  assert.deepEqual(plan_.linkedForPress('S', 'globe'), []);
 });
 
 test('planPlane, planStrands and planShutter read the facts they are said to read, and no others; they write none', () => {

@@ -4,6 +4,8 @@
 import { setPassStateGl } from './fluid-shaders-common.js';
 import { createFbo as createFboGl, createDoubleFbo as createDoubleFboGl, deleteFbo, createLruPool } from './gl-utils.js';
 import { bakeFold, setPlainCopy } from './fluid-gl-fold.js';
+import { acrossOf, rowsOf } from './fluid-sheets.js';
+import { sheetsOf } from './tc-inks.js';
 
 export function installGrids(ctx) {
   let wrapNowS = 0, wrapNowT = 0;                        // (how the fields are read past their sides, setSimWrap)
@@ -32,17 +34,20 @@ export function installGrids(ctx) {
    */
   const foldDyeGrid = (res) => grid(res, ctx.foldDyeFmt, ctx.gl.NEAREST);
 
+  /** How many cells a side a picture has in which the piece itself has `res`, and how many of its rows have anything of it: where that has sheets (fluid-sheets.js) it lies in the square of one of them. */
+  const texSide = (res) => res * ctx.across, usedRows = (res) => res * ctx.down;
+
   /** All the grids of the plane's and the hyperbolic plane's fluid, at the sizes the engine has now. */
   function makeGrids() {
-    const { SIM_RES, DYE_RES, velFmt, dyeFmt, scalarFmt, lutFmt } = ctx, { NEAREST } = ctx.gl;
-    ctx.velFbo = doubleGrid(SIM_RES, velFmt);
-    ctx.dyeFbo = doubleGrid(DYE_RES, dyeFmt);
-    ctx.dyeTmpFbo = grid(DYE_RES, dyeFmt);
-    ctx.pressureFbo = doubleGrid(SIM_RES, scalarFmt);
-    ctx.divFbo = grid(SIM_RES, scalarFmt, NEAREST);
-    ctx.curlFbo = grid(SIM_RES, scalarFmt);
-    ctx.foldSimFbo = grid(SIM_RES, lutFmt, NEAREST);
-    ctx.foldDyeFbo = foldDyeGrid(DYE_RES);
+    const { velFmt, dyeFmt, scalarFmt, lutFmt } = ctx, { NEAREST } = ctx.gl, sim = texSide(ctx.SIM_RES), dye = texSide(ctx.DYE_RES);
+    ctx.velFbo = doubleGrid(sim, velFmt);
+    ctx.dyeFbo = doubleGrid(dye, dyeFmt);
+    ctx.dyeTmpFbo = grid(dye, dyeFmt);
+    ctx.pressureFbo = doubleGrid(sim, scalarFmt);
+    ctx.divFbo = grid(sim, scalarFmt, NEAREST);
+    ctx.curlFbo = grid(sim, scalarFmt);
+    ctx.foldSimFbo = grid(sim, lutFmt, NEAREST);
+    ctx.foldDyeFbo = foldDyeGrid(dye);
   }
 
   /** The shutter's two pictures at that size: the sharp frame, and the first pass over it. */
@@ -89,8 +94,8 @@ export function installGrids(ctx) {
   /** What a grid held, laid over the grid that takes its place. */
   function blitResized(isVel, res, oldRead, dstFbo) {
     setPassState();
-    setPlainCopy(ctx.gl, ctx.programs.remapP, isVel, res, oldRead);
-    blit(dstFbo, res, res);
+    setPlainCopy(ctx.gl, ctx.programs.remapP, isVel, texSide(res), oldRead);
+    blitPiece(dstFbo, res);
   }
 
   /**
@@ -101,9 +106,9 @@ export function installGrids(ctx) {
     if (preserve) ctx.ensureRemapP();
     const canKeep = !!(preserve && main && ctx.programs.remapP && ctx.currentDomain && (ctx.currentDomain.kind === 'H' || ctx.currentDomain.kind === 'E'));
     const oldRead = canKeep ? main.read : null;
-    if (held) pool.set(oldRes, held);
+    if (held) pool.set(texSide(oldRes), held);
     ctx.setLastWritten(null, false);
-    return { canKeep, oldRead, hit: pool.take(nextRes) || null };
+    return { canKeep, oldRead, hit: pool.take(texSide(nextRes)) || null };
   }
 
   function setDyeGrid(res, preserve = false) {
@@ -117,15 +122,16 @@ export function installGrids(ctx) {
     ctx.fbosClean2D = false;
     if (hit) Object.assign(ctx, hit);
     else {
-      ctx.dyeFbo = doubleGrid(res, ctx.dyeFmt);
-      ctx.dyeTmpFbo = grid(res, ctx.dyeFmt);
-      ctx.foldDyeFbo = foldDyeGrid(res);
+      const side = texSide(res);
+      ctx.dyeFbo = doubleGrid(side, ctx.dyeFmt);
+      ctx.dyeTmpFbo = grid(side, ctx.dyeFmt);
+      ctx.foldDyeFbo = foldDyeGrid(side);
     }
-    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, res, ctx.dyeFmt);
+    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, texSide(res), ctx.dyeFmt);
     wrapAnew();
     if (canKeep && oldRead) {
       blitResized(false, res, oldRead, ctx.dyeFbo.read.fbo);
-      ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP, res);
+      ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP, texSide(res));
       bakeFold(ctx, ctx.currentDomain, { sim: false, dye: true });
       ctx.sparks.layAgain();
     } else if (!hit) {
@@ -146,11 +152,12 @@ export function installGrids(ctx) {
     ctx.fbosClean2D = false;
     if (hit) Object.assign(ctx, hit);
     else {
-      ctx.velFbo = doubleGrid(res, ctx.velFmt);
-      ctx.pressureFbo = doubleGrid(res, ctx.scalarFmt);
-      ctx.divFbo = grid(res, ctx.scalarFmt, ctx.gl.NEAREST);
-      ctx.curlFbo = grid(res, ctx.scalarFmt);
-      ctx.foldSimFbo = grid(res, ctx.lutFmt, ctx.gl.NEAREST);
+      const side = texSide(res);
+      ctx.velFbo = doubleGrid(side, ctx.velFmt);
+      ctx.pressureFbo = doubleGrid(side, ctx.scalarFmt);
+      ctx.divFbo = grid(side, ctx.scalarFmt, ctx.gl.NEAREST);
+      ctx.curlFbo = grid(side, ctx.scalarFmt);
+      ctx.foldSimFbo = grid(side, ctx.lutFmt, ctx.gl.NEAREST);
     }
     wrapAnew();
     if (canKeep && oldRead) {
@@ -162,6 +169,25 @@ export function installGrids(ctx) {
     }
     simGridPool.trim();
     return true;
+  }
+
+  /**
+   * The grids laid out for a piece with so many sheets (fluid-sheets.js), `simRes` and `dyeRes` cells a side to each. No picture of another layout can stay, nor be of use later: those there are are given back, for what they hold to be carried
+   * over (fluid-gl-fold.js, runRemap) and then to be let go. Null where the layout is this one. (`keepSpecks`: the specks afloat stay in their row, to be carried over by themselves.)
+   */
+  function layOut(sheets, simRes, dyeRes, keepSpecks) {
+    const across = acrossOf(sheets), down = rowsOf(sheets);
+    if (across === ctx.across && down === ctx.down) return null;
+    const { velFbo, pressureFbo, divFbo, curlFbo, foldSimFbo, dyeFbo, dyeTmpFbo, foldDyeFbo } = ctx, were = [velFbo, pressureFbo, dyeFbo].flatMap((d) => [d.read, d.write]).concat(divFbo, curlFbo, foldSimFbo, dyeTmpFbo, foldDyeFbo);
+    const before = { vel: velFbo.read, dye: dyeFbo.read, fold: foldDyeFbo, across: ctx.across, letGo: () => free(...were) };
+    Object.assign(ctx, { across, down, SIM_RES: simRes, DYE_RES: dyeRes, fbosClean2D: false });
+    ctx.uvCache.valid = false;
+    ctx.setLastWritten(null, false);
+    makeGrids();
+    ctx.sparks.resizeGridFbos(false, texSide(dyeRes), ctx.dyeFmt, keepSpecks);
+    wrapAnew();
+    clearFboList(fields());
+    return before;
   }
 
   // ---- all the fields at once
@@ -254,6 +280,28 @@ export function installGrids(ctx) {
     if (perfHooks && typeof perfHooks.addCount === 'function') perfHooks.addCount('fboPasses', 1);
   }
 
+  /** The same over a square of `side` cells of it, its corner at x and y; the first of them (`anew`) empties the whole picture before. */
+  function blitSquare(targetFbo, x, y, side, anew) {
+    const { gl } = ctx;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
+    if (anew) gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.viewport(x, y, side, side);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    ctx.setVp(0, 0);
+    ctx.setLastWritten(targetFbo, ctx.simIsFloat);
+    ctx.fbosClean2D = false;
+  }
+
+  /** The same over a picture of the piece in which that has `res` cells a side, as far as there is any of it: the full rows of its squares, and by itself what stands in a last one that is not full. (Of three sheets a quarter of the picture has none.) */
+  function blitPiece(targetFbo, res) {
+    const { gl } = ctx, rest = sheetsOf(ctx.currentDomain) % ctx.across, full = usedRows(res) - (rest ? res : 0);
+    blit(targetFbo, texSide(res), full);
+    if (!rest) return;
+    gl.viewport(0, full, rest * res, res);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    ctx.setVp(0, 0);
+  }
+
   Object.assign(ctx, {
     // (the viewport as it was set last: an engine that sets it itself says so, 0 by 0 where it is not known after)
     setVp(w, h) { ctx.curVpW = w; ctx.curVpH = h; },
@@ -262,6 +310,6 @@ export function installGrids(ctx) {
     mark2DFbosDirty() { ctx.fbosClean2D = false; },
     /** The fields of a card's first grids are made clamped (createFbo). */
     wrapFromTheFirst() { wrapNowS = wrapNowT = ctx.gl.CLAMP_TO_EDGE; },
-    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit,
+    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows,
   });
 }

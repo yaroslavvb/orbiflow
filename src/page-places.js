@@ -71,7 +71,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     }
     aim.top = aim.bot = false;
     { const turned = aim.turns; aimNow(true); if (aim.turns !== turned) forgetCam(page.view.m); }
-    if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = undefined; }
+    if (onBand()) { const S = standOnBand(page.view.m); if (S) { page.view.gone = S.slice(); forgetCam(page.view.m); } page.view.bandDepth = 0; page.view.bandLost = false; }
     parts.cuts.ensureGeoFresh();
   }
   /**
@@ -125,7 +125,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
         if (left) parts.camera.moveStep(u >= 1 ? left : { S: left.part(share), part: left.part, frac: share });
       } else if (g.lay) {
         const n = g.lay, part = (f) => layPart(n, f);
-        if (parts.camera.moveStep({ S: part(share), part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; page.view.bandIs = { cut: String(g.id) }; }
+        if (parts.camera.moveStep({ S: part(share), part, frac: share }) && u >= 1) { page.view.bandDepth = 0; page.view.bandLost = false; }
       } else {
         if (g.about === undefined) g.about = aimedDisc(true);
         if (g.about !== null && aimedDisc(g.about === 0) === g.about) {

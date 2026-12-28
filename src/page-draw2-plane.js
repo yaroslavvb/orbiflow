@@ -9,7 +9,7 @@ import { protoStats as sceneStats } from './pattern.js';
 import { rippleStep } from './prints.js';
 import { fixedEuclidFigures, CORNER_SIZE, usesRimsFor } from './commas.js';
 import { I3 } from './hyp.js';
-import { areaOfState } from './tree.js';
+import { areaOfState, cusped } from './tree.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { psuI, psuInv } from './vendor/psu.js';
 import { markUnits, isRingOrder } from './marks.js';
@@ -33,7 +33,7 @@ export function createPageDraw2Plane(deps, {
     activeEuclidChart, isFrieze, isRosette, isFeat, carvedSide, hint, movedInSight,
   } = deps;
   const { spanDiscDraw, spanScene, spanWeave } = spans;
-  const { weaveOf, buildSceneForCurrent } = sceneCtrl;
+  const { weaveOf, buildSceneForCurrent, cuspsNow } = sceneCtrl;
   const { fading, canReproject, mobile } = answers;
 
   let markUnitsFor = '';
@@ -111,11 +111,11 @@ export function createPageDraw2Plane(deps, {
     const chartNow = chartOnDisc();
     const marks = marksOn();
     const omitGen = omitGenOf(marks);
-    // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane)
+    // (what a sharp picture of the view is told apart by: showAgain, keepAnchor, warmPlane, and the shutter of a flick, chain-gl-kept.js)
     const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
     // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
     const view = {
-      kind: m.kind, st: m.st, euclid: m.euclid, encKey,
+      kind: m.kind, st: m.st, euclid: m.euclid, cusped: m.kind === 'H' && cusped(m.st), encKey,
       chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
       print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
       marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
@@ -206,7 +206,7 @@ export function createPageDraw2Plane(deps, {
     return { cones, cuts };
   }
 
-  /** An empty scene in the scene's place, in the form that buildSceneForCurrent gives (page-scene.js). */
+  /** An empty scene in the scene's place, in the form that buildSceneForCurrent gives (page-scene.js), with how far out a walked one would go: by the rim the folding painter comes to the picture that the strands' has there (chain-gl-rim.js). */
   function noScene({ m, times }, { chartNow, phase }, scenePlan) {
     const raw = makeEmptyScene(m.kind);
     page.pane.sc = raw;
@@ -214,8 +214,10 @@ export function createPageDraw2Plane(deps, {
     page.pane.scStale = true;
     times.scene = 0;
     times.cones = 0;
+    // (but for the cusps, whose marks are no painter's: disc.js, layCusps)
+    if (scenePlan.cusps) { const t0 = performance.now(); raw.ideal = cuspsNow(); times.scene = performance.now() - t0; }
     if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
-    return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0 };
+    return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0, rFade: m.kind === 'H' ? sceneCtrl.sceneEnd() : 0 };
   }
 
   function walkScene({ preRaw, base }, { chartNow, phase }, scenePlan, t1) {
@@ -276,7 +278,7 @@ export function createPageDraw2Plane(deps, {
   }
 
   /** All that the painters are told of the frame. */
-  function optionsOf(f, { extraCorners, chartNow, omitGen }, { cones, cuts }, built, sc, drawPlan) {
+  function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
     const { m, feats, print, active, motion, fluidyPrint, base } = f;
     const commas = figuresOf(f, extraCorners, built, drawPlan);
     let bandGroups = null;
@@ -311,7 +313,7 @@ export function createPageDraw2Plane(deps, {
       // Only a moving print whose own camera shutter ran needs a second,
       // transparent pass for the marks on top.
       exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
-      captureSharp: drawPlan.captureSharp,
+      captureSharp: drawPlan.captureSharp, pictureKey: anchorKey,
       model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
       useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
     };

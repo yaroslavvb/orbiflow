@@ -125,7 +125,7 @@ test('in the half-plane and on the band the name of a cusp stands at a point of 
     assert.ok(at[1].rad > 3 * at[0].rad && out(at[1]) && !out(at[0]), `${chart}: a small one in the picture and a large one beside it`);
     ctx.fillText = (text, x, y) => said.push([text, x, y]);
     const sc = { cones: [], ideal: [{ f: 0, X: far }, { f: 0, X: near }] };
-    withPath2D(Path, () => createDiscPaint2D(null).paintOverlay(ctx, { ...frameOf(chart, m, sc, { names: ['C∞'] }), G, W: wide, H: high, tags: { at: 0, list: [], fresh: true }, glDrewIdeal: true }, new Map()));
+    withPath2D(Path, () => createDiscPaint2D(null).paintOverlay(ctx, { ...frameOf(chart, m, sc, { names: ['C∞'] }), G, W: wide, H: high, tags: { at: 0, list: [], fresh: true } }, new Map()));
     assert.equal(said.length, 1, `${chart}: the name is written once`);
     assert.ok(Math.abs(said[0][1] - at[0].x) < 1.2 * at[0].rad && Math.abs(said[0][2] - at[0].y) < 1.2 * at[0].rad, `${chart}: at ${said[0].slice(1).map(Math.round)}, and the point in the picture is at ${Math.round(at[0].x)}, ${Math.round(at[0].y)}`);
   }

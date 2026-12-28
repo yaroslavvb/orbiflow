@@ -414,7 +414,8 @@ function runPage() {
       }
       if (i === 70) win.fire('orbiflow:ui-noop', { detail: { control: 'print-menu', label: 'Print', reason: 'busy', sig: '*632' } });
       if (i === 75) {
-        win.fire('error', { message: 'Cannot read properties of null', filename: 'https://yaroslavvb.github.io/orbiflow/page.js', lineno: 42 });
+        // (Safari says the page's address with it, as it was opened, and that may have somebody's drawing in it)
+        win.fire('error', { message: 'Cannot read properties of null', filename: 'https://yaroslavvb.github.io/orbiflow/page.js#k=632&print=draw&drawn=1AbC', lineno: 42 });
         win.fire('unhandledrejection', { reason: new Error('context lost') });
       }
       if (i === 80) longTasks({ getEntries: () => [{ duration: 87.4 }, { duration: 132.25 }] });

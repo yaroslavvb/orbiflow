@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { shader } from './_glsl-card.js';
 import { big, num, placeBig, stepsBig, spotBig, standing, angleFor } from './_ball-truth.js';
-import { ballOf, nearOf, placeAt, screenAt, angleAt, onTheBall, edgeAt, packNear, setBall, turnFrom, turnPx, turnWay, poseAt, BALL_GLSL, BALL_STEPS_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL, BALL_AHEAD_GLSL } from '../src/ball-near.js';
+import { ballOf, nearOf, placeAt, screenAt, angleAt, onTheBall, edgeAt, packNear, setBall, turnFrom, turnPx, turnWay, poseAt, BALL_GLSL, BALL_STEPS_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from '../src/ball-near.js';
 import { AREA } from '../src/flat.js';
 
 const ZOOMS = [0.35, 1, 3, 8, 100, 1e3, 1e4, 1e6, 1e8, 1e10], DPR = 2;
@@ -84,7 +84,7 @@ test('the turn between two views has its digits however small it is, and its mat
 // ---- the shaders' own text, with a card's 24 bits
 const HEAD = '#version 300 es\nprecision highp float;\nin vec2 aAt; uniform vec2 uInvPxScale; out vec4 o; out vec4 q;\n';
 const lay = shader(`${HEAD}${BALL_GLSL}${BALL_STEPS_GLSL}${BALL_PIXEL_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up); vec2 dx, dy; q = vec4(ballPlane(e, px), px, room); ballSteps(e, up, dx, dy); o = vec4(dx, dy); q.w = ballPixel(up, px); }`);
-const moved = shader(`${HEAD}uniform float uT; uniform vec2 uGo;\n${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}${BALL_AHEAD_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up), u = ballUnit(e, up); o = vec4(ballMoved(e, u, uT), ballAhead(e.xy, uGo)); q = vec4(ballFrom(ballPlane(e, px)) - e, ballRim(room)); }`);
+const moved = shader(`${HEAD}uniform float uT;\n${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}void main() { float room, up, px; vec3 e = ballAt(ballD(aAt), room, up), u = ballUnit(e, up); o = vec4(ballMoved(e, u, uT), 0.0); q = vec4(ballFrom(ballPlane(e, px)) - e, ballRim(room)); }`);
 
 test('the text by which a shader knows of the ball: a pixel\'s place is right to 0.003 device px up to a hundred million times, and its steps to a hundred-thousandth', () => {
   for (const Z of ZOOMS) {
@@ -119,17 +119,15 @@ test('beside the ball\'s edge too a pixel is told as much of the plane as it tak
 
 test('and of its turns: where a spot stood within a step, back from the plane, and how far the edge is', () => {
   for (const Z of ZOOMS) {
-    let back = 0, rim = 0, ahead = 0;
+    let back = 0, rim = 0;
     const off = worst(Z, (v, x, y) => {
       const t = placeBig(v, x, y); if (!t || t.up < 0.05) return null;
-      const turn = [90, 50, 20].map((c) => c / v.Rpx), N = ballOf(v), r = moved.run({ ...packNear(N), aAt: [x, y], uBallTurn: turnPx(turn, 1, v.Rpx), uT: 0.7, uGo: [30, -40] }), s = spotBig(v, x, y, turn, 0.7), far = Math.hypot(x - v.cx, y - v.cy);
+      const turn = [90, 50, 20].map((c) => c / v.Rpx), N = ballOf(v), r = moved.run({ ...packNear(N), aAt: [x, y], uBallTurn: turnPx(turn, 1, v.Rpx), uT: 0.7 }), s = spotBig(v, x, y, turn, 0.7), far = Math.hypot(x - v.cx, y - v.cy);
       back = Math.max(back, DPR * Math.hypot(r.q[0], r.q[1])); if (Z <= 1e6) rim = Math.max(rim, Math.abs(r.q[3] - (far - v.Rpx)) / Math.max(1, v.Rpx - far));
-      // (so many times that way, and the place is on the edge)
-      if (Z <= 1e4) { const X = x - v.cx + 30 * r.o[3], Y = v.cy - y - 40 * r.o[3]; ahead = Math.max(ahead, Math.abs(Math.hypot(X, Y) / v.Rpx - 1)); }
       return DPR * Math.hypot(N.at[0] + r.o[0] - s.x, N.at[1] - r.o[1] - s.y);
     });
     assert.ok(off < 0.003, `a turn by 100 px is ${off} device px off at ${Z}`); assert.ok(back < 0.005, `there and back ${back} at ${Z}`);
-    assert.ok(rim < 2e-4, `the edge ${rim} at ${Z}`); assert.ok(ahead < 2e-5, `the way to it ${ahead} at ${Z}`);
+    assert.ok(rim < 2e-4, `the edge ${rim} at ${Z}`);
   }
 });
 

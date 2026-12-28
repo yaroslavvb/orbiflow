@@ -31801,9 +31801,9 @@ The machine was busy, and one such row differs from the next by up to a third of
 - Up a cusp it stays dark, as it was: `23∞` and its kin are the same.
 - At the far end of a slider a few surfaces with corners are still emptier than `3333`: `∗2223` and `∗2323` with a cut 7 long, `22∗22` with one of 0.6.
 - `ff`, `22f` and `23f` stay darker than the rest. Past the second ring of jets a funnel's flare is wide, and small in the picture.
-- On a wallpaper drawn out to more than twice its width, two of the jets can change their colors for one another when the picture has been slid by hand and the slider is moved after it.
+- On `2222`, cut and drawn out to three times its width, a jet can change its color when the picture has been turned by hand and the slider is moved after it. (Since Mon 28 Dec 2026; before that it was so on every wallpaper drawn out to more than twice its width.)
 - As a new jet comes in under a slider, sparks that are in the air can take another jet's tint.
-- At a cut the places of the new pairs of pants come up from nothing in 0.8 s, and those of the pairs that stay go on as they were. On `ooo` about two of the twenty take another ink there, for they are counted anew.
+- At a cut the places of the new pairs of pants come up from nothing in 0.8 s, and those of the pairs that stay go on as they were. One that the cut leaves where it was keeps its ink (since Mon 28 Dec 2026).
 
 **Not tried.** His devices, Safari and WebKit, a real finger. The cost on a phone's own card.
 
@@ -32154,7 +32154,7 @@ A: the page was wrong. B: the check was old. C: the check went by the machine's 
 
 **Waiting for his look**, on the iPad: [Pebbles on 222222](https://yaroslavvb.github.io/orbiflow/#k=222222&chart=disc&print=pebbles&marks=0&dec=0&z=1.2), pinched in to about 1.3, and [Voronoi on 22222](https://yaroslavvb.github.io/orbiflow/#k=22222&chart=disc&print=chain&marks=0&dec=0&z=1.9), pinched in to about 2. The place to look at is the edge of the disc.
 
-**Found beside it, and not mended.** On a light ground the thin lines round the stones and the figures are darker with the painter that lays copies than with the one that folds. So as one zooms in they come out all over the picture, in one picture: 19 % in some cells on 222222 with Drops, 12 % with Pebbles. The first address above with `&theme=light` shows it, and so it does with `print=drops`. On a dark ground the lines are dark on dark, and nothing is seen. A surface with a cusp still has its narrow dark ring; there the pattern itself is nearly dark by the rim.
+**Found beside it, and mended on Mon 28 Dec 2026** (below, "Where the two lanes on the pattern's painters met"). On a light ground the thin lines round the stones and the figures are darker with the painter that lays copies than with the one that folds. So as one zooms in they come out all over the picture, in one picture: 19 % in some cells on 222222 with Drops, 12 % with Pebbles. The first address above with `&theme=light` shows it, and so it does with `print=drops`. On a dark ground the lines are dark on dark, and nothing is seen. A surface with a cusp still has its narrow dark ring; there the pattern itself is nearly dark by the rim.
 
 **Seen to fail still.** Each of the fifteen was run once more on a page with its rule broken on purpose, and failed. Without the rim's light: 6.8 % on 222222, 5.2 % on 22222, 14.5 % with Pebbles.
 
@@ -32351,7 +32351,7 @@ The film and two rows of the table on Orbiflow follow the app when the ink of th
 1. **A flat slit hangs over the fluid**, across each stream. A sheet of ink comes down from it, bends into the plane along a quarter of a circle and lands on a line. What flows over that line takes the ink along. So a ribbon begins with a straight edge as wide as the slit, and of every point in it one knows when it left the slit and how far from the middle.
 2. **It has a body.** The sheet is an arch between two rims and sways as it falls. A lamp stands beside it: one side is light, the other deep, a white gleam lies between, and fine lines run along it from the lip of the slit. What still hangs in the air looks wider the higher it is, for it is nearer to the eye.
 3. **It starts and ends.** For almost half of its round a jet has no ink and only pushes. Then the end of the sheet falls, and the ribbon goes off with a clean cut end. The next one begins with a sheet that comes down in nine or ten pictures.
-4. **Where time turns round** a jet lifts its ribbon off the fluid, back into its slit. What lay below shows again.
+4. **Where time turns round** a jet lifts its ribbon off the fluid, back into its slit. What lay below shows again. Where two inks of opposite time come together, the stronger one has the place, and one that is too thin to be seen takes none.
 5. **Along a mirror a jet and its image are one wide sheet with a fold.** Their nozzles stand close to it and share the push.
 6. **Black around them.** Ink fades with its age, and what has become thin ends, so no web of old threads lies between the ribbons.
 
@@ -32363,7 +32363,7 @@ Gone with the round spots: the glow round the ink, the lights in the middle of t
 | Milliseconds that the mini's graphics card takes for a picture of 2400 × 1520: his view, the landing, `632`, `o` at three times | 8.4, 5.1, 6.2, 9.2 | 9.3, 4.6, 5.5, 10.2 |
 | Pixels of a thousand off the exact exposure of a slow scroll, `∗642` | 1.9 to 2.0 | 1.8 to 2.0 |
 | Characters of the page | 319,000 | 311,000 |
-| Lines of Mini | 9,615 | 9,660 |
+| Lines of Mini | 9,615 | 9,662 |
 
 **How it was checked.**
 
@@ -32386,8 +32386,1431 @@ By principle:
 
 **Not tried.** His laptop, his iPads and his phones, and Safari on a screen, and so how smooth it is there. The times above are of the mini's card, with others at work on it. The app on his iPad has none of this until it is deployed: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
 
-**Known, and left.** Where two inks of opposite time meet, a few specks have ragged edges. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
+**Known, and left.** Where two inks of opposite time meet, an old ribbon can still end in a notch or two. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
 
 **His to say.** Whether the full app should get the ribbons too. It has the round spots of ink that he complained of, and his link was one of the full app, but he asked for Mini.
 
 **Waiting for his look** · the laptop in Chrome: [his view in Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+
+## Mon 28 Dec 2026, typed: a table of the orbifolds, one row each
+
+His words (typed to session `5a5b2e5c`): "Create a table of orbifolds on Spaceship based on what's supported in Spaceship. For each orbifold, I want a canonical view of the pattern. I want the zip proof view, and I want the surfaces that are supported as images. … Each entry is clickable and should take me to the orbiflow app. Figure out an appropriate measure of complexity and sort them in that way."
+
+**Read as:** a page on Spacesheep of what Orbiflow supports. **The class:** every catalogued orbifold and every view of it that was named.
+
+**Built:** `tools/orbifold-table.mjs` takes the pictures from the committed build and writes the page; published privately as `@yaroslavvb/orbifold-table`. 149 rows: Pattern (Pebbles; Scrolls for the rosettes, which have no Pebbles), the ZIP proof before the first zip, the Surface's own figure and its other drawings. Sorted by Conway's cost, ties by the number of features.
+
+**By principle:** 0: all 149 catalogue entries, the pictures looked at on contact sheets. 4: the page at 1280 and at 390 px wide, nothing off the side. The others are untouched: nothing in `src/`.
+
+**Not tried:** his devices; the links were not each pressed on the live app (each is the address its picture was taken at, less the theme). Surfaces the catalogue does not list are not in the table.
+
+## Mon 28 Dec 2026, typed: no rosettes in the orbifold table
+
+His words (typed to session `5a5b2e5c`): "Remove Rosettes from there."
+
+**Built:** `tools/orbifold-table.mjs` leaves out the 16 rosettes of the catalogue; 133 rows, published to the same private space. Friezes stay. No change to the app.
+
+## Mon 28 Dec 2026, typed: swirls in the table, and the quotient on its surfaces
+
+His words (typed to session `5a5b2e5c`): "Use a pattern like swirls, like the clocks/swirls let's say symmetric, so it's better reflects the" (the message ends there; read as "the symmetry") and "for the surfaces, use the quotient view, maybe with a faint circular arrow suggesting orientation."
+
+**Built:** in `tools/orbifold-table.mjs` the Pattern pictures and their links are Scrolls, the surfaces the Quotient (`print=quotient`; the other drawings the app leaves unpainted stay so). A faint counterclockwise arrow lies on each surface picture of an orbifold with no mirror and no cross-cap (my reading of "orientation"). The arrow is drawn over the picture by the table, not by the app. Republished, 133 rows, private.
+
+**His to say:** whether mirrored and cross-capped surfaces should carry an arrow too.
+
+**Not tried:** his devices; the links not each pressed on the live app.
+
+## Mon 28 Dec 2026, typed: no turning arrows in the table
+
+His words (typed to session `5a5b2e5c`): "Get rid of circular rotating arrows."
+
+**Built:** the arrows over the surface pictures of the orbifold table are gone, with their line in the head; republished, private. This answers the question of the entry above. No change to the app.
+
+## Mon 28 Dec 2026, typed: grids at the head of the orbifold table
+
+His words (typed to session `5a5b2e5c`): "At the very top, can you give grids which summarize and group them together? I want all the spheres in one grid, all the friezes, and all the wallpaper groups. Give natural groupings which group them together."
+
+**Built:** three grids of the Pattern pictures above the table: the spherical ones by polyhedral family and infinite family, the friezes by half-turns, the wallpaper groups by highest rotation. A picture opens the app, its name goes to the row. The hyperbolic ones have no grid (not asked). No change to the app.
+
+## Sun 27 Dec 2026 · from the queue, items 58 and 62 (his rule of Mon 30 Nov: *"the thing in the center moves the least"*) · A slider leaves what stands in the middle of the picture where it is, and taken back it brings back the very picture
+
+**His rule**, Mon 30 Nov 2026: *"improve the centering so that maybe the thing in the center moves the least."* (`DESIGN_PRINCIPLES.md`, "The middle of the view holds still under a slider".) Two entries of `QUEUE.md` said where the page broke it: a Length threw what stood in the middle (item 58), and on the band a Length slid there and back left the picture elsewhere along its line (item 62).
+
+**Class.** Every slider that changes the shape of a surface: a Length, a Twist, the side of a flat cell. On surfaces as they open and on those that a hand has cut. In every chart that shows a surface with a slider: Poincaré's and Klein's discs, the four radial ones, the band, the half-plane, the plane, the projective disc, Riemann's sphere. At 1, 4 and 30 times, on the band at 400, on the discs, the band and the half-plane at a hundred to a million; the plane as far as it goes, 8 times, and Riemann's sphere beside the plane's infinity at a million. With the middle where the surface opens, slid aside, and zoomed in about another place. (A surface that is a ball, a strip or a rosette has no slider.)
+
+**What was wrong.**
+
+- A Length held the line of its own cut. That may lie two to five from the middle, and what stood in the middle went off with the tiles between.
+- It held what lies in the middle of the *disc*. Zoomed in about another place, the middle of the pane is somewhere else, and the picture flew away: 0.3 to 1.6 thousand px at a hundredth of the slider at 30 times.
+- A flat surface's Length held the plane's own first point, which a hand may have slid far away.
+- A stroke there, let go of, and a stroke back held two different lines, so the picture came back in another place.
+- On the band the page had one more rule: the line that the picture stands by lies level *at its depth*. Whatever stood in the middle was moved for it, and along the line nothing was held.
+- The ink of the Jets went its own way. A slider changes the surface at every picture, and the fluid's piece is made anew once in nine or ten. Until then the ink went with the frame of its piece: 11 px off in ten pictures of a quick Length, and up to 56.
+
+**Built** ([`src/slider-hold.js`](src/slider-hold.js), one hold for all of it).
+
+- **A Twist leaves the tile in the middle as it lies**, to the last digit, but on the band, where it is turned about the middle for its line to lie level.
+- **A Length gives that tile another shape, so not all of it can stay.** Each of its sides would hold the picture in a way of its own: the place of the side that is nearest to the middle stays, at the same share of its length, and the side goes on through it as it did. The picture goes by the mean of these ways, each by how near to the middle its place stands. So a cone point, a mirror or a cut's line that runs through the middle stays there, and what lies round the middle moves out from it or in to it on all sides alike.
+- **A flat surface is stretched evenly**, so the place in the middle stays itself.
+- **The middle is that of the pane**, in every chart and at every zoom, with the whole picture put aside, and also while the Surface is in front of it.
+- **Where the surface lies goes by its Lengths and Twists alone.** The weights are chosen as the first slider is touched and stand until something else moves the picture: a hand, a wheel, Play, another chart. So sliders that are taken back in any order, let go of on the way or not, bring back the very picture. A Length that came out of a cut is seldom a whole number of hundredths, and the knob goes by those: with the knob where it stood the cut is as long as it was, to the last digit (it was 2.63 for 2.6339).
+- **On the band the line lies level as before**, for the picture is turned about its middle. A line that runs through the middle stays there. One that lies off it may come nearer or go away: that is new, and it is his rule (what stands in the middle holds still) over one of the page's own of 13 December. The page knows the line by its steps from the tile in the middle, and one that is no cut's by the steps once round its loop. It no longer looks for one that is near, so it cannot take another for it, and it does so past 16 times too. A surface that he cuts on the band stands there by the loop that it was opened on, and in four of ten cuts that is not the new cut's line. A Twist then turns the picture about its middle, as on the page before.
+- **The ink stays with the rest.** The piece of a moment ago is laid where the slider's own hold would lay that shape. So it is too as the slider is let go of, as a hand slides the picture at once after that, and on the band, which the page turns to keep its line level. (As this was built first it held under the slider alone. In a picture that is zoomed in the ink stood aside for a sixth of a second as the slider was let go of. A reader of the joined tree found it, before any of it was live.) The window of finer ink, which is up near by, on the band and over the middle of a desk's picture, goes over to each new piece with it. As the lanes were first joined it was not told, and its picture leapt by some 60 px once in nine pictures and as the slider was let go of; with `oo` on the band it did so on the page before. A second reader found that, before any of it was live.
+
+How far a speck of the Jets' ink is from its place of the pattern after 24 pictures of a slider and 14 more, in the plane's unit (some 230 px in the middle of a laptop's disc): in the middle of all runs, the most. Ten surfaces, two or three places in the middle, with colors and without.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| A Length, 69 runs | .22 to .33, 1.8 | 0, 0 |
+| … let go of | .27 to .33, 1.8 | 0, 0 |
+| … let go of, and a hand slides the picture at once | .27 to .33, 1.8 | 0, .01 |
+| A Twist, 48 runs | 0, .60 | 0, 0 |
+| … let go of | 0, .60 | 0, 0 |
+| … let go of, and a hand slides the picture at once | .04, 1.0 | 0, 0 |
+
+How far what stands in the middle of the pane goes at a hundredth of a Length's slider, px, of 1200 by 800: in the middle of all sliders, nine in ten, the most. 14 surfaces, the page's own sliders.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| Poincaré's disc | 7, 15, 37 | 1.0, 2.1, 4.3 |
+| Poincaré's disc at 4 times | 49, 107, 149 | 3, 12, 22 |
+| Poincaré's disc at 30 times | 284, 1174, 1580 | 24, 73, 142 |
+| Klein's disc | 18, 25, 69 | 1.9, 5.3, 8.6 |
+| The log-radial one | 10, 21, 47 | 1.4, 3.0, 5.9 |
+| The half-plane | 17, 31, 90 | 2.1, 3.7, 7.4 |
+| The band | 5, 36, 105 | 1.4, 3.2, 3.3 |
+| The band at 30 times | 308, 1581, 2572 | 19, 124, 153 |
+| The plane, nine flat surfaces | 2.4, 7.0 | 0 |
+| Riemann's sphere, the same | 4.7, 12.5 | 0 |
+| Sliders of 1,499 that did not bring the picture back to a hundredth of a px (at 1, 4 and 30 times) | 244 | 0 |
+
+And of the model alone, 89 surfaces as they open, slid and cut, in the plane's own unit: of 805 Lengths 86 took what stood in the middle a tenth or more at a hundredth of the slider, and 1 does (`23f`, its middle deep in a funnel); 311 were elsewhere after a stroke there and a stroke back, and none is. A Twist moved it by .03 or more at 15 of 300, and at none.
+
+**How it was checked.**
+
+- *The model*, 89 surfaces, 445 states of them, 1,105 sliders: the count above.
+- *The page's own sliders in Node* (the disc, the charts, the camera, the cuts and the hand are the page's), by chart and zoom: the table. [`test/slider-hold.test.js`](test/slider-hold.test.js) holds it, twelve tests, and one more in `test/fluid-hyp-zoom-gl.test.js` for the window: 884 sliders of the model, 54 with a cone point or a line in the middle, 158 walks over all sliders and back in any order, 560 sliders in the eight hyperbolic charts, the band's level under 96 of them, the flat charts near and far, the middle of the pane with the Surface in front, and the ink, in three of them. Six fail on the source before, the band's asks by a function that is new, and the last three fail on this change as it was built first, and the three that a second reader wrote on the lanes as they were joined.
+- *By lot*, on the whole built page in Node: a hand that draws the sliders, lets go of them or not, takes the Surface in front, another print, dark and light, and brings every slider back, 666 times at 1 to 14 times and 160 times at 20 to a million. After 1,900 sliders every picture stood as it had, to a hundredth of a px. (Two of the first walks did not, on `fff` in the half-plane with the Surface in front between: a pane of another shape has another middle there. Mended.)
+- *What the eye sees.* The chainmail's own lines by the middle, each across itself, at a hundredth of a Length on Poincaré's disc: 3.6 px in the middle of 397 Lengths before, 8.1 for nine in ten, 53 at the most. Now 1.7, 3.6 and 11. No way to hold does better than 1.6 in the middle of them, for the tile's own shape changes.
+- *Stills* in Chrome, before a Length, after an eighth of the slider and taken back, on both pages, for four views: `3333` cut, `ooox`, `x∗23` in the half-plane and `22xx` in the soft radial view. On the page before `22xx` turned and went aside, and came back as another picture. Now it opens out about its middle and comes back the same.
+- *The built page in Node*, whole: with the Surface in front a slider leaves the Pattern as it does with the Pattern in front, to the last digit; the link of a picture with a slider moved opens on it to a millionth of a px; with Time + Color, in the Clocks and in the Jets the picture and its link are back as they were. (Play has no part in this: it stops as the scissors come on, and the sliders are there under them alone.)
+- *In Chrome*, two sections of the browser's checks were brought to his rule. The band's passes, 6 of 6: fourteen sliders of `of` and `oo`, let go of on the way, come back to 7e-12 px. The one of 11 December, that no slider moves the pattern, finds 13 faults on the page before, on three devices. On this one no Length and no Twist moves it and all come back: 4 of 4. On the joined tree fifteen more sections that move a slider, draw a cut or say a view pass whole, 216 checks with these.
+- *The Jets, by eye*, in Chrome at the laptop's size, beside the page before: `3333` and `22222` cut, `o`, and `2222` on Riemann's sphere, with Time + Color and without, a Length drawn by six tenths in 24 pictures; and `3333` and `22222` at 4 times, and `oo` on the band. At 4 times the picture and its ink stand under the middle and open out from there, where on the page before both flew off by some 140 px, and a new jet came out beside the ink of the last. Whole, the ink lies on the pattern round the middle. Farther out it is torn along the walls of the fluid's piece, on both pages (*Known and left*).
+- *Units.* 290 files that name what changed, 3,471 tests. Three had leaned on a Length to carry the picture off, and move it themselves now. What still failed in seven files had failed on the source before in the same words, and passes on the joined tree; one of `test/page-tape.test.js` needs a tree of git, which the lab's copy is not.
+
+By principle:
+
+- 0 and 1. The class above, from the page's own lists: every chart it has for a surface with a slider, each kind of end that has one.
+- 2. One hold for a Length, a Twist and a flat side, for the picture, the band's line and the ink; the arrow keys and two fingers on a slider go the same way.
+- 3. Nothing new moves. The picture is not turned about the middle but on the band, as before.
+- 5. A link says the picture as it did. An old link of a flat surface that has no word for its view opens as before.
+- 7. A slider that is touched and not moved changes nothing. The tile that the picture is told from may be another one from the first step on, as after a stroke of the hand: no print, color or time changes by it.
+- 8. A slider's step costs the script what it did, and so does the first one after a hand has moved the picture, some .1 ms (as first joined it took 5 in the middle and 13 at the most): .02 to .2 ms in the middle of all on the lab machine. On the band it is less, .02 to .1 for .15 to 1, for no scene is made any more to find the line.
+- 9. No sentence on the page.
+- 10. The page counts nothing of this, before and now.
+- 11. The tests above pin it, and it waits for his look.
+
+**Known and left.**
+
+- At 30 times a Length still takes what is near the middle some 24 px a hundredth in the middle of all sliders. The tile there changes its shape, and no motion of the picture can undo that. The best fit of all its corners, tried beside, would leave .0025 of the plane's unit where this leaves .0032.
+- Other ways were tried and left: the nearest corner or side alone (.0065 and .0059), and the half of each seam, where the chainmail's lines cross it. That one takes nine in ten from 3.5 px to 3.0, and a cone point in the middle would no longer stay.
+- Past 16 times on the band a hand slides the picture as it likes, and it then stands by no line. A slider leaves it so.
+- Where a funnel covers the middle the nearest tile is held.
+- Under a Length the ink goes over from one piece of the fluid to the next as one rigid picture about the middle. Far from there it slides over the pattern, and along the walls of the piece it is torn, with teeth of 10 to 40 px at a quick stroke, until the jets have laid new ink. So it was before. So it is with the piece's own ink. The window of finer ink is not laid anew and has no tear, so near by, on the band and in the middle of a desk's picture none is seen. (For the queue.)
+- A single line may still go farther than it did: in `x∗23` in the half-plane the chainmail's line under the middle rises 37 px at an eighth of the first slider, and fell 23 on the page before.
+- A link may tell the very same picture from another tile once a slider was there and back (`v=` in it, where it had none).
+
+**Not tried.** His devices, a real finger, Safari itself, WebKit.
+
+**Older, and not of this.** After a slider that was there and back some px of the Quotient are another shade, by up to 32 of 255: 1,740 of them on `oo`, all in the last tenth of the disc, where the smallest tiles are listed anew. The page before has the same ones, to the px. A hand that slides the picture there and back changes none. `∗∗∗` on the band has 863 of them, and there the page before cannot be asked, for its picture does not come back.
+
+**Waiting for his look** · on the laptop: [`22xx` in the soft radial view](https://yaroslavvb.github.io/orbiflow/#k=22xx&chart=soft&print=chain&dec=1), [`oo` on the band](https://yaroslavvb.github.io/orbiflow/#k=oo&chart=band&print=chain&dec=1) and [`3333` cut, at 4 times](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.9_0.2_1&chart=disc&print=chain&dec=1&z=4&pan=-0.9_0.6). Move a Length, let go, and bring it back.
+
+## Sun 27 Dec 2026 · From the queue, items 27 and 29 · Draw: a link opens the drawing, a drawing of many moving things does not stutter at rest, and no ball goes out inside the picture
+
+No note of his asks for these three. The first is principle 5 ("Every piece of state is in the address, so a link reopens what he saw"), the second principle 8, the third principle 7. His drawing on `∗642` of Sat 19 Dec, on the laptop, had held the page 38 to 49 ms of script a picture while the pattern stood, and lost 296 pictures in two visits.
+
+**What was wrong.**
+
+- *The link.* No address said a word of a drawing. A link opened the reader's own drawing of that surface, or the first one that the surface comes with.
+- *At rest.* In motion the graphics card lays a drawing. While the pattern stood the canvas painted every wheel, ball and ring copy by copy, sixty times a second, for up to 1,400 copies.
+- *At the edge.* A copy was said to reach no farther than its cannon stands, and the balls fly all over the piece. So a ball went out, or came, 13 to 26 px inside the picture while its cannon stood outside. And a ball that went behind the edge of a globe did so at its full size, in one picture.
+
+**Class.** Everything that Draw has, lines, beads, wheels, cannons and pulses, in every ink and strength; every kind of surface and every chart that Draw is listed for; with colours and times, after a cut. For the link also what the reader has himself: nothing, a drawing of his own on that surface, another tab, a page that is loaded again.
+
+**Built.**
+
+- **`drawn=`, the last word of the address** ([`src/draw-word.js`](src/draw-word.js)). A thing is told in whole numbers, in the tile's own coordinates, six bits to a letter. A line of the pen as it opens, 300 px long, takes 77 letters, a wheel 20, a cannon 37, a pulse 22. The last letter of each goes by its others: where one was changed on the way, or the link was cut off, what stands before it is read. No point of a line lies farther from where he drew it than a twelfth of the line's width. A cannon that Solve has closed is closed in the link. With no drawing of his the address has no such word.
+- **Never more than about 1,500 letters in all.** A longer drawing is told on a grid twice and then four times as coarse. Where that is too long still, the link has the last things that he made, as many as fit: 33 of 40 lines, 30 of 80. (The page has no card of the link where it could say that something is left out. A link of an evening's drawing that opened on none of it would be the worse surprise.)
+- **A link's drawing is lent.** What the reader has drawn himself on that surface stays in his browser as it was. Once he draws on the link's it is his and is kept, and Undo, past that line, brings his own back. Undo and Redo alone keep nothing, nor do two fingers that come down with the eraser in the hand: his own stays in the store until he changes something. A page that is loaded again shows what it showed.
+- **What somebody draws is in a link, and not in the page's record.** The telemetry keeps the address without that word, and so do the words of an error, with which Safari gives the page's address. (Of each stroke it has, as before and as of every drag, where it began and ended, when, and by which pointer.)
+- **From 6,000 dots and lines a picture on, the card lays the picture that stands too** ([`src/draw-view.js`](src/draw-view.js), `layAtRest`), sharp, and under 4,000 the canvas has it again. The lines, the rims of the wheels and the barrels of the cannons are laid once for as long as the pattern stands. In each picture come only the balls, the spokes and the rings. In the first second, while the card's part is being made, the canvas has of a very heavy drawing (over 100,000 stretches) only what moves in the copies in the middle. Until that was mended a link to three pulses of six rings and three wheels opened on a page that never stood. A lighter drawing is the canvas's as before, for the card's part asks for a drawing context, and Chrome on Android keeps eight for a page.
+- **A copy is left out by how far its balls fly**, also when a slider has drawn the piece out, and a ball that goes over the edge of a globe gets small there.
+
+| In Chrome on the mini, a laptop's window | Before | Now |
+| --- | ---: | ---: |
+| 30 lines, 10 wheels, 8 cannons and 3 pulses at rest on `∗642`: script a picture | 24 to 28 ms | 7 ms |
+| … a picture every | 26 to 31 ms | 17 ms |
+| The same on `∗237`: script a picture | 36 ms | 7 to 8 ms |
+| … a picture every | 38 to 42 ms | 16 to 17 ms |
+| The same two in Play: script a picture | 18 to 22 ms | 12 ms |
+| Balls that came or went inside the picture, in 26 views of 40 pictures each | 128 | 0 |
+| The word for 10 lines of 300 px, for 20 and for 80 | none | 750, 1,093 and under 1,300 letters |
+| … for 10 short ones, and the whole address then | none | 319 and 358 letters |
+
+**How it was checked.**
+
+- *The picture at rest is the painter's own.* Ten views, on every kind of surface, with the mirrors and the marks over it, in ink that lets the ground through and in two colours, each at one moment by the card and by the canvas, as they stand on the screen: the farthest block of 8 by 8 pixels is 16 of 255 apart, by the smoothing of the edges. Four such pictures were looked at, two of them beside the canvas's.
+- *The link.* Five things drawn by the mouse in fourteen views, among them a cut surface, colours and times, and each opened in a new browser: the same five things, the same address again, and in twelve of the fourteen no block of 8 by 8 pixels 60 of 255 apart. On two balls it is 68 and 87, where the edge of a line 14 px wide stands up to 3 px of the screen's beside: that is what a twelfth of its width comes to in a copy that the chart shows large. The reader's own drawing under the link's: a page of its own, loaded again, typed over an address, drawn on, undone.
+- *The balls.* The pattern is slid by 1 or 5 px a picture, and every ball is looked for where the slide carries it.
+- *Tests.* `test/draw-word.test.js` 6, `test/draw-link.test.js` 10 (two of them the whole built page in Node), `test/draw-at-rest.test.js` 5, `test/draw-balls.test.js` 1. Five parts of the change, taken out one at a time, are each missed by one of them. The 90 unit files that name a changed file, or stand in for the page, pass. (Four tests in three of them, `one-scale`, `plan-draw` and `waves`, had failed on the source before as well, and pass on the joined tree.)
+- *Sections*, in Chrome on the mini, on the joined tree: "Draw at rest" and "Draw in a link", both new, 11 of 11 (3 and 2 of 6 each on the page before). "Draw in motion" at each of his screens, Draw's bar, a thing in the hand, the scissors, the tiles, the pencil, what is kept, and nine neighbors in other prints: 182 of 182 checks in nineteen sections.
+- *At the iPad's and at the phone's size, by night and by day*, a drawing of 30 lines, 10 wheels, 8 cannons and 3 pulses that stands: on `∗237` 5.6 to 9.8 ms of script a picture by the card at the iPad's size and 17.9 to 24.5 by the canvas, 3.1 to 4.1 and 9.2 to 10.5 at the phone's. In five such views no block of 8 by 8 pixels is more than 15 of 255 from the canvas's.
+- *By a second reader*, on the whole built page in Node: the link over two other surfaces, twice; in a browser with a drawing of its own there; Undo, Redo, a line drawn on it and taken back, the page loaded again, another print and back. Each was as it is meant. And 295,000 words that are none of ours, or ours with letters changed, threw nothing. Of 426 words with one letter changed 424 open with what stands before it, and 2 with one thing that is none of ours. In this Mac's own WebKit at the iPad's size a link's heavy drawing is laid by the card at rest, and its picture is the canvas's.
+
+By principle:
+
+- 0 and 1. The lists above; the fourteen views of the link and the ten of the picture at rest have every kind of surface in them, and not every surface.
+- 3. In motion nothing is new but the balls at the picture's edge and at a globe's. The shutters are as they were.
+- 5. The link itself. Another print and back keeps the drawing, and a print that is not Draw has no word of it in its address (tried on one surface). By the code the chart, the marks and the theme do not touch it.
+- 7. The balls. And the picture goes over from the canvas to the card and back with none of them bare in between, and never on both.
+- 8. The table.
+- 9. No sentence on the page.
+- 10. The page's own meter looks at the canvas that has the drawing, with the mirrors' lines over it. In three views its own line said 0 pops once the picture had gone over from the canvas to the card.
+
+**Known and left.**
+
+- A link has no more of a long drawing than its last things. Nothing on the page says so.
+- In Play the page's own look at the picture (`getBufferSubData`) holds up to 28 % of the script of a heavy drawing on `∗632` and in Klein's chart. It is older, and of every print.
+- The eraser, the hand that holds the pencil, the store that grows and the charts that wind stand in `QUEUE.md`, item 29, as before.
+
+**Not tried.** His laptop's own card, his iPads and his phones, Safari itself; Spacesheep's own viewer (a frame of another origin that hands the address to and fro was, with 636 letters); a drawing of his own from the store of his browser.
+
+**Waiting for his look** · the laptop in Chrome. [`∗642` in Draw](https://yaroslavvb.github.io/orbiflow/#k=*642&print=draw): his own drawing of 19 Dec is there, and moves without a stutter while the pattern stands. Then the address in the bar, sent to the phone or opened in a private window: it shows the drawing.
+
+## Sun 27 Dec 2026, from the queue (item 41) · what was left of n-1222-120255 and n-1222-120451 · A closed figure in the Clocks is as sharp as the screen while they run
+
+> it's actually quite blurry and pixelated
+
+> things are quite pixelated and blurry, so that needs to be improved
+
+(Tue 22 Dec 2026, 12:02 and 12:04, of `oo` and `ooo` in the Quotient. On Wed 23 Dec, 22:45, typed: *"Check my complaints for the common thing I didn't like, like blurriness."* The Quotient is worked out at every pixel since that Tuesday, and a print that stands still is read off several sharp pictures since that Thursday. A print that runs was left.)
+
+**Class.** Every print that runs on a closed figure: the Clocks, the Jets, Draw's wheels and pulses; and the Scrolls, which are the Clocks standing full. On a ball, a flat surface and a hyperbolic one, whole and under the scissors, with colors and times or none, at the laptop's, the iPad's and the phone's size.
+
+**What was wrong.** While a print ran, the figure wore one picture of it. That was painted off the screen in every frame, sent to the stage and stretched over the handles. The outlines of the scrolls were soft, and had teeth where it was stretched most. By the reading that this work set out from, the record had `2222` soft in each of its 4,723 pictures in the Clocks (it was not read again). By the page's own count, px of the screen to one of the picture's (half of the figure is under the first number, nineteen parts in twenty under the second; to 1.65 it is sharp, over 2.6 blurry):
+
+| | laptop, as it opens | laptop, from behind | iPad, from behind | Pixel 10, from behind | now, in the Clocks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `2222` | 2.2 · 2.6 | 2.2 · 2.6 | 4.0 · 4.8 | – | 1 |
+| `4∗2` | 2.6 · 4.8 | – | 2.5 · 3.4 | 1.6 · 2.0 | 1 |
+| `532` | 2.8 · 4.4 | 2.8 · 4.0 | 4.1 · 5.7 | 2.5 · 3.7 | 1 |
+| `3333` | 1.7 · 2.0 | 2.6 · 11.3 | 3.9 · 16 | 2.4 · 9.5 | 1 |
+| `oo` | 2.7 · 4.4 | 2.1 · 3.7 | 2.8 · 5.2 | – | 1 |
+| `ooo` | 5.4 · 13.5 | 6.4 · 16 | 8.7 · 23 | – | 1 |
+| `o2` | 3.8 · 7.3 | 3.9 · 7.3 | 5.2 · 9.5 | – | 1 |
+| `2×` | 2.2 · 3.7 | – | 3.0 · 4.8 | – | 1 |
+| `o3×` | 1.1 · 4.1, with the scissors on | – | 3.9 · 8.7 | – | 1 |
+| `∗642` | 1.0 · 1.2 | – | – | – | 1 |
+
+(1 is what the page counts where there is no picture at all. The numbers are Chrome's on the mini at those sizes, but for six of the iPad's, `2222`, `oo`, `ooo`, `o2`, `2×` and `o3×`: these are of the whole built page in Node, where `532` and `3333` come to 3.8 and 3.6. "Now" was read on six of them at the laptop's size and on three at the other two; the rest are told to the stage in the same way.)
+
+**Built.**
+
+- **The Clocks and the Scrolls are worked out at every pixel of the figure** ([`src/skin-scrolls.js`](src/skin-scrolls.js)), as the Quotient is. Each copy of the surface's piece has one scroll in it, and a closed figure is as large as one piece. So a pixel knows its place on the surface, is folded home into the piece, and reads the one scroll that the Pattern's own painters read ([`src/clocks-ball-gl.js`](src/clocks-ball-gl.js)), at its copy's time and in its copy's color. One piece of shader does it on a ball, on a flat surface and on a hyperbolic one.
+- **Nothing is painted for a closed figure in them any more**, whether they run or stand. No picture is made off the screen, and none is sent to the card, which takes 6 to 8 ms each time in Safari's engine.
+- **As Unfold opens it the sheet goes on so, until the tile lies flat.** There its picture is as fine as the screen, and the copies come out from under it as before. (One sees it where he takes the Clocks from the list while Unfold is open, or by a link: a press of the key opens in the Quotient since this same day, n-1227-114933, and the Clocks go over into that while the figure is still closed.) The donut and the strip of `∗∗` roll out in a way of their own, and wear the picture from their first move on, as before.
+- **The Scrolls stand full on it**, also where they are taken while the Clocks stand stopped. Under offsets in time the copies that the Clocks had empty there stayed empty, two kinds of four on `2222` (found by a reader of the joined tree, before it was live).
+- **The page counts a figure at rest by the pictures that it wears** ([`src/fidelity-printed.js`](src/fidelity-printed.js)). It had gone on judging by the one picture that the figure wears while it moves: `oo` in the Chain, at rest, was called blurry at 2.7, where the four that it wears are laid for 1.15.
+
+How many px of the screen a step from a scroll to the ground takes, seen from behind (the middle one of 600 to 6,500 · three quarters are under):
+
+| | the page before | now |
+| --- | ---: | ---: |
+| laptop, `2222` | 3 · 5 | 2 · 2 |
+| laptop, `532` | 3 · 5 | 2 · 2 |
+| laptop, `oo` | 2 · 4 | 2 · 3 |
+| laptop, `ooo` | 2 · 3 | 2 · 2 |
+| laptop, `3333` | 2 · 3 | 2 · 2 |
+| iPad, `532` | 4 · 7 | 2 · 3 |
+| iPad, `3333` | 3 · 4 | 2 · 2 |
+| Pixel 10, `532` | 3 · 5 | 2 · 3 |
+| Pixel 10, `3333` | 2 · 3 | 2 · 3 |
+
+**It costs less than the picture did.** In Chrome on the mini, at the laptop's size, the two pages by turns, a picture of the closed figure while the Clocks run, each at the least it took (other work was on the machine, so all of the numbers are larger than on a free one):
+
+| | the card, before | now | the page's script, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| `3333` | 18.2 ms | 11.4 | 1.4 ms | 0.9 |
+| `oo` | 18.6 ms | 14.2 | 1.2 ms | 0.7 |
+| `2222` | 9.4 ms | 7.7 | 0.7 ms | 0.5 |
+
+And at the other two sizes, on the joined tree, each in the middle of its pictures (the phone's at the least it took):
+
+| | the card, before | now | the page's script, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| `3333`, the iPad's size | 5.1 ms | 3.1 | 1.0 ms | 0.4 |
+| `532`, the iPad's size | 5.0 ms | 4.6 | 1.4 ms | 0.5 |
+| `2222`, the iPad's size | 4.7 ms | 4.6 | 0.7 ms | 0.6 |
+| `3333`, the phone's | 2.2 ms | 1.2 | 0.7 ms | 0.5 |
+| `532`, the phone's | 2.2 ms | 1.2 | 1.0 ms | 0.5 |
+| `2222`, the phone's | 2.4 ms | 1.4 | 0.8 ms | 0.4 |
+
+The figure's program is a quarter longer, 46,000 letters for 37,000, and takes 312 ms to be made on the mini where it took 292.
+
+**Not built, by the numbers.**
+
+- **The Jets, whose softness is their ink's and not the picture's.** A step of light in them takes 13 px on `2222` (the middle one), and with a picture twice as fine each way it takes 12; `532` 11 and 11, `oo` 14 and 14, `3333` 9 and 8. One cell of the ink's own grid lies over 3 to 8 px of the screen there. Ink that is twice as fine would be seen on some (`oo` 11 for 14, `532` 9 for 11; on `3333` and `o2` nothing), for up to 3 ms more of an M4's time in every picture. That is a matter of the fluid's own grid.
+- **Draw's things that move** are read off the one picture as before, and are as soft on the figure as the first table says. A picture twice as fine each way would take some 280 MB, and the sharp pictures of a figure at rest would grow with it. What would do is Draw's own painter in the figure's canvas, which is more than this piece of work.
+
+**How it was checked.**
+
+- *The law, in Node*: on 155 names of the catalogue that wear a print closed, a pixel's color is the one that the law of the Clocks (`clockAt`) gives for its place; so it is with colors and times by turns, one of which turns the time round, on cut surfaces and on typed ones. (The strip of `∗∗`, which is read by a cell of its own, was held against the page before in the browser.) No place lies more than three walls from where its way begins. The outline takes two px from the ink to the ground however near the figure is brought.
+- *The same picture, in Chrome on the mini*: twelve closed figures stopped at one time, five of them in colors or times and one cut, beside the page before. Taken twelve px together they are 0.06 to 0.27 of 255 apart on the average, and nowhere more than 34. Under the scissors the outlines of `2222` were thick and grey, and are the hairlines of the Pattern now.
+- *Films* of the press of Unfold, of the flat tile, of the way back and of the shutting, looked at picture by picture: no step. The press was looked at once more on the joined tree, where it opens in the Quotient: the scrolls go over into that and are there again once it is shut. The page counts no pop in either, on `2222`, `oo` and `532`, left alone, stopped, opened to the flat tile and shut.
+- *Also looked at*: by day; under a Twist and a Length with the scissors on, the cut donut among them; and with the canvas's context taken away and given back.
+- *Tests.* `test/skin-scrolls.test.js` (7) and `test/skin-scrolls-page.test.js` (4, on the whole built page in Node: what the stage is told in each picture, and what is painted for it), one more in `test/fidelity-printed.test.js`, and two browser sections, `tools/check/ui/the-clocks-on-a-closed-figure.mjs`: 25 of 25 checks, and 3 of 25 on the page before. One of the tests counts the uniforms of the figure's program. WebGL2 promises room for 224 vectors of them, and a phone that has no more would not draw the figure at all with one too many. It had come to 222; three things that the open tile's finer parts are told go in fewer of them now, and it has 214.
+- *A hand by lot* over the whole page in Node, some 120 walks at three of his screens: figures turned, pressed open, slid and shut in the Clocks and the Scrolls. In no picture is a figure bare, or without its scrolls. (One thing threw, and does so on the live page too: the console's own `setZoom` past 16 times while the Surface is in front.)
+- *This Mac's own WebKit at the iPad's size*: `3333`, `532`, `2222` and `o`, looked at beside the page before. The outlines are as thin as in Chrome, where they were thick and had teeth, nothing is logged, and no picture is sent to the card. By the page's own line the Clocks ran at 38 to 44 pictures a second there in two runs, and on the page before at 23 to 25; the Jets, which this does not touch, at 23 and 25.
+
+By principle:
+
+- 0 and 1. The lists above, from the code: every name of the catalogue in Node, ten figures and three sizes for the count.
+- 3. A turn of the figure goes through its shutter with the scrolls on it, as the Quotient does, and the front of a scroll that fills is smeared by its way in a picture's time as it is in the Pattern.
+- 5. The stop, the print, the assignment and the theme go on through it. Stopped they stand as they ran, with their fronts sharp.
+- 7. No step in the films: not at the press of Unfold, not at the flat tile, not on the way back and not as it is shut. One more change was made to go softly and was not filmed: the one scroll is baked in the page's spare time (40 ms, once), and till then the figure wears its picture.
+- 8. The last table.
+- 9. No word on the page.
+- 10. The page's count says 1 where there is no picture, as for the Quotient; and that of a figure at rest was wrong, and is right.
+
+**Left.**
+
+- The Jets and Draw, above. The woven prints while a slider is held: they have the one picture then, and the sharp ones a tenth of a second after.
+- The page's count of the Jets on the figure is of the picture and not of the ink in it: it calls sharp what is soft by its ink.
+- Where Unfold is a sheet of paper and not the figure itself, a picture is painted for that sheet, and it goes on being painted after the sheet is shut, until the print, the surface or a slider changes. It is not seen, and costs what it did before. (Read in the code.)
+
+**Not tried.** His devices, and Safari itself.
+
+**Waiting for his look** · the laptop in Chrome: [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=clocks&tab=surface), [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=clocks&tab=surface) and [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=clocks&tab=surface) in the Clocks; turn them, bring them near, then Unfold. The iPad: [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=clocks&tab=surface), turned round.
+
+## Sun 27 Dec 2026 · from the queue, items 50, 55 and 58 · Another print or view out of the running Jets comes right at once, and no zoom changes a band or a rim in one picture
+
+*"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most impactful problems"* (Wed 23 Dec 2026, 12:40), and *"If I zoom out, the, the outline of the thing just appears and disappears"* (Fri 11 Dec 2026, 22:04). What was left of both: `QUEUE.md`, items 50, 55 and 58.
+
+**Telemetry.** On his iPad, Thu 24 Dec, 11:14: `∗332` in the Jets, from Mercator's strip into Peirce's square, 22 pictures lost. On his phone three of four changes of view in the Jets since then stood for 0.1 to 0.25 s.
+
+**Class.** Two lists.
+
+- *What one press can bring out of a picture that never rests*: another print of the short list and of the long one, another view, on a surface of each geometry and on a ball's seven charts; by a mouse, a finger and the keyboard; on a card that links its programs beside its line, as a Mac's and an iPad's, and on one that links in it, as the phone's; on the first visit and the next.
+- *Where one picture has two painters that take turns*: the ball's, on the canvas until the card's is made; and the pane's, by a zoom, for Voronoi and the Pebbles on the disc, Klein's chart, the band and the plane, with the marks and without.
+
+**What was wrong.**
+
+- The page makes ahead what one press can bring once nothing has been drawn for a second. Under the Jets, the Clocks and Play that second never comes. So every press out of the home view set out cold.
+- The painter on the canvas stood in meanwhile. On a ball it had laws of its own: half a band of up to 13 px where the card's has a whole one of 11, and as many px all over a flat chart, where the ball has it wider here and narrower there. On the globe it had a shade of its own, dark all round the rim, over a green gleam, where the card's light falls from the upper left.
+- The table by which Peirce's square and Lee's triangle are read was linked, asked after twice and drawn in the chart's first picture of the Jets.
+- By a zoom the folding painter gives way to the other at a place of each surface's own. Voronoi's bands go over from the one width to the other on the way there, since 12 December. Five things did not: the Pebbles' thin rims; all of it at a laptop's size on the surfaces whose painters change just past zoom 1, `222222` among them; the bands beside a funnel's tint and the line at its waist; the last five px by the rim, where the other painter's list of copies ends; and on Klein's chart a band near the rim, whose width was measured in the wrong place.
+
+**Built.**
+
+- *A press announces itself* ([`src/page-copies.js`](src/page-copies.js), `isNear`): a mouse rests for 80 ms on the key of the prints or of the views, a finger comes down on it, or the list is open. Then the pattern's painter and the Clocks' are begun, between the pictures that go on. Of the first draws only those are made that a print of the list has as it comes up ([`src/plan-pane.js`](src/plan-pane.js), `LISTED`): each holds the card for 20 to 200 ms. What it needs as a hand takes it is made as soon as it is up and stands.
+- *A fluid makes its own for another view*: the programs of a flat surface's other charts, and the two tables of a ball's.
+- *A phone's open list stays smooth.* A card that links in its line would hold every picture for it. There nothing is begun but what it has made on an earlier visit.
+- *The two tables* are made between two pictures, like every other program of the page. Until one is there the frames work the map out at each pixel.
+- *One law for a ball's bands* ([`src/sphere-bands.js`](src/sphere-bands.js)): a band is so many px on the globe as that stands at zoom 1, so it is an angle of the ball. Either painter lays both of its sides as lines of the ball, through the chart, over a knot of a sheet too. The marks are the same under both, and the globe has the card's light on the canvas ([`src/disc-paint-sphere.js`](src/disc-paint-sphere.js), `lightGlobe`).
+- *All that the pane's two painters have otherwise goes over by one law*, that of Voronoi's bands ([`src/domain-cell.js`](src/domain-cell.js), `bandLaw`): from two thirds of the zoom on at which they change. The Pebbles' rims, the bands beside a tint and the waist's line are laid by the shader then, from a picture of the cell that is without them ([`src/domain-gl.js`](src/domain-gl.js), `goesOver`). The waist's line is told by the plane's own measure, goes out toward the rim as the other painter's does, and lies over what is let go of the bands. And by the rim, where the other painter's list of copies ends, the picture goes over to what that one has there: its ground has the print's own light in that ring since the same day, and one law tells both painters how much of it ([`src/chain-gl-rim.js`](src/chain-gl-rim.js), `listLaw`). Beside a funnel or a cusp, where nobody can tell that light, the ground is bare. And of the folded picture only so much goes as the other painter lets go: the stones and bands round a point, and not those at a cusp or along a cut. The thin lines of stones and figures are laid by the shader as well, each place from its nearest line. The painters change at 1.2 times at the soonest, so that on every screen there is a way to go by ([`src/domain-cell.js`](src/domain-cell.js), `bearsTo`).
+
+**How it was checked.**
+
+*A press, on a stand-in card with time in it*, which plays the whole page in Node (`tools/cold-opening.mjs`), of the kind that links beside its line, as a Mac's and an iPad's, with every program new to it; the list open for a second first:
+
+| Out of the running Jets | Linked after the press, before | now | Its own painter has the picture after, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| `∗642`, the Weave | 33 programs, 2.2 s of the card's | 12, 0.3 s | 0.78 s | 0.03 s |
+| `∗642`, the Quotient | 31, 2.2 s | 12, 0.3 s | 0.88 s | 0.25 s, and 0.02 where the list was open for 1.3 s |
+| `632`, the Weave | 29, 2.0 s | 8, 0.2 s | 0.78 s | 0.02 s |
+| `632`, the Quotient | 29, 2.0 s | 8, 0.2 s | 0.82 s | 0.02 s |
+| `∗532` on the globe, the Weave | 29, 1.9 s | none | 0.60 s | at once |
+
+What is linked and drawn with after the press now is for a hand, for the other views and for the Surface, between two pictures of a print that stands. The Clocks, which move by themselves, lost 37 pictures as they came up and lose 28. Riemann's sphere for `632` lost 132 pictures of the Jets and loses 100 to 121, Peirce's square for `∗532` three or four and now none.
+
+`test/first-second.test.js` has six such presses, with the list open for 2.4 s: nothing that the first pictures draw with is made in them, and on the page before not one program is made while the list is open.
+
+*The ball's two painters*, in Chrome on the mini at the iPad's size, by a clock turned by hand: from the first picture after the press, which is the canvas's, to the first of the print's own painter.
+
+| `∗532` | Worst cell of 8 px, % of white, and cells past 5 %, before | now |
+| --- | ---: | ---: |
+| The Weave on the globe | 15, 270 cells | 2, none |
+| The Weave on the stereographic chart | 24, 4,463 | under 5, none |
+| Voronoi there | 29, 1,529 | 3, none |
+| The Weave in Peirce's square | 22, 8,169 | 1, none |
+| Voronoi there | 29, 1,215 | 5.5, one, beside a knot of the sheet |
+| Voronoi on the equal-area disc (`532`) | 26 | 3, none |
+
+The cell beside the knot is where the card's picture of the ball has a texel for some four px; the canvas is sharp there, and the section lets that one have 6 %. On the disc and on the plane the Weave, the Quotient and Voronoi have their own painter in the first picture; before it came with the fourth. `test/sphere-bands.test.js` holds the two painters of a ball together, by which ink lies where: seven prints in seven charts at three of his screens, bands that go over a knot, and the globe's light. 12 of 12, and all fail on the source before.
+
+*The pane's painters by a zoom*, in Chrome on the mini, by hundredths over the zoom at which they change, in and out, the marks hidden: the worst cell of 8 px, % of white, and the cells past 5 %, on the evening's page and now.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| `of`, Voronoi | 11, 41 cells | 3, none |
+| `fff`, the Pebbles | 14, 353 | 6, 43 |
+| `∗23∞`, the Pebbles | 8, 51 | 6, 5 |
+| `23f` on Klein's chart, Voronoi | 31, 1,088 | 4, none |
+| At the laptop's size: `222222`, Voronoi | 21, 2,139 | 4, none |
+| By day: `222222`, the Drops | 20, 680 | 9, 25 |
+| `222222`, the Pebbles | 12, 1,269 | 6, 3 |
+| `3333`, the Pebbles | 16, 689 | 8, 2 |
+| `3333` on Klein's chart, the Pebbles | 21, 588 | 12, 41 |
+| `23∞`, the Pebbles | 29, 1,809 | 20, 257 |
+| `∗23∞`, the Drops | 21, 1,120 | 22, 548 |
+| `23∞`, Voronoi | 8, 47 | 14, 111 |
+| `3333` on Klein's chart, Voronoi | 36, 415 | 34, 257 |
+
+By night 87 views of 27 surfaces at the iPad's size, in Voronoi, the Pebbles and the Drops, on the disc and on Klein's chart: six have a cell past 5 %, by the rim beside a cusp or an open end, and none past 6. By day a stone or a band stands out about three times as much from the ground, and on a surface with a cusp or an open end the last pixels by the rim still change in one picture: the painter that lays copies lets go of some and keeps others, and the folding one can only pale them all alike.
+
+The page asks for all of it now: `sec:c8092636478b`, both prints and the figures, by night and by day, funnels, a cusp and Klein's chart, and Voronoi at the laptop's size. Six tests run the shader's own text in Node for each part of it (`test/folded-mirrors.test.js`), one holds the light by the rim of the two painters together (`test/disc-rim.test.js`), and two how far a picture has gone over, and where (`test/domain-gl.test.js`).
+
+By principle:
+
+- 0 and 1. The two lists above, taken from the code: the prints of the lists, the ball's charts, the surfaces by the size of their piece, with a mirror, a cusp, a funnel and a handle.
+- 6. The page answers while the list is open, and the Jets go on under it.
+- 7. A print's first picture is the one that stays.
+- 8. The table: what stands, and for how long.
+- 9. No sentence on the page.
+- 11. His look, below.
+
+**Price.** On a Mac and an iPad the Jets lose about 40 pictures in the second in which a list is first open after each release, and 80 behind the list of views on `632`: they go on at a third of their pictures for that second. (In Chrome on the mini's card 2 to 4 pictures in 0.7 s and 14 to 22 in 1.5 s, the longest stand 133 to 167 ms, and up to 4 more after a list is shut with nothing pressed.) Voronoi beside a funnel and the Pebbles keep one more picture of their cell on the card.
+
+**Known and left.**
+
+- On a ball the canvas has the first six to twelve pictures still, 0.1 to 0.2 s, until the card's six faces are painted. They look alike now, but for the Quotient of a ball without mirrors on the equal-area disc and the stereographic chart, whose pieces have one tone on the canvas, and the Drops of `5×` on the projective disc: both as before.
+- On Klein's chart beside a funnel the levels of a wide end's tint are a px wide each in the one painter and thinner in the other: by day 6 to 16 % of white in the worst cell where the painters change, 12 to 87 before.
+- On a phone's first visit after a release the canvas stands in for the print's own painter as it did, for half a second and more. The next visit has it all.
+- The Surface pressed out of the running Jets is as it was (`QUEUE.md`, item 55).
+
+**Not tried.** His phone, his iPads and his M5, a real finger, and Safari itself. A cold press in this Mac's own WebKit, and by the clock in Chrome. The zoom by day at the laptop's size, and by day with the marks shown. With the marks by night 14 views at the iPad's size are as without them, but for the one mark in the middle of `∗642`, a cell that changes by 6 % as it did.
+
+**Waiting for his look** · on the iPad, right after a release: [the home view](https://yaroslavvb.github.io/orbiflow/), the key of the prints, two seconds later the Weave; the same on [`∗532` on the globe](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets) and [on the stereographic chart](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=stereo&print=jets). Then a slow pinch from 1 to 3 times over [`3333` in the Pebbles](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&marks=0) and [`23f` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=23f&print=chain&marks=0).
+
+## Sun 27 Dec 2026 · from the queue, item 52 (what was left of his note of Wed 23 Dec, 23:08) · A flick of a hyperbolic print has the light of the pictures that it went through, from edge to edge
+
+> … the black areas end up being filled with some traces of liquid
+
+(Wed 23 Dec 2026, 23:08, of the Jets of `∞∞∞` under a fast scroll, 350 to 660 px a picture. The Jets were mended that night, Hub #560. That the other prints of the hyperbolic plane had the same was read in the code then, and not measured.)
+
+**Class.** Every print that the pane's own shutter averages on the hyperbolic plane: the Quotient, the Weave, the Pants, the Pebbles, Voronoi, the Rings, the Drops, the Pinwheels, the Scrolls, the Clocks and Draw. In Poincaré's and Klein's discs, the radial views, the half-plane and the band, and zoomed in; by day and by night, with the marks and without; under a wheel, a hand and a run.
+
+**What was wrong.** A moving picture was averaged from one sharp one, its own: each moment of the exposure was read where its place stands now. In a flick that is up to two steps away, and there the picture may have nothing of what was seen.
+
+- *Past the window*, on the half-plane, the band, a radial view and a disc that is zoomed into. What came from there was left out, so wedges along the edges stood as sharp as at rest beside a middle that was not.
+- *In the last four pixels of a disc*, where what is laid tile by tile goes out into the ground. That dark ring was drawn over the print, a step wide, on the side that the light comes from.
+- *Where a place stands far smaller now than it was seen.* A tile of two pixels is mostly its lines, for those are a pixel wide at any size. So what was large and light was read dark.
+
+**Built** ([`src/chain-gl-kept.js`](src/chain-gl-kept.js)).
+
+- **What was seen then was drawn then.** While the middle of a picture goes 24 px and more in a step, and once it does down to 16, the pictures before it are kept. The exposure falls into this step and the one before it, and each step has two pictures, the one that it began with and the one that it ended with. Each of sixteen moments is read from that one of the two which has its place about as large as it was seen. The pattern is rigid, so the step's own motion says for all of it where a place stands in the other picture.
+- **Past the last step the exposure follows the step before it**, as that one came. It went on along the last one, at that one's pace. So a hand that meets a cusp, which is a wall, leaves the light of its whole way.
+- **The passes are turned round.** The pictures are first drawn out over the part of the way that one moment stands for, each along the step that it is read for, and the moments of the whole way are laid last. The other way round a pixel by the window's edge had half of that part alone, and the band showed a comb of thin lines there. That part is drawn in two short passes of its own: on the band a place far from the middle goes 2,200 px in a step in which the hand goes 350, and in one pass its taps stood 5 px apart.
+- **All of it is laid with one pixel to a css px**, and a pass more brings it to the screen. A flick that was laid with all the pixels of the screen took the card up to 9 ms more than a slow picture.
+- **The ring by a disc's rim stays where it is**, in the prints that have one: what is laid tile by tile, and any beside a funnel or a cusp. Voronoi, the Pebbles and the figures have their own light there since the same day ([`src/chain-gl-rim.js`](src/chain-gl-rim.js)), and are read up to the rim.
+- Everything else goes as it did: a slower picture, a zoom, a flat surface, a ball. The first picture of a flick goes by the new passes from its own picture alone, and by the window's edges it is a little sharper than before. The program and the room for the pictures (six of them, some 44 MB at the laptop's size and 30 at the iPad's) are made at rest, and kept on other surfaces.
+
+How far a picture in the midst of a flick is from the mean, as light, of 256 sharp pictures along the way that it came. `3333`, 350 px a picture, dark, the laptop's size, in Chrome on the mini's card. Squares of 16 px of a thousand that are off by more than 2, 5 and 10 % of white, and the farthest:
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| Disc: the Quotient | 126 / 32 / 2, 10.7 % | 0 / 0 / 0, 0.7 % |
+| the same at 650 px a picture (its light: 11.7 % too low, now right) | 542 / 147 / 57, 17.4 % | 0 / 0 / 0, 1.5 % |
+| the same by day | 100 / 21 / 14, 27.0 % | 1 / 0 / 0, 2.0 % |
+| the same at three times | 144 / 78 / 29, 21 % | 8 / 1 / 0, 19.1 % |
+| `∞∞∞`, the Quotient | 121 / 20 / 0, 8.3 % | 0 / 0 / 0, 1.0 % |
+| `∞∞∞`, the Pebbles, where a cusp stops a hand that goes 650 px a picture | 591 / 307 / 43, 11.7 % | 0 / 0 / 0, 0.8 % |
+| the Weave | 55 / 15 / 0, 9.1 % | 0 / 0 / 0, 0.7 % |
+| the Scrolls | 96 / 17 / 2, 24.2 % | 0 / 0 / 0, 2.0 % |
+| Half-plane: the Quotient | 436 / 289 / 137, 28.9 % | 0 / 0 / 0, 0.8 % |
+| the Weave | 323 / 241 / 176, 64 % | 0 / 0 / 0, 0.7 % |
+| the Pebbles | 237 / 183 / 123, 65 % | 0 / 0 / 0, 0.8 % |
+| Voronoi | 169 / 60 / 19, 55 % | 4 / 0 / 0, 4.6 % |
+| the Scrolls | 153 / 95 / 60, 89 % | 0 / 0 / 0, 1.2 % |
+| The log view: the Quotient | 102 / 22 / 3, 12.8 % | 0 / 0 / 0, 1.8 % |
+| the Weave | 200 / 147 / 74, 38 % | 0 / 0 / 0, 1.5 % |
+| the Pebbles | 170 / 112 / 75, 46 % | 3 / 0 / 0, 3.1 % |
+| Klein's disc: the Quotient | 65 / 0 / 0, 4.1 % | 0 / 0 / 0, 0.9 % |
+| the Scrolls | 142 / 0 / 0, 4.8 % | 0 / 0 / 0, 1.9 % |
+| Band: the Quotient | 288 / 53 / 1, 13.9 % | 7 / 0 / 0, 4.4 % |
+| the Weave | 299 / 90 / 17, 31 % | 51 / 0 / 0, 4.8 % |
+| the Pebbles | 387 / 144 / 73, 42 % | 33 / 0 / 0, 5.1 % |
+| the Scrolls | 486 / 247 / 96, 75 % | 129 / 15 / 0, 8.3 % |
+| The iPad's size, disc: the Quotient | 56 / 19 / 0, 7.8 % | 0 / 0 / 0, 0.8 % |
+| the Weave | 40 / 4 / 0, 6.3 % | 0 / 0 / 0, 0.5 % |
+| half-plane: the Pebbles | 275 / 233 / 175, 54 % | 0 / 0 / 0, 1.6 % |
+| band: the Scrolls | 100 / 72 / 33, 23 % | 9 / 0 / 0, 6.3 % |
+
+The Pebbles, Voronoi, the Rings, the Drops and the Pinwheels in the disc had one square in a thousand over 2 % at the most, and have none. Nor have the Clocks.
+
+**What one sees.** In a fast scroll over the half-plane or the band the edges of the window are as soft as the middle, where tiles stood as sharp as at rest. In the disc no dark crescent comes in on the side that the picture comes from, and the whole of it is as light as at rest, where the Quotient was up to an eighth darker.
+
+**How it was checked.**
+
+- *The probe* of the table: some 60 views and speeds.
+- *By eye*: the Quotient and the Weave in the disc, on the half-plane and on the band, and the disc zoomed to three times, each beside the mean, the sharp picture and the page before.
+- *Unit tests* (`test/chain-gl-kept.test.js`, 10): which picture each moment is read from and where, on eleven charts, beside the charts' own numbers; the ring, by day and by night, and which prints have one; which pictures stand where in each of the first four, and when they are let go; how far back a hand's last step but one is followed; a thin line on the band, which is drawn out evenly; and all passes of the shutter together, off the mean by 0.15 % of white on the half-plane where its own picture alone gives 7.9.
+- *A browser section*, new: "a flick is the mean of the sharp pictures that it went through from edge to edge of the window" (`sec:a32dca15710c`). Seven flicks, by the laptop's size and the iPad's: squares of 16 px in a thousand that are off by more than 5 % of white 142, 290, 147, 308, 2, 233 and 73 on the page before, and none now.
+
+By principle: 0, the list above, from the code; 1, one shutter for all of those prints, and one place where the pictures are kept; 3, the pixels held against the mean of the sharp ones; 7, nothing steps where a picture is read from another, but for the corners below; 8, the program and the pictures are made at rest, and what a flick costs the card stands below; 10, not looked at: whether the page's own meter could tell of such wedges; 11, the views below.
+
+**What it costs the card**, by the pane's own timer on the mini's M4, the page before and this one by turns, other work beside them:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| The iPad's size, 300 px a picture: the band, the Weave | 28.4 ms | 26.6 |
+| the same at 40 px | 18.3 | 8.3 |
+| the half-plane, the Quotient | 30.5 | 8.9 |
+| the disc, the Pebbles | 12.3 | 7.4 |
+| The laptop's size: the disc, the Quotient | 17.0 | 10.6 |
+| The phone's, 200 px a picture: the disc, the Weave | 11.3 | 2.3 |
+
+The machine was full, so the two columns tell against each other and not by themselves. At a quieter hour, before each picture was drawn out in two short passes, the band took 8.9 and 10.5 ms, and the half-plane 13.5 and 10.3: under the 16 that a picture has.
+
+At rest the program and six pictures are made ahead, 44 MB at the laptop's size and 30 at the iPad's.
+
+**Known and left.**
+
+- *Slower than 24 px a picture*, by the middle of it, the shutter is as it was, and there the wedges are as narrow as the step. (A flick that slows down stays one until it goes 16. A hand at about 24 has steps on either side of it, and at each slower one the edges were sharp again for three pictures: the 20 px by the edges of the half-plane 4 to 21 % of white off in the one, 5 to 12 in the next. Now under 1.)
+- *A corner of the window* where something comes in over the one edge and leaves over the other within a step has that in no picture. The moments that are known stand for all: in a disc at three times the corner's own square was 19 % off, and 8 squares of a thousand more than 2 %. (The page before was not measured there.)
+- *The first picture of a flick* has none before it, and the second has one.
+- *A zoom beside the slide*, however small, goes the old way. Two fingers on a touch screen nearly always zoom a little.
+- *The Ripples* have a shutter of their own (`src/waves-gl.js`) and the same fault, faintly: 15 squares of a thousand over 2 % on the half-plane, 10 on the band, 38 on `∞∞∞` in the disc, 5 to 12 elsewhere, 2.7 to 7.7 % at the most. Left.
+
+**Not tried.** His laptop's own card, his iPads and his phones, Safari itself (in the mini's own WebKit a flick on the half-plane, the disc and the band is drawn from the kept pictures, with no error), a screen at 120 Hz; the Commas, which have a pane of their own; Draw by the probe.
+
+The other part of this lane, the dim cap at a nozzle that runs backwards (`QUEUE.md`, item 37), is with the session efaab38c, which has the ink of the copies that run backwards (Discussion #586); a trial of it stands in ce070ba3.
+
+**Waiting for his look** · on the laptop, two fingers, as fast as the hand goes: [`3333` on the half-plane](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=uhp&print=weave), [on the band](https://yaroslavvb.github.io/orbiflow/#k=3333&chart=band&print=weave), [in the disc](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient), and [`∞∞∞`](https://yaroslavvb.github.io/orbiflow/#k=iii&print=quotient). Then the iPad, with one finger, the same.
+
+## Mon 28 Dec 2026 · Where the two lanes on the pattern's painters met: one law for the light by the disc's rim, and a flick that goes by it
+
+*"If I zoom out, the, the outline of the thing just appears and disappears"* (Fri 11 Dec 2026, 22:04), and *"… the black areas end up being filled with some traces of liquid"* (Wed 23 Dec 2026, 23:08).
+
+**What met.** The pattern has two painters. One folds each pixel into one piece of the surface and has the pattern up to the disc's rim. The other lays a list of copies, which ends some five pixels short of it, and takes over at a zoom of each surface's own. Three lanes of one day had each mended the ring that came and went there:
+
+- the first gave the ground of the painter that lays copies the print's own light, for what its list leaves out, and the folding one the same light in its last three pixels;
+- the second had the folded picture go out there by and by, into the bare ground, before the other took over;
+- the third found that the light of the first was a plain ring round every disc of stones or bands as it opened, and that it began with an edge.
+
+Each was right by itself. Together the second would have led the folded picture to a dark ring that the other painter had no more: it would have come by degrees and gone in one picture, the fault again the other way round.
+
+**Which is right, by what the picture is.** The stones and the bands go up to the rim, so the folded picture is the true one, and it is shown as it is while the disc opens. The other painter cannot have that. What it has there is as much of the print as its list holds at a place, and the print's own light for the rest. So the folded picture goes over to that same picture, from two thirds of the zoom on at which the two change, and by the same law, place by place ([`src/chain-gl-rim.js`](src/chain-gl-rim.js), `listLaw`; `LISTED_GLSL` in both shaders). Beside a funnel or a cusp nobody can tell that light. There the ground is bare, and so much of the picture goes out into it as the other painter lets go: the stones and bands round a point, and not those at a cusp or along a cut.
+
+The two pictures by the rim at the zoom where the painters change, worked out in Node cell by cell of 8 px at the iPad's size, on a dark ground. The worst cell, % of white:
+
+| | By the one law | The folded picture up to the rim | All of it into the bare ground | As the one law, but all of the print goes |
+| --- | ---: | ---: | ---: | ---: |
+| `222222`, Voronoi | 2.1 | 2.6 | 4.0 | 2.1 |
+| `222222`, the Pebbles | 3.0 | 8.7 | 9.5 | 3.0 |
+| `o33`, Voronoi | 1.8 | 2.5 | 2.2 | 1.6 |
+| `23∞`, the Pebbles | 3.5 | 5.4 | 7.3 | 7.3 |
+| `2∞∞`, the Pebbles | 4.1 | 5.1 | 8.1 | 8.5 |
+
+The last column is what the join had at first. The painter that lays copies lets go of the stones round a point, and not of those at a cusp or along a cut, which are listed out to the rim: on `23∞` they are three quarters of what the stones cover. So as much of the folded picture goes as that one lets go, and no more (`sumOfPrint`).
+
+**Found by joining them.**
+
+- *The prints of `22f` went out whole* on the way to where the painters change. Its piece has no area, and the law divided by it.
+- *Thin lines.* By day the outlines of stones and figures came out all over the picture in one step ("Found beside it, and not mended", the entry on the disc's outline above). The press's lane had the shader lay them, from a picture of the way to the nearest line. Where the outlines of three pieces meet that gave a ragged star, and on Klein's chart it read the way upside down. Each place knows its nearest line now, and which way that goes, and every line lays its ink once.
+- *A colour symmetry* (`∗238c`) has the folding painter at every zoom. It would have had the ring for good from three times on. Nothing goes over there.
+- *The size of the screen.* At his laptop's size the painters of `222222` changed at 1.02 times. At zoom 1 nothing may change, so there was no way to go by, and all bands of its Voronoi were nearly twice as wide in the next picture: 21 % of white in 2,100 cells of 8 px. A test had it as it was. The other painter takes over at 1.2 times at the soonest now ([`src/domain-cell.js`](src/domain-cell.js), `bearsTo`), and the worst cell changes by 3 %.
+- *A flick cost the card more than a slow picture*: 21 ms for 14 on the band at the iPad's size, 12 for 4 in the disc. It is laid with one pixel to a css px now, and costs less.
+- *A hand that meets a cusp*, which is a wall, lost the light of two thirds of its way. The exposure goes back along the step before as that came, and no more at the pace of the short one.
+- *A flick that slows down stays one to 16 px a picture.* A hand at about 24, where one begins, has steps on either side of it, and at each slower one the edges of the window were sharp again for three pictures.
+- *Which prints end in a dark ring* is told by whoever paints. A flick leaves such a ring out of its average. Voronoi, the Pebbles and the figures have none any more.
+- *The first draw of the flick's program* was asked for by a name that the other lane had changed. It would have failed on the first hyperbolic surface.
+- *Two measures were off by themselves.* The check that a phone's open list costs no picture counted two that the Jets lose anyway; it counts beside the same visit without a list. And the mean of 64 sharp pictures, against which a flick is held, was itself 5 to 9 % off at the iPad's size. Of 160 and more it is right, and the check has a tenth of the room that it had.
+
+**How it was checked.** The two lanes' own entries have the tables; both were measured anew on the joined page.
+
+- *Unit tests.* Of the 167 files that name what changed 140 ran on the last tree, 1,593 tests through. One failed for want of a stand-in and is mended (the page's tape), and two ask for a repository around the tree, which the machine's copy has not. The other 27 wait for the whole check. `test/disc-rim.test.js` holds the two painters' pictures by the rim together, cell by cell, and fails by each of three other laws. `test/folded-mirrors.test.js` has the outlines that meet, `test/chain-gl-kept.test.js` the flick, `test/domain-gl.test.js` the widths at four of his screens.
+- *Three sections of the browser's checks* on the mini, all through: the zoom over the painters' change (`sec:c8092636478b`, 8 of 8; on the page before 4), a flick (`sec:a32dca15710c`, 3 of 3), a print out of the running Jets (`sec:d0dd3a7f8dbe`, 3 of 3).
+- *Its neighbours*: 15 more sections on the pane, the marks, the scissors, the half-plane, the ribbons' widths, the prints' list and the ball's flat maps, 140 checks, all through. Not run on the last tree: `sec:895cf50266de` (a zoom from 0.4 to 4 by hundredths; it was cut off by the time that a run has), `2ceb615b61f8`, `aafa8b4643bb`, `4bd5504812bf`, `e201e5ffd904`, `cd91e6cf8e24`, `c43e04c257c8`, `3263cb85625b` and `1515e151d0ad`.
+- *At rest and at zoom 1 nothing changes*: 69 stills of the disc, Klein's chart, the band and the half-plane, by night, with the marks and without, are the same pixel for pixel as the evening's (before the last two changes, which touch neither).
+- *By eye*: the rim at four times its size on both sides of the change, and flicks beside the mean.
+
+**Not tried.** His devices, Safari itself, and this Mac's own WebKit: the flick's program has run in Chrome alone. The rim's law by day is held for closed surfaces to 10 and 12 % of white, and beside a cusp or an open end to 24 (below).
+
+**Waiting for his look** · on the laptop, the page on the whole screen: a slow zoom in from 1 over [`222222` in Voronoi](https://yaroslavvb.github.io/orbiflow/#k=222222&print=chain&marks=0), and as fast a scroll as the hand goes, up to a cusp, over [`∞∞∞` in the Pebbles](https://yaroslavvb.github.io/orbiflow/#k=iii&print=pebbles&marks=0). On the iPad the same two, and the addresses of the two entries before.
+
+## Sun 27 Dec 2026 · from the queue, item 62 · what the Jets have under Time + Color stays through a cut, another print and a link, and a stopped picture keeps its light
+
+No note of his. Three of the faults that the pass of 26 December had written down (Hub #570), by his rule of a choice that survives an address, a reload and another print (`DESIGN_PRINCIPLES.md`, 5).
+
+**What was wrong.**
+
+- A cut lays the jets elsewhere on the pattern, and each keeps the color and the time that it had there. Only the piece itself knew what those were, so they lasted while the Jets were up. After the Scrolls and back, or by the page's own link, up to 9 of the 12 jets of `3333` in the middle of the picture had another color.
+- An offset in time that was put on beside the colors after a cut did the same to them.
+- The closed figure changed its colors as soon as the scissors were pressed, on 9 of the 72 hyperbolic surfaces that have one, in 9 to 51 % of its places. A cut changed them again, up to all of them, and by the page's own link they were other ones still on `3333` cut round P and R and on `222222` cut round Q and R.
+- With the Jets stopped, half of the picture went dark at the first step of a Length or a Twist where time turns round, and stayed so until they ran.
+
+**Class.** Every surface that can be cut or slid and takes an assignment; the four prints that show one, and those that do not; a cut, a Join, a Length, a Twist, a drag, a turn; the link, a reload, another print, a change of one half of the assignment. For the light: flat and hyperbolic pieces under a time reversal, stopped and running, and a picture that is still being made.
+
+**Built.**
+
+- **What each jet has goes along with the assignment** and no longer with the piece ([`src/jet-copies.js`](src/jet-copies.js)). It is told on the one copy of the jet's feature that no slider, no hand and no print moves: the copy in the tree of pants, a flat group's first site, a corner of the square pillow of `2222` ([`src/jet-anchors.js`](src/jet-anchors.js), `homesOf`). At a cut each jet is looked up where it stands on the piece of before. So are the jets between the features, which came the same day (n-1227-150116): one that the cut leaves where it was keeps what it had, and a new one has what the nearest there had, for the copies are told by their colors.
+- **The address says it**, in a word of its own: `each=c011_t0r1`, a digit for the color of each jet and one for its part of the period, with an `r` where its round runs backwards; those between the features come after the others. It is said only where the surface would not open so by itself, beside `tc=`. After a slider the address is written again as the jets are laid on the last shape: it could have the word of a step before. No rule can work it out from the rest of the address: a surface has ways of being told anew that leave the assignment as it is and give the jets each other's colors.
+- **A link of before has no such word, and opens as it did.**
+- **The half of an assignment that nobody touched stays with the jets**, under the Clocks as in the Jets, however often the other half is changed.
+- **The closed figure has the colors that it has without the scissors**, however it is cut. It is told hexagon by hexagon, each by the copy that lies nearest the middle, which is right where all copies look alike. Under Time + Color each is told now by the nearest copy that has its own colors and times ([`src/body-places.js`](src/body-places.js), `standOn`), and so is the sheet that the next cut is sewn of. The shape as a whole stays on the copy that it lay on, by one point of it that no cut moves ([`src/body-figure.js`](src/body-figure.js)). Another assignment that is set while the scissors are on lays it anew: by the first form of this all colors of `222∞` and `∗22∗` changed as the scissors were put away after that. And colors that are put on after a cut find the shape whole: its sheet is sewn in one lift where no colors are on ([`src/body-map.js`](src/body-map.js), `toldAnew`). The scrolls of the Clocks and the Scrolls, which the shape works out for itself, go by the same copies ([`src/body-print.js`](src/body-print.js)). Under a print without colors nothing is another.
+- **The address says on which copy it lies**, once it is there: `fig=1.2.0_0`. A page that an address with the word has opened says it on until it has a shape of its own to ask. A link of before has no such word, and shows the shape as it showed it, with its patches, until he cuts it, sets another assignment or puts the scissors away. The first rule had been that such a link shows the first copy, and by that 130 of 687 links of before opened in other colors, on 22 surfaces.
+- **The stopped picture**: what the film of a time reversal shows becomes the fluid's own ink right before the piece goes ([`src/fluid-gl-film.js`](src/fluid-gl-film.js), `filmIntoInk`), so the next piece takes over the whole picture. It is one pass more at a slider's first step, and none at the next. Where a window of finer ink lies over the picture, as at a zoom, and on `22222` at its opening size on a desk, that takes its own part of the film over too. (Without that the running Jets of `22222` lost half of their backward plumes in the middle at a slider's first step.) A cut of a stopped picture leaves it as it was, too; until now it was made anew. And a picture that was still being made when the slider came is made to its end on the new piece, once that has stood for a third of a second.
+
+| | The page before | Now |
+| --- | ---: | ---: |
+| 124 walks of three acts by lot (cuts, sliders, drags, turns), 17 surfaces, 19 assignments, 2,118 jets near the middle: with another color or time by the page's link | 101 | 0 |
+| The same, after a way through the Scrolls, the Clocks and Draw | 102 | 0 |
+| The same, after the Weave | 107 | 0 |
+| 134 links of before: open with the jets that they had | 134 | 134 |
+| 687 links of before on 69 surfaces (the least offsets of two generators in two and three colors, and half a period; as they open, cut, slid, cut and slid): open with another closed figure |  | 0 |
+| The closed figure of 72 surfaces: with other colors in more than 4 % of its places as the scissors are pressed; after a cut; by the page's link | 9; 9; 0 | 0; 0; 0 |
+| The same, 40 cuts about any two ends of six surfaces: cuts after which it has other colors than before; by the page's own link | in 4 to 100 % of its places; 2 of 40 | none; none |
+| 78 first cuts of 24 surfaces with no colors on, which are put on after the cut: the shape stands in patches, in 5 to 52 % of its places | 19 | 0 |
+| The light (of 255) of the copies that run backwards, the Jets stopped: before a slider, at its first step, at rest after 32 steps of a Length: `2222` | 68, 9, 6 | 70, 71, 67 |
+| The same on the torus (`o`) | 41, 18, 17 | 43, 44, 39 |
+| The same on `22222` | 60, 8, 32 | 54, 54, 66 |
+| The same on `o2` | 24, 2, 2 | 46, 45, 45 |
+| The same while the Jets run, before a Length's first step and after it: `2222`; `22222` | 71, 12; 50, 8 | 77, 76; 49, 49 |
+
+**How it was checked.**
+
+- *In Node*, on a page made of the page's own parts: the walks above, by lot, the same acts on a page that stays in the Jets, on one that goes through other prints, and on the page of the link.
+- *Tests.* `test/jets-keep.test.js`, seven, of which five fail on the page before. In `tc-keeps-colours` five, in `fluid-first-draws` and `page-url` two each, in `tc-turn`, `page-body` and `cut-coat` one each, and each fails without its change.
+- *In Chrome on the mini*, the page itself. `3333` cut round P and R, `22222` and `2222` in the Jets: each point has the colors after the cut that it had before, after the Scrolls and back, and in the page of its link, by the stills. The closed figure in the Scrolls, after a cut and by the link: 0.1 to 0.9 % of its lit places differ, on `3333` (two cuts), `22222` and `222222`. The light of a stopped picture as in the table; both kinds of plume are there at every step. No error on the page.
+
+By principle:
+
+- 0 and 1. The lists above, from the code. That the copy on which a jet is told is an image of its feature: every surface of the catalogue that takes an assignment, 161 of them.
+- 5. The link, a reload (the same words), four prints with colors and one without, Start over.
+- 8. In Node: laying the jets costs 0.3 ms with it; at a cut they are looked up in 0.1 to 0.5 ms, once (it was 5 to 16 in the first form); a slider's step costs the closed figure 1.8 to 3.1 ms on a busy machine, where it was 0.9 to 1.9, and only while a print has colors.
+- 9. No sentence on the page.
+- 11. Below.
+
+**Found on the way, and left.**
+
+- **After a cut, a slider and another cut the link shows the print elsewhere on the closed shape** than the page that made it, with colors and without: an address does not say by which cuts he slid. After a cut and one slider it is the same in 25 of 32 walks, and in 2 to 26 % of the places another in the rest.
+- **Thirty steps of a slider tear a stopped picture of the Jets** on a hyperbolic surface (`22222`): each step lays the ink over the next piece once more. Thirty of a Twist after them tear it into stripes in places. In the first form of this a Length did so too; since the same night the picture keeps its place under one.
+- On a hyperbolic surface a cut turns the jets about their points, by up to half of the way to the next one: a jet's heading goes by its pair of pants, and a cut makes others.
+- The daily tracker takes no link with a word that it does not know (`fields` in `tools/jerk-daily/lib/typed-reports.mjs`): `copy=` it does not know today, nor a reversal in `tc=`, and now not `each=` and `fig=`. It is the tool's device code, which runs only as he has approved it, so it is left.
+- On `22∗` and `22×` every other row of mirrors or of crosscaps is listed looking the way of the first, and its images look the other way. So there the jets of that line blow the one way or the other by which row was nearest when they were laid. (Read in `src/euclid-model.js`, and seen in the way from row to row; not looked at in a picture.)
+- A shape that is first made after a cut, as on a phone where the cut is made with the Pattern in front, may lie on another copy than before it: on `222∞` cut about Q and S all of it has the other color, one of 22 cuts looked at.
+- The record of an episode keeps 480 letters of an address (`skip-log-format.js`). Under Time + Color a surface of three handles that was cut twice comes near that now, and would lose its last words there.
+
+**Not tried.** His devices, a real hand on a slider, Safari.
+
+**Waiting for his look**, on the laptop:
+
+- [`3333` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets&tc=c3.0.1.2&dec=1): choose P and R, press Cut, look at the Scrolls and come back. Then open the link in another tab. The colors are the ones he left.
+- [`22222` in the Jets, half of it backwards](https://yaroslavvb.github.io/orbiflow/#k=22222&print=jets&tc=c2.1.0.1.0_t2.r0.0.r0.0&dec=1): stop the Jets once it is solved, cut round P and S, and move a Length.
+
+## Mon 28 Dec 2026 · from the queue, item 62 · The added jets keep their ink through a cut and in a link
+
+No note of his. Two pieces of work of the day before came together: the jets that fill the surface (n-1227-150116), and what the Jets and the closed figure have under Time + Color (the entry above). The rule for both: a jet that stands where one stood before a cut, a link or a slider keeps its color, and a new one takes a color that its neighbors have not.
+
+**What was wrong** where the two met, or in the first form of either.
+
+- A cut lists the places between the features anew, and an added jet had its ink and its beat by its place in that list. Of 475 that the first cuts of 41 surfaces leave exactly where one stood, 245 took another ink.
+- The link of a surface with handles that had been cut showed no colors at all, on `ooo` and four others: the page said that the offsets were given for other generators.
+- The jets on a funnel's flare went out at every cut and came up again, also those that had not moved.
+- A second cut on `33333` gave one of the five cone points other colors when it was made in the Scrolls.
+- The shape that the scissors cut works the Scrolls and the Clocks out for itself since the day before, and did not know of the colors that the entry above gives it. With the scissors on 11 of 68 surfaces had a scroll in another color than the shape has there, and after a cut 23 of 27.
+- Another assignment that was set with the scissors on moved the shape, and what it wore stayed behind until they were put away: `222∞` stood in blue where it is orange without them.
+- While the Jets ran on `22222` a slider's first step took half of the plumes that run backwards out of the middle of the picture, where a window of finer ink lies.
+
+**Class.** Every hyperbolic surface that can be cut, and `2222`: plain, with colors, with times, with both; one cut, two and three, a Join, sliders, a drag and a turn; made in the Jets and in every other print; and the page's own link.
+
+**Built.**
+
+- **An added jet is known by what it stands beside** ([`src/jet-place-names.js`](src/jet-place-names.js)): the three ends of its hexagon, the cut and what lies beyond it, or the cuff of its funnel, all told by the features, which no cut changes. So it has the ink and the beat that a place of that name has as the surface opens, after any cut and in the page of a link. A place that is new takes the next ink that its pair of pants has not.
+- **A jet that a cut leaves where it was goes on.** A place goes by its pair of pants, and a cut gives a funnel another one: so all the jets on its flare went out and came up again within a second. A jet of a new name goes on now from the one that stood in its place ([`src/jets.js`](src/jets.js), `carryJets`).
+- **With Time + Color on it is another rule for the new ones: they have what the nearest jet there had.** The copies of the pattern are told by their colors then, and a jet of another color among those of its copy would be of none. One that stays keeps its color, its moment and its beat.
+- **`each=` says them too**, after the jets of the features.
+- **With Time + Color an address has each Length and Twist to its last digit.** The offsets are said in the generators of the surface's piece, which go by those digits. A number that the surface opens with keeps its five decimals: it is read from them to its last digit. So the address of a surface that is neither cut nor slid is as short as it was.
+- **The scrolls on the cut shape are those of the copies whose colors it has** ([`src/body-print.js`](src/body-print.js), `runsOf`), and by a link of before they are in its patches.
+- **What the shape wears goes with it** when another assignment lays it on another copy ([`src/torus-print.js`](src/torus-print.js), `liesAnew`).
+- **The window of finer ink keeps what the film shows in it**, as the ink under it does, when its piece goes under a slider or a cut ([`src/fluid-gl-film.js`](src/fluid-gl-film.js), `filmIntoInk`).
+- **At a cut a jet is looked up by the frame of its feature**, and no longer by its own place, which goes by its width. And it is looked for only among the copies that can be nearest: with two to five times as many jets the long search took up to 154 ms on `oooo`.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| 475 added jets that stand where one stood, over 218 first cuts of 41 surfaces: with another ink | 245 | 13 |
+| 218 links of those surfaces: with other jets than the page | not looked at | 0 |
+| The same 475: go out at the cut and come up again | 118 | 0 |
+| 1,852 walks of three acts by lot under Time + Color, 18 surfaces, 27,250 jets near the middle, half of them added ones: with another color or time by the page's link | not looked at | 0 |
+| The same after a way through the Scrolls, the Clocks, Draw and the Weave, on 656 of the walks | 24 | 0 |
+| 510 surfaces that have been cut: whose link has other generators | 30 | 3, all of `oooo` |
+| The look-up of the jets at a cut, ms, on a busy machine: `3333` and its like; `oooo` after a long slider | 1 to 8; 98 to 154 | 0.1 to 0.5; 25 to 34 |
+| The scrolls on the cut shape, 68 surfaces in two colors: another copy's in more than 1 % of the places, with the scissors on; after a cut and after a slider, of 27 | 11; 23; 24 | 0; 0; 0 |
+| The light (of 255) of the copies that run backwards while the Jets run, before a Length's first step and after it, on `22222` | 50, 8 on the page; 51, 26 with the entry above alone | 49, 49 |
+
+**How it was checked.**
+
+- *In Node*, on a page made of the page's own parts: the counts of the table.
+- *Tests.* `jets-between` has 20, `jets-keep` 9, `tc-keeps-colours` 19; eight of them are new with the join, and so are one each in `page-body`, `page-url`, `fluid-first-draws` and `cut-coat`. Each fails without its change.
+- *In Chrome on the mini*: his view of `∗•` and his `432`, running, stopped and by their links; `2222`, `22222`, `o` and `o2` with half of the plumes backwards, cut and slid, stopped and running; `oo` and `4444` cut in two colors, through the Scrolls and back, and by the link; the cut shape in the Scrolls on `3333`, `22222`, `222222`, `222∞` and `oo` without the scissors, with them, after a cut and by the link; five links of before beside the page of before. No error on any page. And 36 sections of the page's own checks, all that the two pieces of work had left to be run and those of the cut shape: 402 of 402.
+
+By principle: 0 and 1, the class above, by numbers; 5, the link and other prints; 8, the look-up in the table, laying the jets takes 1 ms, and the scrolls of the cut shape 0.4 to 0.6 ms more at a slider's step, under an assignment alone; 9, no sentence on the page.
+
+**Known and left.**
+
+- 13 of the 475 take another ink still. There a new place falls on one of another kind or of another pair of pants, by the symmetry that the surface opens with.
+- A new jet has an ink that its own pair of pants has not, but a neighbor over a cut may have it. After a cut one of the nearest three has the same ink for 18 of 100 added jets (17 before), and for 6 as the surfaces open. A rule that looks at the neighbors did no better (19), and changed 8 of 10 jets that stay where they are at a second cut.
+- On `2222`, cut and drawn out to three times its width, a place can change its ink when the picture has been turned by hand and a slider is moved after it (one walk of 90). On `2∗22` a third of these places jumped before, and do no more.
+- On `234567` and `oooo` a long slider under a print without colors, after a cut, loses the assignment. It did before.
+- A link that says an assignment and nothing of the shape's copy is taken for one of before, also where somebody wrote it by hand: with the scissors on it shows the patches of before, until he cuts, sets another assignment or puts the scissors away.
+
+**Not tried.** His devices, a real hand, Safari. How a cut shape in the Scrolls opens in Unfold, whose colors begin from its own sheet.
+
+## Mon 28 Dec 2026 · Where three pieces of one evening met: a closed figure in the Clocks, the middle under a slider, a drawing in a link
+
+(It goes after the three entries. What concerns one of them alone stands in that one already.)
+
+The three were built apart, and each was tried by its own builder alone. A second reader read them on the tree that has them all, with the code round them, and then had the page walked by lot: a hand that draws the sliders, lets go of them or not, takes the Surface in front, another print, dark and light, and brings every slider back. That was done on the whole built page in Node, 666 times at 1 to 14 times and 160 times far in, at 20 to a million times: 1,900 sliders, and after them every picture stood as it had, to a hundredth of a px. A hand by lot over a closed figure in the Clocks and the Scrolls, some 120 times, found none of them bare.
+
+**What met.** Little. The address says what is lent (a link's drawing) and what waits behind an open Unfold, each by its own word. The two scales of the radial views and the drawing's balls agree. The figure's program had two vectors of uniforms left of the 224 that WebGL2 promises, and with three more a phone that has room for no more than those would have drawn no closed figure at all.
+
+**Found so, and mended before any of it was live.**
+
+- **The ink under a slider** lay where the slider had left the picture, and nowhere else. As a slider was let go of in a picture that is zoomed in, and as a hand slid the picture right after, it stood aside until its next piece came, a sixth of a second. On the band, which the page turns to keep its line level, each new piece took the ink as it had lain nine pictures before. What a slider holds goes along with the picture now, whoever moves it ([`src/slider-hold.js`](src/slider-hold.js), `goTo` and `toldFrom`). (The numbers below are of the piece's own ink, followed past its walls. The window of finer ink goes along since a second reader's mend; see the entry on the sliders.)
+- **In the half-plane a slider that was moved with the Pattern in front and taken back with the Surface there did not bring the picture back.** The pattern has a small pane then, of another shape, and its middle is another place in that chart alone. The middle is that of the picture in front now.
+- **The Scrolls taken while the Clocks stand stopped** had empty copies on the closed figure under offsets in time.
+- **The figure's program asks for 214 vectors of uniforms**, where it asked for 222 of 224.
+
+| | As first joined | Now |
+| --- | ---: | ---: |
+| Sliders after which the ink lies aside as they are let go of, of 658 on surfaces that a hand has slid | 220 | 0 |
+| … with colors or times on, of 286 | 95 | 0 |
+| … on the page's own sliders in every chart, at 1, 6 and 40 times, of 520 | 22 | 0 |
+| How far a speck of ink lies from its place of the pattern, at the most, in the plane's unit: a Length let go of, 69 runs | .44 | 0 |
+| … and a hand slides the picture at once | .46 | .01 |
+| … a Twist let go of, 48 runs, and a hand at once | .23, 1.0 | 0, 0 |
+| … on the band, 117 runs: the most, and how many are over .01 | 2.1, 59 | .63, 2 |
+| How far the half-plane's middle goes as the Surface comes in front, in the same unit | .06 | 0 |
+| Vectors of uniforms in the figure's program, of the 224 that WebGL2 promises | 222 | 214 |
+
+**How it was checked.**
+
+- *Sections* in Chrome on the mini, on the tree with the release of the night: 42, with 504 checks, and none fails.
+- *Unit files* that name what the three lanes or this one changed: 258, with 3,187 tests, and none fails but one of `test/page-tape.test.js`, which needs a tree of git. Four tests more, each seen to fail on the source before.
+- *This Mac's own WebKit* at the iPad's size, twice; the cost at the iPad's and the phone's size, the pops, and the time that the figure's program takes to be made: in the closed figure's entry.
+- *Looked at, beside the page before*: the Jets under a Length, whole, at 4 times and on the band, with Time + Color and without; the press of Unfold with the Clocks up, and the way back; the figure in the Clocks under a Twist and a Length, the cut donut among them; by day; and after the canvas had lost its context.
+- *Counted, and then not to be met*: the ink was first followed under Play too. On the page Play stops as the scissors come on, and the sliders are there under them alone.
+
+**Left.**
+
+- A Length changes the shape of every tile, and the ink goes over from one piece of the fluid to the next as one rigid picture about the middle. So far from the middle it slides over the pattern, and where a wall of the piece runs by the middle, and no window of finer ink lies over it, it tears there by as much as the Length has changed in nine pictures. It did both before, and in the middle too. (For the queue.)
+- The console's own `setZoom` past 16 times throws while the Surface is in front. It does so on the live page.
+
+**Not tried.** His devices, a real finger, Safari itself.
+
+## Sun 27 Dec 2026, 15:01, spoken · n-1227-150116 · Any offset in time on any surface that has Jets · `QUEUE.md`, item 22
+
+> I just tried to make a colored version of the OO, and it said, "No solution found. The piece of the surface that two copies make is too large for the fluid." Maybe try to solve it. I want to be able to see what it looks like.
+
+The colors were solved on Sunday night (the entry of this note above, where his view and its telemetry stand). The offsets in time were not. This is the other half, taken up under his ask of Sat 26 Dec, *"go through requests and keep improving the main orbiflow app"*.
+
+**What was wrong.** With an offset in time the jets of the next copy of the surface blow later, so its flow is another one, and the fluid needs a copy of the surface for each time. They lay side by side on one piece of the hyperbolic plane. A surface with a handle is long, and two of it one behind the other reach out of the grid. So of 1,389 settings of the card on 87 surfaces 577 were refused: all of them on `ooo`, on `oooo` and on seven handles, 24 of 30 on `oo`, half of all those on surfaces with a cusp or a funnel.
+
+**Two cheaper ways, tried first and put away.**
+
+| | what it does | what it gave |
+| --- | --- | --- |
+| The flow without offsets as a film, each copy shown at its own time | Nothing more to work out than for the plain surface | Torn at every wall between two times. The light jumps there by 42 of 255 on `oo` and by 53 on `ooo`, where two places as near in one picture are 9.5 and 7.6 apart; four places in ten along such a wall are torn. Ink that flows over a wall comes from another moment than it goes to |
+| One flow for all the times, driven by the jets of all of them, and the ink alone told apart | Saves the flow's passes on all copies but one | No wall is seen and the picture has the law. But it is another film: 27 of 255 from the right one on `oo` in thirds, where two moments half a period apart are 48 from one another. The push of a jet no longer beats with its ink. And it saves next to nothing: a whole copy, flow and ink, costs about 0.4 ms of a picture's 10 |
+
+**Class.** Offsets in 2, 3, 4, 5, 6 and 8 parts of the period, on each generator by itself and on all of them, alone and with colors, on the 87 hyperbolic surfaces of the catalogue; along every Length; every chart; at rest, moving, under Play, a hand, a slider, a zoom with its window of finer ink, and the pencil; the Surface.
+
+**Built** ([`fluid-sheets.js`](src/fluid-sheets.js), [`plan-sheets.js`](src/plan-sheets.js), [`tc-inks.js`](src/tc-inks.js)).
+
+- **Where the copies do not fit side by side, each time has a sheet to itself.** Every copy now lies on the same places, the surface's own piece, in a square of its own of one picture. A wall leads from a place on one sheet to a place on another, as it leads from one color to another since Sunday. As the surfaces open, no offset is refused any more.
+- **On a laptop the picture is as fine as without the offset** for up to four times: 1024 cells of ink a side and 224 of the flow for each. (Where the piece comes out to the rim of the disc, as on `ooo` and on 15 more of the 31 surfaces that have sheets as they open, a cell is 2 to 4 % longer than without, for clear ground by the side of its square.) Beyond four times the sheets share what a card carries: 832 for six times, 704 for eight. A tablet has 1024 for two, 832 for three, 704 for four and 512 for eight. A phone has its own 256 for as many as eight, and its flow gets coarser from five times on.
+- **A step of the fluid runs no pass for each sheet**, and a square that has none is not drawn. What is carried over from one piece to another takes one for each: the flow, the ink, and the specks.
+- **Where the copies do fit, nothing changes**, nor where there is no offset. Beside the page before, by one clock, ten such views are the same, at rest and under a drag: a ball and a wallpaper to the last digit; eight hyperbolic ones begin the same, and are up to 0.4 of 255 apart after five seconds, for the flow carries on what the card rounds. Under a slider the one takes the place of the other without a leap, and the specks afloat stay.
+- "The colors are shown without the times", which the page said since Sunday, is gone. Nothing can bring it any more.
+- **In the Clocks a pencil's stroke comes again by its times now** where the copies do not fit, as it does where they do. There it was laid in all copies at once.
+- **Stars are thrown on every sheet**, also where an assignment has very many kinds of copy. With five colors and eighths of the period, 40 kinds, no jet threw any.
+
+What is refused, before and now:
+
+| | settings | before | now |
+| --- | ---: | ---: | ---: |
+| 56 closed surfaces, as they open | 883 | 329 | **0** |
+| 31 with a cusp or a funnel, as they open | 506 | 248 | **0** |
+| Closed ones at five places along each Length, halves and thirds on one generator | 2,106 | 890 | **0** |
+| Those with a cusp or a funnel, the same | 1,174 | 888 | 87 |
+
+The 87 are at 14 places, all but one of them the very end of a Length, on eight surfaces. Colors are refused at the same places, and for the same reason (below).
+
+**Measured in the picture** (Chrome on the mini, at his laptop's size).
+
+| | |
+| --- | --- |
+| How far the light of a place is from what the place that the generator leads from showed as much of the period earlier, of 255, and in brackets how far two such moments are apart | `oo` in thirds 10.6 (52.5), `ooo` in halves 9.6 (70.4), `o33` in quarters 9.4 (44.4). By a second measure of the same kind `oo` in thirds has 8.8 (57.9), and `oo` in halves, on copies side by side as before, 11.6 (74.3) |
+| How much the light changes over a wall between two times, from a pixel to the next but one, and in brackets elsewhere | `oo` 2.4 (2.4), `ooo` 2.5 (2.5), `o33` 3.5 (2.3) |
+| Under a zoom, places where the window of finer ink shows another color than the piece's own ink | 39 of 406,577 |
+| A moving picture against the mean of 72 sharp ones, of white, at the laptop's size and the Pixel 10's | 0.26 to 0.53 %, where a sharp one is 12 to 18 % off |
+| A Length of `oo` moved from 1.2 to 4 with half a period on: how much of the picture changes in the step where the copies give way to the sheets, and in the steps about it | 6.5 %, up to 8.6 % |
+| A stroke of the pencil on `oo` in thirds, 72 of 255 bright: what is seen where the generator carries it, at once and two seconds later | 2.5, and 56 |
+
+**What it costs** the card, on the mini's M4, the views by turns; ms for a picture under a hand, and the memory of the pictures. The machine was busy, so the least that each frame took in eight rounds.
+
+| | laptop | tablet | phone |
+| --- | --- | --- | --- |
+| `oo` without offsets | 7.8, 245 MB | 4.0, 116 MB | 3.7, 27 MB |
+| `oo` in halves, two copies side by side as before | 6.0, 248 MB | 3.0, 133 MB | 3.7, 29 MB |
+| `oo` in thirds, three sheets | 11.3, 412 MB | 6.4, 218 MB | 4.4, 53 MB |
+| `ooo` without | 8.0, 245 MB | 4.7, 116 MB | 3.7, 27 MB |
+| `ooo` in halves, two sheets | 10.4, 412 MB | 6.9, 283 MB | 4.2, 52 MB |
+| `oo` in eighths, eight sheets | 13.9, 436 MB | 6.5, 208 MB | 5.3, 64 MB |
+
+So a phone holds them all, and nothing had to be left out there. At rest the laptop takes 4.0 ms without offsets, 6.1 in thirds and 7.3 in eighths. A step of a Length's slider takes the card 13 ms on `oo` in thirds (6 without) and 10 on `ooo` in halves (7.5); in eighths one step of forty took 27. To put an assignment on takes 2 to 34 ms of a processor.
+
+**How it was checked**, by principle.
+
+- 0 and 1. (One step past the catalogue: 734 signatures as one types them, 720 of which have a fluid on the hyperbolic plane, in halves and thirds on up to three generators. Of 2,168 settings none is refused; 1,393 have sheets. And at 845 stops of the wells' slider, over 145 settings with sheets, every sheet has the same wells or the page says that there is no such layout.) The class above, counted in Node before and after, and every setting of the closed surfaces held to the group by a test: each place on the sheet that the group says, the same jets at the same places, times and colors as the copies have where those fit (`test/tc-inks.test.js`; those with a cusp or a funnel, `test/tc-cusp.test.js`). `test/fluid-sheets.test.js` runs the programs' own text, most of it on what the engine itself says on a desk, a tablet and a phone: the tables of the fold, all eight passes of a step, the far part of the pressure, the pushes and the ink of a step's splats, the carrying over of the flow, the ink and the specks from one piece to another, the finer window and its splats, where each pixel of the picture at rest is read, the filter over a stopped print, the births of the stars, and the wells at each stop of their slider. By eye the disc, the half-plane, Klein's disc, the band, the log-radial and the soft disc, at 3 and 40 times, by night and by day, under a drag and under Play; `fff`, `oof` and `o∞`; the Surface of `oo` and `ooo`.
+- 3. The pixels of moving frames, the table above.
+- 5. A press on the card, the address it writes, an address opened, a slider there and back.
+- 6. A press on the card answers with a picture where it answered with a refusal. The ink that is there stays as an offset is put on, changed or taken off: from 1 to 8 % of the picture changes in that frame, and nothing goes dark. The specks afloat stay as well, under another assignment laid out over all the sheets. (A second reader's find: a press put all of them out in one frame, and they came back one by one over three seconds.)
+- 7. As fine as the plain surface on a laptop, up to four times.
+- 8. The cost above.
+- 9. No sentence on the page is new, and one is gone.
+- 10. The number of the law in the top line stays away with sheets, as it does where the walls carry the colors.
+- 11. Of 27 faults put into the source on purpose, one at a time, each is seen by a test. A second reader put in 26 others, and 24 of those were seen by none, for the tests ran the programs on what they said themselves and not on what the engine says. Now 24 of the 26 are seen, and the two that are not are of fineness alone. A page whose picture reads the first sheet everywhere has 62.5 (61.7) where this one has 8.8 (57.9), and over the walls between two times 28.7 (6.7) where this one has 6.0 (6.3). The browser section of the sheets passes 10 of 10 (`tools/check/fluid/an-offset-in-time-whose-copies-do-not-fit-has-a-sheet-for-each.mjs`), that of his note 11 of 11, that of the pencil under an assignment 24 of 24, and that of the surfaces with a cusp or a funnel 7 of 7, where thirds on `fff` are among the cases now.
+- Every unit file that names a file of this change, 156 of them: 2,097 tests, all pass. After the second reader's mends the fifteen that name what these touch were run again, 317 tests with eight new ones, and all pass. Of the browser's sections beside these, thirteen more on the Jets pass whole. A fourteenth fails one check now and then on the busy mini, on the page before as well (below).
+- In this Mac's own WebKit, at the iPad's size, four views of `oo` and `ooo` on sheets are drawn, move, and log nothing.
+
+**Known and left.**
+
+- **Time turned round** (an *r* on the card) still needs copies side by side, for a copy that runs backwards catches what another blows. With one generator turned 39 of 187 settings are refused: all of `ooo`, `oooo` and seven handles, and 14 on six surfaces with a cusp or a funnel. The page says so as before.
+- "Any permutation" of four colors and more that is no turn and no flip, together with a time, where the copies are too large.
+- The 87 above. There each cusp has a grid of its own beside the piece's, which knows no walls that tell colors or times yet.
+- The Surface has one picture for each place, so under an offset it has a seam where the tile closes, as it has with copies side by side.
+- There are 48 specks at the most, whatever the piece is, so each copy of `oo` in the picture has 16 of them in thirds and 6 in eighths, where it has 48 without an offset. With copies side by side it is the same.
+- There are places for the stars of 36 jets. `oo` in eighths has 80, so four of its ten nozzles throw some, on every sheet, and the others none. With copies side by side it is the same.
+- With copies side by side one grid holds two or three of the surface, so `oo` in halves is a little coarser than `oo` in thirds.
+
+**Not tried.** His laptop's own card, his iPads and phones, Safari itself, a real finger or pencil. The sheets while an unfolding is open (it opens in the Quotient). Twelve times were tried in Node alone. Two sections of the browser's checks had no end within the 280 seconds that a run may take on the busy mini: the zoomed stream's ribbon, and the star by a wall under a zoom. The first one's own view is among the ten above.
+
+**Waiting for his look** · the laptop in Chrome: [`oo` with a third of a period on a handle](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&tc=t3.1.0.0.0), [the same in two colors](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets&tc=c2.0.1.0.0_t3.1.0.0.0), and [`ooo` with half a period](https://yaroslavvb.github.io/orbiflow/#k=ooo&print=jets&tc=t2.1.0.0.0.0.0.0).
+
+## Mon 28 Dec 2026 · What is lit over a moving picture costs it a few milliseconds and no longer sixty · seen by the lead at 02:00, no note of his
+
+*"go through requests and keep improving the main orbiflow app"* (his typed ask, Sat 26 Dec 2026). Of the look of what is lit his note of Wed 23 Dec 2026, 17:29, stays the rule: *"I can see clear ghosting"*.
+
+**The fault.** `∗642` in the Voronoi print, Play's card open, the mouse over the way called "glide", Play running. Some 16 pictures a second were shown. It was so on every build, the live one too. With nothing lit the same picture takes 2 to 4 ms.
+
+**Class.** Whatever is lit over a moving pattern:
+
+- a generator from Play's list, Reload's list or Time + Color's: turns, glides, slides, mirrors, handles, curves about a point at infinity;
+- what is chosen in the pane, its names and its marks;
+- on every chart and every kind of surface; as the picture turns, slides, coasts, zooms, or plays.
+
+**What was wrong.** The lit line of `∗642` has 155 copies in the window. Five things made them dear.
+
+| What | How much |
+| --- | --- |
+| Each outline was closed by `closePath()`. Chrome then looks over all that the path holds so far, so two thousand outlines in one path cost far more than the drawing | half of the 60 ms: without it 28.7 |
+| Every dash and arrowhead was a thing by itself, at five strengths and more | 189,340 corners a picture |
+| 6,501 arrowheads were looked up to draw some 200 of them | three looks at the chart for each |
+| The pane reckoned its chart anew for each point it was asked for | a third of the time in Node |
+| At Play ×8 one picture in three looked for the copies itself | up to 26 ms more in that picture |
+
+**Built.**
+
+- *A painter for hundreds* (`src/smear-many.js`): the same average of light, from flat arrays. The pen makes the dashes of a line that goes less than 8 px a picture. Everything else is outlines that are not closed.
+- *What stays for a list of copies is found once* (`src/lit-copies.js`): where each copy lies, and where its arrowheads may stand. That is done between two pictures, but for the first picture of a motion, which finds it itself.
+- *Arrowheads that crowd towards a rim* are every other one, every fourth and so on, each smaller the nearer it has its neighbours. So none comes or goes at once. In a slow picture they stand 4 px apart at the least, in a fast one 16. The light of the others is in the line, which is as much wider there.
+- *A copy keeps the way it points.* Where a mirror or a half turn takes a glide's axis to itself, its arrowheads turned round now and then as the picture went on.
+
+**What a second reader found in this lane, and mended** (Mon 28 Dec, 08:00 to 10:30). All three came with it and were never live.
+
+| What one saw | Why | Now |
+| --- | --- | --- |
+| As the picture slid, the lit lines at the window's sides went out for single pictures: on the band of `∗237` up to a sixth of the lines (4,277 of 25,533 places), in three pictures of fourteen at 15 px a picture and in six at twice that. In the half-plane of `∗642` up to a fifth. Whole discs hardly had it | The generators are told from the copy of the piece that lies in the middle. When another one came there, the old list was laid turned over until it was made anew | What is lit stays told as it was until its copies are looked for: 267 places at the most. The arrowheads keep their way over such a wall too: up to one line in five could have turned round there |
+| As a motion began, solid paddles came up all round the rim of `∗642` where rows of arrowheads stand at rest | Those less than 8 px apart were left out, slow or fast. And the first picture, if slow, had them thinned out in another way | 4 px in a slow picture; such a first picture leaves what lies there. In Chrome it costs the same: 1.6 and 1.7 ms |
+| The dashes of a lit glide ran together as the picture slid along it, from 4 px a picture on | The pen had them go with the surface, but they are counted from the window's middle or the line's end | They stand still, as before the lane |
+
+The drawing of the lit thing in a picture, in Chrome on the mini under load (48 to 80 processes waiting), with the page before and now by turns:
+
+| | Before | Now | Pictures a second |
+| --- | ---: | ---: | ---: |
+| `∗642`, the glide, speed 1 | 55.5 ms | 3.3 | 16 → 60 |
+| `∗335`, the glide, speed 1 | 101.8 | 3.7 | 9 → 60 |
+| `∗642`, the glide, speed 8 | 14.5 | 3.1 | 58 → 60 |
+
+A fifth of those pictures took under 1.9, 3.0 and 2.3 ms. The second reader's times, half of the pictures under, at a load of 36 to 83 (Play at 1 and the finger on `∗642` before the last two mends, all else after them; the second mend by itself, by turns: 1.6 and 1.7 ms):
+
+| | Before | Now | Pictures a second |
+| --- | ---: | ---: | ---: |
+| `∗642`, the glide, Play at 1 · at 8 | 52.1 · 27.2 ms | 2.0 · 4.0 | 17 → 60 · 24 → 60 |
+| `∗642`, the glide, a finger drags | 28.4 | 3.3 | 18 → 53 |
+| `∗642` on the band, the glide, Play at 4 | 51.2 | 5.3 | 16 → 43 |
+| `25i` in the half-plane, the curve about the point at infinity | 13.6 | 3.3 | 49 → 56 |
+| `∗642`, the glide, at the iPad's size · in the Jets at the Pixel 10's (Chrome on the mini) | 46.3 · 19.1 | 1.9 · 1.3 | 19 → 61 · 39 → 36 |
+| `632` under a drag, a turn: his default view | 1.0 | 1.0 | 56 → 56 |
+
+The dearest of the whole catalogue, in Node on the same machine: the processor's time that a fifth of the pictures stay under. Before and now ran one after the other, so a row's two numbers belong together, and two rows do not.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| `∗642` disc, the glide, slowly | 37.7 ms | 1.3 |
+| `∗642` disc, a mirror, slowly | 5.8 | 0.7 |
+| `2f∗` disc, a glide, slowly | 4.2 | 0.2 |
+| `25∞` disc, the curve about the point at infinity | 23.0 | 2.2 |
+| `∗335` by area, a glide, fast | 35.4 | 4.7 |
+| `23∗` logarithmic, a glide, slowly | 120.9 | 4.8 |
+| `fii` logarithmic, a slide, slowly | 65.5 | 3.2 |
+| `26i` soft disc, the curve about the point at infinity | 49.2 | 7.2 |
+| `632`, a turn: his default view | 0.3 | 0.3 |
+
+**How it was checked.**
+
+- *0. The class:* all 149 surfaces of the catalogue in their own charts, 342 views, each with one of every kind of thing that is lit. As the picture begins to move nothing is missing that is there at rest. Half of the surfaces were looked at in every other chart too, 1,187 views: the most that lacks is 39 px of line in 311,675, by the rim. (The own charts, the logarithmic one and the soft disc were swept again on the builder's last commit; the other charts one step before it. The second reader swept another 1,084 views, zoomed in and out, under slides over the piece's walls and under zooms: 151 px at the most is gone, on the band of `oi` at half the size.) The sweep found what no picture had shown: a curve that broke off in the middle of the window on `25∞`, a mirror that crosses a corner of the window, the arrowheads of the soft disc.
+- *3. One shutter:* beside the mean of 24 sharp pictures along the way, over blue, how far off (L*) and how strong. The glide of `∗642` slowly 12.7 and 0.62 before, 10.0 and 0.91 now, over white 13.9 and 0.67, now 11.0 and 0.98; fast 5.6 and 0.55, now 4.7 and 0.80. Its mirrors slowly 7.4, now 7.7; fast 2.2 and 2.2. The curve of `25∞` slowly 7.9, now 8.2. The mirrors of `∗532` on the globe fast 1.8, now 3.5, measured one step before the last; by eye the two are alike.
+- *At rest:* seven views in Chrome, the page before and this one: no pixel differs. In Node 2,031 views of 43 surfaces, in all their charts and at three sizes: the canvas is told the same to a thousandth of a px (half of them on the last source). After a slide the same copy is lit as before; of the others some by the rim differ, for they were looked for a picture sooner or later.
+- *8. What a picture costs:* `test/lit-many.test.js` in plain Node counts what the thirteen dearest views tell the canvas: 48,318 corners for the glide of `∗642` where there were 189,340. It also holds that nothing is missing, that no arrowhead comes or goes at once, that crossings are no lighter, that the rim is as light as at rest, and that the copies are looked for between two pictures. On the source before the lane 16 of its first 18 tests fail, and of nine faults planted each is noticed. The four that the second reader added hold his three mends; each fails without its own.
+- *Units:* 598 pass on the joined base (`claude/req26-v7`), one is skipped: every file that names something that was changed. On the last source 232 in the seventeen files that know the lit things. (`test/page-tape.test.js` fails twice on that base, "run folding: 17 frames", with this lane and without it.)
+- *The page's own sections*, on that base: the generator that turns with the surface, a path chosen in Play's card, what the pane lays over a moving picture, no layer rides sharp, the lists of Time + Color and Reload, the marks: all pass. One check failed in one run of three: names over the Pebbles of `3333` under a zoom, "8.2 of 16.8, light 28.6 %". It passed in the next run, and the names are not drawn by what was changed. On the last source 110 of 110 in four of them (the generator that turns with the surface, a path chosen in Play's card, a generator lit over Jets held still, Play's and Reload's lists); the others wait for the release's whole check.
+- *What is chosen in the pane, names and marks* were cheap before: 0.3 to 1.6 ms a picture on eight surfaces, now 0.3 to 1.4. The numbers in rings take up to 2.3 ms, before and now.
+
+**Left.**
+
+- The wish was three milliseconds at the most on the worst of the catalogue. On the mini under this load the logarithmic, soft and area charts of large surfaces still take 3 to 7.
+- As a picture slides, looking for the copies takes 3 to 12 ms between two pictures on the same machine, and 30 to 60 when it is choked: about one picture in six of a fast slide, and one in three of a slow one on `∗237`, whose piece is small. It could be cut in two, or go by how far the list reaches and not by the size of the piece.
+- The first picture of a motion that goes far at once finds itself what stays for the list: 3 to 30 ms in Node, where it was 15 to 190. It could be found while the picture rests.
+- The dashes of a line are one paler line all along it once a part of it goes 8 px a picture. By the rim of a disc that is soon so, and in the middle they could still be told apart. (Before the lane it was so from 5 px on.)
+- On the soft disc the lit lines end before the rim at rest, and their arrowheads go on without them. It was so before. In motion the lines now reach the rim, so they grow by some 20 px as the picture sets out.
+- In the logarithmic chart, where thousands of arrowheads cover the disc, about a third of them are drawn in motion.
+
+**Not tried.** Safari and the iPads: no time was read in WebKit, and no picture looked at there. A phone or a tablet itself: their sizes were looked at in Chrome on the mini. A pinch by hand, and Time + Color's rows under the Clocks with an assignment on, as another copy comes to the middle. `tools/sharp-layers.mjs` by itself (the section of the page that uses the same probe passes).
+
+**Waiting for his look** · on the laptop: [`∗642` in the Voronoi](https://yaroslavvb.github.io/orbiflow/#k=*642&print=chain&dec=0). Open Play's card, start Play, and rest the mouse on "glide". The pattern should go on as smoothly as with nothing lit, and the arrowheads by the rim should neither flicker nor turn round. Then "mirror".
+
+## Mon 28 Dec 2026 · By a point at infinity every print is whole, and has the same mark · `QUEUE.md`, items 35 and 65
+
+His words, Mon 14 Dec 2026, 22:45, at `222∞` in the Pebbles: *"around the infinity point there are two black circles, um, which look weird"*. That night the Pebbles got a disc in the stone's own ink. The class was never looked at.
+
+**Class.** Every surface with a point at infinity: a cusp of a rotation (`23∞`, `222∞`, `∞∞∞`, `7∞∞`, `o∞`) and a corner of mirrors at infinity (`∗23∞`, `∗∞∞∞`, `22∗∞`, `∗2∞3∞`), from the catalogue and typed; every flat surface on Riemann's sphere and on the projective disc, where infinity is a place of the picture. Every print of the page's own list, all 17. Every chart: the disc, the log view, the band, Klein's, the half-plane, the equidistant, the equal-area and the soft disc. At rest, in a hand's turn, under a zoom, past 16 times, in the first pictures of a visit. By night and by day.
+
+**One cause under most of it.** What goes to infinity goes on without end, and whoever lays it copy by copy stops somewhere. There the ground was bare. And each painter had a mark of its own for the point.
+
+| What an eye saw | Before | Now |
+|---|---|---|
+| Two half discs by a cusp in the Quotient and the Pants, black by night and white by day, in eight charts | 35 px high on `23∞`; the light by the cusp 0.53 of the light farther up | One disc fills the cusp, in strips that become one tone as they close in: 1.00 |
+| The mark on the rim, in the 17 prints | In the disc: none in the Weave; less than half a dot in the Quotient and the Pants; three times too large in seven prints (168 css px of white on the picture's side alone, where a whole one has 38); whole in seven. On the band and the half-plane half of it at the most, in every print, for the pane ends there | One mark of the pane's own over every print, 38 to 47 css px of white. On the band and the half-plane, whose rim is the pane's own edge, it stands on that edge, whole |
+| `∗23∞` in the log view: a black half disc 40 px high about the corner, among mirrors 7 px apart | in 14 of the 17 prints, all but the Scrolls, the Clocks and Draw | The mirrors run to the rim in all 17 |
+| `∗∞∞∞` in the log view and the equidistant one: a bundle of mirrors, and nothing beside it | 11 and 19 of 33 lines missing | None missing |
+| The soft disc by a corner: two black lobes in a gray mass | the ink wrong at 1,233 of 1,960 places | Lines to where they are a px apart, and then the ground |
+| The first pictures on Riemann's sphere, before the card's programs are there: a black hole round infinity | no light within an eighth of the ball's radius and 0.03 up to a quarter, in ten prints | 0.92 to 1.28 of the ball's own light (`ripples` 0.20, as beside it) |
+| The first pictures of the Quotient by a cusp: a dark spot with two black half discs | the light 0.014, and 0.013 after | 0.124 from the first on, in Poincaré's disc. In Klein's chart, the radial views and the band the colour lies where the strips themselves close in, and nowhere else |
+| The Pebbles of a surface with a cusp lost their light by the rim where the painters change | a narrow dark ring from 1.1 times on (`23∞`, `2∞∞`, `222∞`) | the light goes on to the rim |
+
+**What was built.**
+- *One disc fills a cusp* (`src/chain-gl-cusps.js`, new). A pixel of it is told how far along the cusp it lies and has as much of each strip as it covers. The tiles end where the disc begins (`sheetSides` in `src/tile-sheet.js`), so the card lays no arms up a cusp any more.
+- *One mark* (`paintCusps` in `src/disc-paint-2d.js`). It comes in from nothing by the size of the cusp: the dot from 4 to 8 px, the arrow from 10 to 18. So the rim has no string of white dots, and none goes on or off as one zooms. On a moving picture each goes through the shutter.
+- *The mirrors by their own room* (`radialRoom` in `src/radial-chart.js`). A line fades where the next one is 3.2 px off and is gone at one. In the disc that is one circle about the corner. In a view that keeps no angles it is another place on each line, and each place is asked now.
+- *On to infinity on the canvas too* (`src/euclid-far.js`, new). Past the last copy lies the light that the print has on the whole, read once from a small picture of it.
+- *The end of a cusp on the canvas* (`paintCuspEnds` in `src/disc-paint-2d.js`, `closesIn` in `src/chart.js`). In the disc and on the half-plane it is a circle about the cusp's place on the rim; in the other charts it is asked of each line that runs up the cusp.
+
+**What a second reader found in it, and mended** (Mon 28 Dec 2026).
+- *A wedge of bare ground by every cusp of `∞∞∞∞`, `22222∞`, `o∞∞`, `o2∞` and `2222222∞` in the Quotient*, five of the 27 surfaces of the page's list that have a cusp, and none on the page before. An arm narrower than a tenth of a turn ends in one corner, and the cut of the sheets took that for a point. Every surface of the list is asked now, as it opens and with its cuts slid, and in a wider run 72 surfaces and 1,602 layers: none has a bare place.
+- *A pale round patch on every cusp in the first pictures of the Quotient in Klein's chart, the equidistant and the log view*, over strips 10 px wide. The page before had none.
+- *On `∞∞∞`, whose turn holds four strips, a dark ring before their colour began* in the first pictures.
+
+**How it was checked**, by principle.
+- *0 and 1, the class and every list.* Two new sections of the suite take the prints from the page's own list. On the page before this lane none of their five questions passes, and here all do. New unit files: `cusp-discs`, `cusp-marks`, `cusp-mirrors`, `euclid-far`, 17 tests. All 198 unit files that name a file this lane changed, on the joined tree: 2,602 tests. Two fail there, which need the repository beside them ("the command" of `page-tape` and of `pane-tape`). After the reader's mends: the 15 unit files that read the tiles' sheets, 189 tests, and twelve that read the canvas and the charts. The browser's suite was not run on them.
+- *3, one shutter.* The marks go through it in every print, laid by one function; the section on what is laid over a moving picture passes.
+- *4, screen units.* The mark is 7 px across at every size of the window. Looked at in pictures at the laptop's, the iPad's and the Pixel 9's size; on an upright band, which a phone has in full screen, asked by a unit test alone.
+- *7, no change he did not make.* In the bands, under a zoom of `23∞` and `∗23∞` by hundredths from 0.96 to 1.4 times, no cell of 8 px changes by more than 6 in a hundred of white. (In the Quotient, on the way out from 1.7 times, five cells change by 6.9 in the one picture in which the dots of the two largest cusps go over from one way of smearing them to the other, at 1.46.) Five had been asked. Where a zoom sets out the mark goes over from a dot that stands to its smear over a px and a half, and that is 5.6 in the cell its edge lies in: so the check says 6 now. The check on a slow drag counts white places from 14 px in from the rim, for the marks themselves are white and stand on it.
+- *8, a simple picture is cheap*: below.
+- Twenty-five more sections of the suite pass: the Quotient, the Pants, the marks, the zooms, the radial views, Riemann's sphere, the half-plane, cusps, Unfold, the shutters. About 400 stills at the laptop's size were looked at, before and after.
+
+**What it costs.** The Quotient of `23∞` under a hand: the arms were 1.8 of the 1.9 ms of its list. Voronoi on `23∞` with the marks shown: 0.5 ms of script a picture before, 2.7 now, on a mini whose load was six times its cores; with the marks off nothing. At the Pixel 9's size the Pebbles of `∞∞∞` with the marks: 0.8 before, 3.5 now, and some ninety strokes and fills on the 2D canvas in every moving picture, which had none there; the Quotient of `23∞` 15.9 and 15.7, of `∗23∞` 23.3 and 24.2. The soft disc by a corner, where the canvas lays the marks (the Jets, the Scrolls): 2 to 4 ms a picture before, 10 to 12 now; the log view 3.5 before and 1.0 now.
+
+**Not tried**: his devices, Safari, a phone's card; the pencil; after the reader's second mend a browser at all (`∞∞∞∞` was told in Node, not seen); a cut of the Pants that runs up a cusp in more than twelve strips (there they are their mean from the first; none was found).
+
+**Left.**
+- The soft disc's list of mirrors ends before they are a px apart, so their fan has a sharp edge on both sides (on `∗23∞` a little over half of them are there).
+- In Klein's chart the mirrors by the rim are a gray mass on both sides of a corner. Klein's stands under "more".
+- The rings of `ripples`, a print that an address alone opens, are fainter on the canvas than on the card, all over the ball.
+- By day the thin lines round the stones and the figures are darker where the pane's other painter has the picture: 6 to 11 in a hundred of white in a cell as the painters change (`222222`, `3333`). It was the second thing on this lane's list, and was not begun.
+- `rings`, a print that an address alone opens, changes all over the picture as the painters change on a surface with a cusp (`23∞` at 1.3 times, 16 in a hundred of white). So it did before.
+- In the first pictures the soft disc's cusps keep a dark edge beside the light that fills them, and its rim is black, until the card's painter has it.
+
+**Waiting for his look**, on the laptop:
+- [the Quotient of 23∞, deep in its cusp](https://yaroslavvb.github.io/orbiflow/#k=23i&p=012&c=&print=quotient&marks=0&v=0_-2.877429275_2.0379458108_-1.2926086282): no black half discs beside the point.
+- [222∞ in the Pebbles](https://yaroslavvb.github.io/orbiflow/#k=222i&p=01a.a23&c=1.76275_0_0&print=pebbles&marks=1&v=1_3.0212913653_2.6620428725_-1.9922984935), the view he spoke of, with the marks shown: one mark at the point, whole.
+- [∗23∞ in the log view](https://yaroslavvb.github.io/orbiflow/#k=*23i&chart=log&print=quotient&marks=1): the mirrors run into the corner.
+
+## Mon 28 Dec 2026 · Far in, a picture that moves is the mean of its way, and its edge goes with a zoom · `QUEUE.md`, items 17 and 64
+
+His words of this class, Sat 26 Dec 2026: *"I thought there was a shared way of doing motion blur, or why do I keep finding new cases?"* And of the whole round, the same day: *"go through requests and keep improving the main orbiflow app"*. No note of his names a picture past 16 times. The walk of the meters and readers found the first four faults below. The other three turned up while those were mended.
+
+**Class.** Every print, on the disc, on Klein's chart, in the half-plane and on the band, from one time to the last. Under a slide, a flick, a turn, Play, a wheel and a pinch. Both ways through 16 times, where a hyperbolic picture gets a camera of its own. And the edge of every round chart under a zoom, balls and planes too. Such a picture is the mean of the way that it came (principle 3), and nothing steps where the two ways of drawing change.
+
+**What was wrong.**
+
+1. *Past 16 times no print had a shutter, but for a slide of the Jets.* The pane's shutter carries a pixel by its chart, in the radii of the disc. Far in those are ten thousand px and more, and a card that counts so far has few digits left for one. So Voronoi, the Weave, the Pebbles, the Quotient, the Kagome, the Clocks, the Scrolls, Draw and the Ripples stood sharp there under every motion. The Jets did under a zoom on the disc, on Klein's chart and in the half-plane.
+2. *The edge did not go with a zoom.* The pattern inside was smeared, and the edge of the disc stood sharp at its new place, 13 to 17 px from the last one. On a ball it was the same, and the Jets of a ball were as far off there as with no shutter at all.
+3. *The grey comb of the Jets by the rim* was this fault too. Where a disc grew, the strip that it had come over was the mean of the last few moments alone. Those lie by the rim, where the copies are a px or two wide. It was there for as long as a zoom went in by the rim, and not for one picture.
+4. *The teeth on the arms of the Jets' stars* were not the ink's texels. The shine goes by how steep the ink is from pixel to pixel. A card tells that once for two pixels, and the shine takes its eighteenth power. Along a steep edge every other pair of pixels lit up.
+5. *At 16 times the pattern stepped by the rim.* Below it the copies end 10 to 20 px short of the disc's edge, in a ring of bare ground. Past it they went to the edge. So the whole rim lit up in one picture on the way in, and went dark in one on the way out.
+6. *Two fingers that slide zoom a little as well.* Past 16 times the Jets were then exposed along the zoom alone.
+7. *A slow hand by the rim was taken for a flick.* This one was never live. A flick is averaged from the two pictures before it as well, a css px softer, and it was told by the middle of the disc. As one looks at the rim from near by, that middle is out of the window and goes ten and thirty times as far as what is seen.
+
+**What was built.**
+
+- **One pass for every picture past 16 times** ([`src/chain-gl-deep.js`](src/chain-gl-deep.js)). It tells a place as that camera does, which has all its digits at any depth. How long the picture is exposed, and in how many looks, says the rule that says it for every other picture. All painted prints go through it, and a flick through one of its own by the same places ([`src/chain-gl-kept.js`](src/chain-gl-kept.js)). The Ripples' shutter has them too. A pixel's way is a curve through five moments of it, as on Riemann's sphere.
+- **The edge goes with a zoom**, on every round chart and at every depth. A moment in which a pixel stood beside the disc or the ball counts, and has no light.
+- **The hand's account of a zoom goes over at 16 times**, so the picture that passes there is exposed over its whole way.
+- **The shine of the Jets reads the ink two pixels to every side** in a picture that is zoomed into and stands. It is a little wider and fainter where the slope turns sharply.
+- **The ring by the rim closes by and by**, from 16 times to some 30, for all that goes out there (`sceneEnds`, [`src/chain-gl-insts.js`](src/chain-gl-insts.js)). As first built it was told by where the list of copies ends. Past 16 times that list goes by the window, so with the rim beside the window the ring lay in the middle of the picture: at rest at 17 times the Quotient of `3333` was 30 % too dark there and the Kagome 61 %, a black strip of 200 px and more. The lane's second reader found that and mended it the same morning. It was never live.
+- **The thin line round the disc goes on past 16 times.** It used to go out there.
+- **A flick is told by the middle of the window**, wherever the disc lies (`stepAtMiddle`, [`src/chain-gl-kept.js`](src/chain-gl-kept.js)).
+
+**What it is now.** How far a picture in the midst of a motion is from the mean of 24 sharp ones along its way, rms in L\*. At his laptop's size, in Chrome. The slide is 14 px a picture and the zoom 3.8 %.
+
+| What moves | A slide | A zoom in | A zoom out |
+| --- | ---: | ---: | ---: |
+| Voronoi of `2223` at 28 times | 3.92 → 0.07 | 3.42 → 0.20 | 3.69 → 0.11 |
+| The Weave of `3333` by the rim at 19 times | 6.69 → 0.22 | 9.33 → 0.45 | |
+| … at 28 times | 5.93 → 0.22 | 9.03 → 0.52 | 8.68 → 0.37 |
+| … at 100 times | 2.29 → 0.05 | 4.34 → 0.33 | 5.18 → 0.14 |
+| The Quotient there at 28 times | 6.61 → 0.25 | 8.07 → 0.56 | 8.21 → 0.38 |
+| The Pebbles | 3.96 → 0.91 | 6.83 → 0.42 | 6.88 → 0.31 |
+| The Scrolls | 6.25 → 0.29 | 9.79 → 0.64 | 9.06 → 0.47 |
+| The Quotient of `2224` in the half-plane at 31 times | 2.29 → 0.03 | 2.80 → 0.08 | 2.96 → 0.08 |
+| … on the band | 1.92 → 0.02 | 2.35 → 0.06 | 4.58 → 0.13 |
+| The Quotient of `3333` on Klein's chart at 31 times | 0.93 → 0.03 | | 3.51 → 0.11 |
+| The Jets of `2224` in the disc by the rim at 10 times | as it was | 3.13 → 1.10 | 2.65 → 0.75 |
+| … at 28 times | 0.61, as it was | 3.63 → 1.07 | 3.68 → 0.68 |
+
+At 10,000 times nothing of the Weave is in sight there, and the Jets are as they were (0.28). A flick at 18 times, 40 and 120 px a picture, is 0.64 and 0.79 off, where a sharp picture is 15 and 20 off. A turn at the window's lower edge is 0.16 to 0.58 off in the painted prints and 2.85 in the Jets, where a sharp one is 8 to 18 off. The picture in which a zoom passes 16 times on the way in was sharp, 5.10 off, and is 0.56 off. A slide by the rim at 10 times is as it was live: the Weave 0.15, the Quotient 0.19, the Pebbles 0.09. A flick of 80 px there was 1.57, 2.65 and 0.93 off and is 0.82, 0.51 and 0.27.
+
+The page's own meter, 108 pictures each: `2223` at 28 times had 98 ghosts in a slide and 108 in a zoom, the Weave at 40 times 98, the Weave as a zoom goes through 16 times 90. Now each has none. The four faults that a check plants there are still told.
+
+A picture at rest a hair before 16 times beside one a hair past it, with the rim in the window:
+
+| | L\*, before | now | Its light, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| The Weave of `3333` | 3.10 | 0.61 | +1.8 % | −0.1 % |
+| The Quotient | 4.35 | 0.54 | +1.6 % | 0.0 % |
+| Voronoi | 3.22 | 0.29 | | |
+| The Kagome | 2.85 | 0.58 | +1.7 % | |
+| The Pebbles | 2.83 | 0.89 | | +0.2 % |
+| `∗642` in the Quotient, with its marks | 4.93 | 0.64 | +2.2 % | |
+
+The strip that the edge crossed since the picture before, a zoom out and a zoom in by 2.8 % a picture: how far its light is off, % of white.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| `3333` in the disc: the Quotient | 2.5, 1.6 | 0.3, 0.5 |
+| … the Pebbles | 4.4, 4.9 | 0.9, 1.0 |
+| … the Scrolls | 3.0, 3.3 | 0.8, 0.8 |
+| … the Jets | 3.1, 5.4 | 0.7, 0.8 |
+| The Quotient on Klein's chart | 4.8, 4.5 | 0.9, 1.1 |
+| `532` on the globe: Voronoi | 2.4, 2.3 | 0.8, 0.6 |
+| … the Pebbles | 4.0, 4.4 | 1.4, 1.0 |
+| … the Jets | 5.6, 4.9 | 1.9, 1.8 |
+| `632` in the Jets on Riemann's sphere | 4.2, 3.7 | 1.5, 1.6 |
+
+**What it costs the card.** On the mini, which was busy: the tenth least of many pictures, ms.
+
+| | At 10 times | At 28 times |
+| --- | ---: | ---: |
+| A phone's size: the Weave under a slide | 4.1 | 4.1 |
+| … a flick | 3.8 | 4.3 |
+| … Voronoi under a zoom | 3.8 | 3.9 |
+| An iPad's size: the Weave under a slide | 7.0 | 9.6 |
+| … the Pebbles under a slide | 7.6 | 9.0 |
+| … Voronoi under a zoom | 13.0 | 9.2 |
+| His laptop's size: the Weave under a slide | 10.0 | 13.9 |
+| … the Quotient under a zoom | 31.6 | 18.0 |
+
+The edge that goes with a zoom costs up to a ms and a half. With all of the disc in sight the Pebbles take 13.4 at an iPad's size, and took 11.8 before; at a phone's size 2.9 and 2.7; the Jets of `532` on a phone 6.0 and 5.4. The shine of the Jets reads more of the ink in a picture that stands and is zoomed into, at twice its size on a phone 3.6 and 3.4, and at an iPad's size no more than the busy machine hides (6.7 and 7.3). These were timed again by the second reader, with the passes as they are.
+
+**How it was checked.**
+
+- *In Node.* Each new test was seen to fail on the source before. [`test/chain-gl-deep.test.js`](test/chain-gl-deep.test.js) runs the pass's own text beside the camera, [`test/rim-goes.test.js`](test/rim-goes.test.js) the edge through both passes of every shutter that has one, [`test/deep-ring.test.js`](test/deep-ring.test.js) the ring, [`test/ink-relief.test.js`](test/ink-relief.test.js) the shine, [`test/chain-gl-kept.test.js`](test/chain-gl-kept.test.js) the flick. The unit files that name what was changed: none fails by this work. Two of `test/page-tape.test.js` do, and did before it.
+- *In Chrome on the mini.* A new section, past 16 times a moving picture is the mean of its way: slides and zooms of the prints on the four charts, and a zoom in and out through 16 times in which no picture stands sharp. And 22 older sections that look at a zoom, a pinch, a flick, an outline, the meters or Riemann's sphere: all pass.
+- *In the mini's own WebKit*, at an iPad's size, past 16 times and on the balls: close to the same numbers, no context lost, nothing logged.
+- *Stills*, looked at: the strip by the rim at ten zooms from 13 to 36 times, the comb, the stars.
+- *By a second reader*, who had built none of it, beside the page before. Seventy random views at rest, all but a dozen of them from 16 to 38 times, on the disc, Klein's chart and the band, at the laptop's size and a phone's: farther than 60 px from the rim nothing differs but the shine of the Jets. (Those of the half-plane came out at zoom 1.) The step at 16 times on ten more surfaces and prints with the rim in the window: 0.5 to 3.1 before, 0.3 to 1.3 now. Past 16 times at 28, a slide, a zoom in and a zoom out: the Kagome 5.1, 8.1, 7.8 → 0.2, 0.5, 0.4; Draw 5.9, 7.7, 8.4 → 0.4, 0.8, 0.5; the Clocks 5.6, 8.6, 8.2 → 0.3, 0.6, 0.5; the Ripples 4.5, 5.1, 5.1 → 0.7, 1.2, 1.0; `∗642` with its marks 5.2, 6.9, 7.2 → 0.3, 0.5, 0.4. In the light theme the Weave there 8.6, 12.0, 12.8 → 0.3, 0.5, 0.4, and the edge of the whole disc in a zoom in and out, the Quotient 3.4, 7.5 → 0.8, 0.9, the Pebbles 3.5, 4.5 → 0.6, 0.6, Klein's chart 6.6, 7.6 → 1.0, 1.4. And fourteen random views in motion from 22 to 50 times, five of them with the rim beside the window: a slide 0.0 to 1.3 off its truth and in the Jets up to 2.6, a zoom 0.1 to 1.2 and in the Jets up to 1.8, where a sharp picture is 1 to 28 off.
+
+By principle: 0 and 1, the prints and charts above, and not `2223` at 28 times; 2, a pinch, a wheel and a slide go through one pass; 3, the numbers above; 7, a picture at rest is as it was, but for the ring by the rim from 16 to 34 times, the thin line round the disc past 16, and the stars' shine; 8, the table of costs; 9, no word on the page; 10, the meter called these ghosts by their name, and says none now; 11, below.
+
+**Left.**
+
+- The edge of the Ripples in the disc as a zoom goes in: 2.1 % of white off, as before. Only an address opens them there.
+- A slide past 16 times costs an iPad 1 to 2.6 ms more than at 10 times.
+- As a zoom of the Jets turns round quickly the page counts three pops, as it did before.
+- On the projective chart a painted print in a very fast zoom, 7.5 % a picture, has 2.3 % of white too little by its edge. That is as it was.
+- The window's own edge in a zoom, and the marks of a ball that grow with it (`QUEUE.md`, item 17). Past 16 times that is new, for nothing was smeared there: where a zoom in brings places in over the window's edge, its last px are drawn out for what was not in the picture, and lines end in short hooks along it, up to some 80 px wide on his laptop at 3.8 % a picture. Below 16 times it is as before.
+
+**Not tried.** His iPads and phones, his laptop's own card, Safari itself, real fingers. WebKit since the flick and the ring were mended.
+
+**Waiting for his look** · the laptop, in Chrome. [`2223` in Voronoi at 28 times](https://yaroslavvb.github.io/orbiflow/#k=2223&chart=disc&print=chain&z=28): slide it, and pinch in and out. [`2224` in the Jets by the rim](https://yaroslavvb.github.io/orbiflow/#k=2224&chart=disc&print=jets&z=12&pan=11.6_0.5): pinch in through 16 times and out again, and watch the edge. [`∗642` in the Jets, near by](https://yaroslavvb.github.io/orbiflow/#k=*642&chart=disc&print=jets&z=3&pan=2.4_1.2): the arms of the stars, at rest. [`532` in the Jets on the globe](https://yaroslavvb.github.io/orbiflow/#k=532&print=jets&chart=globe): a pinch, and its edge.
+
+## Mon 28 Dec 2026, from his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · `QUEUE.md`, item 54 · the page lets go of the drawing contexts that it does not use, and has them back when they are wanted
+
+Nobody has reported this one. It was read off the source on Wed 23 Dec (part 18 of that day's entry), and is seen here for the first time.
+
+**What it was.** Each kind of painter on the page draws on a WebGL context of its own, and there are thirteen of them. Chrome on Android keeps eight for a page. For the ninth it takes away the one that was drawn with longest ago, whatever stands on it. The page opened each when it was first needed and never let one go. So on his Pixels a long visit could end with the Surface or the Jets gone, until a reload.
+
+**Seen now**, in Chrome with room for eight, as on Android (`--max-active-webgl-contexts=8`; it takes the oldest at the ninth, as was thought). A visit through nine prints on six surfaces, all their charts, the Surface, Unfold and Zip it up, twice round, 226 pictures, each held against the same picture of a page that was opened afresh on it:
+
+| | the page before | now |
+| --- | ---: | ---: |
+| Contexts open at a time, at the most | 8 | 7 |
+| Taken by the browser | 3 (the Surface's, the Jets', the mirrors' under a drawing) | 0 |
+| Let go of by the page | 0 | 15 times |
+| Pictures that stood empty | 30 of 226 | 0 of 226 |
+| Of these the Surface and Unfold, a white box with the browser's sad face | 24 | 0 |
+| And the Jets, black | 6 | 0 |
+| Another picture than the fresh page's | 1 (the mirrors under a drawing, on the 2D canvas) | 0 |
+
+**Class.** Every canvas of the page with a context, by who opens it, when, what lives on it, and what stands there without it:
+
+| Painter | For what | Opened | What lives on it | Without it |
+| --- | --- | --- | --- | --- |
+| Surface | the Surface, Unfold on the figure | as the page opens | the figure, its print, the open tile | nothing |
+| Pattern | most prints, the marks, the shutter, the Folding, the ball | at the first picture | also the Clocks' mesh, the drawing's strokes | the picture on the 2D canvas, sharp |
+| Fluid | the Jets, the Fluid, the ink over the Clocks | at the first Jets | the ink itself | nothing |
+| Ripples | the Ripples | at the first of them | their programs | nothing |
+| Clocks, hyperbolic | the Clocks and the Scrolls there | at the first of them | the folded picture | copies laid one by one |
+| Clocks, Riemann and projective | the same on these two charts | at the first of them | the ball | copies laid one by one |
+| Clocks, the ball | a ball under a hand or Play, and a large one that stands | at the first of them there | the shutter's sums | a turning ball without its blur |
+| Draw, the ball | the same for a drawing | at the first drawing there | the same | the same |
+| Draw, the mirrors | the mirrors under a drawing | at the first drawing there | the mirrors' lines | lines on the 2D canvas |
+| Draw, the tiles | the strokes of a heavy drawing | at the first heavy one | the strokes of one piece | strokes laid one by one |
+| Commas | the Commas on the disc of a closed surface (old links) | at the first of them | the figure's outline | the 2D canvas |
+| Unfold's sheet | the few surfaces that have no figure of their own to open | at the first of them | the sheet of paper | nothing |
+| Zip it up | Zip it up | at the first of it | the patch | nothing |
+
+**Built.** One small file knows them all: `src/rooms.js`, with the number for each browser in `src/plan-rooms.js`. Every painter asks it for its context and tells it when its picture is in sight.
+
+1. **On a phone the page keeps to seven.** For one more it lets go of the painter that was put away longest ago. One whose picture is in sight never goes. The Surface's, the Pattern's and the Jets' go last.
+2. **At rest it lets go of one more**, so that the next press finds a place and pays for none. Nothing is let go of under a picture that moves, unless a painter is asked for there that finds no place.
+3. **Each has its way back.** A painter that made its canvas itself opens another. One whose canvas is the page's asks the browser for the same context again. What was made on it is made anew, in the card's own time.
+4. **What is taken all the same comes back by itself**: by a card that is reset, a system short of memory, or a browser that keeps fewer than the page took it for. If it does not come, the page lets go of another of its own and asks again. It also learns how many that browser keeps. Where another page wants the same room it is asked for later each time, up to a minute (below).
+5. **Nothing of a blank meanwhile.** While the Jets' context is on its way back the print before them stands. The Pattern is painted on its 2D canvas until its painter is there again (until now its disc stayed empty until something moved, `QUEUE.md`, item 58).
+6. **After a loss the Surface is made ready again** at rest, as after the opening (the smaller fault of item 54).
+7. **The telemetry tells it.** A picture in sight whose context the browser takes is now the anomaly `context-lost`, with the painter's name. So his Pixels will say whether it still happens. Where all of them go at once, as an iPad takes them from a page that was put away, that is told once, with `all`.
+8. **What was kept on canvases is painted anew too.** When the browser's graphics process ends, as a phone ends it for a page that was put away, all contexts go, and every 2D canvas comes back empty. The second reader ended it in Chrome, on the page before and on this one:
+
+| After that | The page before | Now |
+| --- | --- | --- |
+| The figure on the Surface, in any print but the Quotient | dark, with no print, whatever surface or print came next, until the Pattern had been in front | the same picture |
+| The Jets in Peirce's square and in Lee's triangle | black | there |
+| The Clocks on `532` and on `∗22∞` | without their empty parts and outlines (29.7 % and 17.0 % of the picture) | the same picture |
+| A drawing on `532` and on `∗642` | without its lines (3.6 % and 1.8 %) | the same picture |
+
+   They stayed so until something else was put on. The Jets lose their ink and grow anew, on both pages.
+
+On a laptop and on the iPads nothing is let go of: they keep sixteen, and there are thirteen painters.
+
+**Found by the second reader in this change, and mended.** Several of the page side by side in one page, whose browser counts the contexts of all of them together, took them from one another without end: four of them, with room for eight, 13 to 15 times each in their first 18 seconds. On the page before one of them stayed blank and all was still. Now it is 2 to 5 times, and less and less. (Nobody has put his page up so, as far as is known.) Also: Zip it up, opened in the very moment in which its context was let go of, would have stood empty until it was touched. (Seen in a unit test alone: the moment is a few thousandths of a second long.)
+
+What a press costs, from the press to the first full picture by the print's own painter, in Chrome on the mini, whose processor other work shared. On a phone's page with room for eight:
+
+| | First time | Again, its context let go of | Again, its context there |
+| --- | ---: | ---: | ---: |
+| Zip it up | 27 ms | 34 to 78 ms | 4 to 10 ms |
+| The Commas | 138 ms | 79 to 126 ms | 7 to 12 ms |
+| The Clocks on `∗642` | 187 ms | 108 to 110 ms | 20 ms |
+| The Clocks on Riemann's sphere | 91 ms | 89 to 187 ms | 10 ms |
+| The Ripples | 88 ms | 75 to 90 ms | 10 to 28 ms |
+| A drawing on `∗642` | 124 ms | 127 to 161 ms | 28 ms |
+
+So a print that was put away long ago costs what it did the first time, about a tenth of a second. It is no stall. For Zip and the Commas, by turns with the context there and gone, the longest picture after the press was 23 to 38 ms against 23 to 26, and 45 to 65 against 23 to 32: the Commas are laid on the 2D canvas until their painter is back. On the laptop's page a second press takes 11 to 39 ms, and took 10 to 38 before. Letting go of a context takes 1 ms.
+
+**How it was checked.**
+
+- *The visit above*, both ways round: print by print over all surfaces, and surface by surface with all their prints. 226 pictures each, all the same as those of fresh pages. The first of the two was gone through again on the tree with the next release's other lanes in it.
+- *Four visits by lot at the phone's size*, by the second reader, before his mends: 25 surfaces, 12 prints, their charts, both themes, the scissors, Play, a hand and a wheel, Unfold and Zip it up. In 44,000 frames no canvas in sight was without its context, and there were never more than seven. 159 pictures were held against a page opened on their address: 155 the same. Of the other four one is a zip that was stopped on its way, whose turn no address says, one the end of Unfold on `××`, which is the same picture on the page before, and two are drawings (1.2 % and 8.1 % another), on which the hand of the visit had most likely drawn. One such visit at the laptop's size: 60 of 60, and nothing let go of.
+- *A section of the browser suite* (`sec:b2c37f3a4d46`, a minute and a half): 12 of 12. The page before passes 3 of the 10 checks that it had first. It takes the context away from under each painter while its picture is in sight, too, gives the page a browser that keeps fewer than it thinks, and ends the browser's graphics process.
+- *In Node*: the built page goes through every painter, all charts and the figures on five kinds of surface ([`test/rooms-page.test.js`](test/rooms-page.test.js), 4 of 4, and none on the page before: eight at a time and four taken). [`test/rooms.test.js`](test/rooms.test.js), 17 of 17: the rule itself. [`test/emptied.test.js`](test/emptied.test.js), 4 of 4: what was kept on canvases and in contexts.
+- *The mini's WebKit* at the size of his iPad, with room for eight: ten pictures, twice round and after each was taken. None empty. On the page before, the Jets, the Surface and Unfold stay empty after a loss there.
+- *Sections that were there*: the painters made ahead, Draw's tiles, the Clocks, prints with a canvas of their own, the Surface's print, Unfold and Zip it up, 163 checks on the tree joined with the next release's. (Draw at rest, Draw's tiles and the painters made ahead once more on the last of those trees, all passing.) One fails, and with the same numbers on the page before (the first press of Unfold, `sec:35b02640c2d2`).
+- *Unit files that name a changed one*: 193 small ones, some 2,500 tests. Five failed on the way and are mended. Two of them had found a real fault of mine: a new name in `gl3.js` hid an old one, and the meters would have been told that the open tile is in sight when it is not. One test of `test/pane-tape.test.js` wants a git repository, which the copy on the mini is not, and fails on the source before too. Of the 19 that build or play the whole page twelve ran whole and three in part, none failing. Four did not come to their turn on a busy machine (`draw-two-tabs`, `open-hand-link`, `unfold-in-the-quotient`, `what-stands`). After the second reader's mends 17 files that name a changed one ran, 235 of 235, and the page in Node once more.
+
+By principle:
+
+- 0. The class is the table above, taken from the source: a test fails when a file of `src/` opens a WebGL context by itself, or when a painter is not on the list. (The 2D canvases that keep a picture were found by looking at what was gone. No test finds a new one.)
+- 1. Swept over nine prints, all charts, the Surface, Unfold and Zip it up, on surfaces of six kinds, in two orders. The other prints have the Pattern's painter.
+- 7. A print, a chart and a figure opened a second time are the pictures of the first time.
+- 8. On a desk nothing is let go of, and a second press costs what it did. On a phone the page holds one context less, and at rest two.
+- 10. The fault was in no meter. It has a count now.
+- 11. It waits for his Pixels.
+
+**Not tried.** His Pixels, which are where the fault is, and any real phone: its limit, its card's time for the programs that are made again, and its memory. His iPads and Safari: what is new since the mini's WebKit was tried is not seen there either. The small pictures on the cards after the graphics process has ended. Unfold's own sheet of paper, which no visit met: nearly every surface opens on the Surface's own stage now, and Zip it up has the same painter.
+
+**Waiting for his look** · on the Pixel: open [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets), go through the prints there, on `442` and on `532`, with a turn of the ball, then come back to the Surface and to the Jets. Both should be there at once.
+
+## Mon 28 Dec 2026 · The first picture of a visit, and the first of each print: a painter makes what its picture asks for, and the Jets' programs hold nothing that no picture asks · `QUEUE.md`, items 50 and 55
+
+From his ask of Sat 26 Dec 2026: *"go through requests and keep improving the main orbiflow app"*. The complaint behind these two items is his ask of Wed 23 Dec 2026, 12:40: *"Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most impactful problems"*.
+
+**What it was.** Every picture here is drawn by small programs that the graphics card has to build when it first meets them. That happens on a first visit, and again for each program that a release has changed. While the card builds one, nothing on the screen moves. The page built far more than its picture needed:
+
+- The Jets' four large programs held things that no picture of the page asks of them. The moments of a blur, folded one by one, though another program has made the blur from one sharp picture for weeks. The fine eddies of a second scale, which the page has not had since 10 December. And a way to read light for cards that his devices are not.
+- The painter of the pattern made all its nineteen programs for any picture. The Quotient is drawn with seven. A ball, and the Jets, with none.
+- Beside the Jets and the Clocks, which never rest, nothing was made ahead at all until a hand was at the list.
+- Unfold set out before all was made that follows on the Pattern's first picture, and that fell into the way.
+
+**Class.** The first use of every program, table and drawing context: on the first view, and at the first press of each print and chart, on a card that never saw the page. By who draws:
+
+| | Programs | Now |
+| --- | --- | --- |
+| The pattern's strands: Weave, Quotient, pairs of pants, marks | 19 | those of the picture first, then what a list can bring, then the rarer ones |
+| The painter that folds: Voronoi, Pebbles, Drops, Pinwheels, all on Riemann's sphere | 2, one a kind of plane | that of the plane that is up, before all else that is made at rest; the other one last |
+| The Jets and the Fluid on the plane and the hyperbolic plane, and the windows of a zoom | some 30 | the same ones, seven of them 1.7 to 4 times quicker to build |
+| The Jets on Riemann's sphere: the sheet's four, the one pass | 6 | as they were, and the display beside them quicker |
+| The pattern on a ball | 4, and its flat charts' | linked as before; drawn with ahead while the page rests, on whatever surface |
+| The Jets and the Fluid on a ball | 10 and more | as they were |
+| Ripples, Clocks, Draw, the Surface | their own | as they were: each makes its own already, by the kind of surface |
+| Tables: Peirce's square, Lee's triangle | 2 | made ahead since the night of 28 Dec (another part of this round) |
+| Drawing contexts: Unfold's | 1 | left, see below |
+
+**Built.**
+
+1. **What an engine never asks is written into the program's text** (`withFacts`, [`src/gl-utils.js`](src/gl-utils.js)). The text stays the same. The card's compiler sees a number where a question stood, and leaves out all that the number rules out.
+2. **The blur with several moments in one pass is a program of its own.** It is made when a step comes that nothing else can expose. That is every slide over the Jets of a hyperbolic surface deeper than some 4,500 times by the rim, and there it is asked for as the picture comes to stand, before a hand slides it. A step that goes less than about a third of a pixel is drawn sharp. So is one on a round flat chart in the moment after a press, until that chart's shutter is there.
+3. **The pattern's painter makes what its picture asks for** ([`src/chain-gl-programs.js`](src/chain-gl-programs.js)). It is ready with those. The rest come after the first picture, while the page rests, in the order in which a hand is likely to ask for them: a ball's first draws as it moves; the program of the painter that folds; what the lists of prints and of charts can bring, with its first draws; and the rarer ones last. A page that has come to rest is not drawn again for one that its picture has no use for.
+4. **A press waits for less, and has another painter meanwhile.** On a card that has not met what the new print or chart is drawn with, the canvas's own painter has it at once, and the card's takes over when it can draw it as it stands, 0.2 to 0.5 s later. Until now that was so in the first second or two of a visit. After it the card's painter had every press at once, and the page stood while it was drawn with for the first time. The two paint nearly the same picture: on 3333 and 2222 they differ by 0.5 to 2.5 of 255 on average. On Riemann's sphere the canvas's lays more shade on the ball, and one can see that go.
+   The blur of a move comes after that. A picture that moves and has none yet asks for it, and it is made between the pictures that follow, under Play and under a finger too.
+5. **What runs by itself is no hand.** Beside the Jets or the Clocks, three seconds after the page was last busy, the programs of the short list are linked one by one, on a card that can do that without holding a picture (his laptop and, as far as we know, his iPads. A phone cannot).
+6. **Unfold waits for the last of it.** It stands at the closed figure until the Pattern's painter is warm, and that now counts the program of a flick, which follows on the first picture. Where the way passes its tile without a rest, nothing is painted there. The first Unfold of a hyperbolic surface sets out up to 0.1 s later by it.
+
+No picture that stands changes by any of this.
+
+**What it is worth.** On an M4 that had never seen the programs, in Chrome, the page of before and this one by turns. The machine was busy (a load of 45 to 110), so read them beside each other and not as his times:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| The first view, until its first picture, four visits each | 3.7, 3.7, 5.4, 7.0 s | 2.5, 2.8, 3.1, 5.0 s |
+| … pictures left out in the second and a half after it | 5, 1, 10, 19 | 0, 0, 2, 11 |
+| … the longest stand in that time | 83, 33, 50, 83 ms | 17, 17, 33, 83 ms |
+| … building the Jets' four large programs, one after the other | 1.6 s | 0.6 s |
+| 3333's Jets by a link, two visits | 4.3 and 3.4 s | 2.6 and 2.5 s |
+| `532`'s Quotient, four visits | 1.3, 1.4, 1.9, 2.8 s | 1.0, 1.0, 1.7, 1.4 s |
+| 3333's Quotient, four visits | 1.5, 1.3, 2.0, 2.1 s | 1.3, 1.3, 2.1, 2.1 s |
+| Klein's chart, chosen 0.3 s after the Quotient's first picture, until its own painter has it | 0.6 to 1.3 s | 0.2 s |
+| The Weave out of the running Jets, the list open for 1.2 s: pictures left out while it is open | 24, 23, 24, 11 | 12, 15, 15, 14 |
+| … and in the 2.5 s after the press | 1, 33, 34, 6 | 1, 2, 0, 12 |
+| `∗642` opened out of the Jets: draws of the Pattern's in the middle of the way | 13 to 15 | 0 |
+
+And every print and chart of the page's own lists, on the card that the tests have in its place, which counts time by the length of a program's text. Each is chosen 0.6 s after the Quotient's first picture. Pictures lost in the 2.4 s after that, and the longest stand:
+
+| | Presses | Before | Now |
+| --- | ---: | ---: | ---: |
+| 3333 | 19 | 2,020, 526 ms | 1,896, 375 ms |
+| 2222 | 14 | 1,475, 450 ms | 1,349, 451 ms |
+| `532` | 18 | 1,586, 246 ms | 1,106, 246 ms |
+| 3333, a card that links in its line, as a phone's | 19 | 2,630, 1,385 ms | 2,614, 1,376 ms |
+| 3333, out of the running Jets with no list open | 12 | 1,236, 362 ms | 1,258, 362 ms |
+
+(The first four were counted again on the last tree. Of what is lost there most is lost at rest, where nothing moves: before the second reading 3333 had 1,634 and 2222 1,054, for more of the first draws came after those 2.4 s.) So on a phone a press gains nothing here, and out of the Jets it gains only where the list has been open.
+
+What the pattern's first picture waits for, by the length of the texts: 3333's Quotient 303,000 signs before and 61,000 now, its Weave 54,000, its Voronoi 67,000.
+
+In this Mac's WebKit, the engine of his iPads, a cold visit took 4 to 20 s with either page on so busy a machine, and no difference can be read from that. The one long step in it, the display's program, went from 1.4 s to 0.3 s in the two visits that were timed step by step.
+
+**What a second reader found in it, and mended** (the same morning). Three things had become worse than before, and nobody had seen it, for each is of a card that has not met the page, and the first of a picture that never rests:
+
+| | Before | As it stood | Now |
+| --- | ---: | ---: | ---: |
+| Klein's chart, and the Weave, pressed out of 3333's Quotient under Play, in Chrome on that M4: pictures through the shutter in the 6 s after it | all, from 0.2 and 0.3 s on | none | all, from 0.2 and 0.3 s on |
+| … the longest stand after that press | 183 to 367, 100 to 217 ms | 17 to 33, 183 ms | 150, 133 ms |
+| On the tests' phone, a press at 16 moments from 1.5 to 9 s into a visit, and a finger on the picture 0.06 s later. Pictures through the shutter: Klein, the Weave | 95, 90 % | 64, 54 % | 94, 87 % |
+| … pictures lost in 2.2 s: Klein, the Weave, 2222's Riemann, `532` | 8, 28, 19, 37 | 17, 31, 38, 35 | 14, 29, 24, 28 |
+| … the canvas's painter has Riemann's sphere for | 0 | 0.45 s | 0.23 s |
+| 3333's Jets at 15,000 times by the rim, the first drag of a visit: pictures of a single moment; the longest stand | 0; 83 ms | 40; 332 ms | 0; 52 ms |
+
+- *The blur under Play.* The first rest of a picture asked for its shutter, and nobody else did. Under Play no rest comes. On a phone it was so at every visit, for there the programs are linked at a rest.
+- *The deep Jets.* The hand that slid them asked for the display that exposes a slide there.
+- *What is made at rest, and when.* All nineteen programs came before the first draws, and the folding painter's own at the very end, ten seconds into a visit on a phone. It brought up the progress bar, and a picture that nobody had asked for. A ball's first draws as it moves were not made ahead any more.
+
+**How it was checked.**
+
+- *Stills*, on a clock that the check turns itself, before and after, 2.1 million values each: 17 views are the same to the last value at rest (3333, 2222, 632, `532`, `∗532`, 23∞, 442, a strip, its ring, a rosette; the Quotient, the Weave, Voronoi, the Pebbles, the Drops, and the Clocks and the Jets that are stopped). So are they zoomed in, and under a hand, but for the hyperbolic Jets: there 85 to 130 values differ in a drag, by 3 of 255 at the most. Riemann's Jets have 115 other values at rest (see below). The running Jets in Klein's chart do not repeat themselves on either page.
+- *Unit tests*: 212 of the 647 files, all that name what has changed. On the tree joined with this round's base, 2,454 tests, 2,441 pass and 8 are skipped. The 98 files that the last changes touch once more at the end, 1,200 tests, 1,196 pass and 1 is skipped. Of the eight that failed six did so by the clock of a busy machine and pass alone, one asks git, which the copy there has not, and one asked for a number of programs that is no longer made, and is brought to this. The 26 files that run the page as a whole were begun and not finished: 52 of their tests passed, and three ran out of time.
+- *In Chrome on the mini*: 22 sections on the tree joined with this round's base, and nine of them again at the end, 108 of 108. Four checks had failed on the way. A press of Voronoi out of the Jets, and the way of Unfold: both are mended here (Unfold's failed on the base too). A wheel over the zoomed sphere of 632, and the programs of an offset: by the load, and on the page of before as well, by turns.
+- The new tests were seen to fail on the sources of before, but for two that were not run there: a card that refuses one of the painter's programs, and what follows on a first picture. Those of the second reading were seen to fail with their faults put back, but for the ball's and the folding painter's, which ask for functions that were not there.
+- *By the second reader*: stills of 25 views (14 surfaces, 9 prints, 11 charts), at rest, in a slow and a fast drag and zoomed in, all the same to the last value; and of the page as it opens, the same at rest and zoomed in, with 79 to 182 values off by 2 of 255 at the most in a drag. *Not settled*: the Clocks in the one try, and 2222's Jets as they run in four of four, were other pictures on the two pages, where those Jets repeated themselves on the page of before in two of two. Stopped, both were the same (above). It is most likely how far the page's own clock had gone while the programs were made. Every print of twenty surfaces, with the marks on, off, and one of them chosen, 572 views on the tests' card: no picture came to draw with a program that nobody had foreseen. The 125 unit files that name the painters, 1,831 tests: 1,821 pass and 7 are skipped. Of the three that failed one was a fault of this second reading, mended since, one went by the clock and passes alone, and one asks git, which the copy there has not. After the last mends only the files that they touch were run again. The nine sections of Chrome once more, before the last two mends, 108 of 108.
+
+By principle: 0, the class above, and not the seven cases that were named; 1, one place says what a picture asks for (`programsOfScene`), one makes the programs, and one line of first draws serves the page; 4 and 5, nothing new in a link or a panel; 7, a stopped print is what it was, to the last value; 8, the tables; 10, the page's own meter already counts the first second (`skipEvents`), and nothing new was needed; 11, his phone has the last word, below.
+
+**Known and left.**
+
+- The Surface's print is one more large program, 0.4 and 0.3 s on that busy M4 for its two first draws. It has the parts, the cuffs and the scroll in it, which a closed figure does not ask for, and could be split as the Jets' was.
+- The flat Jets' display still holds all four charts, 0.19 and 0.13 s. Made for the plane alone it took 0.06 and 0.04. But then a press on Riemann's sphere would have to wait for its own.
+- On Riemann's sphere the four programs of the sheet and the one pass take 0.06 to 0.18 s each, as before.
+- Unfold still opens its drawing context in its first picture. On Android it may not come sooner, for Chrome keeps eight there.
+- Riemann's sphere, chosen 0.9 s after the first picture of the flat Quotient, has the canvas's own painter for 0.3 to 0.5 s, and under Play, three seconds in, for 0.6 s. The page of before had the card's at once in three tries of four, and under Play. It had its first picture half a second later.
+- A finger on the picture that a phone opened with, in the first eight seconds: 13 pictures lost where it had been 10, on the tests' card. What had been made before the first picture is made then. That picture comes 1.6 s sooner there.
+- On Riemann's sphere in the Jets some 50 single pixels stand differently at rest, on the circle where the ink begins to be read as an average. The card has no slope to go by there, before or now, and nothing of it can be seen.
+
+**Not tried.** His devices: the laptop's own card, the iPads, the phones. Safari itself. A card that links in its line, as his phone's does, but for the stand-in.
+
+**Waiting for his look** · [the page as it opens](https://yaroslavvb.github.io/orbiflow/) on the phone, once, right after the release, when none of the changed programs is known to it: how long until the Jets are there, and whether a finger that takes them at once finds them smooth. The same on the iPad. Then [3333's Quotient](https://yaroslavvb.github.io/orbiflow/#k=3333&print=quotient) and at once Klein's chart, or the Weave.
+
+## Mon 28 Dec 2026, from his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · the board's r9, and what was left of r3 and r11 · What a picture of every view asks for is counted, and held to a budget
+
+His words: Sat 12 Dec, 19:52, *"gate the laptop's frame rate"*. And Sun 13 Dec, 10:46, typed: *"Turn this into requests that are free to claim for other sessions"* (r3, r9 and r11 of [the report on skips and ghosts](docs/reports/skips-ghosts-refactors/)).
+
+**What it was.** 99 of his requests in the first days of December were each one view that nobody had timed. In the two nights before this one three more came up by chance: a glide of `∗642` that is lit takes some 50 ms a picture on every build, a zoom of the Jets loses every second picture on a card that is late, and the view that the page opens with was too dear for his laptop's card. No list had them. And no time could be held to anything: on the mini one picture of the opening view took 5 to 40 ms that day, by what else ran there.
+
+**Class.** Every view of the page, by what the hand does in it. They come from the page's own lists, so a print or a chart that is added is in the grid the same day. (Which prints take Time + Color is still a list of the tool's own, where the page has `takesTc`.)
+
+| | Views |
+| --- | ---: |
+| Every print in every chart, on a surface of each of the six kinds | 176 |
+| Every print on seven more: `∗642`, 23∞, `fff`, `oo`, `o3×`, `∗442`, `2222` | 61 |
+| Every print far in: 20 times on `3333`, 100 times on Riemann's sphere, and on the ball of `∗532` 8 times, for the page lets nobody come nearer there, whatever the address says | 25 |
+| Over every chart: the scissors, the marks (which are news under the Jets alone, in 7 of the 22 charts), a generator that is lit (on a strip there is none to light) | 66 |
+| Each line of Play's list lit in turn while Play runs, on eight surfaces | 8 |
+| Each card open over Play | 2 |
+| Time + Color on the four prints that take it, seven assignments | 28 |
+| The Surface with and without the scissors, four places of Unfold, Zip it up, on eleven surfaces | 77 |
+| What the bare address opens | 1 |
+| | 444 |
+
+Each is gone through at rest, under a drag, a zoom and Play, and as it opens, at the size and with the card of his laptop, his iPad and his phone: 1,332 views, 6,447 cells.
+
+**Some 540 of these cells do not hold yet what their name says.** A second reader found them the same morning, and none of them says so of itself: a hand that moves nothing passes.
+
+| | Cells | What is counted in its place |
+| --- | ---: | --- |
+| A generator that is lit, on a phone, under a drag and a zoom | 44 | Play's list lies over the middle of the pane there, and the hand comes down on its dial. The picture stands, or goes on by itself |
+| Unfold on a phone, but for its end, under a zoom | 33 | the wheel goes beside the window, where the Pattern's own canvas waits meanwhile |
+| The scissors, under Play | 66 | Play does not start while they are on |
+| The ball, 20 times in | 120 | the ball at 8 times |
+| The ball and Riemann's sphere far in, under a zoom and Play | 96, of which 48 are the ball's | the zoom cannot go in and does not come home. Play is counted at 3.5 and 43.5 times, on a phone at 0.9 and 11.8 |
+| The marks over any print but the Jets | 225 | the grid's own view once more, for the page shows the marks there anyway |
+
+So the marks over the Jets, which he once called "really slow", have no budget in 15 of the 22 charts, the disc among them.
+
+**What was wrong.** r11's clock was there: the ruler times each of the page's callbacks once, on every way that it comes to be run. But a time is the machine's as much as the page's. What a picture asks for is the page's alone.
+
+**Built.** A tool. Nothing on the page is other than it was.
+
+1. **What a picture asks for is counted** (`tools/lib/frame-count.mjs`), on the ruler's clock and with a card that answers at once: passes and pixels of the graphics card, calls of the canvas, bytes sent and allotted, programs, questions that the page waits for, moments of the shutter, and lines of script by the browser's own count. Each with the function that asked for most of it, and the canvas.
+2. **A budget for every cell** (`data/budgets.json`): what the build of that night, `d93ca20`, asks for. A cell is over when a number is a twentieth more than that, and a little that nobody would look for. The tool then says by how much, and who has it: `calls of the 2D canvas: 10300 a frame for 5490; … by closeOutline (smear.js) on #c2`.
+3. **`npm run gate` ends with a sample**: 32 views, so that every stage, surface, chart and print is in one, and five of them on the iPad and the phone. It takes 119 seconds on the mini with much else running, the page's build with it.
+4. **Two builds beside each other**: `node tools/perf/budget.mjs --against <commit>` says which views a commit moves, by which numbers and through which function, and how long a picture takes on each, the two by turns.
+5. **Who draws what** (r3): `--painters` lists the painter of every view, and the 3,413 places at which another takes over: as a hand comes down, where a drag turns round, at so many times of a zoom.
+6. **A night**: `--night <date> --minutes 40 --class all --beside <last night's>` goes through as much of the list as there is time for, another part first each night, and says what moved since the night before.
+
+A print that is new has no budget yet. It is held to what nine in ten of the others ask for, until somebody sets one with a reason (`--set '<why>'`).
+
+**The dearest.** No budget was raised or lowered for them: each has what it asks for today. The times are of the mini's M4, script by the thread's own clock, and a card that others used too.
+
+| | A picture takes, script and card, ms | What it asks for, and who |
+| --- | ---: | --- |
+| Draw on `3333` in the soft disc, a drag | 96 and 33 | 54 million lines of script (`put5`, `src/chart-carrier.js`); under Play as much |
+| Draw on `∗532` on Lee's map, Play | 46 and 31 | 72,600 calls of the canvas (`stampPeirceDashes`, `src/sphere-dashes.js`) and 18 million lines |
+| A glide of `∗642` that is lit, Play | 46 and 5 | 96,300 calls of the canvas (`closeOutline` and `putPlace`, `src/smear.js`) |
+| The horocycle of 23∞ that is lit, Play | 35 and 6 | 64,000 calls of the canvas, by the same two |
+| Draw on `∗532` on Peirce's map, a zoom | 31 and 23 | 50,300 calls of the canvas, 122 million pixels, 19 million lines |
+| Draw on `3333` in the disc, a drag | 31 and 25 | 29 million lines, 1,090 passes, 24.5 MB sent (`lay`, `src/draw-tile-gl.js`) |
+| Draw on 23∞, Play | 31 and 17 | 24 million lines (`layTile`, `src/draw-tile.js`), 34 MB sent |
+| Draw on `∗532` on Mercator's map, a zoom | 24 and 21 | 20,800 calls of the canvas (`stampPeirceDashes`), 117 million pixels |
+| Draw on `3333` in the equal-area disc, a drag | 23 and 28 | 12 million lines (`refine`, `src/draw-ink.js`) |
+| The Scrolls and the Clocks of `∗532` on Lee's map, Play | 15 to 19 and 12 to 37 | 72,600 calls of the canvas (`stampPeirceDashes`); on Peirce's map a zoom has 49,000 |
+| A glide or a handle that is lit on `o3×` and `oo`, Play | 12 to 19 and 2 to 10 | 18,800 to 28,400 calls of the canvas (`src/smear.js`) |
+
+For measure: the opening view takes 1.5 and 9 under Play, and a turn of `∗642` that is lit 1.5 and 7.
+
+Beside these: at his laptop's size no program is made while anything moves, in any view. On the iPad's and the phone's there are five such cells: Draw on 23∞ at a zoom and the Jets of `fff` under Play on the iPad, Draw on `∗442` (twice) and on Riemann's sphere on the phone, one to four programs each. Half of all pictures at the laptop's size take 9 passes, 29 million pixels and 0.12 million lines of script; nine in ten stay under 45 passes, 48 million pixels, 1.2 million lines and 5,900 calls of the canvas.
+
+**How it was checked.**
+
+- *The counter.* A thousand calls of the canvas and of the card are planted in each stage of a picture: the hand's event, a timer, the browser's frame, a task of the scheduler's, a channel's message, a task that a frame leaves. All thousand are found in their picture and none in the next, in Node and in Chrome on the mini. Of 0, 2 and 6 ms planted there, 0.00, 2.00 to 2.01 and 6.00 to 6.01 are read. A piece of 100 by 50 px counts 5,000 pixels, three of them over each other 15,000, and what lies within the scissors 2,000.
+- *Thirty faults planted in the tool* (the scissors not looked at, a budget half as much again, a print the sample has not in mind, …): its tests catch all of them. Two were missed at first, and have a line of the test now.
+- *The same in every run.* 3,175 cells were counted twice, hours apart. The first count had let the page pace itself by the machine's time: the solve of a time reversal took more steps a picture on a freer machine. It goes by the tool's clock now. Beside those Jets three cells differed by more than a budget lets them, and these three, gone through twice more, had the same numbers to the last one. What still differs from run to run is the script's lines, by up to four in a hundred under a hand, where the page's own meter looks once more or once less.
+- *Another card.* On one view, tried at the phone's size, Chrome's software card gave the numbers of the mini's.
+- *The gate's sample* on the release: 214 cells, none over. On the tree of the next round 18 were (below). That was at `d74ecd93`: the round has moved on to `cdb5dce0` since, which is merged here, and the sample was not counted on it.
+- *A fault that is planted*: a hundred lines more on the pane's canvas at each picture of a zoom. `--against` names the one cell of five that moved, 10,300 calls for 5,490, by `closeOutline (smear.js) on #c2`.
+- *A night of 44 seconds*: 23 of the 1,332 views, 115 cells, none moved. The whole list took some forty minutes in parts, with others at work on the mini.
+- 23 unit files that read what changed, before that merge.
+- *A second reader*, on the merged tree: the page is the base's to the byte, but for the time it was built at. All 444 views at the laptop's size, 178 at the iPad's and 148 at the phone's show the surface, the print, the chart and the tab of their address, and none logs an error. Begun up to ten frames later, five views of the Clocks keep all their numbers within what a budget lets them; forty frames later three of them ask for 11 to 15 in a hundred less at rest. The medians, the five cells with programs and the counts of this entry are those of the file.
+
+By principle:
+
+- 0. The class is the page's own lists, by motion and by device. What the page does not show (the Pebbles on a rosette) is left out by the page's own rule (`src/print-on.js`).
+- 1. One list: a print or a chart that is added is in the grid with no other edit, and a test adds one of each. Not so the views of Time + Color (four prints, by name).
+- 7. No file of `src/` is changed, and the counters leave the picture as it is: six views under a drag and under a zoom, with and without them, and none of 7,379,240 pixels is another.
+- 8. This is the budget that principle 8 had as not built. It says what a picture asks for, not what a device can bear: that is still to be found on his devices.
+- 10. The counter is tried before it is believed: what is planted in each stage of a picture is found there.
+
+**Not tried.** His devices, and what a picture takes on them. Safari. A pinch: on the iPad's and the phone's size a zoom is a wheel's. The dark page. What one count does not see: a shader that is slower over the same pixels, the browser laying one pane over another, the page's worker, and a card that is late. So of the three costs above it would have shown two: with a card 20, 40 and 70 ms late on the tool's clock five views, the opening one among them, gave all 24 of 24 pictures under a zoom, on the release and on this tree. A whole night on the mini: `tools/jerk-daily` does not call the tool yet. What r9 also had in mind, a budget found by holding pictures up until a device begins to lose them. And on the tree as it is now, with the base merged: the gate's sample, the two unit files and the section of the browser suite, for the mini was closed to this lane at 08:55.
+
+**Waiting for his look**: nothing, for nothing on the page is new.
+
+## Mon 28 Dec 2026 · The afternoon's release: how the whole was checked
+
+The parts above were built in thirteen lanes, from the evening of Sunday on. Each was read by somebody who had built none of it, and mended where that reader found a fault. Then they were joined, and three more readers went through the places where lanes meet, with the joined page beside the live one.
+
+- *The painters of the pattern*, where a cusp, the deep zoom and the first picture meet: five faults, all mended (the worst stands below).
+- *The Jets*, with all that came in about them: no picture, link or state worse than on the live page.
+- *The page as he uses it*: 47 random walks of 40 to 55 steps through both built pages in plain Node, at the sizes of his laptop, iPad and phone, with the same state after every step; 365 old links that open alike; his last notes tried once more in Chrome. One old fault was found and mended: out of the running Jets the bar "Compiling sphere pattern shaders" came over a disc whose picture was whole, for a ball that nobody waited for.
+
+- *Unit tests*: 8,239 in 766 files, on a lab machine and on the mini. On the lab machine 23 fail, the very ones that fail there on the page before, for they want git or a Mac's own programs; on the mini those pass.
+- *The browser's checks*: all 459 sections, 4,759 checks, in Chrome on the mini, and none fails. On the way fourteen sections failed once or more. In three it was the check that knew only the old picture: what a pinch draws at the disc's rim, how far a slider is taken back, how many passes a gradual zoom makes past 16 times. Four told of three faults, which are mended (below). The other seven are checks that a busy machine fails now and then: asked again beside the page before, they pass on both. The list of checks that are known to fail on `main` is empty for the first time: the last one on it, a path pressed in Play's card on `∗642`, failed by turns because a lit glide took 60 ms a picture.
+- *Stills* of every print at his five screens' sizes, by night and by day: twice ten prints at each, looked at; and those at the iPad's size in this Mac's own WebKit as well.
+- *Budgets*: 32 of the 214 cells of the gate's sample ask for a twentieth more than the page before, each for a reason that was meant: a flick is averaged from more pictures and keeps two of them; the Clocks and the Scrolls on a closed figure are worked out by the pixel; past 16 times the Clocks have a shutter; a lit line is laid by more and shorter calls; a heavy drawing is kept as a picture. Their budgets are set anew with that reason (`data/budgets.json`). Those outside the sample are still the last release's.
+- *The first draws of the programs*, on the mini's card that never saw them: the 27 programs of the landing view which the time offsets made longer take 2.6 s to link and 1.3 s to draw with, where it was 3.0 and 1.4. So the offsets cost a first visit nothing, though the tests' stand-in card, which goes by the length of a text, says 0.3 s.
+
+**What met.** Found by joining the lanes, and mended before it went live:
+
+- *For an hour no pattern was painted by the card at all.* Two lanes had each changed a part that several shaders share. Git saw no clash, one program would not build any more, nothing said so, and every print was drawn by the 2D canvas that stands in. A test reads every shader text of `src/` now (`test/painter-texts.test.js`), and all of them were given to a real card: 246 texts, and the 162 programs that 33 visits draw with.
+- *The first zoom of a visit over the place where the painters change* had that canvas for some pictures: up to 33 % of white in a cell of the Pebbles on `23f`. The strands' painter makes its programs when a picture asks for them, and a picture of the folding painter comes without its scene, so nobody had told of the funnels, the cusps and the marks. The surface tells of them now (`src/disc.js`, `tellChain`; `test/pane-painters.test.js` over 19 surfaces with every kind of end).
+- *A picture linked a program*, against the rule of Wed 23 Dec: `2222`'s Clocks, taken to the map of the whole plane under Play. Both painters of the pattern begin what a picture lacks in the turn after it now (`src/chain-gl-programs.js`, `src/domain-gl.js`).
+- *Told through the page's API to be of several scales, the fluid stood still.* Its display is another program then, and nobody asked for it. Nothing on the page itself sets the scales.
+- *What the Surface is drawn with came 0.4 s later than in either lane*, where a mouse had come to its tab. One lane makes the pane's programs beside a print that runs by itself; another had the Surface's finished one after another between the pictures. The card has one line for all of them. Now the Surface's go first, while it has any to come or a hand is at its tab.
+
+**What it costs.** The page is 136 kB longer, 2.2 %.
+
+**Not tried**, for all of it: his laptop's own card and its screen at 120, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Mon 28 Dec 2026, 13:58, typed: skips on the laptop that the line does not count, and M opens Mini · Hub #607
+
+<!-- orbiflow-report jerk 2026-12-28T13:57:34-08:00 44264 d93ca20 -->
+> there are significant skips, but they are not reflected in the telemetry, so troubleshoot this and fix it. This is on the M5.
+
+And, while it was looked into: *"I want to add a shortcut. When I press M, it should take me to Orbiflow Mini with the same screen."* Then, of a recording made with Mini in a test window: *"The last one on the Mini, I saw quite a bit of skipping, but it wasn't reporting in the telemetry."*
+
+**Telemetry.** His recording of 4.2 seconds is the end of episode 44264 (macOS 26, Chrome 159, M5 Max, build `d93ca20`, `2*2` in the Jets, stereographic, a scroll of 2.3 s). In the recording 65 of 250 refreshes have no new picture, and where one is missing the next step is twice as long. The page counted none of them: 136 wheel events, each picture 16.7 ms after the last and handed over within 1.2 ms.
+
+**Class.** Every picture that a browser takes in time and never shows, in both apps, whatever is drawn. Not the scroll of `2*2`.
+
+**Why nothing saw it.**
+
+- *Not the page.* With the frame's number stamped into the canvas and read off the screen, Mini lost 43 of 539 pictures in nine seconds on the laptop's panel. Its script had ended 1 to 2 ms into the frame for the lost and the shown ones alike. In the full app the card was through after 6, 8 and 13 ms with the three pictures that one run lost, and after 4 to 14 with the others. So no number that a page has tells them apart, and no change to a threshold would.
+- *Not the helper.* Its two squares are windows of their own. They lost about one picture in two seconds on that panel, while the canvas lost five in one. Since 22 Dec the line had gone without its star on their word.
+- *macOS knows.* For 42 of the 43 it had said that nothing was new in that place.
+
+**Built.**
+
+- [`picture-watch.swift`](tools/frame-truth/picture-watch.swift), for the helper: it looks at a patch of 96 by 64 points in the middle of the page's own picture and tells of each refresh at which that stood. Nothing is kept. It is asked for with `--picture`, for macOS wants his permission to record the screen.
+- Both pages say where their picture is, and count what is seen. A delay that the page knew of already is one delay.
+- The star stays until the picture itself is looked at. The squares alone no longer take it away.
+- **M** opens the view that is on the screen in Orbiflow Mini ([`src/mini-link.js`](src/mini-link.js)): the surface, the print, the chart, the place, the zoom, Time + Color, Play, the pause and the marks. The Back key returns. A print that Mini does not have opens there in the Jets.
+
+By principle: 0, both apps, all prints, screens of 60 and 120, and every chart of the four geometries for M. 5, the link. 8, the page asks for its place once a second. 10, his recording is the test of both meters ([`test/picture-stood.test.js`](test/picture-stood.test.js), `mini/test/skips.test.js`): 65 of 65.
+
+**On his screen.** One run of nine seconds on the laptop's panel, in a window that took no focus: his view under a scroll, the helper with `--picture`, and beside it a recorder that reads the number of each frame off the canvas. The recorder found 20 refreshes with no new picture. The helper told of the same 20, none missed and none too many, and the page counted every one that it was told of (29 with the seconds before the recording).
+
+**Not tried.** His own Chrome with the helper of every day, which he has to allow and start; Mini against the real helper (it was given a stand-in's words in a browser); a screen at 120. Spacesheep's frame does not know where it stands on the screen, and keeps the star.
+
+**Known, and left.** *Why* Chrome loses them is not mended here. It came and went between runs of one build in the same minutes, in Mini as in the full app, so no difference between the two is proven.
+
+**Waiting for his look** · the laptop in Chrome, after `node tools/frame-truth/present-live.mjs --install --picture`: [his view](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets&v=-0.4426868_-0.5217256_0.5560121_0.4718913_1.7695585_2.0495184&eye=-0.11_-1.356_1_-0.095), a scroll, and then M.

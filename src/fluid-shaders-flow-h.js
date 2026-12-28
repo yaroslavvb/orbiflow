@@ -4,7 +4,7 @@
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
-import { GLSL_HDR, RIM_AHEAD_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR } from './fluid-shaders-common.js';
 import { MOBIUS_H_APPLY_GLSL } from './fluid-shaders-parts-h.js';
 
 /** The moments that a pass of this program has places for. */
@@ -14,15 +14,20 @@ export const FLOW_H_MOST = 24;
 // same inverse camera move, visibility weights and linear-light average.
 const discFlowPosition = `vec2 wj = mobiusApplyH(uTapsMat[j], w);
       vec2 pj = uChart == 2 ? ((2.0 * wj) / (1.0 + dot(wj, wj))) : uChart == 5 ? radialFromW(wj) : wj;
-      vec2 posj = uRect.xy + pj * uRect.z;`;
+      vec2 posj = uRect.xy + (pj + past) * uRect.z;`;
 const discFlowTap = `${discFlowPosition}
-      float weight = share * (cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0);
+      float weight = shown > 0.0 && cropped ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
       if (weight > 0.0) {
-        acc += weight * sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        if (shown > 0.0) acc += weight * shown * sampleLin(clamp((posj * invCss) * srcScale, halfSrcPx, uvSrcMax));
         wSum += weight;
       }`;
+
+// A zoom takes the rim along with the pattern inside, and so does a hand that takes the whole picture: a place that the rim has crossed since the picture before has as much of the plane as it had for as long as it had it. So a moment that
+// stands outside of the rim counts, and has no light (rimShows, of how far outside it stands, px): in the pass that reads the sharp picture, whose rim is as wide as it can be told, for what that has averaged has the rim in it. (Until Mon 28 Dec
+// 2026 such moments were left out, and the picture was cut where the rim stands now. As the disc grew, the strip that it had come over was the mean of its last few moments alone, and those lay by the rim, where the small copies are a px or
+// two wide: a grey comb as wide as the step, for as long as a zoom went in by the rim.)
 
 // The branches of FLOW_FLUID_H_FS's main() that end the program before the discs: a view deep into the plane, where only the
 // size changes (hyp-deep-zoom.js) …
@@ -33,10 +38,6 @@ const FLOW_DEEP_GLSL = `  if (uDeepAxis.z > 0.5) {
     vec2 uvSrcMaxD = max(halfSrcPxD, srcScaleD - halfSrcPxD);
     vec2 uv0SrcD = clamp(uv0 * srcScaleD, halfSrcPxD, uvSrcMaxD);
     vec2 invCssD = 1.0 / uCssSize;
-    vec2 posD = vec2(cssPos.x, uCssSize.y - cssPos.y);
-    float dRim = deepDistRimAt(posD, uCssSize);
-    float rc = uApplyRim > 0.5 ? clamp(0.5 - dRim * uDpr, 0.0, 1.0) : 1.0;
-    if (rc <= 0.002) discard;
     vec4 accD = vec4(0.0);
     float wSumD = 0.0;
     float gainD = uRadiusStep.x;
@@ -44,15 +45,13 @@ const FLOW_DEEP_GLSL = `  if (uDeepAxis.z > 0.5) {
       if (j >= uTaps) break;
       vec2 posj = uZoomOffset + (cssPos - uZoomOffset) * gainD;
       gainD *= uRadiusStep.y;
-      vec2 posjD = vec2(posj.x, uCssSize.y - posj.y);
-      if (deepDistRimAt(posjD, uCssSize) > 0.0) continue;
-      if (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y) continue;
+      float shown = rimShows(deepDistRimAt(vec2(posj.x, uCssSize.y - posj.y), uCssSize));
+      if (shown > 0.0 && (posj.x < 0.0 || posj.x > uCssSize.x || posj.y < 0.0 || posj.y > uCssSize.y)) continue;
       float wj = uShaped > 0.5 ? uTapW[j] : 1.0;
-      accD += wj * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
+      if (shown > 0.0) accD += wj * shown * sampleLin(clamp((posj * invCssD) * srcScaleD, halfSrcPxD, uvSrcMaxD));
       wSumD += wj;
     }
-    vec4 resD = finishFlow(accD, wSumD, uv0SrcD);
-    o = uApplyRim > 0.5 ? resD * rc : resD;
+    o = finishFlow(accD, wSumD, uv0SrcD);
     return;
   }`;
 
@@ -62,7 +61,7 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
     // and the same matrices move it, chart.js; rotated 90 deg CCW upright when uCssSize.y > uCssSize.x)
     vec2 z = (bandUpright ? vec2(cssPos.y - uRect.y, uRect.x - cssPos.x) : (cssPos - uRect.xy)) / uUhp.y;
     // (half a px from the rim, however large the strip is, as in the discs below)
-    if (abs(z.y) >= 1.5707963 - min(0.000196, 0.5 / uUhp.y)) {
+    if (!zooms && abs(z.y) >= 1.5707963 - min(0.000196, 0.5 / uUhp.y)) {
       vec4 res = encodeOut(sampleLin(uv0Src));
       o = uApplyRim > 0.5 ? res * rimCov : res;
       return;
@@ -82,50 +81,57 @@ const FLOW_BAND_GLSL = `  if (uChart == 4) {
       return;
     }
     acc = vec4(0.0);
-    float sum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
+    float sum = 0.0, gain = zooms ? uRadiusStep.x : 1.0;
     for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
-      vec2 posj = bandPlace(uTapsMat[j], w0, cssPos, bandUpright);
-      // (a zoom of the same step, about the strip's middle)
-      if (uRect.w != 0.0) { posj = mix(uRect.xy, posj, gain); gain *= uRadiusStep.y; }
-      float weight = visibleTap(posj, prev, j, vec2(0.0));
+      // (a zoom of the same step: past 16 times one of the screen, uAbout, which is made first)
+      vec2 from = cssPos, w = w0;
+      if (uAbout.z > 0.5) {
+        from = mix(uAbout.xy, cssPos, gain);
+        vec2 zt = (bandUpright ? vec2(from.y - uRect.y, uRect.x - from.x) : (from - uRect.xy)) / uUhp.y;
+        w = exp(zt.x) * vec2(-sin(zt.y), cos(zt.y));
+      }
+      vec2 posj = bandPlace(uTapsMat[j], w, from, bandUpright);
+      // (… and below one about the strip's middle)
+      if (zooms) { if (uAbout.z < 0.5) posj = mix(uRect.xy, posj, gain); gain *= uRadiusStep.y; }
+      float shown = zooms ? rimShows(abs(bandUpright ? posj.x - uRect.x : posj.y - uRect.y) - 1.57079632679 * uUhp.y) : 1.0;
+      float weight = shown > 0.0 ? visibleTap(posj, prev, j, vec2(0.0)) : 1.0;
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
       if (weight > 0.0) {
-        acc += weight * sampleLin(clamp((clamp(posj, vec2(0.0), uCssSize) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        if (shown > 0.0) acc += weight * shown * sampleLin(clamp((clamp(posj, vec2(0.0), uCssSize) * invCss) * srcScale, halfSrcPx, uvSrcMax));
         sum += weight;
       }
     }
-    vec4 res = finishFlow(acc, sum, uv0Src);
-    o = uApplyRim > 0.5 ? res * rimCov : res;
+    o = finishFlow(acc, sum, uv0Src) * rimCov;
     return;
   }`;
 
 // … and the half-plane.
 const FLOW_HALF_PLANE_GLSL = `  if (uChart == 1) {
     vec2 uhp = (cssPos - vec2(uRect.x, uUhp.x)) / uUhp.y;
-    if (uhp.y <= 0.0001) {
+    if (!zooms && uhp.y <= 0.0001) {
       vec4 res = encodeOut(sampleLin(uv0Src));
       o = uApplyRim > 0.5 ? res * rimCov : res;
       return;
     }
-    float wSum = 0.0, gain = uRect.w != 0.0 ? uRadiusStep.x : 1.0;
+    float wSum = 0.0, gain = zooms ? uRadiusStep.x : 1.0;
     vec2 origin = vec2(uRect.x, uUhp.x);
     for (int j = 0; j < ${FLOW_H_MOST}; j++) {
       if (j >= uTaps) break;
-      vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uhp) * uUhp.y;
-      // (a zoom makes the picture larger about the chart's own middle, one unit over its foot)
-      if (uRect.w != 0.0) { posj = mix(origin + vec2(0.0, uUhp.y), posj, gain); gain *= uRadiusStep.y; }
-      float weight = visibleTap(posj, prev, j, vec2(0.0, max(0.0, uUhp.x)));
+      vec2 posj = origin + uhpMobApplyF(uTapsMat[j], uAbout.z > 0.5 ? (mix(uAbout.xy, cssPos, gain) - origin) / uUhp.y : uhp) * uUhp.y;
+      // (a zoom makes the picture larger about the chart's own middle, one unit over its foot; or, past 16 times, it is one of the screen, uAbout, and is made first)
+      if (zooms) { if (uAbout.z < 0.5) posj = mix(origin + vec2(0.0, uUhp.y), posj, gain); gain *= uRadiusStep.y; }
+      float shown = zooms ? rimShows(uUhp.x - posj.y) : 1.0;
+      float weight = shown > 0.0 ? visibleTap(posj, prev, j, vec2(0.0, zooms ? 0.0 : max(0.0, uUhp.x))) : 1.0;
       if (uShaped > 0.5) weight *= uTapW[j];
       prev = posj;
       if (weight > 0.0) {
-        acc += weight * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
+        if (shown > 0.0) acc += weight * shown * sampleLin(clamp((max(posj, vec2(0.0, uUhp.x)) * invCss) * srcScale, halfSrcPx, uvSrcMax));
         wSum += weight;
       }
     }
-    vec4 res = finishFlow(acc, wSum, uv0Src);
-    o = uApplyRim > 0.5 ? res * rimCov : res;
+    o = finishFlow(acc, wSum, uv0Src) * rimCov;
     return;
   }`;
 
@@ -144,6 +150,8 @@ uniform int uChart;      // 0: Disc, 1: UHP, 2: Klein, 4: Band
 uniform vec4 uRect;      // (cx, H - cy, Rpx, log radius change) in Y-up CSS px
 uniform vec2 uRadiusStep; // First projected scale and factor per tap in this pass
 uniform vec2 uZoomOffset; // Current centre minus pivot, disc radii, Y up
+uniform vec3 uAbout;     // past 16 times on the band and in the half-plane: the place that a zoom leaves where it is, in Y-up CSS px, and 1
+uniform float uFromSharp; // 1.0 in the pass that reads the sharp picture itself
 uniform int uBandCubics; // an inner pass of the band: in how many stretches its moments stand on cubics (0: each exact)
 uniform int uBandPairs;
 uniform vec2 uBandReads[4]; // signed texel offset, fraction of the exposure
@@ -164,7 +172,7 @@ out vec4 o;
 // (a radial view, chart 5: the picture's point, in the rim's radii, to Poincare's disc and back)
 vec2 radialToW(vec2 q) { vec3 Q = radialToQ(q); return Q.xy / (1.0 + Q.z); }
 vec2 radialFromW(vec2 w) { float d = max(1e-7, 1.0 - dot(w, w)); return radialFromQ(vec3(2.0 * w, 1.0 + dot(w, w)) / d); }
-` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + RIM_AHEAD_GLSL + `
+` + SRGB_LINEAR_GLSL + MOBIUS_H_APPLY_GLSL + `
 vec2 uhpMobApplyF(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w;
   float di = m.z * z.y;
@@ -218,6 +226,8 @@ float visibleTap(vec2 p, vec2 prev, int j, vec2 lo) {
   vec2 coverage = 0.5 + dist / max(span, vec2(0.001));
   return clamp(min(coverage.x, coverage.y), 0.0, 1.0);
 }
+// (how much of a moment shows the plane that stands so far outside of the rim, px)
+float rimShows(float past) { return uFromSharp > 0.5 ? clamp(0.5 - past * uDpr, 0.0, 1.0) : 1.0; }
 vec4 finishFlow(vec4 acc, float wSum, vec2 here) {
   if (wSum < 1.0) acc += (1.0 - wSum) * sampleLin(here);
   return encodeOut(acc / max(1.0, wSum));
@@ -226,10 +236,10 @@ void main() {
   vec2 cssPos = gl_FragCoord.xy * uDstInv * uDstBox.xy + uDstBox.zw;
   vec2 uv0 = cssPos / uCssSize;
 ${FLOW_DEEP_GLSL}
-  bool bandUpright = uCssSize.y > uCssSize.x;
+  bool bandUpright = uCssSize.y > uCssSize.x, zooms = uRect.w != 0.0;
   float bandRim = abs(bandUpright ? (cssPos.x - uRect.x) : (cssPos.y - uRect.y)) - 1.57079632679 * uUhp.y;
   float distRim = uChart == 1 ? (uUhp.x - cssPos.y) : uChart == 4 ? bandRim : (length(cssPos - uRect.xy) - uRect.z);
-  float rimCov = uApplyRim > 0.5 ? clamp(0.5 - distRim * uDpr, 0.0, 1.0) : 1.0;
+  float rimCov = uApplyRim > 0.5 && !zooms ? clamp(0.5 - distRim * uDpr, 0.0, 1.0) : 1.0;
   if (rimCov <= 0.002) discard;
   vec2 srcScale = max(vec2(1e-4), uSrcScale);
   vec2 srcSz = vec2(textureSize(uSrc, 0));
@@ -246,15 +256,16 @@ ${FLOW_HALF_PLANE_GLSL}
   // (Half a px inside of the rim, however large the disc is. Past 16 times 0.9995 of its radius squared is 28 px from the rim at 300 times and 94 at
   // 1,000, and all that lay nearer was read from that line: flat bars in each picture of a drag, where at rest the small copies stand.)
   float held = 1.0 - min(0.0005, 1.0 / uRect.z);
-  if (r2 >= held) {
+  if (r2 >= held && !zooms) {
     q *= inversesqrt(max(1e-8, r2)) * sqrt(held);
     r2 = held;
   }
-  float wSum = 0.0, share = 1.0;
+  float wSum = 0.0, shown = 1.0;
+  vec2 past = vec2(0.0);
   // An uncropped disc stays inside its source rectangle under every isometry.
   vec2 inset = min(uRect.xy, uCssSize - uRect.xy);
   bool cropped = uRect.z > min(inset.x, inset.y);
-  if (uRect.w == 0.0) {
+  if (!zooms) {
     vec2 w = uChart == 2 ? (q / (1.0 + sqrt(max(0.0, 1.0 - r2)))) : uChart == 5 ? radialToW(q) : q;
     // With a complete disc and hardware linear filtering, all moments
     // contribute. Leave visibility and colour conversion out of this loop.
@@ -280,16 +291,14 @@ ${FLOW_HALF_PLANE_GLSL}
       // A centred inner pass may re-enter the visible disc at later taps.
       vec2 qt = q * gain + uZoomOffset * (gain - 1.0);
       float rr = dot(qt, qt);
-      // (as a place comes in over the rim behind the disc, the moment that has it first is no whole one: a tap stands for the time half way to the next on either
-      // side. With whole ones a line along that rim had one more than the next, and they stood there as a comb, as a hand took the whole disc along)
-      share = clamp(rimAhead(qt, (qt + uZoomOffset) * (uRadiusStep.y - 1.0)) + 0.5, 0.0, 1.0);
+      shown = rimShows((sqrt(rr) - 1.0) * uRect.z);
       gain *= uRadiusStep.y;
-      if (share <= 0.0) continue;
-      if (rr >= held) { qt *= sqrt(held / rr); rr = held; }
+      // (what an earlier pass has laid outside of the rim goes as the rim beside it does)
+      past = vec2(0.0);
+      if (rr >= held) { vec2 on = qt * sqrt(held / rr); past = qt - on; qt = on; rr = held; }
       vec2 w = uChart == 2 ? qt / (1.0 + sqrt(1.0 - rr)) : uChart == 5 ? radialToW(qt) : qt;
       ${discFlowTap}
     }
   }
-  vec4 res = finishFlow(acc, wSum, uv0Src);
-  o = uApplyRim > 0.5 ? res * rimCov : res;
+  o = finishFlow(acc, wSum, uv0Src) * rimCov;
 }`;

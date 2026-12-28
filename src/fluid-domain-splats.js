@@ -11,6 +11,7 @@ import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
 import { invE } from './euclid-model.js';
 import { tcMoves, tcLocate } from './tc-kernel.js';
+import { sheetsOf } from './tc-inks.js';
 import { dot3, norm3, transpose3, apply3 } from './gl-math.js';
 import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies, codeCopies } from './fluid-domain-copies.js';
 import { picToDomMatrix } from './fluid-domain-frame.js';
@@ -261,7 +262,7 @@ function strokeOnHyperboloid(model, domain, p0, p1) {
     const [vx, vy] = clampSpeed((zB[0] - zA[0]) * conf * 14 * forceScale, (zB[1] - zA[1]) * conf * 14 * forceScale);
     const copies = nearbySplatCopies(domain, qB, [vx, vy], rStep);
     if (sym) {
-      codeCopies(domain, copies);
+      codeCopies(domain, copies, folded.colorPerm[2]);
       const src = domain.times ? { src: { q: qB, v: [vx, vy] } } : null;   // (under an assignment there may be copies at other times: strokeEchoes)
       out.push({ kind: 'H', copies, color: turnInkBack(sym, color, folded.colorPerm), radius: rStep, isBrush: true, alphaGain, ...inkOf(rStep), symPerm: folded.colorPerm, ...src });
       continue;
@@ -324,6 +325,7 @@ export function strokeEcho(domain, s, M, back = false) {
 export function strokeEchoes(domain, splats, now = 0) {
   const tc = domain && domain.tc, out = [];
   if (!tc || !(tc.N > 1) || !splats) return out;
+  if (sheetsOf(domain)) return echoesOnSheets(domain, splats);
   const N = tc.N, T = tc.period, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
   // (where the colours are carried over the walls, tc-inks.js, the piece holds a copy for each time, and the others show the stroke by themselves: `at`, the times that have been laid)
   const { times, colorSym: sym } = domain;
@@ -348,6 +350,16 @@ export function strokeEchoes(domain, splats, now = 0) {
       }
       if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 && !times ? rel.p.slice() : null, s: echo });
     }
+  }
+  return out.sort((a, b) => a.wait - b.wait);
+}
+
+/** The same where each time has a sheet (fluid-sheets.js): the stroke's splat at its own place, on each of the other sheets, so many steps later as that is on. Its ink is kept as the piece has it at home, and so it is the same on all of them. */
+function echoesOnSheets(domain, splats) {
+  const { times: { N, first }, tc: { period } } = domain, out = [];
+  for (const s of splats) if (s?.src) for (let k = 1; k < N; k++) {
+    const on = (x) => (x + k) % N, copies = s.copies.map((c) => ({ ...c, s: on(c.s) }));
+    out.push({ wait: (k / N) * period, kind: first[on(s.symPerm[2])], perm: null, s: { ...s, copies, symPerm: [s.symPerm[0], s.symPerm[1], on(s.symPerm[2])] } });
   }
   return out.sort((a, b) => a.wait - b.wait);
 }

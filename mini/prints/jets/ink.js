@@ -19,9 +19,11 @@ export function inkSize({ side, pixels, present }) {
 export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
+  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth.
+  float visible(vec4 ink) { return smoothstep(.2,.6,ink.a); }
   // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
   // time to its own jet, and has the place. The one that is stronger round about has a start,
-  // or old threads of the two would cross like those of a cloth.
+  // or threads of the two would cross. What is not visible takes no place from the other.
   // A small sheet has the squares of both, spread twice. It comes from the same program, for two
   // of that size would take long to build.
   uniform sampler2D strong;
@@ -30,19 +32,19 @@ export const inkGLSL = `
     vec2 a = 1.5*(dx+dy), b = 1.5*(dx-dy);
     return .25*(read(strong,p+a)+read(strong,p-a)+read(strong,p+b)+read(strong,p-b));
   }
-  // What a picture has over the fluid. Sheets still hang in the air, and thin ink ends, or old
-  // threads would lie about like a cloth.
+  // What a picture has over the fluid. Sheets still hang in the air.
   vec4 finish(vec2 p, vec4 ink) {
     if (show == 0.) return ink;
     float shows = 1.;
     vec4 hangs = lay(listAt(p),p,p,-SLIT,0.,seconds,0.,shows);
-    return hangs+shows*smoothstep(.2,.6,ink.a)*ink;
+    return hangs+shows*visible(ink)*ink;
   }
   vec4 meet(vec2 p) {
     vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
-    if (show == 0.) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
+    float a = visible(ink), b = visible(other);
+    if (show == 0.) return vec4(a*a,b*b,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
-    float lead = ink.a-other.a+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
+    float lead = a-b+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 

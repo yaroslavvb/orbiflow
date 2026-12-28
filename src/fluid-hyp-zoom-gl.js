@@ -151,7 +151,7 @@ export function createFluidHypZoomGL(
     rt.setUniform2i(u.uPrevRes2, from.w, from.h);
     gl.uniform1i(u.uForceInit, from.fresh ? 1 : 0);
     gl.uniform1i(u.uIsVel, isVel ? 1 : 0);
-    gl.uniform1f(u.uParentRes, parentRes);
+    gl.uniform1f(u.uParentRes, walls.across() * parentRes);
     bindWin(u);
     if (u.uPrevWinMode != null) gl.uniform1i(u.uPrevWinMode, from.mode);
     if (u.uPrevWinCenter != null) gl.uniform2f(u.uPrevWinCenter, from.center[0], from.center[1]);
@@ -170,7 +170,8 @@ export function createFluidHypZoomGL(
     if (target.swap) target.swap();
   }
 
-  function laySplatFlow({ prog, u }, copyCount) {
+  // (`onSheet`: the one of the piece's sheets that the chunk's copies are on)
+  function laySplatFlow({ prog, u }, copyCount, onSheet) {
     const { vel } = rt.getFbos();
     gl.useProgram(prog);
     gl.uniform1i(u.uTarget, vel.read.attach(0));
@@ -180,6 +181,7 @@ export function createFluidHypZoomGL(
     bindCamera(u);
     gl.uniform1f(u.uMNowDet, win.MDet);
     gl.uniform1i(u.uSplatCount, copyCount);
+    if (u.uOnSheet != null) gl.uniform1i(u.uOnSheet, onSheet);
     gl.uniform3fv(u.uSplatQ, pack.q);
     gl.uniform3fv(u.uSplatVR, pack.vr);
     rt.blit(vel.write.fbo, grid.simW, grid.simH);
@@ -187,7 +189,7 @@ export function createFluidHypZoomGL(
   }
 
   /** The ink of a chunk, laid into the window's own picture, or, `coarsely`, on the small one and blended up from it. */
-  function laySplatInk({ prog, u }, copyCount, pktCount, coarsely) {
+  function laySplatInk({ prog, u }, copyCount, pktCount, coarsely, onSheet) {
     const { dye } = rt.getFbos(), small = coarse.fbo();
     const w = coarsely ? small.size : grid.dyeW;
     const h = coarsely ? small.size : grid.dyeH;
@@ -198,6 +200,7 @@ export function createFluidHypZoomGL(
     bindWin(u);
     bindCamera(u);
     gl.uniform1i(u.uCopyCount, copyCount);
+    if (u.uOnSheet != null) gl.uniform1i(u.uOnSheet, onSheet);
     gl.uniform1i(u.uPktCount, pktCount);
     if (u.uAddOnly !== undefined && u.uAddOnly !== null) gl.uniform1i(u.uAddOnly, coarsely ? 1 : 0);
     gl.uniform4fv(u.uSplatQR, pack.qr);
@@ -296,6 +299,8 @@ export function createFluidHypZoomGL(
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
     shownTex: () => film.tex(baseMethods.dyeTex()),
+    /** That picture is its own ink from now on. */
+    filmIntoInk: () => film.intoInk(),
     trackPausedCamera: ({ M, C }) => sync.trackPaused(M, C),
 
     applySplatBatch(queue, opts = null) {
@@ -314,20 +319,26 @@ export function createFluidHypZoomGL(
       rt.setPassState();
       const cusps = opts && Array.isArray(opts.cusps) && opts.cusps.length > 0 ? opts.cusps : null;
       const dyeOnly = !!(opts && opts.dyeOnly), velOnly = !!(opts && opts.velOnly);
-      let laidDye = false;
+      let laidDye = false, onSheet = 0;
       const flushChunk = (copyCount, pktCount, hasPush) => {
-        if (hasPush && st.multiscale && !dyeOnly) laySplatFlow(splatVelP, copyCount);
+        if (hasPush && st.multiscale && !dyeOnly) laySplatFlow(splatVelP, copyCount, onSheet);
         if (velOnly) return;
-        laySplatInk(splatDyeP, copyCount, pktCount, st.multiscale && !dyeOnly && Math.max(grid.dyeW, grid.dyeH) >= 1024 && coarse.ready());
+        laySplatInk(splatDyeP, copyCount, pktCount, st.multiscale && !dyeOnly && Math.max(grid.dyeW, grid.dyeH) >= 1024 && coarse.ready(), onSheet);
         laidDye = true;
       };
       // (a pure cusp well is left out)
-      const didAny = runSplatChunks(walls.inOwnInks(queue), 'H', MAX_PKTS, MAX_COPIES, pack.copiesOf, isPureCuspWell, cusps, pack.packCopy, pack.color, pack.range, flushChunk);
+      let didAny = false;
+      walls.bySheet(walls.inOwnInks(queue)).forEach((list, s) => {
+        onSheet = s;
+        if (runSplatChunks(list, 'H', MAX_PKTS, MAX_COPIES, pack.copiesOf, isPureCuspWell, cusps, pack.packCopy, pack.color, pack.range, flushChunk)) didAny = true;
+      });
       if (laidDye) sinceInk = 0;
       return didAny;
     },
 
     syncWindow: (domain, opts = {}) => sync.frame(domain, opts),
+    /** Another piece takes the ink over: the window goes with it (fluid-hyp-zoom-sync.js). */
+    goesOver: (domain, over) => sync.goesOver(domain, over),
 
     step({
       dt = 1 / 60, simTime = 0, velFade = 0.985, dyeFade = 0.9975, curlStrength = 28.0,

@@ -26,7 +26,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getModel: () => page.view.m,
     getPrintKind: () => enginePrint(print.kind),
     onJetStyle: () => parts.printMenu.syncJetStyle(),
-    onJetWells: () => { parts.printMenu.syncJetWellsUI(); parts.printMenu.syncTimeColorKey(); },
+    // (another set of jets is laid. What each has is told on their piece, and that follows a slider by up to ten pictures: an address that was written before it came says what was told a step before. jet-copies.js, tcEachWord)
+    onJetWells: () => { parts.printMenu.syncJetWellsUI(); parts.printMenu.syncTimeColorKey(); parts.url?.touch(); },
     onLoopStatus: () => parts.printMenu.syncTimeColorKey(),
     // (the solve of a time reversal runs the fluid at several steps a frame for a few seconds: a frame of it that comes
     // late is the solve's own, and no reason to draw the picture coarser from then on; and a picture that runs on that
@@ -48,7 +49,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : isChoosing()),
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),

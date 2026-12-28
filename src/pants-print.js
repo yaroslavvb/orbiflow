@@ -31,7 +31,7 @@ import { apply, mul, inv, dist, mdot } from './hyp.js';
 import { geometry, inCollar } from './tree.js';
 import { locate } from './tile-locate.js';
 import { TileSet } from './tile-set.js';
-import { HORN, normalsOf, clipConvex, clipSegment, crossing, areaOf, partsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
+import { HORN, normalsOf, clipConvex, clipSegment, crossing, areaOf, partsOf, cuspsOf, fillStrand, inkStrand, cutStrand, newStretch, entryOf, pantsColouring } from './hyp-pieces.js';
 import { PANTS_CUTS, pantsCutState, pantsCutNames, hasTreePants, memoOf } from './pants-cuts.js';
 import { hasPantsFlat, pantsOfFlat, pantsInfoFlat } from './pants-flat.js';
 import { PANTS_PALETTE, PANTS_INK, MIRROR_RIB, MIRROR_WMAX } from './pants-look.js';
@@ -89,7 +89,7 @@ function ownEntries(geo) {
     for (const par of [0, 1]) {
       const fills = regions.map((r) => fillStrand(r.map((v) => apply(Ci, v)), PANTS_PALETTE[col[y]][toned(st, y) ? par : 0])).filter(Boolean);
       pieces += fills.length;
-      out[y + par * P] = entryOf([...fills, ...mirrors, ...lines]);
+      out[y + par * P] = entryOf([...fills, ...mirrors, ...lines], cuspsOf(H, Ci));
     }
   }
   return { out, pieces, pants: P };
@@ -155,7 +155,7 @@ function cutEntries(geo, stA) {
       }
     }
     pieces += strands.length;
-    out[y + par * P] = entryOf([...strands, ...lines]);
+    out[y + par * P] = entryOf([...strands, ...lines], cuspsOf(H, Ci));
     // the own tiles next to this one, of kinds not yet seen: the cut's tile found here, in their coordinates
     const from = first || seed;
     for (const r of geo.nb[y][par]) {

@@ -2,11 +2,12 @@
 // Angles follow each copy's frame (`framesOf`), so orientations evolve continuously under sliders and re-cutting.
 
 import { projectEuclidInto, seenScale } from './euclid-chart.js';
-import { bandCurve, bandLineScale, markAngleChart, project, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { bandCurve, bandLineScale, markAngleChart, project, projectIdeal, radialCurve, radialLineSeen, radialScaleAtPx } from './chart.js';
+import { straightRim } from './chart-kinds.js';
 import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
-import { lightOut, smooth, wrapPi } from './gl-math.js';
+import { lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -463,16 +464,17 @@ export const ARROW_MIN_LEN = 14;
 
 /**
  * Append a crisp filled directional dart arrowhead at screen position (x, y) pointing along unit vector (ux, uy).
- * Proportions match the GLSL arrowhead SDF in CONE_FS (`n = -1`).
+ * Proportions match the GLSL arrowhead SDF in CONE_FS (`n = -1`). `one`: of thousands in one path. Its last side is drawn and
+ * the outline not closed: closePath() takes as long as the path has points by then, in Chrome.
  */
-export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE) {
+export function arrowHeadPath(path, x, y, ux, uy, size = ARROW_SIZE, one = false) {
   const tip = 0.58 * size, back = -0.46 * size, notch = -0.20 * size, halfW = 0.44 * size;
   const nx = -uy, ny = ux;
   path.moveTo(x + tip * ux, y + tip * uy);
   path.lineTo(x + back * ux + halfW * nx, y + back * uy + halfW * ny);
   path.lineTo(x + notch * ux, y + notch * uy);
   path.lineTo(x + back * ux - halfW * nx, y + back * uy - halfW * ny);
-  path.closePath();
+  if (one) path.lineTo(x + tip * ux, y + tip * uy); else path.closePath();
 }
 
 /** The same as its two halves, each a row of points: one that has no notch. */
@@ -490,8 +492,8 @@ export function arrowHeadsPath(path, list) {
 }
 
 /**
- * Compute evenly spaced directional arrowhead placements `[{ x, y, ux, uy, ang }]` along a screen polyline
- * `pts = [[x, y], ...]`, respecting `forward` orientation and `minLen` / `spacing` / `edgeMargin` in CSS px.
+ * Compute evenly spaced directional arrowhead placements `[{ x, y, ux, uy, ang, seg, t }]` along a screen polyline
+ * `pts = [[x, y], ...]`, respecting `forward` orientation and `minLen` / `spacing` / `edgeMargin` in CSS px. `seg`, `t`: a part t of the way from the point pts[seg] to the next.
  */
 export function polylineArrowPlacements(pts, { spacing = 78, minLen = ARROW_MIN_LEN, edgeMargin = 14, forward = true, midOnly = false } = {}) {
   if (!pts || pts.length < 2) return [];
@@ -520,7 +522,7 @@ export function polylineArrowPlacements(pts, { spacing = 78, minLen = ARROW_MIN_
     const t = Math.max(0, Math.min(1, (s - s0) / dl));
     const ax = pts[seg][0], ay = pts[seg][1], bx = pts[seg + 1][0], by = pts[seg + 1][1];
     const ux = dirSign * ((bx - ax) / dl), uy = dirSign * ((by - ay) / dl);
-    out.push({ x: ax + t * (bx - ax), y: ay + t * (by - ay), ux, uy, ang: Math.atan2(uy, ux) });
+    out.push({ x: ax + t * (bx - ax), y: ay + t * (by - ay), ux, uy, ang: Math.atan2(uy, ux), seg, t });
   }
   return out;
 }
@@ -560,8 +562,20 @@ export function cuspArcParams(x, y, ix, iy, rad, cw = false) {
   };
 }
 
+/** So large (px, projectIdeal's rad) a cusp's horocycle is on the screen at the least for the cusp to have its mark, and how high its ideal point then stands at the most, where the chart tells that by the height alone. */
+export const CUSP_LEAST = 4;
+export function cuspsSeenTo(G) {
+  let lo = 1, hi = 1e9;
+  for (let i = 0; i < 40; i++) { const z = Math.sqrt(lo * hi); if (projectIdeal(G, [z, 0, z]).rad < CUSP_LEAST) hi = z; else lo = z; }
+  return hi;
+}
 /** The radius (px) of a cusp's dot; rad: its horocycle's own on the screen (projectIdeal, chart.js). */
 export const cuspDot = (rad) => Math.max(1.3, Math.min(3.6, 0.2 * rad));
+/**
+ * How strong its two parts are by that size, the dot and the arc with its arrow: they come in from nothing as a zoom or a hand brings a cusp nearer. By the rim there are cusps by the hundred, and with each part there at one stroke the
+ * rim of ∗23∞ had a string of white dots, and under a zoom of a hundredth one or another went on or off in every picture.
+ */
+export const cuspDotIn = (rad) => smoothstep(CUSP_LEAST, 8, rad), cuspArrowIn = (rad) => smoothstep(10, 18, rad);
 /** The way from a cusp's place on the rim (pt: chart.js projectIdeal) into the picture, whose middle is (cx, cy): into `out`. */
 export function cuspInward(G, pt, cx, cy, out) {
   let ix = 0, iy = -1;
@@ -575,6 +589,15 @@ export function cuspInward(G, pt, cx, cy, out) {
   }
   out[0] = ix; out[1] = iy;
   return out;
+}
+/**
+ * How far in from its place the mark of radius r stands, (ix, iy) the way into the picture, where the rim is the pane's own edge, as the half-plane's foot is and both edges of the band: so far that it is whole. (Until Mon 28 Dec 2026 half of it lay beyond the
+ * pane, whoever laid it.) As a zoom takes the rim off that edge, to either side, it is less by as much.
+ */
+export function cuspStandsIn(G, pt, ix, iy, r) {
+  if (G.deep || !straightRim(G.chart)) return 0;
+  const room = iy < 0 ? G.H - pt.y : iy > 0 ? pt.y : ix > 0 ? pt.x : G.W - pt.x;
+  return Math.max(0, r - Math.abs(room));
 }
 
 /** Append a compact cusp-rotation horocyclic arc + directional arrowhead into `arcPath` and `headPath`. */

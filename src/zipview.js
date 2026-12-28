@@ -225,7 +225,7 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
   }
   function ensureStage() {
     if (stage) return;
-    stage = createStage(els.canvas, els.labels);
+    stage = createStage(els.canvas, els.labels, () => open || closing);
     ensureMarkLayer();
     // (a turn or a zoom of the patch by hand is exposed over each frame's step, while the page's shutter is on; a
     //  key's whole step and the first view are jumps, drawn sharp; a step of the zipping changes the shape, and is

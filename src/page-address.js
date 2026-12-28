@@ -2,7 +2,7 @@
 //
 //   fullAddress(state)          the surface's own code, and after it a word for each thing that is not as a page opened on
 //                               the bare address would have it: chartWords, printWords, placeWords, figureWords,
-//                               panelWords, playWords, in that order
+//                               panelWords, playWords, drawnWords, in that order
 //   lookOf(hash, model, opts)   the same words read back
 //   named(hash)                 an address as somebody types one for a surface, `#532`, said as the page says it
 
@@ -115,7 +115,7 @@ function chartIn(hash, q, model) {
 }
 
 /** The print, always (an address that names none shows the print its reader wants, printWant), and what is set of it. */
-function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jetWells, jetStyle, tc, waveInks }) {
+function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jetWells, jetStyle, tc, each, fig, waveInks }) {
   const words = ['print=' + print.kind];
   if (marksOn !== marksDefault) words.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
   if (print.kind === 'jets') {
@@ -128,6 +128,8 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
   // (the colouring and the timing of the Jets, the Clocks and the Scrolls, "Time + Color": said only while one is on
   // for this surface. tc-store.js, tcText)
   if (takesTc(print.kind) && tc) words.push('tc=' + tc);
+  if (takesTc(print.kind) && tc && each) words.push('each=' + each);         // (and what each jet has of it, where a cut or a slider has left them otherwise than the surface opens with it: jet-copies.js, tcEachWord)
+  if (takesTc(print.kind) && tc && fig) words.push('fig=' + fig);            // (and on which copy of the pattern the shape lies that the scissors cut, once it is there: body-figure.js, copyWord. A link that does not say it shows the shape as it was until Sun 27 Dec 2026)
   // (the Ripples' colours: said only where every feature has its own. They open with one colour for each kind.)
   if (print.kind === 'waves' && waveInks === 'own') words.push('inks=own');
   // (the Pants layer's cut: said only where it is one of the ready-made ones, by its name. pants-cuts.js)
@@ -214,6 +216,11 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   return words;
 }
 
+/** What he has drawn, under Draw (draw-word.js). The last word, and by far the longest: where an address is cut off on its way, nothing else is lost. */
+const drawnWords = ({ drawn }) => (drawn ? ['drawn=' + drawn] : []);
+/** An address without that word, for the page's record (page-report.js): what somebody draws is his, and goes to those that he gives a link to. (All of it, whatever came into it on its way) */
+export const undrawn = (address) => address.replace(/&drawn=[^&]*/g, '');
+
 /** Which plane a kind of surface has its pattern in (three-planes.js). */
 const KAPPA = { H: 1, E: 0, S: -1 };
 /**
@@ -230,12 +237,13 @@ function asBefore(state) {
 /** The page as it stands (page-url.js gives it) as an address's hash, without its '#'. */
 export function fullAddress(state) {
   // (the hand's way is told where the view is: past 16 times from the pane's radius over the rim)
-  const { m, viewOf, fresh, chartKind, hand } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
-  const base = encode(m, !!slid), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
+  const { m, viewOf, fresh, chartKind, hand, print, tc } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
+  // (to the last digit with "Time + Color" too: the offsets are said in the generators of the surface's piece, and those go by such digits. With five decimals 30 of 510 surfaces that had been cut had others in the page of their link, `ooo` among them, and that took no assignment)
+  const base = encode(m, !!slid || (takesTc(print.kind) && !!tc)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
-    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state),
+    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state), ...drawnWords(state),
   ].join('&');
 }
 
@@ -300,8 +308,11 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
+    each: /^(?:c[0-7]{1,99}(?:_t(?:r?[0-9ab]){1,99})?|t(?:r?[0-9ab]){1,99})$/.test(q.get('each') || '') ? q.get('each') : '',
+    fig: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('fig') || '') ? q.get('fig') : '',
     copy: /^(?:[0-7](?:\.[0-7]){0,7}_\d{1,2}r?|-?\d{1,7}(?:_-?\d{1,7}(?:\.5)?){5})$/.test(q.get('copy') || '') ? q.get('copy') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
+    drawn: q.get('print') === 'draw' && /^[\w-]{1,4000}$/.test(q.get('drawn') || '') ? q.get('drawn') : '',
   };
 }

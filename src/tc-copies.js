@@ -240,14 +240,28 @@ export function flatCopies(grp, line, o, reach, lineDir = null) {
   return out;
 }
 
+/** Where a line's arrowheads are counted from may lie so far from the piece (the third number of a point: cosh 5), or so many times as far as the copy that is met first: a point farther off has no digits left. */
+const FAR_OFF = 74, FAR_BY = 8;
+/** Does the way from a to b go along the line of the normal n as footH has its direction, or against it? (The hyperbolic plane.) */
+const alongH = (n, [a, b]) => { const { d } = footH(n, a); return mink(onH(b), d) > mink(onH(a), d); };
 /**
  * The generator's copies in the copies of the piece `list` ([{ M }…]): { lines, lineDirs, marks: [{ centre, near }…], ways, horos },
  * the generator itself left out, each once. The lines of the plane are flatCopies' own.
+ *
+ * `was`: what this gave for the picture before. A line that was in it goes the way that it went: where a symmetry of the surface turns a line round, as a mirror across it does, a glide along it goes either way, and which of them it is is only
+ * which copy of the piece is met first. (Until Mon 28 Dec 2026 its arrowheads turned round now and then as the picture went on.) `since`: the frame is another one than that of `was`, for another copy of the piece lies in the middle now: what is at x there is at since x here.
  */
-export function figureCopies(grp, fig, list) {
-  const kind = grp.kind, fix = fixOf(kind), scale = grp.scale || 1, out = { lines: [], lineDirs: [], walls: [], marks: [], ways: [], horos: [] };
+export function figureCopies(grp, fig, list, was = null, since = null) {
+  const kind = grp.kind, fix = fixOf(kind), scale = grp.scale || 1, out = { lines: [], lineDirs: [], ways: [], walls: [], marks: [], horos: [], went: new Map() };
   const seen = new Set(), unit = kind === 'E' ? GRID * scale : GRID;
   const once = (tag, key) => { const k = tag + key; if (seen.has(k)) return false; seen.add(k); return true; };
+  const back = since && was ? invIso(kind, since) : null;
+  /** Two points of the line n, of the copy C: its arrowheads are counted from the first, and point to the second. As they were; and once the first is FAR_OFF, two of this copy's own, the same way round. */
+  const dirOf = (n, key, C) => {
+    const own = fig.lineDir.map((x) => fix(apply3(C, x))), then = was?.went.get(back ? lineKey(kind, upright(apply3(back, n)), scale) : key), went = then && back ? then.map((x) => fix(apply3(since, x))) : then;
+    if (went && !(kind === 'H' && went[0][2] > Math.max(FAR_OFF, FAR_BY * own[0][2]))) return went;
+    return !went || alongH(n, own) === alongH(n, went) ? own : [own[0], onH(own[0].map((v, i) => -2 * mink(own[0], own[1]) * v - own[1][i]))];
+  };
   if (fig.line) once('l', lineKey(kind, fig.line, scale));
   if (fig.wall) once('W', wallKey(kind, fig.wall, unit));
   if (fig.centre) once('c', keyOf(fig.centre, unit));
@@ -255,10 +269,12 @@ export function figureCopies(grp, fig, list) {
   if (fig.horo) once('h', keyOf(fig.horo.n));
   for (const { M: C } of list) {
     if (fig.line && kind !== 'E') {
-      const n = upright(apply3(C, fig.line));
-      if (once('l', lineKey(kind, n, scale))) {
+      const n = upright(apply3(C, fig.line)), key = lineKey(kind, n, scale);
+      if (once('l', key)) {
+        const dir = fig.lineDir ? dirOf(n, key, C) : null;
         out.lines.push(n);
-        out.lineDirs.push(fig.lineDir ? fig.lineDir.map((x) => fix(apply3(C, x))) : null);
+        out.lineDirs.push(dir);
+        if (dir) out.went.set(key, dir);
       }
     }
     if (fig.wall) {
@@ -318,7 +334,7 @@ export function lineCurve(kind, line, o, reach, long = false, dir = null) {
   const top = Math.acosh(Math.max(1.05, Math.cosh(reach) / Math.cosh(away))), N = Math.max(3, Math.ceil(top / 1.1)), ts = [];
   for (let i = -N; i <= N; i++) { if (i) ts.push((top * i) / N); else ts.push(-0.05, 0.05); }
   if (dir && mink(dir[1], d) < mink(dir[0], d)) ts.reverse();
-  return { f: (t) => onH(pointAlong('H', c0, d, t)), ts };
+  return { f: (t) => onH(pointAlong('H', c0, d, t)), ts, few: [0, N >> 1, N, N + 1, 2 * N + 1 - (N >> 1), 2 * N + 1].map((i) => ts[i]) };
 }
 
 /**
@@ -340,17 +356,17 @@ export function wallCurve(kind, wall, o, reach, long = false) {
         const s0 = u[0] * (o[0] - a[0]) + u[1] * (o[1] - a[1]), half = Math.sqrt(reach * reach - off * off);
         if (s0 + half <= 0 || s0 - half >= len) return null;
       }
-      return { f: (s) => [a[0] + s * u[0], a[1] + s * u[1], 1], ts: evenly(len, long ? 8 : 4) };
+      return { f: (s) => [a[0] + s * u[0], a[1] + s * u[1], 1], ts: evenly(len, long ? 8 : 4), few: evenly(len, 2) };
     }
     if (kind === 'S') {
       const len = Math.acos(Math.max(-1, Math.min(1, dot3(a, b)))), sinL = Math.sin(len);
       if (!(sinL > 1e-9)) return null;
-      return { f: (s) => unit3(combine3(Math.sin(len - s) / sinL, a, Math.sin(s) / sinL, b)), ts: evenly(len, 6), len };
+      return { f: (s) => unit3(combine3(Math.sin(len - s) / sinL, a, Math.sin(s) / sinL, b)), ts: evenly(len, 6), few: evenly(len, 2), len };
     }
     const ch = Math.max(1, -mink(a, b)), len = Math.acosh(ch), sh = Math.sinh(len);
     if (!(sh > 1e-9)) return null;
     if (-mink(o, a) > Math.cosh(reach + len)) return null;
-    return { f: (s) => { const ka = Math.sinh(len - s) / sh, kb = Math.sinh(s) / sh; return onH([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1]]); }, ts: evenly(len, Math.max(4, Math.ceil(len / 0.8))) };
+    return { f: (s) => { const ka = Math.sinh(len - s) / sh, kb = Math.sinh(s) / sh; return onH([ka * a[0] + kb * b[0], ka * a[1] + kb * b[1]]); }, ts: evenly(len, Math.max(4, Math.ceil(len / 0.8))), few: evenly(len, 2) };
   }
   if (wall.type === 'semi' && kind === 'S') return { f: (s) => unit3(pointAlong('S', wall.a, wall.m, s)), ts: evenly(Math.PI, 12), len: Math.PI };
   if (wall.type === 'ray') {
@@ -387,51 +403,62 @@ export function wallCurve(kind, wall, o, reach, long = false) {
 export function horoCurve(horo, C = null) {
   const { p, A } = horo, a1 = apply3(A, p), a2 = apply3(A, a1), L = Math.sqrt(Math.max(1e-12, mink(a1, a1))), ts = [];
   for (let k = 0; k <= 24; k++) ts.push((2 / L) * Math.tan(0.4985 * Math.PI * (k / 12 - 1)));
-  return { f: (s) => { const x = [p[0] + s * a1[0] + (s * s / 2) * a2[0], p[1] + s * a1[1] + (s * s / 2) * a2[1], p[2] + s * a1[2] + (s * s / 2) * a2[2]]; return onH(C ? apply3(C, x) : x); }, ts };
+  return { f: (s) => { const x = [p[0] + s * a1[0] + (s * s / 2) * a2[0], p[1] + s * a1[1] + (s * s / 2) * a2[1], p[2] + s * a1[2] + (s * s / 2) * a2[2]]; return onH(C ? apply3(C, x) : x); }, ts, few: ts.filter((_, k) => k % 3 === 0) };
 }
 
 /** A short way from a to b (the plane). */
 export const wayCurve = ([a, b]) => ({ f: (t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), 1], ts: [0, 0.5, 1] });
 
 const DEEP = 9, FLAT = 0.35, NEAR = 5;
+/** So often a curve that is begun with few places is halved at the most: a part between two of those may be most of a curve about a point at infinity. */
+const DEEP_OF_FEW = 20;
 /**
  * The curve on the canvas: { rows: [[[x, y]…]…], long, size }. The rows are cut where the chart does not show the
  * curve or tears it apart; between two places the curve is followed until it is straight to a third of a pixel.
  * `long`: how many px of it lie on the canvas; `size`: the largest number of px that a unit of the curve's own length
  * takes between two of the places looked at first (`far(t0, t1)`: the curve's length between them, by default t1 − t0).
  * `out`: how far beside the canvas it is still followed, px.
+ *
+ * `lean`, px: the curve of a picture in motion, of which there are hundreds, by as few places as it may be told by: it is begun at the `few` of them that it has, a straight one is told by its
+ * two ends, and it lies as far beside itself. Each of its rows has `per`: how many px a unit of the curve's length takes from the place before to each of its places.
  */
-export function traceCurve({ f, ts, far }, at, W, H, out = 40) {
-  const rows = [];
+export function traceCurve({ f, ts, few, far }, at, W, H, out = 40, lean = 0) {
+  const rows = [], flat = lean || FLAT, deep = lean ? DEEP_OF_FEW : DEEP, unit = far || ((a, b) => b - a), first = (lean && few) || ts, part = first === ts ? Infinity : 0.75 * Math.abs(unit(ts[0], ts[1]));
   let row = null, long = 0, size = 0;
   const off = (a, b, m) => (a[0] < -out && b[0] < -out && m[0] < -out) || (a[0] > W + out && b[0] > W + out && m[0] > W + out)
     || (a[1] < -out && b[1] < -out && m[1] < -out) || (a[1] > H + out && b[1] > H + out && m[1] > H + out);
   const inside = (p) => p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H;
-  const step = (a, b) => {
-    if (!row) { row = [a]; rows.push(row); }
+  /** What a unit takes from a to b counts for the size, where one of them is in the picture. */
+  const sized = (a, b, ta, tb) => { const l = Math.abs(unit(ta, tb)); if (a && b && l > 1e-12 && (inside(a) || inside(b))) size = Math.max(size, Math.hypot(b[0] - a[0], b[1] - a[1]) / l); };
+  const step = (a, b, ta, tb) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!row) { row = [a]; rows.push(row); if (lean) row.per = [0]; }
     row.push(b);
-    if (inside(a) || inside(b)) long += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (lean) { row.per.push(l / Math.max(1e-12, Math.abs(unit(ta, tb)))); if (row.length === 2) row.per[0] = row.per[1]; }
+    if (inside(a) || inside(b)) long += l;
   };
   const seg = (ta, a, tb, b, d) => {
     if (!a && !b) { row = null; return; }
     const gap = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : Infinity;
-    if (d >= DEEP) { if (gap < 12) step(a, b); else row = null; return; }
+    if (d >= deep) { if (gap < 12) step(a, b, ta, tb); else row = null; return; }
     // (two places of it that near are joined as they are: of the many small copies towards a rim that is half of the reckoning)
-    if (gap < NEAR && inside(a) && inside(b)) { step(a, b); return; }
+    if (gap < NEAR && inside(a) && inside(b)) { step(a, b, ta, tb); return; }
     const tm = (ta + tb) / 2, m = at(f(tm));
+    // (a curve that is begun with few places is as large as it is at rest: by parts as long as those that it is looked at in then)
+    if (Math.abs(unit(ta, tm)) > part) { sized(a, m, ta, tm); sized(m, b, tm, tb); }
     if (a && b && m) {
       if (off(a, b, m)) { row = null; return; }
       const am = Math.hypot(m[0] - a[0], m[1] - a[1]), mb = Math.hypot(b[0] - m[0], b[1] - m[1]);
       const bend = gap > 1e-9 ? Math.abs((m[0] - a[0]) * (b[1] - a[1]) - (m[1] - a[1]) * (b[0] - a[0])) / gap : am;
       // (nearly straight, and the middle about midway between the two: a tear puts it beside one of them)
-      if (bend < FLAT && am + mb - gap < 1 && Math.max(am, mb) < 4 * Math.min(am, mb) + 2 && (d > 0 || gap < 400)) { step(a, m); step(m, b); return; }
+      if (bend < flat && am + mb - gap < 1 && Math.max(am, mb) < 4 * Math.min(am, mb) + 2 && (d > 0 || gap < 400)) { if (lean) step(a, b, ta, tb); else { step(a, m, ta, tm); step(m, b, tm, tb); } return; }
     }
     seg(ta, a, tm, m, d + 1); seg(tm, m, tb, b, d + 1);
   };
-  let ta = ts[0], a = at(f(ta));
-  for (let i = 1; i < ts.length; i++) {
-    const tb = ts[i], b = at(f(tb)), dt = far ? Math.abs(far(ta, tb)) : Math.abs(tb - ta);
-    if (a && b && dt > 1e-12 && (inside(a) || inside(b))) size = Math.max(size, Math.hypot(b[0] - a[0], b[1] - a[1]) / dt);
+  let ta = first[0], a = at(f(ta));
+  for (let i = 1; i < first.length; i++) {
+    const tb = first[i], b = at(f(tb));
+    sized(a, b, ta, tb);
     seg(ta, a, tb, b, 0);
     ta = tb; a = b;
   }

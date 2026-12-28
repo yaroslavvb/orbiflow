@@ -107,7 +107,9 @@ const sparksOf = (ctx) => createSparkSystem({
   getDomain: () => ctx.currentDomain,
   getDomBox: () => ({ domCx: ctx.domCx, domCy: ctx.domCy, domHx: ctx.domHx, domHy: ctx.domHy }),
   getSimTime: () => ctx.simTime,
-  getDyeRes: () => ctx.DYE_RES,
+  getDyeRes: () => ctx.texSide(ctx.DYE_RES),
+  getDyeRows: () => ctx.usedRows(ctx.DYE_RES),
+  getAcross: () => ctx.across,
   getPerfHooks: () => ctx.perfHooks,
   getVelRead: () => ctx.carrier(),
   getDyeRead: () => ctx.dyeFbo.read,
@@ -171,7 +173,7 @@ function setTuning(ctx, t = null) {
   ctx.seepReach = Math.round(num(t?.seepReach, TUNING.seepReach, 1, 8));
   const was = ctx.multiscale;
   ctx.multiscale = bool(t?.multiscale, ctx.multiscale, TUNING.multiscale);
-  if (ctx.multiscale !== was && ctx.dropZooms) ctx.dropZooms();
+  if (ctx.multiscale !== was && ctx.dropZooms) { ctx.dropZooms(); ctx.dropScaled(); }
   ctx.dyeOnly = bool(t?.dyeOnly, ctx.dyeOnly, false);
   ctx.farOn = bool(t?.far, false, false);
   const out = tuningOf(ctx);
@@ -240,6 +242,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     /** Whether the pressure is to have its far part here and the card is still making the programs; each is asked for by this. */
     isFarAwaited: () => ctx.farOn && ctx.farAwaited(),
     isActive: () => ctx.active && onCard(),
+    isComing: ctx.isComing,
     setPerf: ctx.bindPerf,
     setPaintShine(pts) { ctx.paintShine = Array.isArray(pts) ? pts : []; },
     finishGl: ctx.finishFluidGl,

@@ -80,16 +80,21 @@ vec3 msCascade(vec2 uv, float res, float ppt, float simTime, float activity) {
 }
 uniform int uDyeOnly;
 uniform float uOverlay;
+float reliefOf(vec4 ink) { return max(dot(ink.rgb, vec3(0.299, 0.587, 0.114)), clamp(ink.a, 0.0, 1.0) * 0.35); }
+// How steep that is from this pixel to the next, to the right and up, how fast that changes, and by how much of it the relief is to go: by a display that has read the ink beside the pixel (inkSlope, fluid-shaders-parts-h.js). 0: none has, and the card's own differences stand for it.
+vec4 gSlope = vec4(0.0);
 vec4 shadeFluidCore(vec4 dye, float dark, float rimCov, float rimSoft, float globeShade, float specMask, float mag, float lod, float nativeGrad) {
   float inkAmt = clamp(dye.a, 0.0, 1.0);
   if (uOverlay > 0.5 && inkAmt <= 1e-4) return vec4(0.0);
   vec3 ground = ${fluidGroundGLSL('dark')};
   vec3 groundShaded = ground * globeShade;
-  float relief = max(dot(dye.rgb, vec3(0.299, 0.587, 0.114)), inkAmt * 0.35);
+  float relief = reliefOf(dye);
   float dx = dFdx(relief);
   float dy = dFdy(relief);
   vec3 col = groundShaded;
   if (${inked}) {
+    dx = mix(dx, gSlope.x, gSlope.w);
+    dy = mix(dy, gSlope.y, gSlope.w);
     vec3 inkCol = clamp(dye.rgb / inkAmt, 0.0, 1.0);
     float lum = dot(inkCol, vec3(0.299, 0.587, 0.114));
     float lodFade = smoothstep(0.5, 2.5, lod);
@@ -105,7 +110,9 @@ vec4 shadeFluidCore(vec4 dye, float dark, float rimCov, float rimSoft, float glo
     float s2 = ndl * ndl;
     float s4 = s2 * s2;
     float s8 = s4 * s4;
-    float spec = s8 * s8 * s2 * specMask * (1.0 - 0.85 * lodFade) * crowdFade * reliefOn;
+    // (where the slope changes much from one pixel to the next, a pixel has the mean of many shines: wider, and as much fainter)
+    float bend = rGain * gSlope.z, narrow = 1.0 / (1.0 + 5.0 * bend * bend);
+    float spec = mix(s8 * s8 * s2, narrow * pow(ndl, 18.0 * narrow), gSlope.w) * specMask * (1.0 - 0.85 * lodFade) * crowdFade * reliefOn;
     float edgeSpec = max(0.0, spec - 0.004);
     // Gradient-coupled micro-contrast along fine turbulent filaments (native floor omitted on spherical child composite)
     float gradScale = nativeGrad > 0.0 ? (nativeGrad + (1.0 - nativeGrad) * mag) : mag;
@@ -172,14 +179,17 @@ vec3 linMipOpticalLin(vec4 m, vec3 groundShaded) {
 `;
 export const LIN_MIP_HELPER_GLSL = SRGB_GLSL + LIN_MIP_OPTICAL_GLSL;
 
-/** The fine eddies of an enlarged picture (msCascade), after buildCatmull5TapGLSL: the ink read again a little along them. `res`: the picture's side. */
-export const fineEddiesGLSL = (res) => `
+/**
+ * The fine eddies of an enlarged picture (msCascade), after buildCatmull5TapGLSL: the ink read again a little along them. `res`: the picture's side. Where the picture has sheets of the piece (fluid-sheets.js) they go by the piece: `at` is the place on it,
+ * `side` its own side, and `per` what a way there is on the picture.
+ */
+export const fineEddiesGLSL = (res, { at = 'uv', side = res, per = '' } = {}) => `
   if (mag > 0.01 && uMsCascade > 0.5 && ppt > 2.2) {
     float dyeGrad = length(t4.rgb - t0.rgb) + length(t3.rgb - t1.rgb) + abs(t4.a - t0.a) + abs(t3.a - t1.a);
-    float edgeFade = smoothstep(0.0, 0.025, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    float edgeFade = smoothstep(0.0, 0.025, min(min(${at}.x, 1.0 - ${at}.x), min(${at}.y, 1.0 - ${at}.y)));
     float act = smoothstep(0.03, 0.26, dyeGrad) * edgeFade;
     if (act > 0.004) {
-      vec3 ms = msCascade(uv, ${res}, ppt, simTime, act);
+      vec3 ms = msCascade(${at}, ${side}, ppt, simTime, act);${per}
       if (dot(ms.xy, ms.xy) > 1e-12) {
         vec4 adv = textureLod(tex, clamp(uv + ms.xy, lo, hi), 0.0);
         resCol = mix(resCol, adv, 0.65);

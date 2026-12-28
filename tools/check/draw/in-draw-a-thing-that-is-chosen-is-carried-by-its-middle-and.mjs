@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { inkAt } from '../helpers/drawing-seen.mjs';
 
 // ---- Draw: a thing that stands, taken in the hand (his note of Mon 14 Dec 2026, 16:26, at the iPad: "in the draw
 // panel … I need to have editing for the wheels, like selecting a wheel. I should be able to … move it around") ----
@@ -75,18 +76,6 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
         }
         return out;
       }, [box.x, box.y, box.w, box.h, a, e, step]);
-      // (the print's own canvas at a place of the window, where that canvas is the one that shows: [r, g, b, a], or null)
-      const inkAt = (p) => P.evaluate(([x, y]) => {
-        const cv = document.getElementById('drawing');
-        if (!cv || cv.hidden || !cv.width) return null;
-        let g = null;
-        try { g = cv.getContext('2d'); } catch { g = null; }
-        if (!g) return null;
-        const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
-        const px = Math.round((x - r.left) * k), py = Math.round((y - r.top) * k);
-        if (px < 0 || py < 0 || px >= cv.width || py >= cv.height) return null;
-        return Array.from(g.getImageData(px, py, 1, 1).data);
-      }, p);
       const white = (c) => !!c && c[0] >= 235 && c[1] >= 235 && c[2] >= 235 && c[3] >= 200;
 
       // (every view of the surface, as the view's card has them: the short list under the views' key has had three and the
@@ -177,10 +166,10 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
           // 2. the marks, where the print's own canvas shows: a dot of some 5 px at the chosen thing's middle (and, at
           //    the end of this thing's turn, none there once another tool is in hand, which lets the thing go)
           const at3 = [[3, 0], [-3, 0], [0, 3], [0, -3]], at12 = [[12, 0], [-12, 0], [0, 12], [0, -12]];
-          const mid = await inkAt(A), near = [], far = [];
+          const mid = await inkAt(P, A), near = [], far = [];
           if (mid) {
-            for (const d of at3) near.push(white(await inkAt(add(A, d))));
-            for (const d of at12) far.push(white(await inkAt(add(A, d))));
+            for (const d of at3) near.push(white(await inkAt(P, add(A, d))));
+            for (const d of at12) far.push(white(await inkAt(P, add(A, d))));
           }
 
           // 3. carried by its middle: the same thing at another place, still chosen, nothing more in the drawing
@@ -319,7 +308,7 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
           if (mid) {
             const here = await one(id);
             await act('tool', 'pen'); await waitFrames(P, 3);
-            const bare = await inkAt(A);
+            const bare = await inkAt(P, A);
             n.marks++;
             if (!(white(mid) && near.every(Boolean) && far.filter(Boolean).length <= 2 && here && same(here.at, was.at) && !white(bare))) {
               bad.marks.push(`${tag}: at its middle the canvas has ${mid.join(',')}, white ${near.filter(Boolean).length} of 4 at 3 px and ${far.filter(Boolean).length} of 4 at 12 px, and ${bare ? bare.join(',') : 'nothing'} with the pen in hand${here && same(here.at, was.at) ? '' : ' (the thing is not where it was made)'}`);

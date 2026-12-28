@@ -14,8 +14,8 @@ import { rimRgb, isCollapsedPoly } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
 import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx, middleScale, strandsOf } from './chain-gl-ribbons.js';
-import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
-import { tellRim } from './chain-gl-rim.js';
+import { drawLinesLayer } from './chain-gl-lines.js';
+import { isBareByRim, tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
 import { FINE_PX } from './smooth.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -340,9 +340,9 @@ const some = (list) => !!(list && list.length);
  * The programs that a picture of these parts is drawn with, by their names in chain-gl.js: so that each has made its first draw before the
  * picture that needs it, and what it has no need of does not keep it waiting. `alone`: the marks, over a pattern that another painter has.
  */
-export function programsOfScene({ kind, alone = false, collar, weave, woven, commas, funnels, cones, lines, segs, glides, ideal }) {
+export function programsOfScene({ kind, alone = false, collar, weave, woven, commas, funnels, cones, lines, segs, glides, sceneIdeal }) {
   const names = new Set();
-  if (some(cones) || some(ideal)) names.add('cone');
+  if (some(cones)) names.add('cone');
   if (some(segs) || some(glides) || (some(lines) && lines.some((l) => !l.open))) names.add('line');
   if (alone) return names;
   names.add('ground');
@@ -351,11 +351,11 @@ export function programsOfScene({ kind, alone = false, collar, weave, woven, com
   if (commas?.polys?.some(Boolean)) names.add('comma');
   if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
   if (!some(collar)) return names;
-  if (collar.byTile && kind !== 'E') return names.add('sheetFill').add('sheetLine');
+  if (collar.byTile && kind !== 'E') { if (collar.some((e) => e?.cusps?.length)) names.add('cuspFill'); return names.add('sheetFill').add('sheetLine'); }
   for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
     if (!poly) continue;
     if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');
-    else { names.add('comma'); if (poly.cuspE > 0 && some(ideal)) names.add('cuspFill'); }
+    else { names.add('comma'); if (poly.cuspE > 0 && some(sceneIdeal)) names.add('cuspFill'); }
   }
   return names;
 }
@@ -410,7 +410,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,
     cones: params.cones, mark: params.mark, mirrorInk: params.mirrorInk,
     funnels: params.funnels, orders: params.orders, frames: params.frames, markUnit: params.markUnit,
-    lines: params.lines, segs: params.segs, glides: params.glides, ideal: params.ideal, sceneIdeal: params.sceneIdeal || params.ideal,
+    lines: params.lines, segs: params.segs, glides: params.glides, sceneIdeal: params.sceneIdeal,
     weave: params.weave, woven: params.woven, gap: params.gap, levelGap: params.levelGap, commas: params.commas,
     scaleE, zoom, scene: params.scene || null, model: params.model || null, view: params.view || null,
     // (nearer: 0 where the picture stands as it opens, or from farther off; else how many times nearer than its own pixels it is looked at: 1, and more for a field)
@@ -434,8 +434,8 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     // Canvas order and count work actually submitted, even for empty scenes.
     if (params.openTint) drawEuclidOpenTintLayer(ctx, frame);
     drawConesLayer(ctx, frame);
-    drawLinesAndIdealLayer(ctx, frame);
-    return { drewCones: true, drewLines: true, drewSegs: true, drewIdeal: !isEuclid, submitted: frame.submitted, generatorLine: frame.generatorLine };
+    drawLinesLayer(ctx, frame);
+    return { drewCones: true, drewLines: true, drewSegs: true, submitted: frame.submitted, generatorLine: frame.generatorLine };
   }
   const outlineFirst = isOutlineOnlyCollar(frame.collar);
   drawEuclidOpenTintLayer(ctx, frame);
@@ -445,14 +445,14 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
   drawWeaveLayer(ctx, frame);
   if (!outlineFirst) drawRibbonsLayer(ctx, frame);
   if (funnelCount > 0 && !params.noCuffs) drawFunnelCuffsLayer(ctx, frame, funnelCount);
-  drawLinesAndIdealLayer(ctx, frame);
+  drawLinesLayer(ctx, frame);
   const drewCones = drawConesLayer(ctx, frame);
 
   const res = ctx._sceneRes;
   res.drewCones = drewCones;
   res.drewLines = drawLines;
   res.drewSegs = drawLines;
-  res.drewIdeal = drawLines && !isEuclid;
+  res.bareByRim = isBareByRim(frame);
   res.submitted = frame.submitted;
   res.generatorLine = frame.generatorLine;
   return res;

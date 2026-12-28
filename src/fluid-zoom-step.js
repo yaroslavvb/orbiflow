@@ -6,6 +6,7 @@ import { resolveViscosityTuning } from './fluid-quality.js';
 import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { setUniform1fIf } from './fluid-zoom-runtime.js';
 import { advanceBlend } from './fluid-zoom-core.js';
+import { atOneScale } from './fluid-shaders-common.js';
 
 /**
  * A window's passes in the order of their sources: the name of each on the window's record, and what it draws into
@@ -18,7 +19,7 @@ const PASSES = [
   { name: 'pressureP', into: 'scalar', flow: true }, { name: 'gradSubP', into: 'vel', flow: true }, { name: 'advectVelP', into: 'vel', flow: true },
   { name: 'advectDyeP', into: 'dye' }, { name: 'macCormackDyeP', into: 'dye' },
 ];
-export const zoomPasses = (sources, multiscale) => PASSES.map((p, i) => ({ ...p, fs: sources[i] })).filter((p) => multiscale || !p.flow);
+export const zoomPasses = (sources, multiscale) => PASSES.map((p, i) => ({ ...p, fs: multiscale ? sources[i] : atOneScale(sources[i]) })).filter((p) => multiscale || !p.flow);
 
 /**
  * What the pass that fills a window anew is told alike in the three windows: how sharp it reads the piece's ink

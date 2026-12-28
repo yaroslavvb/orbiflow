@@ -1,12 +1,15 @@
 // fluid-sphere-render.js — the ball's fluid on the screen, in each of the sphere's charts: still, or exposed along the way it
 // turned since the frame before (two passes through a small sheet, or one pass of several moments).
 
-import { sphereChartGeom, createPeirceLut, createSheetLut, isSheetChart, sheetStep } from './sphere-chart.js';
+import { sphereChartGeom, createSheetLut, LUT_SPECS, isSheetChart, sheetStep } from './sphere-chart.js';
 import { dyeFaceRes, shutterMoments, shutterMapSide, directMoments, peirceTaps } from './plan-fluid-sphere.js';
 import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
+import { programsAhead, programsAtOnce } from './programs-ahead.js';
+import { nameOfTexts, turnsOf } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID } from './chart-ids.js';
 
 function expSO3(ux, uy, uz, ang) {
@@ -53,9 +56,9 @@ const isDisc = (chartId) => chartId === GLOBE_ID || chartId === PROJDISC_ID || c
 
 /**
  * `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseDyeRes`: the side of the ink's faces before a view asks for
- * more; `setDyeRes`: gives them another; `tent`: fluid-sphere-tent.js; `vao`: the engine's.
+ * more; `setDyeRes`: gives them another; `tent`: fluid-sphere-tent.js; `vao`: the engine's; `asyncCompile`: no frame waits for a program.
  */
-export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets, programs, tent, vao, setDyeRes, setPassState }) {
+export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets, programs, tent, vao, setDyeRes, setPassState, asyncCompile = false }) {
   const mat3Scratch = new Float32Array(9);
   const mat3View = new Float32Array(9);   // (the frame's view matrix, kept through it: see openFrame)
   const tapLightBuf = new Float32Array(SPHERE_FLUID_MAX_TAPS);
@@ -68,19 +71,22 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   const peirceOut = { dispTaps: 0, dispNoJit: false };
   let lastBlurStats = null;
 
-  let peirceLut = null, peirceLutTried = false;
-  let leeLut = null, leeLutTried = false;
-  function ensureLeeLut() {
-    if (!leeLutTried) { leeLutTried = true; leeLut = createSheetLut(gl, LEE_ID, vao); }
-    return leeLut;
-  }
-  function ensurePeirceLut() {
-    if (!peirceLutTried) {
-      peirceLutTried = true;
-      peirceLut = createPeirceLut(gl, vao);
-    }
-    return peirceLut;
-  }
+  // The tables by which Peirce's square and Lee's triangle are read (sphere-chart.js). In the page each is made between two pictures by the first who
+  // asks for it, be it whoever sees a press coming that may bring its chart (prepareTables) or a frame in that chart; and until it is there the frames work
+  // the map out at every pixel. (Until Sun 27 Dec 2026 the chart's first frame had its program linked, asked the card twice and drew the table: 22 pictures on his iPad)
+  const tables = new Map([PEIRCE_ID, LEE_ID].map((id) => {
+    let lut = null;
+    const texts = LUT_SPECS[id], name = nameOfTexts(...texts), made = (asyncCompile ? programsAhead : programsAtOnce)({
+      context: () => gl, specs: [texts], furnish([table]) { lut = createSheetLut(gl, id, vao, table.prog); return []; },
+    });
+    return [id, {
+      ask: () => (made.ask() ? lut : null),
+      mayComeAhead: (isPressNear) => (isPressNear ? theLinks.mayBeAhead(...texts) : turnsOf(gl).isMet(name)),
+      letGo() { made.forget(); lut?.dispose(); lut = null; },
+    }];
+  }));
+  /** Those that this card has made on an earlier visit, which cost next to nothing now; and where a press may be about to bring one of these charts both, as far as the card can (card-programs.js). */
+  const prepareTables = (isPressNear) => { for (const it of tables.values()) if (it.mayComeAhead(isPressNear)) it.ask(); };
 
   /** The side of the ink's faces that a frame wants, in the chart `Gs`, on a picture `wPx` wide, at the level `tier`. */
   function wantDyeRes(Gs, wPx, tier) {
@@ -120,7 +126,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     ball.chart = Gs.chart || 'globe';
     const dyeRes = wantDyeRes(Gs, wPx, f.tier);
     if (dyeRes !== ball.dyeRes) setDyeRes(dyeRes);
-    f.lut = Gs.chartId === PEIRCE_ID ? ensurePeirceLut() : Gs.chartId === LEE_ID ? ensureLeeLut() : null;
+    f.lut = tables.get(Gs.chartId)?.ask() ?? null;
     f.outFbo = targetFbo && targetFbo.fbo ? targetFbo.fbo : null;
     f.dpr = wPx / W;
     f.meshR = (f.Rpx + 3.0 / f.dpr) / 0.9659258262890683;
@@ -320,6 +326,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     gl.uniform1f(u.uOpen, f.open > 0 ? f.tentT : 0);
     if (u.uZoomLogDelta != null) gl.uniform1f(u.uZoomLogDelta, way.radial);
     if (u.uZoomAbout != null) gl.uniform2f(u.uZoomAbout, way.radial ? -(f.before.zoomOffsetX || 0) / f.Gs.S : 0, way.radial ? (f.before.zoomOffsetY || 0) / f.Gs.S : 0);
+    // (the ball is drawn as far as its edge has gone since the shutter opened: at the far end of the exposure it was so much larger, and lay aside of here)
+    if (way.radial) { const was = Math.exp(-way.radial * f.tentT * (1 + one.soft)), aside = Math.hypot(f.before.zoomOffsetX || 0, f.before.zoomOffsetY || 0); gl.uniform1f(u.uMeshR, f.meshR + Math.max(0, f.Rpx * (was - 1) + aside * Math.abs(1 - was)) / 0.9659258262890683); }
     if (u.uSoft != null) gl.uniform1f(u.uSoft, one.soft);
     gl.uniform1f(u.uTurn, f.turn);
     if (u.uNoJit != null) gl.uniform1f(u.uNoJit, one.noJit ? 1.0 : 0.0);
@@ -387,11 +395,11 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   }
 
   return {
-    render, wantDyeRes, finestDyeRes,
+    render, wantDyeRes, finestDyeRes, prepareTables,
     lastBlurStats: () => lastBlurStats,
     /** The table of the sheet that the last frame showed, Peirce's or Lee's; null for a chart that reads none. (The shock filter
      *  reads the flow through it, after the picture: fluid-display-sphere.js.) */
     sheetLut: () => f.lut,
-    destroy() { if (peirceLut) { peirceLut.dispose(); peirceLut = null; } if (leeLut) { leeLut.dispose(); leeLut = null; } },
+    destroy() { for (const it of tables.values()) it.letGo(); },
   };
 }

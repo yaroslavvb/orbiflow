@@ -143,12 +143,19 @@ const rgss4 = (fn) => `0.25 * (
   ${fn}(cssPos + vec2( 0.125, -0.375) * px)
 )`;
 
+/**
+ * How much of a place `past` px outside of the ball's rim is the ball, and how much of it is the thin line round it. A zoom takes the rim along with the pattern inside, and so does a hand that takes the whole ball: a place that the rim has crossed since the
+ * picture before has as much of the ball as it had for as long as it had it, and of the line too. So a moment in which the place stood outside counts, and has no light. (Until Mon 28 Dec 2026 the pattern was exposed and the rim stood sharp at its new
+ * place, 10 to 16 px from the last one: QUEUE.md, item 17.)
+ */
+const RIM_OF_GLSL = `
+vec2 rimOf(float past) { return clamp(vec2(0.5 - past * uDpr, 0.5 - (abs(past) - 0.65) * uDpr), 0.0, 1.0); }`;
+const rimHere = (radius) => `
+  vec2 rim = rimOf(length(cssPos - uCenter) - ${radius});
+  if (rim.x <= 0.002 && (uFluidMarks > 0.5 || rim.y <= 0.002)) discard;
+  float rimCov = rim.x, rimLine = rim.y;`;
 const GLOBE_RIM_COV_GLSL = `
-  vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
-  float dRim = length(cssPos - uCenter) - uRpx;
-  float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
-  float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-  if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;`;
+  vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;${rimHere('uRpx')}`;
 
 const GLOBE_COMPOSITE_GLSL = `
   vec3 srgb = linToSrgb(rgbLin);
@@ -180,11 +187,7 @@ const CHART_DISC_GLSL = `
     uv *= inversesqrt(max(1e-8, r2)) * 0.9999;
     r2 = dot(uv, uv);
   }`;
-const CHART_RIM_COV_GLSL = `
-    float dRim = length(cssPos - uCenter) - uSphereScale;
-    float rimCov = clamp(0.5 - dRim * uDpr, 0.0, 1.0);
-    float rimLine = clamp(0.5 - (abs(dRim) - 0.65) * uDpr, 0.0, 1.0);
-    if (rimCov <= 0.002 && (uFluidMarks > 0.5 || rimLine <= 0.002)) discard;`;
+const CHART_RIM_COV_GLSL = rimHere('uSphereScale');
 
 // The point p of the ball (in the screen's frame) that each flat chart shows at a place.
 const CHART_POINT_GLSL = {
@@ -210,14 +213,16 @@ const chartSamplers = (n = '') => Object.entries(CHART_POINT_GLSL).map(([chart, 
  * the fluid's marks). Peirce's view slides as well, so there the point itself is found at each moment (`slides`); and on the
  * others too where the picture has grown by a zoom since (uGrown): the turn or the slide goes with it then, so that the place under the
  * hand stands still at every moment (beside). The zoom goes about the chart's middle, or, where a hand takes the whole picture along, about a place far off (uAbout, in the chart's unit).
+ * `round`: the chart is a disc, whose rim goes with a zoom: rim adds up what of the disc and of the line round it each moment has (rimOf).
  */
-const chartTaps = (n, indent, slides = false) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
+const chartTaps = (n, indent, { slides = false, round = false } = {}) => `for (int j = 0; j < ${SPHERE_CHART_MAX_TAPS}; j++) {
   if (j >= uTaps) break;
   float u = (float(j) + ph) * invT, gain = uGrown != 0.0 ? exp(uGrown * u) : 1.0, beside = uGrown != 0.0 ? (gain - 1.0) / (exp(uGrown) - 1.0) : u;
   vec3 pSc = ${slides ? 'peirceToS2Fast(baseZ * gain - (uPeircePan - uPeirceDelta * beside), uPeirceLut, uUsePeirceLut)' : 'uGrown != 0.0 ? chartPoint(mix(uAbout, baseZ, gain)) : pScreen'};
   vec3 pRot = rotVec(uOmegaT * beside, pSc);
-  float w = shutW(u);
-  acc${n} += w * sampleSphere${n}(uViewT * pRot);
+  float w = shutW(u);${round ? `
+  if (uGrown != 0.0) { vec2 on = rimOf((length(mix(uAbout, baseZ, gain)) - 1.0) * uSphereScale); rim += w * on; wAll += w; w *= on.x; }` : ''}
+  if (w > 0.0) acc${n} += w * sampleSphere${n}(uViewT * pRot);
   wSum += w;
 }`.replace(/^/gm, indent);
 // One of the globe's four rows of moments. Where a zoom goes on as well, the pixel's point is found anew at each: it lay as much nearer
@@ -228,8 +233,10 @@ const globeTaps = (acc, sample) => `
           mat3 can = uFirstCan[i];
           for (int j = 0; j < ${DIRECT_MAX_TAPS}; j += 4) {
             if (j >= uTaps) break;
-            float u = (1.0 + uSoft) * (float(j + i) + 0.5) / float(uTaps);
-            ${acc} += shutW(u) * ${sample}(can * globePoint(mix(uCenter + uAbout, at, exp(uGrown * u))));
+            float u = (1.0 + uSoft) * (float(j + i) + 0.5) / float(uTaps), w = shutW(u);
+            vec2 was = mix(uCenter + uAbout, at, exp(uGrown * u)), on = rimOf(length(was - uCenter) - uRpx);
+            rim += w * on;
+            if (on.x > 0.0) ${acc} += w * on.x * ${sample}(can * globePoint(was));
             can = uStrideCan * can;
           }
           continue;
@@ -271,8 +278,13 @@ vec3 globePoint(vec2 cssPos) {${GLOBE_DISC_GLSL}
 
 vec3 sampleGlobeAt(vec2 cssPos) { return sampleSphere(uViewT * globePoint(cssPos)); }
 vec4 sampleGlobeAt4(vec2 cssPos) { return sampleSphere4(uViewT * globePoint(cssPos)); }
+${RIM_OF_GLSL}
 
-void main() {${GLOBE_RIM_COV_GLSL}
+void main() {
+  vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
+  bool zooms = uTaps > 0 && uGrown != 0.0;
+  vec2 rim = zooms ? vec2(0.0) : rimOf(length(cssPos - uCenter) - uRpx);
+  if (!zooms && rim.x <= 0.002 && (uFluidMarks > 0.5 || rim.y <= 0.002)) discard;
   float px = 1.0 / max(1.0, uDpr);
   if (uFluidMarks > 0.5) {
     vec4 acc4 = vec4(0.0);
@@ -285,6 +297,7 @@ void main() {${GLOBE_RIM_COV_GLSL}
     } else {
       acc4 = ${rgss4('sampleGlobeAt4')};
     }
+    float rimCov = zooms ? 1.0 : rim.x;
     ${FLUID_COMPOSITE_GLSL}
     return;
   }
@@ -295,10 +308,13 @@ void main() {${GLOBE_RIM_COV_GLSL}
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 4; i++) {${globeTaps('acc', 'sampleSphere')}
     }
+    // (the mean of the moments that the place was the ball for)
     rgbLin = acc * uEach;
+    if (zooms) { rim *= uEach; rgbLin /= max(1e-4, rim.x); }
   } else {
     rgbLin = ${rgss4('sampleGlobeAt')};
   }
+  float rimCov = rim.x, rimLine = rim.y;
   rgbLin = applyGlobeLighting(rgbLin, cssPos, uCenter, uRpx, uHiTintLin, uDark);${GLOBE_COMPOSITE_GLSL}
 }`;
 
@@ -320,6 +336,7 @@ ${SRGB_GLSL}
 ${SPHERE_SAMPLE_GLSL}
 ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
+${RIM_OF_GLSL}
 
 ${chartSamplers().join('\n\n')}
 
@@ -425,6 +442,7 @@ uniform float uMapPart;    // how much of the texture's side the map takes: it s
 out vec4 o;
 ${GLOBE_SHADE_GLSL}
 ${SPHERE_SAMPLE_GLSL}
+${RIM_OF_GLSL}
 
 void main() {${GLOBE_RIM_COV_GLSL}
 ${GLOBE_DISC_GLSL}
@@ -537,6 +555,7 @@ vec3 chartPoint(vec2 uv) {
   }
   return uSphereChart == 4 ? vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 * r2) : vec3(2.0 * uv, 1.0 - r2) / (1.0 + r2);
 }
+${RIM_OF_GLSL}
 
 void main() {
   vec2 cssPos = (gl_FragCoord.xy * uDstInv) * uCssSize;
@@ -546,17 +565,26 @@ void main() {
   vec3 acc = vec3(0.0);
   float wSum = 0.0;
 
-  if (uSphereChart == 3 || uSphereChart == 4) {${CHART_RIM_COV_GLSL}
+  if (uSphereChart == 3 || uSphereChart == 4) {
+    bool zooms = uGrown != 0.0;
+    vec2 rim = zooms ? vec2(0.0) : rimOf(length(cssPos - uCenter) - uSphereScale);
+    if (!zooms && rim.x <= 0.002 && (uFluidMarks > 0.5 || rim.y <= 0.002)) discard;
+    // (a pixel that no moment has brought to the rim has nothing in it)
+    if (zooms && length(baseZ) - 1.0 > abs(exp(uGrown * (1.0 + uSoft)) - 1.0) * length(baseZ - uAbout) + 2.0 / uSphereScale) discard;
+    float wAll = 0.0;
     vec3 pScreen = chartPoint(baseZ);
     if (uFluidMarks > 0.5) {
       vec4 acc4 = vec4(0.0);
-${chartTaps(4, '      ')}
+${chartTaps(4, '      ', { round: true })}
       acc4 /= max(1e-5, wSum);
+      float rimCov = zooms ? rim.x / max(1e-5, wAll) : rim.x;
       ${FLUID_COMPOSITE_GLSL}
       return;
     }
-${chartTaps('', '    ')}
+${chartTaps('', '    ', { round: true })}
     vec3 rgbLin = acc / max(1e-5, wSum);
+    if (zooms) rim /= max(1e-5, wAll);
+    float rimCov = rim.x, rimLine = rim.y;
     ${GLOBE_COMPOSITE_GLSL}
     return;
   }
@@ -567,7 +595,7 @@ ${chartTaps('', '    ')}
       vec3 pScreen = chartPoint(baseZ);
 ${chartTaps(4, '      ')}
     } else {
-${chartTaps(4, '      ', true)}
+${chartTaps(4, '      ', { slides: true })}
     }
     acc4 /= max(1e-5, wSum);
     float rimCov = 1.0;
@@ -579,7 +607,7 @@ ${chartTaps(4, '      ', true)}
     vec3 pScreen = chartPoint(baseZ);
 ${chartTaps('', '    ')}
   } else {
-${chartTaps('', '    ', true)}
+${chartTaps('', '    ', { slides: true })}
   }
   o = vec4(linToSrgb(acc / max(1e-5, wSum)), 1.0);
 }`;

@@ -180,6 +180,7 @@ async function ballOf(t, print, chart, pane = () => {}) {
     parts: {
       ...parts, disc: D, camera: { clocksCam: {} }, theme: { isDark: () => true }, pacer: { getConfig: () => ({ shutter: 1 }) },
       layout: { shown2: () => shown, patternNeeded: () => true }, timeColor: { scrollBase: () => base, clocksPlan: () => null },
+      printMenu: { isPrintMenuOpen: () => false }, views: { isNoteOpen: () => false }, viewCard: { viewPop: { isOpen: () => false } },   // (no list is open, by which a press might come)
     },
     dom: { $: (id) => canvases[id] || null, stage2: null },
   });
@@ -512,7 +513,7 @@ test('blurInfo reports unblurredMarks: true whenever sharp marks overlay a blurA
 
   // Case 1: strands-gl blurred (blurActive: true) without drawing cones -> sharp cones drawn on #c2
   chain.render = () => true;
-  chain.blurInfo = () => ({ blurActive: true, blurTaps: 12, drewCones: false, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: false });
+  chain.blurInfo = () => ({ blurActive: true, blurTaps: 12, drewCones: false, drewLines: true, drewSegs: true, drewOverlay: false });
   D.draw({
     kind: 'H', chart: 'disc', collar,
     scene: { ...sc, cones: [{ f: 0, order: 3, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] },
@@ -524,7 +525,7 @@ test('blurInfo reports unblurredMarks: true whenever sharp marks overlay a blurA
   assert.equal(D.blurInfo().unblurredMarks, true);
 
   // Case 2: strands-gl blurred AND drewCones + drewLines -> unblurredMarks stays false
-  chain.blurInfo = () => ({ blurActive: true, blurTaps: 12, drewCones: true, drewLines: true, drewSegs: true, drewIdeal: true, drewOverlay: true });
+  chain.blurInfo = () => ({ blurActive: true, blurTaps: 12, drewCones: true, drewLines: true, drewSegs: true, drewOverlay: true });
   D.draw({
     kind: 'H', chart: 'disc', collar,
     scene: { ...sc, cones: [{ f: 0, order: 3, p: [0, 0, 1] }], lines: [], segs: [], glides: [], rims: [] },

@@ -1,6 +1,6 @@
 // page-pane.js — Companion Poincaré pane ("Two features, two handles") bridge extracted from page.js.
 
-import { nameView, settle, sigText } from './model.js';
+import { holdStill as holdStillAt, nameView, settle, sigText } from './model.js';
 import { scene } from './pattern.js';
 import { framesOf, kaleidoPolys, CORNER_SIZE } from './commas.js';
 import { I3, apply, mul, inv, dist } from './hyp.js';
@@ -251,6 +251,8 @@ export function createPaneBridge(deps) {
   const settleAll = () => { if (page.view.m?.st?.view) renamed(settle); };
   /** The name that it had before a hand (model.js, nameView). */
   const nameAgain = (name) => renamed((m) => nameView(m, name));
+  /** The tile that a slider leaves where it is, at the place `at` of the picture (model.js, holdStill). */
+  const holdStill = (at) => renamed((m) => holdStillAt(m, at));
 
   const api = {
     pane,
@@ -273,6 +275,7 @@ export function createPaneBridge(deps) {
     panePush,
     settleAll,
     nameAgain,
+    holdStill,
   };
   return api;
 }

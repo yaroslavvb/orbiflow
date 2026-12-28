@@ -3,8 +3,8 @@
 // (What a reader of the first body-map.js saw, Thu 24 Dec 2026: all but the third of these failed then.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, dist, inv, mul, toOrigin, triArea } from '../src/hyp.js';
-import { decode, doCut, makeModel, setLen, setTw } from '../src/model.js';
+import { apply, dist, inv, matDiff, mul, toOrigin, triArea, tx } from '../src/hyp.js';
+import { decode, doCut, makeModel, setLen, setTw, shift } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { cutBody } from '../src/body-cut.js';
 import { bodyAfter, bodyFor, createTiles, inHexagons, placesOf } from '../src/body-map.js';
@@ -87,14 +87,18 @@ test('once he lets the sliders go the body may be told anew as they stand: nothi
   assert.ok(many > 1000 && worst < 1e-6, `${many} points, moved by ${worst}`);
 });
 
-test('once the sliders are back the print is where it was, however far from its root they have carried the picture', () => {
-  // (each goes to its ends and back, all three of them three times over, with nothing dragged between: so the page does not settle on a nearer root)
+test('once the sliders are back the print is where it was, and it is so however far from its root the picture stands', () => {
+  // (each goes to its ends and back, all three of them three times over, with nothing dragged between. Until Sun 27 Dec 2026 each stroke of a Length held another line, and they took the picture nine units from the tile that it is told
+  // from; now it is back where it was: slider-hold.js. A throw of the hand may go so far, before the page has stood the picture on a nearer tile)
   const m = decode('k=oo&p=Abc.acB&c=2_0_1_o0/2_-0.11_2_o1/4.78619_0_3'), C = cutBody(bodyFor(m), m), cuts = Object.keys(m.st.cuts), was = cuts.map((c) => ({ ...m.st.cuts[c] }));
   const slide = (len, tw) => cuts.forEach((c, k) => { setLen(m, c, len ?? was[k].len); setTw(m, c, tw ?? was[k].tw); }), begins = () => dressed(C, m, skinPrint(m, 'quotient')).parts.map(({ start }) => [...start.M, ...start.at, ...start.R]), first = begins();
+  const stays = (when) => { const now = begins(), off = Math.max(...now.flatMap((row, k) => row.map((x, i) => Math.abs(x - first[k][i])))); assert.ok(now.length === first.length && off < 1e-10, `${when}: where the print begins in a hexagon has moved by ${off}`); };
+  const view = m.st.view.slice();
   for (const [len, tw] of [[0.6, 0.5], [7, 0.5], [7, -0.5]]) { slide(len, tw); slide(); }
-  const now = begins(), off = Math.max(...now.flatMap((row, k) => row.map((x, i) => Math.abs(x - first[k][i]))));
-  assert.ok(m.st.view[8] > 5000, `the root is ${Math.acosh(m.st.view[8])} from the middle of the picture`);
-  assert.ok(now.length === first.length && off < 1e-10, `where the print begins in a hexagon has moved by ${off}`);
+  assert.ok(matDiff(m.st.view, view) < 1e-9, `with the sliders back the picture is ${matDiff(m.st.view, view)} off`);
+  stays('the sliders back');
+  shift(m, tx(9.4)); assert.ok(m.st.view[8] > 5000, `the root is ${Math.acosh(m.st.view[8])} from the middle of the picture`);
+  stays('thrown far');
 });
 
 /** Two places of a model's pattern, both in its home frame: how far they are from being one place of the surface. */

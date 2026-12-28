@@ -2,10 +2,12 @@
 //
 // The disc and what a drag, a pinch and a turn on it do (page-disc.js), the hand (pattern-gestures.js), the camera, the charts and a funnel's aim are the page's own, each made as the page makes it and
 // called in the page's order. What only hears of them is a stand-in that does nothing. drag, twoFingers, notches and swipe of _open-hand-helpers.js, which has the same hand on an open tile, work on this as well.
+import { standOnBand } from '../src/band-line.js';
 import { createFunnelAim } from '../src/funnel-aim.js';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPageCamera } from '../src/page-camera.js';
 import { createPageCharts } from '../src/page-charts.js';
+import { createPageCuts } from '../src/page-cuts.js';
 import { createPageDisc } from '../src/page-disc.js';
 import { createPageLoad } from '../src/page-load.js';
 import { createPagePick } from '../src/page-pick.js';
@@ -14,9 +16,10 @@ import { createPagePlay } from '../src/page-play.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { createPageState } from '../src/page-state.js';
 import { euclidSubtype, isFrieze } from '../src/euclid-chart.js';
+import { build } from '../src/figure-layout.js';
 import { apply, inv, mul, I3 } from '../src/hyp.js';
 import { transpose3 } from '../src/gl-math.js';
-import { makeModel, parseSignature } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, setLen, setTw } from '../src/model.js';
 import { startRadialParams } from '../src/radial-chart.js';
 import { standSphere } from '../src/sphere.js';
 import { areaOfState } from '../src/tree.js';
@@ -30,9 +33,9 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
 /** What takes a motion of the pattern back, by the geometry. */
 export const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
 
-/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. */
-export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, picks = false } = {}) {
-  const m = makeModel(parseSignature(sig)), page = createPageState(), rect = () => ({ left: 0, top: 0, width, height });
+/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. slides: with the sliders of its cuts (page-cuts.js), S.slide. */
+export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, picks = false, slides = false, model = null } = {}) {
+  const m = model ?? makeModel(parseSignature(sig)), page = createPageState(), rect = () => ({ left: 0, top: 0, width, height });
   Object.assign(page.view, { m, chartKind: 'disc', sphereChart: 'globe', wallpaperChart: 'plane', friezeChart: 'plane', rosetteChart: 'plane' });
   if (chart) page.view[CHART_OF[m.kind](m)] = chart;
   page.layout.decomposing = false;
@@ -44,7 +47,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   let gone = I3.slice(), beat = clock.now;
   const parts = Object.fromEntries(['url', 'cuts', 'words', 'views', 'timeColor', 'pick', 'printMenu', 'body', 'places', 'fluid', 'guests', 'stage', 'print'].map((k) => [k, quiet()]));
   Object.assign(parts, {
-    copies: quiet({ painting: no }), layout: quiet({ both: no, shown2: () => true }), play: { getPlay: () => null, handOnPlay: noop, playAt: noop, ride: noop, reframe: noop },
+    copies: quiet({ painting: no, drawUi: quiet() }), layout: quiet({ both: no, shown2: () => true }), play: { getPlay: () => null, handOnPlay: noop, playAt: noop, ride: noop, reframe: noop },
     meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
     loop: { camAcc: quiet(), isFluidBare: no, isBareFluidRimCurrent: no, beforePan: noop, torusPrint: quiet({ steady: false }), draw2In: {} },
     openHand: quiet({ on: no, has: no, isTooFar: no, turns: no, moved: (M) => { gone = mul(M, gone); } }),
@@ -65,6 +68,14 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
     parts.play = createPagePlay({ page, ask, parts, dom: { $: () => null, still: false } });
   }
   if (picks) parts.pick = createPagePick({ page, ask, parts, dom: { still: false } });
+  if (slides) {
+    // (the band stands on its line, as the page opens it: page-load.js, openBand)
+    if (ask.onBand()) { standOnBand(m); disc.setChart('band'); }
+    page.figure.L = build(ask.viewOf());
+    Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, shown3: no }), scene: quiet({ wv: {} }) });
+    Object.assign(parts.loop, { setSlideSettleFrames: noop });
+    parts.cuts = createPageCuts({ page, ask, parts });
+  }
   const S = {
     page, disc, parts, m, size: [width, height],
     /** An event of a pointer, a wheel or a trackpad at a place of the pane. */
@@ -79,6 +90,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
     frames(n = 1, each = noop) {
       for (let i = 0; i < n; i++) {
         each(i); clock.now = beat = Math.max(beat + FRAME, clock.now);
+        if (slides) parts.cuts.flushSlide(true);
         page.hand.inTick = true; disc.step(clock.now, FRAME); if (plays) parts.play.stepPlay(clock.now, FRAME); page.hand.inTick = false; tellDisc();
       }
     },
@@ -94,9 +106,20 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
       return () => { const a = M(), b = E(); return (Math.atan2(a[1] - b[1], b[0] - a[0]) * 180) / Math.PI; };
     },
     gone: () => gone.slice(),
+    /** A step of the slider of a cut's Length ('len') or Twist ('tw'), as its card hears it (cut-card.js). `lifts`: the hand lets go of it there (page-cards.js, onSliderChange). */
+    slide(what, id, v, lifts = false) {
+      parts.cuts.slide((at) => (what === 'tw' ? setTw : setLen)(m, id, v, true, at), id);
+      if (!lifts) { S.frames(); return; }
+      clearTimeout(page.hand.slideRestTimer); page.hand.slideRestTimer = 0; page.hand.slideUntil = 0; page.hand.probedSlideId = null;
+      parts.cuts.flushSlide(false); parts.cuts.ensureGeoFresh(); parts.pane.settleAll();
+    },
+    /** The sliders of its cuts: [what, id, its value, how far a hundredth of it is]. */
+    sliders: () => cutsOf(m).flatMap((c) => [['len', c.id, c.len, 0.064], ...(turns(m, c) ? [['tw', c.id, c.tw, 0.01]] : [])]),
   };
   return S;
 }
+/** Has a cut a Twist? (cut-card.js, kindOfCut) */
+const turns = (m, c) => (m.kind === 'E' ? !m.euclid || c.hasTwist : c.mir === undefined && c.cross === undefined && c.arc === undefined && c.halfFunnel === undefined && !c.open && !c.elementary);
 
 /** The page opens a link's words where S stands, by its own load (page-load.js): what that tells the disc, the camera and the charts is the page's own, and the rest of an opening does nothing. */
 export function opens(S, words) {
