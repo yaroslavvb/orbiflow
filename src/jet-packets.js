@@ -88,7 +88,7 @@ const FULL = 0.2;
  */
 export function jetBloom(set, j, v = null) {
   if (set.tc && set.tc.period > 0) {
-    const { period, m } = set.tc, full = FULL - GOLD * (j.src || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
+    const { period, m } = set.tc, full = FULL - GOLD * (j.beatBy || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
     return { every: period, at: period * (!!v?.r !== !!j.tcr ? part - full : part + full) };
   }
   const every = FLASH_SEC + 0.43 * (j.index % 5);
@@ -194,7 +194,7 @@ const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0 };
 /** That, for the jet j at the time t. `back`: its round runs backwards ("Time + Color"). */
 function readBeat(j, t, back) {
   if (now.period > 0) {
-    const s = j.src || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
+    const s = j.beatBy || 0, ck = tcClock(now.period, j.tph, t, back), fph = frac(ck.ph + GOLD * s);
     beat.ph = frac(0.5 * (now.bands * ck.ph + 0.37 * s)) * 2;
     beat.fl = now.flashing ? flashAt(fph) : 0;
     beat.dark = now.flashing ? darkAt(fph) : 0;

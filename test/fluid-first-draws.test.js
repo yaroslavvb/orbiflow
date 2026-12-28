@@ -19,7 +19,7 @@ import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
 import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
 import { shaderCompile } from '../src/shader-compile.js';
-import { cutsOf, doCut, makeModel, parseSignature, refresh, setTw } from '../src/model.js';
+import { cutsOf, doCut, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { tcSigOf } from '../src/fluid-domain.js';
 import { tcParse, tcSet, tcClear } from '../src/tc-store.js';
@@ -690,6 +690,75 @@ test('where the card has no room for the film\'s own ink, the film is given back
       const { stuck, bytes } = v.loop.jetsTurn();
       assert.deepEqual([stuck, bytes], [true, 0], `${sig}: the film is given back`);
       assert.deepEqual(astray, [], `${sig}: nothing that is gone is bound`);
+    } finally { v.restore(); }
+  }
+});
+
+test('where time turns round, what the film shows goes over with the ink as the piece does, under a slider and at a cut, in a print that stands and in one that runs', async () => {
+  // (the film is of the piece that goes. Half of the picture was dark from a slider's first step on, and in a print that stands until it ran again)
+  const LENGTH = (m) => { const [{ id, len }] = cutsOf(m); setLen(m, id, 1.1 * len); refresh(m); }, TWIST = (m) => { const [{ id, tw }] = cutsOf(m); setTw(m, id, (tw || 0) + 0.07); refresh(m); }, CUT = (m) => { doCut(m, { f: 1 }, { f: 2 }); };
+  for (const [sig, chart, tc, act, stopped] of [['o', 'plane', 't2.r0.r1', LENGTH, true], ['o2', 'disc', 't2.r0', LENGTH, true], ['o2', 'disc', 't2.r0', TWIST, false], ['2222', 'plane', 'c2.1.0.0_t2.r0.0.0', CUT, true], ['22222', 'disc', 'c2.1.0.1.0_t2.r0.0.r0.0', CUT, true], ['22222', 'disc', 'c2.1.0.1.0_t2.r0.0.r0.0', CUT, false]]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc}, ${act === CUT ? 'a cut' : act === TWIST ? 'a Twist' : 'a Length'}, ${stopped ? 'stopped' : 'running'}`;
+    try {
+      await v.open(sig, chart, { tc, load: true }); await solveOut(v); v.frames(60);
+      assert.deepEqual([loop.jetsTurn().ready, loop.jetsTurn().shown], [true, 1], `${name}: the film is shown`);
+      at.stopped = stopped; v.frames(2);
+      const passes = [], told = {}, { useProgram: use, drawArrays: draw } = gl, was = loop.getDomain(), sets = ['uniform1i', 'uniform3f', 'uniform4f'].map((k) => [k, gl[k]]); let prog = null;
+      gl.useProgram = (p) => { prog = p; use(p); }; for (const [k, set] of sets) gl[k] = (to, ...x) => { if (to) told[to.name] = x.length > 1 ? x : x[0]; set(to, ...x); };
+      gl.drawArrays = (...a) => { passes.push(prog.tag === 'REMAP_FS' ? (told.uIsVel ? 'the flow over' : told.uMode === 1 && String([told.uEuclidU, told.uEuclidT ?? [0, 0, 0]]) === '1,0,0,1,0,0,0' ? 'a copy' : 'the ink over') : prog.uniforms.includes('uShown') ? 'the sparks on it' : prog.tag); draw(...a); };
+      const clock = loop.jetsTurn().clock; act(at.model); loop.ensureDomain(true, null, { force: true });
+      assert.notEqual(loop.getDomain(), was, `${name}: another piece`);
+      // (a torus that a Length has reshaped has its fields as they lay, stretched with it. Every other piece has them laid over anew)
+      const first = passes.findIndex((x) => /over$|BAKE/.test(x)), shows = passes.indexOf('film show');
+      assert.ok(shows >= 0 && shows < first, `${name}: the picture with the film in it is made while the piece is still there: ${passes}`);
+      assert.equal(passes[shows + 1], 'a copy', `${name}: and is the ink from there on`); if (sig !== 'o') assert.ok(passes.indexOf('the ink over') > shows, `${name}: which goes over`);
+      // (on a flat piece the eye is given a picture of its own, the ink with the sparks on it, and no step makes that while the print stands: by the ink alone half of 2222 was dark all the same)
+      if (chart === 'plane') { const last = passes.reduce((k, x, i) => (x === 'a copy' || /over$/.test(x) ? i : k), -1); assert.ok(passes.indexOf('the sparks on it', last) > last, `${name}: and is shown: ${passes}`); }
+      // (and a print that stands is left at that: none of its steps is taken again)
+      if (stopped) { v.frames(30); assert.equal(loop.jetsTurn().clock, clock, `${name}: it stands`); assert.equal(loop.jetsTurn().solve.left, 0); }
+      if (act === CUT) continue;
+      passes.length = 0; act(at.model); loop.ensureDomain(true, null, { force: true }); assert.ok(passes.length && !passes.includes('film show'), `${name}: at the next step there is no film any more`);
+    } finally { v.restore(); }
+  }
+});
+
+/** Every pass from here on: { reads: the picture behind each of its samplers, into: its own picture }. */
+function watchPasses(gl) {
+  const units = {}, told = new Map(), pictures = new Map(), passes = [];
+  let prog = null, unit = 0, fbo = null;
+  const over = (name, tell) => { const was = gl[name]; gl[name] = (...a) => { tell(...a); return was(...a); }; };
+  over('useProgram', (p) => { prog = p; if (!told.has(p)) told.set(p, {}); });
+  over('activeTexture', (u) => { unit = u - gl.TEXTURE0; });
+  over('bindTexture', (_target, tex) => { units[unit] = tex; });
+  over('uniform1i', (to, x) => { if (to) told.get(prog)[to.name] = x; });
+  over('bindFramebuffer', (_target, f) => { fbo = f; });
+  over('framebufferTexture2D', (_target, _at, _kind, tex) => { pictures.set(fbo, tex); });
+  const samplers = (p) => p.uniforms.filter((_, i) => gl.getActiveUniform(p, i).type === gl.SAMPLER_2D);
+  over('drawArrays', () => passes.push({ reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
+  return passes;
+}
+
+test('at a zoom the window of finer ink keeps what the film showed in it too, when its piece goes', async () => {
+  // (Mon 28 Dec 2026. Its ink is a picture of its own, over which the film is laid for each frame. On a desk one lies over the middle of 22222 at a zoom of 1: at a slider's
+  //  first step the running Jets lost half of their backward plumes there, though the piece's own ink had taken the film)
+  for (const [sig, chart, tc] of [['o', 'plane', 't2.r0.r1'], ['o2', 'disc', 't2.r0']]) {
+    const v = visit(), { gl, at, loop } = v, name = `${sig} under ${tc} at a zoom of 4`;
+    try {
+      const passes = watchPasses(gl), ofWindow = ({ reads }) => reads.uInk && reads.uLayer;
+      await v.open(sig, chart, { tc, load: true }); await solveOut(v);
+      v.frames(4, { zoom: 4 });
+      await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
+      v.frames(90);
+      passes.length = 0; v.frames(1);
+      assert.equal(passes.filter(ofWindow).length, 1, `${name}: the window shows the film`);
+      passes.length = 0;
+      const [{ id, len }] = cutsOf(at.model); setLen(at.model, id, 1.02 * len); refresh(at.model); loop.ensureDomain(true, null, { force: true });
+      const k = passes.findIndex(ofWindow);
+      assert.ok(k >= 0, `${name}: it is laid once more as the piece goes`);
+      const { reads: { uInk: was }, into: now } = passes[k];
+      v.frames(2);
+      const next = passes.slice(k + 1).flatMap(({ reads }) => Object.values(reads)).find((tex) => tex === was || tex === now);
+      assert.ok(now && next === now, `${name}: and that picture is the window's ink from there on`);
     } finally { v.restore(); }
   }
 });

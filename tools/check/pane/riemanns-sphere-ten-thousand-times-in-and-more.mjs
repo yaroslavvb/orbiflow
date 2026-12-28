@@ -29,6 +29,7 @@ section('far in on Riemann\'s sphere, from thirty thousand times to three thousa
     W.drag = async (dx, dy) => {
       const [x, y] = at(0.45, 0.55), on = document.elementFromPoint(x, y), say = (type, i) => S.frame(() => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x + dx * i, clientY: y + dy * i, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1 })));
       await say('pointerdown', 0); for (let i = 1; i <= 12; i++) await say('pointermove', i / 12); await S.frames(40); W.grab('b'); await say('pointerup', 1); await S.frames(30);
+      await S.breathe(); await S.made(); await S.frames(4);   // (at rest as W.take leaves it: the picture of rest is laid by the machine's own time, and the Ripples were 0.6 to 1.8 levels off by turns where the slide began before it)
     };
     /**
      * A frame in the middle of a mouse's drag by (vx, vy) px a frame, in the 14 px of the two sides toward which the picture goes: half of what shows there in its exposure is outside of the pane by now, and all of it was inside before the drag. So: how far that

@@ -9,7 +9,7 @@ import { weave, linesOf } from './weave.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
 
 const STEP = 0.25, STEPS = 120;
-const standAt = (model, { view, root, stood }) => { model.st.view = view.slice(); model.st.root = root; tcStandAgain(model.st, stood); refreshView(model); };
+const standAt = (model, { view, root, held, stood }) => { model.st.view = view; model.st.root = root; model.st._held = held; tcStandAgain(model.st, stood); refreshView(model); };
 
 /** How far from home does the middle of the half-plane turned by A go, up (dir 1) or down (-1), until it is too deep in a funnel? At most STEP * STEPS. (The model is left where the way ended.) */
 function wayFrom(model, home, A, dir) {
@@ -44,7 +44,7 @@ const sameHalfTurn = (u, w) => Math.min(Math.abs(u - w), Math.PI - Math.abs(u - 
 
 /** That turn, looked for from `base`, which stays where its own ways are long. The model stands at the end as it stood. */
 export function roomiestAngle(model, base, weaveOpts) {
-  const home = { view: model.st.view.slice(), root: model.st.root, stood: tcStanding(model.st) };
+  const home = { view: model.st.view, root: model.st.root, held: model.st._held, stood: tcStanding(model.st) };
   const cam = model.geo.cam ? model.geo.cam.slice() : null;
   const camPrev = model.geo.camPrev ? model.geo.camPrev.slice() : null;
   const camEpoch = model.geo.camEpoch || 0;

@@ -16,6 +16,7 @@ import { apply, inv, mul, rot } from './hyp.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
 import { ZOOM_MAX } from './chart-common.js';
+import { goTo } from './slider-hold.js';
 import { radialParam } from './radial-chart.js';
 import { radialPainter, radialWorn } from './plan-views.js';
 import { coatGround, coatPixels } from './plan-surface.js';
@@ -364,9 +365,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
     // (what lies open is exposed by the stage, with the hand's own way: gl3.js, exposeSlide. The picture that it wears is sharp, or it was smeared twice)
     if (!from) return flat() ? standing(draw) : draw();
-    const m = page.view.m, { st } = m, was = st.view;
-    st.view = from; refreshView(m);
-    try { return standing(draw); } finally { st.view = was; refreshView(m); comeBack(m); }
+    const m = page.view.m, { st } = m, { view: was, _held } = st;
+    // (told from the same tile: under a slider the ink of a moment ago lies there as it does in the Pattern, slider-hold.js)
+    goTo(st, from); refreshView(m);
+    try { return standing(draw); } finally { Object.assign(st, { view: was, _held }); refreshView(m); comeBack(m); }
   }
   /**
    * How the Pattern stands in its pane, for the sheet to come to lie on it: how near it is, and where its middle is (disc.js, placed). meets: does it? The stage unfolds onto the two discs, the plane
@@ -458,6 +460,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     seen = view;
     if (askedAt && !rule && (!rooted || slid(view, askedAt) > slackOf(near ? near.reach : Infinity))) standNear();
     updateRoll();
+  }
+  /**
+   * Has another assignment laid the shape that the scissors cut on another copy of the pattern (body-figure.js, law)? Then this is that one from now on. (Until Mon 28 Dec 2026 the print went on as the shape had lain before, until the scissors
+   * were put away: 222∞ in the Scrolls stood in blue where it is orange without them)
+   */
+  function liesAnew() {
+    const now = shape?.figure && shape.kappa > 0 ? printedNow(page.view.m, cell, hand) : null;
+    if (!now || now.mesh.at(1) === shape.mesh.at(1)) return false;
+    ({ view: shapeView, root: shapeRoot } = page.view.m.st);
+    shape = now;
+    if (askedAt && !rule) standNear();
+    return true;
   }
   /**
    * Is the pattern the same in every copy of the surface? Not where an assignment gives the copies colours and times of their own. And a Kagome has the same bands in other colours in some: there it is a
@@ -997,7 +1011,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (the finer parts that go take their step in every frame. Until Fri 25 Dec 2026 they took it with a picture alone: where two fingers or a mouse stopped they stood half gone for ten pictures, and the rest went at a stroke)
     if (parts?.goes) updateRoll();
     // (what the Clocks show has gone on, or something about them is another: a closed figure that works them out for itself is told so, whoever asks)
-    if (asked !== scrollsAsked()) updateRoll();
+    const saysOther = asked !== scrollsAsked();
+    if (liesAnew() || saysOther) updateRoll();
     if (!(rule || drawn || needsNone())) { late.rest(); settle(); return; }
     // (what has been drawn stood as the small pane has it, or not. The figure is not to read that picture as the next one will lie: until Thu 24 Dec 2026 it wore the whole small pane, names and all, for
     // the one frame in between, as Unfold put the scissors away)

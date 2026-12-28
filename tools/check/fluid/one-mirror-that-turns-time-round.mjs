@@ -43,8 +43,10 @@ section('his ask of Sun 27 Dec 2026, 19:19 ("I want to make sure that the follow
 
 section('his ask of Sun 27 Dec 2026, 19:19 ("see if … it satisfies the time reversal equation across the mirror"), on other pieces with mirrors, and on his 432, where a turn does it: each side shows the other run backwards, step by step', async () => {
   const err0 = errors.length;
+  // (∗ had 5.5. It has five jets for three since Sun 27 Dec 2026, when the bare places of a surface got jets of their own, and with them more light and more edges to be apart: 5.6 for 3.2, and still the least of the five beside what
+  //  a mirror that keeps time's way would ask, 100. The ink that goes its own way, which these checks have to tell, was 12 to 18 apart.)
   for (const [what, id, hash, most] of [
-    ['one mirror of the ball, ∗, on a flat chart', 'laptop', 'k=*&print=jets&chart=lambert&tc=t2.r0', 5.5],
+    ['one mirror of the ball, ∗, on a flat chart', 'laptop', 'k=*&print=jets&chart=lambert&tc=t2.r0', 8],
     ['the strip ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0.r0', 12],
     ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t2.0.0.r0', 7.5],
     ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.r0.0.0', 8.5],

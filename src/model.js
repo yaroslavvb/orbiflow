@@ -14,7 +14,7 @@ import { I3, FLIP_Y, mul, inv, det, tx, rot, apply, slide, dist, fromDisc, posOf
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
 import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
-import { turnHold } from './slider-hold.js';
+import { goTo, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
@@ -406,7 +406,7 @@ export function holdStill(m, at) {
   const { st } = m, was = st._held, goesOn = !!was && dist(was.at, at) < 1e-6;
   if (m.kind !== 'H' || st.elementary || (goesOn && was.view === st.view)) return;
   if (isGeoStale(m)) refresh(m);
-  if (goesOn && restand(m, was.view, was.root, 1e-5)) { was.view = st.view; return; }
+  if (goesOn && restand(m, was.view, was.root, 1e-5)) { st._held = { ...was, view: st.view, now: st.view, step: null, stood: null }; return; }
   if (hold(st, at).beyond > 1e-9) { settle(m, at); hold(st, at); }
 }
 /** The page itself has turned the picture by S about that place, as it lays the band's line level (page-charts.js): what is held goes round with it. */
@@ -470,29 +470,28 @@ export function comeBack(m) {
   geo.cam = tidyHigh(mul(mul(st.view, inv3(geo._expectedView)), geo.cam));
   expectView(m);
 }
-/** The picture is put where the view says, and its geometry expects it there, so that the tiles laid so far are kept (tile-set.js, TileSet). */
-export function standAt(m, view) {
-  m.st.view = view;
-  refreshView(m);
-  if (m.geo) expectView(m);
-}
+/** The picture is put where the view says, told from the same tile, and its geometry expects it there, so that the tiles laid so far are kept (tile-set.js, TileSet). */
+export function standAt(m, view) { goTo(m.st, view); stands(m); }
+const stands = (m) => { refreshView(m); if (m.geo) expectView(m); };
 /** The picture that stands there by another name: its view is told from the tile `root`, and on *238c in that one's colours. (Both name one picture, as after a hand has gone and come back: open-hand.js) */
 export function nameView(m, { view, root, perm }) {
-  const was = m.kind === 'H' && m.geo ? m.geo.M : null;
+  const was = m.kind === 'H' && m.geo ? m.geo.M : null, before = m.st.view;
   if (m.kind === 'H') { m.st.root = root; if (perm) m.st.colorPerm = perm.slice(); if (m.geo) m.geo._originRel = null; }
-  standAt(m, view.slice());
-  if (was) tcToldAnew(m.st, was, m.geo);
+  m.st.view = view.slice(); stands(m);
+  if (was) toldAnew(m, before, was);
 }
 /**
  * What `act` finds while the view stands as `name` says, in another picture than the one of now; and then all is as it was, the copy that it stood on with it (tc-kernel.js). By nameView alone, there and back, that was counted on
  * from the one picture to the other: beside a slid tile, as another print or another chart was taken, all the colours changed in half of the views (Fri 25 Dec 2026).
  */
 export function whileNamed(m, name, act) {
-  const { st } = m, { view, root, colorPerm } = st, stood = tcStanding(st);
+  const { st } = m, { view, root, colorPerm, _held } = st, stood = tcStanding(st);
   // (where the tile lists expect the picture, and where its middle was last found)
   const { _expectedView, _expectedRoot, _originRel } = m.geo || {};
+  st._held = null;
   nameView(m, name);
   try { return act(); } finally {
+    st._held = _held;
     // (the view itself and no copy of it: the open figure takes another one for a picture that has moved, and is laid anew, torus-print.js, standShape)
     st.view = view;
     if (m.kind === 'H') st.root = root;
@@ -520,9 +519,9 @@ function advanceCam(m, S) {
 }
 
 const applyHyperMotion = (m, S) => {
-  const was = m.st.view;
+  const { view: was, _held } = m.st;
   moveView(m.st, S);
-  if (!m.st.view.every(Number.isFinite)) { m.st.view = was; return false; }
+  if (!m.st.view.every(Number.isFinite)) { Object.assign(m.st, { view: was, _held }); return false; }
   refreshView(m);
   // (a tube's view is told by whole turns round it: tree.js, tubeView)
   if (m.st.elementary) tcToldAnew(m.st, [mul(S, was)], m.geo);
@@ -616,9 +615,14 @@ export function cuspDepth(m) {
 
 export function settle(m, at = ORIGIN) {
   if (m.kind !== 'H' || m.st.elementary) return;
-  const was = m.geo?.M;
-  reroot(m.st, m.geo, at); standAt(m, m.st.view);
-  tcToldAnew(m.st, was, m.geo);
+  const { view } = m.st, was = m.geo?.M;
+  reroot(m.st, m.geo, at); stands(m);
+  toldAnew(m, view, was);
+}
+/** The picture is the same and told from another tile than when it stood at `view`, with its pairs of pants at `was`. What it stands on under "Time + Color" is counted on, and what a slider holds goes along (slider-hold.js). */
+function toldAnew({ st, geo }, view, was) {
+  if (st._held?.now === view && st.view !== view) st._held = toldFrom(st._held, st.view, tcStanding(st));
+  tcToldAnew(st, was, geo);
 }
 
 /** Re-express the current view from `root`/`view` if it locates the same tile within `eps` (prevents exponential play drift). */
@@ -641,7 +645,7 @@ export function restand(m, view, root, eps = 1e-4) {
   const same = (q) => q.y === was.root && q.par === 0 && matDiff(q.M, was.view) < eps;
   if (!locate(m.geo, at, null, 4000, same, 1e-7, true)) { st.view = was.view; st.root = was.root; st.colorPerm = was.colorPerm; refreshView(m); m.geo._originRel = was.hint; return false; }
   if (st.colorSym === 'star238c') advanceStar238cPerm(st, m.geo, was.view, st.view);
-  tcToldAnew(st, M, m.geo);
+  toldAnew(m, was.view, M);
   expectView(m);
   return true;
 }
@@ -749,12 +753,19 @@ export function chosenOf(m, words) {
   return (String(words).match(/\.?[^.]/g) ?? []).map((w) => (w[0] === '.' ? row[parseInt(w[1], 36)]?.end : tok.end(w))).filter(Boolean).slice(-2);
 }
 
+/** The cuts that a surface opens with, for the last few that were asked for. */
+const opened = new Map();
+function cutsAsOpened(m, k) {
+  if (!opened.has(k)) { opened.set(k, makeModel(sigOf(m)).st.cuts); if (opened.size > 6) opened.delete(opened.keys().next().value); }
+  return opened.get(k);
+}
 /**
- * exact: each Length and Twist to its last digit, as an address has them beside a hand's part (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
+ * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
+ * (One that the surface opens with has its five all the same: it is read as that one, to the last digit. numOf)
  */
 export function encode(m, exact = false) {
-  const k = sigToken(m), size = exact ? String : num;
+  const k = sigToken(m), size = exact ? (x, opens) => (x === opens ? num : String)(x) : num;
   if (m.kind === 'B' || m.kind === 'S') return `k=${k}`;
   if (m.kind === 'E') {
     if (m.euclid) return `k=${k}${encodeEuclid(m.st, size)}`;
@@ -772,7 +783,7 @@ export function encode(m, exact = false) {
       : q.arc !== undefined ? '_a' + q.arc
       : ''
   );
-  const c = ids.map((id) => `${size(st.cuts[id].len)}_${size(st.cuts[id].tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
+  const first = exact ? cutsAsOpened(m, k) : {}, c = ids.map((id, i) => `${size(st.cuts[id].len, first[i + 1]?.len)}_${size(st.cuts[id].tw, first[i + 1]?.tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
   const useExtendedP = !!st.mirrorDouble || st.orders.length > 10 || ids.length + (st.corners || []).length > 26;
   let p;
   if (useExtendedP) {
@@ -837,6 +848,8 @@ export function decode(text) {
     try { return modelAt(sig, q); } catch { return makeModel(sig); }
   } catch { return null; }
 }
+/** A Twist as an address has it, a half at the most. (Of a half a cut leaves a hair more, tree.js, wrapTw: that is its own, for the last digits say in which generators an assignment is told) */
+const twistIn = (tw) => (Math.abs(tw) < 0.5 + 1e-9 ? tw : Math.max(-0.5, Math.min(0.5, tw)));
 function modelAt(sig, q) {
   const m = makeModel(sig), v = q.get('v');
   if (m.kind === 'H') return decodeHyp(m, sig, q);
@@ -845,7 +858,7 @@ function modelAt(sig, q) {
   if (e) {
     const [who, len, tw, vis] = e.split('_'), [pair, other] = who.split('.').map((s) => [...s].map(Number));
     if ([...pair, ...other].sort().join('') !== '0123') return m;
-    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: Math.max(-0.5, Math.min(0.5, Number(tw))), vis: Number(vis) | 0, born: Number(vis) | 0 });
+    Object.assign(m.st, { pair, other, len: Math.max(FLAT_LEN_MIN, Math.min(FLAT_LEN_MAX, Number(len))), tw: twistIn(Number(tw)), vis: Number(vis) | 0, born: Number(vis) | 0 });
     m._rev = (m._rev || 0) + 1;
     if (!Number.isFinite(m.st.len + m.st.tw)) return makeModel(sig);
     recentre(m);
@@ -919,7 +932,7 @@ function decodeState(opens, sig, pants, cuts) {
 /** One cut, `len_tw_vis` and then what it is, as `encode` marks it: o handle, h half-funnel, m mirror or funnel, x crosscap, c crown, a arc. first: the cut of that number as the surface opens (numOf). */
 function decodeCut(st, id, text, first) {
   const [len, tw, vis, mark] = text.split('_'), [, what, digits] = /^([ohmxca])(\d+)$/.exec(mark || '') || [], k = Number(digits);
-  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: Math.max(-0.5, Math.min(0.5, numOf(tw, first?.tw))), vis: Number(vis) | 0 };
+  const cut = st.cuts[id] = { len: Math.max(LEN_FLOOR, Math.min(LEN_CEIL, numOf(len, first?.len))), tw: twistIn(numOf(tw, first?.tw)), vis: Number(vis) | 0 };
   if (what === 'h' || what === 'm' || what === 'x') cut.tw = 0;
   if (what === 'o') cut.o = k;
   else if (what === 'h') { cut.halfFunnel = k; cut.mir = k; cut.open = 1; }

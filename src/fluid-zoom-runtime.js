@@ -498,6 +498,7 @@ function createLateProgram(gl, rt, spec) {
  *                        besides uInk (unit 0) and uSize. Gives whether it was made.
  *   off()                no film is shown: tex(own) is the window's own ink again
  *   tex(own)             the picture, or `own` where none was made for this frame
+ *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk)
  *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
  */
 export function createZoomFilm(gl, rt, fs) {
@@ -525,6 +526,7 @@ export function createZoomFilm(gl, rt, fs) {
     },
     off() { ok = false; fbo = null; },
     tex: (own) => (ok && fbo ? fbo : own),
+    intoInk() { if (ok && fbo) { const pics = rt.getFbos(); pics.dyeTmpFbo = pics.dye.take(fbo); } this.off(); },
     take: () => late.take(),
     dispose() { fbo = null; ok = false; },
   };

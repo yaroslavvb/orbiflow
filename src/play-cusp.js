@@ -17,8 +17,10 @@ import { tcStandAgain, tcStanding } from './tc-kernel.js';
 
 export function snapGeoPose(m) {
   return {
-    view: m.st.view.slice(),
+    // (the view itself and no copy of it: by that a slider's hold knows it again, slider-hold.js)
+    view: m.st.view,
     root: m.st.root,
+    held: m.st._held,
     stood: tcStanding(m.st),
     cam: m.geo.cam ? m.geo.cam.slice() : null,
     camPrev: m.geo.camPrev ? m.geo.camPrev.slice() : null,
@@ -32,6 +34,7 @@ export function snapGeoPose(m) {
 export function restoreGeoPose(m, s) {
   m.st.view = s.view;
   m.st.root = s.root;
+  m.st._held = s.held;
   tcStandAgain(m.st, s.stood);
   refreshView(m);
   m.geo.cam = s.cam;

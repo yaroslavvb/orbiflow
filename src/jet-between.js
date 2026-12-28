@@ -20,15 +20,19 @@
 // one at a place that is nearer to them as well (TUNE.near).
 //
 // A place moves with the shape. A Length carries it along, a Twist turns the two sides of a cut past one another, and nothing throws
-// a nozzle from one spot to another. Each has its number, its ink and its beat whichever others have a nozzle.
+// a nozzle from one spot to another. Each has its number, its ink and its beat whichever others have a nozzle. A cut makes other pairs
+// of pants, and with them other places; one that stands where one stood keeps all three, and has them in a link too (jet-place-names.js).
 
-import { FLIP_Y, ROT_PI, apply, dist, frameToward, mdot, mul, mulAll, pointOn, posOf, rot, tx, unitLn, unitPt } from './hyp.js';
-import { clamp, cross3, dot3, norm3 } from './gl-math.js';
+import { FLIP_Y, I3, ROT_PI, apply, dist, frameToward, mdot, mul, mulAll, pointOn, posOf, rot, tx, unitLn, unitPt } from './hyp.js';
+import { clamp, cross3, dot3, mod, norm3 } from './gl-math.js';
 import { acrossCut, geometry, seamsMirror } from './tree.js';
-import { featuresOf } from './model.js';
+import { featuresOf, makeModel, sigOf, sigToken } from './model.js';
+import { homeOfPiece } from './fluid-domain-hyp.js';
 import { JET_INKS } from './ink-palette.js';
-import { roomBeside } from './jet-anchors-hyp.js';
+import { beyondOf, byName, dealt, flareName, hexName } from './jet-place-names.js';
+import { pantsAround, roomBeside } from './jet-anchors-hyp.js';
 import { invIso } from './tc-group.js';
+import { tcToldFrom } from './tc-kernel.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
 import { TUNE } from './jet-look.js';
 
@@ -51,16 +55,6 @@ export const countOf = (share) => Math.max(0, (share - LEAST) / (1 - LEAST));
 export const awayFrom = (room) => clamp(TUNE.away * room, 0.1, 1.1);
 
 // ---- the hyperbolic plane
-
-/** Where every pair of pants stands beside the pair `root`, whose frame is F: Map of its number to a frame, from cut to cut. */
-function pantsAround({ st, sides, glueOf }, root, F) {
-  const at = new Map([[root, F]]);
-  for (const [y, M] of at) st.pants[y].forEach((e, i) => {
-    const glue = glueOf[`${y}:${i}`], to = glue && acrossCut(sides, e.c, y, i).y;
-    if (glue && !at.has(to)) at.set(to, mul(M, glue));
-  });
-  return at;
-}
 
 /** Is this a cut with surface on its other side? (A handle's waist is a feature, and so are a mirror, a crosscap and a funnel.) */
 const isCut = (c) => !!c && [c.o, c.mir, c.cross].every((x) => x === undefined);
@@ -110,49 +104,67 @@ const placesOfTube = ({ st }, { C0 }) => (st.elementary === 'ff' ? [C0, mul(C0, 
 const nameOf = (e) => (e.f !== undefined ? `f${e.f}` : e.k !== undefined ? `k${e.k}` : `c${e.c}.${e.s ?? ''}`);
 
 /**
- * The places of a hyperbolic surface: { kind, J, id, gain, inks, roomy, clear }.
+ * The places of a hyperbolic surface: { kind, J, id, name, gain, inks, roomy, clear }. `first`: what is known of it as it opens (firstOf), where that is asked.
  *   id     which place it is, by its pair of pants: a cut makes other pairs, whose places are others, and the pairs that it leaves keep theirs
+ *   name   what it is called by what it stands beside, for its number and its ink: a middle by its hexagon, one beside a cut by that and the end whose seam arrives there, and one on a flare by its cuff
  *   inks   those that their pair of pants has already
  *   roomy  whether it has few of the features' nozzles for its area
  *   clear  how far it is from its own images in the mirrors, and a middle from the places before it in its pair: on a long thin neck they run together
  */
-function placesOfPants(model, { domPants, C0 }) {
-  const { st } = model, geo = model.geo || geometry(st), out = [];
+function placesOfPants(model, { domPants, C0 }, first = null) {
+  const { st } = model, geo = model.geo || geometry(st), ends = beyondOf(st, geo.sides), out = [];
   const inkAt = new Map(featuresOf(model).flatMap((x) => (x.corners ? x.corners.map((k) => ({ k })) : [x.end]).map((e) => [nameOf(e), x.i % JET_INKS.length])));
   for (const [y, M] of pantsAround(geo, domPants, C0)) {
-    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), mirrors = mirrorsOf(geo, y), folded = mirrors.length === 3, roomy = (folded ? 1 : 2) * H.area > TUNE.each * ownIn(geo, y), pair = pp.map(nameOf).join('+');
+    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), mirrors = mirrorsOf(geo, y), folded = mirrors.length === 3, roomy = (folded ? 1 : 2) * H.area > TUNE.each * ownIn(geo, y), pair = pp.map(nameOf).join('+'), called = ends[y].map((x) => x.join('')), [a, b, c] = called;
     let own = 0;
-    const put = (kind, F, gain, clear) => out.push({ kind, J: mul(M, F), id: `${pair}.${own++}`, gain, inks, roomy, clear });
+    const put = (kind, F, gain, clear, name, more) => out.push({ kind, J: mul(M, F), id: `${pair}.${own++}`, name, gain, inks, roomy, clear, ...more });
     if (!H.flat) {
       const middles = middlesOf(geo, y, folded), cuts = pp.flatMap((e, i) => {
         // (beside an arc, which runs from mirror to mirror, it is the middle: a quarter of the length on from a seam that is a mirror, and by the seam in a collar's top, whose mirror stands half way between two)
-        const c = e.twin ? null : st.cuts[e.c], part = c?.arc === undefined || pp[1].twin ? TUNE.beside : 0.25, { K, len } = H.end[i];
-        return isCut(c) ? [beside(K, part * len, awayFrom(roomBeside(H, i, part)), 0.35)] : [];
+        const cut = e.twin ? null : st.cuts[e.c], part = cut?.arc === undefined || pp[1].twin ? TUNE.beside : 0.25, { K, len } = H.end[i];
+        return isCut(cut) ? [{ F: beside(K, part * len, awayFrom(roomBeside(H, i, part)), 0.35), name: `${called[i]}<${called[(i + 2) % 3]}` }] : [];
       });
-      for (const F of cuts) put('cut', F, 1.25, acrossTo(mirrors, posOf(F)));
+      for (const { F, name } of cuts) put('cut', F, 1.25, acrossTo(mirrors, posOf(F)), name);
       middles.forEach((F, i) => {
         const p = posOf(F);
         // (the second is the first one's image in each of the three seams)
-        put('middle', mul(F, rot(0.5 + Math.PI * i)), 1, Math.min(acrossTo(mirrors, p), i ? acrossTo(H.w, posOf(middles[0])) : Infinity, ...cuts.map((C) => dist(p, posOf(C)))));
+        put('middle', mul(F, rot(0.5 + Math.PI * i)), 1, Math.min(acrossTo(mirrors, p), i ? acrossTo(H.w, posOf(middles[0])) : Infinity, ...cuts.map((C) => dist(p, posOf(C.F)))), i ? hexName(a, c, b) : hexName(a, b, c));
       });
     }
-    pp.forEach((e, i) => { const c = e.twin ? null : st.cuts[e.c]; if (c?.open) for (const F of onFlare(H.end[i].K, c.len, -1, c.halfFunnel === undefined ? 1 : 0.5)) put('flare', F, 1, Infinity); });
+    pp.forEach((e, i) => {
+      const cut = e.twin ? null : st.cuts[e.c], at = [ends[y][(i + 2) % 3], ends[y][(i + 1) % 3]];
+      if (cut?.open) onFlare(H.end[i].K, cut.len, -1, cut.halfFunnel === undefined ? 1 : 0.5).forEach((F, k) => put('flare', F, 1, Infinity, flareName(called[i], k, at, first?.cuffs.get(called[i])), { cuff: called[i], at }));
+    });
   }
   return out;
 }
 
+/** The last few surfaces as they open: { its, cuffs }, what each of their places has, by its name, and what lies about the beginning of each open cuff (flareName). */
+const opened = new Map();
+function firstOf(model, n) {
+  const sig = sigToken(model);
+  if (!opened.has(sig)) {
+    const m = makeModel(sigOf(model)), list = placesOfPants(m, { domPants: homeOfPiece(m.st, m.geo), C0: I3 });
+    opened.set(sig, { its: byName(list, n), cuffs: new Map(list.filter(({ cuff }) => cuff).map(({ cuff, at }) => [cuff, at])) });
+    if (opened.size > 6) opened.delete(opened.keys().next().value);
+  }
+  return opened.get(sig);
+}
+
 // ---- a wallpaper that a slider draws out
 
-/** The places of its cell, on from its first nozzle J: { kind, J }. */
-function placesOfCell(domain, J) {
-  const [a, b, c, d] = domain.gaussU || [1, 0, 0, 1], { e1, e2 } = domain, k = a * d - b * c, out = [];
-  // (the two steps that the surface itself has: the piece may be told in others from one Length to the next. The half first, for each is held against those before it:
-  // it is the farthest from the nozzles, and has filled by the time that the quarters have room)
-  for (const [u, v] of [[d / k, -c / k], [-b / k, a / k]]) for (const part of [0.5, 0.25, 0.75]) {
-    const x = part * (u * e1[0] + v * e2[0]), y = part * (u * e1[1] + v * e2[1]);
-    out.push({ kind: 'middle', J: mulAll([1, 0, x, 0, 1, y, 0, 0, 1], J, rot(2.4 * (out.length + 1))) });
-  }
-  return out;
+/** How far on from its first nozzle the places of its cell stand as it opens, in quarters of its two steps. The half first, for each is held against those before it: it is the farthest from the nozzles, and has filled by the time that the quarters have room. */
+const CELL = ['2.0', '1.0', '3.0', '0.2', '0.1', '0.3'].map((name) => ({ name }));
+/** Those places, on from its first nozzle J: { kind, J, id, name, number, ink }. */
+function placesOfCell({ euclid, st }, domain, J, n) {
+  // (by the two steps that the surface itself has: the piece may be told in others from one Length to the next. And 2222 is told by two others after a cut: how far on a place stands is counted in those that it opens with, in quarters, and that is its name)
+  const [a, b, c, d] = domain.gaussU || [1, 0, 0, 1], { e1, e2 } = domain, k = a * d - b * c, steps = [[d / k, -c / k], [-b / k, a / k]].map(([u, v]) => [u * e1[0] + v * e2[0], u * e1[1] + v * e2[1]]);
+  const [p, q, r, s] = euclid ? [1, 0, 0, 1] : tcToldFrom(st).at, t = p * s - q * r, first = byName(CELL, n);
+  const list = [[p, r], [q, s]].flatMap(([X, Y]) => [0.5, 0.25, 0.75].map((part) => {
+    const x = mod(part * X, 1), y = mod(part * Y, 1), u = (s * x - q * y) / t, v = (p * y - r * x) / t, name = `${4 * x}.${4 * y}`;
+    return { kind: 'middle', at: [0, 1].map((i) => u * steps[0][i] + v * steps[1][i]), id: `cell${name}`, name };
+  }));
+  return dealt(list, n, first).map((its, i) => ({ ...list[i], ...its, J: mulAll([1, 0, list[i].at[0], 0, 1, list[i].at[1], 0, 0, 1], J, rot(2.4 * (its.number + 1))) }));
 }
 
 // ---- what no slider moves: a ball, a strip, a rosette, a wallpaper of one shape
@@ -211,23 +223,22 @@ function placesByEmptiness(domain, taken, { nearest, ownGap }, limit) {
  */
 export function placesBetween(model, domain, P2D, own, { nearest, ownGap, carries }, all = false) {
   const K = domain.kind, taken = own.map((nz) => posOf(nz.J)), n = featuresOf(model).length, back = invIso(K, P2D);
-  let list, share = () => 1;
+  let list, share = () => 1, its = null;
   if (isRigid(model)) list = placesByEmptiness(domain, taken, { nearest, ownGap }, K === 'S' ? TUNE.ball : domain.rosette ? TUNE.dot : TUNE.full);
   else if (K === 'E') {
-    list = own.length ? placesOfCell(domain, own[0].J) : [];
+    list = its = own.length ? placesOfCell(model, domain, own[0].J, n) : [];
     // (two of them may be images of one another, or nearly: each is held against those before it as well)
     share = ({ J }) => { const s = shareAt(nearest(domain, taken)(posOf(J))); if (s > 0) taken.push(posOf(J)); return s; };
   } else {
-    list = (model.st.elementary ? placesOfTube : placesOfPants)(model, domain).slice(0, MAX_BETWEEN);
+    const first = model.st.elementary ? null : firstOf(model, n);
+    list = (first ? placesOfPants(model, domain, first) : placesOfTube(model, domain)).slice(0, MAX_BETWEEN);
+    its = dealt(list, n, first?.its);
     const way = nearest(domain, taken);
     share = ({ J, roomy, clear = Infinity }) => (carries(domain, posOf(J)) ? shareAt(Math.min(way(posOf(J)) + (roomy ? TUNE.near : 0), clear + TUNE.twins)) : 0);
   }
+  its ??= dealt(list, n);
   return list.map((place, i) => {
-    // (the next ink that its pair of pants has not)
-    const { kind, J, id, gain = 1, inks = new Set() } = place;
-    let ink = (n + i) % JET_INKS.length;
-    for (let k = 0; k < JET_INKS.length && inks.has(ink); k++) ink = (ink + 1) % JET_INKS.length;
-    inks.add(ink);
-    return { kind, fi: n + i, id, ink, B: mul(back, J), share: share(place), gain, index: own.length + i };
+    const { kind, J, id, gain = 1 } = place, { number, ink } = its[i];
+    return { kind, fi: n + i, id, ink, B: mul(back, J), share: share(place), gain, index: own.length + number };
   }).filter((a) => all || a.share > 0);
 }

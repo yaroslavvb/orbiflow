@@ -7,7 +7,7 @@ import { defineFlag } from './flags.js';
 import { combine3, wrapTurn } from './gl-math.js';
 import { alongWaist, glide, tilesWithin } from './tile-walk.js';
 import { beyondSides, locate } from './tile-locate.js';
-import { heldView, holdOf } from './slider-hold.js';
+import { goTo, heldView, holdOf } from './slider-hold.js';
 
 // (read by tile-walk.js; defined here, so that the page's list of flags keeps its order)
 defineFlag('uhp.frustumPrune', true, { desc: 'Prune hyperbolic tile walks and scene extraction to the visible Upper Half-Plane viewport frustum' });
@@ -515,6 +515,8 @@ function spreadRootMatrices(st, sides, glueOf) {
   }
   return M;
 }
+/** Where every pair of pants of this geometry stands in the picture that has the pair `root` at `view`: told from there, from cut to cut. */
+export const pantsFrom = ({ st, sides, glueOf }, root, view) => spreadRootMatrices({ ...st, root, view }, sides, glueOf);
 
 /** FLIP_X, and after it D: the one of the two ways to lie across a cut, or the other. */
 const turned = (D) => (D === ROT_PI ? FLIP_Y : ROT_PI);
@@ -868,7 +870,7 @@ export function setTwist(st, c, tw) {
 const rootHex = (st) => hexagon(st.pants[st.root].map((e) => endSpec(st, e)), isLong(st));
 /** What a slider is to leave where it is (slider-hold.js): of the tile that the picture is told from, by how near its sides stand to the place `at` of the picture. */
 export function hold(st, at = ORIGIN) {
-  st._held = { at, root: st.root, view: st.view, ...holdOf(rootHex(st), st.view, at) };
+  st._held = { at, root: st.root, view: st.view, now: st.view, ...holdOf(rootHex(st), st.view, at) };
   return st._held;
 }
 /**
@@ -882,10 +884,12 @@ export function setLength(st, c, len, at = ORIGIN) {
   cut.len = Math.max(LEN_FLOOR, Math.min(LEN_CEIL, len));
   st._cutsVer = (st._cutsVer || 0) + 1;
   // (a tube has no tile: the place on its waist under the middle stays, at the same share of the way round)
-  if (st.elementary) st.view = mul(st.view, tx(alongWaist(apply(inv(st.view), at)) * (1 - cut.len / was)));
-  else if (st.pants[st.root].some((e) => String(e.c) === String(c))) held.view = st.view = heldView(held, rootHex(st));
+  if (st.elementary) { st.view = tubeAt(st, at, cut.len, was); st.heldAt = at; }
+  else if (st.pants[st.root].some((e) => String(e.c) === String(c))) held.view = held.now = st.view = heldView(held, rootHex(st));
   return st;
 }
+/** How a tube lies that is `len` long round, for one of a length of `was` that lies as the view says: the place on its waist under `at` stands in both. */
+export const tubeAt = ({ view }, at, len, was) => mul(view, tx(alongWaist(apply(inv(view), at)) * (1 - len / was)));
 
 /** True when deferred cut changes mutated m.st.cuts without refreshing m.geo yet. */
 export function isGeoStale(m) {
@@ -895,7 +899,7 @@ export function isGeoStale(m) {
 /** Move the picture: the motion V is applied to everything. */
 export function moveView(st, V) {
   const next = mul(V, st.view);
-  st.view = st.elementary ? tubeView(st, next) : tidyHigh(next);
+  goTo(st, st.elementary ? tubeView(st, next) : tidyHigh(next));
   return st;
 }
 

@@ -87,7 +87,9 @@ export function createPageCharts({ page, ask, parts }) {
    * is too small to be seen, as by a rim and far out on Riemann's sphere, it is the nearest place that can be: over the screen towards the chart's own middle, and then through the plane towards the picture's.
    */
   function placeInMiddle() {
-    const flat = isKind('E'), { width: W, height: H } = disc.rect(), { off, deep } = disc.placed(), zoom = page.view.patZoom, fitW = W + 2 * disc.freeMid(), aside = off.map((v) => v * placeUnit(fitW, H));
+    // (with the Surface in front it has the small pane, and in one of another shape the half-plane's middle is another place: a slider that was taken back there left the picture .06 of the plane's unit aside. Found Sun 27 Dec 2026)
+    const { width: W, height: H } = (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || disc.rect();
+    const flat = isKind('E'), { off, deep } = disc.placed(), zoom = page.view.patZoom, fitW = W + 2 * disc.freeMid(), aside = off.map((v) => v * placeUnit(fitW, H));
     const G = flat ? euclidChartGeom(activeEuclidChart(), W, H, { subtype: flatSubtype(), zoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView: page.view.riemannView, fitW, panX: aside[0], panY: aside[1] })
       : chartGeom(page.view.chartKind, W, H, page.view.uhpAngle, zoom, fitW, ...aside, deep);
     const placeAt = flat ? unprojectEuclid : unproject, pxAt = flat ? euclidScaleAt : scaleAt;

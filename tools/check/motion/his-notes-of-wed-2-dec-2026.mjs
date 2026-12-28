@@ -7,6 +7,9 @@ section('his notes of Wed 2 Dec 2026', async () => {
   await settled(J);
   const jb = await J.locator('#c2').boundingBox();
   await J.mouse.move(jb.x + jb.width / 2, jb.y + jb.height / 2);
+  // (while the pane's programs are still being made the older painter draws, and 4.5 % of its pixels are others: on a busy machine the first of the two pictures was its, clean main's too)
+  await J.waitForFunction(() => !window.orbiflow.shaders().active, null, { timeout: 30000 }).catch(() => null);
+  await settled(J);
   await snap(J, 'j0');
   const bands = () => J.evaluate(() => { window.orbiflow.shot(); const rims = (window.orbiflow.scene().rims || []).filter((r) => r.p[2] < Math.cosh(2)), places = []; for (const r of rims) { let g = places.find((q) => Math.abs(q.p[0] - r.p[0]) + Math.abs(q.p[1] - r.p[1]) + Math.abs(q.p[2] - r.p[2]) < 1e-6); if (!g) places.push(g = { p: r.p, n: 0 }); g.n++; } return { places: places.length, two: places.filter((g) => g.n === 2).length }; });
   const b0 = await bands();

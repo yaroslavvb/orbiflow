@@ -596,7 +596,8 @@ export function createClocksView(deps) {
       const m = deps.getModel(), base = deps.getBase(), dark = isDark(), ground = groundRgb(dark);
       if (!on || !m || !base || base.kind !== m.kind || !ground || isGeoStale(m) || standOn(m, base)) return null;
       const t = still ? CLOCK_PERIOD / 2 : time(), runs = !still && held === null, { view } = m.st;
-      if (told?.set === set && told.t === t && told.runs === runs && told.dark === dark && told.view === view) return told;
+      // (the Scrolls stand at the moment where a stopped link without a time has the Clocks, and are full in every copy there, whatever its offset)
+      if (told?.set === set && told.t === t && told.still === still && told.runs === runs && told.dark === dark && told.view === view) return told;
       const F = pieceFrames(deps, m, base, set.on ? set.tc : null), { W, H } = paneSize();
       if (!F) return null;
       const expo = clocksExposure(W, H, px);

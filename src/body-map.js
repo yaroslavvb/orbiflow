@@ -19,10 +19,12 @@
 //                                                      before it had wound the print past all following it is bodyFor(after), and says so (afresh: true): the print jumps
 //   bodyOf(model, pause), bodyNext(body, before, after, pause)     the same two in steps (in-steps.js), for the page to make them ahead
 //   fits(body, model)               -> is it still the body of this model: are its pairs of pants joined as they were? A slider leaves it so, a new cut does not
-//   placesOf(body, model, { uv, places, whole }) -> { uv, places, home }     the map: what a slider's step costs (see below)
+//   placesOf(body, model, { uv, places, whole, worth }) -> { uv, places, home }     the map: what a slider's step costs (see below)
 //   pointsOn(home, P, centre, model, pause)      -> what placesOf asks of a body, for points of a figure that is not cut (skin-cross.js). In steps
 //   inHexagons(body, model)         -> the places again, each in the frame of its own hexagon, where no number is long
 //   standOn(body, model, whole)     -> { at(t), home }     where the tiles of the sheet stand in the model's pattern
+//   placeOn(body, model, k, near)   the place in the model's pattern of one point of that mesh, by its number; near: on the nearest copy of its hexagon
+//   tieTo(body, t)                  the sheet lies on another copy of the pattern: the tile t, another image of its root, ties it to the model from now on (body-places.js, tieFor)
 //   foundOn(body)                   the mesh of the shape that the surface opens with, on this body, whatever he has cut it by since: what Unfold opens (body-open.js). In steps
 //   foundFor(body, model)           that mesh as a model's print asks for it, finer beside a cut that he has slid far, and the places of its points there. In steps
 //   asItStands(model)               -> the model with the geometry that goes with its state. While a card's slider is dragged the page changes the state and puts the geometry off
@@ -48,11 +50,12 @@ import { cloneState, geometry, inCollar, LEN_MAX, LEN_MIN, stepOf } from './tree
 import { liking } from './body-chain.js';
 import { areaOf, closing, createKnife, partedAt } from './body-mesh.js';
 import { createTiles, handOf } from './body-tiles.js';
-import { polygonOf, weigh, roomAt, straightAt, isJoint, isRound, sameLine, endsNear, stoodBy, ON_LINE, nearOnes, weighed, asItStands, standOn, hexagonsOf, inHexagons, placesOf, pointIn } from './body-places.js';
+import { polygonOf, weigh, roomAt, straightAt, isJoint, isRound, sameLine, endsNear, stoodBy, ON_LINE, nearOnes, weighed, asItStands, standOn, hexagonsOf, inHexagons, placesOf, pointIn, worthBy } from './body-places.js';
+import { tcEachNow } from './tc-kernel.js';
 import { createRest, whole } from './in-steps.js';
 export { createTiles };
 // (the map itself, which a painted figure asks for too)
-export { roomAt, straightAt, isJoint, isRound, trueMotion, ON_LINE, pointsOn, asItStands, fits, standOn, inHexagons, placesOf } from './body-places.js';
+export { roomAt, straightAt, isJoint, isRound, trueMotion, ON_LINE, pointsOn, asItStands, fits, standOn, inHexagons, placesOf, worthBy, tieFor, nearAlike } from './body-places.js';
 
 // ---- the body on its reference ------------------------------------------------------------------------------------------
 
@@ -213,6 +216,12 @@ export function* foundOn(body) {
   sheets.set(body, found);
   return found;
 }
+/** Where the point k of that mesh lies in the model's pattern, about the middle of the sheet and in its one lift, or on the nearest copy of its hexagon (`near`). (One point costs next to nothing, all of them do not) */
+export function placeOn(body, model, k, near = false) {
+  const P = (body.base.own ?? body.base).P.slice(3 * k, 3 * k + 3), tile = [body.tiles.find(P)];
+  return placesOf({ ...body, n: 1, tile, kept: undefined, ...weighed(body, P, tile) }, model, { places: new Float64Array(3), whole: !near }).places;
+}
+export function tieTo(body, t) { body.root = t; const found = sheets.get(body); if (found) found.root = t; }
 /** The number of an edge of the closed body: the same on every side of a sewn edge and of a cut. */
 const SPAN = 4194304, edgeOf = (twin, a, b) => { const p = twin[a], q = twin[b]; return p < q ? p * SPAN + q : q * SPAN + p; };
 /** Which edge of the triangle is the longest in the pattern: 0 from its first point to its second, and so on. */
@@ -476,17 +485,21 @@ const CARRIED = 1.75, FOLDED = 0.01;
  * FINER times the points: a dark band of Klein's surface is as thin as some of these edges are long, and had teeth.
  */
 const MISSED = 1e-3, FINER = 1.6;
+/** So far from its middle, cosh, a sheet is sewn in one lift. Farther out numbers begin to say too little. (Six cuts, Joins and sliders one after the other never brought a sheet there in 48 walks, eighteen of them in 2 of 15) */
+const ONE_LIFT = 1e3;
 const _middle = { W: new Float64Array(6), S: new Float64Array(3), deep: null }, _place = new Float64Array(3);
 /**
- * A mesh of the closed body with the places its points have in the model. Every Twist winds the sheet up, and in one lift it would soon lie so far out that its
- * numbers say nothing: so each triangle is told in the lift in which the hexagon of its first corner is told (standOn), and the corners beyond a side of that
- * hexagon by the way over it. A point whose triangles are told in several lifts is there once for each: the sheet is sewn there, too.
+ * A mesh of the closed body with the places its points have in the model: each triangle in the lift in which the hexagon of its first corner is told (standOn), and the corners beyond a side of that hexagon by the way over it. A point whose
+ * triangles are told in several lifts is there once for each: the sheet is sewn there, too.
+ * That is the sheet's one lift, as far as numbers say something (ONE_LIFT): every Twist winds it up. So an assignment that is put on after a cut finds it whole. Until Mon 28 Dec 2026 each hexagon was told by its nearest copy where no colours were on, and the shape stood
+ * in patches of several copies' colours then after 19 of 78 first cuts, on 9 of 24 surfaces, in 5 to 52 % of its places.
  * -> { base: the closed body so, home, marked: the edges to be halved first, missed: [edge, by how much] of those that the map bends between, folded: how large a part of the
  *      print is turned over }
  * fresh: the triangles that the last halving has made; how far the map bends on the others is known already.
  */
 function* toldAnew(mesh, model, fresh, pause) {
-  const { tiles, tile, twin } = mesh, { list } = tiles, { at, home } = standOn(mesh, model), Q = inHexagons(mesh, model), at3 = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
+  // (under "Time + Color" in a lift where it has the colours that it has here, and that is no farther out than it need be: the next sheet is sewn of what this one shows. standOn)
+  const { tiles, tile, twin } = mesh, { list } = tiles, worth = worthBy(tcEachNow().on, model), { at, home } = standOn(mesh, model, worth ? false : ONE_LIFT, worth), Q = inHexagons(mesh, model), at3 = (A, v) => [A[3 * v], A[3 * v + 1], A[3 * v + 2]];
   /** Where the tile b stands when a stands where it is told: by the shortest way over the tiles between them. */
   const ways = new Map(), beside = (a, b) => {
     const key = a * SPAN + b;

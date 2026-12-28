@@ -999,15 +999,15 @@ test('fieldLinesOf takes the faint outlines and the pebbles\' rims of every hype
 test('the thin lines\' field: beside the half-plane\'s atlas, which then goes without them, and without its ground where they lie under the figures; baked once, as wide as the still picture has them at every zoom, freed with it, and done without where the card cannot draw it', () => {
   const bench = ({ floats = true, whole = true } = {}) => {
     resetFlags();
-    const gl = createMockGL(), baked = [], told = [], laws = [], made = { tex: 0, deep: [] };
-    const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, o) => { baked.push(o.lineField ? `${w} ${o.lineField.ink ? 'ink' : 'way'}` : `${w}${o.noLines ? ' bare' : ''}${o.drawGround === false ? ' no ground' : ''}`); return true; } };
-    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, RG16F: 0x822f, RG: 0x8227, HALF_FLOAT: 0x140b, RENDERBUFFER: 0x8d41, DEPTH_ATTACHMENT: 0x8d00, DEPTH_COMPONENT24: 0x81a6, bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, createRenderbuffer: () => { const r = {}; made.deep.push(r); return r; }, deleteRenderbuffer: (r) => { made.deep = made.deep.filter((x) => x !== r); }, uniform2f: (at, ...v) => { if (at && at.name === 'uLineLaw') told.push(v.map((x) => +x.toFixed(3))); }, uniform1i: (at, v) => { if (at && at.name === 'uLines') told.push(v); }, uniform4fv: (at, v) => { if (at && at.name === 'uBandLaw' && v[0] < 1) laws.push([...v]); } });
+    const gl = createMockGL(), baked = [], told = [], laws = [], waists = [], made = { tex: 0, deep: [] };
+    const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, renderToFbo: (_fbo, w, _h, o) => { baked.push(o.lineField ? `${w} ${o.lineField.ink ? 'ink' : 'way'}` : `${w}${o.noLines ? ' bare' : ''}${o.drawGround === false ? ' no ground' : ''}${o.noCuffs ? ' no waists' : ''}`); return true; } };
+    Object.assign(gl, { MIN: 0x8007, RGBA16F: 0x881a, HALF_FLOAT: 0x140b, RENDERBUFFER: 0x8d41, DEPTH_ATTACHMENT: 0x8d00, DEPTH_COMPONENT24: 0x81a6, bindRenderbuffer() {}, renderbufferStorage() {}, framebufferRenderbuffer() {}, createRenderbuffer: () => { const r = {}; made.deep.push(r); return r; }, deleteRenderbuffer: (r) => { made.deep = made.deep.filter((x) => x !== r); }, uniform2f: (at, ...v) => { if (at && at.name === 'uLineLaw') told.push(v.map((x) => +x.toFixed(3))); }, uniform1i: (at, v) => { if (at && at.name === 'uLines') told.push(v); if (at && at.name === 'uCuffs') waists.push([v]); }, uniform1f: (at, v) => { if (at && at.name === 'uBandOver') waists.at(-1).push(v); }, uniform3fv() {}, uniform4fv: (at, v) => { if (at && at.name === 'uBandLaw' && v[0] < 1) laws.push([...v]); } });
     const ext = gl.getExtension, link = gl.linkProgram, tex = gl.createTexture, status = gl.checkFramebufferStatus; let last = 0;
     gl.createTexture = () => { made.tex++; return tex(); }; gl.getExtension = (name) => (floats && name === 'EXT_color_buffer_half_float' ? {} : ext(name));
-    const image = gl.texImage2D; gl.texImage2D = (...a) => { last = a[2]; return image(...a); }; gl.checkFramebufferStatus = (t) => (!whole && last === gl.RG16F ? 0 : status(t));
-    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uLines', 'uLineWay', 'uLineInk', 'uLineLaw', 'uBandLaw'); };
+    const image = gl.texImage2D; gl.texImage2D = (...a) => { last = a[2]; return image(...a); }; gl.checkFramebufferStatus = (t) => (!whole && last === gl.RGBA16F ? 0 : status(t));
+    gl.linkProgram = (p) => { link(p); p.uniformNames.push('uLines', 'uLineWay', 'uLineInk', 'uLineLaw', 'uBandLaw', 'uCuffs', 'uBandOver', 'uCuff', 'uCuffInk'); };
     const pass = createDomainGLPass(gl, { id: 9 }, chain), draw = (o) => assert.equal(pass.render({ kind: 'H', W: 900, H: 700, dpr: 2, dark: true, chart: 'uhp', commas: {}, marks: false, ...o }).rendered, true);
-    return { gl, baked, told, laws, made, pass, draw };
+    return { gl, baked, told, laws, waists, made, pass, draw };
   };
   const outlines = lined('3333', 'outlines'), figures = { model: outlines.m, collar: outlines.collar, colors: outlines.colors }, p = lined('3333', 'pebbles'), pebbles = { model: p.m, collar: p.collar, colors: p.colors };
   const a = bench();
@@ -1031,7 +1031,10 @@ test('the thin lines\' field: beside the half-plane\'s atlas, which then goes wi
   assert.deepEqual([c.baked.length, c.told.slice(1)], [4, [2, [0.028, 3]]], 'and the zoom finds it');
   a.pass.destroy();
   assert.equal(new Set(a.gl._stats().deletedTextures).size, a.made.tex, 'every texture is freed'); assert.equal(a.made.deep.length, 0, 'and the depth buffer, at once');
-  for (const [what, o] of [['no half floats', { floats: false }], ['a card that refuses the two channels', { whole: false }]]) { const b = bench(o); b.draw(figures); assert.deepEqual([b.baked, b.told], [['2048'], [0]], `${what}: the atlas alone, as before`); }
+  // (beside a funnel the line at its waist goes from the atlas as well there, and is laid by the shader: on Klein's chart it was three times as wide beside the Pebbles as the other painter has it, and changed with them. Over Voronoi's bands: below)
+  const f = lined('23f', 'pebbles'), waists = [{ n: [0, 0, -1], f: 2 }], w = bench(); w.draw({ model: f.m, collar: f.collar, colors: f.colors, funnels: waists, chart: 'klein', zoom: 1.2 }); w.draw({ model: f.m, collar: f.collar, colors: f.colors, funnels: waists, chart: 'klein' });
+  assert.deepEqual([w.baked, w.waists.map(([n, over]) => [n > 0, over])], [['1024 way', '1024 ink', '2048 bare no waists', '2048'], [[true, 2], [false, 0]]]);
+  for (const [what, o] of [['no half floats', { floats: false }], ['a card that refuses such a picture', { whole: false }]]) { const b = bench(o); b.draw(figures); assert.deepEqual([b.baked, b.told], [['2048'], [0]], `${what}: the atlas alone, as before`); }
   resetFlags();
 });
 

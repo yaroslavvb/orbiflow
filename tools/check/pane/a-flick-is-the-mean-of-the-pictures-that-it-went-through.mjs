@@ -11,6 +11,8 @@ import { stepped } from '../helpers/stepped.mjs';
 // the disc that is the dark ring in which what is laid tile by tile ends, and it was drawn over the print a step wide; on the half-plane, the strip and a disc that is zoomed into it is past the
 // window, and wedges along its edges stood as sharp as at rest. Since Sun 27 Dec 2026 those moments are read from the pictures before (src/chain-gl-kept.js).
 // Some even turns of the wheel, and the last picture is held against the mean, as light, of sharp pictures at the poses that it went through: over the whole window, from edge to edge.
+// (A touch screen shows its last picture again, moved, where a hand goes on by so little as from the one of those poses to the next, and draws by and by: of 64 of them the mean was itself off by
+// 5 % of white in 7 squares of a thousand on the half-plane, and by 9 % in 43 on the strip. Of 160 in none.)
 
 /** In the page: the flick, and the sharp pictures along its way. */
 function oneFlick() {
@@ -69,10 +71,12 @@ const wayBack = (gone) => {
 };
 
 section('a flick is the mean of the sharp pictures that it went through from edge to edge of the window, in every print that is laid by tiles and on every chart ("the black areas end up being filled with some traces of liquid")', async () => {
-  const err0 = errors.length, seen = [], away = [], n1 = (v) => v.toFixed(1), N = 20;
-  for (const [device, views] of [
-    ['laptop', [['k=3333&chart=disc&print=quotient', 650], ['k=3333&chart=uhp&print=quotient', 350], ['k=3333&chart=log&print=weave', 350]]],
-    ['ipad-chrome', [['k=iii&chart=disc&print=quotient', 350], ['k=3333&chart=uhp&print=pebbles', 350], ['k=3333&chart=band&print=scrolls', 350]]],
+  const err0 = errors.length, seen = [], away = [], n1 = (v) => v.toFixed(1);
+  for (const [device, N, views] of [
+    ['laptop', 64, [['k=3333&chart=disc&print=quotient', 650], ['k=3333&chart=uhp&print=quotient', 350], ['k=3333&chart=log&print=weave', 350],
+      // (a cusp is a wall there: this hand's last step is less than half of the one before it)
+      ['k=iii&chart=disc&print=pebbles', 650]]],
+    ['ipad-chrome', 160, [['k=iii&chart=disc&print=quotient', 350], ['k=3333&chart=uhp&print=pebbles', 350], ['k=3333&chart=band&print=scrolls', 350]]],
   ]) {
     const { ctx, page } = await stepped(`${views[0][0]}&marks=0&dec=0&theme=dark`, device);
     for (let i = 0; i < 200 && !(await page.evaluate(async () => { await window.__step.frames(2); await window.__step.breathe(); return window.orbiflow.disc.hasChainGL(); })); i++) await new Promise((r) => setTimeout(r, 50));
@@ -84,10 +88,10 @@ section('a flick is the mean of the sharp pictures that it went through from edg
       const r = await page.evaluate((a) => window.__flick.beside(...a), [Array.from({ length: N }, (_, i) => stood(((i + 0.5) / N) * steps)), Array.from(exposureWeights(N, steps - 1))]);
       const line = `${is}, ${device}, ${px} px a picture: ${n1(r.shown.over)} of 1000 squares, ${n1(r.shown.most)} % the farthest, light ${n1(r.shown.light)} % (sharp ${n1(r.sharp.over)}, ${n1(r.sharp.most)} %)`;
       seen.push(line);
-      if (!(active && r.sharp.over > 100 && r.shown.over < 40 && Math.abs(r.shown.light) < 4)) away.push(line);
+      if (!(active && r.sharp.over > 100 && r.shown.over < 5 && Math.abs(r.shown.light) < 1)) away.push(line);
     }
     await ctx.close();
   }
-  ok(!away.length, 'in a flick of 350 and of 650 px a picture fewer than one square of 16 px in 25 is off the mean of the sharp pictures by more than a twentieth of white, and there is as much light', `(${(away.length ? away : seen).join('; ')})`);
+  ok(!away.length, 'in a flick of 350 and of 650 px a picture fewer than one square of 16 px in 200 is off the mean of the sharp pictures by more than a twentieth of white, and there is as much light', `(${(away.length ? away : seen).join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 60);
+}, 80);
