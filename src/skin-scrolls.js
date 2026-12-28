@@ -1,7 +1,7 @@
 // skin-scrolls.js — the Clocks and the Scrolls on a closed figure, worked out at every pixel of it.
 //
 // A print that is a picture is painted off the screen, and the figure is read off that (torus-print.js). At rest it is read off several, each as fine as it is seen (fine-coat.js). But the Clocks run, and while they did
-// there was one picture for all of the figure: on his laptop two to six px of the screen to one of the picture's, on an iPad half as many again, and the outlines were soft and had teeth. The Quotient beside it is a rule
+// there was one picture for all of the figure: at his laptop's size two to six px of the screen to one of the picture's, at an iPad's half as many again, and the outlines were soft and had teeth. The Quotient beside it is a rule
 // (skin-print.js), and sharp at any size.
 //
 // The Clocks are one too. Every copy of the surface's piece has the one scroll, at a time and in a colour of its own (clocks.js), and a closed figure is as large as one piece. So each pixel is folded home into the piece, over the
@@ -73,7 +73,7 @@ uniform highp sampler2D uScTimes;     // the kind that a kind becomes over a wal
 uniform ivec2 uScOn;                  // how many rows that has (0: the figure wears no scrolls), and the kind of copy that the way of these places begins in
 uniform mat3 uScFrom;                 // and from their frame into the piece (it comes by its rows)
 uniform vec2 uScNow;                  // pixels to a CSS pixel; and from where the exposure goes, in steps back from now
-// (few uniforms: a phone has room for 224 vectors of them, and the program that draws the figure takes 215 without these)
+// (few uniforms: a phone has room for 224 vectors of them, and the program that draws the figure takes 215 without these. test/skin-scrolls.test.js counts them)
 vec4 scOf(int x, int y) { return texelFetch(uScPiece, ivec2(x, y), 0); }
 /** The vector of a place, brought onto the plane, the ball or the hyperboloid: a triangle's inside is a mix of its corners'. */
 vec3 scrollSheet(vec3 p) { float K = scOf(0, 0).w; return K > 0. ? p*inversesqrt(max(1e-12, p.z*p.z - dot(p.xy, p.xy))) : K < 0. ? normalize(p) : p/p.z; }
@@ -106,7 +106,7 @@ vec4 scrollInk(vec3 q, vec3 qx, vec3 qy) {
 
 /**
  * The piece as the card has it, sixteen numbers to a row: what the scroll is, its inks in this theme, and each wall; and the table of the kinds. A place is beyond a wall where it is nearer to the copy of the piece's point over it
- * than to that point itself.
+ * than to that point itself. (A kind is a byte in the table: there are 192 at the most, tc-kernel.js, CLOCK_MAX_INDEX.)
  */
 export function pieceOf({ set, dark, ground }) {
   const { kind, walls, p0, q, r, fr: [a, b], N } = set, c = Math.cos(set.turn || 0), s = Math.sin(set.turn || 0), rows = 2 + walls.length, table = new Float32Array(16 * rows), { faint, tint } = inksOf(dark);

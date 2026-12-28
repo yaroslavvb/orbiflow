@@ -1,10 +1,11 @@
 // The Clocks and the Scrolls that a closed figure works out for itself (src/skin-scrolls.js), beside the law of the Clocks: each pixel by the program's own lines (_figure-scrolls.js).
-// While they run there is no picture of them for a closed figure. Until Sun 27 Dec 2026 there was one for all of it, two to five px of the screen to one of its own, and only the figure at rest was sharp.
+// While they run there is no picture of them for a closed figure. Until Sun 27 Dec 2026 there was one for all of it, two to six px of the screen to one of its own at the laptop's size. (At rest the other prints have been sharp since Thu 24 Dec.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { beside, cardOf, figureOf } from './_figure-scrolls.js';
 import { torusCell } from '../src/torus-print.js';
 import { scrollsOn } from '../src/skin-scrolls.js';
+import { patchFragment } from '../src/gl3-shaders.js';
 import { clockAt, frameAt, outFrom } from '../src/clocks.js';
 import { tcLocate } from '../src/tc-kernel.js';
 import { apply, inv } from '../src/hyp.js';
@@ -43,7 +44,7 @@ test('the Scrolls stand full, and before the Clocks begin to fill nothing is', (
 
 test('its outline is one pixel wide however near the figure is brought, and a step from the ink to the ground takes no more', () => {
   // (across the edge of the scroll of ∗642, from its middle out: so many pixels to its reach as a figure has on a phone, on his laptop, and brought ten times nearer. The picture that it wore had the line of a painter in
-  // px of its own, two to five of the screen's to each)
+  // px of its own, two to six of the screen's to each)
   const f = figureOf('*642', { still: true }), { told, set } = f, card = cardOf(told), { M } = told.starts[0], back = inv(M), widths = [];
   for (const px of [60, 400, 4000]) {
     const e = set.r / px, ways = [0.4, 1.9, 3.3, 5].map((way) => {
@@ -75,4 +76,24 @@ test('a hyperbolic surface whose mesh falls into no hexagons has the picture tha
   const { worn, shape } = figureOf('3333');
   assert.equal(scrollsOn(worn, shape, null), null);
   assert.equal(scrollsOn(worn, null, null), null);
+});
+
+/** How many vectors of uniforms a program of the card asks for, each counted for itself: the most that a card can make of them. */
+function vectorsOf(source) {
+  const text = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' '), said = Object.fromEntries(Array.from(text.matchAll(/(?:#define|const int) (\w+)\s*=?\s*(\d+)/g), (m) => [m[1], +m[2]])), wide = { mat3: 3, mat4: 4 };
+  let n = 0;
+  for (const [, type, names] of text.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;{]+);/g)) {
+    if (type.includes('sampler')) continue;
+    for (const name of names.split(',')) { const many = /\[(\w+)\]/.exec(name)?.[1]; n += (wide[type] ?? 1) * (many ? said[many] ?? Number(many) : 1); }
+  }
+  return n;
+}
+
+test('the programs that draw a figure ask for no more uniforms than a phone has room for', () => {
+  // (224 vectors are all that WebGL2 promises, and some phones have no more: with one too many the figure would not be drawn there at all. In the first build of this there were 234, and what stands still about the scrolls
+  // comes in a texture since)
+  for (const [name, source] of [['a figure in its print', patchFragment(true)], ['the donut', patchFragment(false, true)]]) {
+    const n = vectorsOf(source);
+    assert.ok(n > 20 && n <= 224, `${name}: ${n} vectors of them`);
+  }
 });

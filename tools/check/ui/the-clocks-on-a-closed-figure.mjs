@@ -1,5 +1,5 @@
 // The Clocks and the Scrolls on a closed figure are worked out at each of its own pixels (src/skin-scrolls.js), as the Quotient is, and no longer read off a picture of the pattern while they run. That one picture had two to
-// six px of his laptop's screen to one of its own, and the telemetry had 2222 soft in each of its 4,723 pictures in the Clocks. His notes of 19 to 23 Dec are of other prints on the figure: "it's actually quite blurry and
+// six px of the screen to one of its own at the laptop's size, and the telemetry had 2222 soft in each of its 4,723 pictures in the Clocks. His notes of 19 to 23 Dec are of other prints on the figure: "it's actually quite blurry and
 // pixelated" (Tue 22 Dec 2026, 12:02).
 import { section, ok, openBare, state, waitFrames } from '../harness.mjs';
 import { contextOf, pick } from '../../lib/devices.mjs';
@@ -50,7 +50,7 @@ section('the Clocks on a closed figure are as sharp as the screen while they run
       const steps = stepsOf(decodePng(await page.screenshot({ clip: { x: x + w / 2 - near, y: y + h / 2 - near, width: 2 * near, height: 2 * near }, scale: 'device' })));
       // (in px of the canvas: a phone's has fewer than its screen. The donut's inside goes into the dark by and by, and is a quarter of its steps)
       const [middle, most] = [steps.middle, steps.most].map((n) => n * ran.px);
-      ok(s.surfacePrint === 'clocks' && steps.n > 60 && middle <= 2 && (most <= 3.5 || sig === 'o'), `${words}: from a scroll to the ground is a pixel or two of the figure's own`, `(${middle.toFixed(1)} px, three quarters of ${steps.n} within ${most.toFixed(1)}; the one picture had 3 and 5 on his laptop)`);
+      ok(s.surfacePrint === 'clocks' && steps.n > 60 && middle <= 2 && (most <= 3.5 || sig === 'o'), `${words}: from a scroll to the ground is a pixel or two of the figure's own`, `(${middle.toFixed(1)} px, three quarters of ${steps.n} within ${most.toFixed(1)}; the one picture had 3 and 5 at the laptop's size)`);
       ok(ran.went > 0.1 && ran.worn === 0 && ran.drawn === 0, `${words}: they run, and nothing is painted off the screen for them`, `(${ran.went.toFixed(2)} s on; ${ran.drawn} pictures of the pattern, ${ran.worn} for the figure)`);
       ok(ran.ppt === 1 && ran.grade === 'sharp', `${words}: and the page counts them as sharp`, `(${ran.ppt} px to one, ${ran.grade})`);
     } finally { await ctx.close(); }
