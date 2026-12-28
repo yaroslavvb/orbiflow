@@ -3,7 +3,7 @@
 // by the pixel's own place, a band by its copy's, the print's light in the ground, and what a flick counts as print.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartGeomAt, unproject } from '../src/chart.js';
+import { chartGeomAt, unproject, viewRadius } from '../src/chart.js';
 import { fadeZ, sceneEnds } from '../src/chain-gl-insts.js';
 import { KEPT_DEEP_FS, KEPT_FS } from '../src/chain-gl-kept.js';
 import { isBareByRim, tellRim } from '../src/chain-gl-rim.js';
@@ -16,23 +16,23 @@ import { parseSignature } from '../src/signature.js';
 import { shader } from './_glsl-card.js';
 
 const [W, H, R0, END] = [1284, 1080, 420, 6.95];
-/** A chart at `zoom` times whose rim runs down the window 140 px from its left side; `own`: with the camera that it has past 16. */
-function view(zoom, own, chart = 'disc') {
-  const R = R0 * zoom, more = own ? enterDeepFromChart(Object.assign(chartGeomAt(chart, W, H, 0, 140 + R, 500, R, zoom), { RpxBase: R0 }), W, H, Math.log(zoom)).deep : null;
-  return Object.assign(chartGeomAt(chart, W, H, 0, 140 + R, 500, R, zoom, more), { RpxBase: R0 });
+/** A chart at `zoom` times whose rim runs down the window 140 px from its left side (`off`: less than 0, beside it); `own`: with the camera that it has past 16. */
+function view(zoom, own, chart = 'disc', off = 140) {
+  const R = R0 * zoom, more = own ? enterDeepFromChart(Object.assign(chartGeomAt(chart, W, H, 0, off + R, 500, R, zoom), { RpxBase: R0 }), W, H, Math.log(zoom)).deep : null;
+  return Object.assign(chartGeomAt(chart, W, H, 0, off + R, 500, R, zoom, more), { RpxBase: R0 });
 }
 /** The places `d` px inside of that rim. */
 const inside = (G, d) => [-0.04, 0, 0.05].map((a) => [G.cx - (G.Rpx - d) * Math.cos(a), G.cy + (G.Rpx - d) * Math.sin(a)]);
 /** What a program of the painter is told of the view. */
-function told(G) {
-  const set = { uSize: [W, H], uCssSize: [W, H], uDpr: 1, uChart: G.chartId, uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uFadeZ: fadeZ(G, END) || [0, 0], uRound: [G.cx, H - G.cy, G.Rpx], uStraight: [0, 1], uBend: 0 };
+function told(G, end = END) {
+  const set = { uSize: [W, H], uCssSize: [W, H], uDpr: 1, uChart: G.chartId, uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uFadeZ: fadeZ(G, end) || [0, 0], uRound: [G.cx, H - G.cy, G.Rpx], uStraight: [0, 1], uBend: 0 };
   bindDeepUniforms({ uniform4f: (k, ...v) => { set[k] = v; } }, { uDeepAxis: 'uDeepAxis', uDeepRim: 'uDeepRim' }, G);
   return set;
 }
 const placed = (G, x, y) => (G.deep ? deepUnproject(G.deep, W, H, x, y) : unproject(G, x, y))?.p;
 /** What each thing that goes out by the rim asks, of the place (x, y): how much of it is there, by the fade `z`. */
 const WAYS = {
-  'a fill, by its pixel': () => { const sh = shader(COMMA_FS); return (G, x, y) => { sh.set({ ...told(G), vCssPos: [x, y] }); return sh.call('hypEdgeFade'); }; },
+  'a fill, by its pixel': () => { const sh = shader(COMMA_FS); return (G, x, y, end) => { sh.set({ ...told(G, end), vCssPos: [x, y] }); return sh.call('hypEdgeFade'); }; },
   'a band, by its copy': () => { const sh = shader(RIBBON_VS); return (G, x, y) => { const set = told(G), p = placed(G, x, y); sh.set(set); const z = p ? sh.call('outAt', p) : Infinity, t = Math.min(1, Math.max(0, (z - set.uFadeZ[0]) / (set.uFadeZ[1] - set.uFadeZ[0] || 1))); return set.uFadeZ[1] > 0 ? 1 - t * t * (3 - 2 * t) : 1; }; },
   'the print in a flick': () => { const [chart, own] = [KEPT_FS, KEPT_DEEP_FS].map(shader); return (G, x, y) => { const sh = G.deep ? own : chart; sh.set(told(G)); return sh.call('printAt', sh.call('placeAt', [x, H - y])); }; },
 };
@@ -76,4 +76,20 @@ test('past 16 times the ring closes by and by, and leaves nothing where it goes;
   for (const chart of ['klein', 'uhp', 'band']) assert.equal(fadeZ(view(17, true, chart), END), null, chart);
   assert.equal(fadeZ({ chartId: 0, deep: { mode: 2, logZ: Math.log(17) } }, END), null, 'far inside');
   assert.equal(fadeZ(view(17, true), 0), null, 'a scene with no end');
+});
+
+test('the ring lies by the rim and not in the window: with the rim beside that, nothing which the chart\'s own picture has whole goes out in the camera\'s', () => {
+  const ask = WAYS['a fill, by its pixel'](), short = []; let whole = 0, near = 0;
+  // (the list goes by the window, and its end is told from the middle of the camera, viewRadius: with the rim beside the window that is two or three from there, and under a slider on a slow machine it comes nearer still. Taken for an end told from
+  // the disc's own middle it lay in the middle of the window, and a third of that was bare)
+  for (const zoom of [16.01, 17, 20, 28]) for (const off of [-6, -60, -200, -400, -800, -2000]) {
+    const own = view(zoom, true, 'disc', off), G = view(zoom, false, 'disc', off), end = viewRadius(own);
+    if (end < 5) near++;
+    for (const sceneR of [end, 3.4]) for (const x of [1, 40, 120, 300, 700, 1200]) for (const y of [20, 500, 1060]) {
+      const was = ask(G, x, y, viewRadius(G)), is = ask(own, x, y, sceneR); if (was > 0.999) whole++;
+      if (is < was - 0.02) short.push(`${zoom} times, the rim ${-off} px beside the window, the list to ${sceneR.toFixed(2)}: at ${x}, ${y} there is ${is.toFixed(2)} of the print, and ${was.toFixed(2)} in the chart's own picture`);
+    }
+  }
+  assert.ok(whole > 500 && near > 8, `${whole} places whole, ${near} windows whose list ends near by`);
+  assert.deepEqual(short.slice(0, 5), [], `${short.length} places`);
 });
