@@ -992,6 +992,20 @@ test('in a chart of the whole flat plane the folding painter has the picture fir
   assert.deepEqual([chain.willFold('E'), chain.willFold('H')], ['first', '']);
 });
 
+test('and where a press brings that chart it waits for the folding painter\'s atlas alone: what the picture moves by comes after it, and until then it moves sharp', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js'), { gl, turns, next, chain } = onColdCard(t, { onWanted() {} }), flat = { kind: 'E', chart: 'plane', cones: [{}], lines: [{ open: true }] };
+  chain.foresee(flat);
+  chain.open();
+  await isMade(chain);
+  chain.setVisible(true);
+  next(); turns.length = 0;
+  chain.foresee({ ...flat, chart: 'riemann', folds: 'first' });
+  assert.equal(chain.isReady(), false);
+  for (let i = 0; i < 400 && !chain.isReady(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+  next();
+  assert.deepEqual([chain.isReady(), turns.flatMap(({ drew }) => drew).map(({ into }) => into)], [true, Array(3).fill(String(gl.SRGB8_ALPHA8))], 'its ground, cones and open lines');
+});
+
 test('a context that is lost in the middle of them has no more, and all of them again when it is given back', async (t) => {
   const { turns, next, listeners, chain } = onColdCard(t);
   chain.foresee?.(QUOTIENT);
@@ -1029,6 +1043,29 @@ test('the card makes what the picture at hand is drawn with, and that picture wa
   assert.deepEqual([links.length, chain.firstDraw()], [19, false], 'and in the end all of them are there');
 });
 
+// (Mon 28 Dec 2026: by need alone the Weave, 0.9 s after the first picture of 3333's Quotient, had the canvas's painter for 0.4 s, until its programs were linked)
+test('on a card that links beside its line what a quick press may bring is linked as soon as the first picture stands, each by itself, and drawn with by nobody; not beside the Jets, and not on one that links in its line', async (t) => {
+  const { theLinks } = await import('../src/card-programs.js'), { shaderCompile } = await import('../src/shader-compile.js'), more = ['flow_chart', 'kagome_poly', 'line', 'weave'];
+  let isBeside = true;
+  t.mock.method(theLinks, 'isBeside', () => isBeside);
+  for (const [told, beside, after] of [[BY_TILE, true, more], [BY_TILE, false, []], [{ kind: '', on: 'H', alone: true }, true, []]]) {
+    isBeside = beside;
+    const { links, turns, next, chain } = onColdCard(t, { onWanted() {} });
+    chain.foresee(told);
+    chain.open();
+    await isMade(chain);
+    next();
+    const had = told.kind ? 7 : 0, drew = turns.length;
+    assert.ok(chain.isReady());
+    for (let i = 0; i < 12; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+    next();
+    assert.deepEqual([links.slice(had).sort(), turns.length], [after, drew], `${JSON.stringify(told.kind)}, ${beside ? 'beside' : 'in'} its line`);
+    if (!after.length) continue;
+    chain.foresee(WEAVE);
+    assert.deepEqual([links.length, chain.isReady()], [had + after.length, false], 'and the Weave, pressed, has its first draws to come and no more');
+  }
+});
+
 // (what a press brought within a second of the last one, or under Play, had its programs and their first draws inside its picture: 0.6 s for the Weave with Riemann's sphere)
 test('a print that a press brings waits for what it is drawn with at rest, and the canvas\'s own painter has it until then; it moves sharp until what it needs as it moves is there, and the one before it is there at once', async (t) => {
   let asked = 0;
@@ -1050,6 +1087,22 @@ test('a print that a press brings waits for what it is drawn with at rest, and t
   assert.deepEqual([chain.isReady(), links.length], [true, 2]);
   chain.foresee({ ...BY_TILE, chart: 'klein' });
   assert.deepEqual([chain.isReady(), chain.canShut(false)], [true, false], 'another chart is drawn with the same at rest: it has a shutter of its own');
+});
+
+// (Mon 28 Dec 2026: Klein's chart 0.4 s after the first picture of 3333's Quotient had the canvas's painter for 0.8 to 1.5 s, until the shutter of that chart was there too)
+test('a chart or a print that is chosen before the first picture stood waits for what it is drawn with at rest, and what it lacks is begun at once, beside what is on its way', async (t) => {
+  const { shaderCompile } = await import('../src/shader-compile.js');
+  for (const [name, next, lacks] of [['another chart', { ...BY_TILE, chart: 'klein' }, []], ['another print', WEAVE, ['weave', 'kagome_poly']]]) {
+    const { links, chain } = onColdCard(t, { onWanted() {} });
+    chain.foresee(BY_TILE);
+    chain.open();
+    await new Promise((r) => setTimeout(r, 1));
+    chain.foresee(next);
+    assert.equal(chain.isReady(), false, name);
+    for (let i = 0; i < 400 && !chain.isReady(); i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
+    assert.deepEqual([chain.isReady(), links.slice(7).sort()], [true, lacks.slice().sort()], `${name}: with the seven of the picture that it opened with`);
+    assert.equal(chain.canShut(false), false, `${name} moves sharp until what it needs for that is there`);
+  }
 });
 
 test('a picture that comes to draw with a program of which nobody had told comes to nothing: the canvas has the pane, the program is made, and the next picture is whole', async (t) => {

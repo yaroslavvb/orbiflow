@@ -88,10 +88,10 @@ export const LACKS = Object.freeze({ message: 'a program that is still to be mad
  *      onReady()            the picture at hand can be drawn, or is to be painted once more }
  */
 export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, take, isLight, isShown, isUnderHand, onReady }) {
-  const made = new Map(), begun = new Set(), laterDraws = [], owed = new Set();     // (owed: first draws that a picture waits for whose program had come before it)
-  const unforeseen = new Set();
+  const made = new Map(), begun = new Set(), jobs = new Set(), laterDraws = [], owed = new Set();     // (owed: first draws that a picture waits for whose program had come before it)
+  const unforeseen = new Set(), opensWith = new Set();                                                 // (opensWith: what the picture is drawn with that was up as the context was opened)
   let told = null;            // the picture at hand, as the pane tells of it (foresee)
-  let isOpen = false, isReady = false, hasStood = false, isRefused = false, job = null, waiting = null, underNext = null;
+  let isOpen = false, isReady = false, hasStood = false, isRefused = false, waiting = null, underNext = null;
   const isThere = (name) => made.has(name);
 
   /** The kind of picture that a way draws into, as drawFirst takes it. */
@@ -116,11 +116,13 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     if (isShutter(name)) return name === strandsShutter(told.kind, told.chart);
     return way !== 'light' && told.names.has(name) && !(way === 'canvas' && told.alone);
   }
+  /** Is that what draws it as it stands: on the canvas, or, where the folding painter has it first, into that one's atlas and from there onto the canvas? */
+  const isAtRest = ({ name, way }) => (told?.folds !== 'first' ? way === 'canvas' && !isShutter(name) : isFolding(name) ? way === 'canvas' : way === 'light' && !isCopy(name));
   /**
-   * Does it wait for that? The first picture of all does, for what it needs at rest and as it moves: until then the 2D canvas has the pane. One that a
-   * press brings later waits for what draws it on the canvas, and moves sharp until the rest is there (canBlur, prepareShutter).
+   * Does it wait for that? The picture with which the page opens does, for what it needs at rest and as it moves: until then the 2D canvas has the pane. One that a
+   * press brings after it, be it before that one stood, waits for what draws it as it stands, and moves sharp until the rest is there (canBlur, prepareShutter).
    */
-  const isDue = (one) => isNeeded(one) && (!hasStood || told?.folds === 'first' || (one.way === 'canvas' && !isShutter(one.name)));
+  const isDue = (one) => isNeeded(one) && (isAtRest(one) || (!hasStood && opensWith.has(one.name)));
   const isAwaited = (name) => unforeseen.has(name) || waysOf(name).some((way) => isDue({ name, way }));
   /** Those of these first draws that the picture waits for. What the folding painter needs for its atlas, where it comes after the strands, goes to the card after them, and the others wait for the page to rest. */
   function dueNow(draws) {
@@ -139,9 +141,9 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   }
   /** Those programs are begun. They are there once the card is through with the first draws, too, that the picture waits for. quiet: no picture asks for them. */
   function begin(names, quiet = false) {
-    const ended = () => { job = null; begun.clear(); };
+    const ended = () => { jobs.delete(job); for (const name of names) begun.delete(name); };
     for (const name of names) begun.add(name);
-    job = shaderCompile.compileBatchAsync(contextOf(), names.map((name) => TEXTS[name]), {
+    const job = shaderCompile.compileBatchAsync(contextOf(), names.map((name) => TEXTS[name]), {
       label: 'Compiling pattern shaders',
       priority: 1,
       quiet,
@@ -154,6 +156,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
       onError: ended,
       onCancel: ended,
     });
+    jobs.add(job);
   }
 
   /** The picture at hand is ready, or what it lacks is begun. isDrawn: it is about to be drawn, and nobody has to be told. */
@@ -168,8 +171,16 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     }
     const lacks = STRAND_PROGRAMS.filter((name) => !isThere(name) && !begun.has(name) && isAwaited(name));
     isReady = !lacks.length && ![...begun].some(isAwaited) && ![...owed].some(isDue);
-    if (isReady && !was) { const isFirst = !hasStood; hasStood = true; if (isFirst || !isDrawn) onReady(); }
-    if (lacks.length && !job) begin(lacks); else if (owed.size) wait();
+    if (isReady && !was) { const isFirst = !hasStood; hasStood = true; if (isFirst || !isDrawn) onReady(); if (isFirst) linkNext(); }
+    if (lacks.length) begin(lacks); else if (owed.size && !jobs.size) wait();
+  }
+  /**
+   * The first picture stands, and a press may come within the second. On a card that links beside its line no picture waits for a link, so what the prints of the short list, the marks and the other charts are
+   * drawn with is linked now, each by itself, and a press finds all but the first draws. (Not beside the Jets or a ball, where nothing of it is up: page-copies.js, goBeside. The others come at rest.)
+   */
+  function linkNext() {
+    if (!told?.kind || !theLinks.isBeside()) return;
+    for (const name of new Set(likelyNext(told))) if (!isThere(name) && !begun.has(name)) begin([name], true);
   }
   /** The card is at first draws that a picture waits for, and at no program. */
   function wait() {
@@ -197,16 +208,17 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
       return;
     }
     turnsOf(contextOf()).holdWhile((one) => !!one.last && isUnderHand());     // (what the folding painter needs: the strands are up, and nobody waits for it)
+    for (const name of STRAND_PROGRAMS) if (waysOf(name).some((way) => isNeeded({ name, way }))) opensWith.add(name);
     // (a ball, and a fluid without marks, are drawn with none of them: the painter is ready in the turn after this one)
     if (STRAND_PROGRAMS.some(isAwaited)) bring(); else soon('chain-gl.open', () => { bring(); return false; });
   }
   /** The context is lost, or goes. */
   function forget() {
     isOpen = isReady = hasStood = isRefused = false;
-    job?.cancel();
+    for (const job of [...jobs]) job.cancel();
     waiting?.finish();
-    job = waiting = underNext = null;
-    for (const list of [made, begun, owed, unforeseen]) list.clear();
+    waiting = underNext = null;
+    for (const list of [made, begun, jobs, owed, unforeseen, opensWith]) list.clear();
     laterDraws.length = 0;
     for (const name of STRAND_PROGRAMS) take(name, null);
   }
@@ -243,7 +255,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
   function firstDraw(wanted = null, { links = [], isAside = false } = {}) {
     if (!hasStood) return false;
     const turns = turnsOf(contextOf());
-    if (isUnderHand() || job || turns.busy()) return true;
+    if (isUnderHand() || jobs.size || turns.busy()) return true;
     // (for a press that is near all of them at once, for that comes within the second)
     const lacks = (wanted ? [...new Set([...wanted.map(nameOfKey), ...links])].filter((name) => name in TEXTS) : [...likelyNext(told || {}), ...STRAND_PROGRAMS]).filter((name) => !isThere(name) && (!isAside || theLinks.mayBeAhead(...TEXTS[name])));
     if (lacks.length) { begin(wanted && !isAside ? lacks : lacks.slice(0, 1), true); return true; }

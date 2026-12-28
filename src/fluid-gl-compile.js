@@ -569,7 +569,7 @@ export function installPrograms(ctx) {
     forgetTurns(ctx.gl);
   }
 
-  /** The engine goes over from one scale to two, or back (fluid-gl.js, setTuning): what it was made with for the one goes, where the other has another text for it, and is made anew. */
+  /** The engine goes over from one scale to two, or back (fluid-gl.js, setTuning): what it was made with for the one goes, where the other has another text for it, and is made anew. (What the card is at just then stays as it was begun. Only who tries the engine out does that: the page has one scale.) */
   function dropScaled() {
     const core = new Map(coreList());
     for (const key of Object.keys(SPECS)) {

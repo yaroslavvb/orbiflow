@@ -22,6 +22,7 @@ import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
 import { DOMAIN_CACHE_SLOTS, DomainBakeCache, bakedSwell, computeHypBakeZoom, FAR_TEXELS, farTexels, computeEuclidBakeMetrics, packDomainWalls, symCollarColors, buildDomainBakeKey, canRenderDomainGL, resolveEuclidTargetScale, resolveHypTargetRpx, wholePlane, printCell, lawOf } from './domain-bake.js';
 import { straightId, flatCell, discCell, atlasStretch, bandLaw, marksLook, mirrorOf, packBands, packCuffs, packLaw, packMarks, fieldBandsOf, fieldLinesOf } from './domain-cell.js';
@@ -218,7 +219,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       fieldFbo = null;
       bare = null;
       slid = null;
-      for (const kind of ['H', 'E']) if (!asyncCompile || !chainGL?.willFold || chainGL.willFold(kind)) begin(kind);
+      // (that of the plane that is up, though its print is none that is folded: another chart, or another print, is. But on a card that links in its line, where the picture at hand would wait for it)
+      for (const kind of ['H', 'E']) if (!asyncCompile || !chainGL?.willFold || chainGL.willFold(kind) || (chainGL.isOn?.(kind) && theLinks.isBeside())) begin(kind);
     } catch { /* a card that refuses what it is to draw from has no painter that folds */ }
   };
 

@@ -1656,6 +1656,8 @@ export function createChainGL(overlayCanvas, opts = {}) {
     foresee: programs.foresee,
     /** Is the folding painter to have the picture at hand, of this kind of plane, once its programs are there? */
     willFold: (kind) => (programs.told()?.kind === kind ? programs.told().folds : ''),
+    /** Is it this kind of plane that the pane shows, whoever draws it? */
+    isOn: (kind) => programs.told()?.on === kind && !!programs.told().kind,
     keepForRest: programs.keepForRest,
     firstDraw: programs.firstDraw, mayComeAhead: programs.mayComeAhead, hasFirstDraws: programs.hasMore,
     prepareShutter(kind, chart) {
@@ -1712,7 +1714,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     /** Whether the flat charts' shutter has its program. The first to ask has it made. */
     prepareChartShutter: () => ensureReady() && !!chartShutter.ask(),
     /** May a picture that another painter has made go through the shutter (applyBlurToFbo): that of the plane, or that of its round charts? */
-    canShut: (isRound) => (isRound ? !!chartShutter.ask() : programs.canBlur()),
+    canShut: (isRound) => (!isRound || !!chartShutter.ask()) && programs.canBlur(),
     /** ... and the fields theirs: null while they are made, false where the card has none. */
     prepareFields: (told = null) => (ensureReady() ? fieldPrograms.ask(told) && true : null),
     hasSharpAnchor: () => !!(inited && ready && !lost && sharpAnchorSlot && sharpAnchorSlot.sharpTex && sharpAnchorMeta),
