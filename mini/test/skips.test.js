@@ -491,7 +491,9 @@ test('his Macs listen untold, and sync=noscreen is kept', async () => {
 });
 
 // The refreshes from each picture to the next in his recording of 28 December 2026, 2*2 under a scroll. The line said 0 more skips.
-const recorded = [...'111211222111121112112121221211112221211221111321122112211211322212122211212221111211221121111111112122222111111111111221211212212111212211112111121122222111'].map(Number);
+const recorded = [
+  ...'111211222111121112112121221211112221211221111321122112211211322212122211212221111211221121111111112122222111111111111221211212212111212211112111121122222111',
+].map(Number);
 const missing = recorded.reduce((a, n) => a + n - 1, 0);
 
 test('who looks at our own picture tells of all that he saw, and what we knew is not counted twice', () => {
@@ -510,7 +512,12 @@ test('who looks at our own picture tells of all that he saw, and what we knew is
       const beat = { refresh: i, div: 1, hz: 60, drawHz: 60, nominalMs: T };
       for (const [r, n] of holds) if (r + 6 === i) meter.missed(r * T, n, true);
       const late = slow && holds.some(([r, n]) => r - 2 <= i && i < r - 2 + n);
-      meter.drawn({ now, beat, active: true, work: { answered: true, start: now, done: now + (late ? 40 : 5) } });
+      meter.drawn({
+        now,
+        beat,
+        active: true,
+        work: { answered: true, start: now, done: now + (late ? 40 : 5) },
+      });
     }
     meter.rest();
     return Math.round(lostIn(said));
@@ -529,8 +536,19 @@ test('the program is told where our picture is, and again when the window has mo
     }
     close() {}
   }
-  const env = { performance, location: { href: 'https://example.org/#sync=screen' }, document: {}, EventSource };
-  Object.assign(env, { navigator: { permissions: {} }, screenX: 100, screenY: 50, outerWidth: 1000, outerHeight: 900 });
+  const env = {
+    performance,
+    location: { href: 'https://example.org/#sync=screen' },
+    document: {},
+    EventSource,
+  };
+  Object.assign(env, {
+    navigator: { permissions: {} },
+    screenX: 100,
+    screenY: 50,
+    outerWidth: 1000,
+    outerHeight: 900,
+  });
   Object.assign(env, { innerWidth: 1000, innerHeight: 800 });
   env.top = env;
   witness(() => {}, env);
