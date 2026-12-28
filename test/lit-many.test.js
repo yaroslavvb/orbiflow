@@ -153,6 +153,29 @@ test('where dashed lines cross as the picture begins to move they are no lighter
   assert.ok(moved / still > 0.75 && moved / still < 1.25, `${(moved / still).toFixed(2)} of the light by the rim`);
 });
 
+// (they are counted from where the line begins, or from where it passes the middle of the window: one that slides in itself has them where they were. The pen had them go with the surface, and at 4 px a picture they ran together)
+test('the dashes of a line that slides along itself stay as far apart as they are at rest', () => {
+  for (const [sig, chart, slide] of [['4*2', 'plane', 0.045], ['22x', 'plane', 0.045], ['*642', 'disc', 0.014]]) {
+    const A = lit(sig, chart, 'glide', { move: { slide }, ground: BLACK, size }), B = lit(sig, chart, 'glide', { move: { slide }, ground: BLACK, size }), shows = (X, p) => lightness(X.canvas.at(p, BLACK.rgb)) - lightness(BLACK.rgb);
+    for (let i = 0; i < 9; i++) A.sharp();
+    for (let i = 0; i < 4; i++) A.moved();
+    // (the other one stands where the first was in the middle of its exposure)
+    B.go(4 - A.over.state().steps / 2); for (let i = 0; i < 9; i++) B.sharp();
+    const on = [], off = [];
+    for (const { rows, dash } of B.canvas.ops.filter((o) => o.line && o.dash.length && o.rgb[0] > 0.5)) for (const row of rows) for (let k = 1, run = 0, next = dash[0] / 2; k < row.length; k++) {
+      const [ax, ay] = row[k - 1], [bx, by] = row[k], l = Math.hypot(bx - ax, by - ay), lap = dash[0] + dash[1];
+      for (; next < run + l; next += lap / 2) {
+        const p = [ax + ((bx - ax) * (next - run)) / l, ay + ((by - ay) * (next - run)) / l], gap = Math.round((next - dash[0] / 2) / (lap / 2)) % 2 === 1;
+        // (well inside: by a rim they crowd)
+        if (Math.hypot(p[0] - W / 2, p[1] - H / 2) < 330) (gap ? off : on).push([p, shows(B, p)]);
+      }
+      run += l;
+    }
+    const mean = (list, least, most) => { const all = list.filter(([, at]) => at >= least && at < most).map(([p]) => shows(A, p)); return [all.length, all.reduce((n, x) => n + x, 0) / Math.max(1, all.length)]; }, [n, dark] = mean(off, -1, 1), [, light] = mean(on, 20, 200);
+    assert.ok(n > 40 && light > 8 && dark < 0.35 * light, `${sig} ${chart}: between two dashes there is ${dark.toFixed(1)} of the light on them, ${light.toFixed(1)}, at ${n} places`);
+  }
+});
+
 // (as a picture slides its middle goes over one wall of the piece after another, and the frame that the copies are told in is another one from there on. Laid by that one, a list that waits to be made anew was turned over: on the band of ∗237 the lines of a third of the window were gone for one picture in three)
 test('as another copy of the piece comes to the middle, no copies go out for a picture', () => {
   for (const [sig, chart, type, slide] of [['*237', 'band', 'mirror', 0.054], ['*642', 'band', 'mirror', 0.022], ['*642', 'uhp', 'glide', 0.054], ['*642', 'band', 'glide', 0.022]]) {
