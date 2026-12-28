@@ -428,6 +428,16 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   page twin has no copies.
 - **A bound of our own on a hand is felt as a hand that is stuck** (his note of Sun 27 Dec 2026, 20:31). Ask first what is lost without it. On the plane a picture that is slid away is gone; a ball comes round again, and needs none. And
   hold the two panes against each other under one hand before a gesture ships: the globe of the Pattern beside the open ball, twenty orientations each, showed in a minute what the wall's own tests had taken for right.
+- **A card that asks nothing hides what a browser refuses.** On Mon 28 Dec 2026 half of the reversed Jets' ink was
+  black in every browser on a print that stood, and right in the engine's lab, on its stills of all 368 reversals and
+  in 8,304 unit tests. The sampler of a table that hyperbolic pieces alone read had been left on the unit of the very
+  picture that was written. WebGL makes no such draw, throws nothing, and tells the console alone ("Feedback loop
+  formed between Framebuffer and active Texture"). Both cards ask now (`readTheirTarget` in `test/_fluid-card.js`,
+  `test/fluid-reads-no-target.test.js`). So before a sweep of stills: the built page in a browser, a view of each
+  kind, running and stopped, each layer by itself, and a warning in the console counts as a failure.
+- **A machine can draw wrongly.** Of 92 rented machines that drew in software two tore every picture that they made,
+  the live page's as well as the change's, and a small graphics card shared by several jobs gave empty ones (the same
+  day). Lay the reference beside every still, and draw an outlier again on another machine before you believe it.
 
 ## 3. Measuring motion
 
