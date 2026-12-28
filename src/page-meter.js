@@ -381,7 +381,7 @@ export function createPageMeter(deps) {
       fidelityGlOf = ctxGl.emptyVao;
       ctxGl.gl.canvas?.addEventListener?.('webglcontextlost', () => fidelity.dispose(), { once: true });
     }
-    fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao);
+    fidelityGlAttached = fidelity.attachGL(ctxGl.gl, ctxGl.emptyVao, ctxGl.onMoved);
     deps.onGlReady?.(ctxGl.gl);
   }
 

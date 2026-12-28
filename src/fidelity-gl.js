@@ -16,6 +16,12 @@ const BLK_SIZE = 4;
 // and the greatest was read. Far in a zoom the ink itself goes across the window in half a dozen pictures: eight that had this in them were
 // a step beside the eight before and after, where nothing had leapt, and a picture that did leap among quick ones was none.
 const TOGETHER = 32, CHANGE_ROWS = BLK_SIZE + 1, CHANGE_BYTES = BLK_SIZE * CHANGE_ROWS * 4, LOOK_AT_BYTES = BLK_SIZE * BLK_SIZE * 4;
+// (the rows of all of them stand in one strip, those of the looks after those of the changes)
+const LOOK_ROW = CHANGE_ROWS * TOGETHER;
+// Each picture is made small at once, and so many of them at most are kept so until they are held against each other and looked at, all of those together in one pass over
+// the strip. Until Sun 27 Dec 2026 each had its two passes at once, and a pass costs the card what it costs however little is drawn in it: a twentieth of a millisecond,
+// three times to each picture of a flow.
+const WAITING = 8;
 const NORMAL_SLOTS = 2;
 const DYE_ROWS = LOOK_BYTES / (4 * BLK_SIZE);
 const TC_ROWS = 32;
@@ -162,13 +168,14 @@ export function createFidelityGL({
   let dyeScale = null, dyeStand = null, dyeBytes = null;
   const dyeSlots = [], dyePending = [];
   let strip = null;
-  const dsSlots = [null, null];
-  let redTarget = null, lookTarget = null, statsTarget = null, bbTarget = null;
+  // (the small pictures, a ring: those that wait, the one before them and the one that is being made)
+  const small = Array(WAITING + 2).fill(null);
+  let rows = null, statsTarget = null, bbTarget = null;
   // One fence covers a comparison and its optional stats. Reserve a third
   // slot for a change that would otherwise overwrite the reduced texture.
   const slots = Array.from({ length: NORMAL_SLOTS + 1 }, () => ({ pbo: null, sync: null, meta: null }));
   let head = 0, queued = 0, droppedComparisons = 0;
-  let redKickCount = 0, dsWriteSlot = 0, prevValid = false;
+  let redKickCount = 0, writeAt = 0, prevValid = false, pictureW = 0, pictureH = 0, moved = null;   // (moved: the painter is told that its viewport was another for a while)
   let taken = 0, went = STOOD;   // how the picture before this one went, and where it stands
   // One CPU transfer per fence. The looks start at the same offset however
   // many pictures go together, and for every chart.
@@ -176,10 +183,10 @@ export function createFidelityGL({
   const combined = new Uint8Array(LOOKS_AT + (useSpatialStats ? LOOK_AT_BYTES * TOGETHER : 0));
   const readBuf = combined.subarray(0, LOOKS_AT), statsReadBuf = combined.subarray(LOOKS_AT);
 
-  // (each: what is known of every picture in it. It carries the time that it was taken at, never the time a poll happened)
-  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, each: [] };
+  // (each: what is known of every picture in it. It carries the time that it was taken at, never the time a poll happened. todo: what is still to be drawn into its rows)
+  const batch = { count: 0, epoch: 0, capturedAt: 0, ready: false, skipStats: false, flush: false, each: [], todo: [] };
 
-  function resetBatch(epoch = getEpoch()) { batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.each = []; }
+  function resetBatch(epoch = getEpoch()) { batch.count = 0; batch.ready = false; batch.epoch = epoch; batch.each = []; batch.todo = []; }
 
   function deleteTarget(g, t) {
     if (!t) return null;
@@ -209,10 +216,8 @@ export function createFidelityGL({
     }
     head = queued = 0;
     if (g) {
-      dsSlots[0] = deleteTarget(g, dsSlots[0]);
-      dsSlots[1] = deleteTarget(g, dsSlots[1]);
-      redTarget = deleteTarget(g, redTarget);
-      lookTarget = deleteTarget(g, lookTarget);
+      for (let i = 0; i < small.length; i++) small[i] = deleteTarget(g, small[i]);
+      rows = deleteTarget(g, rows);
       statsTarget = deleteTarget(g, statsTarget);
       bbTarget = deleteTarget(g, bbTarget);
       cadenceTarget = deleteTarget(g, cadenceTarget);
@@ -229,9 +234,9 @@ export function createFidelityGL({
     tcInk = undefined;
     cadencePrograms = null;
     cadenceFailed = false;
-    glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false;
+    glCtx = null; vao = null; ownsVao = false; gpuReady = false; prevValid = false; moved = null;
     resetBatch();
-    dsWriteSlot = 0;
+    writeAt = 0;
     dsLocSrc = dsLocTexel = redLocCurr = redLocPrev = redLocShift = redLocZoom = redLocDiscMask = redLocAside = redLocRot = redLocAspect = redLocRow = statsLocCurr = statsLocRow = statsLocDisc = statsLocGrid = null;
     cadLocCurr = cadLocPrev = cadLocShift = cadLocZoom = cadLocDiscMask = cadLocAside = cadLocRot = cadLocAspect = null;
   }
@@ -244,7 +249,7 @@ export function createFidelityGL({
     return buf;
   }
 
-  function attachGL(gl, emptyVao) {
+  function attachGL(gl, emptyVao, onMoved = null) {
     if (gl && gl === failedGl) { gpuReady = false; return false; }
     if (gl !== failedGl) failedGl = null;
     disposeGL();
@@ -283,13 +288,11 @@ export function createFidelityGL({
       dyeScale = gl.getUniformLocation(statsProg, 'uDyeScale'); dyeStand = gl.getUniformLocation(statsProg, 'uStand');
     }
 
-    dsSlots[0] = makeTexFbo(gl, DS_SIZE); dsSlots[1] = makeTexFbo(gl, DS_SIZE);
-    redTarget = makeTexFbo(gl, BLK_SIZE, CHANGE_ROWS * TOGETHER);
-    if (statsProg) lookTarget = makeTexFbo(gl, BLK_SIZE, BLK_SIZE * TOGETHER);
+    for (let i = 0; i < small.length; i++) small[i] = makeTexFbo(gl, DS_SIZE);
+    rows = makeTexFbo(gl, BLK_SIZE, LOOK_ROW + (statsProg ? BLK_SIZE * TOGETHER : 0));
     if (statsProg) statsTarget = makeTexFbo(gl, PICTURE_WIDTH, BLK_SIZE + DYE_ROWS + PICTURE_COUNT * PICTURE_ROWS + bandRows(BAND_MAX));
     for (const slot of slots) slot.pbo = allocPbo(gl, combined.byteLength);
-    if (!dsSlots[0] || !dsSlots[1] || !redTarget || (statsProg && !(lookTarget && statsTarget))
-      || slots.some(slot => !slot.pbo)) {
+    if (small.some((one) => !one) || !rows || (statsProg && !statsTarget) || slots.some(slot => !slot.pbo)) {
       disposeGL();
       return false;
     }
@@ -297,41 +300,78 @@ export function createFidelityGL({
     gl.bindBuffer(gBufferTarget(gl), prevPbo !== undefined ? prevPbo : null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, prevFbo !== undefined ? prevFbo : null);
     if (prevTex !== undefined) gl.bindTexture(gl.TEXTURE_2D, prevTex);
-    gpuReady = true; prevValid = false; redKickCount = 0;
+    gpuReady = true; prevValid = false; redKickCount = 0; moved = onMoved;
     batch.count = 0; batch.epoch = getEpoch();
     return true;
   }
 
   const gBufferTarget = (gl) => gl.PIXEL_PACK_BUFFER;
 
-  /** How the picture in the small texture `idx` looks, whose mask is `mask`, goes into the rows of the k-th of its batch. */
-  function lookAt(g, idx, k, mask) {
-    const { disc = null, grid = null } = sixteenthsOf(mask) || {};
-    g.bindFramebuffer(g.FRAMEBUFFER, lookTarget.fbo);
-    g.viewport(0, BLK_SIZE * k, BLK_SIZE, BLK_SIZE);
+  /** The k-th picture of a batch, the small one `at`, is looked at in the rows of its own: how it looks, by its mask. */
+  function lookAt(g, k, at, mask) {
+    const { disc = null, grid = null } = sixteenthsOf(mask) || {}, row = LOOK_ROW + BLK_SIZE * k;
+    g.viewport(0, row, BLK_SIZE, BLK_SIZE);
     g.useProgram(statsProg);
     g.activeTexture(g.TEXTURE0);
-    g.bindTexture(g.TEXTURE_2D, dsSlots[idx].tex);
+    g.bindTexture(g.TEXTURE_2D, small[at].tex);
     if (statsLocCurr !== null) g.uniform1i(statsLocCurr, 0);
-    if (statsLocRow !== null) g.uniform1f(statsLocRow, BLK_SIZE * k);
+    if (statsLocRow !== null) g.uniform1f(statsLocRow, row);
     if (statsLocDisc !== null && typeof g.uniform4f === 'function') g.uniform4f(statsLocDisc, ...(disc || [0, 0, 0, 0]));
     if (statsLocGrid !== null) g.uniform2f(statsLocGrid, ...(disc ? grid : [0, 0]));
-    g.bindVertexArray(vao);
     g.drawArrays(g.TRIANGLES, 0, 3);
   }
 
-  function submitRedToPbo(g, meta, currIdx, flush = true) {
-    const slot = slots[(head + queued) % slots.length], last = meta.count - 1;
-    // (where not each of them was looked at it is the last one that is)
-    if (statsProg && !meta.skipStats) { if (!meta.each[last].looked) lookAt(g, currIdx, last, meta.each[last].discMask); Object.assign(meta.each[last], { looked: true, beside: false }); }
-    g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
+  /** And held against the one before it, the small one `from`, taken on by `by` (carriedBy). */
+  function compare(g, k, at, { from, by: [sx, sy, rotRad, zoomLog, ...went], aspect, mask, tall }) {
+    const row = CHANGE_ROWS * k;
+    g.viewport(0, row, BLK_SIZE, tall ? CHANGE_ROWS : BLK_SIZE);
+    g.useProgram(redProg);
+    if (redLocRow !== null) g.uniform1f(redLocRow, row);
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small[at].tex); g.uniform1i(redLocCurr, 0);
+    g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, small[from].tex); g.uniform1i(redLocPrev, 1);
+    g.uniform2f(redLocShift, sx, sy); g.uniform1f(redLocZoom, Math.exp(zoomLog));
+    if (redLocRot !== null) g.uniform1f(redLocRot, rotRad);
+    if (redLocAspect !== null) g.uniform1f(redLocAspect, aspect);
+    tellMask(g, redLocDiscMask, redLocAside, mask, went);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+  }
+
+  function plainDraws(g) { g.disable(g.SCISSOR_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.disable(g.CULL_FACE); g.bindVertexArray(vao); }
+  /** The card as the painter had it, whose picture is w x h: it keeps account of its viewport, and counts on that no more after this. */
+  function leave(g, w, h) {
+    if (w > 0) g.viewport(0, 0, w, h);
+    moved?.();
+    g.activeTexture(g.TEXTURE0);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null); g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.bindVertexArray(null); g.useProgram(null);
+  }
+
+  /** What waits to be drawn into the strip, in one pass. */
+  function drawRows(g, todo) {
+    if (!todo.length) return;
+    plainDraws(g);
+    g.bindFramebuffer(g.FRAMEBUFFER, rows.fbo);
+    for (const { k, at, pair, look } of todo) { if (look) lookAt(g, k, at, look.mask); if (pair) compare(g, k, at, pair); }
+    todo.length = 0;
+  }
+
+  /** Where not each picture of a batch was looked at, it is its last one that is. */
+  function lookAtLast({ each, todo, skipStats }) {
+    if (!statsProg || skipStats) return;
+    const last = each[each.length - 1];
+    if (!last.looked) todo.push({ k: each.length - 1, at: last.at, look: { mask: last.discMask } });
+    last.looked = true; last.beside = false;
+  }
+
+  function submitRedToPbo(g, meta, flush = true) {
+    const slot = slots[(head + queued) % slots.length], last = meta.count - 1, { each } = meta;
+    lookAtLast(meta);
+    drawRows(g, meta.todo);
+    g.bindFramebuffer(g.FRAMEBUFFER, rows.fbo);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, slot.pbo);
-    g.readPixels(0, 0, BLK_SIZE, CHANGE_ROWS * last + (meta.each[last].isUhPlane ? CHANGE_ROWS : BLK_SIZE), g.RGBA, g.UNSIGNED_BYTE, 0);
-    const first = meta.each.findIndex((x) => x.looked);
-    if (first >= 0) {
-      g.bindFramebuffer(g.FRAMEBUFFER, lookTarget.fbo);
-      g.readPixels(0, BLK_SIZE * first, BLK_SIZE, BLK_SIZE * (last + 1 - first), g.RGBA, g.UNSIGNED_BYTE, LOOKS_AT + LOOK_AT_BYTES * first);
-    }
+    g.readPixels(0, 0, BLK_SIZE, CHANGE_ROWS * last + (each[last].isUhPlane ? CHANGE_ROWS : BLK_SIZE), g.RGBA, g.UNSIGNED_BYTE, 0);
+    const first = each.findIndex((x) => x.looked);
+    if (first >= 0) g.readPixels(0, LOOK_ROW + BLK_SIZE * first, BLK_SIZE, BLK_SIZE * (last + 1 - first), g.RGBA, g.UNSIGNED_BYTE, LOOKS_AT + LOOK_AT_BYTES * first);
     g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
     slot.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!slot.sync) { droppedComparisons += meta.count; return; }
@@ -341,9 +381,9 @@ export function createFidelityGL({
     if (flush && typeof g.flush === 'function') g.flush();
   }
 
-  function finishBatch(g, currIdx, flush = batch.flush) {
+  function finishBatch(g, flush = batch.flush) {
     if (batch.count > 0 && batch.epoch === getEpoch()) {
-      if (queued < slots.length) submitRedToPbo(g, { count: batch.count, each: batch.each, skipStats: batch.skipStats, epoch: batch.epoch }, currIdx, flush);
+      if (queued < slots.length) submitRedToPbo(g, { count: batch.count, each: batch.each, todo: batch.todo, skipStats: batch.skipStats, epoch: batch.epoch }, flush);
       else droppedComparisons += batch.count;
     }
     resetBatch();
@@ -383,11 +423,9 @@ export function createFidelityGL({
     const g = glCtx;
     if (typeof g.isContextLost === 'function' && g.isContextLost()) { disposeGL(); return; }
 
-    g.disable(g.SCISSOR_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.disable(g.CULL_FACE);
-    g.bindVertexArray(vao);
+    plainDraws(g);
 
-    const currIdx = dsWriteSlot, prevIdx = 1 - currIdx;
-    const currTarget = dsSlots[currIdx], prevTarget = dsSlots[prevIdx];
+    const at = writeAt, from = (at + small.length - 1) % small.length, currTarget = small[at], prevTarget = small[from];
     g.bindFramebuffer(g.FRAMEBUFFER, currTarget.fbo);
     g.viewport(0, 0, DS_SIZE, DS_SIZE);
     g.useProgram(dsProg);
@@ -400,21 +438,21 @@ export function createFidelityGL({
     const curEpoch = getEpoch(), curPpt = getPpt();
     const curSpeed = Number.isFinite(opts.speedPx) ? Math.max(0, opts.speedPx) : 0, curFlowPx = Number.isFinite(opts.flowPx) ? Math.max(0, opts.flowPx) : curSpeed;
     const goes = goingOf(went, opts, { speedPx: curSpeed, flowPx: curFlowPx, wayPx: Number.isFinite(opts.wayPx) ? opts.wayPx : curSpeed, shuttering: Boolean(opts.shuttering), inkLaid: opts.inkLaid ?? 0, t: nowT, dtMs: opts.dtMs });
-    const pair = pairOf(went, goes), [sx, sy, rotRad, zoomLog, ...middleWent] = carriedBy(went, goes), warpZoom = Math.exp(zoomLog);
+    const pair = pairOf(went, goes), by = carriedBy(went, goes);
     went = goes;
     const curZooming = Boolean(opts.zooming), curMoving = Boolean(opts.moving), curPaused = Boolean(opts.paused), curDiscMask = seenBehind(Array.isArray(opts.discMask) ? opts.discMask : null, goes.behind.slice(4));
     taken++;
-    // (picture: its number, where each is looked at. openPx: how long its smear is, and none has one that stands sharp. A flow is told a pace of 4 px at least, which is its own: by that a picture that stood
+    // (at: the small one that it is. picture: its number, where each is looked at. openPx: how long its smear is, and none has one that stands sharp. A flow is told a pace of 4 px at least, which is its own: by that a picture that stood
     // was as smeared as the first one of a slow hand, and the tenth of its light that the blur brings was a pop in every other slow drag of Riemann's sphere, until Sun 27 Dec 2026)
     const own = {
-      capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: goes.shuttering || goes.wayPx >= 0.5 ? Math.max(curSpeed, goes.heldPx) : 0, inkLaid: goes.inkLaid,
+      at, capturedAt: nowT, speedPx: curSpeed, flowPx: curFlowPx, pair, zooming: curZooming, moving: curMoving, paused: curPaused, sliding: Boolean(opts.sliding), shuttering: goes.shuttering, openPx: goes.shuttering || goes.wayPx >= 0.5 ? Math.max(curSpeed, goes.heldPx) : 0, inkLaid: goes.inkLaid,
       causeHint: activeHint || 'visual-jump', ppt: curPpt, discMask: curDiscMask, isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isDeep: Boolean(opts.isDeep),
       evenSides: opts.evenSides || null, magnified: opts.magnified || 1,
       looked: Boolean(statsProg && opts.lookEach && !opts.skipStats), picture: opts.lookEach ? taken : undefined,
     };
     // Refreshing a stale baseline must not erase a short gesture made
     // before the idle gap, or measure a new change across the gap.
-    if (batch.count && (opts.skipCompare || !deferReadback)) finishBatch(g, prevIdx);
+    if (batch.count && (opts.skipCompare || !deferReadback)) finishBatch(g);
     if (prevValid && !opts.skipCompare && (deferReadback ? batch.count >= TOGETHER : queued >= NORMAL_SLOTS)) {
       droppedComparisons++;
     } else if (prevValid && !opts.skipCompare) {
@@ -425,10 +463,10 @@ export function createFidelityGL({
       // `beside`: a look for that alone)
       if (statsProg && !opts.lookEach && (pair.uneven || activeHint)) {
         const last = batch.each[batch.count - 1];
-        if (last && !last.looked) { lookAt(g, prevIdx, batch.count - 1, last.discMask); last.looked = last.beside = true; }
+        if (last && !last.looked) { batch.todo.push({ k: batch.count - 1, at: last.at, look: { mask: last.discMask } }); last.looked = last.beside = true; }
         own.looked = own.beside = true;
       }
-      if (deferReadback && batch.count > 0 && (activeHint || batch.epoch !== curEpoch)) finishBatch(g, prevIdx);
+      if (deferReadback && batch.count > 0 && (activeHint || batch.epoch !== curEpoch)) finishBatch(g);
 
       const curAspect = Number.isFinite(opts.aspect) && opts.aspect > 0 ? opts.aspect : wPx / Math.max(1, hPx);
       if (deferReadback) {
@@ -439,25 +477,15 @@ export function createFidelityGL({
         batch.flush = Boolean(opts.flushReadback) || opts.flushPbo !== false;
       }
 
-      const place = deferReadback ? batch.count - 1 : 0;
-      if (own.looked) lookAt(g, currIdx, place, own.discMask);
-      g.bindFramebuffer(g.FRAMEBUFFER, redTarget.fbo);
-      g.viewport(0, CHANGE_ROWS * place, BLK_SIZE, own.isUhPlane ? CHANGE_ROWS : BLK_SIZE);
-      g.useProgram(redProg);
-      if (redLocRow !== null) g.uniform1f(redLocRow, CHANGE_ROWS * place);
-      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, currTarget.tex); g.uniform1i(redLocCurr, 0);
-      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, prevTarget.tex); g.uniform1i(redLocPrev, 1);
-      g.uniform2f(redLocShift, sx, sy); g.uniform1f(redLocZoom, warpZoom);
-      if (redLocRot !== null) g.uniform1f(redLocRot, rotRad);
-      if (redLocAspect !== null) g.uniform1f(redLocAspect, curAspect);
-      tellMask(g, redLocDiscMask, redLocAside, curDiscMask, middleWent);
-      g.drawArrays(g.TRIANGLES, 0, 3);
-
+      const job = { k: deferReadback ? batch.count - 1 : 0, at, pair: { from, by, aspect: curAspect, mask: curDiscMask, tall: own.isUhPlane }, look: own.looked ? { mask: own.discMask } : null };
       if (!deferReadback) {
-        submitRedToPbo(g, { count: 1, each: [own], skipStats: Boolean(opts.skipStats), epoch: curEpoch }, currIdx);
+        submitRedToPbo(g, { count: 1, each: [own], todo: [job], skipStats: Boolean(opts.skipStats), epoch: curEpoch });
       } else {
+        batch.todo.push(job);
         batch.ready ||= (!opts.deferKick && (batch.count >= maxBatchFrames || Boolean(activeHint))) || Boolean(opts.flushReadback);
-        if (batch.ready && queued < NORMAL_SLOTS) finishBatch(g, currIdx);
+        if (batch.ready && queued < NORMAL_SLOTS) finishBatch(g);
+        else if (batch.count >= TOGETHER) { lookAtLast(batch); drawRows(g, batch.todo); }   // (it takes no more, and the ring goes on)
+        else if (batch.todo.length >= WAITING) drawRows(g, batch.todo);
       }
 
       const cadSlot = opts.cadenceSlot;
@@ -472,10 +500,9 @@ export function createFidelityGL({
       }
     }
 
-    prevValid = true; dsWriteSlot = prevIdx;
-    g.viewport(0, 0, wPx, hPx); g.activeTexture(g.TEXTURE0);
-    g.bindBuffer(g.PIXEL_PACK_BUFFER, null); g.bindFramebuffer(g.FRAMEBUFFER, null);
-    g.bindVertexArray(null); g.useProgram(null);
+    prevValid = true; writeAt = (at + 1) % small.length;
+    pictureW = wPx; pictureH = hPx;
+    leave(g, wPx, hPx);
   }
 
   // Lazily isolate the sparse UV table from the ordinary stats shader.
@@ -773,9 +800,8 @@ export function createFidelityGL({
       && (batch.ready || opts.flush || (opts.flushStale && t - batch.capturedAt >= 32))) {
       const g = glCtx;
       if (!(typeof g.isContextLost === 'function' && g.isContextLost())) {
-        finishBatch(g, 1 - dsWriteSlot, opts.flush || batch.flush);
-        g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
-        g.bindFramebuffer(g.FRAMEBUFFER, null);
+        finishBatch(g, opts.flush || batch.flush);
+        leave(g, pictureW, pictureH);
       }
     }
   }

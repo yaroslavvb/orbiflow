@@ -276,6 +276,9 @@ function assertExposure(passes, part, soft, label) {
   return n;
 }
 
+/** The moments of each pass of a plan, the first pass first: a way that is short is exposed in one, and most in two (onePassMoments, softFlowPlan). */
+const countsOf = ({ n0, n1, n2 }) => [n0, n1, n2].filter((n, i) => n > 1 || i === 2);
+
 /** A pass's weights as the shader uses them (uShaped, uTapW, divided by the count). */
 const weightsOf = (u, n) => Array.from({ length: n }, (_, j) => (u.uShaped > 0.5 ? u.uTapW[j] : 1) / n);
 
@@ -323,10 +326,11 @@ test('band outer reads preserve every source texel weight in both directions', (
 test('band Play combines short horizontal reads only and uses soft weights on a fast last pass', () => {
   const band = FLOW_FLUID_H_FS.split('if (uChart == 4) {')[1].split('if (uChart == 1) {')[0];
   assert.match(band, /if \(uShaped > 0\.5\) weight \*= uTapW\[j\]/);
+  // (in two passes, as every slide went until Sun 27 Dec 2026, and as a phone's goes)
   for (const device of ['phone', 'tablet', 'desktop']) {
     const { f, draws, size: [W, H], restore } = flatEngine(device);
     try {
-      resetFlags();
+      resetFlags(); setFlags({ 'fluid.onePassShutter': false });
       f.setDomain(buildFluidDomain(makeModel(parseSignature('3333'))), { preserve: false, burst: false });
       const spanPx = Math.min(W, H);
       const draw = (px, angle = 0) => {
@@ -354,7 +358,16 @@ test('band Play combines short horizontal reads only and uses soft weights on a 
       assert.equal(fast.passes.at(-2).uTaps, fast.ft.n1);
       assert.equal(fast.passes.at(-1).uShaped, 1);
       assert.equal(fast.passes.at(-1).uBandPairs, 0);
-    } finally { restore(); }
+      // (and in one: along the strip its reads are in pairs too, and a fast slide is as it was)
+      setFlags({ 'fluid.onePassShutter': true });
+      for (const angle of [0, 0.3]) {
+        draw(2, angle); const { ft, passes: [only, ...more] } = draw(2, angle), one = device !== 'phone';
+        assert.equal(more.length, one ? 0 : 1, `${device}: ${shown(ft)}`);
+        if (one) { assert.ok(only.uTaps === ft.n2 && ft.n2 >= 5, `${device}: ${shown(ft)}`); assert.ok(angle ? only.uBandPairs === 0 : only.uBandPairs > 0 && only.uBandPairs < only.uTaps, `${device}, ${angle}: ${only.uBandPairs} reads`); }
+      }
+      draw(50);
+      assert.deepEqual(draw(50).ft, fast.ft);
+    } finally { resetFlags(); restore(); }
   }
 });
 
@@ -500,7 +513,7 @@ test('the hyperbolic charts: the passes\' moments and the last one\'s weights ma
       };
       const rest = () => assert.equal(f.render({ W, H, dpr: 2, chart, picToDom: { kind: 'H', M: I3, flip: false }, before: null, open: 0, taps: 0 }), true);
       const held = (S, ft, soft, label, exposed = 1, changedDirection = false, came = null) => {
-        const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = ft.n0 > 1 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
+        const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = countsOf(ft);
         assert.deepEqual(flow.map((d) => d.u.uTaps), counts, `${label}: a pass for each count`);
         for (const d of flow.slice(0, -1)) assert.ok(!(d.u.uShaped > 0.5), `${label}: the passes before the last are even`);
         // each pass's matrices are the picture's own path, at the moments the rule gives that pass, told from the moment of the
@@ -740,9 +753,9 @@ test('the flat plane, the strip and its ring: the same, and a rosette\'s soft en
         };
         const label = `${device}, ${sig} ${chart}, ${way}`;
         const first = draw(), ft = draw();
-        assert.ok(ft && ft.passes >= 2, `${label}: ${shown(ft)}`);
+        assert.ok(ft && ft.passes === countsOf(ft).length, `${label}: ${shown(ft)}`);
         const ang = Math.atan2(before[3], before[0]);
-        const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = ft.n0 > 1 ? [ft.n0, ft.n1, ft.n2] : [ft.n1, ft.n2];
+        const flow = draws.filter((d) => d.src.includes('uTapsMat') && d.u.uTapsMat), counts = countsOf(ft);
         assert.deepEqual(flow.map((d) => d.u.uTaps), counts, `${label}: a pass for each count`);
         // where each moment stands, in steps back: by its turn where the picture turns, by its slide where it only slides
         const turns = flow[0].u.uPureTrans !== 1, whole = turns ? 1 : flow.at(-1).u.uTapsMat, slideOf = (m, i) => Math.hypot(m[4 * i + 2], m[4 * i + 3]);
