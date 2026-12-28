@@ -283,6 +283,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // (typed or chosen, with the scissors on: that figure is made in steps, page-print.js, takeUp)
     parts.body.take(look, !look);
     parts.surfaceViews.load(look ? look.sv : null);
+    parts.copies.drawUi.open(look ? look.drawn : null, surfaceWas === null && look?.whose?.lent === false);
     // (Plain goes on to the next surface as a print does: his yes of Wed 23 Dec 2026. It is let go where the Pattern comes to the front: page-layout.js, setMain)
     print.unpainted = look ? !!look.unpainted : print.unpainted;
     restWeave();

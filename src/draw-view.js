@@ -57,6 +57,11 @@ import { nowMs, density } from './browser.js';
 
 const DRAW_MOST = 1400;          // copies drawn at most
 const WALK_PAD = 90;
+/**
+ * From so many dots and lines of the things that move by themselves on, a picture that stands is laid by the chip, and down to so many. (Below it the canvas has them in a quarter of a picture's time, on an M4, and a phone in most of one.
+ * It is asked for no less: the chip needs a WebGL context for it, and of those Chrome on Android keeps eight)
+ */
+const CHIP_FROM = 6000, CHIP_UNTIL = 4000;
 
 export function createDrawView(deps) {
   const canvas = deps.canvas;
@@ -75,6 +80,7 @@ export function createDrawView(deps) {
     // or moved, folded; { ways } cannons whose way is shown; { hide } ids of the drawing's things not to draw meanwhile
     live: null,
     reach: 0,                              // how far the drawing reaches from the place a copy is known by, a length of the surface
+    flight: 0,                             // and how far from there the balls of its cannons fly, where that is farther
     half: 0, past: 0,                      // half of its widest line, the same; and in px where a round picture ends: so far the ink of a line there stands over the edge
     sink: null,                            // the chip's frame while the painter lays into it (draw-prims-gl.js); null while it paints a canvas
     tilesWant: 'auto', meshWant: true,     // which way the strokes are laid: 'auto', or 'on' and 'off' for a check; whether a moving frame is asked of the chip
@@ -92,6 +98,7 @@ export function createDrawView(deps) {
   let shutTravelPx = 0, shutAt = -Infinity;
   let stillCv = null, stillKey = '', shownKey = '';
   const shutter = createClocksShutter(canvas, redrawn);
+  let isMany = false, touches = 0;                           // (the picture that stands is the chip's to lay; and how often something changed that no key of it knows of)
   // (a hyperbolic surface's mirrors lie over the drawing as lines worked out at every pixel, on a canvas of their own at rest: the pane has
   // no end of them to walk then. clocks-fold-gl.js. `mirrorsHere`: the pane has left them to this view)
   const lines = createFoldStage(canvas, redrawn, true);
@@ -115,8 +122,8 @@ export function createDrawView(deps) {
     if (!grp) return null;
     const plan = deps.getPlan(m, base), tc = plan && plan.tc ? plan.tc : null;
     if (!state.set || setFor !== base || setTc !== tc) {
-      state.set = clocksOn(base, grp, tc); setFor = base; setTc = tc; copiesKey = '';
-      stillKey = ''; shownKey = ''; tiles.newPiece(); pole.forget();
+      state.set = clocksOn(base, grp, tc); setFor = base; setTc = tc; copiesKey = ''; reachKey = '';
+      stillKey = ''; shownKey = ''; touches++; tiles.newPiece(); pole.forget();
       if (state.set && deps.onSet) deps.onSet();
     }
     if (!state.set) return null;
@@ -168,11 +175,13 @@ export function createDrawView(deps) {
     if (live && live.items) far = Math.max(far, reachFrom(live.items, kind, set.q));
     // (a copy's size is asked for as the walk goes, and the walk is kept: it is made anew when the reach grows,
     // or falls to under three quarters of what the walk was made for)
-    if (far > state.reach || far < 0.75 * state.reach) { state.reach = far; copiesKey = ''; }
+    const kept = (was, now) => (now > was || now < 0.75 * was ? now : was);
+    const wide = kept(state.reach, far), flight = kept(state.flight, Math.max(wide, painter.flightOf(live && live.items ? [...items, ...live.items] : items, set.q)));
+    if (wide !== state.reach || flight !== state.flight) { state.reach = wide; state.flight = flight; copiesKey = ''; }
   }
   /** The copies of this picture, into `copies`: walked anew where it has moved, or the drawing reaches farther than the last walk went. */
   function walk({ disc, F }, C, W, H) {
-    const { set, reach } = state, { kind } = set;
+    const { set, reach, flight } = state, { kind } = set;
     // (what moves this chart's picture without moving the view, by the plan: src/plan-draw.js)
     const turnsOn = planDrawWalk({ kind, chart: disc.chart, euclidChart: disc.euclidChart }), projection = turnsOn ? disc[turnsOn] : '';
     const peirce = C.peirce;
@@ -192,7 +201,7 @@ export function createDrawView(deps) {
       if (!(px >= LEAST_PX)) return 0;
       if (st === 2 && limb && !(w3[3] > -(1.2 * px) / limb.R - 0.02)) return 0;
       // (a radial view that ends at its rim shows nothing of what lies past it whole; and where it tells the lesser of its two scales, the next copy may stand the longer way off)
-      if (C.both && Math.hypot(sx - C.rim.cx, sy - C.rim.cy) - C.reach(T, centre, 1.05 * reach) > C.rim.Rpx) return 0;
+      if (C.both && Math.hypot(sx - C.rim.cx, sy - C.rim.cy) - C.reach(T, centre, 1.05 * flight) > C.rim.Rpx) return 0;
       const pad = px + WALK_PAD + Math.min(1.5 * Math.max(W, H), 2 * (C.both ? C.reach(T, centre, set.span || 0) : (set.span || 0) * w3[2]));
       if (!(sx > -pad && sx < W + pad && sy > -pad && sy < H + pad)) return 0;
       const spot = Math.round(sx * 2) * 65536 + Math.round(sy * 2);
@@ -221,9 +230,10 @@ export function createDrawView(deps) {
         const st = C.put(T, c.p, w3);
         px = span * w3[2]; k = w3[2];
         // (a copy the walk went through to reach the picture, all of whose ink lies outside it: the chart's own
-        // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn)
+        // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn. By how far
+        // its balls fly: until Sun 27 Dec 2026 one went out, or came, inside the picture while its cannon stood outside)
         if (st === 1 && once) {
-          const rad = C.reach(T, c.p, 1.05 * reach, w3[2]) + 12;
+          const rad = C.reach(T, c.p, 1.05 * flight, w3[2]) + 12;
           off = w3[0] + rad < 0 || w3[0] - rad > W || w3[1] + rad < 0 || w3[1] - rad > H;
         }
       }
@@ -352,7 +362,20 @@ export function createDrawView(deps) {
     return true;
   }
   /**
-   * One frame on the canvas here. A drawing in which nothing moves is drawn once and left; where things move, the
+   * The picture that stands, laid by the chip as one that moves is, and sharp, on the shutter's canvas: where so much moves by itself, by the record `was` of the last picture, that the canvas would be late with it. Painted copy by copy his
+   * drawing on ∗642 of Sat 19 Dec 2026 took 38 to 49 ms of script a picture. `key`: what its lines are. false: the canvas is to paint it.
+   */
+  function layAtRest(pr, key, t, dt, was) {
+    if (was.drawn) isMany = was.balls + was.prims > (isMany ? CHIP_UNTIL : CHIP_FROM);
+    // (a ball's shutter is rehearsed while its canvas is out of sight: warmAtRest)
+    if (!isMany || !state.meshWant || (pr.kind === 'S' && !warmed) || !shutter.prepare(primsFor)) return false;
+    const { ms } = state.last, paintMesh = (gl, dst, w, h, flip) => meshFrame(gl, dst, w, h, flip, pr, t, dt, `${key}|${touches}`);
+    if (!shutter.present({ W: pr.W, H: pr.H, src: canvas, paintMesh })) return false;
+    state.last.ms = ms + state.lastMesh.ms;
+    return true;
+  }
+  /**
+   * One frame of the pattern that stands: on the canvas here, or by the chip where much of it moves by itself. A drawing in which nothing moves is drawn once and left; where things move, the
    * strokes are kept on a canvas of their own and only what moves is drawn again each frame. True where the picture
    * it made has things that move by themselves: a frame of the print's own motion, which the loop below tells the
    * page's meters of.
@@ -360,17 +383,19 @@ export function createDrawView(deps) {
   function draw() {
     const size = paneSize(), wasBaked = baked > 0;
     baked = 0; own = false;
-    shutter.hide();
     const shown = state.last;
     const pr = prepare(size);
     layLines(pr);
-    if (!pr) { clear(size); return false; }
+    if (!pr) { shutter.hide(); clear(size); return false; }
     const t = time(), dt = frameSpan(t), going = moves(pr);
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, tiles.hideKey(), state.tilesWant, tiles.gl.counts().made].join('|');
     const fits = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - density()) < 0.01;
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
-    if (!going && !wasBaked && fits && key === shownKey) { state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
-    clear(size);
+    if (!going && !wasBaked && fits && key === shownKey) { shutter.hide(); state.last = { ...shown, copies: state.last.copies, skipped: (shown.skipped || 0) + 1 }; warmAtRest(); return false; }
+    // (under the shutter's canvas this one is empty already)
+    if (!shutter.isShown() || !fits) clear(size);
+    if (going && layAtRest(pr, key, t, dt, shown)) { warmAtRest(); return true; }
+    shutter.hide();
     ctx.save(); cutAtRim(ctx, pr);
     if (going && layStill(pr, key)) {
       pole.paintInto(ctx, pr, t, dt);
@@ -549,7 +574,7 @@ export function createDrawView(deps) {
     /** What is under the hand, to draw with the rest (see `state`, live), or null. */
     setLive: (l) => { state.live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */
-    touch: () => { copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on && !(baked > 0)) draw(); },
+    touch: () => { touches++; copiesKey = ''; reachKey = ''; shownKey = ''; stillKey = ''; tiles.forget(); pole.forget(); forgetGround(); if (on && !(baked > 0)) draw(); },
     /**
      * For the hand: the piece and its frames as they are now, { kind, set, locate, sig (the surface's name, whatever
      * its shape), base, tc, loop, toPiece(p) (a point of the picture as a point of the piece's frame), scaleAt(p)
@@ -577,7 +602,7 @@ export function createDrawView(deps) {
     },
     state: () => {
       const { last, lastTiles, lastMesh, tilesWant, reach } = state;
-      return { on, held: held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why, reach, still: !!stillKey, tiles: lastTiles ? { want: tilesWant, ...lastTiles } : { want: tilesWant, on: false, why: '' }, mesh: { want: state.meshWant ? 'auto' : 'off', ...lastMesh, frames: chipFrames, byCanvas: canvasFrames, tileMakes: state.tileMakes, warmed: warmed !== '' && warmed === wantKey } };
+      return { on, held: held !== null, ...last, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : 'pane') : '', why, reach, still: !!stillKey, tiles: lastTiles ? { want: tilesWant, ...lastTiles } : { want: tilesWant, on: false, why: '' }, mesh: { want: state.meshWant ? 'auto' : 'off', ...lastMesh, frames: chipFrames, byCanvas: canvasFrames, tileMakes: state.tileMakes, warmed: warmed !== '' && warmed === wantKey, atRest: !(baked > 0) && shutter.isShown() } };
     },
   };
 }

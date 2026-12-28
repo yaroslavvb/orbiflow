@@ -2,7 +2,7 @@
 //
 //   fullAddress(state)          the surface's own code, and after it a word for each thing that is not as a page opened on
 //                               the bare address would have it: chartWords, printWords, placeWords, figureWords,
-//                               panelWords, playWords, in that order
+//                               panelWords, playWords, drawnWords, in that order
 //   lookOf(hash, model, opts)   the same words read back
 //   named(hash)                 an address as somebody types one for a surface, `#532`, said as the page says it
 
@@ -214,6 +214,11 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   return words;
 }
 
+/** What he has drawn, under Draw (draw-word.js). The last word, and by far the longest: where an address is cut off on its way, nothing else is lost. */
+const drawnWords = ({ drawn }) => (drawn ? ['drawn=' + drawn] : []);
+/** An address without that word, for the page's record (page-report.js): what somebody draws is his, and goes to those that he gives a link to. */
+export const undrawn = (address) => address.replace(/&drawn=[\w-]*/, '');
+
 /** Which plane a kind of surface has its pattern in (three-planes.js). */
 const KAPPA = { H: 1, E: 0, S: -1 };
 /**
@@ -235,7 +240,7 @@ export function fullAddress(state) {
   const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
-    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state),
+    ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state), ...drawnWords(state),
   ].join('&');
 }
 
@@ -303,5 +308,6 @@ export function lookOf(hash, model, opts) {
     copy: /^(?:[0-7](?:\.[0-7]){0,7}_\d{1,2}r?|-?\d{1,7}(?:_-?\d{1,7}(?:\.5)?){5})$/.test(q.get('copy') || '') ? q.get('copy') : '',
     inks: q.get('inks') === 'own' ? 'own' : q.get('inks') === 'kind' ? 'kind' : null,
     cut: /^[a-z][a-z0-9]{1,15}$/.test(q.get('cut') || '') ? q.get('cut') : '',
+    drawn: q.get('print') === 'draw' && /^[\w-]{1,4000}$/.test(q.get('drawn') || '') ? q.get('drawn') : '',
   };
 }

@@ -16,7 +16,7 @@ import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcCopyWord, tcStanding } from './tc-kernel.js';
-import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
+import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const print = page.print;
@@ -49,7 +49,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,
-      theme: parts.theme.word(),
+      theme: parts.theme.word(), drawn: print.kind === 'draw' ? parts.copies.drawUi.word() : '',
     });
   }
 
@@ -57,17 +57,18 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
    * Did he choose the print that is up, and which does he want where the surface shows another, and which view of the hyperbolic plane? No address says it: one that names a print means it (page-load.js, takePrint), and nearly each
    * would be longer for this. The tab remembers it, by the words of the last addresses that it wrote. Until Fri 25 Dec 2026 a reload took the page's own Jets for a choice of his, and from then on the Surface did not open in the Quotient, nor the scissors in the
    * Pebbles. (The last few, and not the last alone: as a page is left it writes one more, and a browser that loads it again opens the one before. While anything moves the two are not the same)
+   * And whose the drawing is that the address tells: his, and the browser's store has it as it was last, or a link's (draw-keep.js, open).
    */
   const WHOSE = 'orbiflow.print.whose', WHOSE_MOST = 4;
   let whose = [];
   try { const its = JSON.parse(sessionStorage.getItem(WHOSE)); if (Array.isArray(its)) whose = its; } catch { /* where a tab may keep nothing it is his choice, as in a link */ }
   function rememberWhose(words) {
-    const now = { words, want: page.choice.printWant, chosen: page.choice.printExplicit, chart: page.choice.chartHis };
+    const now = { words, want: page.choice.printWant, chosen: page.choice.printExplicit, chart: page.choice.chartHis, lent: parts.copies.drawUi.isLent() };
     if (JSON.stringify(now) === JSON.stringify(whose[0])) return;
     whose = [{ ...now, aside: asideNow() }, ...whose.filter((x) => x?.words !== words)].slice(0, WHOSE_MOST);
     try { sessionStorage.setItem(WHOSE, JSON.stringify(whose)); } catch { /* as above */ }
   }
-  /** { want, chosen, chart }, as the tab remembers them of this address, or null. */
+  /** { want, chosen, chart, lent }, as the tab remembers them of this address, or null. */
   function whoseIn(hash) {
     try { const words = decodeURIComponent(hash.replace(/^#/, '')), its = whose.find((x) => x?.words === words); return PRINTS.includes(its?.want) ? its : null; } catch { return null; }
   }
@@ -134,7 +135,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     try { history.replaceState(null, '', '#' + a); } catch { /* ignore */ }
     bar = inBar();
     // Zip can cover the Surface without another draw of the canvas.
-    if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + previous);
+    if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + undrawn(previous));
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }

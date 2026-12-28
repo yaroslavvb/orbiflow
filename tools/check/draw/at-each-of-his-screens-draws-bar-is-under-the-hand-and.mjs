@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
+import { inkOfDrawing } from '../helpers/drawing-seen.mjs';
 
 // ---- Draw (his note of Sat 12 Dec 2026, 19:51, and his typed ask of 21:20) ----
 // The list his note names is "iPad, the phone, and the MacBook": the bar is checked at each of his screens
@@ -7,7 +8,7 @@ import { section, errors, ok, waitFrames, openBare, state, rest } from '../harne
 // bar holds (read from the bar). The other list, the surfaces and the charts of each, is tools/draw-sweep.mjs's.
 section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view called Draw … It should support both iPad, the phone, and the MacBook"): at each of his screens Draw\'s bar is under the hand and inside the window with every tool, it moves none of the page\'s keys, and a line drawn by that device\'s hand is kept', async () => {
   const err0 = errors.length;
-  const look = (pg) => pg.evaluate(() => {
+  const look = async (pg) => ({ ink: await inkOfDrawing(pg), ...await pg.evaluate(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
     const up = (e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
     const top = (e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), lab = h && h.closest('label'); return !!h && (h === e || e.contains(h) || (!!lab && lab.contains(e))); };
@@ -16,21 +17,11 @@ section('his note of Sat 12 Dec 2026, 19:51 ("another layer in the patterns view
     const bar = document.getElementById('draw-bar'), d = window.orbiflow.draw(), s = window.orbiflow.state();
     const keys = [...bar.querySelectorAll('button, input')].filter(up).map((e) => ({ name: name(e), ...box(e), hit: top(e), in: inWin(box(e)), button: e.tagName === 'BUTTON', popped: !!e.closest('.draw-more') || (bar.dataset.fit === 'tight' && !!e.closest('.draw-inks')) }));
     const own = [...document.querySelectorAll('.win button, .win input, .win select, .win [role="tab"]')].filter((e) => !bar.contains(e) && up(e)).map((e) => ({ name: e.id || name(e), ...box(e), hit: top(e) }));
-    // (ink on the print's own canvas: every 16th pixel of its middle half)
-    let ink = -1;
-    const cv = document.getElementById('drawing');
-    try {
-      if (cv && cv.width) {
-        const g = cv.getContext('2d'), w = cv.width, h = cv.height, px = g.getImageData(Math.floor(w / 4), Math.floor(h / 4), Math.floor(w / 2), Math.floor(h / 2)).data;
-        ink = 0;
-        for (let i = 3; i < px.length; i += 64) if (px[i] > 24) ink++;
-      }
-    } catch { ink = -2; }
     const c2 = box(document.getElementById('c2'));
     // (what a narrow window puts behind the key of the sizes: the two sliders, and the counts of the tool that has any)
     const more = [...bar.querySelectorAll('.draw-more > .draw-row')].some((r) => !r.hidden);
-    return { print: s.print, shown: up(bar), bar: { ...box(bar), round: getComputedStyle(bar).borderTopLeftRadius }, keys, own, more, stage: box(document.getElementById('stage2')), c2, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, winH: innerHeight, winW: innerWidth, ui: d.ui || {}, on: !!d.on, drawn: d.drawn || 0, ink };
-  });
+    return { print: s.print, shown: up(bar), bar: { ...box(bar), round: getComputedStyle(bar).borderTopLeftRadius }, keys, own, more, stage: box(document.getElementById('stage2')), c2, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, winH: innerHeight, winW: innerWidth, ui: d.ui || {}, on: !!d.on, drawn: d.drawn || 0 };
+  }) });
   const named = (list) => { const m = new Map(), n = {}; for (const k of list) { n[k.name] = (n[k.name] || 0) + 1; m.set(`${k.name}#${n[k.name]}`, k); } return m; };
   const off = (a, b) => Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.w - b.w), Math.abs(a.h - b.h));
   const bad = [], moved = [], small = [], lines = [], kept = [], pops = [], said = [], alone = [];

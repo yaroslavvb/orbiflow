@@ -4,7 +4,7 @@
 
 import { mul3 } from './tc-group.js';
 import { clockInk } from './ink-palette.js';
-import { step, turned, alongFlight } from './draw-geom.js';
+import { dist, step, turned, alongFlight } from './draw-geom.js';
 import { DRAW_PERIOD, copyTime, wheelTurn, cannonWay, ballsAt, ringsAt, strokeWay, beadsAt, alongStroke } from './draw-motion.js';
 import { reachOf, endOf } from './draw-model.js';
 import { THIN_PX, DOT_LEAST_PX } from './draw-ink.js';
@@ -54,10 +54,10 @@ const circle = (kind, q, dir, r, K) => { const out = new Array(3 * K); for (let 
  * The painter of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `ink`: createDrawInk's; `deps`:
  * the view's, for getPicked and getPickedCopy.
  *   paint(g, pr, t, dt, what)   one frame, or a part of it
- *   moves(pr), widest(pr), halfOf(items)       what a frame has
+ *   moves(pr), widest(pr), halfOf(items), flightOf(items, c)   what a frame has
  */
 export function createDrawPaint(state, ink, deps) {
-  const { line, dot, spot, wedge, sizeAt, scaleAt, dashes, flush } = ink;
+  const { line, dot, dots, again, spot, wedge, sizeAt, scaleAt, dashes, flush } = ink;
   const ways = new WeakMap(), sways = new WeakMap(), rims = new WeakMap();
   const wayOf = (el) => { const { set } = state; let w = ways.get(el); if (!w || w.set !== set) { w = { set, way: cannonWay(set, el, DRAW_PERIOD) }; ways.set(el, w); } return w.way; };
   const strokeWayOf = (st) => { let w = sways.get(st); if (!w) { w = strokeWay(state.set.kind, st); sways.set(st, w); } return w; };
@@ -66,6 +66,13 @@ export function createDrawPaint(state, ink, deps) {
   const moves = (pr) => !!state.live || !!(deps.getPicked && deps.getPicked()) || pr.items.some((it) => it.type !== 'stroke' || it.beads > 0);
   /** How far the ink of these things reaches at the most from the line or the point that each is told by, a length of the surface. */
   const halfOf = (items) => items.reduce((w, it) => Math.max(w, 0.5 * (it.w || 0), it.type === 'wheel' ? 1.9 * it.w : it.type !== 'stroke' ? it.r || 0 : it.beads > 0 ? it.r || 1.6 * it.w : 0), 0);
+  /** How far from the point c of the piece the balls of these cannons fly: over all of it, though the cannon stands in a corner (reachOf). */
+  function flightOf(items, c) {
+    const { kind } = state.set;
+    let far = 0;
+    for (const it of items) if (it.type === 'cannon') for (const { x, d, s0, s1 } of wayOf(it).legs) far = Math.max(far, dist(kind, c, x) + it.r, dist(kind, c, step(kind, x, d, s1 - s0)) + it.r);
+    return far;
+  }
   /** The widest line or ball of a frame, as a length of the surface: of the drawing, and of what is under the hand. */
   function widest(pr) {
     const { live } = state;
@@ -86,6 +93,19 @@ export function createDrawPaint(state, ink, deps) {
   // (how large a length of the surface is at a copy, px: where the copy does not say, as large as can be, and nothing is left out)
   const scaleOf = (c) => (c.k > 0 ? c.k : 1e9);
 
+  /** What make() gives of the thing `it` in this frame's copies: found once for as long as the pattern stands (P.stands: draw-chip.js names its lines by that, and says it where it lays them once). */
+  const stood = new WeakMap();
+  function inCopies(it, make) {
+    if (!P.stands) return make();
+    if (stood.get(it)?.key !== P.stands) stood.set(it, { key: P.stands, is: make() });
+    return stood.get(it).is;
+  }
+  /** The copies of each value, in a list of its own. */
+  const sorted = new WeakMap();
+  function ofValues(copies) {
+    if (!sorted.has(copies)) { const lists = Array.from({ length: N }, () => []); for (const c of copies) lists[c.vi].push(c); sorted.set(copies, lists); }
+    return sorted.get(copies);
+  }
   /** The parts of a stroke in every copy, each copy in the inks its value reads. */
   function layStroke(g, st, parts) {
     for (const c of P.copies) {
@@ -135,24 +155,34 @@ export function createDrawPaint(state, ink, deps) {
       if (spokes[v]) return spokes[v];
       const th = wheelTurn(it, times[v], DRAW_PERIOD), sweep = th - wheelTurn(it, prev[v], DRAW_PERIOD), tips = [];
       for (let j = 0; j < it.n; j++) {
-        const a = th + (TAU * j) / it.n;
-        tips.push({ tip: step(kind, it.q, turned(kind, it.q, it.dir, a), it.r), was: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep), it.r), half: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep / 2), it.r) });
+        const a = th + (TAU * j) / it.n, tip = step(kind, it.q, turned(kind, it.q, it.dir, a), it.r);
+        tips.push({ tip, run: [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], was: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep), it.r), half: step(kind, it.q, turned(kind, it.q, it.dir, a - sweep / 2), it.r) });
       }
       return (spokes[v] = { tips, sweep: Math.abs(sweep) });
     };
-    for (const c of P.copies) {
-      if (c.px < LEAST_PX || c.off) continue;
-      // (a wheel by how large it is here: under a pixel and a half across it is not drawn, and it comes in from
-      // there; of a few pixels it is a spot; then its rim, with the bob that goes round on it; from a dozen
-      // pixels across, its spokes. On ∗237 most of the 1400 copies show it a few pixels wide, and all of it
-      // drawn in each was most of a frame.)
-      const rp = it.r * scaleOf(c);
-      if (rp < WHEEL_LEAST_PX) continue;
-      const cf = copyFade(c.px, P);
-      if (!(cf > 0)) continue;
-      const src = srcOf(c.vi, it.hv), col = inkOf(it.ink, src), fade = cf * Math.min(1, (rp - WHEEL_LEAST_PX) / WHEEL_LEAST_PX + 0.15);
-      if (rp < WHEEL_SPOT_PX) { dot(c.PM, it.q, null, it.r, col, 0.6 * it.a * fade); continue; }
-      line(c.PM, c.px, rim, lw, col, it.a, fade, true, rp > 60 ? 1 : rp > 20 ? 2 : rp > 8 ? 4 : 5);
+    // (a wheel by how large it is here: under a pixel and a half across it is not drawn, and it comes in from
+    // there; of a few pixels it is a spot; then its rim, with the bob that goes round on it; from a dozen
+    // pixels across, its spokes. On ∗237 most of the 1400 copies show it a few pixels wide, and all of it
+    // drawn in each was most of a frame.)
+    const seen = inCopies(it, () => {
+      const list = [];
+      for (const c of P.copies) {
+        if (c.px < LEAST_PX || c.off) continue;
+        const rp = it.r * scaleOf(c), cf = copyFade(c.px, P), src = srcOf(c.vi, it.hv);
+        if (!(rp < WHEEL_LEAST_PX) && cf > 0) list.push({ c, rp, src, col: inkOf(it.ink, src), fade: cf * Math.min(1, (rp - WHEEL_LEAST_PX) / WHEEL_LEAST_PX + 0.15) });
+      }
+      return list;
+    });
+    // (what of it is the same however it turns)
+    again(it, P.stands, () => {
+      for (const { c, rp, col, fade } of seen) {
+        if (rp < WHEEL_SPOT_PX) { dot(c.PM, it.q, null, it.r, col, 0.6 * it.a * fade); continue; }
+        line(c.PM, c.px, rim, lw, col, it.a, fade, true, rp > 60 ? 1 : rp > 20 ? 2 : rp > 8 ? 4 : 5);
+        if (rp >= WHEEL_SPOKES_PX) dot(c.PM, it.q, null, 1.5 * lw, col, it.a * fade);
+      }
+    });
+    for (const { c, rp, src, col, fade } of seen) {
+      if (rp < WHEEL_SPOT_PX) continue;
       const sp = spokesAt(src);
       if (rp < WHEEL_SPOKES_PX) { dot(c.PM, sp.tips[0].tip, null, 1.9 * lw, col, it.a * fade); continue; }
       // (how far a spoke's tip went in the frame, on the screen)
@@ -162,11 +192,10 @@ export function createDrawPaint(state, ink, deps) {
         if (sweepPx > 2 * wPx) {
           // (a fast spoke: the wedge it swept, as much fainter as the wedge is wider than the spoke)
           wedge(c.PM, it.q, s.was, s.half, s.tip, col, it.a * fade * Math.min(1, (2 * wPx) / sweepPx));
-        } else line(c.PM, c.px, [it.q[0], it.q[1], it.q[2], s.tip[0], s.tip[1], s.tip[2]], lw, col, it.a, fade, false, 1);
+        } else line(c.PM, c.px, s.run, lw, col, it.a, fade, false, 1);
         // (one spoke carries a bob at its tip, so that a turn can be told from a spoke's step)
         if (j === 0) dot(c.PM, s.tip, sweepPx > 1.5 ? s.was : null, 1.9 * lw, col, it.a * fade);
       }
-      dot(c.PM, it.q, null, 1.5 * lw, col, it.a * fade);
     }
     flush(g);
   }
@@ -185,25 +214,27 @@ export function createDrawPaint(state, ink, deps) {
         const vi = N > 1 ? mulT[mulT[v * N + it.hv] * N + leg.hv] : 0;
         // (a ball of a way that does not close comes out of the barrel and fades at its end; of one that closes, neither)
         const edge = closed ? 1 : Math.min(1, 12 * b.k + 0.25, 6 * (1 - b.k));
-        by[vi].push({ x: at.x, was, src: v, edge });
+        by[vi].push({ x: at.x, was, way: Math.abs(b.s - sWas), src: v, edge });
       }
     }
-    const tip = step(kind, it.q, it.dir, 3.2 * it.r);
-    const barrel = [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], base = circle(kind, it.q, it.dir, 1.7 * it.r, 14);
-    for (const c of P.copies) {
-      if (c.px < LEAST_PX || c.off) continue;
-      // (a ball under a fifth of a pixel is not drawn; a barrel of under four pixels is left out)
-      const sz = it.r * scaleOf(c);
-      if (sz < BALL_LEAST_PX) continue;
-      const fade = copyFade(c.px, P);
-      if (!(fade > 0)) continue;
-      const tiny = tinyFade(sz);
-      for (const b of by[c.vi]) dot(c.PM, b.x, b.was, it.r, inkOf(it.ink, b.src), it.a * fade * b.edge * tiny);
-      if (c.px < 5 || 3.2 * sz < BARREL_LEAST_PX) continue;
-      const col = inkOf(it.ink, srcOf(c.vi, it.hv));
-      line(c.PM, c.px, barrel, 1.5 * it.r, col, 0.9 * it.a, fade, false, 1);
-      line(c.PM, c.px, base, it.w, col, it.a, fade, true, 1);
-    }
+    // (of the copies of each value those that show it, and how strong a ball is in each: a small copy's fade, and a ball under a fifth of a pixel is not drawn)
+    const at = inCopies(it, () => ofValues(P.copies).map((copies) => {
+      const list = copies.filter((c) => !(c.px < LEAST_PX) && !c.off && !(it.r * scaleOf(c) < BALL_LEAST_PX));
+      return { list, weights: list.map((c) => copyFade(c.px, P) * tinyFade(it.r * scaleOf(c))) };
+    }));
+    by.forEach((balls, vi) => { for (const b of balls) dots(at[vi].list, b.x, b.was, b.way, it.r, inkOf(it.ink, b.src), it.a * b.edge, at[vi].weights); });
+    again(it, P.stands, () => {
+      const tip = step(kind, it.q, it.dir, 3.2 * it.r);
+      const barrel = [it.q[0], it.q[1], it.q[2], tip[0], tip[1], tip[2]], base = circle(kind, it.q, it.dir, 1.7 * it.r, 14);
+      for (const { list } of at) for (const c of list) {
+        // (a barrel of under four pixels is left out)
+        const fade = copyFade(c.px, P);
+        if (c.px < 5 || 3.2 * it.r * scaleOf(c) < BARREL_LEAST_PX || !(fade > 0)) continue;
+        const col = inkOf(it.ink, srcOf(c.vi, it.hv));
+        line(c.PM, c.px, barrel, 1.5 * it.r, col, 0.9 * it.a, fade, false, 1);
+        line(c.PM, c.px, base, it.w, col, it.a, fade, true, 1);
+      }
+    });
     flush(g);
   }
   /** A pulse: its middle, and the rings that go out from it. */
@@ -315,5 +346,5 @@ export function createDrawPaint(state, ink, deps) {
     last.drawn = drawnOf(pr.copies); last.prims += ink.prims(); last.balls = ink.balls(); last.ms += nowMs() - t1; last.t = t; last.loop = pr.loop; last.N = N;
     return true;
   }
-  return { paint, moves, widest, halfOf };
+  return { paint, moves, widest, halfOf, flightOf };
 }

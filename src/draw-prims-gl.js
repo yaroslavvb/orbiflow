@@ -180,7 +180,8 @@ export function byColour(groups) {
  *   strength, the list of that strength of it; with `fill`, the list of what the canvas fills at that strength, apart
  *   from what it strokes: { cap(x0, y0, x1, y1, r, alpha), taper(x0, y0, x1, y1, r0, r1, alpha),
  *   line(X, Y, W, n, alpha) (a line through n places, W wide at each), tri(x0, y0, x1, y1, x2, y2, alpha) }),
- *   flush(), poly(xy) (a region: a closed line [x, y, …]), clip(on) (what is flushed from here on is kept to the
+ *   since(lay) (what lay() adds to this flush, as it stands in the lists: { col, a, fill, c, t } each), put(those) (the
+ *   same once more, in another flush), flush(), poly(xy) (a region: a closed line [x, y, …]), clip(on) (what is flushed from here on is kept to the
  *   regions, or not), box(W, H) (the picture: what lies off it is left out), counts(), data() }
  */
 export function createPrimFrame() {
@@ -197,11 +198,13 @@ export function createPrimFrame() {
   // test for "off the picture" is false of it, so until Mon 14 Dec 2026 it went to the chip. `x * 0 === 0` holds of
   // every number and of nothing else.)
   let boxW = 0, boxH = 0, nOff = 0;
-  const groups = new Map(), pool = [];
+  // (`groups`: those of this flush, in the order they were first asked for; `rows`: an ink's own among them, each at its strength's place)
+  let groups = [];
+  const rows = new Map(), pool = [];
   let lastG = null, lastCol = '', lastA = -1, lastFill = false;
 
   function makeGroup() {
-    const G = { col: '', c: new Float32Array(CAP_STRIDE * 1024), n: 0, t: new Float32Array(TRI_STRIDE * 3 * 64), m: 0 };
+    const G = { col: '', a: 0, fill: false, c: new Float32Array(CAP_STRIDE * 1024), n: 0, t: new Float32Array(TRI_STRIDE * 3 * 64), m: 0 };
     /** A stretch from (x0, y0) to (x1, y1), r half its width, `alpha` strong. */
     G.cap = (x0, y0, x1, y1, r, alpha) => {
       if (!(r > 0) || !(alpha > 0)) return;
@@ -243,14 +246,29 @@ export function createPrimFrame() {
   function group(col, a = 0, fill = false) {
     // (the one asked for last is asked for again nine times in ten)
     if (lastG && col === lastCol && a === lastA && fill === lastFill) return lastG;
-    const key = col + '|' + a + (fill ? 'f' : '');
-    let G = groups.get(key);
-    if (!G) { G = pool.pop() || makeGroup(); G.col = col; G.n = 0; G.m = 0; groups.set(key, G); }
+    let row = rows.get(col);
+    if (!row) rows.set(col, row = []);
+    const at = 2 * a + (fill ? 1 : 0);
+    let G = row[at];
+    if (!G) { G = row[at] = pool.pop() || makeGroup(); G.col = col; G.a = a; G.fill = fill; G.n = 0; G.m = 0; groups.push(G); }
     lastG = G; lastCol = col; lastA = a; lastFill = fill;
     return G;
   }
+  function since(lay) {
+    const were = groups.map((G) => [G.n, G.m]);
+    lay();
+    return groups.map(({ col, a, fill, c, n, t, m }, i) => { const [n0, m0] = were[i] || [0, 0]; return { col, a, fill, c: c.slice(CAP_STRIDE * n0, CAP_STRIDE * n), t: t.slice(TRI_STRIDE * m0, TRI_STRIDE * m) }; }).filter((k) => k.c.length || k.t.length);
+  }
+  function put(lists) {
+    for (const k of lists) {
+      const G = group(k.col, k.a, k.fill), n = CAP_STRIDE * G.n, m = TRI_STRIDE * G.m;
+      G.c = roomFor(G.c, n, n + k.c.length); G.c.set(k.c, n); G.n += k.c.length / CAP_STRIDE;
+      G.t = roomFor(G.t, m, m + k.t.length); G.t.set(k.t, m); G.m += k.t.length / TRI_STRIDE;
+    }
+  }
+  function empty() { groups = []; rows.clear(); lastG = null; lastCol = ''; lastA = -1; }
   function flush() {
-    if (!groups.size) return;
+    if (!groups.length) return;
     for (const G of byColour(groups)) {
       if (G.n || G.m) {
         caps = roomFor(caps, CAP_STRIDE * nCap, CAP_STRIDE * (nCap + G.n));
@@ -263,7 +281,7 @@ export function createPrimFrame() {
       }
       pool.push(G);
     }
-    groups.clear(); lastG = null; lastCol = ''; lastA = -1;
+    empty();
   }
   /** A region: the closed line [x, y, …] round it (three places at least; the last joins the first). */
   function poly(xy) {
@@ -280,8 +298,8 @@ export function createPrimFrame() {
     nPoly += n; nRim += n;
   }
   return {
-    reset: () => { for (const G of groups.values()) pool.push(G); groups.clear(); lastG = null; lastCol = ''; lastA = -1; nCap = 0; nTri = 0; inksOut = []; nPoly = 0; nRim = 0; spans = []; clipNow = false; boxW = 0; boxH = 0; nOff = 0; },
-    group, flush, poly,
+    reset: () => { pool.push(...groups); empty(); nCap = 0; nTri = 0; inksOut = []; nPoly = 0; nRim = 0; spans = []; clipNow = false; boxW = 0; boxH = 0; nOff = 0; },
+    group, since, put, flush, poly,
     /** The picture is W by H, in the lengths the places are given in: what lies off it, its width and a pixel counted, is left out from here on. Until the next reset. */
     box: (W, H) => { boxW = W > 0 && H > 0 ? W : 0; boxH = boxW > 0 ? H : 0; },
     /** From here on, what is flushed is kept to the regions (true) or laid wherever it falls (false). What is gathered and not flushed yet goes with the next flush. */
@@ -452,25 +470,25 @@ function makeRenderer(gl, [cap, tri]) {
       gl.useProgram(triP);
       gl.uniform2f(triU.scale, sx, sy);
     }
-    const pass = (k, laid) => {
+    // (what stands from one ink to the next is not said again: a drawing of many cannons has three hundred inks a frame, and each was twenty-two calls to the card)
+    let up = null, first = -1;
+    const clips = new Map();
+    const take = (P, U, vao, k, laid) => {
+      if (up !== P) { up = P; first = -1; gl.useProgram(P); gl.bindVertexArray(vao); if (P === capP) gl.bindBuffer(gl.ARRAY_BUFFER, capBuf); }
       const kept = k.clip && regions && !laid ? 1 : 0;
+      if (clips.get(P) !== kept) { clips.set(P, kept); gl.uniform1f(U.clip, kept); }
+      gl.uniform4f(U.ink, k.r, k.g, k.b, laid);
+      draws++;
+    };
+    const pass = (k, laid) => {
       if (k.cn) {
-        gl.useProgram(capP);
-        gl.uniform4f(capU.ink, k.r, k.g, k.b, laid);
-        gl.uniform1f(capU.clip, kept);
-        gl.bindVertexArray(capVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, capBuf);
-        capsFrom(k.c0);
+        take(capP, capU, capVao, k, laid);
+        if (first !== k.c0) { first = k.c0; capsFrom(k.c0); }
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k.cn);
-        draws++;
       }
       if (k.tn) {
-        gl.useProgram(triP);
-        gl.uniform4f(triU.ink, k.r, k.g, k.b, laid);
-        gl.uniform1f(triU.clip, kept);
-        gl.bindVertexArray(triVao);
+        take(triP, triU, triVao, k, laid);
         gl.drawArrays(gl.TRIANGLES, k.t0, k.tn);
-        draws++;
       }
     };
     for (const k of d.inks) {

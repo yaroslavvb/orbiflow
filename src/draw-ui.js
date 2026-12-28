@@ -50,7 +50,7 @@ const DRAW_TOOL_STORE = 'orbiflow.draw.tool';
  * deps: { bar (the element the bar is built in), stage (the pattern's stage: it is told the tool, for the pointer's
  * shape), view (draw-view.js), isOn () (Draw is the print, and a drag on the picture is the hand's), doc, store (the
  * browser's own, or none), redraw () (the page draws the pattern's pane again), onAct (what) (for the telemetry),
- * dark () }.
+ * retell () (the drawing is another one than the address says), dark () }.
  */
 export function createDrawUi(deps) {
   const doc = deps.doc || (typeof document !== 'undefined' ? document : null), bar = deps.bar, view = deps.view;
@@ -58,7 +58,7 @@ export function createDrawUi(deps) {
   const none = {
     isPainting: () => false, onPaintStart() {}, onPaintMove() {}, onPaintEnd() {}, sync() {}, itemsFor: () => ({ items: [], rev: '' }), picked: () => null, pickedCopy: () => null,
     onSet() {}, state: () => ({ on: false }), setTool() {}, setInk() {}, set() {}, solve: () => Promise.resolve(null), undo() {}, redo() {}, clear() {},
-    items: () => [], folded: () => [], saveNow() {}, gripAt: () => '', hitAt: () => [], copyAt: () => null,
+    items: () => [], folded: () => [], saveNow() {}, gripAt: () => '', hitAt: () => [], copyAt: () => null, open() {}, word: () => '', isLent: () => false,
   };
   if (!doc || !bar || !view) return none;
   const store = deps.store || null;
@@ -122,18 +122,21 @@ export function createDrawUi(deps) {
   }
 
   // ---- a drawing is changed ----------------------------------------------------------------------------------
-  /** His own from here on. */
-  const mine = () => { if (ui.cur && ui.cur.starter) ui.cur.starter = false; };
+  /** His own from here on, be it the one that the surface came with or a link's. */
+  const mine = () => { if (ui.cur) ui.cur.starter = ui.cur.lent = false; };
+  /** What the address says of the drawing is to be said anew (draw-keep.js, word). */
+  const retell = () => { if (deps.retell) deps.retell(); };
   /** The drawing has changed: the picture, the store, the bar. */
   function changed(what) {
     view.touch();
     redraw();
     parts.keep.save();
     parts.bar.sync();
+    retell();
     if (deps.onAct) deps.onAct(what);
   }
   /** Another thing is chosen, or none, and the drawing is as it was: the bar, and the ring in the picture. */
-  function showPicked() { parts.bar.sync(); view.touch(); redraw(); }
+  function showPicked() { parts.bar.sync(); view.touch(); redraw(); retell(); }
   /** A thing he has made goes into the drawing, and is the one that is chosen: one step of undo. */
   function addMade(item) { mine(); addItem(ui.cur, item); pick(item.id); changed(item.type); }
   /** `next` in the place of the thing of this id: one step of undo. */
@@ -143,7 +146,7 @@ export function createDrawUi(deps) {
   const doRedo = () => { if (ui.cur && !ui.solving && redo(ui.cur)) { mine(); afterHistory(); changed('redo'); } };
   const doClear = () => { if (ui.cur && !ui.solving && clearDrawing(ui.cur)) { mine(); pick(null); changed('clear'); } };
 
-  parts.acts = { pick, pickedItem, optOf, setOpt, keepChosen, setTool, setInk, mine, changed, showPicked, addMade, putInPlace, undo: doUndo, redo: doRedo, clear: doClear };
+  parts.acts = { pick, pickedItem, optOf, setOpt, keepChosen, setTool, setInk, mine, retell, changed, showPicked, addMade, putInPlace, undo: doUndo, redo: doRedo, clear: doClear };
   const keep = parts.keep = createDrawKeep({ ui, parts, store, view });
   const inBar = parts.bar = createDrawBar({ ui, parts, doc, win, bar, stage: deps.stage, isOn, isDark, loopProblem });
   const hand = parts.hand = createDrawHand({ ui, parts, view, redraw, placeOf: deps.placeOf, cutTap: deps.cutTap });
@@ -199,7 +202,7 @@ export function createDrawUi(deps) {
       const { cur, solving } = ui, s = isOn() ? inBar.gaps() : null, b = inBar.told(), n = (t) => (cur ? cur.items.filter((x) => x.type === t).length : 0);
       return {
         on: isOn(), tool: chosen.tool, ink: chosen.ink, sizePx: chosen.sizePx, alpha: chosen.alpha, picked: ui.pickedId, sig: ui.sig,
-        items: cur ? cur.items.length : 0, strokes: n('stroke'), wheels: n('wheel'), cannons: n('cannon'), pulses: n('pulse'), starter: !!(cur && cur.starter),
+        items: cur ? cur.items.length : 0, lent: keep.isLent(), strokes: n('stroke'), wheels: n('wheel'), cannons: n('cannon'), pulses: n('pulse'), starter: !!(cur && cur.starter),
         canUndo: !!(cur && canUndo(cur)), canRedo: !!(cur && canRedo(cur)), loop: !!(s && s.loop), solving: !!solving,
         gap: s ? s.g.worst : 0, open: s ? s.open : 0, closed: s ? s.closed : 0, seams: s ? s.seams : 0, never: s ? s.never : 0,
         chip: b.chip, solveShown: b.solveShown, fit: b.fit, pop: b.pop,
@@ -212,5 +215,7 @@ export function createDrawUi(deps) {
     items: () => (ui.cur ? ui.cur.items : []),
     folded: keep.folded,
     saveNow: keep.saveNow,
+    // (the drawing and the address: draw-keep.js)
+    open: keep.open, word: keep.word, isLent: keep.isLent,
   };
 }
