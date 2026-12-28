@@ -30,7 +30,7 @@ export const MANY_LINES = 12, MANY_MARKS = 40;
 /** A copy is told so near to its curve, px; and followed so far beyond the picture, in parts of it, for a list of them stays while the picture goes on. */
 const LEAN_PX = 0.35, BEYOND = 0.1;
 /** Arrowheads that are drawn stand so far apart, px, slow ones and fast ones; one that has its neighbours nearer is the smaller, and at last gone. */
-const APART_PX = [8, 16];
+const APART_PX = [4, 16];
 export const partOfHead = (near, least) => smoothstep(0.75 * least, 1.25 * least, near);
 const apartFor = (far) => lerp(APART_PX[0], APART_PX[1], smoothstep(3, 10, far));
 /** Of a list with more places for arrowheads than this fewer are drawn, and they stand as much farther apart: there are thirty thousand of them where the logarithmic chart shows a whole disc full of lines. */

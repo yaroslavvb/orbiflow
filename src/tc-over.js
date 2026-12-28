@@ -386,6 +386,8 @@ function fromPicture(kind, m, d, P) {
 
 /** Of the arrowheads that crowd towards a rim a line by itself has those in a moving picture that stand so far apart, px. */
 const CLOSE_PX = 2;
+/** Has the list (copiesFor) many lines? */
+const manyIn = (c) => !!c && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
 /** What goes along a line has arrowheads on it. */
 const goesAlong = (fig) => fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
 
@@ -781,13 +783,16 @@ export function createTcOverlay(deps) {
     tellOf(v);
     // (the picture under it moves by itself; this one is drawn again only where the view has changed)
     if (key === drawnKey && !(last && last.exposed && rest)) return;
-    drawnKey = key;
     const kind = grp.kind, { shapes, fig } = shown;
     // (the shutter that the pattern under it went through: lit-exposure.js)
     const shutter = motion ? openShutter({
       kind, G: geomOf(disc, GEOM[kind]), was: seat.G, motion, pointAt: (x, y) => { const q = disc.toPoint(x, y); return q && q.p; },
       before: now - seat.t <= 60 ? seat.stepPx : 0, held: now - seat.t <= 60 && !!last && last.exposed, ground: deps.ground ? deps.ground() : 0.4, dpr,
     }) : null;
+    // (the first picture that goes, by less than a hair, leaves many copies as they lie: that is as near as if they were laid anew, and the next one goes on from it. As at rest, with thousands of arrowheads, they took a picture's time and more, and those that crowd by the rim were thinned out for that one picture)
+    const goes = !!shutter && (shutter.stepPx * shutter.steps >= shutter.goes || (now - seat.t <= 60 && seat.stepPx > 0));
+    if (shutter && !goes && drawnKey && last && !last.exposed && manyIn(shown.copies)) { last = { ...last, sharpPx: 0, stepPx: shutter.stepPx, steps: shutter.steps, t: now - t0 }; return; }
+    drawnKey = key;
     // (what has just gone out of the window still has the end of its way in it)
     const pad = 20 + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -975,7 +980,7 @@ export function createTcOverlay(deps) {
     if (set.walls.length) {
       const c = copiesFor(v, rest && !motion), sets = [], arrowSets = [];
       // (of a picture in motion hundreds of them are laid by a painter of their own; not of one that goes less than a hair, unless the one before went too)
-      const goes = shutter && kind !== 'S' && !mp.globe && (shutter.stepPx * shutter.steps >= shutter.goes || (now - seat.t <= 60 && seat.stepPx > 0)), many = shown.many = goes && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
+      const flat = goes && kind !== 'S' && !mp.globe, many = shown.many = flat && manyIn(c);
       const add = (of, t, px, what, oriented = false) => {
         const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
         if (alpha > 0.02) {
@@ -1027,7 +1032,7 @@ export function createTcOverlay(deps) {
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
       const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: COPY_MARK_PX, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(COPY_MARK_PX, 0.2 * px));
       // (of the hundreds that there are in a picture in motion those few are looked at that it shows)
-      const of = goes && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
+      const of = flat && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, large: radius, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6 }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
       if (seen && seen.length > MANY_MARKS) { litCopies.layMarks(ctx, shutter, seen, of); tally.marks = seen.length; placeOf(c).at = seen.map((t) => [t.x, t.y]); }
       else for (const k of seen ? seen.map((t) => c.marks[t.i]) : c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
