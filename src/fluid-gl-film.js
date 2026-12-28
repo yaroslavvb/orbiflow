@@ -5,7 +5,7 @@ import { blitSwap, setPlainCopy } from './fluid-gl-fold.js';
 import { createHoldGL, HOLD_RATE, HOLD_RATE_S } from './fluid-hold-gl.js';
 import { createTurnGL } from './fluid-turn-gl.js';
 import { turnFor, turnSlots } from './tc-turn.js';
-import { filmSides } from './plan-film.js';
+import { filmDev, filmSides } from './plan-film.js';
 
 /** What the hand and the film say of themselves before there is one. */
 const NO_HOLD = { kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false };
@@ -119,7 +119,7 @@ export function installFilm(ctx) {
     filmGrain(long) {
       const t = turnOn ? turnFor(ctx.currentDomain) : null, grain = ([w, h]) => Math.min(w / long[0], h / long[1]);
       if (!t) return 0;
-      const film = grain(filmSides(ctx.dev || {}, long, turnSlots(t.period), ctx.DYE_RES));
+      const film = grain(filmSides(filmDev(ctx), long, turnSlots(t.period), ctx.DYE_RES));
       return turnPicture?.w ? Math.min(film, grain([turnPicture.w, turnPicture.h])) : film;
     },
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),

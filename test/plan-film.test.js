@@ -26,8 +26,8 @@ const PIECES = { strip: ['E', [2, 3]], 442: ['E', [4, 4]], '∗632': ['E', [2, 2
 /** What the screen asks for: a texel to a pixel in the plane, nothing on a hyperbolic piece, and on the ball as many as its cube has and a third more (fluid-sphere-turn.js, texelsShown). */
 const needOf = (kind, long, { px, ink }, zoom) => (kind === 'E' ? long.map((x) => x * px * zoom) : kind === 'S' ? long.map((h) => (4 / 3) * ((4 * Math.SQRT2 * h) / Math.PI) * ink.S) : null);
 /** The sides of both, as the engine asks for them (fluid-turn-gl.js, sidesOf), and the finest that the film may be. */
-function plan(device, piece, { zoom = 1, near = PIECES[piece][0] === 'E' && zoom > 1.25, was = null, T = 6 } = {}) {
-  const { dev, ink } = DEVICES[device], [kind, long] = PIECES[piece], slots = turnSlots(T), most = filmSides(dev, long, slots, ink[kind]), need = needOf(kind, long, DEVICES[device], zoom);
+function plan(device, piece, { zoom = 1, near = PIECES[piece][0] === 'E' && zoom > 1.25, was = null, T = 6, level = 0 } = {}) {
+  const { ink } = DEVICES[device], dev = { ...DEVICES[device].dev, level }, [kind, long] = PIECES[piece], slots = turnSlots(T), most = filmSides(dev, long, slots, ink[kind]), need = needOf(kind, long, DEVICES[device], zoom);
   const shown = shownSides(dev, { need, ink: ink[kind], film: most, near, was });
   return { most, need, shown, film: filmSides(dev, long, slots, ink[kind], shown), long, ink: ink[kind], slots };
 }
@@ -84,6 +84,26 @@ test('the film is as fine as the picture that is shown and no finer, and that on
     const [a, b] = film.map((n, i) => n / shown[i]); assert.ok(Math.max(a, b) >= 1 - 16 / Math.min(...film) || Math.max(...film.map((n, i) => n / most[i])) > 0.97, `${what}: softer than it need be`);
     const cap = Math.sqrt(Math.min(free ? Infinity : frame, 1.35 * area(most)) * (Math.max(...shown) / Math.min(...shown)));
     if (need && Math.max(...need) < cap / 1.26 && Math.min(...shown) > 128) assert.ok(shown.every((n, i) => n >= Math.floor(need[i]) - 1) && Math.max(...shown) <= Math.max(256, 1.29 * Math.max(...need)), `${what}: ${need.map((x) => x.toFixed(0))} asked`);
+  }
+});
+
+test('at a lower level of the quality there is less to walk in a frame, and less to a picture of the film; and level 1, which every drag brings to a tablet or a phone, changes nothing there', () => {
+  // (442 at one and a half times, at the levels 0 to 3)
+  const said = (device) => [0, 1, 2, 3].map((level) => { const { film, shown } = plan(device, '442', { zoom: 1.548, level }); return `${film[0]}, shown ${shown[0]}`; });
+  assert.deepEqual(['laptop', 'weak desk', 'iPad', 'Pixel 9'].map(said), [
+    ['1296, shown 1280', '640, shown 640', '400, shown 400', '320, shown 320'],
+    ['592, shown 640', '592, shown 640', '400, shown 400', '320, shown 320'],
+    ['640, shown 640', '640, shown 640', '400, shown 400', '320, shown 320'],
+    ['448, shown 512', '448, shown 512', '400, shown 400', '320, shown 320'],
+  ]);
+  for (const [device, piece] of ALL) for (const zoom of [1, 1.548, 4]) {
+    const desk = device === 'laptop', all = [0, 1, 2, 3].map((level) => plan(device, piece, { zoom, level })), what = `${device}, ${piece} at ${zoom}`;
+    all.forEach(({ film, shown }, level) => {
+      const down = desk ? level : Math.max(0, level - 1), was = all[Math.max(0, level - 1)];
+      if (down) assert.ok(area(shown) <= 1.005 * (desk ? 0.7e6 : 0.43e6) * [1, 0.6, 0.35, 0.2][down], `${what}: ${shown} at level ${level}`);
+      else assert.deepEqual([film, shown], [all[0].film, all[0].shown], what);
+      assert.ok(area(shown) <= area(was.shown) && area(film) <= area(was.film), `${what}: more at level ${level}`);
+    });
   }
 });
 

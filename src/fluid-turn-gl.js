@@ -37,7 +37,7 @@
 
 import { I3, toColMajor3, clamp01 } from './gl-math.js';
 import { TURN_SOLVE, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnTimes, turnBracket } from './tc-turn.js';
-import { filmSides, filmFlowMost, shownSides } from './plan-film.js';
+import { filmDev, filmSides, filmFlowMost, shownSides } from './plan-film.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { STRETCH, STRETCHES } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
@@ -408,7 +408,7 @@ export function createTurnGL({ gl, program, createFbo }) {
   function setSeen(need = null, near = false) { seen.need = need; seen.near = !!near; }
   /** How large the film's pictures of the ink are to be, and the layers in which a frame finds it (plan-film.js), by what the last frame asked for: { film, shown }. */
   function sidesOf(ctx, turn, domain, ball) {
-    const dev = ctx.dev || {}, long = longOf(ctx, domain, ball), slots = turnSlots(turn.period), ink = ball ? ball.inkSide() : ctx.DYE_RES, film = filmSides(dev, long, slots, ink), was = filmKey === layerPiece ? layerSides : null;
+    const dev = filmDev(ctx), long = longOf(ctx, domain, ball), slots = turnSlots(turn.period), ink = ball ? ball.inkSide() : ctx.DYE_RES, film = filmSides(dev, long, slots, ink), was = filmKey === layerPiece ? layerSides : null;
     const shown = shownSides(dev, { need: ball ? ball.texelsShown() : seen.need, ink, film, near: seen.near, was });
     return { film: filmSides(dev, long, slots, ink, shown), shown };
   }

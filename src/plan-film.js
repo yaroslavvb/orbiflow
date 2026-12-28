@@ -2,6 +2,7 @@
 //
 //   filmSides(dev, long, slots, ink, shown)   the two sides of a picture of the film's ink, in texels, for a piece `long` = [along, up] on the surface, where the film has so many `slots` and the fluid's own ink `ink` cells a side; `shown`: the sides
 //                                             of the picture that is shown (null: the film is as fine as it may be)
+//   filmDev(ctx)                              the `dev` of all of these, from the engine's record: the device's view (device-profile.js), and `level`, that of the quality at which the last frame was drawn (0: the best)
 //   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
 //   shownSides(dev, { need, ink, film, near, was })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
 //                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`)
@@ -12,6 +13,7 @@
 import { DEVICE_PREDICATES } from './device-profile.js';
 
 const strong = DEVICE_PREDICATES.desktopHighNoTouch;
+export const filmDev = (ctx) => ({ ...ctx.dev, level: ctx.lastRenderTier || 0 });
 
 /** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). */
 const roomOf = (dev) => (strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
@@ -49,7 +51,14 @@ const least = (texels, most) => STEPS.findLast((n, i) => n <= most && (i === 0 |
  * 1.25 on, whose fluid took the card longer than all of this, and has none now until the film is soft: there the film alone is the bound. (On a ball or a hyperbolic piece the window is there with a film too. With all the texels that the film may have a frame of 432 in Peirce's
  * square, 4.6 times nearer, took a laptop's card 1.8 times as long)
  */
-const frameOf = (dev) => (strong(dev) ? 0.7e6 : 0.43e6);
+const FRAME = { strong: 0.7e6, other: 0.43e6 };
+/**
+ * And less of it at a lower level of the quality: a card that comes late has no other way down here, for all of this is the film's (the cost of a frame of 442 on an iPad was the same at every level for some hours of Mon 28 Dec 2026, and until then the caught ink had a quarter of its texels at
+ * level 2). A tablet and a phone keep all of it at level 1, which every drag brings: a picture that is seen to be another when the hand lifts is what he did not want (plan-fluid.js, fullGrids).
+ */
+const LOWER = [1, 0.6, 0.35, 0.2];
+const levelsDown = ({ level = 0, gpuClass }) => Math.max(0, Math.min(3, gpuClass === 'desktop_high' ? level : level - 1));
+const frameOf = (dev) => (strong(dev) ? FRAME.strong : FRAME.other) * LOWER[levelsDown(dev)];
 /** And it is no finer than the film, but for a step: there is nothing more to see. (With a film of 640 texels a side for 442 on an iPad the edges are as long with 800 of them as with 1280, and a frame takes the card a quarter longer with those) */
 const OF_FILM = 1.35;
 /**
@@ -58,7 +67,7 @@ const OF_FILM = 1.35;
  */
 export function shownSides(dev, { need = null, ink, film, near = false, was = null }) {
   const [along, up] = need || [ink, ink], long = Math.max(along, up), part = Math.min(along, up) / long;
-  const texels = Math.min(near && strong(dev) ? Infinity : frameOf(dev), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
+  const texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
   if (!need && ink <= most) return [ink, ink];
   const side = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) : 0));
   return [along, up].map((x) => Math.max(LEAST, x === long ? side : even((side * x) / long)));
