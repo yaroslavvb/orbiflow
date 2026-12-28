@@ -16,7 +16,7 @@ import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcCopyWord, tcStanding } from './tc-kernel.js';
-import { fullAddress as buildFullAddress, lookOf as parseLookOf } from './page-address.js';
+import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const print = page.print;
@@ -128,7 +128,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     try { history.replaceState(null, '', '#' + a); } catch { /* ignore */ }
     bar = inBar();
     // Zip can cover the Surface without another draw of the canvas.
-    if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + previous);
+    if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + undrawn(previous));
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
   function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }

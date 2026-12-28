@@ -4,7 +4,7 @@
 //   drawnFrom(word, kind)   such a drawing read back, on a surface of this kind, for unpackDrawing; null for no word of ours
 //
 // The word is a row of whole numbers written as bits, six to a letter, the letters those that an address leaves as they are. Each thing begins at a letter and stands by itself, in the order they were made: the last word of an address
-// may be cut off on its way (the page's own report keeps 480 letters of one: skip-log.js), and what comes before the cut is read.
+// may be cut off on its way, and what comes before the cut is read.
 //
 // A line is told on a grid of its own, a twelfth of its width: no point of it lies farther off than that, half a pixel for the pen as it opens, whatever the zoom that it was drawn at. From its first point on each is told by the
 // step to it. A cannon is told to a part in 10⁹, for one that Solve has closed is to be closed when it is read.

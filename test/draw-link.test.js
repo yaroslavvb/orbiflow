@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createDrawKeep } from '../src/draw-keep.js';
 import { addItem, makeStroke, redo, undo } from '../src/draw-model.js';
+import { createPageReport } from '../src/page-report.js';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
 
 const KEY = 'orbiflow.draw.1.E|632';
@@ -122,24 +123,35 @@ async function visit(address, kept, ...steps) {
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   return lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
 }
-const alike = (a, b, says) => {
+/** The same things in the same places, but for so much of a line's width. */
+const alike = (a, b, says, off) => {
   assert.deepEqual(b.things.map((x) => x.slice(0, 4)), a.things.map((x) => x.slice(0, 4)), says);
-  a.things.forEach((x, i) => assert.ok(Math.hypot(b.things[i][4][0] - x[4][0], b.things[i][4][1] - x[4][1]) < 0.15 * x[5], `${says}: the ${x[0]} stands ${b.things[i][4]} for ${x[4]}`));
+  a.things.forEach((x, i) => assert.ok(Math.hypot(b.things[i][4][0] - x[4][0], b.things[i][4][1] - x[4][1]) < off * x[5], `${says}: the ${x[0]} stands ${b.things[i][4]} for ${x[4]}`));
 };
 
 /** The store of a browser that has a drawing of its own there: the same things, drawn with a wider pen. */
 const wider = (local) => Object.fromEntries(Object.entries(local).map(([k, v]) => [k, k.startsWith('orbiflow.draw.1.') ? JSON.stringify({ ...JSON.parse(v), items: JSON.parse(v).items.map((it) => ({ ...it, w: 1.5 * it.w })) }) : v]));
 
+test('what somebody draws stays out of the page\'s record, which is told the address without it', () => {
+  const was = globalThis.location, page = { view: { m: null, patZoom: 1 }, print: { kind: 'draw' } };
+  globalThis.location = { hash: '#k=632&print=draw&drawn=' + wordFor(1, 2) };
+  try {
+    for (const now of ['', 'k=632&z=2&print=draw&drawn=' + wordFor(3)]) {
+      const says = createPageReport({ page, getFluid: () => null, getPlayCtrl: () => ({ getPlay: () => null }), fluidy: () => false, activeChart: () => '' }, { governor: {} }, { getUiFlags: () => ({}), addressNow: () => now });
+      assert.deepEqual([says.getAddressHash(), says.getView().url], [now ? '#k=632&z=2&print=draw' : '#k=632&print=draw', '#k=632&print=draw']);
+    }
+  } finally { globalThis.location = was; }
+});
+
 test('on the page: what a hand has drawn is in the bar as soon as it rests, a new browser opens it, the page loaded again has his own, and the other prints say nothing of it', async () => {
-  for (const [at, more] of [['k=*642', ''], ['k=632', '&chart=proj'], ['k=2222', ''], ['k=*532', ''], ['k=3333', '&tc=c2.1.1.0'], ['k=*237', '&chart=klein&z=2']].filter(([at]) => !process.env.ONLY || at === process.env.ONLY)) {
-    const tools = [['pen', 'c1', { beads: 2 }, 0.42, 0.4, 0.1, 0.07], ['wheel', 'c3', {}, 0.55, 0.45, 0.03, 0.02], ['cannon', '#f2b134', {}, 0.45, 0.6, 0.04, -0.03], ['pulse', 'c0', { alpha: 0.5 }, 0.57, 0.6, 0.02, 0.03]];
-    const [bare, drawn, jets, again] = await visit(`#${at}&print=draw${more}`, undefined, SAYS, run("o.drawDo('clear')"), tools.map(([tool, ink, set, ...way]) => [run(`o.drawDo('tool', '${tool}'); o.drawDo('ink', '${ink}'); o.drawDo('set', ${JSON.stringify(set)})`), stroke(...way)]), rest(40), SAYS, run("o.setPrint('jets')", 40), SAYS, run("o.setPrint('draw')", 40), SAYS);
-    assert.ok(!/drawn=/.test(bare.bar) && bare.starter, `${at}: ${bare.bar}`);
-    assert.equal(drawn.things.length, 4, at); assert.match(drawn.bar, /&drawn=1[\w-]+$/, `${at}: ${drawn.bar}`);
-    assert.ok(!/drawn=/.test(jets.bar), jets.bar); assert.equal(again.bar.split('&drawn=')[1], drawn.bar.split('&drawn=')[1]);
-    const [linked] = await visit(drawn.bar, undefined, SAYS), [his] = await visit(drawn.bar, drawn.kept, SAYS), [other] = await visit(drawn.bar, { local: wider(drawn.kept.local), session: {} }, SAYS);
-    alike(drawn, linked, at); assert.deepEqual([linked.bar, linked.lent, linked.stored], [drawn.bar, true, []], at);
-    assert.deepEqual([his.things, his.lent, his.bar], [drawn.things, false, drawn.bar], `${at}: loaded again`);
-    alike(drawn, other, `${at}, over a drawing of his own`); assert.deepEqual([other.lent, other.undo, other.stored], [true, true, [4]], at);
-  }
+  // (one surface: tools/check/draw/a-link-opens-the-drawing-that-was-made.mjs has fourteen views in a browser)
+  const tools = [['pen', 'c1', { beads: 2 }, 0.42, 0.4, 0.1, 0.07], ['wheel', 'c3', {}, 0.55, 0.45, 0.03, 0.02], ['cannon', '#f2b134', {}, 0.45, 0.6, 0.04, -0.03], ['pulse', 'c0', { alpha: 0.5 }, 0.57, 0.6, 0.02, 0.03]];
+  const [bare, drawn, jets, again] = await visit('#k=*642&print=draw', undefined, SAYS, run("o.drawDo('clear')"), tools.map(([tool, ink, set, ...way]) => [run(`o.drawDo('tool', '${tool}'); o.drawDo('ink', '${ink}'); o.drawDo('set', ${JSON.stringify(set)})`), stroke(...way)]), rest(40), SAYS, run("o.setPrint('jets')", 40), SAYS, run("o.setPrint('draw')", 40), SAYS);
+  assert.ok(!/drawn=/.test(bare.bar) && bare.starter, bare.bar);
+  assert.equal(drawn.things.length, 4); assert.match(drawn.bar, /&drawn=1[\w-]+$/, drawn.bar);
+  assert.ok(!/drawn=/.test(jets.bar), jets.bar); assert.equal(again.bar.split('&drawn=')[1], drawn.bar.split('&drawn=')[1]);
+  const [linked] = await visit(drawn.bar, undefined, SAYS), [his] = await visit(drawn.bar, drawn.kept, SAYS), [other] = await visit(drawn.bar, { local: wider(drawn.kept.local), session: {} }, SAYS);
+  alike(drawn, linked, 'in a new browser', 0.15); assert.deepEqual([linked.bar, linked.lent, linked.stored], [drawn.bar, true, []]);
+  alike(drawn, his, 'loaded again', 1e-4); assert.deepEqual([his.lent, his.bar], [false, drawn.bar]);
+  alike(drawn, other, 'over a drawing of his own', 0.15); assert.deepEqual([other.lent, other.undo, other.stored], [true, true, [4]]);
 });
