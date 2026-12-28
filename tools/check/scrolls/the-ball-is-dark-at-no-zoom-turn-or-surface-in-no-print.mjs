@@ -7,13 +7,16 @@ import { stepped } from '../helpers/stepped.mjs';
 
 const GROUPS17 = ['o', '2222', '333', '442', '632', '*632', '*442', '*333', '*2222', '2*22', '4*2', '3*3', '22*', '22x', '**', '*x', 'xx'];
 const ringsOf = (l) => l.rings.map((v) => (v === null ? '·' : (100 * v).toFixed(1))).join(' ');
-const ballAtZoom = async (page, z, frames = 8) => { await page.evaluate(async ([z, n]) => { window.orbiflow.setZoom(z, true); await window.__step.frames(n); }, [z, frames]); return ballLight(page); };
+const ballAtZoom = async (page, z, ground = null, frames = 8) => { await page.evaluate(async ([z, n]) => { window.orbiflow.setZoom(z, true); await window.__step.frames(n); }, [z, frames]); return ballLight(page, 0.5, ground); };
 section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Clocks on ∗2222 on Riemann\'s sphere ("the rendering quality is quite bad around the edges"; "zooming out, it just disappears sometimes, so the whole Riemann sphere is rendered completely dark"): the ball is dark at no zoom, turn or surface, in no print; every pixel is what the print\'s law says of its point of the plane, up to the limb; and at the far point stands an even tint, the true mean', async () => {
   const err0 = errors.length, dir = path.join(here, '..', 'src'), imp = (f) => import(new URL('file://' + path.join(dir, f)).href);
   const [CL, BALL, TK, TS, FD, MO, TG, EC] = await Promise.all(['clocks', 'clocks-ball-gl', 'tc-kernel', 'tc-store', 'fluid-domain', 'model', 'tc-group', 'euclid-chart'].map((f) => imp(f + '.js')));
   const to = (page, hash) => page.evaluate(async (h) => { const S = window.__step, f = window.orbiflow; location.hash = h; await S.breathe(); await S.frames(/jets/.test(h) ? 120 : 40); await S.breathe(); if (f.state().print === 'clocks') { f.clocks(1.5); await S.frames(6); } return [f.state().sig, f.state().print, f.state().chart].join(' '); }, hash);
 
-  // -- never dark: the ball's light over the ground, at zooms from the least to the most
+  // -- never dark: the ball's light over the ground, at zooms from the least to the most. (The Clocks and the Scrolls paint no
+  // ground, and the page's shows between them. Every other print stands on black since Fri 18 Dec 2026, his note of 14:58,
+  // "it should be completely black": held against the page's gray the Pinwheels, thin figures on it, read as no light at all,
+  // and a ball that was black from edge to edge would have passed)
   {
     const bad = [], said = [], { ctx, page } = await stepped(`${HIS_BALL}&ball=${ballAt(0.01)}`, 'ipad-chrome');
     for (const [hash, off, zooms] of [
@@ -24,15 +27,14 @@ section('his notes of Sat 12 Dec 2026, 21:57 and 21:59, from the iPad, of the Cl
     ]) {
       const shown = await to(page, `${hash}&ball=${ballAt(off)}`), own = / (clocks|scrolls) /.test(shown);
       for (const z of zooms) {
-        const l = await ballAtZoom(page, z), seen = l.rings.filter((v) => v !== null), mean = seen.reduce((a, b) => a + b, 0) / Math.max(1, seen.length); said.push(l);
-        // (the Ripples are a dark water: what is asked of them is that it is not the ground)
-        if (!(Math.abs(l.all) > (/waves/.test(shown) ? 0.0004 : 0.004)) || (own && off < 0.1 && !(seen.length > 2 && seen.every((v) => v > 0.6 * mean && v < 1.5 * mean)))) bad.push(`${shown}, the far point ${off} from the middle, zoom ${l.zoom.toFixed(2)}: ${(100 * l.all).toFixed(2)}% of light over the ground, round the far point ${ringsOf(l)}`);
+        const l = await ballAtZoom(page, z, own ? null : [0, 0, 0]), seen = l.rings.filter((v) => v !== null), mean = seen.reduce((a, b) => a + b, 0) / Math.max(1, seen.length); said.push(l);
+        if (!(l.all > 0.004) || (own && off < 0.1 && !(seen.length > 2 && seen.every((v) => v > 0.6 * mean && v < 1.5 * mean)))) bad.push(`${shown}, the far point ${off} from the middle, zoom ${l.zoom.toFixed(2)}: ${(100 * l.all).toFixed(2)}% of light over the ground, round the far point ${ringsOf(l)}`);
       }
     }
     // (a rosette's plane is empty beyond its scrolls: it is asked in the view it opens in)
     for (const sig of ['5.', '*3.']) for (const z of [0.5, 1]) { if (z === 0.5) await to(page, `k=${sig}&print=clocks&chart=riemann&marks=0&dec=0`); const l = await ballAtZoom(page, z); said.push(l); if (!(l.all > 0.004)) bad.push(`${sig}, zoom ${z}: ${(100 * l.all).toFixed(2)}%`); }
     await ctx.close();
-    ok(bad.length === 0 && said.length === 118, 'never dark, and as strong round the far point as anywhere: ∗2222 with the far point in the middle of the picture, close by, farther and behind the limb, the Clocks of all seventeen wallpapers, the Scrolls of four, seven other prints and two rosettes, from the least zoom to 8', bad.length ? `${bad.length} not: ${bad.slice(0, 6).join('; ')}` : `(${said.length} pictures, the least light ${(100 * Math.min(...said.map((l) => Math.abs(l.all)))).toFixed(2)}% of white over the ground)`);
+    ok(bad.length === 0 && said.length === 118, 'never dark, and as strong round the far point as anywhere: ∗2222 with the far point in the middle of the picture, close by, farther and behind the limb, the Clocks of all seventeen wallpapers, the Scrolls of four, seven other prints and two rosettes, from the least zoom to 8', bad.length ? `${bad.length} not: ${bad.slice(0, 6).join('; ')}` : `(${said.length} pictures, the least light ${(100 * Math.min(...said.map((l) => l.all))).toFixed(2)}% of white over the ground)`);
   }
 
   // -- the law: pixels of his view and of others, each against what the print says of the point of the plane under it
