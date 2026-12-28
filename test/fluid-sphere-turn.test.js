@@ -196,7 +196,8 @@ function filmOnPaper({ d, turn }, fluid, { faces: [flowW, inkW] = [6, 3], sim = 
     },
   });
   ball.film = sg;
-  const ctx = { dev: { isTouch: false }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, dyeFade: 1, sphereGL: { film: sg }, setVp() {}, blit, farRefused: () => false, farAwaited: () => false };
+  // (a strong desk: on another the film would have no more texels than so small a cube, and what is asked here is where the ink is, not how fine)
+  const ctx = { dev: { isPhone: false, isTouch: false, gpuClass: 'desktop_high' }, velFmt: { internal: 'RG16F' }, dyeFmt: { internal: 'RGBA16F' }, dyeFade: 1, sphereGL: { film: sg }, setVp() {}, blit, farRefused: () => false, farAwaited: () => false };
   const film = createTurnGL({ gl, program, createFbo });
   film.setNozzle(jetRadius(d.tc.base));
   const live = (of) => { const t = clock; return { at: (x) => [...of(norm3(x), t), 1].slice(0, 4) }; };
@@ -539,7 +540,7 @@ function clean(draws, name) {
 
 test('the film of a ball is within its memory on every device, and the card holds what is said, also after three assignments in a row', () => {
   const MB = 1e6;
-  for (const [device, most, own] of [[LAPTOP, 328.8, 309.4], [TABLET, 91, 76.1], [PHONE, 90.7, 75.6]]) {
+  for (const [device, most, own] of [[LAPTOP, 149, 108], [TABLET, 91, 64.5], [PHONE, 40.3, 25.6]]) {
     const e = engineOn(device);
     try {
       for (const [sig, text] of [['*22', 't2.0.r0'], ['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) {
@@ -692,16 +693,22 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
     e.on.chart = 'peirce';
     for (let k = 0; k < 30; k++) { const { step, frame: drawn } = e.go(); clean([...step, ...drawn], 'Peirce'); assert.equal(of(drawn, 'ballShow')[0].size, faces()); }
     const st = e.f.turnStats();
-    assert.deepEqual([st.ready, st.misses, st.inkSides, st.shots], [true, 0, [1504, 1200], kept + 30], 'it is the same film, as fine as it began');
+    assert.deepEqual([st.ready, st.misses, st.inkSides, st.shots], [true, 0, [800, 640], kept + 30], 'it is the same film, as fine as it began');
   } finally { e.restore(); }
 });
 
-test('a film that begins at a chart or a level with a coarser ink is as fine as any', () => {
-  const e = engineOn(LAPTOP);
-  try {
-    const sides = [['globe', 0], ['peirce', 0], ['globe', 2]].map(([chart, tier]) => { Object.assign(e.on, { chart, tier }); return e.lay('432', 'c2.1.0_t2.r0.0').solve().inkSides; });
-    assert.deepEqual(sides, Array(3).fill([1504, 1200]));
-  } finally { e.restore(); }
+test('a ball\'s film and its two layers are as fine as the cube that shows them asks, within what a frame has time to walk, at any chart, level and zoom', () => {
+  // (for some hours of Mon 28 Dec 2026 they had all the texels that the film's memory holds, 1504 by 1200 on the laptop, and a phone's film was four times as large as before)
+  for (const [device, film, layers] of [[LAPTOP, [800, 640], [800, 638]], [TABLET, [640, 512], [640, 510]], [PHONE, [320, 256], [320, 256]]]) {
+    const e = engineOn(device);
+    try {
+      for (const [chart, tier, zoom] of [['globe', 0, 1], ['peirce', 0, 1], ['globe', 2, 1], ['peirce', 0, 4.6], ['globe', 0, 24]]) {
+        Object.assign(e.on, { chart, tier, zoom });
+        const { inkSides, shownSides } = e.lay('432', 'c2.1.0_t2.r0.0').solve();
+        assert.deepEqual([inkSides, shownSides], [film, layers], `${chart} at ${zoom}, level ${tier}, ${device.W} by ${device.H}`);
+      }
+    } finally { e.restore(); }
+  }
 });
 
 test('a card that writes one face at a time, or three, draws each face as often as one that writes six', () => {

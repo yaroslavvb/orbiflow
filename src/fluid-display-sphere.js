@@ -274,7 +274,7 @@ export function renderSphericalBranch(ctx, frame) {
   readLevel(ctx, frame, F, sphereBlendEff);
   if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
-  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, null, parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI);
+  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI });
 
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);

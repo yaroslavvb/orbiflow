@@ -107,7 +107,7 @@ uniform vec2 uSides;                     // (how many cells the picture has alon
 out vec4 o;` + WALK_GLSL + DRAWN_GLSL + `
 vec4 was(vec2 x) { return textureLod(uWas, x, 0.0); }
 vec4 readOnce(vec2 x) {
-  vec2 n = uSides, p = x * n - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 n = vec2(textureSize(uWas, 0)), p = x * n - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
   vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2, w = w1 + w2;
   vec2 a = (i - 0.5) / n, m = (i + 0.5 + w2 / w) / n, b = (i + 2.5) / n, s = (i + 0.5) / n, t = (i + 1.5) / n;
   vec4 c = (was(a) * w0.x + was(vec2(m.x, a.y)) * w.x + was(vec2(b.x, a.y)) * w3.x) * w0.y
@@ -120,8 +120,8 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uSides, p; float bare;
   if (uDt <= 0.0) { o = textureLod(uInk, uv, 0.0); return; }
   vec4 laid = walk(uv, uDt, uFade, 0, p, bare), old = readOnce(p);
-  // (rows of readings there are none: the flow keeps the area of what it carries, and the two pictures have the same cells)
-  int looks, rows; vec2 way, across; between(p, uSides, way, across, looks, rows);
+  // (rows of readings there are none: the flow keeps the area of what it carries, and the two pictures have the same cells, but for the one at which a film goes over to coarser ones)
+  int looks, rows; vec2 way, across; between(p, vec2(textureSize(uWas, 0)), way, across, looks, rows);
   for (int k = 1; k <= LOOKS; k++) { if (k > looks) break; old += readOnce(p + float(k) * way) + readOnce(p - float(k) * way); }
   o = clamp(laid + bare * old / float(2 * looks + 1), vec4(0.0), vec4(1.0));
   if (uDrawn == 1) o = drawnOver(o, textureLod(uInk, uv, 0.0));

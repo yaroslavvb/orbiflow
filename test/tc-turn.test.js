@@ -19,6 +19,7 @@ import {
 import { TURN_MEET_GLSL } from '../src/fluid-shaders-common.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { createTurnSolve } from '../src/fluid-turn-solve.js';
+import { deviceView } from '../src/device-profile.js';
 import { buildJets, jetPackets, jetRadius, tcClock, tcInk, tcRecolour } from '../src/jets.js';
 import { valMul, valInv, valKey } from '../src/tc-group.js';
 import { apply3, axisTurn, cross3, dot3, len3, mul3, norm3, sub3, transpose3 } from '../src/gl-math.js';
@@ -589,7 +590,7 @@ test('under a shown film a shared site lays what the copies that run forwards br
  * The film's engine on a card that draws nothing and writes down each pass: its program, the size of what it draws into,
  * and the uniforms, with the picture that stands behind each one that names a picture.
  */
-function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
+function filmOnPaper(d, { sim = 128, dye = 512, dev = deviceView({}, 'desktop_high') } = {}) {
   const units = [], passes = [];
   let prog = '', set = {};
   const gl = new Proxy({}, {
@@ -597,16 +598,17 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
       if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
       if (k === 'useProgram') return (p) => { prog = p; set = {}; };
       if (/^uniform/.test(k)) return (at, ...v) => { set[at] = v.length === 1 ? v[0] : v; };
+      if (k === 'deleteTexture') return (tex) => { for (const f of alive) if (f.tex === tex) alive.delete(f); };
       return () => ({});
     },
   });
-  const names = new Proxy({}, { get: (_, k) => k });
-  const createFbo = (w, h) => { const f = { w, h, tex: {}, fbo: null, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; return f; };
+  const names = new Proxy({}, { get: (_, k) => k }), alive = new Set();
+  const createFbo = (w, h, internal) => { const f = { w, h, internal, tex: {}, fbo: null, attach(unit) { units[unit] = f; return unit; } }; f.fbo = f; alive.add(f); return f; };
   const pair = (n) => { const f = { read: createFbo(n, n), write: createFbo(n, n), swap() { [f.read, f.write] = [f.write, f.read]; } }; return f; };
   const fmt = (internal, type) => ({ internal, format: 'RGBA', type });
   const c = d.domCenter || [0, 0], h = d.domHalf || [d.rBox || 0.9, d.rBox || 0.9];
   const ctx = {
-    SIM_RES: sim, DYE_RES: dye, inradiusCosh: 1.2, dev: { isTouch: false },
+    SIM_RES: sim, DYE_RES: dye, inradiusCosh: 1.2, dev,
     lutFmt: fmt('RGBA32F', 'FLOAT'), displayUvFmt: fmt('RGBA16F', 'HALF_FLOAT'), dyeFmt: fmt('RGBA16F', 'HALF_FLOAT'), velFmt: fmt('RGBA16F', 'HALF_FLOAT'),
     domainBox: () => ({ cx: c[0], cy: c[1], hx: h[0], hy: h[1] }),
     foldSimFbo: createFbo(sim, sim), velFbo: pair(sim), pressureFbo: pair(sim), dyeFbo: pair(dye), dyeTmpFbo: createFbo(dye, dye), scalarFmt: fmt('R16F', 'HALF_FLOAT'), dyeFade: 1,
@@ -628,8 +630,10 @@ function filmOnPaper(d, { sim = 128, dye = 512 } = {}) {
       film.ink(ctx, turn, d, true);
       return { wind, passes: passes.slice() };
     },
-    /** A frame's picture, for which the screen wants `need` = [along, up] texels (null: as many as the ink has): what was shown, and the passes it took. */
-    frame(need = null) { passes.length = 0; const shown = film.show(ctx, turn, d, { need, own: ctx.dyeFbo.read, stars: null, shine: 0 }); return { shown, passes: passes.slice() }; },
+    /** A frame's picture, for which the screen wants `need` = [along, up] texels (null: as many as the ink has), `near` as a zoom is: what was shown, and the passes it took. */
+    frame(need = null, near = false) { passes.length = 0; const shown = film.show(ctx, turn, d, { need, near, own: ctx.dyeFbo.read, stars: null, shine: 0 }); return { shown, passes: passes.slice() }; },
+    /** How many pictures of the film's ink the card holds. */
+    inks: () => [...alive].filter((f) => f.internal === 'RGBA8').length,
     /** The ink's grid is another, as a frame that zooms past 1.75, or back, has it (fluid-gl-frame.js, fitGrids). */
     dyeGrid(n) { ctx.DYE_RES = n; ctx.dyeFbo = pair(n); ctx.dyeTmpFbo = createFbo(n, n); },
   };
@@ -655,8 +659,8 @@ test('the picture that is shown has a size of its own: as fine as the screen ask
     const { d } = lay(sig, text), p = filmOnPaper(d), H = d.kind === 'H';
     for (let k = 0; k < 60 * (turnFor(d).period * 1.6 + 1) && !p.film.stats().ready; k++) p.step();
     assert.ok(p.film.stats().ready, `${sig}: a period of the film is kept`);
-    const film = [...p.film.stats().inkSides], look = (what, need) => {
-      const { shown, passes } = p.frame(need), layers = passes.filter((x) => x.prog === 'layer'), last = passes.at(-1), kept = p.film.layers();
+    const look = (what, need, near) => {
+      const { shown, passes } = p.frame(need, near), layers = passes.filter((x) => x.prog === 'layer'), last = passes.at(-1), kept = p.film.layers();
       assert.ok(![p.ctx.dyeFbo.read, p.ctx.dyeFbo.write, p.ctx.dyeTmpFbo].includes(shown), `${sig}, ${what}: a picture of its own`);
       assert.deepEqual([last.prog, last.w, last.h, last.pictures.uBlown, last.pictures.uCaught, last.target], ['show', shown.w, shown.h, kept.blown, kept.caught, shown], `${sig}, ${what}: it is of the two layers`);
       assert.deepEqual([kept.sides, [kept.blown.w, kept.blown.h], [kept.caught.w, kept.caught.h]], Array(3).fill([shown.w, shown.h]), `${sig}, ${what}: and all three are of one size, which a zoom's window is told`);
@@ -667,13 +671,49 @@ test('the picture that is shown has a size of its own: as fine as the screen ask
     };
     assert.deepEqual(look('as fine as the ink', null), { size: [512, 512], drawn: 2 }, sig);
     assert.deepEqual(look('the same moment again', null), { size: [512, 512], drawn: 0 }, `${sig}: a frame of a stopped print takes the same two`);
+    p.dyeGrid(640);
+    assert.deepEqual(look('the frame that gives the ink another grid', null), { size: [640, 640], drawn: 2 }, sig);
     p.dyeGrid(1024);
-    assert.deepEqual(look('the frame that gives the ink another grid', null), { size: [1024, 1024], drawn: 2 }, sig);
-    const fine = look('a screen that asks for more', [900, 1350]);
-    assert.ok(fine.drawn === 2 && fine.size[0] >= 900 && fine.size[1] >= 1350, `${sig}: ${fine.size}`);
-    assert.deepEqual(look('a little less of it', [860, 1290]), { size: fine.size, drawn: 0 }, `${sig}: and that is no reason for another`);
+    const fine = look('a screen that asks for more', [1120, 1680], true);
+    assert.deepEqual(fine, { size: [1066, 1600], drawn: 2 }, `${sig}: as many texels as the film may have`);
+    assert.deepEqual(look('a little less of it', [1060, 1590], true), { size: fine.size, drawn: 0 }, `${sig}: and that is no reason for another`);
     p.step();
-    assert.deepEqual([look('the next step', [860, 1290]), p.film.stats().inkSides], [{ size: fine.size, drawn: 2 }, film], `${sig}: the film's own pictures stay as they are`);
+    assert.deepEqual(look('the next step', [1060, 1590], true), { size: fine.size, drawn: 2 }, sig);
+  }
+  tcClear();
+});
+
+test('a view that is zoomed into has a finer film from the next picture on, and nothing of the film is lost by it; back again it keeps that for as long as a film is, so a zoom to and fro changes nothing', () => {
+  for (const [sig, text, near] of [['*∞∞', 't2.r0.r0', [1124, 1686]], ['*642', 'c2.0.0.1_t2.r0.0.1', null]]) {
+    const { d } = lay(sig, text), T = turnFor(d).period, p = filmOnPaper(d), far = near && near.map((x) => x / 3);
+    // (how a hyperbolic piece is seen its ink's own grid says, which a zoom past 1.75 makes finer)
+    const look = (isNear) => { if (near) return p.frame(isNear ? near : far, isNear); if (p.ctx.DYE_RES !== (isNear ? 1024 : 512)) p.dyeGrid(isNear ? 1024 : 512); return p.frame(null); };
+    /** So many steps, each with a frame of that view: how large each picture of the film's ink is that is made, that of the one before, and those that the frames read; and that the film is whole all the while. */
+    const run = (steps, isNear) => {
+      const made = [], read = new Set(), { misses } = p.film.stats();
+      for (let k = 0; k < steps; k++) {
+        const { passes } = p.step(), { shown, passes: drawn } = look(typeof isNear === 'function' ? isNear(k) : isNear), st = p.film.stats();
+        for (const x of passes.filter((x) => x.prog === 'grow')) { made.push([`${x.w} x ${x.h}`, `${x.pictures.uWas.w} x ${x.pictures.uWas.h}`]); assert.ok(x.set.uDt > 0, `${sig}: it is made of the one before`); }
+        for (const x of drawn.filter((x) => x.prog === 'layer')) read.add(`${x.pictures.uIA.w} x ${x.pictures.uIA.h}`);
+        assert.ok(shown && st.ready && st.misses === misses && st.kept === st.slots, `${sig}: ${JSON.stringify(st)}`);
+        assert.equal(p.inks(), st.slots, `${sig}: a picture that gives way to another is given back`);
+      }
+      return { made, read: [...read] };
+    };
+    p.step(); for (let k = 0; k < 60 * 2.5 * T && p.inks() < p.film.stats().slots; k++) { p.step(); look(false); }
+    const wide = run(30, false).made.at(-1)[0], first = run(40, true), close = first.made.at(-1)[0];
+    assert.ok(parseInt(close) > 1.2 * parseInt(wide), `${sig}: ${wide}, and ${close} for a zoom`);
+    assert.deepEqual(first.made, [[close, wide], ...first.made.slice(1).map(() => [close, close])], `${sig}: the first of them is of a picture as it was before, whatever its size`);
+    assert.ok(first.read.includes(wide), `${sig}: those that are there stay as they are`);
+    run(60 * (T + 1), true);
+    assert.deepEqual(run(60 * T, true).read, [close], `${sig}: and go as their places come round`);
+    // (a hand that zooms out and in again every two seconds)
+    assert.deepEqual([...new Set(run(60 * 3 * T, (k) => k % 240 < 120).made.flat())], [close], `${sig}: to and fro`);
+    // (and one that stays out: the picture that is shown may be a step finer than when it began, and the film with it)
+    const out = run(60 * (2 * T + 2), false), small = out.made.at(-1)[0], at = out.made.findIndex(([x]) => x === small);
+    assert.ok(parseInt(small) < 0.85 * parseInt(close), `${sig}: ${small} after ${close}`);
+    assert.ok(at >= 24 && at <= 30 && out.made.slice(0, at).every(([x]) => x === close), `${sig}: from the ${at}th picture on`);
+    assert.deepEqual(run(60 * T, false).read, [small], sig);
   }
   tcClear();
 });

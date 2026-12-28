@@ -42,13 +42,13 @@ const invO21Scratch = new Float64Array(9);
 const RELIEF_FROM = 1.25;
 /** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
 export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps, box = null) {
-  const { gl, currentDomain, DYE_RES } = ctx;
+  const { gl, currentDomain } = ctx, side = ctx.shownSide?.() ?? ctx.texSide(ctx.DYE_RES);
   bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box);
   gl.uniform1i(u.uDye, F.shownDyeFbo.attach(0));
-  bindLinMipUniforms(gl, u, F.linMipObjH, ctx.texSide(DYE_RES), 8);
+  bindLinMipUniforms(gl, u, F.linMipObjH, side, 8);
   gl.uniform1f(u.uDark, fluidDarkMode(frame.dark, frame.args?.jets));
   if (u.uOverlay != null) gl.uniform1f(u.uOverlay, frame.overlay ? 1.0 : 0.0);
-  gl.uniform1i(u.uDyeRes, ctx.texSide(DYE_RES));
+  gl.uniform1i(u.uDyeRes, side);
   gl.uniform1i(u.uFilter, filterVal);
   if (u.uUseMip != null) gl.uniform1f(u.uUseMip, F.didMip ? 1.0 : 0.0);
   if (u.uHasFunnel != null) gl.uniform1i(u.uHasFunnel, currentDomain && currentDomain.hasFunnel ? 1 : 0);

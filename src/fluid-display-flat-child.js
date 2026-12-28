@@ -104,6 +104,8 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, neve
   // (the plan asks it to know whether a window can be made while the picture moves: without asyncCompile none is)
   sEnterE.hasParallelCompile = ctx.hasParallelCompile || !ctx.asyncCompile;
   const { canChildE, canStayChildE, wantChildE: wants } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut), wantChildE = wants && !never;
+  // (whether the view is so near that there would be one, `never` or not: how fine a film is shown goes by it, plan-film.js)
+  ctx.flatNear = !lowTierE && (wants || (!!ctx.flatNear && canStayChildE));
   const existingZoomGL = ctx.zoomGL;
   const zoomWasActive = !!(existingZoomGL && existingZoomGL.isActive());
   // (a window that is still to be made is asked for where it would open. As a zoom comes to rest the piece's own ink is made finer,
