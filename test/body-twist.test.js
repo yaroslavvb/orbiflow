@@ -4,12 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inv } from '../src/hyp.js';
-import { doCut, makeModel, setTw } from '../src/model.js';
+import { cutsOf, doCut, makeModel, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { createBodyFigure } from '../src/body-figure.js';
 import { asItStands, inHexagons } from '../src/body-map.js';
 import { sharesOf, twistsAt } from '../src/body-twist.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
+import { kindOfCut } from '../src/cut-card.js';
+import { precoded } from '../tools/jets-list.mjs';
 
 const kept = new Map();
 /** The figure of a surface with the scissors on, cut about the two ends of `ends` if there are any: { m, f, c }, c: its last cut. */
@@ -117,6 +119,25 @@ test('the line lies on the shape as it stands, from the rims of the open cut', (
     for (const half of halves) for (const { tri, at: w } of half) { assert.ok(tri >= 0 && 3 * tri < cut.tri.length); assert.ok(Math.min(...w) >= 0 && Math.abs(w[0] + w[1] + w[2] - 1) < 1e-9, `${sig}: ${w}`); }
     // (between two places of it there is no leap, where it goes over a sewn edge of the sheet neither)
     for (const { points } of f.twists(c).lines) points.forEach((p, k) => { if (k) assert.ok(far(p, points[k - 1]) < 0.12 * f.size, `${sig}: a leap of ${far(p, points[k - 1]) / f.size}`); });
+  }
+});
+
+test('every kind of cut that has a Twist shows it on the shape: its beads, and the line while it is under the hand, go along with the slider', () => {
+  // (his note of Sun 27 Dec 2026, 14:58, with the scissors on the flat torus: "There's nothing in the actual shape in the Fenchel-Nielsen cut that shows — there's nothing moving in this cut". Of the 21 surfaces
+  // on the page's own lists that have a Twist it was the one with no shape to be cut on: body-torus.js. Here is the first of them for each kind of cut, for a hyperbolic one takes a second to make)
+  const first = new Map(), turns = (c) => c.hasTwist === true || (c.hasTwist !== false && kindOfCut(c).twists && !c.elementary);
+  for (const sig of [...precoded(), '*23*45']) {
+    let m = null;
+    try { m = makeModel(parseSignature(sig)); } catch { continue; }
+    for (const c of cutsOf(m).filter(turns)) { const kind = `${m.kind} ${kindOfCut(c).label}`; if (!first.has(kind)) first.set(kind, [sig, c.id]); }
+  }
+  assert.deepEqual([...first].map(([kind, [sig]]) => `${kind}: ${sig}`), ['H handle: o33', 'H crown: 33*23', 'E handle: o', 'H neck: *23*45']);
+  for (const [sig, c] of first.values()) {
+    assert.ok(createBodyFigure(makeModel(parseSignature(sig))), `${sig}: the scissors have a shape to cut`);
+    const it = { ...at(sig), c }, { size } = it.f, seen = [0.1, 0.35].map((tw) => { const { beads, lines } = turned(it, tw); return { beads: beads.filter((b) => String(b.c) === String(c)).map((b) => b.at), points: lines.flatMap((l) => l.points) }; }), [a, b] = seen;
+    assert.equal(a.beads.length, 2, sig);
+    assert.ok(Math.max(...a.beads.map((p, k) => far(p, b.beads[k]))) > 0.05 * size, `${sig}: the beads go`);
+    assert.ok(a.points.length > 24 && far(a.points[0], b.points[0]) + far(a.points.at(-1), b.points.at(-1)) > 0.02 * size, `${sig}: and the line`);
   }
 });
 

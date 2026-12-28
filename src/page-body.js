@@ -15,6 +15,7 @@
 
 import { createBodyFigure, figureAhead, wordOf } from './body-figure.js';
 import { asItOpens, isPillow } from './body-pillow.js';
+import { isTorus } from './body-torus.js';
 import { cushionSigns } from './body-signs.js';
 import { figureOf, giveFigure, homeShape, ownShape, printedShape } from './printed-shapes.js';
 import { whole } from './in-steps.js';
@@ -39,8 +40,8 @@ const NEAR = { mouse: 14, touch: 24 };
 /** A turn of the page's spare time is so long, ms, and one for the cut whose two ends he has chosen; and so long a slider is to have stood still. */
 const TURN = 5, NEXT = 8, STILL = 250;
 
-/** Is it a surface that a hand can cut: a hyperbolic one, or the flat pillow? */
-const canBeCut = (m) => m?.kind === 'H' || isPillow(m);
+/** Is it a surface that a hand can cut: a hyperbolic one, or the flat pillow? Or the flat torus, which is cut at its waist from the first, as a handle is? */
+const canBeCut = (m) => m?.kind === 'H' || isPillow(m) || isTorus(m);
 
 export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   const none = new WeakSet();
@@ -114,6 +115,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
       const figure = figureFor(m);
       if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
+    // (the donut's is lent it for the scissors, and once its rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
+    if (!dec && figureOf(m)?.isLent && !figureOf(m).apart) { letGo(); shown = null; return true; }
     const figure = figureOf(m);
     if (figure && dec) tried(null, () => { figure.cutAs(m); atOnce(figure); });
     const now = figure ? figure.cut : null, anew = now !== shown;
@@ -218,6 +221,6 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
-  const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
+  const has = () => !!figureOf(page.view.m), isScissors = () => has() && !figureOf(page.view.m).isLent && !needs(page.view.m, { tab: 'surface', dec: false });
   return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors };
 }

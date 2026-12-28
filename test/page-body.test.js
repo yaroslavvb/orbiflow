@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPageBody } from '../src/page-body.js';
 import { figureOf, giveFigure } from '../src/printed-shapes.js';
-import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen } from '../src/model.js';
+import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen, setTw } from '../src/model.js';
 import { parseSignature } from '../src/signature.js';
 import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
@@ -54,6 +54,32 @@ test('the page knows whether a shape is there from the scissors alone: one that 
   const n = model('3333'), cut = pageOf(n); cut.body.take(); assert.equal(cut.body.isScissors(), true);
   const was = before(n); doCut(n, { f: 0 }, { f: 2 }); cut.body.changed(was);
   assert.deepEqual([cut.body.has(), cut.body.isScissors()], [true, false], 'cut another way than it opens with, it has it in every page');
+});
+
+test('the flat torus has the shape that is cut for as long as the scissors are on, and until its rims have closed', () => {
+  // (his note of Sun 27 Dec 2026, 14:58: "There's nothing in the actual shape in the Fenchel-Nielsen cut that shows — there's nothing moving in this cut". Until then no figure was made for it. The donut that he sees
+  // without the scissors is the stage's own, which Unfold rolls out from its own place: body-torus.js)
+  const m = model('o'), { page, body } = pageOf(m, { decomposing: false });
+  assert.deepEqual([body.take(), body.has()], [false, false], 'with the scissors off it stands as it opens');
+  page.layout.decomposing = true;
+  assert.equal(body.take(), true, 'the print is to be laid on it');
+  const figure = figureOf(m);
+  assert.ok(figure && body.has(), 'the scissors have a shape to open');
+  assert.equal(body.isScissors(), false, 'it goes with them, so a link has nothing to say of it once they are away');
+  assert.equal(body.take(), false, 'once');
+  figure.stand(1);
+  setTw(m, 1, 0.3); setLen(m, 1, 2);
+  assert.equal(body.take(), false); assert.equal(figureOf(m), figure, 'a slider moves the same figure on');
+  page.layout.decomposing = false;
+  figure.stand(0.4);
+  assert.equal(body.take(), false); assert.equal(figureOf(m), figure, 'its rims are closing');
+  figure.stand(0);
+  assert.equal(body.take(), true, 'the print goes back to the donut that the stage draws'); assert.equal(body.has(), false);
+  assert.equal(body.take(), false);
+  page.layout.decomposing = true; body.take();
+  assert.equal(figureOf(m), figure, 'the same one at the next press');
+  // (the other flat surfaces have no curve to be cut at: a strip, a rosette and a cushion stand under the scissors as they did)
+  for (const name of ['**', '*x', 'xx', 'ii', '4.', '*2222', '442', '333']) { const { body: other } = pageOf(model(name)); assert.equal(other.take(), false, name); assert.equal(other.has(), false, name); }
 });
 
 /** The ends of a surface as Cut is asked for them, by name: f0 the first cone point, c1 the end that the curve 1 is the rim of, c1+ and c1- the two sides of a handle's. */
