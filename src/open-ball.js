@@ -25,12 +25,14 @@ const FARTHER = 1.25;
 export function drawnBack({ front, own, nearer, made, by, aside }) {
   if (!(front > own) || made >= FILLED[1]) return { size: front, back: 0, own: 0 };
   // (as a share of what there is between the two axes of the ellipse, squared and turned over)
-  const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2; let ahead = Math.max(0, by[8]) ** 2, still = 0;
+  const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2;
+  let ahead = Math.max(0, by[8]) ** 2, still = 0;
   if (nearer > 1) {
     // (what he has brought nearer goes back as far as it must: he looks at the corners of a large tile with next to no change, for the more of a zoom it is the more the turn is counted from where the pane's middle leaves what is open. And on
     // its far side, where some of that is in the pane again, the ball is as much larger as he has it. No turn is counted for more than it is, or the ball would get smaller as he brings it nearer)
     const tilt = Math.acos(Math.max(-1, Math.min(1, by[8]))), seen = (away, turned) => Math.max(0, Math.cos(turned - Math.max(0, turned - FARTHER * away) * (1 - nearer ** -4))) ** 2;
-    ahead = seen(aside(1), tilt); still = seen(aside(-1), Math.PI - tilt) * part(Math.min(front, nearer * own));
+    ahead = seen(aside(1), tilt);
+    const most = part(Math.min(front, nearer * own)); if (ahead * part(front) < most) still = seen(aside(-1), Math.PI - tilt) * most;
   }
   return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: smoothstep(...LARGER, front / own) * (1 - ahead), own };
 }

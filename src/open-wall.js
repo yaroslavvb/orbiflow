@@ -309,13 +309,15 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
   }
   return seen >= ENOUGH;
 }
-/** (One that has not yet come to its place is so much farther off as it has still to go, and none is there at a stroke) */
+/** (One that has not yet come to its place is so much farther off as it has still to go, and none is there at a stroke. And a tile that goes from pole to pole, as those of 33 and ∗44 do, ends some nine degrees short of them here: flatly) */
 export function asideOf(shape, tile, camera, side = 1) {
-  const plane = PLANES[-1], open = tileOf(shape, plane), { copies, lines, backs } = open, place = apply(plane.inv(camera), [0, 0, side]);
+  const plane = PLANES[-1], open = tileOf(shape, plane), { copies, lines, backs, mid, reach } = open, place = apply(plane.inv(camera), [0, 0, side]);
   let least = Math.PI;
   for (let i = 0; i < copies.count && least > 0; i++) {
     const still = Math.PI * (1 - copies.came(i, tile)); if (still >= least) continue;
     const q = apply((backs[i] ??= plane.inv(copies.at(i, 1))), place);
+    // (most are no nearer by where their middle lies, and are not asked by their sides)
+    if (still + plane.dist(q, mid) - reach >= least) continue;
     least = Math.min(least, still + (lines.every((l) => past(l, q) <= 0) ? 0 : plane.dist(q, nearestOn(open, q))));
   }
   return least;
