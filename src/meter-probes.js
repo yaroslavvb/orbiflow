@@ -129,7 +129,7 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   let pending2dProbeCtx = null, pendingSurfaceProbe = null;
   const timers = { tail: 0, post: 0, ahead: 0 };
   let looksAhead = 0;
-  const readied = new Set();
+  const readied = new Map();                               // (how many looks ahead at each canvas came back)
 
   function clearProbeTimer(key) {
     if (timers[key]) { clearTimeout(timers[key]); timers[key] = 0; }
@@ -181,14 +181,13 @@ export function createCanvasProbes(deps, { fidelity, sample, readBack, printKind
   /**
    * The canvases of the sphere's own shutters are hidden while nothing moves. What a look at one needs of the card is made as soon as it
    * stands ready, some tenths of a second after the view (clocks-view.js, warmAtRest), and not in the hand's first picture: the card
-   * is asked once whether it took it, and the page waits for the answer.
+   * is asked once whether it took it, and the page waits for the answer. Each is looked at twice: once a buffer has been read, Chromium keeps
+   * a copy of it for the page, and makes the room for that as the next look into it is sent. That was 5 to 9 ms of the picture with which a
+   * hand takes hold of the Clocks on the ball, from Thu 24 to Sun 27 Dec 2026.
    */
   function lookAhead() {
-    const c2El = deps.getC2El(), all = c2El?.parentElement?.querySelectorAll?.('canvas.clocks-gl[hidden]') || [];
-    for (const el of all) {
-      if (readied.has(el) || el.width !== c2El.width || el.height !== c2El.height) continue;
-      if (looker.lookAt(el, null, () => {})) readied.add(el);
-    }
+    const c2El = deps.getC2El(), all = c2El?.parentElement?.querySelectorAll?.('canvas.clocks-gl[hidden]') || [], back = (el) => readied.get(el) || 0;
+    for (const el of all) if (back(el) < 2 && el.width === c2El.width && el.height === c2El.height) looker.lookAt(el, null, () => readied.set(el, back(el) + 1));
     if (++looksAhead < 8) armProbeTimer('ahead', 100, lookAhead);
   }
   function reset() {
