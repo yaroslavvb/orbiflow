@@ -2086,8 +2086,15 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H') chainGL.prepareFields();
     if (D.kind === 'E' && D.euclidSubtype !== 'frieze') chainGL.prepareChartShutter();
   };
+  /** One of the first draws of a ball as it moves, for a page that rests on another surface: a press may bring one, and a finger take it at once (sphere-gl.js, warmStep). True while there may be more. */
+  D.prepareBall = () => D.kind !== 'S' && !!chainGL?.warmBall?.({ isPhone: phoneForGlobeDraw() });
   /** One more first draw with a program that the picture up has no need of, for a page that rests (chain-gl.js). True while there may be more. */
-  D.firstDraw = () => !!chainGL && (chainGL.firstDraw() || (chainGL.isInitialized() && !!domainGLPass?.prepareOther?.()));
+  D.firstDraw = () => {
+    if (!chainGL) return false;
+    const folds = chainGL.isInitialized() && domainGLPass;
+    // (before all else the program of the painter that folds, for the plane that is up: Riemann's sphere and the long list are its. The other plane's comes behind everything)
+    return !!folds?.prepare?.(D.kind || 'H') || chainGL.firstDraw() || !!folds?.prepare?.();
+  };
   /** The same of those alone that another print waits for as a press brings it: also under a picture that moves (plan-pane.js, firstOfPress: `how`, { moves, whole }). */
   D.firstDrawForPress = (how) => !!chainGL && chainGL.firstDraw(firstOfPress({ kind: D.kind, chart: D.chart, ...how }), { links: linkedForPress(D.kind, D.chart) });
   /** A step of that beside a print that runs by itself, which it may not hold up: the painter's context, and what a card that links beside its line makes without holding a picture. True while there may be more. */

@@ -1069,6 +1069,10 @@ test('sphere-gl: warmPipelines and z=1 render pre-allocate zoom and motion targe
   // Pre-warm pipelines while idle before switching onto sphere, and the flat charts' programs once a ball is up
   assert.equal(pass.warmPipelines({ ...LAPTOP }), true);
   assert.deepEqual([createdProg, drawn], [4, 0], 'a flat chart of the ball is two presses away from another surface, and so is a hand that turns it');
+  assert.deepEqual([pass.warmStep({ ...LAPTOP }), drawn > 0], [true, true], 'while that page rests they are made, the turn\'s and then the deep zoom\'s: a finger may take the ball that a press brings at once');
+  assert.deepEqual([pass.warmStep({ ...LAPTOP }), createdProg], [false, 4]);
+  const ahead = drawn;
+  assert.deepEqual([pass.warmStep({ ...LAPTOP }), drawn], [false, ahead], 'once');
   assert.equal(pass.warmPipelines({ ...LAPTOP, onBall: true }), true);
   assert.equal(createdProg, 10, 'adds the flat charts\' two and Peirce\'s table, the two sheets\' and Lee\'s, at idle');
 

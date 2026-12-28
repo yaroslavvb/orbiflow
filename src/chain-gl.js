@@ -936,6 +936,9 @@ export function createChainGL(overlayCanvas, opts = {}) {
     return done;
   }
 
+  /** One of the first draws of a ball as it moves, while the page rests on another surface. True while there may be more. */
+  const warmBall = (args = {}) => !!(ready && !lost && spherePass?.warmStep?.({ ...args, lowTier: lowTierNow() }));
+
   function contextLost() {
     cancelAsyncJobs();
     lost = true; ready = false; active = false;
@@ -1849,7 +1852,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     getGpuMetrics: () => gpuTimer.getMetrics(),
     resetGpuMonitor: () => gpuTimer.resetTimer(),
     warmSphereMarks: (args) => (ensureReady() && spherePass && spherePass.warmMarks ? spherePass.warmMarks({ ...args, lowTier: lowTierNow() }) : false),
-    warmSpherePass,
+    warmSpherePass, warmBall,
     /** The small targets the page reads its own picture by, made at rest and not in the first moving frame (1.6 ms). */
     warmPixelProbe: () => (ensureReady() ? ensurePixelProbe() : false),
     kickPixelProbe,

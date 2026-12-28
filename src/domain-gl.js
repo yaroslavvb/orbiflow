@@ -169,8 +169,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (kind === 'H') progH = program; else progE = program;
     totalCompiles += 1;
   }
-  /** That kind's program is begun, where it is still to be. One that the card would not have is not asked for again. */
-  function begin(kind) {
+  /** That kind's program is begun, where it is still to be. One that the card would not have is not asked for again. quiet: no picture asks for it, and the page's progress bar says nothing of it. */
+  function begin(kind, quiet = false) {
     if (!SPECS[kind] || jobs.has(kind) || isMade(kind) || lost || disposed) return;
     const [vs, fs] = SPECS[kind];
     if (!asyncCompile) {
@@ -181,6 +181,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     jobs.set(kind, shaderCompile.compileBatchAsync(gl, [[vs, fs, { wall: true, label: 'domain-gl' }]], {
       label: 'Compiling folding shaders',
       priority: 1,
+      quiet,
       patient: true,                                       // (another painter has the picture until it is there)
       isCancelled: () => lost || disposed,
       firstDraws: (_, made) => firstDrawsOf(kind, made),
@@ -1196,8 +1197,8 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
 
   return {
     isReady,
-    /** The program of the other kind of plane, for a page that rests: true where it is begun now. */
-    prepareOther() { const other = ['H', 'E'].find((kind) => !isMade(kind) && !jobs.has(kind)); if (other) begin(other); return !!other; },
+    /** The program of that kind of plane, or else of any, for a page that rests: true where it is begun now. (A press may bring a print that is folded, or a chart of the whole flat plane, and find it.) */
+    prepare(only = '') { const next = ['H', 'E'].find((kind) => (!only || kind === only) && !isMade(kind) && !jobs.has(kind)); if (next) begin(next, true); return !!next; },
     canRender,
     isCrisp, widerAt,
     isCoarse, laysMarks,
