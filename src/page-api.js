@@ -102,7 +102,8 @@ const inkApi = ({ setJetStyle, setJetWells, setWaveInks, parts: { fluid } }) => 
 const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, currentLoopProblem } } }) => ({
   // (tc-store.js: the assignment that is on, as an address says it. With a text, that one is put on for the surface that
   // is up; with '', none. `info` is what the fluid's builder had to say of it, `index` how many kinds of copy of the surface's
-  // piece there are under it, and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js.)
+  // piece there are under it, and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js. `sheets`: on how many sheets of its pictures those lie, fluid-sheets.js; 0 where they
+  // lie side by side.)
   tc: (text) => {
     const m = page.view.m;
     if (text !== undefined && m) { const a = text ? tcParse(String(text)) : null; if (a) tcSet({ ...a, sig: tcSigOf(m) }); else tcClear(); }
