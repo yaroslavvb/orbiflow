@@ -697,15 +697,15 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
   } finally { e.restore(); }
 });
 
-test('a ball\'s film and its two layers are as fine as the cube that shows them asks, within what a frame has time to walk, at any chart, level and zoom', () => {
-  // (for some hours of Mon 28 Dec 2026 they had all the texels that the film's memory holds, 1504 by 1200 on the laptop, and a phone's film was four times as large as before)
-  for (const [device, film, layers] of [[LAPTOP, [800, 640], [800, 638]], [TABLET, [640, 512], [640, 510]], [PHONE, [320, 256], [320, 256]]]) {
+test('a ball\'s film and its two layers are as fine as the cube that shows them asks, within what a frame has time to walk at the level of the quality, at any chart and zoom', () => {
+  // (`low`: at level 2, which a card that comes late is given. For some hours of Mon 28 Dec 2026 they had all the texels that the film's memory holds, 1504 by 1200 on the laptop, and a phone's film was four times as large as before)
+  for (const [device, full, low] of [[LAPTOP, [[800, 640], [800, 638]], [[512, 416], [512, 408]]], [TABLET, [[640, 512], [640, 510]], [[512, 416], [512, 408]]], [PHONE, [[320, 256], [320, 256]], [[320, 256], [320, 256]]]]) {
     const e = engineOn(device);
     try {
       for (const [chart, tier, zoom] of [['globe', 0, 1], ['peirce', 0, 1], ['globe', 2, 1], ['peirce', 0, 4.6], ['globe', 0, 24]]) {
         Object.assign(e.on, { chart, tier, zoom });
         const { inkSides, shownSides } = e.lay('432', 'c2.1.0_t2.r0.0').solve();
-        assert.deepEqual([inkSides, shownSides], [film, layers], `${chart} at ${zoom}, level ${tier}, ${device.W} by ${device.H}`);
+        assert.deepEqual([inkSides, shownSides], tier ? low : full, `${chart} at ${zoom}, level ${tier}, ${device.W} by ${device.H}`);
       }
     } finally { e.restore(); }
   }
