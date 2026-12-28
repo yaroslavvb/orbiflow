@@ -344,7 +344,7 @@ function idealCornerNozzles(s) {
 
 /** The nozzle of a place between the features, whose own frame that is, as large as its share of one. (Its number is its own whatever others there are, for its beat goes by it.) */
 function betweenNozzle({ a, D, r, r0, push }) {
-  push(D, { radius: r * a.share, base: r0 * a.share, gain: a.gain, share: a.share, index: a.index, ink: a.ink });
+  push(D, { radius: r * a.share, base: r0 * a.share, gain: a.gain, share: a.share, index: a.index, ink: a.ink, id: a.id });
 }
 
 /**
