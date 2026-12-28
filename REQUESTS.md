@@ -32351,7 +32351,7 @@ The film and two rows of the table on Orbiflow follow the app when the ink of th
 1. **A flat slit hangs over the fluid**, across each stream. A sheet of ink comes down from it, bends into the plane along a quarter of a circle and lands on a line. What flows over that line takes the ink along. So a ribbon begins with a straight edge as wide as the slit, and of every point in it one knows when it left the slit and how far from the middle.
 2. **It has a body.** The sheet is an arch between two rims and sways as it falls. A lamp stands beside it: one side is light, the other deep, a white gleam lies between, and fine lines run along it from the lip of the slit. What still hangs in the air looks wider the higher it is, for it is nearer to the eye.
 3. **It starts and ends.** For almost half of its round a jet has no ink and only pushes. Then the end of the sheet falls, and the ribbon goes off with a clean cut end. The next one begins with a sheet that comes down in nine or ten pictures.
-4. **Where time turns round** a jet lifts its ribbon off the fluid, back into its slit. What lay below shows again.
+4. **Where time turns round** a jet lifts its ribbon off the fluid, back into its slit. What lay below shows again. Where two inks of opposite time come together, the stronger one has the place, and one that is too thin to be seen takes none.
 5. **Along a mirror a jet and its image are one wide sheet with a fold.** Their nozzles stand close to it and share the push.
 6. **Black around them.** Ink fades with its age, and what has become thin ends, so no web of old threads lies between the ribbons.
 
@@ -32363,7 +32363,7 @@ Gone with the round spots: the glow round the ink, the lights in the middle of t
 | Milliseconds that the mini's graphics card takes for a picture of 2400 × 1520: his view, the landing, `632`, `o` at three times | 8.4, 5.1, 6.2, 9.2 | 9.3, 4.6, 5.5, 10.2 |
 | Pixels of a thousand off the exact exposure of a slow scroll, `∗642` | 1.9 to 2.0 | 1.8 to 2.0 |
 | Characters of the page | 319,000 | 311,000 |
-| Lines of Mini | 9,615 | 9,660 |
+| Lines of Mini | 9,615 | 9,662 |
 
 **How it was checked.**
 
@@ -32386,7 +32386,7 @@ By principle:
 
 **Not tried.** His laptop, his iPads and his phones, and Safari on a screen, and so how smooth it is there. The times above are of the mini's card, with others at work on it. The app on his iPad has none of this until it is deployed: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs` on the laptop.
 
-**Known, and left.** Where two inks of opposite time meet, a few specks have ragged edges. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
+**Known, and left.** Where two inks of opposite time meet, an old ribbon can still end in a notch or two. On `∗_∗_∗` and `ff` a jet without ink hides the sheet of a neighbour in one place of twenty. On `of∗234` and `o∗3342` some corners have wide nozzles and slow streams, so little ribbon runs from them.
 
 **His to say.** Whether the full app should get the ribbons too. It has the round spots of ink that he complained of, and his link was one of the full app, but he asked for Mini.
 
