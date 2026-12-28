@@ -42,7 +42,7 @@ import {
 import { CONE_FLOATS, LINE_FLOATS, WEAVE_FLOATS, WEAVE_SEGS, WEAVE_VERTS, LINE_STRIP_SEGS, LINE_STRIP_VERTS } from './chain-gl-insts.js';
 import { renderSceneContent, programsOfScene } from './chain-gl-layers.js';
 import { createTileSheets, SHEET_FILL_VS, SHEET_FILL_FS, SHEET_LINE_VS, SHEET_LINE_FS } from './chain-gl-sheets.js';
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
+import { KEPT_FS, KEPT_MOMENTS, createKeptPictures, stepAtMiddle } from './chain-gl-kept.js';
 import { createPixelProbe } from './chain-gl-probe.js';
 import { conesByFeature } from './paint-2d.js';
 
@@ -659,7 +659,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const T = plan.span;
     const stepPart = motion && motion.step > 1e-6 ? Math.min(1, T / motion.step) : 1;
     const zLog = ((motion && Number.isFinite(motion.zoomLog)) ? motion.zoomLog : 0) * stepPart;
-    const flick = seen && plan.passes === 2 && stepAtMiddle(G, motion) >= FLICK_PX && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isReady();
+    const flick = seen && plan.passes === 2 && !zLog && !reprojPsu && srcLinear && tmp.srgb && !dstFbo && kept.isFlick(stepAtMiddle(G, motion));
     if (!flick) kept.forget();
     if (plan.passes === 1) {
       runPass(srcTex, dstFbo, dstW, dstH, {

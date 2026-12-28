@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, createKeptPictures } from '../src/chain-gl-kept.js';
+import { FLICK_PX, KEPT_FS, KEPT_MOMENTS, STAYS_PX, createKeptPictures } from '../src/chain-gl-kept.js';
 import { createChainGL } from '../src/chain-gl.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { bandMotion, chartGeomAt, projectInto, uhpBorelMotion, unproject } from '../src/chart.js';
@@ -241,7 +241,10 @@ test('the pane reads the pictures before it in a flick over the hyperbolic plane
     assert.ok(300 / info.effectiveTaps <= TAP_PITCH_PX && info.blurSteps > 1.9, `its moments stand ${(300 / info.effectiveTaps).toFixed(2)} px apart over ${info.blurSteps} steps`);
     assert.equal(frame(300, { motion: { zoomLog: 0.02 } }).ways, OWN, 'a zoom has another chart in every picture');
     assert.equal(of(frame(300)), 1);
-    assert.equal(frame(FLICK_PX - 1).ways, OWN, 'a slower one has its own');
+    // (a hand at about the pace at which a flick begins has steps on either side of it, and the flick stays one until it is a good deal slower. With four steps of 27 px and one of 21 by turns, and no such room, the light in the 20 px by the
+    //  half-plane's edges was off by 4 to 21 % of white at each slower step, by 5 to 12 and by 3 in the two pictures after it, and by 0.2 in the others; so it is by 0.9 at the most)
+    assert.deepEqual([FLICK_PX - 1, FLICK_PX + 1, STAYS_PX, STAYS_PX - 1].map((px) => frame(px).ways), [FLICK, FLICK, FLICK, OWN], 'one that slows down stays a flick, and a slow one has its own');
+    assert.equal(frame(FLICK_PX - 1).ways, OWN, 'as one has that has not come to that pace');
     assert.equal(of(frame(300)), 1);
     chain.noteSharpFrame();
     assert.equal(of(frame(300)), 1, 'after a picture at rest it begins anew');

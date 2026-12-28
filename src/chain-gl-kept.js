@@ -8,8 +8,9 @@
 // four pixels wide at rest, was drawn over the print a step wide. The Jets had the same (his note of Wed 23 Dec 2026, 23:08:
 // "the black areas end up being filled with some traces of liquid", fluid-hyp-source.js); these prints had kept it.
 // (3333 at 350 px a picture beside the mean of pictures drawn sharp at each moment, Sun 27 Dec 2026: the Quotient too dark by
-// up to 11 % of white in the disc, and off by up to 29 % on the half-plane.) What is laid by strands, Voronoi, the Pebbles and the figures, ends in no such ring since that day: its ground has the print's own light there
-// (chain-gl-rim.js), and such a picture is read up to its rim.
+// up to 11 % of white in the disc, and off by up to 29 % on the half-plane.) What is laid by strands, Voronoi, the Pebbles and
+// the figures, ends in no such ring since that day: its ground has the print's own light there (chain-gl-rim.js), and such a
+// picture is read up to its rim.
 //
 // But what was seen then was drawn then: in the picture before this one, and in the one before that. So while the picture goes
 // fast those two are kept, half as large. The exposure's moments fall into this step and the one before it, and each step has two
@@ -42,8 +43,10 @@ import { UHP_ID, BAND_ID } from './chart-ids.js';
 /**
  * From how long a step on, css px, a picture is kept and the ones before it are read: there the exposure's soft end is whole, and reaches two steps back. As
  * the picture's middle goes (stepAtMiddle): the farthest place of the strip goes hundreds of px under a slow hand, and a slow picture has its own pixels, all of them.
+ * And down to how short a one, once a flick is on: a hand that goes at about the first pace has steps on either side of it, and each time that it is under it the
+ * window's edges would be sharp for three pictures, until there are two before the one in hand again.
  */
-export const FLICK_PX = 24;
+export const FLICK_PX = 24, STAYS_PX = 16;
 /** How far a step takes the middle of the picture, css px. */
 export const stepAtMiddle = (G, { X, step }) => 2 * Math.hypot(X.br, X.bi) * step * G.originScale;
 /** The moments that are laid over the exposure, each picture drawn out over what lies between two of them. (An even number: exposure.js, exposureWeights.) */
@@ -220,7 +223,7 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
 
   /**
    * The exposure of a frame, `to` the canvas ({ fbo, w, h }), from `src`, its picture drawn out over a moment's part of this step's way, and those before it. drawOut(tex, to): that
-   * pass, for another picture. `dpr`: the canvas's px to a css px. Only where the program is there (isReady).
+   * pass, for another picture. `dpr`: the canvas's px to a css px. Only where it is a flick's (isFlick).
    */
   function expose(to, src, seen, motion, plan, dpr, drawOut) {
     const gl = context(), { G, H } = seen, z = seen.sceneR > 0 ? fadeZ(G, seen.sceneR) : null;
@@ -253,7 +256,8 @@ export function createKeptPictures({ gl: context, begin, fit, programs }) {
 
   return {
     expose, keep,
-    isReady: () => !!program(),
+    /** Is a picture whose step takes its middle so many css px one of a flick, as the ones before it stand? And is the program there. */
+    isFlick: (px) => px >= (have ? STAYS_PX : FLICK_PX) && !!program(),
     /** What comes next does not follow on the pictures that are kept: it rests, or is drawn otherwise. */
     forget() { have = 0; },
     /** At rest, on a screen of w x h: the program begun and room made, for a frame that moves makes nothing. */
