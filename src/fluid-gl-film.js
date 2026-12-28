@@ -43,7 +43,7 @@ export function installFilm(ctx) {
   // With a time reversal: the jets of the copies whose value turns time round catch what the others blow. Made when the loop asks for
   // it on a piece of surface that has such copies (the Jets do, setTurn), and let go with its pictures when that is no
   // longer so.
-  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null;
+  let turnGL = null, turnOn = false, turnFilms = true, turnClock = 0, turnGiven = 0, turnGain = 0, turnNozzle = 0, turnJets = null, turnPicture = null;
   function letTurnGo() {
     if (turnGL) { turnGL.dispose(); turnGL = null; }
     turnPicture = ctx.windFbo = null;
@@ -52,7 +52,7 @@ export function installFilm(ctx) {
     const t = turnOn ? turnFor(ctx.currentDomain) : null;
     if (!t) { letTurnGo(); return null; }
     if (!turnGL) turnGL = createTurnGL({ gl: ctx.gl, program: ctx.turnProgram, createFbo: ctx.createFbo });
-    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle); turnGL.setJets(turnJets);
+    turnGL.setFilms(turnFilms); turnGL.setClock(turnClock, turnGiven); turnGL.setGain(turnGain); turnGL.setNozzle(turnNozzle); turnGL.setJets(turnJets);
     return t;
   }
 
@@ -118,7 +118,8 @@ export function installFilm(ctx) {
         if (!turnOn && turnGL) letTurnGo();
       }
       if (films !== undefined) turnFilms = !!films;
-      if (Number.isFinite(clock)) turnClock = clock;
+      // (each step of the jets lays their ink once, also where the ball's own steps are held back and two of these come to one)
+      if (Number.isFinite(clock)) { if (clock > turnClock) turnGiven++; turnClock = clock; }
       if (Number.isFinite(gain)) turnGain = Math.max(0, Math.min(1, gain));
       if (Number.isFinite(nozzle) && nozzle >= 0) turnNozzle = nozzle;
       if (jets !== undefined) turnJets = jets;

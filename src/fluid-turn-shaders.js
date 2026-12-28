@@ -174,12 +174,13 @@ vec4 film(sampler2D pic, sampler2D a, sampler2D b, vec2 x, vec3 t, int row) {
   if (way != vec2(0.0)) old = (old + dec(cubicAt(pic, p + way)) + dec(cubicAt(pic, p - way))) / 3.0;
   return laid + bare * old;
 }
-// (a stroke is in the next picture and not in the one before: that one, carried back, comes in by degrees where the two are far apart)
+// (a stroke is in the next picture and not in the one before: that one, carried back, comes in by degrees wherever the two differ. They are one walk's where nobody has drawn. With a bound as high as TURN_GROW_FS has
+// it the faint side of a stroke leapt at every picture, on 0.48 % of the places for 0.14)
 vec4 stroked(vec4 c, vec2 x) {
   float h = max(0.0, uT1.x - uT1.y) / 4.0; vec2 p = x;
   for (int i = 0; i < 4; i++) { float k = (uT1.y + (float(i) + 0.5) * h) / uT1.x; vec2 m = carried(p, 0.5 * h, p, windOf(uVA, uVB, p, k)); p = home(carried(p, h, m, windOf(uVA, uVB, m, k))); }
   vec4 next = dec(cubicAt(uIB, p));
-  return mix(c, next, clamp(uT1.y / uT1.x, 0.0, 1.0) * smoothstep(0.2, 0.45, length(next - c)));
+  return mix(c, next, clamp(uT1.y / uT1.x, 0.0, 1.0) * smoothstep(0.02, 0.06, length(next - c)));
 }
 // (jets.js, tcRecolour: the ink takes the turn of the colour it is nearest to in hue; how light and how strong it is stay)
 vec3 recolour(vec3 c) {

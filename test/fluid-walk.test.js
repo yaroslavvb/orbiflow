@@ -114,6 +114,15 @@ test('another number of wells under a running film: those that are no more keep 
   assert.deepEqual(row(moved, jets), row(was, jets + 1), 'the well that stays, by its new number');
   assert.deepEqual(row(moved, rows - 1), row(was, jets), 'and the one that is no more');
   assert.ok(row(moved, jets + 1).every((x) => x === 0) && row(now, rows - 1).every((x) => x === 0), 'a new one laid nothing before, and that one nothing after');
+  // (and again another number, before the film has come round: the one that was no more then is in its older pictures still)
+  const last = { ...set, wells: wells.slice(2) }, twice = fit(last, 'a').moved(moved), left = twice.length / wide;
+  assert.equal(left, jets + (wells.length - 2) + 2, 'the wells of now, and both that are no more');
+  const rowsNow = Array.from({ length: left }, (_, k) => row(twice, k)), lay2 = mouths.laidAfter(T, EVERY);
+  for (const [k, who] of [[jets, 'the well that went last'], [jets + 1, 'the one that went before it']]) assert.ok(rowsNow.slice(jets + wells.length - 2).some((r) => r.every((x, i) => x === row(was, k)[i])) , `${who} keeps what it laid`);
+  for (let k = left - 2; k < left; k++) assert.ok(row(lay2, k).every((x) => x === 0), 'and they lay nothing after');
+  // (the same places with another radius, as another number of wells gives them, are the same wells)
+  const wider = { ...set, wells: wells.slice(2).map((w) => ({ ...w, radius: 1.3 * w.radius })) };
+  assert.equal((fit(wider, 'a'), mouths.laidAfter(T, EVERY).length / wide), left, 'no well is there twice');
   assert.equal(fit(others, 'another piece').moved, null, 'on another piece another film begins');
   // (the same jets laid anew, as a slider lays them that comes back to where it was, are the same mouths)
   const again = lay('*442', 't2.0.0.r0').set;
@@ -128,7 +137,7 @@ const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] }
 /** A table of numbers `of(i, j)`, asked cell by cell. */
 const table = (w, h, of) => { const kept = new Map(), fetch = ([i, j]) => { const k = j * w + i; if (!kept.has(k)) kept.set(k, of(i, j)); return kept.get(k); }; return { size: [w, h], fetch, at: ([u, v]) => fetch([Math.min(w - 1, Math.max(0, Math.floor(u * w))), Math.min(h - 1, Math.max(0, Math.floor(v * h)))]) }; };
 /** What a walk is told of a piece on which nothing lies and nothing blows. */
-const BARE = { uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uStretch: 1 / 48, uLeast: 0 };
+const BARE = { uNear: NONE, uLaid: NONE, uHome: NONE, uTurns: NONE, uPlaces: NONE, uHomes: 0, uOpen: 0, uFrieze: 0, uMode: 1, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uRosette: [0, 0, 0], uStretch: 1 / 48, uSpots: [60, 60], uLeast: 0 };
 const probe = glsl(GLSL_HDR + 'uniform vec2 uAt; uniform sampler2D uA, uB; uniform float uWhole, uSince; out vec4 o; out vec4 home_;' + WALK_GLSL + `
 void main() { vec2 p; float bare; vec4 ink = walk(uA, uB, uAt, uWhole, uSince, 1.0, 0, p, bare); o = ink; home_ = vec4(p, bare, 1.0); }`);
 
@@ -237,4 +246,26 @@ test('the last frame before a picture of the film and the first after it are the
     most = Math.max(most, far(frame(EVERY - 1e-6), next)); change = Math.max(change, far(frame(0), next));
   }
   assert.ok(most < 0.02 && change > 0.3, `the two are ${most.toFixed(3)} apart at the most, where the ink changes by up to ${change.toFixed(2)} from picture to picture`);
+});
+
+test('towards a strip\'s sides and a rosette\'s rim the film\'s ink thins out as the fluid\'s does, step by step', () => {
+  // (the fluid takes its part of it at every step, fluid-shaders-sim.js. Until Sun 27 Dec 2026, when the film found its ink by a walk, it was the fluid's own that was filmed; with fast jets on 6• the walk's ink ran on
+  //  past the rim, on 15 of a hundred places where the fluid has none)
+  const still = { at: () => [0, 0, 0, 1] }, whole = 1 / 6, side = (y) => { const k = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }; return k(y / 0.05) * k((1 - y) / 0.05); };
+  const left = (told, at, since) => probe({ ...BARE, ...told, uA: still, uB: still, uAt: at, uWhole: whole, uSince: since }, [0.5, 0.5]).home_[2];
+  for (const y of [0.012, 0.03, 0.045, 0.5, 0.96, 0.99]) for (const steps of [1, 4, 10]) assert.ok(Math.abs(left({ uFrieze: 1 }, [0.3, y], steps / 60) - side(y) ** steps) < 1e-9, `a strip at ${y} after ${steps} steps`);
+  const { d } = lay('6.', 't2.r0'), { rim, fade } = d.rosette, uRosette = [0.5 * rim, 0.5 * fade, 0.035], rest = (r) => (r >= uRosette[0] ? 0 : 1 - 0.035 * Math.min(1, Math.max(0, (r - uRosette[1]) / (uRosette[0] - uRosette[1]))) ** 2);
+  for (const part of [0.5, 0.97, 1, 1.01]) for (const steps of [1, 6, 10]) { const r = part * uRosette[0]; assert.ok(Math.abs(left({ uRosette, uOpen: 1 }, [0.5 + 0.6 * r, 0.5 - 0.8 * r], steps / 60) - rest(r) ** steps) < 1e-9, `a rosette at ${part} of its rim after ${steps} steps`); }
+  tcClear();
+});
+
+test('the walk lays as many spots a second as the engine has laid, each half of its step down the wind', () => {
+  // (one in each step of the jets, however long that is: 30 a second on a page that gets no more frames. The film laid 60, and its plumes were wider than the fluid's there)
+  const N = 32, blown = 0.9, wind = { at: () => [blown, 0, 0, 1] }, wide = 0.05, colour = [0.9, 0.5, 0.2], mouth = [0.4, 0.5], jet = { uNear: { size: [1, 1], fetch: () => [1, 0, 0, 0] }, uPlaces: { fetch: () => [...mouth, 0, 1 / 16] }, uLaid: { fetch: () => [...colour, wide] } };
+  for (const pace of [60, 30]) for (let k = 0; k < N; k++) {
+    // (a walk of one stretch, from a place down the wind of the mouth)
+    const at = [mouth[0] + blown / 96 + blown / (2 * pace) + 0.008 * (k - N / 2), 0.51], { o } = probe({ ...BARE, ...jet, uSpots: [pace, 0], uA: wind, uB: wind, uAt: at, uWhole: 1 / 6, uSince: 1 / 48 }, [0.5, 0.5]);
+    const off = Math.hypot(at[0] - blown / 96 - blown / (2 * pace) - mouth[0], 0.01) / wide, share = 1 - Math.exp(-(pace / 48) * 1.5 * Math.exp(-off * off));
+    assert.ok(far(o, [...colour.map((c) => c * share), share]) < 1e-6, `${pace} a second, ${k}: ${o} and ${share}`);
+  }
 });

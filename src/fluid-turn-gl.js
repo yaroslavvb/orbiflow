@@ -40,6 +40,7 @@ import { STRETCH } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
+import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 
 /** The ink's pictures together may take this much of the card's memory (bytes): on a touch device, and elsewhere. */
 const INK_BUDGET_TOUCH = 48e6, INK_BUDGET = 120e6;
@@ -72,10 +73,11 @@ export function turnInkRes(dye, slots, touch) {
  * holds the pictures of one film: on the ball every group has a page of its own size, and those of the last assignment would stand beside this one's.
  *
  * Beside each picture stands what the mouths lay in the time that comes after it (`laid`, fluid-mouths-gl.js) and how fast an ink fades then (`fades`), by which the next picture is made and
- * every frame before it: a hand on the Trail slider, or another number of wells, would have them apart. And whether a hand has drawn in the time before it (`drawn`).
+ * every frame before it: a hand on the Trail slider, or another number of wells, would have them apart. And whether a hand has drawn in the time before it (`drawn`), and how often the jets had laid
+ * their ink by then (`given`): once in a step, however long that is.
  */
 function createRing({ gl, createFbo, forgotten }) {
-  let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), fades = new Float64Array(2), inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
+  let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), fades = new Float64Array(2), given = new Float64Array(2), gifts = 0, inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, shots = 0;
   // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; the fluid's at the same size, kept for as long as it is asked for; and for how many
@@ -103,6 +105,8 @@ function createRing({ gl, createFbo, forgotten }) {
     } catch { return false; }
     return !!(ink[i] && vel[i] && wind[i]);
   }
+  /** How often a second the jets laid their ink from the picture a to the picture b. */
+  const pace = (a, b) => (times[b] - times[a] > 1e-6 ? (given[b] - given[a]) / (times[b] - times[a]) : 60);
   /** A picture for a flow, and a working one for ink. */
   function ofFlow(ctx, wrap) { const { internal, format, type, filter } = ctx.velFmt; return createFbo(velRes, velRes, internal, format, type, filter || gl.LINEAR, wrap); }
   function ofInk(ctx, wrap) { const { internal, format, type } = ctx.dyeFmt; return createFbo(inkRes, inkRes, internal, format, type, gl.LINEAR, wrap); }
@@ -139,6 +143,7 @@ function createRing({ gl, createFbo, forgotten }) {
       laid = Array(n).fill(null);
       times = new Float64Array(n);
       fades = new Float64Array(n);
+      given = new Float64Array(n);
       inked = new Uint8Array(n);
       drawn = new Uint8Array(n);
       slots = n; inkRes = wantInk; velRes = wantVel; key = now;
@@ -153,7 +158,7 @@ function createRing({ gl, createFbo, forgotten }) {
       if (!count || (stays && later)) { w = (newest + 1) % slots; count = Math.min(slots, count + 1); inked[w] = drawn[w] = 0; }
       if (!place(ctx, w, wrap)) return false;
       take(ctx, shot, from.vel, vel[w], velRes, from.aim);
-      times[w] = clock; newest = w;
+      times[w] = clock; given[w] = gifts; newest = w;
       if (later) stays = count === 1 || clock - lastStayed >= every - 1e-6;
       if (stays) lastStayed = clock;
       shots++;
@@ -163,6 +168,8 @@ function createRing({ gl, createFbo, forgotten }) {
     keepWind(ctx, shot, src, aim) { if (newest >= 0 && wind[newest]) take(ctx, shot, src, wind[newest], velRes, aim); },
     /** A hand has drawn in this step. */
     stroke() { strokes = 2; },
+    /** How often the jets have laid their ink (where it is not said: once more). */
+    gave(times = gifts + 1) { gifts = times; },
     /**
      * The ink of the newest picture, which stays: the film's own, from the picture before by the walk between the two. `src`: the fluid's ink (on the ball its cube), which is taken where there
      * is no picture before, and where a hand has drawn. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand, `aim(u, table)`: what the walk is told
@@ -188,6 +195,7 @@ function createRing({ gl, createFbo, forgotten }) {
       if (on) fades[before] = fade;
       fades[newest] = fade;
       gl.uniform1f(u.uFade, fade);
+      gl.uniform2f(u.uSpots, on ? pace(before, newest) : 60, 60);
       gl.uniform1i(u.uDrawn, on && strokes ? 1 : 0);
       ctx.blit(own[1].fbo, inkRes, inkRes);
       gl.useProgram(keep.prog);
@@ -215,6 +223,8 @@ function createRing({ gl, createFbo, forgotten }) {
     laid: (i) => laid[i],
     /** The way of the walk from the first of the two pictures of `b` (turnBracket): the seconds between them and since the first, and what is left of an ink after a second of that time. */
     way: ({ a, da, db }) => [da + db, da, fades[a]],
+    /** How often a second the jets laid their ink between those two. */
+    pace: ({ a, b }) => pace(a, b),
     /** Whether a hand has drawn between that picture and the one before it, and both have their ink. */
     drawn: (i) => !!(inked[i] && drawn[i]),
     /** How long a stretch of the walk is (seconds). */
@@ -244,7 +254,8 @@ function createRing({ gl, createFbo, forgotten }) {
  *                             { layer, res, much, page } (a picture of the piece, on the ball of its `page`, { cols, half }:
  *                             fluid-sphere-turn.js), else null
  *   setFilms(on)              whether there is a film: the flow is the wind while there is none, and the next begins anew
- *   setClock(t)               the jets' clock at the end of the step (a clock that goes back starts the film again)
+ *   setClock(t, given)        the jets' clock at the end of the step (a clock that goes back starts the film again), and how often they have laid their ink by then (where it is not said: once at each
+ *                             new time)
  *   setGain(k)                how much of the film's ink is shown, 0 to 1
  *   setNozzle(r)              the nozzles' radius, by which the ball's page has its margin
  *   setJets(set)              the jets themselves (jets.js, buildJets): what the film's walk lays on its way is what they lay (none: nothing)
@@ -397,6 +408,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     } else ball.setPage(u);
     if (u.uFrieze != null) gl.uniform1i(u.uFrieze, domain.frieze ? 1 : 0);
     if (u.uOpen != null) gl.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
+    if (u.uRosette != null) { const { rim, fade } = domain.rosette || { rim: 0, fade: 0 }; gl.uniform3f(u.uRosette, 0.5 * rim, 0.5 * fade, rim ? ROSETTE_INK_OUT : 0); }
   }
   /** The mouths of the jets there are now, told to the card. Gives whether it had the room. */
   function ensureMouths(ctx, turn, domain, piece, ball) {
@@ -516,6 +528,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform3f(u.uT1, ...ring.way(b1));
     gl.uniform3f(u.uT2, ...(b2 ? ring.way(b2) : [1, 0, 1]));
     gl.uniform1f(u.uW2, w2);
+    gl.uniform2f(u.uSpots, ring.pace(b1), b2 ? ring.pace(b2) : 60);
     gl.uniform1i(u.uRow2, rows);
     const hues = Array.isArray(turn.hues) ? turn.hues : null, hn = hues ? Math.min(8, hues.length) : 0;
     gl.uniform1i(u.uHueN, hn);
@@ -612,7 +625,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     wind, ink: inkStep, show,
     layer: () => (layerOut.layer ? layerOut : null),
     setFilms(k) { if (films && !k) ring.forget(); films = k; },
-    setClock(t) { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); clock = t; } },
+    setClock(t, given) { if (Number.isFinite(t)) { if (t < clock - 1e-6) ring.forget(); else if (t > clock + 1e-6) ring.gave(given); clock = t; } },
     setGain(k) { gain = clamp01(Number(k) || 0); },
     setNozzle(r) { nozzle = r > 0 ? r : 0; },
     setJets(set) { jets = set?.jets ? set : NO_JETS; },

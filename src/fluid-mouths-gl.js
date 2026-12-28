@@ -59,8 +59,10 @@ export function mouthPlaces(set, domain, page = null, gone = []) {
 }
 
 const placeOf = ({ o }) => o.uv || o.copies[0].q || o.copies[0].p;
-/** Whether two mouths are one, also where the jets have been laid anew. */
-const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && a.o.radius === b.o.radius && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+/** Whether two mouths are one, also where the jets have been laid anew, or are of another size (each picture of the film knows how wide they were then). */
+const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.name && placeOf(a).every((x, i) => x === placeOf(b)[i]));
+/** So many mouths that are no more are kept at the most, the last ones: a hand on a slider may lay the jets anew many times in a period. */
+const GONE = 32;
 
 /** `createFbo` as the engine's. */
 export function createMouths({ gl, createFbo }) {
@@ -104,10 +106,10 @@ export function createMouths({ gl, createFbo }) {
     /**
      * The tables are made for the jets `jets` on the piece `piece` (its key). `res`: cells a side of the list of the mouths near a place; `setPiece(u)`: how the piece is told to a program;
      * `page`: the ball's; `near`, `home`: the programs. Throws where the card has no room. Gives `moved(table)`: what a table of the mouths before says by the numbers of these, where the piece is
-     * the same and its film goes on; null: there were none. (Another number of wells: those that are no more keep a row, for in the film they still lay.)
+     * the same and its film goes on; null: there were none. (Another number of wells: those that are no more keep a row, for in the film they still lay; and so do those that were no more before.)
      */
     fit(ctx, { jets, piece, domain, page, res, near, home, setPiece }) {
-      const was = of && piece === key ? of.mouths : null, now = inkMouths(jets), gone = was ? was.slice(0, live).filter((m) => !now.some((k) => isSame(k, m))) : [];
+      const was = of && piece === key ? of.mouths : null, now = inkMouths(jets), gone = was ? was.filter((m) => !now.some((k) => isSame(k, m))).slice(0, GONE) : [];
       letGo();
       of = mouthPlaces(jets, domain, page, gone); set = jets; key = piece; live = now.length;
       const n = of.list.length, rows = Math.max(1, Math.ceil(n / PLACES_WIDE)), numbers = new Float32Array(4 * PLACES_WIDE * rows);

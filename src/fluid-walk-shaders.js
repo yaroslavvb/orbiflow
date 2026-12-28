@@ -17,7 +17,7 @@
 //   uHome     where a place comes home once the walk has left the piece: on the hyperbolic plane the hand's own table (fluid-hold-shaders.js, HOLD_LUT_H_FS), on the ball the number of the
 //             symmetry that brings it (uTurns has those); a flat piece begins again past its sides
 
-import { GLSL_HDR, HYP_MINKOWSKI_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, HYP_MINKOWSKI_GLSL, ROSETTE_GLSL } from './fluid-shaders-common.js';
 
 /** Into how many stretches the time between two pictures is parted, and how many a walk may have: a frame may come late, or ask a little past the newest picture. */
 export const STRETCH = 8, STRETCHES = 16;
@@ -113,11 +113,12 @@ void main() {
 }`;
 
 /** The walk. What uses it has GLSL_HDR before it. */
-export const WALK_GLSL = PIECE_GLSL + APART_GLSL + `
+export const WALK_GLSL = PIECE_GLSL + APART_GLSL + ROSETTE_GLSL + `
 uniform highp sampler2D uNear, uLaid, uHome, uTurns;
 uniform int uHomes;                      // (0: a place is never taken home)
 uniform int uOpen;                       // (1: a rosette's square, past which there is nothing)
 uniform float uStretch;                  // (seconds)
+uniform vec2 uSpots;                     // (how many spots a second the engine laid after that picture, one in each step of the jets: 60, and 30 on a page that gets no more frames; and the same of the film a period before)
 uniform float uLeast;                    // (no spot is narrower than about a cell of the fluid's ink: so wide it is where the surface is as large as its grid)
 const int STRETCHES = ${STRETCHES};
 vec2 home(vec2 x) {
@@ -134,8 +135,14 @@ vec2 home(vec2 x) {
   vec2 w = (x - middle) * lamH(middle, uDomCenter, uDomHalf) * uDomHalf; float s = f.x < 0.0 ? -1.0 : 1.0;
   return at + vec2(f.z * w.x - s * f.w * w.y, f.w * w.x + s * f.z * w.y) / (lamH(at, uDomCenter, uDomHalf) * uDomHalf);
 }
-// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now.
-void lay(vec2 m, int i, int row, float part, float left, inout vec4 ink, inout float bare) {
+// What \`part\` seconds leave of an ink at the place m: it thins out towards a strip's sides and a rosette's rim, at every step of the fluid's (fluid-shaders-sim.js, dyePostGLSL).
+// (In a funnel the picture as a whole does, the film's ink with it: fluid-veil.js)
+float thinned(vec2 m, float part) {
+  float each = uMode != 1 ? 1.0 : uFrieze != 0 ? smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y) : uRosette.x > 0.0 ? rosetteInk(m) : 1.0;
+  return each < 1.0 ? pow(each, 60.0 * part) : 1.0;
+}
+// What the mouths lay on the fluid at the place m in \`part\` seconds of the stretch i: over what has come there before, and under what came later. \`left\`: what is left of it now; \`spots\`: how many a second.
+void lay(vec2 m, int i, int row, float spots, float part, float left, inout vec4 ink, inout float bare) {
   ivec2 n = textureSize(uNear, 0); vec2 at = m;
   if (uMode == 1) at = vec2(fract(m.x), uFrieze == 0 ? fract(m.y) : m.y);
   vec4 near = texelFetch(uNear, clamp(ivec2(floor(at * vec2(n))), ivec2(0), n - 1), 0);
@@ -155,7 +162,7 @@ void lay(vec2 m, int i, int row, float part, float left, inout vec4 ink, inout f
   for (int k = 0; k < 4; k++) {
     if (w[k] <= 0.0) continue;
     float same = 0.0; for (int l = 0; l < 4; l++) if (of[l] == of[k]) same += w[l];
-    float x = 60.0 * part * (lays[k].a > 0.0 ? 1.5 : 0.14) * w[k] * min(1.2, same) / same;
+    float x = spots * part * (lays[k].a > 0.0 ? 1.5 : 0.14) * w[k] * min(1.2, same) / same;
     sum += x * lays[k].rgb; all += x;
   }
   if (uFrieze != 0) { float in_ = smoothstep(0.0, 0.05, m.y) * smoothstep(1.0, 0.95, m.y); sum *= in_; all *= in_; }
@@ -169,7 +176,7 @@ vec2 windOf(sampler2D a, sampler2D b, vec2 x, float k) { return mix(textureLod(a
 // The wind of a stretch is asked for once, in its middle, and where that is the stretch before tells; the first has none before it, and one that begins where the walk has just come home. (Asked for at
 // the beginning of every stretch as well it gave the same ink to 0.1 of 255 in the mean, and a frame that shows two films took 3.5 ms for these 2.0 on a tablet's grid)
 vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade, int row, out vec2 p, out float bare) {
-  vec4 ink = vec4(0.0); float old = 0.0; vec2 v = vec2(0.0); bool asks = true; bare = 1.0; p = x;
+  vec4 ink = vec4(0.0); float left = 1.0, spots = max(20.0, row == 0 ? uSpots.x : uSpots.y); vec2 v = vec2(0.0); bool asks = true; bare = 1.0; p = x;
   for (int i = STRETCHES - 1; i >= 0; i--) {
     float part = min(uStretch, since - float(i) * uStretch);
     if (part <= 1e-6) continue;
@@ -177,11 +184,12 @@ vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade
     if (asks) v = windOf(a, b, p, k);
     vec2 m = carried(p, -0.5 * part, p, v), q;
     v = windOf(a, b, m, k);
-    lay(carried(m, -${HALF_STEP.toFixed(8)}, m, v), i, row, part, pow(fade, old + 0.5 * part), ink, bare);
+    // (a spot is laid at the beginning of a step, and the wind of the whole step carries it: HALF_STEP)
+    lay(carried(m, -0.5 / spots, m, v), i, row, spots, part, left * pow(fade, 0.5 * part), ink, bare);
     q = carried(p, -part, m, v); p = home(q); asks = p != q;
-    old += part;
+    left *= pow(fade, part) * thinned(m, part);
   }
-  bare *= pow(fade, since);
+  bare *= left;
   if (uOpen == 1 && max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) bare = 0.0;
   return ink;
 }
