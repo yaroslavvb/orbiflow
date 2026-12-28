@@ -743,6 +743,17 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
   return pts;
 }
 /**
+ * The stretch between the points a and b of the plane as far as such a view shows it: { n: the unit normal of its line, s0, s1: from where to where along it, counted from its point nearest the middle, turned: a is the end at s1 }; null where
+ * nothing of it is seen. (Its two ends do not tell: both may lie beyond the rim and to the same side of the window, and what is between them pass through the middle of the picture.)
+ */
+export function radialStretch(G, a, b) {
+  const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[1] * b[0] - a[0] * b[1], l = Math.sqrt(x * x + y * y - z * z);
+  if (!(l > 0)) return null;
+  const n = [x / l, y / l, z / l], h = Math.hypot(n[0], n[1]), end = radialRunEnd(G, n), at = (p) => Math.asinh((n[0] * p[1] - n[1] * p[0]) / h), sa = at(a), sb = at(b);
+  const s0 = Math.max(-end, Math.min(sa, sb)), s1 = Math.min(end, Math.max(sa, sb));
+  return s1 > s0 ? { n, s0, s1, turned: sa > sb } : null;
+}
+/**
  * A band of the plane in such a view, `half` wide to either side of the line with the unit normal n: its outline, once round, CSS px; null where none of it is seen. One that
  * the rim cuts all along, so that one of its edges is out of the picture, is closed round a place far out beyond it: whoever fills it keeps to the picture's round.
  */

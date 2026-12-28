@@ -713,7 +713,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
     if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
-      const { past, goes } = listedOf(p.sum, p.sceneR || 0);
+      const { past, goes } = listedOf(p.sum, p.sceneR || 0, p.hasLight);
       gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.hasLight ? p.sum : null, entry.isSrgb)); gl.uniform4f(u.uPast, ...past); gl.uniform1f(u.uGoes, goes);
     }
     if (u.uBandLaw !== undefined && u.uBandLaw !== null) gl.uniform4fv(u.uBandLaw, p.widths || AS_BAKED);
@@ -815,7 +815,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   function layMarks(opts, where, fbo, w, h, linear) {
     if (!where || !(where.laid > 0) || !chainGL || typeof chainGL.renderToFbo !== 'function') return false;
     const { folds, laid } = where, segs = folds ? null : opts.segs, lines = folds && opts.lines ? opts.lines.filter((l) => !l.mirror) : opts.lines;
-    if (![opts.cones, lines, segs, opts.ideal, opts.funnels].some((list) => list && list.length)) return folds;
+    if (![opts.cones, lines, segs, opts.funnels].some((list) => list && list.length)) return folds;
     return !!chainGL.renderToFbo(fbo, w, h, {
       ...opts, lines, segs, laid, clear: false, drawGround: false, srgb: linear, drawCones: true, marksOff: opts.marks === false, noFunnelFill: true,
       frames: opts.frames || (opts.commas && opts.commas.frames) || null,
@@ -848,7 +848,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       drewCones: true,
       drewLines: true,
       drewSegs: true,
-      drewIdeal: false,
       drewOverlay: true,
       drsScale: bi.drsScale || 1,
       pxPerCss: bi.pxPerCss || (opts.dpr || 1),
@@ -1074,7 +1073,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
         drewCones: true,
         drewLines: true,
         drewSegs: true,
-        drewIdeal: domain.kind === 'H',
         drewOverlay: true,
       });
       if (bRes && bRes.blurred) {
@@ -1127,7 +1125,6 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       drewCones: marksBaked,
       drewLines: marksBaked,
       drewSegs: marksBaked,
-      drewIdeal: domain.kind === 'H' && marksBaked,
       drewOverlay: marksBaked,
       marks,                                             // (the group's marks as flat-marks.js says them, where the shader drew them; or null)
       drsScale,

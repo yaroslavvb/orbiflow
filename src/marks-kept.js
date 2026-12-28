@@ -15,8 +15,8 @@
 // takes the first one's place when it has all that is in sight. So a picture of a hand's way waits for no whole walk, but where
 // a flick outruns the second set (3,000 pixels a second on the iPad): then one picture takes in what is left of it.
 //
-//   createKeptMarks()   one for the page: a function that gives the scene of the marks for a surface as it stands now, in the
-//                       form of scene-by-feature.js. The marks' places are the module's own, and the next picture moves them.
+//   createKeptMarks(cusps)   one for the page: a function that gives the scene of the marks for a surface as it stands now, in the
+//                       form of scene-by-feature.js. The marks' places are the module's own, and the next picture moves them. cusps: of those alone, for a picture that has the other marks in it
 //   KEEP … MOST, loose, grown, wayOf, oneFrame   what any list needs that is kept so: stars-kept.js has the tiles by them
 
 import { I3, mul, mulInto, inv, invInto, apply, mdot, neg, flipOf } from './hyp.js';
@@ -591,7 +591,10 @@ function createSet() {
   };
 }
 
-export function createKeptMarks() {
+/** The same kinds with nothing on them but the cusps. */
+const cuspsAlone = (told) => ({ ...told, alone: true, kinds: told.kinds.map((k) => ({ ...k, points: [], lines: [], plain: [], special: [] })) });
+
+export function createKeptMarks(cusps = false) {
   let geo = null, feats = null, skipSegs = false, told = null;                         // whose marks they are, and its kinds of copies (kindsOf)
   let now = createSet(), next = createSet(), begun = false;                            // the set that serves, and the one after it, where that is begun
 
@@ -607,12 +610,14 @@ export function createKeptMarks() {
       why = geo ? 'the shape changed' : 'the first walk';
       geo = g; feats = given; skipSegs = skip;
       told = kindsOf(g, g.st, given, featAt, skip);
+      if (cusps) told = cuspsAlone(told);
     } else {
       why = now.follow(g);
       // (not in the first list of a surface: from that one the page takes how large the mark of each point is, by the point nearest it,
       // marks.js, markUnits, and where Lengths are long that may stand farther out than any mark is seen)
       if (walk.seenTo < zMarks) zMarks = walk.seenTo;
     }
+    if (cusps) zMarks = walk.seenTo;
     const R = Math.min(reach.rWalk, told.alone ? Math.acosh(zMarks) : Infinity), box = win.hasUhp && !!win.tileFrustum;
     let taken = 0;                                                                     // (how many copies are taken in for this picture)
     if (!why) {

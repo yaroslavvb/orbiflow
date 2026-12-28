@@ -8,6 +8,8 @@ import { printOf, voronoiOutlineOf } from './prints.js';
 import { WEAVE } from './flat-weave.js';
 import { dist, ORIGIN } from './hyp.js';
 import { tilesAroundPoint } from './tile-walk.js';
+import { chartGeom } from './chart.js';
+import { cuspsSeenTo } from './marks.js';
 import { framesOf, fixedEuclidFigures } from './commas.js';
 import { createPageSceneReach } from './page-scene-reach.js';
 import { createPageWeave } from './page-weave.js';
@@ -51,7 +53,7 @@ export function createSceneHelper(deps) {
     ensureCommas, layCorners, setSceneState,
   } = deps;
   const { sceneRadius, sceneEnd, walkOf } = createPageSceneReach(deps);
-  const marksScene = createKeptMarks(), starsNow = createKeptStars();
+  const marksScene = createKeptMarks(), cuspsKept = createKeptMarks(true), starsNow = createKeptStars();
   const { wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf } = createPageWeave(deps, { sceneRadius });
 
   /** The strands of the print that is on, or the outlines of its cells (opts.outlines): an entry for every feature, or for every tile. */
@@ -133,6 +135,17 @@ export function createSceneHelper(deps) {
     return { raw, frames, euclidCommas, onlyLines: false, kept: !!(marks || stars), rBase: walk.rBase, rFade: walk.rFade };
   }
 
+  /**
+   * The cusps alone, [{ f, X }], for a picture that has all other marks in it: the folding painter has them in its picture of one piece, and those of the cusps are the pane's own (disc.js, layCusps). The tile
+   * by a cusp that is nearest the picture's middle stands no farther out than the cusp itself does, and that and some more again
+   */
+  function cuspsNow() {
+    ensureGeoFresh();
+    const m = page.view.m, box = getDisc().rect(), G = chartGeom(page.view.chartKind, box.width, box.height, 0, page.view.patZoom);
+    const walk = walkNow({ m, preRaw: null, sliding: false, moving: true, allowOnlyLines: false, marksAlone: true, whole: false });
+    return cuspsKept(m, { ...walk, skipSegs: true, seenTo: 2.4 * cuspsSeenTo(G) }, page.view.feats, page.view.featAt).ideal;
+  }
+
   const isWhole = () => !page.pane.scStale && !page.pane.scOnlyLines && page.pane.sc && page.pane.scMoves === page.view.moves && page.pane.scKey === encode(page.view.m);
   /** The scene as the pattern stands, made now where the one that is kept is of another surface or place, or of its lines alone. */
   function ensureScene() {
@@ -159,6 +172,6 @@ export function createSceneHelper(deps) {
 
   return {
     wv, getKagomeState, resetKagome, looseWeave, evalKagomeStatus, weaveOf,
-    chainOf, sceneRadius, sceneEnd, buildSceneForCurrent, ensureScene, sceneRound, wovenKind,
+    chainOf, sceneRadius, sceneEnd, buildSceneForCurrent, cuspsNow, ensureScene, sceneRound, wovenKind,
   };
 }

@@ -49,7 +49,7 @@ export function flatCell(opts, domain, bakeSize, isSrgb) {
   return {
     ...cell, kind: 'E', Rpx: 0.5 * canonW, scaleE: cssScale, sceneR: canonR, scene: raw, frames,
     commas: opts.commas ? { ...opts.commas, frames } : null, weave, woven: !!(weave && opts.woven),
-    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), ideal: [], rims: raw.rims || [], funnels: [],
+    drawCones: !marksOff, ...(omit ? filterMarksForOmit(omit, null, marks) : marks), rims: raw.rims || [], funnels: [],
   };
 }
 
@@ -83,7 +83,7 @@ export function discCell(opts, domain, bakeSize, isSrgb, bakeZoom) {
   return {
     ...cell, kind: 'H', drawGround: !domain.colorSym, Rpx: targetRpx, scaleE: 1, sceneR: 0, useCull: false, scene: all, frames,
     commas: opts.commas ? { ...opts.commas, frames: frames.concat(extraCorners.map(() => I3)) } : null, weave: null, woven: false,
-    drawCones: marks.cones.length > 0, ...marks, glides: null, ideal: shown(all.ideal), rims: all.rims, funnels: all.funnels,
+    drawCones: marks.cones.length > 0, ...marks, glides: null, rims: all.rims, funnels: all.funnels,
   };
 }
 

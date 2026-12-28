@@ -68,7 +68,7 @@ export const OVER = Object.freeze({
   'disc-paint-2d.js': {
     in: ['paintPattern', 'paintOverlay'],
     layPlane: stands('disc-paint-2d.js', 'the outline that all of it is clipped to'),
-    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintWeave: PICTURE,
+    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintWeave: PICTURE, paintCuspEnds: PICTURE,
     // (part of the picture too, but for one print: the Commas on Poincaré's disc have a pane of their own, #p2, and what these lay over that knows no shutter: the lines round the cells, the line round a chosen cell and those round chosen
     // commas. It opens by its address alone)
     paintCommas: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`), paintCollars: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`),
@@ -79,7 +79,7 @@ export const OVER = Object.freeze({
   },
   'euclid-draw.js': {
     in: ['drawEuclidProjected'],
-    openChart: PICTURE, paintOpenTint: PICTURE, paintWeave: PICTURE, paintCollarsEuclid: PICTURE, paintCommasEuclid: PICTURE, shadeLimb: PICTURE,
+    openChart: PICTURE, paintOpenTint: PICTURE, paintPrint: PICTURE, paintFar: PICTURE, shadeLimb: PICTURE,
     paintLines: row('euclid-draw.js', 'pane-shutter.js'), paintCones: row('euclid-draw.js', 'pane-shutter.js'), paintPreview: row('euclid-draw.js', 'pane-shutter.js'), paintNames: row('euclid-draw.js', 'pane-shutter.js'),
     strokeDisc: row('paint-2d.js', 'pane-shutter.js'),
   },
@@ -98,7 +98,7 @@ export const OVER = Object.freeze({
 
 /** Canvases that nobody sees, by file, and how many each makes: what is painted on them is read, or laid on one of the above. */
 export const UNSEEN = Object.freeze({
-  'canvas-probe.js': 4, 'clocks-shutter-gl.js': 1, 'copy-labels.js': 1, 'disc.js': 2, 'draw-beside.js': 3, 'draw-pole.js': 1, 'draw-tile-gl.js': 2, 'draw-view.js': 1, 'clocks-paint.js': 1, 'meter-probes.js': 1, 'page-shot.js': 1, 'print-canvas.js': 1,
+  'canvas-probe.js': 4, 'clocks-shutter-gl.js': 1, 'copy-labels.js': 1, 'disc.js': 2, 'draw-beside.js': 3, 'draw-pole.js': 1, 'draw-tile-gl.js': 2, 'draw-view.js': 1, 'clocks-paint.js': 1, 'euclid-draw.js': 1, 'meter-probes.js': 1, 'page-shot.js': 1, 'print-canvas.js': 1,
   'sig-cost.js': 1, 'signs-gl.js': 1, 'smear.js': 1, 'sphere-draw.js': 1, 'sphere-gl.js': 1, 'surface-view-pics.js': 1, 'torus-print.js': 3, 'vendor/motion/pattern-ext.js': 1, 'waves-probe.js': 1,
 });
 /** Files that move an element of the page which does not go with the picture. */

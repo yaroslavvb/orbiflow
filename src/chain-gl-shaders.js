@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
@@ -545,12 +545,6 @@ float sdSeg(vec2 p, vec2 a, vec2 b) {
 }
 float outside(vec2 p) {
   float n = vShape.x;
-  if (n < -1.5) {
-    float da = mod(atan(p.y, p.x) - vShape.y + 3.14159265359, 6.28318530718) - 3.14159265359;
-    return abs(da) <= 0.78
-      ? abs(length(p) - vRad) - 0.65
-      : length(p - vRad * vec2(cos(vShape.y + sign(da) * 0.78), sin(vShape.y + sign(da) * 0.78))) - 0.65;
-  }
   if (n < -0.5) {
     vec2 u = vec2(cos(vShape.y), sin(vShape.y)), lp = vec2(dot(p, u), abs(dot(p, vec2(-u.y, u.x))));
     vec2 a = vec2(0.58 * vRad, 0.0), b = vec2(-0.46 * vRad, 0.44 * vRad), c = vec2(-0.20 * vRad, 0.0);
@@ -584,7 +578,7 @@ void main() {
     float sCov = clamp(0.5 - (abs(dist - vRad) - 0.5 * vStrokeW) * uDpr, 0.0, 1.0) * vStroke.a;
     outC = vec4(vStroke.rgb * sCov, sCov) + outC * (1.0 - sCov);
   }
-  // (the dots of the cusps stand on the rim itself, where no mark is seen below 16 times: past that they came in all at once, a row of white ones)
+  // (toward the rim no mark is seen below 16 times: past that they came in all at once, a row of white ones. The dots of the cusps, which stand on the rim itself, are the pane's: disc-paint-2d.js, paintCusps)
   float lit = uDeepAxis.z > 0.5 && (uChart == 0 || uChart == 2) ? deepLit(deepLow(deepScreenToQPic(vCssPos, uSize))) : 1.0;
   outC *= rimCov * hypEdgeFade() * lit;
   if (outC.a <= 0.002) discard;
@@ -743,6 +737,11 @@ void main() {
   o = outC;
 }`;
 
+/** In so many strips a turn of a cusp may lie side by side, and so many lines between them (chain-gl-cusps.js, turnOf). */
+export const CUSP_STRIPS = 12;
+
+// The disc of a cusp, what lies up it from one of its horocycles on. aNorm: its null vector for that horocycle, and how long that is; aTint: its one ink; aCol: for one with strips, by what a place is told along
+// the cusp's horocycles (chain-gl-cusps.js, putDisc; past 16 times aCol.w and aMeta are the square of the window that shows the disc).
 export const CUSP_FILL_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aNorm;
 layout(location=2) in vec4 aCol;
@@ -751,8 +750,10 @@ layout(location=4) in vec4 aTint;
 ${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
 out vec2 vCssPos;
-out vec4 vNorm;
-out vec4 vTint;
+flat out vec4 vNorm;
+flat out vec3 vTurn;
+flat out vec2 vFoot;
+flat out vec4 vTint;
 ${NDC_GLSL}
 void main() {
   vec2 uv, pos;
@@ -831,17 +832,85 @@ void main() {
     uv = mix(lo, hi, 0.5 * aCorner + 0.5);
     pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
   }
-  vUv = uv; vCssPos = pos; vNorm = aNorm; vTint = aTint;
+  vUv = uv; vCssPos = pos; vNorm = aNorm; vTurn = aCol.xyz; vFoot = aMeta.xy; vTint = aTint;
   gl_Position = toNdc(pos, uSize);
 }`;
 
 export const CUSP_FILL_FS = `${GLSL_HEAD}in vec2 vUv;
 in vec2 vCssPos;
-in vec4 vNorm;
-in vec4 vTint;
+flat in vec4 vNorm;
+flat in vec3 vTurn;                         // how far along the cusp's horocycles a place lies, by the chart (turnsAt)
+flat in vec2 vFoot;                         // on a half-plane: the cusp's foot, and how far from the top of the plane it is, 0: it is the top
+flat in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
+uniform int uStrips;                        // how many strips lie side by side in a turn of the cusp, 0: the disc has the one ink of its copy
+uniform vec4 uStrip[${CUSP_STRIPS}];        // of each: its ink, as light, and how far in the turn it goes
+uniform int uSeams;                         // how many lines stand between them
+uniform vec4 uSeam[${CUSP_STRIPS}];         // of each: its ink, as the picture keeps it, and where it stands in the turn
+uniform vec3 uSeamLaw[${CUSP_STRIPS}];      // … twice half its width in the plane's unit, the widest it is, px, and 1 where two tiles lay it one over the other
+uniform float uShown;                       // 1: the picture keeps the values of the screen, 0: light
 out vec4 o;
-${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
+${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}${SHUTTER_LIGHT_GLSL}${LAW_INK_GLSL}
+float uRib2, uWmax;
+const float uThin = 3.0;
+const vec2 uPass = vec2(0.0);
+${RIBBON_WIDTH_GLSL}
+// How long the horocycle through the place q of a radial view is, for the cusp the way n: q.z - dot(q.xy, n), but in numbers that do not cancel out far from the middle.
+float lowOf(vec3 q, vec2 n) { float sh = length(q.xy); vec2 d = q.xy / max(1e-9, sh) - n; return 1.0 / (q.z + sh) + 0.5 * sh * dot(d, d); }
+// Where a place of the picture lies by the cusp: how far along its horocycles, in turns, and how long the one through it is, beside the disc's own. (n: the way to the cusp, a unit vector, and at: the place from the cusp's own point on.)
+vec2 turnsAt(vec2 css) {
+  if (uDeepAxis.z > 0.5) { float l = max(1e-12, -deepBeside(css, vNorm.xyz)); return vec2(deepBeside(css, vTurn) / (l * vNorm.w), l); }
+  if (uChart == 1 || uChart == 4) {
+    // (on a half-plane, by its own two numbers: the band is one, turned by a quarter. The cusp is its top, or a point of its foot)
+    vec2 at = uChart == 4 ? bandW(css) : vec2(css.x - uCenter.x, uUhp.x - css.y) / uUhp.y;
+    float high = max(1e-9, at.y);
+    if (vFoot.y <= 0.0) return vec2(vTurn.x + vTurn.y * at.x, vNorm.z / high);
+    at.x -= vFoot.x;
+    float r2 = max(1e-18, dot(at, at));
+    return vec2(vTurn.x + vTurn.y * at.x / r2, 0.5 * vFoot.y * r2 / high);
+  }
+  vec2 n = vNorm.xy / vNorm.z, at = vec2(css.x - uCenter.x, uCenter.y - css.y) / uRpx, t = vec2(-n.y, n.x);
+  if (uChart == 5) { vec3 q = radialToQ(at); float d = lowOf(q, n); return vec2(vTurn.x + vTurn.y * dot(q.xy, t) / d, vNorm.z * d); }
+  at -= n;
+  float r2 = max(1e-18, dot(at, at)), nearer = max(1e-9, -dot(at, n)), within = max(1e-12, 2.0 * nearer - r2);
+  return uChart == 2 ? vec2(vTurn.x + vTurn.y * dot(at, t) / nearer, vNorm.z * nearer * inversesqrt(within)) : vec2(vTurn.x + 2.0 * vTurn.y * dot(at, t) / r2, vNorm.z * r2 / within);
+}
+// The strips and the lines at a place: as much of each strip as a pixel covers of it. Where two strips together are four pixels wide they begin to go over to their mean, for through finer ones the rows of the pixels show, as stars.
+vec3 stripsAt(vec2 css) {
+  const vec2 e = vec2(0.5, 0.0);
+  vec2 here = turnsAt(css);
+  // (a turn is so many css px long here, and a pixel so much of it)
+  float turn = 1.0 / max(1e-9, length(vec2(turnsAt(css + e.xy).x - turnsAt(css - e.xy).x, turnsAt(css + e.yx).x - turnsAt(css - e.yx).x))), g = 1.0 / (turn * uDpr);
+  float a = here.x - 0.5 * g, b, from = 0.0;
+  a -= floor(a); b = a + min(1.0, g);
+  vec3 c = vec3(0.0), mean = vec3(0.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uStrips) break;
+    float to = uStrip[i].w;
+    c += uStrip[i].rgb * (clamp(b, from, to) - clamp(a, from, to) + clamp(b - 1.0, from, to) - from);
+    mean += uStrip[i].rgb * (to - from);
+    from = to;
+  }
+  c = mix(mean, c / (b - a), clamp(turn * uDpr / float(max(1, uStrips)) - 1.0, 0.0, 1.0));
+  if (uShown > 0.5) c = lightOut(c);
+  // (the lines keep their width as they close in: all together they would cover the end of the cusp, a dark spot. They cover a sixth of it at the most, or where the disc begins as much as beside it, up to twice that: so the strips end
+  //  in one tone. told: how far each line is seen by itself, and not as its share in that tone)
+  float halfW[${CUSP_STRIPS}], ink[${CUSP_STRIPS}], pad, cover = 0.0;
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams) break;
+    uRib2 = uSeamLaw[i].x; uWmax = uSeamLaw[i].y;
+    ribbonWidthAndVis(max(1.3, turn / (here.y * vNorm.w)), 1.0, halfW[i], pad, ink[i]);
+    cover += 2.0 * halfW[i] * ink[i] / turn;
+  }
+  float seen = min(1.0, max(0.167, min(0.333, cover) * smoothstep(0.4, 1.0, here.y)) / max(1e-6, cover)), told = clamp(turn * uDpr / (2.0 * float(max(1, uSeams))) - 1.0, 0.0, 1.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams) break;
+    float wide = 2.0 * halfW[i] / turn;
+    float on = min(1.0, seen * ink[i] * mix(wide, lawInk(here.x - uSeam[i].w, wide, g), told));
+    c = mix(c, uSeam[i].rgb, on * (1.0 + uSeamLaw[i].z * (1.0 - on) * told));
+  }
+  return c;
+}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -853,7 +922,7 @@ void main() {
   } else if (uChart == 5) {
     vec3 q = radialToQ(uv);
     vec4 way = radialWay(q, vNorm.xyz);
-    sd = -log(max(1e-9, vNorm.z * q.z - dot(vNorm.xy, q.xy))) / length(way.zw / way.xy);
+    sd = -log(vNorm.z * lowOf(q, vNorm.xy / vNorm.z)) / length(way.zw / way.xy);
   } else if (uChart == 1 || uChart == 4) {
     float rx = uChart == 4 ? -vNorm.y : (uUhp.z * vNorm.x - uUhp.w * vNorm.y);
     float ry = uChart == 4 ? vNorm.x : (uUhp.w * vNorm.x + uUhp.z * vNorm.y);
@@ -873,9 +942,10 @@ void main() {
     sd = rc - length(vUv - vNorm.xy * rc);
   }
   float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
-  float a = areaCov * rimCov * vTint.a * hypEdgeFade();
+  // (a stone goes out by the rim with all that is listed. The strips are of no list: they go up to the cusp)
+  float a = areaCov * rimCov * vTint.a * (uStrips > 0 ? 1.0 : hypEdgeFade());
   if (a <= 0.002) discard;
-  o = vec4(vTint.rgb * a, a);
+  o = vec4((uStrips > 0 ? stripsAt(vCssPos) : vTint.rgb) * a, a);
 }`;
 
 /** A line past 16 times that the deep camera bends, all but Klein's by the rim (mode 3), which is straight there as in the whole chart (chain-gl-lines.js, deepRecord). */
@@ -1100,7 +1170,7 @@ void main() {
 
   // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
   // lines of a frieze's ring alone are dashed along the screen, by sPx)
-  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
+  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0, aside = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   // (past 16 times: the place as the deep camera has it, 1 over how high it lies in the camera's half-plane, and how much of a line is left there by the rim)
   vec3 q = vec3(0.0, 0.0, 1.0);
@@ -1168,7 +1238,7 @@ void main() {
       vec4 way = radialWay(q, vP0.xyz);
       float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
       sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
-      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y));
+      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y)); aside = uRpx / length(way.zw / way.xy);
       if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
     } else if (vDash.z > 0.5) {
       vec2 pa = vCssPos - vEndA.xy, pb = vCssPos - vEndA.zw;
@@ -1216,6 +1286,9 @@ void main() {
   if (vDash.x <= 0.0) {
     if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
     if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
+    // (in a radial view by the px to the next line at this very place, chain-gl-lines.js, radialTip: whole at 3.2, and gone at one)
+    if (vTip0.w < 0.0) fade = min(fade, clamp((vTip0.x * exp(-vTip0.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
+    if (vTip1.w < 0.0) fade = min(fade, clamp((vTip1.x * exp(-vTip1.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
   }
   float a = cov * rimCov * fade * lit * vColor.a * hypEdgeFade();
   if (a <= 0.002) discard;

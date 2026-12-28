@@ -30,6 +30,9 @@
 // triangle under that rule has a circle no larger than the piece has room for, so no chart and no motion turns it over
 // (chain-gl-geom.js, evenTris, says why).
 //
+// A CUSP. The arms of the tiles round one stand side by side up it, narrower and narrower, without end: a tile's own went seven deep (hyp-pieces.js, HORN) and was laid tile by tile, as many of them as the picture could tell apart, and
+// some way beside the cusp they ended in bare ground. Now a sheet ends a little way up its cusps, and says what stands side by side from there on (`cusps`): the painter lays that as one disc for all the tiles round the cusp (chain-gl-cusps.js).
+//
 //   sheetOf(entry)             the entry's sheet, made once for the entry; null where it holds a strand that is none of these
 //   starSheetsOf(collar, stars)   the sheets of the surface's stars (stars-kept.js): what all the tiles round a point hold, as one
 //   sheetLevelFor(sheet, kPx)  the level for a copy with kPx device px to the unit where it is largest
@@ -40,7 +43,7 @@
 //   indexAt(sheet, level)      { fills, lines }: those counts, before the mesh is made
 
 import { apply, det, dist, triArea, unitPt } from './hyp.js';
-import { sampleHypSeg, madeOf, normalsOf } from './hyp-pieces.js';
+import { HORN, sampleHypSeg, madeOf, normalsOf, raisedTo, straightSides, turnsUp } from './hyp-pieces.js';
 import { hypOutwardPt } from './chain-gl-geom.js';
 
 /** Three numbers for the place, three for the way (out of a piece at its rim, along a line), four small ones: what it is, its ink, its ink in a mirror image, its line's look. */
@@ -54,6 +57,14 @@ const FINEST = 0.005;
 export const SHEET_LEVELS = 24;
 /** A side that is no line of the plane (a funnel's cuff) is bent there already: it stands off its chord as a line 1.8 times as long would. */
 const ROUND = 1.8;
+
+/**
+ * How long the horocycle of a cusp is on which a sheet ends (1: that of X, hyp-pieces.js, cuspsOf). A tile's outline is cut off by a chord between two places of the one half as long (pants.js, CUSP_TRIM), which bulges
+ * up the cusp to 0.496: so the sheets hold whatever an outline does, and what is in no outline is in the disc of a cusp from the one half as long on.
+ */
+export const ARM_LONG = 0.45;
+/** The cusp of `cusps` that p, a corner of a piece or the end of a line, is an arm's end in, as far up as an entry goes (hyp-pieces.js); undefined for any other. */
+const armEnd = (cusps, p) => cusps.find((c) => turnsUp(p, c).long < 2 * Math.exp(-HORN));
 
 const sheets = new WeakMap();
 /** An entry's sheet (above), or null. */
@@ -91,22 +102,34 @@ function makeSheet(held) {
   const lookOf = (s) => { let i = looks.findIndex((q) => q.look === s.look && q.rib === s.rib && q.wmax === s.wmax); if (i < 0) i = looks.push({ look: s.look, rib: s.rib, wmax: s.wmax }) - 1; return i; };
   let top = 1, longest = 0, straight = true;
   const rises = (p) => { if (p[2] > top) top = p[2]; };
+  // (the cusps, and what runs up each: `strips` of pieces and the `lines` between them, by where they stand in the turn of it)
+  const cusps = held.flatMap(({ entry, at }) => (entry.cusps || []).map(({ X, along }) => ({ X: at ? apply(at, X) : X, along: at ? apply(at, along) : along, strips: [], lines: [] })));
+  /** The sides of a piece as far as the sheet goes. (A corner at an arm's end stands on the line that runs up it from the corner before it or from the one after, and is told from that: seven up a cusp there are three digits less) */
+  const sheetSides = (sides, inks) => {
+    const verts = sides.map((side) => side.from), n = verts.length, up = cusps.length && sides.every((side) => side.straight) ? verts.map((p) => armEnd(cusps, p)) : [];
+    if (!up.some(Boolean)) return sides;
+    const foot = (i) => verts[up[(i + n - 1) % n] ? (i + 1) % n : (i + n - 1) % n];
+    up.forEach((c, i) => { const k = (i + 1) % n; if (c && up[k] === c) { const [from, to] = [foot(i), foot(k)].map((p) => turnsUp(p, c).at).sort((a, b) => a - b); c.strips.push({ from, to, ...inks }); } });
+    return straightSides(verts.map((p, i) => (up[i] ? raisedTo(foot(i), up[i], ARM_LONG) : p)));
+  };
+  /** The same of a line. */
+  const sheetLine = ([a, b], told) => [[a, b], [b, a]].map(([p, foot]) => { const c = armEnd(cusps, p); if (!c) return p; c.lines.push({ at: turnsUp(foot, c).at, ...told }); return raisedTo(foot, c, ARM_LONG); });
   for (const { entry, at } of held) for (const s of entry) {
     const made = s && madeOf(s);
     if (!made || !s.color) return null;
     const over = !!at && det(at) < 0, ink = over ? s.flipColor || s.color : s.color, flip = over ? s.color : s.flipColor || s.color;
     const of = !at ? made : made.map(s.look === 'fill' ? (side) => carried(side, at) : (p) => apply(at, p));
     if (s.look === 'fill') {
-      const piece = pieceOf(of, inkOf('fill', ink), inkOf('fill', flip));
+      const inks = { ink: inkOf('fill', ink), flip: inkOf('fill', flip) }, piece = pieceOf(sheetSides(of, inks), inks.ink, inks.flip);
       if (!piece) continue;
       pieces.push(piece);
       for (const e of piece.rim) { rises(e.from); longest = Math.max(longest, e.size); }
       if (of.some((side) => !side.straight)) straight = false;
     } else if (s.look === 'edge' || s.look === 'plain') {
-      const [a, b] = of, len = dist(a, b);
+      const look = { bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, ink), flip: inkOf(s.look, flip) }, [a, b] = sheetLine(of, look), len = dist(a, b);
       rises(a); rises(b);
       longest = Math.max(longest, len);
-      lines.push({ a, b, len, bold: s.look === 'plain', look: lookOf(s), ink: inkOf(s.look, ink), flip: inkOf(s.look, flip) });
+      lines.push({ a, b, len, ...look });
     } else return null;
   }
   if (inks.length > SHEET_INKS || looks.length > SHEET_LOOKS) return null;
@@ -117,7 +140,7 @@ function makeSheet(held) {
   const maxR = Math.acosh(top), grow = Math.exp(maxR), corners = pieces.flatMap((p) => p.rim.map((e) => e.from)).concat(lines.flatMap((l) => [l.a, l.b]), round);
   const most = longest > FINEST ? Math.min(SHEET_LEVELS - 1, Math.ceil(2 * Math.log2(longest / FINEST))) : 0;
   return {
-    inks, looks, pieces, lines, longest, straight, most, many: held.length > 1,
+    inks, looks, pieces, lines, cusps, longest, straight, most, many: held.length > 1,
     // (how many times the fifth of a pixel a chord as long as the longest side stands off, for each px to the unit)
     over: (longest * longest) / (8 * OFF_PX),
     // (how far it goes from its tile's place, by the names the painter's cull reads: chain-gl-insts.js, cullHypBall)

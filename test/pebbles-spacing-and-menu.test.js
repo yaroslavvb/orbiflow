@@ -64,7 +64,7 @@ test('cusped orbifold Pebbles fill strands carry cuspE matching least(rs) - CUSP
       ARRAY_BUFFER: 1, TRIANGLES: 4, TRIANGLE_STRIP: 5,
       bindBuffer() {},
       bufferSubData(_t, _off, data) { uploads.push(Float32Array.from(data)); },
-      useProgram() {}, bindVertexArray() {}, uniform1f() {}, uniform2f() {}, uniform4f() {},
+      useProgram() {}, bindVertexArray() {}, uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform4f() {},
       drawArraysInstanced(mode, _first, count, instCount) {
         if (mode === 5 && count === 4 && instCount > 0) cuspCalls++;
       },
@@ -142,7 +142,7 @@ test('a funnel has its edge by the numbers that its ground was laid by, whatever
         assert.ok(chain.render({
           W: 900, H: 700, dpr: 1, cx: 450, cy: 350, Rpx: 330, scaleE: 100, kind: 'H', chart: 'disc', dark: true, ground: '#000000', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075,
           collar: feats.map((x) => made[x.key] || null), byF, rims: sc.rims, colors: feats.map((x) => x.color), selC: new Set(), selK: new Set(), n: feats.length, orders: feats.map(() => 0),
-          cones: [], lines: [], segs: [], ideal: sc.ideal, funnels: sc.funnels, sceneR: R,
+          cones: [], lines: [], segs: [], sceneIdeal: sc.ideal, funnels: sc.funnels, sceneR: R,
         }));
         const edge = draws.find((d) => d.program.uniforms.includes('uHiCol')), ground = draws.find((d) => d.arrays === edge?.arrays);
         assert.ok(edge && edge !== ground && edge.many === ground.many && edge.many === sc.funnels.length, `${sig}, ${n}: the ${sc.funnels.length} funnels have a ground and an edge`);
@@ -165,7 +165,7 @@ test('past a zoom of 16 no disc is laid for a cusp that is out of the picture, i
       assert.ok(chain.render({
         W, H, dpr: 1, cx: W / 2, cy: H / 2, Rpx: 330 * zoom, zoom, deep, scaleE: 100, kind: 'H', chart, dark: true, ground: '#000000', edge: '#333944', ink: '#dddddd', mirrorInk: '#99aabb', ribbon: 0.075,
         collar: feats.map((x) => made[x.key] || null), byF: feats.map((x) => (x.i === cusp ? [{ f: cusp, T: I3, p: [0, 0, 1] }] : [])), rims: [], colors: feats.map((x) => x.color), selC: new Set(), selK: new Set(), n: feats.length, orders: feats.map(() => 0),
-        cones: [], lines: [], segs: [], ideal: X ? [{ f: cusp, X }] : [], funnels: [], sceneR: 5,
+        cones: [], lines: [], segs: [], sceneIdeal: X ? [{ f: cusp, X }] : [], funnels: [], sceneR: 5,
       }));
       return draws.map((d) => d.program);
     };

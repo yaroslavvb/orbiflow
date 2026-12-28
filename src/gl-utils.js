@@ -118,6 +118,14 @@ float listedAt(float z, vec3 past, vec2 fade, bool byCopy) {
     + 0.2957929 * (goneAt(0.3953504, z, past.xy, fade) + goneAt(0.6046496, z, past.xy, fade));
 }`;
 
+/** How much of a stretch lies on the lines of a grating. g, the length of the stretch, and t, where its middle stands, are told by the way from one line to the next: the lines stand at the whole numbers. */
+export const LAW_INK_GLSL = `
+// The part of the stretch that lies on lines of the width w.
+float lawInk(float t, float w, float g) {
+  vec2 x = t - floor(t + 0.5) + vec2(-0.5, 0.5) * g, r = floor(x + 0.5), F = w * r + clamp(x - r, -0.5 * w, 0.5 * w);
+  return clamp((F.y - F.x) / g, 0.0, 1.0);
+}`;
+
 /** How light a globe is at the place pScreen of its face (z towards the eye): lit from the upper left. */
 export const GLOBE_SHADE_GLSL = 'mix(0.80, 1.04, clamp(0.32 + 0.62 * pScreen.z + 0.14 * (-pScreen.x + pScreen.y), 0.0, 1.0))';
 

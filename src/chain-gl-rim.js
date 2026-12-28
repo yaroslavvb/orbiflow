@@ -67,7 +67,8 @@ const made = new WeakMap();
 /**
  * What a print comes to where its copies cannot be told apart, as light over nothing, [r, g, b, how much of the ground it hides]: `all` of it, and `round`, what goes out where the list of the points ends, with
  * `way`, how far from its point that lies, and `goes`, how much of the whole it is; `filled`: it is stones or figures, not bands. null: a print that is told otherwise (a weave, one that is laid by tiles).
- * isLit: the rim is covered by it all round, and has that light. An open end has a ground of its own there, and a cusp's lobes are bare (what is beside them is little, a fiftieth of white on 23∞).
+ * isLit: the rim is covered by it all round, and has that light. An open end has a ground of its own there, and a cusp's lobes are bare (what is beside them is little, a fiftieth of white on 23∞), but under the Pebbles: until Mon 28 Dec 2026
+ * those had a dark ring by the rim on every surface with a cusp, from the zoom on at which the painters change.
  */
 export function sumOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edgeRgb, model }) {
   const st = model && model.st, figures = commas && commas.polys && commas.polys.some(Boolean) ? commas : null, by = figures ? figures.polys : collar;
@@ -75,7 +76,9 @@ export function sumOfPrint({ collar, commas, weave, colors, ribbon = 0.075, edge
   const key = `${colors}|${ribbon}|${edgeRgb}`, had = made.get(by);
   if (had && had.key === key) return had.got;
   const parts = featuresOf(model).concat(mirrorCorners(model).map((order) => ({ kind: 'corner', order }))), area = areaOfState(st), all = [0, 0, 0, 0], round = [0, 0, 0, 0];
-  let far = 0, got = { all, round, way: 0, goes: 0, filled: false, isLit: !funnelled(st) && !cusped(st) };
+  // (up a cusp there is nothing, but in a print of stones: one of them lies there, and goes to the rim)
+  const goesUp = (got) => !!got && (got.strands ? got : [got]).some((s) => s && s.cuspE > 0);
+  let far = 0, got = { all, round, way: 0, goes: 0, filled: false, upCusps: cusped(st), isLit: !funnelled(st) && (!cusped(st) || parts.every((x, f) => x.order !== Infinity || goesUp(by[f]))) };
   for (const [f, x] of parts.entries()) {
     if (!by[f]) continue;
     const own = colorAt(colors, f), lays = figures ? figureLays(by[f], figures.under && figures.under[f], own) : strandsLay(by[f], own, ribbon);
@@ -127,8 +130,11 @@ export function tellRim(gl, u, frame) {
 }
 /** A print that is told otherwise goes out pixel by pixel, all of it: each as a thing that lies where it is listed. */
 const BY_PLACE = { way: 0, filled: true, goes: 1 };
-/** The same for the folding painter's program, which comes to that one's picture: { past: listedAt's three, and 1 where a copy goes out as a whole; goes: how much of the print does }. Its uFadeZ it has as every program of a chart: chain-gl-insts.js, fadeZ. */
-export function listedOf(sum, sceneR) {
-  const { past, byCopy } = listLaw(sum || BY_PLACE, sceneR);
-  return { past: [...past, byCopy ? 1 : 0], goes: (sum || BY_PLACE).goes };
+/**
+ * The same for the folding painter's program, which comes to that one's picture: { past: listedAt's three, and 1 where a copy goes out as a whole; goes: how much of the print does }. Its uFadeZ it has as every program of a chart: chain-gl-insts.js, fadeZ.
+ * (hasLight: that one has the print's light by its rim. Then of the Pebbles of a cusped surface nothing goes: three quarters of what they cover are the stones of the cusps, and those stay)
+ */
+export function listedOf(sum, sceneR, hasLight = !!sum && sum.isLit) {
+  const { past, byCopy } = listLaw(sum || BY_PLACE, sceneR), { goes, upCusps } = sum || BY_PLACE;
+  return { past: [...past, byCopy ? 1 : 0], goes: hasLight && upCusps ? 0 : goes };
 }

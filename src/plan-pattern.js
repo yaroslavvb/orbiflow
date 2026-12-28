@@ -435,6 +435,8 @@ export function* planScene(v, phase, painter, lines, c) {
     skippedSceneForDomain,
     simpleMovingScrolls,
     carryNames,
+    // with no scene, the marks of the cusps have a list of their own: the folding painter has all others in its picture
+    cusps: !!(skippedSceneForDomain && v.marks && v.cusped),
     // with no scene, a flat surface's figures are the fixed ones
     fixedFigures: !!(noScene && v.kind === 'E' && v.euclid && v.figured),
   });

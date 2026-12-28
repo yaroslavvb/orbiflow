@@ -191,7 +191,7 @@ test('of a print goes out by the rim what the other painter lets go: not what li
     const { shapes, copies, seenAt, sum, told } = printed(sig, kind), rnd = dice(3), all = copies(6.2), stays = shapes.map((x) => !!x && x.polys.some((p) => p.open || p.half > 0)); let goes = 0, any = 0;
     for (const x of places(1400, 4.8, rnd)) { const f = shapes.findIndex((s, k) => s && seenAt(all.map((l, n) => (n === k ? l : [])), x)[3] > 0); if (f >= 0) { any++; if (!stays[f]) goes++; } }
     assert.ok(Math.abs(sum.goes - goes / any) < 0.1 && sum.goes >= least && sum.goes <= most, `${sig} ${kind}: ${(100 * sum.goes).toFixed(0)} % of it goes, by the areas, and ${(100 * goes / any).toFixed(0)} place by place`);
-    assert.equal(!!told, !/∞/.test(sig), `${sig}: a surface with a cusp has no light of the print's by its rim`);
+    assert.equal(!!told, !/∞/.test(sig) || kind === 'pebbles', `${sig} ${kind}: up a cusp there are stones or nothing, and only where there are stones has the rim the print's own light`);
   }
   // (the piece of 22f has no area at all: told by that, what goes was no number, and the whole disc went out on the way to where the painters change)
   for (const sig of ['22f', '23f', 'of', 'fff']) for (const kind of ['chain', 'pebbles']) { const { sum, told } = printed(sig, kind); assert.ok(sum.goes >= 0 && sum.goes < 1 && sum.way >= 0 && !told, `${sig} ${kind}: ${sum.goes} goes, ${sum.way} from its points`); }

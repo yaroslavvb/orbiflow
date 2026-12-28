@@ -9,7 +9,7 @@
 // screen and how it fades, the fade toward the scene's end. tile-sheet.js says why, with his notes.
 //
 //   createTileSheets() -> { draw(ctx, frame), ground(ctx, frame), lays(ctx, collar), warm(ctx), withCorners(gl, draw), forget(), last() }
-//     draw    lays the frame's layer; false where it is not laid by tiles, or holds a strand that is no part of a sheet
+//     draw    lays the frame's layer, and over it the discs of the cusps, where its tiles end (chain-gl-cusps.js); false where it is not laid by tiles, or holds a strand that is no part of a sheet
 //     ground  the colour of the layer where its pieces are too small to be told apart: what the half-plane's picture and the band's are drawn on
 //     lays    whether it would, so that nobody else tells it where the copies stand (disc.js, copiesByTile)
 //     warm    makes ahead, at rest, every fineness that the layer drawn last can come to need where the picture stands
@@ -23,8 +23,9 @@ import { scaleMax } from './chart.js';
 import { parseCssColor, rimRgb } from './chain-gl-geom.js';
 import { lightIn, lightOut, parseHexRgb } from './gl-math.js';
 import { toColor3, bindChartProgram, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
-import { SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, SHEET_LEVELS as LEVELS, sheetOf, starSheetsOf, sheetLevelFor, indexAt, leastOn, levelMesh } from './tile-sheet.js';
-import { HORN } from './hyp-pieces.js';
+import { ARM_LONG, SHEET_STRIDE, SHEET_INKS, SHEET_LOOKS, SHEET_LEVELS as LEVELS, sheetOf, starSheetsOf, sheetLevelFor, indexAt, leastOn, levelMesh } from './tile-sheet.js';
+import { drawTileDiscs } from './chain-gl-cusps.js';
+import { tileHere } from './tile-locate.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { getSceneMeta } from './pattern.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
@@ -242,13 +243,14 @@ export function meanInk(sheets, kPx, { ribbon, zWmax, edgeRgb }, ribbonWmax) {
     // (half of a pair of pants that is squeezed onto its waist is a line of its neighbours)
     if (!sheet || !sheet.pieces.length) continue;
     // (a tile has its mirror image beside it, in the other inks)
-    for (const piece of sheet.pieces) { area += piece.area; for (const i of [piece.ink, piece.flip]) inks.push([parseHexRgb(sheet.inks[i].hex), piece.area / 2]); }
+    const fills = (inkA, inkB, much) => { area += much; for (const i of [inkA, inkB]) inks.push([parseHexRgb(sheet.inks[i].hex), much / 2]); };
+    for (const piece of sheet.pieces) fills(piece.ink, piece.flip, piece.area);
+    // (and what runs up its cusps, from where the sheet ends: so small there are no lines there)
+    for (const { strips } of sheet.cusps) for (const { from, to, ink, flip } of strips) fills(ink, flip, (to - from) * ARM_LONG);
     for (const { a, b, len, look, ink } of sheet.lines) {
       const { look: kind, rib, wmax } = sheet.looks[look], w0 = 2 * (rib || ribbon) * kPx, thin = kind === 'edge', w = Math.min(ribbonWmax({ wmax }, zWmax), Math.max(thin ? 0.8 : 0.5, w0));
-      // (down a cusp's arm the lines close in on one another: from where the arm is as narrow as a line they cover no more of it)
-      const far = len > HORN - 1 ? len - HORN + 2 + Math.max(0, Math.log(kPx / w)) : len;
       // (a line along the tile's outline is laid a second time by the tile beyond it: half of what the two come to is this one's)
-      const faint = seen * (thin ? Math.min(1, Math.max(0.2, w0) / 0.8) : 1), c = (far * w * faint * (onOutline(sheet.hull, a, b) ? 1 - faint / 2 : 1)) / kPx;
+      const faint = seen * (thin ? Math.min(1, Math.max(0.2, w0) / 0.8) : 1), c = (len * w * faint * (onOutline(sheet.hull, a, b) ? 1 - faint / 2 : 1)) / kPx;
       const rgb = parseHexRgb(sheet.inks[ink].hex), q = thin ? rimRgb(rgb, edgeRgb) : rgb;
       cover += c;
       for (let i = 0; i < 3; i++) over[i] += c * q[i];
@@ -265,6 +267,13 @@ function underMirrors(rgb, sheets, { model, collar, mirrorInk, dark }) {
   const area = (collar.byPar ? 1 : 2) * sheets.reduce((sum, sheet) => sum + (sheet ? sheet.pieces.reduce((s, p) => s + p.area, 0) : 0), 0);
   const ink = parseCssColor(mirrorInk, mirrorInk4(dark)), seen = 1 - Math.exp((-ink[3] * long * mirrorPen(false)) / (area * MEAN_PX));
   return rgb.map((v, i) => v + (ink[i] - v) * seen);
+}
+
+/** The sheet of the tile beside one that has this sheet, its mirror image: the same, or, of a print with a tone of its own for the back of a pair of pants, that of the other side. */
+function besideIn(collar) {
+  const back = collar.byPar | 0, beside = new Map();
+  if (back) Array.from(collar, sheetOf).forEach((sheet, k) => { if (sheet) beside.set(sheet, sheetOf(collar[(k + back) % (2 * back)]) || sheet); });
+  return (sheet) => beside.get(sheet) || sheet;
 }
 
 /** The buffer that is bound holds a sheet's corners (tile-sheet.js, emit); or its copies' places, one for each. */
@@ -299,7 +308,7 @@ export function createTileSheets() {
     if (layer) return layer.sheets ? layer : null;
     if (stars && !made) return null;
     const kinds = made || Array.from(collar, sheetOf), whole = !!made || kinds.every((s, k) => s || !collar[k] || !collar[k].length), sheets = [...new Set(kinds)].filter(Boolean);
-    layer = { gl, sheets: whole ? sheets : null, of: kinds.map((s) => sheets.indexOf(s)), cards: sheets.map(() => []), top: sheets.map(() => 0) };
+    layer = { gl, sheets: whole ? sheets : null, of: kinds.map((s) => sheets.indexOf(s)), cards: sheets.map(() => []), top: sheets.map(() => 0), beside: sheets.some((s) => s.cusps.length) ? besideIn(collar) : null };
     layers.set(key, layer);
     layers.trim(key);
     return whole ? layer : null;
@@ -409,14 +418,27 @@ export function createTileSheets() {
   }
 
   function draw(ctx, frame) {
-    const { collar, scene, sharpLinear, edgeRgb, zWmax, ribbon } = frame, tiles = scene && scene.tiles, { gl, sheetFillP, sheetLineP } = ctx;
+    const { collar, scene } = frame, tiles = scene && scene.tiles, { gl, sheetFillP, sheetLineP } = ctx;
     if (!collar.byTile || !tiles || frame.isEuclid || !sheetFillP || !sheetLineP) return false;
     const layer = layerOf(gl, collar, tiles.stars);
     if (!layer) return false;
     drawn = layer;
     const list = listOf(frame, tiles, layer.of), n = sortCopies(frame, layer, list);
     told.tiles = n; told.draws = told.corners = 0;
-    if (!n) return true;
+    if (n) drawSheets(ctx, frame, layer, list, n);
+    if (layer.beside && ctx.cuspFillP) told.draws += drawTileDiscs(ctx, frame, (visit) => eachBesideCusp(frame, layer, list, visit), layer.beside);
+    return true;
+  }
+
+  /** Every copy of the list whose tile runs into a cusp, and the tile that the picture's middle lies in: high up in a cusp that is the one that tells of it, for there no tile's outline is in the picture. */
+  function eachBesideCusp({ collar, model }, layer, list, visit) {
+    for (let i = 0; i < list.n; i++) { const k = sheetAt(list, i); if (k >= 0 && layer.sheets[k].cusps.length) visit(layer.sheets[k], frameAt(list, i)); }
+    const here = model && model.geo ? tileHere(model.geo) : null, sheet = here && sheetOf(collar[(collar.byPar | 0) && here.par ? here.y + collar.byPar : here.y]);
+    if (sheet) visit(sheet, mul(here.M, model.geo.C[here.y]));
+  }
+
+  function drawSheets(ctx, frame, layer, list, n) {
+    const { scene: { tiles }, sharpLinear, edgeRgb, zWmax, ribbon } = frame, { gl, sheetFillP, sheetLineP } = ctx;
     sendPlaces(ctx, frame, list, n);
 
     const inksOf = (u) => (sheet) => {
@@ -424,7 +446,7 @@ export function createTileSheets() {
       gl.uniform3fv(u.uInk, ink);
     };
     bindChartProgram(ctx, frame, sheetFillP);
-    if (ground(ctx, frame)) gl.uniform2f(sheetFillP.u.uFadeZ, LINES_OUT[0], LINES_OUT[1]);
+    if ((frame.isUhp || frame.isBand) && ground(ctx, frame)) gl.uniform2f(sheetFillP.u.uFadeZ, LINES_OUT[0], LINES_OUT[1]);
     drawPart(ctx, frame, layer, 0, inksOf(sheetFillP.u));
     if (!frame.noLines) {
       bindChartProgram(ctx, frame, sheetLineP);
@@ -439,16 +461,16 @@ export function createTileSheets() {
       drawPart(ctx, frame, layer, 1, before);
       drawPart(ctx, frame, layer, 2, before);
     }
-    return true;
   }
 
   /**
    * The ground of the half-plane's picture and of the band's: whatever list the tiles come from, along the edge it ends in pieces too small to be
-   * told apart, and what lies under them there is their own colour. null: the page's ground, which an open end parts the tiles to show.
+   * told apart, and what lies under them there is their own colour. So it is in every chart where the surface has cusps: the smallest are as many as the
+   * tiles, and have no disc of their own. null: the page's ground, which an open end parts the tiles to show.
    */
   function ground(ctx, frame) {
     const { collar, model, isUhp, isBand, sharpLinear } = frame;
-    if (!(isUhp || isBand) || !collar || !collar.byTile || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
+    if (!collar || !collar.byTile || !(isUhp || isBand || collar.some((e) => e?.cusps?.length)) || !ctx.sheetFillP || !model || model.st.elementary || model.geo.open) return null;
     let made = means.get(collar);
     const lines = frame.drawLines && frame.segs && frame.segs.length ? frame.mirrorInk || 'plain' : '', key = `${frame.ribbon}|${frame.zWmax}|${frame.edgeRgb}|${lines}`;
     if (!made || made.key !== key) {

@@ -420,11 +420,11 @@ test('what #c2 keeps over the plane the GL drew: planOverlay against the old con
   const seen = new Set();
   for (let i = 0; i < PLANE_CELLS; i++) {
     const c = {
-      usedGL: rnd() < 0.8, glDrewCones: rnd() < 0.5, glDrewLines: rnd() < 0.5, glDrewSegs: rnd() < 0.5, glDrewIdeal: rnd() < 0.5,
+      usedGL: rnd() < 0.8, glDrewCones: rnd() < 0.5, glDrewLines: rnd() < 0.5, glDrewSegs: rnd() < 0.5,
       marksOff: rnd() < 0.5, cones: pick(rnd, [0, 0, 1]), glInfo: pick(rnd, [null, {}, { blurActive: true }, { blurActive: false }]),
       captureSharp: pick(rnd, [undefined, false, true]), kind: pick(rnd, ['H', 'E']), over: rnd() < 0.2,
       linesShown: pick(rnd, LINES), glidesShown: pick(rnd, [null, [], [{}]]), showRungs: rnd() < 0.2, segsShown: pick(rnd, [null, [], [{}]]),
-      preview: pick(rnd, [null, {}, { a: 1 }]), idealShown: pick(rnd, [null, [], [{}]]), rest: pick(rnd, [undefined, true, false]),
+      preview: pick(rnd, [null, {}, { a: 1 }]), rest: pick(rnd, [undefined, true, false]),
       names: pick(rnd, [null, [], [null], ['P₂']]), tags: pick(rnd, [0, 0, 0, 1]), tagsFresh: rnd() < 0.15, tagsForce: rnd() < 0.15,
       selC: pick(rnd, [0, 0, 0, 1]), selK: pick(rnd, [0, 0, 0, 1]), mark: pick(rnd, [null, null, new Set(), new Set([0])]), hasRingOrder: rnd() < 0.2,
     };
@@ -434,12 +434,12 @@ test('what #c2 keeps over the plane the GL drew: planOverlay against the old con
     const old = legacy.planeKeepsOld({
       usedGL: c.usedGL, glDrewCones: c.glDrewCones, marksOff: c.marksOff, conesShown, glInfo: c.glInfo, o, glDrewLines: c.glDrewLines, over: c.over,
       linesShown: c.linesShown, glidesShown: c.glidesShown, showRungs: c.showRungs, glDrewSegs: c.glDrewSegs, segsShown: c.segsShown,
-      glDrewIdeal: c.glDrewIdeal, idealShown: c.idealShown, tags, selC, selK, hasRingOrder: c.hasRingOrder,
+      tags, selC, selK, hasRingOrder: c.hasRingOrder,
     });
     // (the record as planeRimOnly fills it: rest and hasSelOverlay are its lines, moved there word for word)
     const d = {
-      usedGL: c.usedGL, glDrewCones: c.glDrewCones, glDrewLines: c.glDrewLines, glDrewSegs: c.glDrewSegs, glDrewIdeal: c.glDrewIdeal, glInfo: c.glInfo,
-      marksOff: c.marksOff, conesShown, linesShown: c.linesShown, glidesShown: c.glidesShown, segsShown: c.segsShown, idealShown: c.idealShown,
+      usedGL: c.usedGL, glDrewCones: c.glDrewCones, glDrewLines: c.glDrewLines, glDrewSegs: c.glDrewSegs, glInfo: c.glInfo,
+      marksOff: c.marksOff, conesShown, linesShown: c.linesShown, glidesShown: c.glidesShown, segsShown: c.segsShown,
       captureSharp: o.captureSharp, kind: o.kind, over: c.over, showRungs: c.showRungs, preview: o.preview, rest: o.rest === undefined ? true : !!o.rest,
       names: o.names, tags: tags.list.length, tagsFresh: tags.fresh, tagsForce: tags.force, hasRingOrder: c.hasRingOrder,
       hasSelOverlay: selC.size > 0 || selK.size > 0 || !!(o.mark && o.mark.size > 0),

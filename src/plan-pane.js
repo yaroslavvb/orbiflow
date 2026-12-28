@@ -221,10 +221,10 @@ planShutter.asks = done(['shutterOpens']);
  * shown) (src/disc.js:664 at BASE).
  * A flat chart the folding pass drew (d): glCones, glLines, glSegs (what it drew of the marks), hasNames, hasPreview,
  * hasRing (a ring's order among the marks), hasSelOverlay (a choice to lay over), marksOff, chosen (:830).
- * The plane a GL row drew (d): usedGL, glDrewCones, glDrewLines, glDrewSegs, glDrewIdeal, glInfo (its engine's answer),
- * marksOff, conesShown, linesShown, glidesShown, segsShown, idealShown (the scene's lists shown), captureSharp, kind,
+ * The plane a GL row drew (d): usedGL, glDrewCones, glDrewLines, glDrewSegs, glInfo (its engine's answer),
+ * marksOff, conesShown, linesShown, glidesShown, segsShown (the scene's lists shown), captureSharp, kind,
  * over, showRungs, preview, rest (the hand is at rest), names, tags, tagsFresh, tagsForce (the names' tags: how many,
- * fresh, forced), hasRingOrder, hasSelOverlay (:1015-1033).
+ * fresh, forced), hasRingOrder, hasSelOverlay (:1015-1033). (The marks of the cusps are laid over the rim either way: disc.js, layCusps)
  */
 export function planOverlay(world, d) {
   if (world === 'sphere') return d.skipMarksDraw && !d.hasNamesS ? 'rim' : 'full';
@@ -247,9 +247,8 @@ export function planOverlay(world, d) {
       const hasRungs = d.showRungs;
       const hasSegs = !d.glDrewSegs && !d.over && !!(d.segsShown && d.segsShown.length);
       const hasPreview = !!(d.preview && d.preview.a);
-      const hasIdeal = !d.glDrewIdeal && !!(d.kind === 'H' && d.idealShown && d.idealShown.length);
       const hasNames = !!(d.names && (d.tags > 0 || d.tagsFresh || d.tagsForce || (d.rest && d.names.some(Boolean))));
-      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasIdeal && !hasNames && !d.hasRingOrder && !d.hasSelOverlay) return 'rim';
+      if (!hasLineArt && !hasRungs && !hasSegs && !hasPreview && !hasNames && !d.hasRingOrder && !d.hasSelOverlay) return 'rim';
     }
     return 'full';
   }

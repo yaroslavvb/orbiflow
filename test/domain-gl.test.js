@@ -832,7 +832,7 @@ test('the half-plane\'s marks and mirrors are laid over the folded picture befor
   assert.deepEqual(did.filter((x) => x !== 'bake'), [{ lay: null, at: [1800, 1400], ground: false, light: false, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null], strong: 1 }], 'a picture too slow for the shutter has them on it, sharp as it is');
   const moved = draw({ motion });
   assert.deepEqual(did, [{ lay: 'sharp', at: [1800, 1400], ground: false, light: true, cones: 2, lines: 1, collar: 0, figures: null, lit: [null, null], strong: 1 }, 'shutter'], 'into the picture the shutter reads, and before it');
-  for (const r of [still, moved]) assert.deepEqual([r.drewCones, r.drewLines, r.drewSegs, r.drewIdeal], [true, true, true, true], 'so that the canvas over it draws none of them again, and the meter of ghosts hears of none left sharp');
+  for (const r of [still, moved]) assert.deepEqual([r.drewCones, r.drewLines, r.drewSegs], [true, true, true], 'so that the canvas over it draws none of them again, and the meter of ghosts hears of none left sharp');
   const bare = draw({ motion, marks: false, cones: [], lines: [], segs: [], ideal: [] });
   assert.deepEqual([did, bare.drewCones], [['shutter'], false]);
   const disc = draw({ motion, chart: 'disc' });
@@ -941,7 +941,7 @@ function inCusp(sig, depth, aside = 0.07) {
 test('on a surface with a mirror up a cusp the shader has the mirrors at every zoom, from an atlas without them, and nothing goes over as a hand brings the cusp in', () => {
   for (const sig of ['*23∞', '*∞∞∞', '22*∞', '*2∞∞']) {
     resetFlags(); const { made, laid, told, pass } = listening(), seen = new Set(), base = { kind: 'H', chart: 'disc', W: 1376, H: 894, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [{}], lines: [], segs: [[], []], ideal: [{}] };
-    for (const depth of [0.05, 0.17, 0.2, 0.6, 1.2, 1.9]) { const m = inCusp(sig, depth), got = pass.render({ ...base, model: m }); assert.equal(got.rendered, true); seen.add(JSON.stringify([laid.length, told.uMirrorPen, told.uMirrorInk, told.uMarked, got.drewSegs, got.drewIdeal])); }
+    for (const depth of [0.05, 0.17, 0.2, 0.6, 1.2, 1.9]) { const m = inCusp(sig, depth), got = pass.render({ ...base, model: m }); assert.equal(got.rendered, true); seen.add(JSON.stringify([laid.length, told.uMirrorPen, told.uMirrorInk, told.uMarked, got.drewSegs])); }
     assert.equal(seen.size, 1, `${sig}: ${[...seen].join(' then ')}`); assert.ok(laid.length === 0 && thick(told) === 1.3 && told.uMirrorPen[3] === 0 && told.uMarked === 0, `${sig}: as the atlas has them, and the shader draws them`);
     assert.ok(made.length === 1 && made[0].segs.length === 0 && !made[0].lines.some((l) => l.mirror) && made[0].drawLines === true, `${sig}: one atlas, with all its marks but those`);
     // (zoomed in the points and the cusps' dots go over as everywhere; the mirrors are there throughout, and come to their pen by the same way)

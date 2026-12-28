@@ -325,6 +325,9 @@ const buildSceneForCurrent = (preRaw = null, sliding = false, moving = false, al
   return { raw: CUR_SC, frames: FRAMES, euclidCommas: (again ? X.builtFixed2 : X.builtFixed) ? FIXED : null, onlyLines: again ? X.builtOnlyLines2 : X.builtOnlyLines, rBase: X.rBase, rFade: X.rBase && X.rBase + 0.25 };
 };
 
+// (the cusps alone, for a picture of the folding painter: a list that the old draw2 did not ask for, since that painter had their marks: test/cusp-marks.test.js asks for it. No surface here has any)
+const cusped = () => false, cuspsNow = () => [];
+
 // the predicates read once a frame now (their calls are not counted: see the head of this file)
 const fluidy = () => X.fluidy, strandy = () => X.strandy, figured = () => X.figured, woven = () => X.woven;
 const marksOn = () => X.marks, isFrieze = () => X.frieze, isRosette = () => X.rosette, activeEuclidChart = () => X.euclidChart;
@@ -1418,7 +1421,7 @@ function lookOf(f, t1) {
   const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
   // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
   const view = {
-    kind: m.kind, st: m.st, euclid: m.euclid, encKey,
+    kind: m.kind, st: m.st, euclid: m.euclid, cusped: m.kind === 'H' && cusped(m.st), encKey,
     chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
     print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
     marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
@@ -1515,6 +1518,8 @@ function noScene({ m, times }, { chartNow, phase }, scenePlan) {
   page.pane.scStale = true;
   times.scene = 0;
   times.cones = 0;
+  // (but for the cusps, whose marks are no painter's: disc.js, layCusps)
+  if (scenePlan.cusps) { const t0 = performance.now(); raw.ideal = cuspsNow(); times.scene = performance.now() - t0; }
   if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
   return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0, rFade: m.kind === 'H' ? sceneCtrl.sceneEnd() : 0 };
 }

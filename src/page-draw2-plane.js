@@ -9,7 +9,7 @@ import { protoStats as sceneStats } from './pattern.js';
 import { rippleStep } from './prints.js';
 import { fixedEuclidFigures, CORNER_SIZE, usesRimsFor } from './commas.js';
 import { I3 } from './hyp.js';
-import { areaOfState } from './tree.js';
+import { areaOfState, cusped } from './tree.js';
 import { psuMaxTravel } from './vendor/motion/motion-60hz.js';
 import { psuI, psuInv } from './vendor/psu.js';
 import { markUnits, isRingOrder } from './marks.js';
@@ -33,7 +33,7 @@ export function createPageDraw2Plane(deps, {
     activeEuclidChart, isFrieze, isRosette, isFeat, carvedSide, hint, movedInSight,
   } = deps;
   const { spanDiscDraw, spanScene, spanWeave } = spans;
-  const { weaveOf, buildSceneForCurrent } = sceneCtrl;
+  const { weaveOf, buildSceneForCurrent, cuspsNow } = sceneCtrl;
   const { fading, canReproject, mobile } = answers;
 
   let markUnitsFor = '';
@@ -115,7 +115,7 @@ export function createPageDraw2Plane(deps, {
     const anchorKey = `${encKey}|${print.kind}|${chartNow}|${isDark() ? 1 : 0}|${marks ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}`;
     // What the view is, in plain values: every stage of the two planes reads it (plan-pattern.js, planPainter).
     const view = {
-      kind: m.kind, st: m.st, euclid: m.euclid, encKey,
+      kind: m.kind, st: m.st, euclid: m.euclid, cusped: m.kind === 'H' && cusped(m.st), encKey,
       chart: chartNow, chartKind: f.chartKind, euclidChart: activeEuclidChart(), frieze: isFrieze(m), rosette: isRosette(m), zoom: patZoom,
       print: print.kind, figured: f.figuredPrint, woven: woven(), motif: isMotif(print.kind), scrollLayout: f.scrollLayout, fluidOn: base.fluidOn,
       marks: marksOn(), decomposing: f.decomposing, pane: paneBridge.on,
@@ -214,6 +214,8 @@ export function createPageDraw2Plane(deps, {
     page.pane.scStale = true;
     times.scene = 0;
     times.cones = 0;
+    // (but for the cusps, whose marks are no painter's: disc.js, layCusps)
+    if (scenePlan.cusps) { const t0 = performance.now(); raw.ideal = cuspsNow(); times.scene = performance.now() - t0; }
     if (!coat.apart) tendTiler(planTiler(scenePlan, phase, false), chartNow);
     return { raw, frames: [], euclidCommas, onlyLines: false, rBase: 0, rFade: m.kind === 'H' ? sceneCtrl.sceneEnd() : 0 };
   }
