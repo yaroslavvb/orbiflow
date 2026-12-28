@@ -240,17 +240,28 @@ export function flatCopies(grp, line, o, reach, lineDir = null) {
   return out;
 }
 
+/** Where a line's arrowheads are counted from may lie so far from the piece (the third number of a point: cosh 5), or so many times as far as the copy that is met first: a point farther off has no digits left. */
+const FAR_OFF = 74, FAR_BY = 8;
+/** Does the way from a to b go along the line of the normal n as footH has its direction, or against it? (The hyperbolic plane.) */
+const alongH = (n, [a, b]) => { const { d } = footH(n, a); return mink(onH(b), d) > mink(onH(a), d); };
 /**
  * The generator's copies in the copies of the piece `list` ([{ M }…]): { lines, lineDirs, marks: [{ centre, near }…], ways, horos },
  * the generator itself left out, each once. The lines of the plane are flatCopies' own.
  *
  * `was`: what this gave for the picture before. A line that was in it goes the way that it went: where a symmetry of the surface turns a line round, as a mirror across it does, a glide along it goes either way, and which of them it is is only
- * which copy of the piece is met first. (Until Mon 28 Dec 2026 its arrowheads turned round now and then as the picture went on.)
+ * which copy of the piece is met first. (Until Mon 28 Dec 2026 its arrowheads turned round now and then as the picture went on.) `since`: the frame is another one than that of `was`, for another copy of the piece lies in the middle now: what is at x there is at since x here.
  */
-export function figureCopies(grp, fig, list, was = null) {
+export function figureCopies(grp, fig, list, was = null, since = null) {
   const kind = grp.kind, fix = fixOf(kind), scale = grp.scale || 1, out = { lines: [], lineDirs: [], ways: [], walls: [], marks: [], horos: [], went: new Map() };
   const seen = new Set(), unit = kind === 'E' ? GRID * scale : GRID;
   const once = (tag, key) => { const k = tag + key; if (seen.has(k)) return false; seen.add(k); return true; };
+  const back = since && was ? invIso(kind, since) : null;
+  /** Two points of the line n, of the copy C: its arrowheads are counted from the first, and point to the second. As they were; and once the first is FAR_OFF, two of this copy's own, the same way round. */
+  const dirOf = (n, key, C) => {
+    const own = fig.lineDir.map((x) => fix(apply3(C, x))), then = was?.went.get(back ? lineKey(kind, upright(apply3(back, n)), scale) : key), went = then && back ? then.map((x) => fix(apply3(since, x))) : then;
+    if (went && !(kind === 'H' && went[0][2] > Math.max(FAR_OFF, FAR_BY * own[0][2]))) return went;
+    return !went || alongH(n, own) === alongH(n, went) ? own : [own[0], onH(own[0].map((v, i) => -2 * mink(own[0], own[1]) * v - own[1][i]))];
+  };
   if (fig.line) once('l', lineKey(kind, fig.line, scale));
   if (fig.wall) once('W', wallKey(kind, fig.wall, unit));
   if (fig.centre) once('c', keyOf(fig.centre, unit));
@@ -260,7 +271,7 @@ export function figureCopies(grp, fig, list, was = null) {
     if (fig.line && kind !== 'E') {
       const n = upright(apply3(C, fig.line)), key = lineKey(kind, n, scale);
       if (once('l', key)) {
-        const dir = fig.lineDir ? was?.went.get(key) || fig.lineDir.map((x) => fix(apply3(C, x))) : null;
+        const dir = fig.lineDir ? dirOf(n, key, C) : null;
         out.lines.push(n);
         out.lineDirs.push(dir);
         if (dir) out.went.set(key, dir);

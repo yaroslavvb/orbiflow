@@ -27,7 +27,7 @@ import { walkPlaces } from './clocks.js';
 import { walkOf, fewCopies, copiesInView, figureOf, headFigure, figureCopies, flatCopies, lineCurve, wallCurve, horoCurve, wayCurve, traceCurve, footH, headingH, headingAt } from './tc-copies.js';
 import { markHeadingAt } from './commas.js';
 import { appendSphereMark, sphereMarkPieces, sphereMarkAxes, rotatedAxes } from './sphere-marks.js';
-import { openShutter } from './lit-exposure.js';
+import { openShutter, stepsBack } from './lit-exposure.js';
 import { createLitCopies, copyAlpha, eighth, lineAt, arrowPeriod, anchorOf, apartOn, partOfHead, COPY, MANY_LINES, MANY_MARKS } from './lit-copies.js';
 import { listedRound, riemannLineRadius, projectEuclid } from './euclid-chart.js';
 import { project } from './chart.js';
@@ -484,6 +484,7 @@ export function createTcOverlay(deps) {
   const MOST = 900;                      // (how many copies of the piece are walked to, at the most)
   let held = null, stayed = null;        // (the copy that the last picture had lit, where that was in the picture: { grp, at: PLACES, each with the point of the generator's own frame that it showed, deep: past 16 times, stayed }; and
                                          //  the symmetry that this one has it by still, sameCopy)
+  let told = null, kept = null;          // (where the piece's own point stood in the last picture, { grp, p }, a point of the picture; and the symmetry by which this one tells of the surface as that did, keptFrame)
   const PLACES = [0.2, 0.5, 0.8].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [x, y]));
   /**
    * The symmetry that leaves what is lit at the copy where the last picture had it, however the camera tells of the surface now (from: fromPicture): the places of the window hardly move from one picture to the
@@ -501,15 +502,28 @@ export function createTcOverlay(deps) {
     return best;
   }
 
+  /**
+   * The symmetry that leaves the surface told as the last picture told it, whichever copy of the piece lies in the middle by now (from: fromPicture; `motion`: how the picture came since, null: it stands). As a picture slides, the middle goes over one wall of the piece after another, and
+   * with it the frame that the generators and the list of their copies are told in. The list has the copies that the window showed: by the new frame it was laid turned over, or turned round, and on the band, in the half-plane and far in on a disc a tenth to a third of the lines at the window's sides were gone
+   * for that picture, one in three on ∗237 (found by a reader, Mon 28 Dec 2026). null: that cannot be said.
+   */
+  function keptFrame(grp, from, motion) {
+    if (!told || told.grp !== grp) return null;
+    const M = motion ? stepsBack('H', motion, null, -1) : null, x = onH(apply3(from, M ? apply3(M, told.p) : told.p)), set = walkOf(grp), { g } = tcLocate(set, x);
+    return gapOf('H', x, onH(apply3(g, grp.p0))) < 0.1 * set.step ? g : null;
+  }
+  /** Is the symmetry M the one that does nothing? */
+  const isOne = (M) => M.every((v, i) => Math.abs(v - (i % 4 ? 0 : 1)) < 1e-6);
+
   /** The place of the picture in the middle of the window, where that is not its own: past 16 times the deep camera's lies far outside of the window. */
   const middleOf = (kind) => {
     const G = kind === 'H' ? geomOf(deps.getDisc(), 'hypGeom') : null, T = G && G.deep ? deepMiddle(G.deep, G.W, G.H).T : null;
     return T ? [T[2], T[5], T[8]] : [0, 0, 1];
   };
 
-  /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view. */
-  function homeMotion(kind, d, grp, P, m, from) {
-    stayed = null;
+  /** The symmetry (one that costs nothing) that brings the surface's own piece nearest the middle of the view; and as the picture goes, the one that leaves it told as it was until its copies are looked for anew (keptFrame). */
+  function homeMotion(kind, d, grp, P, m, from, motion) {
+    stayed = null; kept = null;
     if (kind === 'E') {
       const steps = homeSteps(m, d, grp.p0);
       return steps && slideOf(d, steps);
@@ -524,9 +538,10 @@ export function createTcOverlay(deps) {
     //  stays lit, as the zoom passes 16 in and out too: it leapt to another mirror there. Out again it stays until the tile in the middle of the chart, whose copy is lit below 16 times, is another one)
     const disc = deps.getDisc(), G = geomOf(disc, 'hypGeom'), deep = !!(G && G.deep), was = held && held.grp === grp && (deep || held.deep || held.stayed) ? held : null, as = was && sameCopy(was, from, disc);
     if (as && (deep || was.deep || !(G.cx >= 0 && G.cx <= G.W && G.cy >= 0 && G.cy <= G.H) || as.every((v, i) => Math.abs(v - was.stayed[i]) < 1e-6 * (1 + Math.abs(v))))) return (stayed = as);
-    if (!deep || !d.walls) return null;
-    const over = invIso('H', foldPoint(d, apply3(P.M, middleOf('H'))).M);
-    return d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
+    const over = deep && d.walls ? invIso('H', foldPoint(d, apply3(P.M, middleOf('H'))).M) : null, home = over && d.mid ? mul3(d.midInv, mul3(over, d.mid)) : over;
+    kept = keptFrame(grp, from, motion);
+    // (past 16 times it goes by whether what is lit is still in the picture, above)
+    return !deep && kept && shown.copies && !shown.again && deps.defer && !isOne(kept) ? kept : home;
   }
 
   /**
@@ -562,13 +577,13 @@ export function createTcOverlay(deps) {
    * model's measure: on the hyperbolic plane, and on a globe, where it is the angle from the point that faces the eye; 0 on the
    * plane).
    */
-  function mapsOf(m, d, grp, disc) {
+  function mapsOf(m, d, grp, disc, motion = null) {
     // (an assignment on the surface's own piece: the copies are counted from the one that the picture is told from, tcViewInto, and it is
     //  not brought home by the walls, for that would lose the count)
     const kind = grp.kind, tc = shown.row && !d.tc ? deps.getPlan() : null, P = deps.picToDom(m, tc ? { ...d, tc, walls: [] } : d);
     if (!P) return null;
-    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m, from);
-    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, middleOf(kind))), home) : home, hi = h ? invIso(kind, h) : null;
+    const from = fromPicture(kind, m, d, P), home = homeMotion(kind, d, grp, P, m, from, motion);
+    const h = tc ? homeAlike(kind, tc, fixOf(kind)(apply3(from, middleOf(kind))), home) : home, hi = h ? invIso(kind, h) : null, since = kept && h !== kept ? (hi ? mul3(hi, kept) : kept) : null;
     const to = kind === 'H' ? invIso('H', from) : kind === 'E' ? m.st.view : P.view;
     const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
@@ -586,6 +601,9 @@ export function createTcOverlay(deps) {
       to: h ? mul3(to, h) : to,
       at: (x) => { const q = toPicModel(x), s = put(q); if (!s || !Number.isFinite(s[0] + s[1]) || (globe && !(s[2] > 1e-9))) return null; s[2] = q; return s; },
       toPic: toPicModel,
+      /** The surface is told as in the last picture, though another copy of its piece lies in the middle now. And where it is told otherwise: the matrix that takes a point of that picture's frame to this one's. */
+      stays: !!h && h === kept,
+      since: since && !isOne(since) ? since : null,
       /** A direction at a point of the picture, as the generators' frame has it. */
       fromPic: (v) => { const x = apply3(from, v); return hi ? apply3(hi, x) : x; },
       /** The point of the model in the middle of the chart (E, H), and how far from it the picture shows anything. */
@@ -663,7 +681,7 @@ export function createTcOverlay(deps) {
     if (!again && was && was.grp === grp && was.W === W && was.H === H && was.chart === disc.euclidChart + '|' + disc.chart && sameReach) {
       if (few) return was;
       const s = mp.at(was.mid), { px, dir } = stepOn(was.mid, s), gone = s ? Math.hypot(s[0] - was.at[0], s[1] - was.at[1]) / was.px : Infinity, grown = Math.abs(Math.log(px / was.px));
-      const stands = gone < 0.3 && grown < 0.1, turned = !was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180);
+      const stands = gone < 0.3 && grown < 0.1, turned = mp.stays || (!was.whole && Math.cos(dir - was.dir) < Math.cos((still ? 1 : 10) * Math.PI / 180));
       // (one look between two pictures, asked for by soon(): on a screen of 120 Hz a print that takes all of its time leaves no turn over, loop.js. A picture that has not gone a whole step yet waits for it as well: until Mon 28 Dec 2026 the
       //  one that had gone a third of one looked for them itself, at Play ×8 one in three)
       if (stands && !turned) return was;
@@ -688,7 +706,7 @@ export function createTcOverlay(deps) {
       const from = mp.limb ? walkPlaces(W, H, mp.limb).map(mp.back).filter(Boolean) : mid;
       walk = { grp, key, most, list: copiesInView(grp, mp.at, W, H, from, most) };
     }
-    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list, was && was.grp === grp ? was : null);
+    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list, was && was.grp === grp ? was : null, mp.since);
     const own = fig.line && !fig.wall && kind === 'E' ? fig.line : null;
     for (const l of flat) {
       if (!own || Math.hypot(l.n[0] - own.n[0], l.n[1] - own.n[1]) > 1e-6 || Math.abs(l.c - own.c) > 1e-6 * set.scale) {
@@ -717,10 +735,12 @@ export function createTcOverlay(deps) {
   function lookAgain() {
     if (shown) shown.looking = false;
     if (!shown || !shown.copies) return;
-    const v = viewNow();
-    if (!v.mp) return;
+    // (told from the copy of the piece that lies in the middle by now: homeMotion)
     shown.again = true;
+    const v = viewNow();
+    if (!v.mp) { shown.again = false; return; }
     const c = copiesFor(v);
+    tellOf(v);
     if (shown.many) litCopies.ready(manyOf(v, c));
     drawnKey = ''; deps.again?.();
   }
@@ -729,8 +749,10 @@ export function createTcOverlay(deps) {
   /** A point on S^2 orthogonal to x. */
   const goneS = (x) => { const ref = Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]; return unit3(cross3(x, ref)); };
 
-  /** The generator's figure made, if it is not yet, and the view it is seen in: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
-  function viewNow() {
+  /** What the next picture asks of this one: keptFrame. */
+  const tellOf = ({ grp, mp }) => { told = grp.kind === 'H' ? { grp, p: mp.toPic(grp.p0) } : null; };
+  /** The generator's figure made, if it is not yet, and the view it is seen in, that came by `motion`: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), key (viewKey) }. */
+  function viewNow(motion = null) {
     const m = deps.getModel(), d = deps.getDomain(shown?.row), grp = deps.getGroup(shown?.row), disc = deps.getDisc();
     const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, key: '' };
     if (!shown || !disc || !fits(m, d, grp)) return v;
@@ -738,7 +760,7 @@ export function createTcOverlay(deps) {
       shown.shapes = tcGenShapes(grp.kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = null; drawnKey = '';
       shown.fig = shown.shapes ? figureOf(grp.kind, grp.p0, shown.M, shown.shapes) : null;
     }
-    v.mp = shown.shapes ? mapsOf(m, d, grp, disc) : null;
+    v.mp = shown.shapes ? mapsOf(m, d, grp, disc, motion) : null;
     // (the mark lies as the pane's own mark of this point does, and turns with the surface)
     if (v.mp && shown.fig.centre && !shown.fig.near[2]) {
       const own = markHeadingAt(m, v.mp.toPic(shown.fig.centre), deps.getTheta ? deps.getTheta() : []);
@@ -753,9 +775,10 @@ export function createTcOverlay(deps) {
    * has no shutter). `rest`: the pattern is drawn sharp again after a motion, and so is this, though the view is the same.
    */
   function draw(now, motion = null, rest = true) {
-    const v = viewNow(), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
+    const v = viewNow(motion), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
-    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; stood = new Map(); drawnKey = ''; return; }
+    if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; told = null; stood = new Map(); drawnKey = ''; return; }
+    tellOf(v);
     // (the picture under it moves by itself; this one is drawn again only where the view has changed)
     if (key === drawnKey && !(last && last.exposed && rest)) return;
     drawnKey = key;
@@ -1081,7 +1104,7 @@ export function createTcOverlay(deps) {
     } finally {
       ctx.restore();
     }
-    if (again) { drawnKey = ''; draw(now, motion, rest); }                  // (it has gone out of the picture: another one)
+    if (again) { drawnKey = ''; told = null; draw(now, motion, rest); }     // (it has gone out of the picture: another one)
   }
 
   /**
@@ -1118,7 +1141,7 @@ export function createTcOverlay(deps) {
     if (!M) { hide(); return; }
     if (shown && shown.M.length === M.length && shown.M.every((x, i) => x === M[i]) && shown.row === !!look.row && shown.fillHome === look.fillHome && shown.fillImage === look.fillImage) return;
     shown = { M: Array.from(M), row: !!look.row, shapes: null, fig: null, copies: null, grp: null, drawn: false, waited: 0, fillHome: look.fillHome, fillImage: look.fillImage };
-    drawnKey = ''; way = null; held = null; seat = { G: null, t: -Infinity, stepPx: 0 };
+    drawnKey = ''; way = null; held = null; told = null; seat = { G: null, t: -Infinity, stepPx: 0 };
     t0 = nowMs();
     canvas.hidden = false;
     deps.defer?.(first);

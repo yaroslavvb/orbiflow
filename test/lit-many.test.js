@@ -9,6 +9,8 @@ import { apartOn, partOfHead } from '../src/lit-copies.js';
 import { copiesInView, figureOf, figureCopies } from '../src/tc-copies.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
 import { tcGenShapes } from '../src/tc-over.js';
+import { apply3, invIso, mul3 } from '../src/tc-group.js';
+import { mdot, mcross } from '../src/hyp.js';
 import { baseFluidDomain } from '../src/fluid-domain.js';
 import { makeModel } from '../src/model.js';
 import { litCanvas, LitPath, lightness } from './support/lit-canvas.js';
@@ -135,6 +137,51 @@ test('where dashed lines cross as the picture begins to move they are no lighter
   let still = 0, moved = 0;
   for (let i = 0; i < 1500; i++) { const a = 2.39996 * i, r = G.Rpx * (0.94 + (0.055 * ((i * 7) % 100)) / 100), p = [G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]; still += shows(rest, p); moved += shows(moving, p); }
   assert.ok(moved / still > 0.75 && moved / still < 1.25, `${(moved / still).toFixed(2)} of the light by the rim`);
+});
+
+// (as a picture slides its middle goes over one wall of the piece after another, and the frame that the copies are told in is another one from there on. Laid by that one, a list that waits to be made anew was turned over: on the band of ∗237 the lines of a third of the window were gone for one picture in three)
+test('as another copy of the piece comes to the middle, no copies go out for a picture', () => {
+  for (const [sig, chart, type, slide] of [['*237', 'band', 'mirror', 0.054], ['*642', 'band', 'mirror', 0.022], ['*642', 'uhp', 'glide', 0.054], ['*642', 'band', 'glide', 0.022]]) {
+    const slack = [], put = (f) => slack.push(f), looked = () => { while (slack.length) slack.shift()(); }, A = lit(sig, chart, type, { move: { slide }, size, deps: { soon: put, defer: put, again() {} } }), B = lit(sig, chart, type, { move: { slide }, size });
+    for (let i = 0; i < 9; i++) { A.sharp(); looked(); B.sharp(); }
+    // (B has no place to put off what it looks for: each of its pictures looks for the copies itself, and has them all)
+    let folds = 0, looks = 0;
+    for (let i = 0; i < 16; i++) {
+      A.moved(); B.moved(); looks += slack.length;
+      const all = places(B.canvas.ops, 0.05, true), gone = alone(all, places(A.canvas.ops, 0.02)), long = (list) => list.reduce((n, [, , l]) => n + l, 0);
+      assert.ok(long(gone) < 0.05 * long(all), `${sig} ${chart}, picture ${i}: ${long(gone).toFixed(0)} px of ${long(all).toFixed(0)} are gone, as at ${gone[gone.length >> 1]}`);
+      const at = A.over.state().at, own = B.over.state().at; if (Math.hypot(at[0] - own[0], at[1] - own[1]) > 1) folds++;
+      looked();
+    }
+    assert.ok(folds > 0 && looks > 1, `${sig} ${chart}: ${folds} pictures in which another copy had come to the middle, and ${looks} looks`);
+  }
+});
+
+// (and so were the arrowheads of one line in ten, wherever a mirror or a half turn takes a line to itself)
+test('the arrowheads of a copy point the same way, and are counted from the same place, when another copy of the piece has come to the middle', () => {
+  let lines = 0, others = 0;
+  for (const sig of ['*2223', '23*', '2223', '*335']) {
+    const m = makeModel(sig), base = baseFluidDomain(m), grp = tcGroup(base), pane = chartPane(m, 'disc', { W, H }), at = (x) => { const s = pane.toScreen(x); return s && [...s, x]; }, list = copiesInView(grp, at, W, H, grp.p0, 300);
+    /** Which way the direction goes along the line of the normal n. */
+    const sense = (n, [a, b]) => Math.sign(mdot(b, mcross(a, n))), near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-3 * (1 + Math.abs(v))), said = (v) => v.map((x) => x.toFixed(2));
+    for (const gen of tcGenSets(base).flat()) {
+      if (gen.what.type !== 'glide' && gen.what.type !== 'slide') continue;
+      const fig = figureOf(grp.kind, grp.p0, gen.M, tcGenShapes(grp.kind, grp.p0, grp.faces, gen.M)), was = figureCopies(grp, fig, list);
+      for (const g of grp.faces) {
+        // (the same copies, met the other way round, in the frame that the wall leads to; and there with nothing said of the frame)
+        const M = Array.from(g), back = invIso('H', M), moved = list.map((c) => ({ ...c, M: mul3(M, c.M) })).reverse(), now = figureCopies(grp, fig, moved, was, M), plain = figureCopies(grp, fig, moved, was);
+        now.lines.forEach((n, i) => {
+          const then = apply3(back, n), j = was.lines.findIndex((k) => near(k, then) || near(k, then.map((v) => -v)));
+          if (j < 0) return;
+          const goes = was.lineDirs[j].map((x) => apply3(M, x));
+          assert.equal(sense(n, now.lineDirs[i]), sense(n, goes), `${sig}: the line ${said(n)}`);
+          assert.ok(goes[0][2] > 74 || near(now.lineDirs[i][0], goes[0]), `${sig}: the line ${said(n)} is counted from ${said(now.lineDirs[i][0])}, and was from ${said(goes[0])}`);
+          lines++; if (sense(n, plain.lineDirs[i]) !== sense(n, goes)) others++;
+        });
+      }
+    }
+  }
+  assert.ok(lines > 1000 && others > 60, `${lines} lines, and ${others} go the other way where nothing is said of the frame`);
 });
 
 // (at Play ×8 one picture in three looked for them itself, and was late)
