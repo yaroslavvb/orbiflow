@@ -7,7 +7,7 @@ import { turnFor } from './tc-turn.js';
 
 /** What the hand and the film say of themselves before there is one. */
 const NO_HOLD = { kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false };
-const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, wind: 0, bytes: 0, problem: '', stuck: false };
+const NO_TURN = { on: false, ready: false, covered: 0, need: 0, kept: 0, slots: 0, gain: 0, lag: 0, wind: 0, bytes: 0, problem: '', stuck: false };
 
 /** What an engine with no card answers. */
 export const filmStub = () => ({

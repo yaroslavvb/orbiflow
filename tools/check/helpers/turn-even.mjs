@@ -12,6 +12,8 @@ import { TURN_SHOTS, TURN_FADE } from '../../../src/tc-turn.js';
 
 /** How far round itself a patch reaches, how far apart they stand, and how much every picture is softened first, in its own pixels: an edge that is sharper than its patch cannot be followed. */
 const REACH = 7, APART = 6, SOFT = 1.5;
+/** Of the patches of a step so many of a hundred, those that leap the most, are left out: a patch that has been lost and found elsewhere is a leap of its own (ten of 1,800 on a rosette had more than half of the sum). */
+const LOST = 2;
 
 /** The picture `P` of w by h numbers, softened. */
 function softened(P, w, h) {
@@ -55,15 +57,17 @@ function followed(A, B, w, h, x, y, from) {
  *   beat      how far the most uneven of these stands out from the middle one: about 1 where nothing goes by the film's rhythm
  */
 export function evenness(pictures, w, h, { steps = 10 } = {}) {
-  const P = pictures.map((p) => softened(Float32Array.from(p), w, h)), sums = Array.from({ length: steps }, () => [0, 0, 0]);
+  const P = pictures.map((p) => softened(Float32Array.from(p), w, h)), read = P.map(() => []);
   for (let y = REACH + 2; y < h - REACH - 2; y += APART) for (let x = REACH + 2; x < w - REACH - 2; x += APART) {
     let last = null;
     for (let k = 1; k < P.length; k++) {
       const now = followed(P[k - 1], P[k], w, h, x, y, last || [0, 0]);
-      if (now && last) { const s = sums[k % steps]; s[0] += (now[0] - last[0]) ** 2 + (now[1] - last[1]) ** 2; s[1] += now[0] ** 2 + now[1] ** 2; s[2]++; }
+      if (now && last) read[k].push([(now[0] - last[0]) ** 2 + (now[1] - last[1]) ** 2, now[0] ** 2 + now[1] ** 2]);
       last = now;
     }
   }
+  const sums = Array.from({ length: steps }, () => [0, 0, 0]);
+  read.forEach((list, k) => { const s = sums[k % steps]; for (const [leap, way] of list.sort((a, b) => a[0] - b[0]).slice(0, Math.ceil(((100 - LOST) / 100) * list.length))) { s[0] += leap; s[1] += way; s[2]++; } });
   const all = sums.reduce((a, b) => a.map((x, i) => x + b[i]), [0, 0, 0]), rhythm = sums.map(([a, b]) => Math.sqrt(a / Math.max(1e-9, b))), sorted = [...rhythm].sort((a, b) => a - b);
   return { patches: all[2], step: Math.sqrt(all[1] / Math.max(1, all[2])), uneven: Math.sqrt(all[0] / Math.max(1e-9, all[1])), rhythm, beat: sorted[steps - 1] / Math.max(1e-9, (sorted[Math.floor(steps / 2) - 1] + sorted[Math.floor(steps / 2)]) / 2) };
 }

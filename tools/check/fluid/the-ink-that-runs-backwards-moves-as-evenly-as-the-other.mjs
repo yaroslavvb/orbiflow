@@ -28,7 +28,8 @@ async function evenOn(views, words) {
     const over = two ? Math.max(...both.rhythm.map((x, k) => x - alone.rhythm[k])) : 0;
     const line = two ? `${what}, ${dev.name}: a patch's step changes by ${both.uneven.toFixed(3)} of itself from one to the next (${alone.uneven.toFixed(3)} without the film's ink), and at the worst of the ten steps of the film by ${over.toFixed(3)} more than without; ${both.patches} steps read, of ${both.step.toFixed(1)} px` : `${what}, ${dev.name}: no film to read`;
     said.push(line);
-    if (!(two && both.patches > 2000 && over < 0.15 && both.uneven < alone.uneven + 0.1)) bad.push(line);
+    // (without a browser, on the build before: 0.36 on his 432, 0.33 on 23∞, 0.25 on ∗5•, 0.12 on 442; now 0.04 at the most)
+    if (!(two && both.patches > 2000 && over < 0.1 && both.uneven < alone.uneven + 0.06)) bad.push(line);
     await ctx.close();
   }
   ok(bad.length === 0, `the stopped Jets stepped a sixtieth at a time: the ink moves on as evenly with the copies that run backwards as without them, and nothing is put right at each picture of their film; ${words}`,
