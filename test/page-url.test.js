@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPageState } from '../src/page-state.js';
 import { createPageUrl } from '../src/page-url.js';
-import { decode, doCut, piecesOf, cutsOf } from '../src/model.js';
+import { decode, doCut, encode, piecesOf, cutsOf } from '../src/model.js';
 import { offsetsOpen, offsetsWith } from '../src/tc-group.js';
 import { tcEachAsked, tcGens, tcRows, tcStandOn } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -234,6 +234,8 @@ test('beside an assignment the address has each Length and Twist to the last dig
   try {
     const lengths = (n) => cutsOf(n).map(({ len, tw }) => [len, tw]);
     assert.deepEqual(lengths(read()), lengths(m)); assert.equal(gens(read()), k);
+    // (of a half a cut leaves a hair more: 0.5000000000000142. That was cut back to the half in the page of the link, and on oo22 the offsets were another map there)
+    const said = (tw) => cutsOf(decode(encode(m, true).replaceAll(`_${cutsOf(m).at(-1).tw}_`, `_${tw}_`))).at(-1).tw; assert.deepEqual(['0.5000000000000142', '-0.5000000000000142', '0.7', '-3'].map(said), [0.5000000000000142, -0.5000000000000142, 0.5, -0.5]);
     page.print.kind = 'weave'; assert.match(url.fullAddress(), /&c=(?:-?\d+(?:\.\d{1,5})?_?|[a-z]\d|\/)+&/, 'a print that shows none');
   } finally { tcClear(); }
 }));
