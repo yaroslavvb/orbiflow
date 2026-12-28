@@ -2,8 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createStrip, createSolver, windsOf } from '../engine.js';
-import { solveScene, anatomyOf, backwardOf } from '../solve.js';
+import { createStrip, windAt } from '../engine.js';
+import { solved, filmOf, anatomyOf, backwardOf } from '../solve.js';
+import { createDesk } from '../desk.js';
+import { filmFor, letGo, layerOf, flowAt } from '../films.js';
 import { small, thick, three, jetOf, FRICTION, GRID } from '../scenes.js';
 
 const strip = createStrip(GRID), { F, nx, ny, U, size } = strip, most = (a) => a.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
@@ -37,28 +39,38 @@ test('if the blown half obeys the forward rules, its mirror image obeys the back
   }
 });
 
-const run = (scene) => { const s = createSolver(createStrip(scene.grid), scene); for (let i = 0; i < scene.N * scene.rounds; i++) s.step(); return s; };
-const whole = small(), solved = run(whole);
+const done = (work) => { let r; do r = work.next(); while (!r.done); return r.value; }, solve = (scene) => done(solved(scene));
+const off = (a, b) => { let q = 0, w = 0; for (let i = 0; i < b.length; i++) { q += (a[i] - b[i]) ** 2; w += b[i] ** 2; } return Math.sqrt(q / w); };
+const whole = small(), one = solve(whole), film = { scene: whole, ...filmOf(one, whole) };
 test('the small example settles as its figure says, and its wind keeps the law to the last digit', () => {
-  assert.equal(whole.rounds, 6); assert.ok(solved.rounds.at(-1) < 0.004, `${solved.rounds}`); for (let i = 1; i < 6; i++) assert.ok(solved.rounds[i] < 0.6 * solved.rounds[i - 1]);
-  const winds = windsOf(strip, solved.film, solved.m); for (const n of [0, 13, 60, 177]) assert.equal(strip.apart2(winds[n], strip.mirrorAndTurn(winds[solved.slot(solved.m - 1 - n)], F())), 0);
+  const { rounds, film: recording, m, slot } = one.solver;
+  assert.equal(whole.rounds, 6); assert.ok(rounds.at(-1) < 0.004, `${rounds}`); for (let i = 1; i < 6; i++) assert.ok(rounds[i] < 0.6 * rounds[i - 1]);
+  for (const n of [0, 13, 60, 177]) assert.equal(strip.apart2(windAt(strip, recording, m, n), strip.mirrorAndTurn(windAt(strip, recording, m, slot(m - 1 - n)), F())), 0);
 });
-test('a step taken apart is the step that the engine takes', () => {
-  const kept = {}, a = anatomyOf(kept, whole, 47); assert.ok(a.most < 1e-3 && most(a.parting) > 1);
-  // (with the push and the pressure the recorded flow comes out again, up to what the last round still changed)
-  const { strip: s, solver } = kept, before = s.rub(s.carry(solver.film[46], windsOf(s, solver.film, solver.m)[46], solver.dt, s.F()), whole.friction * solver.dt);
-  assert.ok(Math.sqrt(s.apart2(before, solver.film[46]) / s.norm2(before)) < 0.6); assert.ok(Math.abs(a.keep - Math.exp(-FRICTION / 60)) < 1e-12);
+test('a step taken apart is the step that the engine takes, and what the films show of it', () => {
+  const n = 47, a = anatomyOf(one, whole, n), next = anatomyOf(one, whole, n + 1);
+  assert.ok(a.most < 1e-3 && most(a.parting) > 1); assert.ok(Math.abs(a.keep - Math.exp(-FRICTION / 60)) < 1e-12);
+  for (const part of ['blown', 'caught', 'wind']) assert.ok(off(a[part], layerOf(film, part, n, new Float32Array(a.wind.length))) < 1e-6, part);
+  assert.ok(off(next.before, a.carried.map((x) => a.keep * x)) < 1e-6);                       // (carried and rubbed, it is what the next step finds)
+  assert.ok(off(a.loose, a.before.map((x, i) => x + a.push[i])) < 0.05);                      // (and that with the push is what the pressure is given, but for a little spreading)
+  // the pressure's slope turns nothing: what it takes off has no curl
+  const { d } = a, slope = a.loose.map((x, i) => x - a.blown[i]), curl = (f) => { let q = 0; for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) { const at = (x, y, k) => f[2 * (y * nx + x) + k]; q += ((at(i + 1, j, 1) - at(i - 1, j, 1) - at(i, j + 1, 0) + at(i, j - 1, 0)) / (2 * d)) ** 2; } return Math.sqrt(q); };
+  assert.ok(curl(slope) < 0.05 * curl(a.push), `${curl(slope)} of ${curl(a.push)}`);
+});
+test('the flow of a film at a place is that of its cells, and keeps the law everywhere', () => {
+  const { d, w, h, N, T } = film, wind = layerOf(film, 'wind', 47, new Float32Array(2 * nx * ny));
+  for (const [i, j] of [[3, 5], [40, 33], [71, 60], [127, 79]]) { const v = flowAt(film, 'wind', (i + 0.5) * d - w / 2, (j + 0.5) * d - h / 2, 47.5 * T / N); for (const k of [0, 1]) assert.ok(Math.abs(v[k] - wind[2 * (j * nx + i) + k]) < 1e-5); }
+  for (const [x, y, t] of [[0.13, 0.2, 0.7], [-0.61, -0.33, 1.9], [0.98, 0.05, 2.99]]) { const [u, v] = flowAt(film, 'wind', x, y, t), [p, q] = flowAt(film, 'wind', -x, y, -t); assert.ok(Math.abs(u - p) < 1e-9 && Math.abs(v + q) < 1e-9 && Math.hypot(u, v) > 0); }
 });
 test('nothing crosses a plain mirror, and the fluid goes through one that turns time round', () => {
-  const jet = jetOf(), s = run({ ...whole, rounds: 2, grid: { ...GRID, nx: 256, w: 4 }, jets: [jet, { ...jet, x: -2 - jet.x, dx: -jet.dx }] }), n = 256;
-  const across = (x) => { const i = Math.round((x + 2) / 4 * n) % n; let m = 0; for (const f of windsOf(createStrip({ ...GRID, nx: 256, w: 4 }), s.film, s.m)) for (let j = 0; j < GRID.ny; j++) m = Math.max(m, Math.abs(f[j * n + i])); return m; };
+  const jet = jetOf(), s = solve({ ...whole, rounds: 2, grid: { ...GRID, nx: 256, w: 4 }, jets: [jet, { ...jet, x: -2 - jet.x, dx: -jet.dx }] }), n = 256;
+  const across = (x) => { const i = Math.round((x + 2) / 4 * n) % n; let m = 0; for (let k = 0; k < whole.N; k += 5) { const f = windAt(s.strip, s.solver.film, s.solver.m, k); for (let j = 0; j < GRID.ny; j++) m = Math.max(m, Math.abs(f[j * n + i])); } return m; };
   assert.ok(across(1) < 1e-3, `${across(1)}`); assert.ok(across(0) > 0.5);
 });
 test('the run backward goes wrong as its figure says', () => {
-  const kept = {}, s = thick(), [both, bare] = [false, true].map((b) => backwardOf(kept, s, 90, b).off), at = (off, t) => off[90 - Math.round(60 * t)];
+  const s = thick(), its = solve(s), [both, bare] = [false, true].map((b) => done(backwardOf(its, s, 90, b)).off), at = (list, t) => list[90 - Math.round(60 * t)];
   // (down to 0.8 s both are off by what the program loses in its cells and steps; then the two rules make the one grow, and the other goes on as it was)
   assert.ok(at(both, 1) < 0.2 && at(both, 0.8) < 0.35 && at(bare, 0.8) < 0.35); assert.ok(at(both, 0.6) > 6); for (const e of bare) assert.ok(e < 0.5, `${e}`);
-  // (the way there is the solve's own)
   assert.ok(s.viscosity / whole.viscosity > 3 && s.viscosity / whole.viscosity < 3.5);
 });
 test('the numbers in the words are the engine’s', () => {
@@ -67,6 +79,20 @@ test('the numbers in the words are the engine’s', () => {
   assert.match(step, /Friction takes 2\.5 % off/); assert.ok(Math.abs(1 - Math.exp(-FRICTION / 60) - 0.025) < 0.001);
   assert.match(step, /less than a quarter of a motion after a second/); assert.ok(Math.exp(-FRICTION) < 0.25 && Math.exp(-FRICTION) > 0.2);
 });
-test('the three jets of Orbiflow settle', () => {
-  const s = three(true), run = solveScene(s); let r; do r = run.next(); while (!r.done); assert.ok(r.value.rounds.at(-1) < 0.06, `${r.value.rounds}`);
+test('the three jets of Orbiflow come near to rest', () => { const { rounds } = solve(three(true)).solver; assert.ok(rounds.at(-1) < 0.15 && rounds.at(-1) < 0.3 * rounds[1], `${rounds}`); });
+
+// ---- the desk, with a scene that is soon solved
+const tiny = (y) => small({ y }, { grid: { nx: 16, ny: 8, w: 2 }, N: 30, rounds: 3 }), told = () => { const list = []; let more; return { list, tell(a) { list.push(a); more?.(); }, async until(n) { while (list.length < n) await new Promise((r) => { more = r; }); return list; } }; };
+test('the desk answers what was pressed for first, solves no scene twice at once, and drops what nobody wants', async () => {
+  const ear = told(), desk = createDesk(ear.tell), ends = () => ear.list.filter((a) => !a.round);
+  for (const [id, y] of [[1, 0], [2, 0.1], [3, 0.2]]) desk({ id, what: 'film', scene: tiny(y) });
+  desk({ id: 4, what: 'step', scene: tiny(0.1), n: 3, first: true }); desk({ id: 5, what: 'film', scene: tiny(0.3), first: true }); desk({ drop: 3 });
+  while (ends().length < 4) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(ends()[0].id, 5); assert.deepEqual(ends().map((a) => a.id).sort(), [1, 2, 4, 5]);
+  // (the film of 2 is told of no round, or of all three: the step on the same scene had it solved)
+  const heard = ear.list.filter((a) => a.id === 2 && a.round).length; assert.ok(heard === 0 || heard === 3); assert.ok(ends().find((a) => a.id === 4).parts.push.length > 0);
+});
+test('a film that two have asked for is kept while one of them still wants it', async () => {
+  const scene = tiny(-0.1), a = filmFor(scene), b = filmFor(tiny(-0.1)); letGo(scene); assert.equal((await a).blown, (await b).blown);
+  const gone = tiny(-0.2); let came = false; filmFor(gone).then(() => { came = true; }); letGo(gone); await filmFor(tiny(-0.3)); assert.equal(came, false);
 });

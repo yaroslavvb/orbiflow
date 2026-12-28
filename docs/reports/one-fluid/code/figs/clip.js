@@ -18,13 +18,14 @@ export default function mount(node, { reduced, opts }) {
   let playing = !reduced, live = false;
   const keys = row(node), play = button(keys, { title: 'Play or pause', onClick: () => { playing = !playing; go(); } }); play.classList.add('play');
   chips(keys, { label: 'Show', value: 0, items: ['Whole picture', 'Blown ink', 'Caught ink', 'Flipped and run backward'].map((text, value) => ({ text, value })), onChange: pick });
-  toggle(row(node), { label: 'Show the mirrors', onChange: (on) => { lines.hidden = !on; } });
+  if (mirrors.length) toggle(row(node), { label: 'Show the mirrors', onChange: (on) => { lines.hidden = !on; } });
   const line = readout(node);
   function pick(k) { film.style.transform = `translateY(${-100 * k / PANELS}%)`; line.say(SAYS[k]); if (!film.src) load(); }
   function load() { film.src = file; film.addEventListener('playing', () => still.remove(), { once: true }); film.addEventListener('error', () => { line.say('The film could not be loaded. The still picture shows the whole view.'); }); }
   function go() {
     play.textContent = playing ? '❚❚' : '▶\uFE0E'; play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    if (live && playing) { if (!film.src) load(); film.play().catch(() => { /* a browser that wants a press first: the button is there */ playing = false; play.textContent = '▶\uFE0E'; }); } else film.pause();
+    // (a browser that wants a press first says so. One that was stopped before it had begun is no such case)
+    if (live && playing) { if (!film.src) load(); film.play().catch((e) => { if (e.name === 'NotAllowedError') { playing = false; go(); } }); } else film.pause();
   }
   pick0(); go(); node.dataset.ready = '1';
   function pick0() { film.style.transform = 'translateY(0)'; line.say(SAYS[0]); }

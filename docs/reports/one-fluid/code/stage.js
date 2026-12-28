@@ -1,143 +1,163 @@
-// stage.js — what the live figures stand on: a picture of a film with what is drawn over it, the clock that moves it, and the bar of time under it.
-import { painter } from './painter.js';
-import { flowAt, mod } from './films.js';
+// stage.js — what the live figures stand on: a picture of a film with what is drawn over it, the clock that moves it, the bar of time under it, and the asking for films.
+import { painter, anew } from './painter.js';
+import { filmFor, letGo, flowAt, mod } from './films.js';
 import { jetAt } from './engine.js';
 import { el, onDensity, button } from './figs/ui.js';
 
-export const ORANGE = '#ff8a3c', BLUE = '#5ab4ff', PALE = 'rgba(255,255,255,.86)', DIM = 'rgba(255,255,255,.42)';
-/** How finely the ink is painted, in its pixels to one of the canvas: less where a card cannot keep up (the clock says so). */
-let fineness = 1, resting = true;
+export const ORANGE = '#ff8a3c', BLUE = '#5ab4ff', WHITE = '#ffffff';
+/** How finely the ink of a moving picture may be painted, from 0 to 1: less where the pictures do not come in time (the clock says so). And whether the picture that is asked for just now is one of these. */
+let fineness = 1, playing = false;
+
+/** An arrow with a head of the size k. */
+export function arrow(g, x0, y0, x1, y1, k) {
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = k * (x1 - x0) / l, uy = k * (y1 - y0) / l;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - ux - 0.65 * uy, y1 - uy + 0.65 * ux); g.lineTo(x1, y1); g.lineTo(x1 - ux + 0.65 * uy, y1 - uy - 0.65 * ux); g.stroke();
+}
+/** A mouth: a ring, and beside it an arrow of its stream, which goes the way [ux, uy] and leaves the mouth (`out`) or comes into it. */
+export function mouth(g, [px, py], r, [ux, uy], out, long = 11) {
+  const from = out ? r + 3 : -(r + 3 + long), x = px + from * ux, y = py + from * uy;
+  g.lineCap = 'round'; g.beginPath(); g.arc(px, py, r, 0, 2 * Math.PI); g.stroke(); arrow(g, x, y, x + long * ux, y + long * uy, 0.2 * long + 3);
+}
 
 /**
- * A picture. o: { label, view: [middle x, y, half width] (of the strip; its height follows the box), aspect (height over width), max (CSS px), hand(kind, x, y, event) }.
- * Gives { node, show(film), set(options), draw(t), at(event) }. Options: { much, carriers, inks, life, lift, flow: null | 'blown' | 'caught' | 'wind' | [{ at(x, y, out), colour, alpha, turn }], under(g, to, w, h, t, scale), flip, dim, mirrors, jets, over(g, to, w, h) }.
+ * A picture. o: { label, view: [middle x, y, half width] (of the strip; its height follows the box), aspect (height over width), max (CSS px) }.
+ *   hand(kind, x, y, e)   hears a pointer: 'over', 'down', 'drag', 'up', 'out'; and 'key' with the two parts of a push by the arrow keys
+ *   takes(x, y)           whether a finger that is set down there takes hold of something: then the page does not scroll
+ * Gives { canvas, to, scale, show(film), set(options), draw(t), soon() }. Options: { much, carriers, inks, inked, life, fade, lift, still, flow: null | 'blown' | 'caught' | 'wind' |
+ * [{ at(x, y, out), colour, alpha, turn }], under(g, to, t), over(g, to, scale), flip, back, dim, mirrors, jets, names, rings }.
  */
-export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, max = 620, hand = null } = {}) {
+export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, max = 620, hand = null, takes = null } = {}) {
   const canvas = el('canvas', { role: 'img', 'aria-label': label, class: 'stage' }), g = canvas.getContext('2d', { alpha: false });
   parent.append(canvas);
-  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0;
-  const half = () => { const across = view[2]; return [across, across * h / w]; };
-  /** From the strip to CSS pixels of the picture. */
+  let film = null, o = { mirrors: true, jets: true }, w = 0, h = 0, dpr = 1, last = 0, due = 0, kept = null, told = false;
+  const half = () => [view[2], view[2] * h / w], scale = () => w / (2 * view[2]);
+  /** From the strip to CSS pixels of the picture, and back from an event of the pointer. */
   const to = (x, y) => { const [a, b] = half(), s = o.flip ? -1 : 1; return [w * (0.5 + s * 0.5 * (x - view[0]) / a), h * (0.5 - 0.5 * (y - view[1]) / b)]; };
-  const scale = () => w / (2 * view[2]);
-  /** And back, from an event of the pointer. */
   const at = (e) => { const r = canvas.getBoundingClientRect(), [a, b] = half(), s = o.flip ? -1 : 1; return [view[0] + s * (2 * (e.clientX - r.left) / r.width - 1) * a, view[1] - (2 * (e.clientY - r.top) / r.height - 1) * b]; };
 
   function fit() {
-    const box = parent.clientWidth - parseFloat(getComputedStyle(parent).paddingLeft || 0) - parseFloat(getComputedStyle(parent).paddingRight || 0);
-    const W = Math.max(40, Math.min(box, max / aspect)), H = Math.round(W * aspect), D = Math.min(2.5, window.devicePixelRatio || 1);
+    const pad = getComputedStyle(parent), box = parent.clientWidth - (parseFloat(pad.paddingLeft) || 0) - (parseFloat(pad.paddingRight) || 0), high = Math.min(max, Math.max(240, 0.8 * innerHeight));
+    const W = Math.max(40, Math.min(box, high / aspect)), H = Math.round(W * aspect), D = Math.min(2.5, window.devicePixelRatio || 1);
     if (W === w && H === h && D === dpr) return;
     w = W; h = H; dpr = D;
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    draw(last);
+    draw(last, false);
   }
 
-  /** Arrows of a flow: `at(x, y, out)` gives it, in units a second. `turn`: by how much each is turned, in radians. */
+  /** Arrows of a flow: `at(x, y, out)` gives it, in tiles a second. `turn`: by how much each is turned, in radians. */
   function arrows({ at: flow, colour, alpha = 1, turn = 0, wide = 1.6, shift = 0 }) {
-    const gap = Math.max(22, Math.min(38, w / 19)), s = scale(), v = [0, 0], n = Math.ceil(w / gap), m = Math.ceil(h / gap), sign = o.flip ? -1 : 1, [a, b] = half();
+    const gap = Math.max(22, Math.min(38, w / 19)), v = [0, 0], n = Math.ceil(w / gap), m = Math.ceil(h / gap), sign = o.flip ? -1 : 1, way = o.back ? -1 : 1, [a, b] = half();
     g.strokeStyle = g.fillStyle = colour; g.lineWidth = wide; g.lineCap = 'round';
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
       const px = (i + 0.5) * w / n + shift, py = (j + 0.5) * h / m, x = view[0] + sign * (2 * px / w - 1) * a, y = view[1] - (2 * py / h - 1) * b;
       if (Math.abs(y) > 0.5 * film.h) continue;
-      flow(x, y, v); if (o.back) { v[0] = -v[0]; v[1] = -v[1]; }                 // (run backward, all goes the other way)
+      flow(x, y, v);
       if (turn) { const C = Math.cos(turn), S = Math.sin(turn), u = v[0]; v[0] = C * u - S * v[1]; v[1] = S * u + C * v[1]; }
-      // (short arrows for slow places: the length goes with the root of the speed, or most of the picture would be dots)
+      // (short arrows for slow places: the length goes with the root of the speed, or most of the picture would be dots. Run backward, all goes the other way)
       const speed = Math.hypot(v[0], v[1]), l = Math.min(1.25 * gap, 0.95 * gap * Math.sqrt(speed / 0.8));
       if (l < 2.2) { g.globalAlpha = 0.4 * alpha; g.fillRect(px - 0.7, py - 0.7, 1.4, 1.4); continue; }
-      const ux = sign * v[0] / speed, uy = -v[1] / speed, k = Math.min(5, 0.42 * l), x0 = px - 0.5 * l * ux, y0 = py - 0.5 * l * uy, x1 = px + 0.5 * l * ux, y1 = py + 0.5 * l * uy;
-      g.globalAlpha = alpha * Math.min(1, 0.35 + l / gap);
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - k * (ux + 0.6 * uy), y1 - k * (uy - 0.6 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - k * (ux - 0.6 * uy), y1 - k * (uy + 0.6 * ux)); g.stroke();
+      const ux = way * sign * 0.5 * l * v[0] / speed, uy = -way * 0.5 * l * v[1] / speed;
+      g.globalAlpha = alpha * Math.min(1, 0.35 + l / gap); arrow(g, px - ux, py - uy, px + ux, py + uy, Math.min(5, 0.42 * l));
     }
     g.globalAlpha = 1;
   }
 
   /** The mirrors: upright lines at every whole number that the strip has one at. */
   function mirrorLines() {
-    const { lines = [{ x: 0 }, { x: 1 }], w: long } = { w: film.w, lines: film.scene.lines }, [a] = half();
+    const long = film.w, lines = film.scene.lines || [{ x: 0 }, { x: 1 }], [a] = half();
     g.lineWidth = 1.25;
     for (const { x, plain } of lines) for (let k = Math.floor((view[0] - a - x) / long); k <= Math.ceil((view[0] + a - x) / long); k++) {
       const [px] = to(x + k * long, 0);
       if (px < -1 || px > w + 1) continue;
-      const q = Math.max(0.7, Math.min(w - 0.7, px));
+      const q = Math.max(0.7, Math.min(w - 0.7, px)), end = q > w - 20;
       g.strokeStyle = plain ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.55)'; g.setLineDash(plain ? [] : [2, 6]); g.beginPath(); g.moveTo(q, 0); g.lineTo(q, h); g.stroke();
-      if (o.names && q > 20) { g.font = '13px system-ui, sans-serif'; g.textAlign = q > w - 20 ? 'right' : 'left'; g.textBaseline = 'bottom'; g.fillStyle = PALE; g.fillText('mirror', q > w - 20 ? q - 7 : q + 7, h - 7); }
+      if (o.names && q > 20) { g.font = '13px system-ui, sans-serif'; g.textAlign = end ? 'right' : 'left'; g.textBaseline = 'bottom'; g.fillStyle = 'rgba(255,255,255,.86)'; g.fillText('mirror', q + (end ? -7 : 7), h - 7); }
     }
     g.setLineDash([]);
   }
   /** The mouths: a ring where a jet blows, and one where its partner catches; lit while they do. */
   function mouths(t) {
-    const { scene, T } = film, s = scale(), sign = o.flip ? -1 : 1, [a] = half();
-    scene.jets.forEach((jet, j) => {
-      for (const way of scene.shares === false && !scene.catches ? [1] : [1, -1]) for (let k = -2; k <= 2; k++) {
+    const { scene, T } = film, s = scale(), [a] = half(), much = o.much || [1, 1], turn = o.back ? -1 : 1;
+    const each = (jet, own, way, out, tint) => {
+      // (in the mirror, and with time turned round, a heading keeps its part along the strip and turns the other. Run backward all of it is turned, and what blew catches)
+      const { dx, dy } = jetAt(jet, own, T), goes = [turn * (o.flip ? -1 : 1) * dx, turn * (way > 0 ? -dy : dy)], leaves = out !== !!o.back, on = mod(own - jet.at, T) < jet.blow, r = Math.max(6, 0.8 * jet.r * s);
+      for (let k = -2; k <= 2; k++) {
         const x = way * jet.x + k * film.w; if (Math.abs(x - view[0]) > a + jet.r) continue;
-        const own = way > 0 ? t : scene.tau - t, since = mod(own - jet.at, T), on = since < jet.blow, [px, py] = to(x, jet.y), r = Math.max(6, 0.8 * jet.r * s);
-        const only = o.much || [1, 1]; if (!(only[way > 0 ? 0 : 1] > 0.05)) continue;
-        g.strokeStyle = way > 0 ? ORANGE : BLUE; g.globalAlpha = on ? 1 : 0.55; g.lineWidth = on ? 2.4 : 1.6;
-        g.beginPath(); g.arc(px, py, r, 0, 2 * Math.PI); g.stroke();
-        // (which way the stream goes there: out of the mouth that blows, and into the one that catches. Mirrored and run backwards a heading keeps its part along the strip and turns the other)
-        const out = (way > 0) !== !!o.back, turn = o.back ? -1 : 1, { dx, dy } = jetAt(jet, own, T), ux = turn * sign * dx, uy = turn * (way > 0 ? -dy : dy), l = r + 11, k0 = out ? r + 3 : -(l + 3), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 11 * ux, y1 = y0 + 11 * uy;
-        g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - 5 * (ux + 0.7 * uy), y1 - 5 * (uy - 0.7 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - 5 * (ux - 0.7 * uy), y1 - 5 * (uy + 0.7 * ux)); g.stroke();
-        g.globalAlpha = 1;
-        if (o.names) { const above = (out ? uy : -uy) > 0.5 || py + r + 24 > h; g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = above ? 'bottom' : 'top'; g.fillStyle = way > 0 ? ORANGE : BLUE; g.fillText(out ? 'blows' : 'catches', px, py + (above ? -1 : 1) * (r + 7)); }
+        const [px, py] = to(x, jet.y);
+        g.strokeStyle = tint; g.globalAlpha = on ? 1 : 0.55; g.lineWidth = on ? 2.4 : 1.6; mouth(g, [px, py], r, goes, leaves); g.globalAlpha = 1;
+        if (o.names) { const above = (leaves ? goes[1] : -goes[1]) > 0.5 || py + r + 24 > h; g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = above ? 'bottom' : 'top'; g.fillStyle = tint; g.fillText(leaves ? 'blows' : 'catches', px, py + (above ? -1 : 1) * (r + 7)); }
       }
-    });
-    // (jets that are in no mirror: one that blows, or a pump, whose heading is into its mouth)
-    for (const jet of scene.also || []) for (let k = -1; k <= 1; k++) {
-      const x = jet.x + k * film.w; if (Math.abs(x - view[0]) > a + jet.r) continue;
-      const on = mod(t - jet.at, T) < jet.blow, [px, py] = to(x, jet.y), r = Math.max(6, 0.8 * jet.r * s), ux = sign * jet.dx, uy = -jet.dy, k0 = jet.pump ? -(r + 14) : r + 3, x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 11 * ux, y1 = y0 + 11 * uy;
-      g.strokeStyle = BLUE; g.globalAlpha = on ? 1 : 0.55; g.lineWidth = on ? 2.4 : 1.6; g.lineCap = 'round'; g.beginPath(); g.arc(px, py, r, 0, 7); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - 5 * (ux + 0.7 * uy), y1 - 5 * (uy - 0.7 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - 5 * (ux - 0.7 * uy), y1 - 5 * (uy + 0.7 * ux)); g.stroke(); g.globalAlpha = 1;
+    };
+    for (const jet of scene.jets) {
+      if (much[0]) each(jet, t, 1, true, o.rings || ORANGE);
+      if (much[1] && (scene.shares !== false || scene.catches)) each(jet, scene.tau - t, -1, false, o.rings || BLUE);
     }
+    for (const jet of scene.also || []) each(jet, t, 1, !jet.pump, BLUE); // (a jet that is in no mirror: one that blows, or a pump, whose stream goes into its mouth)
   }
 
-  const again = () => draw(last);
-  canvas.addEventListener('contextrestored', again);
-  function draw(t) {
-    last = t;
+  /** Draws the moment t. `moving`: another picture follows at once, so where the card is slow this one may be coarser. One that stays is made fine by and by. */
+  function draw(t, moving = playing) {
+    last = t; if (due) { cancelAnimationFrame(due); due = 0; }
     if (!w) return;
+    if (kept && kept.film === film && kept.t === t && kept.w === canvas.width) { lay(t, kept.ink); return; }
+    const P = film && painter(), [a, b] = half(), what = { ...o, film, t, view: [view[0], view[1], a, b], w: canvas.width, h: canvas.height };
+    P?.drop(canvas);
+    const bare = !P || (o.much && !o.much[0] && !o.much[1]), size = bare ? null : P.paint(what, moving ? fineness : 0, 1 / dpr), ready = ([W, H]) => keep(t, { from: P.canvas, at: P.canvas.height - H, W, H });
+    lay(t, size && ready(size));
+    if (size && !size[2] && !moving) P.refine(canvas, what, (fine) => lay(t, ready(fine)));
+    if (film && !P && !told) { told = true; parent.after(el('p', { class: 'fig-readout' }, 'This browser gives the page no WebGL 2, which paints the ink. The arrows show the wind instead.')); }
+  }
+  /** Where the ink stands still while much is drawn over it (`still`), it is painted once and kept. */
+  function keep(t, ink) {
+    if (!o.still) return ink;
+    const own = kept?.ink.from || document.createElement('canvas');
+    own.width = ink.W; own.height = ink.H; own.getContext('2d', { alpha: false }).drawImage(ink.from, 0, ink.at, ink.W, ink.H, 0, 0, ink.W, ink.H);
+    kept = { film, t, w: canvas.width, ink: { from: own, at: 0, W: ink.W, H: ink.H } };
+    return kept.ink;
+  }
+  /** The ink that is ready (the picture it is in, from which row on, how wide and how high), and what is drawn over it. */
+  function lay(t, ink) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
-    const P = film && painter(), [a, b] = half(); P?.hear.add(again);
-    if (film && P && !(o.much && !o.much[0] && !o.much[1])) {
-      const k = resting ? 1 : Math.min(1, fineness), // (a picture that stands still is as fine as the screen)
-         W = Math.max(8, Math.round(canvas.width * k)), H = Math.max(8, Math.round(canvas.height * k));
-      if (P.paint(film, t, [view[0], view[1], a, b], W, H, o)) {
-        g.imageSmoothingEnabled = k < 1; if (o.flip) g.setTransform(-1, 0, 0, 1, canvas.width, 0);
-        g.globalAlpha = o.dim ?? 1; g.drawImage(P.canvas, 0, P.canvas.height - H, W, H, 0, 0, canvas.width, canvas.height); g.globalAlpha = 1;
-      }
+    if (ink) {
+      const { from, at: row, W, H } = ink;
+      g.imageSmoothingEnabled = W < canvas.width; if (o.flip) g.setTransform(-1, 0, 0, 1, canvas.width, 0);
+      g.globalAlpha = o.dim ?? 1; g.drawImage(from, 0, row, W, H, 0, 0, canvas.width, canvas.height); g.globalAlpha = 1;
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!film) return;
-    o.under?.(g, to, w, h, t, scale());
-    if (o.flow) for (const f of typeof o.flow === 'string' ? [{ at: (x, y, out) => flowAt(film, o.flow, x, y, t, out), colour: { blown: ORANGE, caught: BLUE, wind: '#ffffff' }[o.flow] }] : o.flow) arrows(f);
+    o.under?.(g, to, t);
+    const flow = o.flow || (ink || told ? null : 'wind');
+    if (flow) for (const f of typeof flow === 'string' ? [{ at: (x, y, out) => flowAt(film, flow, x, y, t, out), colour: { blown: ORANGE, caught: BLUE, wind: WHITE }[flow] }] : flow) arrows(f);
     if (o.mirrors) mirrorLines();
     if (o.jets) mouths(t);
-    o.over?.(g, to, w, h, t, scale());
+    o.over?.(g, to, scale());
   }
+  /** Draws once more with the screen's next picture, however often it is asked for. */
+  const soon = () => { due ||= requestAnimationFrame(() => { due = 0; draw(last); }); };
 
   if (hand) {
-    canvas.style.touchAction = 'pan-y';
+    canvas.tabIndex = 0;
     let held = false;
     canvas.addEventListener('pointerdown', (e) => { held = true; try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is gone */ } hand('down', ...at(e), e); });
     canvas.addEventListener('pointermove', (e) => { hand(held ? 'drag' : 'over', ...at(e), e); });
-    for (const kind of ['pointerup', 'pointercancel']) canvas.addEventListener(kind, (e) => { if (held) { held = false; hand('up', ...at(e), e); } });
-    canvas.addEventListener('pointerleave', (e) => { if (!held) hand('out', ...at(e), e); });
+    for (const kind of ['pointerup', 'pointercancel']) canvas.addEventListener(kind, (e) => { if (held) { held = false; hand(kind === 'pointerup' ? 'up' : 'lost', ...at(e), e); } });
+    // (a finger scrolls the page, but where it has taken hold of something. The browser has to hear that as the finger lands)
+    canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 1 && takes?.(...at(e.touches[0]))) e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('keydown', (e) => { const push = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (push) { e.preventDefault(); hand('key', (o.flip ? -1 : 1) * push[0], push[1], e); } });
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(parent);
   onDensity(() => requestAnimationFrame(fit));
+  canvas.addEventListener('contextrestored', soon); anew.add(() => { kept = null; soon(); });
   fit();
-  return {
-    canvas, at, to, scale, fit,
-    show(f) { film = f; draw(last); }, get film() { return film; },
-    set(more) { o = { ...o, ...more }; draw(last); }, get options() { return o; },
-    look(v) { view = v; draw(last); },
-    draw, get size() { return [w, h]; },
-  };
+  return { canvas, to, scale, draw, soon, show(f) { film = f; kept = null; soon(); }, set(more) { o = { ...o, ...more }; soon(); } };
 }
 
 /** A clock of a loop of T seconds that plays forwards or backwards. `paint(t)` at every picture, sixty a second at the most. */
 export function clock({ T, paint, reduced = false, at = 0, rate = 1 }) {
-  let t = at, id = 0, seen = 0, before = 0, live = false, slow = 0, quick = 0;
-  const c = { T, dir: 1, rate, playing: !reduced, hear: new Set() };
-  const tell = () => { resting = !(live && c.playing); paint(t); for (const f of c.hear) f(t); };
+  let t = at, id = 0, due = 0, before = 0, live = false, slow = 0, quick = 0;
+  const c = { T, dir: 1, playing: !reduced, hear: new Set() };
+  const tell = () => { playing = live && c.playing; paint(t); playing = false; for (const f of c.hear) f(t); };
+  const soon = () => { due ||= requestAnimationFrame(() => { due = 0; tell(); }); };
   function tick(now) {
     if (!live) return;
     id = requestAnimationFrame(tick);
@@ -145,58 +165,54 @@ export function clock({ T, paint, reduced = false, at = 0, rate = 1 }) {
     if (before && gap < 13) return;                               // (a screen of 120 a second gets every other one)
     if (before && gap < 250) {
       // (how finely the ink is painted goes by whether the pictures come in time)
-      if (gap > 24) { quick = 0; if (++slow > 5) { slow = 0; fineness = Math.max(0.35, fineness * 0.82); } } else { slow = Math.max(0, slow - 0.2); if (++quick > 240 && fineness < 1) { quick = 0; fineness = Math.min(1, fineness * 1.1); } }
-      if (c.playing) { t = mod(t + c.dir * c.rate * Math.min(gap, 100) / 1000, c.T); seen = 1; tell(); }
+      if (gap > 30) { quick = Math.max(0, quick - 20); if (++slow > 5) { slow = 0; fineness = Math.max(0.4, fineness * 0.82); } } else { slow = Math.max(0, slow - 0.2); if (++quick > 60 && fineness < 1) { quick = 0; fineness = Math.min(1, fineness * 1.2); } }
+      if (c.playing) { t = mod(t + c.dir * rate * Math.min(gap, 100) / 1000, c.T); tell(); }
     }
     before = now;
   }
-  Object.assign(c, {
-    get: () => t,
-    set(x, quiet = false) { t = mod(x, c.T); if (!quiet) tell(); },
-    play(on = true) { c.playing = on; if (on) for (const f of c.hear) f(t); else tell(); },
-    start() { if (live) return; live = true; before = 0; if (!seen) tell(); id = requestAnimationFrame(tick); },
+  return Object.assign(c, {
+    get: () => t, set(x) { t = mod(x, c.T); soon(); },
+    play(on = true) { c.playing = on; soon(); }, still: () => c.play(false), again: soon,
+    start() { if (live) return; live = true; before = 0; soon(); id = requestAnimationFrame(tick); },
     stop() { live = false; cancelAnimationFrame(id); },
-    still() { c.play(false); },
-    again: tell,
   });
-  return c;
 }
 
 /**
- * Play, and the bar of time: one period from left to right, with a hand at now and a paler one at the mirrored moment. `film()`: what it is of (its jets' times are drawn on it), or null.
- * `mirrored`: whether the paler hand is there.
+ * Play, and the bar of time: one period from left to right, with a hand at now and a hollow one at the mirrored moment. `film()`: what it is of (its jets' times are drawn on it), or null.
  */
-export function timeBar(parent, c, { film = () => null, mirrored = true } = {}) {
+export function timeBar(parent, c, film) {
   const row = el('div', { class: 'time-row' });
   parent.append(row);
   const play = button(row, { text: '', title: 'Play or pause', onClick: () => c.play(!c.playing) });
   play.classList.add('play');
   const bar = el('canvas', { class: 'time-bar', role: 'slider', tabindex: '0', 'aria-label': 'Moment of the period', 'aria-valuemin': '0', 'aria-valuemax': String(c.T) }), g = bar.getContext('2d');
   row.append(bar);
-  let w = 0, dpr = 1, dark = null, points = null, beat = 0;
+  let w = 0, dpr = 1, look = null, points = null, beat = 0;
   const PAD = 9, H = 44, px = (t) => PAD + (w - 2 * PAD) * t / c.T;
-  function fit() { w = Math.max(60, bar.clientWidth); dpr = Math.min(3, window.devicePixelRatio || 1); bar.width = Math.round(w * dpr); bar.height = Math.round(H * dpr); dark = null; draw(); }
+  function fit() { w = Math.max(60, bar.clientWidth); dpr = Math.min(3, window.devicePixelRatio || 1); bar.width = Math.round(w * dpr); bar.height = Math.round(H * dpr); look = null; draw(); }
   function draw() {
     if (!w) return;
-    dark ||= getComputedStyle(bar); const ink = dark.getPropertyValue('--ink').trim() || '#111', muted = dark.getPropertyValue('--muted').trim() || '#777', axis = dark.getPropertyValue('--axis').trim() || '#bbb', orange = dark.getPropertyValue('--blown').trim() || ORANGE, blue = dark.getPropertyValue('--caught').trim() || BLUE;
+    look ||= getComputedStyle(bar); const colour = (name) => look.getPropertyValue(name).trim() || '#888', ink = colour('--ink'), muted = colour('--muted'), orange = colour('--blown'), blue = colour('--caught');
     const t = c.get(), f = film(), T = c.T, y = 20;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
-    g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = axis; g.beginPath(); g.moveTo(px(0), y); g.lineTo(px(T), y); g.stroke();
+    g.lineCap = 'round'; g.lineWidth = 4; g.strokeStyle = colour('--axis'); g.beginPath(); g.moveTo(px(0), y); g.lineTo(px(T), y); g.stroke();
     if (f) {
-      // (blowing on the upper rail, catching on the lower one: with several jets the two may go on at once)
+      // (blowing on the upper rail, catching on the lower one: with several jets the two may go on at once. A jet that swings is never quite still, and has no stretches)
+      const { jets, also = [], shares, catches, tau } = f.scene, plain = jets.filter((j) => !j.score);
       g.lineCap = 'butt'; g.lineWidth = 5;
-      const jets = f.scene.jets.filter((j) => !j.score); // (one that swings is never quite still, and its film's bar has no stretches)
-      for (const [jet, way] of [...jets.map((j) => [j, 1]), ...(f.scene.shares === false && !f.scene.catches ? [] : jets.map((j) => [j, -1])), ...(f.scene.also || []).map((j) => [j, 0])]) {
-        const a = way >= 0 ? jet.at : f.scene.tau - jet.at - jet.blow, Y = y + (way > 0 ? -2.5 : 2.5);
-        for (const k of [-1, 0, 1]) { const from = Math.max(0, mod(a, T) + k * T), end = Math.min(T, mod(a, T) + jet.blow + k * T); if (end > from) { g.strokeStyle = way > 0 ? orange : blue; g.beginPath(); g.moveTo(px(from), Y); g.lineTo(px(end), Y); g.stroke(); } }
+      for (const [jet, way] of [...plain.map((j) => [j, 1]), ...(shares === false && !catches ? [] : plain.map((j) => [j, -1])), ...also.map((j) => [j, 0])]) {
+        const a = mod(way >= 0 ? jet.at : tau - jet.at - jet.blow, T), Y = y + (way > 0 ? -2.5 : 2.5);
+        for (const k of [-1, 0, 1]) { const from = Math.max(0, a + k * T), end = Math.min(T, a + jet.blow + k * T); if (end > from) { g.strokeStyle = way > 0 ? orange : blue; g.beginPath(); g.moveTo(px(from), Y); g.lineTo(px(end), Y); g.stroke(); } }
       }
     }
-    g.font = `12px ${dark.fontFamily || 'system-ui'}`; g.fillStyle = muted; g.textBaseline = 'alphabetic';
-    if (mirrored && f && (f.scene.shares !== false || f.scene.catches)) {
+    g.font = `12px ${look.fontFamily || 'system-ui'}`; g.textBaseline = 'alphabetic';
+    if (f && (f.scene.shares !== false || f.scene.catches)) {
       // the two moments at which the strip is its own mirror image: where the hands meet
       for (const m of [mod(f.scene.tau / 2, T), mod(f.scene.tau / 2 + T / 2, T)]) for (const q of m < 1e-6 ? [0, T] : [m]) { g.strokeStyle = muted; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px(q), y - 9); g.lineTo(px(q), y + 9); g.stroke(); }
-      const s = mod(f.scene.tau - t, T); g.fillStyle = dark.getPropertyValue('--surface').trim() || '#fff'; g.strokeStyle = muted; g.lineWidth = 2; if (points === 'mirrored') { g.lineWidth = 2.5; g.strokeStyle = blue; g.beginPath(); g.arc(px(s), y, 10 + 4 * beat, 0, 7); g.stroke(); g.lineWidth = 2; }
-      g.beginPath(); g.arc(px(s), y, 6, 0, 7); g.fill(); g.stroke();
+      const s = mod(f.scene.tau - t, T);
+      if (points === 'mirrored') { g.lineWidth = 2.5; g.strokeStyle = blue; g.beginPath(); g.arc(px(s), y, 10 + 4 * beat, 0, 7); g.stroke(); }
+      g.fillStyle = colour('--surface'); g.strokeStyle = muted; g.lineWidth = 2; g.beginPath(); g.arc(px(s), y, 6, 0, 7); g.fill(); g.stroke();
     }
     if (points === 'now') { g.lineWidth = 2.5; g.strokeStyle = orange; g.beginPath(); g.arc(px(t), y, 11 + 4 * beat, 0, 7); g.stroke(); }
     g.fillStyle = ink; g.beginPath(); g.arc(px(t), y, 8, 0, 7); g.fill();
@@ -205,21 +221,36 @@ export function timeBar(parent, c, { film = () => null, mirrored = true } = {}) 
     bar.setAttribute('aria-valuenow', t.toFixed(2)); bar.setAttribute('aria-valuetext', `${t.toFixed(1)} of ${T} seconds`);
     const icon = c.playing ? '❚❚' : '▶\uFE0E'; if (play.textContent !== icon) { play.textContent = icon; play.setAttribute('aria-label', c.playing ? 'Pause' : 'Play'); }
   }
-  let held = false, was = false;
+  let held = false;
   const take = (e) => { const r = bar.getBoundingClientRect(); c.set(Math.max(0, Math.min(c.T * 0.99999, (e.clientX - r.left - PAD) / (r.width - 2 * PAD) * c.T))); };
-  bar.addEventListener('pointerdown', (e) => { held = true; was = c.playing; c.playing = false; try { bar.setPointerCapture(e.pointerId); } catch { /* it is gone */ } take(e); });
+  bar.addEventListener('pointerdown', (e) => { held = true; c.play(false); try { bar.setPointerCapture(e.pointerId); } catch { /* it is gone */ } take(e); });
   bar.addEventListener('pointermove', (e) => { if (held) take(e); });
-  for (const kind of ['pointerup', 'pointercancel']) bar.addEventListener(kind, () => { if (held) { held = false; c.play(was && kind === 'pointercancel'); } });
-  bar.addEventListener('keydown', (e) => { const by = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05, PageUp: 0.5, PageDown: -0.5 }[e.key]; if (by) { e.preventDefault(); c.play(false); c.set(c.get() + by); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); c.play(false); c.set(e.key === 'Home' ? 0 : c.T / 2); } else if (e.key === ' ') { e.preventDefault(); c.play(!c.playing); } });
+  for (const kind of ['pointerup', 'pointercancel']) bar.addEventListener(kind, () => { held = false; });
+  bar.addEventListener('keydown', (e) => {
+    const by = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05, PageUp: 0.5, PageDown: -0.5 }[e.key], place = { Home: 0, End: c.T * 0.99999 }[e.key];
+    if (e.key === ' ') c.play(!c.playing); else if (by || place !== undefined) { c.play(false); c.set(by ? c.get() + by : place); } else return;
+    e.preventDefault();
+  });
   c.hear.add(draw); bar.addEventListener('contextrestored', draw);
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(bar);
   onDensity(() => requestAnimationFrame(fit)); fit();
-  return { node: row, draw, /** One of the two hands is spoken of: `which` 'now' or 'mirrored', or null. */ point(which, k = 0) { if (which || points) { points = which; beat = k; draw(); } }, theme() { dark = null; draw(); }, bar, play };
+  return { draw, theme() { look = null; draw(); }, /** One of the two hands is spoken of: `which` 'now' or 'mirrored', or null. */ point(which, k = 0) { if (which || points) { points = which; beat = k; draw(); } } };
 }
 
-/** What stands over a picture while its film is being solved: which round the solve is in. */
-export function solving(parent) {
-  const n = el('div', { class: 'solving', 'aria-live': 'polite' }, 'Solving…');
-  parent.append(n);
-  return { hear: (r) => { n.textContent = `Solving: round ${r.n} of ${r.of}`; }, done: () => n.remove(), fail: (why) => { n.textContent = why; } };
+/** Asks for films for the picture `st` in `box`, one at a time. The film that was wanted last goes on show; until it is there, the solve's round stands over the picture. */
+export function asker(node, box, st, c) {
+  let wanted = null, note = null;
+  return {
+    get waiting() { return !!wanted; },
+    /** `then(film)`: told as it goes on show. `first`: before what other figures have asked for. */
+    ask(scene, then = null, first = true) {
+      if (wanted) letGo(wanted.scene);
+      note?.remove(); note = box.appendChild(el('div', { class: 'solving', 'aria-live': 'polite' }, 'Solving…'));
+      const mine = wanted = { scene };
+      filmFor(scene, { first, hear: ({ n, of }) => { if (wanted === mine) note.textContent = `Solving: ${n} of ${of} rounds done`; } }).then((film) => {
+        if (wanted !== mine) return;
+        wanted = null; note.remove(); st.show(film); then?.(film); c.again(); node.dataset.ready = '1';
+      });
+    },
+  };
 }

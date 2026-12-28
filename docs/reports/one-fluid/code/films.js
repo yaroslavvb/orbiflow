@@ -1,14 +1,75 @@
-// films.js — films of small scenes, solved away from the page's own thread and kept.
+// films.js — films of small scenes, solved away from the page's own thread and kept, and what can be read in them.
 //
-// A film is one period of a scene (engine.js), as the figures want it: the flow in the middle of each cell (units a second), for each of its N steps.
+// A film is one period of a scene (engine.js), as the figures want it: the flow in the middle of each cell (tiles a second), for each of its N steps.
 //   { scene, nx, ny, w, h, d, N, T, m, rounds, blown }      blown: Float32Array(N * nx * ny * 2)
 // Only the blown half is kept. The caught half is that one in the mirror, at the mirrored moment and turned round, and the wind is their sum: here as in the engine.
 import { makeWorker } from './make-worker.js';
-import { solveScene, anatomyOf, backwardOf } from './solve.js';
+import { createDesk } from './desk.js';
 
 export const mod = (x, n) => ((x % n) + n) % n;
-const shares = (film) => film.scene.shares !== false;
 
+// ---- asking
+let worker = null, desk = null, ids = 0;
+const open = new Map();                                              // (what has been asked and not answered yet, by its number)
+function hear({ id, round, film, parts }) {
+  const q = open.get(id);
+  if (!q) return;
+  if (round) { q.round?.(round); return; }
+  open.delete(id); q.resolve(film || parts);
+}
+/** Whoever does the work: a worker. A page that may not start one, or whose worker dies, does it itself, and what was asked of the worker is asked again. */
+function send(message) {
+  if (!worker && !desk) {
+    try { worker = makeWorker(); } catch { worker = null; }
+    if (!worker) desk = createDesk(hear);
+    else {
+      worker.onmessage = ({ data }) => hear(data);
+      worker.onerror = () => { worker?.terminate(); worker = null; desk = createDesk(hear); for (const q of open.values()) desk(q.message); };
+    }
+  }
+  if (worker) worker.postMessage(message); else desk(message);
+}
+function ask(message, round = null) {
+  const id = ++ids;
+  return { id, answer: new Promise((resolve) => { open.set(id, { message: { id, ...message }, round, resolve }); send({ id, ...message }); }) };
+}
+
+/** How much of films is kept, the last used at the end (bytes): one takes 15 to 47 megabytes. */
+const ROOM = globalThis.matchMedia?.('(pointer: coarse)').matches ? 7e7 : 2e8;
+const kept = new Map(), wanted = new Map();                          // (films by their scene; and those that are being made: { id, askers, hears, film })
+
+/** The film of a scene, once it is solved. `hear(round)`: told of each round of the solve, { n, of, change }. `first`: before what was asked for earlier. */
+export function filmFor(scene, { hear = null, first = false } = {}) {
+  const key = JSON.stringify(scene), had = kept.get(key);
+  if (had) { kept.delete(key); kept.set(key, had); return Promise.resolve(had); }
+  let job = wanted.get(key);
+  if (!job) {
+    job = { askers: 0, hears: new Set() }; wanted.set(key, job);
+    const { id, answer } = ask({ what: 'film', scene, first }, (round) => { for (const f of job.hears) f(round); });
+    job.id = id;
+    job.film = answer.then((bare) => {
+      const film = { scene, ...bare }; wanted.delete(key); kept.set(key, film);
+      let much = 0; for (const f of kept.values()) much += f.blown.byteLength;
+      while (much > ROOM && kept.size > 1) { const [oldest, f] = kept.entries().next().value; much -= f.blown.byteLength; kept.delete(oldest); }
+      return film;
+    });
+  } else if (first) send({ raise: job.id });
+  job.askers++; if (hear) job.hears.add(hear);
+  return job.film;
+}
+/** One of those who asked for this film does not want it any more. When nobody does, its solve is given up. */
+export function letGo(scene) {
+  const key = JSON.stringify(scene), job = wanted.get(key);
+  if (!job || --job.askers > 0) return;
+  wanted.delete(key); open.delete(job.id); send({ drop: job.id });
+}
+/** The step `n` of a scene taken apart: every field that the engine has between its rules (solve.js, anatomyOf). */
+export const anatomy = (scene, n) => ask({ what: 'step', scene, n, first: true }).answer;
+/** The program run backward from the step `n` (solve.js, backwardOf), without viscosity and friction where `bare`. */
+export const backward = (scene, n, bare = false) => ask({ what: 'back', scene, n, bare }).answer;
+
+// ---- reading
+const shares = (film) => film.scene.shares !== false;
 /** One step of a part of the film ('blown', 'caught' or 'wind'), whole: into `out`. */
 export function layerOf({ nx, ny, N, m, blown, scene }, part, n, out) {
   const C = 2 * nx * ny, to = n * C, from = mod(m - 1 - n, N) * C, own = part !== 'caught', other = part === 'caught' || (part === 'wind' && scene.shares !== false);
@@ -18,61 +79,7 @@ export function layerOf({ nx, ny, N, m, blown, scene }, part, n, out) {
   }
   return out;
 }
-
-/** Films that are kept, the last used at the end. One takes ten megabytes. */
-const ROOM = globalThis.matchMedia?.('(pointer: coarse)').matches ? 4 : 8;
-const kept = new Map(), waiting = new Map(), order = [];
-let worker = null, alone = false, busy = null;
-
-function hire() {
-  if (worker || alone) return;
-  try { worker = makeWorker(); } catch { worker = null; }
-  if (!worker) { alone = true; return; }
-  worker.onmessage = ({ data }) => {
-    if (data.anatomy) { answers.get(data.anatomy)?.(data.parts); answers.delete(data.anatomy); return; }
-    const job = waiting.get(data.key);
-    if (!job) return;
-    if (data.round) { for (const f of job.hear) f(data.round); return; }
-    done(job, data.film);
-  };
-  // (a page that may not start a worker solves by itself)
-  worker.onerror = () => { worker = null; alone = true; if (busy) begin(busy); };
-}
-function done(job, bare) {
-  const film = { scene: job.scene, ...bare };
-  waiting.delete(job.key); kept.set(job.key, film); busy = null;
-  while (kept.size > ROOM) kept.delete(kept.keys().next().value);
-  job.resolve(film); next();
-}
-function begin(job) {
-  busy = job;
-  if (worker) { worker.postMessage({ key: job.key, scene: job.scene }); return; }
-  const run = solveScene(job.scene, (round) => { for (const f of job.hear) f(round); });
-  const slice = () => { const until = performance.now() + 9; let r; do r = run.next(); while (!r.done && performance.now() < until); if (r.done) done(job, r.value); else setTimeout(slice, 0); };
-  slice();
-}
-function next() { if (!busy && order.length) { const job = order.shift(); if (waiting.has(job.key)) begin(job); else next(); } }
-
-/** The film of a scene, once it is solved. `hear(round)`: told of each round of the solve, { n, of, change }. `first`: before the others that wait. */
-export function filmFor(scene, { hear = null, first = false } = {}) {
-  hire();
-  const key = JSON.stringify(scene);
-  if (kept.has(key)) { const film = kept.get(key); kept.delete(key); kept.set(key, film); return Promise.resolve(film); }
-  let job = waiting.get(key);
-  if (!job) {
-    job = { key, scene, hear: new Set() };
-    job.promise = new Promise((resolve) => { job.resolve = resolve; });
-    waiting.set(key, job);
-    if (first) order.unshift(job); else order.push(job);
-  } else if (first && order.includes(job)) { order.splice(order.indexOf(job), 1); order.unshift(job); }
-  if (hear) job.hear.add(hear);
-  next();
-  return job.promise;
-}
-/** Nobody wants this film any more: it is given up where it has not been begun. */
-export function letGo(scene) { const key = JSON.stringify(scene), job = waiting.get(key); if (job && job !== busy) { waiting.delete(key); order.splice(order.indexOf(job), 1); } }
-
-/** The flow of a film at a place and a moment (seconds): `part` is 'blown', 'caught' or 'wind'. Units a second. */
+/** The flow of a film at a place and a moment (seconds): `part` is 'blown', 'caught' or 'wind'. Tiles a second. */
 export function flowAt(film, part, x, y, t, out = [0, 0]) {
   const { nx, ny, d, N, T, blown, m } = film, C = 2 * nx * ny, own = part !== 'caught', other = part === 'caught' || (part === 'wind' && shares(film));
   let u = 0, v = 0;
@@ -88,8 +95,7 @@ export function flowAt(film, part, x, y, t, out = [0, 0]) {
   out[0] = u; out[1] = v;
   return out;
 }
-
-/** The way a drop goes with the wind from the place [x, y] at the moment t, for `span` seconds (below 0: the way it came): [x, y, t] at every `every` seconds. */
+/** The way a drop goes with the wind from the place [x, y] at the moment t, for `span` seconds (below 0: the way it came): [x, y, t] at about every `every` seconds. */
 export function pathOf(film, x, y, t, span, { part = 'wind', every = film.T / film.N } = {}) {
   const n = Math.max(1, Math.round(Math.abs(span) / every)), h = span / n, out = [[x, y, t]], a = [0, 0], b = [0, 0], top = 0.5 * film.h - 1e-4;
   for (let i = 0; i < n; i++) {
@@ -97,15 +103,4 @@ export function pathOf(film, x, y, t, span, { part = 'wind', every = film.T / fi
     x += h * b[0]; y = Math.max(-top, Math.min(top, y + h * b[1])); t += h; out.push([x, y, t]);
   }
   return out;
-}
-
-/**
- * One step of a scene taken apart: every field that the engine has between its rules, for the step `n` of the solved film (solve.js, anatomyOf). `back`: instead of that the program
- * run backward from there (backwardOf), without viscosity and friction where `back` is { bare: true }. Solved by the worker, which keeps the scene's own film for it.
- */
-let asked = 0; const answers = new Map(); let own = null;
-export function anatomy(scene, n, back = null) {
-  hire();
-  if (worker) return new Promise((resolve) => { const id = ++asked; answers.set(id, resolve); worker.postMessage({ anatomy: id, back, scene, n }); });
-  return new Promise((resolve) => setTimeout(() => resolve(back ? backwardOf(own ||= {}, scene, n, back.bare) : anatomyOf(own ||= {}, scene, n)), 0));
 }

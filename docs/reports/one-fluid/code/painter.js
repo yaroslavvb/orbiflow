@@ -5,6 +5,9 @@
 // (Orbiflow keeps a picture of the ink every sixth of a second, and walks no farther than to that.)
 //
 // One card's context serves all figures of the page, for a phone gives a page only a few: each picture is painted here and copied to the figure's own canvas.
+//
+// The walk is long, and a slow card that is held for a second by one picture is taken away from the page, and from everything else on the screen. So the painter first finds out what a pixel
+// costs (priceOf). While a figure moves, its picture is as fine as the card can do in a few milliseconds. One that stands still is made fine afterwards, a strip at a time (refine).
 
 const VS = `#version 300 es
 out vec2 uv;
@@ -93,34 +96,38 @@ function program(gl, FS) {
   return { p, of };
 }
 
+const again = () => { one = null; for (const f of anew) f(); };
 /** Films that stand on the card at the same time, at the most: a phone has little room. */
 const KEPT = matchMedia?.('(pointer: coarse)').matches ? 3 : 6;
 
-let one = null;
+/** Who is to draw again when there is another painter. */
+export const anew = new Set();
+let one = null, tries = 0;
 /** The page's painter, or null where there is no card for it. */
 export function painter() {
   if (one) return one.gl ? one : null;
-  one = { gl: null, hear: new Set() };                            // (`hear`: who is to draw again when a context that was lost has come back)
+  one = { gl: null };
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-  if (!gl) return null;
-  let shader = null, even = null, vao = null, frame = null, laid = null, films = new Map();        // (the pictures of a film's parts on the card, the last used one at the end)
-  const begin = () => { shader = program(gl, FS); even = program(gl, EVEN); vao = gl.createVertexArray(); frame = laid = null; films = new Map(); };
-  begin();
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shader = null; });
-  canvas.addEventListener('webglcontextrestored', () => { begin(); for (const f of one.hear) f(); });
+  // (a browser that has just lost its card may have none for a while)
+  if (!gl) { if (++tries < 4) setTimeout(again, 3000); return null; }
+  const shader = program(gl, FS), even = program(gl, EVEN), vao = gl.createVertexArray(), frames = {}, films = new Map(), prices = new Map(), jobs = new Map(); // (films: their parts on the card, the last used one at the end)
+  let laid = null, working = 0;
+  // (a context that is taken away may never come back. So this painter goes, and the next picture makes another)
+  canvas.addEventListener('webglcontextlost', () => { setTimeout(again, 400); });
 
-  /** The picture that the ink is painted on first, at least so large. */
-  function fit(w, h) {
-    if (frame && frame.w >= w && frame.h >= h) return;
-    const size = { w: Math.max(w, frame?.w || 0), h: Math.max(h, frame?.h || 0) };
-    if (frame) { gl.deleteTexture(frame.t); gl.deleteFramebuffer(frame.f); }
+  /** The picture that the ink is painted on first, at least so large: 'now' for one that goes to the screen at once, 'fine' for the one that is made by and by. */
+  function frameOf(name, w, h) {
+    const had = frames[name];
+    if (had && had.w >= w && had.h >= h) return had;
+    const size = { w: Math.max(w, had?.w || 0), h: Math.max(h, had?.h || 0) };
+    if (had) { gl.deleteTexture(had.t); gl.deleteFramebuffer(had.f); }
     const t = gl.createTexture(), f = gl.createFramebuffer();
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, size.w, size.h);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    frame = { ...size, t, f };
+    return (frames[name] = { ...size, t, f });
   }
   /** The table of what each jet lays, made again where another scene or other inks are asked for. */
   function table(jets, T, inks) {
@@ -148,33 +155,62 @@ export function painter() {
 
   one.gl = gl; one.canvas = canvas;
   /**
-   * Paints the film at the moment t (seconds) into the lower left w by h pixels of `canvas`. `view`: [middle x, y, half width, half height].
+   * The ink of a film at the moment t (seconds), w by h pixels, into a frame; of it the rows from `from` to `to`. `view`: [middle x, y, half width, half height].
    * `much`: how much is shown of the blown ink and of the caught. `carriers`: which part of the film carries each. `inks(j, way)`: the two tones of a jet's ink.
    */
-  one.paint = (film, t, view, w, h, { much = [1, 1], carriers = ['wind', 'wind'], inks = INKS, life = 3.2, fade = 0.5, lift = 0.64, inked = null } = {}) => {
-    if (!shader || gl.isContextLost()) return false;
-    if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
-    const { of } = shader, { scene, N, T } = film, one_ = picture(film, carriers[0]), other = picture(film, carriers[1]);
-    fit(w, h);
+  function ink(frame, { film, t, view, w, h, much = [1, 1], carriers = ['wind', 'wind'], inks = INKS, life = 3.2, fade = 0.5, lift = 0.64, inked = null }, from = 0, to = h) {
+    const { of } = shader, { scene, N, T } = film, first = picture(film, carriers[0]), other = picture(film, carriers[1]), jets = inked || scene.jets, n = Math.min(JETS_MOST, jets.length), J = new Float32Array(3 * JETS_MOST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.f); gl.viewport(0, 0, w, h); gl.useProgram(shader.p); gl.bindVertexArray(vao);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, one_); gl.uniform1i(of.blowing, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, first); gl.uniform1i(of.blowing, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, other); gl.uniform1i(of.catching, 1);
-    gl.uniform4f(of.view, ...view); gl.uniform2f(of.size, film.w, film.h);
-    gl.uniform1f(of.steps, N); gl.uniform1f(of.dt, T / N); gl.uniform1f(of.period, T); gl.uniform1f(of.tau, scene.tau); gl.uniform1f(of.now, ((t % T) + T) % T);
-    const jets = inked || scene.jets, n = Math.min(JETS_MOST, jets.length), J = new Float32Array(3 * JETS_MOST);
+    gl.activeTexture(gl.TEXTURE3); gl.uniform1i(of.laid, 3); table(jets, T, inks);
     jets.slice(0, n).forEach(({ x, y, r }, j) => J.set([x, y, r], 3 * j));
-    gl.uniform1i(of.count, n); gl.uniform3fv(of.jets, J); gl.activeTexture(gl.TEXTURE3); gl.uniform1i(of.laid, 3); table(jets, T, inks);
+    gl.uniform4f(of.view, ...view); gl.uniform2f(of.size, film.w, film.h); gl.uniform1i(of.count, n); gl.uniform3fv(of.jets, J);
+    gl.uniform1f(of.steps, N); gl.uniform1f(of.dt, T / N); gl.uniform1f(of.period, T); gl.uniform1f(of.tau, scene.tau); gl.uniform1f(of.now, ((t % T) + T) % T);
     gl.uniform1f(of.life, Math.min(life, T)); gl.uniform1f(of.fade, fade); gl.uniform1f(of.lift, lift); gl.uniform2f(of.much, ...much);
-    // (a large picture goes to the card in parts: a slow card that is held for too long by one of them is taken away from the page)
-    const parts = w * h > 4e5 ? 6 : 1;
-    if (parts > 1) gl.enable(gl.SCISSOR_TEST);
-    for (let k = 0; k < parts; k++) { const from = Math.floor(k * h / parts); gl.scissor(0, from, w, Math.floor((k + 1) * h / parts) - from); gl.drawArrays(gl.TRIANGLES, 0, 3); if (parts > 1) gl.flush(); }
-    gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(even.p);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from, w, to - from); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+  }
+  /** The frame's lower left w by h pixels, their stairs evened, into the same corner of `canvas`. */
+  function show(frame, w, h) {
+    if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.useProgram(even.p); gl.bindVertexArray(vao);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, frame.t); gl.uniform1i(even.of.ink, 2);
     gl.uniform2f(even.of.part, w / frame.w, h / frame.h); gl.uniform2f(even.of.px, 1 / frame.w, 1 / frame.h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return true;
+  }
+  /** What a pixel of this film's ink costs the card, in milliseconds: the picture is painted very small and waited for, and twice as large each time until there is something to measure. */
+  function priceOf(what) {
+    const had = prices.get(what.film);
+    if (had !== undefined) return had;
+    const timed = (w, h) => { const t0 = performance.now(); ink(frameOf('now', w, h), { ...what, w, h }); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return performance.now() - t0; };
+    timed(8, 8);                                                    // (a first picture also builds the program)
+    const idle = timed(8, 8); let w = 64, h = Math.max(8, Math.round(64 * what.view[3] / what.view[2])), ms = timed(w, h) - idle;
+    while (ms < 4 && w < 1500) { w *= 2; h *= 2; ms = timed(w, h) - idle; }
+    const price = Math.max(ms, 1e-3) / (w * h) * (one.slower || 1);  // (`slower`: a check's own, to see what a slow card does)
+    prices.set(what.film, price); if (prices.size > 40) prices.delete(prices.keys().next().value);
+    return price;
+  }
+  /**
+   * Paints `what` (as ink() has it; w and h: how large it is to be on the screen) into the lower left corner of `canvas`, as finely as the card can at once: [width, height, whether that is all].
+   * `moving`: from 0 to 1 how fine a picture may be that is followed by another at once, but not under `least` if the card can help it; 0 for one that stays.
+   */
+  one.paint = (what, moving = 0, least = 0.16) => {
+    if (gl.isContextLost()) return null;
+    const ms = priceOf(what) * what.w * what.h, most = Math.min(1, Math.max(0.16, Math.sqrt(24 / ms))), k = moving ? Math.min(most, Math.max(least, moving * Math.min(1, Math.sqrt(10 / ms)))) : most, w = Math.max(8, Math.round(what.w * k)), h = Math.max(8, Math.round(what.h * k)), frame = frameOf('now', w, h);
+    ink(frame, { ...what, w, h }); show(frame, w, h);
+    return [w, h, k > 0.99];
   };
+  /** The same as finely as the screen has it, a strip at every picture of the screen, some ten milliseconds each; then `done([w, h, true])`, with the picture in `canvas`. One for each `who`. */
+  one.refine = (who, what, done) => { jobs.set(who, { what, done, row: 0 }); if (!working) working = requestAnimationFrame(work); };
+  one.drop = (who) => { jobs.delete(who); };
+  function work() {
+    working = 0;
+    const next = jobs.entries().next().value;
+    if (!next || gl.isContextLost()) { jobs.clear(); return; }
+    const [who, job] = next, { what } = job, { w, h } = what, rows = Math.max(1, Math.floor(10 / (priceOf(what) * w))), to = Math.min(h, job.row + rows), frame = frameOf('fine', w, h);
+    ink(frame, what, job.row, to); gl.flush(); job.row = to;
+    if (to === h) { jobs.delete(who); show(frame, w, h); job.done([w, h, true]); }
+    if (jobs.size) working = requestAnimationFrame(work);
+  }
   return one;
 }

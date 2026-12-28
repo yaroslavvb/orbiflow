@@ -1,4 +1,4 @@
-// scenes.js — the scenes of the figures, in the engine's own numbers (engine.js): lengths in units of half the distance from a mirror to the next but one, times in seconds.
+// scenes.js — the scenes of the figures, in the engine's own numbers (engine.js): lengths in tiles (from a mirror to the next is 1), times in seconds.
 import { orbiflowJets } from './orbiflow-jets.js';
 
 const heading = (angle) => ({ dx: Math.cos(angle), dy: Math.sin(angle) });
