@@ -49,6 +49,8 @@ const SAME = 1e-4;
 const LOOK = 2, SIGHT = 1.55;
 /** A dot of the dial goes to the next place in a period up to one and a half times so many units a second, some 350 px in his window, and where that is farther in as many whole ones as keep it under that. */
 const FAST = 1.1;
+/** So many times as fast as on the slowest of its legs it may go on another, before that takes a period more: twice, with the half that a time is rounded by. */
+const EVEN = 4 / 3;
 /** This far beside a point one copy of the pattern lies and no other: it is asked for its time. */
 const BESIDE = 0.004;
 /** So much faster or slower than its own pace, at the most, a slide goes until it is in step: at the second place, whatever moment it set out at; and where a way takes half a period, as in his view of 27 Dec, at the third, or at the worst the fifth. */
@@ -113,12 +115,13 @@ const timeOf = (late, want) => late + Math.ceil(Math.max(want, 1) - late - 0.5 -
 const waysOf = (on) => on.map(({ d }, i) => d - (i ? on[i - 1].d : 0));
 /**
  * The legs, by when the print is in bloom at each of the places `on`: each in a period, and in what the place that it leads to is late. most: the pace, in units a second, over which that is made up by whole periods (Infinity for a generator
- * of the surface: it is gone through once in a period, his note of 16 Dec). isTurned: no time puts the places in step, and it is a period.
+ * of the surface: it is gone through once in a period, his note of 16 Dec). So it is too where one would be more than twice as fast as the slowest: Play would lurch from place to place, and end each short one before it has slowed down.
+ * isTurned: no time puts the places in step, and it is a period.
  */
-const legsBy = (on, times, every, most, isTurned) => waysOf(on).map((way, i) => {
-  const late = isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9;
-  return { way, time: every * timeOf(late, way / (every * most)) };
-});
+function legsBy(on, times, every, most, isTurned) {
+  const ways = waysOf(on), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), slowest = Math.min(...ways.map((way, i) => way / timeOf(late[i], 1)));
+  return ways.map((way, i) => ({ way, time: every * timeOf(late[i], way / Math.min(every * most, EVEN * slowest)) }));
+}
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   const inMiddle = (c) => Math.hypot(c.at, c.off) < MIDDLE;

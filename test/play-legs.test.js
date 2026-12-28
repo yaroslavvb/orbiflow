@@ -234,6 +234,24 @@ test('where two distances come by turns, as at the mirror\'s corner of odd order
   assert.ok(comes.length > 10 && comes.slice(5).every(({ late }) => Math.abs(late) < 0.05), JSON.stringify(comes));
 });
 
+test('where they come at very unlike distances the far one takes a period more: no leg is more than twice as fast as another, and Play is there on time at the end of the short ones too', () => {
+  // (∗23∞ in the band went 1.09 and 4.45 by turns, each in five seconds: it came to the end of the short one up to a second and a half too soon, for it had not slowed down yet)
+  let seen = 0;
+  for (const [sig, mid, chart = ''] of [['*23i', '', 'band'], ['*237', 'k1'], ['*335', 'k1'], ['*433', 'k2'], ['*552', 'k1'], ['237', 'f1']]) {
+    const make = () => { const rig = withTime(sig, '', { chart }); if (mid) bring(rig.m, kindsOf(rig.m).find((x) => x.id === mid).p); return rig; };
+    let some = 0;
+    for (const dir of make().ctrl.pathLineTicks()) {
+      const rig = make(), q = go(rig, dir), list = q.legs?.list ?? [], ways = list.map(({ way }) => way), paces = list.map(({ way, time }) => way / time), what = `${sig} ${chart} ${dir}`;
+      if (!(Math.max(...ways) > 2.2 * Math.min(...ways)) || some++ > 2) continue;
+      assert.ok(Math.max(...paces) < 2.001 * Math.min(...paces), `${what}: ${JSON.stringify(list)}`);
+      const lates = []; let end, bloom;
+      rig.run(60 * 150, () => { const L = q.legs; if (end !== undefined && L.end !== end) lates.push(off(rig.now.t - bloom)); if (L.end !== undefined) ({ end, bloom } = L); rig.now.t += 1 / 60; });
+      assert.ok(lates.length > 5 && lates.slice(4).every((x) => Math.abs(x) < 0.2), `${what}, ${JSON.stringify(list)}: ${lates.map((x) => x.toFixed(2)).join(' ')}`); seen++;
+    }
+  }
+  assert.ok(seen > 6, `${seen} such ways`);
+});
+
 test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {
   let dots = 0, lines = 0;
   for (const [sig, id] of [['334', 'f2'], ['3333', 'f0'], ['732', 'f0'], ['2223', 'f3'], ['22222', 'f0'], ['248', 'f1'], ['3*4', 'k0'], ['23x', 'f0'], ['*245', 'k2']]) {
