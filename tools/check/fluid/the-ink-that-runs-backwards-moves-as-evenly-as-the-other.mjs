@@ -18,18 +18,19 @@ import { solvedAtOnce } from '../helpers/turn-film.mjs';
 // film's ink hidden, over the same steps of the fluid's round: the ink that is blown, alone. (When all jets flash at once the ink leaps by itself, and more so alone.)
 const HIS = 'k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625';
 
-/** On some views, [what, device, address], the print stopped: how evenly the ink moves, with that of the film and without it. */
+/** On some views, [what, device, address, most], the print stopped: how evenly the ink moves, with that of the film and without it. `most`: how much more it may leap at the worst of the ten steps. */
 async function evenOn(views, words) {
   const err0 = errors.length, bad = [], said = [];
-  for (const [what, id, hash] of views) {
+  for (const [what, id, hash, most = 0.045] of views) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
     const two = await solvedAtOnce(page) ? await inkMoves(page) : null, both = two && two.both, alone = two && two.alone;
     // (of the ten steps from one picture of the film to the next, the one at which the ink with the film's leaps the most beyond the other)
     const over = two ? Math.max(...both.rhythm.map((x, k) => x - alone.rhythm[k])) : 0;
     const line = two ? `${what}, ${dev.name}: a patch's step changes by ${both.uneven.toFixed(3)} of itself from one to the next (${alone.uneven.toFixed(3)} without the film's ink), and at the worst of the ten steps of the film by ${over.toFixed(3)} more than without; ${both.patches} steps read, of ${both.step.toFixed(1)} px` : `${what}, ${dev.name}: no film to read`;
     said.push(line);
-    // (without a browser, on the build before: 0.36 on his 432, 0.33 on 23∞, 0.25 on ∗5•, 0.12 on 442; now 0.04 at the most)
-    if (!(two && both.patches > 2000 && over < 0.1 && both.uneven < alone.uneven + 0.06)) bad.push(line);
+    // (without a browser, on the build before: 0.36 on his 432, 0.33 on 23∞, 0.25 on ∗5•, 0.22 on ∗532, 0.12 on 442, 0.07 on ∗∞∞, 0.06 on 2222, and 0.04 on ∗642, which that build would pass. Now in the page 0.02 at the
+    // most, and 0.09 on ∗5•, whose patches go less than half a pixel a step)
+    if (!(two && both.patches > 2000 && over < most && both.uneven < alone.uneven + 0.04)) bad.push(line);
     await ctx.close();
   }
   ok(bad.length === 0, `the stopped Jets stepped a sixtieth at a time: the ink moves on as evenly with the copies that run backwards as without them, and nothing is put right at each picture of their film; ${words}`,
@@ -49,5 +50,5 @@ section('his report of Sun 27 Dec 2026 ("reverse flow looks jittery … it\'s no
   ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.r0.0.0'],
   ['a cusp, 23∞', 'ipad-chrome', 'k=23∞&print=jets&tc=t2.0.r0'],
   ['a strip, ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0'],
-  ['a rosette, ∗5•', 'laptop', 'k=*5•&print=jets&chart=plane&tc=t2.r0.r0'],
+  ['a rosette, ∗5•', 'laptop', 'k=*5•&print=jets&chart=plane&tc=t2.r0.r0', 0.15],
 ], 'on six kinds of piece, two of them in a zoom\'s window or on a tablet'), 60);
