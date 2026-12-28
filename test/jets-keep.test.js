@@ -123,6 +123,24 @@ test('an offset in time that is put on beside the colours after a cut, or taken 
   assert.ok(seen > 100, `${seen} jets`);
 });
 
+test('under the Clocks too the half that nobody touched stays with the jets, however often the other one is changed, and the address says it at each step; also in a page that was opened in the Clocks', (t) => {
+  // (the jets are told as they are laid, and at a cut. Of an assignment that was put on under the Clocks nobody had told them: its address said nothing of them, and the next one did not know them)
+  const only = (jets) => jets.map(({ key, p, a, c }) => ({ key, p, a, c, t: 0, b: false })); let seen = 0;
+  for (const [sig, law, m] of [['3333', 'c3.0.1.2', 3], ['22222', 'c2.0.1.1.0', 2], ['2222', 'c2.0.1.1', 2]]) for (const pair of cuttable(makeModel(sig)).slice(0, 4)) {
+    // (the offsets of the k-th generator that takes one, in the generators that there are now)
+    const timesOn = (base, k) => { const n = tcGroup(base).std.length, rows = tcRows(base, 0), open = Array.from({ length: n }, (_, g) => g).filter((g) => offsetsOpen(rows, n, m, g).length > 1); return `t${m}.${offsetsWith(rows, new Array(n).fill(0), m, open[k % open.length], 1).join('.')}`; };
+    const put = (it, k) => { const times = timesOn(it.piece(), k); tcSet({ ...tcParse(`${it.says().split('_t')[0]}_${times}`), sig: tcSigOf(it.m) }); assert.ok(it.look(), `${sig} takes ${times}`); return linkOf(it); };
+    const first = inJets(t, sig, law); first.cutRound(...pair); const was = only(first.jets()), link = linkOf(first).replace('print=jets', 'print=clocks'), says = `${sig} cut about ${JSON.stringify(pair)}`;
+    const has = (it, how) => { it.wear('jets'); const c = apart(was, only(it.jets()), kindOf(sig)); assert.deepEqual([c.other, c.gone], [0, 0], `${says}, ${how}: ${c.other} of ${c.n} have another colour`); seen += c.n; it.end(); };
+    const pressed = (it) => { it.wear('clocks'); return [put(it, 0), put(it, 1)]; };
+    const links = pressed(first); has(first, 'two presses'); const other = openedAt(t, link); links.push(...pressed(other)); has(other, 'two presses in the page of its link');
+    links.forEach((by, k) => has(openedAt(t, by), `by its link after press ${k + 1}: ${by}`));
+    // (on a surface that nobody has cut the address says nothing of them, as it does in the Jets)
+    const plain = inJets(t, sig, law); for (const by of pressed(plain)) assert.doesNotMatch(by, /each=/, sig); plain.end();
+  }
+  assert.ok(seen > 60, `${seen} jets`);
+});
+
 test('the address is asked for again as the fluid\'s piece comes to a slider\'s last shape: what was written before that has the word of a step before, and the jets of its link had other colours', (t) => {
   // (a hyperbolic piece follows a slider once in nine or ten pictures, slider-pace.js, and an address is written a quarter of a second after the last step: of 433 strokes by lot 13 had another word then, six of them with other jets by the link)
   const it = inJets(t, '222∞', 'c2.1.0.1'), { m } = it; it.cutRound({ f: 0 }, { f: 1 }); const [{ id, len }] = cutsOf(m), go = (to) => { setLen(m, id, to, true); refresh(m); };

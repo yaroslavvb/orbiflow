@@ -752,7 +752,7 @@ let last = null;
 
 /**
  * What each jet has under an assignment (jet-copies.js has it), kept with that from piece to piece: { of, told, word, plain, had }. Pieces of the same pairs of pants have one. of: by the jet's name, what it has on its feature's own copy; told: the names of those that
- * there are now, in their order; word: that as an address says it, until the jets are first told; plain: on which shape a page that opens there has it so by itself; had: of the assignment before, what this one has in common with it: { of, color, time }.
+ * there are now, in their order; word: that as an address says it, until the jets are first told; plain: on which shape a page that opens there has it so by itself; had: of the assignment before, what this one has in common with it: { of, plain, color, time }.
  */
 const eachAnew = (word = '', had = null) => ({ of: new Map(), told: [], word, plain: '', had });
 let asked = { uid: -1, word: '' };
@@ -766,7 +766,7 @@ const halvesOf = (text) => { const parts = text.split('_'), of = (kinds) => part
 function sharedWith(tc, before) {
   if (!before || before.uid === tc.uid || before.sig !== tc.sig || before.kind !== tc.kind || before.pantsKey !== tc.pantsKey || !before.each.of.size) return null;
   const a = halvesOf(before.text), b = halvesOf(tc.text), color = tc.n > 1 && a.color === b.color, time = tc.m > 1 && a.time === b.time;
-  return color || time ? { of: before.each.of, color, time } : null;
+  return color || time ? { of: before.each.of, plain: before.each.plain, color, time } : null;
 }
 
 const affInv = (A) => {

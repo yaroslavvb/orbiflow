@@ -10,6 +10,7 @@ import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, 
 import { torusUv } from './fluid-domain-flat.js';
 import { slotsFor } from './color-sym.js';
 import { copiesOn, isAlone, onPiece, inksRound } from './tc-inks.js';
+import { shapeOfKey } from './fluid-domain-key.js';
 import { TC_MAX_JETS } from './tc-kernel.js';
 import { JET_INKS } from './ink-palette.js';
 import { MAX_BETWEEN, isBetween } from './jet-between.js';
@@ -55,7 +56,15 @@ export function buildJets(model, domain, sc = null) {
 
 /** What each jet has is told on the piece of a plan that no jets are laid for, as the Scrolls' or the Clocks' is, right before a cut and right after it: the next piece looks it up there (page-time-color.js, countOn). */
 export function tellJets(model, tc) {
-  if (tc?.each.of.size || tc?.each.word || tc?.prev?.tc.laid) tellNozzles(tc, jetNozzles(model, tc.base, null, tc));
+  if (tc?.each.of.size || tc?.each.word || tc?.each.had || tc?.prev?.tc.laid) tellNozzles(tc, jetNozzles(model, tc.base, null, tc));
+}
+/**
+ * And as such a plan is made, where an address has said it, or it is another assignment that has a half of the last one: for the address, and for a third that comes before the Jets are up. Not where each has by itself what it has. (Under the Clocks a time that was put on
+ * beside the colours took `each=` out of the address, and with the next press on the card up to 9 of the 12 jets of 3333 lost the colours that a cut had left them)
+ */
+export function tellJetsOnce(model, tc) {
+  const { told, word, had } = tc.each;
+  if (!told.length && (word || (had && had.plain !== shapeOfKey(tc.base.key)))) tellJets(model, tc);
 }
 
 /** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. */
