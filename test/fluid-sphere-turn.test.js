@@ -614,14 +614,14 @@ test('steps as long as a twelfth of a second all find the film\'s flow, and thei
   } finally { e.restore(); }
 });
 
-test('a stopped print under a hand asks nothing more of the film; an ink of another side and a clear make the shown cube anew, in that same frame, and a change of the chart none', () => {
+test('a stopped print under a hand asks nothing more of the film; an ink of another side, a clear and a change of the chart make the shown cube anew, in that same frame', () => {
   const e = engineOn(LAPTOP), faces = () => `${e.f.stats().sphereDyeFaceRes} by ${e.f.stats().sphereDyeFaceRes}`, frame = () => { e.frame(); return e.card.take(); }, anew = [...Array(3).fill('film pageStrong'), 'film ballShow3', 'film ballShow3'];
   try {
     assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
     e.go();
     for (let k = 0; k < 3; k++) assert.deepEqual(names(frame()), [], 'stopped');
     const kept = e.f.turnStats().shots, sides = new Set([faces()]);
-    for (const [what, change] of [['a lower level', { tier: 2 }], ['the full level', { tier: 0 }]]) {
+    for (const [what, change] of [['a lower level', { tier: 2 }], ['the full level', { tier: 0 }], ['Peirce\'s chart', { chart: 'peirce' }], ['the globe', { chart: 'globe' }]]) {
       Object.assign(e.on, change);
       const now = frame(), show = of(now, 'ballShow');
       assert.deepEqual([show.length, show[0].size, now.find(({ tag }) => tag === 'the ball').reads.uDyeCube], [2, faces(), 'film ballShow3'], what);
@@ -630,12 +630,6 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
       assert.deepEqual(names(frame()), [], what + ', and the frame after');
     }
     assert.ok(sides.size === 2, 'the ink had two sides');
-    // (Peirce's square had an ink of a side of its own until Sun 27 Dec 2026)
-    for (const chart of ['peirce', 'globe']) {
-      e.on.chart = chart;
-      const now = frame();
-      assert.deepEqual([names(now), now.find(({ tag }) => tag === 'the ball').reads.uDyeCube, faces()], [[], 'film ballShow3', '768 by 768'], chart);
-    }
     e.f.setDomain(e.on.d, { preserve: true, burst: false, chart: 'globe' });
     assert.deepEqual(names(frame()), anew, 'the same piece put on again, with its ink');
     e.f.clear();
