@@ -27,7 +27,7 @@ import { programsOfScene } from './chain-gl-layers.js';
 import { theLinks } from './card-programs.js';
 import { drawFirst, nameOfTexts, turnsOf } from './first-draw.js';
 import { QUAD_VS, SRGB_GLSL, compileProgramBatch } from './gl-utils.js';
-import { PIECE, likelyNext, moversOf, strandsShutter } from './plan-pane.js';
+import { PIECE, isShutterElsewhere, likelyNext, moversOf, strandsShutter } from './plan-pane.js';
 import { shaderCompile } from './shader-compile.js';
 import { soon } from './loop.js';
 
@@ -264,7 +264,8 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
     // (for a press that is near all of them at once, for that comes within the second)
     if (lacks.length) { begin(wanted && !isAside ? lacks : lacks.slice(0, 1), true); return true; }
     const isFree = ({ way, key }) => (way !== 'canvas' || !isShown()) && (!isAside || turns.isMet(key)), pick = (isOne) => { const i = laterDraws.findIndex(isOne); return i < 0 ? null : laterDraws.splice(i, 1)[0]; };
-    const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name));
+    // (what the other plane's shutter draws on the canvas waits until such a surface is up: it asks for a picture, and a page at rest would have been drawn once more for it, twelve seconds after it had come to rest)
+    const next = wanted?.find((key) => laterDraws.some((it) => keyOf(it) === key)), isFirst = (it) => (wanted ? keyOf(it) === next : isShutter(it.name) && !(it.way === 'canvas' && told && isShutterElsewhere(it.name, told.on)));
     let one = pick((it) => isFirst(it) && isFree(it));
     if (!one && !underNext && !isAside && (underNext = pick(isFirst))) { onReady(); return true; }
     if (!wanted) {

@@ -858,8 +858,11 @@ test('the other charts\' shutters come first at rest, and what they draw on the 
   hand = false;
   assert.deepEqual(paint(), ['canvas', 'wiped', 'wiped'], 'at rest it is, and the picture lies over it');
   await rest();
-  assert.equal(asked, 2, 'the flat plane\'s has the next');
-  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2]);
+  // (Mon 28 Dec 2026: it asked for a picture of its own, and a page at rest was drawn once more for a surface that was not there)
+  assert.deepEqual([paint()[0], chain.firstDraw(), asked], ['wiped', false, 1], 'the flat plane\'s asks for none');
+  chain.foresee({ kind: 'E', chart: 'plane', cones: [{}] });
+  await rest();
+  assert.deepEqual([paint(), paint()[0], chain.firstDraw(), asked], [['canvas', 'wiped', 'wiped'], 'wiped', false, 2], 'until such a surface is up');
   const { shaderCompile } = await import('../src/shader-compile.js');
   chain.prepareChartShutter();                                                         // (the projective chart's and Riemann's sphere's, begun once a flat pattern is up)
   for (let i = 0; i < 4; i++) { await shaderCompile.whenIdle(); await new Promise((r) => setTimeout(r, 5)); }
