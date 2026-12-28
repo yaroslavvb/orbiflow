@@ -335,7 +335,7 @@ export function strokeEchoes(domain, splats, now = 0) {
     const here = tcLocate(tc, x).vi, at = [tc.vals[here].t];
     for (const mv of tcMoves(tc, x)) {
       if (mv.vi === here) continue;
-      if (times) { const { t } = tc.vals[mv.vi]; if (at.includes(t)) continue; at.push(t); }
+      if (times) { const { t } = tc.vals[mv.vi]; if (times.N === 1 || at.includes(t)) continue; at.push(t); }
       // (the symmetry that carries the stroke's copy onto this one: the value of this copy after the inverse of that one's)
       const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
       const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M, !!rel.r);

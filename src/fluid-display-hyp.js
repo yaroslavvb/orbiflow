@@ -82,8 +82,8 @@ function mipHypDye(ctx, frame, F) {
   // half-plane horizon still need the parent pyramid, especially when
   // the shutter's active resolution falls during a fast touch.
   const canMip = !!(gl.LINEAR_MIPMAP_LINEAR && typeof gl.generateMipmap === 'function');
-  const hasColorSymH = !!(currentDomain && currentDomain.colorSym);
-  const linMipObjH = F.linMipObjH = canMip && !frame.overlay && !hasColorSymH && !currentDomain.hasFunnel
+  // (three inks in slots have none: ∗238c. A wheel's light is turned as its ink is, fluid-shaders-parts-h.js, HYP_RIM_FINISH_GLSL)
+  const linMipObjH = F.linMipObjH = canMip && !frame.overlay && currentDomain.colorSym?.mode !== 1 && !currentDomain.hasFunnel
     ? prepareLinMip(ctx, shownDyeFbo, fluidDarkMode(frame.dark, frame.args?.jets), gl.CLAMP_TO_EDGE)
     : null;
   F.didMip = canMip && (linMipObjH ? true : setMipFilter(gl, shownDyeFbo, true));

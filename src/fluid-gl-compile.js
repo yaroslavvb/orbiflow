@@ -96,7 +96,7 @@ function alsoFor(d, chart, far) {
   const hold = !!holdOf(d), turn = !!turnFor(d), H = d?.kind === 'H', type = d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper';
   const bent = d?.kind === 'E' ? normEuclidChart(chart, type) : 'plane', sphere = bent === 'riemann';
   return [
-    ...((H ? !d.colorSym && !d.hasFunnel : sphere && type === 'wallpaper') ? ['mip.light'] : []),
+    ...((H ? d.colorSym?.mode !== 1 && !d.hasFunnel : sphere && type === 'wallpaper') ? ['mip.light'] : []),
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),
     ...(sphere && flag('fluid.riemannSheet') ? ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'] : []),
     ...(hold ? ['hold.flat'] : []), ...((hold || turn) && H ? ['hold.table'] : []), ...(hold && H ? ['hold.plane'] : []),

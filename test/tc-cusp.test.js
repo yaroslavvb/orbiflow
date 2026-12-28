@@ -97,7 +97,7 @@ test('on every such surface the jets, the law the hand holds the fluid to, the p
       tcClear();
       tcSet({ sig: tcSigOf(m), set: 0, n, generic: false, col, perms: [], m: q, time });
       const d = buildFluidDomain(m), label = `${sig} c${n}.${col.join('.')} t${q}.${time.join('.')}`;
-      if (!d.tc) continue;
+      if (!d.tc || d.lacks) continue;                       // (colours without their times: tc-inks.test.js)
       pieces++; if (d.mid) moved++;
       if (d.times) inked++;
       laid += checkLaw({ m, base, d, gens, n, q, label, rnd });

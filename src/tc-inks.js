@@ -44,6 +44,9 @@ export function timesOf(tc) {
   };
 }
 
+/** And told so, no time at all: one copy. For colours whose times the fluid's grid does not hold. */
+export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals[0].p, t: 0 }], mul: Int16Array.of(0), inv: Int16Array.of(0), reps: [tc.reps[0]], walls: tc.walls.map((wl) => ({ ...wl, vi: 0 })), hold: null });
+
 /**
  * The fluid's piece `d` of the times of `tc` alone (timesOf), with the colours of `tc` carried over its walls: each wall with the number of what the copy behind it has (`colorSwap`), and
  * `times`, which of the values of `tc` have a copy on it.

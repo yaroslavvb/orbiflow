@@ -12,7 +12,7 @@ import {
   Z_FAR, elementOf, clipKleinDomain, wallOwners, isCompactExactArea, polyBend, sideEnds, collectPolyWalls, polyMaxRadii, polyBoundingBox, gridRadius,
 } from './fluid-domain-poly.js';
 import { FLARE_MAX, FLARE_MIN, pieceSides, pieceRows, ownCuffs, inkEnds } from './fluid-domain-ends.js';
-import { inksCanCross, timesOf, withInks } from './tc-inks.js';
+import { inksCanCross, timesOf, noTimesOf, withInks } from './tc-inks.js';
 
 /** The Poincaré disc's radius beyond which a piece of surface is too large for the fluid's one grid, where it lies round the surface's own point. */
 const KERNEL_RMAX = 0.93;
@@ -26,42 +26,40 @@ const KERNEL_FAR_RMAX = 0.957;
  */
 const FLARE_STEP = 0.05;
 
-/** The assignment, by its surface and its number, whose colours were carried over the walls last: a slider leaves it so, for a piece of copies and one without are not alike in their fineness, nor quite in their inks. */
+/** The assignment, by its surface and its number, whose colours were to be carried over the walls last: a slider leaves it so, for a piece of copies and one without are not alike in their fineness, nor quite in their inks. */
 let lastInked = '';
 
 /**
  * The piece of surface of the symmetries that cost nothing (hyperbolic surfaces): the Dirichlet piece of that
  * subgroup round the same point as the surface's own. Gives the domain, or a sentence that says why not.
  *
- * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; and
- * where there are no colours, or such that cannot be carried, the piece round another point.
+ * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; and where the times
+ * themselves are too large, the colours without them (`lacks`: that, in words). Where there are no colours, or such that cannot be carried, the piece round another point.
  */
 export function kernelDomainH(base, plan) {
   const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), wasInked = canInk && lastInked === id;
   if (!tc.walls.length) return 'This surface has no piece to copy.';
-  const copies = 'The piece of surface that ' + tc.N + ' copies make', first = () => (isOpen(base) ? openDomainH(base, tc, copies) : closedDomainH(base, tc, copies));
-  let d = wasInked ? '' : first();
+  const d = wasInked ? '' : isOpen(base) ? openDomainH(base, tc, madeOf(tc)) : closedDomainH(base, tc, madeOf(tc));
   if (typeof d !== 'string') return d;
-  if (canInk) {
-    const inked = inkedDomainH(base, tc, copies);
-    lastInked = typeof inked === 'string' ? '' : id;
-    if (lastInked) return inked;
-    if (wasInked) d = first();
-  }
-  return typeof d === 'string' && !isOpen(base) ? fartherDomainH(base, tc, copies) : d;
+  if (!canInk) return isOpen(base) ? d : fartherDomainH(base, tc, madeOf(tc));
+  lastInked = id;
+  const inked = inkedDomainH(base, tc);
+  if (typeof inked !== 'string') return inked;
+  const colours = inkedDomainH(base, tc, noTimesOf(tc));
+  return typeof colours === 'string' ? inked : { ...colours, lacks: 'The colors are shown without the times. ' + inked };
 }
 
+const madeOf = (tc) => 'The piece of surface that ' + tc.N + ' copies make';
 /** Whether a surface has a cusp or a funnel. */
 const isOpen = (base) => base.hasFunnel || !!(base.allCusps && base.allCusps.length > 0);
 
-/** That piece with the colours of `tc` carried over its walls, or the sentence, which begins with `copies`. (A test sets it beside the piece of all the copies, where there are both.) */
-export function inkedDomainH(base, tc, copies) {
-  const times = timesOf(tc), one = times.N === 1;
+/** The piece of the `times` of `tc` with its colours carried over the walls, or the sentence. (A test sets it beside the piece of all the copies, where there are both.) */
+export function inkedDomainH(base, tc, times = timesOf(tc)) {
   if (!isOpen(base)) {
-    const d = one ? base : closedDomainH(base, times, copies), piece = typeof d === 'string' ? fartherDomainH(base, times, copies) : d;
+    const d = times.N === 1 ? base : closedDomainH(base, times, madeOf(times)), piece = typeof d === 'string' ? fartherDomainH(base, times, madeOf(times)) : d;
     return typeof piece === 'string' ? piece : withInks(piece, tc, times);
   }
-  const d = openDomainH(base, times, copies);
+  const d = openDomainH(base, times, madeOf(times));
   if (typeof d === 'string') return d;
   const out = withInks(d, tc, times);
   // (how far it is round a cusp until the colours have come round too, by which the half-plane's picture is brought home: fluid-display-hyp-uv.js)

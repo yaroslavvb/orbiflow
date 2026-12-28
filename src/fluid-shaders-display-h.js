@@ -52,9 +52,10 @@ const makeDisplayHRestGlsl = (linearOut = false) => `
     float ppt = uFilter == 0 ? viewPptFromUv(uvDom, float(uDyeRes)) : 0.0;
     float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvDom, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
     gHypSparkUv = uvDom;
-    if (!(onlyLightH(lod) && uCuspCount == 0 && uColorSym == 0)) {
+    if (uColorSym != 0) inkIs(permRest, lod);
+    if (!(onlyLightH(lod) && uCuspCount == 0 && uColorSym != 1)) {
       dye = blendCuspInkH(sampleDyeClampedLod(uDye, uvDom, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip), q);
-      if (uColorSym != 0) dye = inkAtRest(dye, permRest, uvDom, lod);
+      if (uColorSym != 0) dye = inkAtRest(dye, uvDom);
       dye = applyHypChild(dye, pos, mag);
     }
     float specMask = smoothstep(1.0, 3.0, -distRim * uDpr);
@@ -310,6 +311,7 @@ void main() {` + rimSetupH(false, true) + `
   float ppt = uFilter == 0 ? viewPptFromUv(uvRec.xy, float(uDyeRes)) : 0.0;
   float lod = uUseMip > 0.5 ? hypConformalLod(pos, uChart, uUhp, uCenter, uRpx, uDpr, uvRec.xy, uDomCenter, uDomHalf, float(uDyeRes)) : 0.0;
   vec4 dye = vec4(0.0);
+  if (uColorSym != 0) inkIs(inkOfCode(int(uvRec.z + 0.5)), lod);
   bool farInk = onlyLightH(lod) && (uCuspCount == 0 || (uCuspCount > 0 && uvRec.z < 0.0));
   if (farInk) {
     // (nothing of it is seen: applyHyperbolicRimAndMip)
@@ -335,7 +337,7 @@ void main() {` + rimSetupH(false, true) + `
   } else {
     dye = sampleDyeClampedLod(uDye, uvRec.xy, float(uDyeRes), uFilter, mag, ppt, uSimTime, lod, uUseMip);
     if (uCuspCount < 0) { gCuspWCount = 1.0; dye = veilInkH(dye, uvRec.xy); }
-    if (uColorSym != 0) dye = inkAtRest(dye, inkOfCode(int(uvRec.z + 0.5)), uvRec.xy, lod);
+    if (uColorSym != 0) dye = inkAtRest(dye, uvRec.xy);
   }
   gHypSparkUv = uvRec.xy;
   if (!farInk) dye = applyHypChild(dye, pos, mag);
