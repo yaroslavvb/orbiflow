@@ -109,6 +109,8 @@ section('his note of Sat 12 Dec 2026, 21:42 ("I kind of like the Pierce Quincunc
       //  2% have none within one)
       const near = print === 'pebbles' ? 1 : 3;
       await BALLMAPS.show(P, `k=${sig}&chart=${chart}&print=${print}&marks=0`);
+      // (by one painter: until the card's programs are there the canvas draws the ball, half a second long, with bands a little wider, and no such picture is held beside one of the card's)
+      if (print === 'pebbles') await P.waitForFunction(() => window.orbiflow.disc.renderPath() === 'sphere-gl', null, { timeout: 15000 });
       const got = await P.evaluate(async ({ own, not, deg, about, near }) => {
         const o = window.orbiflow, fr = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const slideTo = async (pan) => { o.model().st.peircePan = pan.slice(); o.disc.setPeircePan(pan); o.setZoom(1.0001); o.setZoom(1); await fr(); const s = o.shot(); return { w: s.w, d: s.data.slice() }; };
