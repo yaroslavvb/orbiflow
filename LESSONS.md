@@ -1179,6 +1179,12 @@ Principle 1 says what a new print must pass. These bit each time one was added.
 - **A stand-in that gives the right answer hides a wrong question.** The unit tests of the film's engine had a formula in the place of the program that makes its pictures, and fluids that have the jets' own period, so that they could be held to
   the law exactly. All were green. A reader planted 153 faults: 68 went unseen, among them the wind of the wrong picture and the very jitter that the change was made for. Write down what each pass is told, by name, and what lay behind each
   sampler when it drew, and hold that to the clock (`account`, `test/fluid-walk.test.js`; Sun 27 Dec 2026).
+- **A mend is asked for what it was not made for, as sharply as for what it was.** The film's walk of Sun 27 Dec 2026 took the jerks out of the backward Jets, and every check of the law stayed green: it read a small picture, softened, four times a
+  second. On the screen the two sides of a mirror had come to stand a pixel or two apart, 12 of 255 for 7. He asked, on `∗•`, whether *"it satisfies the time reversal equation across the mirror"*, and the first reading at the screen's own size showed it.
+  Ask such a law of the picture itself, and in time as well as in place: the moment at which the two sides fit best, step by step, tells a side that is late from one that is off, and its coming and going is the jitter
+  (`tools/check/helpers/turn-mirror.mjs`).
+- **Two ways to reckon one thing drift apart, each of them right.** The fluid moves its ink from cell to cell, the film by one walk. Neither is wrong, and after some seconds a plume stood elsewhere in each. A small part of the one in the other at every
+  picture holds them together; how small is read off both sides, for a large part brings its own beat (a tenth, `TOWARD`, `src/fluid-turn-shaders.js`).
 - **Look at the partner at the mirrored moment before a flaw of the film is looked for in the film.** At 4.6 times zoomed a curl of the backward ink on `432` ended in teeth. Another reading of the ink, two smoother readings of the wind and four times as many
   steps of the walk all gave the same teeth, for the ink that is blown has them too, softer, at the mirrored moment: they are the flow's (Sun 27 Dec 2026). The law says where to look, and it is one still.
 - **A stand-in for the page has the page's own numbers, all of them.** The engine without a browser had the ink seep under the look `fill`, where the page takes the seeping off as soon as time turns round. The film

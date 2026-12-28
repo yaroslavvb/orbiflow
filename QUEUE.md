@@ -833,6 +833,8 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
   three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
   film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
   screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
+  And a jet that blows ends in a hard rim in such a window (`src/stream-ink.js`), where one that catches is soft: of two mirrored plumes the one has a knob and the other a glow (seen on ∗∞∞ on Sun 27 Dec 2026 without a browser, where the window opens at
+  2.1 times; in the page, which has none at his 2.1 times, both are soft).
 - **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
   the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
   Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.
@@ -850,8 +852,15 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 - **Some curls end in small teeth, in both inks.** On his `432` of Sun 27 Dec 2026, 4.6 times zoomed, the pale curl that a jet by the 4-fold centre draws some 2.5 s after its flash
   has a ragged side for a second or two, steps of 10 to 20 px on the laptop. The ink that is blown has it, and at the mirrored moment the ink that is caught, a little sharper; the page of before has it too. It is not how the film
   reads its ink or its wind, nor in how many steps it walks (tried: four times as many, and two smoother readings of the wind). Not looked for: what in the ball's flow draws it, and whether `432` with no reversal has it.
-- **A rosette is still settling when its solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
-  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. Not tried: a longer solve there.
+- **A rosette and a strip are still settling when their solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
+  before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. It is the ink of before the solve, which fades with a half-life of some three seconds (measured on ∗∞∞ and ∗• on
+  Sun 27 Dec 2026: 7 to 10 of 255 at first, half of that every three seconds). So for the first round, six seconds, the two sides of a mirror are up to twice as far apart. Not tried: more of the solve's last part, or an ink that
+  is set ahead by what two rounds of it say.
+- **On his devices nothing reads the equation, the beat or the line.** The checks of Sun 27 Dec 2026 (`tools/check/fluid/one-mirror-that-turns-time-round.mjs`) read them off the picture, in Chrome on the mini. The page's own meter reads sixteen
+  numbers of a picture and keeps none, so it can tell of none of the three (principle 10). It would need a small picture eight times in a period, and the places where the generator carries it.
+- **Sparks keep no law.** The jets that blow throw them where chance sends them, and the jets that catch take none in. They could be kept for a period and played back on the other side.
+- **Both inks could be the film's.** The film has every picture of the ink for a period, and the ink that is blown is its newest, walked on to now. Shown from there on both sides, the two would be each other's to the last digit, for one walk more in
+  each frame. The fluid's own would be kept for a stroke and for a zoom's window. Not tried.
 - **His devices.** The iPads, the phones and Safari were not tried.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.

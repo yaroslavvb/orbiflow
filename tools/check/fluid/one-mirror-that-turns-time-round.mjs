@@ -28,7 +28,7 @@ section('his ask of Sun 27 Dec 2026, 19:19 ("I want to make sure that the follow
   const err0 = errors.length;
   // (how far apart the light may be; by how much more than with no film the ink may leap at the worst of the ten steps, more on a phone, whose picture is small for patches to be followed in; and on how many places of ten thousand
   //  an edge may be that neither ink has)
-  for (const [what, id, hash, most, leap, line] of [['his view of ∗•', 'laptop', HIS, 12, 0.08, 5], ['∗• with time alone', 'ipad-chrome', TIME, 10, 0.08, 4], ['his view', 'pixel-10', HIS, 10, 0.15, 8]]) {
+  for (const [what, id, hash, most, leap, line] of [['his view of ∗•', 'laptop', HIS, 10, 0.08, 5], ['∗• with time alone', 'ipad-chrome', TIME, 8, 0.08, 4], ['his view', 'pixel-10', HIS, 7.5, 0.15, 8]]) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true), film = await solvedAtOnce(page), name = `${what}, ${dev.name}`;
     const even = film ? await inkMoves(page) : null, edges = film ? await edgesOfItsOwn(page) : null, [keeps, words] = film ? await equation(page, most) : [false, 'no film to read'];
     ok(keeps, `THE EQUATION, ${name}: what the mirror carries a place to shows what that place showed at the mirrored moment, in the other color, and is no more behind its time at one step than at the next`, words);
@@ -44,11 +44,11 @@ section('his ask of Sun 27 Dec 2026, 19:19 ("I want to make sure that the follow
 section('his ask of Sun 27 Dec 2026, 19:19 ("see if … it satisfies the time reversal equation across the mirror"), on other pieces with mirrors, and on his 432, where a turn does it: each side shows the other run backwards, step by step', async () => {
   const err0 = errors.length;
   for (const [what, id, hash, most] of [
-    ['one mirror of the ball, ∗, on a flat chart', 'laptop', 'k=*&print=jets&chart=lambert&tc=t2.r0', 12],
+    ['one mirror of the ball, ∗, on a flat chart', 'laptop', 'k=*&print=jets&chart=lambert&tc=t2.r0', 5.5],
     ['the strip ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0.r0', 12],
-    ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t2.0.0.r0', 10],
-    ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.r0.0.0', 10],
-    ['the quarter turn of 432, on the globe', 'laptop', 'k=432&print=jets&tc=t2.r0.0', 14],
+    ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t2.0.0.r0', 7.5],
+    ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t2.r0.0.0', 8.5],
+    ['the quarter turn of 432, on the globe', 'laptop', 'k=432&print=jets&tc=t2.r0.0', 12.5],
   ]) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true), [keeps, words] = await solvedAtOnce(page) ? await equation(page, most) : [false, 'no film to read'];
     ok(keeps, `THE EQUATION, ${what}, ${dev.name}`, words);
