@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createChainGL } from '../src/chain-gl.js';
+import { buildCommaMeshData, ID3 } from '../src/chain-gl-geom.js';
 import { GROUND_FS, RIBBON_VS } from '../src/chain-gl-shaders.js';
 import { SHEET_LINE_VS } from '../src/chain-gl-sheets.js';
 import { drawRibbonsLayer } from '../src/chain-gl-ribbons.js';
@@ -14,7 +15,8 @@ import { apply, fromDisc, fromOrigin, inv, mul, toDisc, tx, ty } from '../src/hy
 import { deepProjectInto, deepUnproject, enterDeepFromChart } from '../src/hyp-deep-zoom.js';
 import { makeModel } from '../src/model.js';
 import { modelOfEuclid } from '../src/euclid-model.js';
-import { scrollSpine } from '../src/motifs.js';
+import { commaPolys, kaleidoPolys } from '../src/commas.js';
+import { figureOn, kaleidoOn, lift, lone, scrollSpine } from '../src/motifs.js';
 import { collars, rims, scene } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { FINE_PX, finerKept, subdivideE2, subdivideH2 } from '../src/smooth.js';
@@ -65,6 +67,36 @@ test('no place of a curve is farther than a quarter of a px from the pieces that
     }
   }
   assert.ok(was > 5, `today's strips stand ${was} px off at 16 times`);
+});
+
+/** The outlines of the prints that are figures, by the plane they are for: the old commas (print=commas) and the Commas with their dark edge (print=drops), round points of several orders, alone and at a corner. */
+const figuresOn = (kind) => [
+  ...[1, 2, 3, 6].map((order) => commaPolys(order, 0.8, kind)[0]), ...(kind === 'H' ? [2, 3, Infinity].map((order) => kaleidoPolys(order, 0.62)[0]) : []),
+  ...[...[2, 3, 4].map((order) => figureOn('drops', order, 0.8, kind)), kaleidoOn('drops', 3, 0.62, kind)].flatMap(({ polys, under }) => [polys[0], under[0]]), lift(lone('drops', 0.55).fill[0], kind),
+];
+/** The corners of a figure's outline in turn, out of its mesh: round it goes the edge that fades out, six corners to a side, of which the third is the first that lies outside. */
+function outlineOf({ data, vertCount }) {
+  let k = 0;
+  while (data[8 * (k + 2) + 6] !== 1) k += 3;
+  return Array.from({ length: (vertCount - k) / 6 }, (_, i) => Array.from(data.subarray(8 * (k + 6 * i), 8 * (k + 6 * i) + 3)));
+}
+
+// (his note of Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make it smoother". They were curves from then on, in as many pieces at every zoom)
+test('and so it is with the figures: a comma that is brought near shows no angles, nor does its dark edge', () => {
+  let was = 0;
+  for (const kind of ['H', 'E']) for (const [i, poly] of figuresOn(kind).entries()) {
+    const mesh = (within) => buildCommaMeshData([poly], ID3, kind === 'H', true, within), curve = outlineOf(mesh(1e-9));
+    let before = outlineOf(mesh(0));
+    was = Math.max(was, farthest(kind, before, curve) * PX[kind] * 16);
+    for (const zoom of [2, 4.7, 8, 16]) {
+      const px = PX[kind] * zoom, got = mesh(FINE_PX / 2 ** Math.ceil(Math.log2(px))), pieces = outlineOf(got), has = new Set(pieces.map(key)), off = farthest(kind, pieces, curve);
+      assert.ok(off * px < 1.05 * FINE_PX, `figure ${i} of ${kind} at ${zoom}: ${off * px} px`);
+      assert.ok(off <= 1.01 * got.off, `figure ${i} of ${kind} at ${zoom}: its pieces stand ${off} off, and it says ${got.off}`);
+      assert.ok(before.every((q) => has.has(key(q))), `figure ${i} of ${kind} at ${zoom} leaves a point of the coarser curve`);
+      before = pieces;
+    }
+  }
+  assert.ok(was > 2, `the pieces of every picture stand ${was} px off at 16 times`);
 });
 
 test("the lines of a zoomed ball stand no farther than that from theirs, and go through today's points", () => {
@@ -178,6 +210,30 @@ test('only the copies that are large on the screen have the finer strip, and non
   assert.deepEqual([near.fine, near.others], [1, 1]);
   // (as fine as the nearer one wants, whose middle is the picture's: half a radius to the unit there)
   assert.ok(Math.abs(near.asked[0] - chartGeom('disc', W, H, 0, 4).Rpx) < 1e-6);
+});
+
+test('so have the copies of a figure, and its dark edge with it: in the window and near, and in the picture after the first where the view moves', (t) => {
+  const { polys, under } = figureOn('drops', 3, 0.8, 'H'), size = ({ data }) => data.length, all = [under, polys].map((p) => size(buildCommaMeshData(p, ID3, true)));
+  const at = (paint, zoom, more = {}) => {
+    const Ts = [tx(0), tx(3.2), ty(-2.4)];
+    paint.draw([null], { zoom, commas: { polys: [polys], under: [under], frames: [ID3], size: [0.8] }, byF: [Ts.map((T) => ({ f: 0, T, p: apply(T, [0, 0, 1]) }))], ...more });
+    return paint.fills.map((mesh, i) => [mesh.length, paint.drawn[i]]);
+  };
+  // (as the picture opens: the dark edge and the figure, each in the pieces of every picture, in all three copies)
+  assert.deepEqual(at(painter(t), 1), all.map((n) => [n, 3]));
+  // (brought near: the copy in the middle by itself, in finer pieces; the others lie beside the window, or are small)
+  const near = at(painter(t), 8);
+  assert.deepEqual(near.map(([, many]) => many), [2, 1, 2, 1]);
+  assert.deepEqual([near[0][0], near[2][0]], all);
+  assert.ok(near[1][0] > 1.9 * all[0] && near[3][0] > 1.9 * all[1], `${near}`);
+  // (at the top of the half-plane a copy is as near as that at zoom 1)
+  const G = chartGeom('uhp', 1376, 894, 0, 1), top = at(painter(t), 1, { chart: 'uhp', byF: [[ty(Math.log(G.y0 / G.S) - 0.7)].map((T) => ({ f: 0, T, p: apply(T, [0, 0, 1]) }))] });
+  assert.ok(top.length === 2 && top[1][0] > 1.9 * all[1], `${top}`);
+  // (while the view moves they come in the picture after the one that made the first meshes, and a slider's surfaces have none)
+  const moving = painter(t), [first, next, third] = [0, 1, 2].map(() => at(moving, 8, { rest: false }).map(([n]) => n));
+  assert.deepEqual(first, [all[0], all[0], all[1], all[1]]);
+  assert.ok(next[1] > 1.9 * all[0] && next[3] === all[1] && third[3] > 1.9 * all[1], `${next}, then ${third}`);
+  assert.deepEqual(at(painter(t), 8, { sliding: true }), all.map((n) => [n, 3]));
 });
 
 test('while the view moves the finer strips come a few to a picture, and the one at rest makes what is left; while a slider makes a new surface at every step there are none', (t) => {

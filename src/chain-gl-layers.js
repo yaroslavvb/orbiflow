@@ -13,10 +13,11 @@ import { unitLn } from './hyp.js';
 import { rimRgb, isCollapsedPoly } from './chain-gl-geom.js';
 import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
-import { drawRibbonsLayer, drawBandField, drawLineField, middleScale, strandsOf } from './chain-gl-ribbons.js';
+import { drawRibbonsLayer, drawBandField, drawLineField, comesInSight, largestPx, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
 import { tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
+import { FINE_PX } from './smooth.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 const DEFAULT_INK_DARK = [0.91, 0.91, 0.93];
@@ -188,7 +189,7 @@ function drawFunnelTintLayer(ctx, frame) {
 function drawCommasLayer(ctx, frame) {
   const { commas, n, rimByF, byF, isEuclid, isDisc, isUhp, isBand, scaleE, G, W, H, colors, sharpLinear, edgeRgb, fboDpr } = frame;
   if (!commas || !commas.polys) return;
-  const { gl, commaP, instVbo, loInstVbo, _p3 } = ctx;
+  const { gl, commaP, instVbo, loInstVbo, fineInstVbo, _p3 } = ctx, seenAt = fboDpr * frame.nearer, matG = isUhp ? G : null;
 
   for (let f = n - 1; f >= 0; f--) {
     const polys = commas.polys[f], C = commas.frames && commas.frames[f], size = commas.size ? commas.size[f] : 0;
@@ -199,10 +200,11 @@ function drawCommasLayer(ctx, frame) {
     if (!entry.hi) continue;
     const underPolys = commas.under && commas.under[f];
     const underEntry = underPolys && underPolys.length ? ctx.getCommaEntry(underPolys, C, !isEuclid) : null;
-    const far = Math.max(entry.maxR || 0, (underEntry && underEntry.maxR) || 0);
+    const widest = underEntry && underEntry.maxR > entry.maxR ? underEntry : entry, far = widest.maxR;
+    const off = seenAt ? Math.max(entry.off, underEntry ? underEntry.off : 0) : 0;
     ctx.ensureInstCap(list.length);
-    const { instBuf, loInstBuf } = ctx;
-    let hiCount = 0, loCount = 0;
+    const { instBuf, loInstBuf, fineInstBuf } = ctx;
+    let hiCount = 0, loCount = 0, fineCount = 0, finePx = 0;
     const euPad = isEuclid ? scaleE * size * 2.2 + 24 : 0;
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
@@ -224,21 +226,29 @@ function drawCommasLayer(ctx, frame) {
       }
       if (k * size * Math.max(1, fboDpr) < 1.4) continue;
       const useHi = !entry.lo || k * size * Math.max(1, fboDpr) >= 3.5;
-      writeInstMat3(useHi ? instBuf : loInstBuf, useHi ? hiCount++ : loCount++, c.T, isUhp ? G : null);
+      if (off && useHi) {
+        // (finer pieces, for a copy that is in the window and so large there that one sees those of every picture)
+        const px = seenAt * (isEuclid ? scaleE : largestPx(G, [c.T[2], c.T[5], c.T[8]], widest));
+        if (off * px > FINE_PX && (isEuclid || comesInSight(frame, widest, c.T))) { writeInstMat3(fineInstBuf, fineCount++, c.T, matG); finePx = Math.max(finePx, px); continue; }
+      }
+      writeInstMat3(useHi ? instBuf : loInstBuf, useHi ? hiCount++ : loCount++, c.T, matG);
     }
-    if (!hiCount && !loCount) continue;
+    if (!hiCount && !loCount && !fineCount) continue;
     const colRgb = parseHexRgb(colorAt(colors, f));
     const col = toColor3(colRgb, sharpLinear);
     bindChartProgram(ctx, frame, commaP);
     if (loCount) uploadSubBuf(gl, loInstVbo, loInstBuf, loCount * 9);
     if (hiCount) uploadSubBuf(gl, instVbo, instBuf, hiCount * 9);
-    const drawTier = (ent, rgb) => {
+    if (fineCount) uploadSubBuf(gl, fineInstVbo, fineInstBuf, fineCount * 9);
+    const drawTier = (ent, its, rgb) => {
       gl.uniform4f(commaP.u.uColor, rgb[0], rgb[1], rgb[2], 1.0);
-      if (loCount && ent.lo) { ctx.bindCommaInstAttrib(ent.lo, loInstVbo, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, ent.lo.vertCount, loCount); }
-      if (hiCount && ent.hi) { ctx.bindCommaInstAttrib(ent.hi, instVbo, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, ent.hi.vertCount, hiCount); }
+      const lay = (mesh, vbo, many) => { ctx.bindCommaInstAttrib(mesh, vbo, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.vertCount, many); };
+      if (loCount && ent.lo) lay(ent.lo, loInstVbo, loCount);
+      if (hiCount && ent.hi) lay(ent.hi, instVbo, hiCount);
+      if (fineCount) lay(ctx.finerFigure(ent, its, C, !isEuclid, finePx), fineInstVbo, fineCount);
     };
-    if (underEntry && underEntry.hi) drawTier(underEntry, toColor3(rimRgb(colRgb, edgeRgb), sharpLinear));
-    drawTier(entry, col);
+    if (underEntry && underEntry.hi) drawTier(underEntry, underPolys, toColor3(rimRgb(colRgb, edgeRgb), sharpLinear));
+    drawTier(entry, polys, col);
   }
 }
 

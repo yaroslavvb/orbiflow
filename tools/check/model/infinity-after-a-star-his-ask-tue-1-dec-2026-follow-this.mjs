@@ -1,6 +1,7 @@
 import {
   section, ok, waitFrames, settled, open, state, openPrints, pickPrint, rest, snap, diff, inked, setRange,
 } from '../harness.mjs';
+import { mirrorOn } from '../helpers/mirror-ink.mjs';
 
 section('∞ after a ∗ (his ask, Tue 1 Dec 2026: "follow this advice of Neon to implement * infintiy combinations … in the visualizer")', async () => {
   const { page: K } = await open({ viewport: { width: 1280, height: 860 } }, 'k=22*i', true);
@@ -58,20 +59,33 @@ section('∞ after a ∗ (his ask, Tue 1 Dec 2026: "follow this advice of Neon t
   await settled(K);
   const dk = await deepK();
   ok(dk.ok && dk.depth > 1.9 && dk.depth < 2.001 && (await inked(K, 'c2')) > 4, 'swiped into the corner four times: the middle stands 2 inside its horocycle and no deeper, the picture whole', 'depth ' + dk.depth.toFixed(3));
-  const fan = await K.evaluate(({ z, dir }) => {
-    const c = document.getElementById('c2'), r = c.getBoundingClientRect(), sh = window.orbiflow.shot(), k = sh.w / r.width, R = Math.max(10, 0.94 * Math.min(r.width, r.height) / 2);
-    const ex = r.width / 2 + R * dir[0], ey = r.height / 2 - R * dir[1], r0 = Math.sqrt((4 * R) / z), r1 = Math.sqrt((4 * R * 3.2) / z), h = sh.data.length / 4 / sh.w;
-    const line = (x, y) => { const X = Math.round(x * k), Y = Math.round(y * k); if (X < 0 || Y < 0 || X >= sh.w || Y >= h) return false; const i = 4 * (Y * sh.w + X), d = sh.data; return d[i] >= 60 && d[i] <= 215 && d[i + 2] - d[i + 1] >= 6; };
-    const o = { near: 0, nearAll: 0, far: 0, farAll: 0, r0, r1 };
-    for (let y = Math.floor(ey - 1.6 * r1); y <= ey + 1.6 * r1; y++) for (let x = Math.floor(ex - 1.6 * r1); x <= ex + 1.6 * r1; x++) {
-      const rr = Math.hypot(x - ex, y - ey), q = Math.hypot(x - r.width / 2, y - r.height / 2);
-      if (q > R - 3) continue;
-      if (rr > 9 && rr < 0.85 * r0) { o.nearAll++; if (line(x, y)) o.near++; }
-      else if (rr > 1.15 * r1 && rr < 1.6 * r1) { o.farAll++; if (line(x, y)) o.far++; }
-    }
-    return o;
-  }, dk);
-  ok(fan.nearAll > 2000 && fan.near === 0 && fan.far > 0.05 * fan.farAll, 'close to the corner no line is drawn, and farther off all of them are: no solid wedge', `(within ${(0.85 * fan.r0).toFixed(0)} px of it ${fan.near} of ${fan.nearAll} pixels hold a line's ink; from ${(1.15 * fan.r1).toFixed(0)} px on ${((100 * fan.far) / fan.farAll).toFixed(0)} %)`);
+  // (how much of a line's ink a pixel has is told on the way from the ground to a whole line, by night and by day. The page was light when this was written, and has been dark by itself since Fri 11 Dec 2026: what was
+  //  looked for until Sun 27 Dec, a blue gray on a pale ground, is nowhere in the dark picture, and no wedge would have been seen either)
+  const fanIn = async (theme) => {
+    await K.evaluate((theme) => window.orbiflow.setTheme(theme), theme); await rest(K);
+    return K.evaluate(({ z, dir, ground, line }) => {
+      const c = document.getElementById('c2'), r = c.getBoundingClientRect(), sh = window.orbiflow.shot(), k = sh.w / r.width, R = Math.max(10, 0.94 * Math.min(r.width, r.height) / 2);
+      const ex = r.width / 2 + R * dir[0], ey = r.height / 2 - R * dir[1], r0 = Math.sqrt((4 * R) / z), r1 = Math.sqrt((4 * R * 3.2) / z), h = sh.data.length / 4 / sh.w;
+      const [wr, wg, wb] = line.map((v, i) => v - ground[i]), whole = wr * wr + wg * wg + wb * wb, d = sh.data;
+      const inkAt = (x, y) => {
+        const X = Math.round(x * k), Y = Math.round(y * k), i = 4 * (Y * sh.w + X);
+        if (X < 0 || Y < 0 || X >= sh.w || Y >= h) return 0;
+        const pr = d[i] - ground[0], pg = d[i + 1] - ground[1], pb = d[i + 2] - ground[2], t = (pr * wr + pg * wg + pb * wb) / whole;
+        return Math.hypot(pr - t * wr, pg - t * wg, pb - t * wb) < 24 ? t : 0;
+      };
+      const o = { near: 0, nearAll: 0, far: 0, farAll: 0, r0, r1 };
+      for (let y = Math.floor(ey - 1.6 * r1); y <= ey + 1.6 * r1; y++) for (let x = Math.floor(ex - 1.6 * r1); x <= ex + 1.6 * r1; x++) {
+        const rr = Math.hypot(x - ex, y - ey), q = Math.hypot(x - r.width / 2, y - r.height / 2);
+        if (q > R - 3) continue;
+        // (up to 16 px it is the corner's own mark: its dot on the rim, and since his word of Mon 14 Dec 2026 the arrow that turns about it, marks.js, cuspArcParams)
+        if (rr > 16 && rr < 0.85 * r0) { o.nearAll++; if (inkAt(x, y) > 0.08) o.near++; }
+        else if (rr > 1.15 * r1 && rr < 1.6 * r1) { o.farAll++; if (inkAt(x, y) > 0.5) o.far++; }
+      }
+      return o;
+    }, { ...dk, ...mirrorOn(theme === 'dark') });
+  };
+  const fans = { 'by day': await fanIn('light'), 'by night': await fanIn('dark') };
+  ok(Object.values(fans).every((fan) => fan.nearAll > 2000 && fan.near === 0 && fan.far > 0.05 * fan.farAll), 'close to the corner no line is drawn, and farther off all of them are: no solid wedge', `(${Object.entries(fans).map(([when, fan]) => `${when}: within ${(0.85 * fan.r0).toFixed(0)} px of it ${fan.near} of ${fan.nearAll} pixels hold a line's ink; from ${(1.15 * fan.r1).toFixed(0)} px on ${((100 * fan.far) / fan.farAll).toFixed(0)} %`).join('; ')})`);
   await K.click('#reset2'); await waitFrames(K, 2);
   ok((await deepK()).depth < 0, 'Centre brings the picture back out');
   await K.fill('#custom-in', ''); await K.type('#custom-in', '2*i'); await K.waitForFunction(() => window.orbiflow.state().sig === '2*∞'); await waitFrames(K, 2);

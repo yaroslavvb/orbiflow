@@ -11,7 +11,7 @@ import { radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 
-const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0];
+const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0], NO_BAND = Object.freeze({});
 
 /**
  * How many px the plane's unit has where a copy is drawn largest: at its nearest place to the middle of a round picture, and at the farthest too of a radial one, the equal-area view of which grows outward; at
@@ -59,6 +59,11 @@ function sightFor(G, poly, entry, ribbon, maxR = entry.maxR) {
 }
 /** Does a copy lie beside it, with nothing in the window? Told by its middle and its size alone. (Such copies were drawn all the same, and looked at longer than the others: Fri 25 Dec 2026) */
 const isBeside = (T, { x, y, z, beside }) => z * T[8] - x * T[2] - y * T[5] > beside;
+/** Is any of a figure's copy in the window, by its middle and its size (entry: chain-gl.js, getCommaEntry)? */
+export function comesInSight(frame, entry, T) {
+  const sight = sightFor(frame.G, NO_BAND, entry, frame.ribbon);
+  return sight ? !isBeside(T, sight) : cullHypBall(frame, entry, T, 0, 4) >= 0;
+}
 /** Does the outline of a copy come into it? (By the copy's size alone nearly every copy did, and all the strands of 222222 were made finer for a window that shows two of them. Fri 25 Dec 2026) */
 function comesInto(poly, T, sight) {
   if (isBeside(T, sight)) return false;

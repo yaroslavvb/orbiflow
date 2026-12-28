@@ -1,7 +1,9 @@
-import { section, ok, waitFrames, settled, open, state, pickPrint, pick, discAt, inked } from '../harness.mjs';
+import { section, ok, waitFrames, settled, open, state, pickPrint, pick, rest, snap, discAt, inked } from '../harness.mjs';
 
 section('his ask, Sun 29 Nov 2026: "For the Poincaré disk, reuse the poincare visualizer developed in https://spacesheep.dev/@yaroslavvb/two-features-two-handles page"', async () => {
-  const P = (await open({ viewport: { width: 1440, height: 900 } })).page;
+  // (on 3333, by its address: the page itself opened on it until Tue 15 Dec 2026, when he asked for ∗642 as "the default view you land on".
+  //  The four commas and the point P that are asked for here are of 3333)
+  const P = (await open({ viewport: { width: 1440, height: 900 } }, 'k=3333')).page;
   const pane = () => P.evaluate(() => { const p = window.orbiflow.pane(); return p ? { gl: p.gl, shapes: p.shapes, kind: p.kind } : null; });
   // the two tones of that pane's print, counted in the Pattern pane as it is seen
   const tones = () => P.evaluate(() => { const d = window.orbiflow.shot().data; let ground = 0, ink = 0; for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; if (Math.abs(r - 154) < 14 && Math.abs(g - 213) < 14 && Math.abs(b - 204) < 14) ground++; else if (Math.abs(r - 79) < 16 && Math.abs(g - 163) < 16 && Math.abs(b - 151) < 16) ink++; } return { ground: ground / (d.length / 4), ink: ink / (d.length / 4) }; });
@@ -83,10 +85,20 @@ section('his ask, Sun 29 Nov 2026: "For the Poincaré disk, reuse the poincare v
   // his ask, Mon 30 Nov 2026: "use different colors for the dashed line connecting the two points I selected and the cut
   // that separates them. Use the same color for the dashed line of the cut and the button which says Cut"
   const Q = (await open({ viewport: { width: 1440, height: 900 } }, 'k=33333')).page;
-  const accent = () => Q.evaluate(() => { const d = window.orbiflow.shot().data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 15) + Math.abs(d[i + 1] - 118) + Math.abs(d[i + 2] - 110) < 30) n++; return n; });
-  const none = await accent();
-  await Q.evaluate(() => { window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 1 }); }); await waitFrames(Q, 2);
-  const pending = await accent();
-  ok(pending - none > 300 && await Q.evaluate(() => { const b = getComputedStyle(document.getElementById('cut')).backgroundColor.match(/\d+/g).map(Number); return Math.abs(b[0] - 15) + Math.abs(b[1] - 118) + Math.abs(b[2] - 110) < 6 && !document.getElementById('cut').disabled; }), 'with two chosen, the cut round them is dashed in the colour of the Cut button (the arc between them stays in ink)', `(${pending - none} pixels of that colour appear in the pattern)`);
+  // (by night and by day: each has its own colour for that button. The page was light when this was written and has been dark by itself since
+  //  Fri 11 Dec 2026, and until Sun 27 Dec the day's colour stood here as a number)
+  const dashed = {};
+  for (const theme of ['dark', 'light']) {
+    await Q.evaluate((theme) => { window.orbiflow.setTheme(theme); window.orbiflow.choose(null); window.orbiflow.choose({ f: 0 }); }, theme); await rest(Q);
+    await snap(Q, 'one');
+    await Q.evaluate(() => window.orbiflow.choose({ f: 1 })); await rest(Q);
+    await snap(Q, 'two');
+    dashed[theme] = await Q.evaluate(() => {
+      const b = document.getElementById('cut'), button = getComputedStyle(b).backgroundColor, c = button.match(/\d+/g).map(Number);
+      const count = (d) => { let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]) < 30) n++; return n; };
+      return { px: b.disabled ? 0 : count(window.__two) - count(window.__one), button };
+    });
+  }
+  ok(dashed.dark.px > 300 && dashed.light.px > 300 && dashed.dark.button !== dashed.light.button, 'with two chosen, the cut round them is dashed in the colour of the Cut button (the arc between them stays in ink)', `(${Object.entries(dashed).map(([theme, x]) => `${theme}: ${x.px} pixels of its ${x.button} appear in the pattern`).join('; ')})`);
   await Q.context().close();
 }, 24);

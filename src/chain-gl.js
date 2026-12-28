@@ -271,7 +271,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     _strandCounts: { tinyCount: 0, midCount: 0, loCount: 0, hiCount: 0, fineCount: 0, finePx: 0 },
     setChartUniforms,
     ensureInstCap, ensureWeaveCap, ensureConeCap, ensureFunnelCap, ensureCuspCap, ensureLineCap, ensureFlatCap, ensureKagomeCap,
-    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, sheets: createTileSheets(),
+    getPolyEntry, standsOff, finerStrip, finerFill, getFillPolyEntry, getCommaEntry, finerFigure, sheets: createTileSheets(),
     bindInstAttrib, bindDotInstAttrib, bindCommaInstAttrib,
     ribbonWmax: (poly, zWmax) => (poly.wmax || 11.0) * zWmax,
     strandWmaxPad: (poly, zWmax) => (poly.wmax || 11) * zWmax,
@@ -1175,10 +1175,7 @@ export function createChainGL(overlayCanvas, opts = {}) {
     const frameKey = `${C[0].toFixed(6)},${C[1].toFixed(6)},${C[2].toFixed(6)},${C[3].toFixed(6)},${C[4].toFixed(6)},${C[5].toFixed(6)},${C[6].toFixed(6)},${C[7].toFixed(6)},${C[8].toFixed(6)}|${isHyp ? 1 : 0}`;
     let entry = commaCache.get(polys);
     if (entry && entry.frameKey === frameKey) return entry;
-    if (entry) {
-      if (entry.hi) { gl.deleteVertexArray(entry.hi.vao); gl.deleteBuffer(entry.hi.vbo); }
-      if (entry.lo) { gl.deleteVertexArray(entry.lo.vao); gl.deleteBuffer(entry.lo.vbo); }
-    }
+    if (entry) freeFill({ slot: entry.hi, light: entry.lo, fine: entry.fine });
     const hiMesh = buildCommaMeshData(polys, C, isHyp, true);
     const hi = hiMesh.vertCount > 0 ? createCommaMeshVao(hiMesh.data, hiMesh.vertCount) : null;
     const loMesh = isHyp ? buildCommaMeshData(polys, C, isHyp, false) : null;
@@ -1186,9 +1183,24 @@ export function createChainGL(overlayCanvas, opts = {}) {
     // (how far the figures go from their own place, for the half-plane: chain-gl-layers.js, drawCommasLayer)
     let maxZ = 1;
     if (isHyp) for (const poly of polys) if (poly) for (const q of poly) maxZ = Math.max(maxZ, C[6] * q[0] + C[7] * q[1] + C[8] * q[2]);
-    entry = { frameKey, hi, lo, maxR: Math.acosh(maxZ) };
+    entry = { frameKey, hi, lo, off: hiMesh.off, ...hypBoundsOf(maxZ) };
     commaCache.set(polys, entry);
+    if (finerLeft < Infinity) finerLeft = 0;
     return entry;
+  }
+  /**
+   * The mesh of those figures for the copies that a zoom has brought so near that one sees what their curves are cut into (finerStrip, for a strand). The one before it, while there is no time left to make it.
+   * (Until Sun 27 Dec 2026 they had one mesh at every zoom: at six times a comma of 3333 was a polygon with corners of four degrees, and at the top of the half-plane as it opens. His note of Fri 4 Dec: "I can see angles, find a way to
+   * make it smoother")
+   */
+  function finerFigure(entry, polys, C, isHyp, px) {
+    if (!(finerLeft > 0)) return entry.fine || entry.hi;
+    return finerKept(entry, px, (within, was) => {
+      const { data, vertCount } = buildCommaMeshData(polys, C, isHyp, true, within);
+      freeFill({ slot: was });
+      finerLeft -= vertCount / 9;                                       // (a point has three triangles, one of the figure and two of its edge)
+      return createCommaMeshVao(data, vertCount);
+    });
   }
 
   const flatBoundsOf = (poly) => {

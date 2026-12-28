@@ -21,7 +21,7 @@ const COMMA_TEX_SIZE = 256;
 const MAX_ITEMS = 128;
 const MAX_EDGES = 32;
 const MAX_IDEALS = 16;
-const MAX_POLY_VERTS = 256;
+const MAX_POLY_VERTS = 384;
 
 const IS_WEBKIT = typeof navigator !== 'undefined'
   && /AppleWebKit/i.test(navigator.userAgent)
@@ -74,7 +74,7 @@ void main() {
   float d2 = 1e20;
   bool inside = false;
   vec2 prev = texelFetch(uPolyTex, ivec2(uVertCount - 1, 0), 0).xy;
-  for (int i = 0; i < 256; i++) {
+  for (int i = 0; i < ${MAX_POLY_VERTS}; i++) {
     if (i >= uVertCount) break;
     vec2 cur = texelFetch(uPolyTex, ivec2(i, 0), 0).xy;
     vec2 e = cur - prev;
@@ -958,7 +958,8 @@ function sampleSmoothCommaDisc(pts0, L_si, smoothClosedPath) {
   while (rc > 1 && Math.hypot(rawX[0] - rawX[rc - 1], rawY[0] - rawY[rc - 1]) <= 1e-5) rc--;
   if (rc < 3) return null;
 
-  for (const sub of [4, 3, 2, 1]) {
+  // (eight pieces of the curve to a point of the outline, where the card has room for them. Until Sun 27 Dec 2026 it had four, and at seven times a comma of 3333 was a polygon: his note of Fri 4 Dec, "I can see angles")
+  for (const sub of [8, 4, 3, 2, 1]) {
     const vx = [], vy = [];
     let cx = 0, cy = 0;
     const rec = {

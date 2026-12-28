@@ -51,7 +51,9 @@ section('mirrors + handles (his ask, Sun 29 Nov 2026: "Extend this visualizer to
   }
   await pick(page, 'o33'); await settled(page);
   for (let i = 0; i < 3; i++) { await snap(page, 'warm'); await waitFrames(page, 2); }
-  await snap(page, 'h0');
+  // (a picture with the group's marks, `name`, and without them, `name` + 'bare')
+  const both = async (name) => { await snap(page, name); await page.evaluate(() => window.orbiflow.setMarks(false)); await rest(page); await snap(page, name + 'bare'); await page.evaluate(() => window.orbiflow.setMarks(true)); await rest(page); };
+  await both('h0');
   // a tap on one half of the tube chooses that end of the handle
   {
     // (beside the gap, on the tube: from the point that the name marks as far again from the other end as that is)
@@ -81,8 +83,12 @@ section('mirrors + handles (his ask, Sun 29 Nov 2026: "Extend this visualizer to
     ok(st.cuts.length === 2 && st.cuts[1].sides.map((x) => x.join()).sort().join('|') === 'f0,c1-|f1,c1+' && s.pieces.length === 2 && pieceOf(s, 'c1-') === pieceOf(s, 'f0') && pieceOf(s, 'c1+') === pieceOf(s, 'f1') && pieceOf(s, 'c1-') !== pieceOf(s, 'c1+'), 'a cut round o⁻ and P: the handle now runs from one piece to the other');
   }
   await page.evaluate(() => window.orbiflow.choose(null)); await waitFrames(page, 2);
-  await snap(page, 'h2');
-  ok((await diff(page, 'h0', 'h2')) < 0.002, 'and that cut has not moved the pattern either (its coordinates were read afresh)', `(${((await diff(page, 'h0', 'h2')) * 100).toFixed(3)} %)`);
+  await both('h2');
+  // (Since Mon 14 Dec 2026, 21:51, "make sure the generators are rendered properly", a handle has the lines of two translations among the marks: along its waist, and round it. The second is told where both ends of
+  //  the handle are on one pair of pants (pattern.js, loopRecord), so it goes with this cut, which parts them. The print is asked by itself therefore, and the marks whether each stands where one stood)
+  const newMarks = await page.evaluate(() => { const [a, a0, b, b0] = ['__h0', '__h0bare', '__h2', '__h2bare'].map((k) => window[k]), off = (u, v, i) => Math.abs(u[i] - v[i]) + Math.abs(u[i + 1] - v[i + 1]) + Math.abs(u[i + 2] - v[i + 2]); let marks = 0, fresh = 0; for (let i = 0; i < b.length; i += 4) if (off(b, b0, i) > 24) { marks++; if (off(a, a0, i) <= 24) fresh++; } return { marks: marks / (b.length / 4), fresh: fresh / (b.length / 4) }; });
+  const moved2 = await diff(page, 'h0bare', 'h2bare');
+  ok(moved2 < 0.002 && newMarks.marks > 0.002 && newMarks.fresh < 0.0002, 'and that cut has not moved the pattern either (its coordinates were read afresh)', `(${(moved2 * 100).toFixed(3)} % of the print; of its marks, ${(newMarks.marks * 100).toFixed(2)} % of the picture, ${(newMarks.fresh * 100).toFixed(3)} % where none stood before)`);
   {
     // the handle's own Twist: the pattern slides along the waist, no piece of the figure moves
     const c0 = await stands(page);
