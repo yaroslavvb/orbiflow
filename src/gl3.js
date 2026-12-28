@@ -430,6 +430,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const plain = plainProgs.want(), worn = printed() ? printProg.want() : !ruled() || skinProg.want();
     return plain && worn;
   };
+  /** Is one of them still to come? (Nothing is asked for) */
+  const lacks = () => !plainProgs?.isThere() || (printed() ? !printProg.isThere() : ruled() && !skinProg.isThere());
   /** Is the program there that a surface opens with? It is asked for where it is not: before the first figure in a print it may not have come yet. */
   S.canOpen = () => ensureGl() && printProg.want();
   // A fully open printed sheet and all of its tiles use screen coordinates.
@@ -615,8 +617,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     otherSize = !!held;
     canvas.style.objectFit = held ? held.fit : ''; canvas.style.objectPosition = held ? `${held.x.toFixed(2)}px ${held.y.toFixed(2)}px` : '';
   }
-  // (the size of a canvas is a question to the card: nobody asks it while a figure waits for programs that the card is linking in its line, for nothing is drawn until they are there)
+  // (the size of a canvas is a question to the card: nobody asks it while a figure waits for programs that the card is linking in its line, for nothing is drawn until they are there. And a canvas that is given another size is
+  // empty: where a picture stands on it that one stays, in its own place, until the next is drawn. The donut in the Jets needs none of the programs that it is cut with: at the first press of the scissors on a card that never saw
+  // them the Surface stood empty until they had come, found Sun 27 Dec 2026)
   function syncRect() {
+    if (awaited && draws) { rectDirty = true; return; }
     const rect = canvas.getBoundingClientRect(), isPutOff = awaited && cardIsBusy();
     rectLeft = rect.left; rectTop = rect.top;
     rectDirty = isPutOff;
@@ -1600,7 +1605,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     before = null;
     dirty = unseen = false;
     lastRenderedAt = at;
-    if (!cardIsBusy()) ensureSize();                          // (before any program is begun: syncRect)
+    if (!cardIsBusy() && (veiled || !draws || !lacks())) ensureSize();       // (before any program is begun, and not in the place of a picture that has to stand until they are there: syncRect)
     awaited = !veiled && (!ensureGl() || !dressed());
     ensureSize();
     const wasMoving = isAnim();

@@ -243,6 +243,28 @@ for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`a figure is not
   assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for it');
 });
 
+// (found Sun 27 Dec 2026: the donut in the Jets is drawn with the figure's own programs, and the scissors have it cut with the print's. They make the pane narrower with the same press, and until the print's had come, at the first press
+// on a card that never saw them, the Surface stood empty)
+for (const [what, [pose, dress]] of Object.entries(WEARS)) test(`while a figure waits for its programs the picture that stands there stays, though its pane has another size by now: ${what}`, async (t) => {
+  let told = null;
+  globalThis.ResizeObserver = class { constructor(tell) { told = tell; } observe() {} };
+  t.after(() => { delete globalThis.ResizeObserver; });
+  const { stage, gl } = openStage(t), { canvas } = gl, from = () => gl.log.length, since = (n) => gl.log.slice(n).filter((x) => x === 'canvas' || x.startsWith('drawn'));
+  stage.setPose(modelPose('torus')); stage.render(900); await settled(); stage.render(1000);
+  assert.deepEqual([stage.awaiting(), canvas.width, canvas.height], [false, 1600, 1200]);
+  const n = from(), box = { left: 0, top: 0, width: 600, height: 600 };
+  canvas.getBoundingClientRect = () => box; stage.invalidateRect(); told();
+  stage.setPose(pose); dress(stage);
+  for (let at = 1016; at < 1100; at += 16) { stage.render(at); stage.rect(); }
+  assert.equal(stage.awaiting(), true, 'it is not to be drawn yet');
+  assert.deepEqual([since(n), canvas.width, canvas.height], [[], 1600, 1200], 'and the canvas has not been given another size, which would have emptied it');
+  assert.equal(canvas.style.objectFit, 'cover', 'the picture on it stands as it was drawn');
+  await settled();
+  assert.deepEqual([stage.awaiting(), canvas.width, canvas.height, canvas.style.objectFit], [false, 1200, 1200, ''], 'with its programs it has the size of its pane');
+  assert.ok(since(n).at(-1).startsWith('drawn'), 'and is drawn in the same turn');
+  assert.deepEqual([gl.waits.filter((x) => x !== 'finished'), gl.early], [[], []], 'and nobody has waited for the card');
+});
+
 for (const [what, [pose, dress]] of Object.entries(WEARS)) for (const drawnBefore of [true, false]) test(`a context that was taken away is asked for again, and the figure comes back with it: ${what}, ${drawnBefore ? 'once it was drawn' : 'while its programs were being linked'}`, async (t) => {
   const { stage, gl, lose } = openStage(t), drawn = () => gl.log.filter((x) => x.startsWith('drawn')).length;
   stage.setPose(pose); dress(stage); stage.render(900);
