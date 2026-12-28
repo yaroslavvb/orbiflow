@@ -440,10 +440,11 @@ c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
     <tr><td>Afterwards</td><td>the loop is closed and played</td><td>it goes on solving, and each period is written over the last</td><td><a href="https://github.com/yaroslavvb/orbiflow/blob/1a88f97/src/fluid-gl-step.js"><code>fluid-gl-step.js</code></a></td></tr>
     <tr><td>Friction</td><td>1.49 a second</td><td>the same; with much less the flow of some surfaces never repeats</td><td><a href="https://github.com/yaroslavvb/orbiflow/blob/1a88f97/src/jet-look.js"><code>jet-look.js</code></a></td></tr>
     <tr><td>Top and bottom</td><td>walls that the fluid slides along</td><td>the flow is braked to nothing over the last 8 % of the height</td><td><a href="https://github.com/yaroslavvb/orbiflow/blob/1a88f97/src/fluid-shaders-sim.js"><code>fluid-shaders-sim.js</code></a></td></tr>
-<!-- ink rows -->
+    <tr><td>The blown ink</td><td>found afterwards for every pixel, by a walk back along the finished wind to its jet</td><td>carried from cell to cell at every step, on 1024 × 1024 cells</td><td><a href="https://github.com/yaroslavvb/orbiflow/blob/1a88f97/src/fluid-gl-step.js"><code>fluid-gl-step.js</code></a></td></tr>
+    <tr><td>The caught ink</td><td>the same, by a walk ahead</td><td>a picture of the ink is kept every ⅙ s; a pixel walks along the wind to the kept one just before the mirrored moment, and no farther</td><td><a href="https://github.com/yaroslavvb/orbiflow/blob/1a88f97/src/fluid-walk-shaders.js"><code>fluid-walk-shaders.js</code></a></td></tr>
   </tbody>
 </table></div>
-<!-- how well -->
+<p>How well does Orbiflow keep the law? The film at the top of the page answers it. Flipped and run backward, it differs from itself by 4.4 of 255 in the mean of the places where either is lit. From its plain mirror image it differs by 54.7. What is left over comes of the cells, of the means between two pictures of the recording, and of the two ways in which the two inks are found.</p>
 
 
 <h2 id="questions">Questions that come up</h2>
@@ -459,7 +460,7 @@ c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
   <dt>Why does the plume arrive as a narrow stream, and not from all sides as into a drain?</dt>
   <dd>Because it is a stream that was blown, seen in reverse. A pump that sucks does draw from all sides: that is “A pump on the right” above.</dd>
   <dt>Does it cost twice as much?</dt>
-  <dd>No. One flow is solved and one ink is carried. The other half of both is read. What it costs is memory, for the recording.</dd>
+  <dd>The flow does not. One half is solved and the other is read. The ink costs more: in Orbiflow the caught ink is found anew for each picture, by a short walk along the wind. And the recording takes memory.</dd>
   <dt>What if a mirror has a delay, as in <code>r1</code>?</dt>
   <dd>Then the two clocks add up to that delay and not to zero: the mirrored moment is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>−</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">\tau-t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>. If both mirrors have it, everything else stays. If only one has it, what stands two tiles on is late by the delay. With half a loop of delay, as in <code>tc=t2.r0.r1</code>, the strip then closes after four tiles and not after two.</dd>
 </dl>
