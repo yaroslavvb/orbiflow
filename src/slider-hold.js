@@ -10,7 +10,7 @@
 //
 // (A flat surface is stretched evenly by its sliders, and the place in the middle itself stays: flat.js, reshapeFlat.)
 
-import { ORIGIN, apply, dist, frameAt, inv, mcross, mul, neg, tidy, toOrigin, tx } from './hyp.js';
+import { ORIGIN, apply, dist, frameAt, inv, mcross, mul, mulAll, neg, tidy, toOrigin, tx } from './hyp.js';
 import { beyondSides } from './tile-locate.js';
 
 /** So near a place of a side counts as in the middle, the square of the distance. */
@@ -58,3 +58,21 @@ export function turnHold(hold, S) {
   for (const side of hold.sides) side.A = mul(R, side.A);
   hold.view = mul(S, hold.view);
 }
+
+// The hold goes on to say how a shape of a moment ago lies in the picture, for the ink that is still of that (fluid-domain-frame.js), when a hand or Play has moved the picture since, and when the page has it told from another tile. For
+// that it goes along with the view: `now` is the view that it knows of, and one that somebody has put there by other means is none of its. One that has gone along is an object of its own, for Play tries its way on the surface itself and
+// takes it back: st._held is put back then with st.view (play-cusp.js, restoreGeoPose).
+
+/** The picture goes on to `view`, told from the same tile, and what a slider holds goes along. */
+export function goTo(st, view) {
+  const held = st._held;
+  if (held?.now === st.view) st._held = { ...held, now: view };
+  st.view = view;
+}
+/** The hold as the same picture is told from another tile, and has the view `now`. step: by which motion of the tile's own frame, all in all; stood: what "Time + Color" had the picture stand on before the first of them. */
+export function toldFrom(held, now, stood) {
+  const step = mul(inv(held.now), now);
+  return { ...held, now, ...(held.step ? { step: mul(held.step, step) } : { step, stood }) };
+}
+/** How the picture has gone since a slider last moved it; null: it has not. */
+export const goneSince = ({ view, step, now }) => (now === view ? null : mulAll(now, ...(step ? [inv(step)] : []), inv(view)));

@@ -145,6 +145,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     let newPicToDom = null;
     if (loop.fluidDomain.kind === 'H' && next.kind === 'H') {
       newPicToDom = picToDomMatrix(m, next);
+      // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: under Play it fell back by as much with each new piece, and
+      // on the band it was not turned with its line)
+      pendingOldPicToDom = captureOldPicToDom() ?? pendingOldPicToDom;
     }
     sliceIn.printKind = deps.getPrintKind();
     stagedRebuild = {
@@ -169,7 +172,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
     if (domainShapeKey(m) !== staged.key) {
       deferredDomainPending = true;
-      pendingOldPicToDom = staged.newPicToDom || captureOldPicToDom();
+      pendingOldPicToDom = captureOldPicToDom();
     } else {
       deferredDomainPending = false;
       pendingOldPicToDom = null;
@@ -255,7 +258,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   }
 
   function rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom) {
-    const effectiveOldPicToDom = pendingOldPicToDom || oldPicToDom;
+    // (what the caller has is of now, and one that waits of when it began to)
+    const effectiveOldPicToDom = oldPicToDom || pendingOldPicToDom;
     clearDeferredDomain();
     if (fluidDomainTopo !== nextTopo) lastRebuildCostMs = null;   // (another surface: its rebuild has not been timed)
 

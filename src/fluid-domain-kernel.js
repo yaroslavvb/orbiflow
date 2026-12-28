@@ -80,7 +80,7 @@ function closedDomainH(base, tc, copies, found = closedKernelPiece(tc, base.area
   const rBox = gridRadius(rMaxP);
   const { domCenter, domHalf } = polyBoundingBox(found.poly, rBox, 0.98);
   return {
-    kind: 'H', key: base.key, geo: base.geo, domPants: base.domPants, p0: base.p0, C0: base.C0, C0inv: base.C0inv,
+    kind: 'H', key: base.key, geo: base.geo, len: base.len, domPants: base.domPants, p0: base.p0, C0: base.C0, C0inv: base.C0inv,
     walls, rMaxP, rBox, domCenter, domHalf, hasIdeal: false, hasFunnel: false, cusps: [],
     splatRadius: base.splatRadius, area: base.area * N, tc,
   };
@@ -174,7 +174,7 @@ function openPieceAt(base, tc, gens, S, more, most) {
   const few = collectPolyWalls(els, poly, false, NEAT_Z), walls = few || own.map((g) => ({ w: [g[2], g[5], g[8]], g, gInv: inv(g), flip: det(g) < 0 }));
   const [, rMaxP] = polyMaxRadii(poly);
   const out = {
-    kind: 'H', key: base.key, geo: base.geo, domPants: base.domPants, p0: base.p0, C0: S ? mul(S, base.C0) : base.C0, C0inv: S ? mul(base.C0inv, midInv) : base.C0inv,
+    kind: 'H', key: base.key, geo: base.geo, len: base.len, domPants: base.domPants, p0: base.p0, C0: S ? mul(S, base.C0) : base.C0, C0inv: S ? mul(base.C0inv, midInv) : base.C0inv,
     walls, rMaxP, rBox: 0.97, domCenter: null, domHalf: null, hasIdeal: true, hasFunnel: !!base.hasFunnel, cusps: [],
     splatRadius: base.splatRadius, area: base.area * tc.N, tc, ...(S ? { mid: S, midInv } : null),
   };

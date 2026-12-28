@@ -147,7 +147,7 @@ function tubeDomain(st, key) {
   }
   const { domCenter, domHalf } = polyBoundingBox(poly, 0.97, 0.88);
   return {
-    kind: 'H', key, domPants: 0, p0, C0, C0inv, walls, rMaxP, rBox: 0.97,
+    kind: 'H', key, domPants: 0, len: L, p0, C0, C0inv, walls, rMaxP, rBox: 0.97,
     domCenter, domHalf, hasIdeal: true, hasFunnel: true, cusps: [],
     splatRadius: brushRadius(rMaxP, walls.length, 2.5),
   };
