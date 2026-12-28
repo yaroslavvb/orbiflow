@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { askAhead, bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, limitsOf, probeFormat, setAnisotropy, stageProgramSpec, stageProgramSpecs } from '../src/gl-utils.js';
+import { askAhead, bindTex2D, bindUniforms, compileProgramBatch, deletePrograms, finalizeReadyBatch, limitsOf, probeFormat, setAnisotropy, stageProgramSpec, stageProgramSpecs, withFacts } from '../src/gl-utils.js';
 import { createMockGl } from './_gl-mock.js';
 
 function createRecorderGl() {
@@ -133,6 +133,12 @@ test('bindUniforms dispatches scalars, bools, textures, attachables, single & ar
     ['uniform1fv', progObj.u.uFArr, fArr],
     ['uniform1i', progObj.u.uWrapI, 9],
   ]);
+});
+
+test('withFacts writes a uniform into a shader\'s text as what it is, wherever it is told, and leaves alone what the text has not', () => {
+  const text = 'uniform float uOpen;\nuniform int uTaps; // how many\nuniform int uTapsMost;\nuniform float uTapW[24];\nvoid main() { if (uTaps > 1) return; }';
+  assert.equal(withFacts(text, { uTaps: '0', uOpen: '0.0', uNone: '1', uTapW: '0.0' }), 'const float uOpen = 0.0;\nconst int uTaps = 0; // how many\nuniform int uTapsMost;\nuniform float uTapW[24];\nvoid main() { if (uTaps > 1) return; }');
+  assert.equal(withFacts(text, {}), text);
 });
 
 test('bindTex2D, finalizeReadyBatch, and deletePrograms work cleanly', () => {

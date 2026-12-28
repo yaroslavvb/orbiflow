@@ -17,8 +17,9 @@ import { PLANE_ID, RING_ID } from './chart-ids.js';
 // ---- the way of the picture over the exposure
 
 // (written again at each frame. sweepStepsE: how many steps of a turn the caps below let a frame's exposure sweep, its
-//  soft end too. grownE: the logarithm of what a zoom made the picture larger by over the step)
-const flow = { canFlowBlurE: false, flowXE: null, grownE: 0, flowTravelE: 0, shutOpenE: 0, latticeE: null, sweepStepsE: Infinity };
+//  soft end too. grownE: the logarithm of what a zoom made the picture larger by over the step. isGoing: the picture goes
+//  far enough over the two steps of the shutter for that to be seen, or nobody could tell)
+const flow = { isGoing: true, canFlowBlurE: false, flowXE: null, grownE: 0, flowTravelE: 0, shutOpenE: 0, latticeE: null, sweepStepsE: Infinity };
 
 /** How far the farthest corner of the picture goes in `open` steps of the plane's motion X with a zoom by e^grown a step, CSS px. */
 const oneTap = new Float64Array(4), oneStep = new Float64Array(4);
@@ -62,7 +63,8 @@ function measurePlaneFlow(ctx, frame, Vi, f) {
   }
   f.sweepStepsE = maxRotSweep / Math.max(1e-6, Math.abs(2 * (candX.k || 0)));
   f.flowTravelE = f.grownE ? similarityTravelPx(candX, f.grownE, f.shutOpenE, W, H, cx, cy, scaleE) : eMaxTravelPx(candX, f.shutOpenE, W, H, cx, cy, scaleE);
-  if (f.flowTravelE >= 0.75 && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
+  f.isGoing = f.flowTravelE >= 0.75;
+  if (f.isGoing && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
     if (!currentDomain.rosette && currentDomain.e1) {
       const e1 = currentDomain.e1, e2 = currentDomain.e2;
       const v1 = [scaleE * (iv0 * e1[0] + iv1 * e1[1]), scaleE * (iv3 * e1[0] + iv4 * e1[1])];
@@ -93,7 +95,8 @@ function measureRingFlow(ctx, frame, Vi, f) {
   if (rotSweep > 1.85) f.shutOpenE *= 1.85 / rotSweep;
   f.sweepStepsE = 1.85 / Math.max(1e-6, Math.abs(dTh));
   f.flowTravelE = (Math.abs(dTh) * ringR1 + (before.zoomPx || 0)) * f.shutOpenE;
-  if (f.flowTravelE >= 0.75 && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
+  f.isGoing = f.flowTravelE >= 0.75;
+  if (f.isGoing && ctx.ensureFlowPlaneFastP() && ctx.ensureShutFbos(wPx, hPx)) {
     f.canFlowBlurE = true;
   }
 }
@@ -101,7 +104,7 @@ function measureRingFlow(ctx, frame, Vi, f) {
 /** The one motion that carried the picture here, and whether the passes along it can run (canFlowBlurE). */
 export function measureFlatFlow(ctx, frame, Vi) {
   const { Ge, euclidChartId, before, picToDom } = frame, f = flow;
-  f.canFlowBlurE = false; f.flowXE = null; f.grownE = 0; f.flowTravelE = 0; f.shutOpenE = frame.shutOpen; f.latticeE = null; f.sweepStepsE = Infinity;
+  f.isGoing = true; f.canFlowBlurE = false; f.flowXE = null; f.grownE = 0; f.flowTravelE = 0; f.shutOpenE = frame.shutOpen; f.latticeE = null; f.sweepStepsE = Infinity;
   if (frame.shut && frame.useFastShutter && before && before.Vi && picToDom && picToDom.Vi) {
     if (euclidChartId === PLANE_ID) measurePlaneFlow(ctx, frame, Vi, f);
     else if (euclidChartId === RING_ID && Ge) measureRingFlow(ctx, frame, Vi, f);
@@ -139,12 +142,12 @@ function trackPlaneTravel(ctx, frame, X, grown) {
 
 // ---- the display's own pass
 
-/** The display's pass over the picture: `tapsVal` moments along `openVal` of the way back to `before` (0: sharp), as light where `dstLin`. */
-export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin) {
+/** The display's pass over the picture, by the program `by`: `tapsVal` moments along `openVal` of the way back to `before` (0: sharp), as light where `dstLin`. */
+export function drawFlatDisplay(ctx, frame, F, by, tapsVal, openVal, turnArg, dstLin) {
   const { W, H, wPx, hPx, cx, cy, scaleE, before } = frame;
-  const { Vi, pose, poseWas, zoomChildOn, skipSymFold, displayEP, shownDyeObjE, linMipObjE, didMipE } = F;
+  const { Vi, pose, poseWas, zoomChildOn, skipSymFold, shownDyeObjE, linMipObjE, didMipE } = F;
   const { gl, currentDomain, DYE_RES } = ctx;
-  const u = displayEP.u, invE = currentDomain.inv;
+  const u = by.u, invE = currentDomain.inv;
   const invPxX = W / wPx;
   const invPxY = H / hPx;
   const sx = invPxX / scaleE;
@@ -162,7 +165,7 @@ export function drawFlatDisplay(ctx, frame, F, tapsVal, openVal, turnArg, dstLin
       gl.uniform3f(locY, bx * sx, by * sy, bx * ox + by * oy + bt + (currentDomain.frieze ? 0.5 : 0.0));
     }
   };
-  gl.useProgram(displayEP.prog);
+  gl.useProgram(by.prog);
   setMeshUniforms(gl, u, cx, cy, W, H, 0, 0, H);
   bindEuclidChartUniforms(ctx, frame, u);
   gl.uniform1i(u.uDye, shownDyeObjE.attach(0));
@@ -295,7 +298,7 @@ export function exposeFlatFlow(ctx, frame, F, f) {
   ctx.syncViewport(wPx, hPx);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  drawFlatDisplay(ctx, frame, F, 0, 0, 0, shutTmpSrgb);
+  drawFlatDisplay(ctx, frame, F, ctx.displayEP, 0, 0, 0, shutTmpSrgb);
   countPasses(ctx, 1);
 
   const fp = ctx.flowPlaneFastP;

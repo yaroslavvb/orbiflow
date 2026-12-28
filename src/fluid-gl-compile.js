@@ -5,7 +5,8 @@ import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns } from './first-draw.js';
 import { theLinks } from './card-programs.js';
-import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, isLinked } from './gl-utils.js';
+import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
+import { atOneScale } from './fluid-shaders-common.js';
 import {
   BAKE_FOLD_LUT_FS, REMAP_FS, SPLAT_VEL_FS, SPLAT_DYE_FS, BATCH_SPLAT_VEL_FS, BATCH_SPLAT_DYE_FS,
   SYNC_VEL_FS, SYNC_DYE_FS, CURL_FS, VORTICITY_FS, DIVERGENCE_FS, CLEAR_PRESSURE_FS,
@@ -29,6 +30,9 @@ import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
 
 const under = (head, specs) => Object.fromEntries(Object.entries(specs).map(([name, spec]) => [`${head}.${name}`, spec]));
+
+/** One place to a pixel: a picture that stands, and the sharp one that the passes of a moving frame's shutter average (fluid-display-hyp-shut.js, fluid-display-flat-shut.js). */
+const SHARP = { uTaps: '0', uOpen: '0.0' };
 
 /**
  * Every program by its name: the sources of its two shaders, the blocks it reads (gl-utils.js, stageProgramSpec), and what it draws into
@@ -57,18 +61,37 @@ const SPECS = {
   macCormackDyeP: [QUAD_VS, MACCORMACK_DYE_FS, { into: 'dye' }],
   seepDyeP: [QUAD_VS, SEEP_DYE_FS, { into: 'dye' }],
   displayHP: [DISPLAY_VS, DISPLAY_H_FS, { wall: true, into: 'shown' }],
-  displayHFastP: [DISPLAY_VS, DISPLAY_H_FAST_FS, { wall: true, into: 'shutter shown' }],
-  flowFluidHP: [DISPLAY_VS, FLOW_FLUID_H_FS, { into: 'shutter shown' }],
+  displayHFastP: [DISPLAY_VS, withFacts(DISPLAY_H_FAST_FS, SHARP), { wall: true, into: 'shutter shown' }],
+  flowFluidHP: [DISPLAY_VS, FLOW_FLUID_H_FS, { into: 'shutter shown', light: true }],
   bakeDisplayUvP: [DISPLAY_VS, BAKE_DISPLAY_UV_FS, { wall: true, into: 'uv uvCusps' }],
   displayCachedHP: [DISPLAY_VS, DISPLAY_CACHED_H_FS, { into: 'shown' }],
-  displayEP: [DISPLAY_VS, DISPLAY_E_FS, { into: 'shutter shown' }],
-  flowPlaneFastP: [DISPLAY_VS, FLOW_PLANE_FAST_FS, { into: 'shutter shown' }],
+  displayEP: [DISPLAY_VS, withFacts(DISPLAY_E_FS, SHARP), { into: 'shutter shown' }],
+  flowPlaneFastP: [DISPLAY_VS, FLOW_PLANE_FAST_FS, { into: 'shutter shown', light: true }],
+  // (several moments in the one pass, for a step that no shutter's passes can take: made when one comes)
+  'moments.H': [DISPLAY_VS, DISPLAY_H_FAST_FS, { wall: true, into: 'shown' }],
+  'moments.E': [DISPLAY_VS, DISPLAY_E_FS, { into: 'shown' }],
   'mip.light': LIGHT_PROGRAM,
   ...under('chart', CHART_PROGRAMS),
   ...under('hold', HOLD_PROGRAMS),
   ...under('turn', TURN_PROGRAMS),
   ...under('far', FAR_PROGRAMS),
 };
+
+/**
+ * The same as an engine draws with it. A first draw takes as long as what the card has to build for it, and the display's programs held more than any picture of the page asks of them: the moments of an exposure,
+ * which another program makes from the one sharp picture (SHARP); the fine eddies of a second scale (atOneScale); and the reading of a shutter's picture on a card that cannot keep it as light (`light` above).
+ * What an engine will never ask is written into the text (gl-utils.js, withFacts). On an M4 that never saw them the four with which a visit opens on the hyperbolic plane took 1.6 s, one after the other, and 0.6 s
+ * since Mon 28 Dec 2026 (QUEUE.md, item 50).
+ */
+const told = new Map();
+function specFor(key, isOneScale, isLight) {
+  const name = `${key} ${isOneScale} ${isLight}`;
+  if (!told.has(name)) {
+    const [vs, fs, how] = SPECS[key], read = how?.light ? withFacts(fs, { uSrcFlipY: '0.0', uSrcLinear: isLight ? '1.0' : '0.0' }) : fs;
+    told.set(name, [vs, isOneScale ? atOneScale(read) : read, how]);
+  }
+  return told.get(name);
+}
 
 const isInk = (key) => key === 'inkHP' || key === 'inkEP';
 /** Those that a picture can do without, where the card will not have them: a step then lays its ink by the passes, and so on. */
@@ -145,9 +168,10 @@ export function installPrograms(ctx) {
   const putOff = [];
 
   const gone = () => ctx.lost || !ctx.gl || !ctx.ready;
-  const stage = (key) => stageProgramSpec(ctx.gl, SPECS[key]);
+  const specOf = (key) => specFor(key, !ctx.multiscale, !!ctx.srgbFboCap);
+  const stage = (key) => stageProgramSpec(ctx.gl, specOf(key));
   const compileBatch = (specs) => compileProgramBatch(ctx.gl, specs);
-  const compile = (key) => compileBatch([SPECS[key]])[0];
+  const compile = (key) => compileBatch([specOf(key)])[0];
   const put = (key, p) => { programs[key] = isInk(key) ? bindInkBlock(ctx.gl, p) : p; };
   /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
   const lacks = (key) => !programs[key] && !refused.has(key);
@@ -231,7 +255,7 @@ export function installPrograms(ctx) {
       if (it) { cleanupStagedPrograms(ctx.gl, [it.st]); lazyPending.splice(lazyPending.indexOf(it), 1); }
       return null;
     }
-    firstDrawsOf(ctx, [SPECS[key]], { running: true })(0, it.made).forEach(turns.add);
+    firstDrawsOf(ctx, [specOf(key)], { running: true })(0, it.made).forEach(turns.add);
     turns.busy();
     return null;
   }
@@ -243,7 +267,7 @@ export function installPrograms(ctx) {
   function forViews() {
     const d = ctx.currentDomain;
     if (d?.kind !== 'E' || !ctx.handNear('views')) return [];
-    return [...new Set(euclidChartsFor(typeOf(d)).flatMap((chart) => alsoFor(d, chart, false)))].filter((key) => lacks(key) && mayComeAhead(SPECS[key]));
+    return [...new Set(euclidChartsFor(typeOf(d)).flatMap((chart) => alsoFor(d, chart, false)))].filter((key) => lacks(key) && mayComeAhead(specOf(key)));
   }
 
   /** One that a step waits for, null while it is being made. One that the card will not have is thrown: who asks then knows that there is nothing to wait for. */
@@ -262,7 +286,7 @@ export function installPrograms(ctx) {
     if (ctx.hasParallelCompile) {
       // (one is begun in a step, and not all of them at once: where the surface had just been changed under Play, a frame
       //  had ten to begin. One that failed is not begun again)
-      const views = forViews(), isNew = (key) => !lazyBegun.has(key) && !programs[key] && !lazyPending.some((it) => it.key === key) && mayComeAhead(SPECS[key]);
+      const views = forViews(), isNew = (key) => !lazyBegun.has(key) && !programs[key] && !lazyPending.some((it) => it.key === key) && mayComeAhead(specOf(key));
       const next = views.find(isNew) ?? LAZY_WARM_LIST.find((entry) => isNew(entry.key) && !notNow(entry))?.key;
       if (next) { if (mayBegin()) { lazyBegun.add(next); lazyPending.push({ key: next, st: stage(next), made: null }); } }
       else if (views.length) waitedProgram(views[0]);      // (they are linked, and drawn with one after another)
@@ -305,7 +329,7 @@ export function installPrograms(ctx) {
    */
   function stageOnePending() {
     if (gone() || !ctx.hasParallelCompile) return false;
-    const it = corePending.find((x) => !x.st && mayComeAhead(SPECS[x.key]));
+    const it = corePending.find((x) => !x.st && mayComeAhead(specOf(x.key)));
     if (it && mayBegin()) it.st = stage(it.key);
     return !!it;
   }
@@ -357,12 +381,12 @@ export function installPrograms(ctx) {
   /** The programs of a first picture, made now. */
   function make2DPrograms(kindHint) {
     if (!ctx.hasParallelCompile) {
-      const core = coreList().filter(([key]) => !canSpare(key)), compiled = compileBatch(core.map(([key]) => SPECS[key]));
+      const core = coreList().filter(([key]) => !canSpare(key)), compiled = compileBatch(core.map(([key]) => specOf(key)));
       for (let i = 0; i < compiled.length; i++) put(core[i][0], compiled[i]);
       if (inkTilesOn()) ensureInkP(kindHint);
       return;
     }
-    const { now, later } = coreFor(kindHint), staged = stageProgramSpecs(ctx.gl, now.map((it) => SPECS[it.key]));
+    const { now, later } = coreFor(kindHint), staged = stageProgramSpecs(ctx.gl, now.map((it) => specOf(it.key)));
     try {
       for (let i = 0; i < staged.length; i++) {
         const { key } = now[i];
@@ -422,7 +446,7 @@ export function installPrograms(ctx) {
   /** What a batch gave, each under its key. false where one is missing that no picture can be drawn without. */
   function takeCompiled(keys, compiled) {
     if (keys.some((key, i) => !compiled[i] && !canSpare(key))) return false;
-    keys.forEach((key, i) => { if (compiled[i]) { put(key, compiled[i]); putOffOf(SPECS[key], compiled[i]); } else spare(key); });
+    keys.forEach((key, i) => { if (compiled[i]) { put(key, compiled[i]); putOffOf(specOf(key), compiled[i]); } else spare(key); });
     return true;
   }
 
@@ -432,7 +456,7 @@ export function installPrograms(ctx) {
     const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
     const sparks = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [];
     const bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
-    compiling2DJob = beginBatch(kindHint, [...keys.map((key) => SPECS[key]), ...sparks, ...bloom], {
+    compiling2DJob = beginBatch(kindHint, [...keys.map((key) => specOf(key)), ...sparks, ...bloom], {
       piece,
       onDone(compiled) {
         compiling2DJob = null;
@@ -463,7 +487,7 @@ export function installPrograms(ctx) {
     //  began four or five in its own, where two is the most that a running picture may)
     for (const key of alsoFor(piece, ctx.lastRenderChart, ctx.farOn && !!turnFor(piece)).filter(lacks)) needed.push(lazyPending.find((it) => it.key === key) || { key, st: null });
     for (const list of [corePending, lazyPending]) for (const it of needed) if (list.includes(it)) list.splice(list.indexOf(it), 1);
-    const keys = needed.map((it) => it.key), specs = keys.map((key) => SPECS[key]), ended = () => { compilingCoreJobs.delete(kind); };
+    const keys = needed.map((it) => it.key), specs = keys.map((key) => specOf(key)), ended = () => { compilingCoreJobs.delete(kind); };
     compilingCoreJobs.set(kind, beginBatch(kind, specs, {
       piece,
       items: needed.map((it, i) => (it.st ? { st: it.st } : specs[i])),
@@ -509,7 +533,7 @@ export function installPrograms(ctx) {
    */
   function cuspFirstDraws(specs) {
     const running = !ctx.cuspsAwaited, own = firstDrawsOf(ctx, specs, { running }), uv = programs.bakeDisplayUvP;
-    const kept = running && uv ? firstDrawsOf(ctx, [SPECS.bakeDisplayUvP], { piece: ctx.currentDomain, running })(0, uv) : [];
+    const kept = running && uv ? firstDrawsOf(ctx, [specOf('bakeDisplayUvP')], { piece: ctx.currentDomain, running })(0, uv) : [];
     return (idx, made) => { putOffOf(specs[idx], made); return idx ? own(idx, made) : [...own(idx, made), ...kept]; };
   }
 
@@ -545,6 +569,17 @@ export function installPrograms(ctx) {
     forgetTurns(ctx.gl);
   }
 
+  /** The engine goes over from one scale to two, or back (fluid-gl.js, setTuning): what it was made with for the one goes, where the other has another text for it, and is made anew. */
+  function dropScaled() {
+    const core = new Map(coreList());
+    for (const key of Object.keys(SPECS)) {
+      if (!programs[key] || specFor(key, true, false)[1] === specFor(key, false, false)[1]) continue;
+      deletePrograms(ctx.gl, [programs[key]]);
+      programs[key] = null;
+      if (core.has(key)) corePending.push({ key, st: null, kind: core.get(key) });
+    }
+  }
+
   /** Another card's context: none of the programs is made yet. */
   function forgetPrograms() {
     for (const key of Object.keys(SPECS)) programs[key] = null;
@@ -564,6 +599,11 @@ export function installPrograms(ctx) {
     ensureDisplayHP: () => ensureLazy('displayHP'),
     /** Any other of the list that a picture can wait for: the chart's (fluid-display-flat.js), the light's (fluid-display-mip.js). */
     lateProgram: (key) => waitedProgram(key),
+    /**
+     * The display of a kind of plane that takes several moments in its one pass, for a step that no other program exposes. `by`: the one that has such a step as a rule.
+     * null while either is on its way: the step is then drawn sharp.
+     */
+    momentsProgram: (kind, by) => (by && lacks(by) ? null : waitedProgram('moments.' + kind)),
     /** A program of the hand, for its step (fluid-hold-gl.js). */
     holdProgram: (name) => waitedProgram('hold.' + name, 1),
     /** One of the pressure's far part (fluid-gl-far.js), and one of the film run backwards (fluid-turn-gl.js), whose table on a hyperbolic piece is the hand's: both for a step too. */
@@ -573,13 +613,13 @@ export function installPrograms(ctx) {
     ballPrograms(d, flowW, inkW) {
       const keys = [...(ctx.farOn ? named('far', farOnBall(flowW)) : []), ...(turnFor(d) ? named('turn', turnOnBall(flowW, inkW)) : [])].filter(lacks);
       return keys.map((key) => {
-        const spec = SPECS[key], draws = firstDrawsOf(ctx, [spec]);
+        const spec = specOf(key), draws = firstDrawsOf(ctx, [spec]);
         return { spec, draws: (made) => draws(0, made), take(p) { if (p) put(key, p); else spare(key); } };
       });
     },
     ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
     ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
-    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms, mayComeAhead,
+    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms, dropScaled, mayComeAhead,
   });
   // (how the step and the display ask for a program: by its name on the record. One that was put off is taken when it is
   // asked for, and `peek…` tells whether it is there without that)

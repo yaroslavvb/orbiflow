@@ -26,12 +26,12 @@ import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
  *   Vi            the picture's plane to the piece's              lowTierE      the plan's low level of quality
  *   pose, poseWas the same, now and a step ago, as the programs take it: on Riemann's sphere at the ball's anchor, less whole steps of the cell (ball-near.js)
  *   zoomChildOn   the zoom window is shown                        skipSymFold   the ink holds the piece's symmetries: no fold
- *   displayEP     the display's program                           mainOutFbo    where the frame is painted (null: the canvas)
+ *   mainOutFbo    where the frame is painted (null: the canvas)
  *   shownDyeObjE  the ink that is shown                           linMipObjE    the small picture of its light, or null
  *   didMipE       coarser copies are read                         mipTargetE    and of which of the two
  */
 const flatFrame = {
-  Vi: I3, pose: I3, poseWas: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, displayEP: null, mainOutFbo: null,
+  Vi: I3, pose: I3, poseWas: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, mainOutFbo: null,
   shownDyeObjE: null, linMipObjE: null, mipTargetE: null, didMipE: false,
 };
 
@@ -124,11 +124,14 @@ function drawChartShut(ctx, frame, F, S, sheetP, fbSweep) {
   }
 }
 
+/** How far the picture of a chart has to go over its exposure for that to be seen, CSS px. */
+const CHART_PX = 0.35;
+
 // The chart's own shutter, where the picture moves by it. Gives whether it drew the frame.
 function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
   const { euclidChartId, zooming, shut, nTaps } = frame;
   // Its programs are asked for as the chart opens, moving or not, and each is there once it has been drawn with ahead
-  // (fluid-gl-compile.js, lateProgram): until then DISPLAY_E exposes a step. (Sat 12 Dec, 18:08: LINK_STATUS on the first
+  // (fluid-gl-compile.js, lateProgram): until then a step is drawn sharp. (Sat 12 Dec, 18:08: LINK_STATUS on the first
   // Riemann drag took more than 100 ms. Wed 23 Dec: the first draws of all six in one frame at rest took as much)
   const has = euclidChartId !== PLANE_ID && frame.useFastShutter && frame.tapCap > 1;
   const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');
@@ -136,7 +139,7 @@ function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
   const up = has && euclidChartId === RIEMANN_ID ? ctx.lateProgram('chart.up') : null;
   const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;
   if (!sheetOn) releaseRiemannSheet(ctx);
-  if (shutChartP && chartTravelPx >= 0.35 && nTaps > 1) {
+  if (shutChartP && chartTravelPx >= CHART_PX && nTaps > 1) {
     const S = chartShut;
     S.shutChartP = shutChartP; S.up = up; S.fbOpenE = fbOpenE; S.chartTravelPx = chartTravelPx;
     drawChartShut(ctx, frame, F, S, sheetP, fbSweep);
@@ -148,9 +151,9 @@ function exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx) {
   return false;
 }
 
-// The frame in one pass: in the chart's own shutter where it has it, else in the display's program, at rest or folded at
-// each moment.
-function exposeFlatOnce(ctx, frame, F) {
+// The frame in one pass: in the chart's own shutter where it has it, else in the display's program, sharp, or folded at
+// each moment where nothing else will ever expose it. (`isGoing`: measureFlatFlow, of the plane)
+function exposeFlatOnce(ctx, frame, F, isGoing) {
   const { W, H, Ge, euclidChartId, picToDom, before, shut, nTaps } = frame, { Vi } = F;
   // (the one-pass shutter, where the two passes cannot run: the same step and no longer. It was `shutOpen`,
   //  twice the step, the second half beyond where the picture had stood.)
@@ -168,8 +171,10 @@ function exposeFlatOnce(ctx, frame, F) {
     ? euclidChartTravelPx(Ge, euclidChartId, Vi, before, fbOpenE, W, H)
     : 0;
   if (exposeChart(ctx, frame, F, fbOpenE, fbSweep, chartTravelPx)) return;
-  ctx.lastFlowTaps = shut ? { n1: nTaps, n2: 0, total: nTaps, effective: nTaps, passes: 1, jitter: true, coveredSteps: fbOpenE, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
-  drawFlatDisplay(ctx, frame, F, nTaps, fbOpenE, frame.turnVal, false);
+  const isPlane = euclidChartId === PLANE_ID, isFast = frame.useFastShutter;
+  const moments = shut && nTaps > 1 && (isPlane ? isGoing : !isFast || chartTravelPx >= CHART_PX) ? ctx.momentsProgram('E', isFast && (isPlane ? 'flowPlaneFastP' : 'chart.shut')) : null, taps = moments ? nTaps : 1;
+  ctx.lastFlowTaps = shut ? { n1: taps, n2: 0, total: taps, effective: taps, passes: 1, jitter: taps > 1, coveredSteps: fbOpenE, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
+  drawFlatDisplay(ctx, frame, F, moments || ctx.displayEP, moments ? taps : 0, moments ? fbOpenE : 0, frame.turnVal, false);
 }
 
 const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
@@ -213,13 +218,12 @@ export function renderEuclideanBranch(ctx, frame, out) {
   mipFlatDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), fidelityGridE.centerPpt);
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
-  F.displayEP = ctx.displayEP;
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F.pose);
   const flow = measureFlatFlow(ctx, frame, Vi);
   try {
     if (flow.canFlowBlurE) exposeFlatFlow(ctx, frame, F, flow);
-    else exposeFlatOnce(ctx, frame, F);
+    else exposeFlatOnce(ctx, frame, F, flow.isGoing);
   } finally {
     if (F.didMipE) setMipFilter(ctx.gl, F.mipTargetE, false);
   }

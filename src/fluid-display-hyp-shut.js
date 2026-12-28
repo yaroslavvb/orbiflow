@@ -437,33 +437,34 @@ function tellStray(ctx, F, share) {
   ctx.lastFlowTaps.stray = Math.max(share, coarse);
 }
 
-// The frame in one pass, at rest or folded at each moment. (Where the flow passes cannot run: the same step and no longer,
-// `stepOpen` of the way back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
+/** Whether the picture goes far enough over its exposure for that to be seen: a third of a pixel, of the two steps that the shutter stands open. */
+const isSmeared = (frame, f) => f.flowTravelPx * frame.shutOpen >= 0.35 * f.stepOpen;
+
+// The frame in one pass: sharp at rest, and where nothing of its way would be seen, or the program of its passes is still being made; else, where those
+// passes cannot run, folded at each moment. (Then the same step and no longer, `stepOpen` of the way back to `before`. It was `shutOpen`, twice the step, the second half beyond where the picture had stood.)
 function exposeHypOnce(ctx, frame, F, f) {
-  const { wPx, hPx, shut, nTaps } = frame, { stepOpen } = f;
+  const { wPx, hPx, shut } = frame, { stepOpen } = f;
+  const isGoing = shut && (!f.flowX || isSmeared(frame, f)), moments = !isGoing ? null : frame.useFastShutter ? ctx.momentsProgram('H', 'flowFluidHP') : ctx.ensureDisplayHP(), nTaps = moments ? frame.nTaps : 0;
   ctx.lastFlowTaps = shut ? {
-    n1: nTaps, n2: 0, total: nTaps, effective: Math.floor(nTaps / stepOpen + 1e-9),
-    passes: 1, jitter: true, steps: stepOpen,
+    n1: Math.max(1, nTaps), n2: 0, total: Math.max(1, nTaps), effective: Math.max(1, Math.floor(nTaps / stepOpen + 1e-9)),
+    passes: 1, jitter: nTaps > 0, steps: stepOpen,
   } : null;
   const once = displayPass;
-  once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = stepOpen; once.turn = frame.turnVal; once.mAlphaR = shut ? frame.mAlphaR : 0; once.activePlay = !!frame.playing;   // (drawn sharp, it has nothing to hide its window by)
-  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = shut ? frame.before.M : null; once.flowX = frame.G.deep ? null : f.flowX; once.source = null;
-  drawDisplayHPass(ctx, frame, F, frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP(), once);
+  once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = nTaps ? stepOpen : 0; once.turn = frame.turnVal; once.mAlphaR = nTaps ? frame.mAlphaR : 0; once.activePlay = !!frame.playing;   // (drawn sharp, it has nothing to hide its window by)
+  once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = nTaps ? frame.before.M : null; once.flowX = frame.G.deep || !nTaps ? null : f.flowX; once.source = null;
+  drawDisplayHPass(ctx, frame, F, moments || (frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP()), once);
   if (shut) tellStray(ctx, F, 0);
 }
 
 /** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
 export function drawHypPicture(ctx, frame, F) {
-  const { shut, useFastShutter, shutOpen } = frame, f = hypFlow, seen = flowFrameOf(frame);
+  const { shut, useFastShutter } = frame, f = hypFlow, seen = flowFrameOf(frame);
   measureHypFlow(seen, F.M, f);
   sizeHypShutter(ctx, seen, f);
   const flowProgReady = ctx.peekFlowFluidHP
     ? ctx.peekFlowFluidHP
     : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
-  const canFlowBlur = !!(
-    shut && useFastShutter && f.flowX && f.flowTravelPx * shutOpen >= 0.35 * f.stepOpen
-    && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH)
-  );
+  const canFlowBlur = !!(shut && useFastShutter && f.flowX && isSmeared(frame, f) && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH));
   if (canFlowBlur) exposeHypFlow(ctx, frame, seen, F, f);
   else exposeHypOnce(ctx, frame, F, f);
 }
