@@ -15,7 +15,10 @@ uniform float uRpx;
 uniform float uDpr;
 uniform int uChart;
 uniform vec4 uUhp;
-${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}`;
+${DEEP_H_UNIFORMS_GLSL}${DEEP_H_FUNCS_GLSL}${DEEP_H_PROJECT_GLSL}
+// (past 16 times: the third coordinate that a place has on the disc, where the plane's unit has k px. The camera tells a place by its own frame, and the copies go out toward the rim by the disc's: chain-gl-insts.js, sceneEnds)
+float deepOut(float k) { return 1.0 / max(1e-9, uDeepRim.y * k) - 1.0; }
+`;
 
 // The band (uChart == 4, chart.js): the half-plane whose point at infinity is the strip's endless end, through a logarithm,
 // w = e^(x + i y) turned by a quarter. On portrait canvases (uSize.y > uSize.x) the strip is rotated 90 deg CCW upright.
@@ -203,6 +206,13 @@ float deepBeyond(float s) {
 export const RIBBON_WIDTH_GLSL = `
 uniform vec2 uPen;
 uniform vec2 uLinePen;
+// How far out the place p is, by its third coordinate on the disc.
+float outAt(vec3 p) {
+  if (uDeepAxis.z < 0.5 || !(uFadeZ.y > uFadeZ.x)) return p.z;
+  float k;
+  proj(p, k);
+  return deepOut(k);
+}
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
   float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y, least = uLinePen.x * kWidth + uLinePen.y;
   float w = max((uThin > 2.5 ? 0.8 : 0.5) * least, min(w0, uWmax * pen));
@@ -292,7 +302,7 @@ ${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999), there = listedAt((1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
+  float r2 = min(dot(dd, dd), 0.99999), there = listedAt(uDeepAxis.z > 0.5 ? deepOut(deepPxPerUnitAt(pos, uSize)) : (1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
   if (there >= 1.0) return uGround;
   vec3 more = uRound * (1.0 - there);
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
@@ -358,7 +368,7 @@ ${STRIP_WAYS_GLSL}
   vec2 sumN = n1 + n2;
 ${STRIP_MITER_GLSL}
   float halfW, aaPad;
-  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), dot(vec3(aT0.z, aT1.z, aT2.z), uCenterPt), halfW, aaPad, vVis);
+  ribbonWidthAndVis(acrossPx(pCurr, PCurr, bn, kCurr), outAt(T * uCenterPt), halfW, aaPad, vVis);
   vec2 tangent = aMeta.y > 0.5 ? u2 : u1;
   vec2 pos = PCurr + bn * (aMeta.x * aaPad * miter) + tangent * (aMeta.z * aaPad);
 
@@ -400,7 +410,7 @@ void main() {
   vec3 p = mat3(aT0, aT1, aT2) * uPt;
   float k, halfW, aaPad;
   vec2 P = proj(p, k);
-  ribbonWidthAndVis(k, p.z, halfW, aaPad, vVis);
+  ribbonWidthAndVis(k, outAt(p), halfW, aaPad, vVis);
   vec2 off = aCorner * aaPad;
   vec2 pos = P + off;
   vLocalPx = off;

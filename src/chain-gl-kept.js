@@ -64,7 +64,7 @@ export const stepAtMiddle = (G, { X, step }) => 2 * Math.hypot(X.br, X.bi) * ste
 /** The moments that are laid over the exposure, each picture drawn out over what lies between two of them. (An even number: exposure.js, exposureWeights.) */
 export const KEPT_MOMENTS = 16;
 
-/** The pass, by the places of a kind of picture (`places`: its functions placeAt, drawnAt, moved, printAt, isPastRim and coverAt, and what they are told). */
+/** The pass, by the places of a kind of picture (`places`: its functions placeAt, drawnAt, moved, outAt, isPastRim and coverAt, and what they are told). */
 const keptFs = (places) => `${GLSL_HEAD}uniform sampler2D uSrc;      // this frame's picture, with which its step ended, as light
 uniform sampler2D uBegun;                            // the one before it, with which this step began: both drawn out along this step
 uniform sampler2D uEnded;                            // that one again, with which the step before ended
@@ -77,8 +77,16 @@ uniform vec2 uDstInv;
 uniform float uShown;                                // onto the canvas, so many of its px to a css px; 0: into a picture of light
 uniform vec4 uGo[${2 * KEPT_MOMENTS}];               // to where the place that a pixel showed as each moment began stands in the picture that its step ended with, and in the one that it began with
 uniform float uLight[${KEPT_MOMENTS}];
+uniform vec2 uFadeZ;                                 // from where to where its print goes out toward the rim, by the third coordinate of a place; 0: it does not
 out vec4 o;
 ${ENCODE_PREMUL_GLSL}${places}
+// (how much a place counts as print: 1, but in the ring by a disc's rim in which the print goes out into the ground. How much of the ground is seen there no
+// formula says: a pixel of it holds many tiles, laid one over another. So as soon as the print begins to go it counts for little)
+float printAt(vec2 p) {
+  if (uFadeZ.y <= 0.0) return 1.0;
+  float left = 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, outAt(p));
+  return left * left * left * left;
+}
 vec4 exposed(vec2 css, vec4 now) {
   vec2 w = placeAt(css);
   float own, size, sum = 0.0;
@@ -117,7 +125,6 @@ void main() {
 export const KEPT_FS = keptFs(`uniform int uChart;
 uniform vec3 uRound;                                 // a round chart's middle, or the strip's, css px from the lower left corner; its rim's radius
 uniform vec2 uStraight;                              // how high the half-plane's rim lies, and how many px a unit has there and on the strip
-uniform vec2 uFadeZ;                                 // from where to where its print goes out toward the rim, by the third coordinate of a place; 0: it does not
 ${LAB_APPLY_GLSL}${RADIAL_GLSL}
 // (a place is a point of the upper half-plane for the two straight charts, and of the unit disc for the round ones)
 bool isStraight() { return uChart == 1 || uChart == 4; }
@@ -168,16 +175,10 @@ vec2 drawnAt(vec2 p, out float size) {
   if (min(room.x, room.y) < 0.0) size = 0.0;
   return css;
 }
-// (how much a place counts as print: 1, but in the ring by a disc's rim in which the print goes out into the ground. How much of the ground is seen there no
-// formula says: a pixel of it holds many tiles, laid one over another. So as soon as the print begins to go it counts for little)
-float printAt(vec2 p) {
-  if (uFadeZ.y <= 0.0) return 1.0;
-  float s = dot(p, p), left = 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, (1.0 + s) / max(1e-7, 1.0 - s));
-  return left * left * left * left;
-}
+float outAt(vec2 p) { float s = dot(p, p); return (1.0 + s) / max(1e-7, 1.0 - s); }
 float coverAt(vec2 css) { return isStraight() ? 1.0 : clamp(0.5 - (length(css - uRound.xy) - uRound.z) * max(1.0, uShown), 0.0, 1.0); }`);
 
-/** The same past 16 times, by the camera's own places. (There a print is laid as far as the window goes, and does not end in a ring by the rim.) */
+/** The same past 16 times, by the camera's own places. */
 export const KEPT_DEEP_FS = keptFs(`${DEEP_PLACES_GLSL}
 vec2 turned(vec2 css) { return vec2(css.x, uCssSize.y - css.y); }
 bool isPastRim(vec2 css) { return deepDistRimAt(turned(css), uCssSize) > 0.5; }
@@ -188,7 +189,7 @@ vec2 drawnAt(vec2 p, out float size) {
   if (min(room.x, room.y) < 0.0) size = 0.0;
   return css;
 }
-float printAt(vec2 p) { return 1.0; }
+float outAt(vec2 p) { float k; deepShownAt(p, k); return 1.0 / max(1e-9, uDeepRim.y * k) - 1.0; }
 float coverAt(vec2 css) { return clamp(0.5 - deepDistRimAt(turned(css), uCssSize) * max(1.0, uShown), 0.0, 1.0); }`);
 
 /**
@@ -274,7 +275,7 @@ export function createKeptPictures({ gl: context, begin, fit, programs, deepProg
    * → { moments: how many there are in it, taps: the most that a pass has }. pass(tex, to, back, taps, phase): the shutter's pass of that chart, so many taps back over so many seconds of this step's way. Only where it is a flick's (isFlick).
    */
   function expose(to, src, seen, motion, plan, dpr, pass) {
-    const gl = context(), { G, H } = seen, { X, step } = motion, name = nameOf(seen, to.w, to.h), z = seen.sceneR > 0 && !G.deep ? fadeZ(G, seen.sceneR) : null;
+    const gl = context(), { G, H } = seen, { X, step } = motion, name = nameOf(seen, to.w, to.h), z = seen.sceneR > 0 ? fadeZ(G, seen.sceneR) : null;
     const part = plan.span * (plan.steps || 1) / KEPT_MOMENTS, [n1, n2] = tapsOut(plan), drawOut = (tex, out) => { pass(tex, laid, part / n2, n1, 0.5); pass(laid.tex, out, part, n2, 0); };
     fitAll(to.w, to.h, dpr);
     if (have && last.name !== name) have = 0;
@@ -289,8 +290,8 @@ export function createKeptPictures({ gl: context, begin, fit, programs, deepProg
     if (!G.deep) {
       gl.uniform2f(u.uStraight, H - G.y0, G.S);
       bindRadialUniform(gl, u, G);
-      gl.uniform2f(u.uFadeZ, ...(z || [0, 0]));
     }
+    gl.uniform2f(u.uFadeZ, ...(z || [0, 0]));
     gl.uniform4fv(u.uGo, ways.go);
     gl.uniform1fv(u.uLight, ways.light);
     draw(u, [drawn.tex, (have ? begun : drawn).tex, (have ? ended : drawn).tex, (have > 1 ? before : drawn).tex]);

@@ -711,7 +711,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirror !== undefined && u.uMirror !== null) gl.uniform4f(u.uMirror, ...mirrorOf(p.mirrorInk, entry.isSrgb, p));
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
-    setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
+    setFadeZUniform(gl, u.uFadeZ, false, p, p.deep ? 0 : p.sceneR);   // (past 16 times it has no such ring: it goes over to the other painter's picture long before)
     if (u.uPrintMean !== undefined && u.uPrintMean !== null) {
       const { past, goes } = listedOf(p.sum, p.sceneR || 0);
       gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.hasLight ? p.sum : null, entry.isSrgb)); gl.uniform4f(u.uPast, ...past); gl.uniform1f(u.uGoes, goes);

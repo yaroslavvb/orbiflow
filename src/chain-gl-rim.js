@@ -14,7 +14,7 @@
 import { ORIGIN, dist, triArea, unitPt } from './hyp.js';
 import { colorAt, linChanToSrgb, parseHexRgb, rgbToLin } from './gl-math.js';
 import { rimRgb } from './chain-gl-geom.js';
-import { FADE_FROM, FADE_TO } from './chain-gl-insts.js';
+import { FADE_FROM, FADE_TO, sceneEnds } from './chain-gl-insts.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
 import { featuresOf } from './model.js';
 import { mirrorCorners } from './scene-by-feature.js';
@@ -110,7 +110,7 @@ export const meanInAtlas = (mean, light) => {
  */
 const listLaw = ({ way, filled }, sceneR) => ({ past: [Math.cosh(way), Math.sinh(way), Math.cosh(sceneR)], fade: [Math.cosh(sceneR - FADE_FROM), Math.cosh(sceneR - FADE_TO)], byCopy: !filled });
 /** What the print comes to by the rim of the strands' picture, where its ground is to have it. (Not in one that the Surface wears, which is read only where the print is whole: disc.js, wholeTo.) */
-const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, sceneR, pxUnit }) => (isDisc && sceneR > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
+const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc, G, sceneR, pxUnit }) => ((isDisc || G?.deep) && sceneEnds(G, sceneR) > 2.5 && !pxUnit ? meanOfPrint({ collar, commas, weave, colors, ribbon, edgeRgb, model }) : null);
 /**
  * Does the strands' picture end in a ring of bare ground by its rim, or in the light of its print? A flick is averaged from the pictures that it went through (chain-gl-kept.js): the light there is what one sees of copies so small, and
  * counts for as much as any of the print; a bare ring is no part of it.
@@ -118,7 +118,7 @@ const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc
 export const isBareByRim = (frame) => !rimMean(frame);
 /** Tells the program `u` of the strands' ground of that light. */
 export function tellRim(gl, u, frame) {
-  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && mean.goes > 0 ? listLaw(mean, sceneR) : null;   // (a surface of handles alone has nothing but bands along its cuts, and they are listed out to the rim)
+  const { gRgb, sceneR, sharpLinear } = frame, mean = rimMean(frame), law = mean && mean.goes > 0 ? listLaw(mean, sceneEnds(frame.G, sceneR)) : null;   // (a surface of handles alone has nothing but bands along its cuts, and they are listed out to the rim)
   gl.uniform4f(u.uPast, ...(law ? [...law.past, sharpLinear ? 1 : 0] : [0, 0, 0, 0]));
   if (!law) return;
   gl.uniform2f(u.uFadeZ, ...law.fade);

@@ -89,10 +89,11 @@ vec3 lightOut(vec3 l) {
  *  noise. What it is for: vendor/motion/flow-blur.js, tapPhase. */
 export const tapNoiseGlsl = (turn) => `fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * ${turn}, vec2(0.06711056, 0.00583715))))`;
 
-/** Smooth hyperbolic outer-boundary fade GLSL helper matching chain-gl-shaders.js. */
+/** Smooth hyperbolic outer-boundary fade GLSL helper matching chain-gl-shaders.js. (It asks for that file's CHART_RIM_UNIFORMS: past 16 times a place is told by the px that the plane's unit has there, deepOut.) */
 export const HYP_EDGE_FADE_GLSL = RADIAL_GLSL + `
 float hypEdgeFade() {
   if (uChart == 1 || uChart == 3 || uChart == 4 || !(uFadeZ.y > uFadeZ.x)) return 1.0;
+  if (uDeepAxis.z > 0.5) return 1.0 - smoothstep(uFadeZ.x, uFadeZ.y, deepOut(deepPxPerUnitAt(vCssPos, uSize)));
   vec2 dd = (vCssPos - uCenter) / max(1.0, uRpx);
   float r2 = min(dot(dd, dd), 0.999999);
   // (z: cosh of how far from the middle the place is; a radial view, chart 5, by its own profile)

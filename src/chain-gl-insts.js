@@ -7,6 +7,7 @@ import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
 import { rgbaOverGroundToLin, parseCssColor } from './chain-gl-geom.js';
 import { rgbToLin } from './gl-math.js';
+import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
@@ -43,18 +44,28 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
 
 /** Over so much of the scene's end the copies are let go (in a radial view over half of it): from so far short of its radius to so far. */
 export const FADE_FROM = 0.65, FADE_TO = 0.03;
+/** Past 16 times that end goes so much farther out for every e times that the zoom goes on; and from so far on, in logarithm, nothing is left of the ring: at 34 times it is half a pixel wide. */
+const RING_GOES = 6, RING_GONE = 0.75;
+/**
+ * Where the scene of a picture ends, for what goes out there: sceneR from the middle, or 0 where the window holds no end of it.
+ * On the disc that is a little short of the rim: at 16 times the copies go out from some 20 px off it to 10, and the last px are bare ground, or the light of the print (chain-gl-rim.js). Past 16 the scene is walked as far as the window sees, to the rim itself.
+ * So the ring closes by and by there. Until Mon 28 Dec 2026 it was gone in the one picture in which a zoom passed 16, and came back in one on the way out: on 3333 the Weave's whole rim lit up at once.
+ */
+export function sceneEnds(G, sceneR) {
+  if (!G?.deep) return sceneR;
+  const past = G.deep.logZ - DEEP_ENTER_LOG_Z;
+  return sceneR > 0 && G.chartId === DISC_ID && G.deep.mode === 1 && past < RING_GONE ? sceneR + RING_GOES * Math.max(0, past) : 0;
+}
 /**
  * From where to where the pieces of a picture go out toward its end, by the third coordinate of a place: [z, z], with a scene that ends sceneR from the
  * middle. null: the window holds no end of it.
  */
 export function fadeZ(G, sceneR) {
-  // (a window deep in a zoom holds no end of the scene, which is walked as far as the window sees. By the disc's own measure
-  // every place of it lay beyond the end, and all the pieces were faded away: bare ground under the lines from a zoom of 16 on)
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
-  const radial = G.chartId === RADIAL_ID;
-  if (G.deep || G.chartId === UHP_ID || G.chartId === BAND_ID || !(radial ? sceneR > 1 : sceneR > 2.5)) return null;
-  return [Math.cosh(sceneR - (radial ? 0.35 : FADE_FROM)), Math.cosh(sceneR - FADE_TO)];
+  const radial = G.chartId === RADIAL_ID, end = sceneEnds(G, sceneR);
+  if (G.chartId === UHP_ID || G.chartId === BAND_ID || !(radial ? end > 1 : end > 2.5)) return null;
+  return [Math.cosh(end - (radial ? 0.35 : FADE_FROM)), Math.cosh(end - FADE_TO)];
 }
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
