@@ -3,6 +3,7 @@
 
 import { mul, I3 } from './hyp.js';
 import { clamp, transpose3 } from './gl-math.js';
+import { TUNE } from './jet-look.js';
 import { featureScene } from './feature-scene.js';
 import { cornerFrame } from './collars-h.js';
 import { featuresOf } from './model.js';
@@ -81,7 +82,7 @@ function hyperbolicOnes(model, sc, out) {
     } else if (x.kind === 'port') {
       // (a handle is two ports and two jets, laid from the frame of its first side into each half of the body so
       // adjacent handles' streams meet and swirl across the separating cuff rather than circling isolated waists)
-      take(sc.rows, (q) => eq(q.c, e.c) && q.s === 0, (r) => ({ kind: e.s === 0 ? 'port' : 'round', B: r.F, fi: x.i, len, room: roomAtHandle(st, geo, cut, e.c) }));
+      take(sc.rows, (q) => eq(q.c, e.c) && q.s === 0, (r) => ({ kind: e.s === 0 ? 'port' : 'round', B: r.F, fi: x.i, len, tw: cut?.tw || 0, room: roomAtHandle(geo, e) }));
     } else if (x.kind === 'mirror' || x.kind === 'cross' || x.kind === 'funnel' || x.kind === 'halfFunnel') {
       take(sc.edges, (q) => eq(q.c, e.c) && (e.s === undefined || q.s === undefined || q.s === e.s), (r) => ({ kind: x.kind, B: r.F, fi: x.i, len, side: e.s }));
     } else if (x.kind === 'crown') {
@@ -93,14 +94,10 @@ function hyperbolicOnes(model, sc, out) {
   return out;
 }
 
-/** The room beside the waist of the handle that the cut `c` opens. */
-function roomAtHandle(st, geo, cut, c) {
-  if (!cut || !geo || !geo.hex) return Infinity;
-  for (let y = 0; y < st.pants.length; y++) {
-    const idx = st.pants[y].findIndex((pe) => pe.c === c && pe.s === 0);
-    if (idx >= 0) return handleRoom(geo.hex[y], geo.hex[y].end[idx], 0.16 * (cut.len || 2));
-  }
-  return Infinity;
+/** The room beside the waist of a handle, on the side that the end `e` is. */
+function roomAtHandle(geo, e) {
+  const { y, i } = geo.sides[e.c][e.s], H = geo.hex[y], end = H.end[i];
+  return handleRoom(H, end, TUNE.beside * end.len);
 }
 
 /** The numbers `f` of a list's items, each once, in their order. */

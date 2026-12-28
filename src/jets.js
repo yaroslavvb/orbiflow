@@ -3,21 +3,21 @@
 // Where they stand, what they emit and how they look have files of their own, given out here too. Pure ES module (zero
 // DOM/WebGL).
 
-import { mul, apply, mdot, toDisc, rot, tx, TAU } from './hyp.js';
+import { apply, mdot, toDisc } from './hyp.js';
 import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
 import { torusUv } from './fluid-domain-flat.js';
 import { slotsFor } from './color-sym.js';
 import { TC_MAX_JETS } from './tc-kernel.js';
-import { gapOf } from './tc-group.js';
 import { JET_INKS } from './ink-palette.js';
-import { cellAt, jetRadius, jetNozzles } from './jet-nozzles.js';
+import { MAX_BETWEEN } from './jet-between.js';
+import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
 import { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE } from './jet-look.js';
 import { tcNozzles, timedJets } from './jet-copies.js';
 export { MAX_JETS, MAX_WELLS, TC_MAX_WELLS, TUNE, JET_LOOKS, JET_ENGINE, setJetLook, jetLook } from './jet-look.js';
 export { jetAnchors } from './jet-anchors.js';
-export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles } from './jet-nozzles.js';
+export { cellAt, ROSETTE_NOZZLE, ROSETTE_RING, jetRadius, jetBase, bodyArea, jetFrames, jetNozzles, featureNozzles } from './jet-nozzles.js';
 export { inkOfJet, WELL_SEC, wellColor, jetColor, FLASH_SEC, FLASH_UP, FLASH_DOWN, WELL_FLASH_SEC, WELL_ON, jetFlash, jetDarkMix, tcClock, SPARK_WELL_ON, SPARK_EMITTERS, sparkTint, wellPhase, jetPackets } from './jet-packets.js';
 
 export { JET_INKS, tcInk, tcRecolour } from './ink-palette.js';
@@ -34,29 +34,31 @@ export function buildJets(model, domain, sc = null) {
   const tc = domain.tc || null;
   const sources = jetNozzles(model, tc ? tc.base : domain, sc, tc);
   const most = budgetOf(sources, tc);
-  const nozzles = tc ? tcNozzles(tc, sources, domain.mid, most.jets) : sources;
+  // (a place between the features that has no nozzle just now is told what it would have, and is not laid)
+  const nozzles = tc ? tcNozzles(tc, sources, domain.mid, most.jets).filter((nz) => nz.share !== 0) : sources;
 
-  const { jets, lost } = layJets(domain, nozzles, most.jets);
-  if (domain.kind === 'H' && !tc && lost.length && domain.walls && domain.walls.length) layStandIns(domain, jets, lost);
+  const jets = layJets(domain, nozzles, most.jets);
   evenSpeeds(domain, jets);
   const own = inkJets(jets, tc);
   nameJets(jets, tc);
   const wells = layWells(domain, nozzles, most.wells);
   nameWells(jets, wells, own);
   if (domain.kind === 'H' && domain.colorSym && domain.colorSym.inks) inkBySlots(domain, jets, wells);
+  // (two steps may wait together, and the engine's queue keeps room for that many of a surface that says so: fluid-gl.js, queueSplat)
+  if (!tc && jets.length + wells.length > 24) domain.jetPacketsPerStep = jets.length + wells.length;
   const set = { kind: domain.kind, key: domain.key || '', radius: jetRadius(tc ? tc.base : domain), jets, wells };
-  return tc ? timedJets(domain, set, sources.length) : set;
+  return tc ? timedJets(domain, set, sources.filter((nz) => nz.share !== 0).length) : set;
 }
 
 /** How many jets and wells the piece may have. */
 function budgetOf(sources, tc) {
-  if (!tc) return { jets: MAX_JETS, wells: MAX_WELLS };
+  if (!tc) return { jets: MAX_JETS + MAX_BETWEEN, wells: MAX_WELLS };
   // A cone or mirror corner needs its own orbit. Apply the ordinary source
   // budget per piece, before copying. Coincident wells merge after colouring.
   const centres = sources.some(s => s.kind === 'corner' || s.kind === 'cone');
   return {
-    // (each copy as many as the piece has by itself, and more as long as all together are not too many. Until Sun 27 Dec 2026 a surface of handles, cusps or mirrors
-    // alone had room for 36 in all: of oo's four one was left at 24 copies)
+    // (each copy as many as the piece has by itself, and more of those between the features as long as all together are not too many. Until Sun 27 Dec 2026 a surface
+    // of handles, cusps or mirrors alone had room for 36 in all: of oo's four one was left at 24 copies)
     jets: tc.N * Math.max(MAX_JETS, Math.floor(TC_MAX_JETS / tc.N)),
     wells: centres ? Math.max(TC_MAX_WELLS, MAX_WELLS * tc.N) : TC_MAX_WELLS,
   };
@@ -100,18 +102,19 @@ function pushesAt(z, t, l) {
   return { ahead: [mdot(t, tb.e1), mdot(t, tb.e2)], left: [mdot(l, tb.e1), mdot(l, tb.e2)] };
 }
 
-/** The nozzles laid on the fluid's piece: { jets, lost }, `lost` those that stand where its grid cannot carry a stream. */
+/** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
-  const K = domain.kind, tc = domain.tc, jets = [], lost = [];
+  const K = domain.kind, tc = domain.tc, jets = [];
   for (let ni = 0; ni < nozzles.length && jets.length < maxJets; ni++) {
     const nz = nozzles[ni], J = nz.J, r = nz.radius;
     if (!J.every(Number.isFinite)) continue;
-    const base = { index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0 };
+    const base = { index: tc ? jets.length : nz.index ?? jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0 };
+    if (nz.ink !== undefined) base.ink = nz.ink;
     if (tc) { base.tcv = nz.tcv; base.src = nz.src; base.tcc = nz.tcc; base.tct = nz.tct || 0; base.tcr = nz.tcr || 0; }
     if (K === 'H') {
       const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
       // (under a colouring a copy out where the grid is coarse stays too: its jet is blurred there, and it is there)
-      if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (!tc && cellAt(domain, z) > TUNE.coarse * (nz.base || r))) { lost.push(nz); continue; }
+      if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (!tc && !gridCarries(domain, z))) continue;
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
       jets.push({ ...base, q, ahead, left, copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
     } else if (K === 'E') {
@@ -123,33 +126,7 @@ function layJets(domain, nozzles, maxJets) {
       jets.push({ ...base, p: home, copies: distinctS(rawCopies, r, home) });
     }
   }
-  return { jets, lost };
-}
-
-/**
- * A surface of many handles: its tile runs out to the rim of the disc, where the fluid's grid cannot carry a
- * stream. A feature that stands out there lends its colour to a jet nearer the middle: on a ring round the
- * middle of the fluid's domain, well inside it, each as far from the others as the ring allows, blowing round.
- */
-function layStandIns(domain, jets, lost) {
-  const inr = 0.5 * Math.acosh(Math.max(1, domain.walls[0].w[2])), rho = clamp(0.62 * inr, 0.25, 1.2);
-  const placed = jets.map((j) => j.q), N = 24;
-  for (const nz of lost) {
-    if (jets.length >= Math.min(MAX_JETS, 8)) break;
-    let best = null, bd = -1, slot = 0;
-    for (let k = 0; k < N; k++) {
-      const F = mul(rot((TAU * k) / N), mul(tx(rho), rot(Math.PI / 2 - 0.45))), q = [F[2], F[5], F[8]];
-      let d = Infinity; for (const o of placed) d = Math.min(d, gapOf('H', q, o));
-      if (d > bd + 1e-9) { bd = d; best = F; slot = k; }
-    }
-    const r = nz.base || nz.radius;
-    if (!best || !(bd > 4 * r)) break;
-    const q = [best[2], best[5], best[8]];
-    const { ahead, left } = pushesAt(toDisc(q), [best[0], best[3], best[6]], [best[1], best[4], best[7]]);
-    const rawCopies = nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES);
-    placed.push(q);
-    jets.push({ index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: 0.45, gain: 1, turn: 0, radius: r, base: r, sub: 0, up: 0, moved: 1, slot, q, ahead, left, copies: distinctH(rawCopies, r, q) });
-  }
+  return jets;
 }
 
 /**
@@ -180,15 +157,15 @@ const inkNumber = (fi) => ((fi % JET_INKS.length) + JET_INKS.length) % JET_INKS.
 
 /**
  * The colours: a feature's own, in the order the page colours its features. The second jet of a cusp keeps its
- * first one's, and so does a jet that stands in for a feature out by the rim; jets that share a feature
- * otherwise, as the corners of one crown, take the next colours free. Gives which feature got which.
+ * first one's; jets that share a feature otherwise, as the corners of one crown, take the next colours free. Gives which feature got which.
  * (Under a colouring the copies of one nozzle are one jet many times over: they share its ink.)
  */
 function inkJets(jets, tc) {
   const used = new Set(), own = new Map(), ofSrc = new Map();
   for (const j of jets) {
+    if (j.ink !== undefined) continue;             // (one between the features has its own: jet-between.js)
     if (tc && ofSrc.has(j.src)) { j.ink = ofSrc.get(j.src); continue; }
-    if ((j.sub || j.moved) && own.has(j.fi)) { j.ink = own.get(j.fi); if (tc) ofSrc.set(j.src, j.ink); continue; }
+    if (j.sub && own.has(j.fi)) { j.ink = own.get(j.fi); if (tc) ofSrc.set(j.src, j.ink); continue; }
     let c = inkNumber(j.fi);
     for (let s = 0; s < JET_INKS.length && used.has(c); s++) c = (c + 1) % JET_INKS.length;
     used.add(c);
@@ -204,12 +181,12 @@ function countUp(told, key) { const n = told.get(key) || 0; told.set(key, n + 1)
 
 /**
  * The name a jet keeps from one laying to the next (carryJets): its feature, which corner of a crown, which of
- * the feature's jets it is, for a stand-in its place on the ring, and under a colouring which copy it is.
+ * the feature's jets it is, and under a colouring which copy it is.
  */
 function nameJets(jets, tc) {
   const told = new Map();
   for (const j of jets) {
-    const stem = `${j.kind}:${j.fi}:${j.part ? 'c' + j.part : ''}${j.sub ? 's' : ''}${j.moved ? 'm' + j.slot : ''}${tc ? '@' + j.tcv : ''}`;
+    const stem = `${j.kind}:${j.fi}:${j.part ? 'c' + j.part : ''}${j.sub ? 's' : ''}${tc ? '@' + j.tcv : ''}`;
     j.name = `${stem}:${countUp(told, stem)}`;
   }
 }
@@ -237,10 +214,7 @@ function layWell(domain, wl) {
   return { radius: R, deep: 0, copies: distinctS(cs, R, home).map((c) => ({ p: c.p, v: [0, 0, 0] })) };
 }
 
-/**
- * The wells. A well belongs to its feature, not to the feature's jet: a feature out by the rim, whose jet a stand-in has
- * taken over, keeps its wells where it is.
- */
+/** The wells. A well belongs to its feature, not to the feature's jet: a feature out by the rim, whose jet the grid cannot carry, keeps its wells. */
 function layWells(domain, nozzles, maxWells) {
   const tc = domain.tc, wells = [];
   // (under a colouring a nozzle's wells are taken in every copy or in none)
@@ -258,7 +232,7 @@ function layWells(domain, nozzles, maxWells) {
   return wells;
 }
 
-/** A well's name, and its ink, which is its feature's: that of the feature's first jet, or of the jet that stands in for it. */
+/** A well's name, and its ink, which is its feature's: that of the feature's first jet. */
 function nameWells(jets, wells, own) {
   const inkOf = new Map(), told = new Map();
   for (const j of jets) if (!inkOf.has(keyOf(j))) inkOf.set(keyOf(j), j.ink);
@@ -289,8 +263,8 @@ export const FADE_SEC = 0.8, WIDTH_SEC = 0.35;
 /**
  * A new laying of the jets takes over from the one before. A slider moved, so the fluid's domain was built anew and
  * the jets with it: a jet that was streaming goes on at the strength and the width it had, and one that was not
- * there (the print has just opened; a feature came in from the rim, or went out to it and a stand-in took its
- * place) starts from nothing and comes up over FADE_SEC. Nothing of the jets changes at a stroke.
+ * there (the print has just opened; a feature came in from the rim; a place between the features has room now) starts from
+ * nothing and comes up over FADE_SEC. Nothing of the jets changes at a stroke.
  */
 export function carryJets(prev, next) {
   if (!next || !next.jets) return next;

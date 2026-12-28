@@ -28,9 +28,12 @@ const dH = (a, b) => Math.acosh(Math.max(1, a[2] * b[2] - a[0] * b[0] - a[1] * b
 const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const picOwn = (m, d) => mul(d.midInv || I, picToDomMatrix(m, d).M);
 
-/** Each jet as a place, a point a little ahead of it, its colour number, its part of the period and whether its round runs backwards. */
+/**
+ * Each jet as a place, a point a little ahead of it, its colour number, its part of the period and whether its round runs backwards. (Those out on a funnel's flare, jet-between.js, stand so far from
+ * the surface's own point that a step of the slider moves them too far to be known again: they are left to test/tc-cusp.test.js, as the others that stand so far are.)
+ */
 function pairs(d, js) {
-  return js.jets.map((j) => {
+  return js.jets.filter((j) => j.kind !== 'flare').map((j) => {
     const c = j.tccNow === undefined ? -1 : j.tccNow, fi = j.kind + j.fi;
     if (d.kind === 'H') {
       const tb = tangentBasis(toDisc(j.q)), t = [0, 1, 2].map((i) => j.ahead[0] * tb.e1[i] + j.ahead[1] * tb.e2[i]), home = (x) => (d.mid ? hyp(apply3(d.midInv, x)) : x);
@@ -114,7 +117,7 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0, turn = false } = {}) {
   }
   assert.ok((n === 1 || col.some((x) => x)) && (turn ? !!time : time.some((x) => x)), `${sig}: a colouring and a timing fit`);
   tcSet({ sig: tcSigOf(mdl), set: 0, n, generic: false, col, perms: [], m, time, rev });
-  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0, grew: 0, back: 0, turned: 0 };
+  const uid = tcUid(), out = { planned: 0, linked: 0, rewrites: 0, jets: 0, missed: 0, wrong: 0, off: 0, index: 0, moved: 0, far: 0, grew: 0, back: 0, turned: 0, came: 0 };
   let d0 = null, p0 = null, text = tcText();
   for (let s = 0; s <= steps; s++) {
     at(s / steps);
@@ -131,7 +134,10 @@ function sweep(sig, { n = 2, m = 2, steps = 240, cut = 0, turn = false } = {}) {
     if (d0) {
       if (d.tc.prev) out.linked++;
       else continue;
+      const were = new Set(p0.map((o) => o.fi));
       for (const p of ps) {
+        // (a place between the features has a nozzle where there is room, and so not all along the slider: it comes in every copy at once)
+        if (!were.has(p.fi)) { out.came++; continue; }
         const got = matches(d0, d.tc.prev.A, p.o, p.a, p0).filter((o) => o.fi === p.fi);
         // (the two pieces are laid over one another about the surface's own point: what stands far from it is moved too far
         // by a step of the slider to be known again. That the copies far out have the colours and the times that the near

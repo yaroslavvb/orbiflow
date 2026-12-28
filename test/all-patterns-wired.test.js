@@ -20,6 +20,7 @@ import { PRINTS, FIGURE_PRINT, HOME_PRINT, entryOf } from '../src/print-kinds.js
 import { sphereGroup, weaveSphere, defaultSphere, SPHERE_FAMILIES } from '../src/sphere.js';
 import { buildFluidDomain, domainShapeKey } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, MAX_JETS } from '../src/jets.js';
+import { MAX_BETWEEN } from '../src/jet-between.js';
 import { buildWaves, packWaves, dropsAt, WAVE_TUNE, WAVE_ROOM } from '../src/waves.js';
 import { keyOf } from '../src/tree.js';
 import { SOURCE } from '../tools/build-famous.mjs';
@@ -207,7 +208,7 @@ function checkAllPrintsForModel(m, label) {
   if (dom) {
     const set = buildJets(m, dom);
     assert.equal(set.kind, dom.kind, `${label} [jets]: the domain's geometry`);
-    assert.ok(set.jets.length >= 1 && set.jets.length <= MAX_JETS, `${label} [jets]: ${set.jets.length} jets`);
+    assert.ok(set.jets.length >= 1 && set.jets.length <= MAX_JETS + MAX_BETWEEN, `${label} [jets]: ${set.jets.length} jets`);
     const flat = (x) => (Array.isArray(x) ? x.flatMap(flat) : x && typeof x === 'object' ? Object.values(x).flatMap(flat) : [x]);
     // (a well's packet says so with a flag: it lays ink and does not push)
     for (const pk of jetPackets(set, 3.3, 1 / 60)) assert.ok(flat(pk).every((x) => typeof x === 'string' || typeof x === 'boolean' || Number.isFinite(x)), `${label} [jets]: a finite packet`);

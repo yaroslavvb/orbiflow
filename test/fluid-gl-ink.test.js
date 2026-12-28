@@ -107,7 +107,8 @@ test('every copy of a jet that the tiles leave out has no weight anywhere on the
       const gl = fakeCard(), ink = createFluidInk(gl), edge = edgeOf(d.walls), seen = new Set();
       for (let i = 0; i < 40; i++) {
         const queue = jetPackets(set, i * 0.31, 1 / 60);
-        assert.ok(queue.length <= 24, `${name}: ${queue.length} spots in one step`);
+        // (more than the engine's queue holds of itself are told to it, and it keeps room for them: fluid-gl.js, queueSplat)
+        assert.ok(queue.length <= Math.max(24, d.jetPacketsPerStep || 0, d.tc?.jetPacketsPerStep || 0), `${name}: ${queue.length} spots in one step`);
         ink.pack(queue, d, { least: 0.004 });
         const kept = new Set(readDraws(gl, ink).flat().map((c) => `${c.x},${c.y}`));
         for (const pkt of queue) {
