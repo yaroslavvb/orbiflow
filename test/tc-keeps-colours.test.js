@@ -5,20 +5,22 @@
 // the number that it had been made at, and all the scrolls had another colour at that one number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baseFluidDomain, domainShapeKey, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, domainShapeKey, picToPieceRaw, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { cutsOf, decode, encode, makeModel, pan, piecesOf, setLen, setTw, sigOf, viewToken } from '../src/model.js';
 import { buildJets } from '../src/jets.js';
 import { modelOf } from '../src/flat.js';
 import { planeSublatticeVectors } from '../src/plane-sublattice.js';
 import { createBodyFigure, figureAhead } from '../src/body-figure.js';
+import { makeUnfold, printedUnfold } from '../src/printed-unfold.js';
 import { whole } from '../src/in-steps.js';
 import { lookOf } from '../src/page-address.js';
+import { pieceFrames } from '../src/print-canvas.js';
 import { tcCopyWord, tcLocate, tcStandOn, tcStanding } from '../src/tc-kernel.js';
 import { tcClear, tcGet, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { valKey } from '../src/tc-group.js';
-import { apply } from '../src/hyp.js';
+import { apply, mul } from '../src/hyp.js';
 import { REMAP_FS } from '../src/fluid-shaders-fold.js';
-import { PLACES, pageOf } from './_tc-page.js';
+import { linkOf, openedAt, PLACES, pageOf } from './_tc-page.js';
 import { shader } from './_glsl-card.js';
 
 const noop = () => {};
@@ -318,6 +320,32 @@ test('2222: the shape that is made after a cut has each colour and each time whe
     assert.equal(onShape(link), right, `${says}: by its link, ${hash}`); assert.equal(wordOf(again), wordOf(m), `${says}: which says the same again`);
   }
   assert.ok(said > 30 && silent > 0, `${said} links say how it was told, and for ${silent} it goes without saying`);
+});
+
+/** What a closed figure shows in the middle of each of its triangles: where that is on the shape, and the value of the copy that is seen there. */
+function shownOn({ m, piece, planOn }, figure) {
+  const { view, mesh } = figure.record(m), { pos, uv, tri } = mesh.at(1), base = piece(), { tc } = planOn(base), V = mul(pieceFrames({ rawToPiece: picToPieceRaw }, m, base, tc).toPieceM, view), out = [];
+  for (let j = 0; j < tri.length; j += 3) {
+    const ends = [0, 1, 2].map((k) => tri[j + k]), at = [0, 1, 2].map((k) => ends.reduce((s, i) => s + pos[3 * i + k] / 3, 0)), [x, y] = [0, 1].map((k) => ends.reduce((s, i) => s + uv[2 * i + k] / 3, 0)), q = 1 / (1 - x * x - y * y);
+    out.push({ at, has: valKey(tc.vals[tcLocate(tc, apply(V, [2 * x * q, 2 * y * q, (1 + x * x + y * y) * q])).vi]) });
+  }
+  return out;
+}
+
+test('the closed figure has the colours and the times that it has without the scissors when they are on, after a cut about any two ends too, and by the page\'s own link then', (t) => {
+  // (each hexagon of it was told by the copy that lies nearest the middle, whatever that has. With the scissors on 3333 had a patch of another colour, after a cut a tenth to all of the places had, and where two copies lie as near the last digits chose, of which an address has five)
+  let cuts = 0;
+  for (const [sig, law, pairs] of [['3333', 'c3.0.1.2', [[0, 1], [0, 2], [1, 3]]], ['22222', 'c2.0.1.1.0_t2.1.0.0.1', [[0, 3]]], ['222222', 'p3.102.021.102.021.102', [[0, 2]]], ['222∞', 'c2.1.0.1', [[0, 2]]]]) for (const pair of pairs) {
+    const it = pageOf(t, sig, law, false, true), { m } = it, says = `${sig} under ${law}, cut about ${pair}`; it.wear('scrolls'); whole(makeUnfold(m));
+    const right = shownOn(it, { record: printedUnfold }), some = right.filter((_, i) => i % Math.ceil(right.length / 200) === 0);
+    const same = (there, what) => { const other = some.filter(({ at, has }) => { let best = null, least = Infinity; for (const q of there) { const d = (q.at[0] - at[0]) ** 2 + (q.at[1] - at[1]) ** 2 + (q.at[2] - at[2]) ** 2; if (d < least) { least = d; best = q; } } return best.has !== has; }); assert.ok(other.length <= 0.04 * some.length, `${says}, ${what}: ${other.length} of ${some.length} places show another copy`); };
+    it.figure = createBodyFigure(m); same(shownOn(it, it.figure), 'with the scissors on');
+    const st = m.st; it.cutRound(...pair.map((f) => ({ f }))); assert.notEqual(m.st, st, says); cuts++;
+    same(shownOn(it, it.figure), 'after the cut');
+    const link = openedAt(t, linkOf(it)); link.figure = createBodyFigure(link.m); link.figure.lieOn(link.said.fig);
+    same(shownOn(link, link.figure), `by its link ${linkOf(it)}`); assert.equal(link.figure.copyWord(), link.said.fig, `${says}: which says the same again`);
+  }
+  assert.equal(cuts, 6);
 });
 
 test('2222: six numbers in an address that are of no pillow, or of one that is told from other points, change nothing', () => {

@@ -20,7 +20,7 @@ function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   let puts = 0;
-  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '' };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
@@ -30,7 +30,7 @@ function pageAt(run) {
     const page = createPageState();
     page.view.m = decode('k=246');
     const parts = {
-      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null }, body: { isScissors: () => false },
+      cuts: { ensureLayoutFresh() { puts++; } }, about: { about: null }, body: { isScissors: () => false, copyWord: () => says.fig },
       layout: { shown3: () => says.surface, defaultTabOf: () => 'pattern' },
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },
@@ -212,14 +212,15 @@ test('the address says how 2222 lies after its cuts where nothing else does, und
   assert.deepEqual(['', '-1_0_0_-1_0_1', '1_0_0_1_1_0', '-1_0_0_-1_1_1'].map(said), ['', '-1_0_0_-1_0_1', '', '-1_0_0_-1_1_1']);
 }));
 
-test('the address says what each jet has, beside the assignment that it has it of, where the surface does not open so by itself; and no print without colours says it', () => pageAt(({ page, url }) => {
+test('the address says what each jet has and on which copy of the pattern the cut shape lies, beside the assignment that they have it of, where the surface does not open so by itself; and no print without colours says either', () => pageAt(({ page, url, says }) => {
   // (after a cut the page alone knew: test/jets-keep.test.js)
   page.view.m = decode('k=3333'); tcSet({ ...tcParse('c3.0.1.2'), sig: tcSigOf(page.view.m) });
   try {
-    const said = (kind, word) => { page.print.kind = kind; tcEachAsked(word); return /tc=[^&]*(?:&each=[^&]*)?/.exec(url.fullAddress())?.[0] ?? ''; };
+    const said = (kind, word) => { page.print.kind = kind; tcEachAsked(word); return /tc=[^&]*(?:&each=[^&]*)?(?:&fig=[^&]*)?/.exec(url.fullAddress())?.[0] ?? ''; };
     assert.equal(said('jets', 'c012'), 'tc=c3.0.1.2&each=c012');
     for (const kind of ['scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
     assert.equal(said('jets', ''), 'tc=c3.0.1.2'); assert.equal(said('weave', 'c012'), '');
+    says.fig = '1.2.0_0'; assert.equal(said('scrolls', ''), 'tc=c3.0.1.2&fig=1.2.0_0'); assert.equal(said('weave', 'c012'), '');
   } finally { tcClear(); }
 }));
 

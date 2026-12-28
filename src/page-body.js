@@ -8,6 +8,7 @@
 //   parts.body.has()              is the surface shown on such a figure?   parts.body.isScissors()  and is it there from the scissors alone, so that a page which opens without them has another?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
+//   parts.body.copyWord()         which copy of the pattern it lies on under "Time + Color", for the address
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
 //
 // A surface needs one while the scissors are on (beside the Pattern as well, where that is in front), and for good once it is cut another way than it opens with, or slid out of its drawing (a cushion with a Length of his own):
@@ -112,7 +113,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, withLights(figure)); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); if (look) figure.lieOn?.(look.fig); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     const figure = figureOf(m);
     if (figure && dec) tried(null, () => { figure.cutAs(m); atOnce(figure); });
@@ -218,6 +219,8 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
+  /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord). */
+  const copyWord = () => figureOf(page.view.m)?.copyWord?.() ?? '';
   const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
-  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors };
+  return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
 }

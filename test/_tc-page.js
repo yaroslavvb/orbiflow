@@ -2,7 +2,7 @@
 // (tc-keeps-colours.test.js, jets-keep.test.js).
 //
 //   pageOf(t, sig, law)     the page, opened in the Jets, and with the Clocks taken after that; what can be done with it stands below
-//   linkOf(it)              the words of its address that the colours go by, and openedAt(t, words): the page that they open, in the print that they name
+//   linkOf(it)              the words of its address that the colours go by, and openedAt(t, words): the page that they open, in the print that they name, said: all that they say
 //   valuesAt(tc, T)         the value of the copy that each of a few places of the picture lies on
 //   jetsNear(m, d)          the jets near the picture's middle, each by its place, its heading and its feature: its colour, its part of the period, the way its round runs
 //   apart(was, now)         how many of those have another colour or another time now, and how far the farthest has gone
@@ -51,10 +51,14 @@ export function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig
   });
   const ask = { fluidy: () => print.kind === 'jets', viewOf, isFeat: (e) => e.f !== undefined, onBand: () => false }, parts = { fluid, stage: quiet({ eye: null }), disc: quiet(), pane: quiet(), aim: { aim: {} }, meters: { getSkipLog: () => null } };
   for (const k of ['body', 'printMenu', 'charts', 'url', 'popups', 'words', 'cards', 'layout', 'print', 'loop', 'scene']) parts[k] = quiet();
+  // (the closed figure hears of a cut as page-body.js tells it: between the two times that the copies are counted on, page-cuts.js)
+  parts.body = quiet({ changed: (before) => { it.figure?.after(before, m); it.figure?.stand(0, 0); } });
   parts.timeColor = createPageTimeColor({ page, ask, parts, dom: { $: () => null } });
   const cuts = createPageCuts({ page, ask, parts }), lot = rng(17);
   const it = {
     m, page, fluid, lot, end,
+    /** The closed figure that the scissors cut (body-figure.js), where a test has one. */
+    figure: null,
     cutRound(x, y) { page.figure.L = build(viewOf()); page.choice.sel = [x, y]; cuts.cutNow(); },
     join() { for (const { id } of cutsOf(m)) { page.figure.L = build(viewOf()); cuts.joinNow(id); } },
     take(kind) { print.kind = kind; if (kind === 'jets') fluid.ensureDomain(true, null, { force: true }); },
@@ -87,9 +91,9 @@ export function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig
   return it;
 }
 
-/** The words of the page's address by which the colours and the times go (page-address.js): the surface, the assignment, what each jet has, the view and the copy that it stands on, and the scrolls' place. */
-export function linkOf({ m, page: { print }, says, planNow }) {
-  const plan = planNow(), words = [encode(m), `print=${print.kind}`, `tc=${says()}`, ['each', tcEachWord()], `v=${viewToken(m)}`, ['copy', tcCopyWord(tcStanding(m.st), plan)], ['sf', print.scrollFrame?.join('_')]];
+/** The words of the page's address by which the colours and the times go (page-address.js): the surface, the assignment, what each jet has, the copy that the closed figure lies on, the view and the copy that it stands on, and the scrolls' place. */
+export function linkOf({ m, page: { print }, says, planNow, figure }) {
+  const plan = planNow(), words = [encode(m), `print=${print.kind}`, `tc=${says()}`, ['each', tcEachWord()], ['fig', figure?.copyWord()], `v=${viewToken(m)}`, ['copy', tcCopyWord(tcStanding(m.st), plan)], ['sf', print.scrollFrame?.join('_')]];
   return words.map((w) => (typeof w === 'string' ? w : w[1] ? w.join('=') : '')).filter(Boolean).join('&');
 }
 /** The page that such words open (page-load.js), in the print that they name. */
@@ -98,6 +102,7 @@ export function openedAt(t, words) {
   tcStandOn(m.st, look.copy);
   const it = pageOf(t, words, look.tc, false, true, m, look.scrollFrame, look.each);
   it.take(look.print); it.look();
+  it.said = look;
   return it;
 }
 

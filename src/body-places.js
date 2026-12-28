@@ -4,6 +4,7 @@
 // Pure: no DOM, no WebGL.
 //
 //   placesOf, standOn, inHexagons, fits, asItStands, pointsOn     as body-map.js has them in its list, and hands them on
+//   worthBy(tc, model), tieFor(body, model, worth, x, vi)         under "Time + Color": what a place has of the colours and the times, and by which copy the sheet is tied to the model
 //   weighed(body, P, tile)     how points go with their hexagons
 //   hexagonsOf(body, model)    each hexagon of the reference beside the model's: what pointIn asks for
 //   endsNear, stoodBy          the surface's own ends near a middle, and how a hexagon stands by them: what is known to the last digit
@@ -13,6 +14,7 @@ import { apply, det, footOn, I3, inv, mcross, mdot, mul, unitLn, unitPt } from '
 import { acrossCut, cloneState, geometry, isGeoStale, keyOf, stepOf } from './tree.js';
 import { liking } from './body-chain.js';
 import { createTiles, handOf } from './body-tiles.js';
+import { tcLocate, tcViewInto } from './tc-kernel.js';
 
 /**
  * A hexagon as a polygon: its lines counter-clockwise, their normals to the inside; its corners T, each as long as the sine of its angle, which is what
@@ -136,18 +138,33 @@ const COPIES = 6;
  * For each hexagon, front or back, some of its tiles in the reference, the nearest to the middle first: the ones it may be told by (standOn). None that is seen in a mirror or over a cross-cap: the
  * print is the same there, and the model's tree of pants leads to no such tile.
  */
-export function nearOnes(tiles) {
+export function nearOnes(tiles, copies = COPIES) {
   const { geo, list } = tiles, seen = new Set([0]), todo = [0], found = new Map(), want = 2 * geo.hex.filter((H) => !H.flat).length, far = (t) => apply(list[t].M, geo.hex[list[t].y].centre)[2];
   let full = 0;
   // (400 of them, and on until each kind of hexagon has been met: on oooo after some cuts and slides the front of the first was none of the 400)
   for (let k = 0; k < todo.length && (k < 400 || (found.size < want && k < 8000)) && !(full === want && k > 24); k++) {
     const t = list[todo[k]], key = 2 * t.y + t.par;
-    if (!t.flat && handOf(t) === tiles.hand) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === COPIES) full++; }
+    if (!t.flat && handOf(t) === tiles.hand) { if (!found.has(key)) found.set(key, []); const own = found.get(key); own.push(todo[k]); if (own.length === copies) full++; }
     for (const { id } of tiles.next(todo[k])) if (!seen.has(id)) { seen.add(id); todo.push(id); }
   }
-  for (const [key, own] of found) found.set(key, own.sort((a, b) => far(a) - far(b)).slice(0, COPIES));
+  for (const [key, own] of found) found.set(key, own.sort((a, b) => far(a) - far(b)).slice(0, copies));
   return found;
 }
+/** And more of them: where the copies have other colours, the nearest of its own may be some way off. Looked for once for each tiling that is asked. */
+const farther = new WeakMap(), moreOf = (tiles) => { if (!farther.has(tiles)) farther.set(tiles, nearOnes(tiles, 4 * COPIES)); return farther.get(tiles); };
+/**
+ * What the pattern has under "Time + Color" at a place of the model's home frame: (x) -> the number of the value of the copy that it lies on. By the assignment's last plan `tc` (tc-kernel.js, tcEachNow); null where there is none, and where it is of other pairs of
+ * pants than the model's.
+ */
+export function worthBy(tc, model) {
+  const { st, geo } = model;
+  if (tc?.kind !== 'H' || !tc.base.C0 || tc.pantsKey !== joined(st)) return null;
+  // (counted from the copy that the view stands on, as every print counts them: that is another number after a cut, and the same copy)
+  const T = tcViewInto(tc, mul(tc.base.C0, inv(fromRoot(geo, st, tc.base.domPants))), st);
+  return (x) => tcLocate(tc, apply(T, x)).vi;
+}
+/** The place in a hexagon by which it is told on which copy that lies: beside its middle, and on none of its lines. */
+const SPOT = [0.013, 0.029, Math.hypot(1, 0.013, 0.029)];
 /** How the points at the places P go with their hexagons, the numbers of whose tiles are in `tile`: { W, S, deep }. */
 export function weighed({ tiles, polys, ref }, P, tile) {
   const n = P.length / 3, W = new Float64Array(6 * n), S = new Float64Array(3 * n), back = new Map();
@@ -196,31 +213,41 @@ export function asItStands(model) {
   madeUp.set(st, { word, model: now });
   return now;
 }
+/** How the pairs of pants are joined, in a word (as fluid-domain.js has it for a plan: pantsKey). */
+const joined = (st) => st.pants.map((p) => p.map(keyOf).join()).join(';');
 /** Are the model's pairs of pants joined as the body's are? (Its Lengths, its Twists and which of its cuts are shown are nobody's business here.) */
-export function fits(body, model) {
-  const word = (st) => st.pants.map((p) => p.map(keyOf).join()).join(';');
-  return !!body && !!model && model.kind === 'H' && word(body.ref.st) === word(model.st);
-}
+export const fits = (body, model) => !!body && !!model && model.kind === 'H' && joined(body.ref.st) === joined(model.st);
 /**
- * Where the tiles of the body stand in the model's pattern, about the middle of the sheet: at(t); and `home`, the motion from there into the model's home frame.
+ * Where the tiles of the body stand in the model's pattern, about the middle of the sheet: at(t); and `home`, the motion from there into the model's home frame. homeBy(t): what that would be were the sheet tied to the model by the tile t, another image of its root.
  *
  * The print is the same at every copy of a place. So each hexagon, front or back, is told by the copy of it that stands nearest the middle: a sheet in one lift
  * would run far out as the Twists wind it up, where the print is small and numbers are short. `whole`: in one lift all the same, for whoever lays the sheet out
  * (Unfold): neighbours on it are then neighbours in the pattern, over the cuts and seams too.
+ *
+ * `worth` (worthBy): under "Time + Color" the copies have colours and times of their own, and each tile is told by the nearest copy that has what it has itself in one lift. So the shape has the colours that it has without the scissors, where it is one sheet, however it
+ * is cut. Until Sun 27 Dec 2026 it was the nearest there too: 3333 had a patch of another colour as the scissors were pressed, and after a cut a tenth to all of its places had.
  */
-export function standOn(body, model, whole = false) {
-  const { tiles: { list }, near, root } = body, { st, geo } = asItStands(model), Mc = new Array(list.length), best = new Map();
+export function standOn(body, model, whole = false, worth = null) {
+  const { tiles, near, root } = body, { list } = tiles, { st, geo } = asItStands(model), Mc = new Array(list.length), best = new Map(), values = new Map();
   // (the hexagon under the middle stays where it is, and every other goes by its word from there: from middle to middle, where no number is long)
   const mid = (t) => (Mc[t] ??= list[t].up < 0 ? mul(list[t].M, geo.C[list[t].y]) : mul(mid(list[t].up), stepOf(geo, list[list[t].up].y, list[list[t].up].par, list[t].via).Mc)), word = (t) => mul(mid(t), geo.Ci[list[t].y]);
   // (the sheet's own root is where the model's tree of pants has that hexagon. The model itself goes on to stand on another one as the pattern is moved, reroot: st.root is
   // the one under the middle of the picture now, and no longer the one that this tile was laid for)
-  const home = mul(fromRoot(geo, st, list[root].y), inv(word(root)));
+  const homeBy = (t) => mul(fromRoot(geo, st, list[t].y), inv(word(t))), home = homeBy(root);
+  const has = (t) => { if (!values.has(t)) values.set(t, worth(apply(mul(home, mid(t)), SPOT))); return values.get(t); };
   function told(t) {
-    const { y, par } = list[t], key = 2 * y + par;
-    if (!best.has(key)) best.set(key, word((near.get(key) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a))));
-    return best.get(key);
+    const { y, par } = list[t], key = 2 * y + par, name = worth ? t : key;
+    if (!best.has(name)) best.set(name, word(worth
+      ? [t, ...(moreOf(tiles).get(key) ?? [])].sort((a, b) => mid(a)[8] - mid(b)[8]).find((b) => has(b) === has(t))
+      : (near.get(key) || [t]).reduce((a, b) => (mid(b)[8] < mid(a)[8] - 1e-9 ? b : a))));
+    return best.get(name);
   }
-  return { at: whole ? word : told, home };
+  return { at: whole ? word : told, home, homeBy };
+}
+/** The tile by which the sheet is to be tied to the model for the pattern to have the value `vi` at the place x of it, about its middle, where the assignment has that on some copy near by; else the one that it is tied by. */
+export function tieFor(body, model, worth, x, vi) {
+  const { tiles, root } = body, { y, par } = tiles.list[root], { home, homeBy } = standOn(body, model);
+  return worth(apply(home, x)) === vi ? root : (moreOf(tiles).get(2 * y + par) ?? []).find((t) => worth(apply(homeBy(t), x)) === vi) ?? root;
 }
 /**
  * Where the pair of pants y stands in the model's home frame, which is that of its root: by the way that the page's own tree takes to it (tree.js, geometry), and so the copy that the page has (geo.M).
@@ -272,10 +299,10 @@ export function inHexagons(body, model) {
  *   uv      two numbers a point: its place in the Poincaré disc about the middle of the sheet
  *   places  if it is given: instead, three numbers a point, the place itself as a vector, about that middle too
  *   home    the motion that carries such a place into the model's home frame (the page's world with the view taken off)
- *   whole   in one lift (standOn)
+ *   whole   in one lift, and `worth`: with the colours of that (standOn)
  */
-export function placesOf(body, model, { uv = null, places = null, whole = false } = {}) {
-  const Q = inHexagons(body, model), { at, home } = standOn(body, model, whole), { tile, n } = body;
+export function placesOf(body, model, { uv = null, places = null, whole = false, worth = null } = {}) {
+  const Q = inHexagons(body, model), { at, home } = standOn(body, model, whole, worth), { tile, n } = body;
   if (!places) uv ??= new Float32Array(2 * n);
   let last = -1, M = null;
   for (let i = 0, k = 0; i < n; i++, k += 3) {
