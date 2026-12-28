@@ -138,6 +138,43 @@ async function capture(list) {
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/**
+ * The grids at the head. His word, Mon 28 Dec 2026: "can you give grids which summarize and group them together? I want all
+ * the spheres in one grid, all the friezes, and all the wallpaper groups. Give natural groupings". Each group is a name
+ * and the forms it takes, tried against a name's token; inside a group the pictures stand form by form.
+ */
+const GRIDS = [
+  { title: 'Spherical', has: (e) => e.value < 2, groups: [
+    ['Icosahedral', /^\*532$/, /^532$/], ['Octahedral', /^\*432$/, /^432$/], ['Tetrahedral', /^\*332$/, /^3\*2$/, /^332$/],
+    ['Prism families: ∗22N, 2∗N, 22N', /^\*22\d$/, /^2\*\d$/, /^22\d$/],
+    ['One-axis families: ∗NN, N∗, N×, NN', /^\*(\d)\1$/, /^\d\*$/, /^\dx$/, /^(\d)\1$/],
+    ['No rotation', /^\*$/, /^x$/, /^1?$/],
+  ] },
+  { title: 'Friezes', has: (e) => e.cat === 'friezes', groups: [
+    ['With half-turns', /2/], ['Without half-turns', /^[^2]*$/],
+  ] },
+  { title: 'Wallpaper groups, by the highest rotation', has: (e) => e.cat === 'wallpapers', groups: [
+    ['Sixfold', /^\*.*6/, /6/], ['Fourfold', /^\*.*4/, /\*.*4|4.*\*/, /4/], ['Threefold', /^\*3/, /^3\*/, /^3/],
+    ['Twofold', /^\*2/, /^2.*\*/, /^22x$/, /^2/], ['No rotation', /^\*\*$/, /^\*x$/, /^xx$/, /^o$/],
+  ] },
+];
+
+function gridsOf(list, known) {
+  return GRIDS.map(({ title, has, groups }) => {
+    const left = new Set(list.filter(has)), count = left.size;
+    const rows = groups.map(([name, ...forms]) => {
+      const mine = [];
+      for (const form of forms) {
+        const these = [...left].filter((e) => form.test(e.token)).sort((a, b) => a.token.localeCompare(b.token, 'en', { numeric: true }));
+        for (const e of these) { left.delete(e); mine.push(e); }
+      }
+      return `<div class="group"><h3>${name}</h3><div class="tiles">` + mine.map((e) => `<figure><a href="${esc(APP + '#' + hashOf(e))}" target="_blank" rel="noopener"><img src="${known[e.id].shots.pattern.img}" loading="lazy" alt="${esc(`${e.sig}: ${e.name}`)}"></a><figcaption><a href="#${esc(e.id)}" title="${esc(e.name)}">${esc(e.sig)}</a></figcaption></figure>`).join('') + '</div></div>';
+    }).join('');
+    if (left.size) throw new Error(`${title}: in no group: ${[...left].map((e) => e.token).join(' ')}`);
+    return `<h2>${title} (${count})</h2><div class="groups">${rows}</div>`;
+  }).join('\n');
+}
+
 function build(list) {
   const known = Object.fromEntries(JSON.parse(fs.readFileSync(dataFile, 'utf8')).map((e) => [e.id, e]));
   const tile = (e, shot, extra, label) => (!shot || !shot.img
@@ -159,6 +196,9 @@ function build(list) {
 <style>
 body{margin:0 auto;padding:20px;max-width:1240px;font:15px/1.45 system-ui,sans-serif;color:#141e32;background:#fff}
 h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:34px 0 4px}p{margin:0;color:#4a5568;max-width:70ch}a{color:#1649c4}
+.groups{display:flex;flex-wrap:wrap;gap:14px 30px}h3{font-size:13px;margin:8px 0 6px;color:#596579}
+.tiles{display:flex;flex-wrap:wrap;gap:8px}figure{margin:0;width:104px}figure img{display:block;width:104px;height:104px;object-fit:cover;border:1px solid #d9e0ed;border-radius:8px;box-sizing:border-box}
+figcaption{text-align:center;font-weight:600}figcaption a{text-decoration:none}
 .row,.head{display:grid;grid-template-columns:170px 190px 190px 1fr;gap:12px;padding:10px 0;border-top:1px solid #d9e0ed;align-items:start}
 .head{position:sticky;top:0;background:#fff;z-index:1;margin-top:18px;font-weight:600;border-top:0}
 .who{display:flex;flex-direction:column}.who b{font-size:24px;line-height:1.2;overflow-wrap:anywhere}.rank,.cost{color:#596579;font-size:13px}
@@ -171,6 +211,7 @@ a.tile:hover img,a.tile:focus-visible img{border-color:#1649c4;box-shadow:0 0 0 
 </style></head><body>
 <h1>Orbifolds in Orbiflow</h1>
 <p>${list.length} orbifolds from the <a href="${APP}">Orbiflow</a> catalogue, simplest first by Conway’s cost, the price the app writes beside each name, 2 − χ: under $2 the pattern lies on a sphere, at $2 on the flat plane, over $2 on the hyperbolic plane. Equal costs go by the number of features in the name. Every picture opens that view.</p>
+${gridsOf(list, known)}
 <div class="head"><span>Orbifold</span><span>Pattern</span><span>Zip proof</span><span>Surfaces</span></div>
 ${body}
 </body></html>

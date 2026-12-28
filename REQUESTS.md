@@ -32426,6 +32426,12 @@ His words (typed to session `5a5b2e5c`): "Get rid of circular rotating arrows."
 
 **Built:** the arrows over the surface pictures of the orbifold table are gone, with their line in the head; republished, private. This answers the question of the entry above. No change to the app.
 
+## Mon 28 Dec 2026, typed: grids at the head of the orbifold table
+
+His words (typed to session `5a5b2e5c`): "At the very top, can you give grids which summarize and group them together? I want all the spheres in one grid, all the friezes, and all the wallpaper groups. Give natural groupings which group them together."
+
+**Built:** three grids of the Pattern pictures above the table: the spherical ones by polyhedral family and infinite family, the friezes by half-turns, the wallpaper groups by highest rotation. A picture opens the app, its name goes to the row. The hyperbolic ones have no grid (not asked). No change to the app.
+
 ## Sun 27 Dec 2026 · from the queue, items 58 and 62 (his rule of Mon 30 Nov: *"the thing in the center moves the least"*) · A slider leaves what stands in the middle of the picture where it is, and taken back it brings back the very picture
 
 **His rule**, Mon 30 Nov 2026: *"improve the centering so that maybe the thing in the center moves the least."* (`DESIGN_PRINCIPLES.md`, "The middle of the view holds still under a slider".) Two entries of `QUEUE.md` said where the page broke it: a Length threw what stood in the middle (item 58), and on the band a Length slid there and back left the picture elsewhere along its line (item 62).
