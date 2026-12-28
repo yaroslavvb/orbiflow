@@ -80,12 +80,11 @@ export function slider(id, read, update, stops = []) {
 const turned = (angle, body) => `<g transform="translate(56 56) rotate(${-angle})">${body}</g>`;
 const spot = (r) => `<circle cx="40" r="${r}" fill="currentColor" stroke="none"/>`;
 const rim = '<circle cx="56" cy="56" r="40" stroke="var(--line)"/>';
-export function compass({ angle, inherited, ticks, ways }) {
-  const aimed = inherited || angle == null ? undefined : degrees(angle);
+export function compass({ angle, inherited, lit, ticks, ways }) {
   const dots = ticks.map((tick) => {
     const isWay = ways.includes(tick);
-    const color = tick === aimed ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
-    const r = tick === aimed ? 4.6 : isWay ? 3.2 : 1.8;
+    const color = tick === lit ? 'var(--accent)' : isWay ? 'var(--muted)' : 'inherit';
+    const r = tick === lit ? 4.6 : isWay ? 3.2 : 1.8;
     const outside = tick % 90 ? '' : '<path stroke-width="1" d="M46.5 0h6M50.5-2l2 2-2 2"/>';
     return turned(tick, `<g color="${color}">${spot(r)}${outside}</g>`);
   });

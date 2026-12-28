@@ -157,7 +157,7 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  // An open card shows where the hand has taken the view.
-  const moved = () => refresh(sheet);
+  // An open card shows where the hand has taken the view. Play turns no more than its own dial.
+  const moved = (playing) => refresh(playing ? sheet.querySelector('#direction') : sheet);
   return { sync, report, solving, moved, fit };
 }

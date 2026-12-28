@@ -30,8 +30,9 @@ export function el(selector, ...parts) {
   return node;
 }
 
-// Bring a panel up to date, a parent before its children.
+// Bring a panel up to date if there is one, a parent before its children.
 export function refresh(node) {
+  if (!node) return;
   node.live?.forEach((read) => read());
   for (const child of node.children) refresh(child);
 }

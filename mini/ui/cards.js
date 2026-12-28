@@ -66,7 +66,13 @@ function directionDial({ state, eye, go }) {
     const ways = eye.ways().map(({ angle }) => angle);
     const free = (tick) => ways.every((way) => Math.abs(shortest(way - tick)) > 9);
     const ticks = [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)];
-    return { angle: eye.bearing(), inherited: state.dir == null, ticks, ways };
+    const angle = eye.bearing();
+    const inherited = state.dir == null;
+    // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
+    const off = (tick) => (angle == null ? Infinity : Math.abs(shortest(tick - angle)));
+    const next = ticks.reduce((a, b) => (off(b) < off(a) ? b : a));
+    const lit = !inherited && off(next) < (state.path.angle == null ? 1 : 20) ? next : null;
+    return { angle, inherited, lit, ticks, ways };
   }
   // A flick can have left a plain way with the angle of a dot.
   function aim(angle) {
