@@ -8,6 +8,8 @@ import * as legacy from './legacy/plan-fluid-render.mjs';
 import { proveLevers, freeOf } from '../tools/lib/plan-proof.mjs';
 import { DEVICE_ROWS } from '../src/device-profile.js';
 import { SPHERE_CHARTS } from '../src/sphere-chart.js';
+import { CHARTS } from '../src/chart.js';
+import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
 import { SPHERE_CHILD_PPT_THRESHOLD } from '../src/fluid-quality.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
@@ -66,11 +68,18 @@ proveLevers(test, {
     // (Sat 19 Dec 2026: and on that desktop every disc opens its window where the page begins to call the picture
     //  soft, 1.65, whatever its ink grid and its walls: the old lines gave that to a 512² grid under twelve walls
     //  alone, so they are asked as for such a disc. test/legacy/plan-fluid-render.mjs stays as it was at df5c945.)
+    // (Sun 27 Dec 2026: and in every other chart there as in the disc, the half-plane apart, whose window goes by a
+    //  pair of its own: the log-radial disc and the band had 2.15, and 4.5 from twelve walls on.)
     const { chart, frame, wallCountH, DYE_RES, tierR } = cell;
-    const deskDisc = chart === 'disc' && !frame.args?.dyeOnly && frame.gpuClassNow === 'desktop_high' && tierR === 0;
-    const centerDetail = deskDisc && wallCountH >= 12 && DYE_RES >= 1024;
-    const reference = deskDisc ? { ...cell, wallCountH: Math.min(wallCountH, 11), DYE_RES: 512 } : cell;
-    return { ...legacy.hypChildEnterPpt(reference), centerDetail };
+    const fineDesk = chart !== 'uhp' && !frame.args?.dyeOnly && frame.gpuClassNow === 'desktop_high' && tierR === 0;
+    const centerDetail = fineDesk && wallCountH >= 12 && DYE_RES >= 1024;
+    const reference = fineDesk ? { ...cell, chart: 'disc', wallCountH: Math.min(wallCountH, 11), DYE_RES: 512 } : cell;
+    return { ...legacy.hypChildEnterPpt(reference), centerDetail, fineDesk };
+  }, hypChildEnter(cell) {
+    // (Sun 27 Dec 2026: a window opens where its ink is finer than the piece's own under it, by 3 in 100 at the least and without a zoom by 5, and
+    //  goes where it is no more. The old lines opened one from a zoom of 1.38 on, whichever of the two was the finer)
+    const was = legacy.hypChildEnter(cell);
+    return { ...was, wantHypEnter: was.wantHypEnter && cell.winGain > (cell.zoom > 1.38 ? 1.03 : 1.05), wantHypStay: was.wantHypStay && cell.winGain > 1 };
   }, flowShortPasses(cell) {
     const { tabletUhpFlow, shortPasses } = legacy.flowShortPasses(cell);
     return { tabletUhpFlow, shortPasses };
@@ -89,21 +98,20 @@ proveLevers(test, {
 });
 
 // The class of the note that set 1.65 for one case (3333 in a wide laptop frame, a 512² grid): a resting disc that the
-// page calls soft gets its window on a desk at the full level, whatever the grid and the walls; and nothing else moved.
-test('plan-fluid-render.js: on a desk at the full level every disc opens its window at 1.65, where the page begins to call it soft', () => {
+// page calls soft gets its window on a desk at the full level, whatever the grid and the walls; and, since Sun 27 Dec
+// 2026, whatever the chart, but for the half-plane. Nothing else moved.
+test('plan-fluid-render.js: on a desk at the full level every view but the half-plane\'s opens its window at 1.65, where the page begins to call it soft', () => {
   const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
   const desk = view(false, false, 'desktop_high'), touchDesk = view(false, true, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
   const at = (dev, more) => plan.hypChildEnterPpt(dev, { chart: 'disc', args: null, cuspCount: 0, zoom: 1, wallCountH: 8, DYE_RES: 1024, tierR: 0, ...more }, {});
-  for (const DYE_RES of [512, 1024, 1536]) for (const wallCountH of [3, 8, 11, 12, 18]) {
-    const got = at(desk, { DYE_RES, wallCountH });
-    assert.equal(got.enterPptH, 1.65, `the disc, ${DYE_RES}², ${wallCountH} walls`);
-    assert.ok(Math.abs(got.stayPptH - 1.35) < 1e-9, `the disc stays to 1.35, ${DYE_RES}², ${wallCountH} walls`);
+  for (const chart of [...CHARTS, ...RADIAL_CHARTS].filter((c) => c !== 'uhp')) for (const DYE_RES of [512, 1024, 1536]) for (const wallCountH of [3, 8, 11, 12, 18]) {
+    const got = at(desk, { chart, DYE_RES, wallCountH });
+    assert.equal(got.enterPptH, 1.65, `${chart}, ${DYE_RES}², ${wallCountH} walls`);
+    assert.ok(Math.abs(got.stayPptH - 1.35) < 1e-9, `${chart} stays to 1.35, ${DYE_RES}², ${wallCountH} walls`);
   }
-  // (the other charts, a lowered level, the ink-only mode and the other devices keep what they had)
-  assert.equal(at(desk, { chart: 'klein' }).enterPptH, 2.15);
-  assert.equal(at(desk, { chart: 'band' }).enterPptH, 2.15);
+  // (the half-plane, a lowered level, the ink-only mode and the other devices keep what they had)
   assert.equal(at(desk, { chart: 'uhp' }).enterPptH, 2.15);
-  assert.equal(at(desk, { chart: 'klein', wallCountH: 12 }).enterPptH, 4.5);
+  assert.equal(at(desk, { chart: 'klein', wallCountH: 12, tierR: 1 }).enterPptH, 4.5);
   assert.equal(at(desk, { tierR: 1 }).enterPptH, 2.15);
   assert.equal(at(desk, { args: { dyeOnly: true } }).enterPptH, 3.5);
   assert.equal(at(touchDesk, {}).enterPptH, 2.05);

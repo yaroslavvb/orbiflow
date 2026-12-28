@@ -14,7 +14,7 @@ import { mul, inv, tidy } from './hyp.js';
 import { standSphere } from './sphere.js';
 import { areaOfState } from './tree.js';
 import { cellScaleOf } from './euclid-model.js';
-import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteWhole } from './euclid-rosette.js';
+import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './euclid-rosette.js';
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
@@ -57,7 +57,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   /** The chart that the surface is shown in, and the pane told of both. */
   function standInChart(look, surfaceWas, saved) {
     const m = page.view.m;
-    if (look && m.kind === 'H' && look.chart) page.view.chartKind = look.chart;
+    if (m.kind === 'H') parts.charts.openIn(look, surfaceWas !== sigText(m));
     // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
     //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
     //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the
@@ -79,6 +79,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const opensWhole = isRosette(m) && rosetteWhole(m.st.rosette);
     disc.setWhole(opensWhole ? ROSETTE_WHOLE : 0);
     disc.setCover(isRosette(m) && !opensWhole ? ROSETTE_VIEW : 0);
+    disc.setKept(isRosette(m) && rosetteLocked(m.st.rosette));
     disc.setCellScale(cellScaleOf(m));
     parts.charts.syncRingCopies();
     disc.setChart(activeChart(), page.view.uhpAngle);
@@ -255,13 +256,14 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const surfaceWas = page.view.m ? sigText(page.view.m) : null;
     if (look?.colorPerm) model.st.colorPerm = look.colorPerm;
     page.view.m = model;
+    // (how a bare address has it: read before a chart stands it its own way, or a link made on the next chart does not say where the picture is. In the half-plane, which brings the picture to a line of its own, it was read after that until Sun 27 Dec 2026)
+    const tokOpen = viewToken(model);
 
     // the picture
     standInChart(look, surfaceWas, saved);
     parts.camera.standAnew();
     copyStands = false;
     // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
-    const tokOpen = viewToken(page.view.m);
     if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
@@ -308,7 +310,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
-    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    // (and the card that it has open over Unfold says what lies open: it was written before that did, about-html.js, unfoldedOn)
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;
     if (!(keepGo && parts.play.takeUp(keepGo))) { parts.url.address(); page.pane.dirty2 = page.pane.dirty3 = true; request(); }

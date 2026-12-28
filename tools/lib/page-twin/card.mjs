@@ -8,8 +8,9 @@ import { fillPixels } from './canvas2d.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
 import { WEBGL2_METHODS } from '../gl-tape.mjs';
 
-// (a program is ready, and a timer's answer there, so long after it was asked for; a frame costs the card 2 ms)
-const COMPILE_MS = 30, TIMED_MS = 34, FRAME_NS = 2e6;
+// (a program is ready, and a timer's answer there, so long after it was asked for; a frame costs the card 2 ms. They are linked side by side, as a Mac links them, and a short one
+// is through before a long one: by that the page knows such a card, src/card-programs.js)
+const COMPILE_MS = 30, SHORT_MS = 5, SHORT = 3000, TIMED_MS = 34, FRAME_NS = 2e6;
 
 /** A thing the card made: its kind and its number, counted for each kind. */
 class Thing {
@@ -114,7 +115,7 @@ const QUESTIONS = {
   getShaderInfoLog: () => '',
   getProgramInfoLog: () => '',
   getProgramParameter(program, name) {
-    if (name === EXT.COMPLETION_STATUS_KHR) return world.now >= program.linkedAt_ + COMPILE_MS;
+    if (name === EXT.COMPLETION_STATUS_KHR) return world.now >= program.linkedAt_ + (program.shaders_.reduce((n, shader) => n + shader.source_.length, 0) < SHORT ? SHORT_MS : COMPILE_MS);
     const { uniforms, blocks, inputs } = declaredBy(program);
     if (name === GL.ACTIVE_UNIFORMS) return uniforms.size;
     if (name === GL.ACTIVE_ATTRIBUTES) return inputs.length;

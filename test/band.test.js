@@ -7,7 +7,7 @@ import { bandBeyond, bandCurve, bandLineScale, bandMotion, bandPoint, bandReachS
 import { buildFluidDomain } from '../src/fluid-domain.js';
 import { computeHypSampleAndJacobian } from './support/domain-gl-reference.js';
 import { bandDepthOf, bandLineOf, bandLines, bandPlayLine, heldLevel, layLevel, layPart, levelLineIs, nearerWayUp, standOnBand } from '../src/band-line.js';
-import { cutsOf, featuresOf, fence, makeModel, parseSignature, recentre, setLen, setTw, shift } from '../src/model.js';
+import { cutsOf, featuresOf, fence, makeModel, parseSignature, recentre, refresh, restand, setLen, setTw, shift } from '../src/model.js';
 import { funnelAt, funnelled } from '../src/tree.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { usesScrollLayout } from '../src/print-kinds.js';
@@ -21,7 +21,8 @@ import { DEVICES, pick } from '../tools/lib/devices.mjs';
 
 /** The picture's own size on each of his screens: the whole window, and on a phone a square under the bar. */
 const PANES = DEVICES.map((d) => (d.viewport.width < 600 ? { id: d.id, W: d.viewport.width - 22, H: d.viewport.width - 22 } : { id: d.id, W: d.viewport.width, H: d.viewport.height }));
-const HYPERBOLIC = precoded().filter((sig) => { const p = parseSignature(sig); return p && p.orders && makeModel(p).kind === 'H'; });
+/** The catalogue's, and the two tubes that it does not have. */
+const HYPERBOLIC = [...precoded(), 'f*', 'fx'].filter((sig) => { const p = parseSignature(sig); return p && p.orders && makeModel(p).kind === 'H'; });
 // (a toss that is the same on every run)
 const tosses = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
@@ -88,7 +89,8 @@ test('every hyperbolic surface has a line for the band: a funnel\'s waist, or a 
     if (open && !m.st.elementary) assert.ok(funnelAt(m.geo, bandPoint(0, 0.2)) && (l.both || !funnelAt(m.geo, bandPoint(0, -0.2))), `${sig}: the funnel is not over the line`);   // (22f has its one funnel on both sides: the waist runs through its two cone points)
     // (what is near the middle, before a slide by the repeat and after it)
     const at = (k) => { const s = scene(k, 2.6, { cache: false }); return s.cones.filter((c) => c.p[2] < Math.cosh(2.2)).map((c) => [c.f, c.p]).concat(s.lines.filter((q) => Math.abs(q.n[2]) < 1.2).map((q) => ['c' + q.c, q.n[1] < -1e-9 || (Math.abs(q.n[1]) <= 1e-9 && q.n[0] < 0) ? q.n.map((v) => -v) : q.n])); };
-    const a = at(m), n = makeModel(sig); standOnBand(n); shift(n, mul(frameAt(ORIGIN, [1, 0, 0]), [Math.cosh(l.len), 0, Math.sinh(l.len), 0, 1, 0, Math.sinh(l.len), 0, Math.cosh(l.len)]));
+    const a = at(m), n = makeModel(sig); standOnBand(n); const { view, root } = n.st; shift(n, mul(frameAt(ORIGIN, [1, 0, 0]), [Math.cosh(l.len), 0, Math.sinh(l.len), 0, 1, 0, Math.sinh(l.len), 0, Math.cosh(l.len)]));
+    { const k = { ...n, st: { ...n.st, view: n.st.view.slice() } }; assert.ok(restand(refresh(k), view, root), `${sig}: slid by ${l.len} along its line it is another picture`); }
     const b = scene(n, 3.2, { cache: false }), has = [...b.cones.map((c) => [c.f, c.p]), ...b.lines.flatMap((q) => [['c' + q.c, q.n], ['c' + q.c, q.n.map((v) => -v)]])];
     for (const [f, p] of a) { assert.ok(has.some(([g, q]) => g === f && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-5), `${sig}: ${f} at ${p} is not there after a slide by ${l.len}`); slid++; }
     for (const pane of PANES) if (l.len > ratio(pane)) wide.push(`${pane.id} ${sig} ${(ratio(pane) / l.len).toFixed(2)}`);
@@ -147,7 +149,7 @@ test('a cut lays the band on its waist, the shortest of them; a slider moves the
     }
   }
   // Play goes along that line, to the left as everywhere, and comes round after its repeat
-  for (const sig of ['of', 'oof', '3333', '237', '*642', '23i']) {
+  for (const sig of ['of', 'oof', '3333', '237', '*642', '23i', 'ff', 'f*', 'fx', '22f']) {
     const m = makeModel(sig); standOnBand(m); const q = bandPlayLine(m), p = apply(mul(q.F, mul([Math.cosh(0.3), 0, Math.sinh(0.3), 0, 1, 0, Math.sinh(0.3), 0, Math.cosh(0.3)], q.Fi)), ORIGIN);
     assert.ok(p[0] < 0 && Math.abs(p[1]) < 1e-7 && Math.abs(q.len - bandLineOf(m).len) < 1e-6, `${sig}: Play takes the middle to ${p}, and comes round after ${q.len}`);
   }

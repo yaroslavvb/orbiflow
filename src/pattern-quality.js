@@ -47,7 +47,7 @@ export function createPatternQuality({
     if (isAgain(path) && last?.print === print) return { ppt, simPpt, drsScale: drs, transitionKind: '' };
     const collar = !!(ls?.coarseCollar || fstate.fastCollar), still = !!fstate.inLodStill;
     const now = {
-      print, path: painterOf(path), drs, ppt, collar, still,
+      print, path: painterOf(path), drs, share, ppt, collar, still,
       reduced: collar || still || !!(ls ? ls.reduced : drs < 0.97 || ppt > 1.12),
       source: ls?.source || (collar ? 'coarse-collar' : still ? 'lod-still' : drs < 0.97 ? 'drs' : 'full'),
     };
@@ -68,7 +68,8 @@ export function createPatternQuality({
     const jumped = drsStep >= 0.08 || Math.abs(now.ppt - was.ppt) / Math.max(1, was.ppt) >= 0.14;
     if (!switched && !jumped) return kind;
     const fromDrs = +was.drs.toFixed(2), toDrs = +now.drs.toFixed(2);
-    if (drsStep >= 0.15) {
+    // (a scale of the painter's own. How far what it reads from is stretched is in that number too, and goes with the place on a ball's map and with the zoom: until Sun 27 Dec 2026 Play over Peirce's map was told for a scale that flickers)
+    if (drsStep >= 0.15 && (now.share !== was.share || /drs|2d-pool/.test(`${now.source} ${was.source}`))) {
       const lastFrameBlurred = getLastFrameBlurred();
       const duringMotion = !!(fstate.didMove || fstate.keepMoving || fstate.animating || fstate.restSnap || lastFrameBlurred);
       fidelity.noteTransition('drs-snap', { t, fromScale: fromDrs, toScale: toDrs, abrupt: false, duringMotion });

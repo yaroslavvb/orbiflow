@@ -186,15 +186,15 @@ function checkModelEndToEnd(m, label, { fullPatterns = true } = {}) {
   assert.ok(Array.isArray(ls), `${label}: linesOf array`);
 }
 
-test('famousTree backed by model.js parseSignature reports 8 geometric categories (the page\'s own rosettes & classics among them) and 148 of 148 live (bad-orbifolds excluded)', () => {
+test('famousTree backed by model.js parseSignature reports 8 geometric categories (the page\'s own rosettes & classics among them) and 149 of 149 live (bad-orbifolds excluded)', () => {
   const tree = famousTree((ascii) => {
     const r = parseSignature(ascii);
     return r.orders ? { text: sigTextOf(r) } : { error: r.error || '' };
   });
   assert.equal(tree.cats.length, 8);
   assert.ok(!tree.cats.some((c) => c.id === 'bad-orbifolds'));
-  assert.equal(tree.n, 148);
-  assert.equal(tree.live, 148);
+  assert.equal(tree.n, 149);
+  assert.equal(tree.live, 149);
   assert.equal(tree.entries.filter((e) => !e.live).length, 0);
 });
 

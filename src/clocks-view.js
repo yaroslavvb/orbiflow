@@ -151,7 +151,7 @@ export function createClocksView(deps) {
     const deepNow = kind === 'H' && typeof disc.deep === 'function' ? disc.deep() : null;
     pic.set = set; pic.kind = kind; pic.disc = disc; pic.chart = kind === 'S' ? disc.sphereChart : ''; pic.C = C; pic.F = F; pic.T = F.toPicM;
     pic.W = W; pic.H = H; pic.mesh = mesh; pic.closed = closed; pic.rehearsing = rehearsing;
-    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
+    pic.chartKey = (disc.chart || '') + '|' + (disc.sphereChart || '') + '|' + (disc.euclidChart || '') + '|' + projection + (deepNow ? '|' + deepKey(deepNow) : '') + (C.both ? '|' + C.rim.view.ra : '') + (disc.finer > 1 ? '|' + disc.viewOffset() : '');
     pic.zoom = deepNow ? deepNow.logZ : (disc.zoom || 1); pic.ox = peirce ? peirce.ox : 0; pic.oy = peirce ? peirce.oy : 0;
     pic.onDisc = kind === 'H' && disc.chart === 'disc' && !deepNow;
     pic.travel = kind === 'H' && deps.cameraTravel ? deps.cameraTravel() : null;
@@ -176,14 +176,15 @@ export function createClocksView(deps) {
     if (!at) return null;
     const { kind } = set, dark = isDark(), C = carrier(at.disc, kind);
     if (!C) { last.problem = 'no chart'; return null; }
-    // Torn/non-spherical piece charts (e.g. Riemann sphere in E) stay on the 2D path renderer.
-    if (mesh && C.pieces && kind !== 'S') return null;
+    // Torn/non-spherical piece charts (e.g. Riemann sphere in E) stay on the 2D path renderer. (And so does a radial view, whose
+    // small dots are no circles, while the painter of its pixels is still being made. Who only asks where the copies are is told)
+    if (mesh && ((C.pieces && kind !== 'S') || (C.both && !rehearsing))) return null;
     describe(size, at, C, mesh);
     const popsBefore = walk.pops, { chart } = pic;
     walk.follow(pic);
     const tWalk = nowMs();
     if (layout.stale(pic)) layPicture(popsBefore);
-    return { W: size.W, H: size.H, dark, kind, chart, still, finer: at.disc.finer ?? 1, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
+    return { W: size.W, H: size.H, dark, kind, chart, still, finer: at.disc.finer ?? 1, laid: layout.laid, discClip: flatSphereDisc(chart) ? C.limb : C.both ? { cx: C.rim.cx, cy: C.rim.cy, R: C.rim.Rpx } : null, copies: walk.copies.length, t1, tWalk, tLay: nowMs() };
   }
 
   /** The picture, from what `prepare` laid, onto the canvas g (css pixels). `layers`: it is the canvas here, and the two kept pictures may be used. `target`: the mesh's, and then no canvas. */

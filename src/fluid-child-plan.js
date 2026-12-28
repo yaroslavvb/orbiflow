@@ -7,18 +7,22 @@ import { sphereChartGeom, sheetOf } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
-import { hypToUhp } from './fluid-hyp-window.js';
+import { hypToUhp, poincareToHyp, WIN_UHP, WIN_BAND } from './fluid-hyp-window.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // Project a capped disc texture into the actual backing store. At
 // radius r the parent spacing falls with (1-r²), whereas the centered
 // child's spacing is constant. Reserve the child for the middle when
 // the 1280 grid would otherwise be stretched across the whole disc.
+// `limit` is how many px the window may have from side to side. By the px
+// that the chart gives a unit of Poincaré's disc: in the middle, and, where
+// it gives more farther out (an equidistant disc), at the window's border.
 export function discDetailRadius(G, dpr, limit) {
-  const onePixel = limit / Math.max(1, 2 * G.Rpx * dpr);
+  const side = (r, half) => (4 * half * scaleMax(G, poincareToHyp([r, 0])) * dpr) / (1 - r * r);
+  const byMiddle = Math.min(.92, limit / Math.max(1, side(0, 1)));
   // Cover at least the middle half plus the edge feather. Do not chase
   // transient changes in dynamic resolution by shifting the camera.
-  return Math.min(.92, Math.max(.61, onePixel));
+  return byMiddle > .61 && side(.78 * byMiddle, byMiddle) <= 1.01 * limit ? byMiddle : .61;
 }
 
 // Axis bounds of the visible part of the disc. At a diagonal crop the
@@ -46,7 +50,7 @@ const RIM_FROM = 1.85;
  * The same past 16 times for a window that is there already (`lies`: its chart, winMode), which stays as it lies a little beyond. One that turns has a grid of another shape and begins anew, and a zoom about a place near the
  * border drew the picture's middle over it, once on the way in and once on the way out.
  */
-const rimFrom = (lies) => (lies === 0 ? 2.4 : lies === 1 ? 1.5 : RIM_FROM);
+const rimFrom = (lies) => (lies === WIN_UHP ? 1.5 : lies == null ? RIM_FROM : 2.4);
 
 function localUhpWindow(g, crop, x, y, center) {
   const vx = x - g.cx;
@@ -316,20 +320,31 @@ function uhpWindow(g, W, H) {
   return { C, Cinv, wantHalfR, vCenter };
 }
 
+/** The most px of the screen that a texel in a window's middle is to have: 1.63 with the sixth of an octave by which it may be rounded up (snapPitch, snapHypSpan), and the page calls a picture soft from 1.65. */
+export const WIN_PX = 1.45;
+/** How far from the strip's middle line its window goes at the most, where a half of the strip is pi / 2: beyond, the picture is so small that the piece's own ink is finer. */
+const BAND_MOST = 1.45;
+/** The halves of the band's window, along the strip and across it, where the plane's unit takes S px on the middle line. */
+const bandHalves = (S, W, H) => [Math.max(W, H) / (2 * S * HYP_WIN_OPAQUE), Math.min(BAND_MOST, Math.min(W, H) / (2 * S * HYP_WIN_OPAQUE))];
+/**
+ * How many texels a side the window of a chart has to have for that, `half` the half of its side in Poincaré's disc (the band's has halves of its own):
+ * at a zoom of 1, whatever the zoom, for a grid that went with it would be made anew all the way.
+ */
+export function winResAtOne(g, W, H, half, dpr) {
+  const unitPx = (g.originScale / g.zoom) * dpr, [hx, hy] = g.chartId === BAND_ID ? bandHalves(g.S / g.zoom, W, H) : [2 * half, 2 * half];
+  return 64 * Math.ceil((2 * Math.sqrt(hx * hy) * unitPx) / (64 * WIN_PX) - 1e-6);
+}
 // The band's.
 function bandWindow(g, W, H) {
-  // (about the picture's middle, as far as its sides and its head and foot go there, told in the disc: the band's
-  // middle line is the disc's level diameter, its unit twice that of a disc of the radius 2 S)
+  // (about the picture's middle, in the band's own measure, as far as the picture's sides go and its head and foot, or as BAND_MOST.
+  // The window's first side lies along the strip, which stands upright on a high screen. Until Sun 27 Dec 2026 it was a rectangle of the disc, whose
+  // texels are three times as large on the screen at a wide picture's sides as in its middle: 3333 at the laptop's size had 1.5 px to one in the
+  // middle and 5.2 there, where the piece's own ink has 4.4)
   const cross = g.upright ? W : H, alongSpan = g.upright ? H : W;
   const along = Math.tanh(alongSpan / (4 * g.S)), up = Math.tan(Math.min(1.2, cross / (2 * g.S)) / 2);
-  const wantHalfR = Math.max(0.015, Math.min(0.92, Math.max(along, up) / 0.78));
-  // (the window's first side lies along the strip, which stands upright on a high screen. Until Sat 26 Dec 2026 the two sides were changed over there,
-  // and on a phone the head and the foot of the picture, a quarter of it in all, were left to the whole grid)
-  const hx = Math.max(0.015, Math.min(0.92, along / HYP_WIN_OPAQUE));
-  const hy = Math.max(0.015, Math.min(0.92, up / HYP_WIN_OPAQUE));
   return {
-    C: I3.slice(), Cinv: I3.slice(), wantHalfR, vCenter: 1,
-    winMode: 0, winCenter: [0, 0], winHalf: [hx, hy], feather: HYP_RIM_FEATHER,
+    C: I3.slice(), Cinv: I3.slice(), wantHalfR: Math.max(0.015, Math.min(0.92, Math.max(along, up) / 0.78)), vCenter: 1,
+    winMode: WIN_BAND, winCenter: [0, 0], winHalf: bandHalves(g.S, W, H), feather: HYP_RIM_FEATHER,
   };
 }
 

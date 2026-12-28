@@ -337,7 +337,7 @@ export function createClocksPaint(canvas) {
       g.clip();
     }
     if (laid.rimRing && typeof g.arc === 'function') {
-      const rgb = clockRimColor(cls, dark, ground, laid.rimCover);
+      const rgb = clockRimColor(cls, dark, ground, laid.rimCover, laid.rimRing.least);
       if (rgb) paintRimRing2D(g, laid.rimRing, rgb);
     }
     // (SC7: a scroll of the still print is full from end to end, and has no empty part to lay under it)

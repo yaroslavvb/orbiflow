@@ -6,7 +6,7 @@ import { conePoint } from './tree.js';
 import { isCorner } from './model.js';
 import { scene } from './pattern.js';
 import { tileHere } from './tile-locate.js';
-import { rootTile } from './tile-walk.js';
+import { rootTile, tilesAroundPoint } from './tile-walk.js';
 import { apply, dist, footOn, horoDist, horoFoot, mcross, mdot, reflect, slide, ORIGIN } from './hyp.js';
 
 /** How far from the middle of the picture: a point p of the plane, a line by its normal n, a cusp by its point X at infinity (as far as its horocycle of length 1). */
@@ -32,6 +32,16 @@ export function copyNear(m, most, find) {
     if (R >= most || (d < R - 1e-6 && sc.tiles.length > 1)) return x;
     R = Math.min(most, R + 1, d > R ? d + 1e-5 : most);
   }
+}
+
+/**
+ * The scene of m as far as `r` round the place c of the picture, a flat surface's a plane, with all its mirrors, whether the marks are shown or not: for whoever asks how the pattern lies there. (With an open funnel it is walked
+ * from the picture's middle on: out in one a walk round c can miss a copy.)
+ */
+export function sceneNear(m, c, r) {
+  if (m.kind !== 'H') return scene(m, r, { cache: false, at: [c[0], c[1]] });
+  const tiles = m.st.elementary || m.geo.open ? null : tilesAroundPoint(m.geo, c, r);
+  return scene(m, dist(ORIGIN, c) + r, tiles ? { cache: false, tiles } : { cache: false, from: m.st.elementary ? undefined : tileHere(m.geo) || rootTile(m.geo) });
 }
 
 /** Of these points the one with the least far(p), the first of equals; null for none. */

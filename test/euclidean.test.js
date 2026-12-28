@@ -6,9 +6,12 @@ import { euclidKey, modelOfEuclid } from '../src/euclid-model.js';
 import { sceneEuclid } from '../src/euclid-scene.js';
 import { collarsEuclid, rippleStepEuclid } from '../src/euclid-collars.js';
 import { commasEuclid, weaveEuclid, linesWeaveEuclid } from '../src/euclid-prints.js';
-import { makeModel } from '../src/model.js';
+import { makeModel, parseSignature, rangeOf, setLen, setTw } from '../src/model.js';
 import { PARTS } from '../src/sphere.js';
-import { bandOf } from '../src/weave.js';
+import { WEAVE, linesBetween } from '../src/flat-weave.js';
+import { bandOf, linesOf, rateOf, weave } from '../src/weave.js';
+import { kagomeOf } from '../src/weaving.js';
+import { scene } from '../src/pattern.js';
 
 const ALL_EUCLID = [...EUCLID_WALLPAPERS, ...EUCLID_FRIEZES];
 const ONE_D = ['**', '*x', 'xx', '22*', '22x', '*2222', '2*22'];
@@ -370,7 +373,7 @@ test('a wallpaper band keeps its colour and crossing order through Length and Tw
       const w = weaveEuclid(st);
       const order = [...new Set(linesWeaveEuclid(st, w).map(l => l.k))].map(k => w.classes[k]);
       const where = sig + ' at ' + st.len + ', ' + st.tw;
-      assert.equal(order.length, w.classes.filter(c => c.whole || c.len < w.cut * w.lmin).length, where);
+      assert.equal(order.length, w.classes.filter(c => c.least > 0 || c.len < w.cut * w.lmin).length, where);
       assert.equal(new Set(order.map(c => c.color)).size, order.length, where);
       assert.equal(w.classes[0].len, w.lmin, where);
       for (let i = 0; i < order.length; i++) {
@@ -398,28 +401,53 @@ test('a wallpaper band keeps its colour and crossing order through Length and Tw
   }
 });
 
-// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page: 22∗ and 22× opened with bands side by side and nothing across them. Their second way is twice as long as the first, and the bands ended at 1.9.
-test('the Weave of every wallpaper opens with two ways that cross, in bands as wide as each other, and on 22∗ and 22× it keeps them at every Length', () => {
-  const waysOf = (st) => { const W = weaveEuclid(st), at = new Map(linesWeaveEuclid(st, W, 6).map((l) => [l.k, l])); return [...at.values()].sort((a, b) => b.half - a.half || W.classes[a.k].len - W.classes[b.k].len).map((l) => ({ ...l, ...W.classes[l.k], full: l.half / W.W0 })); };
-  const crossing = (sig, st) => {
-    const [first, second] = waysOf(st), said = `${sig} at Length ${st.len}`;
-    assert.ok(second, `${said}: one way alone, and nothing to weave it with`);
-    assert.ok(first.full > 0.99 && second.full > 0.99, `${said}: the two widest have ${first.full.toFixed(2)} and ${second.full.toFixed(2)} of a band`);
-    assert.ok(Math.abs(first.t[0] * second.t[1] - first.t[1] * second.t[0]) > 0.5, `${said}: they cross`);
-    assert.notEqual(first.color, second.color, said);
-  };
-  for (const sig of EUCLID_WALLPAPERS) crossing(sig, defaultEuclid(sig));
-  // (and as wide by the rule that Unfold, the Surface and the Kagome weave ask: weave.js, bandOf)
-  for (const sig of ['22*', '22x']) { const W = weaveEuclid(defaultEuclid(sig)); for (const k of [0, 1]) assert.equal(bandOf(W, k).half, W.W0, `${sig}: way ${k} in Unfold and on the Surface`); }
-  for (const sig of ['22*', '22x']) {
-    const st = defaultEuclid(sig), { lo, hi } = rangeEuclid(st), was = new Map();
-    for (let i = Math.round(lo * 100); i <= Math.round(hi * 100); i++) {
-      setLengthEuclid(st, i / 100);
-      crossing(sig, st);
-      // (and no band leaps in its width as the slider goes: the ways aslant come and go by degrees, as they did)
-      const now = new Map(waysOf(st).map((w) => [w.key, w.full]));
-      if (was.size) for (const key of new Set([...was.keys(), ...now.keys()])) assert.ok(Math.abs((now.get(key) || 0) - (was.get(key) || 0)) < 0.06, `${sig} at Length ${st.len}: the way ${key} goes from ${(was.get(key) || 0).toFixed(2)} of a band to ${(now.get(key) || 0).toFixed(2)}`);
-      was.clear(); for (const [key, full] of now) was.set(key, full);
+// His ask of Thu 24 Dec 2026, 20:11, for a pass over the page: 22∗ and 22× opened with bands side by side and nothing across them. Their second way is twice as long as the first, and the bands ended at 1.9. Mended there, and on Sun 27 Dec for
+// every flat surface that has a Length: under the slider each of the others came to the same, 2222 at more than half of its Lengths, and the Kagome that its Weave opens in said that no two of its bands cross.
+/** The ways of a flat surface's Weave that are there, the widest first, each by its share of a full band, as every picture asks for it (weave.js, bandOf). */
+const waysOf = (m) => { const W = weave(m, null, WEAVE); return W.classes.map((c, k) => ({ key: c.key, t: c.v.map((x) => x / c.len), full: bandOf(W, k).half / W.W0 })).filter((w) => w.full > 0).sort((a, b) => b.full - a.full); };
+const SHAPED = ['2222', 'o', ...ONE_D], TWISTED = ['2222', 'o'], LENGTHS = Array.from({ length: 421 }, (_, i) => (80 + i) / 100);
+/** How much of a band the widest way has that crosses the widest of all, at 20 degrees and more. */
+const acrossOf = (ways) => ways.find(({ t: [x, y] }) => Math.abs(x * ways[0].t[1] - y * ways[0].t[0]) > 0.34)?.full ?? 0;
+/** The most that a band's share changes from the one list of ways to the other. */
+const leapOf = (was, now) => { const a = new Map(was.map((w) => [w.key, w.full])), b = new Map(now.map((w) => [w.key, w.full])); return Math.max(...[...new Set([...a.keys(), ...b.keys()])].map((k) => Math.abs((a.get(k) ?? 0) - (b.get(k) ?? 0)))); };
+test('the Weave of every flat surface has two ways that cross, as it opens and at every Length and Twist, and no band leaps in its width as a slider goes', () => {
+  for (const sig of ['2222', ...EUCLID_WALLPAPERS]) {
+    const m = makeModel(parseSignature(sig)), ways = waysOf(m), lines = linesOf(m, weave(m, null, WEAVE), null, 6), drawn = new Set(lines.map((l) => l.k));
+    assert.ok(ways[0].full === 1 && acrossOf(ways) > 0.99 && drawn.size === ways.length, `${sig} opens with ${ways.map((w) => `${w.key} ${w.full.toFixed(2)}`)}`);
+    if (sig !== '2222') assert.equal(new Set(lines.map((l) => l.color)).size, drawn.size, `${sig}: each way has its color`);
+  }
+  for (const sig of SHAPED) for (const tw of TWISTED.includes(sig) ? [0, 0.1, 0.25, 0.4, 0.5] : [null]) {
+    const m = makeModel(parseSignature(sig)), { lo, hi } = rangeOf(m); let was = null;
+    assert.deepEqual([lo, hi], [LENGTHS[0], LENGTHS.at(-1)], sig);
+    for (const len of LENGTHS) {
+      setLen(m, 1, len); if (tw !== null) setTw(m, 1, tw);
+      const now = waysOf(m), said = `${sig} at Length ${len}, Twist ${tw}: ${now.map((w) => `${w.key} ${w.full.toFixed(2)}`).join(', ')}`;
+      // (with no Twist they are as wide as each other. With one the cut's own way comes by degrees as another one goes, and there is two thirds of a band at the least. By the lengths alone a step changed a band by up to 0.081)
+      assert.ok(now[0].full > 0.999 && acrossOf(now) > (tw ? 0.66 : 0.999), said);
+      if (was) assert.ok(leapOf(was, now) < 0.065, `${said}, and 0.01 before: ${was.map((w) => `${w.key} ${w.full.toFixed(2)}`).join(', ')}`);
+      was = now;
+    }
+  }
+  // (a long cell leans over at each step of the Twist: the cut's own way lies still)
+  for (const sig of TWISTED) for (const len of [0.8, 1.2, 2, 3, 4, 5]) {
+    const m = makeModel(parseSignature(sig)); let was = null; setLen(m, 1, len);
+    for (let i = -500; i <= 500; i++) {
+      setTw(m, 1, i / 1000);
+      const now = waysOf(m), said = `${sig} at Length ${len}, Twist ${i / 1000}: ${now.map((w) => `${w.key} ${w.full.toFixed(2)}`).join(', ')}`;
+      assert.ok(now[0].full > 0.999 && acrossOf(now) > 0.66, said);
+      if (was) assert.ok(leapOf(was, now) < 0.115, `${said}, and 0.001 before: ${was.map((w) => `${w.key} ${w.full.toFixed(2)}`).join(', ')}`);
+      was = now;
+    }
+  }
+});
+
+test('the Kagome of 2222, which its Weave opens in, has bands that cross at every Length and Twist', () => {
+  for (const tw of [0, 0.1, 0.25, 0.4, 0.5]) {
+    const m = makeModel(parseSignature('2222'));
+    for (const len of LENGTHS) {
+      setLen(m, 1, len); setTw(m, 1, tw);
+      const W = weave(m, null, WEAVE), lines = linesOf(m, W, null, 5), pts = scene(m, 5, { cache: false }).cones.map(({ f, p }) => ({ f, p })), { status } = kagomeOf(W, lines, pts, 4, new Map(), { draw: linesBetween(m, W, 5), rate: rateOf(m, W) });
+      assert.ok(status.ok && status.bands >= 2 && status.crossings >= 1, `Length ${len}, Twist ${tw}: ${JSON.stringify(status)}`);
     }
   }
 });
@@ -438,17 +466,17 @@ test('every motion of a wallpaper lays the bands of its weave on bands: its turn
     for (const { x, y, order } of pointSites) if (order > 1) { const a = (2 * Math.PI) / order, c = Math.cos(a), s = Math.sin(a); about(x, y, c, -s, s, c); }
     return out;
   };
-  for (const sig of EUCLID_WALLPAPERS) for (const len of ONE_D.includes(sig) ? [0.7, 1.6, 2, 2.4, 3] : [null]) {
+  for (const sig of EUCLID_WALLPAPERS) for (const len of ONE_D.includes(sig) ? [0.8, 1.2, 1.6, 2, 2.4, 3, 4, 5] : [null]) {
     const st = defaultEuclid(sig), where = `${sig} at ${len}`;
     if (len) setLengthEuclid(st, len);
     const m = modelOfEuclid(st), motions = motionsOf(m), W = weaveEuclid(st), [a, b, tx, c, d, ty] = (st.view = [0.8, -0.6, 0.31, 0.6, 0.8, -0.17, 0, 0, 1]);
     assert.ok(sig === 'o' || motions.length, `${sig} has a motion besides its repeats`);
     // (a line of the picture in the model's plane: a point of it, and one farther on)
-    const back = ([x, y]) => [a * (x - tx) + c * (y - ty), b * (x - tx) + d * (y - ty)], linesIn = (R) => linesWeaveEuclid(st, W, R).map(({ p, t, k }) => ({ k, p: back(p), q: back([p[0] + t[0], p[1] + t[1]]) }));
+    const back = ([x, y]) => [a * (x - tx) + c * (y - ty), b * (x - tx) + d * (y - ty)], linesIn = (R) => linesWeaveEuclid(st, W, R).map(({ p, t, k, half }) => ({ k, half, p: back(p), q: back([p[0] + t[0], p[1] + t[1]]) }));
     const all = linesIn(60), on = (p, q, l) => { const n = Math.hypot(l.q[0] - l.p[0], l.q[1] - l.p[1]), off = ([x, y]) => Math.abs((x - l.p[0]) * (l.q[1] - l.p[1]) - (y - l.p[1]) * (l.q[0] - l.p[0])) / n; return off(p) < 1e-6 && off(q) < 1e-6; };
     const near = linesIn(3);
     assert.ok(near.length, where);
-    motions.forEach((g, i) => { for (const l of near) assert.ok(all.some((x) => on(g(l.p), g(l.q), x)), `${where}: motion ${i} lays a band of the way ${W.classes[l.k].key} where there is none`); });
+    motions.forEach((g, i) => { for (const l of near) assert.ok(all.some((x) => Math.abs(x.half - l.half) < 1e-9 && on(g(l.p), g(l.q), x)), `${where}: motion ${i} lays a band of the way ${W.classes[l.k].key} where there is none, or none as wide`); });
   }
 });
 

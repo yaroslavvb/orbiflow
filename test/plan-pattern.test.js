@@ -416,6 +416,7 @@ const later = () => { seen('later'); };
 // what draw2 imports (the real draw2 calls the real ones: what only a fake can see is kept by `full`)
 const encode = () => X.encKey;
 const badDiagram = (st0) => { all('badDiagram', st0); return 'the bad diagram'; };
+const cardIsBusy = () => false;                              // (the card is at nothing here. What waits while it is: test/first-second.test.js)
 const sceneSphere = (st0) => { all('sceneSphere', st0); return { canon: true }; };
 const scene = (m0, n) => { full('scene walked', n); full('scene walked: of the model', m0 === X.m); return { kind: 'S', cones: [{ f: 0, p: [0, 0, 1] }], lines: [] }; };
 const commasSphere = (st0, style) => { full('commasSphere', (st0 === X.m.st) + ' ' + style); return { commas: true }; };
@@ -1707,12 +1708,13 @@ function firstRestOf(warmKey) {
   return true;
 }
 
-function warmSoon(warmKey, more) {
+function warmSoon(warmKey, more, wait = 16) {
   setTimeout(() => {
     if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
+    if (cardIsBusy()) { warmSoon(warmKey, more, 50); return; }
     try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
     more();
-  }, 16);
+  }, wait);
 }
 
 function warmPlay(rest, m) {

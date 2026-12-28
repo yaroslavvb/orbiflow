@@ -58,6 +58,8 @@ test('a card that kept what it built has them all in three turns, though the pag
 
 /** What a browser keeps for a page, from one visit to the next. */
 const drawer = (kept = {}) => ({ kept, getItem: (key) => kept[key] ?? null, setItem(key, value) { kept[key] = value; } });
+// (the page's own, as it opens here: it is read once, by the first who asks)
+Object.defineProperty(globalThis, 'localStorage', { value: drawer({ 'orbiflow.card': JSON.stringify({ browser: globalThis.navigator?.userAgent || '', met: ['0', '1', '2'] }) }), configurable: true, writable: true });
 
 // Under a hand the page looks at its card once in 30 to 50 ms, which is all that it can say of how long the card was at it: on every visit
 // after the first 3333's Quotient came to its card 380 ms later than before (Chrome on an M5, Thu 24 Dec 2026).
@@ -317,12 +319,8 @@ test('programs that are linked all at once are all asked for before the first of
   assert.deepEqual(done, [...Array(12).fill('asked'), ...Array(12).fill('drawn'), 'ready']);
 });
 
-test('a batch whose first draws the card has made on an earlier visit is done as soon as its programs have linked', (t) => {
+test('a batch whose first draws the card has made on an earlier visit is done as soon as its programs have linked', () => {
   const { gl, card } = slowCard(), clock = steps(), queue = createShaderCompileManager(clock), drawn = [];
-  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
-  const box = drawer({ 'orbiflow.card': JSON.stringify({ browser: globalThis.navigator?.userAgent || '', met: ['0', '1', '2'] }) });
-  Object.defineProperty(globalThis, 'localStorage', { value: box, configurable: true, writable: true });
   let made = null;
   queue.compileBatchAsync(gl, [['v', 'a'], ['v', 'b'], ['v', 'c']], {
     firstDraws: (idx) => [{ weight: 1000, key: String(idx), draw() { drawn.push(idx); card.through = false; } }], onDone(all) { made = all; },

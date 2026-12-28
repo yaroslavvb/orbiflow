@@ -122,8 +122,8 @@ export function bagLayout(w, h, n = 8) {
  * The cusped ones: one cusp and two cone points (the Hecke groups 2 q ∞, with ∗23∞ over 23∞); more cusps (∗∞∞∞
  * over ∞∞∞); and the roomier ones, a pillow or a handle with a cusp, each under its own crown.
  * The funnels by what else the surface has: nothing, or mirrors (∗|∗|∗ over fff), cusps, cone points, handles.
- * The closed surfaces: handles alone; pillows (∗22222 over 22222); a handle with cone points; and those with a
- * mirror or a crosscap (333∗ over 333×).
+ * The closed surfaces: handles alone; pillows (∗22222 over 22222); a handle with cone points, and over it the torus with
+ * two mirrors and, beside it, the Klein bottle with two (∗∗××); and those with a mirror or a crosscap (333∗ over 333×).
  * A kind this table does not know, and any group it leaves out, is handled by traysOf.
  */
 export const BOARDS = {
@@ -183,7 +183,7 @@ export const BOARDS = {
     { id: 'pillow3', sign: 'pillow', says: 'Four cones of order 3 on a sphere', lines: [['3333']], at: 'bottom' },
     { id: 'quads', sign: 'quad', says: 'Quadrilaterals and four-cone pillows', lines: [['star-2223', 'star-2225', 'star-2233'], ['2223', '2225', '2233']] },
     { id: 'polygons', sign: 'poly6', says: 'Five or six corners', lines: [['star-22222', 'star-222222'], ['22222', '222222']] },
-    { id: 'coned', sign: 'toruscone', says: 'A handle with mirrors or cone points', lines: [['o-star-star', null, null], ['o2', 'o22', 'o33']] },
+    { id: 'coned', sign: 'toruscone', says: 'Two mirrors, or a handle with cone points', lines: [['o-star-star', 'star-star-xx', null], ['o2', 'o22', 'o33']] },
     { id: 'crossed', sign: 'crosscap', says: 'Mirrors and crosscaps', lines: [['star-22-star', '23-star'], ['23x', 'xxx']] },
   ],
 };

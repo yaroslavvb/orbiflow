@@ -1,4 +1,4 @@
-// fluid-hyp-window.js — Where a hyperbolic zoom window lies and how large it is, in numbers alone: its two charts and the
+// fluid-hyp-window.js — Where a hyperbolic zoom window lies and how large it is, in numbers alone: its three charts and the
 // hyperboloid, the sizes its grids and its pitch go by, and the shift of the piece that takes one camera to the next by the
 // shortest way (findBestHypShift).
 
@@ -43,6 +43,50 @@ export function hypToUhp(p) {
     : Math.max(1e-6, p[2] - p[1]);
   const d = Math.max(1e-6, den);
   return [p[0] / d, 1 / d];
+}
+
+/**
+ * The charts that a window lies on, by their numbers (`mode`, and uWinMode in the shaders): Poincaré's disc, the half-plane, and the
+ * band (chart.js). The band's own picture has a window of the third: a texel of it is as large on the screen at the ends of the
+ * strip as in the middle, where one of the disc's is three times as large there.
+ */
+export const WIN_DISC = 0, WIN_UHP = 1, WIN_BAND = 2;
+
+/** The place (x, y) of such a chart on the hyperboloid, written into `p`. */
+export function fromWin(mode, x, y, p) {
+  if (mode === WIN_BAND) {
+    const k = 1 / Math.max(1e-3, Math.cos(y));
+    p[0] = Math.sinh(x) * k; p[1] = Math.sin(y) * k; p[2] = Math.cosh(x) * k;
+    return p;
+  }
+  const r2 = x * x + y * y, up = mode === WIN_UHP, k = up ? 0.5 / Math.max(1e-4, y) : 1 / Math.max(1e-5, 1 - r2);
+  p[0] = 2 * x * k; p[1] = up ? (r2 - 1) * k : 2 * y * k; p[2] = (1 + r2) * k;
+  return p;
+}
+
+/** … and the point (q0, q1, q2) of the hyperboloid on that chart, written into `w`. */
+export function toWin(mode, q0, q1, q2, w) {
+  if (mode === WIN_BAND) {
+    w[0] = Math.asinh(q0 / Math.sqrt(1 + q1 * q1)); w[1] = Math.atan(q1);
+    return w;
+  }
+  const up = mode === WIN_UHP, d = Math.max(1e-6, !up ? 1 + q2 : q1 > 0 ? (1 + q0 * q0) / (q2 + q1) : q2 - q1);
+  w[0] = q0 / d; w[1] = up ? 1 / d : q1 / d;
+  return w;
+}
+
+/** What a length of the plane takes of such a chart, at the place (x, y) there: 1 over the plane's unit. */
+export const shrinkAt = (mode, x, y) => Math.max(1e-4, mode === WIN_UHP ? y : mode === WIN_BAND ? Math.cos(y) : (1 - x * x - y * y) / 2);
+
+/**
+ * A window as it is laid anew: the halves of its sides on the chart `mode` and its texels, for the halves asked for (`half`; `custom`: each of its own, where the window is no square of the disc), as many texels as a square of `texels` a side
+ * has, and at most `most` to a side.
+ */
+export function freshWindow(mode, half, custom, texels, most) {
+  const [dyeW, dyeH] = custom ? rectGridSize(texels, half[0] / Math.max(1e-5, half[1]), most, 256, 64) : [texels, texels];
+  const pitch = custom ? snapPitch(Math.max((2 * half[0]) / dyeW, (2 * half[1]) / dyeH), 0) : (2 * snapHypSpan(half[0], 0)) / dyeW;
+  const k = 0.5 * pitch * (mode === WIN_DISC ? Math.min(1, 1.84 / (pitch * Math.max(dyeW, dyeH))) : 1);
+  return { dyeW, dyeH, half: [k * dyeW, k * dyeH] };
 }
 
 /** Compute aspect-matched grid dimensions [w, h] keeping area near `baseSide * baseSide`. */
@@ -123,15 +167,15 @@ export function findBestHypShift(prevM, nextM, walls = null, maxWalls = MAX_FLUI
  * places about its middle goes.
  */
 export function maxWinTravel(S, { mode, center, half }) {
-  if (mode !== 1) return maxDiscTravel(S) / Math.max(1e-4, Math.max(half[0], half[1]));
+  if (mode === WIN_DISC) return maxDiscTravel(S) / Math.max(1e-4, Math.max(half[0], half[1]));
   let worst = 0;
   const inv2X = 0.5 / Math.max(1e-4, half[0]), inv2Y = 0.5 / Math.max(1e-4, half[1]);
   for (const [fx, fy] of [[0, 0], [-0.3, 0], [0.3, 0], [0, -0.3], [0, 0.3]]) {
     const u = center[0] + 2 * fx * half[0];
-    const v = Math.max(0.02, center[1] + 2 * fy * half[1]);
-    const p = apply(S, uhpToHyp([u, v]));
+    const v = mode === WIN_UHP ? Math.max(0.02, center[1] + 2 * fy * half[1]) : center[1] + 2 * fy * half[1];
+    const p = apply(S, fromWin(mode, u, v, [0, 0, 1]));
     if (!(p[2] > 0)) return Infinity;
-    const [u2, v2] = hypToUhp(p);
+    const [u2, v2] = toWin(mode, p[0], p[1], p[2], [0, 0]);
     const d = Math.hypot((u2 - u) * inv2X, (v2 - v) * inv2Y);
     if (d > worst) worst = d;
   }

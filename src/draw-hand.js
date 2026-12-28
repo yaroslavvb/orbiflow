@@ -1,13 +1,14 @@
 // draw-hand.js — the hand of Draw: what a finger, a pencil or a mouse makes on the picture with the tool that is chosen (the
 // head of draw-ui.js says which does what).
 
-import { toward, beginLine, extendLine, slide } from './draw-geom.js';
+import { toward, beginLine, extendLine, midPoint, slide } from './draw-geom.js';
 import { undo, thinLine, makeStroke, makeElement, removeItems, foldItem, hitItems, copyNear, gripOn, sameCopy, movedItem, sizedItem, movesByItself } from './draw-model.js';
 import { nowMs } from './browser.js';
 
 const HIT_PX = 18;                  // how near a press must be to a thing to mean that thing
 const LEAST_MOVE_PX = 0.75;         // a pen's point nearer than this to the last one is not kept
 const THIN_PX = 0.35;               // a finished stroke keeps the points that stand farther than this from its line
+const BESIDE_PX = 0.5, LONG_PX = 24;   // in a radial view: the line may lie so far beside the hand's way between two places of it, told at the middle of them, and by that alone where they are nearer than LONG_PX (between)
 const TAP_PX = 4;                   // a press that moved less than this is a tap
 const TOUCH_TAP_PX = 10;            // and a finger's that moved less than this: a finger does not stand still on glass
 const GRIP_PX = 22;                 // how near a press must be to a chosen thing's middle or end to take it by that, on the screen
@@ -33,16 +34,16 @@ const sameTol = (set) => (set && set.room > 0 ? 0.1 * set.room : 1e-6);
  */
 export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   const { chosen } = ui, { frame, folded } = parts.keep, { pick, pickedItem, mine, addMade, putInPlace, changed, showPicked } = parts.acts;
-  let stroke = null;                    // the line under the pen: { id (the pointer's), line, px, style, scale }
+  let stroke = null;                    // the line under the pen: { id (the pointer's), line, px, style, most (the most px that a length has where it began, and in a radial view all along its way), step (how far the hand's last move went, px) }, and for a radial view { pen, two, gone, wide } (widen)
   let stand = null;                     // the thing being stood: { id, type, P, scale, at, hit, item, moved }; or
                                         // the chosen thing in the hand: the same with { grip, of } (see start)
   let penId = null, penUpAt = -Infinity;   // the pencil that is down, and when the last one lifted
 
-  /** The picture's point under the hand as a point of the piece's frame, and how many pixels a length is there. */
+  /** The picture's point under the hand as a point of the piece's frame, and how many pixels a length is there; `two`: in a radial view the two scales there, along the radius and across it, and `least` and `most` of them. */
   function under(fr, at) {
     if (!at || !at.p) return null;
-    const P = fr.toPiece(at.p), scale = fr.scaleAt(at.p);
-    return scale > 0 && Number.isFinite(scale) && P.every(Number.isFinite) ? { P, scale } : null;
+    const P = fr.toPiece(at.p), scale = fr.scaleAt(at.p), two = fr.radial ? fr.radial.scalesAt(at.p) : null;
+    return scale > 0 && Number.isFinite(scale) && P.every(Number.isFinite) ? { P, scale, two, least: two ? Math.min(...two) : scale, most: two ? Math.max(...two) : scale } : null;
   }
   const styleNow = (scale) => ({ ink: chosen.ink, w: chosen.sizePx / scale, a: chosen.alpha, beads: chosen.beads, speed: 1, r: 0 });
 
@@ -52,7 +53,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     if (!s) return;
     view.setLive(null);
     if (!keep || !ui.cur) return;
-    const item = makeStroke(ui.kind, thinLine(ui.kind, s.line.raw, THIN_PX / s.scale), s.style);
+    const item = makeStroke(ui.kind, thinLine(ui.kind, s.line.raw, THIN_PX / s.most), s.style);
     if (item) addMade(item);
   }
 
@@ -135,7 +136,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const tool = chosen.tool;
     if (tool === 'eraser') { stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0 }; stand.took += erase(fr, u); return; }
     if (tool === 'pen') {
-      stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.scale), scale: u.scale, far: 0, t0: nowMs() };
+      // (a press that goes nowhere leaves a round dot, by the lesser scale: draw-ink.js)
+      stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
       pick(null);
       view.setLive({ parts: stroke.line.parts, style: stroke.style, rev: ++ui.liveRev });
       return;
@@ -161,14 +163,39 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   }
   /** One more place of the line under the pen; true where the line grew by it. */
   function lineTo(fr, at, xy) {
-    const u = under(fr, at);
-    if (!u) return false;
-    const d = Math.hypot(xy[0] - stroke.px[0], xy[1] - stroke.px[1]);
-    if (d < LEAST_MOVE_PX) return false;
+    const u = under(fr, at), d = Math.hypot(xy[0] - stroke.px[0], xy[1] - stroke.px[1]);
+    if (!u || d < LEAST_MOVE_PX) return false;
+    stroke.step = d;
+    const was = fr.radial?.placeAt(...stroke.px);
+    return was?.p ? between(fr, { p: was.p, xy: stroke.px }, { p: at.p, xy: [xy[0], xy[1]], u }, 0) : growTo(fr, u, [xy[0], xy[1]]);
+  }
+  /**
+   * In a radial view the straight line of the surface between two places of the hand is no straight one on the screen: far out it swings in toward the middle and back, by many times as far as the two are
+   * apart (on oo in the equidistant disc by 20 px, between two that a quick hand left 25 px apart). So the hand's way is filled in, with places that are on it, until the line lies along it.
+   */
+  function between(fr, a, b, depth) {
+    const [x, y] = [0.5 * (a.xy[0] + b.xy[0]), 0.5 * (a.xy[1] + b.xy[1])], [mx, my] = fr.radial.onScreen(midPoint('H', a.p, b.p));
+    const c = depth < 9 && (Math.hypot(mx - x, my - y) > BESIDE_PX || Math.hypot(b.xy[0] - a.xy[0], b.xy[1] - a.xy[1]) > LONG_PX) ? fr.radial.placeAt(x, y) : null, u = c && under(fr, c);
+    if (!u) return growTo(fr, b.u, b.xy);
+    const half = { p: c.p, xy: [x, y], u }, grew = between(fr, a, half, depth + 1);
+    return between(fr, half, b, depth + 1) || grew;
+  }
+  function growTo(fr, u, xy) {
+    const [dx, dy] = [xy[0] - stroke.px[0], xy[1] - stroke.px[1]], d = Math.hypot(dx, dy);
     // (how far the hand went, as a length of the surface: by the smaller of the chart's sizes at the two ends)
-    const grew = extendLine(stroke.line, u.P, d / Math.min(u.scale, stroke.lastScale || u.scale));
-    stroke.px = [xy[0], xy[1]]; stroke.lastScale = u.scale; stroke.far += d;
+    const grew = extendLine(stroke.line, u.P, stroke.step / Math.min(u.least, stroke.least));
+    if (stroke.two && fr.radial && d > 0) { widen(fr.radial.middle, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
+    stroke.px = xy; stroke.least = u.least; stroke.far += d;
     return grew;
+  }
+  /**
+   * How wide the line is, in a radial view: a length of the surface has two sizes at the press there, along the radius and across it, and a line is as wide as the way straight across it has them. So the pen's width is
+   * told by the ways that the hand went, each by how far. By the lesser of the two, as a dot has it, a pen of 9 px left a line of 50 px round the middle of oo, and one that hid the whole of the middle tile.
+   */
+  function widen([cx, cy], dx, dy, d) {
+    const s = stroke, ex = s.px[0] + 0.5 * dx - cx, ey = s.px[1] + 0.5 * dy - cy, r = Math.hypot(ex, ey), round = r > 1e-6 ? (ex * dy - ey * dx) / (r * d) : 0;
+    s.wide += d * Math.hypot(s.two[0] * round, s.two[1] * Math.sqrt(Math.max(0, 1 - round * round))); s.gone += d;
+    s.style = { ...s.style, w: (s.pen * s.gone) / s.wide };
   }
   function move(from, to, pointerId, xy, t, ev) {
     if (ui.solving) return;

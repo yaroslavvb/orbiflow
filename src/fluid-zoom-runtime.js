@@ -14,9 +14,10 @@ import {
   bindTex2D,
   drawFullscreen,
   setTexParams,
+  isLinked,
 } from './gl-utils.js';
 import { setPassStateGl } from './fluid-shaders-common.js';
-import { turnsOf } from './first-draw.js';
+import { isAtFirstDraw, turnsOf } from './first-draw.js';
 
 /** Create a rectangular 2D FBO with `.size` alias (`max(w, h)`). */
 function createRectFbo(gl, w, h, fmt, filterOverride = null) {
@@ -76,6 +77,8 @@ export function parallelCompileOf(gl) {
   const ext = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
   return ext && typeof ext.COMPLETION_STATUS_KHR === 'number' ? ext : null;
 }
+/** Can it be finished without a wait: is it linked, and the card at nobody's first draw? */
+const isDone = (gl, item) => !isAtFirstDraw() && isLinked(gl, item);
 
 /**
  * A window's pictures: its flow and ink, a scratch picture of the ink, what the geometry has besides (onAllocateExtraFbos:
@@ -210,20 +213,22 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
  * pictures stand (makeNextTarget).
  *
  * The page makes a window in the frames of a running picture, by warmStep(1): one program begun in a frame, where nobody else has
- * begun one (`mayBegin`), or one linked, or a picture or two made. And once a zoom asks for the window (`asked`) the first draws
+ * begun one (`mayBegin`), or one linked, or a picture or two made. Until a zoom asks for the window (`asked`) only those are begun that
+ * `mayComeAhead` (their texts) says may be: a card that links in its line holds every picture meanwhile. And once it asks the first draws
  * of its programs (`firstDraws(spec, made)`: fluid-gl-warm.js), after which it is ready. Until Wed 23 Dec 2026 a desk linked nine
  * programs and made twelve pictures in one frame, and drew with five programs for the first time in two.
  */
 function createZoomPrograms(gl, {
   label, coreFsList, getSplatFsList, staggered = false, splatBudget = 2, queueSplatEarly = false, requireReadyForSplat = true,
-  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, firstDraws = null,
+  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, mayComeAhead = () => true, firstDraws = null,
 }) {
   const parallelExt = parallelCompileOf(gl);
   const hasParallelCompile = !!parallelExt;
 
   // (a program is the source of its fragments; or that, the source of its vertices, its name and what it draws into)
+  const specOf = (src) => [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed`, into: src.into }];
   const startBatch = (list) => {
-    const specs = list.map((src) => [src.vs || QUAD_VS, src.fs || src, { label: `${label} link failed`, into: src.into }]);
+    const specs = list.map(specOf);
     return stageProgramSpecs(gl, specs).map((item, i) => ({ ...item, spec: specs[i] }));
   };
   const undrawn = [];
@@ -274,10 +279,7 @@ function createZoomPrograms(gl, {
         let linkedThisCall = 0;
         while (linkedCoreCount < coreFsList.length && linkedThisCall < linkLimit) {
           const item = pendingBatch[linkedCoreCount];
-          if (hasParallelCompile && stepped && linkLimit < Infinity
-            && !gl.getProgramParameter(item.prog, parallelExt.COMPLETION_STATUS_KHR)) {
-            return false;
-          }
+          if (hasParallelCompile && stepped && linkLimit < Infinity && !isDone(gl, item)) return false;
           compiledCore[linkedCoreCount] = linkCompiledItem(item);
           pendingBatch[linkedCoreCount] = null;
           linkedCoreCount++;
@@ -306,8 +308,8 @@ function createZoomPrograms(gl, {
   }
 
   const buildSplatBatch = () => startBatch(getSplatFsList()).map((item, slotIdx) => ({ ...item, slotIdx }));
-  const queueSplatBatchIfNeeded = () => {
-    if (!splatFailed && !pendingSplatBatch && !onSplatReady() && mayBegin()) pendingSplatBatch = buildSplatBatch();
+  const queueSplatBatchIfNeeded = (asked = true) => {
+    if (!splatFailed && !pendingSplatBatch && !onSplatReady() && (asked || getSplatFsList().every((src) => mayComeAhead(specOf(src)))) && mayBegin()) pendingSplatBatch = buildSplatBatch();
   };
   const failSplatBatch = (batch) => {
     splatFailed = true;
@@ -316,16 +318,16 @@ function createZoomPrograms(gl, {
     return false;
   };
 
-  function warmSplatStep(budget = 1) {
+  function warmSplatStep(budget = 1, asked = true) {
     const blocked = requireReadyForSplat ? (!ready && !hasParallelCompile) : !ready;
     if (onSplatReady() || splatFailed || blocked || failed) return onSplatReady();
     try {
-      if (!pendingSplatBatch) { queueSplatBatchIfNeeded(); return false; }
+      if (!pendingSplatBatch) { queueSplatBatchIfNeeded(asked); return false; }
       const limit = Math.max(1, budget | 0);
       let linked = 0;
       while (pendingSplatBatch.length > 0 && linked < limit) {
         const item = pendingSplatBatch[0];
-        if (hasParallelCompile && !gl.getProgramParameter(item.prog, parallelExt.COMPLETION_STATUS_KHR)) return false;
+        if (hasParallelCompile && !isDone(gl, item)) return false;
         pendingSplatBatch.shift();
         onAssignSplat(item.slotIdx, linkCompiledItem(item));
         linked++;
@@ -337,7 +339,7 @@ function createZoomPrograms(gl, {
 
   function allCoreCompiled() {
     for (let i = linkedCoreCount; i < pendingBatch.length; i++) {
-      if (!gl.getProgramParameter(pendingBatch[i].prog, parallelExt.COMPLETION_STATUS_KHR)) return false;
+      if (!isDone(gl, pendingBatch[i])) return false;
     }
     return true;
   }
@@ -346,23 +348,23 @@ function createZoomPrograms(gl, {
 
   function warmStep(budget = 2, asked = false) {
     if (ready) {
-      const inked = warmSplatStep(budget) || splatFailed;
+      const inked = warmSplatStep(budget, asked) || splatFailed;
       if (!drawn && inked && asked) drawn = drawnFirst();
       return isReady();
     }
     if (failed) return false;
     const b = Math.max(1, budget | 0);
     if (compiledQueued < coreFsList.length) {
-      if (!mayBegin()) return false;
+      if (!(asked || mayComeAhead(specOf(coreFsList[compiledQueued]))) || !mayBegin()) return false;
       const end = Math.min(coreFsList.length, compiledQueued + b);
       while (compiledQueued < end) pendingBatch.push(startBatch([coreFsList[compiledQueued++]])[0]);
-      if (queueSplatEarly && hasParallelCompile && compiledQueued >= coreFsList.length) queueSplatBatchIfNeeded();
+      if (queueSplatEarly && hasParallelCompile && compiledQueued >= coreFsList.length) queueSplatBatchIfNeeded(asked);
       return false;
     }
-    if (queueSplatEarly && hasParallelCompile) queueSplatBatchIfNeeded();
+    if (queueSplatEarly && hasParallelCompile) queueSplatBatchIfNeeded(asked);
     if (b >= 2 && hasParallelCompile && linkedCoreCount < coreFsList.length && !allCoreCompiled()) return false;
     const coreDone = finalizeBatch(true, b === 1 ? 1 : Infinity);
-    if (coreDone && queueSplatEarly && hasParallelCompile) warmSplatStep(b);
+    if (coreDone && queueSplatEarly && hasParallelCompile) warmSplatStep(b, asked);
     return coreDone;
   }
 
@@ -465,7 +467,7 @@ function createLateProgram(gl, rt, spec) {
       try {
         if (!prog && beside) {
           if (!pending) { if (rt.mayBegin()) pending = rt.startBatch([spec])[0] || null; return null; }
-          if (!gl.getProgramParameter(pending.prog, ext.COMPLETION_STATUS_KHR)) return null;
+          if (!isDone(gl, pending)) return null;
           prog = rt.linkCompiledItem(pending); pending = null;
         } else if (!prog) prog = rt.linkCompiledItem(rt.startBatch([spec])[0]);
       } catch {

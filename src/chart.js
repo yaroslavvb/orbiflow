@@ -13,6 +13,7 @@
 
 import { mul, rot, ty, fromDisc, toDisc, uhpTranslate, bandPoint } from './hyp.js';
 import { makeModel, sigOf, sigText } from './model.js';
+import { areaOfState } from './tree.js';
 import { scene } from './pattern.js';
 import {
   deepIdeal, deepProjectInto, deepUnproject, deepPixelScale, deepViewRadius, deepCornerRadius, deepMarkAngle,
@@ -42,6 +43,15 @@ export const CHARTS_OFFERED = ['disc', 'log', 'band'];
 export const CHARTS_MORE = ['klein', ...RADIAL_CHARTS.filter((c) => c !== 'log')];
 /** Is this the name of a chart of the hyperbolic plane: one of CHARTS, or a radial view? */
 export const isHypChart = (chart) => CHARTS.includes(chart) || isRadialChart(chart);
+/**
+ * The chart a hyperbolic surface opens in, where nothing else is asked: Poincaré's disc; the band where all of the surface
+ * goes round one closed line. His note of Mon 14 Dec 2026, 15:51, at ×f: "a best view would be a conformal [band] … wire
+ * it up where it's default for appropriate OrbiFolds, like the XF". A tube (ff), a Möbius strip (f×), a tube that a mirror
+ * cuts along its waist (f∗), and a funnel closed by two half turns (22f) have no body, only what flares out from that line:
+ * their patterns are the friezes of this plane, and the band lays each out as the strip that it is. What has a body shows
+ * it beside the line alone, small at the band's edge, and opens in the disc.
+ */
+export const defaultHypChart = (model) => (model?.kind === 'H' && areaOfState(model.st) < 1e-9 ? 'band' : 'disc');
 /** The list for a surface whose chart in front is `now`: the charts offered, and the one in front where it is another. */
 export const chartsListed = (now) => (isHypChart(now) && !CHARTS_OFFERED.includes(now) ? [...CHARTS_OFFERED, now] : CHARTS_OFFERED);
 export const CHART_NAMES = {
@@ -82,10 +92,8 @@ export function uhpAnchorZoom(G, zoom, factor, y) {
 /** One of CHARTS for a chart's name or number; the disc for anything else. */
 export const normChart = (chart) => (chart === 'uhp' || chart === UHP_ID ? 'uhp' : chart === 'klein' || chart === KLEIN_ID ? 'klein' : chart === 'band' || chart === BAND_ID ? 'band' : isRadialChart(chart) ? chart : 'disc');
 
-/**
- * Parse `chart=...` from URL search/hash text, defaulting to `'disc'`.
- */
-export const chartOf = (text) => chartNamed(text, (v) => isHypChart(v) && v) || 'disc';
+/** The hyperbolic chart that `chart=` names in URL search/hash text, or `none` where it names none. */
+export const chartOf = (text, none = 'disc') => chartNamed(text, (v) => isHypChart(v) && v) || none;
 
 /**
  * Exact Borel subgroup motion S = R_{-theta} T_beta ty(ln lambda) R_theta carrying fromUV to toUV
@@ -677,6 +685,14 @@ export function cornerRadius(G) {
  * the picture's own corner, where a zoom has taken the rim out of it.
  */
 export const radialLineEnd = (G) => Math.min(radialEnds(G.rk) ? G.ra + 0.06 : radialRho(G.rk, G.ra, 0.9997), cornerRadius(G) + 0.2);
+/**
+ * And how far along the line with the unit normal n, counted either way from its point nearest the middle, a band `wide` to both
+ * sides of it goes on being drawn: until both of its edges are out there. 0: none of it is seen.
+ */
+export function radialRunEnd(G, n, wide = 0) {
+  const C = (Math.cosh(radialLineEnd(G)) + Math.abs(n[2]) * Math.sinh(wide)) / Math.max(1e-9, Math.hypot(n[0], n[1]) * Math.cosh(wide));
+  return C > 1 ? Math.acosh(C) : 0;
+}
 
 /**
  * A line of the plane as a radial view draws it, or a curve beside it: the places [x, y] in CSS px, from one end to the
@@ -725,6 +741,16 @@ export function radialCurve(G, n, far = 0, tol = 0.25) {
     tPrev = t; pPrev = pt;
   }
   return pts;
+}
+/**
+ * A band of the plane in such a view, `half` wide to either side of the line with the unit normal n: its outline, once round, CSS px; null where none of it is seen. One that
+ * the rim cuts all along, so that one of its edges is out of the picture, is closed round a place far out beyond it: whoever fills it keeps to the picture's round.
+ */
+export function radialBand(G, n, half) {
+  const edges = [radialCurve(G, n, half), radialCurve(G, n, -half).reverse()], [one, other] = edges;
+  if (one.length && other.length) return one.concat(other);
+  const edge = one.length ? one : other, side = n[2] > 0 ? 1 : -1, h = Math.hypot(n[0], n[1]);
+  return edge.length ? edge.concat([[G.cx + (4 * side * G.Rpx * n[0]) / h, G.cy - (4 * side * G.Rpx * n[1]) / h]]) : null;
 }
 /** Does the line with the unit normal n come into a radial view's picture? (asinh |n z| is how near the middle it comes.) */
 export const radialLineSeen = (G, n) => Math.asinh(Math.abs(n[2])) < (radialEnds(G.rk) ? G.ra : radialRho(G.rk, G.ra, 0.9997));

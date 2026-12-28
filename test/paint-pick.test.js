@@ -5,6 +5,7 @@ import { PICK, SHADE, SPARK, luma, squareColor, shownAs, inkFor, isDim, sparkSha
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { SPHERE_FLUID_SHADERS } from '../src/fluid-sphere-shaders.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { createPaintShine } from '../src/fluid-paint-light.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { resetFlags } from '../src/flags.js';
 const near = (a, b, eps, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) <= eps), `${what}: ${a.map((v) => v.toFixed(3))} against ${b.map((v) => v.toFixed(3))}`);
@@ -151,6 +152,23 @@ test('a stroke of an ink taken from the picture throws sparks as bright as that 
   near(sparkTint([0.4, 0.6, 0.8], false), [0.3, 0.45, 0.6], 1e-12, 'by day');
   assert.deepEqual({ ...SPARK }, { white: 0.72, none: 0.2, full: 0.85, deep: 0.75 });
   assert.ok(Object.isFrozen(SPARK));
+});
+
+test('a stroke shines as bright as its ink: a dim one next to not at all, a wheel stroke\'s as before', () => {
+  // (the light under the pencil is nearly white, fluid-bloom-gl.js. As strong on a dim ink, it made the dim stroke a pale one: 0.38 off the colour that was hit, Sun 27 Dec 2026)
+  let told = null;
+  const shine = createPaintShine({ deps: { getDisc: () => ({ rect: () => ({ width: 1000, height: 800 }) }) }, fluidGL: { setPaintShine: (list) => { told = list; } } });
+  const lightOf = (rgb, isTap = false) => { shine.note(7, 500, 400, rgb, isTap); shine.sync(performance.now()); return told[0]?.strength ?? 0; };
+  const close = (a, b, what) => assert.ok(Math.abs(a - b) < 0.02 * b, `${what}: ${a.toFixed(3)} against ${b.toFixed(3)}`);
+  close(lightOf([0.95, 0.114, 0.4]), 1.05, 'a hue of the wheel');
+  close(lightOf([0.95, 0.114, 0.4], true), 1.25, 'and its tap');
+  close(lightOf([0.07, 0.62, 0.95]), 1.05, 'a bright blue taken from the picture');
+  const dim = [0.35, 0.21, 0.07];
+  close(lightOf(dim), 1.05 * sparkShare(dim), 'a dim ink, by as much as its sparks are whitened');
+  assert.ok(lightOf(dim) < 0.16);
+  assert.equal(lightOf([0.18, 0.1, 0.05]), 0, 'none on an ink that is nearly dark');
+  let was = 0;
+  for (let l = 0; l <= 1.0001; l += 0.05) { const b = lightOf([l, l, l]); assert.ok(b >= was - 0.01, `never less on a brighter ink: at ${l.toFixed(2)}`); was = b; }
 });
 
 /**

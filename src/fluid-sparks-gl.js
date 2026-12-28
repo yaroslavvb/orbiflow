@@ -311,7 +311,7 @@ export function createSparkSystem(deps) {
     }
   }
 
-  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk). */
+  /** The layer at another size. Gives the old one where it is worth carrying over (remapOldInk), after which the ink has it over it again (layAgain). */
   function resizeGridFbos(canKeep, dyeRes, dyeFmt) {
     const gl = deps.getGl();
     const old = (canKeep && ok && inkFbo && (glowUntil > 0 || (inkDirty && shown > 0))) ? inkFbo : null;
@@ -322,7 +322,6 @@ export function createSparkSystem(deps) {
       inkFbo = litFbo = null;
       createGridFbos(gl, dyeRes, dyeFmt);
       if (!canKeep) kill();
-      else lit = false;
     } catch {
       ok = lit = false;
     }
@@ -389,7 +388,8 @@ export function createSparkSystem(deps) {
 
   /**
    * The picture of both made again, once the ink under it has been carried over. (A step does it anyway. While the print is stopped there is none, and until Sat 26 Dec 2026 the picture of the last step was shown on the
-   * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides)
+   * new torus as it lay on the old: after a Cut of 2222, and where a slider changed the two sides. And where the ink goes to another grid, as a zoom begins or ends, the picture comes before the next step:
+   * until Sun 27 Dec 2026 that one had no star in it)
    */
   const layAgain = () => { if (lit && litFbo) layOverDye(); };
 
@@ -475,6 +475,13 @@ export function createSparkSystem(deps) {
     // transient layer and governor fade as the already-lit parent.
     get ink() { return showsLit() ? inkFbo : null; },
     get inkGain() { return shown; },
+    /** The same for a program that lays the layer over the ink of a flat surface's window (fluid-shaders-display-e.js, withStarsE). `on`: the window is shown. (Units 0 to 4 are the ink, the window's, a sheet's two and the light's average) */
+    bindOver(u, on) {
+      if (u.uChildStars == null) return;
+      const gl = deps.getGl(), has = on && showsLit();
+      gl.uniform1i(u.uChildStars, has ? inkFbo.attach(5) : 0);
+      gl.uniform1f(u.uChildStarGain, has ? shown : 0);
+    },
     shownDye: (dyeRead) => (showsLit() ? litFbo : dyeRead),
     isOk: () => ok,
     getStats: (currentDomain) => ({

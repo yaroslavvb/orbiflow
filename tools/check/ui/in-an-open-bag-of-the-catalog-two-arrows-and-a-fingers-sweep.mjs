@@ -10,7 +10,9 @@ section('his notes of Sun 6 Dec 2026, 06:56 and 07:00: in an open bag of the cat
   const still = async (pg) => { await pg.waitForFunction(() => document.getElementById('famous').getAnimations({ subtree: true }).length === 0 && !window.orbiflow.famous.state().slide.on && !window.orbiflow.famous.state().slide.ghosts, null, { timeout: 8000 }); await waitFrames(pg, 2); };
   let { ctx, page: F } = await open({ viewport: { width: 1280, height: 800 } }, 'k=2222', true, true);
   await rest(F);
-  await F.click('#famous-key'); await F.waitForFunction(() => window.orbiflow.famous.state().open); await still(F);
+  // (the whole book, by the key's right button: a press opens the short one since Sun 20 Dec 2026, his note of 11:43, "the single press should just give me these three, three tabs")
+  const wholeBook = async () => { await F.click('#famous-key', { button: 'right' }); await F.waitForFunction(() => window.orbiflow.famous.state().open); await still(F); };
+  await wholeBook();
   let s = await fs(F);
   ok(s.open && s.level === 0 && !s.cross && !s.prev.seen && !s.next.seen && s.sheet.top > 40 && s.sheet.left > 40, 'the catalog\'s first level has no cross and no arrows: the bags alone, on a card with the page round it to tap', `(the card from ${Math.round(s.sheet.left)}, ${Math.round(s.sheet.top)})`);
   await F.click('.famous-sign[data-open="friezes"]'); await still(F);
@@ -67,7 +69,7 @@ section('his notes of Sun 6 Dec 2026, 06:56 and 07:00: in an open bag of the cat
   await F.click('#famous-next'); await still(F); await F.click('#famous-next'); await still(F);
   await F.click('.famous-tile[data-id="wp-333"]'); await F.waitForFunction(() => !window.orbiflow.famous.state().open); await rest(F);
   ok((await state(F)).sig === '333', 'a key of a bag stepped to chooses its group', `(${(await state(F)).sig})`);
-  await F.click('#famous-key'); await F.waitForFunction(() => window.orbiflow.famous.state().open); await still(F);
+  await wholeBook();
   s = await fs(F);
   await F.mouse.click(Math.round(s.sheet.left / 2), Math.round(s.sheet.top / 2)); await F.waitForFunction(() => !window.orbiflow.famous.state().open);
   ok(s.level === 1 && s.cat === 'wallpapers' && !(await fs(F)).open, 'opened again it is where it was left, and a click outside the card closes it ("clicking outside of the card closes the card")');

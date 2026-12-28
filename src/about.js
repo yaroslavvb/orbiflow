@@ -13,9 +13,10 @@ const PLACES = { card: cardHtml, person: personHtml, field: fieldHtml, people: e
 
 /**
  * The sheet. els: { dialog, back, close, body } (page.template.html, #about); opts:
- *   current()   the surface on the page: { sig, text, want, cutting, parting, legend, tries } (sig as sigOf gives
+ *   current()   the surface on the page: { sig, text, want, cutting, parting, legend, unfolded, tries } (sig as sigOf gives
  *               it, text as the page writes it, want the card the book last put up, cutting: the scissors are on,
- *               and then how it comes apart and whose names stand in the pictures; tries: a bad one's neighbours);
+ *               and then how it comes apart and whose names stand in the pictures; unfolded: what Unfold has open
+ *               (unfoldview.js, told), or null; tries: a bad one's neighbours);
  *   canShow(id) the page opens that card's surface;   onShow(id) put it on the page;   onTry(text) a neighbour;
  *   onOpen() before the sheet comes up;   onChange() the address is to be
  *   written again (the sheet came or went, or stands somewhere else);   from: what a closing sheet hands the focus to.

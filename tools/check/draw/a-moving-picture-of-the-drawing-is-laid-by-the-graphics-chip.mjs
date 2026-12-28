@@ -1,6 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { EUCLID_FRIEZES } from '../../../src/euclid-rosette.js';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { marksLight, marksSay, marksStay, steppedForMarks } from '../helpers/marks-light.mjs';
 
 // ---- Draw's moving picture, laid by the graphics chip (Sun 13 Dec 2026) ----
 // A moving frame of Draw went by a 2D canvas: painted there, handed to the chip as a picture, and blurred. On his
@@ -232,7 +233,7 @@ section('Frieze ring in motion keeps the full Draw picture through Play and back
         print: o.state().print, chart: o.state().chart, shutter: v.shutter, drawn: v.drawn, scales: [...scales],
         chip: draw ? m.frames - first.frames : m,
         canvas: draw ? m.byCanvas - first.byCanvas : 0,
-        marks: o.marksShown(), counts: o.marks()?.n,
+        marks: o.marksShown(),
       };
       o.goOn(false);
       return mid;
@@ -265,12 +266,14 @@ section('Frieze ring in motion keeps the full Draw picture through Play and back
         ok(r.print === print && r.chart === 'ring' && !!full(r),
           `${id} ${print} keeps full resolution under the shutter and returns sharp`, JSON.stringify(r));
         if (id !== '22i' || print !== 'draw') continue;
+        // (the generators go through the ring's shutter with the drawing, both laid by the chip, since Fri 18 Dec 2026: disc.js,
+        // meshRing, for his note of Sat 12 Dec, 18:13, on a ring that skipped and ghosted as it span. Until then a frame with them was painted on
+        // a canvas and handed over. That they are in it is read from the picture, below)
         await page.evaluate(() => window.orbiflow.setMarks(true));
         await waitFrames(page, 3);
         const marked = await play(page, print);
-        ok(!marked.marks.off && marked.marks.cones > 0 && marked.counts?.[2] > 0 &&
-          marked.canvas >= 6 && !marked.chip && marked.sharp,
-          'the painted overlay returns with the generators', JSON.stringify(marked));
+        ok(!marked.marks.off && marked.marks.cones > 0 && marked.marks.lines > 0 && !!full(marked) && marked.chip >= 6,
+          'with the generators shown the chip lays the ring too, at full resolution, and it comes back sharp', JSON.stringify(marked));
         await page.evaluate(() => {
           window.orbiflow.setMarks(false);
           window.orbiflow.drawDo('mesh', 'off');
@@ -281,6 +284,14 @@ section('Frieze ring in motion keeps the full Draw picture through Play and back
           'the canvas fallback still turns and comes to rest', JSON.stringify(off));
       } finally { await ctx.close(); }
     }
+  }
+  {
+    // (each of the three prints that go through this shutter; and nothing of it is counted as a pop. From 25 to 27 Dec 2026 the page counted one at every start of Play here, for its look at a moving ring
+    // had not the tint that lies beyond the strip, on the canvas over it: src/meter-probes.js, layRingTint)
+    const view = (print) => `k=22i&chart=ring&print=${print}&rate=4`, { ctx, page } = await steppedForMarks(view('draw'), device.id), rows = [];
+    for (const [print, hand] of [['draw', 'play'], ['draw', 'wheel'], ['clocks', 'play'], ['scrolls', 'play']]) rows.push([`${print}, ${hand}`, await marksLight(page, view(print), hand, { strip: true })]);
+    await ctx.close();
+    ok(rows.every(([, r]) => marksStay(r)), 'and the generators are in the moving ring, in Draw, the Clocks and the Scrolls, under Play and under two fingers: they add to it 0.75 to 1.4 of the light that they add at rest, and no pop is counted', rows.map(([what, r]) => marksSay(what, r)).join('; '));
   }
   ok(errors.length === err0, 'the ring checks have no browser errors', errors.slice(err0, err0 + 3).join(' | '));
 }, 14);

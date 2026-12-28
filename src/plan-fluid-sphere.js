@@ -193,9 +193,9 @@ export function velSyncSkip(dev, s) {
 }
 
 /**
- * The side of a face of the dye cube, asked again in every drawn frame: a strong desk (up to level 1) and a strong
- * tablet (at level 0, below the largest groups) keep the large dye off Peirce's chart, on a group, on a canvas 900 px
- * wide or more. `curLowTier` is the level latched at the change of surface, `tier` the frame's, `G` the order of the
+ * The side of a face of the dye cube, asked again in every drawn frame: a strong desk (up to level 1) has the large dye in
+ * every chart but Peirce's square, and a strong tablet (at level 0) in all but the three flat maps of the ball (sphere-sheet.js), on a group, on a
+ * canvas 900 px wide or more. `curLowTier` is the level latched at the change of surface, `tier` the frame's, `G` the order of the
  * surface's group, `Gs` the chart's geometry, `BASE_DYE_RES` the side the engine was made with (base). At the lowest
  * level, which a small card alone is given (plan-late.js), it is .62 of the desk's, as the picture is: the steps of the
  * ink take such a card longer than the picture does.
@@ -209,7 +209,14 @@ export function dyeFaceRes(dev, s) {
       // (not of BASE: `G >= 2` left the sphere with no symmetry, 1, on the small cube: soft on the globe and blurry on
       //  Lambert's disc in the laptop's window, Sat 19 Dec 2026. A desk gives it the large cube as it gives every group.)
       const anyGroup = hiDesk ? G >= 1 : G >= 2;
-      const wantDyeRes = ((hiDesk || hiTablet) && Gs.chartId !== 2 && Gs.chartId < 5 && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
+      // (nor of BASE: Lee's triangle and Mercator's strip had the small cube on every device, 2.8 px to a texel on
+      //  the strip in the laptop's window, and the strip was called blurry in each of his visits of Wed 23 Dec 2026. Since Sun 27 Dec
+      //  a desk gives them the large one. A tablet's card has 2.25 times the ink's passes to pay for it, and is not measured yet.
+      //  Peirce's square keeps the small one on a desk too. There the large one takes the card 40 to 70 parts in a hundred longer, on the mini,
+      //  and 4.5 px to a texel would be 3, which the page calls blurry all the same. His laptop's card had no room for it: 8 ms for a picture of 432 there,
+      //  4.6 times nearer, 16 for one in twenty, and 3 pictures lost in 400, Sun 27 Dec 2026, 13:31)
+      const peirce = Gs.chartId === 2, sheet = peirce || Gs.chartId >= 5;
+      const wantDyeRes = (((hiDesk && !peirce) || (hiTablet && !sheet)) && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
   return wantDyeRes;
 }
 
@@ -422,7 +429,7 @@ export const LEVERS = Object.freeze({
       curLowTier: [false, true],
       tier: [undefined, NaN, -1, 0, 0.5, 1, 2, 3],
       G: [0, 1, 2, 3, 59, 60, 61],
-      Gs: [{ chartId: 0 }, { chartId: 1 }, { chartId: 2 }, { chartId: 3 }, { chartId: 4 }],
+      Gs: [{ chartId: 0 }, { chartId: 1 }, { chartId: 2 }, { chartId: 3 }, { chartId: 4 }, { chartId: 5 }, { chartId: 6 }],
       wPx: [undefined, NaN, 0, 899, 900, 901],
       BASE_DYE_RES: [256, 512],
     },

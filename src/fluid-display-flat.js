@@ -56,15 +56,30 @@ function paintShockVelocity(ctx, frame, out, pose) {
   });
 }
 
+/**
+ * Whether the picture shows a place where the ball, turned by V, shrinks the plane until more than one texel of the ink falls on a pixel of the window (riemannLight): a part of the ball's edge, or else
+ * a corner of the picture, for while infinity is behind the ball no place inside shrinks it more than all four of them. (A unit of the plane is Rpx (1 + n · N) / stereoR px long at the place n of
+ * the unit ball, N the plane's origin on it, and a pixel takes in 1 / √n.z as much of it: BALL_PIXEL_GLSL)
+ */
+function shrunkInSight(ctx, { W, H, cx, cy, Rpx, Ge, fullW, lightDye }, V) {
+  const [a, b, c, d] = ctx.currentDomain.inv, texels = (lightDye * Math.sqrt(Math.abs(a * d - b * c)) * Ge.stereoR * W) / (fullW * Rpx);
+  for (let i = 0; i < 4; i++) {
+    const x = ((i & 1 ? W : 0) - cx) / Rpx, y = (cy - (i & 2 ? H : 0)) / Rpx, z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+    if (texels > 1.4 * Math.sqrt(z) * (1 + V[2] * x + V[5] * y + V[8] * z)) return true;
+  }
+  return false;
+}
+
 // The ink of the frame, and coarser copies of it where Riemann's sphere shrinks the plane.
 function mipFlatDye(ctx, frame, F) {
   const { Ge, euclidChartId, subtypeE, shut, before } = frame, gl = ctx.gl;
   const shownDyeObjE = ctx.displayDye();
   // The zoom patch only covers a finite part of the plane. At infinity
   // even the lean pass needs the parent tile's coarsest mip levels.
-  const poleMip = euclidChartId === RIEMANN_ID && subtypeE === 'wallpaper' &&
-    (Ge.riemannView[8] < 0.75 || (shut && before?.riemannView?.[8] < 0.75));
-  const canMipE = euclidChartId === RIEMANN_ID && (poleMip || (!F.zoomChildOn && frame.tierR < 2)) &&
+  // (and so does the ball's edge while infinity is behind it. Until Sun 27 Dec 2026 it had none under a window, which stays as a zoom
+  // comes home, nor at the levels 2 and 3: a band of a tenth of the ball there was a tenth darker than it had been before the zoom)
+  const wallpaper = euclidChartId === RIEMANN_ID && subtypeE === 'wallpaper', shrunk = (V) => V[8] < 0.75 || shrunkInSight(ctx, frame, V);
+  const canMipE = (wallpaper ? shrunk(Ge.riemannView) || (shut && before?.riemannView && shrunk(before.riemannView)) : euclidChartId === RIEMANN_ID && !F.zoomChildOn && frame.tierR < 2) &&
     shownDyeObjE?.tex && typeof gl.generateMipmap === 'function' && gl.LINEAR_MIPMAP_LINEAR;
   const linMipObjE = canMipE && !frame.overlay && subtypeE === 'wallpaper'
     ? prepareLinMip(ctx, shownDyeObjE, fluidDarkMode(frame.dark, frame.args?.jets), gl.REPEAT)

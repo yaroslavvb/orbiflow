@@ -6,6 +6,7 @@ import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
 import { projectEuclidInto } from './euclid-chart.js';
+import { radialMost, radialScales } from './radial-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
 /**
@@ -19,12 +20,14 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
- *   whole            the chart tears nothing, however long a stretch is in it: the disc, Klein's, the half-plane and the band, and past 16 times the camera there (draw-ink.js)
+ *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
  *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
  *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
  *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
  *                    with a good part of itself, and went out (and came in) in one frame while he zoomed (his note of
  *                    Fri 11 Dec 2026, 22:04: it "just appears and disappears").
+ *   both(P, x, out)  a radial view alone (radial-chart.js), null elsewhere: it has two scales at a place, and presses a far copy to a
+ *                    thin one along the radius. How many px a unit has there [along the radius, across it]; `put` tells the lesser, and these two as out[4] and out[5]
  * The pane's own projections (chart.js, sphere-chart.js, euclid-chart.js), read once for the frame. null where the
  * pane has none of them.
  */
@@ -33,7 +36,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -101,6 +104,16 @@ export function carrier(disc, kind) {
         out[0] = ox; out[1] = oy; out[2] = k; out[3] = 1;
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
+    } else if (G.chartId === RADIAL_ID) {
+      const { cx, cy, Rpx, rk, ra, rn } = G, two = [0, 0];
+      put = (P, x, out) => {
+        at(P, x); radialScales(rk, rn, Math.sqrt(t[0] * t[0] + t[1] * t[1]), two);
+        const along = Rpx * two[0], across = Rpx * two[1], ox = cx + across * t[0], oy = cy - across * t[1];
+        out[0] = ox; out[1] = oy; out[2] = along < across ? along : across; out[3] = 1; out[4] = along; out[5] = across;
+        return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
+      };
+      const both = (P, x, out) => { at(P, x); radialScales(rk, rn, Math.sqrt(t[0] * t[0] + t[1] * t[1]), out); out[0] *= Rpx; out[1] *= Rpx; return out; };
+      return { ...base, uhp: false, rim: { cx, cy, Rpx, klein: false, view: G }, reach: (P, x, r) => { at(P, x); return r * Rpx * radialMost(rk, ra, Math.asinh(Math.sqrt(t[0] * t[0] + t[1] * t[1])), r); }, both, put, whole: true };
     } else {
       const { cx, cy, Rpx } = G;
       put = (P, x, out) => {
@@ -112,7 +125,7 @@ export function carrier(disc, kind) {
         return ox > -1e7 && ox < 1e7 && oy > -1e7 && oy < 1e7 ? 1 : 0;
       };
     }
-    return { ...base, uhp: G.chartId === UHP_ID, rim: G.chartId !== UHP_ID && G.chartId !== BAND_ID ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID } : null, reach, put, whole: G.chartId !== RADIAL_ID };
+    return { ...base, uhp: G.chartId === UHP_ID, rim: G.chartId !== UHP_ID && G.chartId !== BAND_ID ? { cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID } : null, reach, put, whole: true };
   }
   if (kind === 'S' && typeof disc.sphereGeom === 'function') {
     const G = disc.sphereGeom(), chart = disc.sphereChart;
@@ -197,3 +210,16 @@ export function carrier(disc, kind) {
  * differences between its levels of detail. −Infinity on the other charts.
  */
 export const capAt = (kind, limb, r) => (kind === 'S' && limb && r < 1.5 ? -Math.sin(Math.min(1.5, r * 1.02)) - 1e-6 : -Infinity);
+
+/**
+ * What a hand on the picture asks of its chart, C the carrier (or null) and `placeAt(x, y)` the pane's own way back from the screen:
+ *   scaleAt(p)   how many px a unit has at the point p of the picture; 0 where the chart does not show it. In a radial view, which has two scales there, their mean, as Klein's disc tells it
+ *   radial       null but in such a view: { middle: [x, y] of the picture, scalesAt(p): [along the radius, across it], placeAt, onScreen(p) } (draw-hand.js)
+ */
+export function underHand(C, placeAt) {
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0, 0], scalesAt = C?.both ? (p) => C.both(I, p, [0, 0]) : null;
+  return {
+    scaleAt: (p) => { if (!C || !C.put(I, p, o)) return 0; if (!scalesAt) return o[2]; const [a, b] = scalesAt(p); return Math.sqrt(a * b); },
+    radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
+  };
+}

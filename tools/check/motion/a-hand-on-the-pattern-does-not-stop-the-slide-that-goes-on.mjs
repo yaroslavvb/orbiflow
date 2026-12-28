@@ -28,7 +28,9 @@ section('his note of Sun 6 Dec 2026, 16:01: a hand on the pattern does not stop 
       pressed: b ? b.getAttribute('aria-pressed') : '', view: window.orbiflow.model().st.view.slice(), gone: window.orbiflow.gone(), hand: window.orbiflow.disc.hasHand(), moving: window.orbiflow.disc.moving() };
   });
   const on = (g) => g.kind === 'go' && g.pressed === 'true';
-  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, least: Math.min(r.width, r.height) }; });
+  // (the middle of the picture, and how wide it is: on a wide window a disc and a ball stand beside the controls, and their middle beside the pane's,
+  //  since his notes of Sun 13 to Tue 15 Dec 2026, "leave the sphere location ... original")
+  const stageOf = (pg) => pg.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(), v = window.orbiflow.paintView(); return { cx: r.left + v.cx, cy: r.top + v.cy, least: (2 * v.Rpx) / 0.94 }; });
   // (a press, and a drag by so much in so many moves; the button stays down for `hold` ms more, and is not let go here)
   const press = async (pg, x0, y0, dx, dy, n, hold) => { await pg.mouse.move(x0, y0); await pg.mouse.down(); for (let k = 1; k <= n; k++) { await pg.mouse.move(x0 + (dx * k) / n, y0 + (dy * k) / n); await pg.waitForTimeout(12); } await pg.waitForTimeout(hold); };
   // (how far a motion of the hyperbolic plane takes the middle of the picture)

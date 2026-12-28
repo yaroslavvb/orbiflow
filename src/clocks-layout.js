@@ -49,7 +49,7 @@ export const sizePx = (b) => CLOCK_DOT + ((b + 0.5) * (CLOCK_EDGED - CLOCK_DOT))
 export function createClocksLayout() {
   let laid = null, laidSet = null, pose = null, stamps = 0;       // (`laid`, for the scrolls laidSet in the picture of this pose)
   let lifts = null;                                               // (Peirce's square: each copy's outline in the square's own plane, kept while the sphere is not turned)
-  const f = new Float64Array(14), co = new Float64Array(12), pm = new Float64Array(9), o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0];
+  const f = new Float64Array(14), co = new Float64Array(12), pm = new Float64Array(9), o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], two = [0, 0];
   // (the picture being laid, as lay sets it: from `pic`, and what is worked out once for all its copies)
   let set = null, C = null, T = null, W = 0, H = 0, kind = '', chart = '', mesh = false, audit = null;
   let rim = 0, drawsPaths = false, canon = null, tiles = null, uhpDownL = 0, uhpUpL = 0, uhpXL = 0;
@@ -129,7 +129,8 @@ export function createClocksLayout() {
       if (!pieces && (sx < 0 || sx > W || sy < 0 || sy > H) && outOfReach(c.p, sx, sy, o4[2])) continue;
       // (a dot alone under CLOCK_DOT, and gone at leastPx; from there to CLOCK_WHOLE it goes as its scroll comes)
       const body = clockBody(px), dot = body < 1 && st0 === 1 ? (1 - body) * Math.min(1, (px - leastPx) / (dotFull - leastPx)) : 0;
-      if (dot > 0 && !(laid.instances && body > 0)) { if (peirce) dotOnSquare(c, px, dot); else dotAt(c.vi, sx, sy, px, dot); }
+      if (C.both) C.both(T, c.p, two);
+      if (dot > 0 && !(laid.instances && body > 0)) { if (peirce) dotOnSquare(c, px, dot); else if (C.both) dotPressed(c.vi, sx, sy, dot); else dotAt(c.vi, sx, sy, px, dot); }
       if (!(body > 0)) continue;
       // (the copy's matrix in the picture: the picture's matrix times the copy's, with nothing made on the way)
       const P = mulInto(pm, T, c.M);
@@ -161,7 +162,7 @@ export function createClocksLayout() {
     const b = sizeOf(px);
     return at.sizes[b] || (at.sizes[b] = { both: mk(), fill: mk(), edge: mk(), body: clockBody(sizePx(b)), line: C.limb ? clockBody(sizePx(b)) : clockEdge(sizePx(b)) });
   }
-  // (a scroll drawn in pieces that is not all there yet has its full part filled in its own strength)
+  // (a scroll drawn in pieces that is not all there yet has its full part filled in its own strength, and so has a long and narrow one of a radial view)
   const itemsOf = (vi, px) => { if (mesh || px >= CLOCK_WHOLE) return laid.items[vi]; const b = sizeOf(px), kind = laid.faint[vi]; return kind[b] || (kind[b] = []); };
   /** One scroll more is laid, of this size. */
   const noteDrawn = (px) => { if (px > laid.maxPx) laid.maxPx = px; laid.drawn++; };
@@ -187,6 +188,12 @@ export function createClocksLayout() {
     }
     laid.dotted++;
   }
+  /** The same in a radial view, which has two scales there (`two`): as long along the radius and as wide across it as the view makes a round dot of the surface. */
+  function dotPressed(vi, sx, sy, strength) {
+    const fade = dotFade(strength), row = laid.dots[vi], path = row[fade] || (row[fade] = mk()), a = Math.atan2(sy - C.rim.cy, sx - C.rim.cx), r = dotRadius(set.r * two[0]);
+    if (path) { path.moveTo(sx + r * Math.cos(a), sy + r * Math.sin(a)); path.ellipse(sx, sy, r, dotRadius(set.r * two[1]), a, 0, TAU); }
+    laid.dotted++;
+  }
   /** On the plane as it lies, for the mesh: the copy as an instance of the one scroll of its phase. */
   function layRigid(c, ci, P, sx, sy, px, dot) {
     // On the ordinary plane, each copy of a given phase is an
@@ -207,23 +214,24 @@ export function createClocksLayout() {
   /** A scroll drawn whole: its outline carried to the screen, then one smooth curve through it. */
   function layWhole(c, ci, P, sx, sy, px) {
     // Use the finest outline (SCROLLS[0]) above 240 px on both 2D and WebGL so strong zoom matches across rest and motion.
-    const lod = px > 240 ? 0 : lodOf(px), src = set.bodies[lod], n = src.length;
+    // (a radial view draws it longer than wide: how strong it is goes by the width, px, and how finely it is laid by the length)
+    const long = C.both ? set.r * Math.max(...two) : px, lod = long > 240 ? 0 : lodOf(long), src = set.bodies[lod], n = src.length;
     let pts;
-    if (px <= FIT_PX && fitMap(P, (0.25 * rim) * (0.25 * rim)) <= FIT_TOL) {
+    if (long <= FIT_PX && fitMap(P, (0.25 * rim) * (0.25 * rim)) <= FIT_TOL) {
       // A small scroll that the map hardly bends (its second-order part moves no point by SLID_BEND of the
       // scroll's reach): the scroll's own outline, stretched and slid to its place by the browser in one
       // step, with no point of it carried here. Most of the scrolls of a fine tiling are such, hundreds in
       // a frame.
-      if (px < SLID_PX && canon && Math.abs(co[3]) + Math.abs(co[4]) + Math.abs(co[5]) < SLID_BEND * px && Math.abs(co[9]) + Math.abs(co[10]) + Math.abs(co[11]) < SLID_BEND * px) { laySlid(c.vi, lod, px); return; }
+      if (long < SLID_PX && canon && Math.abs(co[3]) + Math.abs(co[4]) + Math.abs(co[5]) < SLID_BEND * px && Math.abs(co[9]) + Math.abs(co[10]) + Math.abs(co[11]) < SLID_BEND * px) { laySlid(c.vi, lod, px); return; }
       pts = mapped(lod, n);
     } else pts = carried(P, src, n);
     if (!pts) return;
     if (audit) audit.add(ci, sx, sy, px);
-    const flat = px < FLAT_PX, path0 = drawsPaths ? laidIn(c.vi, px).both : null;
+    const flat = long < FLAT_PX, path0 = drawsPaths ? laidIn(c.vi, px).both : null;
     if (path0) { if (flat) flatAll(path0, pts, n); else smoothAll(path0, pts, n); }
     const it = itemPool.length ? itemPool.pop() : { lod: 0, px: 0, pts: null, runs: null, flat: false };
     it.lod = lod; it.px = px; it.pts = pts; it.runs = FULL_RUNS[lod]; it.flat = flat;
-    (flat ? laid.flats : laid.items)[c.vi].push(it);
+    (flat ? laid.flats[c.vi] : itemsOf(c.vi, px)).push(it);
     noteDrawn(px);
   }
   /**

@@ -27,7 +27,7 @@ import { cornersAstray } from './_worn-places.js';
 const model = (sig) => makeModel(parseSignature(sig));
 const STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'], ROSETTES = ['.', '2.', '3.', '5.', '8.', '*.', '*2.', '*5.', '*8.'];
 /** Of each kind that the page draws in a way of its own: cones, a mirror and its corners beside a cross-cap, the band, two cross-caps and more, cusps, funnels, a handle. */
-const CROSS = ['23x', '33x', '225x', '2222x', '2*x', '2*2x', '2*234x', '*2x', '*234x', '3*xx', '*x2', '22xx', '2ix', 'iix', '*ix', '2*ix', '2fx', 'f*x'], HANDLES = ['o2x', 'o*x'];
+const CROSS = ['23x', '**xx', '33x', '225x', '2222x', '2*x', '2*2x', '2*234x', '*2x', '*234x', '3*xx', '*x2', '22xx', '2ix', 'iix', '*ix', '2*ix', '2fx', 'f*x'], HANDLES = ['o2x', 'o*x'];
 const MOUTHS = ['i*i', 'i*2', 'i*23'];
 
 /** The place of the sheet's point i in the pattern's home frame. */

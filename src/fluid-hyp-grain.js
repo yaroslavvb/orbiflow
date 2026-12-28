@@ -10,6 +10,8 @@
 // traces of liquid". It was this ink, from the window's corners, where a texel stands for a hundred times as much as in the
 // middle. Nothing asked how coarse ink was before it was kept, and nothing on the page had counted it.
 
+import { fromWin, toWin, shrinkAt } from './fluid-hyp-window.js';
+
 /**
  * How coarse ink may have lain in the window and still be kept as the window's own: the length of its texel there, in the
  * plane's units. Half as much again as the finest texel of the piece's picture, `finest`: from about there on the piece's is
@@ -25,13 +27,10 @@ const COARSE = 10 / 3;
 // (the grid's places to a side: the coarse ink comes out of the window's corners, which a grid of 24 passes over)
 const SIDE = 40;
 
-/** What a length of the plane takes of a window's own chart, at the place (x, y) there: 1 over the plane's unit. */
-export const shrinkAt = (mode, x, y) => (mode === 1 ? Math.max(1e-4, y) : Math.max(1e-4, 1 - x * x - y * y) / 2);
-
 export function createInkGrain() {
   // (0: the piece's own ink. wide: what the ink's texel takes of the screen, in parts of what counts as coarse)
   let now = new Float32Array(SIDE * SIDE), before = new Float32Array(SIDE * SIDE), kept = 1, places = 0;
-  const wide = new Float32Array(SIDE * SIDE);
+  const wide = new Float32Array(SIDE * SIDE), at = [0, 0, 1], old = [0, 0];
 
   /** What stood at (u, v) of the old window, between the four places about it. */
   function was(u, v) {
@@ -50,16 +49,14 @@ export function createInkGrain() {
       for (let j = 0, o = 0; j < SIDE; j++) {
         const y = win.center[1] + (2 * (j + 0.5) / SIDE - 1) * win.half[1];
         for (let i = 0; i < SIDE; i++, o++) {
-          const x = win.center[0] + (2 * (i + 0.5) / SIDE - 1) * win.half[0], r2 = x * x + y * y;
+          const x = win.center[0] + (2 * (i + 0.5) / SIDE - 1) * win.half[0];
           now[o] = wide[o] = 0;
-          if (win.mode === 1 ? !(y > 0) : r2 >= 0.9995) continue;
+          if (shrinkAt(win.mode, x, y) < 2.5e-4) continue;                    // (no place of the plane)
           places++;
           if (from.fresh) continue;
           // (the place on the hyperboloid, where the old window's camera saw it, and there on the old window's chart)
-          const k = win.mode === 1 ? 0.5 / y : 1 / (1 - r2);
-          const p0 = 2 * x * k, p1 = win.mode === 1 ? (r2 - 1) * k : 2 * y * k, p2 = (1 + r2) * k;
-          const q0 = S[0] * p0 + S[1] * p1 + S[2] * p2, q1 = S[3] * p0 + S[4] * p1 + S[5] * p2, q2 = S[6] * p0 + S[7] * p1 + S[8] * p2;
-          const d = Math.max(1e-6, from.mode === 1 ? q2 - q1 : 1 + q2), X = q0 / d, Y = from.mode === 1 ? 1 / d : q1 / d;
+          const [p0, p1, p2] = fromWin(win.mode, x, y, at);
+          const [X, Y] = toWin(from.mode, S[0] * p0 + S[1] * p1 + S[2] * p2, S[3] * p0 + S[4] * p1 + S[5] * p2, S[6] * p0 + S[7] * p1 + S[8] * p2, old);
           const u = (X - from.center[0]) / (2 * from.half[0]) + 0.5, v = (Y - from.center[1]) / (2 * from.half[1]) + 0.5;
           if (!(u > 0 && u < 1 && v > 0 && v < 1)) continue;
           const took = texel / shrinkAt(from.mode, X, Y);

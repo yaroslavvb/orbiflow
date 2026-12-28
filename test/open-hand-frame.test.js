@@ -42,10 +42,10 @@ const at = (f, p) => { const q = apply(f.camera, p), [x, y] = f.kappa > 0 ? seen
 /** Some places of the tile about its middle. */
 const PLACES = [[0, 0], [0.3, 0.1], [-0.2, 0.35], [0.15, -0.4]], placesOf = (m) => PLACES.map(([a, b]) => (m.kind === 'H' ? [a, b, Math.hypot(1, a, b)] : m.kind === 'S' ? PLANES[-1].unit([a, b, 2]) : [a, b, 1]));
 /** The measures of a flat surface in its pane, as the page sets them. */
-const fitted = (disc) => ({ whole: disc.whole, cover: disc.cover, cellScale: disc.cellScale });
+const fitted = (disc) => ({ whole: disc.whole, cover: disc.cover, kept: disc.kept, cellScale: disc.cellScale });
 const MIDDLED = { H: true, S: false, E: false };
-/** How near he has it and where its middle is, by lot: on the globe and on a pattern of the plane that stays in its pane's. */
-const placed = (sig, kind) => ({ zoom: lot(0.7, 3), off: MIDDLED[kind] || /\.$/.test(sig) ? [lot(-0.6, 0.6), lot(-0.6, 0.6)] : [0, 0] });
+/** How near he has it and where its middle is, by lot: on the globe and on a pattern of the plane that stays in its pane's, and a strip goes up and down alone. */
+const placed = (sig, kind) => ({ zoom: lot(0.7, 3), off: MIDDLED[kind] || /\.$/.test(sig) ? [lot(-0.6, 0.6), lot(-0.6, 0.6)] : sig === '22i' ? [0, lot(-0.3, 0.3)] : [0, 0] });
 
 test('at the end it is the Pattern itself, wherever a hand has slid and turned it, brought it nearer and put its middle', () => {
   for (const [sig, chart] of SURFACES) for (let k = 0; k < 4; k++) {
@@ -70,7 +70,7 @@ test('on the whole way it is the picture without the hand, moved as that has gon
     for (const tile of [1e-9, 0.2, 0.5, 0.8, 0.9, 1]) {
       const f = frameOf({ ...from, ...fits }, tile), left = kind === 'H' ? mul(f.camera, PLANES[1].inv(from.shape.goes)) : null, g = frameOf({ ...to, ...fits }, tile), mid = [(W * (1 + f.shift[0])) / 2, (H * (1 - f.shift[1])) / 2], r = (f.x * W) / 2, nearer = now.zoom / was.zoom;
       // (a disc and the globe are moved in their own measure, as large as they are drawn; and on the plane a px is a px. `one`: so much of the Pattern's radius the middle's way is told in)
-      const one = kind === 'E' ? 1 : r / (R * was.zoom), middle = mid.map((v, i) => v + one * R * (now.off[i] - was.off[i])), unit = disc.scaleE;
+      const own = disc.RpxBase(), one = kind === 'E' ? 1 : r / (own * was.zoom), middle = mid.map((v, i) => v + one * own * (now.off[i] - was.off[i])), unit = disc.scaleE;
       for (const p of placesOf(m)) {
         const q = apply(f.camera, p); let u, v;
         if (kind === 'E') { const { by } = hand, x = r * q[0], y = r * q[1]; u = by[0] * x + by[1] * y + by[2] * unit; v = by[3] * x + by[4] * y + by[5] * unit; } else [u, v] = (kind === 'H' ? seenAt(apply(mul(left, mul(hand.by, from.shape.goes)), p), f.pole) : apply(hand.by, q)).map((c) => r * c);

@@ -3,7 +3,7 @@
 // and from which they are blended up; and a film run backwards, as the window sees it.
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
-import { deleteFbo, cleanupStagedPrograms } from './gl-utils.js';
+import { deleteFbo, cleanupStagedPrograms, isLinked } from './gl-utils.js';
 import { packHypWallBuf } from './fluid-gl-programs.js';
 import { createSquareFbo, createNearestDataTex, setUniform1fIf, parallelCompileOf } from './fluid-zoom-runtime.js';
 import { SPLAT_BLIT_FS } from './fluid-hyp-zoom-shaders.js';
@@ -93,7 +93,7 @@ export function createCoarseSplat(gl, dyeFmt) {
               pendingBlit = rt.startBatch([SPLAT_BLIT_FS])[0] || null;
               return false;
             }
-            if (!gl.getProgramParameter(pendingBlit.prog, beside.COMPLETION_STATUS_KHR)) return false;
+            if (!isLinked(gl, pendingBlit)) return false;
             blitP = rt.linkCompiledItem(pendingBlit);
             pendingBlit = null;
           } else {

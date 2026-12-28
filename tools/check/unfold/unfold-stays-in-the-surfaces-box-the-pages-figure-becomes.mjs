@@ -1,8 +1,7 @@
-import { section, errors, ok, waitFrames, open, state, mainTab, rest } from '../harness.mjs';
+import { section, aboutRest, errors, ok, waitFrames, open, state, mainTab, rest } from '../harness.mjs';
 import { gvCorner } from '../helpers/gv-corner.mjs';
 import { gvInBox } from '../helpers/gv-in-box.mjs';
 import { gvLay } from '../helpers/gv-lay.mjs';
-import { gvNote } from '../helpers/gv-note.mjs';
 import { GV_PHONE } from '../helpers/gv-phone.mjs';
 import { gvStrip } from '../helpers/gv-strip.mjs';
 import { apart, isSame, seenIn, take } from '../helpers/opens.mjs';
@@ -45,7 +44,7 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   ok(u.j === 0 && u.t === 1 && u.stop === 'surface' && u.own && u.lead === 'petals' && u.page === 1 && u.guest === 0 && u.frame === null && eyeKept && g.under === '|', 'it opens on the page\'s own figure, which is what opens: no second drawing of it is there, the camera has not moved, and nothing in the box has changed yet', `(the page's figure at ${u.page}, a guest's at ${u.guest}; the Surface's camera ${eye0 && eye1 ? (eye1.radius / eye0.radius).toFixed(4) : '?'} as wide as before the tap, ${eyeKept ? 'looking where it looked' : 'NOT as it was'})`);
   ok(g.pressed === 'true' && g.keyKind === 'unf' && g.hits.key && g.guest === 'unf' && g.nav.left - g.stage.left < 14 && !!g.swap && g.hits.swap && /^Zip it up instead/.test(g.swapName) && !g.swapGray,
     'the key that opened it stays where it is and shows as pressed; no key of the zipper\'s stands beside the strip, which starts at the box\'s edge (his note of Tue 8 Dec 2026, 14:29: "When I click the unfold button and it opens the scroll, maybe this ... zip it up ... button can hide"); the zipper is the strip\'s last key now, the switch to the other view (his note of Mon 14 Dec 2026, 15:12: "a selector in the unfold, which can select between the zip proof and the unfolding, and it will reuse the play bar")', `(the strip starts ${Math.round(g.nav.left - g.stage.left)} px from the box's edge; the switch: "${g.swapName}")`);
-  ok(gvStrip(g) && g.words === '' && !g.foldKey && /^Unfold/.test(g.names[0]) && g.names[1] === 'What Unfold does' && !g.off[0] && u.fold === '' && u.next === 'Unfold' && !u.nextQuiet && u.ticks.filter((t) => t.main).map((t) => t.label).join(' | ') === 'surface | tile | pattern' && g.focus === 'unf-next' && g.capAway, 'one strip at the foot of the box, from the box\'s edge, where the zipper\'s key stood, to the Unfold key and as high, made of the page\'s keys, all at its left (his note of Mon 7 Dec 2026, 10:46: "only have controls on the left. I already have a scrub bar. I don\'t need a reverse play button"): the key on, lit, a small question mark, then the rail surface — tile — pattern; no key back; no word on a key (each has its name for a reader), no sentence on the screen', `(the strip ${Math.round(g.nav.w)} by ${Math.round(g.nav.h)} px, its rail ${Math.round(g.rail.w)}; ${u.ticks.length} stops; the keyboard is on ${g.focus})`);
+  ok(gvStrip(g) && g.words === '' && !g.foldKey && /^Unfold/.test(g.names[0]) && !g.off[0] && u.fold === '' && u.next === 'Unfold' && !u.nextQuiet && u.ticks.filter((t) => t.main).map((t) => t.label).join(' | ') === 'surface | tile | pattern' && g.focus === 'unf-next' && g.capAway, 'one strip at the foot of the box, from the box\'s edge, where the zipper\'s key stood, to the Unfold key and as high, made of the page\'s keys, all at its left (his note of Mon 7 Dec 2026, 10:46: "only have controls on the left. I already have a scrub bar. I don\'t need a reverse play button"): the key on, lit, then the rail surface — tile — pattern; no key back; no word on a key (each has its name for a reader), no sentence on the screen', `(the strip ${Math.round(g.nav.w)} by ${Math.round(g.nav.h)} px, its rail ${Math.round(g.rail.w)}; ${u.ticks.length} stops; the keyboard is on ${g.focus})`);
 
   // (held at once, its first moment is the picture that was there; then shut, and opened again to be left alone)
   await P.evaluate(() => { window.orbiflow.unfold.pause(); window.orbiflow.unfold.to(1e-5); }); await waitFrames(P, 3); await take(P, 'press');
@@ -90,17 +89,12 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   let q = await P.evaluate(() => { const r = document.getElementById('unf-range'); return { v: +r.value, max: +r.max, p: getComputedStyle(document.getElementById('unf-scrub')).getPropertyValue('--p').trim() }; });
   ok(Math.abs(u.j - 0.25) < 1e-6 && Math.abs(u.t - 0.5) < 1e-6 && !u.playing && u.stop === null && Math.abs(q.v / q.max - 0.25) < 0.002 && u.nonFinite === 0 && u.page === 1 && u.guest === 0, 'the rail stands anywhere between: here the surface half open', `(the range at ${q.v} of ${q.max}, --p ${q.p}; the opening at ${u.t.toFixed(2)})`);
 
-  // -- the question mark
-  await P.tap('#unf-help'); await waitFrames(P, 2);
-  let h = await gvNote(P, 'unf');
-  ok(h.exp === 'true' && h.ctl === 'unf-pop' && h.role === 'note' && /Unfold/.test(h.name) && h.inBox && h.above && !h.scrolls && h.focus === 'unf-pop' && h.help && h.paras === 2 && h.text.split(/\s+/).length <= 34 && /cut open from its front/.test(h.text) && /opens the seams into one flat tile/.test(h.text) && /copies make the pattern/.test(h.text) && !/mirror/.test(h.text), 'the small question mark on the strip opens a note in the box, above the strip, that says in two lines what Unfold does (his note of 15:39: "have a little question mark where people can click to figure out what the ... functionality actually doing"; under thirty words since his note of Fri 11 Dec 2026, 20:37: "too wordy ... at least three times shorter"); the note takes the keyboard, and on a phone it fits without scrolling', `(${h.w} by ${h.h} px; "${h.text.slice(0, 70)}…")`);
-  await P.keyboard.press('Escape'); await waitFrames(P, 2);
-  h = await gvNote(P, 'unf');
-  const esc1 = h.open && !h.help && h.hidden && h.exp === 'false' && h.focus === 'unf-help';
-  await P.tap('#unf-help'); await waitFrames(P, 2);
-  await P.touchscreen.tap(g.stage.left + g.stage.w / 2, g.stage.top + 20); await waitFrames(P, 2);
-  h = await gvNote(P, 'unf');
-  ok(esc1 && h.open && !h.help && h.hidden && h.exp === 'false', 'Escape shuts the note and only the note (the view stays, the keyboard back on the question mark), and so does a tap anywhere outside it');
+  // -- what the edges of the tile are stands on the card behind (i), while the view is open. (A question mark on the strip said so until Sun 27 Dec 2026. His note of Mon 14 Dec, 21:22: "unfolding doesn't need to say
+  // anything"; the words of every kind of surface: test/page-says.test.js)
+  await P.tap('#info-btn'); await aboutRest(P);
+  const card = await P.evaluate(() => { const at = document.querySelector('#about-body .ab-unfolded'); return { says: at ? at.innerText.replace(/\s+/g, ' ').trim() : '', marks: document.querySelectorAll('#unf-help, #unf-pop, .jask').length }; });
+  await P.tap('#about-close'); await P.waitForFunction(() => !document.getElementById('about').open); await waitFrames(P, 2);
+  ok(card.marks === 0 && /^unfolded Cut open from its front, it is one tile: edges of one colour are one cut\.$/i.test(card.says) && (await us()).open, 'no question mark is on the strip: the card behind the ⓘ has a line of the open tile, that edges of one colour are one cut, and the view stays open under it', `("${card.says}")`);
 
   // -- shut by the key that opened it, or by Escape
   await P.evaluate(() => window.orbiflow.unfold.to(0.5)); await waitFrames(P, 2);

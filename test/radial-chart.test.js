@@ -9,8 +9,10 @@ import assert from 'node:assert/strict';
 import {
   RADIAL_CHARTS, RADIAL_RANGE, RADIAL_STEP, RADIAL_SNAP, isRadialChart, radialIndex, radialParam, setRadialParam, resetRadialParams,
   radialStart, radialStartNow, startRadialParams,
-  radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds,
+  radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds, radialLeast, radialMost, radialLeastTo, radialScales,
+  RADIAL_GLSL, RADIAL_PIXEL_GLSL,
 } from '../src/radial-chart.js';
+import { shader } from './_glsl-card.js';
 import {
   CHARTS, CHARTS_OFFERED, CHARTS_MORE, CHART_NAMES, isHypChart, chartsListed, normChart, chartOf, chartZoomMin, chartZoomMax,
   chartGeom, project, projectInto, unproject, unprojectNearRim, scaleMax, scalesAt, projectIdeal, markAngleChart,
@@ -169,8 +171,11 @@ test('each profile: 0 at the middle, 1 at its rim, growing all the way, and its 
       const slope = (radialR(k, a, rho + 1e-5) - radialR(k, a, rho - 1e-5)) / 2e-5;
       assert.ok(near(radialDr(k, a, rho), slope, 1e-6), `${chart}: the slope at ${rho}`);
       assert.ok(near(radialAcross(k, a, rho), r / Math.sinh(rho), 1e-12));
+      const two = radialScales(k, radialNorm(k, a), Math.sinh(rho), [0, 0]);
+      assert.ok(near(two[0], radialDr(k, a, rho), 1e-12) && near(two[1], radialAcross(k, a, rho), 1e-12), `${chart} at ${rho}: told by the sinh of the way, ${two}`);
     }
     assert.ok(near(radialAcross(k, a, 0), radialDr(k, a, 0), 1e-12), chart + ': at the middle the two scales are one');
+    for (const sh of [0, 1e-9, 1e-5, 1e-3]) for (const x of radialScales(k, radialNorm(k, a), sh, [0, 0])) assert.ok(near(x, radialDr(k, a, 0), 2 * sh + 1e-9), `${chart}, ${sh} from the middle: ${x}`);
     assert.ok(near(radialR(k, a, 1), [1 / a, Math.log(2) / Math.log1p(a), Math.sinh(0.5) / Math.sinh(a / 2), Math.tanh(1 / (2 * a))][k], 1e-12), chart + ': the profile as he wrote it');
     assert.ok(radialNorm(k, a) > 0);
   });
@@ -462,4 +467,46 @@ test('projectInto writes into the array it is handed and allocates nothing of it
   assert.ok(out.every(Number.isFinite));
   projectInto(G, [0, 0, 1], out);
   assert.deepEqual([out[0], out[1]], [G.cx, G.cy]);
+});
+
+test('the lesser of a view\'s two scales falls all the way out, over a way d to an e^d-th at the most; how far out it is still so much is found; and the most of either about a place is a bound', () => {
+  for (const chart of RADIAL_CHARTS) {
+    const kind = radialIndex(chart), { min, max } = RADIAL_RANGE[chart];
+    for (const a of [min, (min + max) / 2, max]) {
+      const end = radialEnds(kind) ? a : 11, least = (rho) => radialLeast(kind, a, rho);
+      for (let i = 0; i < 80; i++) {
+        const rho = (end * i) / 80, d = end / 80;
+        assert.ok(near(least(rho), Math.min(radialDr(kind, a, rho), radialAcross(kind, a, rho))));
+        assert.ok(least(rho + d) < least(rho) * (1 + 1e-12) && least(rho + d) >= least(rho) * Math.exp(-d) * (1 - 1e-9), `${chart} ${a}: ${least(rho)} at ${rho}, ${least(rho + d)} a little farther`);
+        const to = radialLeastTo(kind, a, least(rho + d / 2));
+        assert.ok(Math.abs(to - (rho + d / 2)) < 1e-5, `${chart} ${a}: ${to} for ${rho + d / 2}`);
+        for (const by of [0.3, 1]) for (const at of [rho - by, rho - by / 2, rho, rho + by / 3, rho + by]) if (at >= 0) assert.ok(Math.max(radialDr(kind, a, at), radialAcross(kind, a, at)) <= radialMost(kind, a, rho, by) * (1 + 1e-9), `${chart} ${a} at ${at}, ${by} about ${rho}`);
+      }
+      assert.equal(radialLeastTo(kind, a, 1.01 * least(0)), 0, 'nowhere');
+      assert.equal(radialLeastTo(kind, a, 0.99 * least(end)), radialEnds(kind) ? Infinity : radialLeastTo(kind, a, 0.99 * least(end)));
+    }
+  }
+});
+
+// (the scrolls' painter lays lines a px wide by it: src/clocks-fold-gl.js)
+test('for the card a pixel of a radial view is the point that the chart has there, and it goes as far for a px as the chart has it go', () => {
+  let n = 0;
+  for (const chart of RADIAL_CHARTS) for (const reach of [0, RADIAL_RANGE[chart].max]) {
+    resetRadialParams(); if (reach) setRadialParam(chart, reach);
+    const G = chartGeom(chart, W, H, 0, 1), sh = shader(`${RADIAL_GLSL}${RADIAL_PIXEL_GLSL}`), h = 0.01;
+    sh.set({ uRadial: [G.rk, G.ra, G.rn, 0] });
+    for (const r of [0, 1e-7, 0.003, 0.2, 0.55, 0.8, 0.93]) for (const th of [0.1, 1.7, 3.9, 5.5]) {
+      const x = G.cx + r * G.Rpx * Math.cos(th), y = G.cy - r * G.Rpx * Math.sin(th), p = unproject(G, x, y);
+      if (!p || p.p[2] > 400) continue;
+      const [, q, dx, dy] = sh.call('radialPixel', [(x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx], G.Rpx, [0, 0, 0], [0, 0, 0], [0, 0, 0]), z = p.p[2];
+      const want = [[h, 0], [0, h]].map(([u, v]) => { const a = unproject(G, x + u, y + v).p, b = unproject(G, x - u, y - v).p; return a.map((c, i) => (c - b[i]) / (2 * h)); });
+      n++;
+      q.forEach((c, i) => assert.ok(Math.abs(c - p.p[i]) < 3e-6 * z * (1 + z / 40), `${chart} ${G.ra} at ${r}: ${q}, the chart has ${p.p}`));
+      [dx, dy].forEach((d, k) => { const long = Math.hypot(...want[k]); d.forEach((c, i) => assert.ok(Math.abs(c - want[k][i]) < 2e-3 * long, `${chart} ${G.ra} at ${r}, ${k ? 'down' : 'to the right'}: ${d}, the chart goes ${want[k]}`)); });
+      const [along, across, at, rho] = sh.call('radialPlace', z), s = scalesAt(G, p.p);
+      assert.ok(Math.abs(along * G.Rpx - s[0]) < 2e-4 * s[0] && Math.abs(across * G.Rpx - s[1]) < 1e-3 * s[1] && Math.abs(at - r) < 2e-4 && Math.abs(rho - Math.acosh(z)) < 1e-3, `${chart} at ${r}: ${[along, across, at, rho]}`);
+    }
+  }
+  resetRadialParams();
+  assert.ok(n > 150, `${n} places`);
 });

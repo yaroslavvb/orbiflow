@@ -128,6 +128,7 @@ export function createFluidLoop(deps) {
       if (isPrintPaused()) loop.needsSeed = true;
     },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
+    handNear: deps.handNear,
   });
   const wavesGL = createWavesGL(deps.canvas, {
     asyncCompile: !!deps.asyncCompile,

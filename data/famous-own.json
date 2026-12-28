@@ -76,6 +76,7 @@
     { "id": "star-2233", "sig": "∗2233", "ascii": "*2233", "name": "Saccheri Quadrilateral (60°)", "aka": ["∗□(2,2,3,3)", "Two right angles and two 60°"], "categoryId": "surfaces-moduli", "subfamilyId": "pillows-polygons" },
     { "id": "star-22-star", "sig": "∗22∗", "ascii": "*22*", "name": "Right-Angled Mirror Ring", "aka": ["∗22∗", "Two mirror rims, two 90° corners"], "categoryId": "surfaces-moduli", "subfamilyId": "conway-nonorientable" },
     { "id": "23-star", "sig": "23∗", "ascii": "23*", "name": "Two-Cone Mirror Disc", "aka": ["23∗", "Half-turn, third-turn, mirror rim"], "categoryId": "surfaces-moduli", "subfamilyId": "conway-nonorientable" },
-    { "id": "o-star-star", "sig": "o∗∗", "ascii": "o**", "name": "Twice-Punched Torus", "aka": ["Conway’s twice-punched torus", "Torus with two mirror boundaries"], "categoryId": "surfaces-moduli", "subfamilyId": "conway-nonorientable" }
+    { "id": "o-star-star", "sig": "o∗∗", "ascii": "o**", "name": "Twice-Punched Torus", "aka": ["Conway’s twice-punched torus", "Torus with two mirror boundaries"], "categoryId": "surfaces-moduli", "subfamilyId": "conway-nonorientable" },
+    { "id": "star-star-xx", "sig": "∗∗××", "ascii": "**xx", "name": "Twice-Punched Klein Bottle", "aka": ["Klein bottle with two mirror boundaries"], "categoryId": "surfaces-moduli", "subfamilyId": "conway-nonorientable" }
   ]
 }

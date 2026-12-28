@@ -25,12 +25,13 @@ import { riemannTurnPx } from './euclid-chart.js';
 import { planeStood } from './riemann-sheet.js';
 import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, bindDeepUniforms } from './hyp-deep-zoom.js';
+import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
 import {
   GLSL_HEAD, QUAD_VS, SRGB_GLSL, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl, compileProgramWithUniforms, stageProgramSpec, finalizeStagedProgram, cleanupStagedPrograms, bindUbo,
-  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead,
+  createGlBuffer, createColorTex, attachTex2D, sizeCanvas, askAhead, isLinked,
 } from './gl-utils.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
 import { coarsePointer, nowMs } from './browser.js';
@@ -38,6 +39,7 @@ import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 import { shaderCompile } from './shader-compile.js';
 import { drawFirst, nameOfTexts } from './first-draw.js';
+import { theLinks } from './card-programs.js';
 import { UHP_ID, BAND_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 const INKS = JET_INKS.length;
@@ -173,7 +175,7 @@ const INSIDE_GLSL = `    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uC
     if (r2 >= 1.0) { uv *= inversesqrt(r2) * 0.9999; r2 = dot(uv, uv); }
 `;
 
-const HYP_SCREEN_TO_Q_GLSL = DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `vec3 fromDisc(vec2 z) {
+const HYP_SCREEN_TO_Q_GLSL = RADIAL_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `vec3 fromDisc(vec2 z) {
   float r2 = dot(z, z);
   float k = 1.0 / max(1e-5, 1.0 - r2);
   return vec3(2.0 * z.x * k, 2.0 * z.y * k, (1.0 + r2) * k);
@@ -205,6 +207,7 @@ vec3 screenToQPic(vec2 pos) {
     return vec3(k * pz, pz);
   }
   vec2 z = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) / uRpx);
+  if (uChart == 5) return radialToQ(z);
   float r2 = dot(z, z);
   if (r2 >= 0.9995) z *= inversesqrt(r2) * sqrt(0.9995);
   return fromDisc(z);
@@ -238,8 +241,10 @@ void main() {
   float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx));
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
+  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out)
   bool isDiscRim = uChart == 0 || uChart == 2;
-  float soft = isDiscRim ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
+  bool isRound = isDiscRim || uChart == 5;
+  float soft = isRound ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
   // (the plane's measure of one pixel here: each chart's own)
   float upp;
   if (uDeepAxis.z > 0.5) {
@@ -251,6 +256,10 @@ void main() {
     upp = 1.0 / (max(0.5, uUhp.x - pos.y) * uDpr);
   } else if (uChart == 4) {
     upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
+  } else if (uChart == 5) {
+    // (the shorter of its two scales too)
+    float r = min(length(pos - uCenter) / uRpx, 0.9995), rho = radialRho(r), along = radialDr(rho);
+    upp = 1.0 / (max(1e-5, min(along, r > 1e-4 ? r / sinh(rho) : along)) * uRpx * uDpr);
   } else {
     vec2 z = (pos - uCenter) / uRpx;
     float left = max(5e-4, 1.0 - dot(z, z));
@@ -265,7 +274,7 @@ void main() {
     q = overWall(q, best);
   }
   vec4 outCol = water(rings(q, upp), cov, soft, 1.0);
-  if (isDiscRim && (upp * uRing.x > 0.25 || distRim > -3.2)) {
+  if (isRound && (upp * uRing.x > 0.25 || (isDiscRim && distRim > -3.2))) {
     float rIn = min(0.85, 0.65 * sqrt(max(0.0, uInradiusCosh * uInradiusCosh - 1.0)));
     float meanUpp = max(upp, 0.5 * uRing.x);
     vec3 infLin = vec3(0.0);
@@ -289,7 +298,7 @@ void main() {
     float mergeW = smoothstep(0.25, 1.0, upp * uRing.x);
     colLin = mix(colLin, infLin, mergeW);
     float hasInf = smoothstep(0.004, 0.06, infA);
-    if (hasInf > 0.0 && distRim > -3.0) {
+    if (isDiscRim && hasInf > 0.0 && distRim > -3.0) {
       vec3 pureInkLin = clamp(inkAccLin / max(1e-4, infA), 0.0, 1.0);
       vec3 rimLin = uDark > 0.5
         ? clamp(infLin * 1.45 + 0.18 * pureInkLin + 0.012, 0.0, 1.0)
@@ -529,7 +538,7 @@ ${place}
   o = vec4(acc * base.a, base.a);
 }`;
 
-const BLUR_H = blurShader({
+export const BLUR_H = blurShader({
   uniforms: `uniform int uChart;
 uniform vec4 uUhp;
 uniform mat3 uPrevFromNow;
@@ -554,7 +563,7 @@ ${HYP_SCREEN_TO_Q_GLSL}`,
       if (dot(k, k) >= 0.999) ok = 0.0;
       posAt = uCenter + vec2(k.x, -k.y) * uRpx;
     } else {
-      vec2 z = qt.xy / max(1.0, 1.0 + qt.z);
+      vec2 z = uChart == 5 ? radialFromQ(qt) : qt.xy / max(1.0, 1.0 + qt.z);
       if (dot(z, z) >= 0.999) ok = 0.0;
       posAt = uCenter + vec2(z.x, -z.y) * uRpx;
     }`,
@@ -747,9 +756,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       }
     }
   }
-  function keepProgram(kind, cache, p, isMain) {
+  function bindRows({ prog }) { bindUbo(gl, prog, 'SrcBlock', 1); bindUbo(gl, prog, 'SrcFrameBlock', 2); }
+  function keepProgram(kind, cache, p) {
     frameCompiles++; log.totalCompiles++;
-    if (isMain) { bindUbo(gl, p.prog, 'SrcBlock', 1); bindUbo(gl, p.prog, 'SrcFrameBlock', 2); }
     cache[kind] = p;
   }
   function tellUnbuilt(kind, err, isMain) {
@@ -782,10 +791,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         drawFirst(gl, vao, p, { into });
       },
     });
-    if (isMain) {
-      bindUbo(gl, made.prog, 'SrcBlock', 1); bindUbo(gl, made.prog, 'SrcFrameBlock', 2);
-      return [first(SOURCES[kind], null, () => made)];
-    }
+    if (isMain) { bindRows(made); return [first(SOURCES[kind], null, () => made)]; }
     const shown = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
     return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
   }
@@ -804,12 +810,13 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       cmap[kind] = shaderCompile.compileBatchAsync(gl, [spec], {
         label: isMain ? 'Compiling ripples shader' : 'Compiling ripples motion shader',
         priority: isMain ? 2 : 0,
+        patient: !isMain,
         isCancelled: () => lost || !gl || !ready,
         firstDraws: (i, made) => firstDrawsOf(kind, made, isMain),
         onDone([p]) {
           delete cmap[kind];
           if (lost || !gl || !ready) return;
-          keepProgram(kind, cache, p, isMain);
+          keepProgram(kind, cache, p);
           if (isMain && onShadersReady) onShadersReady();
         },
         onError(err) {
@@ -827,7 +834,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     if (staged) delete stagedBlur[kind];
     cache[kind] = null;
     try {
-      keepProgram(kind, cache, staged ? finalizeStagedProgram(gl, staged) : compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' }), isMain);
+      const p = staged ? finalizeStagedProgram(gl, staged) : compileProgramWithUniforms(gl, VS, srcText, { wall: isMain && kind === 'H', label: 'waves-gl' });
+      if (isMain) bindRows(p);
+      keepProgram(kind, cache, p);
     } catch (err) {
       if (staged) cleanupStagedPrograms(gl, [staged]);
       tellUnbuilt(kind, err, isMain);
@@ -881,7 +890,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       if (!active || !ready || lost) return;
       if (stagedBlur[kind] && parallelExt && typeof gl.getProgramParameter === 'function') {
         const st = stagedBlur[kind];
-        if (parallelExt.COMPLETION_STATUS_KHR && !gl.getProgramParameter(st.prog, parallelExt.COMPLETION_STATUS_KHR)) {
+        if (parallelExt.COMPLETION_STATUS_KHR && !isLinked(gl, st)) {
           warmTimer = setTimeout(() => { warmTimer = 0; if (active && ready && !lost) prewarm(kind, wPx, hPx); }, 16);
           return;
         }
@@ -1013,6 +1022,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     gl.uniform1f(u.uRpx, G.deep ? 1 : G.Rpx);
     gl.uniform1i(u.uChart, G.chartId);
     gl.uniform4f(u.uUhp, G.y0, G.S, G.cosA, G.sinA);
+    bindRadialUniform(gl, u, G);
   }
   function setSphereUniforms(u, Gs) {
     gl.uniform2f(u.uCenter, Gs.cx, Gs.cy);
@@ -1113,7 +1123,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       active = !!on && init();
       canvas.style.visibility = active ? '' : 'hidden';
       if (!active) cancelWarm();
-      else if (parallelExt) {
+      else if (parallelExt && theLinks.isBeside()) {          // (in its line a card would have them before the rings' own)
         if (last && last.domain) stageBlur(last.domain.kind);
         else { stageBlur('H'); stageBlur('E'); stageBlur('S'); }
       }
@@ -1135,9 +1145,6 @@ export function createWavesGL(overlayCanvas, opts = {}) {
         return false;
       }
       frameCompiles = 0; frameFboAllocs = 0;
-      const p = programFor(K);
-      if (!p) return false;
-      last = args;
       const t0 = nowMs();
       const raw = W * H * dpr * dpr, most = areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
@@ -1145,6 +1152,11 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const shutSlow = tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1;
       const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale);
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
+      // (as long as nothing stands on it the canvas has its size before the program is begun, and not in the first picture: the page stood there until the card was through with what the others had begun)
+      if (!log.frames) sizeCanvas(canvas, wPx, hPx);
+      const p = programFor(K);
+      if (!p) return false;
+      last = args;
       sizeCanvas(canvas, wPx, hPx);
       const u = p.u;
       const shut = args.shut;

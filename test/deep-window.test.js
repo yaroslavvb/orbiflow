@@ -13,6 +13,7 @@ import { fillFlowTapMatsH } from '../src/fluid-gl-programs.js';
 import { FLUID_SHADERS } from '../src/fluid-shaders-display.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
 import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
+import { shrinkAt, WIN_BAND, WIN_DISC, WIN_UHP } from '../src/fluid-hyp-window.js';
 import { DEEP_EXIT_LOG_Z, deepAsChart, deepInPane, deepNear, deepProjectInto, deepUnproject, enterDeepFromChart, exitDeepToChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { apply, fromOrigin, inv, mul, tx } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
@@ -92,7 +93,7 @@ function byTheRim(chart, z, h0, turn, W, H) {
 test('past 16 times the fine window has no less of the plane than at 16, up to half a unit to its longer side, in all four charts, far from the rim and near it', () => {
   const [W, H] = [1200, 800];
   for (const chart of ['disc', 'klein', 'uhp', 'band']) for (const away of chart === 'disc' || chart === 'klein' ? [0, 0.3, 0.7, 0.93] : [0]) {
-    const G = chartGeom(chart, W, H, 0, 15.9), units = (g, z) => { const p = computeHypChildPlan(chart, { W, H, zoom: z, G: g }); return p.winMode === 1 ? Math.max(...p.winHalf) / p.winCenter[1] : 2 * Math.max(...(p.winHalf || [p.wantHalfR])); };
+    const G = chartGeom(chart, W, H, 0, 15.9), units = (g, z) => { const p = computeHypChildPlan(chart, { W, H, zoom: z, G: g }); return Math.max(...(p.winHalf || [p.wantHalfR])) / shrinkAt(p.winMode, ...(p.winCenter || [0, 0])); };
     if (away) { G.cx = W / 2 - away * G.Rpx * Math.sin(0.6); G.cy = H / 2 - away * G.Rpx * Math.cos(0.6); }
     const was = Math.min(0.5, units(G, 15.9)); let d = enterDeepFromChart(G, W, H, Math.log(15.9)).deep;
     for (const z of [16.5, 25, 60, 200, 2000]) {
@@ -120,7 +121,7 @@ test('past 16 times the fine window reaches as near to the rim as at 16, in the 
   }
 });
 
-/** Where the display asks a fine window to stand that lies already (`mode`: its chart, 1 the rim's half-plane), over the picture G at z times. */
+/** Where the display asks a fine window to stand that lies already (`mode`: its chart, 1 the rim's half-plane; null for one that is not there yet), over the picture G at z times. */
 function askedOf(chart, G, z, mode, W, H) {
   let asked = null;
   const window = { isReady: () => true, pollReady: () => true, isActive: () => true, winInfo: () => ({ mode }), syncWindow: (_, opts) => { asked = opts; return true; } };
@@ -131,10 +132,10 @@ function askedOf(chart, G, z, mode, W, H) {
 
 test('past 16 times the display lets a fine window stay as it lies near the border of the rim\'s half-plane, and in the half-plane it stands by the camera, over the picture\'s upper part', () => {
   const [W, H] = [1200, 800];
-  for (const chart of ['disc', 'klein']) for (const [out, lies] of [[0.4, [0, 0]], [0.6, [0, 1]], [0.7, [1, 1]]]) for (const mode of [0, 1]) {
+  for (const chart of ['disc', 'klein']) for (const [out, lies] of [[0.4, [0, 0, 0, 0]], [0.6, [0, 1, 0, 1]], [0.7, [1, 1, 1, 1]]]) for (const [i, mode] of [WIN_DISC, WIN_UHP, WIN_BAND, null].entries()) {
     const away = chart === 'klein' ? (2 * out) / (1 + out * out) : out, G = chartGeom(chart, W, H, 0, 16); G.cx = W / 2 - 0.9 * away * G.Rpx; G.cy = H / 2 + Math.sqrt(0.19) * away * G.Rpx;
     const deep = stepDeepZoom(enterDeepFromChart(G, W, H, Math.log(16)).deep, W, H, Math.log(40 / 16), W / 2, H / 2, G.RpxBase, G.SBase).deep, { winMode } = askedOf(chart, { ...G, deep }, 40, mode, W, H);
-    assert.equal(winMode, lies[mode], `${chart}, ${away.toFixed(2)} of the way out: a window ${mode ? 'by the rim' : 'far inside'} is asked for ${winMode ? 'by the rim' : 'far inside'}`);
+    assert.equal(winMode, lies[i], `${chart}, ${away.toFixed(2)} of the way out: a window ${mode === null ? 'that is not there yet' : mode === WIN_UHP ? 'by the rim' : 'far inside'} is asked for ${winMode ? 'by the rim' : 'far inside'}`);
   }
   const G = chartGeom('uhp', W, H, 0, 16.5);
   for (const [h0Px, most] of [[200, 0.7], [1000, 0.35]]) {

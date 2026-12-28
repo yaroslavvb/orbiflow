@@ -17,11 +17,11 @@ import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
-import { createInkGrain, shrinkAt, OWN_FADE } from './fluid-hyp-grain.js';
+import { createInkGrain, OWN_FADE } from './fluid-hyp-grain.js';
 import {
   HYP_ZOOM_PASSES, HYP_ZOOM_SPLAT_VEL_FS, HYP_ZOOM_SPLAT_DYE_FS, SPLAT_BLIT_FS, HYP_ZOOM_INK, HYP_ZOOM_TURN_SHOW_FS,
 } from './fluid-hyp-zoom-shaders.js';
-import { I3 } from './fluid-hyp-window.js';
+import { I3, WIN_UHP, shrinkAt } from './fluid-hyp-window.js';
 export { HYP_ZOOM_TAU_S };
 export { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from './fluid-hyp-zoom-shaders.js';
 export {
@@ -250,8 +250,9 @@ export function createFluidHypZoomGL(
       half: win.half,
       dyeW: grid.dyeW,
       dyeH: grid.dyeH,
-      simW: grid.simW,
-      simH: grid.simH,
+      // (the grid that the ink goes by: the finer one, where the piece's flow is laid on that for a narrow nozzle)
+      simW: projectedSize || grid.simW,
+      simH: projectedSize || grid.simH,
       feather: win.feather,
     }),
     /** How many times further the window's next lay follows a stream back, and lists its copies (STREAM_INK.late). */
@@ -261,8 +262,7 @@ export function createFluidHypZoomGL(
       const { mode, center, half } = win;
       if (!(half[0] > 0 && half[1] > 0)) return 0;
       const step = Math.max((2 * half[0]) / grid.dyeW, (2 * half[1]) / grid.dyeH);
-      if (mode === 1) return 0.85 * step / Math.max(0.04, center[1] - half[1]);
-      return 0.85 * step * (2 / Math.max(0.08, 1 - (half[0] * half[0] + half[1] * half[1])));
+      return 0.85 * step / Math.max(0.04, mode === WIN_UHP ? center[1] - half[1] : shrinkAt(mode, half[0], half[1]));
     },
     childInvC: () => win.Cinv,
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */

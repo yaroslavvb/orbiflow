@@ -4,30 +4,47 @@
 import { makeModel, parseSignature, sigOf, sigText } from './model.js';
 import { createSigCost } from './sig-cost.js';
 import { PAD_MAX, formatTypedSig } from './sig-pad.js';
-import { caretTo, createSigPad, typeInto } from './sig-pad-ui.js';
+import { caretTo, createSigPad } from './sig-pad-ui.js';
 
 export { conwayCostTitle, sigCostFits } from './sig-cost.js';
+
+/** For so long after a browser has told of the focus it may still put a caret of its own in the field, or select all of it, ms. */
+const CARET_MS = 350;
+
+/**
+ * Back in the field he goes on with the name that is there. His note of Sun 13 Dec 2026, 09:00: "when I type an OrbiFault spec there, click away, and then click back at it to append, it actually replaces the whole
+ * thing. Instead, I should be able to, append to it and press backspace." So the caret stands at the end of the name, and nothing of it is selected, when a finger, the Pencil or the Tab key has brought him. A mouse's
+ * caret is where it was pressed, as in any field; and a selection is left to whoever made it, himself or a helper that writes the field anew. (From Sun 6 Dec 2026 to then the whole name was offered to be typed over.)
+ */
+function standsAtEnd(field, isPassing) {
+  // (how: what is about to bring the focus, 'mouse', 'touch', 'pen' or the Tab 'key'; coming: he has just come, and by which of the last three. A window that comes back brings the focus with nothing before it: the caret is as he left it)
+  let how = '', coming = '', timer = 0;
+  const toEnd = () => { const n = field.value.length; if (field.selectionStart !== n) caretTo(field, n); };
+  // (a range that a finger has made meanwhile is a long press, and his)
+  const look = () => { if (coming === 'key' || (coming && field.selectionStart === field.selectionEnd)) toEnd(); };
+  const came = () => { clearTimeout(timer); coming = ''; };
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') { how = 'key'; setTimeout(() => { how = ''; }, 0); } }, true);
+  field.addEventListener('pointerdown', (ev) => { came(); how = document.activeElement === field ? '' : ev.pointerType; });
+  field.addEventListener('pointercancel', () => { how = ''; });
+  field.addEventListener('focus', () => {
+    came();
+    if (how && how !== 'mouse' && !isPassing()) { coming = how; timer = setTimeout(() => { look(); came(); }, CARET_MS); toEnd(); setTimeout(look, 0); }
+    how = '';
+  });
+  // (WebKit does not always tell of it when the Tab key has selected the name: it is looked at in the next turn of the page, too)
+  document.addEventListener('selectionchange', look);
+  for (const type of ['keydown', 'input', 'blur']) field.addEventListener(type, came);
+}
 
 export function createPageSigField({ page, parts, dom: { $ } }) {
   const field = $('custom-in'), pop = $('custom-pop');
   const syncCost = createSigCost({ $, field }), pad = createSigPad({ $, field, hostFoot: parts.chrome.hostFoot });
-  let fresh = false;
   let typed = false;
-  // The page's offer on a desk: entering the field selects its whole text, so what is typed takes its place. That
-  // selection is the page's, not his: Backspace on it edits the text from its end, and does not erase it (his note
-  // of Sat 12 Dec 2026, 17:28: "when I click back and press backspace, it deletes the whole thing. Instead, it
-  // should let me edit the thing I've entered"). A selection he makes himself is his, and goes as ever.
-  let offered = false, deleting = '';
-  const whole = () => { offered = true; caretTo(field, 0, field.value.length); };
-  const isOffer = () => offered && field.value.length > 0 && field.selectionStart === 0 && field.selectionEnd === field.value.length;
   const say = (text) => { pop.hidden = !text; pop.textContent = text; };
   const refuse = (why) => { field.dataset.on = '0'; syncCost(null); say(why); };
 
-  // (his own press in a field already entered is his caret or his selection: the offer is over)
-  field.addEventListener('pointerdown', () => { if (document.activeElement === field) { pad.setArmed(false); offered = false; } });
+  standsAtEnd(field, pad.isPassing);
   field.addEventListener('input', () => {
-    fresh = false;
-    pad.setArmed(false);
     const tidy = formatTypedSig(field.value, field.selectionStart);
     if (tidy.changed) { field.value = tidy.text; if (tidy.caret !== null) caretTo(field, tidy.caret); }
     try {
@@ -38,53 +55,10 @@ export function createPageSigField({ page, parts, dom: { $ } }) {
       refuse(err && err.message ? err.message : 'could not build this orbifold');
     }
   });
-  field.addEventListener('focus', () => {
-    if (pad.isPassing()) return;
-    if (pad.touchy()) {
-      fresh = false;
-      const n = field.value.length;
-      caretTo(field, n);
-      pad.setArmed(n > 0);
-      return;
-    }
-    fresh = true; whole(); setTimeout(() => { if (fresh && document.activeElement === field) whole(); }, 0);
-  });
-  field.addEventListener('mouseup', (ev) => { if (!fresh) return; fresh = false; ev.preventDefault(); whole(); });
-  field.addEventListener('beforeinput', (ev) => {
-    if (!ev.cancelable || ev.isComposing) return;
-    const t = ev.inputType || '';
-    // (only a key he pressed: an edit that comes with no key, as a helper's fill or a script's, is not his Backspace;
-    // a phone's own keyboard names its keys 'Unidentified')
-    const key = deleting; deleting = '';
-    const offer = (pad.isArmed() || isOffer()) && key !== '' && key !== 'Delete';
-    // Backspace, or the pad's Delete through the system's keyboard, on text the page offered: one sign from its end.
-    if (offer && t === 'deleteContentBackward') {
-      ev.preventDefault();
-      offered = false; pad.setArmed(false);
-      pad.press('back', true);
-      return;
-    }
-    if (!pad.isArmed()) return;
-    let text = null;
-    if (/^insert(Text|ReplacementText|FromPaste|FromDrop|FromYank)$/.test(t)) text = ev.data !== null && ev.data !== undefined ? ev.data : (ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : null);
-    else if (/^delete/.test(t)) text = '';
-    if (text === null) return;
-    ev.preventDefault();
-    const put = String(text).replace(/[\r\n]+/g, '').slice(0, field.maxLength > 0 ? field.maxLength : PAD_MAX);
-    typeInto(field, put, put.length);
-  });
-  field.addEventListener('keydown', (ev) => {
-    fresh = false;
-    deleting = /^(Backspace|Delete|Unidentified|Process)$/.test(ev.key) ? ev.key : '';
-    if (ev.key !== 'Backspace' && ev.key !== 'Delete') offered = false;
-    if (ev.key === 'Enter') { ev.preventDefault(); field.blur(); return; }
-    if (pad.isArmed() && /^(Arrow|Home|End)/.test(ev.key)) pad.setArmed(false);
-  });
-  field.addEventListener('keyup', () => { deleting = ''; });
+  // (Escape leaves the field as Enter does, and does nothing else: it let go of the features that he had chosen, until Sun 27 Dec 2026)
+  field.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); field.blur(); } });
   field.addEventListener('blur', (ev) => {
     if (pad.isPassing() || pad.takesBack(ev)) return;
-    fresh = false;
-    offered = false;
     pad.left();
     if (typed) { typed = false; parts.layout.surfaceForBad(); }
     const m = page.view.m;

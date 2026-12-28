@@ -1,5 +1,5 @@
-// fluid-hyp-zoom-shaders.js — The shaders of the hyperbolic zoom window (fluid-hyp-zoom-gl.js): its chart, a square of Poincaré's
-// disc or of the half-plane; the walls, read from a texture, over which a place comes home to the piece; and with these the
+// fluid-hyp-zoom-shaders.js — The shaders of the hyperbolic zoom window (fluid-hyp-zoom-gl.js): its chart, a rectangle of Poincaré's
+// disc, of the half-plane or of the band; the walls, read from a texture, over which a place comes home to the piece; and with these the
 // pass that fills the window anew, the passes of its step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles,
 // and the picture of a film run backwards.
 
@@ -13,9 +13,10 @@ import {
   buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL,
 } from './fluid-zoom-shaders.js';
 
-// The window's two charts and the hyperboloid: a place and its two directions in Poincaré's disc, held to |z|² = 0.996, and in the
-// half-plane; the window's square on them (uvToWin, fromWin, toWin); how long the chart's unit is there (lamWin); and a flow as
-// another camera sees it (pullBackVelWin). The piece's own passes have HYP_MINKOWSKI_GLSL, with other bounds.
+// The window's three charts (uWinMode: WIN_DISC, WIN_UHP, WIN_BAND, fluid-hyp-window.js) and the hyperboloid: a place and its two
+// directions in Poincaré's disc, held to |z|² = 0.996, in the half-plane and on the band; the window's rectangle on them (uvToWin,
+// fromWin, toWin); how long the chart's unit is there (lamWin; lamFree, with no floor but the last digits'); and a flow as another
+// camera sees it (pullBackVelWin). The piece's own passes have HYP_MINKOWSKI_GLSL, with other bounds.
 const HYP_COMMON_GLSL = `
 float clampDiscZ(inout vec2 z) {
   float r2 = dot(z, z);
@@ -56,23 +57,29 @@ vec3 e2Uhp(vec2 u) {
   float v2 = v * v;
   return vec3(-u.x / v, 0.5 * (v2 - d + 1.0) / v, 0.5 * (v2 - d - 1.0) / v);
 }
+float acrossBand(vec2 b) { return max(1e-3, cos(b.y)); }
+vec3 fromBand(vec2 b) { return vec3(sinh(b.x), sin(b.y), cosh(b.x)) / acrossBand(b); }
+vec2 toBand(vec3 p) { return vec2(asinh(p.x / sqrt(1.0 + p.y * p.y)), atan(p.y)); }
+vec3 e1Band(vec2 b) { return vec3(cosh(b.x), 0.0, sinh(b.x)); }
+vec3 e2Band(vec2 b) { return vec3(sinh(b.x) * sin(b.y), 1.0, cosh(b.x) * sin(b.y)) / acrossBand(b); }
 float mdot(vec3 a, vec3 b) { return a.x * b.x + a.y * b.y - a.z * b.z; }
 vec2 uvToZ(vec2 uv, float halfR) { return (uv * 2.0 - 1.0) * halfR; }
 vec2 uvToWin(vec2 uv, vec2 winCenter, vec2 winHalf) { return winCenter + (uv * 2.0 - 1.0) * winHalf; }
-vec3 fromWin(vec2 w, int mode) { return mode != 0 ? fromUhp(w) : fromDisc(w); }
-vec2 toWin(vec3 p, int mode) { return mode != 0 ? toUhp(p) : toDisc(p); }
-float lamHZ(vec2 z) { return 2.0 / max(0.08, 1.0 - dot(z, z)); }
-float lamHUhp(vec2 u) { return 1.0 / max(0.04, u.y); }
-float lamWin(vec2 w, int mode) { return mode != 0 ? lamHUhp(w) : lamHZ(w); }
+vec3 fromWin(vec2 w, int mode) { if (mode == 0) return fromDisc(w); return mode == 1 ? fromUhp(w) : fromBand(w); }
+vec2 toWin(vec3 p, int mode) { if (mode == 0) return toDisc(p); return mode == 1 ? toUhp(p) : toBand(p); }
+vec3 e1Win(vec2 w, int mode) { if (mode == 0) return e1Vec(w); return mode == 1 ? e1Uhp(w) : e1Band(w); }
+vec3 e2Win(vec2 w, int mode) { if (mode == 0) return e2Vec(w); return mode == 1 ? e2Uhp(w) : e2Band(w); }
+float shrinkWin(vec2 w, int mode) { if (mode == 0) return 0.5 * (1.0 - dot(w, w)); return mode == 1 ? w.y : cos(w.y); }
+float lamWin(vec2 w, int mode) { return 1.0 / max(0.04, shrinkWin(w, mode)); }
+float lamFree(vec2 w, int mode) { return 1.0 / max(1e-4, shrinkWin(w, mode)); }
 float lamHUv(vec2 uv, int mode, vec2 winCenter, vec2 winHalf) { return lamWin(uvToWin(uv, winCenter, winHalf), mode); }
 vec2 zToDomUv(vec2 z, vec2 domCenter, vec2 domHalf) {
   return clamp((z - domCenter) / max(vec2(1e-5), 2.0 * domHalf) + 0.5, 0.001, 0.999);
 }
 vec2 pullBackVelWin(mat3 M, float detM, int srcMode, vec2 srcW, int dstMode, vec2 dstW, vec2 vDst) {
-  vec3 srcE1 = srcMode != 0 ? e1Uhp(srcW) : e1Vec(srcW);
-  vec3 dstE1 = dstMode != 0 ? e1Uhp(dstW) : e1Vec(dstW);
-  vec3 dstE2 = dstMode != 0 ? e2Uhp(dstW) : e2Vec(dstW);
-  vec3 w1 = M * srcE1;
+  vec3 dstE1 = e1Win(dstW, dstMode);
+  vec3 dstE2 = e2Win(dstW, dstMode);
+  vec3 w1 = M * e1Win(srcW, srcMode);
   float c0 = mdot(w1, dstE1);
   float s0 = mdot(w1, dstE2);
   float cl = length(vec2(c0, s0));
@@ -253,7 +260,7 @@ void main() {
         // Towards the rim a texel stands for more and more of the plane, a hundred times as much in the corners of a wide
         // window as in its middle. Ink taken along from there stays as coarse in the middle, and lay as streaks over what is black.
         float texel = max(2.0 * uPrevWinHalf.x / prevResF.x, 2.0 * uPrevWinHalf.y / prevResF.y);
-        float took = texel * (uPrevWinMode != 0 ? 1.0 / max(1e-4, wPrev.y) : 2.0 / max(1e-4, 1.0 - dot(wPrev, wPrev)));
+        float took = texel * lamFree(wPrev, uPrevWinMode);
         own = 1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took);
         if (own > 0.0) {
           // (done at every picture while the camera moves, so a reading may make up for what it takes of the ink and for no more:
@@ -419,13 +426,14 @@ vec2 hStreamUv(mat3 home, vec3 at) {
   return 0.5 * ((toWin(p, uWinMode) - uWinCenter) / uWinHalf + 1.0);
 }
 // The window's characteristic coarsest texel on a grid of \`resF\`, in the plane's own length (zStreamCoarse):
-// clamp disc corners inside r=0.60 and UHP rows above 0.65*center.y so wide windows never evaluate lam=25
-// outside the unit disc or flip abruptly between soft spots and ribbons across snapPitch steps.
+// clamp disc corners inside r=0.60, UHP rows above 0.65*center.y and the band's within 0.88 of its middle line, so wide windows
+// never evaluate lam=25 outside the unit disc or flip abruptly between soft spots and ribbons across snapPitch steps.
 float hStreamWide(vec2 resF) {
-  vec2 corner = uWinMode != 0
+  vec2 corner = uWinMode == 1
     ? vec2(uWinCenter.x, max(uWinCenter.y * 0.65, uWinCenter.y - uWinHalf.y))
     : abs(uWinCenter) + uWinHalf;
   if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);
+  if (uWinMode == 2) corner.y = min(corner.y, 0.88);
   return ${TEXEL_SIDE} * lamWin(corner, uWinMode);
 }
 vec3 hStreamBack(mat3 home, vec3 q, vec2 wNow, vec2 uvNow, float lam, out float back2) {
@@ -481,8 +489,8 @@ export const HYP_ZOOM_SPLAT_SHADERS = Object.freeze({
   HYP_ZOOM_SPLAT_DYE_FS,
 });
 
-// The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js). Supports both
-// rectangular (uRes2) grids and local Cayley UHP (uWinMode == 1) / Poincare disc (uWinMode == 0) frames.
+// The ink of a step in the child's window, laid only where it falls (fluid-gl-ink.js). Supports
+// rectangular (uRes2) grids and all three of the window's charts (uWinMode).
 const HYP_ZOOM_INK_VS = GLSL_HDR + INK_BLOCK_GLSL + `
 uniform ivec2 uRes2;` + INK_TILE_LIST_GLSL + `
 ${H_WALL_UNIFORMS}${WIN_UNIFORMS_GLSL}uniform float uInkLate;

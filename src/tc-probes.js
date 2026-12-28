@@ -43,7 +43,7 @@ export function makeTcProbes(domain, box) {
     if (hold.kind !== 'H' || !box || ![box.cx, box.cy, box.hx, box.hy].every(Number.isFinite) ||
         box.hx <= 0 || box.hy <= 0 || !Array.isArray(domain.walls) || !domain.walls.length ||
         !domain.walls.every(w => finite(w?.w, 3) && finite(w?.gInv, 9))) return null;
-  } else if (domain.kind !== 'E' || domain.frieze || domain.rosette || hold.kind) return null;
+  } else if (domain.kind !== 'E' || hold.kind) return null;
 
   // Each row holds x and three transformed points. Interleave rows for
   // larger plans so every generator is checked in the same 512-byte read.
@@ -59,12 +59,14 @@ export function makeTcProbes(domain, box) {
   }
 
   const uv = new Float32Array(ROWS * STRIDE);
+  // (of a rosette's square the disc that is shown: its turns keep that, and carry the corners out of the square)
+  const disc = domain.rosette ? 0.5 * domain.rosette.fade : Infinity;
   let count = 0;
   // The same low-discrepancy sequence as the fluid's specks. Bound the
   // search even on a very thin piece or a grid that cannot be sampled.
   for (let i = 1; i <= ROWS * 16 && count < ROWS; i++) {
     const u = fract(0.5 + i * 0.7548776662), v = fract(0.5 + i * 0.5698402910);
-    if (!inGrid(u) || !inGrid(v)) continue;
+    if (!inGrid(u) || !inGrid(v) || Math.hypot(u - 0.5, v - 0.5) > disc) continue;
     let point;
     if (isH) {
       const x = box.cx + (2 * u - 1) * box.hx, y = box.cy + (2 * v - 1) * box.hy;

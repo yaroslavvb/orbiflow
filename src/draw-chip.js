@@ -6,6 +6,18 @@ import { createTileGl } from './draw-tile-gl.js';
 import { offPicture } from './draw-tiles.js';
 import { nowMs } from './browser.js';
 
+/** So many sides has the ring that is laid past a radial view's rim: within a twentieth of a px of it on his largest screen. */
+const RIM_SIDES = 240;
+/** The ground `col` again over all of a picture W by H that lies past the rim, into the frame `prim`: a radial view may end there where the plane goes on, and the chip has no clip. Its edge is soft, as a line's is. */
+export function pastRim(prim, { cx, cy, Rpx }, W, H, col) {
+  const G = prim.group(col, 16, true), near = Rpx + 1, far = near + Math.hypot(W, H) + Math.hypot(cx, cy), at = (i, r) => { const a = (2 * Math.PI * i) / RIM_SIDES; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  for (let i = 0; i < RIM_SIDES; i++) {
+    const a = at(i, near), b = at(i + 1, near), c = at(i, far), d = at(i + 1, far);
+    G.cap(...a, ...b, 1, 1); G.tri(...a, ...c, ...b, 1); G.tri(...b, ...c, ...d, 1);
+  }
+  prim.flush();
+}
+
 /**
  * The chip's frames of a Draw view. `state`: what the view's parts share (createDrawView, `state`); `paint`: createDrawPaint's; `tiles`,
  * `pole`: createDrawTiles's and createDrawPole's; `groundRgb(dark)`: the colour behind the canvas; `ready()`: the chip can lay what it could not before.
@@ -97,6 +109,7 @@ export function createDrawChip(state, paint, tiles, pole, groundRgb, ready) {
         exactCaps = prim.counts().caps;
         paint(null, pr, t, dt, 'moving');
       } else paint(null, pr, t, dt, 'all');
+      if (pr.C.both) pastRim(prim, pr.C.rim, pr.W, pr.H, `rgb(${bg.map(Math.round).join(',')})`);
     } finally { state.sink = null; prim.clip(false); }
     if (!(R.lay(prim, dst, w, h, pr.W, pr.H, flip, regions) && R.end())) return no('the chip would not draw');
     const ms = nowMs() - t1;

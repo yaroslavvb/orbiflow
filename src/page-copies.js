@@ -145,6 +145,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   const up = { kind: '', chart: '', print: '' };
   let aheadTimer = 0, due = [], isOwn = false;                                  // (isOwn: the next picture may be one that this asked for itself, and no end of the rest)
   function lookAhead() {
+    if (disc.hasNamesToCome()) loop.afterPicture('names', disc.nameAhead, 2);
     if (!isOwn) drawnAt = performance.now();
     isOwn = false;
     const kind = disc.kind, chart = kind === 'S' ? disc.sphereChart : kind === 'E' ? disc.euclidChart : disc.chart;

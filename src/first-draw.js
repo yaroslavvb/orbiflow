@@ -10,6 +10,9 @@
 import { nowMs } from './browser.js';
 import { createGpuFenceTracker } from './gpu-monitor.js';
 import { attachTex2D, createTex2D, setTexParams } from './gl-utils.js';
+import { metBefore, theLinks } from './card-programs.js';
+
+export { createMet, nameOfTexts } from './card-programs.js';
 
 const SIDE = 4;
 
@@ -91,41 +94,16 @@ const contexts = new WeakMap();
  */
 const theCard = new Set();
 
-/**
- * Is the card at a first draw now, whichever context of the page it is for? What is asked of it meanwhile, whether a program has linked
- * or where its uniforms are, it answers when it is through, and the page stands until then: who has such a question comes again.
- */
-export function cardIsBusy(card = theCard) {
+/** Is the card at a first draw now, whichever context of the page it is for? */
+export function isAtFirstDraw(card = theCard) {
   for (const through of card) if (through()) card.delete(through);
   return card.size > 0;
 }
-
-const MET = 'orbiflow.card', MOST_MET = 800;
-/** A short name for the texts of a program. */
-export function nameOfTexts(...texts) {
-  let h = 0x811c9dc5;
-  for (const text of texts) for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36);
-}
 /**
- * The first draws that the card of this browser made on earlier visits (add's `key`). The system keeps what was built at them, so they
- * take next to nothing now: they are given to the card in one go, and nobody waits. By the clock alone the page cannot tell: under a hand
- * it looks at its card once in 30 to 50 ms, and with a few at a time between two looks 3333's Quotient came to its card 380 ms later than
- * before on every visit after the first (Chrome on an M5, Thu 24 Dec 2026). After a build that changes some of the texts those alone are
- * new to the card, and have their turns. (Where the system has let go of what it kept they come in one long go, as they all did before.)
+ * Is it at one, or at a program that it links in its line (card-programs.js)? What is asked of it meanwhile, whether a program has linked or
+ * where its uniforms are, it answers when it is through, and the page stands until then: who has such a question comes again.
  */
-export function createMet({ storage = () => localStorage, browser = globalThis.navigator?.userAgent || '' } = {}) {
-  let before = null;                           // (as the page opened: what is made on this visit is for the next)
-  const kept = () => { try { const it = JSON.parse(storage().getItem(MET)); return it.browser === browser && Array.isArray(it.met) ? it.met : []; } catch { return []; } };
-  return {
-    has: (key) => !!key && (before ??= new Set(kept())).has(key),
-    add(keys) {
-      const met = [...new Set([...kept(), ...keys])].slice(-MOST_MET);
-      try { storage().setItem(MET, JSON.stringify({ browser, met })); } catch { /* a page that may keep nothing has them a few at a time each time */ }
-    },
-  };
-}
-const metBefore = createMet();
+export const cardIsBusy = (card = theCard) => isAtFirstDraw(card) || theLinks.isInLine();
 
 /** The first draws that wait on a context, whoever asked for them, and whether its card is at one. */
 export function turnsOf(gl) {

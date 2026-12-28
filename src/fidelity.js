@@ -1,6 +1,6 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
-import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr } from './fidelity-math.js';
+import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr, besideMiddle } from './fidelity-math.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
@@ -18,6 +18,11 @@ const SHARP_MAX = 1.65;
 const COARSE_FLOW_PX = 9.5;
 const SOFT_MAX = 2.60;
 const GRADE_HYST = 0.15;
+// (a word is kept so far beyond its limit, that a zoom which stands about there does not make it come and go. Once the picture has kept within the better word's own limit for so many pictures, it has that word: until Sun 27 Dec 2026 a
+// window of finer ink, which comes in over the soft ink of its piece, left a resting picture of 1.51 to 1.65 px to a texel "soft" for good)
+const GRADE_HELD = 45;
+// How steep the ink's sides are in the middle of a picture beside those round it (besideMiddle) when it is called soft there, and when no longer.
+const MIDDLE_SOFT = [0.54, 0.6];
 const MIN_INK_STEP = 0.014;
 const PPT_EMA_ALPHA = 0.2;
 const REFRACTORY_MS = 250;
@@ -189,8 +194,8 @@ export function createFidelityTracker({
   }
 
   let grade = 'sharp', empiricalBlurGrade = null, ppt = null, pptEma = null, worstPpt = null, curWorstPpt = null, simPpt = null;
-  let centerSimPpt = null;
-  let canvasUpscale = 1, hadValidPpt = false, simRes = 0, dyeRes = 0, drsScale = 1, canvasW = 0, canvasH = 0;
+  let centerSimPpt = null, flowFits = false;
+  let canvasUpscale = 1, hadValidPpt = false, better = 0, simRes = 0, dyeRes = 0, drsScale = 1, canvasW = 0, canvasH = 0;
   let displayFilter = '', bloomLevels = 0, childActive = false, childSpan = 0, childBlend = 0, filamentSharpness = null;
   let source = '', ofMarks = false, readbacks = 0, lastScore = 0, maxScore = 0, maxDL = 0, maxDHF = 0, maxDFine = 0;
   function raiseMaxima(score, dL = 0, dHF = 0, dFine = 0) {
@@ -203,7 +208,7 @@ export function createFidelityTracker({
   const spatial = makeDefaultSpatial();
   let prevValidLumaStd = 0, hadValidFrame = false, lastPlace = '';
   let blankStreak = 0, partialBlankStreak = 0, uhpTopBlurStreak = 0, blankFrames = 0, blankProbes = 0;
-  let whiteSwathStreak = 0, centerBlurStreak = 0, seamStreak = 0, anomalyCount = 0, lastZoomAt = -Infinity;
+  let whiteSwathStreak = 0, centerBlurStreak = 0, middleKept = null, middleSoft = false, seamStreak = 0, anomalyCount = 0, lastZoomAt = -Infinity;
   let lastAppPop = null;
   const looks = [], changes = [];
   let lastLookedThrough = -Infinity;
@@ -568,7 +573,9 @@ export function createFidelityTracker({
 
   function evaluateVisualAnomalies(st, nowT, opts = {}, meta = null) {
     const srcOut = opts.source || source;
-    const isBlank = st.lumaStd < 0.015 && (st.blackFrac >= 0.92 || st.flatFrac >= 0.97);
+    // (blank is a pane of one tone, and that a ground's: dark, or nearly white. Until Sun 27 Dec 2026 four times as much of a difference was none, so the Jets on a ring at half its size, a fifteenth of the pane, were a blank screen while they
+    // ran, as a small figure on the Surface tab had been; and so was one strand of the Weave that fills the pane, forty times in)
+    const isBlank = st.lumaStd < 0.004 && (st.blackFrac >= 0.92 || st.flatFrac >= 0.97) && !(st.lumaMean > 0.2 && st.lumaMean < 0.9);
     // (what is left in the pane of a picture that was moved half out of it may well be empty: there a blank look is a fault only where the picture has been seen since it stands so)
     const place = String(asideOf(meta?.discMask)), isOut = isScrap(partOf(meta?.discMask));
     if (isOut && place !== lastPlace) { prevValidLumaStd = 0; hadValidFrame = false; blankStreak = 0; }
@@ -583,7 +590,8 @@ export function createFidelityTracker({
       }
     } else {
       blankStreak = 0;
-      if (st.lumaStd >= 0.03) { prevValidLumaStd = st.lumaStd; hadValidFrame = true; }
+      if (st.lumaStd >= 0.03) prevValidLumaStd = st.lumaStd;
+      if (st.lumaStd >= 0.008) hadValidFrame = true;             // (faint, and yet a picture: the next blank look but one is a blank screen)
     }
 
     // (nor do the thirds of the pane say anything of a rosette or a ring that was moved in it)
@@ -604,21 +612,41 @@ export function createFidelityTracker({
     // (how fine the picture's finest steps are beside its coarse ones is read one device pixel apart, so the same picture
     // drawn larger reads softer by as much. The limit was set where the laptop's picture was 1596 px high. Over the whole
     // of its window, 2164 px since his notes of Fri 11 Dec 2026, 16:38 and 18:24, every globe of the Jets fell under it
-    // and was called blurry, at 1.3 px to a texel of its ink)
-    const larger = Math.max(1, Math.min(canvasW, canvasH) / FINE_AT_PX);
+    // and was called blurry, at 1.3 px to a texel of its ink. And a zoom draws it larger too: 22× at 4.3 times, Sun 27 Dec)
+    const larger = Math.max(1, Math.min(canvasW, canvasH) / FINE_AT_PX), closer = larger * Math.max(1, meta?.magnified || 1);
+    // The middle of the picture beside the rest of it (besideMiddle), in the mean of some looks: for a moment a stream that goes across a sixteenth of the pane makes it steeper.
+    const { beside } = st, sides = beside ? beside.sides : st.edgeSharpness;
+    if (beside && !meta?.shuttering) middleKept = middleKept === null ? beside.ratio : middleKept + (beside.ratio - middleKept) / 8;
+    const ratio = beside ? middleKept ?? 1 : st.centerBlurRatio, softMiddle = Boolean(beside) && sides >= 0.05 && ratio < MIDDLE_SOFT[middleSoft ? 1 : 0], evenMiddle = (least) => (beside ? !softMiddle : ratio >= least);
+    middleSoft = softMiddle;
+    // A flow on a coarse grid is a smooth flow, and what it carries may have a side as sharp as any. Alone it is no fault of the picture:
+    // the picture has to show one, a middle softer than its sides, as Poincaré's disc has had to since Tue 15 Dec 2026 (softDisc). In every other
+    // view that word was enough: with 9.6 to 17 px to a cell of the flow the resting Jets were "blurry" in the log-radial disc, on the band and on
+    // the friezes at 1.0 to 1.6 px to a texel of ink, and an ink a hair over the sharp ones' was, never soft (115 of his visits of 20 to 26 Dec 2026).
+    const isDisc = Boolean(meta?.isHyperbolicDisc);
+    const coarseFlow = simPpt !== null && simPpt > COARSE_FLOW_PX && (isDisc || (!childActive && simPpt > 3 * COARSE_FLOW_PX)
+      || (beside ? softMiddle : ratio < 2 / 3 && sides >= 0.05 && st.centerSharpness * larger < 0.05));
     const catmullDyeSharp = displayFilter === 'catmull'
-      && physPpt !== null && physPpt <= SHARP_MAX
-      && (simPpt === null || simPpt <= COARSE_FLOW_PX)
-      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * larger < 0.11);
+      && physPpt !== null && physPpt <= (isDisc || isSphereSrcNow ? SHARP_MAX : SOFT_MAX)
+      && !coarseFlow
+      && !(Number.isFinite(st.imgSharpness) && st.imgSharpness > 0 && st.imgSharpness * closer < 0.11);
     const simRefined = childCoveredSharp || catmullDyeSharp;
-    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && grade !== 'blurry';
+    // (a ball of broad plumes on black ground has few steps of any size, and by that and by the cells of its flow 1 and 22 were blurry at 29 and at 30 of 30 looks, at 1.3 px to a texel of ink.
+    //  Where the flow fits its cells, the ink's own fineness is what there is to go by)
+    const ballFits = isSphereSrcNow && flowFits && physPpt !== null && physPpt <= SHARP_MAX;
+    const simMismatch = simPpt !== null && simPpt > (isSphereSrcNow ? 3.0 : 3.2) && !simRefined && !ballFits && grade !== 'blurry';
     const physMismatch = physPpt !== null && physPpt > SOFT_MAX + GRADE_HYST && grade !== 'blurry';
     const isLightSparseGround = (st.lumaMean >= 0.78 && st.whiteFrac >= 0.65)
       || (st.lumaMean >= 0.74 && st.whiteFrac >= 0.45 && st.flatFrac >= 0.75)
       || (st.lumaMean >= 0.74 && st.flatFrac >= 0.78 && st.blackFrac < 0.15 && !((simMismatch || physMismatch) && st.whiteFrac < 0.35 && st.meanEdge >= 0.035));
 
+    // Is it no flow's, and drawn with a texel to a pixel? Then it is as sharp as it can be. Where it has few edges it has large figures: in the middle of the soft disc and of Klein's, far in on Riemann's sphere, at the top of the half-plane.
+    // Until Sun 27 Dec 2026 two painters alone were known for that, and the Quotient and the Clocks were told for blurred there.
+    // (null: with the scissors on nobody says how many pixels a texel has. It is the pane's own painter then, and one)
+    const isNative = !isFluidSrc && !(physPpt > 1.05) && !physMismatch;
+
     const shutterActive = Boolean(meta?.shuttering);
-    if (!shutterActive && (opts?.isUhPlane || meta?.isUhPlane) && Number.isFinite(st.botSharpness) && Number.isFinite(st.topBlurRatio) && st.botSharpness >= 0.05 && st.topBlurRatio < 0.42 && st.lumaStd >= 0.04) {
+    if (!shutterActive && !isNative && (opts?.isUhPlane || meta?.isUhPlane) && Number.isFinite(st.botSharpness) && Number.isFinite(st.topBlurRatio) && st.botSharpness >= 0.05 && st.topBlurRatio < 0.42 && st.lumaStd >= 0.04) {
       if (++uhpTopBlurStreak >= 3) recordAnomaly('uhp-top-blur', { t: nowT, topSharpness: +st.topSharpness.toFixed(4), botSharpness: +st.botSharpness.toFixed(4), topBlurRatio: +st.topBlurRatio.toFixed(3), source: srcOut });
     } else if (!shutterActive) uhpTopBlurStreak = 0;
 
@@ -627,24 +655,25 @@ export function createFidelityTracker({
     // grade its center when both a coarse advection lattice there and
     // repeated low absolute detail support that comparison. A running
     // fluid sets "moving" even while the observer is at rest.
+    // (And not where the lattice carries all that is in the flow, as it did not in the picture that this was made for, 733 of Tue 15 Dec 2026 with its narrow
+    //  nozzles. Two broad plumes with sharp sides on black ground have as few steps as that had: 333* and ∞∞∞ were called blurry at 1.2 and 1.4 px to a texel)
     const softDisc = meta?.isHyperbolicDisc && srcName === 'fluid-h' && childActive && childBlend >= 0.9
-      && centerSimPpt > COARSE_FLOW_PX && !meta.zooming && !meta.sliding && !meta.blurActive
+      && !flowFits && centerSimPpt > COARSE_FLOW_PX && !meta.zooming && !meta.sliding && !meta.blurActive
       && !(meta.flowPx > 0.25) && !motionSoft
       && st.centerSharpness > 0 && st.centerSharpness * larger < 0.05
       && st.edgeSharpness >= 0.05 && st.centerBlurRatio < 2 / 3 && st.imgSharpness * larger < 0.34;
-    const centerPixelated = softDisc || (st.edgeSharpness >= 0.05 && st.centerBlurRatio > 0 && st.centerBlurRatio < centerRatioLimit);
+    const centerPixelated = softDisc || softMiddle || (!beside && sides >= 0.05 && ratio > 0 && ratio < centerRatioLimit);
     const nativeFluidSharp = isFluidSrc && physPpt !== null && physPpt <= SHARP_MAX && !physMismatch && !simMismatch;
     const globalSharpnessThreshold = nativeFluidSharp ? 0.34 : ((simMismatch || physMismatch) ? 0.55 : 0.45);
-    const lowLap = Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.28 && !(nativeFluidSharp && st.centerBlurRatio >= 0.75);
+    const lowLap = Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.28 && !(nativeFluidSharp && evenMiddle(0.75));
     const minMeanEdge = (physMismatch || (isSphereSrcNow && simMismatch)) ? 0.022 : 0.05;
     const globalBlurry = st.meanEdge >= minMeanEdge && (st.imgSharpness < globalSharpnessThreshold || lowLap);
     const effUnrefinedPpt = Math.max(
       physPpt !== null ? physPpt : 0,
-      (!simRefined && simPpt !== null) ? simPpt : 0,
+      (!simRefined && !ballFits && simPpt !== null) ? simPpt : 0,
     );
-    const crispAnalytical = (srcName === 'waves' || srcName === 'surface') && physPpt !== null && physPpt <= 1.05 && !physMismatch;
-    const crispSmallPpt = crispAnalytical || (physPpt !== null && physPpt <= SHARP_MAX && st.centerBlurRatio >= 0.85 && !simMismatch && !physMismatch);
-    const degradedCenterRatio = centerPixelated || (st.centerBlurRatio > 0 && st.centerBlurRatio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
+    const crispSmallPpt = isNative || (physPpt !== null && physPpt <= SHARP_MAX && evenMiddle(0.85) && !simMismatch && !physMismatch);
+    const degradedCenterRatio = centerPixelated || (ratio > 0 && ratio < 0.85 && (simMismatch || physMismatch || effUnrefinedPpt > 2.2));
     const unrefinedPixelation = effUnrefinedPpt > 2.2 && globalBlurry;
     const canEmitCenterPixelated = !crispSmallPpt && (degradedCenterRatio || unrefinedPixelation);
 
@@ -652,12 +681,12 @@ export function createFidelityTracker({
       centerBlurStreak += 1;
       const fastBlur = (isSphereSrcNow && simMismatch && st.imgSharpness < 0.35) || (physMismatch && st.imgSharpness < 0.30);
       const childBlurMismatch = childActive && (centerPixelated || physMismatch || simMismatch);
-      const fluidEmpiricalBlur = isFluidSrc && !meta?.isHyperbolicDisc && ((!simRefined && (physPpt === null || physPpt > SHARP_MAX) && ((centerPixelated && st.centerBlurRatio < 0.40) || st.imgSharpness < 0.34)) || (centerPixelated && st.centerBlurRatio < 0.35 && st.edgeSharpness >= 0.08));
+      const fluidEmpiricalBlur = isFluidSrc && !meta?.isHyperbolicDisc && ((!simRefined && (physPpt === null || physPpt > SHARP_MAX) && ((centerPixelated && ratio < 0.40) || st.imgSharpness < 0.34)) || (centerPixelated && (softMiddle || ratio < 0.35)));
       if (centerBlurStreak >= (fastBlur ? 2 : 3)) {
         if (simMismatch || physMismatch || childBlurMismatch) {
-          empiricalBlurGrade = ((centerPixelated && st.centerBlurRatio < 0.35) || (Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.18) || st.imgSharpness < 0.32) ? 'blurry' : 'soft';
+          empiricalBlurGrade = ((centerPixelated && ratio < 0.35) || (Number.isFinite(st.lapSharpness) && st.lapSharpness < 0.18) || st.imgSharpness < 0.32) ? 'blurry' : 'soft';
         } else if (fluidEmpiricalBlur) {
-          empiricalBlurGrade = (st.imgSharpness < 0.26 || st.centerBlurRatio < 0.32) ? 'blurry' : 'soft';
+          empiricalBlurGrade = (st.imgSharpness < 0.26 || ratio < 0.32) ? 'blurry' : 'soft';
         } else if (uhpTopBlurStreak < 3) empiricalBlurGrade = null;
         if (canEmitCenterPixelated) {
           recordAnomaly('center-pixelated', {
@@ -669,7 +698,7 @@ export function createFidelityTracker({
       } else if (!(simMismatch || physMismatch || childBlurMismatch || fluidEmpiricalBlur) && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
     } else if (!shutterActive) {
       centerBlurStreak = 0;
-      if ((meta?.isHyperbolicDisc || crispSmallPpt || (!centerPixelated && !globalBlurry)) && st.lumaStd >= 0.04 && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
+      if ((meta?.isHyperbolicDisc || crispSmallPpt || (!centerPixelated && (simRefined || !globalBlurry))) && st.lumaStd >= 0.04 && uhpTopBlurStreak < 3) empiricalBlurGrade = null;
     }
 
     if (uhpTopBlurStreak >= 3 && (GRADE_RANK[empiricalBlurGrade] || 0) < GRADE_RANK.soft) empiricalBlurGrade = 'soft';
@@ -1029,6 +1058,7 @@ export function createFidelityTracker({
     const isHeart = (bx, by) => Math.abs((bx + 0.5) / 4 - left) < 0.25 && Math.abs((by + 0.5) / 4 - foot) < 0.25;
     const calc = (useMask) => {
       let sumW = 0, sumL = 0, sumL2 = 0, sumE = 0, sumF = 0, sumFlat = 0, blackW = 0, whiteW = 0, innerFine = 0, innerW = 0, outerFine = 0, outerW = 0;
+      const fine = new Float32Array(16), coarse = new Float32Array(16), flat = new Float32Array(16), weight = new Float32Array(16);
       for (let i = 0; i < 16; i++) {
         const bx = i & 3, by = i >> 2;
         let w = own ? own.counts[i] : 1;
@@ -1040,12 +1070,13 @@ export function createFidelityTracker({
         if (!w) continue;
         const o = i * 4, l = buf[o] / 255, e = buf[o + 1] / 255, f = buf[o + 2] / 255, fl = buf[o + 3] / 255;
         sumW += w; sumL += l * w; sumL2 += l * l * w; sumE += e * w; sumF += f * w; sumFlat += fl * w;
+        fine[i] = f; coarse[i] = e; flat[i] = fl; weight[i] = w;
         if (l < 0.03 && e < 0.015) blackW += w;
         if (l > 0.88 && f < 0.03) whiteW += w;
         if (isAside(meta) ? isHeart(bx, by) : (bx === 1 || bx === 2) && (by === 1 || by === 2)) { innerFine += f * w; innerW += w; }
         else { outerFine += f * w; outerW += w; }
       }
-      return { sumW, sumL, sumL2, sumE, sumF, sumFlat, blackW, whiteW, innerFine, innerW, outerFine, outerW };
+      return { sumW, sumL, sumL2, sumE, sumF, sumFlat, blackW, whiteW, innerFine, innerW, outerFine, outerW, fine, coarse, flat, weight };
     };
     let s = calc(true);
     const whole = own ? !own.disc : !!dm && s.sumW < 0.5;            // (its disc is so small that the canvas is looked at)
@@ -1056,6 +1087,9 @@ export function createFidelityTracker({
     // (a picture that was moved, and is hardly larger than its middle, has no outside: as in its usual place, where the four in the middle have all of it. Told by the canvas's sixteenths alone, a small one that lay across
     // more of them had one now and then, of its rim: five turns of the Jets on Riemann's sphere at 0.6 of its size were called blurred in their middle four times in eight slow drags with Alt, Sun 27 Dec 2026)
     const small = isAside(meta) && (s.outerW < 0.1 * s.sumW || (!!own?.disc && own.outside < 0.1)), cSharp = small ? meanF : meanOr(s.innerFine, s.innerW, meanF), eSharp = small ? meanF : meanOr(s.outerFine, s.outerW, meanF);
+    // (Poincaré's disc and the ball have a rule of their own for their middle, and a picture that was moved in its pane has that elsewhere. evenSides counts from the top)
+    const held = !isAside(meta) && (source === 'fluid-h' ? !meta?.isHyperbolicDisc : source === 'fluid-e' && !dm);
+    const beside = held ? besideMiddle(s.fine, s.coarse, s.flat, s.weight, meta?.evenSides && meta.evenSides.map((_, i) => meta.evenSides[i ^ 12])) : null;
     let rimLumaSum = 0, rimEdgeSum = 0, rimFineSum = 0, rimCnt = 0, coreLumaSum = 0, coreCnt = 0, topFineSum = 0, topCnt = 0, botFineSum = 0, botCnt = 0;
     const blkLumas = [];
     for (let i = 0; i < 16; i++) {
@@ -1078,7 +1112,7 @@ export function createFidelityTracker({
       lumaMean: meanL, lumaStd: Math.sqrt(Math.max(0, s.sumL2 / denom - meanL * meanL) + 0.25 * meanE * meanE),
       blackFrac: s.blackW / denom, whiteFrac: s.whiteW / denom, flatFrac: s.sumFlat / denom,
       meanEdge: meanE, meanFine: meanF, imgSharpness: meanF / Math.max(0.015, meanE),
-      centerSharpness: cSharp, edgeSharpness: eSharp, centerBlurRatio: cSharp / Math.max(0.015, eSharp), seamScore: 0,
+      centerSharpness: cSharp, edgeSharpness: eSharp, centerBlurRatio: cSharp / Math.max(0.015, eSharp), beside, seamScore: 0,
       bgLuma: bgLumaVal, rimLuma: rimLumaVal, rimEdge: meanOr(rimEdgeSum, rimCnt, meanE), rimFine: meanOr(rimFineSum, rimCnt, meanF),
       rimContrast: Math.abs(rimLumaVal - bgLumaVal), coreLuma: meanOr(coreLumaSum, coreCnt, meanL),
       topSharpness: topSharpVal, botSharpness: botSharpVal, topBlurRatio: topSharpVal / Math.max(0.015, botSharpVal), whole,
@@ -1086,7 +1120,7 @@ export function createFidelityTracker({
   }
 
   function sampleMetrics({
-    ppt: rawPpt = null, worstPpt: rawWorstPpt = null, simPpt: rawSimPpt = null, centerSimPpt: rawCenterSimPpt = null, canvasUpscale: rawUpscale = 1,
+    ppt: rawPpt = null, worstPpt: rawWorstPpt = null, simPpt: rawSimPpt = null, centerSimPpt: rawCenterSimPpt = null, flowFits: fits = false, canvasUpscale: rawUpscale = 1,
     source: src = '', simRes: sRes = 0, dyeRes: dRes = 0, drsScale: dScale = 1, canvasW: cW = 0, canvasH: cH = 0,
     displayFilter: dFilter = '', bloomLevels: bLevels = 0, childActive: cActive = false, childSpan: cSpan = 0,
     childBlend: cBlend = 0, filamentSharpness: filSharp = null,
@@ -1126,6 +1160,7 @@ export function createFidelityTracker({
     bloomLevels = Number.isFinite(bLevels) && bLevels >= 0 ? Math.round(bLevels) : 0;
     simPpt = positiveOr(rawSimPpt, null);
     centerSimPpt = positiveOr(rawCenterSimPpt, null);
+    flowFits = Boolean(fits);
     canvasUpscale = Number.isFinite(rawUpscale) && rawUpscale >= 1 ? rawUpscale : 1;
     childActive = Boolean(cActive);
     childSpan = Number.isFinite(cSpan) ? cSpan : 0; childBlend = Number.isFinite(cBlend) ? cBlend : 0;
@@ -1137,7 +1172,8 @@ export function createFidelityTracker({
       curWorstPpt = effWorst;
       reportWorstPpt = reportWorstPpt === null ? effWorst : Math.max(reportWorstPpt, effWorst);
       worstPpt = worstPpt === null ? effWorst : Math.max(worstPpt, effWorst);
-      grade = gradeWithHysteresis(grade, effWorst, hadValidPpt);
+      better = GRADE_RANK[gradeWithHysteresis(grade, effWorst, false)] < GRADE_RANK[grade] ? better + 1 : 0;
+      grade = gradeWithHysteresis(grade, effWorst, hadValidPpt && better < GRADE_HELD);
       hadValidPpt = true;
     } else {
       ppt = null; curWorstPpt = null; grade = 'sharp'; hadValidPpt = false;
@@ -1277,7 +1313,7 @@ export function createFidelityTracker({
     ppt = pptEma = worstPpt = curWorstPpt = simPpt = centerSimPpt = null;
     dyeFootprintCssPx = peakDyeFootprintCssPx = null;
     regionPpt = null; peakRegionPpt = {};
-    worstFold = null;
+    worstFold = null; middleKept = null; middleSoft = false;
     dyeGrade = 'sharp';
     grade = 'sharp'; hadValidPpt = hadValidFrame = false;
     exposurePx = 0; motionSoft = false;

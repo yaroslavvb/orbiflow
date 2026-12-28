@@ -115,12 +115,17 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
     const no = await say(page);
     await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
     const open = await say(page);
+    // (a third is no number of halves. Until Sat 19 Dec 2026 another count threw such an offset away; at his word of that day, "losing time offsets and
+    //  constraints being silently ignored", it stays, the card says so, and Clear is what puts it down)
+    await press(page, 'm', null, 2);
+    const kept = await say(page);
+    await page.tap('#tc-pop [data-act="none"]'); await waitFrames(page, 8);
     await press(page, 'm', null, 2);
     await press(page, 'time', 0, 1);
     await page.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 6000 }).catch(() => null);
     const yes = await say(page);
-    ok(no.index === 1 && no.problem === 'The piece of surface that 3 copies make is too large for the fluid.' && open.words.includes(no.problem) && open.offers > 0 && yes.index === 2 && yes.text === 't2.1.0' && !yes.problem,
-      'three funnels with a third of a period on a slide: the card says that this piece of three copies is too large for the fluid, and half a period on the same surface is taken', `("${no.problem}", ${no.index} copy; ${open.offers} keys; then ${yes.text}, ${yes.index} copies "${yes.problem}")`);
+    ok(no.index === 1 && no.problem === 'The piece of surface that 3 copies make is too large for the fluid.' && open.words.includes(no.problem) && open.offers > 0 && kept.text === 't3.1.0' && /No solution with these delays in 2 parts\. Clear Time first/.test(kept.words) && yes.index === 2 && yes.text === 't2.1.0' && !yes.problem,
+      'three funnels with a third of a period on a slide: the card says that this piece of three copies is too large for the fluid, and half a period on the same surface is taken', `("${no.problem}", ${no.index} copy; ${open.offers} keys; two parts pressed on it, ${kept.text}, "${(/No solution[^.]*\.[^.]*\./.exec(kept.words) || ['nothing said'])[0]}"; cleared, then ${yes.text}, ${yes.index} copies "${yes.problem}")`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

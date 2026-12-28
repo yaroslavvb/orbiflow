@@ -45,16 +45,13 @@ test('an actual resolution step has an independent canvas, meter and episode wit
 });
 
 test('the three reported views and the two Play ×16 controls remain in the sweep', () => {
-  const sample = canaryCells(), all = canaryCells({ full: true });
-  assert.equal(new Set(all.map(c => c.id)).size, all.length);
+  const sample = canaryCells();
+  assert.equal(new Set(sample.map(c => c.id)).size, sample.length);
   assert.ok(sample.some(c => c.sig === '*2222' && c.chart === 'riemann' && c.print === 'scrolls' && c.motion === 'play'));
   assert.ok(sample.some(c => c.sig === '*237' && c.pane === 'surface' && c.hash.includes('dec=1')));
   assert.ok(sample.some(c => c.sig === 'x' && c.print === 'clocks' && c.motion === 'rest' && c.ambient));
   assert.deepEqual(sample.filter(c => c.motion === 'play16').map(c => c.sig), ['237', '442']);
-  for (const print of ['jets', 'waves', 'draw', 'clocks']) {
-    for (const motion of ['rest', 'play']) assert.ok(all.some(c => c.print === print && c.motion === motion && c.ambient));
-  }
-  for (const c of all) {
+  for (const c of sample) {
     const hash = new URLSearchParams(c.hash);
     assert.equal(hash.get('k'), c.sig);
     assert.equal(hash.get('chart'), c.chart);

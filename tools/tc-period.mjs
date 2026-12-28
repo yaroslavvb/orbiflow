@@ -53,6 +53,10 @@ const TABLE = [
   // (and with a funnel)
   it('funnel-23f-half', 'k=23f&print=jets&tc=t2.0.1', 1), it('funnel-23f-third', 'k=23f&print=jets&tc=t3.1.0', 0), it('funnel-222f-a', 'k=222f&print=jets&tc=t2.1.0.0', 0, { reach: 2 }), it('funnel-sss-a', 'k=*|*|*&print=jets&tc=t2.1.0.0', 0),
   it('funnel-fff-a', 'k=fff&print=jets&tc=t2.1.0', 0, { reach: 2.2 }), it('funnel-fii-a', 'k=fii&print=jets&tc=t2.1.0', 0),
+  // (strips and rosettes, whose fluid is held to its offsets since Sun 27 Dec 2026: his longest view of the day before, and each of the seven strips)
+  it('strip-ii-his', 'k=ii&print=jets&tc=c2.1_t2.1', 0), it('strip-ix-third', 'k=ix&print=jets&tc=t3.1', 0), it('strip-is-half', 'k=i*&print=jets&tc=t2.1.1', 0), it('strip-sii-both', 'k=*ii&print=jets&tc=c2.1.1_t2.1.0', 0),
+  it('strip-22i-both', 'k=22i&print=jets&tc=c2.1.0_t2.0.1', 1), it('strip-2si-half', 'k=2*i&print=jets&tc=t2.1.1', 0), it('strip-s22i-all', 'k=*22i&print=jets&tc=t2.1.1.1', 0),
+  it('rosette-4-quarter', 'k=4.&print=jets&tc=t4.1', 0), it('rosette-6-third', 'k=6.&print=jets&tc=t3.1', 0), it('rosette-s6-half', 'k=*6.&print=jets&tc=t2.0.1', 1),
 ];
 const spec = !specFile ? TABLE : fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : TABLE.filter((s) => s.name.startsWith(specFile));
 if (!spec.length) { console.log(`no file and no case of the table: ${specFile}`); process.exit(1); }

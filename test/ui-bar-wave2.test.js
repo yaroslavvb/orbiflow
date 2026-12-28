@@ -124,7 +124,7 @@ test('n-1214-131922: formatConwayCost rounds exact rational Conway costs half-up
   }
   assert.equal(formatConwayCost(null), null);
   assert.equal(formatConwayCost({ error: 'bad' }), null);
-  // Sweep all 146 famous orbifolds: every one formats cleanly to $x.xx
+  // Sweep every famous orbifold: each formats cleanly to $x.xx
   for (const e of FAMOUS.entries) {
     const info = formatConwayCost(parseSignature(e.ascii));
     assert.ok(info && /^\$\d+\.\d{2}$/.test(info.text), `${e.id}: ${info && info.text}`);
