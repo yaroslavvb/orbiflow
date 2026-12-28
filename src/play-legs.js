@@ -18,7 +18,7 @@
 // middle, or of the one of the highest order. Any symmetry of the surface may lead from one to the next, a mirror too: on ∗732 a
 // mirror meets a seven twice in its length. Where it leads over none, they are those that it leads past, on the one side, and each is
 // in bloom as it passes the middle; and where there is none near it either, the leg is the way's own length. A turn's leg is the
-// angle after which the picture is itself.
+// angle after which the picture is itself, and it takes one period whatever the turn costs in time: so he had asked for it on 16 Dec, and so Orbiflow Mini has it.
 //
 // The time is a period of the print, by its own account of when it is in bloom at each of the two places (page-tact.js), and so
 // with the offset between them that "Time + Color" gives them: half a period, where the next flower opens half a period after this
@@ -116,7 +116,7 @@ const waysOf = (on) => on.map(({ d }, i) => d - (i ? on[i - 1].d : 0));
 /**
  * The legs, by when the print is in bloom at each of the places `on`: each in a period, and in what the place that it leads to is late. most: the pace, in units a second, over which that is made up by whole periods (Infinity for a generator
  * of the surface: it is gone through once in a period, his note of 16 Dec). So it is too where one would be more than twice as fast as the slowest: Play would lurch from place to place, and end each short one before it has slowed down.
- * isTurned: no time puts the places in step, and it is a period.
+ * isTurned: no time puts the places in step, or the way is a turn, and it is a period.
  */
 function legsBy(on, times, every, most, isTurned) {
   const ways = waysOf(on), late = ways.map((_, i) => (isTurned ? 0 : mod((times[i + 1] - times[i]) / every + 1e-9, 1) - 1e-9)), slowest = Math.min(...ways.map((way, i) => way / timeOf(late[i], 1)));
@@ -203,8 +203,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, stops = [{ d: 0, p: mark?.p }, ...on];
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
-    // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period)
-    const isTurned = values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
+    // (time runs the other way at the next place: none puts the two in step, and Play goes from one to the other in a period. And so does a turn)
+    const isTurned = isTurn(line) || values.some((v) => !!v?.r !== !!values[0]?.r), list = legsBy(on, times, every, isNamed ? Infinity : FAST, isTurned);
     // (the point may be ahead of the middle: the picture is then on the round before)
     const past = mark && !(Math.abs(mark.at) < SAME) ? -mark.at : 0, rounds = Math.floor(past / whole), round = list.reduce((sum, x) => sum + x.time, 0);
     let k = 0, left = list[0].way - (past - rounds * whole);
