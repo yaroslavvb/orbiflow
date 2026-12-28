@@ -1,11 +1,10 @@
 // Over what time a picture is exposed, and where the view was meanwhile.
 import { clamp, range } from './math.js';
 
-// A picture shows the way the view came in the last 60th of a second, or since the picture
-// before when that is longer ago. At 60 pictures a second this step is the shortest
-// exposure that leaves no standing copies of a pattern that jumps from picture to picture,
-// and a longer one only blurs. At 120 it takes in two pictures. Motion then looks as soft
-// as at 60, and a picture that the screen leaves out leaves no gap.
+// A picture shows the way the view came since the picture before, at any rate. This step is
+// the shortest exposure that leaves no standing copies of a pattern that jumps from picture
+// to picture, and a longer one only blurs. So at 120 pictures a second motion has half the
+// blur that it has at 60.
 //
 // No eye can follow a long step, though, and an eye at rest sees where it begins and ends.
 // So a step of more than a 72nd of the shorter side of the screen, taken as 346 to 1080 px,
@@ -17,7 +16,7 @@ import { clamp, range } from './math.js';
 const trapezoid = (x, soft) => Math.min(1, x / soft, (1 + soft - x) / soft);
 
 export function shutter(curve = trapezoid) {
-  let moves = []; // the newest first, enough of them for two steps at 120 pictures a second
+  let moves = []; // the newest first, enough of them for two steps, also when the rate has just changed
   function clear() {
     moves = [];
   }
@@ -53,8 +52,7 @@ export function shutter(curve = trapezoid) {
   function expose(pose, open, side) {
     const [now] = moves;
     if (!open || !now?.pixels) return { middle: pose, pixels: 0, passes: () => [] };
-    const step = Math.max(1 / 60, now.dt);
-    const pixels = lookBack(step).way;
+    const { dt: step, pixels } = now;
     const before = lookBack(2 * step).way - pixels;
     const long = clamp(side, 346, 1080) / 72;
     const alike = Math.min(before / pixels, pixels / before);

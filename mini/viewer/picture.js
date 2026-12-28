@@ -17,7 +17,7 @@ import { PERIOD } from '../clock.js';
 export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing } = state;
   // How far the clock of the pattern goes while the shutter is open, in periods.
-  const open = tick.delta && state.shutter / (6000 * PERIOD);
+  const open = (tick.delta * state.shutter) / (100 * PERIOD);
   return {
     ...tick,
     ...shot,

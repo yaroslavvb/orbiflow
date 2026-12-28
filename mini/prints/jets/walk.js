@@ -29,7 +29,7 @@ const walk = (name, way, sheet, lengths) => `
   vec4 ${name}(vec2 p, float clock) {
     const float way = ${way}.;
     vec4 ink = vec4(0.);
-    float shows = 1., faded = 1., time = seconds;
+    float faded = 1., trip = 0., time = seconds;
     vec2 v = ${name}Wind(${lengths}[0]>0.?0:1,p);
     mat2 turn;
     for (int i = 0; i < ${reach + 1}; i++) {
@@ -44,19 +44,20 @@ const walk = (name, way, sheet, lengths) => `
         v = ${name}Wind(i,middle);
         vec2 from = p-drift(v,middle,way*part);
         faded *= exp(-FADE*part);
-        if (list.x > 0.) ink += faded*lay(list,p,from,1.,way,time,part,shows);
+        trip += length((from-p)*vec2(textureSize(${sheet},0)));
+        if (list.x > 0.) ink = over(ink,faded*lay(list,p,from,way,time,part));
         p = from;
         time -= way*part;
         home(p,turn);
         v = turn*v;
       }
     }
-    return ink+faded*shows*pressed(${sheet},pageAt(p,clock,way,inkAt(p)));
+    return over(ink,faded*pressed(${sheet},pageAt(p,clock,way,inkAt(p)),trip));
   }`;
 
 export const walkGLSL = `
   uniform sampler2D ${names};
-  const float FADE = .25; // what the ink loses by the second
+  const float FADE = .18; // what the ink loses by the second
   // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
   // sixteen texels weigh next to nothing, so five looks do.
   vec4 sharp(sampler2D sheet, vec2 p) {
@@ -68,11 +69,15 @@ export const walkGLSL = `
     return clamp(ink/(1.-(a.x+b.x)*(a.y+b.y)),0.,1.);
   }
   // Where the flow has pressed ink together several texels of the sheet come into one. Take the mean
-  // of as many looks, or a thread would break into dots. More than a dozen are a seam between pages.
-  vec4 pressed(sampler2D sheet, vec2 p) {
+  // of as many looks, or a thread would break into dots. The trips of two neighbors differ by as much
+  // then. If not, there is a wall between them. Beside a texel without a home a slope can be anything,
+  // so there are never more than a dozen looks.
+  vec4 pressed(sampler2D sheet, vec2 p, float trip) {
     vec2 n = vec2(textureSize(sheet,0)), x = dFdx(p), y = dFdy(p);
     vec2 across = length(x*n) > length(y*n) ? x : y;
-    float texels = length(across*n), looks = texels > 12. ? 1. : max(1.,ceil(texels-.2));
+    float texels = length(across*n);
+    float most = 1.5*max(1.,n.x*dx.x)+1.5*fwidth(trip); // a sheet on film can be the finer one
+    float looks = texels > most ? 1. : clamp(ceil(texels-.2),1.,12.);
     vec4 ink = vec4(0.);
     for (float i = .5; i < looks; i++) ink += sharp(sheet,p+(i/looks-.5)*across)/looks;
     return ink;

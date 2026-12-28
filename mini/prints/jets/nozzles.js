@@ -17,7 +17,7 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
   // turns its stream. Its own frame stands there and looks along the stream.
   function jet(from, turn, out, tilt = 0, more) {
     const frame = compose(from, rotation(turn), G.slide(out), rotation(tilt));
-    return { frame, own: 0, radius, sway: 0.5, wander: 0, force: 1, ...more };
+    return { frame, own: 0, radius, sway: 0.5, wander: 0, ...more };
   }
   // Six radii between the streams about a point leave room for the fluid to come back.
   function apart(r, angle) {
@@ -32,10 +32,10 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     const turn = (i % 2 ? 0.75 : 0.25) * wedge;
     return [jet(home, turn, apart(radius, wedge), 3.6 / order ** 2, { sway: 0.4, wander: 0.25 })];
   }
-  // Run close along a mirror, so that a jet and its image are one wide sheet with a fold, however they
-  // sway, and share its push. A mirror that moves the clock or the inks would split it. Between two of
-  // those keep to the middle. On a sphere the four petals of a right angle would close into two, so
-  // spread them. The streams about a corner of high order are thinner.
+  // Run on a mirror, where a jet is its own image and cannot sway. A mirror that moves the clock or
+  // the inks would split it. Between two of those keep to the middle. On a sphere the four petals of
+  // a right angle would close into two, so spread them. The streams about a corner of high order are
+  // thinner.
   function corner({ home, order }) {
     const point = placeOf(home);
     const wedge = TAU / 2 / order;
@@ -43,16 +43,15 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     const [a, b] = ['from', 'to'].map((end) => walls.findIndex((w) => w[end] === vertex));
     const beside = [a, b].find((wall) => !moves(tc.shifts[wall]));
     const alone = beside == null;
-    const folded = !alone && !(kind === 'S' && order === 2);
     // The cell lies to the left of the first mirror and to the right of the
     // second. Look along one from its normal, for it may never end.
     const look = ({ normal }, turn) => G.frame(point, sum(point, G.dual(normal)), turn);
     const mirror = beside === b ? compose(look(walls[b], right), flip(1, -1)) : look(walls[a], left);
-    const share = alone ? 0.5 : folded ? 0.06 : 0.44;
-    const r = radius * clamp(3.2 / order, 0.45, 1) * (folded ? 1.25 : 1);
-    const sway = Math.min(0.55, 0.42 * wedge + 0.12);
+    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0;
+    const r = radius * clamp(3.2 / order, 0.45, 1);
+    const sway = share && Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    return [jet(mirror, share * wedge, out, 0, { radius: r, sway, force: folded ? 0.6 : 1 })];
+    return [jet(mirror, share * wedge, out, 0, { radius: r, sway })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(compose(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
@@ -112,12 +111,14 @@ export function nozzles(scene, tc) {
   const pace = { H: Math.min(1.85, (0.0477 / radius) ** 0.82), E: 1, S: Math.sqrt(0.0337 / radius) }[kind];
   const speed = 28 * radius * pace;
   // A push narrower than a hundredth of the cell or so would fall between the
-  // texels of the flow, so widen its nozzle.
+  // texels of the flow, so widen the jet. The nozzles are very small, and that of a
+  // thin jet is as wide as the others, or its stream would be too fine for a sheet of ink.
   return jetsOf(scene, tc, radius).map((jet) => {
     const [x, y] = project(placeOf(homeOf(scene, jet.frame)));
     const least = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
     const wide = clamp(least, jet.radius, 2.2 * jet.radius);
-    return { ...jet, radius: wide, push: (jet.force * speed ** 2) / (2 * jet.radius) };
+    const nozzle = (0.27 * Math.max(wide, radius)) / wide;
+    return { ...jet, radius: wide, nozzle, push: speed ** 2 / (2 * jet.radius) };
   });
 }
 
@@ -131,7 +132,7 @@ export function copiesOf(scene, tc, { frame, radius }) {
     for (const { inward } of copies.length < 60 ? walls : []) {
       const next = compose(inward, copy);
       if (walls.some((w) => dot(w.normal, placeOf(next)) > reach)) continue;
-      if (!copies.some((M) => G.dist(placeOf(M), placeOf(next)) < radius / 10)) copies.push(next);
+      if (!copies.some((M) => G.dist(placeOf(M), placeOf(next)) < radius / 2)) copies.push(next);
     }
   return copies.map((M) => {
     const at = project(placeOf(M));

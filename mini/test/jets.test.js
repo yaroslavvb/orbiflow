@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
 import { compute } from '../compute.js';
-import { apply, dot, mod, range, total } from '../math.js';
+import { apply, dot, mod, placeOf, range, total } from '../math.js';
 import { stretchesOf } from '../prints/jets/film.js';
 import { flowGLSL } from '../prints/jets/flow.js';
 import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
@@ -38,7 +38,7 @@ test('every feature of the catalog has a jet, and each jet stands in the tile', 
   }
 });
 
-test('a plume along a mirror has its image beside it, and a split one keeps its distance', () => {
+test('a plume runs on a mirror, where it is its own image, and a split one keeps its distance', () => {
   const s = surface('*642');
   // The copies of a jet nearest to it, over its distance to them in radii.
   const gap = (tc, jet) => {
@@ -47,11 +47,28 @@ test('a plume along a mirror has its image beside it, and a split one keeps its 
     return Math.min(...others.map(([u, v]) => Math.hypot(u - x, v - y) * scale)) / jet.radius;
   };
   const plain = assign(s);
-  for (const jet of nozzles(s, plain)) assert.ok(gap(plain, jet) < 4);
   const timed = { ...plain, shifts: plain.shifts.map((w) => w.with(1, 0.5)) };
-  for (const jet of nozzles(s, timed)) {
-    // Six radii, or a little less where a thin nozzle was widened.
-    assert.ok(gap(plain, jet) > 5.4 && gap(plain, jet) < 6.1);
+  for (const tc of [plain, timed]) {
+    for (const jet of nozzles(s, tc)) {
+      const away = Math.min(...s.walls.map((w) => Math.abs(dot(w.normal, placeOf(jet.frame)))));
+      assert.equal(away < 1e-9 && !jet.sway, tc === plain);
+      // Six radii, or a little less where a thin jet was widened.
+      assert.ok(gap(plain, jet) > 5.4 && gap(plain, jet) < 6.1);
+    }
+  }
+});
+
+test('all nozzles of a surface are very small and equally wide, but for jets that the fluid needs wider', () => {
+  for (const sig of ['*642', '*8.', '632', 'o', '*532']) {
+    const s = surface(sig);
+    const jets = nozzles(s, assign(s)).filter(({ push }) => push);
+    const wide = jets.map(({ nozzle, radius }) => nozzle * radius);
+    const usual = Math.min(...wide);
+    assert.ok(
+      jets.every(({ nozzle }) => nozzle > 0.26 && nozzle < 0.61),
+      sig,
+    );
+    jets.forEach(({ nozzle }, i) => assert.ok(nozzle < 0.271 || wide[i] < 1.001 * usual, sig));
   }
 });
 
@@ -197,7 +214,7 @@ test('the rhythms of the jets go on unbroken for days, in the digits of a shader
     const periods = (long - young(long)) / PERIOD;
     assert.ok(Math.abs(periods - Math.round(periods)) < 1e-6, 'the clock comes round with them');
     // The lengths that jets.js asks for, in seconds.
-    for (const length of [4.6, 5.03, 6.32, 7.9, 11.22, 20.5, 2]) {
+    for (const length of [4.6, 5.03, 6.32, 7.9, 11.22, 20.5, 1.1]) {
       const rounds = (seconds) => (seconds / PERIOD) * (Math.round((PERIOD / length) * AGE) / AGE);
       const apart = rounds(long) - rounds(young(long));
       assert.ok(Math.abs(apart - Math.round(apart)) < 1e-6, `${length} s after ${day} days`);
@@ -226,7 +243,7 @@ function clockwork(hash) {
   const pulls = [];
   const times = []; // of the pictures in a view where time turns round
   const reel = []; // of the sheets on film
-  const hung = new Set(); // the sheets with what hangs in the air
+  const cut = new Set(); // the pictures, which leave out thin ink
   let longest = 0;
   // The pull grows until the end of the film leads to its start. In the first tick there is none.
   const grows = () =>
@@ -256,7 +273,7 @@ function clockwork(hash) {
     if (name === 'read(kept,p)') {
       moment.set(target, at(inputs.kept));
       reel.push(at(inputs.kept));
-      if (hung.has(inputs.kept)) hung.add(target);
+      if (cut.has(inputs.kept)) cut.add(target);
     }
     if (/laid|meet|read\(kept/.test(name))
       assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
@@ -266,8 +283,8 @@ function clockwork(hash) {
     agree(at(kept) + PERIOD * clocks[0], seconds - total(past), 'the ink that is laid');
     if (later) agree(at(later) + seconds + total(future), PERIOD * clocks[1], 'the ink that is caught');
     if (later && inputs.show) times.push(seconds);
-    assert.ok(!hung.has(kept) && !hung.has(later), 'what hangs in the air flows on');
-    hung[inputs.show ? 'add' : 'delete'](target);
+    assert.ok(!cut.has(kept) && !cut.has(later), 'ink flows on without its thin part');
+    cut[inputs.show ? 'add' : 'delete'](target);
     assert.ok(seconds < 0.17 || moment.has(kept), 'a walk leads to an empty sheet');
     for (const [way, lengths] of [[-1, past], ...(later ? [[1, future]] : [])]) {
       let end = seconds;
@@ -284,7 +301,7 @@ function clockwork(hash) {
   const { draw, ...rest } = jets(hash, { seen });
   function picture(options) {
     const shot = draw(options);
-    assert.ok(hung.has(shot.dye), 'a picture without what hangs in the air');
+    assert.ok(cut.has(shot.dye), 'a picture has its thin ink');
     return shot;
   }
   return { ...rest, draw: picture, count, grows, times, reel, period, longest: () => longest };
@@ -342,8 +359,8 @@ test('where time turns round, two moments of the ink and of the flow add up to a
       hash,
     );
     const passes = Object.keys(count).filter((name) => count[name] > before[name]);
-    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'finish(p,meet(p))', 'spread(p)']);
-    assert.equal(count['finish(p,meet(p))'] - before['finish(p,meet(p))'], 3000);
+    assert.deepEqual(passes.sort(), ['blown(p)+caught(p)', 'finish(meet(p))', 'spread(p)']);
+    assert.equal(count['finish(meet(p))'] - before['finish(meet(p))'], 3000);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
     assert.equal(live(), fields - 2, 'the sheets of the flowing ink go when it is on film');
@@ -366,7 +383,7 @@ test('a flow with a clock comes round after three periods, and is not solved any
     assert.equal(count['freed(p)'], solved);
     const kept = Math.floor(2090 / Math.floor((5 * 360) / stretchesOf(tc.m)));
     assert.equal(
-      count['finish(p,past[0]>0. ? laid(p,0.) : read(kept,p))'],
+      count['finish(past[0]>0. ? laid(p,0.) : read(kept,p))'],
       2090 + kept,
       'a pass for each picture and each kept sheet',
     );

@@ -310,8 +310,9 @@ test('the passes spread a picture over the whole exposure, with the light of the
     const whole = total(points.map(([, light]) => light));
     return { passes: list.length, points: points.map(([x, light]) => [x, light / whole]) };
   }
-  for (const hz of [60, 120])
-    for (const [speed, most] of [
+  // A step is the exposure at any rate, and no longer at a higher one.
+  for (const hz of [60, 90, 120])
+    for (const [step, most] of [
       [0.5, 0],
       [6, 1],
       [12.5, 2],
@@ -321,17 +322,16 @@ test('the passes spread a picture over the whole exposure, with the light of the
       [60, 4],
       [400, 5],
     ]) {
-      // So many pixels in a 60th of a second, on a screen where 12 are a long step.
+      // So many pixels a picture, on a screen where 12 are a long step.
       const lens = shutter();
-      const step = (speed * 60) / hz;
       for (let i = 0; i < 4; i++)
         lens.record({ at: (t) => ({ x: step * (i + t) }), pixels: step, dt: 1 / hz });
-      const soft = Math.min(1, Math.max(0, speed / 12 - 1));
+      const soft = Math.min(1, Math.max(0, step / 12 - 1));
       const shot = lens.expose({}, 1, 864);
-      close(shot.pixels, speed * (1 + soft));
+      close(shot.pixels, step * (1 + soft));
       close(shot.middle.x, 4 * step - shot.pixels / 2);
       const { passes, points } = lightOf(shot, 2);
-      assert.ok(passes <= most, `${passes} passes for ${speed} pixels`);
+      assert.ok(passes <= most, `${passes} passes for ${step} pixels`);
       // How much of the light has come by each part of the way, beside what the curve says.
       const curve = (u) => Math.min(1, u / soft, (1 + soft - u) / soft);
       const parts = range(200).map((i) => ((i + 0.5) / 200) * (1 + soft));
@@ -342,7 +342,7 @@ test('the passes spread a picture over the whole exposure, with the light of the
         return Math.abs(seen - total(parts.filter((u) => u < (i / 40) * (1 + soft)).map(curve)) / sum);
       });
       // The points are up to 2 pixels apart.
-      assert.ok(Math.max(...off) < 1 / shot.pixels + 0.005, `at ${speed}: ${Math.max(...off)}`);
+      assert.ok(Math.max(...off) < 1 / shot.pixels + 0.005, `at ${step}: ${Math.max(...off)}`);
       // Nothing stands apart from the rest.
       const all = points.map(([x]) => x).sort((a, b) => a - b);
       assert.ok(all.every((x, i) => !i || x - all[i - 1] <= 2 + 1e-9));
@@ -367,11 +367,11 @@ test('the blur of a slow hand comes in softly', () => {
 test('the widest pass goes through the places where the view was, also on an arc', () => {
   const lens = shutter();
   const round = (time) => ({ x: Math.cos(time), y: Math.sin(time) });
-  for (let i = 0; i < 4; i++) lens.record({ at: (t) => round(0.2 * (i + t)), pixels: 20, dt: 1 / 120 });
+  for (let i = 0; i < 4; i++) lens.record({ at: (t) => round(0.2 * (i + t)), pixels: 24, dt: 1 / 120 });
   const { middle, passes } = lens.expose({}, 1, 864);
   const widest = passes(2).at(-1);
-  close([middle.x, middle.y], Object.values(round(0.4)));
-  const times = [1, 2, 4, 5].map((i) => 0.8 * (1 - i / 6));
+  close([middle.x, middle.y], Object.values(round(0.6)));
+  const times = [1, 2, 4, 5].map((i) => 0.8 - (0.4 * i) / 6);
   widest.from.forEach(({ x, y }, i) => close([x, y], Object.values(round(times[i]))));
   close(
     widest.share,
@@ -383,7 +383,7 @@ test('the widest pass goes through the places where the view was, also on an arc
   assert.ok(Math.abs(dx * middle.x + dy * middle.y) < 0.1 * Math.hypot(dx, dy));
 });
 
-test('motion is as soft at 120 pictures a second as at 60, and a lost picture leaves no gap', () => {
+test('at 120 pictures a second motion has half the blur that it has at 60', () => {
   const lens = shutter();
   const seen = () => {
     const { pixels, passes } = lens.expose({}, 1, 864);
@@ -394,14 +394,14 @@ test('motion is as soft at 120 pictures a second as at 60, and a lost picture le
       pixels,
     };
   };
-  // Two pictures of 5 px each are in it, and four where the ends are soft.
+  // One picture of 5 px is in it, and two where the ends are soft.
   for (const x of [0, 5, 10, 15]) lens.record({ at: (t) => ({ x: x + 5 * t }), pixels: 5, dt: 1 / 120 });
-  assert.equal(seen().pixels, 10);
-  close(seen().x, [19, 17, 13, 11]);
-  for (const x of [0, 12, 24, 36]) lens.record({ at: (t) => ({ x: x + 12 * t }), pixels: 12, dt: 1 / 120 });
+  assert.equal(seen().pixels, 5);
+  close(seen().x, [19.5, 18.5, 16.5, 15.5]);
+  for (const x of [0, 24, 48, 72]) lens.record({ at: (t) => ({ x: x + 24 * t }), pixels: 24, dt: 1 / 120 });
   assert.equal(seen().pixels, 48);
-  close(seen().x, [40, 32, 16, 8]);
-  // One that came two or three times later than it should have covers all of that way.
+  close(seen().x, [88, 80, 64, 56]);
+  // One that took two or three times as long covers all of its way.
   for (const late of [2, 3]) {
     lens.record({ at: (t) => ({ x: 10 * t }), pixels: 10, dt: late / 120 });
     assert.equal(seen().pixels, 10);
@@ -531,10 +531,10 @@ test('a pass looks where the picture has what a pixel showed at another time', (
     };
     const { shot } = go(20);
     const { lens, lenses, turns } = shot.smear(1).at(-1);
-    // Four pictures lie in this exposure, and both its ends are dark.
+    // Two pictures lie in this exposure, and both its ends are dark.
     assert.equal(turns.length, 4);
     [1, 2, 4, 5].forEach((sixth, i) => {
-      const { center, radius, matrix } = go(20 - (4 * sixth) / 6).view;
+      const { center, radius, matrix } = go(20 - (2 * sixth) / 6).view;
       for (const pixel of [
         [860, 480],
         [700, 300],
@@ -545,7 +545,7 @@ test('a pass looks where the picture has what a pixel showed at another time', (
         const look = shown(lenses.slice(3 * i, 3 * i + 3), apply(turns[i], seen(lens, pixel)));
         const off = Math.hypot(look[0] - x, look[1] - y);
         const way = Math.hypot(pixel[0] - x, pixel[1] - y);
-        assert.ok(way > 3 && off < 0.06 * way, `${hash}: ${off} px off after ${way}`);
+        assert.ok(way > 1 && off < 0.06 * way, `${hash}: ${off} px off after ${way}`);
       }
     });
   }

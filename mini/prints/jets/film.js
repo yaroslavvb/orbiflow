@@ -10,10 +10,11 @@
 import { PERIOD } from '../../clock.js';
 import { mod, range } from '../../math.js';
 
-// The film of the landing comes as an image, see landing.js, with fewer shots than a film has, one above
-// the other. A shot has the two numbers of a flow side by side. Each is the root of its share of the
-// fastest one, for most of a flow is slow.
-export const image = { shots: 30, fastest: 1.4 };
+// The film of the landing comes as an image, see landing.js, with fewer shots than a film has. The rows of
+// a flow stand apart there, each with all its shots one above the other and the first once more, for a
+// file gets small when neighbors are alike. The two numbers of a flow stand side by side. Each is the root
+// of its share of the fastest one, for most of a flow is slow.
+export const image = { shots: 15, fastest: 1.2 };
 
 export const filmGLSL = (turned) => `
   uniform sampler2D shot, mirrored; // what the jets that blow do now and at the mirrored moment
@@ -28,19 +29,28 @@ export const filmGLSL = (turned) => `
   // A shot between two of an image.
   uniform sampler2D image;
   uniform float at;
-  vec2 shown(vec2 p, float shot) {
-    p = vec2(.5*p.x,(mod(shot,${image.shots}.)+p.y)/${image.shots}.);
+  vec2 shown(float x, float row) {
+    vec2 p = vec2(.5*x,(${image.shots + 1}.*row+at+.5)/float(textureSize(image,0).y));
     vec2 root = 2.*vec2(read(image,p).x,read(image,p+vec2(.5,0.)).x)-1.;
     return ${image.fastest}*root*abs(root);
   }
-  vec2 developed(vec2 p) { return mix(shown(p,floor(at)),shown(p,floor(at)+1.),fract(at)); }`;
+  vec2 between(vec2 p) {
+    float y = p.y*float(textureSize(image,0).y/${image.shots + 1})-.5, row = floor(y);
+    return mix(shown(p.x,row),shown(p.x,row+1.),y-row);
+  }
+  // An image has 256 grays, and thin streams would get knots from what they leave out. The mean of four
+  // places is smooth.
+  vec2 developed(vec2 p) {
+    vec2 a = .5*(dx+dy), b = .5*(dx-dy);
+    return .25*(between(p+a)+between(p-a)+between(p+b)+between(p-b));
+  }`;
 
 // A period is so many stretches of time of about a thirtieth of a second, each with one wind. A
 // whole number of them fills each of the m ticks of an assignment.
 export const stretchesOf = (m) => m * Math.round((30 * PERIOD) / m);
 
 // After so many periods the film of the flow is closed, and after so many that of the ink. By
-// then all but a few percent of the ink is from the closed film.
+// then what is left of older ink is too thin to show.
 export const periods = { flow: 3, ink: 5 };
 
 // Which shot has the flow of which moment. All moments here are in stretches, and so is the period.

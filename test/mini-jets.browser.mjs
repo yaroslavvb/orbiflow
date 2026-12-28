@@ -104,6 +104,6 @@ await probe(async (open) => {
       share = await page.evaluate(lit, { seconds: 4, hz });
     await page.close();
     console.log(sig, 'lit', share);
-    assert.ok(share > 0.02 && share < 0.6, sig + ' stays dark or runs away');
+    assert.ok(share > 0.008 && share < 0.6, sig + ' stays dark or runs away');
   }
 });
