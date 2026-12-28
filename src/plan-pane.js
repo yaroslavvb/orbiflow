@@ -201,8 +201,8 @@ const FOLDED = ['canvas', 'light'], PIECE = ['ground', 'ribbon', 'comma'];
  * 200 ms, so no more is made ahead under a picture that moves. What a print that stands needs as a hand takes it is made while it stands: chain-gl.js, prepareShutter.)
  */
 export function firstOfPress({ kind, chart, moves = false, whole = false }) {
-  const names = LISTED[kind];
-  if (!names) return [];
+  if (!LISTED[kind]) return [];
+  const names = [...new Set([...LISTED[kind], ...(whole ? PIECE : [])])];     // (the strands have a print of the long list until the painter that folds it is there)
   return [...(moves ? moversOf({ kind, chart, names }) : names.map((name) => `${name} canvas`)), ...(whole ? [`fold${kind} ${FOLDED[+moves]}`, ...PIECE.map((name) => `${name} light`)] : [])];
 }
 

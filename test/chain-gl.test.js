@@ -925,7 +925,7 @@ test('for a press that is near only what a print at rest waits for is drawn with
   assert.deepEqual(taken(), [], 'they need none of it');
   const forPress = async (how) => { for (const until = Date.now() + 3000; chain.firstDraw(firstOfPress({ kind: 'H', chart: 'disc', ...how })) && Date.now() < until;) await new Promise((r) => setTimeout(r, 4)); return taken(); };
   assert.deepEqual(await forPress(), Array(5).fill('canvas'), 'the ground, the Weave\'s two and the Quotient\'s two');
-  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], Array(3).fill('light')], 'no more; and with the long list open the picture of one piece, for the painter that folds it');
+  assert.deepEqual([await forPress(), await forPress({ whole: true })], [[], ['canvas', 'canvas', 'light', 'light', 'light']], 'no more; and with the long list open its bands and its figures, on the canvas and in the picture of one piece, for the painter that folds it');
   // (the Quotient is pressed)
   chain.foresee({ kind: 'H', chart: 'disc', collar: Object.assign([[{}]], { byTile: true }) });
   chain.setVisible(true);
@@ -1023,6 +1023,24 @@ test('a context that is lost in the middle of them has no more, and all of them 
   assert.equal(chain.hasFirstDraws(), true, 'and those for a page that rests are to be made again too (page-copies.js, lookAhead)');
   for (const until = performance.now() + 9000; chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 4));
   assert.equal(chain.hasFirstDraws(), false, 'until all of them are made');
+});
+
+test('a card that refuses one of them has no painter, whether that is found with the first picture or while the page rests: the canvas\'s own has every picture, and nobody waits for more', async (t) => {
+  for (const [name, isFirst] of [['line', true], ['cusp_fill', false]]) {
+    await t.test(name, async (t) => {
+      const { gl, links, chain } = onColdCard(t, { onWanted() {} }), refused = new Set(), link = gl.linkProgram, ask = gl.getProgramParameter;
+      gl.linkProgram = (program) => { link(program); if (links.at(-1) === name) refused.add(program); };
+      gl.getProgramParameter = (program, what) => (what === gl.LINK_STATUS && refused.has(program) ? false : ask.call(gl, program, what));
+      chain.foresee(QUOTIENT);
+      chain.open();
+      await isMade(chain);
+      assert.deepEqual([chain.isReady(), chain.isComing(), refused.size], isFirst ? [false, false, 1] : [true, false, 0], 'with the first picture');
+      if (isFirst) return;
+      for (const until = performance.now() + 60000; !refused.size && chain.firstDraw() && performance.now() < until;) await new Promise((r) => setTimeout(r, 2));
+      await new Promise((r) => setTimeout(r, 20));
+      assert.deepEqual([refused.size, chain.isReady(), chain.isComing()], [1, false, false], 'while the page rests');
+    });
+  }
 });
 
 // (Mon 28 Dec 2026. 3333's Quotient, as a visit opens on it, is drawn with seven programs and stood behind all nineteen, 300,000 signs of text; the Jets and a ball, which are drawn with none, behind the same: QUEUE.md, item 50)
