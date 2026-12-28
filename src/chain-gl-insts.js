@@ -46,15 +46,19 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
 export const FADE_FROM = 0.65, FADE_TO = 0.03;
 /** Past 16 times that end goes so much farther out for every e times that the zoom goes on; and from so far on, in logarithm, nothing is left of the ring: at 34 times it is half a pixel wide. */
 const RING_GOES = 6, RING_GONE = 0.75;
+/** So far from the disc's own middle the list goes at the least where the rim is in the window (chart.js, viewRadius). */
+const TO_THE_RIM = 6.6;
 /**
  * Where the scene of a picture ends, for what goes out there: sceneR from the middle, or 0 where the window holds no end of it.
  * On the disc that is a little short of the rim: at 16 times the copies go out from some 20 px off it to 10, and the last px are bare ground, or the light of the print (chain-gl-rim.js). Past 16 the scene is walked as far as the window sees, to the rim itself.
  * So the ring closes by and by there. Until Mon 28 Dec 2026 it was gone in the one picture in which a zoom passed 16, and came back in one on the way out: on 3333 the Weave's whole rim lit up at once.
+ * (That list's own end is told from the middle of the camera, and with the rim beside the window it is two or three from there: hyp-deep-zoom.js, deepViewRadius. The ring lies by the rim wherever the window stands, and under a slider that has the list
+ * end sooner too. Told by that end it lay in the middle of the window, and at 17 times with the rim 250 px beside it a third of the Quotient was bare.)
  */
 export function sceneEnds(G, sceneR) {
   if (!G?.deep) return sceneR;
   const past = G.deep.logZ - DEEP_ENTER_LOG_Z;
-  return sceneR > 0 && G.chartId === DISC_ID && G.deep.mode === 1 && past < RING_GONE ? sceneR + RING_GOES * Math.max(0, past) : 0;
+  return sceneR > 0 && G.chartId === DISC_ID && G.deep.mode === 1 && past < RING_GONE ? Math.max(sceneR, TO_THE_RIM) + RING_GOES * Math.max(0, past) : 0;
 }
 /**
  * From where to where the pieces of a picture go out toward its end, by the third coordinate of a place: [z, z], with a scene that ends sceneR from the
