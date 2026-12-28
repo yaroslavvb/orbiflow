@@ -1330,7 +1330,7 @@ export function createEuclidDrawer(labelTracker) {
   function farLight(p) {
     const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), ...(o.collar || NONE), ...polys];
     if (farIs && is.length === farIs.is.length && is.every((v, i) => v === farIs.is[i])) return farIs.css;
-    const { o: small, G, side } = smallOf(p, p.G), cv = globalThis.document?.createElement('canvas'), g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
+    const { o: small, G, side } = smallOf(p, p.G), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
     if (!g || !g.getImageData) return null;
     cv.width = cv.height = side;
     g.fillStyle = q.ground; g.fillRect(0, 0, side, side);

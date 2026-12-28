@@ -1159,7 +1159,7 @@ void main() {
 
   // (surfDash: the dashes are painted on the surface, sSurf along the line in the plane's own units, kPx css px to the unit there. The
   // lines of a frieze's ring alone are dashed along the screen, by sPx)
-  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0;
+  float dPerp, sPx = 0.0, sSurf = 0.0, kPx = 0.0, aside = 0.0;
   bool surfDash = vDash.x > 0.0 && vTip0.x > 0.0;
   // (past 16 times: the place as the deep camera has it, 1 over how high it lies in the camera's half-plane, and how much of a line is left there by the rim)
   vec3 q = vec3(0.0, 0.0, 1.0);
@@ -1227,7 +1227,7 @@ void main() {
       vec4 way = radialWay(q, vP0.xyz);
       float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
       sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
-      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y));
+      kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y)); aside = uRpx / length(way.zw / way.xy);
       if (vDash.z > 0.5) dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y))));
     } else if (vDash.z > 0.5) {
       vec2 pa = vCssPos - vEndA.xy, pb = vCssPos - vEndA.zw;
@@ -1275,6 +1275,9 @@ void main() {
   if (vDash.x <= 0.0) {
     if (vTip0.w > 0.0) { vec2 dp = vCssPos - vTip0.xy; fade = min(fade, clamp((dot(dp, dp) - vTip0.z) * vTip0.w, vTipLeast.x, 1.0)); }
     if (vTip1.w > 0.0) { vec2 dp = vCssPos - vTip1.xy; fade = min(fade, clamp((dot(dp, dp) - vTip1.z) * vTip1.w, vTipLeast.y, 1.0)); }
+    // (in a radial view by the px to the next line at this very place, chain-gl-lines.js, radialTip: whole at 3.2, and gone at one)
+    if (vTip0.w < 0.0) fade = min(fade, clamp((vTip0.x * exp(-vTip0.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
+    if (vTip1.w < 0.0) fade = min(fade, clamp((vTip1.x * exp(-vTip1.y * sSurf) * aside - 1.0) / 2.2, 0.0, 1.0));
   }
   float a = cov * rimCov * fade * lit * vColor.a * hypEdgeFade();
   if (a <= 0.002) discard;

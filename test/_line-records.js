@@ -4,7 +4,7 @@
 
 import { drawLinesLayer } from '../src/chain-gl-lines.js';
 import { LINE_FLOATS } from '../src/chain-gl-insts.js';
-import { CHARTS, chartGeom } from '../src/chart.js';
+import { CHARTS, chartGeom, isRadialChart } from '../src/chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
 import { makeModel, pan } from '../src/model.js';
 import { scene } from '../src/pattern.js';
@@ -29,21 +29,21 @@ function keepingCard() {
 
 /**
  * The lines of a surface in a chart, one record of LINE_FLOATS numbers each, with the chart's geometry `G` and the dashes the
- * other painter would lay (`rest`: for each dashed line its [start, end] in px). `by`: how far the pattern is panned first.
+ * other painter would lay (`rest`: for each dashed line its [start, end] in px). `by`: how far the pattern is panned first. `cull`: what is out of the picture is left out, as on the page; `out`: how far the scene goes.
  */
-export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.13, -0.07], model = null } = {}) {
+export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.13, -0.07], model = null, cull = false, out = 3.2 } = {}) {
   const m = model || makeModel(sig), flat = m.kind === 'E';
   if (by && !model) pan(m, [0, 0], by);
   const page = swapGlobals({ window: { devicePixelRatio: 1 } });
   try {
-    const sc = scene(m, flat ? 6 : 3.2);
+    const sc = scene(m, flat ? 6 : out);
     const G = flat ? euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom, scaleE: 100 * zoom }) || { cx: W / 2, cy: H / 2 } : chartGeom(chart, W, H, 0, zoom);
     const scaleE = 100 * zoom, ctx = keepingCard();
     const frame = {
       drawLines: true, W, H, G, zoom, scaleE, model: m, scene: sc, view: m.st.view, isEuclid: flat, isEuclidRing: false, isFluidMarks: false, fluidMarks: false,
-      isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
+      isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isRadial: isRadialChart(chart), chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
       gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: null, colors: [], selK: null, selC: new Set(),
-      useCull: false, marksOff: true, pen: 1, laid: 1, fboDpr: 1, sceneR: 3.2, chartRpx: G.Rpx,
+      useCull: cull, marksOff: true, pen: 1, laid: 1, fboDpr: 1, sceneR: out, chartRpx: G.Rpx,
     };
     drawLinesLayer(ctx, frame);
     const records = Array.from({ length: ctx.count }, (_, i) => Array.from(ctx.lineBuf.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS)));

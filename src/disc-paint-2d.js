@@ -9,9 +9,10 @@
 
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
-import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineSeen } from './chart.js';
+import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch } from './chart.js';
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FADE, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, glowInk, markGlowInk, markRimInk, markFill, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, cuspDot, cuspInward, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
+import { radialRoom, radialScales } from './radial-chart.js';
 import { parseCssColor } from './chain-gl-geom.js';
 import { eachCuspEnd } from './chain-gl-cusps.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
@@ -114,7 +115,7 @@ export function createDiscPaint2D() {
   const subH2LodCache = new WeakMap();
   const subE2 = createSubE2Cache();
   const textWidths = new Map();
-  const _proj = [0, 0, 0], _projV = [0, 0, 0];
+  const _proj = [0, 0, 0], _projV = [0, 0, 0], _two = [0, 0];
   const kagomeCells = createKagomeCells();
   let X2Buf = new Float64Array(128), Y2Buf = new Float64Array(128), K2Buf = new Float64Array(128);
   const seen = { k: 0, kMax: 0, xlo: 0, xhi: 0, ylo: 0, yhi: 0 };
@@ -1353,8 +1354,44 @@ export function createDiscPaint2D() {
       lay(on.turned ? second : first, on.s0, mid);
       lay(on.turned ? first : second, mid, on.s1);
     };
+    // (and in a radial view through its places too, 10 px apart at the most, where it runs up a corner or past the rim. There is no such circle there, for the view keeps no angle: each place of a line that runs up a corner has the ink that its own room asks
+    // for, radial-chart.js, radialRoom, in so many steps, each with a path of its own. Past where a unit even as wide as it is where the line comes nearest the middle leaves no px between two of them it is not asked)
+    const STEPS = 16, zRim = isRadial ? Math.cosh(radialLineEnd(G)) : 0, atRim = isRadial ? Math.max(...radialScales(G.rk, G.rn, zRim, _two)) : 0;
+    let paler = null;
+    const stepOf = (ink) => Math.max(0, Math.min(STEPS, Math.round(ink))), pathOf = (k) => (k === STEPS ? plain : (paler ||= Array.from({ length: STEPS }, () => new Path2D()))[k]);
+    const layRadial = (a, b, spread, tips) => {
+      const on = spread !== undefined && 4 * chartScale * spread <= FADE_LO ? null : radialStretch(G, a, b);
+      if (!on) return;
+      const { n } = on, w = Math.hypot(n[0], n[1]), ways = tips && tips.map((T) => (n[0] * T[1] < n[1] * T[0] ? -1 : 1)), widest = Rpx * Math.max(atRim, ...radialScales(G.rk, G.rn, Math.abs(n[2]), _two));
+      let { s0, s1 } = on;
+      if (tips) tips.forEach((T, i) => { const last = Math.log((widest * T[2]) / (2 * w * FADE_LO)); if (ways[i] > 0) s1 = Math.min(s1, last); else s0 = Math.max(s0, -last); });
+      if (!(s1 > s0)) return;
+      const N = Math.max(1, Math.ceil(((s1 - s0) * widest) / 10)), whole = [];
+      let step = 0, ink = 0, x = 0, y = 0;
+      const start = (k, px, py) => { step = k; if (k > 0) pathOf(k).moveTo(px, py); };
+      for (let i = 0; i <= N; i++) {
+        const s = s0 + ((s1 - s0) * i) / N, c = Math.cosh(s) / w, t = Math.sinh(s) / w;
+        let room = FADE_HI;
+        if (tips) for (let k = 0; k < tips.length; k++) room = Math.min(room, radialRoom(G.rk, G.rn, Rpx, tips[k][2], n[2], ways[k] * s));
+        _projV[0] = n[2] * n[0] * c - n[1] * t; _projV[1] = n[2] * n[1] * c + n[0] * t; _projV[2] = w * w * c;
+        projectInto(G, _projV, _proj);
+        const next = (STEPS * ((room > 0 ? room : 0) - FADE_LO)) / (FADE_HI - FADE_LO);
+        if (!i) start(stepOf(next), _proj[0], _proj[1]);
+        // (where it goes over from one step to the next, on the way from the last place to this one)
+        while (step !== stepOf(next)) {
+          const by = next > ink ? 0.5 : -0.5, at = (step + by - ink) / (next - ink), px = x + at * (_proj[0] - x), py = y + at * (_proj[1] - y);
+          if (step > 0) pathOf(step).lineTo(px, py);
+          start(step + 2 * by, px, py);
+        }
+        if (i && step > 0) { pathOf(step).lineTo(_proj[0], _proj[1]); p.generatorStroke = true; }
+        [x, y] = _proj; ink = next;
+        if (step === STEPS) whole.push(x, y);
+      }
+      if (sample && !p.generatorLine && whole.length > 2) sample('mirror', whole[0], whole[1], whole.at(-2), whole.at(-1));
+    };
     for (const [a, b, spread, tips] of segsShown) {
       if (G.deep) { layDeep(a, b, spread, tips); continue; }
+      if (isRadial && (tips || a[2] > zRim || b[2] > zRim)) { layRadial(a, b, spread, tips); continue; }
       if (!isUhp && spread !== undefined && 4 * chartScale * spread <= FADE_LO) continue;
       let ax, ay, bx, by;
       if (isDisc) {
@@ -1427,8 +1464,9 @@ export function createDiscPaint2D() {
       if (next) { const x = (ax + bx) / 2, y = (ay + by) / 2; path.lineTo(x, y); path = next; path.moveTo(x, y); }
       path.lineTo(bx, by);
     }
-    if (fans.size) ctx.lineCap = 'butt';
+    if (fans.size || paler) ctx.lineCap = 'butt';
     ctx.lineWidth = mirrorPen(isFluid); ctx.strokeStyle = segInk; ctx.stroke(plain);
+    if (paler) { for (let k = 1; k < STEPS; k++) { ctx.globalAlpha = k / STEPS; ctx.stroke(paler[k]); } ctx.globalAlpha = 1; }
     for (const f of fans.values()) {
       const g = ctx.createRadialGradient(f.x, f.y, f.r1 * Math.sqrt(FADE_LO / FADE_HI), f.x, f.y, f.r1);
       for (const st of f.least ? fadeStops(segInk, FADE_HI / FADE_LO, f.least) : stops) g.addColorStop(st[0], st[1]);

@@ -179,6 +179,18 @@ export function radialLeastTo(kind, a, least) {
   return lo;
 }
 
+const scales = [0, 0];
+/**
+ * How many px a mirror that runs up a corner at infinity has to the next one of its kind, half a turn on, `u` along it from its point nearest the middle toward the corner: by that the painters let it go, for the lines close in on one another there. The
+ * line comes as near the middle as its unit normal's third number `c` says, the corner is the null vector whose third is `T`, and the rim is `rpx` from the middle. The way to the next line runs along the corner's horocycle, and what the view leaves of
+ * it is less where the line itself lies aslant to the radius. (In a chart that keeps angles they are as far apart all along a circle about the corner's place at the rim: chain-gl-lines.js, makeTip. Until Mon 28 Dec 2026 that circle was asked here too:
+ * a black half disc stood about the mark of ∗23∞'s corner in the log view, and in the soft disc two black lobes in a gray one where no two were told apart.)
+ */
+export function radialRoom(kind, n, rpx, T, c, u) {
+  const w = Math.sqrt(1 + c * c), C = w * Math.cosh(u), S = Math.sqrt(Math.max(1e-12, C * C - 1)), aslant = Math.min(1, (c * c) / (S * S)), [along, across] = radialScales(kind, n, S, scales);
+  return (rpx * across * T * Math.exp(-u)) / (2 * w * Math.sqrt(1 - aslant + ((across * across) / (along * along)) * aslant));
+}
+
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
  * radialNorm of the two, unused). Each program that includes this declares the uniform through it.

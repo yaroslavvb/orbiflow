@@ -12,9 +12,15 @@ import { safeHexRgb } from './gl-math.js';
 import { bothBeyond } from './paint-2d.js';
 import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, faded, inkOf, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
-/** The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. */
+/**
+ * The end of a crown's line where it fades toward a cusp (makeTip, below), or none: into its slot of a line's record. `turn`: in a radial view, by the room that it has at each place (LINE_FS): half a turn about the corner where the line comes nearest
+ * the middle, in the plane's own measure, and whether the corner lies along the line (1) or against it (-1).
+ */
 function writeLineTip(buf, o, rOff, lOff, tip) {
-  if (tip && tip.r1 > 0) {
+  if (tip && tip.turn > 0) {
+    buf[o + rOff] = tip.turn; buf[o + rOff + 1] = tip.along; buf[o + rOff + 2] = 0; buf[o + rOff + 3] = -1;
+    buf[o + lOff] = 0;
+  } else if (tip && tip.r1 > 0) {
     const r0sq = tip.r0 * tip.r0, r1sq = tip.r1 * tip.r1;
     buf[o + rOff] = tip.x; buf[o + rOff + 1] = tip.y; buf[o + rOff + 2] = r0sq;
     buf[o + rOff + 3] = 1 / Math.max(1e-5, r1sq - r0sq);
@@ -330,7 +336,7 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   }
 }
 
-const endA = [0, 0, 0], endB = [0, 0, 0];
+const endA = [0, 0, 0], endB = [0, 0, 0], tipA = { turn: 0, along: 1 }, tipB = { turn: 0, along: 1 };
 
 /** Where the ends of the kept stretches (marks-kept.js, Stretches) stand in the picture, two numbers for each. */
 function endsInPicture(ctx, G, { ends, top }) {
@@ -364,6 +370,8 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     tipCache.set(T, tip);
     return tip;
   };
+  // (a radial view keeps no angle: there is no such circle, and each place of the line is asked for its own room, radial-chart.js, radialRoom)
+  const radialTip = (into, T, n0, n1, n2) => { into.turn = T[2] / (2 * Math.sqrt(1 + n2 * n2)); into.along = n1 * T[0] - n0 * T[1] < 0 ? -1 : 1; return into; };
   if (G.deep) {
     // (its own camera: each stretch as far as the window shows it)
     const sight = deepSight(G.deep, W, H), radius = deepRadius(G.deep, W, H);
@@ -398,10 +406,12 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     }
     if (!Number.isFinite(ax + ay + bx + by)) continue;
     if (useCull && Math.abs(ax - bx) < 0.35 && Math.abs(ay - by) < 0.35) continue;
-    const off = useCull && bothBeyond(ax, ay, bx, by, W, H);
+    // (in a radial view both ends may lie far past the rim, to one side of the window, and the line go through the middle of the picture: how far it is seen says radialRun. Until Mon 28 Dec 2026 a third of the lines about a corner of ∗∞∞∞ were left out
+    // in the log view for that, and half in the equidistant one)
+    const off = useCull && !isRadial && bothBeyond(ax, ay, bx, by, W, H);
     if (!isUhp && off) continue;
-    const tip0 = tips && tips.length > 0 ? makeTip(tips[0]) : null;
-    const tip1 = tips && tips.length > 1 ? makeTip(tips[1]) : null;
+    const tip0 = tips && tips.length > 0 && !isRadial ? makeTip(tips[0]) : null;
+    const tip1 = tips && tips.length > 1 && !isRadial ? makeTip(tips[1]) : null;
     if ((thin || off) && !((tip0 && tip0.atInf) || (tip1 && tip1.atInf))) continue;
     let n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
     const nn = Math.sqrt(n0 * n0 + n1 * n1 - n2 * n2);
@@ -419,7 +429,7 @@ function layHypSegs(ctx, frame, mirrorCol, pushLineInst) {
     if (isBand) { const t = n0; n0 = -n1; n1 = t; }
     if (isRadial) {
       const run = radialRun(G, n0, n1, a, b);
-      if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tip0, tip1);
+      if (run) pushLineInst(n0, n1, n2, halfWidth, run[0], run[1], 0, 0, mirrorCol, 0, 0, 1, 1, tips ? radialTip(tipA, tips[0], n0, n1, n2) : null, tips && tips.length > 1 ? radialTip(tipB, tips[1], n0, n1, n2) : null);
       continue;
     }
     if (isUhp && Math.abs(n2 - n1) <= 1e-4 && (ay < -2000 || by < -2000)) {
