@@ -458,13 +458,22 @@ int foldCode(vec4 f) {
 
 /**
  * What the ink's table of the fold (BAKE_FOLD_LUT_FS) says at a texel: where the texel's own place on the piece is (xy), whether
- * it is there itself (z, and then xy says nothing), and its copy's colours (w, foldCode). A piece whose copies are all in the same
- * colours keeps two numbers a texel (fitFoldDye): such a picture reads 1 in w, which is no code, and a texel at home is told by
- * its place, far off the box. (Not by one below 0: a piece that reaches past its box has places there.)
+ * it is there itself (z, and then xy says nothing), and its copy's colours (w, foldCode). It is kept in two numbers a texel where the
+ * card has pictures of two (foldDyeFmt): such a picture reads 1 in w, which is no code, a texel at home is told by its place, far off the
+ * box (not by one below 0: a piece that reaches past its box has places there), and the number of the copy's colours stands with
+ * the first of the two, four to each, for a place lies between -1 and 3 (inkBeside; uInkBeside: 4, or 0 where there is a number of its own for it).
+ * In 32 bits a texel of 1024 is told to a two hundredth then.
  */
 export const FOLD_AT_HOME_GLSL = 'vec4(-1000.0, 0.0, 1.0, 0.0)';
-export const FOLD_DYE_GLSL = `
-vec4 foldDye(vec4 f) { return f.w > 0.5 ? vec4(f.xy, f.x < -100.0 ? 1.0 : 0.0, 0.0) : f; }`;
+export const INK_BESIDE_GLSL = `
+float inkBeside(float x) { return floor(0.25 * x + 0.25); }`;
+export const FOLD_DYE_GLSL = INK_BESIDE_GLSL + `
+vec4 foldDye(vec4 f) {
+  if (f.w <= 0.5) return f;
+  if (f.x < -100.0) return vec4(f.xy, 1.0, 0.0);
+  float c = inkBeside(f.x);
+  return vec4(f.x - 4.0 * c, f.y, 0.0, c / 64.0);
+}`;
 
 /** The grid of a pass of the step: what kind of piece it is, its side, and the box of the disc it shows. */
 export const SIM_GRID_UNIFORMS_GLSL = `uniform int uMode;

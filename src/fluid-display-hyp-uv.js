@@ -80,20 +80,20 @@ function standsStill(ctx, frame, M) {
   return sameKey;
 }
 
-// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside; `wide`: with those, or the copy's colours).
-function bakeDisplayUv(ctx, frame, F, fmt, cusps, wide) {
+// Fold every pixel once, into the cache's target (`cusps`: with the cusps' own places beside).
+function bakeDisplayUv(ctx, frame, F, fmt, cusps) {
   const { wPx, hPx, G } = frame, { M } = F;
   const { gl, uvCache, cuspGL } = ctx;
-  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== wide) {
+  if (!uvCache.fbo || uvCache.fbo.w !== wPx || uvCache.fbo.h !== hPx || uvCache.fbo.isCusp !== cusps) {
     if (typeof ctx.acquireUvCacheFbo === 'function') {
-      ctx.acquireUvCacheFbo(wPx, hPx, fmt, wide);
+      ctx.acquireUvCacheFbo(wPx, hPx, fmt, cusps);
     } else {
       if (uvCache.fbo) {
         gl.deleteFramebuffer(uvCache.fbo.fbo);
         gl.deleteTexture(uvCache.fbo.tex);
       }
       uvCache.fbo = ctx.createFbo(wPx, hPx, fmt.internal, fmt.format, fmt.type, gl.NEAREST);
-      uvCache.fbo.isCusp = wide;
+      uvCache.fbo.isCusp = cusps;
     }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
@@ -141,21 +141,21 @@ export function keepStaticUv(ctx, frame, F) {
   const showCusps = hasCusps && cuspCadenceR !== 'off' && (cuspCadenceR !== 'zoom' || anyCuspZoomed(cuspState, cuspCount));
   const anyCuspVis = showCusps ? anyCuspVisible(cuspState, cuspCount) : false;
   // (three inks in slots: a triangle of three walls, which is folded as fast as it is kept)
-  const slots = currentDomain?.colorSym?.mode === 1, wheel = !!currentDomain?.colorSym && !slots;
-  const needCuspUv = showCusps && !!displayUvCuspFmt, wideUv = needCuspUv || wheel;
-  const canCacheUv = slots || (wheel && !displayUvCuspFmt)
+  const slots = currentDomain?.colorSym?.mode === 1;
+  const needCuspUv = showCusps && !!displayUvCuspFmt;
+  const canCacheUv = slots
     ? false
     : (!showCusps
       ? !!displayUvFmt
       : (needCuspUv || (!anyCuspVis && !!displayUvFmt)));
-  if (uvCache.fbo && uvCache.fbo.isCusp !== wideUv) uvCache.valid = false;
+  if (uvCache.fbo && uvCache.fbo.isCusp !== needCuspUv) uvCache.valid = false;
 
   const bakeCacheReady = !ctx.hasParallelCompile || (!!ctx.peekBakeDisplayUvP && !!ctx.peekDisplayCachedHP);
   if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
     ctx.stageCorePending('H');
   }
   if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
-    bakeDisplayUv(ctx, frame, F, wideUv ? displayUvCuspFmt : displayUvFmt, needCuspUv, wideUv);
+    bakeDisplayUv(ctx, frame, F, needCuspUv ? displayUvCuspFmt : displayUvFmt, needCuspUv);
     // Pre-allocate full-size shutter FBOs while at rest so the very first fast swipe/turn
     // never stalls deleting and reallocating two full-resolution Retina textures mid-gesture.
     ctx.ensureShutFbos(Math.max(64, wPx), Math.max(64, hPx));
@@ -163,6 +163,5 @@ export function keepStaticUv(ctx, frame, F) {
 
   F.showCusps = showCusps;
   F.needCuspUv = needCuspUv;
-  F.wideUv = wideUv;
   F.canCacheUv = canCacheUv;
 }

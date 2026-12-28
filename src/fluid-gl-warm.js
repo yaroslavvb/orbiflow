@@ -16,7 +16,7 @@ const WAYS = {
   dye: ({ dyeFmt }) => ({ into: dyeFmt }),
   scalar: ({ scalarFmt }) => ({ into: scalarFmt }),
   table: ({ lutFmt }) => ({ into: lutFmt }),
-  // (the ink's table of the fold is of another kind where the card has one of two numbers a texel: fluid-gl-grids.js, fitFoldDye)
+  // (the ink's table of the fold is of another kind where the card has one of two numbers a texel: fluid-gl-grids.js, foldDyeGrid)
   inkTable: ({ lutFmt, foldDyeFmt }) => ({ into: foldDyeFmt === lutFmt ? undefined : foldDyeFmt }),
   // (a step's ink is laid over the ink there is, and its program reads a block that is there from the first ink on. Which of its blocks that is the card is asked at once, and not behind the draws that come before this one)
   ink: (ctx, piece, made) => { bindInkBlock(ctx.gl, made); return { into: ctx.dyeFmt, blend: OVER, before() { ctx.ink.seat(); } }; },

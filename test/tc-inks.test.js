@@ -11,13 +11,13 @@ import { buildFluidDomain, tcSigOf, tcSetRetryMs, foldPoint, picToDomMatrix, pic
 import { lawSaid } from '../src/fluid-settings.js';
 import { inkedDomainH } from '../src/fluid-domain-kernel.js';
 import { tcSet, tcClear, tcInfo } from '../src/tc-store.js';
-import { tcGens, tcRows, tcLocate, tcPlan, tcViewInto } from '../src/tc-kernel.js';
+import { tcGens, tcRows, tcLocate, tcPlan, tcTakeUp, tcViewInto } from '../src/tc-kernel.js';
 import { offsetsOpen, offsetsWith, offsetsFit } from '../src/tc-group.js';
 import { buildJets, tcInk } from '../src/jets.js';
 import { mul, apply, inv, rot, toDisc, tx } from '../src/hyp.js';
 import { wheelOf, wheelCode, inkHome, crossInk, inkCode, inkCodes, inkOfCode, turnInk, turnInkBack, SYM_INKS, inkBasis } from '../src/color-sym.js';
 import { copiesOn, inkBetween } from '../src/tc-inks.js';
-import { GLSL_HDR, COLOR_TWIST_GLSL } from '../src/fluid-shaders-common.js';
+import { GLSL_HDR, COLOR_TWIST_GLSL, FOLD_DYE_GLSL } from '../src/fluid-shaders-common.js';
 import { shader } from './_glsl-card.js';
 import { dice, permOfPlace, checkPiece, checkLaw, fitting } from './_tc-piece.js';
 import { precoded } from '../tools/jets-list.mjs';
@@ -85,8 +85,14 @@ test('the shaders do with a wheel what the page does, and with the three slots o
     const seen = sh.call('inkFar', [0.2, 0.7, 0.9]);
     for (let code = 0; code < inkCodes(sym); code++) if (sym.mode > 2 || (sym.mode === 2 && (code === 0 || code === 3))) assert.ok(far(sh.call('inkFar', sh.call('inkTwist', [0.2, 0.7, 0.9], code)), seen) < 3e-6, `mode ${sym.mode}, map ${code}: far off all copies are alike`);
   }
-  // the table keeps the number in a part of one that no picture of two numbers has
-  assert.ok((2 * 8 - 1) / 64 < 0.5);
+  // a table of two numbers has the copy's with the first of them, and one of four has it by itself: read back they are alike, for every number and a place anywhere about the piece's box
+  const table = shader(`${GLSL_HDR}${COLOR_TWIST_GLSL}${FOLD_DYE_GLSL}\nout vec4 o;\nvoid main() { o = vec4(0.0); }`);
+  for (let code = 0; code < 2 * 8; code++) for (const x of [-0.4, 0, 0.001, 0.37, 0.9995, 1, 1.4]) {
+    const [two, four] = [[Math.fround(x + 4 * code), 0.6, 0, 1], [x, 0.6, 0, code / 64]].map((f) => table.call('foldDye', f));
+    assert.ok(far(two, [x, 0.6, 0, code / 64]) < 5e-6 && far(four, two) < 5e-6, `the number ${code} beside ${x}: ${two}`);
+    for (const f of [two, four]) assert.equal(table.call('foldCode', f), code);
+  }
+  assert.equal(table.call('foldDye', [-1000, 0, 0, 1])[2], 1, 'and one at home is told as such');
 });
 
 /** The closed hyperbolic surfaces of the catalogue, each as it opens and with each of its Lengths at either end: { sig, shape, m, base }. */
@@ -209,6 +215,8 @@ test('where the times are too large for the grid the colours are shown without t
     const d = put(2), label = `${sig} c2.${col.join('.')} t${q}.${time.join('.')}`, copies = new Set(d.tc.vals.map((v) => v.t)).size;
     assert.equal(d.lacks, `The colors are shown without the times. The piece of surface that ${copies} copies make is too large for the fluid.`, label);
     assert.ok(tcInfo().problem === d.lacks && lawSaid(d) === d.lacks && copiesOn(d) === 1, label);
+    // (the loop takes the piece up again with every picture, and says it still: fluid-loop-domain.js)
+    tcTakeUp(d.tc, d.lacks); assert.equal(tcInfo().problem, d.lacks, label);
     // each place of the picture in the colour that the assignment gives it, and every jet at one time; a stroke is laid once
     const { tc } = d, P = picToDomMatrix(m, d), raw = tcViewInto(tc, picToPieceRaw(m, base), m.st), at = (x) => tcLocate(tc, x).vi;
     for (let i = 0; i < 8; i++) { const x = onH(2.4 * rnd(), 6.28 * rnd()), f = foldPoint(d, apply(P.M, x), 400, P.colorPerm); assert.deepEqual(permOfPlace(2, f.colorPerm), tc.vals[at(apply(raw, x))].p.map((_, c, p) => p[(c + tc.vals[at(f.q)].p[0]) % 2]), label); }

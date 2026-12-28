@@ -53,6 +53,7 @@ uniform vec2 uE2;
 ` + E_SYM_MATS_GLSL + `uniform vec4 uSymA[12];
 uniform int uRes;
 uniform int uIsVel;
+uniform float uInkBeside;
 out vec4 o;` + HYP_MINKOWSKI_GLSL + WORST_WALL_GLSL + COLOR_TWIST_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
@@ -93,7 +94,8 @@ ${OVER_WALL_KEPT_GLSL}
   if (uIsVel == 0) {
     if (steps == 0) { o = ${FOLD_AT_HOME_GLSL}; return; }
     vec2 uvIn = zToUv(toDisc(q), uDomCenter, uDomHalf);
-    o = vec4(uvIn, 0.0, uColorSym != 0 ? float(inkCode(perm)) / 64.0 : 0.0);
+    float code = uColorSym != 0 ? float(inkCode(perm)) : 0.0;
+    o = vec4(uvIn.x + uInkBeside * code, uvIn.y, 0.0, code / 64.0);
     return;
   }
   if (steps == 0) {

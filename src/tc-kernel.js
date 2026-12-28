@@ -943,13 +943,14 @@ export const tcSaidOn = (sig) => (last && last.sig === sig && last.uid === tcUid
  * A plan is drawn by again, and others were made since: a slider is back at the number that it was made at, or its print is taken
  * again. The offsets are said in its piece's generators, and the next piece is carried over from it. (Until Fri 25 Dec 2026 the
  * card and the address went on saying them in the generators of the shape that the slider had come from: the link of o3 opened
- * another picture, and that of ∗3232 said "These offsets do not fit the group")
+ * another picture, and that of ∗3232 said "These offsets do not fit the group") `lacks`: what of it the print does not
+ * show, in words (fluid-domain-kernel.js), or nothing.
  */
-export function tcTakeUp(tc) {
-  if (!last || last.uid !== tc.uid || (last.tc === tc && !tcInfo().problem)) return;
+export function tcTakeUp(tc, lacks = '') {
+  if (!last || last.uid !== tc.uid || (last.tc === tc && tcInfo().problem === lacks)) return;
   goOnFrom(tc);
   expressIn(tc.base, tcEffective(tcGet()), tc.std);
-  tcSetInfo({ sig: tc.sig, problem: '', index: tc.N, gens: tc.gens.length });
+  tcSetInfo({ sig: tc.sig, problem: lacks, index: tc.N, gens: tc.gens.length });
 }
 
 /**

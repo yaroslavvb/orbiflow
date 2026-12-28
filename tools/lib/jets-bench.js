@@ -13,7 +13,8 @@
 // In the first two the ink is held still while the pictures are taken, so that they differ by the view alone. The glow is left out: it
 // is laid over the picture after the shutter, by a pass of its own (src/fluid-bloom-gl.js).
 import { createFluidGL } from '/src/fluid-gl.js';
-import { buildFluidDomain } from '/src/fluid-domain.js';
+import { buildFluidDomain, tcSigOf } from '/src/fluid-domain.js';
+import { tcClear, tcParse, tcSet } from '/src/tc-store.js';
 import { makeModel, parseSignature } from '/src/model.js';
 import { buildJets, jetPackets, setJetLook, JET_ENGINE } from '/src/jets.js';
 import { defaultRiemannView, euclidChartGeom } from '/src/euclid-chart.js';
@@ -35,12 +36,14 @@ const apart = (a, b) => { let q = 0; for (let i = 0; i < a.length; i++) q += (a[
 // (a view of the sphere that looks neither down an axis nor along a mirror)
 const ASLANT = [1, 0, 0, 0, 0.8, -0.6, 0, 0.6, 0.8];
 
-/** A surface's jets on a fluid of their own, as the page runs them, drawn at `size` css px; `flags` are set first (a path to compare). */
+/** A surface's jets on a fluid of their own, as the page runs them, drawn at `size` css px; `flags` are set first (a path to compare). `sig`: its name, and after a | an assignment as an address says it: oo|c2.1.0.0.0. */
 function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }) {
   const over = document.getElementById('over'), host = over.parentElement, ground = dark ? [19, 19, 23] : [243, 250, 248];
   host.style.width = W + 'px'; host.style.height = H + 'px'; document.body.style.background = `rgb(${ground})`;
   setFlags({ ...flags, 'fluid.bloom': false }); setJetLook('glow');
-  const model = makeModel(parseSignature(sig)), domain = buildFluidDomain(model), set = buildJets(model, domain), fluid = createFluidGL(over, { gpuClass: gpu });
+  const [name, law] = sig.split('|'), model = makeModel(parseSignature(name));
+  tcClear(); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(model) });
+  const domain = buildFluidDomain(model), set = buildJets(model, domain), fluid = createFluidGL(over, { gpuClass: gpu });
   fluid.setVisible(true);
   fluid.setDomain(domain, { preserve: false, burst: false, chart });
   fluid.setTuning({ ...JET_ENGINE, multiscale: false, dyeOnly: false, seep: domain.rosette || domain.hasFunnel ? 0 : JET_ENGINE.seep });
