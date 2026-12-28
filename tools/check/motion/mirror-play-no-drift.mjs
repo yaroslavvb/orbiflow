@@ -82,9 +82,9 @@ section('n-1217-120755-1: Mirror Play stays locked on Mirror A and hyperbolic mi
   ok(r1.maxErr < 1e-6 && r1.maxDistOrigin < 1e-6, '*642 Mirror A stays locked and centered at origin (<1e-6)', d1);
   ok(r1.stEnd?.printPaused === true, '*642 paused Jets flag remains preserved', d1);
 
-  // Case 2: *237 mirror.2 on chain at rate=8
+  // Case 2: *237 mirror.2 on chain at rate=16 (at 8 until his note of Sun 27 Dec 2026, 20:27: a lap is two ways from a center to the next one like it, and takes two periods since, not one)
   const r2 = await measureMirrorPlay(
-    'k=*237&print=chain&rate=8&dir=mirror.2&play=1',
+    'k=*237&print=chain&rate=16&dir=mirror.2&play=1',
     2,
   );
   const d2 = JSON.stringify({

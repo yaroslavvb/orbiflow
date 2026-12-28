@@ -648,6 +648,8 @@ export function createFluidLoop(deps) {
     consumeTransitions: () => glCall('consumeTransitions', []),
     jetsState: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn, turnSolveProgress: solve.progress, fluidShutter: readShutLog, painted: paint.state,
     getWaveTime: () => loop.jetSet?.waves ? loop.jetSet.t : null,
+    // (what the jets, or the Ripples' pebbles, are laid as just now, and the clock that they go by: page-tact.js)
+    getJetSet: () => loop.jetSet, getJetClock: () => loop.jetClock,
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn,
       waves: told.wavesState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,

@@ -168,20 +168,25 @@ export function wallOf(shape, tile, now, own, pane, given = 0) {
 /** So many places of the pane, of sixteen rows of sixteen. Of 3,039 looks at twelve views (Fri 25 Dec 2026) 942 were blank to the meter, 0.015 of spread or less, and none of those had as many; with two, 130 had. */
 const ENOUGH = 12;
 /**
+ * What is open on the far side of a ball is seen from within, in the shade: so many of its places say as much as one in front. (With a hand that turns it right round that may be all that is there. Until Mon 28 Dec 2026 the near half
+ * alone was asked, and of 80 looks at eight balls from within, by night and by day, the meter was told every time that there was nothing: 0.015 to 0.3 of spread. The least that has as many as this has 0.018)
+ */
+const SHADED = 1 / 4;
+/**
  * Do as many lie on the tile, or on the copies that are out? now: the frame of the picture (printed-unfold.js, printFrame)
  * (A hand that holds it may take it out of the pane, or to the rim of the disc, where it is a speck. What sees nothing there sees nothing wrong: meter-probes.js)
  */
 export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
   const plane = PLANES[kappa], all = LANDS[kappa], { copies, lines, backs } = tileOf(shape, plane), count = copies.landed(kappa ? Math.min(1, tile / all) : tile), home = plane.inv(camera);
   if (!kappa && tile >= all) return true;
+  const isOpen = (at) => { const place = apply(home, at); for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) return true; } return false; };
   let seen = 0;
-  for (let i = 0; i < 256; i++) {
+  for (let i = 0; i < 256 && seen < ENOUGH; i++) {
     const u = (((i % 16) + 0.5) / 8 - 1 - shift[0]) / x, v = ((Math.floor(i / 16) + 0.5) / 8 - 1 - shift[1]) / y, s = u * u + v * v;
     if (kappa && s >= 1) continue;
-    const place = apply(home, kappa < 0 ? [u, v, Math.sqrt(1 - s)] : pole || !kappa ? plane.lift(u, v) : plane.unit([u, v, 1]));
-    for (let k = 0; k < count; k++) { const q = apply((backs[k] ??= plane.inv(copies.at(k, 1))), place); if (lines.every((l) => past(l, q) <= 0)) { if (++seen >= ENOUGH) return true; break; } }
+    if (isOpen(kappa < 0 ? [u, v, Math.sqrt(1 - s)] : pole || !kappa ? plane.lift(u, v) : plane.unit([u, v, 1]))) seen++; else if (kappa < 0 && isOpen([u, v, -Math.sqrt(1 - s)])) seen += SHADED;
   }
-  return false;
+  return seen >= ENOUGH;
 }
 /**
  * A small tile is drawn large, and the ball round it is larger than the pane then: turned straight up on his laptop, the lone tile of ∗332 is out of the pane for 104 of the 360 degrees, and that of ∗532 for 236. Where little of what is open is
