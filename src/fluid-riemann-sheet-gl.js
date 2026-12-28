@@ -168,6 +168,7 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
     if (u.uSheetStepLog != null) gl.uniform1f(u.uSheetStepLog, part * radial);
     if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, wayOf(1));
     if (u.uSheetOff != null) gl.uniform2f(u.uSheetOff, L.ox, L.oy);
+    if (u.uSheetMid != null) gl.uniform1f(u.uSheetMid, (0.5 * openAll) / part);
     if (u.uSpanN != null) gl.uniform1i(u.uSpanN, Math.max(1, sN1));
     return u;
   };
