@@ -72,11 +72,11 @@ function mirrorsOf({ st, hex }, y) {
 /** How far the point p is from its nearest image in one of these lines. */
 const acrossTo = (lines, p) => 2 * Math.asinh(Math.min(...lines.map((n) => Math.abs(mdot(p, n)))));
 
-/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there: of the one alone where the other is its image, and in a collar's top, which has a mirror through it, of the half. */
-function middlesOf({ st, hex, C }, y) {
-  const H = hex[y], top = st.pants[y][1].twin, e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
-  const F = top ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
-  return !top && mirrorsOf({ st, hex }, y).length ? [F] : [F, mul(mul(H.refl[2], F), FLIP_Y)];
+/** The middles of the hexagons of the pair of pants y that are places of their own, as frames there: of the one alone where the other is its image (`folded`), and in a collar's top, which has a mirror through it, of the half. */
+function middlesOf({ st, hex, C }, y, folded) {
+  const H = hex[y], e = H.end[0], side = e.kind === 'cuff' ? pointOn(e.K, e.len / 4) : e.P || posOf(e.K);
+  const F = st.pants[y][1].twin ? frameToward(unitPt(H.centre.map((v, i) => v + side[i])), side) : C[y];
+  return folded ? [F] : [F, mul(mul(H.refl[2], F), FLIP_Y)];
 }
 
 /** How many of the features' nozzles stand in the pair of pants y: one to an end that is a feature, and two to a cusp. Those of a flat pair count for the one that it is joined to, for it has no room of its own. */
@@ -114,10 +114,10 @@ function placesOfPants(model, { domPants, C0 }) {
   const { st } = model, geo = model.geo || geometry(st), out = [];
   const inkAt = new Map(featuresOf(model).flatMap((x) => (x.corners ? x.corners.map((k) => ({ k })) : [x.end]).map((e) => [nameOf(e), x.i % JET_INKS.length])));
   for (const [y, M] of pantsAround(geo, domPants, C0)) {
-    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), roomy = 2 * H.area > TUNE.each * ownIn(geo, y);
+    const H = geo.hex[y], pp = st.pants[y], inks = new Set(pp.map((e) => inkAt.get(nameOf(e)))), mirrors = mirrorsOf(geo, y), folded = mirrors.length === 3, roomy = (folded ? 1 : 2) * H.area > TUNE.each * ownIn(geo, y);
     const put = (kind, F, gain, clear) => out.push({ kind, J: mul(M, F), gain, inks, roomy, clear });
     if (!H.flat) {
-      const mirrors = mirrorsOf(geo, y), middles = middlesOf(geo, y), cuts = pp.flatMap((e, i) => {
+      const middles = middlesOf(geo, y, folded), cuts = pp.flatMap((e, i) => {
         // (beside an arc, which runs from mirror to mirror, it is the middle: a quarter of the length on from a seam that is a mirror, and by the seam in a collar's top, whose mirror stands half way between two)
         const c = e.twin ? null : st.cuts[e.c], part = c?.arc === undefined || pp[1].twin ? TUNE.beside : 0.25, { K, len } = H.end[i];
         return isCut(c) ? [beside(K, part * len, awayFrom(roomBeside(H, i, part)), 0.35)] : [];
