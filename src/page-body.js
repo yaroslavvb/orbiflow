@@ -32,6 +32,7 @@ import { litAlready } from './body-tints.js';
 import { isPainted, wornShape } from './skin-sheet.js';
 import { keyOf } from './tree.js';
 import { makeModel, sigOf, sigToken } from './model.js';
+import { tcUid } from './tc-store.js';
 
 /** Pieces apart are seen with so much more room round them. */
 const ROOM = 1.05;
@@ -108,16 +109,17 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     const m = page.view.m;
     return lacks(m, laid()) && begin(m).steps ? (function* (job) { while (job.steps && some(job, 0)) yield; })(coming) : null;
   }
-  /** What an address with "Time + Color" says of the copy that the shape lies on, and for which state of the surface. The shape may be made later, when the Surface is put in front. (One that says nothing of it is of before Sun 27 Dec 2026, and opens as it did: body-figure.js, inPatches) */
+  /** What an address with "Time + Color" says of the copy that the shape lies on: { st, law, word }, for which state of the surface and which assignment. The shape may be made later, when the Surface is put in front. (One that says nothing of it is of before Sun 27 Dec 2026, and opens as it did: body-figure.js, inPatches) */
   let told = null;
+  const toldNow = () => (told?.st === page.view.m.st && told.law === tcUid() ? told.word : '');
   function take(look = null, later = false) {
     const m = page.view.m, how = look ?? laid(), { dec } = how;
-    if (look) told = look.tc ? { st: m.st, word: look.fig } : null;
+    if (look) told = look.tc ? { st: m.st, law: tcUid(), word: look.fig } : null;
     if (!canBeCut(m)) { shown = null; return false; }
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, withLights(figure)); if (told?.st === m.st && (look || told.word)) figure.lieOn?.(told.word); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); if (toldNow() || (look && told)) figure.lieOn?.(told.word); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     // (the donut is lent its one for the scissors, and once the rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
     if (!dec && figureOf(m)?.isLent && !figureOf(m).apart) { letGo(); shown = null; return true; }
@@ -130,7 +132,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   function changed(before, joined = false) {
     const m = page.view.m, figure = figureOf(before), job = next;
     next = null;
-    if (!figure) return;
+    if (!figure) { if (told?.st === before.st) told.st = m.st; return; }
     if (!joined && job?.of === figure && job.word === wordOf(before)) all(job);
     if (tried(null, () => figure.after(before, m))) { giveFigure(m, figure); atOnce(figure); }
   }
@@ -223,11 +225,12 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     const m = page.view.m, made = figureOf(m);
     giveFigure(m, null);
     made?.lieOn?.(null);
+    told = null;
     if (made) coming = { of: m.st, word: wordOf(m), steps: null, made };
   }
 
-  /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord). */
-  const copyWord = () => figureOf(page.view.m)?.copyWord?.() ?? '';
+  /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord): until there is a shape, the one that the page's own address said. (A page that is loaded again with the Pattern in front has none yet: it said nothing, and with the next Reload the shape was on another copy) */
+  const copyWord = () => { const figure = figureOf(page.view.m); return figure ? figure.copyWord?.() ?? '' : toldNow(); };
   const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
   return { take, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
 }

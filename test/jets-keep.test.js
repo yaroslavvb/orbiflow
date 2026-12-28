@@ -14,7 +14,9 @@ import { copiesOn } from '../src/tc-inks.js';
 import { lookOf } from '../src/page-address.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { matDiff, mul, rot, tx } from '../src/hyp.js';
+import { createPageFluid } from '../src/page-fluid.js';
 import { apart, linkOf, openedAt, pageOf, throughCut } from './_tc-page.js';
+import { fakeCanvas } from './_dom.js';
 import { rng } from './support.js';
 
 /** The surfaces that can be cut, or slid from shape to shape, each with an assignment. */
@@ -119,6 +121,21 @@ test('an offset in time that is put on beside the colours after a cut, or taken 
     }
   }
   assert.ok(seen > 100, `${seen} jets`);
+});
+
+test('the address is asked for again as the fluid\'s piece comes to a slider\'s last shape: what was written before that has the word of a step before, and the jets of its link had other colours', (t) => {
+  // (a hyperbolic piece follows a slider once in nine or ten pictures, slider-pace.js, and an address is written a quarter of a second after the last step: of 433 strokes by lot 13 had another word then, six of them with other jets by the link)
+  const it = inJets(t, '222∞', 'c2.1.0.1'), { m } = it; it.cutRound({ f: 0 }, { f: 1 }); const [{ id, len }] = cutsOf(m), go = (to) => { setLen(m, id, to, true); refresh(m); };
+  for (let k = 1; k <= 6; k++) { go(len + ((3.17 - len) * k) / 6); it.take('jets'); it.look(); }
+  go(3.53); const early = linkOf(it), law = it.says(); it.take('jets'); it.look(); const jets = it.jets(), late = linkOf(it), kind = kindOf('222∞');
+  assert.equal(it.says(), law, 'the offsets are the same in the new generators: nothing else asks for the address'); assert.doesNotMatch(early, /each=/); assert.match(late, /each=c01/); it.end();
+  assert.ok(apart(jets, openedAt(t, early).jets(), kind).other > 3); same(jets, openedAt(t, late), 'by the address that is written then');
+  // (the page's own fluid, page-fluid.js)
+  const other = inJets(t, '222∞', 'c2.1.0.1'), canvas = fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), silent = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : () => {}) }); let asked = 0;
+  other.cutRound({ f: 0 }, { f: 1 });
+  const parts = { url: { touch: () => { asked++; } }, printMenu: silent(), disc: silent({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }), layout: { patternNeeded: () => true }, play: { isPrintPaused: () => false }, pacer: { getConfig: () => ({ shutter: 0 }) }, theme: { isDark: () => true } };
+  const fluid = createPageFluid({ page: other.page, ask: { renderChart: () => 'disc' }, parts, dom: { $: (name) => (name === 'c2' ? canvas : null), stage2: null } }), lay = () => { fluid.ensureDomain(true, null, { force: true }); return asked; };
+  assert.equal(lay(), 1); assert.ok(fluid.getDomain().tc); assert.equal(lay(), 1, 'the same piece'); setLen(other.m, id, 3, true); refresh(other.m); assert.equal(lay(), 2, 'another shape');
 });
 
 test('Start over gives the jets the colours and the times of the beginning again, after any cuts and sliders', (t) => {

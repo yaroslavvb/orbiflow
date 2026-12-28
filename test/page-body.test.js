@@ -11,6 +11,8 @@ import { canCutM, decode, doCut, doJoin, encode, makeModel, piecesOf, setLen, se
 import { parseSignature } from '../src/signature.js';
 import { whole } from '../src/in-steps.js';
 import { wearsPrint } from '../src/skin-sheet.js';
+import { tcSigOf } from '../src/fluid-domain.js';
+import { tcParse, tcSet } from '../src/tc-store.js';
 import { pageOf as tcPageOf } from './_tc-page.js';
 
 const model = (name) => makeModel(parseSignature(name));
@@ -147,6 +149,20 @@ test('an address says on which copy of the pattern the shape lies, for whenever 
     const { page, body, says } = at({ tc: 'c3.0.1.2', ...look }, { mainTab: 'pattern' }); assert.equal(body.has(), false);
     page.layout.mainTab = 'surface'; body.take(); assert.equal(says(), word);
   }
+});
+
+test('until the shape is made the page says of it what its own address said, over a cut too; not under another assignment, and not once the scissors were put away', (t) => {
+  // (a page that is loaded again with the Pattern in front has no shape yet. It dropped the word, and with the next Reload the shape was on another copy)
+  const opened = () => {
+    const it = tcPageOf(t, '3333', 'c3.0.1.2', false, true), at = pageOf(it.m, { mainTab: 'pattern' }, false, it.page); it.wear('scrolls');
+    at.body.take({ tab: 'pattern', dec: true, tc: 'c3.0.1.2', fig: '1.2.0_0' }); return { ...at, it, m: it.m };
+  };
+  const a = opened(); assert.equal(a.body.has(), false); assert.equal(a.body.copyWord(), '1.2.0_0');
+  const was = before(a.m); doCut(a.m, { f: 0 }, { f: 2 }); a.body.changed(was); assert.equal(a.body.copyWord(), '1.2.0_0', 'after a cut');
+  const b = opened(); tcSet({ ...tcParse('c3.1.0.0'), sig: tcSigOf(b.m) }); assert.equal(b.body.copyWord(), '', 'another assignment');
+  b.page.layout.mainTab = 'surface'; b.body.take(); b.it.look(); figureOf(b.m).record(b.m); const anew = b.body.copyWord();
+  const c = tcPageOf(t, '3333', 'c3.1.0.0', false, true), of = pageOf(c.m, {}, false, c.page); c.wear('scrolls'); of.body.take(); c.look(); figureOf(c.m).record(c.m); assert.equal(anew, of.body.copyWord(), 'and the shape goes by that one alone');
+  const d = opened(); d.page.layout.mainTab = 'surface'; d.body.take(); d.page.layout.decomposing = false; d.body.letGo(); assert.equal(d.body.copyWord(), '', 'put away');
 });
 
 test('where the figure cannot be made the page says so and goes on, and does not try again at each picture', (t) => {
