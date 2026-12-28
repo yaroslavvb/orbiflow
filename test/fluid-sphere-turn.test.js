@@ -116,6 +116,7 @@ function paperCard(inkNow) {
       if (k === 'texImage3D') return () => { const t = units[unit]; Object.assign(t, { layers: [], how: { wraps: [t.TEXTURE_WRAP_S, t.TEXTURE_WRAP_T].map((x) => x === 'REPEAT') } }); made.push(t); };
       if (k === 'bindFramebuffer') return (_target, f) => { onto = f; };
       if (k === 'framebufferTextureLayer') return (_target, _at, tex, _level, n) => { onto.layer = [tex, n]; };
+      if (k === 'checkFramebufferStatus') return () => 'FRAMEBUFFER_COMPLETE';
       return () => ({});
     },
   });
