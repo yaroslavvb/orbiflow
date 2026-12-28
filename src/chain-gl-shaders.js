@@ -1,7 +1,7 @@
 // chain-gl-shaders.js — GLSL ES 3.00 shader sources for chain-gl WebGL2 renderer and Lie-group flow blur.
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
-import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
@@ -732,6 +732,11 @@ void main() {
   o = outC;
 }`;
 
+/** In so many strips a turn of a cusp may lie side by side, and so many lines between them (chain-gl-cusps.js, turnOf). */
+export const CUSP_STRIPS = 12;
+
+// The disc of a cusp, what lies up it from one of its horocycles on. aNorm: its null vector for that horocycle, and how long that is; aTint: its one ink; aCol: for one with strips, by what a place is told along
+// the cusp's horocycles (chain-gl-cusps.js, putDisc; past 16 times aCol.w and aMeta are the square of the window that shows the disc).
 export const CUSP_FILL_VS = `${GLSL_HEAD}layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aNorm;
 layout(location=2) in vec4 aCol;
@@ -740,8 +745,10 @@ layout(location=4) in vec4 aTint;
 ${CHART_RIM_UNIFORMS}${RADIAL_GLSL}
 out vec2 vUv;
 out vec2 vCssPos;
-out vec4 vNorm;
-out vec4 vTint;
+flat out vec4 vNorm;
+flat out vec3 vTurn;
+flat out vec2 vFoot;
+flat out vec4 vTint;
 ${NDC_GLSL}
 void main() {
   vec2 uv, pos;
@@ -820,17 +827,74 @@ void main() {
     uv = mix(lo, hi, 0.5 * aCorner + 0.5);
     pos = vec2(uCenter.x + uRpx * uv.x, uCenter.y - uRpx * uv.y);
   }
-  vUv = uv; vCssPos = pos; vNorm = aNorm; vTint = aTint;
+  vUv = uv; vCssPos = pos; vNorm = aNorm; vTurn = aCol.xyz; vFoot = aMeta.xy; vTint = aTint;
   gl_Position = toNdc(pos, uSize);
 }`;
 
 export const CUSP_FILL_FS = `${GLSL_HEAD}in vec2 vUv;
 in vec2 vCssPos;
-in vec4 vNorm;
-in vec4 vTint;
+flat in vec4 vNorm;
+flat in vec3 vTurn;                         // how far along the cusp's horocycles a place lies, by the chart (turnsAt)
+flat in vec2 vFoot;                         // on a half-plane: the cusp's foot, and how far from the top of the plane it is, 0: it is the top
+flat in vec4 vTint;
 ${CHART_RIM_UNIFORMS}uniform vec2 uFadeZ;
+uniform int uStrips;                        // how many strips lie side by side in a turn of the cusp, 0: the disc has the one ink of its copy
+uniform vec4 uStrip[${CUSP_STRIPS}];        // of each: its ink, as light, and how far in the turn it goes
+uniform int uSeams;                         // how many lines stand between them
+uniform vec4 uSeam[${CUSP_STRIPS}];         // of each: its ink, as the picture keeps it, and where it stands in the turn
+uniform vec2 uSeamLaw[${CUSP_STRIPS}];      // … twice half its width in the plane's unit, and the widest it is, px
+uniform float uShown;                       // 1: the picture keeps the values of the screen, 0: light
 out vec4 o;
-${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}
+${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP_BESIDE_GLSL}${DEEP_BEYOND_GLSL}${SHUTTER_LIGHT_GLSL}${LAW_INK_GLSL}
+float uRib2, uWmax;
+const float uThin = 3.0;
+const vec2 uPass = vec2(0.0);
+${RIBBON_WIDTH_GLSL}
+// Where a place of the picture lies by the cusp: how far along its horocycles, in turns, and how long the one through it is, beside the disc's own. (n: the way to the cusp, a unit vector, and at: the place from the cusp's own point on.)
+vec2 turnsAt(vec2 css) {
+  if (uDeepAxis.z > 0.5) { float l = max(1e-12, -deepBeside(css, vNorm.xyz)); return vec2(deepBeside(css, vTurn) / (l * vNorm.w), l); }
+  if (uChart == 1 || uChart == 4) {
+    // (on a half-plane, by its own two numbers: the band is one, turned by a quarter. The cusp is its top, or a point of its foot)
+    vec2 at = uChart == 4 ? bandW(css) : vec2(css.x - uCenter.x, uUhp.x - css.y) / uUhp.y;
+    float high = max(1e-9, at.y);
+    if (vFoot.y <= 0.0) return vec2(vTurn.x + vTurn.y * at.x, vNorm.z / high);
+    at.x -= vFoot.x;
+    float r2 = max(1e-18, dot(at, at));
+    return vec2(vTurn.x + vTurn.y * at.x / r2, 0.5 * vFoot.y * r2 / high);
+  }
+  vec2 n = vNorm.xy / vNorm.z, at = vec2(css.x - uCenter.x, uCenter.y - css.y) / uRpx, t = vec2(-n.y, n.x);
+  if (uChart == 5) { vec3 q = radialToQ(at); float d = max(1e-9, q.z - dot(q.xy, n)); return vec2(vTurn.x + vTurn.y * dot(q.xy, t) / d, vNorm.z * d); }
+  at -= n;
+  float r2 = max(1e-18, dot(at, at)), nearer = max(1e-9, -dot(at, n)), within = max(1e-12, 2.0 * nearer - r2);
+  return uChart == 2 ? vec2(vTurn.x + vTurn.y * dot(at, t) / nearer, vNorm.z * nearer * inversesqrt(within)) : vec2(vTurn.x + 2.0 * vTurn.y * dot(at, t) / r2, vNorm.z * r2 / within);
+}
+// The strips and the lines at a place: as much of each strip as a pixel covers of it, and where a pixel has a whole turn and more, their mean.
+vec3 stripsAt(vec2 css) {
+  const vec2 e = vec2(0.5, 0.0);
+  vec2 here = turnsAt(css);
+  // (a turn is so many css px long here, and a pixel so much of it)
+  float turn = 1.0 / max(1e-9, length(vec2(turnsAt(css + e.xy).x - turnsAt(css - e.xy).x, turnsAt(css + e.yx).x - turnsAt(css - e.yx).x))), g = 1.0 / (turn * uDpr);
+  float a = here.x - 0.5 * g, b, from = 0.0;
+  a -= floor(a); b = a + min(1.0, g);
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uStrips) break;
+    float to = uStrip[i].w;
+    c += uStrip[i].rgb * (clamp(b, from, to) - clamp(a, from, to) + clamp(b - 1.0, from, to) - from);
+    from = to;
+  }
+  c /= b - a;
+  if (uShown > 0.5) c = lightOut(c);
+  float apart = turn / float(max(1, uSeams)), seen = clamp((apart - 1.0) / 2.2, 0.0, 1.0);
+  for (int i = 0; i < ${CUSP_STRIPS}; i++) {
+    if (i >= uSeams || seen <= 0.0) break;
+    float halfW, pad, vis;
+    uRib2 = uSeamLaw[i].x; uWmax = uSeamLaw[i].y;
+    ribbonWidthAndVis(turn / (here.y * vNorm.w), 1.0, halfW, pad, vis);
+    c = mix(c, uSeam[i].rgb, seen * vis * lawInk(here.x - uSeam[i].w, 2.0 * halfW / turn, g));
+  }
+  return c;
+}
 void main() {
   float rimCov = chartRimCov(vCssPos);
   if (rimCov <= 0.002) discard;
@@ -864,7 +928,7 @@ void main() {
   float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
   float a = areaCov * rimCov * vTint.a * hypEdgeFade();
   if (a <= 0.002) discard;
-  o = vec4(vTint.rgb * a, a);
+  o = vec4((uStrips > 0 ? stripsAt(vCssPos) : vTint.rgb) * a, a);
 }`;
 
 /** A line past 16 times that the deep camera bends, all but Klein's by the rim (mode 3), which is straight there as in the whole chart (chain-gl-lines.js, deepRecord). */

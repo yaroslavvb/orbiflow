@@ -351,7 +351,7 @@ export function programsOfScene({ kind, alone = false, collar, weave, woven, com
   if (commas?.polys?.some(Boolean)) names.add('comma');
   if (some(weave)) { names.add('weave'); if (woven) names.add('kagomePoly'); }
   if (!some(collar)) return names;
-  if (collar.byTile && kind !== 'E') return names.add('sheetFill').add('sheetLine');
+  if (collar.byTile && kind !== 'E') { if (collar.some((e) => e?.cusps?.length)) names.add('cuspFill'); return names.add('sheetFill').add('sheetLine'); }
   for (const got of collar) for (const poly of got ? strandsOf(got) : []) {
     if (!poly) continue;
     if (poly.look !== 'fill') names.add(isCollapsedPoly(poly) ? 'dot' : 'ribbon');

@@ -8,7 +8,7 @@ import { MAX_FLUID_WALLS } from './fluid-domain.js';
 import { SWOLLEN } from './domain-bake.js';
 import { LAW_MOST } from './flat-law.js';
 import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
-import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
 export const DOMAIN_MAX_WALLS = MAX_FLUID_WALLS;
 
@@ -115,14 +115,6 @@ export const SCREEN_TO_Q_GLSL = `void screenToQPicWithDeriv(
   dqDy = -f * vec3(2.0 * z.x * z.y, 1.0 - z.x * z.x + z.y * z.y, 2.0 * z.y);
 }
 `;
-
-// (g, the length of a stretch, and t, where its middle stands, are told by the way from one line to the next: the lines stand at the whole numbers)
-const LAW_INK_GLSL = `
-// The part of the stretch that lies on lines of the width w.
-float lawInk(float t, float w, float g) {
-  vec2 x = t - floor(t + 0.5) + vec2(-0.5, 0.5) * g, r = floor(x + 0.5), F = w * r + clamp(x - r, -0.5 * w, 0.5 * w);
-  return clamp((F.y - F.x) / g, 0.0, 1.0);
-}`;
 
 export const DOMAIN_H_FS = `${GLSL_HEAD}` + WALL_UBO_GLSL + DEEP_H_UNIFORMS_GLSL + DEEP_H_FUNCS_GLSL + `
 uniform sampler2D uBakeTex;

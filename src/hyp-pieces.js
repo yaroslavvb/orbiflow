@@ -8,7 +8,7 @@
 // Points are points of the hyperboloid [x, y, z], counter-clockwise round a piece; a line is its normal n, and the
 // inner side of it is where <x, n> <= 0.
 
-import { mdot, mcross, unitPt, unitLn, dist, triArea } from './hyp.js';
+import { apply, mdot, mcross, unitPt, unitLn, dist, triArea } from './hyp.js';
 import { PANTS_INK, CUT_RIB, CUT_WMAX } from './pants-look.js';
 
 /**
@@ -139,6 +139,19 @@ export function wholeOf(H) {
   return out;
 }
 
+/**
+ * The cusps that a hexagon runs into, in the coordinates that Ci takes its standard position to: X, the ideal point of each with its horocycle of length 1, and `along`, by which a place p
+ * is told along the horocycles round it, in turns of the cusp: <p, along> / -<p, X> (turnsUp). On the one of the two seams that run up it that is 0, and on the other a half.
+ */
+export const cuspsOf = (H, Ci) => H.end.filter((e) => e.kind === 'cusp').map((e) => ({ X: apply(Ci, e.X), along: apply(Ci, [e.K[0], e.K[3], e.K[6]]) }));
+/** Where the place p lies by such a cusp: how far along its horocycles, in turns, and how long the one through p is: 1 is the one of X, and up the cusp they are shorter and shorter. */
+export const turnsUp = (p, { X, along }) => { const long = -mdot(p, X); return { at: mdot(p, along) / long, long }; };
+/** The place that far up the cusp on the line that runs up it through p, where the horocycles are `long`. */
+export function raisedTo(p, { X }, long) {
+  const k = long / -mdot(p, X), b = (1 - k * k) / (2 * long);
+  return [k * p[0] + b * X[0], k * p[1] + b * X[1], k * p[2] + b * X[2]];
+}
+
 // ---- strands
 
 // What a strand was made of, beside the points the painters' curve needs: a line's two ends, a filled piece's sides. The
@@ -208,11 +221,11 @@ export function inkStrand(a, b, look, rib, wmax) {
   return s;
 }
 export const cutStrand = (a, b) => inkStrand(a, b, 'plain', CUT_RIB, CUT_WMAX);
-/** A list of strands as a print's entry: with how far the farthest of them reaches. */
-export function entryOf(strands) {
+/** A list of strands as a print's entry: with how far the farthest of them reaches, and the cusps that its tile runs into (cuspsOf). */
+export function entryOf(strands, cusps = []) {
   let reach = 0;
   for (const s of strands) if (s.reach > reach) reach = s.reach;
-  return Object.assign(strands, { strands: true, reach });
+  return Object.assign(strands, { strands: true, reach, cusps });
 }
 
 /** The steps in which the sides of a filled piece are laid, by how long each is (len(i), i below n): their lengths, how many steps, and how long one is. */
@@ -266,17 +279,18 @@ export function curveFill(sides, color, flipColor = color) {
   return Object.assign(pts, { open: false, look: 'fill', color, flipColor, reach: Math.acosh(Math.max(1, maxZ)), h: top });
 }
 
+/** The sides of a convex piece whose corners are `verts`, all of them lines of the plane. */
+export const straightSides = (verts) => verts.map((p, i) => {
+  const q = verts[(i + 1) % verts.length], d = dist(p, q), sh = Math.sinh(d);
+  return {
+    len: d, from: p, straight: true, point: !(sh > 0) || !Number.isFinite(sh),
+    at: (u) => { const w0 = Math.sinh((1 - u) * d) / sh, w1 = Math.sinh(u * d) / sh; return [w0 * p[0] + w1 * q[0], w0 * p[1] + w1 * q[1], w0 * p[2] + w1 * q[2]]; },
+  };
+});
 /** A filled convex piece with straight sides: its corners, counter-clockwise. */
 export function fillStrand(verts, color, flipColor = color) {
-  const n = verts.length;
-  if (n < 3 || !(areaOf(verts) > 1e-7)) return null;
-  return curveFill(verts.map((p, i) => {
-    const q = verts[(i + 1) % n], d = dist(p, q), sh = Math.sinh(d);
-    return {
-      len: d, from: p, straight: true, point: !(sh > 0) || !Number.isFinite(sh),
-      at: (u) => { const w0 = Math.sinh((1 - u) * d) / sh, w1 = Math.sinh(u * d) / sh; return [w0 * p[0] + w1 * q[0], w0 * p[1] + w1 * q[1], w0 * p[2] + w1 * q[2]]; },
-    };
-  }), color, flipColor);
+  if (verts.length < 3 || !(areaOf(verts) > 1e-7)) return null;
+  return curveFill(straightSides(verts), color, flipColor);
 }
 
 /** A state's pairs of pants as a word: what every end of each is, a feature, a corner or a side of a cut. */
