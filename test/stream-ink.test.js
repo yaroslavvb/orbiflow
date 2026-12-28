@@ -23,6 +23,7 @@ import {
   ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS,
 } from '../src/fluid-zoom-core.js';
 import { packetsAt, sixtiethsOf } from '../src/stream-ink.js';
+import { createLongFrames } from '../src/fluid-gl-pace.js';
 import { buildZoomSplatPktLoopGLSL } from '../src/fluid-zoom-shaders.js';
 import { HYP_ZOOM_SHADERS, HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS } from '../src/fluid-zoom-gl.js';
@@ -176,8 +177,10 @@ test('a window takes a long frame as the sixtieths that it is made of: the strea
   const has = (d, list) => list.some((src) => d.src.includes(src));
   const lays = [HYP_ZOOM_INK_SHADERS.HYP_ZOOM_INK_FS, ZOOM_INK_SHADERS.ZOOM_INK_FS], carries = [HYP_ZOOM_SHADERS.HYP_ZOOM_ADVECT_DYE_FS, ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS];
   for (const [device, gpuClass, atOnce] of [['desktop', 'desktop_high', false], ['tablet', 'tablet_high', true]]) for (const [sig, chart, zoom] of [['*642', 'disc', 6], ['*632', 'plane', 7]]) {
-    const { f, draws, size: [W, H], wait, restore } = flatEngine(device);
+    const { f, gl, draws, size: [W, H], wait, restore } = flatEngine(device);
     try {
+      let isBusy = false;
+      gl.clientWaitSync = () => (isBusy ? gl.TIMEOUT_EXPIRED : gl.ALREADY_SIGNALED);
       const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), hyp = d.kind === 'H';
       f.setTuning({ multiscale: false });                    // (one flow, the piece's: as the page has it)
       f.setDomain(d, { burst: false, preserve: false, chart });
@@ -193,6 +196,8 @@ test('a window takes a long frame as the sixtieths that it is made of: the strea
       assert.ok(opened < 60 && (hyp ? f.stats().hypZoomActive : f.stats().zoomActive), `${device} ${sig}: the window is open`);
       for (const radius of [0.01, 0.05]) for (const [hz, sixtieths] of [[60, 1], [30, 2], [20, 3]]) {
         const name = `${device} ${sig}, a nozzle of ${radius} at ${hz} pictures a second`, stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+        // (the first five long frames on end are taken at once: whether the screen is slow is not known yet)
+        frame(60, radius); if (hz < 60) for (let i = 0; i < 5; i++) assert.equal(frame(hz, radius), 'lay carry', `${name}, frame ${i}`);
         const way = frame(hz, radius, { stepClock }), steps = radius < 0.015 ? 2 : 1;
         assert.equal(stepClock.steps, steps, name);
         // (at sixty the first of the fluid's two steps carries the dye, and the lay comes before the second. The hyperbolic window of an iPad waits for the last, and takes the frame at once)
@@ -200,6 +205,11 @@ test('a window takes a long frame as the sixtieths that it is made of: the strea
         assert.equal(way, hz === 60 ? (legs === 2 ? 'carry lay carry' : 'lay carry') : Array(sixtieths * legs).fill('lay carry').join(' '), name);
         assert.ok(Math.abs(stepClock.childMs - 1000 / hz) < 1e-6, `${name}: all of the frame's time, ${stepClock.childMs}`);
       }
+      // A card that is late has long frames too, and is asked for no more in them than it was: not while it has a picture to do still, nor for a while after; and not where the frames got longer with the parts.
+      const frames = (n, hz = 30) => Array.from({ length: n }, () => (frame(hz, 0.05) === 'lay carry' ? 1 : 0)), last = (list) => list.lastIndexOf(1) + 1, name = `${device} ${sig}`;
+      frame(60, 0.05); assert.deepEqual(frames(8), [1, 1, 1, 1, 1, 0, 0, 0], name);
+      isBusy = true; assert.deepEqual(frames(5), [1, 1, 1, 1, 1], `${name}, a late card`); isBusy = false; assert.equal(last(frames(90)), 59, `${name}, after it`);
+      const longer = frames(140, 20); assert.deepEqual([longer[0], last(longer)], [0, 121], `${name}: the frames in parts went from 33 ms to 50, and the second of those is at once, and 120 more`);
       // (in a fast swipe on a weaker card the whole grid sits every other step out and makes up for it in the next. That is no long frame: one lay, as ever)
       const steps = [], swipe = { playing: false, tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' };
       for (let i = 0; i < 6; i++) {
@@ -210,6 +220,44 @@ test('a window takes a long frame as the sixtieths that it is made of: the strea
       assert.ok(steps.includes(0) && steps.includes(2), `${device} ${sig}: the grid's steps in a swipe, ${steps}`);
     } finally { restore(); }
   }
+});
+
+// The first form of that asked every long frame for four times the work, whatever it was long for. On a card that is late a frame is long for just that: with so much more to do the next one is long
+// as well, and so on. Counted here: a card that needs `ms` for a picture at sixty, by the shares of his view on the mini (22 for all but the window, 6.5 for a carry of its ink, 3.5 for a lay), in a
+// browser that lets `deep` pictures wait for the card (two: Chrome; one: a WebKit that is full), on a screen that gives a frame every `P` ms (the page draws in those a sixtieth apart), and with a stall
+// of the page's own of 40 ms in every two seconds.
+function onCard({ ms, deep, P = 1000 / 60, every = 1000 / 60, inParts }) {
+  const k = ms / 38.5, atSixty = 38.5 * k, atOnce = 32 * k, sixtieth = 20 * k, waiting = [];
+  let free = 0, last = 0, n = 0, split = 0;
+  for (let i = 1; i * P < 60000; i++) {
+    const t = i * P, gap = t - last;
+    while (waiting.length && waiting[0] <= t) waiting.shift();
+    if (t % 2000 < 40 || waiting.length >= deep || gap < 0.78 * every) continue;
+    const dt = Math.min(50, gap), parts = inParts(gap, sixtiethsOf(dt / 1000) > 1, waiting.length) ? sixtiethsOf(dt / 1000) : 1;
+    last = t; n++; if (parts > 1) split++;
+    free = Math.max(free, t) + (sixtiethsOf(dt / 1000) === 1 ? atSixty : parts > 1 ? 22 * k + parts * sixtieth : atOnce);
+    waiting.push(free);
+  }
+  return { fps: n / 60, share: split / n };
+}
+test('a card that is late gives as many pictures a second as if every long frame were taken at once, and on a slow screen nearly all are in parts', (t) => {
+  let worst = 0;
+  for (const deep of [2, 1]) for (const P of [1000 / 60, 1000 / 120]) for (const ms of [8, 12, 14, 16, 17, 18, 20, 22, 25, 30, 36, 45, 60]) {
+    const at = { ms, deep, P }, once = onCard({ ...at, inParts: () => false }), all = onCard({ ...at, inParts: (gap, isLong) => isLong }), now = onCard({ ...at, inParts: createLongFrames() });
+    worst = Math.max(worst, 1 - all.fps / once.fps);
+    if (ms === 18) t.diagnostic(`a card of ${ms} ms, ${deep === 2 ? 'Chrome' : 'a full WebKit'}, ${Math.round(1000 / P)} Hz: ${once.fps.toFixed(1)} pictures a second with each long frame at once, ${all.fps.toFixed(1)} with each in parts, ${now.fps.toFixed(1)} now`);
+    assert.ok(now.fps > 0.98 * once.fps, `${ms} ms, ${deep} deep, ${(1000 / P).toFixed(0)} Hz: ${now.fps.toFixed(1)} pictures a second for ${once.fps.toFixed(1)}`);
+  }
+  assert.ok(worst > 0.5, `the count sees what each long frame in parts costs: ${(100 * worst).toFixed(0)} % of the pictures`);
+  // (a phone that saves its battery, thirty a second, whose card has the time; and frames of 33 and 50 ms by turns)
+  for (const ms of [6, 10, 14]) {
+    const slow = onCard({ ms, deep: 2, every: 40, inParts: createLongFrames() });
+    assert.ok(slow.share > 0.8, `${ms} ms on a screen of thirty: ${(100 * slow.share).toFixed(0)} % of the frames in parts`);
+  }
+  const rule = createLongFrames(), uneven = Array.from({ length: 200 }, (_, i) => rule(i % 2 ? 50 : 1000 / 30, true, 0));
+  assert.equal(uneven.lastIndexOf(false), 4, 'and at uneven times');
+  // (a lone long frame, the page's own stall; and a page that was away)
+  assert.deepEqual([[17, false], [33, true], [17, false], [10000, true], [17, false]].map(([gap, isLong]) => rule(gap, isLong, 0)), [false, false, false, false, false]);
 });
 
 // The window's own soft spots (SOFT_RATE), one at every step, on fluid that passes the nozzle at `pace` spot radii a

@@ -46,10 +46,10 @@ const takesAtOnce = (ctx, S) => ctx.isPowerVrD || S.devNow.gpuClass === 'tablet_
 /**
  * In how many parts the window takes a frame `dt` seconds long, whose fluid took `steps` steps: each a lay of the streams' ink and a carry of the dye. One at sixty
  * pictures a second. A longer frame is taken as the sixtieths that it is made of, and each of those in as many parts as the window has carries at sixty: one with each
- * step of the fluid, where it does not take a frame at once ("Long frames", stream-ink.js).
+ * step of the fluid, where it does not take a frame at once ("Long frames", stream-ink.js). And one where the card has not the time for more (createLongFrames, fluid-gl-pace.js).
  */
 export function windowParts(ctx, S, dt, steps) {
-  if (S.velOnly || S.dyeOnly || ctx.multiscale || !ctx.splatQueue.some((pkt) => pkt?.stream)) return 1;
+  if (!ctx.longInParts || S.velOnly || S.dyeOnly || ctx.multiscale || !ctx.splatQueue.some((pkt) => pkt?.stream)) return 1;
   const n = sixtiethsOf(dt);
   return n > 1 && !(S.mode === 0 && ctx.hypZoomGL && takesAtOnce(ctx, S)) ? n * steps : n;
 }
