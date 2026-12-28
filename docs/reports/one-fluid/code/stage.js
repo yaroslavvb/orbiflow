@@ -78,7 +78,7 @@ export function stage(parent, { label = '', view = [0, 0, 1], aspect = 0.625, ma
         const out = (way > 0) !== !!o.back, turn = o.back ? -1 : 1, { dx, dy } = jetAt(jet, own, T), ux = turn * sign * dx, uy = turn * (way > 0 ? -dy : dy), l = r + 11, k0 = out ? r + 3 : -(l + 3), x0 = px + k0 * ux, y0 = py + k0 * uy, x1 = x0 + 11 * ux, y1 = y0 + 11 * uy;
         g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.moveTo(x1 - 5 * (ux + 0.7 * uy), y1 - 5 * (uy - 0.7 * ux)); g.lineTo(x1, y1); g.lineTo(x1 - 5 * (ux - 0.7 * uy), y1 - 5 * (uy + 0.7 * ux)); g.stroke();
         g.globalAlpha = 1;
-        if (o.names) { g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = way > 0 ? ORANGE : BLUE; g.fillText(out ? 'blows' : 'catches', px, py + r + 7); }
+        if (o.names) { const above = (out ? uy : -uy) > 0.5 || py + r + 24 > h; g.font = '600 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = above ? 'bottom' : 'top'; g.fillStyle = way > 0 ? ORANGE : BLUE; g.fillText(out ? 'blows' : 'catches', px, py + (above ? -1 : 1) * (r + 7)); }
       }
     });
     // (jets that are in no mirror: one that blows, or a pump, whose heading is into its mouth)

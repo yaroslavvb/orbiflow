@@ -18,7 +18,7 @@
 <h1>One fluid, two directions of time</h1>
 <p class="byline">Written for Yaroslav Bulatov on Mon 28 Dec 2026, from Orbiflow’s code at <a href="https://github.com/yaroslavvb/orbiflow/tree/@COMMIT@"><code>@COMMIT@</code></a>.</p>
 
-<p class="lede">In the Jets of ∗∞∞ below, half of the jets blow. The other half do the reverse: ink gathers from all over the strip, draws together into a plume and flies into the jet. Both kinds share one fluid, and yet only the forward rules are ever run. The program computes the motion that the blowing jets make, and records it. The motion for the catching jets is that recording, seen in the mirror and read in reverse. The fluid moves with the sum of the two.</p>
+<p class="lede">In the Jets of ∗∞∞ below, half of the jets blow. The other half do the reverse: ink gathers from all over the strip, draws together into a plume and flies into the jet. Both kinds share one fluid, and only the forward rules are ever run. What the blowing jets do to the fluid is computed and recorded. What the catching jets do is that recording, mirrored and read in reverse. The fluid moves with the sum of the two.</p>
 
 <figure class="fig" id="animation">
   <div class="fig-mount" data-fig="clip" data-opts='{"mirrors":[0.08,0.22,0.36,0.5,0.64,0.78,0.92]}'></div>
@@ -58,7 +58,7 @@
 <p>The same strip, with one jet to a tile. You see two tiles, which is one whole repeat: what leaves on the right comes in on the left. The dotted line in the middle is one mirror and the two ends are the other, and both turn time round. The jet on the left blows a puff once in every 3 s. The jet on the right is its mirror image, and catches one.</p>
 <figure class="fig">
   <div class="fig-mount" data-fig="strip"></div>
-  <figcaption>A real Navier–Stokes fluid that your browser has just solved. Under it is one period: the left jet blows in the orange stretch, and the right jet catches in the blue one. The solid hand is now, and the hollow one is the <b>mirrored moment</b>, as long before the end of the loop as now is after its beginning. The hands meet at 0 and at 1.5 s.</figcaption>
+  <figcaption>A real Navier–Stokes fluid that your browser has just solved. Under it is one period: the orange jet blows in the orange stretch, and the blue jet catches in the blue one. The solid hand is now, and the hollow one is the <b>mirrored moment</b>, as long before the end of the loop as now is after its beginning. The hands meet at 0 and at 1.5 s.</figcaption>
 </figure>
 <p>Try four things. Show the two halves one at a time. Stop at 1.5 s, where the ink is its own mirror image, with the two colors changed over. Turn on both switches: flipped <i>and</i> run backward it is the same film, and only the colors have changed places. Then drag the orange jet somewhere else, or aim it. The blue one goes with it as its image, and the fluid is solved anew.</p>
 
@@ -86,7 +86,7 @@
     <tr><td><b>Rub</b> (friction)</td><td>slows the fluid down</td><td>speeds it up</td><td><b>yes</b></td></tr>
   </tbody>
 </table></div>
-<p>The first three do not care which way time runs. The last two do, and in a fluid that runs backward their signs are turned round. But none of the five makes a jet catch. The same push starts a stream where the fluid is at rest, and stops one that is coming. Run forward, that stream never comes. The recording brings it.</p>
+<p>The first three do not care which way time runs. The last two do: in a fluid that runs backward their signs are turned round. But that is not why a jet catches. The push is the same at both jets. Where the fluid is at rest it starts a stream, and where a stream is coming it stops it. Run forward from rest, no stream comes to the jet on the right, and it blows too. The recording is what brings the stream.</p>
 
 <h2 id="backward">Why not run it backward</h2>
 <p>The two one-way rules forget. Run forward, they make every error smaller. Run backward, they make every error larger, and the finest ones fastest. And there is always an error to begin with, for a program works in cells and steps, and loses a little of the flow each time it carries it. So a computer cannot undo a real fluid, however carefully it tries. Take the two rules away and the run is still off, but by those losses alone: no error grows.</p>
@@ -121,7 +121,7 @@
 </details>
 
 <h2 id="step">One step, rule by rule</h2>
-<p>Here is everything the program does in one step of 1/60 s, in its order. Five of the eight are the rules from above, and they act on the blown half alone. The other three are the whole trick: record, read the mirror, add.</p>
+<p>Here is everything the program does in one step of 1/60 s, in its order. Five of the eight (1, 2, 3, 7 and 8) are the rules from above, and they act on the blown half alone. The other three are the whole trick: 4 records, 5 reads the mirror, 6 adds.</p>
 <figure class="fig">
   <div class="fig-mount" data-fig="step"></div>
   <figcaption>The stripe beside each rule says what it acts on: orange the blown half, gray the recording, blue the caught half. Add makes the wind. Press Play to walk through the rules, or choose another moment on the bar. The arrows are drawn longer for slow places than they should be, or you would not see them.</figcaption>
@@ -154,7 +154,9 @@
 <h2 id="questions">Questions that come up</h2>
 <dl class="qa">
   <dt>Do some tiles follow the forward rules and others the backward ones?</dt>
-  <dd>No. Both halves of the wind are there at every point of the strip. A jet is of one kind, a place is not. (Until Fri 25 Dec 2026 it was so: the film was laid over the backward tiles, with a seam along the mirrors.)</dd>
+  <dd>No. Both halves of the wind are there at every point of the strip. (Until Fri 25 Dec 2026 it was so: the film was laid over the backward tiles, with a seam along the mirrors.)</dd>
+  <dt>Does the blown ink feel the jets that catch?</dt>
+  <dd>Yes, and the other way round. All ink goes with the whole wind. Press “Each its own wind” above to see it without that.</dd>
   <dt>Is the symmetry put in, or does the fluid find it?</dt>
   <dd>It is put in. Rule 5 makes the caught half out of the blown one, so the wind of any recording keeps the law. What the rounds find is the recording that repeats.</dd>
   <dt>Is the wind itself a solution of Navier–Stokes?</dt>

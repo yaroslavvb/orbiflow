@@ -49,12 +49,12 @@ export function anatomyOf(kept, scene, n) {
 /**
  * The program run backward from the step `from` of a solved scene, each rule undone in turn and the last one first: the speeds sharpened where viscosity had evened them, the push taken back, the
  * friction undone, and all of it carried back along the same wind (which is known here, from the recording). The way there is run first, in that wind. `bare`: there and back without viscosity and
- * friction. Gives, for each step back, how fast the fluid is in each cell, on the way there and in this run, and by how much of the flow the two differ.
+ * friction. Gives, for each step back, how fast the fluid is in each cell (0 to 255, by a root that shows slow places too), on the way there and in this run, and by how much of the flow the two differ.
  */
 export function backwardOf(kept, scene, from, bare = false) {
   anatomyOf(kept, scene, 0);
   const { strip, solver } = kept, { film, slot, m, dt } = solver, { F, nx, ny } = strip, C = nx * ny, k = bare ? 0 : (scene.viscosity * dt) / (strip.d * strip.d), rubs = bare ? 0 : scene.friction * dt, two = new Float32Array(2 * C);
-  const winds = Array.from({ length: from }, (_, i) => strip.add(film[slot(i)], strip.mirrorAndTurn(film[slot(m - 1 - i)], F()), F())), speeds = (f, out, at) => { middles(strip, f, two, 0); for (let c = 0; c < C; c++) out[at + c] = Math.min(255, 60 * Math.hypot(two[2 * c], two[2 * c + 1])); };
+  const winds = Array.from({ length: from }, (_, i) => strip.add(film[slot(i)], strip.mirrorAndTurn(film[slot(m - 1 - i)], F()), F())), speeds = (f, out, at) => { middles(strip, f, two, 0); for (let c = 0; c < C; c++) out[at + c] = Math.min(255, 100 * Math.hypot(two[2 * c], two[2 * c + 1]) ** 0.65); };
   const push = (b, n, way) => { for (const jet of scene.jets) { const now = jetAt(jet, (n + 0.5) * dt, scene.T); strip.push(b, now, way * now.force * dt); } }, there = [film[slot(0)].slice()];
   for (let n = 1; n <= from; n++) { const b = strip.rub(strip.carry(there[n - 1], winds[n - 1], dt, F()), rubs); push(b, n, 1); there.push(strip.press(strip.spread(b, k))); }
   const told = new Uint8Array(from * C), run = new Uint8Array(from * C), off = []; let b = there[from].slice(), next = F();

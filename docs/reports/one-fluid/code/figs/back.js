@@ -19,10 +19,11 @@ export default function mount(node, { reduced }) {
     if (!data) return;
     const i = Math.min(last(), Math.round(at)), { nx, ny, told, run, off, dt, from } = data, C = nx * ny;
     [told, run].forEach((f, k) => {
-      const { c, g } = pics[k]; if (c.width !== nx) { c.width = nx; c.height = ny; }
+      const { c, g } = pics[k], small = pics[k].small ||= el('canvas', { width: nx, height: ny }), S = 6; if (c.width !== S * nx) { c.width = S * nx; c.height = S * ny; }
       const img = pics[k].img ||= g.createImageData(nx, ny);
-      for (let j = 0; j < ny; j++) for (let x = 0; x < nx; x++) { const v = 255 * (f[i * C + (ny - 1 - j) * nx + x] / 255) ** 0.65, p = 4 * (j * nx + x); img.data[p] = Math.min(255, 1.25 * v); img.data[p + 1] = v; img.data[p + 2] = 0.72 * v; img.data[p + 3] = 255; }
-      g.putImageData(img, 0, 0); const jet = scene.jets[0]; g.strokeStyle = '#ff8a3c'; g.lineWidth = 0.8; g.beginPath(); g.arc(nx * (0.5 + jet.x / 2), 0.5 * ny - jet.y * nx / 2, 4, 0, 7); g.stroke();
+      for (let j = 0; j < ny; j++) for (let x = 0; x < nx; x++) { const v = f[i * C + (ny - 1 - j) * nx + x], p = 4 * (j * nx + x); img.data[p] = Math.min(255, 1.25 * v); img.data[p + 1] = v; img.data[p + 2] = 0.72 * v; img.data[p + 3] = 255; }
+      small.getContext('2d').putImageData(img, 0, 0); g.drawImage(small, 0, 0, c.width, c.height);
+      const jet = scene.jets[0]; g.strokeStyle = '#ff8a3c'; g.lineWidth = 4; g.beginPath(); g.arc(S * nx * (0.5 + jet.x / 2), S * (0.5 * ny - jet.y * nx / 2), 4 * S, 0, 7); g.stroke();
     });
     const t = (from - i) * dt, e = off[i];
     slider.max = last(); slider.value = i; play.textContent = playing ? '❚❚' : '▶\uFE0E'; play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
