@@ -43,7 +43,7 @@ export const inkGLSL = `
     vec4 ink = laid(p,clocks.x), other = dawn*coming(p,clocks.y);
     if (small == 1) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
-    float lead = ink.a-other.a+2.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
+    float lead = ink.a-other.a+4.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
     return mix(other,ink,smoothstep(-soft,soft,lead));
   }`;
 
