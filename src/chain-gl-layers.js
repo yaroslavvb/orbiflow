@@ -15,6 +15,7 @@ import { colorAt, parseHexRgb, safeHexRgb } from './gl-math.js';
 import { DEFAULT_RING_HALF, faded, inkOf, MARK_RIM, GLOW, BEYOND_FLUID, BEYOND, ZERO4, toColor3, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeInstMat3, writeConeInst, projectPointCulled, funnelSeen } from './chain-gl-insts.js';
 import { drawRibbonsLayer, drawBandField, drawLineField, middleScale, strandsOf } from './chain-gl-ribbons.js';
 import { drawLinesAndIdealLayer } from './chain-gl-lines.js';
+import { tellRim } from './chain-gl-rim.js';
 import { drawWeaveLayer } from './chain-gl-weaves.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -43,6 +44,7 @@ function drawGroundLayer(ctx, frame) {
     gl.uniform1f(groundP.u.uOpaqueRim, (frame.useBlur && !isEuclid && G.chartId !== UHP_ID && G.chartId !== BAND_ID) ? 1.0 : 0.0);
   }
   gl.uniform3f(groundP.u.uGround, col[0], col[1], col[2]);
+  if (groundP.u.uPast) tellRim(gl, groundP.u, frame);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 

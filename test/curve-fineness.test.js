@@ -234,7 +234,7 @@ test("past the zoom at which the deep camera takes over Klein's disc has its lin
     // (the window's middle at that place of the disc, twenty times nearer)
     const G = chartGeom(chart, W, H, 0, 20); G.cx = W / 2 - u * G.Rpx; G.cy = H / 2 + v * G.Rpx;
     const { deep, T_enter } = enterDeepFromChart(G, W, H, Math.log(20)), uniforms = { uChart: id, uSize: [W, H], uCenter: [G.cx, G.cy], uDpr: 2, uDeepAxis: [deep.nx, deep.ny, deep.mode, 0], uDeepRim: [deep.h0Px, deep.kap, Math.max(1, deep.vRefPx), deep.mode === 2 ? deep.scalePx : 0] };
-    const inside = Math.hypot(u, v) < 1, ground = glsl(GROUND_FS, { ...uniforms, uRpx: 1, uUhp: [0, 0, 1, 0], uInvPxScale: [0.5, 0.5], uOpaqueRim: 0, uGround: [0, 0, 0], gl_FragCoord: [W, H, 0, 1] })('main');
+    const inside = Math.hypot(u, v) < 1, ground = glsl(GROUND_FS, { ...uniforms, uRpx: 1, uUhp: [0, 0, 1, 0], uInvPxScale: [0.5, 0.5], uOpaqueRim: 0, uGround: [0, 0, 0], uPast: [0, 0, 0, 0], gl_FragCoord: [W, H, 0, 1] })('main');
     assert.equal(!!ground, inside, `${chart}, the pane about ${u}, ${v}: its middle has the ground`);
     if (id !== 2) continue;
     // (the ribbons and the lines of the sheets, each by its own program)

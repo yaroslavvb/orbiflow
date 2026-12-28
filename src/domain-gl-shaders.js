@@ -170,6 +170,7 @@ uniform int uLines;        // the thin lines' field: 0 none, 1 they lie under th
 uniform highp sampler2D uLineWay;   // the way to the nearest line, in the atlas's disc
 uniform sampler2D uLineInk;         // and its ink, as the atlas has its own
 uniform vec2 uLineLaw;     // twice half their width in the plane's unit, and the widest they are drawn, CSS px
+uniform vec4 uPrintMean;   // what the print comes to in the last pixels before the disc's rim, the atlas's light over nothing (chain-gl-rim.js): there the atlas has less. 0: it is no such print
 uniform vec4 uBandLaw;     // bandLaw: how far the widths have gone from the atlas's to the other painter's, 0 to 1; how much of the field is seen; how many times 11 px the widest is; and the atlas's disc, its middle to its rim, CSS px
 out vec4 o;
 ` + SRGB_GLSL + LAW_INK_GLSL + `
@@ -310,6 +311,7 @@ void main() {
     vec4 l = texture(uLineInk, uv) * (clamp(0.5 + (0.5 * clamp(w0, 0.8, uLineLaw.y) - off) * uDpr, 0.0, 1.0) * min(1.0, max(0.2, w0) / 0.8) * smoothstep(3.0, 9.0, k));
     c = uLines == 1 ? c + l * (1.0 - c.a) : l + c * (1.0 - l.a);
   }
+  if (uPrintMean.a > 0.0 && uChart == 0 && uDeepAxis.z < 0.5) c = mix(uPrintMean, c, smoothstep(1.5, 3.0, uRpx / (1.0 + qPic.z)));
   if (uBands > 0) {
     // (where many copies lie in a pixel the atlas has the mean of them, which no distance can tell: in the half-plane,
     // whose atlas has the bands at their whole width, from where the thinnest is under a pixel; on the disc, whose

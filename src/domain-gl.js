@@ -15,6 +15,7 @@ import { psuMaxTravel, eMaxTravelPx } from './vendor/motion/motion-60hz.js';
 import { echartOf, chartTravelPx, planeWay } from './e-chart-motion.js';
 import { bandMaxTravelPx, blurOnsetRamp, exposureSpan, parseCssColor, rampedMotion, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { setFadeZUniform } from './chain-gl-insts.js';
+import { meanInAtlas, meanOfPrint } from './chain-gl-rim.js';
 import { mirrorInk4, mirrorPen } from './marks.js';
 import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
@@ -698,6 +699,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
     if (u.uMirrorInk !== undefined && u.uMirrorInk !== null) gl.uniform4f(u.uMirrorInk, ...mirrorOf(p.mirrorInk, false, p));
     if (u.uMirrorPen !== undefined && u.uMirrorPen !== null) gl.uniform4f(u.uMirrorPen, p.folds ? mirrorPen(false) : 0, p.lays || 0, p.atlasRpx || 1, p.gone ?? 1);
     setFadeZUniform(gl, u.uFadeZ, false, p, p.sceneR);
+    if (u.uPrintMean !== undefined && u.uPrintMean !== null) gl.uniform4f(u.uPrintMean, ...meanInAtlas(p.mean, entry.isSrgb));
     const bands = p.bandLaw ? entry.bands : null;
     if (u.uCuffs !== undefined && u.uCuffs !== null) gl.uniform1i(u.uCuffs, bands && entry.cuffs ? entry.cuffs.n : 0);
     if (u.uBands !== undefined && u.uBands !== null) {
@@ -1000,6 +1002,7 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
           chartId: G.chartId, zoom: G.zoom, y0: G.y0, S: G.S, cosA: G.cosA, sinA: G.sinA,
           cx: G.cx, cy: G.cy, Rpx: G.Rpx, deep: G.deep || null, sceneR: opts.sceneR || 0, fboDpr, W, H, invPxScaleX, invPxScaleY, dstLinear,
           opaqueRim: (useBlur && !G.deep && !straightId(G.chartId)) ? 1.0 : 0.0,
+          mean: G.chartId === DISC_ID && !G.deep ? meanOfPrint({ collar: opts.collar, commas: opts.commas, weave: opts.weave, colors: opts.colors, ribbon: opts.ribbon, edgeRgb: safeHexRgb(opts.edge, [0.07, 0.09, 0.09]), model: opts.model }) : null,
           groundLin, groundSrgb, colorSym: domain.colorSym, permD: picToDom.colorPerm || [0, 1, 2],
           inkBasisD: domain.colorSym ? domain.colorSym.basis : null, dark: opts.dark,
           mirrorInk: ink && [ink[0], ink[1], ink[2], ink[3] * (where.up ? 1 : where.laid)],

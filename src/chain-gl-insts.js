@@ -41,6 +41,8 @@ export function toColor4Over(rgba, sharpLinear, gRgb, gCol) {
   return rgbaOverGroundToLin(rgba, gRgb, gCol);
 }
 
+/** Over so much of the scene's end the copies are let go (in a radial view over half of it): from so far short of its radius to so far. */
+export const FADE_FROM = 0.65, FADE_TO = 0.03;
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   if (uFadeZ === undefined || uFadeZ === null) return;
   // (a window deep in a zoom holds no end of the scene, which is walked as far as the window sees. By the disc's own measure
@@ -49,7 +51,7 @@ export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
   const radial = !isEuclid && G.chartId === RADIAL_ID;
   if (!isEuclid && !G.deep && G.chartId !== UHP_ID && G.chartId !== BAND_ID && (radial ? sceneR > 1 : sceneR > 2.5) && !open) {
-    gl.uniform2f(uFadeZ, Math.cosh(sceneR - (radial ? 0.35 : 0.65)), Math.cosh(sceneR - 0.03));
+    gl.uniform2f(uFadeZ, Math.cosh(sceneR - (radial ? 0.35 : FADE_FROM)), Math.cosh(sceneR - FADE_TO));
   } else {
     gl.uniform2f(uFadeZ, 0.0, 0.0);
   }
