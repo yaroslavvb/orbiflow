@@ -35,25 +35,26 @@ export const inkGLSL = `
     if (small == 1) return vec4(ink.a*ink.a,other.a*other.a,0.,1.);
     vec2 about = sqrt(read(strong,p).xy);
     float lead = ink.a-other.a+2.*(about.x-about.y), soft = clamp(fwidth(lead),.03,.15);
-    return mix(other,ink,smoothstep(-soft,soft,lead));
+    return aloft(p,mix(other,ink,smoothstep(-soft,soft,lead)));
   }`;
 
 // Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
 // before the walk gets too long. A sheet gets another size when it is next drawn on.
 export function flowing({ scene, run, pass, inkSheet, winds }, size) {
-  const laid = pass('laid(p,0.)');
+  const laid = pass('aloft(p,laid(p,0.))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
   let since = 0;
-  function draw(now, size) {
+  function draw(now, size, air) {
     dye = inkSheet({ size, mipmaps: true }, dye);
-    const inputs = { dye, kept, ...winds.around(now, since) };
+    const inputs = { dye, kept, air, ...winds.around(now, since) };
     run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => laid(dye, inputs));
     return dye;
   }
   return {
-    show: (now, size) => (now === since ? kept : draw(now, size)),
+    // What hangs in the air is in the picture and not in the fluid.
+    show: (now, size) => draw(now, size, 1),
     keep(now, size) {
-      draw(now, size);
+      draw(now, size, 0);
       [dye, kept, since] = [kept, dye, now];
       return kept;
     },
@@ -99,7 +100,7 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
       const dawn = clamp((4 * now) / film.tick - 4, 0, 1);
       const walks = winds.around(now, now - kept.way, now + later.way);
-      const inputs = { dye, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
+      const inputs = { dye, air: 1, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
       run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => {
         meet(strong, { ...inputs, strong: spare, small: 1 });
         spread(spare, { strong });

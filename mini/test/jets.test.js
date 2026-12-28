@@ -85,8 +85,8 @@ test('the features take the inks in the order of the symbol, wherever the polygo
     assert.deepEqual(numbers, sorted, sig);
   }
   const inks = (hash) => jets(hash).uniforms;
-  // Four corners, each with a jet and a light at its point.
-  assert.deepEqual(inks('#k=*2222').slots, [0, 1, 2, 3, 0, 1, 2, 3]);
+  // Four corners, each with a jet.
+  assert.deepEqual(inks('#k=*2222').slots, [0, 1, 2, 3]);
   // A single crosscap has three jets, in an ink each.
   assert.deepEqual(inks('#k=x').slots, [0, 1, 2]);
   // A symmetry of two colors shifts two inks, also with a delay. A timing alone
@@ -257,9 +257,9 @@ function clockwork(hash) {
       moment.set(target, at(inputs.kept));
       reel.push(at(inputs.kept));
     }
-    if (/^(laid|meet|read\(kept)/.test(name))
+    if (/laid|meet|read\(kept/.test(name))
       assert.equal((target.width / target.layout.side[0]) % 2, 0, `a page of ${hash} has odd texels`);
-    if (!name.startsWith('laid') && name !== 'meet(p)') return;
+    if (!/laid|meet/.test(name)) return;
     // Each walk leads to the moment of its sheet, through the middle of each stretch of time.
     const { kept, later, past, future, clocks = [0, 0] } = inputs;
     agree(at(kept) + PERIOD * clocks[0], seconds - total(past), 'the ink that is laid');
@@ -336,13 +336,14 @@ test('where time turns round, two moments of the ink and of the flow add up to a
 
 test('a flow with a clock comes round after three periods, and is not solved any more', () => {
   for (const hash of ['#k=*642&tc=t2.0.0.1', '#k=**&tc=t7.0.0.1', '#k=**&tc=t11.0.0.2']) {
-    const { draw, count, grows } = clockwork(hash);
+    const { draw, count, grows, tc } = clockwork(hash);
     for (let i = 0; i < 1090; i++) draw();
     const solved = count['freed(p)'];
     assert.ok(solved > 2100 && grows());
     for (let i = 0; i < 1000; i++) assert.equal(draw().solved, 1);
     assert.equal(count['freed(p)'], solved);
-    assert.equal(count['laid(p,0.)'], 2090, 'one pass of ink a picture');
+    const kept = Math.floor(2090 / Math.floor((5 * 360) / stretchesOf(tc.m)));
+    assert.equal(count['aloft(p,laid(p,0.))'], 2090 + kept, 'a pass for each picture and each kept sheet');
   }
 });
 

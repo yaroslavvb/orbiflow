@@ -112,25 +112,16 @@ export function nozzles(scene, tc) {
   const speed = 28 * radius * pace;
   // A push narrower than a hundredth of the cell or so would fall between the
   // texels of the flow, so widen its nozzle.
-  const jets = jetsOf(scene, tc, radius).map((jet, rhythm) => {
+  return jetsOf(scene, tc, radius).map((jet, rhythm) => {
     const [x, y] = project(placeOf(homeOf(scene, jet.frame)));
     const least = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
     const wide = clamp(least, jet.radius, 2.2 * jet.radius);
     return { ...jet, rhythm, radius: wide, push: speed ** 2 / (2 * jet.radius) };
   });
-  // The streams about a cone or a corner leave its point still. Unless a wall
-  // there moves the clock or an ink, light it in their rhythm, without a push.
-  const still = jets.filter(({ feature: { order, home } }) => {
-    const here = tc.shifts.filter((_, i) => Math.abs(dot(walls[i].normal, placeOf(home))) < 1e-6);
-    return isFinite(order) && !here.some(moves);
-  });
-  const lights = still.map((jet) => ({ ...jet, frame: jet.feature.home, radius: 1.1 * radius, push: 0 }));
-  return [...jets, ...lights];
 }
 
 // Every copy of a jet within reach of the cell, with a place and a direction in the
-// disc. No two stand in one place but those of a light, which look nowhere, so that
-// one of them is enough.
+// disc. No two stand in one place.
 export function copiesOf(scene, tc, { frame, radius }) {
   const { G, walls, project } = scene;
   const reach = G.sine(4.5 * radius); // as far as a texel or a walk over the wall looks

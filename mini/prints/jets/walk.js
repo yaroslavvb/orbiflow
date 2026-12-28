@@ -38,20 +38,20 @@ const walk = (name, way, sheet, lengths) => `
         part = left > .018 && dot(far,far) > 1. ? left-1./60. : left;
         vec2 middle = p-drift(v,p,.5*way*part);
         v = ${name}Wind(i,middle);
-        shows *= exp(-FADE*part);
-        ink += lay(middle,way,time-.5*way*part,part,shows);
-        p -= drift(v,middle,way*part);
+        vec2 from = p-drift(v,middle,way*part);
+        ink += faded(way*(seconds-time)+.5*part)*lay(p,from,way,time,part,shows);
+        p = from;
         time -= way*part;
         home(p,turn);
         v = turn*v;
       }
     }
-    return ink+shows*pressed(${sheet},pageAt(p,clock,way,inkAt(p)));
+    return ink+shows*faded(way*(seconds-time))*pressed(${sheet},pageAt(p,clock,way,inkAt(p)));
   }`;
 
 export const walkGLSL = `
   uniform sampler2D ${names};
-  const float FADE = .27; // what the ink loses by the second
+  float faded(float age) { return exp(-.27*age); }
   // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
   // sixteen texels weigh next to nothing, so five looks do.
   vec4 sharp(sampler2D sheet, vec2 p) {
