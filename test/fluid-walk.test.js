@@ -21,7 +21,7 @@ import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES } from '../src/fluid-walk-shaders.js';
-import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { TOWARD, TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { GLSL_HDR } from '../src/fluid-shaders-common.js';
 import { apply3, mul3, transpose3, toColMajor3, norm3 } from '../src/gl-math.js';
@@ -244,9 +244,9 @@ test('the last frame before a picture of the film and the first after it are the
   const film = { ...BARE, ...jets, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uRes: 64, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE };
   let most = 0, change = 0;
   for (let k = 0; k < 60; k++) {
-    const dot = [(23 * k) % 64 + 0.5, (37 * k + 5) % 64 + 0.5], next = grow({ ...film, uInk: ink, uWas: ink, uVA: winds[0], uVB: winds[1], uDt: EVERY, uFade: 0.8, uDrawn: 0 }, dot).o;
+    const dot = [(23 * k) % 64 + 0.5, (37 * k + 5) % 64 + 0.5], next = grow({ ...film, uInk: NONE, uWas: ink, uVA: winds[0], uVB: winds[1], uDt: EVERY, uFade: 0.8, uDrawn: 0 }, dot).o.map((x) => x / (1 - TOWARD));
     const frame = (since) => layer({ ...film, uIA: kept, uVA: winds[0], uVB: winds[1], uT1: [EVERY, since, 0.8] }, dot).o;
-    // (the frame after it is that picture itself, moved on by nothing yet)
+    // (the frame after it is that picture itself, moved on by nothing yet. A tenth of it is the fluid's own ink, which here has what the walk brings)
     most = Math.max(most, far(frame(EVERY - 1e-6), next)); change = Math.max(change, far(frame(0), next));
   }
   assert.ok(most < 0.02 && change > 0.3, `the two are ${most.toFixed(3)} apart at the most, where the ink changes by up to ${change.toFixed(2)} from picture to picture`);
@@ -460,7 +460,7 @@ test('the farther a walk has come from a picture, the more of the card\'s own re
     return Array.from({ length: 10 }, (_, k) => layer({ ...BARE, uRes: N, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT1: [whole, since, 1], uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHue: Array(16).fill(0), uIA: kept, uVA: wind, uVB: wind, uIA2: NONE, uVA2: NONE, uVB2: NONE, uIB: NONE }, [k + 15.5, 20.5]).o[0]);
   };
   for (const steps of [1, 4, 10]) {
-    const soft = 0.4 * Math.sqrt(steps / 10), got = seen(steps / 60);
+    const soft = 0.7 * (steps / 10), got = seen(steps / 60);
     got.forEach((x, k) => {
       const i = k + 14, four = [-1, 0, 1, 2].map((d) => Math.cbrt(wave(i + d))), w = cubic(0.5), fine = four.reduce((s, c, j) => s + w[j] * c, 0) ** 3, plain = ((four[1] + four[2]) / 2) ** 3;
       assert.ok(Math.abs(x - (fine + soft * (plain - fine))) < 2e-3, `${steps} steps from the picture, cell ${i}: ${x.toFixed(4)}, and ${(fine + soft * (plain - fine)).toFixed(4)} of ${fine.toFixed(4)} and ${plain.toFixed(4)}`);

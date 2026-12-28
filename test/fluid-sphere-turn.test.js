@@ -523,7 +523,7 @@ function clean(draws, name) {
 
 test('the film of a ball is within its memory on every device, and the card holds what is said, also after three assignments in a row', () => {
   const MB = 1e6;
-  for (const [device, most, own] of [[LAPTOP, 163.5, 137], [TABLET, 73.6, 61.2], [PHONE, 66, 19.3]]) {
+  for (const [device, most, own] of [[LAPTOP, 169.1, 142.6], [TABLET, 75.7, 63.3], [PHONE, 68.1, 19.9]]) {
     const e = engineOn(device);
     try {
       for (const [sig, text] of [['*22', 't2.0.r0'], ['*', 't2.r0'], ['*532', 't2.r0.r0.r0'], ['432', 'c2.1.0_t2.r0.0']]) {
@@ -592,8 +592,8 @@ test('a film goes with its reversal: offsets alone, no assignment and a flat sur
   } finally { e.restore(); }
 });
 
-/** A picture of the film's own ink: it is made, and kept in eight bits. */
-const OWN = ['film grow', 'film keep'];
+/** A picture of the film's own ink: the fluid's is taken, of which it has a tenth, it is made, and kept in eight bits. */
+const OWN = ['film pageShot', 'film grow', 'film keep'];
 
 test('a step keeps the flow and the wind that it makes, and each tenth a picture of the film\'s own ink; a frame makes the layer and the shown cube; nothing of these two is read by the fluid', () => {
   for (const [device, chart, zoom] of [[LAPTOP, 'globe', 1], [LAPTOP, 'stereo', 1], [LAPTOP, 'globe', 4], [TABLET, 'peirce', 1], [PHONE, 'globe', 1]]) {
@@ -609,10 +609,10 @@ test('a step keeps the flow and the wind that it makes, and each tenth a picture
           const did = names(step), kept = did.length > 3;
           steps++; pictures += kept;
           assert.deepEqual(did, ['film pageShot', 'film ballWind6', 'film pageShot', ...(kept ? OWN : [])], name);
-          assert.deepEqual(of(step, 'pageShot').map(({ reads }) => reads.uSrc === 'film ballWind6'), [false, true], name + ': the wind is kept beside the flow, for the ink goes by it');
+          assert.deepEqual(of(step, 'pageShot').map(({ reads }) => reads.uSrc === 'film ballWind6'), [false, true, ...(kept ? [false] : [])], name + ': the wind is kept beside the flow, for the ink goes by it');
           if (kept) {
             const { reads } = of(step, 'grow')[0];
-            assert.deepEqual([reads.uWas, reads.uVA, reads.uVB, reads.uNear, reads.uHome], ['film grow', 'film pageShot', 'film pageShot', 'film near', 'film pageHome'], name + ': of the picture before and the wind since');
+            assert.deepEqual([reads.uInk, reads.uWas, reads.uVA, reads.uVB, reads.uNear, reads.uHome], ['film pageShot', 'film grow', 'film pageShot', 'film pageShot', 'film near', 'film pageHome'], name + ': of the picture before and the wind since, and of the fluid\'s ink');
           }
         }
         assert.deepEqual(of(frame, 'layer').map(({ reads }) => [reads.uIA, reads.uVA, reads.uVB]), [['film keep', 'film pageShot', 'film pageShot']], name + ': the layer is of one picture, and of the wind since');

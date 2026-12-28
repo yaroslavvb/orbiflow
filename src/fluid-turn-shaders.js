@@ -104,6 +104,8 @@ vec4 cubicAt(sampler2D t, vec2 x) {
     + textureLod(t, vec2(m.x, a.y), 0.0) * d + textureLod(t, vec2(m.x, b.y), 0.0) * u) / (c + l + r + d + u);
 }`;
 
+/** So much of each picture of the film's own ink is the fluid's: TURN_GROW_FS. */
+export const TOWARD = 0.1;
 /**
  * The film's own ink (fluid-turn-gl.js, growInk): each place of the next picture is walked back along the wind to the picture before, a sixth of a second, and read there
  * once; what the mouths have laid meanwhile is laid on the way. The fluid's ink goes from cell to cell at every step, and each time a little of its finest detail is lost:
@@ -111,11 +113,16 @@ vec4 cubicAt(sampler2D t, vec2 x) {
  *
  * What a hand has drawn since then the walk cannot know. The fluid's own picture has it, and where the two are far apart after a stroke the fluid's is taken.
  *
+ * And at each picture a tenth of the ink is the fluid's (TOWARD). The one side of a mirror shows the fluid's ink and the other the film's, and by the law of the reversal they are one ink. Told by the walk alone the
+ * film's stayed sharper than the fluid's, by a tenth to a fifth, and brighter, and an old plume stood a pixel or two from where the fluid had it: of 255 the two sides were 6.6 to 7.1 apart on ∗•, ∗∞∞ and 442, where the
+ * film that was live had 3.5 to 4.4 (his ask of Sun 27 Dec 2026, 19:19: "see if … it satisfies the time reversal equation across the mirror"). So they are 3.3 to 3.8. More of it brings the film's beat back: with a fifth
+ * 2.3 to 2.7 apart, and at the worst of the ten steps from one picture to the next the ink of ∗• went by .07 less evenly, for .05.
+ *
  * Where the flow draws ink out into threads the mean of three places is taken along the way that neighbours come from (between). The cubic reading is held within the four
  * texels about the place: one that is free sharpens a little each time, and in a second every edge has teeth.
  */
 const TURN_GROW_FS = GLSL_HDR + `
-uniform sampler2D uInk;                  // (the fluid's, at the film's own size: asked where there is no picture before, and after a stroke)
+uniform sampler2D uInk;                  // (the fluid's, at the film's own size)
 uniform sampler2D uWas;                  // (the film's picture before)
 uniform sampler2D uVA;                   // (the wind then)
 uniform sampler2D uVB;                   // (and now)
@@ -143,7 +150,9 @@ void main() {
   vec4 old = readOnce(p);
   if (way != vec2(0.0)) old = (old + readOnce(p + way) + readOnce(p - way)) / 3.0;
   o = clamp(laid + bare * old, vec4(0.0), vec4(1.0));
-  if (uDrawn == 1) { vec4 now = textureLod(uInk, uv, 0.0); o = mix(o, now, smoothstep(0.2, 0.45, length(now - o))); }
+  vec4 now = textureLod(uInk, uv, 0.0);
+  if (uDrawn == 1) o = mix(o, now, smoothstep(0.2, 0.45, length(now - o)));
+  o = mix(o, now, ${TOWARD});
 }`;
 /** And a picture of it for the ring, by its cube root, so that eight bits hold its faint ends. */
 const TURN_KEEP_FS = `${GLSL_HEAD}
@@ -168,13 +177,13 @@ uniform vec2 uHue[8];                    // (a colour's hue and how far the turn
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + `
 vec4 dec(vec4 c) { c = max(c, vec4(0.0)); return c * c * c; }
 // The cubic draws a fine thread a little finer still, and the farther the walk has come from the picture, the more: a frame right behind a picture was a twelfth less sharp than the one before it, whose walk
-// is from the picture before that, six times a second. So the card's own reading, which is softer, has a part in it that grows with the way: of what is fine in the picture 0.9 % came and went on 442 then, where it had been 2.2. (And no frame is a
-// plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, LEAST_WAY.)
+// is from the picture before that, six times a second. So the card's own reading, which is softer, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js,
+// LEAST_WAY.) What is fine in the ink so changes by 3 % on 442 and by 4 on ∗• as the film goes from one of its pictures to another, where it was 5 and 9 in the film before this one.
 vec4 seen(sampler2D pic, vec2 p, float soft) { return mix(dec(cubicAt(pic, p)), dec(textureLod(pic, p, 0.0)), soft); }
 vec4 film(sampler2D pic, sampler2D a, sampler2D b, vec2 x, vec3 t, int row) {
   vec2 p; float bare; vec4 laid = walk(a, b, x, t.x, t.y, t.z, row, p, bare);
   vec2 way = between(p, float(textureSize(pic, 0).x));
-  float soft = 0.4 * sqrt(clamp(t.y / t.x, 0.0, 1.0));
+  float soft = 0.7 * clamp(t.y / t.x, 0.0, 1.0);
   vec4 old = seen(pic, p, soft);
   if (way != vec2(0.0)) old = (old + seen(pic, p + way, soft) + seen(pic, p - way, soft)) / 3.0;
   return laid + bare * old;

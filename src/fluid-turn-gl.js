@@ -82,8 +82,8 @@ function createRing({ gl, createFbo, forgotten }) {
   let ink = [], vel = [], wind = [], laid = [], times = new Float64Array(2), fades = new Float64Array(2), given = new Float64Array(2), gifts = 0, inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkRes = 0, velRes = 0, shots = 0;
-  // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; the fluid's at the same size, kept for as long as it is asked for; and for how many
-  //  pictures more a hand's stroke is looked for: what it draws may be laid a step late)
+  // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; the fluid's at the same size; and for how many pictures more a hand's stroke is looked for: what it draws may
+  //  be laid a step late)
   let own = [null, null], ownOf = [-1, -1], fluid = null, strokes = 0;
 
   function forget() { newest = -1; ownOf = [-1, -1]; count = 0; stays = true; strokes = 0; lastStayed = -1e9; inked.fill(0); drawn.fill(0); forgotten(); }
@@ -173,8 +173,8 @@ function createRing({ gl, createFbo, forgotten }) {
     /** How often the jets have laid their ink (where it is not said: once more). */
     gave(times = gifts + 1) { gifts = times; },
     /**
-     * The ink of the newest picture, which stays: the film's own, from the picture before by the walk between the two. `src`: the fluid's ink (on the ball its cube), which is taken where there
-     * is no picture before, and where a hand has drawn. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand, `aim(u, table)`: what the walk is told
+     * The ink of the newest picture, which stays: the film's own, from the picture before by the walk between the two. `src`: the fluid's ink (on the ball its cube), of which each picture has a part, and which is taken whole
+     * where there is no picture before, and where a hand has drawn. By the programs `shot`, `grow` and `keep`; `from(u, ofInk)`: what the first is told of where they stand, `aim(u, table)`: what the walk is told
      * of the piece and of what the mouths have laid; `laidAfter(t, every, out)`: that. Gives whether there was room.
      */
     growInk(ctx, { shot, grow, keep }, src, wrap, from, aim, laidAfter) {
@@ -182,12 +182,13 @@ function createRing({ gl, createFbo, forgotten }) {
       const before = (newest - 1 + slots) % slots, dt = count > 1 ? times[newest] - times[before] : 0;
       if (ownOf[1] !== newest) { own.reverse(); ownOf = [ownOf[1], newest]; }
       // (a film that has only begun, or that has a hole in it, has the fluid's ink)
-      const on = dt > 0 && dt < 1.6 * every && ownOf[0] === before && !!inked[before] && !!laid[before], asks = !on || strokes > 0, { u } = grow;
-      try { for (const i of [0, 1]) own[i] ||= ofInk(ctx, wrap); if (asks) fluid ||= ofInk(ctx, wrap); } catch { return false; }
-      if (asks) take(ctx, shot, src, fluid, inkRes, (v) => from(v, true)); else if (fluid) { freeTargets(gl, [fluid]); fluid = null; }
+      const on = dt > 0 && dt < 1.6 * every && ownOf[0] === before && !!inked[before] && !!laid[before], { u } = grow;
+      try { for (const i of [0, 1]) own[i] ||= ofInk(ctx, wrap); fluid ||= ofInk(ctx, wrap); } catch { return false; }
+      if (!fluid) return false;
+      take(ctx, shot, src, fluid, inkRes, (v) => from(v, true));
       gl.useProgram(grow.prog);
       aim(u, on ? [laid[before]] : null);
-      gl.uniform1i(u.uInk, (fluid || own[0]).attach(0));
+      gl.uniform1i(u.uInk, fluid.attach(0));
       gl.uniform1i(u.uWas, own[0].attach(1));
       gl.uniform1i(u.uVA, (on ? wind[before] : wind[newest]).attach(2));
       gl.uniform1i(u.uVB, wind[newest].attach(3));

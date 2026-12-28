@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
-import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { TOWARD, TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { GLSL_HDR, STEEPEN_GLSL } from '../src/fluid-shaders-common.js';
 
 const grow = glsl(TURN_PROGRAMS.grow[1]), SIXTH = 1 / 6, HALF_STEP = 1 / 120;
@@ -38,15 +38,15 @@ function picture(n, of) {
 const NONE = { size: [1, 1], fetch: () => [0, 0, 0, 0], at: () => [0, 0, 0, 0] };
 /**
  * The next picture of the film's own ink, of n by n cells: `was` is the one before, `wind(place)` what carried it, `fade` what is left of an ink after that time; `jet`: a mouth that lays its ink
- * meanwhile ({ at, colour, wide }). `now`: the fluid's ink, which is asked where a film begins (dt 0), and where a hand has `drawn`.
+ * meanwhile ({ at, colour, wide }). `now`: the fluid's ink, which is taken where a film begins (dt 0) and where a hand has `drawn`, and of which each picture has a tenth; where it is not said it has what the walk brings.
  */
-function next(n, { now = NONE, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, drawn = false }) {
+function next(n, { now = null, was = NONE, wind, fade = 1, dt = SIXTH, jet = null, drawn = false }) {
   const flow = { at: (x) => [...wind(x), 0, 1] }, told = {
-    uInk: now, uWas: was, uVA: flow, uVB: flow, uDt: dt, uDrawn: drawn ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uRes: n, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uSpots: [60, 60], uHomes: 0, uHome: NONE, uTurns: NONE,
+    uInk: now || NONE, uWas: was, uVA: flow, uVB: flow, uDt: dt, uDrawn: drawn ? 1 : 0, uFade: fade ** (1 / SIXTH), uStretch: SIXTH / 8, uLeast: 0, uMode: 1, uRes: n, uInv: [1, 0, 0, 1], uE1: [1, 0], uE2: [0, 1], uFrieze: 0, uOpen: 0, uRosette: [0, 0, 0], uSpots: [60, 60], uHomes: 0, uHome: NONE, uTurns: NONE,
     uNear: jet ? { size: [1, 1], fetch: () => [1, 0, 0, 0] } : NONE, uPlaces: { fetch: () => [...jet.at, 0, 1 / 16] }, uLaid: { fetch: () => [...jet.colour, jet.wide] },
   };
   let k = 0;
-  return picture(n, () => { const at = [k % n + 0.5, Math.floor(k / n) + 0.5]; k++; return grow(told, at).o; });
+  return picture(n, () => { const at = [k % n + 0.5, Math.floor(k / n) + 0.5]; k++; const { o } = grow(told, at); return now ? o : o.map((x) => x / (1 - TOWARD)); });
 }
 const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 
@@ -57,7 +57,7 @@ const roundTo = (x) => x - Math.round(x), INK = [0.2, 0.9, 0.45, 1];
 /** A round blot, 0.42 of the picture wide, whose edge is `soft` cells wide of n. */
 const blot = (n, soft) => (x) => { const a = 0.5 - 0.5 * Math.tanh((Math.hypot(roundTo(x[0] - 0.4), roundTo(x[1] - 0.45)) - 0.21) * n / soft); return INK.map((c) => 0.8 * a * c); };
 
-test('an edge that has gone soft in the fluid\'s ink stays sharp in the film\'s, picture after picture, and stands where the wind has brought it', () => {
+test('a walk keeps an edge sharp, picture after picture, that goes soft on its way from cell to cell, and brings it where the wind has', () => {
   const n = 28, sharp = blot(n, 1.2), fluid = (k) => picture(n, (x) => blot(n, 1.2 + 0.4 * k)(from(x, k * SIXTH)));
   const PICTURES = 10, had = fluid(PICTURES);
   let was = fluid(0);
@@ -99,14 +99,25 @@ test('ink that fades fades in the film as in the fluid, and a film that has only
   assert.ok(Math.max(...was.cells.map((c, i) => apart(c, fluid(5).cells[i]))) < 1e-3);
 });
 
-test('what a hand has drawn since the last picture is taken from the fluid, and elsewhere the film\'s own ink stays as sharp as it was', () => {
+test('what a hand has drawn since the last picture is taken from the fluid, and elsewhere the ink is the film\'s own', () => {
   const n = 28, still = () => [0, 0], line = (x) => Math.max(0, 1 - ((x[1] - 0.86) * n / 1.6) ** 2), soft = blot(n, 3), sharp = blot(n, 1.1);
   const fluid = picture(n, (x) => soft(x).map((c, k) => c + ([0.9, 0.3, 0.6, 1][k] - c) * line(x))), film = picture(n, sharp);
   const drawn = next(n, { now: fluid, was: film, wind: still, drawn: true }), not = next(n, { now: fluid, was: film, wind: still });
-  const on = (i) => line([(i % n + 0.5) / n, (Math.floor(i / n) + 0.5) / n]);
+  const on = (i) => line([(i % n + 0.5) / n, (Math.floor(i / n) + 0.5) / n]), tenth = (i) => film.cells[i].map((x, k) => x + TOWARD * (fluid.cells[i][k] - x));
   assert.ok(Math.max(...drawn.cells.map((c, i) => (on(i) > 0.6 ? apart(c, fluid.cells[i]) : 0))) < 0.02, 'the line is there');
-  assert.ok(Math.max(...drawn.cells.map((c, i) => (on(i) === 0 ? apart(c, film.cells[i]) : 0))) < 0.02, 'and nothing else is another');
-  assert.ok(Math.max(...not.cells.map((c, i) => apart(c, film.cells[i]))) < 1e-6, 'where no hand has drawn the fluid is not asked');
+  assert.ok(Math.max(...drawn.cells.map((c, i) => (on(i) === 0 ? apart(c, tenth(i)) : 0))) < 0.02, 'and elsewhere it is the film\'s own, but for the tenth of every picture');
+  assert.ok(Math.max(...not.cells.map((c, i) => apart(c, tenth(i)))) < 1e-6, 'where no hand has drawn that tenth is all');
+});
+
+test('the film\'s ink and the fluid\'s are one ink on the two sides of a mirror: what sets them apart grows less by a tenth at each picture, wherever the wind has brought it', () => {
+  // (his ask of Sun 27 Dec 2026, 19:19: "see if … it satisfies the time reversal equation across the mirror". By the walk alone the two went their own ways for as long as an ink lasts)
+  const n = 28, PICTURES = 8, fluid = (k) => picture(n, (x) => blot(n, 2.4)(from(x, k * SIXTH))), gap = (a, b) => Math.sqrt(a.cells.reduce((s, c, i) => s + (c[1] - b.cells[i][1]) ** 2, 0) / n / n);
+  // (the film begins a cell and a half aside)
+  let was = picture(n, (x) => blot(n, 2.4)([x[0] - 1.5 / n, x[1]])); const first = gap(was, fluid(0)); let alone = was;
+  for (let k = 1; k <= PICTURES; k++) { was = next(n, { now: fluid(k), was, wind }); alone = next(n, { was: alone, wind }); }
+  const left = gap(was, fluid(PICTURES)) / first, kept = gap(alone, fluid(PICTURES)) / first;
+  assert.ok(kept > 0.8, `by the walk alone ${kept.toFixed(2)} of it is left`);
+  assert.ok(left < 1.25 * (1 - TOWARD) ** PICTURES, `and ${left.toFixed(2)} with the tenth, where ${((1 - TOWARD) ** PICTURES).toFixed(2)} is what eight tenths leave`);
 });
 
 test('where the flow presses fine threads together the film has their mean, and not one here and one there', () => {
