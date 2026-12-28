@@ -78,9 +78,11 @@ export function stepsBack(kind, motion, G, n) {
 
 /** The picture before of a hyperbolic surface past 16 times, or on the way there and back, that a hand has zoomed since: as this one shows it, but so much smaller about the place under the hand (disc.js, hypGeom). Its own camera counts from another place than this one's does. */
 const beforeZoom = (was, G) => (G && G.came && was && was.deep !== G.deep ? { ...G, seen: G.came } : was);
+/** The place `s` of a chart as the picture showed it that G stands for: as it is, or where beforeZoom has it. */
+const seenBy = ({ seen }, s) => (seen ? [seen.x + seen.by * (s[0] - seen.x), seen.y + seen.by * (s[1] - seen.y)] : s);
 /** Where the chart of the geometry G shows the picture's point p: [x, y], or null where it does not. */
 function placeOn(kind, G, p) {
-  if (G.seen) { const s = project(G, p), { by, x, y } = G.seen; return Number.isFinite(s[0] + s[1]) ? [x + by * (s[0] - x), y + by * (s[1] - y)] : null; }
+  if (G.seen) { const s = project(G, p); return Number.isFinite(s[0] + s[1]) ? seenBy(G, s) : null; }
   if (kind === 'S' && p[2] < 0 && (G.chartId === GLOBE_ID || G.chartId === PROJDISC_ID)) return null;
   const s = kind === 'H' ? project(G, p) : kind === 'S' ? projectSphere(G, p) : projectEuclid(G, p);
   return !Number.isFinite(s[0] + s[1]) || (kind === 'E' && G.chartId === RIEMANN_ID && !(s[2] > 0)) ? null : s;
@@ -498,6 +500,6 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     ctx.setLineDash([]);
   }
   /** How a thing came that goes with no point of the picture, over the step: place(G, M) says where it stands on the chart G once the points have gone by M (null: they stand). */
-  const back = (place) => { const a = place(was, first), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
+  const back = (place) => { const a = seenBy(was, place(was, first)), b = place(G, null); return [a[0] - b[0], a[1] - b[1]]; };
   return { kind, G, was, stepPx, soft, steps, goes, oneBack, straightBack, shapes, specks, lines, layMany, manyMarks, manyHeads, stroke, back, laid: () => laid };
 }
