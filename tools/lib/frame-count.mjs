@@ -122,6 +122,7 @@ export function countingPage() {
           const t = gl.createTexture(), fb = P.createFramebuffer.call(gl); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); bind(gl, gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); T[k] = { t, f: fb };
         }
         T.said = new Float32Array(4 * T.w * T.h);
+        gl.bindTexture(gl.TEXTURE_2D, sheet);                 // (the mesh may read its places from what is bound there, as the sparks of the Jets do)
       }
       bind(gl, gl.FRAMEBUFFER, T.big.f); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (was.on[3][1]) gl.enable(gl.SCISSOR_TEST);
       gl.useProgram(twin.p); for (const give of twin.give) give();

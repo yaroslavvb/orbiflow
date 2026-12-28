@@ -196,14 +196,27 @@ export function netPage({ px = 40 } = {}) {
     const r = pane().getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
+  /**
+   * The place nearest to (x, y) in the window at which the picture lies on top. A card may lie over the middle of the pane, as Play's list does on a phone: a hand that came down there was on the card's own dial, and the picture stood
+   * (Mon 28 Dec 2026: so in every view of the budgets with a generator lit).
+   */
+  N.onPicture = (x, y) => {
+    const box = pane().getBoundingClientRect(), on = (u, v) => { const e = document.elementFromPoint(u, v); return e?.tagName === 'CANVAS' && pane().contains(e); };
+    let at = [x, y], least = on(x, y) ? 0 : Infinity;
+    for (let v = box.top + 8; least && v < box.bottom; v += 8) for (let u = box.left + 8; u < box.right; u += 8) { const far = Math.hypot(u - x, v - y); if (far < least && on(u, v)) { least = far; at = [u, v]; } }
+    return at;
+  };
   /** The hand is over the middle of the picture: from elsewhere on a disc one long step and many short ones do not go quite the same way, and the sharp pictures stood up to five px beside it by the rim. */
-  const mid = () => {
+  const middle = () => {
     const r = pane().getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, side: Math.min(r.width, r.height) };
     if (page().state().main === 'surface' && !page().unfold.state().open) return at;
     // (the half-plane has its middle one unit over its rim, and a frieze's ring has a hole in the middle: there the hand is on the band)
     const v = page().paintView(), c = document.getElementById('c2').getBoundingClientRect(), g = v.geom, x = g && v.chart === 'uhp' ? g.cx : v.cx, y = g && v.chart === 'uhp' ? g.y0 - g.S : v.chart === 'ring' ? v.cy - v.euclidGeom.ringMid : v.cy;
-    return x > 0.1 * v.W && x < 0.9 * v.W && y > 0.1 * v.H && y < 0.9 * v.H && c.width > 0.8 * r.width ? { ...at, clientX: c.left + x, clientY: c.top + y } : at;
+    // (on a phone the Pattern's own canvas waits beside the window while the Surface is shown, and what lies open is drawn in the Surface's pane: there the hand has the same part of it)
+    const [left, top] = c.right > r.left && c.left < r.right ? [c.left + x, c.top + y] : [r.left + (x / v.W) * r.width, r.top + (y / v.H) * r.height];
+    return x > 0.1 * v.W && x < 0.9 * v.W && y > 0.1 * v.H && y < 0.9 * v.H && c.width > 0.8 * r.width ? { ...at, clientX: left, clientY: top } : at;
   };
+  const mid = () => { const at = middle(), [clientX, clientY] = N.onPicture(at.clientX, at.clientY); return { ...at, clientX, clientY }; };
   const send = (ev, at) => { (document.elementFromPoint(at.clientX, at.clientY) || document.body).dispatchEvent(ev); };
   const wheel = (o) => { const at = mid(); send(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaMode: 0, clientX: at.clientX, clientY: at.clientY, ...o }), at); };
   /** The hand that takes the whole picture along in its pane (src/place-hand.js): a mouse with Alt, down from its first step until N.lift. */
@@ -230,6 +243,7 @@ export function netPage({ px = 40 } = {}) {
     const o = page(), m = o.model(), st = m.st, d = o.disc, z = o.zip.state(), flat = (v) => (typeof v === 'number' ? [v] : Array.isArray(v) || ArrayBuffer.isView(v) ? Array.from(v).flatMap(flat) : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []);
     return flat([m.kind === 'H' ? o.gone() : st.view || [], st.peircePan ? slid([...st.peircePan]) : [], m.kind === 'E' ? d.riemannView : [], Math.log(o.state().zoom), d.placed().off, o.stage.view, z.open ? [z.q, Math.log(z.zoom || 1)] : []]);
   };
+  N.pose = pose;
   /** One frame with a hand's part in it, and how the pane stands after it. */
   N.go = async (hand, part = 0) => { await S.frame(hands[hand] && part ? () => hands[hand](part) : null); return pose(); };
   /** What a cell asks for beside its address, one thing after another: features chosen by their place in the row (`choose:0,1`), a generator lit from Play's list (`lit:orbit`). */
