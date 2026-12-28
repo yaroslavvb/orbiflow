@@ -54,8 +54,8 @@ section('A print that moves by itself is frames to the meter: the Clocks\' hands
       const running = await over(P, 90);
       await P.keyboard.press('Space'); await waitFrames(P, 6);
       const stopped = [await held(P), await over(P, 60)];
-      // (Play lets a held print go, and Space then stops the turn alone: the print moves by itself again)
-      await P.evaluate(() => document.getElementById('go2').click()); await waitFrames(P, 12);
+      // (Space lets a held print go as it held it, and Play leaves it as it is: since Wed 16 Dec 2026 the print has a key of
+      // its own beside Play's, and Space is that key's. Until then Play let it go)
       await P.keyboard.press('Space');
       await rest(P); await waitFrames(P, 8);
       const again = [await held(P), await over(P, 60)];
