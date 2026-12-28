@@ -1,10 +1,10 @@
 // fluid-hyp-zoom-gl.test.js — unit & mock-WebGL2 tests for the conformal Poincaré-disc nested hyperbolic zoom solver.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature, cutsOf, setTw } from '../src/model.js';
-import { buildFluidDomain } from '../src/fluid-domain.js';
+import { makeModel, parseSignature, cutsOf, doCut, refresh, setTw } from '../src/model.js';
+import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { packSplatPktMeta } from '../src/fluid-zoom-core.js';
-import { inv, mdot, mul, rot, tx, ty } from '../src/hyp.js';
+import { apply, inv, mdot, mul, rot, toOrigin, tx, ty } from '../src/hyp.js';
 import { flag, setFlags, resetFlags } from '../src/flags.js';
 import {
   SPHERE_ZOOM_SHADERS,
@@ -392,6 +392,26 @@ test('where a slider gives the piece another middle the window stays under the p
   uploads.length = 0;
   at(other); assert.equal(uploads.length, 0, 'the same piece: its walls are here');
   at({ ...one, key: other.key }); assert.ok(uploads.length > 0, 'another piece by that key: its walls are told anew');
+  hz.dispose();
+});
+
+test('under a slider the window goes over to the next piece with the piece\'s own ink, as the two lie under one picture, and its picture stands still', () => {
+  // (a Twist leaves the tile in the middle where it is, and a piece that stands on the pair of pants across the cut slides under it: until Mon 28 Dec 2026 the window kept its camera in the piece's frame, and leapt by as much as the
+  // slider had gone in nine pictures, 60 px on the band. slider-hold.js)
+  resetFlags();
+  const env = createMockWebGL2(), shifts = [];
+  env.gl.uniformMatrix3fv = (at, _, m) => { if (at?.name === 'uShiftM') shifts.push(Array.from(m)); };
+  const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR }, tex = { attach: (u) => u }, off = (m) => Math.max(...m.map((x, i) => Math.abs(x - (i % 4 ? 0 : 1))));
+  const m = makeModel(parseSignature('3333')), { id } = doCut(m, { f: 0 }, { f: 1 }), y = 1 - buildFluidDomain(m).domPants, M = m.geo.M[y];
+  // (the tile in the middle is of the other pair of pants than the piece's own)
+  m.st.root = y; m.st.view = mul(toOrigin(apply(M, m.geo.hex[y].centre)), M); refresh(m);
+  const hz = createFluidHypZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt }), at = (d) => hz.syncWindow(d, { M: picToDomMatrix(m, d).M, wantHalfR: 0.34, zoom: 3, parentPpt: 2.5, parentVelTex: tex, parentDyeTex: tex, dt: 0.1 });
+  setTw(m, id, 0.01); const one = buildFluidDomain(m); assert.equal(at(one), true); at(one);
+  setTw(m, id, 0.1); at(one);
+  const other = buildFluidDomain(m), from = picToDomMatrix(m, one).M, to = picToDomMatrix(m, other).M;
+  assert.ok(off(mul(to, inv(from))) > 0.1, 'the one piece lies elsewhere in the picture than the other');
+  shifts.length = 0; hz.goesOver?.(other, { from, to }); at(other);
+  assert.ok(shifts.every((m) => off(m) < 1e-6), `the picture stood still, and the window with it (${shifts.map((m) => off(m).toFixed(3)).join(' ')})`);
   hz.dispose();
 });
 
