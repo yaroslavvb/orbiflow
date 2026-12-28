@@ -279,21 +279,22 @@ function speckOff(sig, { way, tc = '', at, twist }) {
   const m = makeModel(parseSignature(sig)), R = rng(12); if (!cutsOf(m).length) doCut(m, { f: 0 }, { f: 1 });
   tcClear(); if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
   for (let i = 0; i < 2; i++) slideBy(m, R);
-  let queue = null, pieces = 0, speck = null;
+  let queue = null, pieces = 0, speck = null, piece = null, came = null, laid = null;
   const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
     deps: quiet({ getModel: () => m, getPrintKind: () => 'jets' }), host: quiet({ perf: quiet(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: no }), loop, devLoop: {}, showEngine() {}, ui: quiet({ isStale: no }),
     ask: { isWaves: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
-    fluidGL: quiet({ setDomain(_, { remapM }) { pieces++; if (speck) speck = apply(inv(remapM), speck); } }),
+    fluidGL: quiet({ setDomain(_, { remapM }) { pieces++; if (speck) came = { piece, remapM }; } }),
   });
   dom.ensure();
   if (tc && !loop.fluidDomain.tc) return null;
   const [set, id, v, by] = slidersOf(m).find(([set]) => set === (twist ? setTw : setLen)), place = pt(...at), there = () => (m.st.elementary ? { M: m.st.view } : locate(geometry(m.st), place)), was = there();
   let here = twist ? [0, 1, 2, 3, 4, 5].map((a) => apply(turnAbout(place, a), apply(slide(ORIGIN, place), pt(0.12, 0.05)))).find((p) => matDiff(locate(geometry(m.st), p).M, was.M) < 1e-6) : place, most = 0, stays = true;
   // (stays: under Play the middle comes to another tile by and by, which the slider holds then)
-  const lies = () => apply(picToDomMatrix(m, loop.fluidDomain).M, here), goes = (S) => { shift(m, S); here = apply(S, here); was.M = mul(S, was.M); };
-  speck = lies();
-  // (the speck is told by the copy that the picture shows it on, for that one goes over into the next piece)
-  const picture = () => { loop.stepFrame++; const p = lies(), off = apartIn(loop.fluidDomain, p, speck); if (off < 1e-6) speck = p; stays &&= way !== 'play' || !twist || matDiff(there().M, was.M) < 1e-5; if (stays) most = Math.max(most, off); const f = queue; queue = null; if (f?.()) queue = f; };
+  const lies = () => apply(picToDomMatrix(m, loop.fluidDomain).M, here), goes = (S) => { shift(m, S); here = apply(S, here); laid &&= apply(S, laid); was.M = mul(S, was.M); };
+  speck = lies(); piece = loop.fluidDomain;
+  // (a new piece has at each of its places the ink that the last one had where that place lay, folded into it as the card folds it. Over a wall of the piece that tears it; what stood in the middle of the pane as the two were laid on one
+  // another, `laid`, is not to be torn, and is asked for)
+  const picture = () => { loop.stepFrame++; const p = lies(), mid = (d) => apply(picToDomMatrix(m, d).M, laid), off = came ? apartIn(came.piece, apply(came.remapM, foldPoint(loop.fluidDomain, mid(loop.fluidDomain)).q), mid(came.piece)) : apartIn(loop.fluidDomain, p, speck); if (came || off < 1e-6) speck = p; came = null; piece = loop.fluidDomain; stays &&= way !== 'play' || !twist || matDiff(there().M, was.M) < 1e-5; if (stays) most = Math.max(most, off); const f = queue; queue = null; if (f?.()) { queue = f; laid = place; } };
   for (let i = 1; i <= 24; i++) {
     if (way === 'play') { goes(slide(ORIGIN, pt(0.008, 0.005))); settle(m); }
     set(m, id, v + 0.5 * i * by * (twist ? 2 : 1), true, place);
