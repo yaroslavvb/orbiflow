@@ -23,6 +23,8 @@ import { GLSL_HDR, HYP_MINKOWSKI_GLSL } from './fluid-shaders-common.js';
 export const STRETCH = 8, STRETCHES = 16;
 /** The copies' table has so many to a row. */
 export const PLACES_WIDE = 64;
+/** Half of a step of the fluid (seconds). The engine lays its spots at the beginning of a step, and the wind of the whole step carries them: what is laid is that much farther down the wind than its mouth. */
+export const HALF_STEP = 1 / 120;
 
 /**
  * The ball's page (tc-turn.js, "The page"): a box of Lambert's equal-area map about its middle, [-uHalf, uHalf] each way. Where a place s of
@@ -171,7 +173,7 @@ vec4 walk(sampler2D a, sampler2D b, vec2 x, float whole, float since, float fade
     if (part <= 1e-6) continue;
     float k = min(1.0, (float(i) + 0.5) * uStretch / whole);
     vec2 m = carried(p, -0.5 * part, p, windOf(a, b, p, k)), v = windOf(a, b, m, k);
-    lay(m, i, row, part, pow(fade, old + 0.5 * part), ink, bare);
+    lay(carried(m, -${HALF_STEP.toFixed(8)}, m, v), i, row, part, pow(fade, old + 0.5 * part), ink, bare);
     p = home(carried(p, -part, m, v));
     old += part;
   }

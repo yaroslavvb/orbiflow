@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { glsl } from './_glsl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { HALF_STEP } from '../src/fluid-walk-shaders.js';
 import { GLSL_HDR, STEEPEN_GLSL } from '../src/fluid-shaders-common.js';
 
 const grow = glsl(TURN_PROGRAMS.grow[1]), SIXTH = 1 / 6;
@@ -76,7 +77,7 @@ test('what a jet has laid since the last picture is in the next one, and where t
   const n = 32, v = [0.45, 0.12], mouth = [0.2, 0.35], wide = 3.4 / n, colour = INK.slice(0, 3), speed = Math.hypot(...v);
   const erf = (x) => { const s = Math.sign(x), t = 1 / (1 + 0.3275911 * Math.abs(x)); return s * (1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x)); };
   const stream = (t) => (x) => {
-    const d = [roundTo(x[0] - mouth[0]), roundTo(x[1] - mouth[1])], along = (d[0] * v[0] + d[1] * v[1]) / speed, across2 = d[0] ** 2 + d[1] ** 2 - along ** 2;
+    const d = [roundTo(x[0] - mouth[0] - v[0] * HALF_STEP), roundTo(x[1] - mouth[1] - v[1] * HALF_STEP)], along = (d[0] * v[0] + d[1] * v[1]) / speed, across2 = d[0] ** 2 + d[1] ** 2 - along ** 2;
     const much = 1 - Math.exp(-90 * (Math.sqrt(Math.PI) * wide / 2 / speed) * Math.exp(-across2 / wide ** 2) * (erf(along / wide) - erf((along - speed * t) / wide)));
     return [...colour, 1].map((c) => c * much);
   };

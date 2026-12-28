@@ -27,11 +27,11 @@ import { squareTo } from './tc-group.js';
 
 /** How many walls of the surface's own piece the walk of a turn may have (fluid-turn-gl.js keeps them in a shader's arrays). */
 export const TURN_MAX_WALLS = 40;
-/** How many pictures of the fluid are kept in a period. Between two of them the ink is carried along the film's own flow, except at a nozzle. */
+/** How many pictures of the fluid are kept in a period. Between two of them the ink is found by a walk along the wind to the one before (fluid-walk-shaders.js). */
 export const TURN_SHOTS = 36;
 /** How much lag the film takes to change over where its time comes round (seconds of the film). */
 export const TURN_FADE = 0.4;
-/** How far past the newest picture the film may be read: the ink is carried on along the flow (seconds). */
+/** How far past the newest picture the film may be read: the ink goes on with the wind (seconds). */
 export const TURN_AHEAD = 0.06;
 
 /** The time between two kept pictures (seconds), and how many places the ring has. */

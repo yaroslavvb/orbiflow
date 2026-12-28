@@ -18,7 +18,7 @@ import { turnFor, turnPage } from '../src/tc-turn.js';
 import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
-import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES } from '../src/fluid-walk-shaders.js';
+import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCHES, HALF_STEP } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { GLSL_HDR } from '../src/fluid-shaders-common.js';
@@ -195,8 +195,8 @@ test('a jet at rest in an even wind has a stream with no dents in it, as wide an
   // (the fluid lays a spot in each step over what is there. After many steps a place has 1 - exp(-the sum of them), and the sum along an even way is a known one)
   const mouth = [0.2, 0.35], wide = 0.05, wind = [0.45, 0.12], colour = [0.2, 0.9, 0.45], speed = Math.hypot(...wind), wave = { at: () => [...wind, 0, 1] };
   const erf = (x) => { const s = Math.sign(x), t = 1 / (1 + 0.3275911 * Math.abs(x)); return s * (1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x)); };
-  // (the seconds of whole spot that a place has had since `since` seconds ago)
-  const had = ([x, y], since) => { const d = [x - mouth[0], y - mouth[1]], along = (d[0] * wind[0] + d[1] * wind[1]) / speed, across2 = d[0] ** 2 + d[1] ** 2 - along ** 2; return (Math.sqrt(Math.PI) * wide / 2 / speed) * Math.exp(-across2 / wide ** 2) * (erf(along / wide) - erf((along - speed * since) / wide)); };
+  // (the seconds of whole spot that a place has had since `since` seconds ago. The fluid lays a spot at the beginning of a step and then carries it: it stands half a step down the wind)
+  const had = ([x, y], since) => { const d = [x - mouth[0] - wind[0] * HALF_STEP, y - mouth[1] - wind[1] * HALF_STEP], along = (d[0] * wind[0] + d[1] * wind[1]) / speed, across2 = d[0] ** 2 + d[1] ** 2 - along ** 2; return (Math.sqrt(Math.PI) * wide / 2 / speed) * Math.exp(-across2 / wide ** 2) * (erf(along / wide) - erf((along - speed * since) / wide)); };
   const told = { ...BARE, uA: wave, uB: wave, uWhole: 1 / 6, uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...mouth, 0, 1 / 16]), uLaid: table(16, 1, () => [...colour, wide]) };
   let worst = 0, lit = 0;
   for (let k = 0; k < 600; k++) for (const since of [0.031, 1 / 6]) {

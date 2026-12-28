@@ -34,7 +34,7 @@
 // a frame shows one picture, moved as the wind has moved it, with the mouths' ink of the meantime on it, and never two that are faded into one another.
 
 import { I3, toColMajor3, clamp01 } from './gl-math.js';
-import { TURN_SOLVE, turnEvery, turnSlots, turnNeed, turnTimes, turnBracket } from './tc-turn.js';
+import { TURN_SOLVE, turnEvery, turnSlots, turnNeed, turnLag, turnTimes, turnBracket } from './tc-turn.js';
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { STRETCH } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
@@ -254,12 +254,13 @@ function createRing({ gl, createFbo, forgotten }) {
  *                             ink is shown, and so much of its flow is in the wind. Nothing in the page sets them.
  *   made()                    its programs are all there
  *   isStuck(ctx, turn, domain)   the card cannot do it on this piece, and nothing will change that (another piece is tried anew)
- *   stats()                   { on, ready, covered, need, kept, slots, inkRes, velRes, bytes, gain, wind, far, shown, shots, bakes, misses, problem, stuck }
+ *   stats()                   { on, ready, covered, need, kept, slots, inkRes, velRes, bytes, gain, wind, far, shown, shots, bakes, misses, problem, stuck, and `lag`: how long ago the film's
+ *                             moment was (tc-turn.js, turnLag) }
  */
 export function createTurnGL({ gl, program, createFbo }) {
   const programs = waitedPrograms(program), mouths = createMouths({ gl, createFbo });
   let films = true, clock = 0, gain = 0, nozzle = 0, jets = NO_JETS, brushes = 0, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
-  let shown = 0, bakes = 0, misses = 0;
+  let shown = 0, bakes = 0, misses = 0, own = null;
   const band = { ink: 1, flow: 1 }, mat3 = new Float32Array(9);
   // (the wind: its picture, and how much of the film's flow is in it, which comes in by degrees when the film first has it)
   let windFbo = null, windDims = '', share = 0, sharedAt = 0;
@@ -351,7 +352,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     on = baked = false;
     if (!turn || !domain || !(turn.period > 0)) { if (ring.begun()) ring.forget(); filmKey = ''; problem = ''; stuck = false; return false; }
     const { kind } = domain, ball = ballOf(ctx, domain);
-    on = true;
+    on = true; own = turn;
     if (kind === 'S' && !ball) return fail('');
     const pk = pieceKey(ctx, domain), key = keyOf(turn, pk);
     if (key !== filmKey) { ring.forget(); filmKey = key; stuck = false; }
@@ -661,7 +662,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     lost() { ring.lost(); mouths.lost(); ballHeld = null; forgetPictures(); programs.forget(); filmKey = ''; stuck = made = false; },
     stats() {
       const { full, ...of } = ring.stats();
-      return { on, ready: on && !problem && baked && full, ...of, bytes: bytes(), gain, clock, wind: share, shown, bakes, misses, problem, stuck };
+      return { on, ready: on && !problem && baked && full, ...of, bytes: bytes(), gain, clock, lag: on ? turnLag(clock, own.at * own.part, own.period) : 0, wind: share, shown, bakes, misses, problem, stuck };
     },
   };
 }

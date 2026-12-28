@@ -1,4 +1,4 @@
-import { TURN_SHOTS } from '../../../src/tc-turn.js';
+import { TURN_SHOTS, TURN_FADE } from '../../../src/tc-turn.js';
 
 // ---- How evenly the Jets' ink moves ("Time + Color" with a time reversal), read off the Jets' own picture.
 //
@@ -71,11 +71,16 @@ export function evenness(pictures, w, h, { steps = 10 } = {}) {
 /**
  * The same of the stopped Jets on a page, stepped a sixtieth at a time from one picture of the film to the one after the next and a little on: { both, alone }, with the film's ink and without it, at the same
  * steps. `by`: how many CSS px of the pane are one of the picture's that is read. Gives null where the page has no film, or the time between two of its pictures is not a whole number of steps.
+ *
+ * Twice in a period the film's moment comes round to now, and the film goes over to that of the next period within two tenths of a second (src/tc-turn.js, TURN_FADE). Where a fluid has not quite settled, as a
+ * rosette's has not when its solve ends, the ink changes there. That is another matter, and no such moment is among the steps that are read.
  */
 export async function inkMoves(page, { frames = 24, by = 3 } = {}) {
-  const read = await page.evaluate(async ({ frames, by, PICTURES }) => {
-    const f = window.orbiflow, steps = (60 * f.tc().period) / PICTURES, box = document.getElementById('stage2').getBoundingClientRect(), out = [[], []];
-    if (!Number.isInteger(steps) || !f.jetsTurn()) return null;
+  const read = await page.evaluate(async ({ frames, by, PICTURES, FADE }) => {
+    const f = window.orbiflow, { period } = f.tc(), steps = (60 * period) / PICTURES, box = document.getElementById('stage2').getBoundingClientRect(), out = [[], []];
+    if (!Number.isInteger(steps) || !f.jetsTurn().ready) return null;
+    // (the lag grows by two steps in each)
+    for (let k = 0; k < 90; k++) { const { lag } = f.jetsTurn(); if (lag > FADE + 0.05 && lag + (2 * frames) / 60 < period - 0.05) break; f.jetsStep(1); }
     let w = 0, h = 0;
     function look() {
       const { w: wide, data: d } = f.shot(), q = Math.max(1, Math.round((by * wide) / box.width)), high = d.length / 4 / wide;
@@ -92,7 +97,7 @@ export async function inkMoves(page, { frames = 24, by = 3 } = {}) {
     }
     f.jetsTurn({ band: { ink: 1 } });
     return { w, h, steps, out };
-  }, { frames, by, PICTURES: TURN_SHOTS });
+  }, { frames, by, PICTURES: TURN_SHOTS, FADE: TURN_FADE });
   if (!read) return null;
   const [both, alone] = read.out.map((list) => evenness(list.map((text) => new Uint8Array(Buffer.from(text, 'base64'))), read.w, read.h, { steps: read.steps }));
   return { both, alone };

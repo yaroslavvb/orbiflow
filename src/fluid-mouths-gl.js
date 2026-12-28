@@ -6,7 +6,7 @@
 // table of its own for the stretches that come after it, and that is the same when the next picture is made and in every frame that is shown from the first.
 
 import { inkMouths, inkReach, inkAt } from './jet-packets.js';
-import { PLACES_WIDE, STRETCH, STRETCHES } from './fluid-walk-shaders.js';
+import { PLACES_WIDE, STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
 import { freeTargets } from './fluid-kept-gl.js';
 import { apply3, mul3, transpose3, len3, sub3 } from './gl-math.js';
 
@@ -124,7 +124,7 @@ export function createMouths({ gl, createFbo }) {
     /** What each source lays in the stretches that come after the time t (seconds), `every` of them long together eight: a table for lay(), into `out` where that is as large. */
     laidAfter(t, every, out = null) {
       const wide = 4 * STRETCHES, size = wide * Math.max(1, of.mouths.length), table = out && out.length === size ? out : new Float32Array(size), lay = of.mouths.slice(0, live);
-      for (let i = 0; i < STRETCHES; i++) inkAt(set, lay, t + ((i + 0.5) * every) / STRETCH, table, 4 * i, wide);
+      for (let i = 0; i < STRETCHES; i++) inkAt(set, lay, t + ((i + 0.5) * every) / STRETCH + HALF_STEP, table, 4 * i, wide);
       return table.fill(0, wide * live);
     },
     /** The tables told to a program of the walk, on the units from `unit` on (five of them): what is laid by one or two pictures of the film; `home`: the hyperbolic plane's own table, else the ball's. */
