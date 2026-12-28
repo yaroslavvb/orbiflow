@@ -23,6 +23,9 @@ import { wheelOf, wheelCode, turnInk, turnInkBack } from './color-sym.js';
 /** How many copies of the surface's own piece the fluid's piece `d` holds: one for each value of its assignment, or where the colours are carried over its walls one for each time. */
 export const copiesOn = (d) => d?.times?.N ?? d?.tc?.N ?? 1;
 
+/** Whether that is one copy, or no assignment is on: what is laid on such a piece has no image in another copy that must be laid as well. */
+export const isAlone = (d) => !d.tc || d.times?.N === 1;
+
 const movesColors = (v) => v.p.some((x, c) => x !== c);
 /** Whether the colours of the assignment `tc` can be carried over walls. */
 export const inksCanCross = (tc) => tc.kind === 'H' && !tc.turns && tc.vals.some(movesColors) && tc.vals.every((v) => wheelCode(v.p) >= 0);

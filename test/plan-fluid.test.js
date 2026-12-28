@@ -59,14 +59,16 @@ export const CHANGES_NOTHING = {
 // A strip in the plane has a wallpaper's flow and ink since Sun 27 Dec 2026, on every device: its cells are held to the old lines of the wallpaper
 // that has its sides. (Until then it had a flow of 160 on a desk, and 256 for 384 texels of ink on a phone.)
 const asWallpaper = (domain) => (domain?.frieze ? { ...domain, frieze: false } : domain);
-const simResUpdated = (cell) => legacy.simRes({ ...cell, domain: asWallpaper(cell.domain) });
+// (and a piece whose walls carry the colours of an assignment, `times`, has the grids of the surface without them: his ask of the same day for oo in two colours)
+const bare = (domain) => (domain?.times ? { ...domain, colorSym: undefined } : domain);
+const simResUpdated = (cell) => legacy.simRes({ ...cell, domain: asWallpaper(bare(cell.domain)) });
 const dyeGridUpdated = (cell) => legacy.dyeGrid(cell.opts.isPhone ? { ...cell, domain: asWallpaper(cell.domain) } : cell);
 
 // dyeRes intentionally diverged from df5c945 for n-1216-144741: tablet_high (>= 950 px short side, tier <= 1)
 // upgrades hyperbolic charts to >= 1024 dyeRes regardless of domHalf so *2223 tc (maxH=0.44) and peers match desktop sharpness;
 // test/legacy/plan-fluid.mjs stays untouched at df5c945 while proveLevers verifies the updated rule here.
 function dyeResUpdated(args) {
-  const { wantAdaptiveDyeResCfg, domain, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD, inkPitch } = args;
+  const { wantAdaptiveDyeResCfg, chart, zoom, DYE_RES_FLAT, DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnlyNow, isTouch, gpuClass, tier, lastCanvasW, lastCanvasH, fullGrids, isWideEuclidPlane, isPowerVrD, inkPitch } = args, domain = bare(args.domain);
   const full = wantAdaptiveDyeResCfg(domain, chart, zoom, {
     dyeResFlat: DYE_RES_FLAT, currentDyeRes: DYE_RES, isPhone, domHx, domHy, displayFilter, stepRate, dyeOnly: dyeOnlyNow,
   });

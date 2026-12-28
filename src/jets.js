@@ -8,8 +8,8 @@ import { clamp } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, nearbySplatCopies2, nearbySplatCopiesS2, tangentBasis, MAX_SPLAT_COPIES } from './fluid-domain-copies.js';
 import { torusUv } from './fluid-domain-flat.js';
-import { slotsFor } from './color-sym.js';
-import { onPiece, inksRound } from './tc-inks.js';
+import { slotsFor, inkHome } from './color-sym.js';
+import { copiesOn, isAlone, onPiece, inksRound } from './tc-inks.js';
 import { TC_MAX_JETS } from './tc-kernel.js';
 import { gapOf } from './tc-group.js';
 import { JET_INKS } from './ink-palette.js';
@@ -32,13 +32,14 @@ export function buildJets(model, domain, sc = null) {
   if (!model || !domain || model.kind === 'B') return { kind: domain ? domain.kind : 'B', key: '', radius: 0, jets: [], wells: [] };
   // (a colouring or a timing is on: the nozzles are those of the surface's own piece, each laid once in every copy
   // of it that the fluid's piece holds)
-  const tc = domain.tc || null;
+  // (or once, where one copy is all that it holds and its walls carry the colours, tc-inks.js: then they are the jets of the surface without the colours)
+  const tc = domain.tc || null, alone = isAlone(domain), copies = copiesOn(domain);
   const sources = jetNozzles(model, tc ? tc.base : domain, sc, tc);
-  const most = budgetOf(sources, tc);
-  const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, most.jets)) : sources;
+  const most = budgetOf(sources, alone ? null : tc, copies);
+  const nozzles = tc ? onPiece(domain, tcNozzles(tc, sources, domain.mid, (most.jets * tc.N) / copies)) : sources;
 
   const { jets, lost } = layJets(domain, nozzles, most.jets);
-  if (domain.kind === 'H' && !tc && lost.length && domain.walls && domain.walls.length) layStandIns(domain, jets, lost);
+  if (domain.kind === 'H' && alone && lost.length && domain.walls && domain.walls.length) layStandIns(domain, jets, lost);
   evenSpeeds(domain, jets);
   const own = inkJets(jets, tc);
   nameJets(jets, tc);
@@ -49,8 +50,8 @@ export function buildJets(model, domain, sc = null) {
   return tc ? timedJets(domain, set, sources.length) : set;
 }
 
-/** How many jets and wells the piece may have. */
-function budgetOf(sources, tc) {
+/** How many jets and wells the piece may have, with so many `copies` of the surface's own on it. */
+function budgetOf(sources, tc, copies = tc?.N) {
   if (!tc) return { jets: MAX_JETS, wells: MAX_WELLS };
   // A cone or mirror corner needs its own orbit. Apply the ordinary source
   // budget per piece, before copying. Coincident wells merge after colouring.
@@ -58,8 +59,8 @@ function budgetOf(sources, tc) {
   // emission loop could stop partway through the copies of its first jet.
   const centres = sources.some(s => s.kind === 'corner' || s.kind === 'cone');
   return {
-    jets: Math.max(TC_MAX_JETS, (centres ? MAX_JETS : 1) * tc.N),
-    wells: centres ? Math.max(TC_MAX_WELLS, MAX_WELLS * tc.N) : TC_MAX_WELLS,
+    jets: Math.max(TC_MAX_JETS, (centres ? MAX_JETS : 1) * copies),
+    wells: centres ? Math.max(TC_MAX_WELLS, MAX_WELLS * copies) : TC_MAX_WELLS,
   };
 }
 
@@ -101,18 +102,20 @@ function pushesAt(z, t, l) {
   return { ahead: [mdot(t, tb.e1), mdot(t, tb.e2)], left: [mdot(l, tb.e1), mdot(l, tb.e2)] };
 }
 
+/** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). */
+const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
+
 /** The nozzles laid on the fluid's piece: { jets, lost }, `lost` those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
   const K = domain.kind, tc = domain.tc, jets = [], lost = [];
   for (let ni = 0; ni < nozzles.length && jets.length < maxJets; ni++) {
     const nz = nozzles[ni], J = nz.J, r = nz.radius;
     if (!J.every(Number.isFinite)) continue;
-    const base = { index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0 };
-    if (tc) { base.tcv = nz.tcv; base.src = nz.src; base.tcc = nz.tcc; base.tct = nz.tct || 0; base.tcr = nz.tcr || 0; }
+    const base = { index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
     if (K === 'H') {
       const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
-      // (under a colouring a copy out where the grid is coarse stays too: its jet is blurred there, and it is there)
-      if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (!tc && cellAt(domain, z) > TUNE.coarse * (nz.base || r))) { lost.push(nz); continue; }
+      // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
+      if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (isAlone(domain) && cellAt(domain, z) > TUNE.coarse * (nz.base || r))) { lost.push(nz); continue; }
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
       jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q)) });
     } else if (K === 'E') {
@@ -149,7 +152,8 @@ function layStandIns(domain, jets, lost) {
     const { ahead, left } = pushesAt(toDisc(q), [best[0], best[3], best[6]], [best[1], best[4], best[7]]);
     const rawCopies = nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES);
     placed.push(q);
-    jets.push({ index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: 0.45, gain: 1, turn: 0, radius: r, base: r, sub: 0, up: 0, moved: 1, slot, q, ahead, left, copies: distinctH(rawCopies, r, q) });
+    const its = domain.tc ? { ...copyOf(nz), inkAt: inkHome(domain.colorSym) } : null;
+    jets.push({ index: jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: 0.45, gain: 1, turn: 0, radius: r, base: r, sub: 0, up: 0, moved: 1, slot, q, ahead, left, ...its, copies: codeCopies(domain, distinctH(rawCopies, r, q)) });
   }
 }
 
@@ -226,8 +230,8 @@ function layWell(domain, wl) {
     const { q, colorPerm: inkAt } = foldPoint(domain, [J[2], J[5], J[8]]), z = toDisc(q);
     if (!(z[0] * z[0] + z[1] * z[1] < 0.9955)) return null;
     // Drop shallow wells where grid cells exceed wellCoarse * R (avoids slider hopping); keep deep cusp wells.
-    // (not under a colouring: there every copy of a well stays, or the copies would not be one another's images)
-    if (!wl.deep && !domain.tc && cellAt(domain, z) > TUNE.wellCoarse * R) return null;
+    // (not among copies: there every one of a well stays, or the copies would not be one another's images)
+    if (!wl.deep && isAlone(domain) && cellAt(domain, z) > TUNE.wellCoarse * R) return null;
     const cs = nearbySplatCopies(domain, q, [0, 0], R, MAX_SPLAT_COPIES);
     // Deep cusp wells need tiny dedup threshold so parabolic copies across the Dirichlet wall stay paired.
     const dedupR = wl.deep ? 2e-3 : R;
@@ -249,12 +253,12 @@ function layWells(domain, nozzles, maxWells) {
   let wellsOk = true;
   for (const nz of nozzles) {
     const list = nz.wells || [];
-    if (tc && nz.tcv === 0) wellsOk = wells.length + tc.N * list.length <= maxWells;
+    if (tc && nz.tcv === 0) wellsOk = wells.length + copiesOn(domain) * list.length <= maxWells;
     if (tc && !wellsOk) continue;
     for (const wl of list) {
       if (wells.length >= maxWells) break;
       const w = layWell(domain, wl);
-      if (w && (w.uv || (w.copies && w.copies.length))) wells.push({ ...w, key: keyOf(nz), fi: nz.fi, ...(tc ? { tcv: nz.tcv, src: nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 } : null) });
+      if (w && (w.uv || (w.copies && w.copies.length))) wells.push({ ...w, key: keyOf(nz), fi: nz.fi, ...(tc ? copyOf(nz) : null) });
     }
   }
   return wells;

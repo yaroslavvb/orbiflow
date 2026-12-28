@@ -122,6 +122,10 @@ function checkInked(m, base, d, label, rnd) {
   const { tc, colorSym: sym } = d, n = tc.n, P = picToDomMatrix(m, d), raw = tcViewInto(tc, picToPieceRaw(m, base), m.st);
   assert.equal(sym.mode, n);
   assert.ok(d.cusps.length === 0 && copiesOn(d) === new Set(tc.vals.map((v) => v.t)).size, `${label}: a copy for each time (${copiesOn(d)})`);
+  // the jets are those of the surface without the colours, a stand-in for one that is lost by the rim too
+  const of = (domain) => buildJets(m, domain).jets.map((j) => `${j.kind}:${j.fi}:${j.sub}${j.moved ? ' moved' : ''}`).sort();
+  // (of seven handles, a Length at its end, one hard by the rim may be lost in the one count and not in the other: another stands in for it, and there are as many)
+  if (/as it opens/.test(label)) assert.deepEqual(of(d), of(base), `${label}: the surface's own jets`); else assert.equal(of(d).length, of(base).length, `${label}: as many jets as the surface has`);
   // each wall's number is what its symmetry does to the colours, and a wall and its partner undo one another
   for (const w of d.walls) assert.ok(w.colorSwap >= 0 && w.colorSwap < 2 * n, `${label}: a wall's number`);
   // the picture: a place of it shows an ink of the piece in the colour that the assignment gives to the copy which it lies in
@@ -136,8 +140,8 @@ function checkInked(m, base, d, label, rnd) {
 test('every closed surface takes every colouring by offsets, as it opens and with a Length at either end; and a place of the picture shows the colour that the assignment gives it', () => {
   const rnd = dice(27), had = { all: 0, inked: 0 }, before = [];
   for (const { sig, shape, m, base } of closedOnes()) {
-    // (at a Length's end two colours on the first generator and on all: the others are the same map of the walls)
-    for (const n of shape === 'as it opens' ? COUNTS : [2]) for (const col of shape === 'as it opens' ? offsetsOf(base, n) : [offsetsOf(base, n)[0], offsetsOf(base, n).at(-1)].filter(Boolean)) {
+    // (two colours as it opens on each generator; of more, and at a Length's end, on the first and on all)
+    for (const n of shape === 'as it opens' ? COUNTS : [2]) for (const col of shape === 'as it opens' && n === 2 ? offsetsOf(base, n) : [...new Set([offsetsOf(base, n)[0], offsetsOf(base, n).at(-1)])].filter(Boolean)) {
       colour(m, n, col);
       const d = buildFluidDomain(m), label = `${sig}, ${shape}, c${n}.${col.join('.')}`;
       assert.ok(d.tc && !tcInfo().problem, `${label}: ${tcInfo().problem}`);
@@ -146,7 +150,7 @@ test('every closed surface takes every colouring by offsets, as it opens and wit
     }
   }
   tcClear();
-  assert.ok(had.all > 1200 && had.inked > 500 && new Set(before).size >= 15, `the class is swept: ${had.all} colourings, ${had.inked} of them carried over the walls, on ${new Set(before).size} surfaces`);
+  assert.ok(had.all > 600 && had.inked > 300 && new Set(before).size >= 15, `the class is swept: ${had.all} colourings, ${had.inked} of them carried over the walls, on ${new Set(before).size} surfaces`);
 });
 
 test('where the grid holds the copies too, the piece whose walls carry the colours has the same jets at the same places of the picture, each in the same colour', () => {

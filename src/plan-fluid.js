@@ -240,7 +240,8 @@ export function dyeGrid(dev, s) {
 
 /**
  * The flow grid the engine wants for a surface in a chart: the base by surface and chart (wantAdaptiveSimRes), and
- * finer on the strong classes at the levels that keep the full grids, for a colour-symmetric hyperbolic piece and for a
+ * finer on the strong classes at the levels that keep the full grids, for a colour-symmetric hyperbolic piece (∗238c; one whose
+ * walls carry the colours of an assignment, `times`, has the grids of the surface without them: tc-inks.js) and for a
  * wallpaper or a strip in the plane. (The strips had been left out until Sun 27 Dec 2026: a cell of their flow was 8 px wide
  * on the laptop, and 11 where "Time + Color" makes one piece of two of them. So ∞∞ with two colours, his longest view of the
  * day before, was called blurry for as long as it stood there.)
@@ -255,7 +256,7 @@ export function simRes(dev, s) {
   const wantAdaptiveSimResCfg = wantAdaptiveSimRes;
     const baseSim = wantAdaptiveSimResCfg(domain, chart, { baseSimRes: BASE_SIM_RES, isPhone, domHx, domHy, displayFilter, stepRate });
     if (!domain || displayFilter === 'bilinear' || stepRate === 2 || isPhone || !fullGrids(dev, s)) return baseSim;
-    if (domain.kind === 'H' && domain.colorSym) {
+    if (domain.kind === 'H' && domain.colorSym && !domain.times) {
       if (!isTouch && gpuClass === 'desktop_high') return Math.max(256, baseSim);
       if (gpuClass === 'tablet_high') return Math.max(192, baseSim);
     }
@@ -311,7 +312,7 @@ export function dyeRes(dev, s) {
       && Math.min(lastCanvasW, lastCanvasH) >= 1800
     ) return Math.max(1536, base);
     if (
-      domain.kind === 'H' && domain.colorSym
+      domain.kind === 'H' && domain.colorSym && !domain.times
       && !isPhone && (gpuClass === 'desktop_high' || gpuClass === 'tablet_high')
       && fullGrids(dev, s)
     ) return Math.max(1024, base);
@@ -835,14 +836,14 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:861-875',
     dev: 'dev',
     when: 'view',
-    reads: ['domain', 'domain.kind', 'domain.colorSym', 'domain.rosette', 'domain.domHalf', 'domain.e1', 'domain.e2',
+    reads: ['domain', 'domain.kind', 'domain.colorSym', 'domain.times', 'domain.rosette', 'domain.domHalf', 'domain.e1', 'domain.e2',
       'chart', 'BASE_SIM_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'tier', 'lastCanvasW', 'lastCanvasH'],
     // (each arm's surface: a colour-symmetric piece narrow and wide, one without the symmetry, a wallpaper narrow and
     // wide, a frieze, a rosette, a sphere, none; the plane and two other charts; both filters; the step rates; the
     // levels about where the grids stop being full; a window narrow and wide)
     edges: {
       domain: [
-        null, { kind: 'H', colorSym: true }, { kind: 'H', colorSym: true, domHalf: [0.9, 0.9] }, { kind: 'H' },
+        null, { kind: 'H', colorSym: true }, { kind: 'H', colorSym: true, domHalf: [0.9, 0.9] }, { kind: 'H', colorSym: true, times: true }, { kind: 'H' },
         { kind: 'E', e1: [1, 0], e2: [0, 1] }, { kind: 'E', e1: [2.5, 0], e2: [0, 1] },
         { kind: 'E', frieze: true, e1: [2.5, 0], e2: [0, 1] }, { kind: 'E', rosette: true, e1: [2.5, 0], e2: [0, 1] }, { kind: 'S' },
       ],
@@ -892,7 +893,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl.js:881-915',
     dev: 'dev',
     when: 'view',
-    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.tcCells', 'domain.colorSym', 'domain.domHalf', 'domain.e1', 'domain.e2',
+    reads: ['domain', 'domain.kind', 'domain.rosette', 'domain.frieze', 'domain.tcCells', 'domain.colorSym', 'domain.times', 'domain.domHalf', 'domain.e1', 'domain.e2',
       'chart', 'zoom', 'tier', 'dyeOnlyNow', 'DYE_RES_FLAT', 'DYE_RES', 'domHx', 'domHy', 'displayFilter', 'stepRate', 'lastCanvasW', 'lastCanvasH', 'powerVrD', 'inkPitch'],
     // (each rule's surface: a rosette, a colour-symmetric piece, a plain one, a frieze by itself, two and three in one piece,
     // a wallpaper; the charts the rules name; the levels about 0 and 1; the picture's sides at and one under each number they
@@ -901,7 +902,7 @@ export const LEVERS = Object.freeze({
     edges: {
       // (and a narrow piece, under 0.36: the base a phone is given in Klein is then under the 512 its rule raises it to)
       domain: [
-        null, { kind: 'E', rosette: true }, { kind: 'H', colorSym: true }, { kind: 'H' }, { kind: 'H', domHalf: [0.1, 0.1] },
+        null, { kind: 'E', rosette: true }, { kind: 'H', colorSym: true }, { kind: 'H', colorSym: true, times: true }, { kind: 'H' }, { kind: 'H', domHalf: [0.1, 0.1] },
         { kind: 'E', frieze: true, e1: [2, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 2, e1: [4, 0], e2: [0, 3] }, { kind: 'E', frieze: true, tcCells: 3, e1: [6, 0], e2: [0, 3] },
         { kind: 'E', e1: [1, 0], e2: [0, 1] },
       ],
