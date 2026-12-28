@@ -316,6 +316,13 @@ function createMockWebGL2Env({ fboFloatComplete = true, shaders = null } = {}) {
   };
 }
 
+/** How many rounds of the pressure the card is asked for: a pass makes one of them, or two (PRESSURE_FS, uRounds). → () => how many since it was last asked */
+function countRounds(gl) {
+  let rounds = 0; const tell = gl.uniform1i;
+  gl.uniform1i = (l, x) => { if (l?.name === 'uRounds') rounds += x; return tell(l, x); };
+  return () => { const n = rounds; rounds = 0; return n; };
+}
+
 // Shared by the one-pass shutter and the four Riemann sheet programs.
 function isEuclidShutter(program) {
   return program?.uniforms.includes('uEuclidChart') && program.uniforms.includes('uNoJit');
@@ -945,27 +952,32 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
       }
     };
 
-    // Baseline: batchSplat=0, fusePasses=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
-    setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false });
+    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
+    setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false, 'fluid.roundsTogether': false });
     queueFourJets();
     let before = env.events.drawArraysCalls;
     f.step(1 / 60);
     const passesUnopt = env.events.drawArraysCalls - before;
     assert.equal(passesUnopt, 37);
 
-    // Optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect)
+    // Optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect); and 16 with two of the pressure's 14 rounds to a pass (since Sun 27 Dec 2026)
     setFlags({ 'fluid.batchSplat': true, 'fluid.fusePasses': true });
     queueFourJets();
     before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    const passesOpt = env.events.drawArraysCalls - before;
-    assert.equal(passesOpt, 23);
+    assert.equal(env.events.drawArraysCalls - before, 23);
+    setFlags({ 'fluid.roundsTogether': true });
+    const rounds = countRounds(env.gl);
+    queueFourJets();
+    before = env.events.drawArraysCalls;
+    f.step(1 / 60);
+    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [16, 14]);
 
     // 12 jets still batch into 2 passes (all <= 64 copies)
     for (let k = 0; k < 3; k++) queueFourJets();
     before = env.events.drawArraysCalls;
     f.step(1 / 60);
-    assert.equal(env.events.drawArraysCalls - before, 23);
+    assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [16, 14]);
 
     // fastDisplay uses 12-gon chord mesh (30 verts), UHP quad (6 verts), and caches static uvDom right on frame 1 of a fresh domain!
     // Isolate fastDisplay draw count by disabling hypZoom (which now legitimately activates on UHP top at 800x600).
@@ -1153,7 +1165,7 @@ test('fluid-loop deferSliderDomain paces continuous slider rebuilds and snaps im
   }
 });
 
-test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO passes)', () => {
+test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO passes, and 16 where a pass makes two rounds of the pressure)', () => {
   const env = createMockWebGL2Env({ fboFloatComplete: true });
   try {
     resetFlags();
@@ -1170,25 +1182,27 @@ test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO
       }
     };
 
-    // Baseline: batchSplat=0, fusePasses=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
-    setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false });
+    // Baseline: batchSplat=0, fusePasses=0, roundsTogether=0 -> 37 FBO passes (10 splat + 21 pressure + 6 advect)
+    setFlags({ 'fluid.batchSplat': false, 'fluid.fusePasses': false, 'fluid.roundsTogether': false });
     queueFourE();
     let before = env.events.drawArraysCalls;
     f.step(1 / 60);
     assert.equal(env.events.drawArraysCalls - before, 37);
 
-    // Pass 2 optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect)
+    // Pass 2 optimized: batchSplat=1, fusePasses=1 -> 23 FBO passes (2 splat + 18 pressure + 3 advect), and 16 with two rounds to a pass
     setFlags({ 'fluid.batchSplat': true, 'fluid.fusePasses': true });
+    const rounds = countRounds(env.gl);
     for (let s = 0; s < 17; s++) {
+      setFlags({ 'fluid.roundsTogether': s > 1 });
       queueFourE();
       before = env.events.drawArraysCalls;
       f.step(1 / 60);
-      assert.equal(env.events.drawArraysCalls - before, 23, `2222 step ${s} should always be 23 passes`);
+      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [s > 1 ? 16 : 23, 14], `2222 step ${s} should always be 23 passes, or 16`);
     }
     const p2d = picToDomMatrix(m2222, dom2222);
     assert.equal(f.render({ W: 800, H: 600, dpr: 2, chart: 'disc', picToDom: p2d, dark: false }), true);
 
-    // *632 (12-symmetry hexagonal lattice): also fused via fold LUTs -> 23 passes on every frame!
+    // *632 (12-symmetry hexagonal lattice): also fused via fold LUTs -> 23 passes on every frame, for on a slanted lattice a round is a pass of its own
     const m632 = makeModel(parseSignature('*632'));
     const dom632 = buildFluidDomain(m632);
     f.setDomain(dom632, { preserve: false, burst: false });
@@ -1196,7 +1210,7 @@ test('Euclidean 2222 and *632 fuse all 5 sync passes via fold LUTs (37 -> 23 FBO
       queueFourE();
       before = env.events.drawArraysCalls;
       f.step(1 / 60);
-      assert.equal(env.events.drawArraysCalls - before, 23, `*632 step ${s} should always be 23 passes`);
+      assert.deepEqual([env.events.drawArraysCalls - before, rounds()], [23, 14], `*632 step ${s} should always be 23 passes`);
     }
   } finally {
     resetFlags();
@@ -2765,15 +2779,16 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.equal(srgbChecks, 1, 'ensureShutFbos reuses cached srgbFboCap with 0 extra checkFramebufferStatus calls');
 
     // Desktop high Tier 0 keeps full 14 pressure iters & MacCormack even at high motionAlpha (no binary step-pop)
+    const rounds = countRounds(env.gl);
     drawsByTag.clear();
     f.step(1 / 60, { motionAlpha: 0.9, tier: 0, gpuClass: 'desktop_high' });
-    assert.equal(drawsByTag.get('PRESSURE_FS'), 14, 'desktop_high Tier 0 keeps full 14 pressure iters');
+    assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [14, 7], 'desktop_high Tier 0 keeps full 14 pressure iters');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS'), 1, 'desktop_high Tier 0 keeps MacCormack dye');
 
     // Tier 1 / non-desktop_high retains surrogate pressure cap & semilag
     drawsByTag.clear();
     f.step(1 / 60, { motionAlpha: 0.9, tier: 1, gpuClass: 'desktop_igpu' });
-    assert.equal(drawsByTag.get('PRESSURE_FS'), 5, 'Tier 1 retains pressure cap');
+    assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [5, 3], 'Tier 1 retains pressure cap');
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'Tier 1 retains semilag');
 
     // Idle warmup begins only the 3 hold programs, deferring the
@@ -4261,9 +4276,10 @@ test('shutSharpFbo uses SRGB8_ALPHA8 + linear Pass 0/1 handoff and bounds tablet
     assert.equal(ft.n2, ft.n1 + 1, 'coprime pass pair preserved');
 
     // Step after wide UHP shutter sets tabletWideUhpShut headroom (pressureIters <= 8 + semilag)
+    const rounds = countRounds(env.gl);
     drawsByTag.clear();
     f.step(1 / 60, { tier: 0, gpuClass: 'tablet_high', playing: true });
-    assert.ok((drawsByTag.get('PRESSURE_FS') || 0) <= 8, `tablet wide UHP shutter caps pressureIters <= 8 (got ${drawsByTag.get('PRESSURE_FS')})`);
+    const capped = rounds(); assert.ok(capped > 0 && capped <= 8, `tablet wide UHP shutter caps pressureIters <= 8 (got ${capped})`);
     assert.equal(drawsByTag.get('MACCORMACK_DYE_FS') || 0, 0, 'tablet wide UHP shutter uses single-pass semilag advection');
   } finally {
     resetFlags();
@@ -4806,6 +4822,7 @@ test('R2 fixes: continuous drag advection, 333333 child cap, *432 iPad sphere zo
       fTab.step(1 / 60, { playing: true, tier: 0, gpuClass: 'tablet_high' });
     }
     assert.equal(fTab.stats().hypZoomActive, true, '*642 tablet_high activates hypZoomGL at zoom=7');
+    const rounds = countRounds(env.gl);
     drawsByTag.clear();
     const beforeSurr = fTab.stats().swipeSurrogateFrames;
     for (let i = 0; i < 6; i++) {
@@ -4814,7 +4831,7 @@ test('R2 fixes: continuous drag advection, 333333 child cap, *432 iPad sphere zo
       assert.equal(fTab.stats().swipeSurrogateActive, false, `tablet_high Tier 0 drag frame ${i} never stalls in swipeSurrogate`);
     }
     assert.equal(fTab.stats().swipeSurrogateFrames, beforeSurr, 'tablet_high Tier 0 emits 0 swipeSurrogate frames on drag');
-    assert.ok((drawsByTag.get('PRESSURE_FS') || 0) >= 24, `parent 2D pressure runs continuously across all 6 drag frames (got ${drawsByTag.get('PRESSURE_FS') || 0})`);
+    const pressed = rounds(); assert.ok(pressed >= 24, `parent 2D pressure runs continuously across all 6 drag frames (got ${pressed})`);
     assert.ok((drawsByTag.get('HYP') || 0) >= 24, 'active hypZoomGL child keeps stepping continuously during tablet drag');
 
     // 2. Issue 3: *432 zoomed on tablet_high iPad caps sphereZoomGL to 768 dye / 144 sim and drops parent cubemap to 1024
@@ -4994,9 +5011,9 @@ test('mobile_low skips bloom/sparks compiles, pools shut/uvCache/grid FBOs acros
     // (18 until Wed 23 Dec 2026: the ink's folding is one of the first picture's since)
     assert.ok(env.events.programsCompiled <= 19, `mobile_low skips bloom/sparks compiles (got ${env.events.programsCompiled})`);
     fLow.burst();
-    drawsByTag.clear();
+    const rounds = countRounds(env.gl);
     fLow.step(1 / 60, { tier: 2, gpuClass: 'mobile_low' });
-    assert.equal(drawsByTag.get('PRESSURE_FS'), 3, 'mobile_low Tier 2 runs 3 pressure iterations');
+    assert.equal(rounds(), 3, 'mobile_low Tier 2 runs 3 pressure iterations');
 
     // Warm two viewport sizes (807x1797 <-> 843x843), then flip repeatedly with 0 FBO alloc/delete churn
     setKnob('fluid.displayFilter', 'bilinear');
@@ -5091,8 +5108,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     const m2222 = makeModel(parseSignature('2222'));
     const d2222 = buildFluidDomain(m2222);
     fPxl.setDomain(d2222, { preserve: false, burst: false });
-    const mE = picToDomMatrix(m2222, d2222);
-    drawsByTag.clear();
+    const mE = picToDomMatrix(m2222, d2222), rounds = countRounds(env.gl);
     for (let i = 0; i < 4; i++) {
       fPxl.step(1 / 60, { tier: 1, playing: true });
       fPxl.render({ W: 443, H: 771, dpr: 2.44, chart: 'plane', zoom: 1, picToDom: mE, tier: 1, playing: true });
@@ -5101,7 +5117,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     const ch = env.createdCanvas.height;
     assert.ok(cw * ch <= 610000, `PowerVR D-Series caps canvas area <= 0.60M px (got ${cw}x${ch}=${cw * ch})`);
     assert.equal(fPxl.stats().dyeRes, 256, 'PowerVR D-Series caps 2222 plane dyeRes at 256');
-    assert.ok((drawsByTag.get('PRESSURE_FS') || 0) >= 4 * 5, 'PowerVR D-Series preserves >= 5 pressureIters/step');
+    assert.ok(rounds() >= 4 * 5, 'PowerVR D-Series preserves >= 5 pressureIters/step');
     assert.ok(env.events.programsCompiled > 18, 'PowerVR D-Series keeps bloom & sparks programs compiled');
 
     // 2. Sphere Zoom Play runs child at 60 Hz unless gpuHot
@@ -6118,12 +6134,13 @@ test('n-1205-164909: tablet_high narrow-jet substeps respect pressure caps, avoi
     assert.ok(shutScaleTouch <= 0.82, `tablet_high disc fast movingTouch scales shutScale <= 0.82 (got ${shutScaleTouch})`);
 
     // 2. Narrow *642 substeps during motion respect tablet_high 6->4 cap (<=8 total PRESSURE_FS vs 18 before) and run single SPARK_UPDATE
+    const rounds = countRounds(env.gl);
     env.events.drawsByTag.clear();
     f.queueSplat(narrowPush);
     const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
     f.step(1 / 60, { movingTouch: true, motionAlpha: 0.8, gpuClass: 'tablet_high', stepClock });
     assert.equal(stepClock.steps, 2, 'narrow *642 still runs 2 advection substeps at 60 Hz');
-    assert.ok((env.events.drawsByTag.get('PRESSURE_FS') || 0) <= 8, `tablet_high *642 motion respects capped pressure iters <= 8 (got ${env.events.drawsByTag.get('PRESSURE_FS') || 0})`);
+    const capped = rounds(); assert.ok(capped > 0 && capped <= 8, `tablet_high *642 motion respects capped pressure iters <= 8 (got ${capped})`);
     assert.equal(env.events.drawsByTag.get('SPARK_UPDATE_FS') || env.events.drawsByTag.get('SPARK_LIT_FS') || 0, 1, 'sparks step once per frame across 2 substeps');
 
     // 3. When hypZoomGL is active on tablet_high, narrow *642 skips redundant velocity-only child substep

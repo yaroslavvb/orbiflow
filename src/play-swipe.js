@@ -80,7 +80,8 @@ export function createPlaySwipe({ deps, meters }) {
   function steerView(q, { m, disc, dt }) {
     if (!(m.kind !== 'H' && q.steered && q.swipeDir)) return;
     const resting = !handOn(disc), f = 1 - Math.exp(-dt / STEER_TAU);
-    if (m.kind === 'S' && q.pan && q.t) steerHeading(q, f, resting);
+    // (whatever closed after a length, the way of a hand on the plane or on a sheet of the ball does not: len 0)
+    if (m.kind === 'S' && q.pan && q.t) { steerHeading(q, f, resting); q.len = 0; }
     else if (m.kind === 'S' && q.axis) steerAxis(q, m, f, resting);
     else if (m.kind === 'E' && !q.spin && q.t) {
       steerHeading(q, f, resting);

@@ -73,6 +73,21 @@ export function softFlowPlan({ n1, n2 }, reachPx, few = false) {
   return { n0: Math.min(20, Math.ceil(fill / mid)), n1: mid, n2: last };
 }
 
+/** The moments of a shutter of one pass stand no further apart than this, in pixels of the picture that they are read from. */
+const ONE_PASS_PITCH = 0.75;
+/**
+ * The same moments in one pass over the sharp picture, where that reads no more than the passes of `plan` do: how many, or 0 where the way is too long for it. `px`: the way over
+ * the whole exposure, its soft end too, in pixels of the sharp picture; `soft`: that soft end, for which their number is even (exposureWeights).
+ *
+ * Play goes 7 pixels a picture on his laptop. The two passes laid 8 times 9 moments over them, a tenth of a pixel apart, in 17 reads: nobody can tell those from ten that stand
+ * three quarters of a pixel apart, and a pass over the whole window costs the card something before it has read anything. In his default view it was one of three such
+ * (Sun 27 Dec 2026, 20:29: "a significant number of hitches").
+ */
+export function onePassMoments({ n0 = 1, n1, n2 }, px, soft = 0) {
+  const n = Math.max(4, Math.ceil(px / ONE_PASS_PITCH - 1e-9)), even = soft > 0 ? n + (n & 1) : n;
+  return even <= (n0 > 1 ? n0 : 0) + n1 + n2 ? even : 0;
+}
+
 /**
  * Compute zoom- and chart-normalized brush radius, velocity gain, and dye alpha gain
  * so interactive Fluid/Jets strokes retain consistent screen-space thickness and perceptual

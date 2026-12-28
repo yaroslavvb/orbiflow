@@ -8,7 +8,7 @@
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
-//   goSpeed(line)               Play's pace along it, in units a second
+//   goSpeed(line)               Play's pace along it, in units a second; paceNow(q, dt, free) that of a slide that goes, in this frame
 //   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
 //   turnedWay(way, by)          a way, [x, y], turned by so much: from the screen into the frame by -turnOf, and back
 
@@ -26,6 +26,7 @@ import { motionOf } from './play-ride.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
+import { createPlayLegs } from './play-legs.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { isSheetChart } from './chart-kinds.js';
 
@@ -97,7 +98,7 @@ function pxRound(pv, line) {
   return orNone(Gs && Gs.originScale > 0 ? Gs.originScale : pv.originScale);
 }
 
-export function createPlayView({ deps, state }) {
+export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   const playViewKey = (m) => {
     if (!m || m.kind === 'B') return '';
     const ck = typeof deps.getChartKind === 'function' ? deps.getChartKind() : '';
@@ -159,32 +160,41 @@ export function createPlayView({ deps, state }) {
   }
 
   /**
-   * What a named generator's pace is multiplied by far in on Riemann's sphere. Its period goes by in Play's own time at any zoom (goSpeed), and that was said of pictures that ended at 8 times: the middle of one a thousand times in went by at some
-   * 100,000 px a second. So from 8 on it goes as many px a second as it goes there; and a turn about a place that is in the picture or near it, infinity too, as fast as ever, for no corner of the picture goes farther then than half of its diagonal.
+   * What the pace of a way that goes by the print's period is multiplied by far in. The period goes by in Play's own time at any zoom, and that was said of pictures that ended at 8 times: the middle of one a thousand times in went by at some
+   * 100,000 px a second. So from 8 on it goes as many px a second as it goes there; and a turn about a place that is in the picture or near it, on Riemann's sphere infinity too, as fast as ever, for no corner of the picture goes farther then
+   * than half of its diagonal.
    */
   function shareDeep(line) {
-    const disc = deps.getDisc(), G = typeof disc?.paintView === 'function' ? disc.paintView()?.euclidGeom : null;
-    if (!riemannViewIn(G) || !(G.zoom > ZOOM_MAX)) return 1;
+    const pv = deps.getDisc()?.paintView?.(), G = pv?.euclidGeom, m = deps.page.view.m, ball = riemannViewIn(G), zoom = ball ? G.zoom : m?.kind === 'H' ? pv?.zoom : 1;
+    if (!(zoom > ZOOM_MAX)) return 1;
+    return Math.min(1, Math.max(ZOOM_MAX / zoom, (0.5 * Math.hypot(pv.W ?? G.W, pv.H ?? G.H)) / (ball ? pxOnBall(G, line) : playPxPerUnit(m, line))));
+  }
+  /** How far the middle of a picture of Riemann's sphere goes in a turn of 1, px. */
+  function pxOnBall(G, line) {
     const { p, s2 } = unprojectEuclid(G, ...onTheBall(ballOf(G), 0.5 * G.W, 0.5 * G.H)), at = line.orbit && line.orbitAt;
-    const way = line.axis ? Math.hypot(...cross3(line.axis, s2)) * G.Rpx : at ? Math.hypot(p[0] - at[0], p[1] - at[1]) * euclidScaleAt(G, p) : G.Rpx;   // (how far the middle goes in a turn of 1, px)
-    return Math.min(1, Math.max(ZOOM_MAX / G.zoom, (0.5 * Math.hypot(G.W, G.H)) / way));
+    return line.axis ? Math.hypot(...cross3(line.axis, s2)) * G.Rpx : at ? Math.hypot(p[0] - at[0], p[1] - at[1]) * euclidScaleAt(G, p) : G.Rpx;
   }
 
+  const legs = createPlayLegs({ deps, state, onBall, getTcBase });
+  const rateNow = () => Math.abs(exactRate(state.path.rate));
+
+  /**
+   * A way that the path names or aims at goes by the print's period (play-legs.js): at 1 from one place to the next one like it, whatever the zoom (his notes of 16, 17 and 27 Dec 2026). One that has no next place: a named one its generator
+   * in TC_PERIOD, an angle by the pixels, as the page's own line does.
+   */
   const goSpeed = (line = null) => {
-    const m = deps.page.view.m;
-    const ref = line || goingSlide(state);
-    const rate = Math.abs(exactRate(state.path.rate));
-    // Named generators traverse 1 generator period per base animation period (TC_PERIOD) at 1x,
-    // completely decoupled from zoom and viewport pixel scale (n-1216-123314, n-1217-123109), but far in on Riemann's sphere.
-    if (typeof state.path.dir === 'string' && ref) {
-      const genLen = ref.genLen > 0 ? ref.genLen : ref.len;
-      if (genLen > 0 && Number.isFinite(genLen)) {
-        return ((rate * genLen) / TC_PERIOD) * shareDeep(ref);
-      }
+    const m = deps.page.view.m, ref = line || goingSlide(state), { dir } = state.path;
+    if (dir !== null && ref) {
+      const own = legs.paceOf(ref), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
+      if (own > 0) return rateNow() * own * shareDeep(ref);
+      if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }
     const pxPer = playPxPerUnit(m, ref);
-    return pxPer > 0 ? (rate * PLAY.PX_PER_SEC) / pxPer : rate * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
+    return pxPer > 0 ? (rateNow() * PLAY.PX_PER_SEC) / pxPer : rateNow() * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
   };
+
+  /** The pace of the slide q in a frame of `dt` ms. free: no hand is at the picture, and the slide is on its line. */
+  const paceNow = (q, dt, free) => (state.path.dir === null ? goSpeed(q) : legs.keepStep(q, dt, free, rateNow(), () => shareDeep(q), () => goSpeed(q)));
 
   /** What the pace is multiplied by on each chart, where the picture cannot say its pixels. */
   function chartPace(m) {
@@ -194,5 +204,5 @@ export function createPlayView({ deps, state }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed };
+  return { playViewKey, euclidChart, onBall, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
 }
