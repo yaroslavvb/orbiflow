@@ -137,7 +137,7 @@ export function createRooms({ plan = () => planRooms(globalThis.navigator?.userA
     it.ext?.restoreContext?.();
     wait(() => { if (it.isAsked) cameNot(it); }, COMES_MS * 2 ** it.asks);
   }
-  /** It did not come: there was no room for it after all, or the browser gives none back (Safari, of those that were one too many). */
+  /** It did not come: there was no room for it after all, or the browser gives none back. */
   function cameNot(it) {
     it.isAsked = false;
     if (it.letGo) { letGo(it); it.again?.(); return; }
