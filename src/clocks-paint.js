@@ -5,7 +5,7 @@ import { SCROLLS, clockPhase, clockBack, clockColour, fillRungs, fillShare, fill
 import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, canonPoints } from './clocks-outline.js';
-import { sized } from './print-canvas.js';
+import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
 const css = (c, a = 1) => `rgba(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])},${a})`;
@@ -299,11 +299,12 @@ function paintRimRing2D(g, ring, rgb) {
  * of a scroll's ink are added up there (`share`, above), and a ground is laid under them afterwards. `pr`: the picture as the view
  * prepared it, with what was laid for it (pr.laid); `cls`: what each kind of copy shows (kindsAt); `expo`: how far the fronts
  * go in the exposure; `ground`: the three bytes of the colour behind the canvas, or null; `onScreen`: it is drawn on the
- * canvas here, and not into another picture. True where the two kept pictures were laid down.
+ * canvas here, and not into another picture. True where the two kept pictures were laid down. `again()`: asks for another picture, where
+ * the browser has emptied the two.
  */
-export function createClocksPaint(canvas) {
+export function createClocksPaint(canvas, again = () => {}) {
   // (what does not change while the picture stands, kept as two pictures: the empty scrolls under the colour, their outlines over it)
-  const layer = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null);
+  const layer = () => (typeof document !== 'undefined' ? whenEmptied(document.createElement('canvas'), () => { keptFor = null; again(); }) : null);
   let under = null, over = null, keptFor = null;
   /**
    * While the picture stands, the empty scrolls and the outlines are the same at every frame: each is drawn once into a

@@ -110,6 +110,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const noZoom = Object.freeze({ log: 0, x: 0, y: 0 });
   let drawn = { zoom: 0, cx: 0, cy: 0, kind: '', chart: '', model: null, deep: false }, zoomed = noZoom;
   // (onAway: its context has gone, or has just come back and holds nothing. The picture is painted on the 2D canvas until its programs are there again)
+  canvas.addEventListener('contextrestored', () => { onAway?.(); });            // (and that canvas has come back empty)
   const chainGL = createChainGL(canvas, { asyncCompile, onReady: onShadersReady, onAway, onWanted: asyncCompile ? glSoon : null, isUnderHand: () => D.hasHand() || D.moving() });
   let domainGLPass = null, foldingAsked = false, glTask = null;
   let euclidUploadTex = null, euclidUploadGL = null, euclidUploadW = 0, euclidUploadH = 0;

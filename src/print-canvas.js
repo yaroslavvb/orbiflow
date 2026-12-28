@@ -89,6 +89,11 @@ export function printStage(deps, canvas) {
 }
 /** The canvas `cv` (null: a new one) at this size; it is emptied only where it had another. */
 export const sized = (cv, w, h) => { const c = cv || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
+/**
+ * `forget()` is called where the picture on the 2D canvas `cv` is gone: with the browser's graphics process, which a phone ends for a page that was put away, all such pictures go, and each canvas comes back empty a moment later, by itself.
+ * Who keeps one lays it anew then. (Until Mon 28 Dec 2026 a drawing had lost its strokes after that, and the Clocks on a ball or a strip their empty parts and their outlines, until something moved.) → cv
+ */
+export const whenEmptied = (cv, forget) => { cv?.addEventListener?.('contextrestored', () => forget()); return cv; };
 /** A canvas emptied, whatever its context was set to. */
 export function wipe(cv) { const g = cv.getContext('2d'); g.save(); g.resetTransform(); g.clearRect(0, 0, cv.width, cv.height); g.restore(); }
 

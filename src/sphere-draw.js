@@ -21,6 +21,7 @@ import { calmMotion, density } from './browser.js';
 import { sphereSceneWithout } from './gen-omit.js';
 import { GLOBE_ID, STEREO_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { flatSphereDisc } from './chart-kinds.js';
+import { whenEmptied } from './print-canvas.js';
 
 // (no file of src/ takes xform3 from here since Mon 14 Dec 2026: euclid-draw.js calls gl-math.js's apply3. Only
 // test/gl-math.test.js still imports the name, to hold that it is apply3; this line goes with that import)
@@ -1135,7 +1136,7 @@ function layPeirceOverlay(ctx, p, C, cache) {
   const colKey = Array.isArray(o.colors) ? o.colors.join(',') : '';
   const ordKey = Array.isArray(o.orders) ? o.orders.join(',') : '';
   const oKey = `${cache.key}|${Math.round(S * 4)}|${tW}|${dark ? 1 : 0}|${ink}|${ground}|${o.mirrorInk || ''}|${colKey}|${ordKey}`;
-  if (!cache.overlayCanvas) cache.overlayCanvas = document.createElement('canvas');
+  if (!cache.overlayCanvas) cache.overlayCanvas = whenEmptied(document.createElement('canvas'), () => { cache.overlayKey = ''; });
   const oc = cache.overlayCanvas;
   if (cache.overlayKey !== oKey || oc.width !== tW || oc.height !== tW) {
     if (oc.width !== tW || oc.height !== tW) { oc.width = tW; oc.height = tW; }

@@ -23,6 +23,7 @@ import { coatGround, coatPixels } from './plan-surface.js';
 import { density, nowMs, screenDensity, setCoatDensity } from './browser.js';
 import { afterPicture } from './loop.js';
 import { begunLate } from './rhythm.js';
+import { whenEmptied } from './print-canvas.js';
 import { createCanvasBytes } from './canvas-bytes.js';
 import { engineDraws, inksCopies, isFlow, runsOn, takesTc, thinsOut, turnsBands, usesScrollLayout } from './print-kinds.js';
 import { tcApplies } from './tc-kernel.js';
@@ -596,9 +597,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
   const standsAs = (a, b) => a.way === b.way && a.opens === b.opens && a.chart === b.chart && a.mark === b.mark && a.pen?.[0] === b.pen?.[0] && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  /** The canvas that the picture is laid on. Where the browser empties it the Pattern is asked for its picture again: the figure stood there black. */
+  const newTile = () => whenEmptied(document.createElement('canvas'), onLines);
   /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
   function wearGround() {
-    tile = document.createElement('canvas');
+    tile = newTile();
     ctx = tile.getContext('2d', { alpha: false });
     if (!ctx) return;
     tile.width = tile.height = 8;
@@ -1057,7 +1060,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (as.cell.plane) as.cell.k = disc.scaleE / box.width; else if (as.cell.inverse) as.cell.fit = disc.scaleE / box.width;
     const size = Math.min(FINEST, Math.round(box.width * density()));
     if (!tile) {
-      tile = document.createElement('canvas');
+      tile = newTile();
       ctx = tile.getContext('2d', { alpha: false });
     }
     if (!ctx) return;
