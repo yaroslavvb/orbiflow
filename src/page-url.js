@@ -67,16 +67,16 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     whose = [{ ...now, aside: asideNow() }, ...whose.filter((x) => x?.words !== words)].slice(0, WHOSE_MOST);
     try { sessionStorage.setItem(WHOSE, JSON.stringify(whose)); } catch { /* as above */ }
   }
+  /** { want, chosen, chart }, as the tab remembers them of this address, or null. */
+  function whoseIn(hash) {
+    try { const words = decodeURIComponent(hash.replace(/^#/, '')), its = whose.find((x) => x?.words === words); return PRINTS.includes(its?.want) ? its : null; } catch { return null; }
+  }
   /** The print that waits while Unfold is open (page-print.js, forUnfold), and in `words` the address as it is with that one up: what is set of a print stands in its own address alone, "Time + Color" too. */
   function asideNow() {
     const it = page.choice.printAside, { kind } = print;
     if (!it) return undefined;
     print.kind = it.kind;
     try { return { ...it, words: fullAddress() }; } catch { return undefined; } finally { print.kind = kind; }
-  }
-  /** { want, chosen, chart }, as the tab remembers them of this address, or null. */
-  function whoseIn(hash) {
-    try { const words = decodeURIComponent(hash.replace(/^#/, '')), its = whose.find((x) => x?.words === words); return PRINTS.includes(its?.want) ? its : null; } catch { return null; }
   }
 
   // No address is written while a picture moves, for the motion pays for it. The browser draws its bar anew, and whatever

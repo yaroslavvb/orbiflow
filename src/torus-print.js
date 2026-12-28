@@ -381,7 +381,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return shape || shown ? { ...frame, shape: shown } : closed;
   }
   function unfold(frame) {
-    if (!frame && isShut() && journey) changes();
+    // (shut from farther on, the picture of what lay open goes over the closed figure: unfoldview.js, giveBack. Nothing else is to go over it then: another print comes to it with the view shut, and the bare shape that stands
+    // between the two was laid over the new one for a third of a second)
+    if (!frame && journey) { if (isShut()) changes(); else changing = 0; }
     // (it is told where it stands at any change of the page, as from dark to light)
     if (frame?.t !== journey?.t || frame?.tile !== journey?.tile) settled = false;
     // (shut, the Pattern stays where the hand had it. And from the end the way back begins where that stands, whatever was done on the way there)
