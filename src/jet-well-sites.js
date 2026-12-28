@@ -5,6 +5,7 @@ import { dot3 } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
 import { cellAt, TUNE } from './jets.js';
+import { isAlone, colorAtHome } from './tc-inks.js';
 
 function planeSite(d, jet, dx, dy, radius, taken) {
   const [ia, ib, ic, id] = d.inv;
@@ -44,7 +45,7 @@ export function widerWell(well, domain, scale) {
 
 function site(d, jet, distance, angle, radius, taken) {
   const a = Math.cos(angle), b = Math.sin(angle);
-  let copies;
+  let copies, inkAt;
   if (d.kind === 'S') {
     const home = jet.copies[0];
     const c = Math.cos(distance), s = Math.sin(distance);
@@ -56,10 +57,11 @@ function site(d, jet, distance, angle, radius, taken) {
     const { e1, e2 } = tangentBasis(toDisc(jet.q));
     const c = Math.cosh(distance), s = Math.sinh(distance);
     const p = jet.q.map((v, i) => c * v + s * (x * e1[i] + y * e2[i]));
-    const q = foldPoint(d, p).q, z = toDisc(q);
+    const f = foldPoint(d, p), q = f.q, z = toDisc(q);
     // Match the native well's rim and coarse-grid guards (jets.js, layWell).
-    if (!(z[0] ** 2 + z[1] ** 2 < 0.9955) || (!d.tc && cellAt(d, z) > TUNE.wellCoarse * radius)) return null;
+    if (!(z[0] ** 2 + z[1] ** 2 < 0.9955) || (isAlone(d) && cellAt(d, z) > TUNE.wellCoarse * radius)) return null;
     copies = hyperbolicCopies(d, q, radius);
+    inkAt = f.colorPerm;
   }
   if (!copies.length) return null;
   const near = d.kind === 'H'
@@ -69,7 +71,14 @@ function site(d, jet, distance, angle, radius, taken) {
   // Mirror and cone stabilizers can put several copies on the same spot.
   const unique = [];
   for (const c of copies) if (!unique.some(k => near(c, k, 0.5 * radius))) unique.push(c);
-  return { copies: unique };
+  return { copies: unique, inkAt };
+}
+
+/** The jet's colour as the piece has it at home where a new well of it comes to lie: over a wall that turns the inks (tc-inks.js) that is another one, and is seen there as the jet's. */
+function inkOver(domain, jet, { inkAt }) {
+  if (!domain.times || !inkAt || jet.tccNow === undefined) return null;
+  const tccNow = colorAtHome(domain, inkAt, jet.tccNow);
+  return { tccNow, hue: domain.colorSym.inks[tccNow] };
 }
 
 /** The first count additional sites. Successive turns of a golden-angle
@@ -87,7 +96,7 @@ export function extraJetWells(set, domain, count) {
       if (!at) continue;
       const key = 'extra:' + jet.name;
       const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback } = jet;
-      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback, siteRound: k,
+      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback, ...inkOver(domain, jet, at), siteRound: k,
         radius, index: taken.length, key, name: 'well:' + key + ':' + k };
       taken.push(w);
       extra.push(w);

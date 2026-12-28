@@ -83,6 +83,35 @@ test('a coloured jet lends its own hue and timing to the new sites', () => {
   } finally { tcClear(); }
 });
 
+// Where the copies of a colouring do not fit the grid, the walls of the surface's own piece carry the colours (tc-inks.js, since Sun 27 Dec 2026): a family is then one well, and the card said of every count of oo in colours
+// "No symmetric layout found for 4 wells. Try 0."
+test('a surface whose walls carry the colours has the counts of wells that it has without them, each a whole layout, in the colour of its jet where it is seen', () => {
+  try {
+    let over = 0;
+    for (const [sig, texts] of [['oo', ['c2.1.0.0.0', 'c5.1.0.0.0']], ['ooo', ['c2.1.0.0.0.0.0.0']], ['o33', ['c3.1.0.0', 'c3.0.0.1']], ['o2', ['c3.0.1']], ['iiii', ['c3.1.0.0']], ['fff', ['c3.1.0']], ['oo', ['c2.1.0.0.0_t2.0.0.1.0']]]) {
+      const bare = layout(sig), plain = jetWellPresets(bare.set, bare.d, sig);
+      const placed = new Map(plain.counts.slice().map((n) => [n, plain.choose(n).length]));
+      for (const text of texts) {
+        const { d, set } = layout(sig, text), plan = jetWellPresets(set, d, sig), copies = d.times.N, name = `${sig} ${text}`;
+        assert.equal(plan.natural, copies * plain.natural, name);
+        for (const n of plan.counts.slice()) {
+          const wells = plan.choose(n);
+          assert.equal(wells.length, n, name);
+          if (copies === 1) { assert.equal(plan.problem(wells), '', `${name}: ${n} wells`); if (placed.has(n)) assert.equal(wells.length, placed.get(n), name); }
+          else assert.equal(plan.problem(wells) === '', n === 0 || n % copies === 0, `${name}: ${n} wells on ${copies} copies: "${plan.problem(wells)}"`);
+        }
+        for (const w of extraJetWells(set, d, 40)) {
+          const jet = set.jets.find((j) => 'extra:' + j.name === w.key), perm = w.inkAt, seen = perm[1] ? perm[0] - w.tccNow : perm[0] + w.tccNow, n = d.tc.n;
+          assert.equal(((seen % n) + n) % n, jet.tccNow, `${name}: a well beside the jet ${jet.name} is seen in that jet's colour`);
+          assert.equal(w.hue, d.colorSym.inks[w.tccNow], name);
+          if (w.tccNow !== jet.tccNow) over++;
+        }
+      }
+    }
+    assert.ok(over >= 5, `${over} of them lie over a wall that turns the inks`);
+  } finally { tcClear(); }
+});
+
 test('rosettes skip sites in the corners of the square beyond the fluid disc', () => {
   for (const sig of ['.', '5.', '*5.']) {
     const { d, set } = layout(sig);
