@@ -336,6 +336,13 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
   assert.equal(uniforms.get('uTaps'), 0);
   assert.equal(uniforms.get('uDPhi'), 0);
+
+  // 10) on the inverted plane Play goes on the plane, and far out it brings that back by whole cells (play-laps.js): a step has its exposure, and the leap back has none
+  const far = { set, W: 443, H: 771, dpr: 2, G: euclidChartGeom('inverted', 443, 771, { zoom: 1 }), kinds: kRest3, still: true, dark: true, ground: [19, 19, 23], shutter: 2 }, stood = (x) => [1, 0, x, 0, 1, 0, 0, 0, 1];
+  P.forget(); P.draw({ ...far, V: stood(31.99), at: 400 }); P.draw({ ...far, V: stood(32.01), at: 416.7 });
+  assert.ok(P.taps() > 0, 'a step of Play');
+  P.draw({ ...far, V: stood(0.01), at: 433.4 });
+  assert.equal(P.taps(), 0, 'a leap is no motion');
 });
 
 // (an iPad takes the contexts of a page that was put away. This one is there before its first picture, so it can be taken before it too:

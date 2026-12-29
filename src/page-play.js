@@ -17,7 +17,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
   const { address } = parts.url;
   const { shown2, bookOver } = parts.layout;
   const { orderAt, playable } = parts.pick;
-  const { moveStep, movePattern, turnPattern, fenceFlat } = parts.camera;
+  const { moveStep, movePattern, movePlane, turnPattern, fenceFlat } = parts.camera;
   const { settleAll, panePush } = parts.pane;
   const { refreshPreview, unslide, finishMoves } = parts.cuts;
   return createPlayController({
@@ -44,7 +44,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
         request('print-resume');
       }
     },
-    orderAt, playable, moveStep, movePattern, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
+    orderAt, playable, moveStep, movePattern, movePlane, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
     getPageBase: () => parts.timeColor.tcBase(),
     ...createPageTact({ page, ask, parts }),
     fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
