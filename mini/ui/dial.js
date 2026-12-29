@@ -21,7 +21,7 @@ function compass({ angle, inherited, lit, ticks, ways }) {
 }
 
 // The dial shows the bearing of the selected path, and can set another.
-export function directionDial({ state, eye, go }) {
+export function directionDial({ state, eye }, go) {
   let held, drawn;
   // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them.
   function read() {

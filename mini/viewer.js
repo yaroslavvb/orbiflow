@@ -43,11 +43,11 @@ export function viewer(canvas, display, changed) {
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
-    if (scene !== next.scene) eye.reset(patch);
+    if (scene !== next.scene) eye.reset(patch.camera);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { matrix, ball, zoom, pan, course } = eye.pose();
-      eye.reset({ pose: { matrix, ball, zoom, pan, course } });
+      const { copy, way, ...rest } = eye.pose();
+      eye.reset({ pose: rest });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];

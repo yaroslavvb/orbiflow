@@ -196,7 +196,7 @@ test('a link of the full app opens at the same place, and Full leads back to it'
   ]) {
     const state = load(hash),
       { eye } = stand(state);
-    eye.reset(decode(hash));
+    eye.reset(decode(hash).camera);
     // Construct both models independently. Only the final camera matrices
     // should agree, even when their internal domains have different shapes.
     const pose = eye.pose();
@@ -288,12 +288,12 @@ test('a ball that a hand has turned in the one app stands so in the other', () =
     const hash = `#k=${sig}&chart=riemann&v=${sig.endsWith('.') ? '3.2_3.2_.4' : '.3_-.2_.4'}&ball=${ballToken(view)}&z=1.5&pan=.2_-.1`;
     const state = load(hash);
     const { eye } = stand(state);
-    eye.reset(decode(hash));
+    eye.reset(decode(hash).camera);
     const { matrix, ball, zoom, pan } = eye.pose();
     close(ball, transpose(view), sig, 1e-6);
     close([zoom, ...pan], [1.5, 0.2, -0.1], sig);
     // Its own link holds that, and Full hands it back.
-    const again = decode(encode(state, eye.pose()));
+    const again = decode(encode(state, eye.pose())).camera;
     close([...again.ball, ...again.pose.matrix], [...ball, ...matrix], sig, 1e-9);
     const there = new URLSearchParams(new URL(fullLink(state, eye.pose(), new URL(github))).hash.slice(1));
     close(ballOf(there.get('ball')), view, sig, 1e-6);
@@ -563,7 +563,7 @@ test('a rosette has the names, the group, the inks and the view of the full app'
     const { view } = readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
     close(apply(view, middle), ORIGIN, sig);
     close(linear(view), linear(inv(eye.pose().matrix)), sig);
-    const back = decode(encode(state, eye.pose()));
+    const back = decode(encode(state, eye.pose())).camera;
     close(back.pose.matrix, eye.pose().matrix, sig);
   }
   tcClear();
@@ -610,7 +610,7 @@ test('mirrors that turn time round keep their order across a fold, a saved camer
       // Stop in A, reload, then cross B. Exactly on the mirror the camera stays in A.
       // Just beyond it the clock is A(B(time)), once only.
       const first = fold(scene, tc, { ...home, matrix: compose(A, world) });
-      const saved = decode(encode(state, first)).pose;
+      const saved = decode(encode(state, first)).camera.pose;
       check(saved, images[i]);
       for (const t of [0.49, 0.5, 0.51]) {
         const point = G.mix(center, apply(B, center), t);

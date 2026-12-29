@@ -182,7 +182,7 @@ test('a diagonal fling at either end of a narrow band keeps a restorable pose', 
     const moving = eye.pose();
     for (let i = 0; i < 45; ++i) {
       step();
-      assert.ok(decode(encode(state, eye.pose())).pose);
+      assert.ok(decode(encode(state, eye.pose())).camera.pose);
     }
     assert.notDeepEqual(eye.pose().matrix, moving.matrix);
   }

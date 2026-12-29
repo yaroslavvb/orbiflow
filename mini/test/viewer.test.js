@@ -40,7 +40,7 @@ test('every setting of a view survives its link', () => {
   const link = decode(words);
   for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
   // The camera keeps its place in the pose, and a link of the full app has its own words for it.
-  const others = ['sig', 'pose', 'v', 'zoom', 'pan', 'ball'];
+  const others = ['sig', 'camera'];
   assert.deepEqual(Object.keys(link).sort(), [...Object.keys(unusual), ...others].sort());
 });
 
@@ -51,16 +51,17 @@ test('a camera and an assignment go round through the same link, and a usual val
   eye.expose(1 / 60);
   const { matrix } = eye.pose();
   const link = encode(state, eye.pose());
-  close(decode(link).pose.matrix, matrix, link);
-  assert.equal(encode(load(link), decode(link).pose), link);
+  const { pose } = decode(link).camera;
+  close(pose.matrix, matrix, link);
+  assert.equal(encode(load(link), pose), link);
   assert.equal(load(link).tc.token, 't6.0.0.1');
   assert.equal(encode(load('#k=o&rate=1&play=0')), '#k=o&print=jets&chart=plane');
   // Three thirds can be a hair less than one.
-  const copy = decode(encode(state, { ...eye.pose(), copy: [1 - 2e-16, 0, 1, 1] })).pose.copy;
+  const copy = decode(encode(state, { ...eye.pose(), copy: [1 - 2e-16, 0, 1, 1] })).camera.pose.copy;
   assert.deepEqual(copy, [1, 0, 1, 1]);
   // What is out of range is not taken.
-  const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
-  assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
+  const none = decode('#k=o&z=1e9&pan=1_x&camera=1_2').camera;
+  assert.deepEqual([none.zoom, none.pan, none.pose], [undefined, undefined, undefined]);
   assert.equal(load('#k=o&rate=99').rate, 16);
   assert.deepEqual(
     ['', '&nozzle=0', '&nozzle=7', '&nozzle=0.33', '&nozzle=x'].map((n) => load('#k=o' + n).nozzle),
@@ -91,13 +92,13 @@ test('a link holds how a ball is turned, and one from before opens with the usua
     assert.deepEqual([before.ball, before.matrix], [stand(usual).eye.pose().ball, matrix], sig);
   }
   for (const text of ['', '1_2_3', '0_0_0_0', '1_x_0_0'])
-    assert.equal(decode('#k=632&ball=' + text).ball, undefined);
+    assert.equal(decode('#k=632&ball=' + text).camera.ball, undefined);
   // The inverted plane of the full app is a ball too. We have it not, and its z and pan say nothing here.
   for (const [chart, ...lens] of [
     ['riemann', 3, [0.4, -1.2]],
     ['inverted', undefined, undefined],
   ]) {
-    const { zoom, pan } = decode(`#k=442&chart=${chart}&ball=${turned}&z=3&pan=.4_-1.2`);
+    const { zoom, pan } = decode(`#k=442&chart=${chart}&ball=${turned}&z=3&pan=.4_-1.2`).camera;
     assert.deepEqual([zoom, pan], lens, chart);
   }
 });
@@ -153,7 +154,7 @@ test('a change moves the link and the address, and one that fails moves nothing'
   step(300);
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
-  const bad = [{ sig: '23' }, { print: 'none' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
+  const bad = [{ sig: '23' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
   for (const patch of bad) {
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);

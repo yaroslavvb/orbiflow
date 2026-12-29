@@ -55,12 +55,8 @@ function draw(now, beat) {
   const start = performance.now();
   picture = app.step(now, beat);
   picture.cpuMs = performance.now() - start;
-  picture.watched = account.watched(beat.div, picture.active);
-  if (picture.action !== 'ambient') page.moved();
-  page.solving(picture.solved);
-  // A picture of a solve has many steps to take. One that is late is no skip.
-  if (picture.solved < 1) account.rest();
-  else account.drawn(picture);
+  page.drawn(picture);
+  account.drawn(picture);
 }
 requestAnimationFrame(tick);
 // For the console and the tests. The frame is the record of viewer/picture.js.

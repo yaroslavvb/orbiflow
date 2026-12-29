@@ -8,6 +8,7 @@ import { ahead, tolerance } from './timing.js';
 export function meter(build, tell) {
   const { record, close: send, episodes } = telemetry(build);
   function book(picture) {
+    picture.watched = watched(picture.beat.div, picture.active);
     record(picture);
     tell(picture);
   }
@@ -18,5 +19,5 @@ export function meter(build, tell) {
     rest();
     send(reason);
   }
-  return { drawn, handed, rest, clear, close, listen, watched, episodes };
+  return { drawn, handed, rest, clear, close, listen, episodes };
 }

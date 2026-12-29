@@ -100,8 +100,9 @@ export function ui(viewer, recount) {
     viewer.follow(dir);
     if (!state.playing) change({ playing: true });
   }
-  behind(play, 'Pace and direction', (close) => [close, playCard({ ...viewer, go })]);
-  const visit = (placeId) => choose({ placeId }, recenter);
+  behind(play, 'Pace and direction', (close) => [close, playCard(viewer, go)]);
+  // A press on the place that is chosen lets it go.
+  const visit = (placeId, isOn) => choose({ placeId: isOn ? null : placeId }, recenter);
   const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
 
@@ -161,7 +162,10 @@ export function ui(viewer, recount) {
     refresh(document.body);
     error(text);
   }
-  // The dial of an open card turns with the view.
-  const moved = () => refresh(sheet.querySelector('#direction'));
-  return { sync, report, solving, moved, fit };
+  // The dial of an open card turns with the view, and the bar tells how far a solve is.
+  function drawn({ action, solved }) {
+    if (action !== 'ambient') refresh(sheet.querySelector('#direction'));
+    solving(solved);
+  }
+  return { sync, report, drawn, fit };
 }

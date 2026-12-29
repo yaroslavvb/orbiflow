@@ -43,7 +43,7 @@ function pathOf({ scene, dir }) {
 
 export function update(old, patch) {
   // Where the camera is to stand is no part of the state.
-  const { sig, tc, print, chart, pose, zoom, pan, ball, v, ...settings } = {
+  const { sig, tc, print, chart, camera, ...settings } = {
     print: old.print?.id,
     chart: old.chart?.id,
     ...patch,
@@ -54,10 +54,9 @@ export function update(old, patch) {
   next.rate = roundRate(next.rate);
   next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || usual.nozzle;
   next.place = find(next.scene.places, next.placeId);
-  next.print = find(prints, print);
-  if (!next.print) throw Error('Unknown pattern.');
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');
-  // One that this surface does not have gives way to the first.
+  // A print or a chart that is not there gives way to the first.
+  next.print = find(prints, print) ?? prints[0];
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
   next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);

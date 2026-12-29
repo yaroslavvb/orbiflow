@@ -43,7 +43,7 @@ export function decode(hash) {
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
-    print: link.print || 'jets',
+    print: link.print,
     chart,
     dir,
     playing: link.play === '1',
@@ -51,11 +51,14 @@ export function decode(hash) {
     marks: link.marks === '1',
     rate,
     nozzle,
-    v: readView(link.v),
-    zoom: seen && within(z, zoomRange) ? +z : undefined,
-    pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
-    ball: turnOf(numbers(link.ball)),
-    pose,
+    // Where the camera is to stand, in our own words or in those of the full app.
+    camera: {
+      pose,
+      v: readView(link.v),
+      zoom: seen && within(z, zoomRange) ? +z : undefined,
+      pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+      ball: turnOf(numbers(link.ball)),
+    },
   };
 }
 

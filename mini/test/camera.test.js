@@ -101,7 +101,7 @@ test('the point of a rosette comes to the middle of its plane, wherever a link f
   const link = '#k=5.&chart=riemann&paused=1&camera=1_0_0_0.6_0_0.8_0_1_0_-0.8_0_0.6_0_0_1_1';
   const state = load(link);
   const { eye } = stand(state);
-  eye.reset(decode(link));
+  eye.reset(decode(link).camera);
   close(placeOf(eye.pose().matrix), [0.8, 0, 0.6]);
   const last = state.chart;
   Object.assign(state, update(state, { chart: 'plane' }));

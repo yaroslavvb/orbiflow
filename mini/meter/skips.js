@@ -130,7 +130,9 @@ export function account(ahead, book, tolerance) {
       book(Object.assign(picture, stood, enter(picture, stood)));
     }
   }
+  // A picture of a solve has many steps to take. One that is late is no skip.
   function drawn(picture) {
+    if (picture.solved < 1) return rest();
     waiting.push(picture);
     settle();
   }
