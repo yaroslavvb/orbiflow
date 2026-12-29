@@ -10,7 +10,7 @@
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch, closesIn } from './chart.js';
-import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FILL, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, markMost, nameAbove, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markRimInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, CUSP_ARROW, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, crowdedAt, lineRoom, arcPen, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
+import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FILL, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, markMost, nameAbove, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markInks, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, CUSP_ARROW, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, crowdedAt, lineRoom, arcPen, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { radialRoom, radialScales } from './radial-chart.js';
 import { parseCssColor } from './chain-gl-geom.js';
@@ -20,7 +20,7 @@ import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
+import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -979,12 +979,15 @@ export function createDiscPaint2D() {
       strokeGlows(ctx, lit, hiCol, pathOf);
       if (filled.length) { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FILL; ctx.fill(pathOf(filled)); ctx.globalAlpha = 1; }
     };
-    /** The rings with their numbers, of high orders, `ink` theirs. */
-    const paintBadges = (badges, ink) => {
-      for (const { n, x, y, r, alpha } of smearBadges(ctx, badges, ink, ground)) {
-        if (alpha < 0.99) ctx.globalAlpha = alpha;
-        markBadge(ctx, n, x, y, r, ink, ground);
-        ctx.globalAlpha = 1;
+    /** The rings with their numbers, of high orders, `own` their ink where they are not lit. */
+    const paintBadges = (badges, own) => {
+      for (const lit of [false, true]) {
+        const { ink } = markInks(lit, own, dark);
+        for (const { n, x, y, r, alpha } of smearBadges(ctx, badges.filter((b) => !!b.c.lit === lit), ink, ground)) {
+          if (alpha < 0.99) ctx.globalAlpha = alpha;
+          markBadge(ctx, n, x, y, r, ink, ground);
+          ctx.globalAlpha = 1;
+        }
       }
     };
     const paintBigCone = (c, showHi) => {
@@ -1024,9 +1027,9 @@ export function createDiscPaint2D() {
         }
         plain.add({ c, r: rr, x: px, y: py, alpha: 1 }, rRes.alpha);
       }
-      plain.each((list, mult, rim) => {
-        const stand = standing(list, { edge: rim, halo: inkAt(markRimInk(dark), mult), core: inkAt(ink, MARK_FILL * mult) });
-        if (stand.length) fillMarks(ctx, pathOf(stand), { mult, rim }, ink, dark);
+      plain.each((list, look) => {
+        const { mult, rim, lit } = look, inks = markInks(lit, ink, dark), stand = standing(list, { edge: rim, halo: inkAt(inks.rim, mult), core: inkAt(inks.ink, MARK_FILL * mult) });
+        if (stand.length) fillMarks(ctx, pathOf(stand), look, inks);
       });
       paintBadges(ringBadges, ink);
       for (const c of bigCones) paintBigCone(c, glows);
@@ -1132,7 +1135,8 @@ export function createDiscPaint2D() {
   }
 
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
-  function paintLinesAndRungs(ctx, p) {
+  const paintLinesAndRungs = (ctx, p) => paintLitApart(p, (p) => layLinesAndRungs(ctx, p));
+  function layLinesAndRungs(ctx, p) {
     const { o, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
     const hyp = o.kind === 'H', sample = lineSampler(p);
     p.generatorLine = null;

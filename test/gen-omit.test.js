@@ -27,7 +27,12 @@ function sceneFor(sig, panTransform = null) {
   return { m, d, grp, sets, sc, feats, fromMat };
 }
 
-test('H turn generators (23i): hovering a omits 3-fold cones while keeping 2-fold cones, and vice versa', () => {
+/** The points that keep the picture's own ink. The others are lit, and none is left out: until Mon 28 Dec 2026 they were, and most of them had no mark at all. */
+const own = (res, sc) => { assert.equal(res.cones.length, sc.cones.length, 'every point is there'); return res.cones.filter((c) => !c.lit); };
+/** … and of a list of lines those that keep theirs. */
+const plain = (list) => [...(list || [])].filter((l) => !l.lit);
+
+test('H turn generators (23i): hovering a lights the 3-fold cones while the 2-fold cones keep their ink, and vice versa', () => {
   for (const pan of [null, (m) => { m.st.view = [Math.cosh(0.6), 0, Math.sinh(0.6), 0, 1, 0, Math.sinh(0.6), 0, Math.cosh(0.6)]; }]) {
     const { grp, sets, sc, feats, fromMat } = sceneFor('23i', pan);
     const gens = sets[0];
@@ -39,17 +44,17 @@ test('H turn generators (23i): hovering a omits 3-fold cones while keeping 2-fol
     const omit3 = createGenOmit('H', grp, g3.M);
     const res3 = filterMarksForOmit(omit3, fromMat, sc);
     assert.ok(sc.cones.some((c) => ord(c) === 3), 'unfiltered scene has 3-fold cones');
-    assert.equal(res3.cones.filter((c) => ord(c) === 3).length, 0, 'all 3-fold cones omitted');
-    assert.equal(res3.cones.filter((c) => ord(c) === 2).length, sc.cones.filter((c) => ord(c) === 2).length, 'all 2-fold cones kept');
+    assert.equal(own(res3, sc).filter((c) => ord(c) === 3).length, 0, 'all 3-fold cones are lit');
+    assert.equal(own(res3, sc).filter((c) => ord(c) === 2).length, sc.cones.filter((c) => ord(c) === 2).length, 'all 2-fold cones kept');
 
     const omit2 = createGenOmit('H', grp, g2.M);
     const res2 = filterMarksForOmit(omit2, fromMat, sc);
-    assert.equal(res2.cones.filter((c) => ord(c) === 2).length, 0, 'all 2-fold cones omitted');
-    assert.equal(res2.cones.filter((c) => ord(c) === 3).length, sc.cones.filter((c) => ord(c) === 3).length, 'all 3-fold cones kept');
+    assert.equal(own(res2, sc).filter((c) => ord(c) === 2).length, 0, 'all 2-fold cones are lit');
+    assert.equal(own(res2, sc).filter((c) => ord(c) === 3).length, sc.cones.filter((c) => ord(c) === 3).length, 'all 3-fold cones kept');
   }
 });
 
-test('H mirror & cusp generators (*23i, *iii, 22*i): mirror omits only its conjugacy class and preserves corners and cusps', () => {
+test('H mirror & cusp generators (*23i, *iii, 22*i): mirror lights only its conjugacy class and preserves corners and cusps', () => {
   for (const sig of ['*23i', '*iii', '22*i']) {
     const { grp, sets, sc, fromMat } = sceneFor(sig);
     const mirrors = sets[0].filter((g) => g.what.type === 'mirror');
@@ -62,9 +67,9 @@ test('H mirror & cusp generators (*23i, *iii, 22*i): mirror omits only its conju
       const omit = createGenOmit('H', grp, g.M);
       assert.equal(omit.lineKind, 'mirror');
       const res = filterMarksForOmit(omit, fromMat, sc);
-      assert.equal(res.cones.length, sc.cones.length, `${sig} keeps all corner/cone marks when mirror highlighted`);
-      const droppedL = scMirLines.length - (res.lines || []).filter((l) => l.mirror).length;
-      const droppedS = scSegs.length - (res.segs || []).length;
+      assert.equal(own(res, sc).length, sc.cones.length, `${sig} keeps all corner/cone marks when mirror highlighted`);
+      const droppedL = scMirLines.length - plain(res.lines).filter((l) => l.mirror).length;
+      const droppedS = scSegs.length - plain(res.segs).length;
       if (scMirLines.length) {
         assert.ok(droppedL > 0 && (mirrors.length === 1 || droppedL < scMirLines.length), `${sig} mirror omits only its lines`);
       }
@@ -90,7 +95,7 @@ test('H glide generators (222x, 23x): omits matching glide lines without false-o
       assert.equal(omit.lineKind, 'glide');
       const res = filterMarksForOmit(omit, fromMat, sc);
       assert.ok(res.lines.filter((l) => l.cross).length < scGlides.length, `${sig} omits its glide lines`);
-      assert.equal(res.cones.length, sc.cones.length, `${sig} glide keeps cones`);
+      assert.equal(own(res, sc).length, sc.cones.length, `${sig} glide keeps cones`);
     }
   }
   // On 23x set0 b, the glide axis is distinct from the crosscap core l.cross and must not false-match.
@@ -103,7 +108,7 @@ test('H glide generators (222x, 23x): omits matching glide lines without false-o
 });
 
 test('E generator classes (2222, *442, 22x, xx, o): sweeps turns, mirrors, glides, and slides across views', () => {
-  // 2222 has 3 generating 2-fold rotations (a, b, c); highlighting one omits 1/4 of cones even under camera pan+turn.
+  // 2222 has 3 generating 2-fold rotations (a, b, c); highlighting one lights 1/4 of cones even under camera pan+turn.
   const { grp, sets, sc, fromMat } = sceneFor('2222', (m) => {
     const a = 0.45, c = Math.cos(a), s = Math.sin(a);
     m.st.view = [c, -s, 1.3, s, c, -0.8, 0, 0, 1];
@@ -112,9 +117,9 @@ test('E generator classes (2222, *442, 22x, xx, o): sweeps turns, mirrors, glide
   for (const g of sets[0]) {
     const omit = createGenOmit('E', grp, g.M);
     const res = filterMarksForOmit(omit, fromMat, sc);
-    assert.ok(res.cones.length < sc.cones.length, '2222 omits matching 2-fold class');
-    assert.ok(res.cones.length >= sc.cones.length * 0.65, '2222 keeps the other three 2-fold classes');
-    byGen.set(g.M.join(','), res.cones.length);
+    assert.ok(own(res, sc).length < sc.cones.length, '2222 lights the matching 2-fold class');
+    assert.ok(own(res, sc).length >= sc.cones.length * 0.65, '2222 keeps the other three 2-fold classes');
+    byGen.set(g.M.join(','), own(res, sc).length);
   }
   assert.equal(byGen.size, 3);
 
@@ -126,9 +131,9 @@ test('E generator classes (2222, *442, 22x, xx, o): sweeps turns, mirrors, glide
     const omit = createGenOmit('E', eStar442.grp, g.M);
     const res = filterMarksForOmit(omit, eStar442.fromMat, eStar442.sc);
     const scM = eStar442.sc.lines.filter((l) => l.mirror).length;
-    const resM = res.lines.filter((l) => l.mirror).length;
+    const resM = plain(res.lines).filter((l) => l.mirror).length;
     assert.ok(resM < scM && resM > 0, `*442 mirror omitted ${scM - resM} of ${scM} mirror lines`);
-    assert.equal(res.cones.length, eStar442.sc.cones.length, '*442 mirror preserves corner marks');
+    assert.equal(own(res, eStar442.sc).length, eStar442.sc.cones.length, '*442 mirror preserves corner marks');
   }
 
   // 22x and xx glides omit matching glide axis lines.
@@ -158,19 +163,19 @@ test('S generator classes (332, 225, *432, 5x, x): turns, mirrors, rotoinversion
   const s332 = sceneFor('332', turnView);
   const g3 = s332.sets[0].find((g) => g.what.type === 'turn' && g.what.order === 3);
   const res3 = filterMarksForOmit(createGenOmit('S', s332.grp, g3.M), s332.fromMat, s332.sc);
-  assert.equal(res3.cones.filter((c) => c.order === 3).length, 4, 'omits one tetrahedral 3-fold orbit (4) and keeps the other (4)');
-  assert.equal(res3.cones.filter((c) => c.order === 2).length, s332.sc.cones.filter((c) => c.order === 2).length);
+  assert.equal(own(res3, s332.sc).filter((c) => c.order === 3).length, 4, 'lights one tetrahedral 3-fold orbit (4) and keeps the other (4)');
+  assert.equal(own(res3, s332.sc).filter((c) => c.order === 2).length, s332.sc.cones.filter((c) => c.order === 2).length);
 
   // 225 has distinct 5-fold and 2-fold turn generators.
   const s225 = sceneFor('225', turnView);
   const g5 = s225.sets[0].find((g) => g.what.type === 'turn' && g.what.order === 5);
   const g2 = s225.sets[0].find((g) => g.what.type === 'turn' && g.what.order === 2);
   const res5 = filterMarksForOmit(createGenOmit('S', s225.grp, g5.M), s225.fromMat, s225.sc);
-  assert.equal(res5.cones.filter((c) => c.order === 5).length, 0);
-  assert.equal(res5.cones.filter((c) => c.order === 2).length, s225.sc.cones.filter((c) => c.order === 2).length);
+  assert.equal(own(res5, s225.sc).filter((c) => c.order === 5).length, 0);
+  assert.equal(own(res5, s225.sc).filter((c) => c.order === 2).length, s225.sc.cones.filter((c) => c.order === 2).length);
   const res2 = filterMarksForOmit(createGenOmit('S', s225.grp, g2.M), s225.fromMat, s225.sc);
-  assert.equal(res2.cones.filter((c) => c.order === 2).length, 5, 'omits one 2-fold orbit (5) and keeps the other 2-fold orbit (5)');
-  assert.equal(res2.cones.filter((c) => c.order === 5).length, s225.sc.cones.filter((c) => c.order === 5).length);
+  assert.equal(own(res2, s225.sc).filter((c) => c.order === 2).length, 5, 'lights one 2-fold orbit (5) and keeps the other 2-fold orbit (5)');
+  assert.equal(own(res2, s225.sc).filter((c) => c.order === 5).length, s225.sc.cones.filter((c) => c.order === 5).length);
 
   const sStar = sceneFor('*432', turnView);
   const mirS = sStar.sets[0].filter((g) => g.what.type === 'mirror');
@@ -178,14 +183,14 @@ test('S generator classes (332, 225, *432, 5x, x): turns, mirrors, rotoinversion
   for (const g of mirS) {
     const res = filterMarksForOmit(createGenOmit('S', sStar.grp, g.M), sStar.fromMat, sStar.sc);
     assert.ok(res.mirrors.length < sStar.sc.mirrors.length && res.mirrors.length > 0);
-    assert.equal(res.cones.length, sStar.sc.cones.length);
+    assert.equal(own(res, sStar.sc).length, sStar.sc.cones.length);
   }
 
   const s5x = sceneFor('5x', turnView);
   const rotoG = s5x.sets[0].find((g) => g.what.type === 'roto');
   assert.ok(rotoG, '5x has rotoinversion generator');
   const resRoto = filterMarksForOmit(createGenOmit('S', s5x.grp, rotoG.M), s5x.fromMat, s5x.sc);
-  assert.equal(resRoto.cones.length, 0, '5x rotoinversion omits its fixed antipodal cone points');
+  assert.equal(own(resRoto, s5x.sc).length, 0, '5x rotoinversion lights its fixed antipodal cone points');
   assert.equal(resRoto.glides.length, 0, '5x rotoinversion omits its antipodal glide circle');
 
   const sX = sceneFor('x', turnView);
@@ -195,16 +200,16 @@ test('S generator classes (332, 225, *432, 5x, x): turns, mirrors, rotoinversion
   assert.equal(resX.glides.length, 0, 'x omits its antipodal glide circle');
 });
 
-test('Cut selections (selC, selK, lit) remain visible even when matching generator is highlighted', () => {
+test('Cut selections (selC, selK, lit) keep their own ink even when matching generator is highlighted', () => {
   const { grp, sets, sc, feats, fromMat } = sceneFor('23i');
   const g3 = sets[0].find((g) => g.what.type === 'turn' && g.what.order === 3);
   const omit3 = createGenOmit('H', grp, g3.M);
   const c3 = sc.cones.find((c) => (c.order !== undefined ? c.order : feats[c.f]?.order) === 3);
   assert.ok(c3);
   const resSel = filterMarksForOmit(omit3, fromMat, { ...sc, selC: new Set([c3.f]) });
-  assert.ok(resSel.cones.some((c) => c.f === c3.f), 'selC preserves cut-selected feature cone');
+  assert.ok(own(resSel, sc).some((c) => c.f === c3.f), 'selC preserves cut-selected feature cone');
   const resLit = filterMarksForOmit(omit3, fromMat, { ...sc, lit: new Set([c3.f]) });
-  assert.ok(resLit.cones.some((c) => c.f === c3.f), 'lit preserves cut-highlighted feature cone');
+  assert.ok(own(resLit, sc).some((c) => c.f === c3.f), 'lit preserves cut-highlighted feature cone');
 });
 
 test('Limit (parabolic) and slide (hyperbolic) generators do not omit marks', () => {
@@ -239,8 +244,8 @@ test('All precoded cards with fluid domains: every turn/roto/mirror generator pr
         assert.ok(omit && omit.hasCentre, `${id} ${card.sig}: turn/roto hasCentre`);
         const res = filterMarksForOmit(omit, fromMat, sc);
         if (sc.cones && sc.cones.some((c) => !c.port || c.corner)) {
-          const dropped = sc.cones.length - res.cones.length;
-          assert.ok(dropped > 0, `${id} ${card.sig} ${g.name} (${w.type}): omitted ${dropped} cones`);
+          const lit = sc.cones.length - own(res, sc).length;
+          assert.ok(lit > 0, `${id} ${card.sig} ${g.name} (${w.type}): lights ${lit} cones`);
         }
         checked++;
       }

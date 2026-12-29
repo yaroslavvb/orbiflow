@@ -307,7 +307,8 @@ export function createSpherePainter(labelTracker) {
           projSc = rotScene(refSc);
           projMarksSc = mRef === refSc ? projSc : rotScene(mRef);
         }
-        drawSphereProjected(ctx, G, { ...o, scene: projSc, markScene: projMarksSc, omitGen: null, sphereView: viewS, fluid: true, fluidOverlaySkip: false }, { ground, edge, ink, dark, isFluid: true, marksOff: false, roundOutline, commaStats, markStats });
+        // (o.omitGen, which is in markScene already, goes along: a sheet keeps what it has lifted, and tells by it when its marks are others. Until Mon 28 Dec 2026 it did not, and a still sheet had the plain marks of a kind as well while that was lit)
+        drawSphereProjected(ctx, G, { ...o, scene: projSc, markScene: projMarksSc, sphereView: viewS, fluid: true, fluidOverlaySkip: false }, { ground, edge, ink, dark, isFluid: true, marksOff: false, roundOutline, commaStats, markStats });
         return;
       }
     }

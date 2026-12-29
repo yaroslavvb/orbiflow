@@ -1,0 +1,202 @@
+// lit-marks.test.js — a generator that is lit from Time + Color, or from Play's list, leaves nothing of its kind bare: of a turn every point of its kind has its mark, in the yellow, wherever the picture has a mark there at all; and of a mirror every line of its kind, and no other.
+//
+// His words of Sat 12 Dec 2026, 21:50: "I also want to highlight all the copies of the generators"; of Sun 13 Dec, 11:01: "it should … omit the drawing of the original generator … So it should replace the generator while drawing. I don't want to draw both of them in the same position."
+// So the pattern left every point of that kind out, and the overlay (tc-over.js) drew the copies that stand far enough apart to be told apart, nine hundred at the most. Until Tue 29 Dec 2026 the others had no mark at all: with the seven of ∗237 lit, 175 of its 176 points in the picture,
+// and with one mirror of ∗632 lit the two others were gone as well wherever they lie on the same lines.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
+import { discCell, flatCell, packMarks } from '../src/domain-cell.js';
+import { MARK_FAMS, flatMarksOf } from '../src/flat-marks.js';
+import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { LIT_INK, LIT_MIRROR, LIT_RIM, isBend, isPort, markRimInk, mirrorInk } from '../src/marks.js';
+import { apply3, gapOf, invIso, mul3 } from '../src/tc-group.js';
+import { tcGenSets, tcGroup } from '../src/tc-kernel.js';
+import { createTcOverlay, tcGenShapes } from '../src/tc-over.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { copiesInView, figureCopies, figureOf } from '../src/tc-copies.js';
+import { CUBE_FACES, drawFaceMark } from '../src/sphere-cube-faces.js';
+import { step as pointAlong } from '../src/draw-geom.js';
+import { I3, turnAbout } from '../src/hyp.js';
+import { parseCssColor } from '../src/chain-gl-geom.js';
+import { chartPane, chartsOf } from './support/chart-pane.js';
+import { litCanvas } from './support/lit-canvas.js';
+import { DARK, VIEW, draw, pane, strands, surface } from './support/pane-2d.js';
+
+const W = 1376, H = 894, YELLOW = parseCssColor(LIT_INK).slice(0, 3);
+const mid = (row) => [0, 1].map((i) => (Math.min(...row.map((q) => q[i])) + Math.max(...row.map((q) => q[i]))) / 2), wide = (row) => Math.max(...row.map((q) => q[0])) - Math.min(...row.map((q) => q[0]));
+/** What a picture has in an ink, each as its place and its size, in order. */
+const inInk = (got, ink) => [...got.fills, ...got.strokes].filter((f) => f.ink === ink).map((f) => [...mid(f.row), wide(f.row)].map((v) => v.toFixed(2)).join()).sort();
+/** The surface `sig` as the page has it, with the generators of its group. from: the matrix that takes a place of its picture to the frame that they are told in; home: one of its scene `sc` (a ball's is told in that frame, and turned for the picture). */
+function lightable(sig, far) {
+  const S = surface(sig, far), d = baseFluidDomain(S.m), grp = tcGroup(d), P = picToDomMatrix(S.m, d), { kind } = S.m;
+  const from = kind === 'H' ? (d.mid ? mul3(d.midInv, P.M) : P.M) : kind === 'E' ? invIso('E', S.m.st.view) : invIso('S', VIEW);
+  return { ...S, d, grp, from, home: kind === 'S' ? I3 : from, gens: tcGenSets(d).flat() };
+}
+const lit = (S, g, wall = null) => ({ omit: createGenOmit(S.m.kind, S.grp, g.M, wall), fromMat: S.from });
+/** The turn by the angle a about the point p of the model. */
+function about(kind, p, a) {
+  if (kind === 'H') return turnAbout(p, a);
+  const c = Math.cos(a), s = Math.sin(a), k = 1 - c, [x, y, z] = p;
+  if (kind === 'E') return [c, -s, k * x + s * y, s, c, k * y - s * x, 0, 0, 1];
+  return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k];
+}
+/** The turns of the surface S: one about a point of each kind that it has, a corner of its mirrors among them, as Play's list has them: the nearest to its own piece. */
+function turnsOf(S) {
+  const seen = new Set(), far = (c) => gapOf(S.m.kind, apply3(S.home, c.p), S.grp.p0);
+  return [...S.sc.cones].sort((a, b) => far(a) - far(b)).filter((c) => { const n = S.orders[c.f]; if (isPort(c) || isBend(c, S.orders) || !(n > 1) || seen.has(c.f)) return false; seen.add(c.f); return true; })
+    .map((c) => ({ name: `the ${S.orders[c.f]} of feature ${c.f}`, M: about(S.m.kind, apply3(S.home, c.p), (2 * Math.PI) / S.orders[c.f]) }));
+}
+
+const SURFACES = ['*642', '237', '*237', '23i', '2223', '3*4', '632', '*632', '442', '2222', '4*2', '3*3', '22i', '2*i', '5.', '532', '*532', '332', '225', '5x', '3*2'];
+test('a turn that is lit has every mark of its kind in yellow, each where it stands and as large as it is there, and all others are as they were: the 2D canvas, in every chart of every geometry', (t) => {
+  const P = pane(t, W, H); let pictures = 0, points = 0;
+  for (const sig of SURFACES) {
+    const S = lightable(sig, 5);
+    for (const chart of chartsOf(S.m)) {
+      const all = inInk(draw(P, S, chart), DARK.ink), said = `${sig}, ${chart}`; if (!all.length) continue;
+      let seen = 0;
+      for (const g of turnsOf(S)) {
+        const got = draw(P, S, chart, { omitGen: lit(S, g) }), yellow = inInk(got, LIT_INK), rest = inInk(got, DARK.ink);
+        assert.deepEqual([...yellow, ...rest].sort(), all, `${said}, ${g.name}: of ${all.length} marks ${yellow.length} are lit and ${rest.length} are not`);
+        assert.equal(got.fills.filter((f) => f.ink === LIT_RIM).length + got.strokes.filter((f) => f.ink === LIT_RIM).length, yellow.length, `${said}, ${g.name}: the line round each`);
+        seen += yellow.length; pictures++;
+      }
+      assert.ok(seen > 0, `${said}: no turn lights a point`); points += seen;
+    }
+  }
+  assert.ok(pictures > 200 && points > 6000, `${points} yellow marks in ${pictures} pictures`);
+});
+
+test('and so by the card: its strands, and the one cell that the folding painter reads all of a picture from, at rest and in motion', () => {
+  let n = 0;
+  for (const [sigs, chart] of [[['*642', '237', '*237', '2223', '3*4'], 'disc'], [['632', '*442', '2222'], 'plane']]) for (const sig of sigs) {
+    const S = lightable(sig, 4), G = { ...(S.m.kind === 'H' ? chartPane(S.m, chart, { W, H }).hypGeom() : { ...chartPane(S.m, chart, { W, H }).euclidGeom(), scaleE: 150 }) }, place = (r) => r.slice(0, 4).concat(r.slice(12)).join();
+    const plain = strands(S, G, W, H, { cones: S.sc.cones }).marks;
+    for (const g of turnsOf(S)) {
+      const omitGen = lit(S, g), cones = filterMarksForOmit(omitGen.omit, S.from, { cones: S.sc.cones }).cones, marks = strands(S, G, W, H, { cones }).marks, said = `${sig}, ${g.name}`;
+      assert.deepEqual(marks.map(place), plain.map(place), `${said}: every mark stands as it stood`);
+      const inks = marks.map((r, i) => (i % 2 ? r.slice(4, 7) : r.slice(8, 12)).map((v) => +v.toFixed(3)).join()), yellow = inks.filter((k, i) => i % 2 && k === YELLOW.map((v) => +v.toFixed(3)).join()).length, own = strands(S, G, W, H, { cones: cones.filter((c) => c.lit) }).marks.length / 2;
+      assert.ok(own > 0 && yellow === own, `${said}: ${yellow} of ${own} are yellow`); n += own;
+      // (the cell: the same points once more, each with its mark, and those of that kind lit)
+      const opts = { model: S.m, kind: S.m.kind, W, H, zoom: 1, dpr: 1, chart, Rpx: G.Rpx, scaleE: 150, collar: [], colors: Array(S.n).fill('#ffffff'), orders: S.orders, markUnit: S.unit, theta: S.feats.map(() => 0), ...DARK };
+      const cell = (o) => (S.m.kind === 'H' ? discCell(o, S.d, 1024, false, 1) : flatCell(o, S.d, 512, false)), bare = cell(opts), its = cell({ ...opts, omitGen });
+      assert.equal(its.cones.length, bare.cones.length, `${said}: the cell has all of its points`); assert.ok(its.drawCones && its.cones.some((c) => c.lit) && its.cones.some((c) => !c.lit), said);
+    }
+  }
+  assert.ok(n > 1200, `${n} marks`);
+});
+
+test('the shader of the flat round charts is told which points are lit, and has their two inks', () => {
+  for (const sig of ['632', '*632', '442', '4*2', '3*3', '2222']) {
+    const S = lightable(sig, 4), G = chartPane(S.m, 'riemann', { W, H }).euclidGeom(), told = (marks) => packMarks(marks, G, { cssScale: 78, over: true, dark: true, ink: DARK.ink, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] });
+    const all = flatMarksOf(S.m, S.d), plain = told(all);
+    for (const g of turnsOf(S)) {
+      const less = flatMarksOf(S.m, S.d, { omit: lit(S, g).omit }), P = told(less), far = (T, i) => Math.hypot(T.to[2 * i], T.to[2 * i + 1]);
+      assert.deepEqual(less.points.map(({ lit: _, ...p }) => p), all.points, `${sig}, ${g.name}: every point is there`);
+      for (let i = 0; i < P.points; i++) assert.ok(Math.abs(far(P, i) - (less.points[i].lit ? 2 : 1)) < 1e-6 && Math.abs(far(plain, i) - 1) < 1e-6, `${sig}: the ${i}th`);
+      assert.ok(less.points.some((p) => p.lit) && less.points.some((p) => !p.lit), sig);
+      const [mark, line, yellow, dark] = [3, 4, 5, 6].map((i) => Array.from(P.inks.slice(4 * i, 4 * i + 4)));
+      assert.ok(yellow[0] > 0.6 && yellow[2] < 0.1 && mark[2] > 0.5 && Math.abs(yellow[3] - mark[3]) < 1e-6 && dark[0] < 0.01 && dark[3] > 0.5 && line[0] < 0.01, `${[mark, yellow, line, dark].map((c) => c.map((v) => v.toFixed(2)))}`);
+    }
+  }
+});
+
+test('on the six faces that a turning ball is drawn from a lit mark is yellow, and so is the badge of a high order', () => {
+  const face = CUBE_FACES.find((f) => f.F[2] === 1), at = { f: 0, p: [0.36, 0.48, 0.8], T: null };
+  for (const ord of [2, 3, 5, 0, 30]) for (const isLit of [false, true]) {
+    const inks = [], o = {}, ctx = new Proxy(o, { get: (s, k) => (k === 'fill' ? () => inks.push(s.fillStyle) : k === 'stroke' ? () => inks.push(s.strokeStyle) : k in s ? s[k] : () => {}), set: (s, k, v) => { s[k] = v; return true; } });
+    drawFaceMark(ctx, { ...at, ...(isLit && { lit: true }) }, ord, 0.03, '#e8e8ee', '#000000', face, 1024, { rim: { ink: markRimInk(true), by: 0.1 }, colors: ['#aa0000'] });
+    assert.deepEqual([inks.includes(LIT_INK), inks.includes(LIT_RIM)], [isLit, isLit && ord < 10], `order ${ord}, ${isLit}: ${inks}`);
+    assert.equal(inks.includes('#e8e8ee') || inks.includes('#aa0000'), !isLit, `order ${ord}, ${isLit}: ${inks}`);
+  }
+});
+
+test('where the pattern has the marks of the copies the overlay lays those alone that have tails, by the colors, and as strong as the pattern\'s; with the marks off all of them, as before; and it counts the same either way', () => {
+  globalThis.window = { devicePixelRatio: 1 };
+  let bare = 0, tailed = 0;
+  for (const [sig, colors] of [['442', 'c4.1.1'], ['333', 'c3.1.1'], ['2222', 'c2.1.1.1'], ['*642', ''], ['237', ''], ['3333', 'c3.1.1.1'], ['532', ''], ['*532', ''], ['332', 'c3.1.2']]) {
+    const S = lightable(sig, 4), Pn = chartPane(S.m, chartsOf(S.m)[0], { W, H });
+    tcClear(); if (colors) tcSet({ ...tcParse(colors), sig: tcSigOf(S.m) });
+    const tc = colors ? tcPlanOn(S.m, S.d)?.tc : null; tcClear(); assert.equal(!!tc, !!colors, `${sig} takes ${colors}`);
+    for (const g of turnsOf(S)) {
+      const [alone, inPane] = [false, true].map((hasMarks) => {
+        const canvas = litCanvas(); let slack = null;
+        const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => S.m, getDomain: () => S.d, getGroup: () => S.grp, getDisc: () => Pn, picToDom: picToDomMatrix, defer: (f) => { slack = f; }, hasMarks: () => hasMarks, planNow: () => tc });
+        over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
+        const yellow = canvas.ops.filter((o) => !o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5);
+        return { ...over.state(), yellow: yellow.length, strong: Math.max(0, ...yellow.map((o) => o.a).filter((v) => v < 0.99)) };
+      }), said = `${sig}, ${g.name}`, { marks } = alone.copies, own = 1 + alone.mark.tails, each = alone.yellow === own * (1 + marks);
+      assert.deepEqual(alone.copies, inPane.copies, said); if (!marks) continue;
+      if (!colors) { bare += marks; assert.ok(each && inPane.yellow === own, `${said}: ${alone.yellow} by itself, ${inPane.yellow} over the marks, of ${marks} copies`); continue; }
+      // (a copy of a turn that changes no color has no tails, and the others have all that the generator itself has)
+      assert.ok(inPane.yellow <= alone.yellow && (!alone.mark.tails || inPane.yellow > own), `${said}: ${inPane.yellow} of ${alone.yellow}`);
+      if (!alone.mark.tails) continue;
+      tailed += marks; assert.ok(Math.abs(alone.strong - 0.62) < 0.13 && inPane.strong > 0.84, `${said}: ${inPane.strong} strong over the marks, ${alone.strong} by themselves`);
+    }
+  }
+  assert.ok(bare > 80 && tailed > 30, `${bare} copies with no tails, ${tailed} with them`);
+});
+
+/** The mirrors of the surface S: { g, name, fig } of each generator that is one, `fig` its figure as the overlay has it. */
+const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) => ({ g, name: g.name, fig: figureOf(S.m.kind, S.grp.p0, g.M, tcGenShapes(S.m.kind, S.grp.p0, S.grp.faces, g.M)) }));
+/** Every so many places along the line through a, the way u, as far as `far` on both sides. */
+const along = (kind, a, u, far, by) => { const out = []; for (let s = -far; s <= far; s += by) out.push(kind === 'E' ? [a[0] + s * u[0], a[1] + s * u[1], 1] : pointAlong(kind, a, u, s)); return out; };
+test('of a mirror that is lit those stretches of mirrors are yellow whose middles lie under its copies, and those whole lines that do all along; one that does in parts keeps its ink; and none is left out but the circles of a ball, whose copies are all drawn', () => {
+  let yellow = 0, own = 0, parts = 0, gone = 0;
+  for (const sig of ['*237', '*642', '*832', '*433', '*2223', '*23i', '*3333', '3*4', '*632', '*333', '*442', '*2222', '4*2', '3*3', '*532', '*432', '*332', '*225', '*223', '3*2', '2*3', '*2.', '*3.', '*5.']) {
+    const S = lightable(sig, 4), { kind } = S.m;
+    for (const { g, name, fig } of mirrorsOf(S)) {
+      if (fig.wall?.type !== 'seg') continue;
+      const Pn = chartPane(S.m, kind === 'S' ? 'lambert' : chartsOf(S.m)[0], { W, H }), back = invIso(kind, S.home), at = (x) => Pn.toScreen(apply3(back, x)), inSight = (x) => { const s = at(x); return !!s && s[0] > 0 && s[0] < W && s[1] > 0 && s[1] < H && !(kind === 'H' && x[2] > 3); };
+      const walls = [fig.wall, ...figureCopies(S.grp, fig, copiesInView(S.grp, at, W, H, null, 2400)).walls].map((w) => [w.a, w.b]);
+      const isLit = (x) => walls.some(([a, b]) => { const long = gapOf(kind, a, b); return gapOf(kind, a, x) + gapOf(kind, x, b) - long < 2e-3 * long; });
+      const omit = createGenOmit(kind, S.grp, g.M, fig.wall), less = filterMarksForOmit(omit, S.home, S.sc), said = `${sig}, ${name}`; if (omit.inParts) parts++;
+      if (kind === 'S') {
+        const left = S.sc.mirrors.filter((m) => !less.mirrors.includes(m)); gone += left.length;
+        for (const m of left) for (const q of m.pts.filter((_, i) => i % 7 === 0)) assert.ok(isLit(q), `${said}: a circle is left out, and part of it is not lit`);
+        continue;
+      }
+      for (const list of ['lines', 'segs', 'glides', 'cones']) assert.equal([...(less[list] || [])].length, [...(S.sc[list] || [])].length, `${said}: all of its ${list} are there`);
+      const told = (seg) => [0.49, 0.5, 0.51].map((s) => { const q = [0, 1, 2].map((i) => (1 - s) * seg[0][i] + s * seg[1][i]), l = kind === 'E' ? q[2] : Math.sqrt(q[2] ** 2 - q[0] ** 2 - q[1] ** 2); return apply3(S.home, q.map((v) => v / l)); }).filter(inSight);
+      for (const seg of less.segs || []) { const on = told(seg).map(isLit); if (!on.length) continue; assert.ok(on.every((v) => v === !!seg.lit), `${said}: a stretch is ${seg.lit ? '' : 'not '}yellow, and ${on.some(Boolean) ? 'a' : 'no'} copy lies over its middle`); if (seg.lit) yellow++; else own++; }
+      for (const l of (less.lines || []).filter((l) => l.mirror)) {
+        const foot = kind === 'E' ? [l.p[0], l.p[1], 1] : (() => { const [a, b, c] = l.n, k = Math.sqrt(1 + c * c); return [(a * c) / k, (b * c) / k, k]; })(), u = kind === 'E' ? l.t : [-l.n[1], l.n[0], 0].map((v) => v / Math.hypot(l.n[0], l.n[1])), on = along(kind, foot, u, kind === 'E' ? 9 : 1.6, 0.21).map((p) => apply3(S.home, p)).filter(inSight).map(isLit);
+        // (a line of the plane that the window shows a good piece of: its copies come again in less)
+        if (on.length < (kind === 'E' ? 30 : 4)) continue;
+        assert.ok(on.every(Boolean) === !!l.lit, `${said}: a line is ${l.lit ? '' : 'not '}yellow, and copies lie over ${on.filter(Boolean).length} of ${on.length} places of it`); if (l.lit) yellow++; else own++;
+      }
+    }
+  }
+  assert.ok(yellow > 1200 && own > 2500 && parts > 40 && gone > 3, `${yellow} yellow lines and stretches, ${own} in their own ink, ${parts} mirrors that are lit in parts, ${gone} circles left out`);
+});
+
+test('and they are laid in the yellow, each where it lay, by the 2D canvas in every chart, by the card\'s strands, and by the shader of the flat round charts', (t) => {
+  const P = pane(t, W, H), /* (every step that is stroked in an ink: a path goes on from one stretch to the next) */ colorOf = (ink) => String(ink.stops ? ink.stops[0] : ink).replace(/,[^,]*$/, ''), rows = (got, ink) => { const at = (q) => q.map((v) => v.toFixed(1)).join(), all = new Set(); for (const { ink: is, row } of got.strokes) if (colorOf(is) === colorOf(ink)) for (let i = 1; i < row.length; i++) { const two = [at(row[i - 1]), at(row[i])].sort(); if (two[0] !== two[1]) all.add(two.join(' to ')); } return [...all]; }; let n = 0, cells = 0, most = 0;
+  for (const sig of ['*642', '*237', '*23i', '3*4', '***', '*632', '*442', '*333', '*2222', '2*22', '4*2', '3*3', '22*', '**', '*x', '*22i', 'i*', '*4.']) {
+    const S = lightable(sig, 4), own = (fluid) => mirrorInk(true, fluid);
+    for (const { g, name, fig } of mirrorsOf(S)) {
+      const omitGen = lit(S, g, fig.wall), less = filterMarksForOmit(omitGen.omit, S.home, S.sc), some = [...(less.lines || []), ...(less.segs || [])].some((l) => l.lit), said = `${sig}, ${name}`; if (!some) continue;
+      for (const chart of chartsOf(S.m)) for (const fluid of [false, true]) {
+        const its = { fluid, print: fluid ? 'jets' : 'chain' }, all = rows(draw(P, S, chart, its), own(fluid)).sort(), got = draw(P, S, chart, { ...its, omitGen }), yellow = rows(got, LIT_MIRROR);
+        if (!all.length) continue;
+        assert.ok(yellow.length > 0, `${said}, ${chart}: none is yellow`); assert.deepEqual([...new Set([...yellow, ...rows(got, own(fluid))])].sort(), all, `${said}, ${chart}: of ${all.length} steps ${yellow.length} are yellow`); n++;
+      }
+      if (S.m.st.frieze || S.m.st.rosette) continue;
+      const G = S.m.kind === 'H' ? chartPane(S.m, 'disc', { W, H }).hypGeom() : { ...chartPane(S.m, 'plane', { W, H }).euclidGeom(), scaleE: 150 }, bare = (l) => l.filter((_, i) => i < 8 || i > 11).map((v) => v.toFixed(3)).join(), told = (sc) => strands({ ...S, sc: { ...S.sc, ...sc } }, G, W, H).lines;
+      const all = told({}), got = told({ lines: less.lines, segs: less.segs }), isYellow = (l) => Math.abs(l[8] - YELLOW[0]) < 0.01 && Math.abs(l[10] - YELLOW[2]) < 0.01;
+      assert.deepEqual(got.map(bare).sort(), all.map(bare).sort(), `${said}: the strands' lines`); assert.ok(got.some(isYellow) && !all.some(isYellow), `${said}: the strands' yellow ones`);
+      const flat = flatMarksOf(S.m, S.d, { omit: omitGen.omit }); if (!flat) continue;
+      const told2 = packMarks(flat, chartPane(S.m, 'riemann', { W, H }).euclidGeom(), { cssScale: 78, over: true, dark: true, ink: DARK.ink, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), inks = flat.lines.map((_, i) => told2.fam[4 * i + 3]); cells++;
+      assert.ok(inks.includes(7) && Math.abs(told2.inks[4 * 7 + 3] - 0.62) < 1e-6 && told2.inks[4 * 7] > 0.9 && told2.inks[4 * 7 + 2] < 0.1, `${said}: ${inks}`);
+      most = Math.max(most, flat.lines.length);
+    }
+  }
+  assert.ok(n > 150 && cells > 5 && most < MARK_FAMS, `${n} pictures, ${cells} cells, ${most} families at the most`);
+});
+
+test('a mark of a corner at infinity, and what the scissors have chosen, are never lit', () => {
+  for (const sig of ['*23i', '23i', '22*i']) { const S = lightable(sig, 4); for (const g of turnsOf(S)) { const { cones } = filterMarksForOmit(lit(S, g).omit, S.home, { cones: S.sc.cones }); assert.ok(cones.some((c) => c.lit) && !cones.some((c) => c.lit && isPort(c)), `${sig}, ${g.name}`); } }
+  const T = lightable('237', 4), three = turnsOf(T)[0], o = lit(T, three), its = filterMarksForOmit(o.omit, T.from, { cones: T.sc.cones }).cones.find((c) => c.lit), sel = new Set([its.f]);
+  assert.ok(!filterMarksForOmit(o.omit, T.from, { cones: T.sc.cones, selC: sel }).cones.some((c) => c.lit), 'what is chosen keeps its ink, over its glow');
+});

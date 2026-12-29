@@ -7,7 +7,7 @@
 import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound, isInverted, invertedAt, invertedDisc } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
-  markShape, markHeading, marked, isRingOrder, markBadge, markRimInk, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, DASH_LAP,
+  markShape, markHeading, marked, isRingOrder, markBadge, markInks, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, DASH_LAP,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, flatLineRoom, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
@@ -16,7 +16,7 @@ import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -1022,7 +1022,8 @@ export function createEuclidDrawer(labelTracker) {
     }
   }
 
-  function paintLines(ctx, p) {
+  const paintLines = (ctx, p) => paintLitApart(p, (p) => layLines(ctx, p));
+  function layLines(ctx, p) {
     const { o, G, W, H, dark, isFluid, selK } = p;
     if (p.over || (p.glDrewLines && !(o.linesUnder && selK.size))) return;
     // (linesUnder: the card has laid the lines, and knows none that is chosen. Those alone are laid once more, over their glow. A cross-cap's are among the glides)
@@ -1246,12 +1247,12 @@ export function createEuclidDrawer(labelTracker) {
 
     if (!glDrewCones) {
       if (plain.any || ringBadges.length || bigCones.length) p.genConeDrawn = true;
-      plain.each((list, mult, rim) => {
-        const stand = standing(list, { edge: rim, halo: inkAt(markRimInk(dark), mult), core: inkAt(ink, MARK_FILL * mult), ...(again && { ground: GLOW_LIGHT }) });
-        if (stand.length) fillMarks(ctx, pathOf(stand), { mult, rim }, ink, dark);
+      plain.each((list, look) => {
+        const { mult, rim, lit } = look, inks = markInks(lit, ink, dark), stand = standing(list, { edge: rim, halo: inkAt(inks.rim, mult), core: inkAt(inks.ink, MARK_FILL * mult), ...(again && { ground: GLOW_LIGHT }) });
+        if (stand.length) fillMarks(ctx, pathOf(stand), look, inks);
       });
 
-      for (const b of ringBadges) paintBadge(b, isFluid ? (colors[b.c.f] || ink) : ink);
+      for (const b of ringBadges) paintBadge(b, markInks(b.c.lit, (isFluid && colors[b.c.f]) || ink, dark).ink);
 
       for (const c of bigCones) {
         const ord = ords ? ords[c.f] : (c.order || 0);

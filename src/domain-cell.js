@@ -15,8 +15,8 @@ import { FAR_TEXELS, SWOLLEN, farTexels, resolveHypTargetRpx, resolveEuclidTarge
 import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
-import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
-import { ARROW_MOST, MARK_FILL, MARK_FADE_LO, MARK_FADE_HI, flatLineRoom, lineRoom, markMost, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
+import { MARK_FAMS, MARK_POINTS, MARK_INKS } from './flat-marks.js';
+import { ARROW_MOST, MARK_FILL, MARK_FADE_LO, MARK_FADE_HI, flatLineRoom, lineRoom, markMost, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markRimInk, LIT_INK, LIT_RIM, LIT_MIRROR, euclidDashSpec, euclidArrowSpec } from './marks.js';
 
 /** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
 export const straightId = (id) => id === UHP_ID || id === BAND_ID;
@@ -182,6 +182,8 @@ export function packLaw(law, { zoom = 1, edge = null } = {}) {
   return { n: law.fams.length, fam, line, tone, ink, shear: law.shear ? [law.shear.off[0], law.shear.off[1], law.shear.step] : [0, 0, 0] };
 }
 
+/** Which of the inks a family of lines has (packMarks). */
+const INK_OF = { mirror: 0, glide: 1, slide: 2, lit: 7 };
 /**
  * The marks as the shader takes them (FLAT_MARKS_GLSL). G: the chart; cssScale: how many CSS px the plane's unit has in the
  * plane chart at zoom 1, by which a line has its share of the cell far out, as in the atlas of the plane; over: they lie
@@ -192,11 +194,11 @@ export function packLaw(law, { zoom = 1, edge = null } = {}) {
  */
 export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin, steps = [0, 0] }) {
   const most = markMost(G.W, G.H), dash = euclidDashSpec(cssScale, false, most).periodE, arrows = euclidArrowSpec(cssScale, 85).periodE, from = new Float32Array(2 * MARK_FAMS), of = (l, step) => { const t = (l.to[0] * steps[0] + l.to[1] * steps[1]) / step; return (t - Math.round(t)) * step; };
-  const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(20);
+  const fam = new Float32Array(4 * MARK_FAMS), way = new Float32Array(4 * MARK_FAMS), pt = new Float32Array(4 * MARK_POINTS), to = new Float32Array(2 * MARK_POINTS), inks = new Float32Array(4 * MARK_INKS);
   const mag = over ? 1 : Math.max(1, G.zoom || 1), kRef = Math.max(1e-6, markRefScale('E', G, G.scaleE, !over)), pen = mirrorPen(over, most), inkRgb = safeHexRgb(ink, dark ? [0.91, 0.91, 0.93] : [0.133, 0.133, 0.165]);
-  marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, l.kind === 'mirror' ? 0 : l.kind === 'glide' ? 1 : 2], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); from.set([of(l, dash), of(l, arrows)], 2 * i); });
-  marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (most * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
-  const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, MARK_FILL], parseCssColor(markRimInk(dark))];
+  marks.lines.forEach((l, i) => { fam.set([l.k[0], l.k[1], l.c, INK_OF[l.kind]], 4 * i); way.set([l.to[0], l.to[1], l.kind === 'glide' ? 1 : 0, l.arrows ? 1 : 0], 4 * i); from.set([of(l, dash), of(l, arrows)], 2 * i); });
+  marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (most * mag) / kRef)], 4 * i); to.set(p.lit ? p.to.map((x) => 2 * x) : p.to, 2 * i); });
+  const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, MARK_FILL], parseCssColor(markRimInk(dark)), [...parseCssColor(LIT_INK).slice(0, 3), MARK_FILL], parseCssColor(LIT_RIM), parseCssColor(LIT_MIRROR)];
   all.forEach((c, i) => inks.set(over ? [...rgbToLin(c), c[3]] : rgbaOverGroundToLin(c, groundSrgb, groundLin), 4 * i));
   return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [flatLineRoom(pen, cssScale, over), pen * mag, dash, arrows], arrow: (ARROW_MOST * most * mag) / kRef, fade: [MARK_FADE_LO * most, MARK_FADE_HI * most, 0.14 * most] };
 }

@@ -1,8 +1,13 @@
 // gen-omit.js — match base G-layer generator marks against the generator highlighted in Time + Color (tc-over.js)
 // so that highlighting a generator in yellow replaces its base mark instead of drawing both in the same position.
+//
+// The marks of its kind are not left out for it but marked as lit, and the pane's own painters lay them in the yellow, as they lay the others: the points, and on the planes the mirrors (marks.js, markInks, LIT_MIRROR). The overlay lays the generator itself, and its near copies over these.
+// Until Tue 29 Dec 2026 they were left out, and the overlay drew those copies alone that stood far enough apart, and nine hundred at the most: with the seven of ∗237 lit one heptagon was yellow and all other points of that kind were bare, 42 of 176 of them where every mark
+// beside them had its full strength. A glide is left out still: it is in dashes, and those of the two would not lie on one another. So are the mirrors of a ball, whose copies are all drawn.
 
-import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
-import { walkOf, flatLine, lineFamilies, flatCopies } from './tc-copies.js';
+import { apply3, describeIso, dot3, cross3, fixOf, gapOf, unit3, onH } from './tc-group.js';
+import { walkOf, flatLine, headingAt, lineFamilies, flatCopies } from './tc-copies.js';
+import { step as pointAlong } from './draw-geom.js';
 import { isPort } from './marks.js';
 import { unitLn } from './hyp.js';
 
@@ -37,11 +42,39 @@ const backOverWall = (walls, q0, q1, q2) => {
   return best;
 };
 
+/** The point halfway from a to b. */
+function halfway(kind, a, b) {
+  const x = a[0] + b[0], y = a[1] + b[1], z = a[2] + b[2];
+  if (kind === 'E') return [x / 2, y / 2, 1];
+  const l = Math.sqrt(Math.abs(x * x + y * y + (kind === 'H' ? -1 : 1) * z * z));
+  return [x / l, y / l, z / l];
+}
+/** Is the point q of the piece, or of the ball, on its mirror's `wall` (tc-over.js, mirrorWallOf)? */
+function onWall(kind, wall, q) {
+  const toward = (p, to) => headingAt(kind, p, kind === 'E' ? [to[0] - p[0], to[1] - p[1]] : to), gap = (p, r) => gapOf(kind, p, r);
+  if (wall.type === 'seg') { const long = gap(wall.a, wall.b); return gap(wall.a, q) + gap(q, wall.b) - long < 1e-6 * long; }
+  // (a ray's way from its end, and half of a circle of the ball: from that end there it goes the same way)
+  const far = gap(wall.a, q); if (far < 1e-9) return true;
+  const a = toward(wall.a, q), b = wall.type === 'ray' ? wall.d : toward(wall.a, wall.m);
+  return Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0)) < 1e-3 * Math.max(1, Math.hypot(...b));
+}
+/** The points of the wall's own line hard by each of its ends, just past that. */
+function pastEnds(kind, wall) {
+  const { a } = wall, toward = (p, to) => headingAt(kind, p, kind === 'E' ? [to[0] - p[0], to[1] - p[1]] : to), back = (v) => Array.from(v, (x) => -x);
+  const out = (p, along, by) => fixOf(kind)(pointAlong(kind, p, back(along), by));
+  if (wall.type === 'ray') return [out(a, wall.d, 0.05)];
+  if (wall.type === 'semi') return [out(a, toward(a, wall.m), 0.05), out(wall.b, toward(wall.b, wall.m), 0.05)];
+  const by = 0.03 * gapOf(kind, a, wall.b);
+  return [out(a, toward(a, wall.b), by), out(wall.b, toward(wall.b, a), by)];
+}
+
 /**
  * Build a fast matcher in `grp` (base domain) coordinates for the generator matrix `M`,
  * or null if `M` draws no mark/line that overlaps G-layer symbols (e.g. translations or cusp horocycles).
+ * `wall`: the stretch of its line that a mirror is lit by, with that stretch's copies and no more of the line (tc-over.js, mirrorWallOf). At a corner of an odd order the line goes on as another mirror's: only half of the sides of ∗237 lie under a copy that is lit,
+ * and until Tue 29 Dec 2026 the others were left out as well, and nothing was drawn there. So a line that is lit in parts keeps its ink (`inParts`), and of a list of stretches those are lit that lie under such a copy.
  */
-export function createGenOmit(kind, grp, M) {
+export function createGenOmit(kind, grp, M, wall = null) {
   if (!grp || !M) return null;
   const what = describeIso(kind, M);
   const hasCentre = what.type === 'turn' || what.type === 'roto';
@@ -62,7 +95,6 @@ export function createGenOmit(kind, grp, M) {
     else line = what.axis.slice();
   }
 
-  const key = `${kind}|${what.type}|${M.map((x) => Math.round(x * 1e5)).join(',')}`;
   const set = kind === 'S' ? null : walkOf(grp);
 
   // Precompute local orbits in the fundamental cell so boundary points/lines match reliably.
@@ -200,11 +232,21 @@ export function createGenOmit(kind, grp, M) {
 
   const hasSphereLine = (u) => nearLines && nearLines.some((v) => sameVec3(u, v, 1e-4));
 
+  /** Does the point p of a mirror lie on a stretch that is lit? */
+  const hasWallPoint = (p) => {
+    if (kind === 'S') return (grp.els || []).some((E) => onWall(kind, wall, unit3(apply3(E, p))));
+    const q = kind === 'E' ? foldEPoint(p[0], p[1]) : foldHPoint(p[0], p[1]);
+    return onWall(kind, wall, q) || grp.faces.some((g) => onWall(kind, wall, fixOf(kind)(apply3(g, q))));
+  };
+  const inParts = lineKind === 'mirror' && !!wall && !pastEnds(kind, wall).every(hasWallPoint);
+
   return {
-    key,
+    key: `${kind}|${what.type}|${M.map((x) => Math.round(x * 1e5)).join(',')}${inParts ? '|in parts' : ''}`,
     kind,
     hasCentre,
     lineKind,
+    inParts,
+    hasWallPoint,
     hasPoint,
     hasHLineVec,
     hasFlatLine,
@@ -223,12 +265,12 @@ export const everyMirror = Object.freeze({ key: 'every mirror', every: true });
  */
 export const allBut = ({ cones, cuts }) => ({ key: `all but ${[...cones].sort((a, b) => a - b).join()}|${[...cuts].join()}`, but: { cones, cuts } });
 
-/** The marks of a scene of the sphere without those of `omit` (filterMarksForOmit), and the scene with no other marks than these. */
+/** The marks of a scene of the sphere as `omit` leaves them (filterMarksForOmit), and the scene with no other marks than these. */
 export const sphereMarksWithout = (sc, omit, fromMat) => filterMarksForOmit(omit, fromMat, { cones: sc.cones, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors });
 export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMarksWithout(sc, omit, fromMat) });
 
 /**
- * Filter scene mark arrays (`cones`, `lines`, `segs`, `glides`, `mirrors`) by omitting items belonging to `omit`.
+ * Filter scene mark arrays (`cones`, `lines`, `segs`, `glides`, `mirrors`) by omitting items belonging to `omit`, but its points and, on the planes, its mirrors: each of those is a copy of its own with `lit`, and is laid in the yellow.
  * `fromMat`: 3x3 matrix transforming scene coordinates into `omit`'s base domain frame (or null if already in base frame).
  * `selC`, `selK`, `lit`: Cut-mode selections that remain visible.
  */
@@ -267,7 +309,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
       const hit = omit.hasPoint(xformPt(c.p));
       if (hit) { fOmit.set(f, true); anyOmit = true; }
     }
-    if (anyOmit) outCones = cones.filter((c) => !c || isPort(c) || !fOmit.get(c.f));
+    if (anyOmit) outCones = cones.map((c) => (!c || isPort(c) || !fOmit.get(c.f) ? c : { ...c, lit: true }));
   }
 
   let outLines = lines, outSegs = segs, outGlides = glides, outMirrors = mirrors;
@@ -310,35 +352,33 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
     };
 
     if (lines && lines.length) {
-      outLines = lines.filter((l) => {
-        if (!l) return true;
-        if (selK && selK.has(l.c)) return true;
+      const its = (l) => {
+        if (!l || (selK && selK.has(l.c))) return false;
         const isMir = !!l.mirror && omit.lineKind === 'mirror';
         const isGl = !!l.cross && omit.lineKind === 'glide';
-        if (!isMir && !isGl) return true;
-        if (kind === 'H') return !matchLineH(l.n);
-        if (kind === 'E' && l.p && l.t) return !matchFlatPT(l.p, l.t);
-        return true;
-      });
+        if ((!isMir && !isGl) || (isMir && omit.inParts)) return false;
+        if (kind === 'H') return matchLineH(l.n);
+        return !!(kind === 'E' && l.p && l.t && matchFlatPT(l.p, l.t));
+      };
+      outLines = omit.lineKind === 'mirror' ? lines.map((l) => (its(l) ? { ...l, lit: true } : l)) : lines.filter((l) => !its(l));
     }
 
     if (omit.lineKind === 'mirror' && segs && segs.length) {
-      outSegs = segs.filter((sg) => {
-        if (!Array.isArray(sg) || sg.length < 2) return true;
+      const its = (sg) => {
+        if (!Array.isArray(sg) || sg.length < 2) return false;
         const a = sg[0], b = sg[1];
-        if (!a || !b) return true;
+        if (!a || !b) return false;
+        // (a stretch goes from corner to corner, or less far: one place of it speaks for all)
+        if (omit.inParts) return omit.hasWallPoint(xformPt(halfway(kind, a, b)));
         if (kind === 'H') {
           const n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
-          if (n0 * n0 + n1 * n1 - n2 * n2 <= 1e-24) return true;
-          return !matchLineH([n0, n1, n2]);
+          return n0 * n0 + n1 * n1 - n2 * n2 > 1e-24 && matchLineH([n0, n1, n2]);
         }
-        if (kind === 'E') {
-          return !matchFlatPT(a, [b[0] - a[0], b[1] - a[1]]);
-        }
+        if (kind === 'E') return matchFlatPT(a, [b[0] - a[0], b[1] - a[1]]);
         const c = cross3(a, b);
-        if (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] <= 1e-18) return true;
-        return !matchSphereVec(c);
-      });
+        return c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 1e-18 && matchSphereVec(c);
+      };
+      outSegs = kind === 'S' ? segs.filter((sg) => !its(sg)) : [...segs].map((sg) => (its(sg) ? Object.assign(sg.slice(), { lit: true }) : sg));
     }
 
     if (omit.lineKind === 'glide' && glides && glides.length) {
@@ -351,7 +391,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
     }
 
     if (omit.lineKind === 'mirror' && mirrors && mirrors.length) {
-      outMirrors = mirrors.filter((mr) => (!mr || !mr.n ? true : !matchSphereVec(mr.n)));
+      outMirrors = omit.inParts ? mirrors : mirrors.filter((mr) => (!mr || !mr.n ? true : !matchSphereVec(mr.n)));
     }
   }
 

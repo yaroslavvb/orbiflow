@@ -8,8 +8,6 @@ import { pantsOf } from '../src/pants-print.js';
 import { printOf } from '../src/prints.js';
 import { litEntries, linesOfChosen } from '../src/scene-by-feature.js';
 import { litBandsOf } from '../src/domain-bake.js';
-import { renderSceneContent } from '../src/chain-gl-layers.js';
-import { CONE_FLOATS, LINE_FLOATS } from '../src/chain-gl-insts.js';
 import { drawFaceGlow, drawFaceMark, emitConeGlowTris, CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { SPHERE_CHARTS, projectSphereInto } from '../src/sphere-chart.js';
 import { CARDS } from '../src/cards-data.js';
@@ -18,20 +16,11 @@ import { featuresOf, makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { apply3 } from '../src/gl-math.js';
 import { projectEuclidInto, unprojectEuclid } from '../src/euclid-chart.js';
-import { Path, VIEW, draw, pane, surface } from './support/pane-2d.js';
+import { Path, VIEW, draw, pane, strands, surface } from './support/pane-2d.js';
 
 const POINT = markGlowInk(true), LINE = glowInk(true), W = 1376, H = 894;
 const mid = (row) => [0, 1].map((i) => (Math.min(...row.map((q) => q[i])) + Math.max(...row.map((q) => q[i]))) / 2);
 const glowsOf = (got) => got.strokes.filter((s) => s.ink === POINT), linesLit = (got) => got.strokes.filter((s) => s.ink === LINE);
-/** The lines that the card's strands are handed for a picture, each a row of LINE_FLOATS numbers: its half width the fourth, its ink the ninth to the twelfth. */
-function strandLines({ m, sc, n, orders, unit, frames }, G, W, H, sel) {
-  const held = {}, lines = [], noop = () => {}; let bound = null;
-  const gl = new Proxy({}, { get: (o, k) => (k === 'ARRAY_BUFFER' ? 1 : k === 'bindBuffer' ? (_, b) => { bound = b; } : k === 'bufferSubData' ? (_, off, d) => { held[bound] = Float32Array.from(d); } : k === 'useProgram' ? (p) => { o.prog = p; } : k === 'drawArraysInstanced' ? (mode, first, verts, count) => { if (o.prog === 'line') for (let i = 0; i < count; i++) lines.push(Array.from(held.line.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS))); } : noop), set: (o, k, v) => { o[k] = v; return true; } });
-  const prog = (name) => ({ prog: name, u: {} }), room = (key, floats) => function ensure(k) { if (this[key].length < k * floats) { const b = new Float32Array(2 * k * floats); b.set(this[key]); this[key] = b; } };
-  renderSceneContent({ gl, _frame: {}, _rimByF: [], _sceneRes: {}, lineP: prog('line'), coneP: prog('cone'), groundP: prog('ground'), lineVbo: 'line', coneVbo: 'cone', lineBuf: new Float32Array(0), coneBuf: new Float32Array(0), _pA: [0, 0, 0], _pB: [0, 0, 0], _p3: [0, 0, 0], setChartUniforms: noop, sheets: { ground: () => null }, ensureLineCap: room('lineBuf', LINE_FLOATS), ensureConeCap: room('coneBuf', CONE_FLOATS) },
-    { W, H, targetW: W, targetH: H, fboDpr: 1, G, isEuclid: m.kind === 'E', sharpLinear: false, ground: '#000000', dark: true, ink: '#e8e8ee', edge: '#0c1211', ribbon: 0.075, collar: [], byF: [], colors: Array(n).fill('#ffffff'), selC: sel.cones, selK: sel.cuts, n, cones: [], mark: null, mirrorInk: null, orders, frames, markUnit: unit, lines: sc.lines, segs: sc.segs, glides: sc.glides, scene: sc, model: m, view: m.st.view, zoom: 1, scaleE: G.scaleE || 1, drawLines: true, drawCones: false });
-  return lines;
-}
 /** The marks that a picture has, by the ink that they are filled with: where each stands. */
 const marksOf = (got) => got.fills.filter((f) => f.ink === '#e8e8ee').map((f) => mid(f.row));
 const near = (a, list, by = 3) => list.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < by);
@@ -82,7 +71,7 @@ test('a chosen mirror and a chosen cross-cap have their lines lit on a flat surf
       assert.ok(linesLit(got).length > 0, `${said}: its lines are not lit`); n++;
       if (chart === 'proj' || chart === 'riemann') continue;
       // (the strands: a wide line in the glow's ink, and the line itself over it, and no more of those than the one has)
-      const G = S.m.kind === 'E' ? { ...P.D.euclidGeom(), scaleE: P.D.scaleE } : P.D.hypGeom(), its = [...S.sc.lines, ...S.sc.glides || []].filter((l) => cuts.has(l.c)).length, wide = strandLines(S, G, W, H, { cones, cuts }).filter((l) => l[8] > 0.9 && l[9] > 0.7 && l[10] < 0.5 && 2 * l[3] > 6);
+      const G = S.m.kind === 'E' ? { ...P.D.euclidGeom(), scaleE: P.D.scaleE } : P.D.hypGeom(), its = [...S.sc.lines, ...S.sc.glides || []].filter((l) => cuts.has(l.c)).length, wide = strands(S, G, W, H, { sel: { cones, cuts } }).lines.filter((l) => l[8] > 0.9 && l[9] > 0.7 && l[10] < 0.5 && 2 * l[3] > 6);
       assert.ok(wide.length > 0 && wide.length <= its, `${said}: ${wide.length} of ${its} lines are lit by the strands`);
     } }
   }

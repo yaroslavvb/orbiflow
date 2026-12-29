@@ -1,7 +1,7 @@
 // chain-gl-insts.js — what the layers of the chain renderer share: how many numbers an instance has, how one is
 // written, the inks, a program bound to the chart, and which tiles a picture need not draw.
 
-import { glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk } from './marks.js';
+import { glideInk, planeGlideInk, crossInk, arcInk, glowInk, markGlowInk, markRimInk, beyondInk, LIT_INK, LIT_RIM } from './marks.js';
 import { projectInto } from './chart.js';
 import { EUCLID_RING_COPIES } from './euclid-chart.js';
 import { FRIEZE_PERIOD } from './euclid-rosette.js';
@@ -24,6 +24,8 @@ export const LINE_STRIP_VERTS = (LINE_STRIP_SEGS + 1) * 2;
 const inksOf = (css) => ({ night: parseCssColor(css(true)), day: parseCssColor(css(false)) });
 export const inkOf = (inks, dark) => (dark ? inks.night : inks.day);
 export const GLOW = inksOf(glowInk), MARK_GLOW = inksOf(markGlowInk), MARK_RIM = inksOf(markRimInk);
+/** The mark of a point that is lit, and the line round it. */
+export const LIT_MARK = parseCssColor(LIT_INK), LIT_LINE = parseCssColor(LIT_RIM);
 export const BEYOND = inksOf(beyondInk), BEYOND_FLUID = inksOf((dark) => beyondInk(dark, true));
 export const GLIDE_E = inksOf(planeGlideInk), GLIDE_E_FLUID = inksOf((dark) => glideInk(dark, true));
 export const CROSS_H = inksOf(crossInk), ARC_H = inksOf(arcInk);

@@ -15,7 +15,7 @@
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { linChanToSrgb, srgbChanToLin } from './gl-math.js';
-import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
+import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markInks, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
 import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf } from './gl-utils.js';
@@ -653,7 +653,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const dashHalf = Math.max(0.00015, (0.5 * dashPen(false, most)) / rRefMarks);
     const mCol4 = parseColorLin4(mInkCol, 1);
     const gCol4 = parseColorLin4(glideInk(dark, false), 1);
-    const inkCol4 = parseColorLin4(ink, MARK_FILL), rimCol4 = parseColorLin4(markRimInk(dark));
+    const [plain, lit] = [false, true].map((is) => { const inks = markInks(is, ink, dark); return [parseColorLin4(inks.ink, MARK_FILL), parseColorLin4(inks.rim)]; });
     const groundCol4 = parseColorLin4(ground, 1);
     if (chosenLine(o)) { const wide = dashHalf + (0.5 * GLOW_WIDE) / rRefMarks, col4 = parseColorLin4(glowInk(dark), 1); for (const rb of [...mirrors, ...glides]) emitLoadedRibbonTris(arr, loadRibbonWorld(rb, null), false, wide, col4, false); }
     for (const rb of mirrors) emitLoadedRibbonTris(arr, loadRibbonWorld(rb, null), false, dashHalf, mCol4, false);
@@ -661,7 +661,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     // (a radius in px as an angle on the ball)
     const full = globeMarkRadius(rRefMarks, most), sizeOf = (c) => Math.min(full, room[c.f] * rRefMarks), sel = chosenOn(o);
     if (sel.size) for (const { c, ord } of cones) if (sel.has(c.f)) { const r = sizeOf(c), glow = glowOf(r, most); if (glow) emitConeGlowTris(arr, c, ord, (glow.grown * r) / rRefMarks, parseColorLin4(markGlowInk(dark), 1), glow.wide / 2); }
-    for (const { c, ord } of cones) { const r = sizeOf(c); emitConeMarkTris(arr, c, ord, r / rRefMarks, inkCol4, groundCol4, { col4: rimCol4, by: markRim(r, most) / 2 / r }); }
+    for (const { c, ord } of cones) { const r = sizeOf(c), [inkCol4, rimCol4] = c.lit ? lit : plain; emitConeMarkTris(arr, c, ord, r / rRefMarks, inkCol4, groundCol4, { col4: rimCol4, by: markRim(r, most) / 2 / r }); }
     if (arr.length > 0) {
       marksZoomVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
       marksZoomVerts = arr.length / 7;

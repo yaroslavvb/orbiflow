@@ -328,7 +328,7 @@ function cardRows(t) {
     page.view.m = m; page.print.kind = kind;
     tcClear(); if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
     const own = createPageTimeColor({
-      page, ask: { fluidy: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
+      page, ask: { fluidy: () => false, marksOn: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
       parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null }, printMenu: { syncTimeColorKey: none, syncJetStyle: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
     });
     if (cut.length) {

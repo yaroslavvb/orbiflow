@@ -8,7 +8,7 @@ import { MERC_END } from './sphere-sheet.js';
 import {
   marked, isRingOrder, markBadge, markMost, markRim, nameAbove,
   MARK_FILL, MARK_REACH, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, markFadeBucket, markRefScale,
-  mirrorInk, glideInk, dashPen, glowInk, plateInk, markRimInk, markGlowInk, markGlow, markShape, CHOSEN_FROM, CHOSEN_LEAST,
+  mirrorInk, glideInk, dashPen, glowInk, plateInk, markInks, markGlowInk, markGlow, markShape, CHOSEN_FROM, CHOSEN_LEAST,
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, appendMarkRim, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
@@ -261,11 +261,11 @@ export function recordSphereMark(markStats, list, most, c, ord, px, py, r, axes,
   const isBadge = isRingOrder(ord) && r >= MARK_BADGE_MIN * most;
   if (markStats && (isBadge || (marked(ord) && r >= MARK_SHAPE_MIN))) recordMarkStat(markStats, ord, px, py, r * Math.sqrt(area), ang, c.corner);
   else if (markStats) markStats.dots++;
-  if (list) list.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha, isBadge });
+  if (list) list.push({ n: ord, x: px, y: py, r, f: c.f, axes, alpha, isBadge, lit: !!c.lit });
 }
 
 /**
- * Lay the marks of a picture of the ball (recordSphereMark): in three steps of strength, and of each first the lines round them all and then themselves; and over them the badges of the high orders. most: the picture's largest mark.
+ * Lay the marks of a picture of the ball (recordSphereMark): in three steps of strength, those that are lit apart, and of each first the lines round them all and then themselves; and over them the badges of the high orders. most: the picture's largest mark.
  * The line is laid as the ball has it, wide where the mark is and thin where the ball turns away, as the card's six faces have it. Under all of them lies the glow of those that are chosen, `sel`, as it does on the plane (marks.js, markGlow):
  * until Mon 28 Dec 2026 a ball said what was chosen by its name alone.
  */
@@ -277,15 +277,15 @@ export function laySphereMarks(ctx, list, { ink, ground, dark, most, colors, sel
     if (marked(n)) markShape(ctx, n, 0, 0, large, 0); else ctx.arc(0, 0, large, 0, TAU);
     ctx.lineJoin = 'round'; ctx.lineWidth = markGlow(large, most); ctx.strokeStyle = markGlowInk(dark); ctx.stroke(); ctx.restore();
   }
-  for (let step = 0; step < MARK_FADE_MULTS.length; step++) {
-    const some = list.filter((m) => !m.isBadge && markFadeBucket(m.alpha) === step);
+  for (let step = 0; step < MARK_FADE_MULTS.length; step++) for (const lit of [false, true]) {
+    const some = list.filter((m) => !m.isBadge && m.lit === lit && markFadeBucket(m.alpha) === step), inks = markInks(lit, ink, dark);
     if (!some.length) continue;
     ctx.beginPath();
     for (const { n, x, y, r, axes } of some) appendMarkRim(ctx, n, x, y, r, axes, markRim(r, most) / 2);
-    ctx.fillStyle = markRimInk(dark); ctx.globalAlpha = MARK_FADE_MULTS[step]; ctx.fill();
+    ctx.fillStyle = inks.rim; ctx.globalAlpha = MARK_FADE_MULTS[step]; ctx.fill();
     ctx.beginPath();
     for (const { n, x, y, r, axes } of some) appendSphereMark(ctx, n, x, y, r, axes);
-    ctx.fillStyle = ink; ctx.globalAlpha = MARK_FILL * MARK_FADE_MULTS[step]; ctx.fill();
+    ctx.fillStyle = inks.ink; ctx.globalAlpha = MARK_FILL * MARK_FADE_MULTS[step]; ctx.fill();
     ctx.globalAlpha = 1;
   }
   for (const b of list) {
@@ -293,7 +293,7 @@ export function laySphereMarks(ctx, list, { ink, ground, dark, most, colors, sel
     ctx.save();
     if (b.alpha < 0.99) ctx.globalAlpha = b.alpha;
     ctx.transform(...b.axes, b.x, b.y);
-    markBadge(ctx, b.n, 0, 0, b.r, colors ? (colors[b.f] || ink) : ink, ground);
+    markBadge(ctx, b.n, 0, 0, b.r, markInks(b.lit, (colors && colors[b.f]) || ink, dark).ink, ground);
     ctx.restore();
   }
 }
@@ -927,7 +927,8 @@ function buildPeirceCache(sheet, o, viewS, isFluid, marksOff, rpxBase = 200, mos
   // 5. Cones & Corner Marks
   const dummyG = { chartId: sheet.id };
   const cones = [];
-  const keepConeSet = !marksOff && markScS && markScS !== scS ? new Set(markScS.cones || []) : null;
+  // (the marks that are drawn, by the place of each: one that is lit is a copy of its own, gen-omit.js, and both scenes may have been turned)
+  const shown = !marksOff && markScS && markScS !== scS ? new Map((markScS.cones || []).map((c) => [String(c.p), c])) : null;
   const invV = transpose3(viewS);
   if (scS && scS.cones) {
     for (const c of scS.cones) {
@@ -938,7 +939,7 @@ function buildPeirceCache(sheet, o, viewS, isFluid, marksOff, rpxBase = 200, mos
       const Z = sheet.fromBall(c.p, [0, 0]);
       const kScale = sheet.scaleAt(c.p);
       const ang = !marksOff ? markAngleSphere(dummyG, c.T, c.p) : 0;
-      cones.push({ f: c.f, order: c.order || 0, corner: !!c.corner, u: Z[0], v: Z[1], obj: apply3(invV, c.p), kScale, ang, onBranch, omitMark: keepConeSet ? !keepConeSet.has(c) : false });
+      cones.push({ f: c.f, order: c.order || 0, corner: !!c.corner, u: Z[0], v: Z[1], obj: apply3(invV, c.p), kScale, ang, onBranch, omitMark: !!shown && !shown.has(String(c.p)), lit: !!shown?.get(String(c.p))?.lit });
     }
   }
 

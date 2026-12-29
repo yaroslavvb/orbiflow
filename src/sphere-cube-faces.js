@@ -1,7 +1,7 @@
 // sphere-cube-faces.js — a ribbon, a disc, a polygon and a mark of the round scene, laid on the six faces of the
 // cube map (as paths of a 2D canvas) or on the ball itself (as triangles, for the finer patch of a zoom).
 
-import { markShape, markBadge, markGrown, marked, isRingOrder, MARK_FILL, MARK_BADGE_R } from './marks.js';
+import { markShape, markBadge, markGrown, marked, isRingOrder, MARK_FILL, MARK_BADGE_R, LIT_INK, LIT_RIM } from './marks.js';
 import { apply3, cross3, dot3, mix3, norm3 } from './gl-math.js';
 import { earClip2D, signedArea2 } from './chain-gl-geom.js';
 import { halve } from './smooth.js';
@@ -655,20 +655,19 @@ export function drawFaceGlow(ctx, c, ord, angRad, face, S, { ink, wide }) {
   ctx.lineJoin = 'round'; ctx.lineWidth = wide * UNIT_R; ctx.strokeStyle = ink; ctx.stroke();
   ctx.restore();
 }
-/** A mark on a face. Under it the line round it, `rim` = { ink, by }: so much wider than the mark, in parts of its radius. */
+/** A mark on a face; one that is lit (c.lit) in the yellow of that. Under it the line round it, `rim` = { ink, by }: so much wider than the mark, in parts of its radius. */
 export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha = MARK_FILL, colors = null, dot = false, rim = null } = {}) {
   if (!standOnFace(ctx, c, angRad, face, S)) return;
   if (isRingOrder(ord) && !dot) {
-    const bCol = (colors && colors[c.f]) ? colors[c.f] : ink;
-    markBadge(ctx, ord, 0, 0, UNIT_R, bCol, ground);
+    markBadge(ctx, ord, 0, 0, UNIT_R, c.lit ? LIT_INK : (colors && colors[c.f]) || ink, ground);
   } else {
     const n = dot ? 0 : ord, lay = (fill, strong) => {
       ctx.beginPath();
       if (marked(n)) markShape(ctx, n, 0, 0, UNIT_R, 0); else ctx.arc(0, 0, UNIT_R, 0, TAU);
       ctx.fillStyle = fill; ctx.globalAlpha = strong; ctx.fill();
     };
-    if (rim) { const [kx, ky] = markGrown(n, rim.by); ctx.save(); ctx.scale(kx, ky); lay(rim.ink, alpha / MARK_FILL); ctx.restore(); }
-    lay(ink, alpha);
+    if (rim) { const [kx, ky] = markGrown(n, rim.by); ctx.save(); ctx.scale(kx, ky); lay(c.lit ? LIT_RIM : rim.ink, alpha / MARK_FILL); ctx.restore(); }
+    lay(c.lit ? LIT_INK : ink, alpha);
   }
   ctx.restore();
 }

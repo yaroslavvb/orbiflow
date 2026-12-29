@@ -12,10 +12,11 @@
 //
 //   flatMarksOf(model, domain, { omit })   the marks of a flat surface in the model's plane, or null (no lattice):
 //     lines   [{ k: [kx, ky], c, kind, to: [x, y], arrows }]   a family: its lines lie where kx x + ky y + c is a whole number.
-//             kind: 'mirror', 'glide' (in dashes) or 'slide'. to: the way along it that its arrows point, a unit long
-//     points  [{ at: [i, j], n, unit, to: [x, y] }]   a point of the cell: its place, by the lattice's two steps; its order (0: a
-//             dot); how large its mark may be, the plane's unit (marks.js, markUnits); the way that the mark is turned
-//   MARK_FAMS, MARK_POINTS                  how many of each the painter holds
+//             kind: 'mirror', 'glide' (in dashes) or 'slide'; or 'lit', a mirror that is (gen-omit.js). to: the way along it that its arrows point, a unit long
+//     points  [{ at: [i, j], n, unit, to: [x, y], lit }]   a point of the cell: its place, by the lattice's two steps; its order (0: a
+//             dot); how large its mark may be, the plane's unit (marks.js, markUnits); the way that the mark is turned; whether it is of a
+//             generator that is lit (gen-omit.js)
+//   MARK_FAMS, MARK_POINTS, MARK_INKS       how many of each the painter holds, and in how many inks they are
 
 import { I3 } from './hyp.js';
 import { scene } from './pattern.js';
@@ -26,7 +27,7 @@ import { filterMarksForOmit } from './gen-omit.js';
 import { isPort, isBend, markUnits, markHeading, marked } from './marks.js';
 import { computeEuclidBakeMetrics } from './domain-bake.js';
 
-export const MARK_FAMS = 12, MARK_POINTS = 12;
+export const MARK_FAMS = 12, MARK_POINTS = 12, MARK_INKS = 8;
 const NEAR = 1e-5;
 
 /** The parallel lines of one kind and one way as families: where they stand at equal steps they are one, else one for each place in the lattice's step. */
@@ -42,7 +43,7 @@ function familiesOf(lines, kind) {
   for (const { t, step, at } of byWay.values()) {
     at.sort((a, b) => a - b);
     const d = step / at.length, even = at.every((x, i) => Math.abs(x - at[0] - i * d) < 10 * NEAR);
-    for (const x of even ? [at[0]] : at) { const s = even ? d : step; out.push({ k: [-t[1] / s, t[0] / s], c: -x / s, kind, to: t, arrows: kind !== 'mirror' }); }
+    for (const x of even ? [at[0]] : at) { const s = even ? d : step; out.push({ k: [-t[1] / s, t[0] / s], c: -x / s, kind, to: t, arrows: kind === 'glide' || kind === 'slide' }); }
   }
   return out;
 }
@@ -65,10 +66,10 @@ export function flatMarksOf(model, domain, { omit = null } = {}) {
     if (points.some((q) => same(q.at[0], at[0]) && same(q.at[1], at[1]))) continue;
     markHeading(c, frames, out);
     const L = Math.hypot(out[0], out[1]) || 1;
-    points.push({ at, n: marked(orders[c.f]) ? orders[c.f] : 0, unit: units[c.f], to: [out[0] / L, out[1] / L] });
+    points.push({ at, n: marked(orders[c.f]) ? orders[c.f] : 0, unit: units[c.f], to: [out[0] / L, out[1] / L], ...(c.lit && { lit: true }) });
   }
-  const kindOf = (l) => (l.mirror ? 'mirror' : l.cross ? 'glide' : l.trans ? 'slide' : null);
-  const fams = ['mirror', 'glide', 'slide'].flatMap((kind) => familiesOf((lines || []).filter((l) => l && kindOf(l) === kind).concat(kind === 'glide' ? glides || [] : []), kind));
+  const kindOf = (l) => (l.mirror ? (l.lit ? 'lit' : 'mirror') : l.cross ? 'glide' : l.trans ? 'slide' : null);
+  const fams = ['mirror', 'lit', 'glide', 'slide'].flatMap((kind) => familiesOf((lines || []).filter((l) => l && kindOf(l) === kind).concat(kind === 'glide' ? glides || [] : []), kind));
   const marks = { lines: fams.slice(0, MARK_FAMS), points: points.slice(0, MARK_POINTS) };
   kept.set(model, { key, marks });
   return marks;
