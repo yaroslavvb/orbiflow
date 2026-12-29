@@ -21,7 +21,7 @@ function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   let puts = 0;
-  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '' };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '', nozzle: 1 };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
@@ -36,7 +36,7 @@ function pageAt(run) {
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },
       meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
-      fluid: { getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
+      fluid: { getJetsLook: () => null, getNozzle: () => says.nozzle, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
       guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
       play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
@@ -205,6 +205,12 @@ test('the telemetry\'s question does not have a slider\'s figure made before its
   assert.notEqual(url.addressNow(), last);
   go(600);
   assert.equal(url.addressNow(), page.layout.addrLast);
+}));
+
+test('the address says how large the Jets\' nozzles are where that is not as they open, and under the Jets alone', () => pageAt(({ page, url, says }) => {
+  const said = (kind, size) => { page.print.kind = kind; says.nozzle = size; return new URLSearchParams(url.fullAddress()).get('nozzle'); };
+  assert.deepEqual([0.1, 0.2, 0.95, 1].map((size) => said('jets', size)), ['0.1', '0.2', '0.95', null]);
+  assert.deepEqual(['fluid', 'waves', 'clocks', 'weave'].map((kind) => said(kind, 0.2)), [null, null, null, null]);
 }));
 
 test('the address says how 2222 lies after its cuts where nothing else does, under a print that shows no "Time + Color" too; and nothing where it lies as anybody would guess, or a slide aside', () => pageAt(({ page, url }) => {

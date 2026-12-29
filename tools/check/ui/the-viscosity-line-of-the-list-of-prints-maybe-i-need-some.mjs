@@ -27,7 +27,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const inSlot = rows.findIndex((r, i) => i > 0 && !!slot && r.x + r.w / 2 > slot.x && r.x + r.w / 2 < slot.r && r.y + r.h / 2 > slot.y + 4 && r.y + r.h / 2 < slot.b - 4), pick = inSlot > 0 ? inSlot : 1;
     const over = m && slot && m.seen ? (Math.max(0, Math.min(m.r, slot.r) - Math.max(m.x, slot.x)) * Math.max(0, Math.min(m.b, slot.b) - Math.max(m.y, slot.y))) / (slot.w * slot.h) : 0;
     return { print: s.print, visc: s.jetsViscosity, tuning: s.printTuning, address: s.address, open: !!menu && !menu.hidden,
-      slot, menu: m, line: q('#print-visc'), range: q('#visc-range'), out: document.getElementById('visc-out').textContent, label: document.querySelector('.print-visc-lab').textContent, pen, rows, over,
+      slot, menu: m, line: q('#print-visc'), range: q('#visc-range'), out: document.getElementById('visc-out').textContent, label: document.querySelector('#print-visc .print-visc-lab').textContent, pen, rows, over,
+      nozzle: q('#print-nozzle'), nozzleRange: q('#nozzle-range'), nozzleOut: document.getElementById('nozzle-out').textContent, size: s.jetsNozzle,
       wells: q('#print-wells'), wellRange: q('#wells-range'),
       ground: menu ? getComputedStyle(menu).backgroundColor : null,
       focus: ae ? (ae.id || (ae.dataset && ae.dataset.print) || ae.tagName) : null,
@@ -79,9 +80,9 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   const inPlace = async (pg) => { await pg.waitForTimeout(260); let was = -1; for (let i = 0; i < 40; i++) { const y = await pg.evaluate(() => window.scrollY + document.getElementById('print-menu').getBoundingClientRect().height); if (y === was) break; was = y; await pg.waitForTimeout(80); } await waitFrames(pg, 3); };
   await whole(P); await inPlace(P);
   const a = await look(P);
-  ok(a.open && !a.tuning && a.rows.length === MENU_IDS.length && seenRows(a) === MENU_IDS.length && a.line.seen && a.label.trim() === 'Viscosity' && a.out === '0.75' && a.visc === 0.75 && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5
-      && a.line.h >= 43.5 && a.range.h >= 43.5 && a.over === 0 && a.menu.y >= a.slot.b && a.atRow === 'list' && a.atPen === 'pencil',
-    'on a phone (390 by 844) the list of prints of the Jets has all seven prints and under them the Viscosity line, at 0.75 (the viscosity the Jets open with since Fri 11 Dec 2026; a drop stands for the word, which is there for a reader of the screen), the line and its slider as high as a finger needs (44 px); and the list stands under the picture and its bar, over none of it, the pencil in reach',
+  ok(a.open && !a.tuning && a.rows.length === MENU_IDS.length && seenRows(a) === MENU_IDS.length && a.line.seen && a.label.trim() === 'Viscosity' && a.out === '0.75' && a.visc === 0.75 && a.nozzle.seen && a.nozzle.y >= a.rows.at(-1).b - 0.5 && a.nozzleOut === '1.00' && a.size === 1 && a.line.y >= a.nozzle.b - 0.5 && a.line.b <= a.menu.b + 0.5
+      && a.nozzle.h >= 43.5 && a.nozzleRange.h >= 43.5 && a.line.h >= 43.5 && a.range.h >= 43.5 && a.over === 0 && a.menu.y >= a.slot.b && a.atRow === 'list' && a.atPen === 'pencil',
+    'on a phone (390 by 844) the list of prints of the Jets has all its prints and under them the Nozzle line, at 1.00, and the Viscosity line, at 0.75 (the viscosity the Jets open with since Fri 11 Dec 2026; a drop stands for the word, which is there for a reader of the screen), the line and its slider as high as a finger needs (44 px), and so are those of the nozzles; and the list stands under the picture and its bar, over none of it, the pencil in reach',
     `(${names(a)}; "${a.label}" ${a.out}; the line ${R(a.line.w)} by ${R(a.line.h)} px, its slider ${R(a.range.w)} by ${R(a.range.h)}; the list ${R(a.menu.w)} by ${R(a.menu.h)} px over ${pc(a.over)} in a hundred of the picture)`);
 
   const touch = await finger(P), fx = a.range.x + a.range.w / 2, fy = a.range.y + a.range.h / 2;
@@ -107,6 +108,18 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   ok(!d.open && !d.tuning && d.print === 'jets' && d.visc === c.visc && e.open && !e.tuning && seenRows(e) === MENU_IDS.length && e.out === c.out && unmoved(a.line, e.line),
     'a finger on the picture closes the list and chooses no print; opened again it is whole, where it stood, the slider where it was left',
     `(after the press: open ${d.open}, print ${d.print}; opened again: ${seenRows(e)} prints in sight, "${e.out}")`);
+
+  // -- the Nozzle line (his ask, typed Mon 28 Dec 2026: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it"): a finger goes from the large
+  // soft ball that the page opens with to the very small nozzle of Orbiflow Mini, 0.2. (The knob is 16 px wide: its middle goes from 8 px inside the one end to 8 px inside the other)
+  const nx = (v) => e.nozzleRange.x + 8 + ((e.nozzleRange.w - 16) * (v - 0.1)) / 0.9, ny = e.nozzleRange.y + e.nozzleRange.h / 2;
+  await touch('touchStart', [{ x: nx(0.6), y: ny, id: 1 }]); await waitFrames(P, 3);
+  const z0 = await look(P);
+  for (const v of [0.5, 0.4, 0.3, 0.2]) { await touch('touchMove', [{ x: nx(v), y: ny, id: 1 }]); await waitFrames(P, 1); }
+  await touch('touchEnd', []); await waitFrames(P, 3);
+  const z1 = await look(P), nozzleSaid = Number(new URLSearchParams(z1.address).get('nozzle'));
+  ok(Math.abs(z0.size - 0.6) < 0.051 && Math.abs(z1.size - 0.2) < 0.051 && z1.nozzleOut === z1.size.toFixed(2) && nozzleSaid === z1.size && z1.visc === c.visc && z1.print === 'jets' && z1.over === 0 && unmoved(e.nozzle, z1.nozzle) && seenRows(z1) === MENU_IDS.length,
+    'a finger on the Nozzle line, from its middle to the very small nozzle at 0.2: the Jets have the size at the press and where it is lifted, the line and the address say it, the viscosity is what it was, and nothing in the list moves',
+    `(at the press ${z0.size}, lifted ${z1.size}, "${z1.nozzleOut}", said ${nozzleSaid}; viscosity ${z1.visc}; ${z1.address})`);
   await P.tap('#print-pick'); await inPlace(P);
   const g = await look(P);
   ok(!g.open && !g.tuning, 'a tap on the list\'s key closes it', `(after the key: open ${g.open})`);
@@ -171,12 +184,12 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await D.focus('#print-pick');
     // (the key "Time + Color" stood between the last print and the slider from Thu 10 to Sat 12 Dec 2026; it is in the
     // bar since, beside the list's own key)
-    const k1 = await note('ArrowDown'), k2 = await note('End'), k3 = await note('ArrowDown'), k4 = await note('ArrowRight'), k5 = await note('ArrowUp'), k6 = await note('Home'), k7 = await note('ArrowUp'), k8 = await note('ArrowDown');
+    const k1 = await note('ArrowDown'), k2 = await note('End'), toNozzle = await note('ArrowDown'), k3 = await note('ArrowDown'), k4 = await note('ArrowRight'), backTo = await note('ArrowUp'), k5 = await note('ArrowUp'), k6 = await note('Home'), k7 = await note('ArrowUp'), k8 = await note('ArrowDown');
     const want = Math.round(100 * Math.min(1, x.visc + 0.05)) / 100;
-    ok(k1.open && k1.focus === 'jets' && k2.focus === 'draw' && k3.focus === 'visc-range' && !k3.tuning && seenRows(k3) === MENU_IDS.length
+    ok(k1.open && k1.focus === 'jets' && k2.focus === 'draw' && toNozzle.focus === 'nozzle-range' && k3.focus === 'visc-range' && !k3.tuning && seenRows(k3) === MENU_IDS.length
         && k4.focus === 'visc-range' && k4.tuning && Math.abs(k4.visc - want) < 1e-9 && seenRows(k4) === 0
-        && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === 'jet-style-toggle' && k8.focus === 'jets' && k8.open,
-      'The arrows reach Viscosity after the last print. Right adjusts it. Up restores the list. From the first print, Up wraps to Turbulence and Down returns to Jets.',
+        && backTo.focus === 'nozzle-range' && !backTo.tuning && seenRows(backTo) === MENU_IDS.length && k5.focus === 'draw' && !k5.tuning && seenRows(k5) === MENU_IDS.length && k6.focus === 'jets' && k7.focus === 'jet-style-toggle' && k8.focus === 'jets' && k8.open,
+      'The arrows reach Nozzle after the last print, and Viscosity after that. Right adjusts it. Up restores the list. From the first print, Up wraps to Turbulence and Down returns to Jets.',
       `(${seen.join('; ')})`);
     await note('ArrowUp');
     await note('Enter');
@@ -189,7 +202,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     // -- a window too short for the list: the list scrolls, and stays as it is under the slider
     await D.setViewportSize({ width: 1280, height: 330 }); await waitFrames(D, 4);
     await D.focus('#print-pick');
-    await key(D, 'ArrowDown'); await key(D, 'End'); await key(D, 'ArrowDown');
+    await key(D, 'ArrowDown'); await key(D, 'End'); await key(D, 'ArrowDown'); await key(D, 'ArrowDown');
     const short = (pg) => pg.evaluate(() => { const m = document.getElementById('print-menu'), r = m.getBoundingClientRect(), l = document.getElementById('visc-range').getBoundingClientRect(); return { room: m.clientHeight, tall: m.scrollHeight, top: m.scrollTop, inSight: l.top >= r.top - 0.5 && l.bottom <= r.bottom + 0.5 && l.bottom <= innerHeight + 0.5 }; });
     const h0 = await look(D), hs = await short(D);
     await D.mouse.move(h0.range.x + h0.range.w / 2, h0.range.y + h0.range.h / 2); await D.mouse.down(); await waitFrames(D, 2);
@@ -201,7 +214,7 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await key(D, 'Escape');
     await D.setViewportSize({ width: 1280, height: 800 }); await waitFrames(D, 4);
 
-    // -- another print has no Viscosity line, and its round is its prints
+    // -- another print has no Nozzle line and no Viscosity line, and its round is its prints
     await D.evaluate(() => window.orbiflow.setPrint ? window.orbiflow.setPrint('chain') : null); await waitFrames(D, 3);
     const pr = await D.evaluate(() => window.orbiflow.state().print);
     await D.focus('#print-pick');
@@ -209,8 +222,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     const n1 = await look(D);
     await key(D, 'ArrowDown');
     const n2 = await look(D);
-    ok(pr === 'chain' && n1.open && !n1.line.seen && !n1.wells.seen && n1.focus === 'draw' && n2.focus === 'jets' && !n2.tuning,
-      'in the Voronoi print the list has no Viscosity line, and an arrow down from its last print is its first',
+    ok(pr === 'chain' && n1.open && !n1.nozzle.seen && !n1.line.seen && !n1.wells.seen && n1.focus === 'draw' && n2.focus === 'jets' && !n2.tuning,
+      'in the Voronoi print the list has no Nozzle line and no Viscosity line, and an arrow down from its last print is its first',
       `(print ${pr}; the line in sight: ${n1.line.seen}; End: ${n1.focus}; then the arrow down: ${n2.focus})`);
     await c2.close();
   }
@@ -222,11 +235,11 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await Q.focus('#print-pick');
     await key(Q, 'ArrowDown');
     const r0 = await look(Q), stops = [r0.focus];
-    for (let i = 0; i < r0.rows.length + 3; i++) { await key(Q, 'ArrowDown'); stops.push((await look(Q)).focus); }
+    for (let i = 0; i < r0.rows.length + 4; i++) { await key(Q, 'ArrowDown'); stops.push((await look(Q)).focus); }
     const has = r0.rows.map((r) => r.k), all = await Q.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].length);
-    const round = r0.print === 'jets' ? [...has, 'visc-range', ...(r0.wells.seen ? ['wells-range'] : []), 'jet-style-toggle'] : has, from = round.indexOf(stops[0]);
+    const round = r0.print === 'jets' ? [...has, 'nozzle-range', 'visc-range', ...(r0.wells.seen ? ['wells-range'] : []), 'jet-style-toggle'] : has, from = round.indexOf(stops[0]);
     ok(r0.open && has.length >= 1 && has.length < all && from >= 0 && stops.every((s, i) => s === round[(from + i) % round.length]),
-      'a rosette\'s list (∗5•) has fewer prints than the list holds, and the arrows go round those it has, and the slider where it is in the Jets: no stop is a print out of sight',
+      'a rosette\'s list (∗5•) has fewer prints than the list holds, and the arrows go round those it has, and the sliders where it is in the Jets: no stop is a print out of sight',
       `(${r0.print}; ${has.length} of ${all} prints: ${has.join(' ')}; the round: ${stops.join(' → ')})`);
     await c3.close();
   }
@@ -256,7 +269,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
   // -- Fri 18 Dec 2026: expanding Turbulence on Jets with Dye wells (e.g. 22∞ ring) must never crush the Scrolls/Clocks
   // print-pair row (overflow: hidden inside a max-height flex column) on desktop bleed or on a scrolling non-compact menu
   {
-    const pairCheck = async (pg, label) => {
+    // (fits: all of the list is in sight as well, or it would stay over the picture under a hand on a slider)
+    const pairCheck = async (pg, label, fits = false) => {
       const m = await pg.evaluate(() => {
         const menu = document.getElementById('print-menu');
         const pair = menu.querySelector('.print-pair');
@@ -277,15 +291,15 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
           clearOfWeave: w.top >= p.bottom - 0.5,
         };
       });
-      ok(m.pairH >= 35.5 && m.scrollsH >= 35.5 && m.clocksH >= 35.5 && m.clocksW >= 40 && m.unclipped && m.clearOfWeave,
-        `with Turbulence expanded (${label}), Scrolls and Clocks stay at full row height, unclipped and clear of Weave`,
+      ok(m.pairH >= 35.5 && m.scrollsH >= 35.5 && m.clocksH >= 35.5 && m.clocksW >= 40 && m.unclipped && m.clearOfWeave && (!fits || m.scrollH <= m.clientH + 1),
+        `with Turbulence expanded (${label}), Scrolls and Clocks stay at full row height, unclipped and clear of Weave${fits ? ', and nothing of the list is to be scrolled to' : ''}`,
         JSON.stringify(m));
     };
     const { ctx: c5, page: L } = await open({ viewport: { width: 1705, height: 1082 }, deviceScaleFactor: 2, colorScheme: 'dark' }, 'k=22i&chart=ring&print=jets&visc=1', true, true);
     await settled(L);
     await whole(L); await waitFrames(L, 3);
     await L.click('#jet-style-toggle'); await waitFrames(L, 3);
-    await pairCheck(L, 'laptop 1705x1082 bleed');
+    await pairCheck(L, 'laptop 1705x1082 bleed', true);
     await L.click('#print-menu .print-opt[data-print="clocks"]'); await waitFrames(L, 4);
     const chosen = await L.evaluate(() => window.orbiflow.state().print);
     ok(chosen === 'clocks', 'clicking Clocks with Turbulence expanded switches to Clocks', `(print ${chosen})`);

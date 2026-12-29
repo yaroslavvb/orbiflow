@@ -19,8 +19,8 @@ import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { turnFor, turnPage, turnTimes, TURN_SHOTS, TURN_FLOWS } from '../src/tc-turn.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { BATCH_SPLAT_DYE_FS } from '../src/fluid-shaders-splat.js';
-import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
-import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
+import { buildJets, setJetLook, jetPackets, TUNE } from '../src/jets.js';
+import { inkMouths, inkReach, inkAt, inkRate } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -231,6 +231,33 @@ test('a jet at rest in an even wind has a stream with no dents in it, as wide an
     assert.ok(far(home_.slice(0, 2), [at[0] - wind[0] * since, at[1] - wind[1] * since]) < 1e-9, 'and the walk ends where the wind has the place from');
   }
   assert.ok(lit > 60 && worst < 0.03, `at the worst place ${worst.toFixed(3)} of the ink is missing, or too much (${lit} places in the stream)`);
+});
+
+// His ask of Mon 28 Dec 2026, about 16:54, that the size of the Jets' nozzles be a row of the menu (src/nozzle.js): the ink that is blown and the ink that is going to be caught are both found by this walk, so a narrow mouth has to have a stream as
+// full as a wide one's here too. Asked in the middle of each stretch of time alone it had a row of dots.
+test('a narrow mouth in a wind has a stream as full as that of one of the page\'s own size, whole along its length, straight and round a bend', () => {
+  const mouth = [0.2, 0.35], wide = 0.05, colour = [0.2, 0.9, 0.45], since = 8 / 48;
+  let worst = 0, sum = 0, n = 0, uneven = 0, dots = 0;
+  // (how far the wind goes in a stretch, in radii of the page's own mouth; and round a place how far beside it, or straight on)
+  for (const pace of [0.2, 0.4, 0.6]) for (const round of [Infinity, 4]) {
+    const speed = pace * wide * 48, turn = speed / (round * wide), wind = { at: ([x, y]) => [speed + turn * (y - mouth[1]), -turn * (x - mouth[0]), 0, 1] };
+    const lays = (size, at, rate = 1 / size) => probe({ ...BARE, ...blows([wind, wind]), uNear: table(1, 1, () => [1, 0, 0, 0]), uPlaces: table(PLACES_WIDE, 1, () => [...mouth, 0, 1 / 16]), uLaid: table(STRETCHES, 1, () => [...colour, size * wide]), uInkRate: [rate, rate], uAt: at, uSince: since }, [0.5, 0.5]).o[3];
+    // (a place so far down the stream, `t` seconds from the mouth, and `y` of the mouth's own radii beside its middle)
+    const place = (t, y) => { const a = turn * t, l = round * wide; return round === Infinity ? [mouth[0] + speed * t, mouth[1] + y] : [mouth[0] + (l + y) * Math.sin(a), mouth[1] - l + (l + y) * Math.cos(a)]; };
+    for (const y of [0, 0.4, 0.8, 1.2, 1.6]) {
+      const times = Array.from({ length: 9 }, (_, k) => (3 + k / 8) / 48), own = times.map((t) => lays(1, place(t, y * wide))), mean = own.reduce((a, b) => a + b, 0) / own.length;
+      for (const size of [0.5, 0.2, 0.1]) {
+        const mine = times.map((t) => lays(size, place(t, y * size * wide))), off = Math.max(...mine.map((x) => Math.abs(x - mean)));
+        worst = Math.max(worst, off); sum += off; n++; uneven = Math.max(uneven, Math.max(...mine) - Math.min(...mine));
+      }
+    }
+    // (with the whole of a wide mouth's rate there, and none for its being narrow, the stream is as dim as it was)
+    dots = Math.max(dots, lays(1, place(3 / 48, 0)) - lays(0.1, place(3 / 48, 0), 1));
+  }
+  // (the wide one is the less exact on a bend, for it is asked at one place of each stretch)
+  assert.ok(worst < 0.08 && sum / n < 0.015, `a stream's ink is off by ${worst.toFixed(3)} at the most, and by ${(sum / n).toFixed(4)} in the mean`);
+  assert.ok(uneven < 0.015, `and goes up and down by ${uneven.toFixed(4)} along it`);
+  assert.ok(dots > 0.15, `laid no faster it wants ${dots.toFixed(2)} of its ink`);
 });
 
 test('two copies of one mouth at one place lay a spot and a fifth and no more, two mouths their own colours by weight; and a well lays a flat spot with a rim, slowly', () => {
@@ -510,6 +537,46 @@ test('each picture of the film, and both inks of each frame, are told what stand
     assert.ok(frames > 900 && seconds > 20 && strokes > 5 && over > 0 && drawn.length === 1 && wells.length > 1, `${name}: ${frames} looks at the film, ${seconds} of them a period back, ${strokes} with a stroke, ${over} with one of now`);
   }
   tcClear();
+});
+
+test('a hand on the size of the nozzles: the list of the mouths near a place is one for every size, and the way from each picture of the film is laid at the size that the jets had after it, so no frame leaps', () => {
+  const s = lay('*442', 't2.0.0.r0'), { d, turn, set } = s, p = account(s), EVERY = turn.period / TURN_SHOTS, was = TUNE.ink, mouths = inkMouths(set), rates = new Set(), lists = new Set();
+  try {
+    // (the reach of the mouths, by which the list is made, is the same at any size; and none lays wider than that)
+    const [list, reach] = [mouthPlaces(set, d).list, inkReach(mouths)], out = new Float32Array(4 * mouths.length);
+    for (const size of [1, 0.5, 0.2, 0.1]) {
+      TUNE.ink = size; assert.equal(inkReach(mouths), reach, `the reach at ${size}`); assert.deepEqual(mouthPlaces(set, d).list, list);
+      for (let k = 0; k < 40; k++) { inkAt(set, mouths, 1 + 0.17 * k, out); mouths.forEach((_, i) => assert.ok(Math.abs(out[4 * i + 3]) <= reach * size + 1e-6)); }
+    }
+    // (the slider goes from one end to the other and back while the film runs. In the middle of it, right after the film has taken a picture of its ink, a well is taken away in the very step in which the slider moves: every table is told anew then)
+    const others = { ...set, wells: set.wells.slice(1) }; let looks = 0, last = Infinity;
+    for (let k = 1; k <= 900; k++) {
+      TUNE.ink = k < 200 ? 1 : k < 400 ? 0.2 : k <= last ? 0.55 : k < last + 200 ? 0.1 : 1;
+      const now = k <= last ? set : others, { near, grow, blown, caught } = p.go(now, 1 / 60, 1);
+      if (near) lists.add(near.told.uReach);
+      if (grow && k > 500 && last === Infinity) last = k;
+      for (const pass of [grow, blown, caught]) {
+        if (!pass?.told.uStretch) continue;
+        const { told, reads } = pass, live = inkMouths(now);
+        for (const [n, row] of [[0, 0], [1, told.uRow2]]) {
+          if (n && !(told.uW2 > 0)) continue;
+          // (a film that has just begun has a picture that nothing was laid after yet)
+          const rate = told.uInkRate[n]; if (!rate) { assert.ok(k < 40 && !live.some((_, i) => reads.uLaid[4 * STRETCHES * (row + i) + 3]), `${k}: and nothing is`); continue; }
+          rates.add(rate.toFixed(3));
+          // (a jet's row in the table of what the mouths laid says how wide it was: so many times narrower than it is at the page's own size as it was laid faster)
+          live.forEach(({ o, well }, i) => {
+            if (well) return;
+            const wide = Math.max(...Array.from({ length: STRETCHES }, (_, j) => reads.uLaid[4 * (STRETCHES * (row + i) + j) + 3])), [least, most] = [0.75 * o.radius, 1.26 * o.radius];
+            assert.ok(wide * rate >= least && wide * rate <= most, `${k}: a jet ${wide} wide is laid ${rate} times as fast, and its nozzle is ${o.radius}`); looks++;
+          });
+        }
+      }
+    }
+    assert.ok(looks > 5000 && EVERY > 0, `${looks} looks`);
+    assert.deepEqual([...rates].sort(), ['1.000', '1.818', '10.000', '5.000'], 'every size of the way is in the film');
+    assert.ok(lists.size <= 2, `the list was made for ${[...lists]}`);
+    TUNE.ink = 0.25; assert.equal(inkRate(), 4);
+  } finally { TUNE.ink = was; tcClear(); }
 });
 
 test('the walk is told where each kind of piece lies, and where it ends', () => {

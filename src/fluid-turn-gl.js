@@ -41,6 +41,7 @@ import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } 
 import { TURN_ON } from './fluid-turn-shaders.js';
 import { STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
+import { inkRate } from './jet-packets.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
 import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
@@ -114,8 +115,8 @@ function take(gl, ctx, { prog, u }, src, target, aim) {
  * does is given its ink. A picture may have none (while a solve finds the flow the ink stands still). `forgotten()` is told when the film starts again. The ring
  * holds the pictures of one film: on the ball every group has a page of its own size, and those of the last assignment would stand beside this one's.
  *
- * Beside each picture of the ink stands what the mouths lay in the time that comes after it (`laid`, fluid-mouths-gl.js) and how fast an ink fades then (`fades`), by which the next one is made and
- * every frame before it: a hand on the Trail slider, or another number of wells, would have them apart. And whether a hand has drawn in the time before it (`drawn`), and how often the jets had laid
+ * Beside each picture of the ink stands what the mouths lay in the time that comes after it (`laid`, fluid-mouths-gl.js), how many times as fast as jets of the page's own size (`rates`, jet-packets.js, inkRate), and how fast an ink fades then (`fades`), by which the next one is made and
+ * every frame before it: a hand on the Trail slider or on the nozzles' size, or another number of wells, would have them apart. And whether a hand has drawn in the time before it (`drawn`), and how often the jets had laid
  * their ink by then (`given`): once in a step, however long that is.
  *
  * A film's time is told by a `way`: { ink (the picture before it that has its ink), since (the seconds from that), next (the place of the next one, or -1) }.
@@ -124,7 +125,7 @@ function take(gl, ctx, { prog, u }, src, target, aim) {
  * stay as they are until their places come round. Nothing of the film is lost by it, and no frame leaps. (A film that began again would be a solve of some seconds, or as long the fluid's own soft ink.)
  */
 function createRing({ gl, createFbo, forgotten }) {
-  let ink = [], laid = [], flows = null, winds = null, times = new Float64Array(2), fades = new Float64Array(2), given = new Float64Array(2), gifts = 0, inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
+  let ink = [], laid = [], flows = null, winds = null, times = new Float64Array(2), fades = new Float64Array(2), rates = new Float64Array(2), given = new Float64Array(2), gifts = 0, inked = new Uint8Array(2), drawn = new Uint8Array(2), key = '';
   let newest = -1, count = 0, stays = true, lastStayed = -1e9, slots = 0, every = 1, need = Infinity;
   let inkSides = [0, 0], velRes = 0, shots = 0, finest = 0;   // (the sides of the next picture of the ink; when one as fine as these was last asked for)
   // (the film's own ink in the numbers of the fluid's, of the last two pictures that have any, and which those are; and on the ball what is taken off a cube)
@@ -209,6 +210,7 @@ function createRing({ gl, createFbo, forgotten }) {
       laid = Array(slots).fill(null);
       times = new Float64Array(slots);
       fades = new Float64Array(slots);
+      rates = new Float64Array(slots);
       given = new Float64Array(slots);
       inked = new Uint8Array(slots);
       drawn = new Uint8Array(slots);
@@ -267,11 +269,16 @@ function createRing({ gl, createFbo, forgotten }) {
       gl.uniform1i(keep.u.uSrc, own[1].attach(0));
       ctx.blit(ink[newest].fbo, ...inkSides);
       inked[newest] = 1; drawn[newest] = on && strokes ? 1 : 0;
-      laid[newest] = laidAfter(inkTime(newest), every, laid[newest]);
+      laid[newest] = laidAfter(inkTime(newest), every, laid[newest]); rates[newest] = inkRate();
       return true;
     },
     /** The mouths have other numbers now: the tables of what they laid are told by these (`moved(table)`; null: there were none), but the newest picture's, after which these lay. */
-    relay(moved, laidAfter) { for (let i = 0; i < slots; i++) if (inked[i]) laid[i] = moved && i !== newest ? moved(laid[i]) : laidAfter(inkTime(i), every); },
+    relay(moved, laidAfter) {
+      for (let i = 0; i < slots; i++) {
+        if (!inked[i]) continue;
+        if (moved && i !== newest) laid[i] = moved(laid[i]); else { laid[i] = laidAfter(inkTime(i), every); rates[i] = inkRate(); }
+      }
+    },
 
     /** The film's flow at the mirrored moment of the clock's: the pictures round it, or null where the ring does not hold them yet: { b1, b2 (of the film a period before, or null), w2 (how much of that) }. `ahead`: how far past the newest it may be asked. */
     flowAt(turn, clock, ahead) {
@@ -292,6 +299,8 @@ function createRing({ gl, createFbo, forgotten }) {
     timesOf: ({ ink: i, since, next }) => [next >= 0 ? times[next] - times[i] : since, since, fades[i]],
     /** How often a second the jets laid their ink on the way; and on one from the picture of this very step, as often as on the last there was. */
     paceOf({ ink: i }) { const n = Math.min(TURN_FLOWS, behind(i)); return n > 0 ? pace(i, (i + n) % slots) : count > 1 ? pace((i - 1 + slots) % slots, i) : 60; },
+    /** How many times as fast as jets of the page's own size they laid it. */
+    rateOf: ({ ink: i }) => rates[i],
     /** The winds of the stretches of one or two ways (windAt). */
     windsOf(ways) {
       ways.forEach((w, k) => { let a = w.ink; for (let i = 0; i < STRETCHES; i++) a = between(inkTime(w.ink) + ((i + 0.5) * every) / STRETCH, a, windAt, 3 * (STRETCHES * k + i)); });
@@ -518,6 +527,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     gl.uniform1i(u.uWinds, ring.winds().attach(8));
     gl.uniform3fv(u.uWindAt, ring.windsOf(ways));
     gl.uniform2f(u.uSpots, ring.paceOf(ways[0]), ways[1] ? ring.paceOf(ways[1]) : 60);
+    gl.uniform2f(u.uInkRate, ring.rateOf(ways[0]), ways[1] ? ring.rateOf(ways[1]) : 1);
     const tables = ways.map((w) => ring.laid(w.ink)).filter(Boolean);
     // (no spot is narrower than a cell of the film's pictures, as none of the fluid's own ink is than one of that: fluid-shaders-splat.js, minR. A half side of the disc's box is a half of the box, and a step on the page √2 of itself in angle)
     gl.uniform1f(u.uLeast, 0.85 * longOf(ctx, domain, ball)[0] * { E: 1, H: 2, S: 2 * Math.SQRT2 }[domain.kind] / ring.stats().inkSides[0]);

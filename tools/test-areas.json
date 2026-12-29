@@ -421,6 +421,7 @@
     "src/model.js": "model",
     "src/motifs.js": "ripples",
     "src/moving-layers.js": "motion",
+    "src/nozzle.js": "fluid",
     "src/open-ball.js": "unfold",
     "src/open-beyond.js": "unfold",
     "src/open-comma.js": "unfold",
