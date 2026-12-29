@@ -130,11 +130,6 @@ export function presentation({ walls }, { sig }) {
   const words = sides.map((side) => [side.letter].filter(isOwn));
   const keep = /^o+$/.test(sig) ? cuffs(own, all) : [];
   const { gens, relations, wallWords } = eliminate(own, all, words, keep);
-  const generators = gens.map(({ wall, outward, what }, i) => ({
-    name: String.fromCharCode(97 + i),
-    wall,
-    matrix: outward,
-    what,
-  }));
-  return { generators, relations, wallWords };
+  const generators = gens.map(({ wall, outward, what }) => ({ wall, matrix: outward, what }));
+  return { generators, relations, walls: walls.map((w, i) => ({ ...w, word: wallWords[i] })) };
 }

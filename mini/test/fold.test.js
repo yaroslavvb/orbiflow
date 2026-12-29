@@ -113,7 +113,7 @@ test('the camera crosses a wall as the shader does, with its shift, its delay an
       close(inward.slice(4 * i, 4 * i + 4), G.spinor(M), sig);
       const [shift, delay, way, hand] = shifts.slice(4 * i, 4 * i + 4);
       // A wall that is a generator does what the assignment says of it.
-      const [letter, ...rest] = scene.wallWords[i];
+      const [letter, ...rest] = scene.walls[i].word;
       const [inks, time, reverse] = [tc.col, tc.time, tc.rev].map((column) => column[letter - 1]);
       const action = [inks / tc.n, ((reverse ? 1 : -1) * time) / tc.m, reverse ? -1 : 1];
       if (letter > 0 && !rest.length) close([shift, delay, way], action, sig);

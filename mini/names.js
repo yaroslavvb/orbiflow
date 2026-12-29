@@ -33,6 +33,7 @@ export function numbered(items, key, rename) {
 // A name is a run of colored words and an icon in the same colors.
 const named = (parts, icon) => ({ label: parts.map((p) => p.text).join(''), parts, icon });
 const word = ({ label, color }) => ({ text: label, color });
+export const plain = (text) => named([{ text }]);
 const shapes = { corner: 'mark', cone: 'mark', cross: 'glide', mirror: 'mirror' };
 export function placeName(place) {
   const { kind, order, color } = place;
@@ -42,11 +43,13 @@ export function placeName(place) {
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 export const motionName = (type) => named([{ text: capital(kinds[type]) }], { shape: type, colors: [] });
 // What a motion is. That of a turn starts with its order.
-export const motionTitle = ({ type, center, order }) =>
-  type === 'roto' && order === 2 ? 'point reflection' : (center ? order + '-fold ' : '') + kinds[type];
+export const motionTitle = ({ type, order }) =>
+  type === 'roto' && order === 2
+    ? 'point reflection'
+    : (/turn|roto/.test(type) ? order + '-fold ' : '') + kinds[type];
 
 // Name the generators after the places they keep.
-export function namesOf({ generators, places, rims }) {
+export function namesOf({ generators, places, figure }) {
   const [corners, mirrors] = ['corner', 'mirror'].map((kind) => places.filter((p) => p.kind === kind));
   function nameOf(generator) {
     const { type } = generator.what;
@@ -55,13 +58,12 @@ export function namesOf({ generators, places, rims }) {
     if (!hits.length && type === 'mirror' && mirrors.length === 1) hits = mirrors;
     if (!hits.length) return motionName(type);
     const [place] = hits;
-    // The two ports of a handle keep one slide, so leave their sign out of its name.
-    if (type !== 'mirror') return placeName({ ...place, label: place.label.replace(/[⁺⁻]/, '') });
+    if (type !== 'mirror') return placeName(place);
     // A mirror is named after the corners at its ends. The cell can cut it short, and
     // then only one is found. If there are just two the other is known. Else it is ∗, as for one that
     // runs to the rim of a strip.
     if (hits.length === 1 && place.kind === 'corner')
-      hits = corners.length === 2 && !rims ? corners : [{ ...place, label: '∗' }];
+      hits = corners.length === 2 && !figure ? corners : [{ ...place, label: '∗' }];
     const [a, b] = hits;
     const icon = { shape: type, colors: hits.slice(0, 2).map((p) => p.color) };
     return named(b ? [word(a), { text: '–' }, word(b)] : [word(a)], icon);

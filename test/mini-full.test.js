@@ -720,7 +720,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
       const u = (i + 0.5) / count;
       const far = { S: Math.acos(1 - 2 * u), E: 5 * Math.sqrt(u), H: 2 * Math.atanh(0.9 * Math.sqrt(u)) };
       const place = G.polar(far[G.kind], 2.399963 * i);
-      if (scene.rims) place[1] /= 5; // into the strip
+      if (scene.figure === 'strip') place[1] /= 5; // into the strip
       const { hue, side } = pieceAt(scene, homeOf(scene, compose(camera, G.lift(place))));
       const color = skinInk(rule, apply(inv(model.st.view), place));
       const [light, deep] = hue == null ? [[], []] : tones[hue];

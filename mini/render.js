@@ -81,14 +81,14 @@ const pictureGLSL = ({ far, swatch }) => `
 
 // The walls and the camera as seen from halfway between the middle of the cell and the
 // eye, worked out in doubles. Far out in a long cell the numbers stay small at both ends.
-function halfway({ G, sides, center }, matrix) {
+function halfway({ G, walls, normals, center }, matrix) {
   const base = G.lift(G.mix(center, placeOf(matrix), 0.5));
   const back = G.inverse(base);
   return {
     base,
     camera: G.spinor(mul(back, matrix)),
-    walls: sides.flatMap((w) => apply(transpose(base), w.normal)),
-    inward: sides.flatMap((w) => G.spinor(compose(back, w.inward, base))),
+    walls: normals.flatMap((n) => apply(transpose(base), n)),
+    inward: walls.flatMap((w) => G.spinor(compose(back, w.inward, base))),
   };
 }
 

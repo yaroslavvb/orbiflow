@@ -188,7 +188,7 @@ test('the picture of a strip goes to the left or to the right and stays level, w
     ]) {
       const state = load(`#k=${sig}&dir=${dir}&play=1`);
       const { eye } = stand(state);
-      assert.equal(state.path.name, name);
+      assert.equal(state.path.name.label, name);
       for (const { frame } of state.scene.places) close([frame[1], frame[3], frame[5]], [0, 0, 0], sig);
       for (let i = 0; i < 300; i++) {
         const before = eye.pose().matrix;
@@ -204,7 +204,7 @@ test('the picture of a strip goes to the left or to the right and stays level, w
     }
   // Unasked it goes to the left. The full app has other names for the ways, too, and the link then has ours.
   assert.equal(load('#k=i*&dir=mirror').dir, 'cw');
-  const nameOf = (more) => load('#k=i*' + more).path.name;
+  const nameOf = (more) => load('#k=i*' + more).path.name.label;
   assert.deepEqual(['', '&dir=100', '&dir=180'].map(nameOf), ['Left', 'Left', 'Left']);
   assert.deepEqual(['&dir=0', '&dir=300', '&dir=mirror'].map(nameOf), ['Right', 'Right', 'Right']);
 });

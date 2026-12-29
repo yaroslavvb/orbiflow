@@ -5,7 +5,7 @@ import { keeps } from '../motions.js';
 import { numbered } from '../names.js';
 import { COLORS } from '../palette.js';
 
-const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o⁻', round: 'o⁺', funnel: 'f' };
+const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o', free: 'o', funnel: 'f' };
 // A cone has a letter of its own, and like a corner an order.
 const labelOf = ({ kind, number, order = '' }) =>
   (signs[kind] ?? 'PQRSTUVWXYZ'[number % 11]) + (order === Infinity ? '∞' : order);
@@ -13,14 +13,9 @@ const subscript = (n) => String(n).replace(/\d/g, (digit) => '₀₁₂₃₄₅
 
 export function placesOf(scene) {
   const { G, sig, center, generators, reach, inradius } = scene;
-  // The two ports of a torus are the same marked point seen from
-  // opposite sides. The fluid still has only one source there.
-  const features =
-    sig === 'o'
-      ? ['port', 'round'].map((kind, number) => ({ ...scene.features[0], kind, number }))
-      : scene.features;
-  const places = features
-    .filter((f) => !['free', 'end'].includes(f.kind))
+  // A handle is one place, though it has a jet on each side. A torus is bare, and keeps its point.
+  const places = scene.features
+    .filter((f) => !['round', 'free', 'end'].includes(f.kind) || sig === 'o')
     .map((f, id) => {
       const { kind, order, number, home } = f;
       // The ideal point of a cusp can lie outside the cell while its frame stands inside. To fold the
@@ -42,8 +37,5 @@ export function placesOf(scene) {
       const color = COLORS[number % COLORS.length];
       return { id, kind, order, label: labelOf(f), color, frame, point, copies, generator };
     });
-  return numbered(places, 'label', (place, i) => ({
-    ...place,
-    label: place.label.replace(/[⁺⁻]?$/, subscript(i + 1) + '$&'),
-  }));
+  return numbered(places, 'label', (place, i) => ({ ...place, label: place.label + subscript(i + 1) }));
 }

@@ -29,7 +29,7 @@ function placesOf(scene, radius) {
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
 // how far apart the middles of two that meet can be.
 function stonesOf(scene) {
-  const { G, kind, figure, center, walls, sides, features, reach, inradius } = scene;
+  const { G, kind, figure, center, walls, normals, features, reach, inradius } = scene;
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
@@ -96,7 +96,7 @@ function stonesOf(scene) {
   // and thin cell of a rosette the places lie too far apart to tell that well.
   for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, places[i].depth)));
   const seen = stones.filter((s) => s.share < (figure ? 3 : 1.8)).sort((a, b) => a.share - b.share);
-  return { stones: seen.slice(0, spare + sides.length), across };
+  return { stones: seen.slice(0, spare + normals.length), across };
 }
 
 export default {

@@ -51,7 +51,7 @@ const hosts = {
   mirror: ['corner', 'mirror'],
   roto: ['cross'],
   glide: ['cross'],
-  slide: ['port', 'round', 'funnel'],
+  slide: ['port', 'free', 'funnel'],
 };
 export function keeps({ matrix, what: { type, axis } }, { kind, point }) {
   if (hosts[type] && !hosts[type].includes(kind)) return false;

@@ -3,7 +3,7 @@
 // while one is open is a function.
 import './cards.css';
 import { exactRate } from '../clock.js';
-import { motionName, namesOf, placeName } from '../names.js';
+import { motionTitle, placeName, plain } from '../names.js';
 import { prints } from '../prints.js';
 import { directionDial } from './dial.js';
 import { el, lit, option } from './elements.js';
@@ -76,17 +76,13 @@ function paceRows({ state, change }) {
 function pathList(viewer) {
   const { state, go } = viewer;
   const { scene } = state;
-  const names = namesOf(scene);
   // The two ways of what goes round are those of a clock.
-  const wordOf = ({ id, name }) => (scene.figure && !state.chart.level ? id.toUpperCase() : name);
-  const nameOf = (p) =>
-    p.place
-      ? placeName(p.place)
-      : (names[p.generator] ?? (p.id === 'glide' ? motionName(p.id) : { parts: [{ text: wordOf(p) }] }));
+  const nameOf = ({ id, name }) => (scene.figure && !state.chart.level ? plain(id.toUpperCase()) : name);
+  const titleOf = ({ what }) => what && motionTitle(what);
   const choose = (id) => go(id ?? (state.playing && !scene.figure ? null : state.dir));
   const keys = scene.paths
     .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { label: wordOf(p), 'data-way': p.id }));
+    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { title: titleOf(p), 'data-way': p.id }));
   return el('div.keys.options', ...keys);
 }
 export function playCard(viewer) {

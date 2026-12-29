@@ -1,10 +1,16 @@
 // The ways that Play can follow on a surface. Each turns, slides or runs along a
 // horocycle in a frame of its own, and its motion is told there. The same frame recenters
-// the camera, even after the user pans.
+// the camera, even after the user pans. A path has
+//   id         for links
+//   name       that of its place or its generator, and what kind of motion it is, as motions.js tells it
+//   frame      where it begins. A view that stands there looks along it
+//   motion     (seconds) => how far it goes in its frame, and unasked, the same when nobody chose it
+//   place      the one that it goes round
+//   generator  the number of the one that it follows
 import { PERIOD } from '../clock.js';
 import { ORIGIN, TAU, apply, compose, horo, leastBy, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
-import { motionName, motionTitle, numbered } from '../names.js';
+import { motionName, numbered, placeName, plain } from '../names.js';
 
 // A mirror goes from the highest corner on it to the next one of that kind, as the ways of the dial do. A rim without
 // a corner goes once round, from its jet to the next, and on a ball round the whole of that, as Spin does. The frame
@@ -29,53 +35,52 @@ export function pathsOf(scene) {
   // A strip only goes along, and a rosette round. The picture goes to the left, and the view against it.
   const go = { strip: G.slide, rosette: (x) => rotation(-x) }[figure];
   if (go)
-    return ['Left', 'Right'].map((name, i) => {
+    return ['Left', 'Right'].map((word, i) => {
       const motion = (seconds) => go(((i ? -2 : 2) * seconds) / PERIOD);
-      return { id: i ? 'cw' : 'ccw', name, frame: opening, motion };
+      return { id: i ? 'cw' : 'ccw', name: plain(word), frame: opening, motion };
     });
   const list = [];
-  // A path goes so far in one period of the clock. Unasked the view goes along it. Who chooses it has the picture go
-  // along, or turn counterclockwise, but not on a bent mirror or glide, and not round a cusp or a funnel. All this is
-  // as in the full app.
-  function add(id, name, frame, step, distance, generator, place) {
-    const unasked = (seconds) => step((distance * seconds) / PERIOD);
+  // `along` leads so many periods of the clock along a path. Unasked the view goes that way. Who chooses it has the
+  // picture go along, or turn counterclockwise, but not on a bent mirror or glide, and not round a cusp or a funnel.
+  // All this is as in the full app.
+  function add(id, frame, along, more) {
+    const unasked = (seconds) => along(seconds / PERIOD);
     const other = kind !== 'E' && (/mirror|glide|horo/.test(id) || (id === 'slide' && sig.includes('f')));
     const motion = other ? unasked : (seconds) => unasked(-seconds);
-    list.push({ id, name, frame, motion, unasked, generator, place });
+    list.push({ id, frame, motion, unasked, ...more });
   }
 
   // Round every cone, corner and cusp. How far round a cusp, its generator tells.
   for (const place of places) {
     const { order, frame, generator } = place;
     if (!order) continue;
+    const cusp = order === Infinity;
+    const more = { name: placeName(place), what: { type: cusp ? 'limit' : 'turn', order }, place, generator };
     const own = generators[generator];
     const far = own ? Math.abs(compose(G.inverse(frame), own.matrix, frame)[2]) : 1;
-    const name = motionTitle({ type: 'turn', center: place, order });
-    if (order === Infinity) add('horo', motionName('limit').label, frame, horo, far, generator, place);
-    else add('orbit.' + order, name, frame, rotation, TAU / order, generator, place);
+    if (cusp) add('horo', frame, (n) => horo(n * far), more);
+    else add('orbit.' + order, frame, (n) => rotation((n * TAU) / order), more);
   }
   // Then the other generators. A turn has its cone by now, and a limit its cusp.
-  generators.forEach((g, i) => {
-    const { type, center, angle, length } = g.what;
+  generators.forEach((g, generator) => {
+    const { name, what } = g;
+    const { type, center, angle, length } = what;
     if (['turn', 'limit'].includes(type)) return;
-    const name = motionName(type).label + ' ' + g.name;
-    if (center) return add('turn', name, G.lift(center), rotation, angle, i); // that of a rotoreflection
+    const more = { name, what, generator };
+    if (center) return add('turn', G.lift(center), (n) => rotation(n * angle), more); // that of a rotoreflection
     const id = type === 'slide' && sig.includes('o') ? 'handle' : type;
     const frame = axisFrame(scene, g);
     let lap; // told when somebody goes that way
-    add(id, name, frame, (part) => G.slide(part * (lap ??= length ?? lapOf(scene, g, frame))), 1, i);
+    add(id, frame, (n) => G.slide(n * (lap ??= length ?? lapOf(scene, g, frame))), more);
   });
   // The product of a hyperbolic triangle's three mirrors is a glide.
   if (kind === 'H' && generators.length === 3 && generators.every((g) => g.what.type === 'mirror')) {
     const matrix = compose(...generators.map((g) => g.matrix));
     const what = describeIso(G, matrix);
-    add('glide', motionName('glide').label, axisFrame(scene, { matrix, what }), G.slide, 2 * what.length);
+    const more = { name: motionName('glide'), what };
+    add('glide', axisFrame(scene, { matrix, what }), (n) => G.slide(2 * n * what.length), more);
   }
-  add('spin', 'Spin', world, rotation, TAU);
+  add('spin', world, (n) => rotation(n * TAU), { name: plain('Spin') });
   // Paths that share an id get a number after it.
-  return numbered(list, 'id', (path, i) => ({
-    ...path,
-    id: path.id + '.' + i,
-    name: /^(orbit|horo)/.test(path.id) ? path.name + ' #' + (i + 1) : path.name,
-  }));
+  return numbered(list, 'id', (path, i) => ({ ...path, id: path.id + '.' + i }));
 }

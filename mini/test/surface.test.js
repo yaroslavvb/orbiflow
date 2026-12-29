@@ -32,7 +32,7 @@ test('each catalog entry supplies a coherent cell, inward maps and named generat
     assert.equal(sig, text);
     assert.ok(inradius > 0 && Number.isFinite(radius), sig);
     assert.ok(vertices.flat().every(Number.isFinite), sig);
-    for (const g of generators) assert.ok(g.name && walls[g.wall], sig);
+    for (const g of generators) assert.ok(g.name.label && walls[g.wall], sig);
     for (const { normal, inward, outward } of walls) {
       const neighbor = apply(outward, center);
       assert.ok(dot(normal, center) < 0 && dot(normal, neighbor) > 0, sig);
@@ -47,7 +47,7 @@ test('the tabs show famous surfaces of one geometry each, and a bag shows eight 
     for (const sig of symbolsOf(tabs[i])) assert.ok(catalog.includes(sig) && surface(sig).kind === kind, sig);
   const flat = catalog.filter((sig) => surface(sig).kind === 'E');
   const [wallpapers, friezes] = [false, true].map((strip) =>
-    flat.filter((sig) => !surface(sig).rims !== strip),
+    flat.filter((sig) => (surface(sig).figure === 'strip') === strip),
   );
   assert.deepEqual(symbolsOf(tabs[0]).sort(), wallpapers.sort());
   assert.deepEqual([wallpapers.length, friezes.length], [17, 7]);
@@ -100,7 +100,7 @@ test('typed notation goes through the parser, including groups outside the menu'
     );
   // The friezes have an infinite order and cost two. A cusp on more is hyperbolic.
   for (const text of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '∞∞', '∗22∞', '2i2', '*i22'])
-    assert.equal(surface(text).rims.length, 2, text);
+    assert.equal(surface(text).figure, 'strip', text);
   for (const text of ['*iii', '*23i', '23i']) assert.equal(surface(text).kind, 'H', text);
 });
 
@@ -110,7 +110,7 @@ test('typed notation goes through the parser, including groups outside the menu'
 test('every cell has the area that its symbol predicts', () => {
   const closed = catalog.filter((sig) => !sig.includes('f'));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
-    const { G, rims, walls, vertices } = surface(sig);
+    const { G, figure, walls, vertices } = surface(sig);
     const { cost } = surface(ballOf(sig));
     const ring = walls.toSorted((a, b) => a.azimuth - b.azimuth);
     const turns = ring.map(({ normal, to }, i) => {
@@ -120,20 +120,20 @@ test('every cell has the area that its symbol predicts', () => {
     const curved = (walls.length ? TAU : 2 * TAU) - total(turns);
     assert.ok(Math.abs(curved - TAU * (2 - cost)) < 1e-6, sig);
     const flat = total(vertices.map((p, i) => cross(p, vertices[(i + 1) % vertices.length])[2])) / 2;
-    const area = !rims ? 2 : sig === 'ii' ? 4 : ['2*i', '*22i'].includes(sig) ? 1 : 2;
+    const area = figure !== 'strip' ? 2 : sig === 'ii' ? 4 : ['2*i', '*22i'].includes(sig) ? 1 : 2;
     assert.ok(G.curvature || Math.abs(flat - area) < 1e-6, sig);
   }
 });
 
 test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
-    const { G, walls, generators, wallWords } = surface(sig);
+    const { G, walls, generators } = surface(sig);
     for (const [i, wall] of walls.entries()) {
       if (wall.what.type === 'rim') {
-        assert.deepEqual(wallWords[i], [], sig);
+        assert.deepEqual(wall.word, [], sig);
         continue;
       }
-      const matrix = wallWords[i].reduce((m, letter) => {
+      const matrix = wall.word.reduce((m, letter) => {
         const { matrix } = generators[Math.abs(letter) - 1];
         return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
       }, I3);

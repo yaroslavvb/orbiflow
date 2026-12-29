@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { catalog } from '../catalog.js';
 import { I3, azimuth, matDiff, placeOf } from '../math.js';
-import { motionTitle, namesOf } from '../names.js';
+import { motionTitle } from '../names.js';
 import { surface } from '../surface.js';
 import { along } from './kit.js';
 
@@ -35,11 +35,12 @@ function describe(sig) {
   const { kind, cost, walls, inradius, radius, span, opening, features } = scene;
   const { generators, relations, places, paths } = scene;
   // A generator with what it is called and does.
-  const motions = namesOf(scene).map(({ label }, i) => {
-    const { name, what } = generators[i];
-    return [name, label, motionTitle(what), what.length && short(what.length)].filter(Boolean).join(' ');
-  });
-  const nameOf = ({ generator }) => generators[generator]?.name;
+  const motions = generators.map(({ name, what }, i) =>
+    [letterName(i), name.label, motionTitle(what), what.length && short(what.length)]
+      .filter(Boolean)
+      .join(' '),
+  );
+  const nameOf = ({ generator }) => generators[generator] && letterName(generator);
   const [x, y] = placeOf(opening);
   const parts = {
     cell: [kind + ' ' + short(cost), walls.length + ' walls', ...[inradius, radius, ...span].map(short)],

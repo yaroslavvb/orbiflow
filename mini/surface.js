@@ -3,6 +3,7 @@
 // need to know of it.
 import { homeOf } from './fold.js';
 import { TAU, near, spaces, times, total } from './math.js';
+import { namesOf } from './names.js';
 import { cellOf } from './surface/cell.js';
 import { flat } from './surface/flat.js';
 import { hyperbolic } from './surface/hyperbolic.js';
@@ -22,8 +23,8 @@ export function surface(text) {
   const signature = parseSignature(text);
   const { sig, kind, cost } = signature;
   const G = spaces[kind];
-  const { center, steps, faces, features, ...rest } = compilers[kind](signature);
-  const cell = cellOf(G, { center, steps, faces, rims: rest.rims });
+  const { center, steps, faces, rims, features, ...rest } = compilers[kind](signature);
+  const cell = cellOf(G, { center, steps, faces, rims });
   const { walls, vertices, world } = cell;
   // By Gauss and Bonnet the angles of a closed cell tell its area, and so does the cost. Far out in a
   // very large cell the numbers fail, and then the two differ.
@@ -49,6 +50,8 @@ export function surface(text) {
     opposite: kind === 'S' && near(homeOf(cell, times(-1, world)), world),
   };
   const places = placesOf(scene);
-  const paths = pathsOf({ ...scene, places });
-  return { ...scene, ...shaderOf(scene), places, paths, marks: marksOf(scene) };
+  const names = namesOf({ ...scene, places });
+  const generators = scene.generators.map((g, i) => ({ ...g, name: names[i] }));
+  const paths = pathsOf({ ...scene, generators, places });
+  return { ...scene, ...shaderOf(scene), generators, places, paths, marks: marksOf(scene) };
 }

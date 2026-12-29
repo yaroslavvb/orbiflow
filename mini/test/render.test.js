@@ -43,10 +43,9 @@ test('most surfaces find all programs of the jets built already', () => {
 
 test('no point lies beyond a wall to spare', () => {
   for (const sig of catalog) {
-    const { glsl, sides, walls } = load('#k=' + sig).scene;
-    assert.equal(sides.length, Number(glsl.match(/WALLS = (\d+)/)[1]), sig);
-    assert.deepEqual(sides.slice(0, walls.length), walls);
-    for (const { normal } of sides.slice(walls.length)) assert.deepEqual(normal, [0, 0, 0]);
+    const { glsl, normals, walls } = load('#k=' + sig).scene;
+    assert.equal(normals.length, Number(glsl.match(/WALLS = (\d+)/)[1]), sig);
+    for (const [i, normal] of normals.entries()) assert.deepEqual(normal, walls[i]?.normal ?? [0, 0, 0]);
   }
 });
 

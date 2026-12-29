@@ -3,7 +3,7 @@
 import { PERIOD } from '../clock.js';
 import { copyGLSL } from '../copies.js';
 import { foldGLSL } from '../fold.js';
-import { I3, TAU, apply, azimuth, dot, range, room } from '../math.js';
+import { TAU, apply, azimuth, dot, range, room } from '../math.js';
 
 // How a shader measures the distance of p from the pole, the distance to a
 // wall and the gap between two points. The CPU uses G.dist, which stays
@@ -52,13 +52,13 @@ export function shaderOf(scene) {
   }
   // A card writes out a loop whose length it knows, and folds a pixel home a third faster. Up to five
   // walls more, all zeros, which nothing lies beyond, let most surfaces share their programs.
-  const spare = { normal: [0, 0, 0], inward: I3 };
-  const sides = [...walls, ...Array(room(walls.length, 6) - walls.length).fill(spare)];
+  const spare = Array(room(walls.length, 6) - walls.length).fill([0, 0, 0]);
+  const normals = [...walls.map((w) => w.normal), ...spare];
   const glsl = `
     ${copyGLSL}
     const float PI = 3.14159265359, TAU = 2.*PI, PERIOD = ${PERIOD.toFixed(1)};
     const float curvature = ${G.curvature}.0;
-    const int WALLS = ${sides.length}, TILES = ${room(scene.tiles.list.length, 2)};
+    const int WALLS = ${normals.length}, TILES = ${room(scene.tiles.list.length, 2)};
     uniform vec3 walls[WALLS];
     uniform vec4 inward[WALLS], shifts[WALLS]; // what each does to a frame and to a copy
     uniform mat3 local, world;
@@ -97,9 +97,9 @@ export function shaderOf(scene) {
     low,
     span,
     paletteSize: tc.n,
-    walls: sides.flatMap((w) => w.normal),
+    walls: normals.flat(),
     inward: walls.flatMap((w) => G.spinor(w.inward)),
     shifts: tc.shifts.flat(),
   });
-  return { glsl, sides, project, low, span, uniforms };
+  return { glsl, normals, project, low, span, uniforms };
 }

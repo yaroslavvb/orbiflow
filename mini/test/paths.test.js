@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
 import { I3, apply, det, dot, mul, placeOf } from '../math.js';
-import { motionTitle, namesOf, placeName } from '../names.js';
+import { motionTitle, placeName } from '../names.js';
 import { surface } from '../surface.js';
 import { along, close, same } from './kit.js';
 
@@ -14,7 +14,14 @@ test('each generator has a path that runs through it once in a period', () => {
     const { generators, paths, figure, walls } = surface(sig);
     assert.equal(new Set(paths.map((p) => p.id)).size, paths.length);
     // A strip and a rosette have two ways to go, whatever their generators are.
-    for (const [i, { name, what, matrix }] of (figure ? [] : generators).entries()) {
+    for (const [
+      i,
+      {
+        name: { label: name },
+        what,
+        matrix,
+      },
+    ] of (figure ? [] : generators).entries()) {
       const path = paths.find((p) => p.generator === i);
       assert.ok(path, sig + ' ' + name);
       // In which sense, test/mini-full.test.js in the repository tells.
@@ -79,21 +86,21 @@ test('a motion is named after the places that it keeps, and no two have one name
     ['*.', '∗', 'mirror'],
   ]) {
     const scene = surface(sig);
-    const names = namesOf(scene).map((name) => name.label);
+    const names = scene.generators.map(({ name }) => name.label);
     assert.equal(names.join(' '), labels);
     assert.equal(motionTitle(scene.generators[0].what), first);
   }
   assert.deepEqual(
     surface('o').places.map((p) => p.label),
-    ['o⁻', 'o⁺'],
+    ['o'],
   );
   assert.deepEqual(
-    surface('632').paths.map((p) => p.name),
+    surface('632').paths.map((p) => (p.what ? motionTitle(p.what) : p.name.label)),
     ['6-fold rotation', '3-fold rotation', '2-fold rotation', 'Spin'],
   );
   for (const sig of catalog) {
     const scene = surface(sig);
-    const names = namesOf(scene);
+    const names = scene.generators.map(({ name }) => name);
     for (const { label, parts } of names) assert.equal(parts.map((p) => p.text).join(''), label);
     const labels = new Set(names.map((name) => name.label));
     assert.equal(labels.size, scene.generators.length, sig + ' ' + [...labels]);
