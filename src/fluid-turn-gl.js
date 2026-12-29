@@ -112,13 +112,14 @@ function take(gl, ctx, { prog, u }, src, target, aim) {
 
 /**
  * Where the d-th picture of the ink back from the newest stands, both told in places back: `back` where it is kept, and `as` the same moment of a later period where the film has none before it. `first`: the newest that has an ink; `count`: how many places there are.
+ * `backBy` and `asBy`: by how many periods the moment of either is later than that of the picture itself.
  */
 export function inkBack(d, first, count) {
   const at = (k) => first + TURN_FLOWS * k;
   let as = d, back = d;
   while (at(back) > count - 1) back -= TURN_SHOTS;
   while (at(as + 1) > count - 1) as -= TURN_SHOTS;
-  return { back: at(back), as: at(as) };
+  return { back: at(back), as: at(as), backBy: (d - back) / TURN_SHOTS, asBy: (d - as) / TURN_SHOTS };
 }
 
 /**
@@ -290,10 +291,12 @@ function createRing({ gl, createFbo, forgotten }) {
      * them, which has the fluid's ink). One that would stand before the film has its place at the same moment of a later period, and is written over when its own turn comes.
      */
     walkInk(ctx, programs, d, begins, ...rest) {
-      const { back, as } = inkBack(d, newest % TURN_FLOWS + (hasInk(newest) && !stays ? TURN_FLOWS : 0), count), place = (n) => (newest - n + slots) % slots, before = place(as + TURN_FLOWS), laidAfter = rest.at(-1);
+      const { back, as, backBy, asBy } = inkBack(d, newest % TURN_FLOWS + (hasInk(newest) && !stays ? TURN_FLOWS : 0), count), place = (n) => (newest - n + slots) % slots, before = place(as + TURN_FLOWS);
+      // (the mouths are asked what they lay at the moment that the picture is walked for, and not at the later one that its place has: where time by itself moves the colours, tc-store.js, `step`, they laid others a period before)
+      const laidAfter = rest.pop(), laidAt = (periods) => (t, ...more) => laidAfter(t - periods * TURN_SHOTS * every, ...more);
       if (begins) ownOf = [-1, -1];
-      else { ownOf[1] = before; if (!inked[before]) { laid[before] = laidAfter(inkTime(before), every, laid[before]); rates[before] = inkRate(); inked[before] = 1; } }
-      return makeInk(ctx, programs, place(back), place(as), ...rest);
+      else { ownOf[1] = before; if (!inked[before]) { laid[before] = laidAt(asBy)(inkTime(before), every, laid[before]); rates[before] = inkRate(); inked[before] = 1; } }
+      return makeInk(ctx, programs, place(back), place(as), ...rest, laidAt(backBy));
     },
     /** The film is laid whole, of a flow that is known: `flow(t, target)` puts that of the time t on a target. Its pictures stand at the times that `kept` has pictures of, and the newest at the clock. Gives whether there was room. */
     layFlow(ctx, flow, clock, start, wrap) {
