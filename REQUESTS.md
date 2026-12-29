@@ -35828,7 +35828,7 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 **Built.** Ten red and ten blue hard balls in place of 78 and 78 dots that made way for each other. They fly straight and collide, with no energy lost (`tenet/tutorial/bounce.js`); the page runs that law from one start (`START` in `particles.js`). 36 knocks between balls, 18 of them of red and blue. Red starts in its triangle, and blue ends in its own to 3e-10 of the box's half width. Trails show the straight ways, a ring each knock, and "Nudge one ball" moves a red one by a fiftieth of its radius: blue never gathers.
 
-**How the start was found** (`tenet/lab/bounce-search.mjs`). Among films that are the same when turned half round, played backward and with the colours changed over, so that only half the film is solved; the balls come in pair by pair, weightless at first, and each mend is the least change of the whole film. One core: seconds for six of each colour; for ten, one seed in some twenty comes, each given 14 to 17 seconds. The one Modal run before that cost $0.48 and is not needed.
+**How the start was found** (`tenet/lab/bounce-search.mjs`). Among films that are the same when turned half round, played backward and with the colours changed over, so that only half the film is solved; the balls come in pair by pair, weightless at first, and each mend is the least change of the whole film. One core: seconds for six of each colour; for ten, one seed in some twenty comes, each given 14 to 17 seconds. The one Modal run before that cost $0.67 and is not needed.
 
 **Not tried.** More than ten of each colour: 15 stopped at 10 pairs in half a minute. Safari, and his devices.
 
