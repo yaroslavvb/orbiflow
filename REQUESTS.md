@@ -34122,9 +34122,9 @@ By principle:
 
 **How the second was checked.** 92 browser checks in nine sections, the new one of this view among them; the whole unit suite on three lab boxes, where what fails fails on main too, or for want of git, a newer Node or the reports on the box; the four that the first release had broken pass. Not tried: WebKit, his devices, the rest of the browser suite.
 
-**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. A few flings can take infinity out of the pane, and Home brings it back.
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. 
 
-**His to decide.** Whether something should hold infinity near the pane under a fling.
+**Flings have an end** (his word, about 20:00: *"yes, feel free to limit the flings in this way"*). A throw slows down before infinity is so far aside that one piece would fill the pane, 0.69 of the pane's shorter side from its middle at zoom 1 and farther the nearer the picture is; one that has gone past by its own stroke comes back there, or to where the hand had put it before. A trackpad's slide ends there as well, for its own run cannot be told from the fingers. What a finger or a mouse drags and holds goes as far as it likes (`throwWall`, `src/euclid-chart.js`; `test/inverted-throw.test.js`).
 
 **Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.
 
@@ -34138,27 +34138,30 @@ By principle:
 
 **Read as.** "This" is the very small nozzle that Mini had got two hours before in place of the large soft balls. He names a long press in the menu, which the full app has for its Jets and Mini had not. So both have it now, by the same name, on the same scale and with the same word in the address.
 
-**The parameter** is how wide a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1. The flow does not know of it: only the ink changes.
+**The parameter** is how large a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1.
 
 **Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it. Two fingers on a trackpad move the slider with no press first, as every slider of the full app since his note of 12 December, 19:50. In a low window, a phone on its side, the prints scroll and the slider stays in sight.
 
 ### Orbiflow Mini
 
-1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did. (The first release of this, at 18:03, still judged a bit of fluid anew at each step that it spent under a nozzle. Close up the ends had a rib for each step then. It is judged once now, when it is nearest to the middle, and keeps what it got.)
-2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second, and longer for a clock of many ticks. (In the first two releases of this the picture stood still for a third of a second under a moving hand and then leapt. A reader who tried the slider with a hand found that. Each picture lies over the last one by a fifth now, and the largest step from one to the next went from 5.6 levels of 255 in the mean to 1.6.)
-3. **It opens as it did**, at 0.2. At that size nobody can tell the picture from that of before: over five views, drawn by both versions on one graphics chip, a number differs by .02 of 255 in the mean and by 9 at the most.
-4. **At 1 it is the old view where nothing has moved since**: about cones and on plain lines (`2223`, `2222`, `3333`) the pictures of this morning and of now can hardly be told apart. About the corners of a mirror surface (`∗642`, `∗632`) the jets stood in pairs on either side of the mirror this morning and stand on it since noon, one with its image. So the ball there is half as large again as elsewhere, and its stream still runs narrower than the pair's did.
-5. The size stands in the link (`nozzle=0.5`) where it is not the usual one. "Full" always takes it along, for the full app opens with large nozzles.
+1. **It opens as it did**, at 0.2, and there it is the picture of before.
+2. **At 1 it is the view of that morning.** That took more than a size. The first releases of this (18:03 to 19:05) changed the width of the ink alone, and a reader who set the pictures beside those of the morning found that on every surface with mirrored corners, his opening view among them, size 1 was no old view: streams half as wide, with round heads and torn ends. Since noon the jets of a corner stand on the mirror, one with its image, which is right for a thin stream. In the morning they had stood in pairs beside it. So large nozzles, above 0.75, blow from the places of the morning, with the light in the middle of each flower. And the ink is laid by one law that has both ends: a thin stream with a clean side at 0.2, and at 1 a soft ball that swells with the flash, is dark for almost half of a round, wipes what comes under it, melts into its neighbor and swallows the ink that comes to it where time turns round.
+3. **Between them all of it moves by degrees.** Only the places of the corner's jets change at once, and the flow goes over from the one to the other in a second or two.
+4. **Where time turns round the flow and the ink are on film.** After a change of the size all of that ink is laid anew, two sheets at each picture, while the pattern goes on: nine tenths of a second, and longer for a clock of many ticks. Each picture lies over the last one by a fifth, for in the first releases the picture stood still under a moving hand and then leapt. At 0.75 a view with mirrored corners needs another flow. It is solved under the bar of every such solve, for about a second, while the last picture stands, and the new one comes up by degrees.
+5. **What shows when.** A view without reversed time needs some eight seconds until the older ink has gone. On a page that is paused the slider changes only the nozzles there.
+6. The size stands in the link (`nozzle=0.5`) where it is not the usual one. "Full" always takes it along, for the full app opens with large nozzles.
 
-`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,996 lines, 93 more.
+`mini/prints/jets/stream.js` is the whole law, `nozzles.js` has the places and `film.js` begins again for another flow. Mini has 9,054 lines, 149 more.
 
 **How it was checked.**
 
-- *In Chrome on the mini*: the key held by a mouse, the slider under it, the arrows on it and the link; no row under another print; on the opening view, which runs partly backwards, on `2223` and at the size of his phone. The light of small nozzles, of balls and of small ones again on three views, two of them on film: the last is the first to a part in fifteen. Then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter, as before each release of Mini, and the light at 120 pictures a second.
-- *The shader's own text* run as JavaScript: a small nozzle keeps its size, and at a thin jet too; a ball swells, is shut for 42 % of a round and has a point at both ends; what comes under a mouth that is shut loses its ink; from one end of the slider to the other a nozzle only grows. And the film: after a change every sheet is laid anew once, in even steps and while the pattern goes on, and no sheet is left over.
-- *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
-- *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
-- Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.
+- *Three readers* tried to find faults in the first releases, one with a hand on the slider, one with the code and one with the pictures. Theirs are the leaps, the two fingers, the low window, a picture that a slide could leave soft for good, the old view that was none, the balls that were cut flat, and the ink that ran through a dark ball. All of that is mended.
+- *The old view*: 121 surfaces of the catalog, without a symmetry of time or color, drawn at 1 beside the morning's version, on the lab machines' own chips, and nine views close up, four of them with time turned round. Where a flow comes to rest the two can hardly be told apart. Where it swirls the swirls differ. At 0.2 nine views are those of the version before.
+- *The flow of the large nozzles* on all 559 links of the list, with every kind of clock: none runs away.
+- *The shader's own text* run as JavaScript, and the page's fluid on a card that draws nothing: the size of a nozzle and its dark part over a round, the melting of two balls, the wiping and the swallowing; a film solved anew for other jets on five kinds of clock, there and back, in which every sheet and every wind belongs to its moment; never more than four jets near a place, at both ends of the slider and on the whole catalog.
+- *In Chrome on the mini*: the key held by a mouse and by the keyboard, the slider by a mouse, two fingers and the arrows, the link, a low window; the light of small nozzles, of balls and of small ones again on three views; the largest step of the opening view's picture under the slider, 1.4 levels of 255 in the mean below 0.75 and 3.5 where the flow changes; then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter.
+- *What it costs*: a picture 3 to 6 % more than before at any size. While the ink of a film is laid anew, about three times a picture at rest.
+- Mini's unit tests, 205 of 205, the Motion Blur Lab's 87 of 87, and 27 of 27 beside the full app and its links.
 
 ## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
 
