@@ -5,10 +5,10 @@
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { combine3, wrapPi } from './gl-math.js';
+import { combine3, smoothstep, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
+import { flatSphereDisc, isSheetChart, asBall } from './chart-kinds.js';
 
 /** Where the middle's point of the band comes to that goes sx along the strip and sy up, in the plane's own unit. */
 const bandStep = (sx, sy) => [sx, Math.atan(Math.sinh(sy))];
@@ -100,6 +100,20 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   /** Px of the screen for one of the plane's units at the picture's middle (Ge: bentGeom's), and for one of the sphere's (on a sheet of it: anywhere). */
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
   const spherePx = (Gs) => (isSheetChart(Gs.chartId) ? Gs.S : Gs.originScale || getRpx());
+
+  /**
+   * Where a hand at (x, y) of the pane has hold of the picture: there. But of a ball that is drawn larger than all of it has room for, and that draws back as it turns (disc.js, ownBall), the rim comes in, and goes by under the hand. By the rim a px
+   * is many degrees, and beside it none: the ball whirled there, and then stood still. So a hand has hold of such a one no farther out than HOLDS of its radius.
+   * on: a finger or a mouse is on it, and keeps its place. Then that is so only as far as the ball has still to draw back: from LEFT times its own size on. One that has drawn back, or hardly has to, is held as far out as NEARLY of its radius, and at 0.98 of
+   * that a place is 2 to 4 px beside the finger. (At HOLDS it slipped by up to 18 px there, on 223 too, which draws back by a thirtieth, and on ∗332 half open. Held to the very rim, as the Pattern's globe is, it leapt as a finger went over that: by 7 to 11
+   * degrees for 8 px. So the turn goes evenly over the rim. Both by the second reader, Mon 28 Dec 2026)
+   */
+  const HOLDS = 0.8, NEARLY = 0.95, LEFT = [1, 1.25];
+  function holdAt(x, y, on = false) {
+    const own = ownBall(), r = getRpx(), dx = x - getCx(), dy = y - getCy(), far = Math.hypot(dx, dy), most = own && r * (on ? NEARLY - (NEARLY - HOLDS) * smoothstep(...LEFT, r / own) : HOLDS);
+    return own && far > most ? [getCx() + (dx * most) / far, getCy() + (dy * most) / far] : [x, y];
+  }
+  const ownBall = () => D.ownBall?.() ?? 0;
 
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const BAND_EDGE = 1.5;
@@ -288,6 +302,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const stepAnchoredS2 = (isE, Gs, ax, ay, stepPxX, stepPxY, source) => {
     const chart = isE ? 'riemann' : D.sphereChart;
     if (chart && Number.isFinite(ax) && Number.isFinite(ay)) {
+      [ax, ay] = holdAt(ax, ay);
       const at0 = D.toPoint(ax, ay);
       const pt = isE ? at0?.s2 : at0?.p;
       if (pt && pt.length === 3 && Math.abs(pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2] - 1) < 1e-3) {
@@ -299,10 +314,10 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
           const du = stepPxX / denom, dv = -stepPxY / denom;
           let r2 = u * u + v * v;
           // (by the edge the place under the finger goes more slowly than the ball turns, and at the edge itself not at all. Riemann's sphere may be as large as it likes: it is held a quarter of a px inside)
-          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || chart === 'riemann' ? Math.max(0.9995, isE ? 1 - 0.5 / denom : 0) : Infinity;
+          const maxR2 = chart === 'globe' ? 0.998 : flatSphereDisc(chart) || asBall(chart) ? Math.max(0.9995, isE ? 1 - 0.5 / denom : 0) : Infinity;
           if (r2 > maxR2) { const s = Math.sqrt(maxR2 / r2); u *= s; v *= s; r2 = maxR2; }
           let p, dp;
-          if (chart === 'globe' || chart === 'riemann') {
+          if (chart === 'globe' || asBall(chart)) {
             const z = Math.sqrt(Math.max(isE ? 0 : 1e-6, 1 - r2)), dot = u * du + v * dv;
             p = [u, v, z]; dp = [du, dv, -dot / z];
           } else if (chart === 'lambert') {
@@ -378,7 +393,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   return {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };

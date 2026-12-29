@@ -19,8 +19,9 @@ export function inkSize({ side, pixels, present }) {
 export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
-  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth.
-  float visible(vec4 ink) { return smoothstep(.12,.4,ink.a); }
+  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth. That
+  // of large nozzles fades away.
+  float visible(vec4 ink) { return mix(smoothstep(.12,.4,ink.a),1.,ball()); }
   float strength(vec4 ink) { return visible(ink)*ink.a; }
   // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
   // time to its own jet, and has the place. The one that is stronger round about has a start,
@@ -62,7 +63,6 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
       [dye, kept, since] = [kept, dye, now];
       return kept;
     },
-    release: () => [dye, kept].forEach((sheet) => sheet.release()),
   };
 }
 
@@ -95,8 +95,9 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       reel.push({ ...reel.shift(), time: now });
       copy(reel.at(-1).sheet, { kept: ink.keep(now, size) });
     },
-    release: ink.release,
-    show(now, size) {
+    // So much of the picture lies over the last one.
+    show(now, size, weight) {
+      const old = dye;
       dye = inkSheet({ size, mipmaps: true }, dye);
       // Without a least way ahead a picture would now and then be a copy of two sheets, and softer.
       const [kept, later] = [last(now, 0), last(film.mirror - now, 1e-6)];
@@ -109,7 +110,7 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
         meet(strong, { ...inputs, strong: spare, show: 0 });
         spread(spare, { strong });
         spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, show: 1 });
+        meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
       });
       return dye;
     },

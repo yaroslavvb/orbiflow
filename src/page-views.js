@@ -7,6 +7,7 @@
 // to be gone. Instead, just have it as an expanded list." (From Sat 19 Dec a hold had opened a card with those three.) A
 // view that is chosen in the long list puts it away, as a print puts away the long list of the prints.
 
+import { asBall } from './chart-kinds.js';
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsListed, normSphereChart } from './sphere-chart.js';

@@ -49,7 +49,7 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
       ['3333', ['disc:ic-disc', 'log:ic-log', 'band:ic-band']],
       ['532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator']],
       ['*532', ['globe:ic-globe', 'stereo:ic-stereo', 'peirce:ic-peirce', 'mercator:ic-mercator', 'projdisc:ic-projdisc']],
-      ['333', ['plane:ic-plane', 'proj:ic-proj', 'riemann:ic-riemann']],
+      ['333', ['plane:ic-plane', 'proj:ic-proj', 'riemann:ic-riemann', 'inverted:ic-inverted']],
       ['22i', ['plane:ic-strip', 'ring:ic-ring']],
       ['5.', ['plane:ic-plane', 'riemann:ic-riemann']],
     ];

@@ -4,13 +4,16 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature, rootAt, ROOT_NEAR, settle, shift } from '../src/model.js';
 import { printFrame, printedUnfold } from '../src/printed-unfold.js';
 import { makeOpen, openOf, openShape, pictureOf } from '../src/open-unfold.js';
-import { PARTS, finerParts, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
+import { PARTS, finerParts, finerPartsInSteps, packed, partsAt, roundPicture, sightOf } from '../src/open-picture.js';
 import { createPrintMeter } from '../src/fidelity-printed.js';
+import { meshOff } from '../src/open-landed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
 import { rot, tx } from '../src/hyp.js';
 import { inv3 } from '../src/gl-math.js';
 import { moved } from '../src/open-hand.js';
 import { whole } from '../src/in-steps.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { tcSigOf } from '../src/fluid-domain.js';
 import { drag, notches, openSheet } from './_open-hand-helpers.js';
 import { besideThePage } from './_print-card.js';
 
@@ -101,10 +104,12 @@ test('where a hand has slid the open tile, the picture holds all the copies that
   assert.ok(asked > 25, `${asked} places in the middle of the pane`);
 });
 
+/** The turn of a ball by the angle a about that axis. */
+const spin = (axis, a) => { const [x, y, z] = PLANES[-1].unit(axis), c = Math.cos(a), s = Math.sin(a), k = 1 - c; return [c + k * x * x, k * x * y - s * z, k * x * z + s * y, k * x * y + s * z, c + k * y * y, k * y * z - s * x, k * x * z - s * y, k * y * z + s * x, c + k * z * z]; };
 test('where a hand has turned an open ball, its picture holds all the copies that are out, and is torn where nobody sees it, in front or within; where only the outside is seen it has in its middle what the eye has; and of the tile alone and the first few copies it is as with no hand', () => {
   // (round the place opposite to its middle the picture is torn, and that lay behind what the pane has in its middle, whatever is seen there. A ball stopped before that came in sight, or nearly so: open-wall.js, until his note of Sun 27 Dec 2026.
   // Of ∗332 at 0.76 of the copies' way, turned anyhow, a seventh of all that is seen would be a smear)
-  const { unit, dist, inv } = PLANES[-1], TORN = 0.35, spin = (axis, a) => { const [x, y, z] = unit(axis), c = Math.cos(a), s = Math.sin(a), k = 1 - c; return [c + k * x * x, k * x * y - s * z, k * x * z + s * y, k * x * y + s * z, c + k * y * y, k * y * z - s * x, k * x * z - s * y, k * y * z + s * x, c + k * z * z]; };
+  const { unit, dist, inv } = PLANES[-1], TORN = 0.35;
   const over = Array.from({ length: 256 }, (_, i) => [((i % 16) + 0.5) / 8 - 1, (Math.floor(i / 16) + 0.5) / 8 - 1]).filter(([x, y]) => Math.hypot(x, y) < 0.98).map(([x, y]) => [x, y, Math.sqrt(1 - x * x - y * y)]);
   let near = 0, all = 0, outside = 0;
   for (const name of ['532', '*532', '332', '*332', '3*2', '2x']) for (const tile of [0.1, 0.35, 0.76, 0.88]) for (const axis of [[1, 0, 0], [0.3, 1, 0], [-0.7, 0.4, 0.6]]) {
@@ -174,6 +179,37 @@ test('once a hand has rested no px of what is read covers more than 1.7 of the s
   }
 });
 
+test('what is seen of an open ball from within has its finer parts once a hand has rested, with Time + Color and without, and what is seen in front of it is as fine as it was', () => {
+  // (nobody asked for the far half: where the near one had no copy there was no place. Under Time + Color, where each copy is read off a picture of all of them, one px of that had 1.7 to 3 of his laptop's within, and in front one to one.
+  // Found Sun 27 Dec 2026, as his ∗332 was turned right round. Turned by lot, one px in four within was coarser than 1.6 without Time + Color, and three in four with it)
+  let turns = 0;
+  for (const words of ['', 'on']) {
+    const within = [], front = [];
+    for (const [sig, tc] of [['*332', 'c2.1.1.1'], ['332', 'c3.1.0'], ['*532', 'c2.1.1.1'], ['3*2', 'c2.1.0'], ['225', 'c2.0.1']]) for (const tile of [0.3, 0.6, 0.9]) for (const near of [1, 2.5]) try {
+      const S = sheet(sig, tile, words ? { kind: 'scrolls', ready: (m) => tcSet({ ...tcParse(tc), sig: tcSigOf(m) }) } : {}), n = turns++;
+      S.parts.openHand.put({ by: spin([Math.cos(n), Math.sin(n), 0.4], 1.6 + ((n * 0.7) % 1.5)), ...(near > 1 && { zoom: near, off: [0, 0] }) }); S.wake(); S.frames(4); S.print.rested(); S.wake(); S.frames(4);
+      const told = { ...S.told, parts: null, partsIn: null }, parts = finerParts(told, PANE, { size: SIZE }), look = sightOf({ ...told, parts: parts.length ? parts : null }, PANE, SIZE); assert.ok(parts.length <= PARTS && (!words || !told.shape.alike()));
+      // (at the rim a sheet stands on edge, and a px of the screen has many of the picture's the one way, and few the other)
+      for (let i = 0; i < 48; i++) for (let j = 0; j < 32; j++) { const p = look(-1 + (i + 0.5) / 24, -1 + (j + 0.5) / 16); if (p && p.soft < 6 * near) (p.within ? within : front).push(p.seen); }
+    } finally { tcClear(); }
+    const coarse = (l) => partOf(l, (seen) => seen > 1.6), says = words ? 'with Time + Color' : 'without';
+    assert.ok(within.length > 3000 && front.length > 3000, `${says}: ${within.length} places within, ${front.length} in front`);
+    assert.ok(coarse(within) < 0.08 && coarse(front) < 0.02, `${says}: ${(100 * coarse(within)).toFixed(1)} % of what is seen within is coarser than 1.6 px, and ${(100 * coarse(front)).toFixed(1)} % in front`);
+  }
+});
+
+test('a plan of the finer parts of a ball is looked for no longer than one can be better than the best so far', () => {
+  // (where too few parts are left for the inside, the outside makes do with one fewer, and with one fewer again, down to one. That went on after a plan had left nothing out, and after the outside alone had left out as much as the best one in all:
+  // the plan is thought out in turns of 4 ms, and until it stands all of the ball is soft. Here the pieces of work are counted: 262, 188 and 219 of them, for 406, 289 and 296. Found by the second reader of this, Mon 28 Dec 2026)
+  for (const [sig, tc, tile, n, near, most, [width, height, size]] of [['332', 'c3.1.0', 0.6, 87, 1, 320, [1376, 838, 1160]], ['*332', 'c2.1.1.1', 0.6, 20, 1.5, 235, [1376, 838, 1160]], ['*532', 'c2.1.1.1', 0.9, 8, 2.25, 255, [1705, 1026, 2048]]]) try {
+    const pane = { width, height, openW: width, density: 2 }, S = openSheet(sig, { tile, size: [width, height], kind: 'scrolls', ready: (m) => tcSet({ ...tcParse(tc), sig: tcSigOf(m) }) }); let work = 0;
+    S.parts.openHand.put({ by: spin([Math.cos(n), Math.sin(n), 0.4], 1.6 + ((n * 0.7) % 1.5)), ...(near > 1 && { zoom: near, off: [0, 0] }) }); S.wake(); S.frames(4); S.print.rested(); S.wake(); S.frames(4);
+    const told = { ...S.told, parts: null, partsIn: null }, parts = whole(finerPartsInSteps(told, pane, { size }, function* () { work++; })), look = sightOf({ ...told, parts }, pane, size); let within = 0, soft = 0;
+    for (let i = 0; i < 48; i++) for (let j = 0; j < 32; j++) { const p = look(-1 + (i + 0.5) / 24, -1 + (j + 0.5) / 16); if (p && p.soft < 6 * near) { within += p.within; soft += p.seen > 2.2; } }
+    assert.ok(within > 40 && soft < 25 && parts.length > 3, `${sig}: ${within} places within, ${soft} soft, ${parts.length} parts`); assert.ok(work < most, `${sig}: ${work} pieces of work`);
+  } finally { tcClear(); }
+});
+
 test('nothing that was sharp under a hand goes soft as the hand rests: drawn back from close by, the middle of the pane stays as fine as it was', () => {
   // (the one part that has all of the pane has 1.6 px of the screen to one of its own: what had been as fine as the screen, seen from nearer by, was given up for that a third of a second after the hand had stopped. Found Fri 25 Dec 2026)
   // (The panes of his laptop, his iPad and a phone, and the picture that each of them has: the iPad's is that of a tile that no hand has brought near, as after the end of Unfold. There it was so in half of what he can come back to, for the parts were chosen one after the other, and left strips)
@@ -201,11 +237,13 @@ test('what the card shows at a place of the pane is what the page takes it to, b
     const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : S.told.shape.kappa < 0 ? [236, 445] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
     notches(S, 5, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
     // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
-    for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[0, 0], [0, 20], [-20, 0], [0, 24]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {
+    for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[-20, 0], [0, -20], [-20, -8]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {
       const parts = finerParts(told, PANE, { size: SIZE }), frame = { ...told, parts: parts.length ? parts : null, ...(far === 3 && { partsMuch: 0.4 }) }, look = sightOf(frame, PANE, SIZE), f = printFrame(told, PANE.width, PANE.height, PANE.openW);
       const { rest, way, none, draws, resting, ...more } = besideThePage(frame, PANE, SIZE); laid += more.laid; assert.ok(!none, `${says}, ${told.zoom.toFixed(1)} times nearer: ${none}`);
       if (parts.length) { parted++; assert.ok(draws.every(({ uniforms }) => uniforms.uParts === parts.length), `${says}: the card is told of ${draws[0].uniforms.uParts} parts of ${parts.length}`); }
-      if (told === S.told) assert.ok(rest + way > (far ? 8 : 20) && (!told.shape.landed || f.full || (resting ? rest > 20 : tile < 0.56)), `${says}: ${resting} at rest, ${rest} and ${way}`); else { assert.ok(!resting && way > 40, `${says}: ${resting}, ${rest} and ${way}`); continue; }
+      // (and slid far enough the copies at rest are drawn each by itself as well)
+      const byThemselves = tile < 0.56 || meshOff(f.camera, (f.x * PANE.width * PANE.density) / 2);
+      if (told === S.told) assert.ok(rest + way > (far ? 8 : 20) && (!told.shape.landed || f.full || (resting ? rest > 20 : byThemselves)), `${says}: ${resting} at rest, ${rest} and ${way}`); else { assert.ok(!resting && way > 40, `${says}: ${resting}, ${rest} and ${way}`); continue; }
       // (the meter asks one place, that is nearest to the disc's middle, and with a hand on the sheet counts what the parts make of it)
       const got = createPrintMeter()({ lies: f, frame, size: SIZE }, PANE.width * PANE.density, PANE.height * PANE.density).ppt, [mx, my] = f.shift.map((s) => Math.max(-1, Math.min(1, s)) || 0), seen = f.kappa > 0 && look(mx, my);
       if (seen) assert.ok(Math.abs(got / seen.seen - 1) < 1e-6, `${says}: the meter has ${got.toFixed(2)} px to one there, and it is ${seen.seen.toFixed(2)}`);

@@ -46,7 +46,7 @@ function assertSO3(R, label = 'R') {
 }
 
 test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChart, and euclidChartOf', () => {
-  assert.deepEqual(EUCLID_WALLPAPER_CHARTS, ['plane', 'proj', 'riemann']);
+  assert.deepEqual(EUCLID_WALLPAPER_CHARTS, ['plane', 'proj', 'riemann', 'inverted']);
   // (his note of Fri 11 Dec 2026, 11:41: "for the frieze patterns, make the flat strip the default view". From Sun 6
   //  Dec, at his word of that day, a frieze opened in its ring; the ring is its second view now. It has no sphere.)
   assert.deepEqual(EUCLID_FRIEZE_CHARTS, ['plane', 'ring']);
@@ -55,8 +55,8 @@ test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChar
   assert.equal(defaultEuclidChart('rosette'), 'plane');
   assert.equal(defaultEuclidChart(), 'plane');
   assert.deepEqual(EUCLID_ROSETTE_CHARTS, ['plane', 'riemann']);
-  assert.deepEqual(EUCLID_CHARTS, ['plane', 'proj', 'riemann', 'ring']);
-  assert.deepEqual(EUCLID_CHART_IDS, { plane: 0, proj: 1, riemann: 2, ring: 3 });
+  assert.deepEqual(EUCLID_CHARTS, ['plane', 'proj', 'riemann', 'ring', 'inverted']);
+  assert.deepEqual(EUCLID_CHART_IDS, { plane: 0, proj: 1, riemann: 2, inverted: 2, ring: 3 });   // (the inverted plane is the ball's part round infinity: its shaders, its number)
   assert.equal(EUCLID_RING_COPIES, 8);
   assert.ok(Math.abs(RING_KAPPA - 8 / Math.PI) < 1e-15);
 
@@ -92,10 +92,12 @@ test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChar
   assert.equal(normEuclidChart(4, 'rosette'), 'plane');
   assert.equal(normEuclidChart(2, 'rosette'), 'riemann');
   assert.equal(normEuclidChart('bogus', 'rosette'), 'plane');
+  for (const s of ['frieze', 'rosette']) assert.equal(normEuclidChart('inverted', s), 'plane', s);
 
   assert.equal(nextEuclidChart('plane', 'wallpaper'), 'proj');
   assert.equal(nextEuclidChart('proj', 'wallpaper'), 'riemann');
-  assert.equal(nextEuclidChart('riemann', 'wallpaper'), 'plane');
+  assert.equal(nextEuclidChart('riemann', 'wallpaper'), 'inverted');
+  assert.equal(nextEuclidChart('inverted', 'wallpaper'), 'plane');
   assert.equal(nextEuclidChart('ring', 'frieze'), 'plane');
   assert.equal(nextEuclidChart('plane', 'frieze'), 'ring');
   assert.equal(nextEuclidChart('riemann', 'frieze'), 'ring');    // (no such view: taken for the strip, whose next is the ring)

@@ -1,5 +1,4 @@
-/* The cards of Play and of the view. The keys that belong to none of their rows stand in
-   the corner. */
+/* The card of Play, with the key that shuts it in the corner. */
 #sheet:has(> .card) {
   width: 336px;
   padding: 10px 14px;
@@ -9,15 +8,8 @@
     top: 5px;
     right: 5px;
   }
-  > #help {
-    right: 41px;
-  }
-  > p {
-    margin: 30px 0 4px;
-    font-size: 12px;
-  }
 }
-p[hidden] + #play-card {
+#play-card {
   margin-top: 28px;
 }
 .card button {
@@ -26,110 +18,38 @@ p[hidden] + #play-card {
   font-size: 12.5px;
 }
 
-/* The line of a slider has its value too, and under it a key for each of its stops, where the
-   middle of the thumb would be. */
-.slider {
-  grid-template-columns: 46px minmax(0, 1fr) 50px;
+/* What the Jets have to set, under the list of the prints. */
+#nozzle {
+  position: sticky; /* or a low window would hide it */
+  bottom: -5px;
+  background: var(--ground);
+  margin-top: 5px;
+  padding: 4px 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
   input {
-    height: 44px;
+    width: 100%;
+    height: var(--row);
     margin: 0;
-    cursor: pointer;
-    touch-action: pan-y;
+    accent-color: var(--accent);
   }
 }
-.stops {
-  position: relative;
-  grid-column: 2;
-  height: calc(var(--target) - 4px);
-  margin-top: -4px;
-  button.stop {
-    position: absolute;
-    left: calc(8px + (100% - 16px) * var(--at));
-    translate: -50%;
-    min-width: 26px;
-    min-height: 100%;
-    padding: 6px 3px 0;
-    background: none;
-    box-shadow: none;
-    color: var(--muted);
-    font-size: 12px;
-    &::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      width: 1.5px;
-      height: 5px;
-      background: currentColor;
-    }
-    &[aria-pressed='true'] {
-      color: var(--accent);
-      font-weight: 650;
-    }
-  }
-}
+
 .options {
   gap: 5px;
 }
 .dial {
-  width: 112px;
   border-radius: 50%;
   color: #7c7c87;
   cursor: crosshair;
   touch-action: none;
   svg {
     display: block;
-    width: 100%;
-    height: auto;
   }
 }
 /* The dial of Play, and the motions beside it. */
 .aim {
   grid-template-columns: 112px 1fr;
   gap: 10px;
-}
-
-/* The settings of the view. The charts leave room for the key in the corner. */
-#view-card > p {
-  margin: 6px 0 2px;
-  font-size: 14.5px;
-  font-weight: 600;
-}
-#charts {
-  margin-right: 34px;
-  button {
-    width: calc(var(--target) - 2px);
-  }
-}
-/* On a phone, and in a low window, they are three short rows, with a smaller dial beside
-   the last two. */
-@media (max-width: 560px), (max-height: 520px) {
-  #sheet:has(> #view-card) {
-    width: 100%;
-    padding: 7px 10px;
-  }
-  #view-card {
-    display: grid;
-    grid-template-columns: 68px minmax(0, 1fr);
-    align-items: center;
-    column-gap: 10px;
-    > * {
-      grid-column: 2;
-    }
-    > #charts {
-      grid-column: 1 / -1;
-    }
-    > .turn {
-      grid-area: 2 / 1 / span 3;
-    }
-    > p,
-    .stops,
-    > .line:not(.slider) > span {
-      display: none;
-    }
-    > .line:not(.slider),
-    .dial {
-      display: block;
-      width: 100%;
-    }
-  }
+  margin-top: 10px;
 }

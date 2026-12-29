@@ -587,7 +587,7 @@ function watchPictures(gl, isFilm) {
   return { take: () => draws.splice(0) };
 }
 
-test('the window under a film: what it shows is its ink with the film in it, and no step and no filling of it reads that picture', () => {
+test('the window under a film: what it shows is the film\'s two inks, and no step and no filling of it reads that picture', () => {
   resetFlags();
   const env = createMockGl({ shaders: [{ ...SPHERE_ZOOM_SHADERS, ...SPHERE_ZOOM_SPLAT_SHADERS, SPHERE_ZOOM_TURN_SHOW_FS }], ext: null }), { gl } = env;
   const w = watchPictures(gl, (tag) => tag === 'SPHERE_ZOOM_TURN_SHOW_FS');
@@ -596,7 +596,7 @@ test('the window under a film: what it shows is its ink with the film in it, and
   const cube = { tex: { id: 'the ball\'s ink' } }, flow = { tex: { id: 'the ball\'s flow' } }, turned = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
   const sync = (a) => sz.syncWindow(d, { B: turned(a), wantHalfR: 0.3, zoom: 4, parentPpt: 4, parentVelTex: flow, parentDyeTex: cube, dt: 0.1 });
   const lay = () => sz.composite({ wPx: 900, hPx: 900, W: 900, H: 900, cx: 450, cy: 450, Rpx: 1600, zoom: 4, dark: true, jets: true });
-  const film = { layer: { tex: { id: 'the layer' } }, res: 512, much: [1, 1], page: { cols: new Float32Array(9), half: [0.6, 0.5] } };
+  const film = { blown: { tex: { id: 'what was blown' } }, caught: { tex: { id: 'what will be caught' } }, sides: [512, 512], cells: [512, 512], gain: 1, much: [1, 1], page: { cols: new Float32Array(9), half: [0.6, 0.5] }, tellPartner() {} };
   assert.equal(sz.showFilm(film), false, 'a window that is shut has no picture of a film');
   for (let i = 0; i < 6; i++) sync(0);
   w.take();
@@ -612,7 +612,7 @@ test('the window under a film: what it shows is its ink with the film in it, and
     assert.equal(sz.showFilm(film), true);
     const [pass, ...more] = w.take();
     assert.equal(more.length, 0, 'one pass');
-    assert.deepEqual([pass.tag, pass.reads.uInk, pass.reads.uLayer], ['SPHERE_ZOOM_TURN_SHOW_FS', sz.dyeTex().tex, film.layer.tex]);
+    assert.deepEqual([pass.tag, pass.reads.uInk, pass.reads.uBlown, pass.reads.uCaught], ['SPHERE_ZOOM_TURN_SHOW_FS', sz.dyeTex().tex, film.blown.tex, film.caught.tex]);
     assert.notEqual(sz.shownTex(), sz.dyeTex());
     assert.equal(lay(), true);
     assert.deepEqual(w.take().map((x) => [x.tag, x.film]), [['SPHERE_ZOOM_COMPOSITE_FS', ['uChildDye']]], 'the window shows the picture with the film in it');
@@ -735,7 +735,7 @@ test('432 on the stereographic view, at home and under its window: the jets and 
       assert.equal(laid, p.at.given - before, `zoom ${zoom}: every packet of two seconds is laid on the ball`);
       assert.ok(Math.abs(carried - 2) < 1e-9, `zoom ${zoom}: and its flow is carried for ${carried.toFixed(3)} s`);
       assert.equal(steps, most, `zoom ${zoom}: ${how}`);
-      assert.equal(layers, 120, `zoom ${zoom}: and the film moves in every one`);
+      assert.equal(layers, 240, `zoom ${zoom}: and both the film's inks move in every one`);
     }
     // (a slow screen, and one whose pictures stand for a sixtieth of a second to a fifth: over a whole period, in which the film's time comes twice
     //  to the clock's own, no picture finds the film missing)

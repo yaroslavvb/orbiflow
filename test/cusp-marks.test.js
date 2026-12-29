@@ -9,12 +9,12 @@ import { scene } from '../src/pattern.js';
 import { subtilingOf } from '../src/subtiling.js';
 import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { chartGeom, projectIdeal, viewRadius } from '../src/chart.js';
-import { CUSP_LEAST, cuspArrowIn, cuspDot, cuspDotIn, cuspInward, cuspsSeenTo, cuspStandsIn } from '../src/marks.js';
+import { CUSP_LEAST, cuspArrowIn, cuspDot, cuspDotIn, cuspInward, cuspsSeenTo, cuspStandsIn, markMost } from '../src/marks.js';
 import { createKeptMarks } from '../src/marks-kept.js';
 import { psuBoostX, psuInv, psuToSO21 } from '../src/vendor/psu.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
 
-const W = 900, H = 700, noop = () => {};
+const W = 900, H = 700, noop = () => {}, dotOf = (rad) => cuspDot(rad, markMost(W, H));
 /** What the pane's canvas has on it: the round shapes that are filled there, [x, y, radius], and how many arcs are stroked. A clear of it takes all away. */
 function recorder() {
   const on = { dots: [], arcs: 0, clears: 0 }, box = (r) => { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
@@ -60,7 +60,7 @@ const PAINTERS = { 'the strands\' (the Quotient)': { useDomainGL: false }, 'the 
 /** The marks on the rim among what is laid: those whose middle is the place of a cusp that is large enough to have a tenth of its ink; or stands in by the dot's radius, where the rim is the pane's own edge (the half-plane's foot, both edges of the band). */
 function marksOf(on, G, ideal) {
   const at = ideal.map((c) => projectIdeal(G, c.X)).filter((p) => !p.atInf && p.rad >= 4.8 && p.x > -5 && p.x < W + 5 && p.y > -5 && p.y < H + 5);
-  if ((G.chart === 'uhp' || G.chart === 'band') && G.zoom === 1) for (const p of at) { const [ix, iy] = cuspInward(G, p, G.cx, G.cy, [0, 0]); p.x += ix * cuspDot(p.rad); p.y += iy * cuspDot(p.rad); assert.ok(p.y > cuspDot(p.rad) - 0.01 && p.y < H - cuspDot(p.rad) + 0.01, 'whole in the pane'); }
+  if ((G.chart === 'uhp' || G.chart === 'band') && G.zoom === 1) for (const p of at) { const [ix, iy] = cuspInward(G, p, G.cx, G.cy, [0, 0]); p.x += ix * dotOf(p.rad); p.y += iy * dotOf(p.rad); assert.ok(p.y > dotOf(p.rad) - 0.01 && p.y < H - dotOf(p.rad) + 0.01, 'whole in the pane'); }
   return { at, laid: at.map((p) => on.dots.filter(([x, y]) => Math.hypot(x - p.x, y - p.y) < 0.02)) };
 }
 
@@ -78,7 +78,7 @@ test('the mark of a cusp is the same one whoever painted the picture: a whole do
       assert.ok(at.length > 0, `${said}: a cusp in the picture`);
       laid.forEach((dots, i) => {
         assert.equal(dots.length, 1, `${said}: ${dots.length} dots on the cusp at ${at[i].x.toFixed(0)}, ${at[i].y.toFixed(0)}`);
-        assert.ok(Math.abs(dots[0][2] - cuspDot(at[i].rad)) < 0.01 && dots[0][3] > 0.99, `${said}: ${dots[0][2].toFixed(2)} px for ${cuspDot(at[i].rad).toFixed(2)}`);
+        assert.ok(Math.abs(dots[0][2] - dotOf(at[i].rad)) < 0.01 && dots[0][3] > 0.99, `${said}: ${dots[0][2].toFixed(2)} px for ${dotOf(at[i].rad).toFixed(2)}`);
       });
       told[name] = at.length; marks += at.length;
       assert.ok(on.arcs >= at.filter((p) => p.rad >= 12).length, `${said}: ${on.arcs} arcs`);
@@ -135,7 +135,7 @@ test('where the rim is the pane\'s own edge, the foot, the top or on an upright 
   assert.equal(cuspStandsIn({ chart: 'disc', W, H }, { x: W / 2, y: H }, 0, -1, 3.6), 0, 'on a round rim it stands on it');
   // (and so it does on the page's own upright band, a phone's in full screen)
   const G = chartGeom('band', 448, 800, 0, 1), out = [0, 0]; let looked = 0;
-  for (let a = 0.1; a < 6.2; a += 0.17) for (const z of [0.4, 2, 9]) { const pt = projectIdeal(G, [z * Math.cos(a), z * Math.sin(a), z]), r = cuspDot(pt.rad); cuspInward(G, pt, G.cx, G.cy, out); const at = pt.x + out[0] * cuspStandsIn(G, pt, out[0], out[1], r); looked++; assert.ok(at >= r - 1e-9 && at <= 448 - r + 1e-9, `${at.toFixed(1)} of 448 px, ${r.toFixed(1)} px round`); }
+  for (let a = 0.1; a < 6.2; a += 0.17) for (const z of [0.4, 2, 9]) { const pt = projectIdeal(G, [z * Math.cos(a), z * Math.sin(a), z]), r = cuspDot(pt.rad, markMost(448, 800)); cuspInward(G, pt, G.cx, G.cy, out); const at = pt.x + out[0] * cuspStandsIn(G, pt, out[0], out[1], r); looked++; assert.ok(at >= r - 1e-9 && at <= 448 - r + 1e-9, `${at.toFixed(1)} of 448 px, ${r.toFixed(1)} px round`); }
   assert.ok(looked > 90);
 });
 

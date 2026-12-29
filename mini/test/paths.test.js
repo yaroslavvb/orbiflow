@@ -77,7 +77,7 @@ test('a motion is named after the places that it keeps, and no two have one name
     ['*.', '∗', 'mirror'],
   ]) {
     const scene = surface(sig);
-    const names = namesOf(scene, scene.generators).map((name) => name.label);
+    const names = namesOf(scene).map((name) => name.label);
     assert.equal(names.join(' '), labels);
     assert.equal(motionTitle(scene.generators[0].what), first);
   }
@@ -91,12 +91,10 @@ test('a motion is named after the places that it keeps, and no two have one name
   );
   for (const sig of catalog) {
     const scene = surface(sig);
-    for (const { gens } of scene.group.sets) {
-      const names = namesOf(scene, gens);
-      for (const { label, parts } of names) assert.equal(parts.map((p) => p.text).join(''), label);
-      const labels = new Set(names.map((name) => name.label));
-      assert.equal(labels.size, gens.length, sig + ' ' + [...labels]);
-    }
+    const names = namesOf(scene);
+    for (const { label, parts } of names) assert.equal(parts.map((p) => p.text).join(''), label);
+    const labels = new Set(names.map((name) => name.label));
+    assert.equal(labels.size, scene.generators.length, sig + ' ' + [...labels]);
     assert.equal(new Set(scene.places.map((p) => placeName(p).label)).size, scene.places.length, sig);
   }
 });

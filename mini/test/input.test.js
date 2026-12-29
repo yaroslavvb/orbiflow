@@ -2,12 +2,11 @@
 // read. How the picture then feels is in feel.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { charts } from '../charts.js';
 import { trail } from '../input/trail.js';
 import { ORIGIN, mul, near, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
-import { close, dice, load, sampleFor, screens, stand, tick } from './kit.js';
+import { close, dice, load, sampleFor, screens, shaped, stand, tick } from './kit.js';
 
 // One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
 const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
@@ -20,8 +19,8 @@ const slide = [1, 3, 8, 15, 22, 30, 40, 36, 24, 12, 5, 2];
 
 // What some events do, each so many ms after the one before.
 function deed(events, { gap = 16, more = {} } = {}) {
-  const { eye, step, send } = stand(load('#k=*642&paused=1'));
-  const [start, { turned }] = [eye.pose(), eye.view()];
+  const { eye, step, send, turned } = stand(load('#k=*642&paused=1'));
+  const start = eye.pose();
   const zooms = [];
   let time = 0;
   const all = events.map((event) => ({ ...event, ...more }));
@@ -38,7 +37,7 @@ function deed(events, { gap = 16, more = {} } = {}) {
     zoom: zooms.at(-1),
     zooms,
     moved: !near(matrix, start.matrix, 1e-9),
-    turned: eye.view().turned - turned,
+    turned: turned(),
   };
 }
 
@@ -95,9 +94,9 @@ function middleOf({ id, along, middle = [0, along && id === 'plane' ? 0.5 : 0] }
 }
 
 test('wheel and trackpad actions stay distinct across all projections', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { id } = chart;
-    const { eye, step, send } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
+    const { eye, step, send, turned } = stand(load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`));
     const start = eye.pose();
     send('wheel', { deltaX: 12, deltaY: 3, at: middleOf(chart, eye) });
     step(1);
@@ -114,7 +113,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     if (chart.level) assert.deepEqual(eye.pose(), zoomed);
     else assert.notDeepEqual(eye.pose().matrix, zoomed.matrix, id);
     // Two fingers on a trackpad part and turn, as Safari tells of them, and then rest.
-    const { turned } = eye.view();
+    const before = turned();
     send('gesturestart', { scale: 1, rotation: 0 });
     for (let i = 1; i <= 10; i++) {
       step();
@@ -124,12 +123,12 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     send('gestureend', { scale: 2, rotation: 10 });
     step(45);
     close(eye.pose().zoom, 2 * zoomed.zoom);
-    if (!chart.level) close(eye.view().turned - turned, (-10 * Math.PI) / 180, id);
+    if (!chart.level) close(turned() - before, (-10 * Math.PI) / 180, id);
   }
 });
 
 test('a scroll twice as long goes twice as far, in every chart', () => {
-  for (const chart of charts) {
+  for (const chart of shaped) {
     const { id, kind, pans, along } = chart;
     if (pans || (along && kind === 'rosette')) continue;
     // How far one scroll of so many pixels takes the middle of the view. The course is
@@ -146,26 +145,6 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
     close(way(162, 2) / way(40.5, 0.5), 4, id, 0.02);
     if (kind !== 'strip') close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);
   }
-});
-
-test('a card knows where a glide will end, and a new start forgets the turns', () => {
-  const state = load('#k=*642&paused=1');
-  const { eye, hand, step, send } = stand(state);
-  send('wheel', { deltaY: -8.00048828125, wheelDeltaY: 240 });
-  send('wheel', { deltaY: 260, wheelDeltaY: -780, shiftKey: true });
-  hand.turnBy(0.25);
-  const { zoom, turned } = hand.goal();
-  assert.ok(zoom > 1.2 && Math.abs(turned) > 0.5);
-  step(3);
-  assert.ok(eye.view().zoom < zoom);
-  close([hand.goal().zoom, hand.goal().turned], [zoom, turned]);
-  step(200);
-  close([eye.view().zoom, eye.view().turned], [zoom, turned]);
-  hand.zoomTo(1e6);
-  assert.equal(hand.goal().zoom, 128);
-  hand.stop();
-  eye.reset();
-  assert.deepEqual(hand.goal(), { zoom: 1, turned: 0 });
 });
 
 test('wheel zoom settles at the pointer on all screens, even when paused', () => {
@@ -288,7 +267,7 @@ test('a press takes over from a pinch on a trackpad, and one whose end got lost 
 });
 
 test('a scroll at the rim leaves the numbers of the view sound', () => {
-  for (const id of ['disc', 'klein'])
+  for (const id of ['disc', 'log'])
     for (const deltaX of [-240, 240]) {
       const state = load(`#k=*642&chart=${id}&paused=1`);
       const { eye, step, send } = stand(state);

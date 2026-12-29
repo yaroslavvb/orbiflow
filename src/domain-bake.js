@@ -6,8 +6,9 @@ import { featuresOf } from './model.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
-import { roundRim } from './chart-kinds.js';
+import { roundRim, asBall } from './chart-kinds.js';
 import { flatLawOf } from './flat-law.js';
+import { markMost } from './marks.js';
 
 export const DOMAIN_CACHE_SLOTS = 8;
 
@@ -327,7 +328,7 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const colors = Array.isArray(opts.colors) ? opts.colors.join(',') : '';
   const orders = Array.isArray(opts.orders) ? opts.orders.map((v) => (Number.isFinite(v) ? v : 'inf')).join(',') : '';
   const markSet = opts.mark && opts.mark.size ? Array.from(opts.mark).sort((a, b) => a - b).join(',') : '';
-  const markUnits = Array.isArray(opts.markUnit) ? opts.markUnit.map((v) => Number(v).toFixed(3)).join(',') : '';
+  const markUnits = Array.isArray(opts.markUnit) ? opts.markUnit.map((v) => Number(v).toFixed(3)).join(',') : '', most = opts.marks === false ? '' : markMost(opts.W, opts.H);
   const litBands = litBandsOf(opts), litTag = litBands ? '|lit=' + Array.from(litBands).sort((a, b) => a - b).join(',') : '';
   const omitTag = (opts.marks !== false && opts.omitGen && opts.omitGen.omit) ? '|og=' + opts.omitGen.omit.key : '';
   const theme = `${opts.dark ? 1 : 0}|${opts.ground || ''}|${opts.edge || ''}|${opts.ink || ''}|${opts.mirrorInk || ''}|${opts.marks === false ? 0 : opts.mirrors === false ? 2 : 1}${omitTag}`;
@@ -335,7 +336,7 @@ export function buildDomainBakeKey(opts, domain, bakeSize, bakeZoom = 1.0) {
   const rTag = ((opts.kind || 'H') === 'H' && opts && Number.isFinite(opts.Rpx) && opts.Rpx > 0)
     ? '|r=' + resolveHypTargetRpx(opts, domain)
     : opts && opts.kind === 'E' ? '|s=' + resolveEuclidTargetScale(opts) : '';
-  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}${litTag}|${pat}${rTag}`;
+  return `${domKey}|${opts.kind || 'H'}|sz=${bakeSize}|z=${Number(bakeZoom).toFixed(3)}|${theme}|c=${colors}|o=${orders}|m=${markSet}|mu=${markUnits}|${most}${litTag}|${pat}${rTag}`;
 }
 
 /**
@@ -377,7 +378,7 @@ export function canRenderDomainGL(opts, { gl = null, chainGL = null, domain = nu
   if (opts.kind === 'E') {
     if (dom.frieze || dom.rosette) return false;
     const ec = opts.chart || 'plane';
-    if (ec !== 'plane' && ec !== 'proj' && ec !== 'riemann' && ec !== 'disc') return false;
+    if (ec !== 'plane' && ec !== 'proj' && !asBall(ec) && ec !== 'disc') return false;
     if (!Array.isArray(dom.e1) || !Array.isArray(dom.e2) || !Array.isArray(dom.inv)) return false;
     if (!opts.model) return false;
     // (the marks alone, over a print that has a canvas of its own: they are in no atlas, and on these charts alone)

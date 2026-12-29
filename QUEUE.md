@@ -415,6 +415,7 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
 - **Time turned round** where two copies are too large: 39 of 187 settings with one generator turned (`ooo`, `oooo`, seven handles; `oii`, `oiii`, `o∗∞`, `ffff`, `oof`, `off`). The film that holds the last period (`src/fluid-turn-gl.js`) is one of a single grid, and would have to be cut in squares as the fluid's pictures are, with the hand-over between the two directions told by the sheet. `canHaveSheets` (`src/tc-inks.js`) is where it is let in.
 - **Colors and offsets at the end of a Length** on eight surfaces with a cusp or a funnel (`oof`, `oiii`, `333∗∞`, `off`, `∞∞∞∞`, `o∞∞`, `o∗∞`, `ffff`): 95 of 2,141 settings in colors, 87 of 1,174 in time. There a cusp needs a grid of its own (`cusps` of the domain, which `carried` leaves empty), whose turn round the cusp carries colors and sheets as a wall does.
 - **"Any permutation"** of four colors and more that is no turn and no flip, where the copies are too large.
+- **Large surfaces in many times are dear.** The pushes of all the sheets are laid 80 images to a pass (`MAX_BATCH_COPIES`, `src/fluid-shaders-splat.js`): 14 passes a step on `oooo` in eighths, 27 on seven handles, where a picture takes 19.5 ms at the laptop's size on the mini and 7.1 without the offset. A longer block for pieces with sheets alone would leave every other view as it is.
 - As before: 115 of 821 small typed signatures with two cone points or more beside a mirror with two or more corners at infinity (`23∗∞∞∞`) have a plain piece with a stretch of the rim open: `openKernelPiece` (`src/fluid-domain-kernel.js`) finds such walls and could make the plain piece too.
 
 **Done when** `test/tc-inks.test.js` finds no reversal refused on `ooo`, and `test/tc-cusp.test.js` no offset at either end of a Length.
@@ -810,30 +811,25 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 - (A strip and a rosette are held to their offsets and colors since Sun 27 Dec 2026, beside a reversal and without one: `REQUESTS.md`, the entry of that day on `∞∞`.) **Left of it:** `∗22∞` with half a period on every
   mirror keeps its law least of all strips, 26 of 255 over four periods.
 - **A wallpaper that "Time + Color" makes long has the ink of one cell** (`dyeRes`, `src/plan-fluid.js`; `stripInk` is the strips' rule): on the laptop `o` in thirds rests at 1.8 px to a texel, `333` in thirds at 1.9.
-- **Under a zoom's window the ink that is going to be caught is drawn from the piece's film.** Since Sat 26 Dec 2026 that film keeps an ink of its own,
-  which loses next to nothing on its way through a period (since Sun 27 Dec by Orbiflow Mini's walk, `src/fluid-walk-shaders.js`), and the window draws its edges a pixel or two wide (`TURN_GROW_FS`, `STEEPEN_GLSL`): on `∗442`
-  three times zoomed at the laptop's size it changes from pixel to pixel 0.85 as much as the ink that is blown, where it changed 0.52 as much; on his `∗632` eight times zoomed 0.43, where it was 0.30. Still no thread of it is finer than a cell of the
-  film, 832 of them across the piece at the laptop's size, 512 at the iPad's and 256 to 512 at a phone's, where the window's own ink has 2,560 px over what the
-  screen shows. Not tried: a film of the window's own ink (42 pictures of 1,024 px are 176 MB, and it is lost at every pan).
-  And a jet that blows ends in a hard rim in such a window (`src/stream-ink.js`), where one that catches is soft: of two mirrored plumes the one has a knob and the other a glow (seen on his ∗∞∞ of Sun 27 Dec 2026, 2.1 times zoomed, while
-  the print runs; in a stopped one the window stays shut, and both are soft).
-- **A ball's film goes by how many symmetries are left.** With none left (∗, ×, 22, or an assignment that uses them all up) its page is
-  the whole ball: 4.8 thousandths of a radian a texel on the laptop and 7.8 on the iPad, beside 1.8 and 2.7 on 432 with two colours.
-  Not built: only the faces of the ball that are in sight drawn with the film, and the layer read sharp.
-- **The solve under a window is slow.** Every step of the solve in which the ink flows also works the window's. Not tried:
+- **A zoom goes nearer than the film is fine.** Since Mon 28 Dec 2026 both inks on show are the film's, walked on to now in every frame, and in the plane no window of finer ink opens until a texel of the film is 2.5 px wide (`FILM_SOFT_PX`, `src/fluid-display-flat.js`; how many it has: `src/plan-film.js`).
+  From there on the window draws the same two inks with shorter edges (`STEEPEN_GLSL`), and no thread is finer than a texel of the film: 1360 by 2048 of them for his strip on his laptop, 1072 by 1616 on another strong desk, 512 by 784 on an iPad.
+- **A zoom in leaves the film soft for a period, and on a stopped print for as long as it stands, but on Apple's largest cards.** There the film has all that it may ever show from its first picture on. Elsewhere it goes by the view, and its first finer pictures are made of
+  the coarser ones: 442 stopped at 1 and shown at 2 has edges 8.6 px wide where it has 6.2 if it was near from the beginning. Tried by a reader, not built: a film half as fine again as what is shown, read once (the 1.05 in `sides()`, `src/fluid-walk-shaders.js`, raised to 2.3). It
+  makes edges shorter and a frame cheaper, and the ink less even on flat pieces: .161 for .148 on 442, .099 for .091 on his strip, while 432 gains, .113 for .123.
+- **A strong desk that is none of Apple's largest shows 442 at zoom 1 on 800 texels a side**, .7 million: edges of 4.4 px, 3.4 with 1280 a side. 1.05 million cost an M4 1.3 times the time of the build before, for 1.2, and no quality level brings an Apple card down (`pastClass`, `src/plan-late.js`).
+- **A frame of 10 to 12 uneven pictures a second** has steps longer than a twelfth of a second, over which two pictures of the film may stand farther apart than a walk goes: the film begins again from the fluid's own ink, softer, at nearly every picture (`REACH`, `src/fluid-turn-gl.js`). Not tried: a walk that
+  stops short by what is missing.
+- **A ball that has no symmetry left has the coarsest film** (∗, ×, 22, or an assignment that uses them all up): its page is the whole ball, and has 1040 by 1040 texels at the most on his laptop, 640 by 640 on an iPad. And outside a window a ball shows no more than its cube holds, 768 texels to a right angle, 2 px each on his
+  globe. Not built: the shown ball read from the film's two layers and not through a cube, in every map of it and its moving pictures.
+- **The solve under a window is slow** on a ball and a hyperbolic piece (in the plane there is seldom one now). Every step of the solve in which the ink flows also works the window's. Not tried:
   the window waiting through the steps of a frame that are not drawn, and carried once for the frame.
-- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture, the ink there is the fluid's own alone: what is going to be caught
-  up there is not shown.
-- **The window's pass that lets the two inks meet covers the whole window.** Each frame one pass at the ink's own size: about 2 ms of a frame's 16 at the
-  laptop's size, in headless Chrome on the mini's card. The screen shows a part of that ink. Not tried: the pass held to the part the screen shows and a margin for
-  the motion's shutter.
-- **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's
-  takes it in (`mini/prints/jets.js`, `left`). The law holds all the same. In an arithmetic copy of the step on 2222 the picture
-  differed for it by more than 20 of 255 on 0.7 % of it (not tried on the page). In the film's walk it is a line (`lay`, `src/fluid-walk-shaders.js`), but both inks have to have it, and for the fluid's own
-  it would be a splat that weakens ink, which the engine has none of.
-- **Some curls end in small teeth, in both inks.** On his `432` of Sun 27 Dec 2026, 4.6 times zoomed, the pale curl that a jet by the 4-fold centre draws some 2.5 s after its flash
-  has a ragged side for a second or two, steps of 10 to 20 px on the laptop. The ink that is blown has it, and at the mirrored moment the ink that is caught, a little sharper; the page of before has it too. It is not how the film
-  reads its ink or its wind, nor in how many steps it walks (tried: four times as many, and two smoother readings of the wind). Not looked for: what in the ball's flow draws it, and whether `432` with no reversal has it.
+- **Up a cusp**, past where the zoom's window stands aside for the cusp's own picture, the ink there is the fluid's own alone, softer than the film's beside it, and what is going to be caught up there is not shown.
+- **The window's picture of the two inks covers the whole window**, one pass in each frame, at the ink's own size, and on his laptop's balls at 2560 texels a side. The screen shows a part of it. Not tried: the pass held to that part and a margin for the motion's shutter.
+  On a card that is none of the largest a ball's window has 1280 texels over the whole screen, and at 4.6 times an edge there has steps of some three pixels.
+- **A jet that catches does not take the other ink away.** What the jets that blow have laid flows through such a nozzle and out behind it, where Mini's takes it in (`mini/prints/jets.js`, `left`). Tried on Mon 28 Dec 2026, in the film's walk for both inks, and left out: 4 to 11 places in a hundred of the picture went black that had
+  ink.
+- **The ink of ∗532 has some spray still**, single grains where threads are pressed together: 89 and 96 in its worst tile for 50 in the build before (the sweep of Mon 28 Dec 2026 over all 368 reversals; no other view has more than it had). The ragged side of the pale curl on his `432` of Sun 27 Dec 2026 is gone since a place shows the mean of
+  all that it stands for (`between`, `src/fluid-walk-shaders.js`).
 - **A rosette and a strip are still settling when their solve ends.** On 6• and ∗5• at the laptop's size the picture is 13 and 14 of 255 from the one a period
   before at first, 4 to 5 after three periods and 0.5 after ten; on 432, ∗ and × 0.3 to 1.5, and then 0.1. It is the ink of before the solve, which fades with a half-life of some three seconds (measured on ∗∞∞ and ∗• on
   Sun 27 Dec 2026: 7 to 10 of 255 at first, half of that every three seconds). So for the first round, six seconds, the two sides of a mirror are up to twice as far apart. Not tried: more of the solve's last part, or an ink that
@@ -841,12 +837,13 @@ Dec, 12:02, and Tue 22 Dec, 20:23). What the builds did not reach, from their ow
 - **On his devices nothing reads the equation, the beat or the line.** The checks of Sun 27 Dec 2026 (`tools/check/fluid/one-mirror-that-turns-time-round.mjs`) read them off the picture, in Chrome on the mini. The page's own meter reads sixteen
   numbers of a picture and keeps none, so it can tell of none of the three (principle 10). It would need a small picture eight times in a period, and the places where the generator carries it.
 - **Sparks keep no law.** The jets that blow throw them where chance sends them, and the jets that catch take none in. They could be kept for a period and played back on the other side.
-- **Both inks could be the film's.** The film has every picture of the ink for a period, and the ink that is blown is its newest, walked on to now. Shown from there on both sides, the two would be each other's to the last digit, for one walk more in
-  each frame. The fluid's own would be kept for a stroke and for a zoom's window. Not tried.
 - **His devices.** The iPads, the phones and Safari were not tried.
 - **A session of hours.** The film is written again every period for as long as the print runs. Nothing ran it for
   longer than a few minutes.
 - **The pencil under a finger and a pencil**, and a stroke drawn while a solve runs.
+- **Under a stroke at a mouth the jet's own ink is hidden** until the film has the stroke, a quarter of a second at the most: what a hand draws lies on a picture of its own over all that is blown (`strokesOf`, `src/fluid-turn-gl.js`). With a thin line it is 0.12 % of the places in that frame, for 0.10 % in the others.
+- **A hand does not stir a stopped print** where time is turned round: the line lies where it was drawn, and flows when the print goes on. In the build before the plumes flowed along with it.
+- **A tap on a stopped ball with no reversal is lost every second time on a phone at quality level 1**: its step is put off to the next, and on a stopped print there may be none (`src/fluid-gl-sphere-step.js`; mended for a ball with a film alone). Older than the film's inks.
 - **No meter on his devices sees it.** The browser checks read the law off the picture, a cut where time turns round and the film's ink in the fluid
   (`tools/check/helpers/turn-law.mjs`, `turn-seam.mjs`; his two views of Sun 20 Dec 2026 are among their
   cases), and `orbiflow.jetsTurn()` says how much of the film's flow is in the wind (`wind`) and how often a step found it without its moment
@@ -1043,12 +1040,11 @@ Met while "Slide it" was read (`REQUESTS.md`, Hub #572), and older than it:
 - **The first picture of the Jets at the very end of Unfold is sharp while all of it still moves**, under a hand and with Play
   alike (`3333`, `xxx`): `measureHypFlow` (`src/fluid-display-hyp-shut.js`) blurs only where it has the camera of the picture before,
   and the pass that paints the open tile leaves it none. Read off the code by the meters' reader, and counted as a ghost by the page.
-- **In a disc that is larger than the pane the wall stands early** (Sun 27 Dec 2026). On the plane a slide on the trackpad goes 476 to 2,800 px before what lies open is held, and by then 1 to 71 % of it is left in sight. In the
-  disc, where the tile is small and its disc is larger than the pane (`∗237`, `∗642`, `23∞` at the flat tile), 70 to 98 % of what was in sight still is when the wall holds it: `∗237` stops after 462 px with 98 %. There the wall
-  knows only the shorter side of the pane (`src/open-wall.js`, `sightOf`), and on the plane it knows both. Done when no tile is held while more than half of it is in the pane.
-- **What is seen of an open ball from within has no finer parts at rest, and the shutter smears it by the way of the near half** (`src/open-picture.js`, `sightOf`; `src/gl3.js`, `exposeSlide`: a pixel has one way, and is not
-  asked which half it shows). Done when a frame of a drag at the rim of a half-open ball is the mean of its way within as it is without.
-- **What stands upright at the stop of a turn with Shift is lit on the Pattern alone** (`src/turn-sign.js` draws on the Pattern's own canvas). On what lies open the turn comes to rest, and nothing says by what.
+- **In the disc each joint of a border's line has a pale pixel**, and in motion a thin dark thread comes from it (`src/open-edges.js`, `full`). On balls and on the plane a line is drawn over itself there; in the disc the lines are pale themselves by the rim, and a pixel drawn twice would be a dot. Done when a still of `∗237` at `unf=0.8` has none at two pixels to one.
+- **With Time + Color some of the inside of an open ball stays a little soft**: 6 to 17 of a hundred of its pixels have more than 1.6 of the screen's to one, for six finer parts are the most (`src/open-picture.js`, `both`).
+- **Some of what lies open is still held with over half of it in the pane**, all of it in the hyperbolic plane on the way to all the copies: 63 of 5,664 slides, `∗∞∞∞` at `unf=0.75` with up to 87 %, `ooo` and `237∞` in Klein's disc at 0.88 with 76 and 77 (`src/open-wall.js`, `HALF`: among some hundred copies each is reckoned as one round piece, and that knows nothing of a cusp's needle). A wider `NEEDLE` is no way: it leaves a ninth of a full disc.
+- **A copy on its way through the inside of an open ball is smeared as if it lay on the globe**, as it always was. It turns over a mirror to its place, and goes below the globe for that (`src/globe-shutter.js`, `goesOn`, takes each place of the screen to be on the globe). In a drag of `∗332` at `unf=0.85` a dark line stands beside its place. Done when a frame of that drag has it where the mean of the sharp pictures has it.
+
 
 And met while the open tile's picture was made as fine as the screen and the curves round (the same day):
 
@@ -1183,7 +1179,8 @@ Found while every moving layer was joined to the one shutter (`REQUESTS.md`, n-1
 - **The number of a cut in a quick turn.** `numbersOn` (`src/body-cut.js`) puts it where the cut is nearest the eye, and the shutter smears it from where it stood in the picture before. Beside the light of sixteen sharp pictures along the same way it stands some 30 px off on `2222`, at 39 px a picture and the phone's size (`tools/check/sphere3d/what-turns-in-space-is-exposed-by-the-pages-one-rule.mjs` has the cut donut in its list, slowly).
 
 - **The Jets, what is left of his note on black surfaces** (`n-1227-150116`): `∗2223`, `∗2323` and `22∗22` are still emptier than `3333` at the far ends of their Lengths; the flare of `ff`, `22f` and `23f` past its second ring of jets; and sparks that are in the air take another jet's tint as one comes in between others (`src/jet-packets.js` numbers them by a jet's place in the list, and `index` would hold).
-- **A pencil's stroke comes round every six seconds** where the colors are shown without the times (`strokePeriod`), and a spark keeps its number for a second as a slider brings another piece (found by the reader of the colors of large pieces).
+- **A spark keeps its number for a second** as a slider brings another piece (found by the reader of the colors of large pieces).
+- **The Pattern stays on 512 cells of ink a side after an Unfold of `oo` in the Jets has been closed**, with the finer window over it, where it had 1024 before, and its streams are soft; a drag or a zoom there and back does not bring it back. Older than the offsets of 28 December.
 - **Dots of the dial that lead to no center.** The dial marks lines that run up to 0.85 units beside the middle, and Play follows one within 0.15, or one from a center to the next like it. 67 of 977 dots with a center in the middle lead straight on and never come back; they go by the pixels.
 - **The glide of `4∗2` is shown twice too long** by Reload's list and by the generator that is lit: `glideNear` (`src/play-way-near.js`) gives a flat glide's `step` as the distance between two of its axes where the surface's group names no glide (`4∗2`, `22∗`), and `glideAt` (`src/play-way-matrix.js`) goes by it. Play's own pace does not any more.
 - **The finer window under Play.** Two seconds in twenty a picture of `∗642` costs half as much again, most of it the window's ink carried on twice at 1536 a side. Carried once, it left ribbed lines in two of fourteen views (Sat 19 Dec). Open: whether a window that is only to be had for two seconds is worth opening under Play at all.
@@ -1233,7 +1230,7 @@ Found on Mon 28 Dec 2026, when 330 built rows were read before they left the lis
 
 **Done when** each is mended, or tried and found right.
 
-### 67. The budgets' hands
+### 69. The budgets' hands
 
 The tool that holds what a picture asks for to a budget (`tools/perf/budget.mjs`, `data/budgets.json`; `REQUESTS.md`, Mon 28 Dec 2026, the board's r9) has some 540 cells of 6,447 that hold something else than their name says, and none of them says so of itself: a hand that moves nothing passes.
 
@@ -1247,7 +1244,7 @@ The tool that holds what a picture asks for to a budget (`tools/perf/budget.mjs`
 
 **Done when** the tool fails on a cell in which nothing moves, no cell of the list does, and the whole list has been counted anew on the live build.
 
-### 68. What the budgets found dear
+### 70. What the budgets found dear
 
 By the first count of all 1,332 views (Mon 28 Dec 2026, `data/budgets.json`), on the mini. The opening view takes 1.5 ms of script and 9 of the card under Play.
 
@@ -1259,6 +1256,21 @@ By the first count of all 1,332 views (Mon 28 Dec 2026, `data/budgets.json`), on
 - **A zoom allots what it may not need**: 690 MB in 24 pictures on Klein's disc in the Jets (`createRectDoubleFbo`, `src/fluid-zoom-runtime.js`), some 280 MB on the balls in the Clocks, the Scrolls and Draw (`layOverlay`, `src/clocks-shutter-gl.js`).
 
 **Done when** no view of Draw takes more than 8 ms of script on the mini, the maps' dashes are under a tenth of their calls, and each of the others is mended or has a line here that says why not.
+
+### 71. Small ones of 28 December
+
+Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and older than that:
+
+- **By day the foot of the half-plane goes darker as a hand comes down.** The strands' painter (`src/chain-gl-sheets.js`) draws the print of the smallest copies darker than the folding painter: with the marks off, `642` by 25 of a hundred in its worst row and `237` by 39. Done when the browser's check of the foot, in "the keys' row, the whole screen, the lines, the funnels", holds `∗642` to 8 without setting it beside `642`.
+- **The Clocks of `2222`, taken from the plane to the projective disc under Play, link a program in a picture** ("no picture makes what it is drawn with", one of its 13 first uses): twice of twice on a busy mini, not on a quiet one.
+- **A lit turn in a dense group leaves holes at the points of its kind**: on `∗642` in the Quotient, with `∗6` pointed at in Play's list, the plain marks of all the sixfold points are taken away, and their lit copies are not drawn where they would stand too close. It was so before; since every other mark is twice as large, the bare points show. Done when a point whose lit copy is not drawn keeps its plain mark, in every painter.
+- **As Unfold ends the generators come up at once**, with the Pattern's own canvas: the copies that the stage lays have none. They always did, and since they are twice as large it is seen, 5.9 in a thousand places of the box on `2∗∞` in the Quotient (`tools/check/unfold/unfold-aligns-with-the-default-strip-sat-12-dec-18-11.mjs` looks with them hidden). Done when they come up over some pictures there.
+- **Until the card has its programs a chosen mark has no glow** in the first picture of a visit in the Quotient.
+- **With `∗532` and `∗5` chosen on a ball in the Quotient nothing in the pattern shows the choice** but its name.
+- **On the projective disc the first picture has the marks round, and the card lays them pressed**, so that their shape changes once as a visit opens. As before, only larger.
+- **The glides on Riemann's sphere and the projective disc keep one width on the 2D canvas** (`src/euclid-draw.js`, `crosses`), where the card narrows them. Seen in the first picture of a visit alone. Their dashes would begin anew at every step of the width.
+
+**Done when** each is mended, or tried and found right.
 
 ## Waits on his word
 

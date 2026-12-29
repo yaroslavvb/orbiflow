@@ -15,7 +15,7 @@ const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
 function placeRiemannWindow(ctx, frame, Vi, eMax, at) {
   const { W, H, cx, cy, Rpx, curDpr, Ge } = frame;
   // (no farther out than the ball's nearer side goes, unless the picture stands farther out itself: far in by the plane's infinity)
-  const mid = unprojectEuclid(Ge, W / 2, H / 2), wMax = 1.5 * Math.max(Ge.stereoR || 2.1, frame.zoom > 8 && mid ? Math.hypot(mid.p[0], mid.p[1]) : 0);
+  const mid = unprojectEuclid(Ge, W / 2, H / 2), wMax = 1.5 * Math.max(Ge.homeR || 2.1, frame.zoom > 8 && mid ? Math.hypot(mid.p[0], mid.p[1]) : 0);
   const parentDx = eMax / Math.max(64, ctx.DYE_RES);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxSc = 0, cnt = 0;
   for (let iy = 0; iy < 5; iy++) {
@@ -88,8 +88,8 @@ const euclidChildEnterS = {
 };
 const euclidChildEnterOut = { canChildE: false, canStayChildE: false, wantChildE: false };
 
-/** The window's step in this frame, put at `at` where the picture asks for it. Gives whether it is shown. */
-export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
+/** The window's step in this frame, put at `at` where the picture asks for it (`never`: it does not, whatever the zoom). Gives whether it is shown. */
+export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, never = false) {
   const { W, H, zoom, Ge, euclidChartId, zooming, shut } = frame;
   const { camX, camY, wantSpan } = at;
   const { currentDomain, activeMovingTouch, simTime } = ctx;
@@ -103,7 +103,9 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   sEnterE.wantSpan = wantSpan; sEnterE.eMax = eMax; sEnterE.parentGridE = parentGridE; sEnterE.lowTierE = lowTierE;
   // (the plan asks it to know whether a window can be made while the picture moves: without asyncCompile none is)
   sEnterE.hasParallelCompile = ctx.hasParallelCompile || !ctx.asyncCompile;
-  const { canChildE, canStayChildE, wantChildE } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut);
+  const { canChildE, canStayChildE, wantChildE: wants } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut), wantChildE = wants && !never;
+  // (whether the view is so near that there would be one, `never` or not: how fine a film is shown goes by it, plan-film.js)
+  ctx.flatNear = !lowTierE && (wants || (!!ctx.flatNear && canStayChildE));
   const existingZoomGL = ctx.zoomGL;
   const zoomWasActive = !!(existingZoomGL && existingZoomGL.isActive());
   // (a window that is still to be made is asked for where it would open. As a zoom comes to rest the piece's own ink is made finer,
@@ -115,9 +117,9 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE) {
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(
     ctx, frame, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,
-    asked || (!lowTierE && zoomWasActive && canStayChildE), true,
+    asked || (!lowTierE && !never && zoomWasActive && canStayChildE), true,
     lowTierE, frame.tierR, activePlayOrPaintE, shut, zooming, activeMovingTouch || !!frame.movingTouch,
-    !!(existingZoomGL || canChildE),
+    !!(existingZoomGL || canChildE) && !never,
   );
   if (eStep === 'deferred') {
     const zgCur = ctx.zoomGL;

@@ -4,7 +4,8 @@
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
 //   euclidChart()               which chart a flat surface is on
-//   onBall(), onMap()           a flat surface on Riemann's sphere; a round one on a map that covers the plane (a sheet)
+//   onBall(), onMap()           a flat surface on Riemann's sphere, which Play turns; a round one on a map that covers the plane (a sheet)
+//   onInverted()                a flat surface on the inverted plane: Play goes on the plane itself there, round infinity, and that stays where a hand has put it
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
@@ -14,7 +15,7 @@
 
 import { isHalfPlane } from './plan-pattern.js';
 import { RING_KAPPA, euclidScaleAt, unprojectEuclid } from './euclid-chart.js';
-import { ballOf, onTheBall } from './ball-near.js';
+import { ballOf, onTheBall, placeAt } from './ball-near.js';
 import { cross3 } from './gl-math.js';
 import { ZOOM_MAX } from './chart-common.js';
 import { exactRate } from './play-path.js';
@@ -53,6 +54,13 @@ export function playCacheKey(m, chartKind, uhpAngle = 0) {
 
 /** Riemann's sphere as a flat picture's geometry has it turned; null on another chart. */
 const riemannViewIn = (ge) => (ge && ge.chartId === RIEMANN_ID && Array.isArray(ge.riemannView) && ge.riemannView.length === 9 ? ge.riemannView : null);
+
+/** So many px a unit of the plane takes in the middle of the pane on the inverted plane. */
+const pxMiddle = (G) => { const N = ballOf(G); return placeAt(N, ...onTheBall(N, 0.5 * G.W, 0.5 * G.H)).px; };
+/** How far the plane's infinity stands from there, px: a unit grows as the square of that. */
+const pxToInfinity = (G) => Math.sqrt((pxMiddle(G) * G.RpxBase * G.zoom) / G.cellScale);
+/** So many px a unit of the plane takes half the pane's height from infinity (the picture's radius unzoomed), for at infinity itself it takes none; and where a hand has slid infinity farther aside than that, in the pane's middle. */
+const pxInverted = (G) => Math.max((G.RpxBase * G.cellScale) / G.zoom, pxMiddle(G));
 
 /** A number of pixels, or 0 for none. */
 const orNone = (px) => (px > 0 ? px : 0);
@@ -109,7 +117,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   };
 
   const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
-  const onBall = () => euclidChart() === 'riemann';
+  const onBall = () => euclidChart() === 'riemann', onInverted = () => euclidChart() === 'inverted';
   const onMap = () => typeof deps.getSphereChart === 'function' && isSheetChart(deps.getSphereChart());
 
   const riemannViewOf = () => {
@@ -152,6 +160,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
 
   function pxFlat(m, pv, line) {
     const Ge = pv.euclidGeom, onChart = !!Ge && Ge.chartId !== PLANE_ID;                // (the plane itself is chart 0)
+    // (from 8 times on a cell there is so small that at as many px as ever it would go by faster than one can see: it goes as at 8)
+    if (onChart && Ge.chart === 'inverted') return line?.axis ? pxToInfinity(Ge) : Math.max(pxInverted(Ge), (Ge.RpxBase * Ge.cellScale) / ZOOM_MAX);
     const scale = orNone(onChart ? Ge.originScale : pv.scaleE);
     if (line && line.orbit && line.orbitAt) return scale && scale * Math.max(0.5, Math.hypot(line.orbitAt[0], line.orbitAt[1]));
     if (onChart && Ge.chartId === RING_ID) return Ge.ringMid > 0 && Ge.ringKappa > 0 ? Ge.ringMid / Ge.ringKappa : 0;
@@ -165,9 +175,18 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
    * than half of its diagonal.
    */
   function shareDeep(line) {
-    const pv = deps.getDisc()?.paintView?.(), G = pv?.euclidGeom, m = deps.page.view.m, ball = riemannViewIn(G), zoom = ball ? G.zoom : m?.kind === 'H' ? pv?.zoom : 1;
+    const pv = deps.getDisc()?.paintView?.(), G = pv?.euclidGeom, m = deps.page.view.m;
+    if (G?.chart === 'inverted') return shareInverted(G, line);
+    const ball = riemannViewIn(G), zoom = ball ? G.zoom : m?.kind === 'H' ? pv?.zoom : 1;
     if (!(zoom > ZOOM_MAX)) return 1;
     return Math.min(1, Math.max(ZOOM_MAX / zoom, (0.5 * Math.hypot(pv.W ?? G.W, pv.H ?? G.H)) / (ball ? pxOnBall(G, line) : playPxPerUnit(m, line))));
+  }
+  /** And on the inverted plane, where a hand has slid infinity far out of the pane and a cell is larger than all of it: no faster than the plane itself goes at 8 times; and a turn as on the ball. */
+  function shareInverted(G, line) {
+    const isTurn = line.axis || line.orbit, most = isTurn ? 0.5 * Math.hypot(G.W, G.H) : (ZOOM_MAX * G.RpxBase * G.cellScale) / 2.35, px = line.axis ? pxToInfinity(G) : pxInverted(G);
+    if (!line.orbit || !line.orbitAt || !(px > most)) return Math.min(1, most / px);
+    const { p } = unprojectEuclid(G, 0.5 * G.W, 0.5 * G.H);
+    return Math.min(1, most / (px * Math.hypot(p[0] - line.orbitAt[0], p[1] - line.orbitAt[1])));
   }
   /** How far the middle of a picture of Riemann's sphere goes in a turn of 1, px. */
   function pxOnBall(G, line) {
@@ -204,5 +223,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
 }

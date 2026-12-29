@@ -16,7 +16,7 @@
 import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
-import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
+import { EUCLID_CHARTS, FLAT_BALL, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
@@ -52,7 +52,7 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
+import { straightRim, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
@@ -347,6 +347,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
     return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
   };
+  /** How many times larger than the picture the ball is that it is drawn from (euclid-chart.js, FLAT_BALL). */
+  const ballSize = () => (D.kind === 'E' && D.euclidChart === 'inverted' ? FLAT_BALL : 1);
   /**
    * How far beside the pane its middle may stand, px. A disc's or a ball's goes out as far as leaves IN_SIGHT px of it in sight. What is printed on a rosette's plane and in a frieze's ring does not reach that disc's rim,
    * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.
@@ -354,7 +356,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   const mostOut = (base) => {
     const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
-    return round && !elsewhere ? base * D.zoom - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
+    return round && !elsewhere ? base * D.zoom * ballSize() - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
   };
   /** A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. */
   const standAt = (c) => { const [x, y] = middleAt(), at = keptInSight(c, mostOut(RpxBase), [W, H]); viewOffX = (at[0] - x) / RpxBase; viewOffY = (at[1] - y) / RpxBase; bumpLayout(); };
@@ -365,7 +367,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const fw = fitWidth();
     const nextRpxBase = elsewhere?.r || Math.max(10, (0.94 * Math.min(fw, H)) / 2);
     const [nextCx, nextCy] = shiftedTo(middleAt(fw), nextRpxBase);
-    const nextRpx = nextRpxBase * D.zoom;
+    const nextRpx = nextRpxBase * D.zoom * ballSize();
     const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
       drawG = null;
@@ -628,6 +630,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * A hand on the Pattern where another stage shows it: from its flat tile on, a surface that Unfold has opened is a picture as flat as this one, but larger as yet, and higher up (page-open-hand.js).
    * While `act` runs, which is what that hand does, this disc is the picture as it is seen there: its places, its px and its middle. What `act` zooms and shifts is the Pattern as it is to stand at the end.
    *   seen   the pane there, px of the window, { left, top, width, height, openW }; the middle of the picture in it, { x, y }; r, the radius of its disc or globe, px; its chart; and the Pattern's own zoom
+   *          of a ball also front, the radius that it has where nobody has turned it, by which it is told how far a hand has put it aside; and own, that of all of it, where it is drawn larger and draws back as it turns (open-ball.js)
    * On the plane a px of the hand is a px of the Pattern, however large the tile is drawn: the picture's middle alone stands elsewhere.
    */
   D.seenAs = (seen, act) => {
@@ -643,12 +646,14 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     Object.assign(D, D.kind === 'H' ? { chart: seen.chart, uhpAngle: 0 } : D.kind === 'S' ? { sphereChart: 'globe' } : { euclidChart: 'plane', lockY: D.euclidSubtype === 'frieze' }, { zoom: seen.zoom });
     logZoom = Math.log(seen.zoom);
     // (where its middle is, less what it is shifted by already)
-    elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom };
+    elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom, own: (D.kind === 'S' && seen.own) || 0 };
+    elsewhere.draws = elsewhere.own > 0;
     syncCenter();
     Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
     syncCenter();
     try { return act(); } finally {
-      const off = [viewOffX, viewOffY], nearer = D.zoom, put = byHand;
+      // (px: so far a hand has taken the ball aside in this call. That is told by the size that it has in front)
+      const { draws } = elsewhere, px = [viewOffX, viewOffY].map((v, i) => v * RpxBase - (at.off[i] * seen.r) / seen.zoom), off = [viewOffX, viewOffY].map((v, i) => (!draws ? v : Math.abs(px[i]) < 1e-6 ? at.off[i] : at.off[i] + (px[i] * seen.zoom) / seen.front)), nearer = D.zoom, put = byHand;
       ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
       Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
       elsewhere = null;
@@ -658,6 +663,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /** Is this disc another stage's picture now, for a hand there? */
   D.isElsewhere = () => !!elsewhere;
+  /** And is that a ball that is drawn larger than all of it has room for, and draws back as it turns? The radius of all of it, px; else 0. */
+  D.ownBall = () => elsewhere?.own ?? 0;
+  /** Such a ball has turned, or was brought nearer, and is another by that: its radius, px, how much higher its middle stands, and the radius of all of it. So what the hand does next in the same call finds it as it is. (Two fingers slide, part and turn in one call: by the size of before the first the place
+   * between them was another at the second, and the ball leapt from one end of its way to the other) */
+  D.ballIs = ({ r, up, own }) => {
+    if (!elsewhere || !(r > 0)) return;
+    const base = r / D.zoom;
+    viewOffX *= RpxBase / base; viewOffY *= RpxBase / base;
+    Object.assign(elsewhere, { r: base, y: elsewhere.y - up, own, draws: true });
+    syncCenter();
+  };
   // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)
   D.setViewOffset = (ox = 0, oy = 0, linked = 0) => {
     if (aside) { aside.off = [ox, oy].map((v) => (Number.isFinite(v) ? v : 0)); aside.byHand = false; return; }
@@ -1428,7 +1444,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
             return;
           }
         }
-      } else if ((D.euclidChart === 'proj' || D.euclidChart === 'riemann') && typeof chainGL.applyBlurToFbo === 'function') {
+      } else if ((D.euclidChart === 'proj' || asBall(D.euclidChart)) && typeof chainGL.applyBlurToFbo === 'function') {
         const gl = chainGL.getGL();
         if (gl && typeof gl.createTexture === 'function') {
           const patScaleFluid = prep2DPool(lod, drsTier);
@@ -1503,7 +1519,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           drew.unblurredMarks = true;
         }
         const hasSelOverlay = hasChosen(o, selC, selK);
-        const needRim = D.euclidChart === 'proj' || D.euclidChart === 'riemann';
+        const needRim = D.euclidChart === 'proj' || asBall(D.euclidChart);
         if (planOverlay('projected', { glCones, glLines, glSegs, hasNames: hasNames(o), hasPreview: !!(o.preview && o.preview.a), hasRing: hasRingOrders(o, conesShown), hasSelOverlay, marksOff, chosen }) === 'rim') {
           const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
           if (c2RimKey !== rimKey) {
@@ -1858,6 +1874,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         isBand,
         G,
         W,
+        H,
         cx,
         cy,
         Rpx,

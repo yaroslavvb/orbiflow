@@ -39,7 +39,7 @@ const inPage = ({ VS, FS, tiles, W, H, DPR, COLS }) => {
     const x = (i % COLS) * W * DPR, y = Math.floor(i / COLS) * H * DPR;
     gl.viewport(x, y, W * DPR, H * DPR); gl.scissor(x, y, W * DPR, H * DPR);
     gl.uniform2f(u('uSize'), W, H); gl.uniform2f(u('uCenter'), t.cx, t.cy); gl.uniform1f(u('uRpx'), t.Rpx); gl.uniform1f(u('uDpr'), DPR); gl.uniform1i(u('uChart'), t.chart);
-    gl.uniform4f(u('uUhp'), ...t.uhp); gl.uniform4f(u('uDeepAxis'), 0, 1, 0, 0); gl.uniform4f(u('uDeepRim'), 0, 0, 0, 0); gl.uniform2f(u('uFadeZ'), 0, 0);
+    gl.uniform4f(u('uUhp'), ...t.uhp); gl.uniform4f(u('uDeepAxis'), 0, 1, 0, 0); gl.uniform4f(u('uDeepRim'), 0, 0, 0, 0); gl.uniform2f(u('uFadeZ'), 0, 0); gl.uniform1f(u('uLineRoom'), 1e6);
     const strips = t.chart !== 2 && t.chart !== 3;
     gl.uniform1f(u('uArcStrip'), strips ? 1 : 0); gl.bindVertexArray(strips ? arcs : straight);
     gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(t.rec), gl.STREAM_DRAW);
@@ -103,7 +103,8 @@ section("a line of the picture that moves is the line of the picture at rest: wh
   dashes.forEach((t, i) => {
     const on = ink[i].slice(0, t.on), off = ink[i].slice(t.on), wide = 2 * t.rec[3];
     const lit = on.filter((v) => v > 0.8 * wide).length, dark = off.filter((v) => v < 0.2 * wide).length;
-    ok(on.length >= 8 && off.length >= 6 && lit === on.length && dark === off.length, `${t.name}: ink on the resting picture's dashes and none between them`, `(${lit} of ${on.length} dashes, ${dark} of ${off.length} gaps)`);
+    // (a dash is twice as long since Mon 28 Dec 2026, so there are half as many)
+    ok(on.length >= 4 && off.length >= 3 && lit === on.length && dark === off.length, `${t.name}: ink on the resting picture's dashes and none between them`, `(${lit} of ${on.length} dashes, ${dark} of ${off.length} gaps)`);
   });
   near.forEach((t, k) => {
     const v = ink[dashes.length + k], thin = v.filter((x) => x < 0.75 * 1.1).length;

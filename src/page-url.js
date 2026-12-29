@@ -16,7 +16,8 @@ import { PRINTS } from './print-kinds.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
-import { tcCopyWord, tcStanding } from './tc-kernel.js';
+import { tcCopyWord, tcSaidOn, tcStanding, tcStandardText } from './tc-kernel.js';
+import { tcGet } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
@@ -44,7 +45,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
       unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
-      decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
+      decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
@@ -153,6 +154,9 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
 
   /** This view in Orbiflow Mini. */
-  const miniAddress = () => miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn() }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+  function miniAddress() {
+    const a = tcGet(), base = a.set ? tcSaidOn(a.sig) : null;
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: base ? tcStandardText(base, a) : '' }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+  }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

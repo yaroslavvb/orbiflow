@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { camera } from '../camera.js';
+import { charts } from '../charts.js';
 import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
@@ -26,9 +27,13 @@ export const screens = [
   { width: 448, height: 875 },
 ];
 export const example = { H: '*642', E: 'o', S: '*532', strip: '22i', rosette: '5.' };
-// The equal-area disc is for balls without a symmetry to the opposite point.
-export const sampleFor = ({ kind, opposite }) => (opposite === false ? '332' : example[kind]);
+export const sampleFor = ({ kind }) => example[kind];
 export const load = (hash) => update({}, decode(hash));
+// The charts as a surface shapes them. On a tube the log-radial disc reaches farther than on most.
+export const shaped = charts.map(({ on, ...chart }) => {
+  const { scene, tc } = load('#k=' + (chart.id === 'log' ? 'ff' : sampleFor(chart)));
+  return { ...chart, ...on?.(scene, tc) };
+});
 
 // A rosette has the group and the cell of a ball that has a second pole.
 export const ballOf = (sig) => sig.replace(/^(\*?)(\d*)\.$/, (_, star, n) => star + n + n || '1');
@@ -116,6 +121,13 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
   const eye = camera(canvas, state, () => {});
+  // Count how many radians counterclockwise the hand turns the view.
+  const { turn } = eye;
+  let turned = 0;
+  eye.turn = (point, angle) => {
+    turned -= angle;
+    turn(point, angle);
+  };
   const hand = input(canvas, state, eye, { reset() {}, aim });
   eye.reset();
   let now = 100;
@@ -152,7 +164,7 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     }
     return shots;
   }
-  return { eye, hand, step, send, play };
+  return { eye, hand, step, send, play, turned: () => turned };
 }
 // Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
 // of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels
@@ -180,8 +192,9 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
     field(width, height, options, old) {
       if (old?.width === width && old.height === height) return old;
       old?.release();
-      const own = { live: true }; // a copy of the field shares it
-      return (live++, { width, height, ...options, own, release: () => (live--, (own.live = false)) });
+      const texture = { live: true }; // a copy of the field shares it
+      const release = () => (live--, (texture.live = false));
+      return (live++, { width, height, ...options, texture, release });
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
@@ -190,17 +203,18 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       const [, name = ''] = code.match(/pack\((.*),turn\)/) ?? [];
       made(name, code);
       return (target, inputs) => {
-        for (const { own } of [target, ...Object.values(inputs)].filter(Boolean))
-          assert.ok(own?.live ?? true, name);
+        for (const { texture } of [target, ...Object.values(inputs)].filter(Boolean))
+          assert.ok(texture?.live ?? true, name);
         seen(target, inputs, name);
       };
     },
   };
   const advance = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
-    const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });
-    assert.ok(shot.dye.own.live, 'the picture is gone');
+  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.2, pixels = 300, step } = {}) => {
+    const scale = pixels / Math.max(...scene.span);
+    const shot = advance({ delta, step, view: { paused }, nozzle, scale });
+    assert.ok(shot.dye.texture.live, 'the picture is gone');
     return shot;
   };
   return { draw, scene, tc, uniforms, live: () => live };
@@ -211,7 +225,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
 export function fluidMark() {
   let code;
   const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
-  const { tones, lists, ...numbers } = uniforms;
+  const { tones, lists, usual, ...numbers } = uniforms;
   const shaders = [streamGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
   const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
   const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);
@@ -234,8 +248,11 @@ export function record(id, now, hz = 60) {
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },
     step: 8,
-    exposure: { pixels: 8 },
-    view: { sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
+    blur: 8,
+    view: {
+      ...{ sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
+      ...{ paused: false, playing: false },
+    },
   };
 }
 

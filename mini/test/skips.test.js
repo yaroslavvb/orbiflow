@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { total } from '../math.js';
-import { OWNER_DEVICE_IDS } from '../../src/skip-log-format.js';
 import { own, witness } from '../meter/screen.js';
 import { account } from '../meter/skips.js';
 import { finenessAfter } from '../render/fineness.js';
@@ -22,7 +21,15 @@ performance.now = () => clock;
 // the frame itself.
 const calm = 75;
 const lostIn = (list) => total(list.map(({ lost }) => lost));
-function show({ hz, card, script = () => 1, stall = () => 0, active = () => true, safari = false }) {
+function show({
+  hz,
+  card,
+  script = () => 1,
+  stall = () => 0,
+  active = () => true,
+  safari = false,
+  wet = false,
+}) {
   const T = 1000 / hz;
   const div = hz / 60;
   const pictures = [];
@@ -57,7 +64,7 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    const record = { now, beat, work, active: picture.active, fineness };
+    const record = { now, beat, work, active: picture.active, fineness, wet };
     before = [...before, record].slice(-180);
     meter.drawn(record);
     return picture;
@@ -147,6 +154,8 @@ test('a card that is too slow gets fewer pixels, and one that is only held up ke
     assert.deepEqual(slow(12), [[1], 0]);
     assert.deepEqual(slow(24), [[1, 0.7], 0]);
     assert.deepEqual(slow(40), [[1, 0.7, 0.5], 0]);
+    // What a hand on the slider of the nozzle costs passes.
+    assert.deepEqual(run({ hz, card: () => 40, wet: true })[0], [1]);
     for (const safari of [false, true])
       for (const load of [
         { card: () => 16 }, // all of its time, and yet in time
@@ -232,21 +241,21 @@ test('one skip takes one from the rate for a second, and half a skip begins one'
   for (let r = 28; r < 160; r += 2) draw(r);
   function lines() {
     meter.rest();
-    return [...new Set(said.splice(0).map(({ fps, skips, unseen }) => [fps, skips, unseen].join('/')))];
+    return [...new Set(said.splice(0).map(({ fps, skips }) => [fps, skips].join('/')))];
   }
-  assert.deepEqual(lines(), ['60/0/0', '59/1/0', '60/1/0']);
+  assert.deepEqual(lines(), ['60/0', '59/1', '60/1']);
 
   // A count from zero forgets the last second as well. Of the skip and a half
   // that the screen told of, no half is left for the next one.
   for (let r = 160; r < 180; r += 2) draw(r);
   meter.missed((170 * 1000) / 120, 3);
   draw(180);
-  assert.deepEqual(lines(), ['60/1/0', '58/3/2']);
+  assert.deepEqual(lines(), ['60/1', '58/3']);
   meter.clear();
   for (let r = 182; r < 200; r += 2) draw(r);
   draw(201);
   for (let r = 203; r < 380; r += 2) draw(r);
-  assert.deepEqual(lines(), ['60/0/0', '59/1/0', '60/1/0']);
+  assert.deepEqual(lines(), ['60/0', '59/1', '60/1']);
 });
 
 // Thirty pictures at 60 Hz. Say when the card is done with each, in ms after
@@ -487,11 +496,12 @@ test('his Macs listen untold, and sync=noscreen is kept', async () => {
   assert.equal(await visit(), 0);
   assert.equal(await visit('&sync=screen'), 1);
   assert.equal(await visit(), 1);
-  assert.deepEqual(own, OWNER_DEVICE_IDS);
 });
 
 // The refreshes from each picture to the next in his recording of 28 December 2026, 2*2 under a scroll. The line said 0 more skips.
-const recorded = [...'111211222111121112112121221211112221211221111321122112211211322212122211212221111211221121111111112122222111111111111221211212212111212211112111121122222111'].map(Number);
+const recorded = [
+  ...'111211222111121112112121221211112221211221111321122112211211322212122211212221111211221121111111112122222111111111111221211212212111212211112111121122222111',
+].map(Number);
 const missing = recorded.reduce((a, n) => a + n - 1, 0);
 
 test('who looks at our own picture tells of all that he saw, and what we knew is not counted twice', () => {
@@ -510,7 +520,12 @@ test('who looks at our own picture tells of all that he saw, and what we knew is
       const beat = { refresh: i, div: 1, hz: 60, drawHz: 60, nominalMs: T };
       for (const [r, n] of holds) if (r + 6 === i) meter.missed(r * T, n, true);
       const late = slow && holds.some(([r, n]) => r - 2 <= i && i < r - 2 + n);
-      meter.drawn({ now, beat, active: true, work: { answered: true, start: now, done: now + (late ? 40 : 5) } });
+      meter.drawn({
+        now,
+        beat,
+        active: true,
+        work: { answered: true, start: now, done: now + (late ? 40 : 5) },
+      });
     }
     meter.rest();
     return Math.round(lostIn(said));
@@ -529,18 +544,29 @@ test('the program is told where our picture is, and again when the window has mo
     }
     close() {}
   }
-  const env = { performance, location: { href: 'https://example.org/#sync=screen' }, document: {}, EventSource };
-  Object.assign(env, { navigator: { permissions: {} }, screenX: 100, screenY: 50, outerWidth: 1000, outerHeight: 900 });
+  const env = {
+    performance,
+    location: { href: 'https://example.org/#sync=screen' },
+    document: {},
+    EventSource,
+  };
+  Object.assign(env, {
+    navigator: { permissions: {} },
+    screenX: 100,
+    screenY: 50,
+    outerWidth: 1000,
+    outerHeight: 900,
+  });
   Object.assign(env, { innerWidth: 1000, innerHeight: 800 });
   env.top = env;
   witness(() => {}, env);
   await new Promise(setImmediate);
-  assert.match(opened[0].address, /events\?x=552&y=518&w=96&h=64&every=1$/);
+  assert.match(opened[0].address, /events\?x=440&y=450&w=320&h=200&every=1$/);
   const beat = { data: JSON.stringify({ t: 'beat', by: 'picture', display: 1, nowMs: 5, of: 1 }) };
   opened[0].onmessage(beat);
   assert.equal(opened.length, 1);
   env.screenX = 300;
   opened[0].onmessage(beat);
   await new Promise(setImmediate);
-  assert.match(opened[1].address, /x=752&/);
+  assert.match(opened[1].address, /x=640&/);
 });

@@ -138,14 +138,14 @@ const vertexOf = (m) => m.v || [m.x, m.y, [m.c.p[0], m.c.p[1], m.c.p[2] ?? 1]];
 const AS_DOT = { 2: 0.71, 3: 0.8, 4: 0.86 }, asDot = (is) => (is && AS_DOT[is.n]) || 1;
 /**
  * Marks of one look, [{ c, x, y, r, alpha }…], `c` the copy that a mark is of (its point is c.p), each as its smear. The look: `core`, its ink; round it an `edge` px wide of the ink `halo`, both sides together, or a line of that ink
- * `pen` px wide on its outline; `ground`: how light it is under them, where they lie on something else than the print's own ground. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, null for a dot. → those that stand, to be laid as at rest.
+ * `pen` px wide on its outline; `ground`: how light it is under them, where they lie on something else than the print's own ground. `shapeOf(mark)`: the order it shows and how it is turned, { n, turn }, or how it is laid down, { n, axes } (sphere-marks.js), null for a dot. → those that stand, to be laid as at rest.
  */
 export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, ground }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   const most = inShape(list, (edge + pen) / 2, shut), things = [...most].map((m) => {
     const is = shapeOf(m), { x, y } = m, r = m.r - pen / 2;
-    return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
+    return { m, v: vertexOf(m), alpha: m.alpha, ...(is ? { polys: () => sphereMarkPieces(is.n, x, y, r, is.axes || rotatedAxes(is.turn)) } : { dot: { x, y, r } }) };
   });
   const wide = edge + 2 * pen, few = shut.specks(ctx, list.filter((m) => !most.has(m)).map((m) => ({ m, v: vertexOf(m), r: (m.r - pen / 2) * asDot(shapeOf(m)), alpha: m.alpha })), { edge: wide, core, halo, ground });
   return [...few, ...shut.shapes(ctx, things, { edge: wide, rows: rowsOf(things.length), core, halo, ground })].map((t) => t.m);
@@ -153,8 +153,8 @@ export function smearMarks(ctx, list, { edge = 0, pen = 0, core, halo = core, gr
 /** A middle that reaches no further than this to its sides, px, is not seen through a glow in motion. */
 const LEAST_FREE = 1.8;
 /** The band `width` px wide along the outline of the mark of an order, round at its corners as a stroke is: a convex piece to each side, or one for all of it where next to nothing is left free in its middle. `fine`: with a point to every 30 degrees of the round, and not to 60. */
-function bandOf({ n, turn }, { x, y, r }, width, fine) {
-  const [poly] = sphereMarkPieces(n, x, y, r, rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
+function bandOf({ n, turn, axes }, { x, y, r }, width, fine) {
+  const [poly] = sphereMarkPieces(n, x, y, r, axes || rotatedAxes(turn)), next = (i) => (i + 1) % poly.length, half = width / 2;
   // (each side: its own way, a unit vector, the one out of the mark, and how far it is from the middle)
   const sides = poly.map(([a, b], i) => {
     const [c, d] = poly[next(i)], l = Math.hypot(c - a, d - b) || 1, ux = (c - a) / l, uy = (d - b) / l, deep = (a - x) * uy - (b - y) * ux;
@@ -170,26 +170,38 @@ function bandOf({ n, turn }, { x, y, r }, width, fine) {
   const inner = ([a, b]) => [x + free * (a - x), y + free * (b - y)], over = ([a, b], { ux, uy }) => [a + 0.4 * ux, b + 0.4 * uy];
   return poly.map(([a, b], i) => { const all = corner(i), s = sides[i]; return [[a + half * s.ox, b + half * s.oy], ...all.slice(0, -1), over(all[all.length - 1], sides[next(i)]), over(inner(poly[next(i)]), sides[next(i)]), inner([a, b])]; });
 }
-/** Lines round marks as smearMarks has them, `width` px wide and along their outlines: the glow of what is chosen, through whose middle one sees what is under it. */
-export function smearRings(ctx, list, { width, core }, shapeOf = () => null) {
+/** Lines round marks as smearMarks has them, `width` px wide, or each as wide as its own mark has it, `glow`, and along their outlines: the glow of what is chosen, through whose middle one sees what is under it. */
+export function smearRings(ctx, list, { width = 0, core }, shapeOf = () => null) {
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   // (one that goes further than it is large covers a place beside its way for as long as there is of it there: smear.js, smearOfDot. A slower one is a line that goes round)
-  const most = inShape(list, width / 2, shut), went = new Set(), sets = [], things = [];
+  const wideOf = (m) => m.glow ?? width, most = inShape(list, list.reduce((w, m) => Math.max(w, wideOf(m)), 0) / 2, shut), went = new Set(), sets = [], things = [];
   for (const m of most) {
-    const is = shapeOf(m);
+    const is = shapeOf(m), width = wideOf(m);
     if (is) { went.add(m); things.push({ m, v: vertexOf(m), alpha: m.alpha, ...(isRingOrder(is.n) ? { dot: { x: m.x, y: m.y, r: m.r + width / 2 } } : { polys: () => bandOf(is, m, width, most.size <= 8) }) }); continue; }
     const v = vertexOf(m), back = shut.oneBack(v), r = m.r + width / 2, far = back ? Math.hypot(...back) * shut.steps : 0;
     // (as `shapes` has it: the ring and the mark in it are laid by one drawing, or both stand)
     if (far < shut.goes) continue;
     went.add(m);
     if (far > 2 * r) things.push({ m, v, alpha: m.alpha, dot: { x: m.x, y: m.y, r, hole: Math.max(0, m.r - width / 2) } });
-    else sets.push({ m, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
+    else sets.push({ m, width, alpha: m.alpha, rows: cameBy(rowsBy((pen) => pen.arc(m.x, m.y, m.r, 0, 2 * Math.PI), 0.08), back) });
   }
-  for (const { m } of [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core }), ...shut.lines(ctx, sets, { width, edge: 0, core, halo: core, stands: 0 })]) went.delete(m);
+  const gone = [...shut.shapes(ctx, things, { edge: 0, rows: rowsOf(things.length), core, halo: core })];
+  for (const width of new Set(sets.map((t) => t.width))) gone.push(...shut.lines(ctx, sets.filter((t) => t.width === width), { width, edge: 0, core, halo: core, stands: 0 }));
+  for (const { m } of gone) went.delete(m);
   // (a smaller one has next to nothing in it: a speck, as much of one as it is filled)
-  const specks = list.filter((m) => !most.has(m)).map((m) => { const own = m.r * asDot(shapeOf(m)), r = own + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * own * width) / (r * r)) }; });
+  const specks = list.filter((m) => !most.has(m)).map((m) => { const own = m.r * asDot(shapeOf(m)), width = wideOf(m), r = own + width / 2; return { m, v: vertexOf(m), r, alpha: m.alpha * Math.min(1, (2 * own * width) / (r * r)) }; });
   return [...list.filter((m) => most.has(m) && !went.has(m)), ...shut.specks(ctx, specks, { core }).map((t) => t.m)];
+}
+/** The glow of those that stand, `pathOf(marks)` their outlines: the marks whose glow is as wide are stroked as one. */
+export function strokeGlows(ctx, list, ink, pathOf) {
+  for (const wide of new Set(list.map((m) => m.glow))) { ctx.strokeStyle = ink; ctx.lineWidth = wide; ctx.stroke(pathOf(list.filter((m) => m.glow === wide))); }
+}
+/** … of rings: a circle to each. */
+export function ringsPath(list) {
+  const path = new Path2D();
+  for (const { x, y, r } of list) { path.moveTo(x + r, y); path.arc(x, y, r, 0, 2 * Math.PI); }
+  return path;
 }
 /** The rings with a number in them, `n`, of the orders from ten on (marks.js, markBadge), in the ink `ink` on the ground's: a plate with a word, and the ring on its edge. */
 export function smearBadges(ctx, list, ink, ground) {
@@ -201,6 +213,6 @@ export function smearBadges(ctx, list, ink, ground) {
   });
   // (what stands under it is the print's colour there, and not the ground between)
   const stand = new Set(shut.shapes(ctx, things, { edge: 0, core: ground, halo: ground, ground: 0.4 }).map((t) => t.m));
-  for (const { m, r, pen, v } of things) if (!stand.has(m)) smearRings(ctx, [{ ...m, v, r }], { width: pen, core: ink });
+  for (const { m, r, pen, v } of things) if (!stand.has(m)) smearRings(ctx, [{ ...m, v, r, glow: pen }], { core: ink });
   return [...stand];
 }

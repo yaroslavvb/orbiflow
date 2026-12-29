@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { miniHome, miniLink } from '../src/mini-link.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
 import { decode as readModel, viewToken } from '../src/model.js';
+import { tcStandardText } from '../src/tc-kernel.js';
+import { tcFresh, tcParse } from '../src/tc-store.js';
 import { chartsOffered } from './_mini-charts.js';
 import { decode } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
@@ -23,9 +26,21 @@ test('what the address leaves out is said: every chart of every geometry, the pl
     const m = readModel('k=' + sig), said = read(miniLink(`k=${sig}&print=waves`, { chart, v: viewToken(m) }));
     assert.deepEqual([said.chart, said.print, said.marks, said.zoom], [chart, 'jets', false, 1]);
     assert.ok(said.v.numbers.every(Number.isFinite), sig);
-    assert.doesNotThrow(() => update({}, said), `${sig} ${chart}: Mini has such a view`);
+    const shown = update({}, said).chart.id;                                    // (Mini has those of the menu. Any other opens there in the first)
+    // (Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini"). A link to it opens the flat plane there)
+    assert.ok((chart === 'inverted' ? ['plane'] : [chart, 'strip', 'disc', 'globe']).includes(shown), `${sig} ${chart}: ${shown}`);
   }
   for (const { id } of prints) assert.equal(read(miniLink(`k=642&print=${id}`)).print, id);
+});
+
+// (the words on the right are those of Mini's own code of 28 Dec 2026, which knew both sets until that day)
+test('colours and times told by the smaller set of generators arrive by the usual ones, which are all that Mini knows', () => {
+  for (const [sig, tc, usual] of [['*632', 'g1_t2.r0.0', 't2.r0.r0.r0'], ['*2223', 'g1_c2.0.1.1_t2.1.1.0', 'c2.1.0.1.0_t2.1.1.1.1'], ['*632', 'c2.1.0.1', 'c2.1.0.1']]) {
+    const said = tcStandardText(baseFluidDomain(readModel('k=' + sig)), { ...tcFresh(), sig, ...tcParse(tc) });
+    assert.equal(said, usual, `${sig} ${tc}`);
+    assert.equal(update({}, read(miniLink(`k=${sig}&print=jets&tc=${tc}`, { tc: said }))).tc.token, usual);
+  }
+  assert.equal(read(miniLink('k=*632&print=waves', { tc: 't2.r0.r0.r0' })).tc, '', 'a print that takes none has none in its address');
 });
 
 test('where Mini is: beside the page, wherever that is served, and a space of its own on Spacesheep', () => {

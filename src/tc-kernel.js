@@ -340,6 +340,13 @@ export function tcGenSets(base) {
   return sets;
 }
 
+/** The text of an assignment by the standard generators, whichever set it is said in: the same at every wall. Orbiflow Mini knows no other (mini-link.js). */
+export function tcStandardText(base, a) {
+  const std = a.set ? tcCheck(base, a.set, tcImages(a), a.m).std : null;
+  if (!std) return tcText(a);
+  return tcText({ ...a, set: 0, col: std.map((v) => v.p[0]), perms: std.map((v) => v.p), time: std.map((v) => v.t), rev: std.map((v) => (v.r ? 1 : 0)) });
+}
+
 /** The generators of the set `set` (0 the standard one), or null. Asking for the standard set does not look for smaller ones. */
 export function tcGens(base, set = 0) {
   const grp = tcGroup(base);

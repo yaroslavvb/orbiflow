@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/orbiflow-mini) · [its size](SIZE.md)
 
-A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of 22 charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
+A playground for simple code. Type a Conway symbol and see its tiling under one of four prints, in one of 15 charts. Move it by hand or let it play, and give it symmetries of time and color. [How a picture moves](#how-a-picture-moves) tells the gestures and the four keys. The [full Orbiflow](https://yaroslavvb.github.io/orbiflow/) is the one to use every day. It is also [an app for the iPad](../mini-ipad/README.md), at 120 pictures a second. Now and then one of its features comes over here, chosen for what it adds to so few lines. The whole viewer stays under 10,000 of them.
 
 Everything it needs is in this folder. It runs on browser APIs and WebGL 2, and esbuild makes one HTML file of it. The [Motion Blur Lab](../blur-lab/README.md) takes its fluid and its surfaces from here, and its own tests in the repository, `node --test blur-lab/test/*.test.js`, say whether they still fit.
 
@@ -35,7 +35,7 @@ flowchart LR
   smear --> meter[Skips and report]
 ```
 
-Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre, Zoom and Turn go straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) moves the camera on and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
+Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre and the hand go straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) moves the camera on and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
 
 These objects go from module to module.
 
@@ -44,11 +44,11 @@ These objects go from module to module.
 | `scene` | One surface. Its geometry `G`, the center, walls and corners of a cell, its features, generators, places, paths, marks and tiles, and the shader code that folds a point into the cell | [surface.js](surface.js) |
 | wall | One side of the cell. Its `normal` and `distance`, the motion `outward` to the neighbor, its inverse `inward`, and `what` kind of motion that is, or that it is the rim of a strip | [cell.js](surface/cell.js) |
 | feature | A cone, corner, mirror, crosscap, port or funnel, or the end of a strip or a rosette. The matrix `frame` stands at its point, and `home` is the same folded into the cell | The table of its geometry |
-| generator | A named motion with its `matrix`, `what` it is, its `word` and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
+| generator | A named motion with its `matrix`, `what` it is and the `wall` that it crosses | [presentation.js](surface/presentation.js) |
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
 | `state` | Every choice as the thing itself: a print, a chart, a path or a place | [state.js](viewer/state.js) |
-| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`. For Play the `course`, its place on the path, and the `way` along it. For the Turn dial how far a hand has `turned` it | [camera.js](camera.js) |
+| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`. For Play the `course`, its place on the path, and the `way` along it | [camera.js](camera.js) |
 | picture | The record of one picture. The head of its module lists who writes which field, and `mini.frame()` in the console gives the last one | [picture.js](viewer/picture.js) |
 
 Points are columns, matrices are row-major, and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
@@ -62,7 +62,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Symbols and their cells | [signature.js](surface/signature.js), then the table of a geometry: [sphere.js](surface/sphere.js), [flat.js](surface/flat.js) or, for the cuts of a hyperbolic surface, [plan.js](surface/hyperbolic/plan.js) |
 | Metrics and isometries | [math.js](math.js), and [motions.js](motions.js) to recognize one |
 | The fold into the cell | [fold.js](fold.js) for the camera and the shaders, [shader.js](surface/shader.js) for the rest of what a shader knows of a surface |
-| Generators, relations and names | [presentation.js](surface/presentation.js), [basis.js](surface/basis.js), [names.js](names.js) |
+| Generators, relations and names | [presentation.js](surface/presentation.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
 | Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), with [course.js](camera/course.js) for the way that Play goes and [ways.js](camera/ways.js) for the dots of its dial |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
@@ -80,16 +80,17 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
-| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print |
-| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind. The menu leaves out those that stand `aside`, and the card has them all | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures |
+| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, and `test/mini-link.test.js` fails until a new one stands there |
+| A chart | An entry in [charts.js](charts.js), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
-| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does |
+| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
 | A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 
 **A print.** This one is complete.
 
 ```js
+// Rings that open from the middle of every cell.
 export default {
   id: 'rings',
   name: 'Rings',
@@ -124,7 +125,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 ## To try another way
 
-**The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js). Add `shutter=0` to a link to compare with sharp pictures.
+**The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js).
 
 **A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
@@ -142,11 +143,11 @@ const run = compute({
 
 The first estimate that fits wins, and the standard runs when none does. A plain `*642` gets a flow of 320 texels here, where the standard has 160. The landing pattern has two pages and keeps its 226.
 
-**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k`, `playing` for `play` and `chartParam` for a reach or a pull. One that does not work throws and leaves the view as it was.
+**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. Anything else that does not work throws, and leaves the view as it was.
 
 ```js
 mini.change({ sig: '3333', print: 'quotient' });
-mini.change({ chart: 'log', chartParam: 5 });
+mini.change({ chart: 'log' });
 mini.link();
 ```
 
@@ -168,9 +169,13 @@ A pixel is a point of the screen, of the chart in view radii, of the model and a
 
 **Time + Color.** Each generator shifts up to eight inks and a clock of up to twelve ticks, and it may reverse time. A walk round each corner of the cell gives a relation, which is a linear equation in the shifts. They are solved modulo every prime power in the size of the palette or the clock.
 
-**The fluid of the Jets** is that of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little, as far in every direction and at any speed, and is lost to a drag. Nothing else shapes a plume. The pressure keeps the fluid from being squeezed. A few sweeps on the fine sheet do that for the short waves, and for the long ones a sum over places on a coarse sheet, which reaches from cell to cell.
+**The fluid of the Jets** is that of Navier and Stokes on the surface itself. Its momentum goes straight on, gets the push of the jets, spreads a little, as far in every direction and at any speed, and is lost to a drag. The drag is stronger where time turns round, as in the full app, or the streams of the two directions would wind each other into small swirls. Nothing else shapes a plume. The pressure keeps the fluid from being squeezed. A few sweeps on the fine sheet do that for the short waves, and for the long ones a sum over places on a coarse sheet, which reaches from cell to cell.
 
-**The nozzle of a jet** is a very small round spot. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. So a stream starts as a fine line with a round end. Where the fluid slows down it gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
+**The nozzle of a jet** is a round spot, and a very small one unless somebody asks for another. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. So a stream starts as a fine line with a round end. Where the fluid slows down it gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
+
+**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 the Jets look as they did until the morning of 28 December 2026: each is a large soft ball of ink. A ball swells with the flash, and for almost half of a round it is dark and wipes away what comes under it, or the whole picture would fill up. Where two balls overlap their inks melt into each other, and where time turns round a ball swallows the ink that comes to it. All of that comes and goes by degrees as the slider moves. Only above 0.75 there is more to it: a light glows in the middle of each flower, and at a corner of mirrors, where a small nozzle stands on the mirror itself, large ones stand in pairs beside it. That makes another flow.
+
+A change shows at the nozzles at once, and in the whole picture some eight seconds later, when the older ink has gone. A page that is paused has no new ink to show. Where time turns round, the ink on film is laid anew, also on a page that is paused, and takes a second, or more for a clock of many ticks. Each picture of that time lies thinly over the last one, for a sheet of another age comes up at once. Another flow has to be solved first, under its bar, and the last picture stands meanwhile. The full app has the same slider and opens with large nozzles, so “Full” always names the size.
 
 Of every point in a stream we know when it was under its nozzle, and that gives its color. On a mirror a jet is its own image. Ink fades with its age, and what has become thin ends, so the streams stand on black.
 
@@ -203,6 +208,8 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 
+**A mouse drags the picture and its wheel zooms.** With Shift the wheel turns it. On a trackpad two fingers slide it and a pinch zooms. There a slide with Shift turns the picture, and one with Cmd, Ctrl or Alt zooms.
+
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
 **Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. A motion that is chosen in its card starts it at once.
@@ -215,9 +222,9 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 `60 fps* · 0 skips` comes from one account. While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. Three witnesses say when a picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides.
 
-The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Rest the pointer on the line to see what the last picture took, and click it to count from zero.
+The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
 
-Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved, never a pose or a texture.
+Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved and the link of the view, which says where the camera stood. It never has a picture.
 
 ## Links
 
@@ -225,14 +232,23 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | --- | --- | --- |
 | `k` | Conway symbol, such as `*642` | the landing |
 | `tc` | Time + Color, spelled as at the head of [token.js](time-color/token.js) | none |
-| `print`, `chart` | By id | `jets`, the first of its kind |
-| `reach`, `pull` | The number of a chart that has one | what suits the surface |
+| `print`, `chart` | By id. A chart that the surface does not have gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
-| `rate`, `shutter` | Pace, and the open part of an exposure in percent | `1`, `100` |
+| `rate` | Pace | `1` |
+| `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.2` |
 | `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
 | `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
 
 ## What is left out
 
-Cuts, twists and flat metrics of one’s own, and permutations of the colors that are no shift. On the dial of Play the closed lines that pass near the middle, so that a surface without centers has the compass alone. Of the full app’s Jets the large spots of ink, the black that they lay by turns, and their glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim. A surface with funnels opens like any other, and not along a closed line. In links the history of the fluid, the full app’s deep zoom and its extra Peirce offsets. A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.
+The full app has all of this.
+
+- **Surfaces.** Cuts, twists and flat metrics of one’s own, and mirrors that half a funnel interrupts, which it writes with a |. A surface with funnels opens like any other here, and not along a closed line.
+- **Time + Color.** A second set of generators, and permutations of the colors that are no shift.
+- **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
+- **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
+- **Prints.** Of its Jets the soft rims and the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
+- **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
+
+A small [teaching example](../docs/orbiflow-mini/README.md) of ∗642 alone stands beside the published page and shares no code with this folder.

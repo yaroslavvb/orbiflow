@@ -25,7 +25,7 @@ import { computePerceptualGhosting, psuToSO21Mat } from '../src/fidelity-math.js
 import { buildFluidDomain, foldPoint, starterSplats } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
-import { defaultRiemannView, euclidChartGeom } from '../src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, FLAT_BALL } from '../src/euclid-chart.js';
 import { genExp, genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { knob } from '../src/knobs.js';
@@ -188,6 +188,8 @@ const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const mul = (A, B) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o.push(A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c]); return o; };
 const boost = (rho, th) => { const c = Math.cos(th), s = Math.sin(th), h = Math.cosh(rho), z = Math.sinh(rho); return [1 + (h - 1) * c * c, (h - 1) * c * s, z * c, (h - 1) * c * s, 1 + (h - 1) * s * s, z * s, z * c, z * s, h]; };
 const spin = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
+/** The view of a ball that a hand has turned so far that its middle went by the part `a` of the picture's own radius (null: a chart that is no ball). The inverted plane's ball is so many times larger. */
+const turnedBy = (V, chart, a) => (chart === 'riemann' || chart === 'inverted' ? mul(V, yaw(chart === 'inverted' ? a / FLAT_BALL : a)) : null);
 const yaw = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
 const shown = (x) => JSON.stringify(x);
 
@@ -200,6 +202,7 @@ test('only dark Jets use a black ground in still and moving views', () => {
       ['*2223', 'disc', { kind: 'H', M: I3 }, { kind: 'H', M: spin(0.1), zoomLogDelta: 0.05 }],
       ['o', 'plane', flat, { ...flat, Vi: [1, 0, 0.2, 0, 1, 0] }],
       ['442', 'riemann', flat, { ...flat, riemannView: mul(V, yaw(0.1)) }],
+      ['442', 'inverted', flat, { ...flat, riemannView: mul(defaultRiemannView('wallpaper', 'inverted'), yaw(0.1 / FLAT_BALL)) }],
       ['*532', 'globe', { kind: 'S', view: I3 }, { kind: 'S', view: yaw(0.1) }],
     ]) {
       f.setDomain(buildFluidDomain(makeModel(sig)), { burst: false });
@@ -207,7 +210,7 @@ test('only dark Jets use a black ground in still and moving views', () => {
         [true, true, 2], [true, false, 1], [false, true, 0], [false, false, 0],
       ]) {
         draws.length = 0;
-        assert.ok(f.render({ W, H, dpr: 2, chart, picToDom, dark, jets, riemannView: V,
+        assert.ok(f.render({ W, H, dpr: 2, chart, picToDom, dark, jets, riemannView: chart === 'inverted' ? defaultRiemannView('wallpaper', chart) : V,
           ...(moving ? { before, open: 2, taps: 8, exposed: 1, shutter: 2 } : {}) }));
         // The bloom filter uses uDark for contrast only and consumes the
         // finished image. All passes that colour dye must agree on its ground.
@@ -796,10 +799,10 @@ test('the one-pass charts (Riemann\'s sphere and the projective disc): the shade
       // (the one pass: it has Riemann's sphere where the plane moves under it, in a turn wider than the sheet reaches, and
       //  with the sheet's flag off, as here; the sheet of a sphere that only turned has the test after the next)
       setFlags({ 'fluid.riemannSheet': false });
-      for (const [sig, subtype, chart] of [['2222', 'wallpaper', 'riemann'], ['2222', 'wallpaper', 'proj']]) for (const [way, a] of [['a drag', 0.25], ['a slow drag', 0.02]]) {
+      for (const [sig, subtype, chart] of [['2222', 'wallpaper', 'riemann'], ['2222', 'wallpaper', 'inverted'], ['2222', 'wallpaper', 'proj']]) for (const [way, a] of [['a drag', 0.25], ['a slow drag', 0.02]]) {
         f.setDomain(buildFluidDomain(makeModel(parseSignature(sig))), { preserve: false, burst: false });
-        const V0 = defaultRiemannView('wallpaper'), now = chart === 'riemann' ? mul(V0, yaw(a)) : null, Ge = euclidChartGeom(chart, W, H, { subtype, zoom: 1, ...(now ? { riemannView: now } : null) });
-        const Vi = chart === 'riemann' ? still : E(0, 2 * a);
+        const V0 = defaultRiemannView('wallpaper', chart), now = turnedBy(V0, chart, a), Ge = euclidChartGeom(chart, W, H, { subtype, zoom: 1, ...(now ? { riemannView: now } : null) });
+        const Vi = now ? still : E(0, 2 * a);
         const draw = (o = {}) => {
           draws.length = 0;
           assert.equal(f.render({ W, H, dpr: 2, chart, subtype, zoom: 1, scaleE: Ge.scaleE || 100, riemannView: now, picToDom: { kind: 'E', Vi }, before: { kind: 'E', Vi: still, riemannView: V0 }, open: 2, exposed: 1, taps: 8, shutter: 2, ...o }), true);
@@ -985,9 +988,9 @@ test('the one-pass charts on a touch screen: from half a step of soft end on, as
       resetFlags();
       setFlags({ 'fluid.riemannSheet': false });       // (the one pass's own count; the sheet's is the next test)
       f.setDomain(buildFluidDomain(makeModel(parseSignature('2222'))), { preserve: false, burst: false });
-      for (const chart of ['riemann', 'proj']) for (const a of [0.02, 0.05, 0.1, 0.25]) {
-        const V0 = defaultRiemannView('wallpaper'), now = chart === 'riemann' ? mul(V0, yaw(a)) : null, Ge = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, ...(now ? { riemannView: now } : null) });
-        const Vi = chart === 'riemann' ? still : E(0, 2 * a);
+      for (const chart of ['riemann', 'inverted', 'proj']) for (const a of [0.02, 0.05, 0.1, 0.25]) {
+        const V0 = defaultRiemannView('wallpaper', chart), now = turnedBy(V0, chart, a), Ge = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, ...(now ? { riemannView: now } : null) });
+        const Vi = now ? still : E(0, 2 * a);
         const draw = () => { assert.equal(f.render({ W, H, dpr: 2, chart, subtype: 'wallpaper', zoom: 1, scaleE: Ge.scaleE || 100, riemannView: now, picToDom: { kind: 'E', Vi }, before: { kind: 'E', Vi: still, riemannView: V0 }, open: 2, exposed: 1, taps: 8, shutter: 2 }), true); return f.stats().flowTaps; };
         draw(); const ft = draw(), label = `${device}, 2222 ${chart}, ${ft.tentTravel.toFixed(1)} px a frame over ${ft.steps.toFixed(2)} steps: ${ft.total} moments`;
         assert.equal(ft.passes, 1, label);
@@ -1249,10 +1252,10 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
     try {
       resetFlags();
       f.setDomain(buildFluidDomain(makeModel(parseSignature('2222'))), { preserve: false, burst: false });
-      for (const a of [0.02, 0.05, 0.1, 0.25]) {
-        const V0 = defaultRiemannView('wallpaper'), now = mul(V0, yaw(a)), Ge = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: 1, riemannView: now });
-        const draw = () => { draws.length = 0; assert.equal(f.render({ W, H, dpr: 2, chart: 'riemann', subtype: 'wallpaper', zoom: 1, scaleE: Ge.scaleE || 100, riemannView: now, picToDom: { kind: 'E', Vi: still }, before: { kind: 'E', Vi: still, riemannView: V0 }, open: 2, exposed: 1, taps: 8, shutter: 2 }), true); return f.stats().flowTaps; };
-        draw(); const first = draw(), ft = draw(), label = `${device}, a turn of ${a}: ${shown(ft)}`;
+      for (const chart of ['riemann', 'inverted']) for (const goes of [0.02, 0.05, 0.1, 0.25]) {
+        const a = chart === 'inverted' ? goes / FLAT_BALL : goes, V0 = defaultRiemannView('wallpaper', chart), now = turnedBy(V0, chart, goes), Ge = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, riemannView: now });
+        const draw = () => { draws.length = 0; assert.equal(f.render({ W, H, dpr: 2, chart, subtype: 'wallpaper', zoom: 1, scaleE: Ge.scaleE || 100, riemannView: now, picToDom: { kind: 'E', Vi: still }, before: { kind: 'E', Vi: still, riemannView: V0 }, open: 2, exposed: 1, taps: 8, shutter: 2 }), true); return f.stats().flowTaps; };
+        draw(); const first = draw(), ft = draw(), label = `${device}, ${chart}, a turn of ${a}: ${shown(ft)}`;
         const soft = softEnd(ft.tentTravel, 2, first.tentTravel, Math.min(W, H)), of = (k) => draws.filter((d) => d.src.includes(is[k]));
         assert.ok(ft.sheet > 0 && Math.abs(ft.steps - 1 - soft) < 1e-6, `${label}: from the sheet, over the rule's ${1 + soft} steps`);
         assert.ok(of('bake').length === 1 && of('bake')[0].clip, `${label}: the sharp picture is painted once, in its box`);

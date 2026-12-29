@@ -131,6 +131,29 @@ test('in the half-plane and on the band the name of a cusp stands at a point of 
   }
 });
 
+// (a name stands clear of its mark, and since the marks are twice as large, Mon 28 Dec 2026, inside of the picture with it. For some hours that day it did so with the marks hidden too, and stood still by the pane's top while his band of Fri 11 Dec was zoomed;
+// and in the half-plane, and past 16 times, it was gone at once, whole, as its point came near the edge)
+test('a name goes out over the top of the picture by and by: as its point does where no mark is drawn, and with its mark at the last where one is', () => {
+  const m = makeModel(parseSignature('oo'));
+  for (const chart of ['uhp', 'band', 'disc', 'klein']) for (const marksOff of [true, false]) {
+    const { ctx, Path } = notingCanvas(), G = chartGeom(chart, W, H, 0, 2.4), tags = { at: 0, list: [], fresh: true }, shows = (y) => Math.max(0, Math.min(18, y + 9)), said = `${chart}, the marks ${marksOff ? 'hidden' : 'shown'}`;
+    let was = null, there = 0;
+    for (let py = 60; py > -60; py--) {
+      const q = unproject(G, W / 2 + 30, py)?.p; if (!q) break;
+      let at = null; ctx.fillText = (text, x, y) => { at = y; };
+      const sc = { cones: [{ f: 0, p: q }], ideal: [] };
+      withPath2D(Path, () => createDiscPaint2D(null).paintOverlay(ctx, { ...frameOf(chart, m, sc, { names: ['O'], orders: [3], marks: !marksOff }), marksOff, G, cx: G.cx, cy: G.cy, Rpx: G.Rpx, baseS: G.S, baseR: G.Rpx, zoom: 2.4, tags }, new Map()));
+      if (at !== null) { there++; at -= 0.5; }
+      const now = at === null ? 0 : shows(at);
+      if (was !== null) assert.ok(Math.abs(now - was) < 1.6, `${said}: with its point at ${py} px ${now.toFixed(1)} px of the name are in the picture, and ${was.toFixed(1)} were in the last one`);
+      if (at !== null && marksOff) assert.ok(Math.abs(py - at - 14) < 0.6, `${said}: ${(py - at).toFixed(1)} px over its point at ${py}`);
+      if (at !== null && !marksOff && py >= 0) assert.ok(at > 10, `${said}: in the picture as long as its point is, ${at.toFixed(1)}`);
+      was = now;
+    }
+    assert.ok(there > 50 && was === 0, `${said}: there in ${there} pictures, and gone at the end`);
+  }
+});
+
 test('on the 2D globe each pinwheel and each drop lies on its dark edge, as every other painter lays it; a comma has none', () => {
   // (by reading, until Tue 22 Dec 2026 the larger figure under each was filled in the figure's own colour)
   for (const [style, edged] of [['pinwheels', true], ['drops', true], ['commas', false]]) {
@@ -148,8 +171,8 @@ test('on the 2D globe each pinwheel and each drop lies on its dark edge, as ever
 });
 
 test('in a finer part of a picture that the Surface wears the lines of a funnel are as wide as in the picture itself', () => {
-  // (the Kagome is painted here on a surface with a funnel. The line at the waist of 33f went from 10 px to 4 as its parts came: found Fri 25 Dec 2026)
-  const m = makeModel(parseSignature('33f')), sc = scene(m, 3), widths = (chart, finer) => { const { ctx, strokes, Path } = notingCanvas(); withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, {}), funnels: sc.funnels.map((l) => ({ ...l, f: 0 })), finer })); return strokes.map(({ width }) => width); };
+  // (the Kagome is painted here on a surface with a funnel. The line at the waist of 33f went from 10 px to 4 as its parts came: found Fri 25 Dec 2026. The Surface wears the picture without the marks, whose own lines round them were not strokes until Mon 28 Dec)
+  const m = makeModel(parseSignature('33f')), sc = scene(m, 3), widths = (chart, finer) => { const { ctx, strokes, Path } = notingCanvas(); withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, {}), marksOff: true, conesShown: [], funnels: sc.funnels.map((l) => ({ ...l, f: 0 })), finer })); return strokes.map(({ width }) => width); };
   for (const chart of ['disc', 'klein']) {
     const whole = widths(chart); assert.ok(whole.includes(1.6) && whole.includes(1), `${chart}: the waist and the lines beyond it, ${whole}`);
     for (const k of [2.5, 9]) assert.deepEqual(widths(chart, k).map((w) => +(w / k).toFixed(6)), whole, `${chart}, ${k} times finer`);

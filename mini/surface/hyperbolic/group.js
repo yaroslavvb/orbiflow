@@ -8,13 +8,14 @@ import { innermost } from './pieces.js';
 import { H, inverse, product, regular } from './plane.js';
 
 // Choose a basepoint on the front of one piece, in a doubled collar about a
-// cone or else in the middle of the core.
+// cone or else in the middle of the core, which lies outside all collars.
 export function basepoint(pieces) {
   const solid = pieces.filter((p) => !p.flat);
+  const isCore = (p) => !p.twin && p.ends.every((e) => e.kind !== 'corner');
   const piece =
     solid.find((p) => p.twin && p.ends[0].order) ??
-    innermost(solid.filter((p) => p.core)) ??
-    pieces.find((p) => p.core) ??
+    innermost(solid.filter(isCore)) ??
+    pieces.find(isCore) ??
     solid[0];
   const { center, vertices, flat } = piece;
   // Links count on these weights, for the cell of this point puts the generators of a tc in order,
@@ -23,13 +24,13 @@ export function basepoint(pieces) {
   const [x, y, z] = times(0.137, toward(vertices[0]));
   const b = vertices[Math.floor(vertices.length / 2)];
   const offset = flat ? [x, 0.15, z] : sum([x, y, z], times(0.059, toward(b)));
-  return { piece, hand: 1, map: inverse(H.lift(H.norm(sum(center, offset)))) };
+  return { piece, map: inverse(H.lift(H.norm(sum(center, offset)))) };
 }
 
 // Choose nearby lifts first to avoid cancellations along long cuffs.
 export function loops(base, doubled) {
   const lifts = new Map();
-  const copies = [base];
+  const copies = [{ ...base, hand: 1 }];
   const group = [];
   const height = ({ piece, map }) => apply(map, piece.center)[2];
   while (copies.length) {
@@ -102,13 +103,14 @@ function refine(current, candidates) {
   return boundary;
 }
 
-// Bring a frame to its image nearest the basepoint. A saved view can be 40 away, and
-// there the fold of the camera has lost its digits.
+// Bring a frame to its image nearest the basepoint. In a corner several are equally near but for the errors
+// of the walls, which are the larger the more corners a polygon has. A saved view can be 40 away, and there
+// the fold of the camera has lost its digits.
 export function descend(matrix, faces) {
   for (let steps = 0; steps < 256; steps++) {
     const heights = faces.map((m) => m[8] * matrix[8] - m[2] * matrix[2] - m[5] * matrix[5]);
     const lowest = Math.min(...heights);
-    if (lowest >= matrix[8] * (1 - 1e-9)) return regular(matrix);
+    if (lowest >= matrix[8] * (1 - 1e-8)) return regular(matrix);
     matrix = product(inverse(faces[heights.indexOf(lowest)]), matrix);
   }
   throw Error('This is too far out for Orbiflow Mini.');

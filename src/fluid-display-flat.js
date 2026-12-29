@@ -178,6 +178,13 @@ function exposeFlatOnce(ctx, frame, F, isGoing) {
 }
 
 const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
+/**
+ * Where time runs backwards both inks are a film's (fluid-turn-gl.js), and a zoom's window has the same two, with shorter edges. None opens until a texel of the film is so many pixels wide, and one that is open stays down to the second of these. They stand to one another as the two
+ * zooms at which a window opens and shuts where there is no film (plan-fluid-render.js, euclidChildEnter): so a hand that rests there does not open and shut it.
+ */
+const FILM_SOFT_PX = 2.5, FILM_STAYS_PX = (FILM_SOFT_PX * 1.08) / 1.25;
+/** An edge in the film's ink is two and a half of its texels wide in the middle, and one in the fluid's own, which goes from cell to cell at every step, four and more (his strip and 442 at one to four times, Mon 28 Dec 2026). So a texel of the film counts for so much of one of the fluid's in the page's measure of sharpness. */
+const FILM_EDGE = 2.5 / 4;
 
 export function renderEuclideanBranch(ctx, frame, out) {
   const { args, W, H, cx, cy, Rpx, curDpr, scaleE, chart, zoom, euclidChartId, subtypeE, picToDom } = frame;
@@ -190,10 +197,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const near = frame.Ge && euclidChartId === RIEMANN_ID ? ballOf(frame.Ge) : null, Vp = frame.before?.Vi || Vi;
   F.pose = near ? poseAt(Vi, near.w0, currentDomain.rosette || currentDomain.frieze ? null : currentDomain) : Vi;
   F.poseWas = near ? poseBeside(Vp, near.w0, F.pose) : Vp;
-  const eMax = Math.max(
-    Math.hypot(currentDomain.e1[0], currentDomain.e1[1]),
-    Math.hypot(currentDomain.e2[0], currentDomain.e2[1])
-  );
+  const long = [Math.hypot(currentDomain.e1[0], currentDomain.e1[1]), Math.hypot(currentDomain.e2[0], currentDomain.e2[1])], eMax = Math.max(...long);
 
   // the zoom window
   const windowAt = placeFlatWindow(ctx, frame, Vi, eMax);
@@ -202,17 +206,25 @@ export function renderEuclideanBranch(ctx, frame, out) {
     subtype: subtypeE, cellScale: args.cellScale || 1, riemannView: args.riemannView, Vi,
   };
   const parentGridE = computeViewportPptGrid(currentDomain, chart, pptGridOptsE);
-  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE);
+  const isPlane = euclidChartId === PLANE_ID, px = scaleE * curDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
+  // (on the inverted plane a zoom goes to where the pieces are ever smaller, so it is no sign that the ink is too coarse: by the ink's own texels alone, as many of them to a pixel as open a window on the ball and as let one stay)
+  const isFine = frame.Ge?.chart === 'inverted' && parentGridE.worstPpt < (ctx.zoomGL?.isActive() ? 1.08 : 1.25);
+  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, isFine || (grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain));
   const zoomGL = ctx.zoomGL;
-  showTurnFilm(ctx, zoomGL, zoomChildOn);
+  // (in the plane a film asks for a picture with a texel to a pixel of the screen; in the other charts for one with as many as the ink has. What the card has the time for is plan-film.js's)
+  const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));
+  const fine = filmed ? ctx.filmGrain(long) / FILM_EDGE : Infinity;                  // (as many texels of the fluid's to a unit of the surface as the film is worth)
+  if (filmed) pptGridOptsE.dyeRes = fine * eMax;
+  const inkGridE = filmed ? computeViewportPptGrid(currentDomain, chart, pptGridOptsE) : parentGridE;
   const fidelityGridE = eChildActive
     ? computeViewportPptGrid(currentDomain, chart, {
         ...pptGridOptsE,
-        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: zoomGL.dyeRes, blendWeight: zoomGL.blendWeight() },
+        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: Math.min(zoomGL.dyeRes, fine * zoomGL.rect().span), blendWeight: zoomGL.blendWeight() },
       })
-    : parentGridE;
+    : inkGridE;
+  if (filmed) fidelityGridE.simPpt = parentGridE.worstPpt * (DYE_RES / ctx.SIM_RES);
 
   // the picture
   mipFlatDye(ctx, frame, F);
@@ -227,5 +239,5 @@ export function renderEuclideanBranch(ctx, frame, out) {
   } finally {
     if (F.didMipE) setMipFilter(ctx.gl, F.mipTargetE, false);
   }
-  setFidelityOut(out, fidelityGridE, parentGridE, eChildActive, eChildActive ? zoomGL.rect().span : 0, W, H);
+  setFidelityOut(out, fidelityGridE, inkGridE, eChildActive, eChildActive ? zoomGL.rect().span : 0, W, H);
 }

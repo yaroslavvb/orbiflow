@@ -105,6 +105,9 @@ export function finishScaledOut(ctx, frame, F, S) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, F.mainOutFbo);
   ctx.setVp(0, 0);
   ctx.syncViewport(wPx, hPx);
+  // (it was emptied before the smaller picture was painted into another target: a card that draws by tiles would read it back)
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
   gl.useProgram(up.prog);
   setMeshUniforms(gl, up.u, cx, cy, W, H, 0, 0, H);
   gl.uniform1i(up.u.uSrc, S.fastTarget.attach(0));

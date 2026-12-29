@@ -4,13 +4,13 @@
 import { keeps } from './motions.js';
 
 // A symbol as it is set. The field reads it back.
-const signs = { '*': '∗', x: '×', i: '∞', '.': ',', _: '|' };
+const signs = { '*': '∗', x: '×', i: '∞', '.': ',' };
 export const typeset = (sig) =>
   sig
     .replace(/^o$/, '○')
     .replace(/\.$/, '•')
     .replace(/(?<![\di])\.(\d+)/g, '($1)')
-    .replace(/[*xi._]/g, (letter) => signs[letter]);
+    .replace(/[*xi.]/g, (letter) => signs[letter]);
 
 // One word for each kind of motion, that of the full app, wherever a motion is named.
 const kinds = {
@@ -45,8 +45,8 @@ export const motionName = (type) => named([{ text: capital(kinds[type]) }], { sh
 export const motionTitle = ({ type, center, order }) =>
   type === 'roto' && order === 2 ? 'point reflection' : (center ? order + '-fold ' : '') + kinds[type];
 
-// Name the motions of any generating set after the places they keep.
-export function namesOf({ places, rims }, generators) {
+// Name the generators after the places they keep.
+export function namesOf({ generators, places, rims }) {
   const [corners, mirrors] = ['corner', 'mirror'].map((kind) => places.filter((p) => p.kind === kind));
   function nameOf(generator) {
     const { type } = generator.what;

@@ -43,14 +43,14 @@ function spread(values, parts) {
 function summary(pictures) {
   const [first, last] = [pictures[0], pictures.at(-1)];
   const { beat } = last;
-  const { hash, ...view } = last.view;
+  const { hash, paused, ...view } = last.view; // the collector has no place for that one
   const count = (test) => pictures.filter(test).length;
   const of = (read, parts) => spread(pictures.map(read), parts);
   const lost = pictures.filter((p) => p.lost);
   const lostPictures = total(lost.map((p) => p.lost));
   const ms = total(pictures.map((p) => Math.min(p.ms, 1000))); // as a stop counts
   const due = 1000 / beat.drawHz;
-  const far = pictures.filter((p) => p.step >= 3);
+  const far = count((p) => p.step >= 3);
   const zooms = pictures.map((p) => p.view.zoom);
   const actions = [...new Set(pictures.map((p) => p.action))].filter((a) => a !== 'ambient').slice(0, 16);
   const causes = { clock: 0 };
@@ -78,8 +78,8 @@ function summary(pictures) {
     drsScale: last.fineness,
     actions,
     primaryAction: actions.find((a) => motions.includes(a)) ?? actions[0] ?? 'ambient',
-    // How the skips were found, by the times of the page. It cannot see what the
-    // screen did with a picture that was in time.
+    // The page found these by its own times. What only a program at the screen could tell
+    // has the cause 'screen'.
     by: 'handover',
     causes,
     skipEvents: lost.slice(0, 12).map((p) => ({
@@ -103,11 +103,11 @@ function summary(pictures) {
     ...of((p) => p.cpuMs, { frameWorkUsualMs: 0.5, frameWorkMaxMs: 1 }),
     // How far the picture goes from one to the next, and how long its blur is.
     ...of((p) => p.step, { ghostStepPx: 1 }),
-    ...of((p) => p.exposure.pixels, { mprtBlurPx: 1 }),
+    ...of((p) => p.blur, { mprtBlurPx: 1 }),
     ...of((p) => (1000 * p.step) / p.ms, { scrollVelPx: 1 }),
     ghostSamples: pictures.length,
-    ghostMovingFrames: far.length,
-    ghostShutterFrames: far.filter((p) => p.exposure.pixels).length,
+    ghostMovingFrames: far,
+    ghostShutterFrames: far, // each is blurred, and the collector wants both
     gpuMetrics: {
       ...last.gpu,
       source: 'mini',
@@ -158,7 +158,7 @@ export function telemetry(buildId, env = globalThis) {
 
   // Take a picture that the account has judged. At rest there is nothing to
   // report, and a long rest ends an episode.
-  function record({ views, uniforms, smear, ...picture }) {
+  function record({ pose, uniforms, smear, ...picture }) {
     const last = episode?.pictures.at(-1);
     if (!picture.active) {
       if (picture.now - last?.now > 5000) seal('idle');

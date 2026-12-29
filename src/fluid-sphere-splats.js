@@ -33,7 +33,7 @@ function wallsOf(domain) {
   return walls;
 }
 
-/** `ball`: what the engine's parts share (fluid-sphere-gl.js). Gives lay(splats, …). */
+/** `ball`: what the engine's parts share (fluid-sphere-gl.js). Gives lay(splats, …), and by itself lay.strokes(splats, …). */
 export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const splatQBuf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
   const splatV3Buf = new Float32Array(MAX_SPHERE_BATCH_COPIES * 3);
@@ -113,18 +113,21 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
     if (nPkts > 0) layBatch(nPkts, isVel, mrtW);
   }
 
+  const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;
   /** The splats of a step: the pushes, in passes of simMrtW faces, then the ink, in passes of dyeMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. */
-  return function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false) {
+  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
       const pkt = splats[i];
-      if (!pkt || pkt.kind !== 'S') continue;
-      if (copiesOf(pkt).length === 0) continue;
+      if (!isOne(pkt)) continue;
       if (!flowOnly || pkt.isBrush) dyePkts.push(pkt);
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     layQueue(velPkts, true, simMrtW, velPace);
     layQueue(dyePkts, false, dyeMrtW, velPace);
-  };
+  }
+  /** The ink of what a hand draws in it, and nothing else. */
+  lay.strokes = (splats, dyeMrtW) => layQueue(splats.filter((pkt) => isOne(pkt) && pkt.isBrush), false, dyeMrtW, 1);
+  return lay;
 }

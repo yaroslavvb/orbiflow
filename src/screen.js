@@ -46,16 +46,17 @@ export function createClockMap(keep = 40) {
   };
 }
 
-const PATCH = [96, 64];                                   // points: what the helper looks at of a picture
+const PATCH = [320, 200], LEAST = 32;                      // points: what the helper looks at of a picture, half of a small one
 /**
  * Where on the screens the middle of a picture is, for the helper to look at (`--picture`, tools/frame-truth): a patch in points from
  * the main display's top left. `box`: the picture's place in the page. Null in a frame, which cannot know where it stands.
  */
 export function patchOf(box, win = typeof window === 'undefined' ? null : window) {
-  if (!box || !win || win.top !== win || !(win.innerWidth > 0) || box.width < 2 * PATCH[0] || box.height < 2 * PATCH[1]) return null;
+  if (!box || !win || win.top !== win || !(win.innerWidth > 0) || Math.min(box.width, box.height) < 2 * LEAST) return null;
   const zoom = Math.abs(win.outerWidth - win.innerWidth) <= 2 ? 1 : win.outerWidth / win.innerWidth;      // (the browser's own zoom: a page's px are so many points)
   const x = win.screenX + zoom * (box.x + box.width / 2), y = win.screenY + win.outerHeight - zoom * win.innerHeight + zoom * (box.y + box.height / 2);
-  return { x: Math.round(x - PATCH[0] / 2), y: Math.round(y - PATCH[1] / 2), w: PATCH[0], h: PATCH[1] };
+  const w = Math.round(Math.min(PATCH[0], zoom * box.width / 2)), h = Math.round(Math.min(PATCH[1], zoom * box.height / 2));
+  return { x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h };
 }
 
 const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.screenX + window.outerWidth / 2, window.screenY + window.outerHeight / 2]);
@@ -68,7 +69,7 @@ const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.s
  */
 export function createScreenLink({ onHeld = () => false, onChange = () => {}, now = () => performance.now(), where = middleOfWindow, patch = () => null, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
   let url = SCREEN_URL, asked = false, paused = false, es = null, open = false, everOpen = false, tries = 0, retry = 0, watch = 0;
-  let displays = [], mine = null, of = 0, picture = false, lookedAt = '', beatAt = -1e9, said = 'off';
+  let displays = [], mine = null, of = 0, picture = false, flow = true, lookedAt = '', beatAt = -1e9, said = 'off';
   const clock = createClockMap(), beats = new Map();
   let announced = null;
   let tally = { told: 0, counted: 0, atRest: 0, alone: 0, elsewhere: 0 }, events = [];
@@ -88,6 +89,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     const beat = mine && beats.get(mine.id);
     of = beat ? beat.of : 0;
     picture = !!beat && beat.picture;
+    flow = !beat || beat.flow;
     beatAt = beat ? beat.at : -1e9;
   }
   function onMessage(ev) {
@@ -101,7 +103,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     } else if (m.t === 'beat') {
       clock.note(m.nowMs, t);
       if (m.nowMs > 0 && displays.some(d => d.id === m.display)) {
-        beats.set(m.display, { at: t, of: m.watching === false ? 0 : m.of || 0, picture: m.by === 'picture' });
+        beats.set(m.display, { at: t, of: m.watching === false ? 0 : m.of || 0, picture: m.by === 'picture', flow: m.flow !== false });
       }
       place();
     } else if (m.t === 'skip') {
@@ -176,7 +178,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, no
     stats() {
       return {
         asked, state: state(), url,
-        display: mine ? { id: mine.id, name: mine.name || '', hz: mine.hz || 0 } : null, counters: of, picture,
+        display: mine ? { id: mine.id, name: mine.name || '', hz: mine.hz || 0 } : null, counters: of, picture, flow,      // (flow: it sees a picture move there)
         // on this display, since the last reset: what the helper told of; of that, what the page counted as a skip,
         // what fell while the page was at rest, and what one counter alone saw (not handed on); and what it told of
         // other displays

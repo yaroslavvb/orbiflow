@@ -6,6 +6,7 @@
 //   lookOf(hash, model, opts)   the same words read back
 //   named(hash)                 an address as somebody types one for a surface, `#532`, said as the page says it
 
+import { asBall } from './chart-kinds.js';
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
@@ -16,7 +17,7 @@ import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, defaultRiemannView } from './euclid-chart.js';
 import { ZOOM_MAX } from './chart-common.js';
-import { ballWords, ballFrom } from './ball-words.js';
+import { ballWords, ballFrom, sizeOf } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
@@ -80,11 +81,12 @@ export function sameView(a, b, kind) {
  * where it stands as the chart opens. The surface's own view is stored separately. Until Sun 13 Dec 2026 no address had it: a copied one
  * opened the sphere as it stands at first, and so did the address in an episode of the telemetry, so that what he saw
  * round the plane's infinity (his notes of Sat 12 Dec 2026, 21:57 and 21:59) could not be opened from it.
+ * It stands as it opens where the turn is less than 0.0001 on the ball: a thirtieth of a px of it, and as little on the inverted plane, whose ball is so much larger (there 0.0001 was 4 px, and a link lost them).
  */
-export function ballToken(R, subtype = 'wallpaper') {
+export function ballToken(R, subtype = 'wallpaper', chart = 'riemann') {
   if (!Array.isArray(R) || R.length !== 9 || !R.every(Number.isFinite)) return '';
-  const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype));
-  return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 ? '' : turnToken(R);
+  const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype, chart));
+  return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 / sizeOf(chart) ** 2 ? '' : turnToken(R);
 }
 /** The turn a token says, or null. */
 export function ballOf(token) {
@@ -110,7 +112,7 @@ function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
  * picture, by this page (its addresses all have the Lengths, `c`) or by hand, and where it names no chart that picture was the disc's.
  */
 function chartIn(hash, q, model) {
-  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k');
+  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k' || k === 'full');
   return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
@@ -147,9 +149,9 @@ function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, de
   const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
-  const onBall = m.kind === 'E' && activeEuclidChart === 'riemann', ball = onBall ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
+  const onBall = m.kind === 'E' && asBall(activeEuclidChart), ball = onBall ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper', activeEuclidChart) : '';
   // (past 8 times the ball, the zoom and the shift are told by words of their own, whose digits do not run out: at a million times the seventh of these was fifty px)
-  if (onBall && patZoom > ZOOM_MAX) return [...words, ...ballWords(m, { zoom: patZoom, off: viewOffset, ball: riemannView })];
+  if (onBall && patZoom > ZOOM_MAX) return [...words, ...ballWords(m, { zoom: patZoom, off: viewOffset, ball: riemannView, chart: activeEuclidChart })];
   if (ball) words.push('ball=' + ball);
   // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
   if (deep) return [...words, ...deep];
@@ -180,8 +182,19 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   return words;
 }
 
+/**
+ * Is the picture to have the whole window, without the page's keys (page-chrome.js)? `full=1` or `full=0` in an address's hash or in its search, null where neither says it. His typed ask of Mon 28 Dec 2026:
+ * "Make it possible to share full-screen links, maybe like a URL parameter I can add." (The browser's own full screen no page may take without a press: the window is what a link can have.)
+ */
+export const fullOf = (hash, search = '') => {
+  for (const text of [hash, search]) { const said = /(?:^|[#?&])full(?:=([^&]*))?(?=&|$)/.exec(String(text || '')); if (said) return said[1] !== '0'; }
+  return null;
+};
+/** A search without that word: once a hand has said otherwise it says no more. */
+export const withoutFull = (search) => String(search || '').replace(/^\?/, '').split('&').filter((w) => w && !/^full(=|$)/.test(w)).reduce((all, w) => all + (all ? '&' : '?') + w, '');
+
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, slid) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
   const words = [];
   if (sel.length) words.push('s=' + chosenWords(m, sel));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -189,6 +202,7 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   if (d) words.push(d);
   if (aboutToken) words.push('info=' + aboutToken);
   if (toyAsked && toy) words.push('toy=1');                                // (the page on one screen, where an address asked for it)
+  if (full) words.push('full=1');                                          // (the picture has the whole window)
   if (guestKind === 'zip') words.push('gk=zip');                           // (of the Surface's two guests he chose Zip it up last: said only where it is not Unfold, page-guest-kinds.js)
   if (zipPos !== null && zipPos !== undefined) words.push('zip=' + zipPos);    // (Zip it up is open, with so many steps done: 2.4, and the third has come so far)
   if (unfPos !== null && unfPos !== undefined) {
@@ -262,7 +276,7 @@ export function lookOf(hash, model, opts) {
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
-  const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && flatChart === 'riemann' ? ballFrom(q, model) : null;
+  const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);

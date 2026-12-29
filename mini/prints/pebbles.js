@@ -9,91 +9,95 @@ const spare = 80; // stones in the shader, beside one for each wall
 
 // A cusp is infinitely far, so its stone has a null vector, and a horocycle for a middle.
 const gap = (G, { p, cusp }, q) => (cusp ? Math.log(-G.form(p, q)) : G.dist(p, q));
+const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5;
 
-// Places all over the cell: its corners, the feet of its walls and a spiral, folded home.
+// Places all over the cell: its corners, the feet of its walls and a spiral, folded home. A stone there
+// has some room of its own, up to its copies. It can lie on a mirror, but a rim would cut it, and a cone
+// has one already. The depth of a place is how far the nearest middle of a stone is.
 function placesOf(scene, radius) {
   const { G, center, world, walls, vertices } = scene;
   const corners = vertices.filter((v) => !v.ideal);
   const feet = walls.map((w) => G.mix(center, apply(w.outward, center), 0.5));
   const spiral = range(300).map((i) => apply(world, G.polar(radius * Math.sqrt(i / 300), 2.4 * i)));
-  return [...corners, ...feet, ...spiral].map((p) => placeOf(homeOf(scene, G.lift(p))));
+  return [...corners, ...feet, ...spiral].map((at) => {
+    const p = placeOf(homeOf(scene, G.lift(at)));
+    const away = walls.filter((w) => !onMirror(w, p)).map((w) => G.dist(p, apply(w.inward, p)));
+    return { p, own: 0.75 * Math.min(...away), depth: 9 }; // before there are any
+  });
 }
 
 // All stones that shape the picture in the cell, with their inks on the two sides of it. And
 // how far apart the middles of two that meet can be.
 function stonesOf(scene) {
-  const { G, kind, figure, center, walls, features, reach, inradius } = scene;
+  const { G, kind, figure, center, walls, sides, features, reach, inradius } = scene;
   const ball = kind === 'S';
   const open = !ball && walls.some((w) => !w.to);
   const far = ball ? Math.PI : Math.max(reach, inradius);
   const inner = placesOf(scene, far);
   const places = open ? [...inner, ...placesOf(scene, far + 1.5)] : inner; // up its funnels too
-  let depths = places.map(() => 9); // how far each is from the nearest middle
-  const widest = () => Math.max(...depths.slice(0, inner.length));
+  const widest = () => Math.max(...inner.map((place) => place.depth));
   const kinds = []; // the copies of each stone
 
   // Lay a stone and its copies, as far around the cell as they can matter.
   function lay(ink, p, cusp) {
     const measure = (p) => gap(G, { p, cusp }, center);
     const all = copiesOf(scene, p, measure, far + (open ? 4 : 2.5));
-    const copies = all.map(({ p, hand }) => ({ p, cusp, hand, inks: [ink, ink] }));
-    for (const copy of copies) copy.gaps = places.map((q) => gap(G, copy, q));
-    depths = depths.map((d, i) => copies.reduce((least, { gaps }) => Math.min(least, gaps[i]), d));
+    const copies = all.map(({ p, hand }) => ({ p, cusp, hand, pair: [ink, ink] }));
+    for (const copy of copies) {
+      copy.gaps = places.map((place) => gap(G, copy, place.p));
+      places.forEach((place, i) => (place.depth = Math.min(place.depth, copy.gaps[i])));
+    }
     kinds.push(copies);
   }
   // The first ink that no stone has within a distance d of p.
   const free = (p, d) =>
-    range(inks).find((i) => !kinds.flat().some((s) => s.inks.includes(i) && gap(G, s, p) < d)) ?? 0;
+    range(inks).find((i) => !kinds.flat().some((s) => s.pair.includes(i) && gap(G, s, p) < d)) ?? 0;
 
   // Every cone, corner and cusp is the middle of a stone in its own ink.
-  for (const { order, home, number } of features)
-    if (order) lay(number % inks, apply(home, order < Infinity ? ORIGIN : times(2, TIP)), order === Infinity);
+  for (const { order, home, number } of features) {
+    const cusp = order === Infinity;
+    if (order) lay(number % inks, apply(home, cusp ? times(2, TIP) : ORIGIN), cusp);
+  }
   // A line has no middle, and a bare surface no feature. There stones lie where they have most
   // room, also beside their own copies: four kinds or more, and on a ball so many that none is
   // a cap.
   const lined = features.some((f) => !f.order);
   const least = lined ? Math.max(4, features.length) : 0;
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
-  // It can lie on a mirror, but a rim would cut it, and a cone has one already.
-  const onMirror = (w, p) => w.what.type === 'mirror' && Math.abs(dot(w.normal, p)) < 1e-5;
-  const own = inner.map((p) => {
-    const away = walls.filter((w) => !onMirror(w, p)).map((w) => G.dist(p, apply(w.inward, p)));
-    return Math.min(9, ...away.map((d) => 0.75 * d));
-  });
+  const room = ({ own, depth }) => Math.sqrt(depth * Math.min(own, depth));
   while (kinds.length < least || widest() > most) {
-    const room = own.map((d, i) => Math.sqrt(depths[i] * Math.min(d, depths[i])));
-    const best = Math.max(...room);
-    const i = room.findIndex((d) => d > best - 1e-6);
-    lay(free(inner[i], 2 * depths[i]), inner[i]);
+    const best = Math.max(...inner.map(room));
+    const { p, depth } = inner.find((place) => room(place) > best - 1e-6);
+    lay(free(p, 2 * depth), p);
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest
   // place each time that is far from every stone, as long as there are inks.
   const eye = placeOf(homeOf(scene, scene.opening));
-  const outward = range(inner.length).sort((i, j) => G.dist(eye, inner[i]) - G.dist(eye, inner[j]));
+  const outward = inner.toSorted((a, b) => G.dist(eye, a.p) - G.dist(eye, b.p));
   while (lined && kinds.length < inks) {
-    const p = inner[outward.find((i) => depths[i] > 2.2)];
-    if (!p) break;
-    lay(free(p, 4.4), p);
+    const bare = outward.find((place) => place.depth > 2.2);
+    if (!bare) break;
+    lay(free(bare.p, 4.4), bare.p);
   }
 
   // A stone that meets its own reflection has another ink there, unless it lies on the mirror.
   const across = 2 * widest();
   const stones = kinds.flat();
-  const mirrored = ({ p }) => walls.some((w) => onMirror(w, p));
   for (const copies of kinds) {
-    const [{ p, cusp, inks }] = copies;
+    const [{ p, cusp, pair }] = copies;
     const between = (q, d) => stones.filter((s) => gap(G, s, G.mix(p, q, 0.5)) < d / 2 + 1e-4).length > 2;
     const meets = (q, d = G.dist(p, q)) => d < across && !between(q, d);
-    if (cusp || copies.some(mirrored) || !copies.some((c) => c.hand < 0 && meets(c.p))) continue;
-    const pair = [inks[0], free(p, 1.05 * across)];
-    for (const copy of copies) copy.inks = copy.hand > 0 ? pair : pair.toReversed();
+    if (cusp || walls.some((w) => onMirror(w, p))) continue;
+    if (!copies.some((c) => c.hand < 0 && meets(c.p))) continue;
+    const two = [pair[0], free(p, 1.05 * across)];
+    for (const copy of copies) copy.pair = copy.hand > 0 ? two : two.toReversed();
   }
 
   // A stone shapes the picture only where it is less than some two times as far as the nearest. In the long
   // and thin cell of a rosette the places lie too far apart to tell that well.
-  for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, depths[i])));
+  for (const s of stones) s.share = Math.min(...s.gaps.map((d, i) => d / Math.max(0.01, places[i].depth)));
   const seen = stones.filter((s) => s.share < (figure ? 3 : 1.8)).sort((a, b) => a.share - b.share);
-  return { stones: seen.slice(0, spare + Math.max(3, walls.length)), across };
+  return { stones: seen.slice(0, spare + sides.length), across };
 }
 
 export default {
@@ -102,7 +106,7 @@ export default {
   uniforms(scene) {
     const { stones, across } = stonesOf(scene);
     return {
-      stones: stones.flatMap(({ p, cusp, inks: [front, back] }) => [
+      stones: stones.flatMap(({ p, cusp, pair: [front, back] }) => [
         ...(cusp ? scene.G.dual(p) : p),
         front + inks * back,
       ]),
@@ -126,12 +130,8 @@ export default {
         vec3 site = stones[i].xyz;
         float d = curvature < 0. && site.z < 0. ? log(max(1e-6,-dot(s.p,site))) : distanceTo(s.p,site);
         d = max(.01,d/inradius);
-        if (d < first) {
-          float last = first;
-          first = d; d = last;
-          ink = int(stones[i].w);
-        }
-        others += weight(d);
+        others += weight(max(d,first));
+        if (d < first) { first = d; ink = int(stones[i].w); }
       }
       // A stone ends where its middle is three quarters as far as the others.
       float gap = (.75*pow(others,-1./16.)-first)/1.75;
