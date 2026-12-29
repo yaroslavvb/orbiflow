@@ -275,4 +275,17 @@ test('the scissors with another model in front: the page\'s own shape comes ther
     // (the donut's shape for the scissors goes home by a clock of its own: the test before this one)
     if (name !== 'o') { views.drawing(); assert.equal(asked.n, 1, `${name}: its picture is asked for`); }
   }
+  // (a surface that is not cut on its own shape is shown bare under the scissors, whatever is chosen: ∗∗ had no picture in the small pane for an evening)
+  for (const chosen of ['cylinder', 'catenoid']) {
+    const page = { view: { m: model('**') }, layout: { mainTab: 'pattern', decomposing: false }, print: { unpainted: false, kind: 'quotient', cut: 'own' }, figure: { phases: [] }, choice: { sel: [], pv: null, active: null }, pane: {} };
+    const parts = { stage: { keepLast() {} }, theme: { isDark: () => true }, guests: { unfNow: () => null, zipNow: () => null }, meters: { getSkipLog: () => null, markViewSwitch() {}, fidelity: { resetMetrics() {}, suppress() {} } }, layout: { both: () => true, shown3: () => true }, print: { syncTorus() {} }, url: { address() {} } };
+    parts.body = createPageBody({ page, parts });
+    const views = (parts.surfaceViews = createPageSurfaceViews({ page, parts, dom: { $: () => null } }));
+    views.load(); if (views.front() !== chosen) views.set(chosen);
+    assert.equal(views.front(), chosen);
+    page.layout.decomposing = true; parts.body.take();
+    assert.equal(views.front(), 'figure', `∗∗ with ${chosen}`);
+    page.layout.decomposing = false; parts.body.take();
+    assert.equal(views.front(), chosen);
+  }
 });

@@ -379,6 +379,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
    * coffee mug, a press of them did nothing that one sees, from Sun 20 to Mon 28 Dec 2026. The model comes back once the rims have closed (the stage closes those of the shape that it draws).
    */
   const cutting = () => { const figure = figureOf(page.view.m); return page.layout.decomposing || (!!figure && (!!figure.apart || !!figure.moving)); };
+  const figureOnly = () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus());
   const beaded = new WeakMap();
   /** Under Plain the corners of the shape that is cut have their beads (body-tints.js): their names stand so much farther out than on one that wears a print. (A corner at infinity has none, and its name stood past the picture's edge by that) */
   function besideBeads(p) {
@@ -390,10 +391,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
   }
   return createSurfaceViews({
     key: $('sv-key'), board: $('sv-board'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
-    figureOnly: () => (page.layout.decomposing && !keepPrintOnDec()) || !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!(guests.unfNow() && !guests.unfNow().onTorus()),
+    figureOnly,
     // (what Unfold opens on the stage is the page's own shape, whichever drawing was in front when the key was pressed. That one comes back after. Until Thu 24 Dec 2026 the strip played to its end over it,
-    // and nothing opened)
-    foremost: () => (guests.unfNow()?.onTorus() || cutting() ? printedShape(page.view.m) || '' : ''),
+    // and nothing opened. Under the scissors too, unless what they work on is the bare figure: ∗∗ and its kind)
+    foremost: () => (guests.unfNow()?.onTorus() || (cutting() && !figureOnly()) ? printedShape(page.view.m) || '' : ''),
     // (Unfold's sheet lies on the figure, and the two wear one print. What is cut or zipped is the page's own, and wears none)
     worked: () => (page.layout.decomposing && !keepPrintOnDec()) || !!guests.zipNow()?.shows(),
     // (Plain, the figure is drawn bare; but it opens as with any print, by the same mesh, and the shape that is cut has its own: torus-print.js)
