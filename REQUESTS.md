@@ -35637,7 +35637,7 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 - *An angle says where the picture goes*, in Mini too: on the dial, in a link and after a flick.
 - *In the full app a glide goes once round in a period as well* ([`src/play-way-line.js`](src/play-way-line.js)). Its step on the plane had been taken for an angle, and a round took 38 s where a slide and a mirror take 6.
 
-**Checks.** `test/play-riemann-axis.test.js` holds the two apps beside each other: 24 ways, the axis on the ball to a millionth and the pace. Mini's own tests, 215, with three new ones for the axis, the pace and a hand on the ball; these fail on the Mini of before. @BROWSER@
+**Checks.** `test/play-riemann-axis.test.js` holds the two apps beside each other: 24 ways, the axis on the ball to a millionth and the pace. Mini's own tests, 215, with three new ones for the axis, the pace and a hand on the ball; these fail on the Mini of before. Mini's seven browser checks pass on the mini. The one of the prints takes its view over walls on the plane and on the projective disc now, for nothing crosses a wall on the ball, and it still sees a leap that is put in. The ball under Play was looked at on four ways, one with a hand on it.
 
 By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes through the shutter that a hand's does; 5, the ball stays as it was rolled, in the address too.
 

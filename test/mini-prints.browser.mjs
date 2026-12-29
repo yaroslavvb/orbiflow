@@ -226,8 +226,8 @@ await probe(async (open) => {
     }
 
   // What is small there is the pattern itself, each copy in its own inks and at its time. After Play has gone over some
-  // walls, the light around a place is the same from afar and from six times as near, where each copy is painted. (The
-  // white rim of a clock is a pixel wide, and lighter in small ones.)
+  // walls, on the plane, for the ball it rolls, the light around a place is the same from afar and from six times as
+  // near, where each copy is painted. (The white rim of a clock is a pixel wide, and lighter in small ones.)
   function zoomIn([x, y]) {
     for (let i = 0; i < 4; i++) {
       const hand = { clientX: x, clientY: y, ctrlKey: true, deltaY: -25 * Math.log(6) };
@@ -250,9 +250,10 @@ await probe(async (open) => {
     ['*442', 'clocks', 'c2.1.1.0_t2.0.r1.1'],
     ['22x', 'pebbles', ''],
   ]) {
-    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false, playing: true, rate: 4 };
-    const { center, radius } = await page.evaluate(turn, [patch, 200]);
-    await page.evaluate(() => mini.change({ playing: false, paused: true }));
+    const patch = { sig, tc, print, chart: 'plane', ball: half, paused: false, playing: true, rate: 4 };
+    await page.evaluate(turn, [patch, 200]);
+    const onto = { chart: 'riemann', playing: false, paused: true };
+    const { center, radius } = await page.evaluate(turn, [onto, 3]);
     const place = from(center, 0.45 * radius, 1);
     // Squares of three pixels, and of six times as many from near by.
     async function squares(fine) {
@@ -272,14 +273,15 @@ await probe(async (open) => {
     assert.ok(alike(afar, close) > 0.9 && Math.abs(share - 1) < 0.4, said);
     if (process.env.TELL) console.log(said);
   }
-  // Nor does it leap there when Play goes over a wall. How much each picture differs from the one before, around the
-  // farthest point, until two of them have gone over one.
+  // Nor does it leap when Play goes over a wall. That is on the projective disc, whose rim has such copies too. How much
+  // each picture differs from the one before, by the rim, until two of them have gone over one.
   function changes(patch) {
     const { center, radius } = (mini.change(patch), draw(60).pose);
     const gl = document.querySelector('canvas').getContext('webgl2');
     const fine = gl.drawingBufferWidth / innerWidth;
-    const side = Math.round(0.6 * radius * fine);
-    const [x, y] = [center[0] * fine - side / 2, gl.drawingBufferHeight - center[1] * fine - side / 2];
+    const side = Math.round(0.14 * radius * fine);
+    const middle = [(center[0] + 0.9 * radius) * fine, gl.drawingBufferHeight - center[1] * fine];
+    const [x, y] = middle.map((v) => Math.round(v - side / 2));
     const [steps, walls] = [[], []];
     let last;
     while (walls.length < 2 && steps.length < 1200) {
@@ -297,10 +299,11 @@ await probe(async (open) => {
     ['*632', 'quotient', ''],
     ['o', 'clocks', 'c5.3.1_t3.0.1'],
   ]) {
-    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: true, playing: true, rate: 1 };
+    const patch = { sig, tc, print, chart: 'proj', paused: true, playing: true, rate: 1 };
     const { usual, walls } = await page.evaluate(changes, patch);
     const said = `small ${print} of ${sig} change by ${walls} at walls, and by ${usual} at most elsewhere`;
-    assert.ok(walls.length === 2 && Math.max(...walls) < 1.3 * usual, said);
+    // (0.89 to 0.97 of the most elsewhere, and 1.19 and 1.26 on two of the three with a swatch that goes home too)
+    assert.ok(walls.length === 2 && Math.max(...walls) < 1.1 * usual, said);
     if (process.env.TELL) console.log(said);
   }
 
