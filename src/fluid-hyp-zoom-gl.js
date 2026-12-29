@@ -161,6 +161,9 @@ export function createFluidHypZoomGL(
     if (u.uOwnTo != null) gl.uniform2f(u.uOwnTo, from.ownTo, OWN_FADE * from.ownTo);
     // (on a tube's ring what comes in on the one side has gone out on the other)
     if (u.uPrevRound != null) gl.uniform1f(u.uPrevRound, goesRound(from) ? from.round : 0);
+    // (and one that did not go round has a little more of the picture than a round at the least)
+    const joins = !from.fresh && goesRound(win) && from.mode === win.mode && !goesRound(from), over = from.half[0] / win.round - 0.5;
+    if (u.uJoin != null) gl.uniform2f(u.uJoin, joins && over > 0 ? win.round : 0, 0.5 - Math.min(0.2, 0.9 * over));
     gl.uniformMatrix3fv(u.uShiftM, false, from.shiftM === I3 ? IDENTITY_COL3 : toColMajor3(from.shiftM, mat3Scratch));
     gl.uniform1f(u.uShiftDet, from.shiftDet);
     bindCamera(u);

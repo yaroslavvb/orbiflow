@@ -195,7 +195,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),
       perm: frame.picToDom?.colorPerm || null,
-      round: hypPlan.round || 0,
+      round: hypPlan.round || 0, keepsInk: isStripGeom(G),
     };
     const parentPpt = isFade ? 0 : gridOfWhole(ctx, parentGridH).worstPpt;
     hypChildOn = applyChildStep(

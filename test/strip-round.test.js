@@ -19,6 +19,7 @@ import { inkHome } from '../src/color-sym.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { DISPLAY_CACHED_H_FS } from '../src/fluid-shaders-display-h.js';
+import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-shaders.js';
 import { computeHypChildPlan, winResAtOne } from '../src/fluid-child-plan.js';
 import { WIN_BAND, freshWindow } from '../src/fluid-hyp-window.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
@@ -66,6 +67,22 @@ test('the window lies over one round of the picture where the pane shows that mu
     } else { assert.deepEqual([plan.winCenter, plan.winHalf, plan.C], [old.winCenter, old.winHalf, old.C], what); part++; }
   });
   assert.ok(once > 90 && part > 15, `${once} over a round, ${part} over less`);
+});
+
+test('a window that takes a round out of a wider one has two ends that meet: no cut goes through the ink there, and in the middle it is what it was', () => {
+  // (under a slider the window lies over all of the pane, and each repeat has ink of its own for some seconds. Here the ink goes on growing along the pane, as no two repeats are alike)
+  const sh = shader(HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS), round = 2.4, half = [1.44, 1.2], was = [4.8, 1.2], px = 288, at = (x) => [((x / half[0] + 1) / 2) * px, 100.5];
+  sh.set({
+    uSelf: Object.assign(([a, b]) => [a, b, 0.5, 1], { size: [960, 256] }), uParent: Object.assign(() => [0, 0, 0, 0], { size: [256, 256] }), uMNow: cols(I3), uWallCount: 0, uMaxFoldSteps: 8, uInradiusCosh: 1, uRes2: [px, 256], uPrevRes2: [960, 256], uForceInit: 0, uIsVel: 0, uParentRes: 256,
+    uWinMode: 2, uWinCenter: [0, 0], uWinHalf: half, uPrevWinMode: 2, uPrevWinCenter: [0, 0], uPrevWinHalf: was, uPrevRound: 0, uOwnTo: [1e3, 2e3], uShiftM: cols(I3), uShiftDet: 1, uMNowDet: 1, uDomCenter: [0, 0], uDomHalf: [1, 1],
+  });
+  const ink = (x) => sh.run({ gl_FragCoord: [...at(x), 0, 1] }).o, there = (x) => x / (2 * was[0]) + 0.5, cut = () => Math.abs(ink(1.195)[0] - ink(-1.195)[0]);
+  sh.set({ uJoin: [0, 0.3] }); assert.ok(cut() > 0.2, `as it was laid before the two ends are ${cut()} apart`);
+  sh.set({ uJoin: [round, 0.3] }); assert.ok(cut() < 0.01, `the two ends are ${cut()} apart`);
+  for (const x of [-0.6, 0, 0.7]) assert.ok(Math.abs(ink(x)[0] - there(x)) < 2e-3, `${x} along it is ${ink(x)[0]}, for ${there(x)}`);
+  // (and past an end it is the ink a round nearer, which the next step reads there too)
+  for (const x of [1.25, 1.4]) assert.ok(Math.abs(ink(x)[0] - ink(x - round)[0]) < 2e-3, `${x} along: ${ink(x)[0]}, and ${ink(x - round)[0]} a round nearer`);
+  let last = ink(0.6)[0]; for (let x = 0.65; x <= 1.2; x += 0.05) { const now = ink(x)[0]; assert.ok(Math.abs(now - last) < 0.045, `at ${x.toFixed(2)} it goes from ${last} to ${now}`); last = now; }
 });
 
 test('a pixel of the strip reads the window where its own place of the surface is, in its own inks, however far along the line it stands; and none of them in its soft border', () => {

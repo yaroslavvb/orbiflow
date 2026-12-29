@@ -234,6 +234,7 @@ ${WIN_UNIFORMS_GLSL}uniform int uPrevWinMode;
 uniform vec2 uPrevWinCenter;
 uniform vec2 uPrevWinHalf;
 uniform float uPrevRound;         // after how much of the band the old picture comes again, 0: it does not
+uniform vec2 uJoin;               // after how much the new one is to, out of a wider one that does not, and from how far out in a round, in parts of it, its ends are made alike; else 0
 uniform vec2 uOwnTo;
 uniform mat3 uShiftM;
 uniform float uShiftDet;
@@ -276,7 +277,13 @@ void main() {
           // (done at every picture while the camera moves, so a reading may make up for what it takes of the ink and for no more:
           // with 0.55, from 16 Dec on, the edges were saw teeth after a second of scrolling)
           bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
+          vec2 aRound = vec2(uJoin.x / (2.0 * uPrevWinHalf.x), 0.0);
+          float off = uJoin.x > 0.0 ? (wNow.x - uWinCenter.x) / uJoin.x : 0.0;
+          prevUv -= round(off) * aRound;
+          off -= round(off);
           ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.15 : 0.45);
+          // (each repeat had ink of its own, and where the two ends of this one meet a cut would go through it)
+          if (uJoin.x > 0.0 && abs(off) > uJoin.y) ownInk = mix(ownInk, sampleDyeCrisp2(uSelf, prevUv - sign(off) * aRound, prevResF, 0.45), 0.5 * smoothstep(uJoin.y, 0.5, abs(off)));
           if (own >= 1.0) { o = ownInk; return; }
         }
       } else {

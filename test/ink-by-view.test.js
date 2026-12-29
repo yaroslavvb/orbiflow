@@ -11,7 +11,8 @@ import { jetVelocityGrid } from '../src/jet-velocity-grid.js';
 import { buildJets } from '../src/jets.js';
 import { startRadialParams, resetRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
-import { standOnBand } from '../src/band-line.js';
+import { standOnBand, waistLength } from '../src/band-line.js';
+import { setRingRound } from '../src/ring-chart.js';
 import { chartGeom, scaleMax, unproject } from '../src/chart.js';
 import { liesLevel } from '../src/chart-kinds.js';
 import { computeHypChildPlan, discDetailRadius, winResAtOne, WIN_PX } from '../src/fluid-child-plan.js';
@@ -106,7 +107,7 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
     f, W, H, dpr,
     /** The surface as the page opens it in that chart; or as an address has it (k=…). */
     open(sig, chart) {
-      const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m);
+      const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m); if (chart === 'geodesic') setRingRound(waistLength(m));     // (as the page tells it: page-charts.js, syncRing)
       // (with what the page's jets ask of the flow's grid: a piece with a narrow wedge has a window of its own reach)
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
       f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
@@ -188,6 +189,17 @@ test('on a desk the geodesic strip has its window of finer ink where the band ha
       const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 40; i++) got = frame();
       // (straight off the line, at the last of the Jets, a texel of the strip's window may be the taller: 4.2 px for 3.1 at a Length of .8)
       assert.ok(got.childActive && got.worstPpt < Math.max(1.66, 1.45 * got.parentWorstPpt), `${sig} in ${chart}: ${got.worstPpt.toFixed(2)} px to a texel at the worst, the piece's own ink has ${got.parentWorstPpt.toFixed(2)}, and the window is ${got.childActive ? 'open' : 'shut'}`);
+    }
+  } finally { on.close(); }
+});
+
+test('a zoom in and out again leaves the strip\'s window its ink, however often its grid is another', () => {
+  const on = desk(1705, 1082);
+  try {
+    for (const sig of ['k=ff&c=2.4_0_1', 'k=ff&c=0.8_0_1', '22f']) {
+      const frame = on.open(sig, 'geodesic'), sizes = new Set(); let least = 1; for (let i = 0; i < 120; i++) frame();
+      for (let i = 0; i <= 160; i++) { const got = frame(6 ** (1 - Math.abs(i / 80 - 1)), { zooming: true }), w = on.f.stats().hypZoomWin; least = Math.min(least, got.childBlend); sizes.add(`${w?.dyeW} x ${w?.dyeH}`); }
+      assert.ok(sizes.size >= 3 && least > 0.95, `${sig}: on ${[...sizes].join(', ')}, and at the least ${least.toFixed(2)} of it is there`);
     }
   } finally { on.close(); }
 });
