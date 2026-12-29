@@ -34146,3 +34146,15 @@ By principle:
 - *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
 - *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
 - Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.
+
+## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
+
+> Make it possible to share full-screen links, maybe like a URL parameter I can add.
+
+**Class.** Every view, of the Pattern and of the Surface.
+
+**Built.** `full=1` in an address opens the picture over the whole window, with none of the page's keys: `#k=442&chart=inverted&full=1`, or `?full=1` before the `#`. The full screen key writes it, so an address copied there is such a link. Escape, or the key in the corner that a touch or the mouse brings up, gives the page back, and the address loses the word. A browser gives its own full screen to a press alone, so the browser's bar stays.
+
+**How it was checked.** In Chromium on the mini: opened from the hash, the search, alone, on the Surface and at a phone's size; Escape, the key both ways, and an address typed over another. `test/full-address.test.js`.
+
+**Waiting for his look** · [`442`, Pebbles, full](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles&full=1) · the laptop, and a phone.
