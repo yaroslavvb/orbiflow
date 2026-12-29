@@ -88,11 +88,11 @@ function lastTimes(size) {
 /** Tell a listener, where there is one. What it throws is its own. */
 const tell = (fn, info) => { if (typeof fn === 'function') { try { fn(info); } catch { /* ignore */ } } };
 
-/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. */
+/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came.) */
 const newEntry = (s, at) => ({
   id: 0, at, anchor: s, first: s, last: s, kinds: [], refreshes: 0, cause: '', note: '', whys: [],
   handedMs: 0, shownMs: 0, clockMs: 0, beatMs: 0, workMs: 0, budgetMs: 0, gpuMs: 0, gpuQueueMs: 0, handMs: -1,
-  shown: false, open: false, n: 0, lost: 0, own: 0, nth: 0, clockTiming: null,
+  shown: false, open: false, n: 0, lost: 0, own: 0, under: null, nth: 0, clockTiming: null,
   _fromClock: false, _isRun: false, _isSmall: false, _inTime: 0, _clockCounted: 0, _gpuShown: 0,
   _primaryCause: null, _countedN: 0, _countedRefreshes: 0,
 });
@@ -230,6 +230,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let totalDraws = 0, lastStream = '';
   const streamDraws = Object.create(null);
   const windowCheckpoints = new Map();      // (each of this generation: a reset empties it)
+  // whose the screen's own are, where a word of the Mac has come after them (macHad): how many, how many of these while its own compositor
+  // was busy, and what that had of a core over them, summed
+  let mac = { told: 0, busy: 0, sum: 0 };
   // the account, and what of it is written down: the log's entries of lost time too small for a run, the entry of the
   // newest loss, and the lost time of the page that waits for the browser's word
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
@@ -393,6 +396,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const nextOwn = (nextN > 0 && !ofPage(e)) ? nextN : 0;
     if (nextOwn !== e.own) {
       onlyScreen += nextOwn - e.own;
+      if (e.under !== null) layToMac(e.under, nextOwn - e.own);
       e.own = nextOwn;
     }
     const nextCause = classifySyncCause(e);
@@ -594,6 +598,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function reopen() {
     account++;
     acc.reset(); wait.fill(0); small = []; newest = null; lostAt = -Infinity; onlyScreen = 0;
+    mac = { told: 0, busy: 0, sum: 0 };
     // Reclassifying the screen clock retracts losses but preserves late starts.
     hitches = webkitBegunLate;
     hitchSeen.set(begunLateSeen);
@@ -1131,6 +1136,19 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     return true;
   }
 
+  /** So many more of the screen's own were lost while the Mac's compositor had `share` of a core. */
+  function layToMac(share, more) {
+    mac.told += more;
+    if (share >= COMPOSITOR_BUSY) { mac.busy += more; mac.sum += more * share; }
+  }
+  /**
+   * The Mac's own compositor had `share` of a core since the word before (a helper on that Mac says so every two seconds: screen.js), so what
+   * the screen has left out since then was left out under that. `sure`: not where that word is too long ago, for then nobody can say.
+   */
+  function macHad(share, sure = true) {
+    for (const e of events) if (e.under === null) { e.under = sure ? share : 0; layToMac(e.under, e.own); }
+  }
+
   function workInfo(i, budgetMs) {
     const times = drawTimes[i], workMs = work[i];
     // Count elapsed time as before. Only change attribution when waiting
@@ -1350,6 +1368,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       frames: n, shown, skips: acc.skips(), hitches, slow, lastSkipAt: lostAt, lastSlowAt,
       fpsLine: fpsLine(), fpsFull: acc.full(), fpsFrames: acc.drawnIn(known()), lostPictures: acc.places(), stood: acc.stood(), skipRule: 2, skipRuns: runs,
       screenSkips: trust ? 0 : onlyScreen, lastSkipScreen: !!newest && newest.kinds.includes('screen') && !ofPage(newest),
+      ...(mac.told > 0 ? { mac: { told: mac.told, busy: mac.busy, compositor: mac.busy > 0 ? mac.sum / mac.busy : null } } : {}),
       clockSkips, causes: { clock: clockSkips }, causeCounts: { ...causeCounts },
       displayHz: hz, every: div, drawHz: drawHz(), targetHz, clockHz: clockRate.hz(),
       by: witness(),
@@ -1449,7 +1468,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWatched: card.watched, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWatched: card.watched, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, macHad, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),
@@ -1493,8 +1512,11 @@ function screenSentence(sc) {
   return 'A frame that was handed over in time and still not shown cannot be seen from a page (on a Mac a helper can count those: sync=screen).';
 }
 
-/** Behind "the screen's own": that the Mac itself was busy as it left them out, where a helper told of that (screen.js, ofMac). */
-const underBusyMac = (sc) => (sc?.compositorAtLoss >= COMPOSITOR_BUSY ? `, while this Mac was busy (its compositor had ${percentOf(sc.compositorAtLoss)} % of a core)` : '');
+/** Behind "the screen's own": that the Mac itself was busy as it left them out, or how many of them it did, where a helper told of that (macHad). */
+function underBusyMac({ mac }) {
+  if (!(mac?.busy > 0)) return '';
+  return `, ${mac.busy < mac.told ? `${mac.busy} of them ` : ''}while this Mac was busy (its compositor had ${percentOf(mac.compositor)} % of a core)`;
+}
 
 // Browser presentation and an active display helper supply evidence beyond
 // handover. A requested, disconnected or covered helper supplies none.
@@ -1527,7 +1549,7 @@ export function syncTitle(st, { ahead = true } = {}) {
     const last = st.events[st.events.length - 1];
     const how = last ? `${last.kinds.map((k) => kind[k] || k).join(', ')}${last.cause ? `; ${last.cause}` : ''}` : '';
     out.push(`Sync: ${plural(st.skips, 'skip')} in ${plural(st.frames, 'frame')} at ${rate}${how ? ` (the last: ${how})` : ''}.`);
-    if (st.screenSkips > 0) out.push(`${st.screenSkips === st.skips ? (st.skips === 1 ? 'It is' : 'All are') : `${st.screenSkips} of them ${st.screenSkips === 1 ? 'is' : 'are'}`} the screen's own: the page's picture was handed over in time, and the display kept its old one or left it out${underBusyMac(st.screen)}.`);
+    if (st.screenSkips > 0) out.push(`${st.screenSkips === st.skips ? (st.skips === 1 ? 'It is' : 'All are') : `${st.screenSkips} of them ${st.screenSkips === 1 ? 'is' : 'are'}`} the screen's own: the page's picture was handed over in time, and the display kept its old one or left it out${underBusyMac(st)}.`);
   }
   if (st.slow) {
     const f = st.slowFrames[st.slowFrames.length - 1];

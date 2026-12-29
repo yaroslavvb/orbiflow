@@ -70,12 +70,13 @@ const middleOfWindow = () => (typeof window === 'undefined' ? [0, 0] : [window.s
  * The link to the helper. `patch()` says where the page's own picture is, and how many refreshes each has ({ x, y, w, h, every }, or null):
  * a helper that may look at it tells of that picture (`picture`), and one that may not, of its own squares. onHeld(t, n, how, displayHz, picture) is called for each refresh at which the page's display did not show the
  * frame that was due (t on the page's clock; how: 'held' or 'lost') and answers whether the page counted it;
- * onChange() when the state changes; onMac(share) at each word of how much of a core the Mac's own compositor had since the one before.
+ * onChange() when the state changes; onMac(share, sure) at each word of how much of a core the Mac's own compositor had since the one before
+ * (sure: that one, or the beginning of the line, is no more than MAC_MS ago, so this is of all that was lost since).
  * Nothing happens until set(true).
  */
 export function createScreenLink({ onHeld = () => false, onChange = () => {}, onMac = () => {}, now = () => performance.now(), where = middleOfWindow, patch = () => null, Source = typeof EventSource === 'function' ? EventSource : null, timers = globalThis, log = 40 } = {}) {
   let url = SCREEN_URL, asked = false, paused = false, es = null, open = false, everOpen = false, tries = 0, retry = 0, watch = 0;
-  let displays = [], mine = null, of = 0, picture = false, flow = true, lookedAt = '', beatAt = -1e9, said = 'off', compositor = null, macAt = -1e9;
+  let displays = [], mine = null, of = 0, picture = false, flow = true, lookedAt = '', beatAt = -1e9, said = 'off', compositor = null, macAt = -1e9, openAt = -1e9;
   const clock = createClockMap(), beats = new Map();
   let announced = null;
   let tally = { told: 0, counted: 0, atRest: 0, alone: 0, elsewhere: 0 }, events = [];
@@ -126,9 +127,9 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, on
       events.push({ at, n, how, seen: m.seen, of: m.of, counted, heardAt: t });
       if (events.length > log) events.shift();
     } else if (m.t === 'mac' && isShare(m.compositor)) {
+      const sure = t - Math.max(macAt, openAt) < MAC_MS;
       compositor = m.compositor; macAt = t;
-      for (const e of events) if (e.compositor === undefined && t - e.heardAt < MAC_MS) e.compositor = compositor;      // (what was lost since the last word was lost under this)
-      onMac(compositor);
+      onMac(compositor, sure);
     }
     changed();
   }
@@ -136,15 +137,6 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, on
     if (es) { es.onopen = es.onmessage = es.onerror = null; try { es.close(); } catch { /* gone */ } es = null; }
     open = false;
     displays = []; mine = null; of = 0; picture = false; beats.clear(); clock.reset();
-  }
-  /**
-   * What the helper has told of the Mac itself, and nothing where it has told nothing: the share of a core that its compositor has now, and
-   * the one that it had while it left out what the page has counted, on the average. (null: not known.)
-   */
-  function ofMac() {
-    if (compositor === null) return {};
-    const lost = events.filter((e) => e.counted && e.compositor !== undefined);
-    return { compositor: now() - macAt < MAC_MS ? compositor : null, compositorAtLoss: lost.length ? lost.reduce((sum, e) => sum + e.compositor, 0) / lost.length : null };
   }
   const patchWords = () => { const p = patch(); return p ? `?${new URLSearchParams(p)}` : ''; };
   function connect() {
@@ -155,7 +147,7 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, on
     try { src = new Source(`${url}/events${lookedAt}`); } catch { src = null; }
     if (!src) { tries++; changed(); return; }
     es = src;
-    src.onopen = () => { open = true; everOpen = true; tries = 0; changed(); };
+    src.onopen = () => { open = true; openAt = now(); everOpen = true; tries = 0; changed(); };
     src.onmessage = onMessage;
     // (the browser would ask again by itself every few seconds for ever, each time with a line in the console: this asks, less and less often)
     src.onerror = () => {
@@ -202,7 +194,9 @@ export function createScreenLink({ onHeld = () => false, onChange = () => {}, on
         // what fell while the page was at rest, and what one counter alone saw (not handed on); and what it told of
         // other displays
         told: tally.told, counted: tally.counted, atRest: tally.atRest, alone: tally.alone, elsewhere: tally.elsewhere,
-        clockOffsetMs: clock.offset, events: events.map((e) => ({ ...e })), ...ofMac(),
+        clockOffsetMs: clock.offset, events: events.map((e) => ({ ...e })),
+        // (what the Mac's own compositor has of a core now, where the helper tells of it at all; null: its last word is of another time)
+        ...(compositor === null ? {} : { compositor: now() - macAt < MAC_MS ? compositor : null }),
       };
     },
   };

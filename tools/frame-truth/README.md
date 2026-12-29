@@ -99,7 +99,7 @@ while no page listens. Where it cannot be read nothing is said. To see it:
 `curl -sN http://127.0.0.1:8949/events | grep mac`
 
 - The page's line, held under the pointer, says behind the skips that are the screen's own whether this Mac was busy as they
-  were lost.
+  were lost, and how many of them came then where it was so for a part of the time.
 - A visit's report has the mean and the highest of its own time (`compositor` and `compositorMax` in `loadContext`), and the
   collector's reports count the skips that fell under a busy compositor.
 

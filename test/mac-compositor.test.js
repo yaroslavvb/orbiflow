@@ -9,6 +9,7 @@ import { createLoadContext } from '../src/load-context.js';
 import { createSkipLogger } from '../src/skip-log.js';
 import { createPageMeter } from '../src/page-meter.js';
 import { createSyncMonitor, syncTitle } from '../src/vsync.js';
+import { createCoveredClock } from '../src/covered-clock.js';
 import { witness } from '../mini/meter/screen.js';
 import { formatReproReport, sanitizeEpisodeFixture } from '../tools/repro-episode.mjs';
 import { formatNote, summarize, windowOf } from '../tools/lib/notes-telemetry.mjs';
@@ -22,50 +23,101 @@ function line() {
 }
 const mac = (compositor) => ({ t: 'mac', compositor });
 
-test('the page takes the word of the Mac, and lays it on what was lost since the last one', () => {
-  const { made, Source, say } = line(), heard = [];
-  let clock = 5000, counts = true;
-  const link = createScreenLink({ Source, now: () => clock, where: () => [50, 50], timers: { setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {} }, onHeld: () => counts, onMac: (x) => heard.push(x) });
-  const beat = () => say({ t: 'beat', by: 'picture', display: 1, nowMs: clock, of: 1, watching: true });
-  const loss = (more) => { beat(); say({ t: 'skip', by: 'picture', how: 'held', display: 1, atMs: clock - 30, n: 1, seen: 1, of: 1, ...more }); };
+test('the page takes the word of the Mac and hands it on, and says whether it is of all the time since the last one', () => {
+  const { made, Source, say } = line(), heard = [], later = [];
+  let clock = 5000;
+  const link = createScreenLink({ Source, now: () => clock, where: () => [50, 50], timers: { setTimeout: (fn) => later.push(fn), clearTimeout() {}, setInterval() {}, clearInterval() {} }, onMac: (...word) => heard.push(word) });
+  const word = (share, ms = 2000) => { clock += ms; say(mac(share)); };
   link.set(true); made[0].onopen();
-  say({ t: 'hello', v: 1, displays: [SCREEN] }); beat();
-  assert.deepEqual(['compositor' in link.stats(), 'compositorAtLoss' in link.stats(), link.state()], [false, false, 'watching'], 'a helper that never tells of it');
-  say(mac(0.3));
-  assert.deepEqual([link.stats().compositor, link.stats().compositorAtLoss, heard], [0.3, null, [0.3]], 'nothing was lost under it');
-  clock += 1900; loss(); loss();
-  counts = false; loss(); counts = true; loss({ seen: 1, of: 2 }); loss({ display: 9 });      // (at rest, by one counter alone, and on another display: none of them counts)
-  assert.equal(link.stats().compositorAtLoss, null);
-  say(mac(0.9));
-  assert.deepEqual([link.stats().compositor, link.stats().compositorAtLoss], [0.9, 0.9], 'the two that count were lost in the two seconds that this word is of');
-  clock += 2000; say(mac(0.2));
-  assert.equal(link.stats().compositorAtLoss, 0.9, 'a later word is of a time in which nothing was lost');
-  clock += 1000; loss(); clock += 900; say(mac(0.6));
-  assert.ok(Math.abs(link.stats().compositorAtLoss - 0.8) < 1e-9);
-  // a word that comes long after a loss is of another time, and an old one says nothing of now
-  loss(); clock += 60000; say(mac(0.1));
-  assert.ok(Math.abs(link.stats().compositorAtLoss - 0.8) < 1e-9);
-  clock += 6000;
-  assert.equal(link.stats().compositor, null);
-  link.reset();
-  assert.equal(link.stats().compositorAtLoss, null, 'the count begins again, and this with it');
+  say({ t: 'hello', v: 1, displays: [SCREEN] }); say({ t: 'beat', by: 'picture', display: 1, nowMs: clock, of: 1, watching: true });
+  assert.deepEqual(['compositor' in link.stats(), link.state()], [false, 'watching'], 'a helper that never tells of it');
+  word(0.3); word(0.9);
+  assert.deepEqual([link.stats().compositor, heard], [0.9, [[0.3, true], [0.9, true]]], 'the first is of the time since the line was opened');
   for (const bad of [undefined, null, '0.9', -0.1, NaN, 40, {}]) say(mac(bad));
-  assert.deepEqual([link.stats().compositor, heard], [null, [0.3, 0.9, 0.2, 0.6, 0.1]]);
+  assert.equal(heard.length, 2);
+  clock += 5001;
+  assert.equal(link.stats().compositor, null, 'an old one says nothing of now');
+  word(0.5, 27000); word(0.6);
+  assert.deepEqual(heard.slice(2), [[0.5, false], [0.6, true]], 'one that comes long after the last is of its own two seconds alone');
+  // the line breaks off, and the helper is there again after a while
+  clock += 60000; made[0].onerror(); later.pop()(); made[1].onopen();
+  assert.equal(link.stats().compositor, null);
+  word(0.7);
+  assert.deepEqual([made.length, heard.at(-1)], [2, [0.7, true]]);
 });
 
-test('the hover says that the Mac was busy where it was, and else what it has always said', () => {
+const PLAIN = 'the screen\'s own: the page\'s picture was handed over in time, and the display kept its old one or left it out';
+const ownWords = (title) => /(?:It is|All are|\d+ of them (?:is|are)) the screen's own: [^.]*\./.exec(title)?.[0];
+/** The monitor under Play, with a picture at every refresh. lose(k): the screen kept an old one k times, each by itself. */
+function playing() {
   const mon = createSyncMonitor({ targetHz: 60 });
-  for (let i = 0; i < 120; i++) mon.ended(mon.frame('pattern', 1000 + i * T, 60, 1), 1000 + i * T + 2);
-  const screen = (more) => ({ asked: true, state: 'watching', picture: true, display: SCREEN, ...more });
-  const said = (more) => /(?:It is|All are|\d+ of them (?:is|are)) the screen's own: [^.]*\./.exec(syncTitle({ ...mon.stats(), screen: screen(more) }))?.[0];
-  assert.equal(said({ compositorAtLoss: 0.9 }), undefined, 'nothing was lost, and nothing is said of the Mac');
-  assert.doesNotMatch(syncTitle({ ...mon.stats(), screen: screen({ compositor: 0.9, compositorAtLoss: 0.9 }) }), /busy/);
-  for (const i of [30, 50, 70]) mon.pictureStood(1000 + (i + 2.5) * T, 1, 60);
-  const plain = 'All are the screen\'s own: the page\'s picture was handed over in time, and the display kept its old one or left it out.';
-  for (const more of [{}, { compositorAtLoss: null }, { compositorAtLoss: 0.3 }, { compositor: 0.9, compositorAtLoss: 0.59 }]) assert.equal(said(more), plain, JSON.stringify(more));
-  assert.equal(said({ compositorAtLoss: 0.86 }), plain.replace(/\.$/, ', while this Mac was busy (its compositor had 86 % of a core).'));
-  assert.match(syncTitle({ ...mon.stats(), screen: { ...screen({ compositorAtLoss: 1.24 }), state: 'absent' } }), /this Mac was busy \(its compositor had 124 % of a core\)/, 'it was so, though the helper has gone since');
-  assert.doesNotMatch(syncTitle(mon.stats()), /busy/);
+  let i = 0;
+  const go = (k) => { for (const end = i + k; i < end; i++) mon.ended(mon.frame('pattern', 1000 + i * T, 60, 1), 1000 + i * T + 2); };
+  go(20);
+  const lose = (k) => { for (; k > 0; k--) { go(20); assert.equal(mon.pictureStood(1000 + (i - 7.5) * T, 1, 60), true); } };
+  const said = (more) => ownWords(syncTitle({ ...mon.stats(), screen: { asked: true, state: 'watching', picture: true, display: SCREEN, ...more } }));
+  return { mon, go, lose, said };
+}
+
+test('the hover says how many of the screen\'s hitches came while the Mac was busy, and else what it has always said', () => {
+  const { mon, go, lose, said } = playing(), busy = (share, some = '') => `${PLAIN}, ${some}while this Mac was busy (its compositor had ${share} % of a core).`;
+  mon.macHad(0.9);
+  assert.deepEqual([said(), 'mac' in mon.stats()], [undefined, false], 'nothing was lost, and nothing is said of the Mac');
+  lose(1);
+  assert.equal(said(), `It is ${PLAIN}.`, 'nobody has said yet how the Mac was as it was lost');
+  mon.macHad(0.86);
+  assert.equal(said(), `It is ${busy(86)}`);
+  lose(2);
+  assert.equal(said(), `All are ${busy(86)}`, 'what has come since the last word changes nothing');
+  mon.macHad(1.22);
+  assert.equal(said(), `All are ${busy(110)}`, 'the mean over what was lost, and more than a core where it had that');
+  // the Mac is at ease again, and Play goes on for as long as it likes: the count keeps the three, and so does what is said of them
+  lose(1); mon.macHad(0.59);
+  for (let k = 0; k < 90; k++) { lose(1); mon.macHad(0.3); }
+  assert.equal(said(), `All are ${busy(110, '3 of them ')}`);
+  assert.deepEqual(mon.stats().mac, { told: 94, busy: 3, compositor: mon.stats().mac.compositor });
+  // of a time for which it has no word it does not say that the Mac was busy
+  lose(6); mon.macHad(0.95, false);
+  assert.equal(said(), `All are ${busy(110, '3 of them ')}`);
+  lose(2); mon.macHad(0.6);
+  assert.equal(said({ state: 'absent' }), `All are ${busy(90, '5 of them ')}`, 'and it was so, though the helper has gone since');
+  // the count begins again, and this with it
+  mon.reset();
+  assert.deepEqual([said(), 'mac' in mon.stats()], [undefined, false]);
+  lose(2); mon.macHad(0.3); lose(1); mon.macHad(0.7);
+  assert.equal(said(), `All are ${busy(70, '1 of them ')}`);
+});
+
+test('a hitch that turns out to be the page\'s own is laid to the Mac no longer', () => {
+  const { mon, go, lose, said } = playing();
+  lose(1); mon.macHad(0.3);
+  go(20); mon.pictureStood(1000 + 58.5 * T, 1, 60); mon.macHad(0.9);
+  assert.match(said(), /^All are .*, 1 of them while this Mac was busy \(its compositor had 90 % of a core\)\.$/);
+  // (the graphics card's own time for a picture beside it comes in: it was that one's doing)
+  mon.noteGpuOverrun(1000 + 60 * T, 40, 1000 / 60);
+  assert.deepEqual([mon.stats().screenSkips, mon.stats().mac], [1, { told: 1, busy: 0, compositor: null }]);
+  assert.equal(said(), '1 of them is ' + PLAIN + '.');
+});
+
+test('where the beats of a window wait to be told, as one that another window may cover, the word of the Mac waits in its turn', () => {
+  const mon = createCoveredClock(createSyncMonitor({ targetHz: 60 }), { on: true, inFocus: () => false });
+  let t = 1000;
+  const beat = (ms) => { t += ms; mon.clock(t); mon.ended(mon.frame('pattern', t, 60, 1), t + 2); };
+  for (let i = 0; i < 40; i++) beat(T);
+  beat(112);
+  assert.equal(mon.holding(), true);
+  mon.pictureStood(t - 112 - 7.5 * T, 1, 60); mon.macHad(0.9);
+  beat(T); beat(T);
+  assert.deepEqual([mon.holding(), mon.stats().mac], [false, { told: 1, busy: 1, compositor: 0.9 }]);
+});
+
+test('a Mac at ease is not spoken of, and one that nobody tells of neither', () => {
+  for (const share of [null, 0, 0.3, 0.59]) {
+    const { mon, lose, said } = playing();
+    lose(3); if (share !== null) mon.macHad(share);
+    assert.equal(said(), `All are ${PLAIN}.`, String(share));
+    assert.doesNotMatch(syncTitle(mon.stats()), /busy/);
+  }
 });
 
 test('an episode has the mean and the highest of its own time; a short one goes by the word before it, a hidden one by none', () => {
@@ -88,9 +140,10 @@ test('an episode has the mean and the highest of its own time; a short one goes 
 
 /**
  * A visit of two seconds under Play in which the screen leaves out `lost` pictures, and the helper has these words for the Mac: the hover's words and the episode, as the page itself makes them.
- * after: one word more, once nothing moves and the hover has been read (`first`).
+ * after: one word more, `wait` ms later, once nothing moves and the hover has been read (`first`). rest: and so many seconds of that, in which the helper goes on telling of what it misses,
+ * and the note's words of the screen are read at each (`seen`).
  */
-async function visit(t, { lost = [40, 60, 61, 90], words = [], picture = true, after = null } = {}) {
+async function visit(t, { lost = [40, 60, 61, 90], words = [], picture = true, after = null, wait = 900, rest = 0 } = {}) {
   let clock = 5000;
   t.mock.method(performance, 'now', () => clock);
   t.mock.method(globalThis, 'setTimeout', () => 0);
@@ -99,6 +152,7 @@ async function visit(t, { lost = [40, 60, 61, 90], words = [], picture = true, a
   win.top = win;
   const page = swapGlobals({ window: win, EventSource: Source });
   const button = { title: '', style: { setProperty() {} }, setAttribute() {}, addEventListener: (what, fn) => { hears[what] = fn; } }, pace = { hz: 60, div: 1 };
+  const seen = new Set();
   let log = null;
   const meter = createPageMeter({
     fpsBtn: button, rootEl: { classList: { toggle() {}, contains: () => false }, dataset: {} }, isDark: () => false, getPrint: () => null, getTimes: () => null, getSkipLog: () => log, getGovernor: () => null,
@@ -125,9 +179,16 @@ async function visit(t, { lost = [40, 60, 61, 90], words = [], picture = true, a
     }
     hears.pointerenter();
     const first = button.title;
-    if (after !== null) { clock += 900; say(mac(after)); hears.pointerenter(); }
+    if (after !== null) { clock += wait; say(mac(after)); hears.pointerenter(); }
+    for (let k = 0; k < 60 * rest; k++) {
+      clock += T;
+      if (k % 15 === 0) say({ t: 'beat', ...by, display: 1, nowMs: clock, of, watching: true });
+      if (k % 20 === 0) say({ t: 'skip', ...by, how: 'held', display: 1, atMs: clock - 2.5 * T, n: 1, seen: of, of });
+      if (k % 120 === 119 && after !== null) say(mac(after));
+      if (k % 60 === 59) { hears.pointerenter(); seen.add(ownWords(button.title)); }
+    }
     const episode = JSON.parse(JSON.stringify(log.flush('manual')).replaceAll(log.getSessionId(), 'ses_1').replaceAll(log.getDeviceId(), 'dev_1'));
-    return { first, title: button.title, episode };
+    return { first, title: button.title, seen: [...seen], episode };
   } finally { log.close(); meter.screenLink.set(false); meter.fidelity.dispose(); page.restore(); t.mock.restoreAll(); }
 }
 
@@ -155,6 +216,18 @@ test('a word that comes once Play has stopped is in the hover too', async (t) =>
   assert.doesNotMatch(first, /busy/);
   assert.equal(title.replace(', while this Mac was busy (its compositor had 90 % of a core)', ''), first);
   assert.notEqual(title, first);
+  const late = await visit(t, { after: 0.9, wait: 9000 });
+  assert.equal(late.title.includes('busy'), false, 'one that comes long after is of another time');
+});
+
+// (The helper's squares miss refreshes under a page at rest too, and those are no skips of the page's. The note went by the last forty that it had
+// heard of: a quarter of a minute after Play had stopped it no longer said that the Mac had been busy, beside the same count.)
+test('at rest the note goes on saying what it has said, whatever the helper tells and however the Mac fares then', async (t) => {
+  for (const picture of [true, false]) for (const after of [0.9, 0.2]) {
+    const { first, seen } = await visit(t, { picture, words: [0.84, 0.92, 0.83, 0.85], after, rest: 40 });
+    assert.deepEqual(seen, [ownWords(first)], JSON.stringify({ picture, after }));
+    assert.match(seen[0], /, while this Mac was busy \(its compositor had 8[67] % of a core\)\.$/);
+  }
 });
 
 test('who reads an episode is told whose its skips are, and is told nothing new where no helper told', async (t) => {
