@@ -111,7 +111,7 @@ function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
  * picture, by this page (its addresses all have the Lengths, `c`) or by hand, and where it names no chart that picture was the disc's.
  */
 function chartIn(hash, q, model) {
-  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k');
+  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k' || k === 'full');
   return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
@@ -181,8 +181,19 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   return words;
 }
 
+/**
+ * Is the picture to have the whole window, without the page's keys (page-chrome.js)? `full=1` or `full=0` in an address's hash or in its search, null where neither says it. His typed ask of Mon 28 Dec 2026:
+ * "Make it possible to share full-screen links, maybe like a URL parameter I can add." (The browser's own full screen no page may take without a press: the window is what a link can have.)
+ */
+export const fullOf = (hash, search = '') => {
+  for (const text of [hash, search]) { const said = /(?:^|[#?&])full(?:=([^&]*))?(?=&|$)/.exec(String(text || '')); if (said) return said[1] !== '0'; }
+  return null;
+};
+/** A search without that word: once a hand has said otherwise it says no more. */
+export const withoutFull = (search) => String(search || '').replace(/^\?/, '').split('&').filter((w) => w && !/^full(=|$)/.test(w)).reduce((all, w) => all + (all ? '&' : '?') + w, '');
+
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, guestKind, zipPos, unfPos }, slid) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
   const words = [];
   if (sel.length) words.push('s=' + chosenWords(m, sel));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -190,6 +201,7 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   if (d) words.push(d);
   if (aboutToken) words.push('info=' + aboutToken);
   if (toyAsked && toy) words.push('toy=1');                                // (the page on one screen, where an address asked for it)
+  if (full) words.push('full=1');                                          // (the picture has the whole window)
   if (guestKind === 'zip') words.push('gk=zip');                           // (of the Surface's two guests he chose Zip it up last: said only where it is not Unfold, page-guest-kinds.js)
   if (zipPos !== null && zipPos !== undefined) words.push('zip=' + zipPos);    // (Zip it up is open, with so many steps done: 2.4, and the third has come so far)
   if (unfPos !== null && unfPos !== undefined) {

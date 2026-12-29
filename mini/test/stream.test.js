@@ -34,7 +34,7 @@ function shader(names, given) {
       .replace(/\b(float|int|vec\d) (?=\w)/g, 'let ')
       .replace(/\bleft\b/g, 'left.now') // what a function hands back in one of its arguments
       .replace('a-wayTo(spotFrom(p,q),i)', 'less(a,wayTo(spotFrom(p,q),i))')
-      .replace('a-min(1.,ago)*b', 'less(a,vector(min(1,ago)*b.x,min(1,ago)*b.y))');
+      .replace('a-ago*b', 'less(a,vector(ago*b.x,ago*b.y))');
     return `function ${name}(${args.replace(/\w+ (?=\w)/g, '')}) ${lines}`;
   });
   const less = (a, b) => vector(a.x - b.x, a.y - b.y);
@@ -66,9 +66,11 @@ test('what has passed under a nozzle has its ink, of the moment when it did', ()
           const both = whole(() => over(ink, laid));
           [ink, at, seconds] = [vector(...both), from, seconds - way * dt];
         }
-        // All steps together cover as much of a texel at the rim as the one that came nearest.
-        const nearest = Math.hypot(clamp(0, at, x), y);
-        close(ink.a, 1 - language.smoothstep(1 - soft, 1 + soft, nearest), `the ink at ${x}, ${y}`);
+        // All steps together cover as much of a texel at the rim as the one that came nearest. What was
+        // nearest before the first of them has its ink from the sheet that the walk leads to.
+        const nearest = Math.hypot(Math.min(0, x), y);
+        const cover = at > 1e-9 ? 0 : 1 - language.smoothstep(1 - soft, 1 + soft, nearest);
+        close(ink.a, cover, `the ink at ${x}, ${y}`);
         // It has the color of the moment when it was nearest.
         const taken = x - speed * (way * began + (0.5 - ink.x) * PERIOD);
         if (ink.a === 1) close(taken, Math.min(0, x), `the time at ${x}, ${y}`);
