@@ -5,7 +5,7 @@
 import { deepProjectInto } from './hyp-deep-zoom.js';
 import { projectSphereInto, isSheetChart } from './sphere-chart.js';
 import { projectSphereCompat } from './sphere-draw.js';
-import { projectEuclidInto } from './euclid-chart.js';
+import { projectEuclidInto, isInverted, invertedAt } from './euclid-chart.js';
 import { radialMost, radialScales } from './radial-chart.js';
 import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } from './chart-ids.js';
 
@@ -21,6 +21,7 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
+ *   inverted         the inverted plane alone (euclid-chart.js, invertedAt), null elsewhere: { x, y, k, past }, where infinity stands and how near to the plane's origin the picture goes. `put` tells the plane's place as out[4] and out[5]
  *   reach(P, x, r, k) how far from its own place P x a scroll may reach on the screen, at most, where it reaches r in
  *                    the model and the chart has k pixels to a unit there. More than r k where the chart shows things
  *                    larger towards the middle: a scroll whose middle is r k outside the picture may still stand in it
@@ -36,7 +37,7 @@ export function carrier(disc, kind) {
   const t = [0, 0, 0];
   const at = (P, x) => { t[0] = P[0] * x[0] + P[1] * x[1] + P[2] * x[2]; t[1] = P[3] * x[0] + P[4] * x[1] + P[5] * x[2]; t[2] = P[6] * x[0] + P[7] * x[1] + P[8] * x[2]; };
   const space = (P, x, o) => { at(P, x); o[0] = t[0]; o[1] = t[1]; o[2] = t[2]; };
-  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, reach: (P, x, r, k) => r * k };
+  const base = { put: null, space, pieces: false, limb: null, rim: null, peirce: null, both: null, inverted: null, reach: (P, x, r, k) => r * k };
   // (a point behind a limb: the point of the limb it is hidden behind)
   const hide = (out, cx, cy, R, x, y) => { const r = Math.sqrt(x * x + y * y); if (r > 1e-6) { out[0] = cx + (R * x) / r; out[1] = cy - (R * y) / r; } else { out[0] = cx + R; out[1] = cy; } return 2; };
   if (kind === 'H' && typeof disc.hypGeom === 'function') {
@@ -172,14 +173,14 @@ export function carrier(disc, kind) {
     const G = disc.euclidGeom();
     if (G.chartId === RIEMANN_ID) {
       // (the plane on Riemann's sphere, seen as a globe: euclid-chart.js, projectEuclidInto, with the far side told apart)
-      const R = G.riemannView, sr = G.stereoR, Rp = G.Rpx, cx = G.cx, cy = G.cy;
+      const R = G.riemannView, sr = G.stereoR, Rp = G.Rpx, cx = G.cx, cy = G.cy, inverted = isInverted(G) ? invertedAt(G) : null;
       return {
-        ...base, pieces: true, limb: { cx, cy, R: Rp, k: ((0.82 * Rp) / sr) * (1 + Math.hypot(R[2], R[5])) },
+        ...base, inverted, whole: !!inverted, pieces: true, limb: { cx, cy, R: Rp, k: ((0.82 * Rp) / sr) * (1 + Math.hypot(R[2], R[5])) },
         put: (P, x, out) => {
           at(P, x);
           const ax = t[0] / sr, ay = t[1] / sr, a2 = ax * ax + ay * ay, inv = 1 / (1 + a2), qx = 2 * ax * inv, qy = 2 * ay * inv, qz = (1 - a2) * inv;
           const s0 = R[0] * qx + R[1] * qy + R[2] * qz, s1 = R[3] * qx + R[4] * qy + R[5] * qz, s2 = R[6] * qx + R[7] * qy + R[8] * qz;
-          out[2] = ((2 * Rp) / sr) * inv * (0.82 + 0.18 * Math.max(0, s2)); out[3] = s2;
+          out[2] = ((2 * Rp) / sr) * inv * (0.82 + 0.18 * Math.max(0, s2)); out[3] = s2; if (inverted) { out[4] = t[0]; out[5] = t[1]; }
           if (s2 < 0) return hide(out, cx, cy, Rp, s0, s1);
           out[0] = cx + Rp * s0; out[1] = cy - Rp * s1;
           return 1;

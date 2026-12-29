@@ -40,7 +40,7 @@ test('overlayClipOf returns exact clip region across all hyperbolic, spherical, 
   for (const chart of EUCLID_CHARTS) {
     const G = euclidChartGeom(chart, W, H, { scaleE: 120, subtype: chart === 'ring' ? 'frieze' : 'wallpaper' });
     const clip = overlayClipOf('E', { euclidGeom: () => G });
-    if (chart === 'proj' || chart === 'riemann') {
+    if (chart === 'proj' || chart === 'riemann' || chart === 'inverted') {
       assert.equal(clip.type, 'circle', `E/${chart} should clip to disc circle`);
       assert.equal(clip.r, G.Rpx, `E/${chart} radius`);
     } else {

@@ -14,7 +14,7 @@ import { sceneSphere } from '../src/sphere.js';
 import { sceneFlat } from '../src/flat.js';
 import { I3, mul } from '../src/vendor/sym/geom.js';
 import { SPHERE_CHARTS, sphereChartGeom } from '../src/sphere-chart.js';
-import { EUCLID_CHARTS, euclidChartGeom, listedRound, riemannConeRadius, riemannLineRadius, stepRiemannView } from '../src/euclid-chart.js';
+import { EUCLID_CHARTS, defaultRiemannView, euclidChartGeom, listedRound, riemannConeRadius, riemannLineRadius, stepRiemannView } from '../src/euclid-chart.js';
 import { standing, angleFor } from './_ball-truth.js';
 import { pick } from '../tools/lib/devices.mjs';
 
@@ -82,12 +82,13 @@ test('all projected Euclidean charts hold their copy across nearly tied switches
     const tracker = createFeatureLabelTracker(), draw = createEuclidDrawer(tracker);
     const { ctx, painted } = canvas();
     const subtype = chart === 'ring' ? 'frieze' : 'wallpaper';
-    const G = euclidChartGeom(chart, W, H, { subtype, riemannView: I3 });
+    // (the inverted plane as it opens: with the plane's origin in front it shows nothing but that. And by the origin a step of a hundredth is 17 px long, more than the 6 that the picture is said to have moved: so the two stand farther out)
+    const G = euclidChartGeom(chart, W, H, { subtype, riemannView: chart === 'inverted' ? defaultRiemannView(subtype, chart) : I3 });
     assert.equal(G.chart, chart);
     let before;
     for (const d of [-0.005, 0.005]) {
       const cones = [-1, 1].map(sign => ({
-        f: 0, p: chart === 'ring' ? [sign * 0.3, sign * d, 1] : [sign * 0.5 + d, 0, 1],
+        f: 0, p: chart === 'ring' ? [sign * 0.3, sign * d, 1] : [sign * (chart === 'inverted' ? 1.2 : 0.5) + d, 0, 1],
       }));
       tracker.begin('E', chart, W, H);
       draw(ctx, { euclidGeom: G, marksOff: true, isFluid: true, scene: { cones }, names: ['A'], colors: ['#123'] });
