@@ -157,13 +157,13 @@ const SWEPT = [
 const PRESSED = [['*642', 'c2.0.0.1'], ['333', 'c3.1.0'], ['333', 't3.1.0'], ['442', 'c4.1.1'], ['442', 'c2.1.0_t2.0.1'], ['632', 't6.1.2'], ['2222', 'c4.1.1.1_t2.1.0.0'], ['3333', 'c3.1.1.0'], ['*333', 'p3.102.021.210']];
 section('n-1228-182757: at each of his screens, and on a phone of 360 px, dark and light, the tab Coupled stands with no word cut, no key out of the card and none under a finger\'s size, whatever is on; the three tabs stand still as he goes from one to another, and a key that is pressed stays under the hand', async () => {
   const err0 = errors.length, all = [...pickDevices('all'), { id: 'small', name: 'a phone of 360 px' }];
-  // (the card stands four ways: 352 px wide under a mouse and under a finger, and as a sheet as wide as the phone. Each has the whole list once, and the screens that differ from them by their height the surface that the page opens on)
+  // (the card stands four ways: 352 px wide under a mouse and under a finger, and as a sheet as wide as the phone. Each has the whole list once, and the screens that differ from them by their height the surface that the page opens on, and the widest chip there is, four swaps of eight colors beside four pairs)
   const WHOLE = ['laptop', 'ipad-chrome', 'pixel-10', 'small'];
   for (const [i, device] of all.entries()) {
     const light = i % 2 ? '&theme=light' : '', { ctx, page: P } = await openBare(device.viewport ? contextOf(device) : SMALL, `k=632&marks=0&print=clocks${light}`);
     await rest(P);
     await P.evaluate(COUPLED);
-    const s = { cards: 0, rows: 0, bad: [], moved: 0 }, swept = WHOLE.includes(device.id) ? SWEPT : SWEPT.slice(0, 1);
+    const s = { cards: 0, rows: 0, bad: [], moved: 0 }, swept = [...(WHOLE.includes(device.id) ? SWEPT : SWEPT.slice(0, 1)), ['442', ['p8.10325476.10325476']]];
     for (const [sig, laws] of swept) {
       const one = await P.evaluate(([sig, laws]) => window.__coupled.sweep(sig, laws), [sig, laws]);
       s.cards += one.cards; s.rows += one.rows; s.bad.push(...one.bad); s.moved = Math.max(s.moved, one.moved);

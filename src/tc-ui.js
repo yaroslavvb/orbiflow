@@ -29,7 +29,7 @@
 import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
 import { tcImages, tcListen, tcInfo, tcUid } from './tc-store.js';
-import { permCycles, permShift, wordText } from './tc-group.js';
+import { permCycles, permId, permShift, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
 import { arrowStep, focusQuiet } from './pop-card.js';
@@ -138,7 +138,8 @@ export function createTcDialog(deps) {
 
   /** Coupled as tall as it can be with the counts of the view `v`: each generator has the place for a chip more, whatever is on (panelHtml's arguments). */
   function fullestOf(v) {
-    const odd = { p: permShift(v.n, 1), t: 5, m: 12 };   // (the widest of them)
+    // (the widest of them: a twelfth part, and of the permutations the one with the most cycles, each colour with its neighbour)
+    const odd = { p: v.a.generic ? permId(v.n).map((c) => Math.min(c ^ 1, v.n - 1)) : permShift(v.n, 1), t: 5, m: 12 };
     return [{ ...v, a: { ...v.a, generic: false, col: [], perms: [], time: [] } }, 'coupled', { ...lastPanelCtx, had: { get: () => odd } }];
   }
 

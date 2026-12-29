@@ -37,7 +37,7 @@ function heightsIn(panel, rows) {
 const GOES_BY = {
   color: (v) => [v.n, !!v.a.generic, !v.turn && noColoring(v.a)],
   time: (v) => [v.m, v.pat, !v.part && !v.a.time.some((x) => x % v.a.m)],
-  coupled: (v) => [v.n, v.pat, stepsOpen(v.n).includes(v.step)],
+  coupled: (v) => [v.n, !!v.a.generic, v.pat, stepsOpen(v.n).includes(v.step)],
 };
 
 /** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); tabs(): the tabs it has, front(): the one in front, and html(tab): what one has in it, Coupled with a chip more in every row. */
