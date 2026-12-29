@@ -1,0 +1,312 @@
+{
+  "models": {
+    "lawson": {
+      "y": 1970,
+      "who": ["lawson", "kusner", "michalet", "bensimon"],
+      "text": "Blaine Lawson joins twelve soap films in the 3-sphere into a surface with two handles. No other of the kind bends less, guesses Robert Kusner in the 1980s; it is still unproved. Seen in space it has many shapes, all equally bent. In 1995 two physicists in Paris watch a tiny bag with a skin of fat drift through them.",
+      "sources": [
+        { "t": "X. Michalet and D. Bensimon, Observation of stable shapes and conformal diffusion in genus 2 vesicles (Science, 1995)", "u": "https://www.mpikg.mpg.de/rl/P/archive3/mich95.pdf" },
+        { "t": "R. Kusner, Y. Lü and P. Wang, The Willmore problem for surfaces with symmetry (arXiv)", "u": "https://arxiv.org/abs/2410.12582" },
+        { "t": "S. Brendle, Minimal surfaces in S³: a survey of recent results (arXiv)", "u": "https://arxiv.org/abs/1307.6938" }
+      ]
+    },
+    "knotted_wye": {
+      "y": 1972,
+      "who": ["kinoshita", "thurston", "ferguson"],
+      "text": "Three strands join two knobs. Any two make a plain ring, yet the three never come undone, proves Shin’ichi Kinoshita, who had slipped up on it before. William Thurston builds the space around them from two tetrahedra, corners cut off. When Helaman Ferguson unveils one in marble, the guests hold hands through its limbs.",
+      "sources": [
+        { "t": "H. and C. Ferguson, Eightfold Way: the sculpture (MSRI Publications 35)", "u": "https://library.slmath.org/books/Book35/files/fergall.pdf" },
+        { "t": "S. Kinoshita, On elementary ideals of polyhedra in the 3-sphere (Pacific Journal of Mathematics, 1972)", "u": "https://msp.org/pjm/1972/42-1/p12.xhtml" },
+        { "t": "A. Ushijima, The canonical decompositions of some family of … 3-manifolds with totally geodesic boundary (Kyoto, 1998)", "u": "https://www.kurims.kyoto-u.ac.jp/~kyodo/kokyuroku/contents/pdf/1065-12.pdf" }
+      ]
+    },
+    "handcuffs": {
+      "y": 2021,
+      "who": ["yu", "brakensiek", "schumacher", "crane"],
+      "text": "Chris Yu, Keenan Crane and two colleagues tell a computer only to keep a surface clear of itself. It parts these linked rings, uncut, in its own way. By hand, a foot of one is walked down the chain and round the other. Were the human body as elastic, hands linked by thumb and forefinger could part without letting go.",
+      "sources": [
+        { "t": "C. Yu, C. Brakensiek, H. Schumacher and K. Crane, Repulsive Surfaces (arXiv, 2021)", "u": "https://arxiv.org/abs/2107.01664" },
+        { "t": "P. Lynch, Disentangling loops with an ambient isotopy (ThatsMaths)", "u": "https://thatsmaths.com/2017/11/30/disentangling-loops-with-an-ambient-isotopy/" },
+        { "t": "R. Tavakoli, Funny problems in intuitive topology, after V. Prasolov’s book (arXiv, 2010)", "u": "https://arxiv.org/abs/1005.3160" }
+      ]
+    },
+    "eightfold_way": {
+      "y": 1993,
+      "who": ["ferguson", "ferguson-c"],
+      "text": "A finger follows the lines, turning left, right, left, right: after eight turns it is back where it began, whatever the start. Hence the name. Helaman Ferguson’s marble has four openings but only three handles. His wife Claire sees why: pull one open into a wide smile, and a face is left with two eyes and a mouth.",
+      "sources": [
+        { "t": "H. and C. Ferguson, Eightfold Way: the sculpture (MSRI Publications 35)", "u": "https://library.slmath.org/books/Book35/files/fergall.pdf" },
+        { "t": "W. Thurston, The Eightfold Way: a mathematical sculpture by Helaman Ferguson", "u": "https://library.slmath.org/books/Book35/files/thurston.pdf" }
+      ]
+    },
+    "rulpidon": {
+      "y": 2018,
+      "who": ["lacoste", "benzoni-gavage"],
+      "text": "Ulysse Lacoste names an offcut of brass. It had dropped under his drill; he pushed it with his foot, and it rolled so smoothly that he looked again. It is what two crossing cylinders share, bored through both ways: four mouths, three handles. Sylvie Benzoni-Gavage draws nine countries on it, each touching all the rest.",
+      "sources": [
+        { "t": "Zoom sur le créateur du Rulpidon (Institut Henri Poincaré, in French)", "u": "https://www.carenews.com/fonds-de-dotation-de-l-institut-henri-poincare/news/zoom-sur-le-createur-du-rulpidon" },
+        { "t": "S. Benzoni-Gavage, The Rulpidon and 9-color maps (Bridges, 2023)", "u": "https://archive.bridgesmathart.org/2023/bridges2023-553.pdf" }
+      ]
+    },
+    "mizhaev": {
+      "y": 2020,
+      "who": ["mizhaev", "szilassi", "rost", "vigh"],
+      "text": "Every two faces of a tetrahedron share an edge; so do every two of the seven in Lajos Szilassi’s torus. Ruslan Mizhaev finds eight that do, some pairs twice: 24 − 36 + 8 = −4, three handles. In 2026 he gives it whole-number corners. Eleven days later two mathematicians in Szeged, where Szilassi taught, have another.",
+      "sources": [
+        { "t": "R. Mizhaev, Integer realization of an equivelar octahedron of genus 3 (arXiv, 2026)", "u": "https://arxiv.org/abs/2609.17700" },
+        { "t": "G. Röst and V. Vígh, A second eight-faced polyhedron in which every two faces share an edge (arXiv, 2026)", "u": "https://arxiv.org/abs/2609.32998" },
+        { "t": "Equivelar octahedron of genus 3 (MathWorld)", "u": "https://mathworld.wolfram.com/EquivelarOctahedronofGenus3.html" }
+      ]
+    },
+    "leonardo_tetra": {
+      "y": 1498,
+      "who": ["leonardo", "pacioli"],
+      "text": "Leonardo draws the solids of Luca Pacioli’s Divine Proportion twice: closed, and with the faces taken out, so that the far side shows. Nobody is known to have drawn solids so before. He is Pacioli’s pupil too, and means to learn “the multiplication of roots” from “master Luca”. Four faces open leave three handles.",
+      "sources": [
+        { "t": "G. Hart, Leonardo da Vinci’s polyhedra", "u": "https://georgehart.com/virtual-polyhedra/leonardo.html" },
+        { "t": "Leonardo da Vinci: mathematics (Complete Dictionary of Scientific Biography)", "u": "https://www.encyclopedia.com/science/dictionaries-thesauruses-pictures-and-press-releases/mathematics" },
+        { "t": "Divina proportione (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Divina_proportione" }
+      ]
+    },
+    "leonardo_prism": {
+      "y": 1498,
+      "who": ["leonardo", "pacioli"],
+      "text": "Columna laterata triangula vacua, says its label: a three-sided column, hollow. Its closed twin should be the same column, seen from the same spot. In the copy for the Duke of Milan one shows an edge in front, the other a flat side; the art historian Noémie Etienne saw it in 2006. Five open faces give four handles.",
+      "sources": [
+        { "t": "D. Huylebrouck, Observations about Leonardo’s drawings for Luca Pacioli (arXiv, 2013)", "u": "https://arxiv.org/abs/1311.2855" },
+        { "t": "Divina proportione (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Divina_proportione" }
+      ]
+    },
+    "leonardo_cube": {
+      "y": 1504,
+      "who": ["pacioli", "leonardo"],
+      "text": "Florence pays Luca Pacioli for a set of geometric solids. The entry stands among the costs of Leonardo’s wall painting, the Battle of Anghiari. Scholars who print the document for Leonardo’s sake leave the line on Pacioli out. The cube that Leonardo drew for Pacioli’s book, open on all six sides, has five handles.",
+      "sources": [
+        { "t": "P. Marani, Leonardo’s cartonetti for Luca Pacioli’s Platonic bodies (2016)", "u": "https://re.public.polimi.it/retrieve/e0c31c09-0238-4599-e053-1705fe0aef77/Art.%20x%20Pedretti%20Leonardo%27s%20cartonetti%20PDF.pdf" },
+        { "t": "G. Hart, Luca Pacioli’s polyhedra", "u": "https://georgehart.com/virtual-polyhedra/pacioli.html" }
+      ]
+    },
+    "leonardo_octa": {
+      "y": 1509,
+      "who": ["leonardo", "pacioli", "kepler"],
+      "text": "A few plates on in Luca Pacioli’s Divine Proportion, Leonardo’s octahedron wears a pyramid on every face: a star of two tetrahedra, which Johannes Kepler will name stella octangula a century later. A library in Kansas City has it on a bronze plaque by the front door. Without the pyramids: eight windows, seven handles.",
+      "sources": [
+        { "t": "Luca Pacioli (Linda Hall Library, Scientist of the Day)", "u": "https://www.lindahall.org/about/news/scientist-of-the-day/luca-pacioli/" },
+        { "t": "Stellated octahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Stellated_octahedron" },
+        { "t": "Divina proportione (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Divina_proportione" }
+      ]
+    },
+    "tanglecube": {
+      "y": 1988,
+      "when": "about 1988",
+      "who": ["hirzebruch", "banchoff", "curtis"],
+      "text": "Lecturing in Berkeley, Friedrich Hirzebruch regrets that he cannot picture a surface whose equation he knows well. Thomas Banchoff has a computer draw it. Next term he puts the equation to first-year students, and overnight Cassidy Curtis draws all its shapes by hand. No teacher ever had better homework, says Banchoff.",
+      "sources": [
+        { "t": "T. Banchoff, The best homework ever? (Brown Alumni Monthly, December 1996)", "u": "https://www.math.brown.edu/tbanchof/BHE.pdf" },
+        { "t": "Tanglecube (MathWorld)", "u": "https://mathworld.wolfram.com/Tanglecube.html" }
+      ]
+    },
+    "menger": {
+      "y": 1926,
+      "who": ["menger", "broden", "nazareth", "voth"],
+      "text": "Cut a cube into 27 and take out the middle one and the six in the faces: six mouths that meet inside, five handles. Do so to each cube left, for ever. What remains, Karl Menger shows, is a curve with room for every other. In 2024 three Toronto teenagers and their mentor Malors Espinosa prove every knot is in it too.",
+      "sources": [
+        { "t": "Menger sponge (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Menger_sponge" },
+        { "t": "Teen mathematicians tie knots through a mind-blowing fractal (Quanta, 2024)", "u": "https://www.quantamagazine.org/teen-mathematicians-tie-knots-through-a-mind-blowing-fractal-20241126/" },
+        { "t": "Genus of the stages of the Menger sponge (OEIS A135918)", "u": "https://oeis.org/A135918" }
+      ]
+    },
+    "clebsch": {
+      "y": 1872,
+      "who": ["clebsch", "weiler"],
+      "text": "Alfred Clebsch shows the academy in Göttingen two models by a student, Adolf Weiler: his surface of the third degree, on which all 27 straight lines are real, and the lines alone. Three months later he is dead of diphtheria, at 39. Lifted to the 3-sphere it closes up with six handles, and every line becomes a circle.",
+      "sources": [
+        { "t": "J. Baez, Clebsch surface (Visual Insight)", "u": "https://blogs.ams.org/visualinsight/2016/03/01/clebsch-surface/" },
+        { "t": "R. Kaenders, Die Diagonalfläche aus Keramik (DMV-Mitteilungen, 1999, in German)", "u": "https://mathedidaktik.uni-koeln.de/fileadmin/MathematikFiles/kaenders/kaenders_06.pdf" },
+        { "t": "Alfred Clebsch (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Clebsch/" }
+      ]
+    },
+    "seven_wheel": {
+      "y": 2005,
+      "who": ["sequin", "van-wijk"],
+      "text": "Taken with the marble of Klein’s surface in Berkeley, Carlo Séquin seeks a shape for the next of its kind, with seven handles. He struggles for months, stops, and by 2012 has drawings. In 2014 Jack van Wijk’s program bears them out with a wheel: over its rim and through seven holes stream 72 heptagons, in 35 colours.",
+      "sources": [
+        { "t": "J. van Wijk, Visualization of regular maps: the chase continues (2014)", "u": "https://vis.cs.ucdavis.edu/vis2014papers/TVCG/papers/2614_20tvcg12-vanwijk-2352952.pdf" },
+        { "t": "C. Séquin, My search for symmetrical embeddings of regular maps (Bridges, 2010)", "u": "https://archive.bridgesmathart.org/2010/bridges2010-85.pdf" }
+      ]
+    },
+    "kusner_five": {
+      "y": 1972,
+      "who": ["morin", "francis", "kusner"],
+      "text": "Bernard Morin gives George Francis a souvenir: a French tobacco pouch that shuts in a swirl of folds. Francis draws spheres that turn inside out in that way, with any number of folds. With five the sphere lies double, halfway, on this one-sided surface; with three, on Boy’s. Robert Kusner finds the least bent for each.",
+      "sources": [
+        { "t": "G. Francis, Drawing surfaces and their deformations: the tobacco pouch eversions of the sphere (1980)", "u": "https://gkfweb.math.illinois.edu/glsimEck/Docs/TobaccoPouchEversions.pdf" },
+        { "t": "J. Sullivan, The Optiverse and other sphere eversions (arXiv, 1999)", "u": "https://arxiv.org/abs/math/9905020" },
+        { "t": "Boy’s surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Boy%27s_surface" }
+      ]
+    },
+    "boy_cube": {
+      "y": 1985,
+      "who": ["petit"],
+      "text": "Jean-Pierre Petit, a physicist, had drawn strips for the magazine Spirou under another name. In a comic book on topology he squares off Boy’s surface: three slabs that cross at right angles. 28 corners − 42 edges + 15 faces = 1, a projective plane. His hero counts 43 and 16, one too many of each, and still gets 1.",
+      "sources": [
+        { "t": "J.-P. Petit, Topo the World (the comic book in English; the count is on page 47)", "u": "https://archive.org/details/TopoTheWorld-English-JeanPierrePetit" },
+        { "t": "Boy’s surface (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/boy/boy.shtml" },
+        { "t": "Jean-Pierre Petit (Wikipedia, in French)", "u": "https://fr.wikipedia.org/wiki/Jean-Pierre_Petit" }
+      ]
+    },
+    "ida": {
+      "y": 1987,
+      "who": ["francis", "cox", "idaszak"],
+      "text": "George Francis, a mathematician, Donna Cox, an artist, and Ray Idaszak, a programmer, uncurl the Roman surface into a Klein bottle. It looks like an owl or a woman’s torso; they call it the Etruscan Venus, as the Etruscans came before Rome. Its twelve pinches cancel; what is left is named for Idaszak, who saw it first.",
+      "sources": [
+        { "t": "I. Peterson, Twists of space (Science News, 1987; copy)", "u": "https://new.math.uiuc.edu/oldnew/venus/VenusIvars87.txt" },
+        { "t": "Ida surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Ida_surface" }
+      ]
+    },
+    "lawson_klein": {
+      "y": 1970,
+      "who": ["lawson", "clifford"],
+      "text": "Blaine Lawson turns a great circle of the 3-sphere once round in one plane and meanwhile half round in another. It comes home the wrong way about, and so sweeps out a Klein bottle. Other turns give an endless row, soap films all, of which only Clifford’s torus does not cut itself. In the picture the circles stay round.",
+      "sources": [
+        { "t": "H. B. Lawson, Complete minimal surfaces in S³ (Annals of Mathematics, 1970; scan)", "u": "https://math.jhu.edu/~js/Math748/lawson.s3.pdf" },
+        { "t": "Möbius strip: making the boundary circular (Wikipedia)", "u": "https://en.wikipedia.org/wiki/M%C3%B6bius_strip" }
+      ]
+    },
+    "lawson_dyck": {
+      "y": 1970,
+      "who": ["lawson", "dyck"],
+      "text": "Every closed surface but the projective plane can be a soap film in the 3-sphere, proves Blaine Lawson, who has a degree in Russian literature too. The one with three crosscaps, Walther Dyck’s, takes twelve pieces: 11 corners − 24 sides + 12 = −1. Seen in space it has a threefold axis and three windows.",
+      "sources": [
+        { "t": "H. B. Lawson, Complete minimal surfaces in S³ (Annals of Mathematics, 1970; scan)", "u": "https://math.jhu.edu/~js/Math748/lawson.s3.pdf" },
+        { "t": "H. Blaine Lawson (Wikipedia)", "u": "https://en.wikipedia.org/wiki/H._Blaine_Lawson" },
+        { "t": "Dyck’s surface (MathWorld)", "u": "https://mathworld.wolfram.com/DycksSurface.html" }
+      ]
+    },
+    "lawson_four": {
+      "y": 1966,
+      "who": ["almgren", "lawson"],
+      "text": "Frederick Almgren, once a Navy pilot, learnt in a thunderstorm from his instruments that he was upside down. A sphere, he proves, can be a soap film in the 3-sphere only as a great sphere; so the projective plane, a sphere laid double, cannot. In 1970 Blaine Lawson builds a film with four crosscaps, of sixteen pieces.",
+      "sources": [
+        { "t": "H. B. Lawson, Complete minimal surfaces in S³ (Annals of Mathematics, 1970; scan)", "u": "https://math.jhu.edu/~js/Math748/lawson.s3.pdf" },
+        { "t": "Frederick Almgren (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Almgren/" },
+        { "t": "S. Brendle, Minimal surfaces in S³: a survey of recent results (arXiv)", "u": "https://arxiv.org/abs/1307.6938" }
+      ]
+    },
+    "paper_triangle": {
+      "y": 2021,
+      "who": ["schwartz"],
+      "text": "Richard Schwartz takes a paper band, cut on the slant, for a parallelogram, and a proof falls short. Two years on he cuts a real one: “Oh, my God, it’s not the parallelogram. It’s a trapezoid.” Now the number comes out: uncreased paper must be longer than √3 times its width. At the limit the band lies flat, a triangle.",
+      "sources": [
+        { "t": "Mathematician solves 50-year-old Möbius strip puzzle (Scientific American, 2023)", "u": "https://www.scientificamerican.com/article/mathematicians-solve-50-year-old-moebius-strip-puzzle1/" },
+        { "t": "R. Schwartz, The optimal paper Moebius band (arXiv)", "u": "https://arxiv.org/abs/2308.12641" }
+      ]
+    },
+    "elastic_band": {
+      "y": 1930,
+      "who": ["sadowsky", "starostin", "van-der-heijden"],
+      "text": "Glue a strip of paper with half a twist and let go: it springs into one shape, the one that costs least bending. Michael Sadowsky asks which. Seventy-seven years later Eugene Starostin and Gert van der Heijden, in London, compute it: in a wide strip, nearly flat triangles between sharp bends, as in crumpled paper.",
+      "sources": [
+        { "t": "E. Starostin and G. van der Heijden, The shape of a Möbius strip (their page)", "u": "https://www.homepages.ucl.ac.uk/~ucesest/moebius.html" },
+        { "t": "M. Sadowsky, An elementary proof for the existence of a developable Möbius band (1930, translated; arXiv)", "u": "https://arxiv.org/abs/1408.3034" },
+        { "t": "Möbius at rest (Plus Magazine)", "u": "https://plus.maths.org/mobius-rest" }
+      ]
+    },
+    "hexaflexagon": {
+      "y": 1939,
+      "who": ["stone", "tuckerman", "feynman", "tukey"],
+      "text": "Arthur Stone, 23 and new at Princeton, trims an inch off American paper to fit his English binder and folds the strips for fun. Nine triangles make a hexagon that opens like a bud and shows a face not seen before. A Flexagon Committee of four is formed. The strip is a Möbius band, and its one edge is a knot.",
+      "sources": [
+        { "t": "M. Gardner, Flexagons (Scientific American, December 1956)", "u": "https://www.scientificamerican.com/article/flexagons/" },
+        { "t": "Flexagon (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Flexagon" }
+      ]
+    },
+    "boy_cap": {
+      "y": 2013,
+      "who": ["sequin"],
+      "text": "Open Boy’s surface at its pole, pull the hole wide, and a round sheet is left, one-sided by way of three tunnels. Carlo Séquin sews such caps over holes: one closes a disc to a projective plane, two make a Klein bottle, with no pinch. He proposes one as a straw hat and, turned over, as a coffee cup.",
+      "sources": [
+        { "t": "C. Séquin, Cross-Caps, Boy Caps, Boy Cups (Bridges, 2013)", "u": "https://archive.bridgesmathart.org/2013/bridges2013-207.pdf" },
+        { "t": "C. Séquin, Construction of a Cubist Girl Cap (Berkeley, 2013)", "u": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2013/EECS-2013-130.pdf" }
+      ]
+    },
+    "schwarz_p": {
+      "y": 1966,
+      "who": ["schoen-a", "nitsche", "schwarz"],
+      "text": "With a toy bought for his children Alan Schoen moulds saddles of plastic and joins them side to side. An endless surface grows, then a second: this one. He must telephone an expert to learn that Hermann Amandus Schwarz had both a century before. He names it P, for primitive; others call it the plumber’s nightmare.",
+      "sources": [
+        { "t": "A. Schoen, Triply periodic minimal surfaces (his own account)", "u": "https://schoengeometry.com/e-tpms.html" },
+        { "t": "The Primitive (P) surface (EPINET, Canberra)", "u": "https://epinet.anu.edu.au/page/epinet2_mathematics_p_surface" },
+        { "t": "Schwarz minimal surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Schwarz_minimal_surface" }
+      ]
+    },
+    "schwarz_d": {
+      "y": 1865,
+      "who": ["schwarz", "kummer"],
+      "text": "A wire bent along four edges of a tetrahedron holds a skin of gelatine, which lasts where a soap film would not: Ernst Kummer shows it to the academy in Berlin for Hermann Amandus Schwarz, 22. Half-turns about the wires carry it through all of space without a crossing. Each piece is eight triangles of 90°, 45° and 30°.",
+      "sources": [
+        { "t": "H. A. Schwarz, Gesammelte Mathematische Abhandlungen I, page 3 (1890, in German)", "u": "https://archive.org/details/gesammeltemathem01schwuoft" },
+        { "t": "The Diamond (D) surface (EPINET, Canberra)", "u": "https://epinet.anu.edu.au/page/epinet2_mathematics_d_surface" }
+      ]
+    },
+    "gyroid": {
+      "y": 1968,
+      "who": ["schoen-a", "lawson", "grosse-brauckmann", "wohlgemuth"],
+      "text": "Alan Schoen’s recipe for pairing endless nets fails, and leads him to a surface with no mirror or straight line. NASA frets over his “playing with soap bubbles”. Blaine Lawson helps him place it between Schwarz’s P and D; that it never cuts itself is proved in 1996. Some green butterflies have it in their wing scales.",
+      "sources": [
+        { "t": "A. Schoen, Triply periodic minimal surfaces (his own account)", "u": "https://schoengeometry.com/e-tpms.html" },
+        { "t": "S. Hyde and G. Schröder-Turk, Alan Hugh Schoen (Physics Today, 2024)", "u": "https://physicstoday.aip.org/obituaries/alan-hugh-schoen" },
+        { "t": "The Gyroid (EPINET, Canberra)", "u": "https://epinet.anu.edu.au/page/epinet2_mathematics_g_surface" }
+      ]
+    },
+    "petersen": {
+      "y": 1898,
+      "who": ["petersen", "bavard"],
+      "text": "Julius Petersen’s network has ten corners and fifteen lines. Laid like this it leaves one piece: a disc with thirty sides, joined in pairs. As a regular hyperbolic thirty-gon with 120° corners it holds the largest circle that a closed hyperbolic surface with three handles has room for, shows Christophe Bavard in 1996.",
+      "sources": [
+        { "t": "C. Bavard, Disques extrémaux et surfaces modulaires (1996)", "u": "https://www.numdam.org/item/AFST_1996_6_5_2_191_0/" },
+        { "t": "A. Brouwer, Petersen graph", "u": "https://aeb.win.tue.nl/graphs/Petersen.html" }
+      ]
+    }
+  },
+  "people": {
+    "michalet": { "name": "Xavier Michalet", "born": null, "died": null, "tag": "physicist, Paris" },
+    "bensimon": { "name": "David Bensimon", "born": null, "died": null, "tag": "physicist, Paris" },
+    "kinoshita": { "name": "Shin’ichi Kinoshita", "born": 1925, "died": null, "tag": "topologist, Osaka and Florida State" },
+    "yu": { "name": "Chris Yu", "born": null, "died": null, "tag": "computer scientist, Carnegie Mellon" },
+    "brakensiek": { "name": "Caleb Brakensiek", "born": null, "died": null, "tag": "independent researcher" },
+    "schumacher": { "name": "Henrik Schumacher", "born": null, "died": null, "tag": "mathematician, Aachen" },
+    "ferguson-c": { "name": "Claire Ferguson", "born": null, "died": null, "tag": "writer, Helaman’s wife" },
+    "lacoste": { "name": "Ulysse Lacoste", "born": 1981, "died": null, "tag": "sculptor in metal, Paris and Burgundy" },
+    "benzoni-gavage": { "name": "Sylvie Benzoni-Gavage", "born": 1967, "died": null, "tag": "mathematician, Institut Henri Poincaré" },
+    "mizhaev": { "name": "Ruslan Mizhaev", "born": null, "died": null, "tag": "independent researcher" },
+    "rost": { "name": "Gergely Röst", "born": null, "died": null, "tag": "mathematician, Szeged" },
+    "vigh": { "name": "Viktor Vígh", "born": null, "died": null, "tag": "geometer, Szeged" },
+    "hirzebruch": { "name": "Friedrich Hirzebruch", "born": 1927, "died": 2012, "tag": "mathematician, Bonn" },
+    "curtis": { "name": "Cassidy Curtis", "born": null, "died": null, "tag": "student at Brown, later an animator" },
+    "menger": { "name": "Karl Menger", "born": 1902, "died": 1985, "tag": "mathematician, Vienna and Chicago" },
+    "broden": { "name": "Joshua Broden", "born": null, "died": null, "tag": "student, Toronto" },
+    "nazareth": { "name": "Noah Nazareth", "born": null, "died": null, "tag": "student, Toronto" },
+    "voth": { "name": "Niko Voth", "born": null, "died": null, "tag": "student, Toronto" },
+    "clebsch": { "name": "Alfred Clebsch", "born": 1833, "died": 1872, "tag": "mathematician, Göttingen" },
+    "weiler": { "name": "Adolf Weiler", "born": 1851, "died": 1916, "tag": "mathematician, Zürich" },
+    "van-wijk": { "name": "Jack van Wijk", "born": 1959, "died": null, "tag": "computer scientist, Eindhoven" },
+    "francis": { "name": "George Francis", "born": null, "died": null, "tag": "mathematician, Urbana" },
+    "petit": { "name": "Jean-Pierre Petit", "born": 1937, "died": null, "tag": "physicist and comic artist, Marseille" },
+    "cox": { "name": "Donna Cox", "born": null, "died": null, "tag": "artist, Urbana" },
+    "idaszak": { "name": "Ray Idaszak", "born": null, "died": null, "tag": "programmer, Urbana" },
+    "almgren": { "name": "Frederick Almgren", "born": 1933, "died": 1997, "tag": "geometer, Princeton" },
+    "sadowsky": { "name": "Michael Sadowsky", "born": 1902, "died": 1967, "tag": "mechanician, Berlin and United States" },
+    "starostin": { "name": "Eugene Starostin", "born": null, "died": null, "tag": "mechanician, University College London" },
+    "van-der-heijden": { "name": "Gert van der Heijden", "born": null, "died": null, "tag": "mechanician, University College London" },
+    "stone": { "name": "Arthur Stone", "born": 1916, "died": 2000, "tag": "topologist, Manchester and Rochester" },
+    "tuckerman": { "name": "Bryant Tuckerman", "born": 1915, "died": 2002, "tag": "mathematician, Princeton" },
+    "feynman": { "name": "Richard Feynman", "born": 1918, "died": 1988, "tag": "physicist, Princeton and Caltech" },
+    "tukey": { "name": "John Tukey", "born": 1915, "died": 2000, "tag": "statistician, Princeton" },
+    "schoen-a": { "name": "Alan Schoen", "born": 1924, "died": 2023, "tag": "physicist, NASA and Carbondale, Illinois" },
+    "nitsche": { "name": "Johannes Nitsche", "born": 1925, "died": 2006, "tag": "analyst of minimal surfaces, Minnesota" },
+    "grosse-brauckmann": { "name": "Karsten Große-Brauckmann", "born": null, "died": null, "tag": "geometer, Germany" },
+    "wohlgemuth": { "name": "Meinhard Wohlgemuth", "born": null, "died": null, "tag": "geometer, Germany" },
+    "bavard": { "name": "Christophe Bavard", "born": null, "died": null, "tag": "geometer, Bordeaux" }
+  }
+}

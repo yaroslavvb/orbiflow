@@ -1,6 +1,7 @@
 // gl3-mesh.js — Procedural 3D mesh builders (icosphere, spikes, crosscaps, mirror plates,
 // tubes/strips/rosettes, and WebGL-free buildExtendedMesh) extracted from gl3.js.
 
+import { RAIL } from './drawing-lines.js';
 import { roundPoint } from './round-plate.js';
 import { CUSP_FADE, END_COLS, HORN_LEN, cuspHalf, cuspLeft, cuspTint, plateSheet } from './open-end.js';
 import { bandPoint, bandRim, columnsFor, cornerFeats, cornerSpots, cupOf, endRows, skirtOf, tubePlace, tubeRims } from './rim.js';
@@ -95,8 +96,8 @@ const cuffCol = (deco, th, ...keys) => (keys.some((k) => chosen(deco, k)) ? th.h
 const CUFF = 0.03;
 /** A cone point's own part is in its feature's colour. */
 const coneCol = (deco, th, ic) => (ic.f !== undefined && deco.color && deco.color(ic.f)) || th.ink;
-/** How thick a mirror is drawn (a red rail along the edge of the sheet), and how large the bead at its corner. */
-export const RAIL = 0.028;
+/** How large the bead is at a mirror's corner. (RAIL: how thick the mirror is drawn, a red rail along the edge of the sheet.) */
+export { RAIL };
 export const CORNER_BEAD = 0.048;
 /** A corner is seen while a part of its bead is: to so far from the bead's middle (gl3-names.js, what hides a mark). */
 export const BEAD_SEEN = 0.75 * CORNER_BEAD;
@@ -226,6 +227,18 @@ export function sectorTable(n) {
 }
 for (const n of [8, 16, 20, 24, 28, 32, 40, 48]) sectorTable(n);
 
+/** A ball as thick as a line, where that ends (extrudeCurve leaves a tube open). It lies in the mesh, and is no call of its own to the card, as a bead is: a polyhedron has up to ninety. */
+export function roundOff(G, q, r, col, sides = 8) {
+  const rows = 5, { cs, sn } = sectorTable(sides), c4 = [col[0], col[1], col[2], 1];
+  G.room(rows * sides, (rows - 1) * sides * 6);
+  const base = G.pn();
+  for (let i = 0; i < rows; i++) {
+    const a = (Math.PI * i) / (rows - 1), s = Math.sin(a), z = -Math.cos(a);
+    for (let j = 0; j < sides; j++) { const u = [s * cs[j], s * sn[j], z]; G.put([q[0] + r * u[0], q[1] + r * u[1], q[2] + r * u[2]], u, c4, 0, 3); }
+  }
+  triGrid(G, base, rows, sides, false, true, true);
+}
+
 /** Extrude a sleek circular-section 3D tube of radius `r` along polyline `rawPts` (`closed`: loop). */
 export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) {
   // (r: one thickness, or one for every point of rawPts: a mirror thins along an open end. left: how much of it is
@@ -247,8 +260,10 @@ export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) 
     const b = closed ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
     T.push(safeNorm(sub(b, a), [1, 0, 0]));
   }
-  let nv = perp3(T[0]);
-  const rings = n + (closed ? 1 : 0);
+  const rings = n + (closed ? 1 : 0), N = [perp3(T[0])];
+  for (let i = 1; i < rings; i++) { const tg = T[i % n], from = N[i - 1]; N.push(safeNorm(sub(from, scale(tg, dot(from, tg))), perp3(tg))); }
+  // (carried once round a closed line, a frame comes home turned, by up to half a side of the tube: it stood open there, and one saw through. The turn is taken back evenly on the way)
+  const side = (2 * Math.PI) / sides, turned = closed ? Math.atan2(dot(cross(N[0], N[n]), T[0]), dot(N[0], N[n])) : 0, back = turned - side * Math.round(turned / side);
   G.room(rings * sides, (rings - 1) * sides * 6);
   const base = G.pn();
   const { cs: csTab, sn: snTab } = sectorTable(sides);
@@ -256,11 +271,9 @@ export function extrudeCurve(G, rawPts, closed, r, col, sides = 8, left = null) 
   for (let i = 0; i < rings; i++) {
     const k = i % n, tg = T[k];
     if (ls) c4[3] = ls[k];
-    if (i > 0) {
-      const d = dot(nv, tg);
-      nv = safeNorm(sub(nv, scale(tg, d)), perp3(tg));
-    }
-    const bv = safeNorm(cross(tg, nv), perp3(tg)), p = pts[k], rk = rs ? rs[k] : r;
+    let nv = N[i], bv = safeNorm(cross(tg, nv), perp3(tg));
+    if (back) { const a = (-back * i) / n, c = Math.cos(a), s = Math.sin(a), x = nv; nv = [c * x[0] + s * bv[0], c * x[1] + s * bv[1], c * x[2] + s * bv[2]]; bv = [c * bv[0] - s * x[0], c * bv[1] - s * x[1], c * bv[2] - s * x[2]]; }
+    const p = pts[k], rk = rs ? rs[k] : r;
     for (let j = 0; j < sides; j++) {
       const cs = csTab[j], sn = snTab[j];
       const u = [nv[0] * cs + bv[0] * sn, nv[1] * cs + bv[1] * sn, nv[2] * cs + bv[2] * sn];

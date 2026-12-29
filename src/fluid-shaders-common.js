@@ -341,9 +341,50 @@ uniform vec2 uSymT[12];
 uniform vec4 uSymA[12];
 `;
 
-/** A spot's ink laid over the ink `cur`: `wExpr`, how much of the spot is at the place; `isHardExpr`, whether it has an edge. */
-export function blendInkIntoCurGLSL(wExpr, rgbExpr, isHardExpr, indent = '  ') {
-  return `${indent}float alpha = clamp(1.0 - exp(-(${wExpr}) * (${isHardExpr} > 0.5 ? 0.14 : 1.5)), 0.0, 1.0);
+/**
+ * How the programs are told that a packet's ink is laid: 1 where its spot has an edge (a well's), 0 where that is soft, and below that the ink of a jet whose nozzle is narrower than the page's own (nozzle.js): minus so many times as
+ * fast as from one of that size (jet-packets.js, inkRate). A stroke of the pencil is soft at any size of the nozzles.
+ */
+export const inkKind = (pkt) => (pkt.inkOnly ? 1 : pkt.inkRate > 1 ? -pkt.inkRate : 0);
+
+/**
+ * The ink of such a narrow nozzle, for all the programs that lay a jet's. At the page's own size a jet lays a round soft spot in every step, each half of its width from the last, and they join into a stream. The fluid goes as fast past a
+ * nozzle that is five times as narrow: there the same spots stood two and three widths apart, a string of beads, and at the least size with nothing between them. So such a spot is laid along the way that the fluid goes from one lay to the
+ * next, and a stream has the same ink in it at any size and any speed, to two hundredths of what the round spots gave it at the page's own (test/jets-nozzle.test.js).
+ *   inkTimes    how many times as fast a spot is laid (1: as ever), of the kind `kind` (inkKind), which asks to be `r` wide and is laid `wide`: a grid lays none narrower than its cells, and fluid is under that one for longer. (At the page's
+ *               own size it is one outright: a card may find a hair more in r / wide where the two are the same, and a hair more than one is a narrow nozzle)
+ *   spotOnWay   how much of a soft spot fluid gets that goes past it, the mean over its way, half of it to either side of the place where it is now. The place is `d2` (squared) from the middle of the spot, `dw` is the product
+ *               of the line from there with the way, and `w2` the square of the way's length; `inv`: one over the square of the spot's width. (By the error function, Abramowitz and Stegun's 7.1.27, and over a short way by two terms of the
+ *               series: to 1.5 parts in 1000 of a whole spot. It is asked for only where the way comes as near to the spot as a round one is ink at all, for most copies are far from most places)
+ */
+export const NARROW_INK_GLSL = `
+float inkTimes(float kind, float r, float wide) { return kind < -1.0 ? max(1.0, -kind * r / wide) : 1.0; }
+float spotOnWay(float d2, float dw, float w2, float inv) {
+  float l2 = w2 * inv, t0 = clamp(-dw / max(w2, 1e-20), -0.5, 0.5);
+  if ((d2 + t0 * (2.0 * dw + t0 * w2)) * inv > 14.0) return 0.0;
+  float l = max(1e-6, sqrt(l2)), mid = dw * inv / l;
+  if (l2 < 0.4) return exp(-d2 * inv) * (1.0 + l2 * (2.0 * mid * mid - 1.0) / 12.0);
+  vec2 end = vec2(mid + 0.5 * l, mid - 0.5 * l), t = abs(end), q = 1.0 + t * (0.278393 + t * (0.230389 + t * (0.000972 + t * 0.078108)));
+  q *= q;
+  vec2 part = sign(end) * (1.0 - 1.0 / (q * q));
+  return exp(mid * mid - d2 * inv) * 0.8862269 * (part.x - part.y) / l;
+}
+`;
+
+/**
+ * The way that the fluid goes at a place of the piece from one lay of the ink to the next, by the flow that carries the ink. None is asked for where every nozzle has the page's own size: uInkWay is 0 then. lineOnDisc: on the hyperbolic
+ * plane the line to the place `z` of the disc from a spot near it, whose place is one of the hyperboloid: by the disc's two directions there, as the flow is told, and as long as it is on the surface. (Told by the places in the disc, for a
+ * product of two places on the hyperboloid has not the digits for a spot so small.)
+ */
+export const INK_WAY_GLSL = `
+uniform sampler2D uInkFlow;
+uniform float uInkWay;                   // (seconds)
+vec2 inkWay(vec2 uv) { return uInkWay > 0.0 ? uInkWay * textureLod(uInkFlow, uv, 0.0).xy : vec2(0.0); }
+vec2 lineOnDisc(vec3 from, vec2 z) { return (z - from.xy / (1.0 + from.z)) * sqrt(2.0 * (1.0 + from.z) / max(1e-5, 1.0 - dot(z, z))); }`;
+
+/** A spot's ink laid over the ink `cur`: `wExpr`, how much of the spot is at the place; `isHardExpr`, whether it has an edge; `timesExpr`, how many times as fast a soft one is laid (NARROW_INK_GLSL). */
+export function blendInkIntoCurGLSL(wExpr, rgbExpr, isHardExpr, indent = '  ', timesExpr = '') {
+  return `${indent}float alpha = clamp(1.0 - exp(-(${wExpr}) * (${isHardExpr} > 0.5 ? 0.14 : 1.5${timesExpr ? ` * ${timesExpr}` : ''})), 0.0, 1.0);
 ${indent}vec3 srcRgb = clamp(${rgbExpr}, 0.0, 1.0) * alpha;
 ${indent}cur = vec4(clamp(srcRgb + cur.rgb * (1.0 - alpha), 0.0, 1.0), clamp(alpha + cur.a * (1.0 - alpha), 0.0, 1.0));`;
 }

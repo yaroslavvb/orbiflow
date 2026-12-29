@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  CARDS, PEOPLE, KIND, FIELDS, kindOf, sigOfCard, cardIdOf, cardFor, isGeneral, hueOf, signOf, factsOf, readingOf,
+  CARDS, MODELS, PEOPLE, KIND, FIELDS, kindOf, modelsOf, sigOfCard, cardIdOf, cardFor, isGeneral, hueOf, signOf, factsOf, readingOf,
   yearText, lifeOf, whenOf, shortWhen, dayOf, initialsOf, shortName, chipName, peopleOf, standingOf, everyone, fieldLinks, fieldsUsed, placeOf, tokenOf,
 } from '../src/cards.js';
 import { KIND_IDS } from '../src/kinds.js';
@@ -396,7 +396,9 @@ test('every card has a sign and a hue, every field a sign', () => {
 test('the people: who they are, when they lived, and where they come in', () => {
   const all = everyone();
   assert.ok(all.length >= 150, `${all.length} people`);
-  assert.equal(all.length, Object.keys(PEOPLE).length, 'nobody is held who is on no card');
+  assert.deepEqual(Object.keys(PEOPLE).filter((p) => !all.includes(p)), [], 'nobody is held who stands nowhere');
+  // (a drawing that is one surface and covers others leads to the card of the one that it is: Lajos Szilassi's torus to ○, and not to 632)
+  assert.deepEqual([standingOf('szilassi').find((s) => s.k === 'szilassi').id, standingOf('menger').map((s) => [s.id, s.of])], ['wp-o', [[null, 'ooooo']]]);
   for (const pid of all) {
     const p = PEOPLE[pid];
     assert.ok(p.name.length > 3 && p.tag.length > 2 && p.tag.length <= MAX.tag, pid);
@@ -404,7 +406,11 @@ test('the people: who they are, when they lived, and where they come in', () => 
     if (Number.isInteger(p.born) && Number.isInteger(p.died)) assert.ok(p.died - p.born >= 15 && p.died - p.born <= 105, `${pid}: lived ${p.died - p.born} years`);
     const at = standingOf(pid);
     assert.ok(at.length >= 1, `${pid} stands somewhere`);
-    for (const s of at) assert.ok((CARDS[s.id][s.at][s.k].who || []).includes(pid) && CARDS[s.id][s.at][s.k].head === s.head, `${pid} on ${s.id}`);
+    for (const s of at) {
+      // (a drawing whose surface has no card stands under the surface's own name)
+      if (s.at === 'models') { const sig = s.id ? sigOfCard(s.id) : parseSignature(s.of), all = modelsOf(sig); assert.ok(MODELS[s.k].who.includes(pid) && all.some((m) => m.id === s.k && m.name === s.head), `${pid} in the story of ${s.k} on ${s.id || s.of}`); }
+      else assert.ok((CARDS[s.id][s.at][s.k].who || []).includes(pid) && CARDS[s.id][s.at][s.k].head === s.head, `${pid} on ${s.id}`);
+    }
     assert.deepEqual(at.map((s) => (s.y === null ? Infinity : s.y)), at.map((s) => (s.y === null ? Infinity : s.y)).sort((a, b) => a - b), `${pid}: by year`);
     assert.match(initialsOf(p.name), /^\p{Lu}{1,2}$/u, `${pid}: ${initialsOf(p.name)}`);
     assert.ok(chipName(pid).length >= 2 && chipName(pid).length <= 24, `${pid}: ${chipName(pid)}`);

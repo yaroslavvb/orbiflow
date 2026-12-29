@@ -2,7 +2,7 @@
 // cover? The short and long circles can have very different magnifications.
 // Follow gl3-model's actual UV grid and the view used for this draw.
 import { meshOf } from './surface-mesh.js';
-import { SHAPES } from './surface-shapes.js';
+import { TORUS } from './torus-shape.js';
 
 function project(vp, pos, i, xy, k) {
   const x = pos[i], y = pos[i + 1], z = pos[i + 2];
@@ -28,7 +28,7 @@ export function createTorusMeter() {
     lastW = W; lastH = H; lastWidth = width; lastHeight = height;
     prev.set(vp);
 
-    const { pos, tri, grids } = meshOf(SHAPES.torus), [, rows, cols] = grids[0];
+    const { pos, tri, grids } = meshOf(TORUS), [, rows, cols] = grids[0];
     let peak = 0, weight = 0, sum = 0;
     // Sample every fourth row and column. Take one actual triangle at
     // each site, facing the eye and wholly inside the viewport.

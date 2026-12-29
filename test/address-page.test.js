@@ -209,3 +209,22 @@ test('n-1214-155117: the view that he chose stays with every surface, over a rel
   // (loaded again in the middle of it, the page goes on as it would have: on ff the band is no sign of a choice, and the tab remembers whose it was)
   await Promise.all(['band', 'log'].map(async (chart) => { const at = its[chart][1], [here, on] = await again(at, says('237')); assert.deepEqual([here.bar, ...inView([on])], [at.bar, `237 ${chart}`], chart); }));
 });
+
+// His ask, typed Mon 28 Dec 2026, about 16:54, of the very small nozzle that Orbiflow Mini had got that day: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (The row by itself: nozzle-row.test.js.)
+test('the size of the Jets\' nozzles, set on the long list: the fluid and the address have it, a reload has it again, a surface that is typed keeps it, and an address that does not say it opens with the page\'s own', async () => {
+  const hold = [{ act: 'pointerdown', on: '#print-pick', type: 'touch' }, ...rest(40), { act: 'pointerup', type: 'touch' }, ...rest(3)], set = (v) => [run(`o.fluid.nozzle(${v})`), rest(25)];
+  const slide = (...places) => [...places.map((f) => ({ act: 'range', on: '#nozzle-range', f })), { act: 'range', on: '#nozzle-range', f: places.at(-1), last: true }, ...rest(25)];
+  /** What the page says of the size, the slider and the bar; and which slides the log has heard of since it was asked last. */
+  const SIZE = { act: 'run', js: `const s = o.state(), row = document.getElementById('print-nozzle'), log = o.skipLog.flush('manual'); return JSON.stringify({ size: s.jetsNozzle, api: o.fluid.nozzle(), row: !row.hidden && !row.parentElement.hidden, shown: document.getElementById('nozzle-range').value + ' ' + document.getElementById('nozzle-out').textContent, sig: s.sig, bar: decodeURIComponent(location.hash), log: (log?.trace ?? []).filter((x) => x.op === 'nozzle').map((x) => [x.from, x.to]), session: Object.fromEntries(Array.from({ length: sessionStorage.length }, (_, i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i))])) });` };
+  const said = (s) => new URLSearchParams(s.bar.slice(1)).get('nozzle'), its = (s) => [s.size, s.api, s.shown, said(s)];
+  const [opens, held, slid, other, bare, link, api, away, back] = await walk('#k=3333&print=jets', SIZE, hold, SIZE, slide(0.8, 0.5, 0.3, 0.11), SIZE, typed('*642'), SIZE, type('k=532&print=jets'), SIZE, type('k=3333&print=jets&nozzle=0.35'), SIZE, set(0.5), SIZE, run("o.setPrint('weave')"), rest(25), SIZE, run("o.setPrint('jets')"), rest(25), SIZE);
+  assert.deepEqual([its(opens), opens.row], [[1, 1, '1 1.00', null], false]); assert.ok(held.row, 'a hold of the key brings the row');
+  assert.deepEqual([its(slid), slid.log], [[0.2, 0.2, '0.2 0.20', '0.2'], [[1, 0.2]]], 'four steps of one slide, and one entry of the log');
+  assert.deepEqual([other.sig, ...its(other)], ['*642', 0.2, 0.2, '0.2 0.20', '0.2'], 'another surface, typed');
+  assert.deepEqual([bare.sig, ...its(bare)], ['532', 1, 1, '1 1.00', null], 'an address that does not say it');
+  assert.deepEqual([its(link), its(api)], [[0.35, 0.35, '0.35 0.35', '0.35'], [0.5, 0.5, '0.5 0.50', '0.5']]);
+  // (it is the Jets', whatever other print is in front for a while: principle 5)
+  assert.deepEqual([away.size, said(away), ...its(back)], [0.5, null, 0.5, 0.5, '0.5 0.50', '0.5']);
+  const [, loaded] = await again(slid, SIZE);
+  assert.deepEqual([its(loaded), loaded.bar], [its(slid), slid.bar], 'loaded again');
+});

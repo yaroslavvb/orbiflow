@@ -103,6 +103,11 @@
         <button class="print-opt" type="button" role="menuitemradio" data-print="pants" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Pants</span></button>
         <button class="print-opt" type="button" role="menuitemradio" data-print="draw" data-more="1" aria-checked="false"><span class="print-chk" aria-hidden="true"></span><span class="print-name">Draw</span></button>
         <div class="print-rows" id="print-rows" hidden>
+        <div class="print-visc" id="print-nozzle" hidden>
+          <label class="print-visc-lab" for="nozzle-range" title="Nozzle"><svg class="print-visc-ico" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 2.8h7.6v3.4h2.9v2.4l-3.9 4.4H9.2L5.3 8.6V6.2h2.9z"/><path fill="currentColor" stroke="none" d="M12 15.3c1.5 1.9 2.7 3.1 2.7 4.5a2.7 2.7 0 0 1-5.4 0c0-1.4 1.2-2.6 2.7-4.5z"/></svg><span class="jsr">Nozzle</span></label>
+          <input type="range" id="nozzle-range" min="0.1" max="1" step="0.05" value="1" aria-label="Jets nozzle">
+          <output class="print-visc-out" id="nozzle-out" for="nozzle-range">1.00</output>
+        </div>
         <div class="print-visc" id="print-visc" hidden>
           <label class="print-visc-lab" for="visc-range" title="Viscosity"><svg class="print-visc-ico" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c3.4 4.3 6.2 7.5 6.2 11.3a6.2 6.2 0 0 1-12.4 0c0-3.8 2.8-7 6.2-11.3z"/><path d="M9.3 15.2a2.9 2.9 0 0 0 2.3 2.6"/></svg><span class="jsr">Viscosity</span></label>
           <input type="range" id="visc-range" min="0" max="1" step="0.05" value="0.75" aria-label="Jets viscosity">
