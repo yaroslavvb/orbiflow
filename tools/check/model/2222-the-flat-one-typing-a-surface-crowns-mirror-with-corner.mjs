@@ -11,6 +11,8 @@ section('2222, the flat one + typing a surface + crowns ("mirror with corner poi
   await waitFrames(page, 2);
   let st = await state(page);
   ok(st.kind === 'E' && !(await page.$('#sub2')) && !(await page.$('.pane-title')), '2222 is flat: its pattern lies in the plane (no line over the picture says "Pattern", "Poincaré disc" or "plane" any more: his note of Wed 2 Dec 2026)');
+  // (once the print's own painter has it: until then the 2D canvas does, whose lines between the drops are half as bright again: QUEUE.md, item 72)
+  await page.waitForFunction(() => !window.orbiflow.shaders().active, null, { timeout: 20000 }); await waitFrames(page, 4);
   await snap(page, 'e0');
   await page.evaluate(() => { window.orbiflow.choose({ f: 0 }); window.orbiflow.choose({ f: 2 }); }); await waitFrames(page, 2);
   ok(await page.evaluate(() => { const l = window.orbiflow.stage.deco.loop; return !!(l && !l.cap && l.total > 3); }), 'two opposite corners: the arc between them is drawn over the front, and no loop yet (they have to lean first)');
