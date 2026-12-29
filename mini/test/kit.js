@@ -1,19 +1,16 @@
 // What the tests share. A view comes from a link, as on the page. Under it stand a
 // canvas and a hand, or a graphics card that only notes what it is asked to do.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
 import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
 import { meter } from '../meter.js';
 import { COLORS } from '../palette.js';
-import { inkGLSL } from '../prints/jets/ink.js';
 import { withPage } from '../prints/jets/page.js';
-import { streamGLSL } from '../prints/jets/stream.js';
-import { walkGLSL } from '../prints/jets/walk.js';
 import { viewer } from '../viewer.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
+import { functionsOf } from './glsl.js';
 
 // In CSS pixels, the laptop first. They are those of tools/lib/devices.mjs.
 export const screens = [
@@ -227,16 +224,39 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   return { draw, scene, tc, uniforms, live: () => live };
 }
 
-// A mark of the fluid of the landing. It changes with the shaders of its flow, but for their
-// comments, and with the numbers that they read.
+// What the picture of the landing's flow depends on, a line of numbers each: the jets, and what the functions of
+// the shaders that move the flow make of smooth sheets beside a dozen of them. No wording counts.
 export function fluidMark() {
-  let code;
-  const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
-  const { tones, lists, usual, ...numbers } = uniforms;
-  const shaders = [streamGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
-  const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
-  const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);
-  return createHash('sha256').update(text).digest('hex').slice(0, 12);
+  let code, layout;
+  const { uniforms } = jets('', {
+    made: (name, text) => name.startsWith('vec3(push') && (code = text),
+    seen: (target) => (layout = target.layout),
+  });
+  // A sheet is a number here, and what a look at it gives are waves. A step is a second long, or a change of
+  // the drag would hardly show.
+  const sheets = { velocity: 1, shot: 2, mirrored: 3, far: 4, surplus: 5 };
+  const read = (sheet, [x, y]) => range(4).map((k) => Math.sin(sheet + k + 9 * x - 7 * y));
+  const moment = { dt: 1, seconds: 4, ahead: 0, sum: 0.5, pull: 0.5 };
+  const given = { ...uniforms, ...layout, ...sheets, ...moment, read, listAt: (p) => flow.nearby(p) };
+  const flow = functionsOf(code, given);
+  const { low, span, side } = layout;
+  const spots = range(12).map((i) => {
+    const at = uniforms.places.slice(4 * i, 4 * i + 2);
+    const [u, v] = at.map((x, k) => (x + 0.02 - low[k]) / span[k]);
+    return [(u + (i % side[0])) / side[0], v / side[1]]; // on the pages in turn
+  });
+  const names = ['nearby', 'moved', 'early', 'late', 'fall', 'surplusOf', 'farOf', 'hold'];
+  const lines = {
+    ...Object.fromEntries(
+      ['jets', 'rhythms', 'slots', 'owners', 'places', 'copies'].map((n) => [n, uniforms[n]]),
+    ),
+    push: spots.map((p) => flow.push(p, [0, 0])),
+    ...Object.fromEntries(names.map((name) => [name, spots.map((p) => flow[name](p))])),
+  };
+  const short = (x) => +x.toPrecision(5);
+  return Object.entries(lines)
+    .map(([name, list]) => [name, ...list.flat().map(short)].join(' '))
+    .join('\n');
 }
 
 export const github = 'https://yaroslavvb.github.io/orbiflow/orbiflow-mini/';

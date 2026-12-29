@@ -9,9 +9,13 @@ import { encode } from '../viewer/link.js';
 import { fluidMark, jets, load } from './kit.js';
 
 test('the picture shows the fluid as it is now', () => {
-  const mark = readFileSync(new URL('landing.txt', import.meta.url), 'utf8').trim();
+  const saved = readFileSync(new URL('landing.txt', import.meta.url), 'utf8');
+  const [then, now] = [saved, fluidMark()].map((text) => text.trim().split(/\s+/));
+  const alike = (a, b) => a === b || Math.abs(a - b) <= 1e-3 * Math.abs(a);
+  const apart = then.findIndex((word, i) => !alike(word, now[i]));
+  const name = then.slice(0, apart + 1).findLast((word) => isNaN(word)); // of its line
   const stale = 'The landing would play the flow of another fluid. Run node tools/mini-landing.mjs.';
-  assert.equal(fluidMark(), mark, stale);
+  assert.ok(apart < 0 && then.length === now.length, `${stale} See ${name}`);
 });
 
 test('the landing plays from its first picture on, and any other reversal is solved first', (t) => {
