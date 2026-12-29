@@ -2,7 +2,6 @@
 // sheet of ink has them for every shift of the inks too. A page shows the cell as such a copy
 // does. A wall crossing changes the page in the boundary stencil exactly as it does in the final
 // picture.
-import { gcd } from '../../math.js';
 import { pageGLSL } from './page.js';
 
 // A touch screen goes with a smaller graphics card.
@@ -13,16 +12,6 @@ const most = touch ? 1280 : 2048; // texels across a sheet of ink, or up
 function squares({ span }, side, size) {
   const texels = span.map((w) => Math.min(most, (size * w) / Math.max(...span)));
   return texels.map((n, i) => 2 * side[i] * Math.round(n / side[0] / 2));
-}
-
-// The clocks that the copies of a cell can have. The delays of those that run forwards are whole
-// ticks, and those of the others whole ticks from the first of them. Such a tick can span several of
-// the m ticks of the assignment.
-export function clocksOf({ m, time, rev }) {
-  const turned = rev.includes(1);
-  const first = time[rev.indexOf(1)] ?? 0;
-  const divisions = m / time.reduce((n, t, i) => gcd(n, t - rev[i] * first), m);
-  return { m, turned, first, divisions, phases: turned ? 2 * divisions : divisions };
 }
 
 // The pages that run backwards come after those that run forwards.
@@ -123,7 +112,7 @@ const evaluate = (expression) => `
   }`;
 
 // The sheets of a fluid, and the passes that fill them with expressions of p that call its functions.
-export function atlas(gpu, scene, { m, first, divisions, phases }, functions, given) {
+export function atlas(gpu, scene, { first, divisions, phases }, functions, given) {
   // The pages in a row and the rows, as nearly square as they allow.
   function sideOf(planes) {
     const columns = Math.ceil(Math.sqrt(phases * planes));
@@ -131,7 +120,7 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, gi
   }
   // What all sheets have in common: where a page lies on the surface, and the clocks of the pages.
   const { world, low, span } = scene;
-  const common = { world, low, span, divisions, phases, first: first / m, flowSide: sideOf(1) };
+  const common = { world, low, span, divisions, phases, first, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
   const bake = gpu.pass(code + seams, given);
 

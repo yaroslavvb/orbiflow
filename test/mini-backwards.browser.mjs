@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { apply, dot, range } from '../mini/math.js';
 import { PERIOD, pictureHz } from '../mini/clock.js';
-import { periods } from '../mini/prints/jets/film.js';
 import { withPage } from '../mini/prints/jets/page.js';
+import { periods } from '../mini/prints/jets/time.js';
 import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 

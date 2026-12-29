@@ -7,8 +7,8 @@
 // A film has one tick of the clock, for after a tick the jets come round, on the next page. After
 // some of them the flow comes round too. From then on nothing has to be solved, for the film has
 // the flow of any moment.
-import { PERIOD } from '../../clock.js';
 import { mod, range } from '../../math.js';
+import { periods } from './time.js';
 
 export const filmGLSL = (turned) => `
   uniform sampler2D shot, mirrored; // what the jets that blow do now and at the mirrored moment
@@ -21,26 +21,12 @@ export const filmGLSL = (turned) => `
   // the film of the last tick.
   vec3 hold(vec2 p) { return vec3(mix(flow(p),blown(p),pull),pressure(p)); }`;
 
-// A period is so many stretches of time of about a thirtieth of a second, each with one wind. A
-// whole number of them fills each of the m ticks of an assignment.
-export const stretchesOf = (m) => m * Math.round((30 * PERIOD) / m);
-
-// After so many periods the film of the flow is closed, and after so many that of the ink. By
-// then what is left of older ink is too thin to show.
-export const periods = { flow: 3, ink: 5 };
-
-// Which shot has the flow of which moment. All moments here are in stretches, and so is the period.
-export function filmOf({ m, first, divisions }, period, sheet) {
-  const tick = period / divisions;
-  const mirror = (period / m) * first; // the sum of two mirrored moments, but for whole ticks
+// Which shot has the flow of which moment.
+export function filmOf({ period, tick, ahead, sum, mirror }, sheet) {
   const film = range(tick).map((moment) => ({ shot: sheet({ format: 'RG16F' }), moment }));
   const end = periods.flow * period; // so many stretches are solved
   let taken = -1; // the last one on film
 
-  // A page does now what the page whose clock is ahead by so many periods did so many ticks
-  // ago. The sum of the clocks of two mirrored pages is less by as much.
-  const ahead = (ticks) => mod(ticks / divisions, 1);
-  const sum = (ahead) => mod(first / m - ahead, 1);
   // The last shot of a stretch, and the last one of the mirrored stretch.
   function shotOf(i) {
     const { shot, moment } = film[mod(i, tick)];
@@ -61,5 +47,5 @@ export function filmOf({ m, first, divisions }, period, sheet) {
     return film[mod(i, tick)].shot;
   }
   const known = () => taken + 1 === end;
-  return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known };
+  return { tick, end, shotOf, mirrorOf, windOf, pullOf, next, known };
 }

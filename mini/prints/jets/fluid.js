@@ -5,16 +5,17 @@
 // anew, while the pattern goes on.
 import { PERIOD, pictureHz } from '../../clock.js';
 import { flowOf } from '../../landing.js';
-import { atlas, clocksOf } from './atlas.js';
+import { atlas } from './atlas.js';
 import { farGLSL } from './far.js';
-import { filmGLSL, filmOf, periods, stretchesOf } from './film.js';
+import { filmGLSL, filmOf } from './film.js';
 import { flowGLSL, flowSize, solver } from './flow.js';
 import { develop, imageGLSL } from './image.js';
 import { filmed, flowing, inkGLSL, inkSize } from './ink.js';
 import { withPage } from './page.js';
 import { pressureOf } from './pressure.js';
 import { sourceOf } from './source.js';
-import { reach, walkGLSL, windsOf } from './walk.js';
+import { clocksOf, periods } from './time.js';
+import { walkGLSL, windsOf } from './walk.js';
 
 // The steps of a launch that is paused, or the page would stand at the round heads with which the
 // streams begin. And those of a solve.
@@ -27,7 +28,7 @@ const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 export function fluid(gpu, surface, tc) {
   const scene = withPage(surface);
   const clocks = clocksOf(tc);
-  const { turned } = clocks;
+  const { turned, stretch, momentOf, lasts } = clocks;
   const source = sourceOf(scene, tc);
   const { planes } = source.uniforms; // of ink for each clock
   const pressure = pressureOf(scene.span);
@@ -43,19 +44,12 @@ export function fluid(gpu, surface, tc) {
   const flowSheet = sheetsOf(1, simRes / side);
   const inkSheet = planes > 1 ? sheetsOf(planes, simRes / side) : flowSheet;
 
-  // Moments are in stretches of time, and each stretch has one wind. A sheet of ink is kept for as
-  // many steps as a walk can go back.
-  const period = stretchesOf(tc.m);
-  const stretch = PERIOD / period; // in seconds
-  const momentOf = (step) => (step * period) / (pictureHz * PERIOD); // whole numbers stay whole
-  const lasts = Math.floor(reach / momentOf(1));
-
-  const film = turned ? filmOf(clocks, period, flowSheet) : null;
+  const film = turned ? filmOf(clocks, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
   const follow = (pixels, present) => inkSize(shape[0], pixels, present);
   let size = follow(0, 0); // of the ink on show
   const context = { scene, pass, inkSheet, winds };
-  const ink = turned ? filmed({ ...context, film, shape, pause: momentOf(lasts) }) : flowing(context, size);
+  const ink = turned ? filmed({ ...context, clocks, shape }) : flowing(context, size);
   const image = flowOf(scene, tc); // the flow of the landing is solved already
   let march;
   if (image) develop(film, pass, gpu.load(image));

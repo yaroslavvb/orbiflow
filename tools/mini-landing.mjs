@@ -12,7 +12,7 @@ const mini = join(REPO_ROOT, 'mini');
 
 // This runs in the page.
 async function solve() {
-  const files = 'landing prints/jets prints/jets/film prints/jets/image render/gpu viewer/link viewer/state'.split(' ');
+  const files = 'landing prints/jets prints/jets/time prints/jets/image render/gpu viewer/link viewer/state'.split(' ');
   const mini = Object.assign({}, ...(await Promise.all(files.map((file) => import(`/${file}.js`)))));
   const { landing, default: jets, image, periods, gpu, decode, update } = mini;
   const { scene, tc, nozzle } = update({}, decode(''));
