@@ -3,10 +3,11 @@
 // place (radial-chart.js, STRIP): what those are tested for stands in radial-chart, weave-radial, clocks-radial and draw-radial.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartGeom, funnelView, project, projectInto, scalesAt, unproject } from '../src/chart.js';
+import { chartGeom, cornerRadius, funnelView, project, projectInto, scalesAt, unproject, viewRadius } from '../src/chart.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { carrier } from '../src/chart-carrier.js';
 import { bindRadialUniform } from '../src/radial-chart.js';
-import { bandHeight, stripAt, stripPoint, stripSides } from '../src/strip-chart.js';
+import { bandHeight, stripAt, stripPoint, stripSeen, stripSides } from '../src/strip-chart.js';
 import { RIBBON_VS, WEAVE_VS, FLOW_CHART_FS, FUNNEL_VS } from '../src/chain-gl-shaders.js';
 import { KEPT_FS } from '../src/chain-gl-kept.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
@@ -93,6 +94,19 @@ test('a copy that is out of the picture is not asked of the card, and none that 
     }
   });
   assert.ok(out > 300 && seen > 150, `${out} left out, ${seen} seen`);
+});
+
+test('the list of the copies goes from side to side of the pane at half the size too, under a slider and a hand on a machine that is slow, and none is left out of it as too small', () => {
+  const no = () => false;
+  for (const sig of TUBES) for (const [W, H] of [[1920, 929], [1717, 908], [443, 960]]) for (const zoom of [0.5, 1, 3]) for (const print of ['chain', 'quotient', 'jets', 'clocks']) for (const slow of [false, true]) {
+    const m = makeModel(sig), G = chartGeom('geodesic', W, H, 0, zoom), disc = { Rpx: () => G.Rpx, cornerAt: () => cornerRadius(G), radius: () => viewRadius(G), chainGL: () => !slow, hasChainGL: () => !slow, rect: () => ({ width: W, height: H }) };
+    const page = { view: { m, chartKind: 'geodesic', patZoom: zoom }, print: { kind: print, size: [], cornerSize: [] }, pane: { collar: print === 'quotient' ? Object.assign([], { byTile: true }) : null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
+    const walk = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: () => print === 'jets', strandy: () => print === 'chain', figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no })
+      .walkOf({ m, disc, preRaw: null, sliding: slow, moving: slow, allowOnlyLines: false, marksAlone: false, paneOn: false, inLodStill: false, byTiles: true, fluid: { hasDomain: () => true }, governor: { tier: slow ? 3 : 0 }, lodGov: { jsEma: slow ? 9 : 1, lod: slow ? 0.6 : 0, hasDir: slow, ux: 1, uy: 0 } });
+    const what = `${sig} on ${W} by ${H} at ${zoom}, ${print}${slow ? ', slow' : ''}`, [along] = stripSeen(G);
+    assert.ok(walk.rBase > along + 0.3 && walk.rBase < along + 2, `${what}: the list goes ${walk.rBase} out, and the pane ${along}`);
+    assert.deepEqual([walk.scaleCull, walk.dirCull, walk.uhpCull], [null, null, null], what);
+  }
 });
 
 test('the funnels: each end has its tint from the line out over all of its side of the picture, and its curves, each as far off the line as the last and one step more', () => {

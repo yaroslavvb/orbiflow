@@ -124,6 +124,20 @@ test('the picture goes up and down the ends till its line is a quarter of a unit
   });
 });
 
+test('Play has the two ways of the line there, on its dial and in what it does, and goes as many px a second as on the band', () => {
+  for (const sig of TUBES) for (const size of SIZES) {
+    const [strip, band] = ['geodesic', 'band'].map((chart) => {
+      const S = patternUnder(sig, { chart, size, slides: true, plays: true }), { play } = S.parts;
+      play.goOn(true); S.frames(60);
+      const was = S.page.view.trip; S.frames(30);
+      return { ticks: play.pathTicks(), pace: ((S.page.view.trip - was) * S.disc.hypGeom().S) / 30 };
+    });
+    assert.equal(strip.ticks.length, 2, `${sig} at ${size}: ${strip.ticks}`);
+    assert.deepEqual(strip.ticks, band.ticks, `${sig} at ${size}`);
+    assert.ok(strip.pace > 0.5 && Math.abs(strip.pace / band.pace - 1) < 0.02, `${sig} at ${size}: ${strip.pace} px a picture, and ${band.pace} on the band`);
+  }
+});
+
 test('thrown along its line again and again while Play goes, the picture keeps that line level, and Play goes on along it', () => {
   for (const sig of TUBES) for (const size of [[930, 443], [443, 960]]) {
     const S = patternUnder(sig, { chart: 'geodesic', size, slides: true, plays: true }), [W, H] = size, upright = H > W, { play, charts, camera } = S.parts, off = () => { const n = charts.bandState(); return Math.max(Math.abs(n.depth), n.off); };
