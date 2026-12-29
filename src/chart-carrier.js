@@ -224,3 +224,16 @@ export function underHand(C, placeAt) {
     radial: scalesAt && { middle: [C.rim.cx, C.rim.cy], scalesAt, placeAt, onScreen: (p) => { C.put(I, p, o); return [o[0], o[1]]; } },
   };
 }
+
+/** Is all of the ink of a copy outside of the picture, W by H, and a little more: ink that reaches r from the place p of the piece? T: the piece to the picture's plane, at: what `put` said of p, which stands before the limb. */
+export function isOutside(C, T, p, at, r, W, H) {
+  let rad = C.reach(T, p, r, at[2]);
+  if (C.inverted) {
+    // (there it comes no nearer to infinity than its farthest place does, and the other way it goes farther out than its scale says: without end where the plane's origin is in it)
+    const { k, past } = C.inverted, far = Math.hypot(at[4], at[5]);
+    if (k / (far + r) > past + 12) return true;
+    rad = r < far ? (rad * far) / (far - r) : Infinity;
+  }
+  rad += 12;
+  return at[0] + rad < 0 || at[0] - rad > W || at[1] + rad < 0 || at[1] - rad > H;
+}

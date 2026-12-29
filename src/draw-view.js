@@ -36,7 +36,7 @@
 import { apply3, mul3 } from './tc-group.js';
 import { tcGroup, tcLocate } from './tc-kernel.js';
 import { clocksOn, clockCopies, walkPlaces } from './clocks.js';
-import { carrier, underHand } from './chart-carrier.js';
+import { carrier, isOutside, underHand } from './chart-carrier.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, whenEmptied, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createClocksShutter } from './clocks-shutter-gl.js';
 import { sheetCopies, sheetOf } from './sphere-chart.js';
@@ -239,11 +239,7 @@ export function createDrawView(deps) {
         // (a copy the walk went through to reach the picture, all of whose ink lies outside it: the chart's own
         // measure of how far a reach goes on the screen, and a little, says so; it is walked and not drawn. By how far
         // its balls fly: until Sun 27 Dec 2026 one went out, or came, inside the picture while its cannon stood outside)
-        if (C.inverted) off = C.inverted.k / (Math.hypot(w3[4], w3[5]) + 1.05 * flight) > C.inverted.past + 12;
-        if (!off && st === 1 && once) {
-          const rad = C.reach(T, c.p, 1.05 * flight, w3[2]) + 12;
-          off = w3[0] + rad < 0 || w3[0] - rad > W || w3[1] + rad < 0 || w3[1] - rad > H;
-        }
+        off = st === 1 && once && isOutside(C, T, c.p, w3, 1.05 * flight, W, H);
       }
       copies[i] = { PM, vi: c.vi, px, off, k };
     }

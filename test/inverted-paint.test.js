@@ -7,7 +7,7 @@ import { createDrawInk } from '../src/draw-ink.js';
 import { markRefScale, plainMarkSize, screenScaleAt } from '../src/marks.js';
 import { chartTapPoint, chartTravelPx, echartOf } from '../src/e-chart-motion.js';
 import { turnFrom } from '../src/ball-near.js';
-import { carrier } from '../src/chart-carrier.js';
+import { carrier, isOutside } from '../src/chart-carrier.js';
 
 const W = 1100, H = 760, I = [1, 0, 0, 0, 1, 0, 0, 0, 1], HOME = defaultRiemannView('wallpaper', 'inverted');
 /** The view as it opens, half as large, five times as large, and with infinity slid to a side and out of the pane. */
@@ -68,6 +68,21 @@ test('what Draw lays there is as wide as the plane has it, and no dot or line by
     }
     assert.ok(off <= 2, `${G.zoom} times, ${dot ? 'a dot at' : 'a line from'} ${px}, ${py}: ${off} of ${n} places`);
   }
+});
+
+test('no copy of a drawing is left out whose ink is in the picture, wherever infinity was slid to, and most of the others are', () => {
+  let out = 0, all = 0;
+  for (const G of [...views(), ...[[0.4, 900, 0], [1, 3000, 0], [10, -4000, 900]].map(([zoom, x, y]) => { const { Rpx } = euclidChartGeom('inverted', W, H, { zoom }); return euclidChartGeom('inverted', W, H, { zoom, riemannView: stepRiemannView(HOME, [0, 0], [x / Rpx, y / Rpx]) }); })]) {
+    const C = carrier({ euclidChart: 'inverted', euclidGeom: () => G }, 'E'), seen = Array.from({ length: 1200 }, (_, i) => unprojectEuclid(G, (((i % 40) + 0.5) / 40) * W, ((Math.floor(i / 40) + 0.5) / 30) * H).z);
+    for (const r of [0.25, 0.5, 0.8]) for (let i = 0; i < 400; i++) {
+      const [x, y] = seen[(i * 487) % 1200], a = 2.4 * i, d = r * ((i * 0.618) % 1) * 3, p = [x + d * Math.cos(a), y + d * Math.sin(a), 1], at = [0, 0, 0, 0, 0, 0];
+      if (C.put(I, p, at) !== 1) continue;
+      all++;
+      if (!isOutside(C, I, p, at, r, W, H)) continue;
+      out++; assert.ok(!seen.some(([u, v]) => Math.hypot(u - p[0], v - p[1]) < r), `${G.zoom} times, at ${p}: ink ${r} about it is in the picture`);
+    }
+  }
+  assert.ok(out > 0.05 * all, `${out} of ${all} left out`);
 });
 
 test('the marks of its copies have the size that they have elsewhere: by a cell of the pane, and not by the plane\'s origin, far outside of it', () => {
