@@ -1,6 +1,7 @@
 // render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view and lets it spin on, two fingers, a wheel
 // or a trackpad zoom and roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js).
 
+import { stampOf } from '../../release.js';
 import { createTaps } from '../../two-taps.js';
 import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 
@@ -68,7 +69,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     if (input.pointers.size === 1) {
       stopMotion();
       input.dragging = true; input.hist.length = 0;
-      input.tap = { t: now, x: e.clientX, y: e.clientY, moved: false, type: e.pointerType };
+      input.tap = { t: stampOf(e), x: e.clientX, y: e.clientY, moved: false, type: e.pointerType };
       canvas.style.cursor = 'grabbing';
     } else {
       input.tap = null; taps.forget(); input.hist.length = 0;
@@ -121,7 +122,9 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       const tap = input.tap;
       input.tap = null;
       if (e.type === 'pointerup' && tap && !tap.moved) {
-        if (taps.isSecond({ type: tap.type, x: tap.x, y: tap.y, at: now, held: now - tap.t })) comeNearer(e.clientX, e.clientY);
+        // (by the events' own times: a page that is busy as a step plays hears of them late)
+        const at = stampOf(e);
+        if (taps.isSecond({ type: tap.type, x: tap.x, y: tap.y, at, held: at - tap.t })) comeNearer(e.clientX, e.clientY);
       } else { taps.forget(); if (wasDrag && e.type === 'pointerup') releaseSpin(now); }
       pane.lastAdvance = performance.now(); schedule();
     }

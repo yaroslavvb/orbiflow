@@ -11,7 +11,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 //     shouldn't stop the animation";
 //   Thu 17 Dec, 13:51, on the Pixel 10 with Play about ∗6 on: "reload button … change the position shouldn't stop the
 //     rotation motion" (a press with no place to go to still stopped Play, and so did the keys 0 and Home and a
-//     double click on the picture, whatever Play's path);
+//     double click on the picture, which was a way home then, whatever Play's path);
 //   Thu 17 Dec, 11:48: "the icon at the top should represent movement, and also the reload icon maybe should
 //     represent centering".
 // The class of the first is every screen of his times every thing the page can have up when the key is held, not the

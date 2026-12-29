@@ -108,9 +108,9 @@ test('sixty slides up take it all the way round, over both of its poles, and bac
   }
 });
 
-test('home from any turn, by a double click or as the thumb comes to the tile, it goes softly and is there to the last digit; from just half a turn too', () => {
+test('home from any turn, by the target or as the thumb comes to the tile, it goes softly and is there to the last digit; from just half a turn too', () => {
   const half = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [0.3, -0.8, 0.52]].map((axis) => about(axis, Math.PI));
-  for (const [i, turned] of [...HIS, ...half, ...half.map((M) => mul(M, about([0.2, 1, 0.4], 1e-7))), ...byLot(6)].entries()) for (const how of ['double click', 'thumb']) {
+  for (const [i, turned] of [...HIS, ...half, ...half.map((M) => mul(M, about([0.2, 1, 0.4], 1e-7))), ...byLot(6)].entries()) for (const how of ['the target', 'thumb']) {
     const S = ballAt(i % 2 ? '*332' : '532', 0.7, turned), before = S.print.hand.view.slice(), says = `turn ${i} (${apart(byOf(S)).toFixed(1)} degrees), ${how}`, whole = apart(byOf(S)); let was = byOf(S), most = 0, n = 0;
     if (how === 'thumb') S.way(0, 0.3); else assert.ok(S.parts.openHand.comeBack() > 0, says);
     for (; n < 80 && S.print.hand; n++) { S.frames(); const now = byOf(S); most = Math.max(most, apart(now, was)); was = now; }

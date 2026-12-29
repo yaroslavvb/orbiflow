@@ -69,7 +69,7 @@ test('its size goes by how far it is turned over and by nothing else: the farthe
     for (const l of sizes) l.forEach((r, i) => { assert.ok(Math.abs(r - sizes[0][i]) < 1e-6, `${sig} at ${2 * i} degrees: ${r} px one way and ${sizes[0][i]} another`); assert.ok(!i || r <= l[i - 1] + 1e-9, `${sig}: it grows from ${l[i - 1]} to ${r} px as it goes on to ${2 * i} degrees`); });
     // (two degrees: 23 px of a hand on ∗532)
     assert.ok(sizes[0].every((r, i) => !i || r > 0.95 * sizes[0][i - 1]), `${sig}: a step of more than 5 % in two degrees`);
-    // (a slide there, and a double click)
+    // (a slide there, and the target)
     if (LARGE.indexOf(sig) % 3) continue;
     for (let i = 0; i < 30; i++) { S.say('wheel', 0, [679, 454], { deltaX: 6, deltaY: 26, deltaMode: 0 }); S.frames(); } S.frames(30);
     assert.ok(sizeOf(S) < 0.8 * rest.r && Math.abs(sizeOf(S) - lies(S, byOf(S)).r) < 1e-9, `${sig}: ${sizeOf(S)} px after 800 px of a slide, of ${rest.r}`);
