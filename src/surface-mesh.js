@@ -184,10 +184,12 @@ function framed(mesh, eye, frame) {
   if (!frame) {
     // (its middle is the middle of the picture that this eye has of it: a flower with three petals stood beside it, by the middle of its own axes)
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < 3 * n; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
+    // (what has faded away is no part of the picture)
+    const seenAt = (i) => !mesh.left || mesh.left[Math.floor(i / 3)] >= 0.2;
+    for (let i = 0; i < 3 * n; i++) { const k = i % 3; if (!seenAt(i)) continue; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
     const mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     let far = 0;
-    for (let i = 0; i < 3 * n; i += 3) far = Math.max(far, Math.hypot(P[i] - mid[0], P[i + 1] - mid[1], P[i + 2] - mid[2]));
+    for (let i = 0; i < 3 * n; i += 3) if (seenAt(i)) far = Math.max(far, Math.hypot(P[i] - mid[0], P[i + 1] - mid[1], P[i + 2] - mid[2]));
     frame = { mid, size: MODEL_R / (far || 1) };
   }
   const { mid, size } = mesh.frame = frame, put = (x, y, z) => stage([(x - mid[0]) * size, (y - mid[1]) * size, (z - mid[2]) * size]);

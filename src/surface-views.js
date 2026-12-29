@@ -313,9 +313,9 @@ export const listed = () => [...new Set(lines().map((l) => l.id))].map((id) => (
 const count = (n, one, many) => (n === 1 ? `a ${one}` : `${['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || n} ${many}`);
 /** What the page's own figure of this surface is: "Sphere with a handle and two mirrors". */
 export function figureName(sig) {
-  const s = surfaceOf(sig);
-  if (!s) return 'The figure';
-  const parts = [];
+  if (!sig) return 'The figure';
+  // (as it was typed, and so as it stands on the stage: o× is a handle and a cross-cap there, and not the three cross-caps that it comes to)
+  const s = { handles: sig.handles || 0, cross: sig.cross || 0, rims: (sig.mirrors || []).length }, parts = [];
   if (s.handles) parts.push(count(s.handles, 'handle', 'handles'));
   if (s.cross) parts.push(count(s.cross, 'cross-cap', 'cross-caps'));
   if (s.rims) parts.push(count(s.rims, 'mirror', 'mirrors'));

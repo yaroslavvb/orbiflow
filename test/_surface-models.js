@@ -49,8 +49,9 @@ export function sweep(part, of) {
       assert.ok(fine && radius > 0, id);
       assert.ok(tri.length / 3 < 60000, `${id}: ${tri.length / 3} triangles`);
       for (let i = 0; i < 3 * n; i++) assert.ok(Number.isFinite(pos[i]) && Number.isFinite(nrm[i]), `${id}: point ${i / 3}`);
+      // (as far as it can be seen: what has faded away is no part of it)
       let out = 0;
-      for (let i = 0; i < n; i++) out = Math.max(out, Math.hypot(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]));
+      for (let i = 0; i < n; i++) if (!left || left[i] >= 0.2) out = Math.max(out, Math.hypot(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]));
       assert.ok(Math.abs(out - MODEL_R) < 1e-5, `${id}: it reaches ${out}`);
       for (let i = 0; i < n; i++) { const l = Math.hypot(nrm[3 * i], nrm[3 * i + 1], nrm[3 * i + 2]); assert.ok(Math.abs(l - 1) < 1e-3, `${id}: the light at ${i} is ${l} long`); if (left) assert.ok(left[i] >= 0 && left[i] <= 1, id); }
       let none = 0;

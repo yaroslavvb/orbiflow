@@ -193,6 +193,8 @@ test('the page\'s own figure has a name beside them', () => {
   assert.equal(name('o**'), 'Sphere with a handle and two mirrors');
   assert.equal(name('**x'), 'Sphere with a cross-cap and two mirrors');
   assert.equal(name('632'), 'Sphere');
+  // (as it was typed, for so it stands on the stage, though o× is the surface ×××)
+  assert.deepEqual(['ox', 'xxx', 'oxx'].map(name), ['Sphere with a handle and a cross-cap', 'Sphere with three cross-caps', 'Sphere with a handle and two cross-caps']);
   assert.equal(figureName(null), 'The figure');
 });
 

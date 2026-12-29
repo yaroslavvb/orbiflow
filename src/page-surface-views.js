@@ -187,7 +187,7 @@ export function createSurfaceViews(deps) {
   }
   function syncBoard() {
     if (!open) return;
-    const all = list(), id = now(), want = `${surfaceKey()}|${isDark() ? 'd' : 'l'}|${all.map((d) => d.id).join()}`;
+    const all = list(), id = now(), want = `${surfaceKey()}|${figureName(sigNow())}|${isDark() ? 'd' : 'l'}|${all.map((d) => d.id).join()}`;
     if (want !== boardFor) {
       boardFor = want;
       const had = board.contains(document.activeElement);
