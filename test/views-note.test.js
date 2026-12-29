@@ -31,7 +31,7 @@ test('every kind of surface has its views, each under a name of its own', () => 
     assert.ok(names.every((n) => typeof n === 'string' && n.length > 3) && new Set(names).size === names.length, `${f}: ${names}`);
   }
   // (what he counted: "for wallpaper groups, there is now three different views")
-  assert.deepEqual(FAMILIES.wallpaper.ids, ['plane', 'proj', 'riemann']);
+  assert.deepEqual(FAMILIES.wallpaper.ids, ['plane', 'proj', 'riemann', 'inverted']);
   assert.deepEqual(FAMILIES.rosette.ids, ['plane', 'riemann']);
 });
 

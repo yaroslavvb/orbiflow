@@ -30,6 +30,7 @@ export function gpu(canvas, programs = {}) {
   const gl = canvas.getContext('webgl2', options);
   if (!gl?.getExtension('EXT_color_buffer_float'))
     throw Error('WebGL 2 with floating point targets is required.');
+  gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
   const T = gl.TEXTURE_2D;
   const F = gl.FRAMEBUFFER;
   const owned = new Set(); // what releases each field
@@ -40,7 +41,6 @@ export function gpu(canvas, programs = {}) {
     old?.release();
     const texture = gl.createTexture();
     const buffer = gl.createFramebuffer();
-    if (!texture) throw Error('GPU allocation failed for Texture');
     const sampler = format === 'RGBA32F' ? gl.NEAREST : gl.LINEAR;
     gl.bindTexture(T, texture);
     gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, sampler);
@@ -108,7 +108,7 @@ export function gpu(canvas, programs = {}) {
   }
   // A pass fills a field, the picture between two passes or the canvas. It takes each
   // uniform by name from the draw or its own constants. A list that is empty stays as it was,
-  // and has a count beside it.
+  // and has a count beside it. A pass with a weight below one is laid over what is there, by so much.
   //
   // Programs are built side by side as long as nobody asks for one. So a view makes all of its
   // passes and then calls build(), which fails if one of their shaders does. What was drawn
@@ -134,7 +134,11 @@ export function gpu(canvas, programs = {}) {
         } else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(at, true, value.flat());
         else gl[setterOf(type)](at, value.length ? value : [value]);
       }
+      const { weight = 1 } = values;
+      if (weight < 1) gl.enable(gl.BLEND);
+      gl.blendColor(0, 0, 0, weight);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
     }
     return (...how) => (waiting ? waiting.push(() => draw(...how)) : draw(...how));
   }

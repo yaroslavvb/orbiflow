@@ -64,7 +64,7 @@ test('the tabs show famous surfaces of one geometry each, and a bag shows eight 
 });
 
 test('a symbol is set in type as the parser reads it', () => {
-  const samples = { '*23i': '∗23∞', '22x': '22×', o: '○', oo: 'oo', '2.3.30': '2,3,30', '*_*_*': '∗|∗|∗' };
+  const samples = { '*23i': '∗23∞', '22x': '22×', o: '○', oo: 'oo', '2.3.30': '2,3,30' };
   for (const [sig, text] of Object.entries(samples)) assert.equal(typeset(sig), text);
   for (const sig of catalog) assert.equal(surface(typeset(sig)).sig, sig);
 });
@@ -108,7 +108,7 @@ test('typed notation goes through the parser, including groups outside the menu'
 // cost gives it from the symbol. A flat cell has area 2. A period of a strip has area 4, and holds
 // as many cells as there are ways to turn it.
 test('every cell has the area that its symbol predicts', () => {
-  const closed = catalog.filter((sig) => !/[f_]/.test(sig));
+  const closed = catalog.filter((sig) => !sig.includes('f'));
   for (const sig of [...closed, '99.99', '*99.99', '2.2.99', '2.3.99', '*2.3.99']) {
     const { G, rims, walls, vertices } = surface(sig);
     const { cost } = surface(ballOf(sig));
@@ -127,13 +127,13 @@ test('every cell has the area that its symbol predicts', () => {
 
 test('wall words recover the actual outward maps in the whole catalog', () => {
   for (const sig of catalog) {
-    const { G, group, walls, generators } = surface(sig);
+    const { G, walls, generators, wallWords } = surface(sig);
     for (const [i, wall] of walls.entries()) {
       if (wall.what.type === 'rim') {
-        assert.deepEqual(group.wallWords[i], [], sig);
+        assert.deepEqual(wallWords[i], [], sig);
         continue;
       }
-      const matrix = group.wallWords[i].reduce((m, letter) => {
+      const matrix = wallWords[i].reduce((m, letter) => {
         const { matrix } = generators[Math.abs(letter) - 1];
         return mul(m, letter < 0 ? G.inverse(matrix) : matrix);
       }, I3);
@@ -165,15 +165,18 @@ test('a view that is saved for the full app comes back as it was', () => {
 test('names open with a cell of the right size or say what is wrong with them', () => {
   // A corner at infinity beside another boundary, and corners of three boundaries.
   for (const sig of ['o69*i', '*2i*2ii', 'i*9*9i', 'i2i2744oi', 'o*4i576', '*2*3*4']) {
-    const { places, walls, group } = surface(sig);
-    assert.ok(walls.length > 5 && group.basis.relations.length > 5, sig);
-    assert.equal(new Set(places.map((p) => p.id)).size, places.length, sig);
+    const { places, walls, relations } = surface(sig);
+    assert.ok(walls.length > 5 && relations.length > 5, sig);
+    assert.equal(new Set(places.map((p) => p.label)).size, places.length, sig);
   }
   for (const [sig, words] of [
     ['if', /from a cusp to a funnel/],
     ['fi', /from a cusp to a funnel/],
     ['*26ii*99755', /too large/],
     ['*3i494*38728', /too far out/],
+    ['*_*_*', /interrupted mirrors/],
+    ['*2|*3', /interrupted mirrors/],
+    ['*238c', /Special colorings/],
   ])
     assert.throws(() => surface(sig), words, sig);
 });

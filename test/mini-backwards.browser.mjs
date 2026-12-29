@@ -14,7 +14,7 @@ const views = [
   '*244&tc=t2.0.0.r0&z=.4',
   '*2222&tc=t2.0.0.0.r0&z=.5',
   '**&tc=t2.0.r0.0&z=.5',
-  '*632&tc=g1_t2.r0.0&z=.5',
+  '*632&tc=t2.r0.r0.r0&z=.5',
   'o&tc=t2.0.r0&z=.5',
   '22x&tc=t2.r0.0&z=.5',
   '*222&tc=t2.r0.0.0',
@@ -41,18 +41,14 @@ function read({ pairs, stride, solve }) {
   const gl = document.querySelector('canvas').getContext('webgl2'),
     px = new Uint8Array(4 * 9);
   const {
-      views: [
-        {
-          center: [cx, cy],
-          radius,
-        },
-      ],
-    } = mini.frame(),
+      center: [cx, cy],
+      radius,
+    } = mini.frame().pose,
     height = gl.drawingBufferHeight;
   const look = ([x, y]) => {
     gl.readPixels(
-      Math.round(cx + radius * x) - 1,
-      Math.round(height - cy + radius * y) - 1,
+      Math.round(devicePixelRatio * (cx + radius * x)) - 1,
+      Math.round(height - devicePixelRatio * (cy - radius * y)) - 1,
       3,
       3,
       gl.RGBA,
@@ -73,13 +69,16 @@ await probe(async (open) => {
   for (const view of share(views)) {
     const hash = '#k=' + view + '&print=jets',
       { scene, chart, tc } = load(hash);
-    const page = await open(hash, { viewport: { width: 900, height: 900 } });
+    // With one pixel to a point a thin stream is two of them wide, and places rounded to pixels miss it.
+    const page = await open(hash, { viewport: { width: 900, height: 900 }, deviceScaleFactor: 2 });
     // The camera of the opening view, and points of the cell beside their
     // images behind each wall that turns time.
     const { G, low, span, world, walls } = scene;
-    const { matrix, radius } = await page.evaluate(() => draw().views[0]),
+    const { matrix, radius } = await page.evaluate(() => draw().pose),
       back = G.inverse(matrix);
     const edge = { H: 0.95, E: 445 / radius, S: 0.93 }[G.kind];
+    // A globe hides what is behind it.
+    const placeOf = (p) => (chart.id === 'globe' && p[2] < 0 ? null : chart.fromModel(p));
     const points = range(576)
       .map((i) => [((i % 24) + 0.5) / 24, (Math.floor(i / 24) + 0.5) / 24])
       .map(([u, v]) => {
@@ -94,7 +93,7 @@ await probe(async (open) => {
         tc.shifts[w][2] < 0
           ? points.map((p) => ({
               turn: 24 * tc.shifts[w][1],
-              seen: [p, apply(outward, p)].map((q) => chart.fromModel(apply(back, q))),
+              seen: [p, apply(outward, p)].map((q) => placeOf(apply(back, q))),
             }))
           : [],
       )

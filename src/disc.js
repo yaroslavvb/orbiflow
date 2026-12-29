@@ -16,7 +16,7 @@
 import { apply, mdot, mul } from './hyp.js';
 import { chartGeom, scaleAt as chartScaleAt, project, unproject, unprojectNearRim, viewRadius, cornerRadius, sightOf, normChart, isRadialChart } from './chart.js';
 import { SPHERE_CHARTS, normSphereChart, sphereChartGeom, projectSphere, unprojectSphere, sphereScaleAt, isSheetChart, sheetScreen } from './sphere-chart.js';
-import { EUCLID_CHARTS, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
+import { EUCLID_CHARTS, FLAT_BALL, EUCLID_RING_COPIES, normEuclidChart, defaultRiemannView, euclidChartGeom, ringRadius, projectEuclid, unprojectEuclid, euclidScaleAt, euclidViewRadius } from './euclid-chart.js';
 import { flatFit, BAND } from './euclid-rosette.js';
 import { createEuclidDrawer, ringEdges } from './euclid-draw.js';
 import { createChainGL } from './chain-gl.js';
@@ -52,7 +52,7 @@ import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart } from './chart-kinds.js';
+import { straightRim, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
@@ -352,6 +352,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const at = [x + (isStrip() ? 0 : viewOffX * base), y + viewOffY * base];
     return aside || elsewhere || deepState ? at : keptInSight(at, mostOut(base), [W, H]);
   };
+  /** How many times larger than the picture the ball is that it is drawn from (euclid-chart.js, FLAT_BALL). */
+  const ballSize = () => (D.kind === 'E' && D.euclidChart === 'inverted' ? FLAT_BALL : 1);
   /**
    * How far beside the pane its middle may stand, px. A disc's or a ball's goes out as far as leaves IN_SIGHT px of it in sight. What is printed on a rosette's plane and in a frieze's ring does not reach that disc's rim,
    * and by the same measure a hand could take all of it out: there the middle, and a strip's own line, stay in the pane. (A ring's goes out as far as a zoom about a place of the ring takes it, or no wheel could go in there.
@@ -359,7 +361,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    */
   const mostOut = (base) => {
     const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
-    return round && !elsewhere ? base * D.zoom - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
+    return round && !elsewhere ? base * D.zoom * ballSize() - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
   };
   /** A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. */
   const standAt = (c) => {
@@ -374,7 +376,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const fw = fitWidth();
     const nextRpxBase = elsewhere?.r || Math.max(10, (0.94 * Math.min(fw, H)) / 2);
     const [nextCx, nextCy] = shiftedTo(middleAt(fw), nextRpxBase);
-    const nextRpx = nextRpxBase * D.zoom;
+    const nextRpx = nextRpxBase * D.zoom * ballSize();
     const nextScaleE = scaleEOf(fw, nextRpxBase);
     if (Math.abs(nextCx - cx) > 1e-6 || Math.abs(nextCy - cy) > 1e-6 || Math.abs(nextRpx - Rpx) > 1e-6 || Math.abs(nextScaleE - D.scaleE) > 1e-6) {
       drawG = null;
@@ -1441,7 +1443,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
             return;
           }
         }
-      } else if ((D.euclidChart === 'proj' || D.euclidChart === 'riemann') && typeof chainGL.applyBlurToFbo === 'function') {
+      } else if ((D.euclidChart === 'proj' || asBall(D.euclidChart)) && typeof chainGL.applyBlurToFbo === 'function') {
         const gl = chainGL.getGL();
         if (gl && typeof gl.createTexture === 'function') {
           const patScaleFluid = prep2DPool(lod, drsTier);
@@ -1516,7 +1518,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
           drew.unblurredMarks = true;
         }
         const hasSelOverlay = hasChosen(o, selC, selK);
-        const needRim = D.euclidChart === 'proj' || D.euclidChart === 'riemann';
+        const needRim = D.euclidChart === 'proj' || asBall(D.euclidChart);
         if (planOverlay('projected', { glCones, glLines, glSegs, hasNames: hasNames(o), hasPreview: !!(o.preview && o.preview.a), hasRing: hasRingOrders(o, conesShown), hasSelOverlay, marksOff, chosen }) === 'rim') {
           const rimKey = `E|${D.euclidChart}|${W}|${H}|${dpr}|${dark}|${cx.toFixed(1)}|${cy.toFixed(1)}|${Rpx.toFixed(2)}|${D.zoom.toFixed(4)}`;
           if (c2RimKey !== rimKey) {

@@ -2,9 +2,7 @@
 // its sides, walk the cycles of vertices, then substitute away the letters which are
 // products of simpler motions.
 import { TAU, matDiff, minus, mod } from '../math.js';
-import { smallerBasis } from './basis.js';
 import { tooLarge } from './signature.js';
-import { letterName, reverse, substitute } from '../words.js';
 
 // The same preference order is used for names and links in every geometry.
 // A mirror sorts before a turn, a higher order before a lower one, and a
@@ -24,6 +22,14 @@ function preference(a, b) {
   );
 }
 
+// A word is a list of letters counted from one. A negative letter is an inverse, so [1, -2] is a·b⁻¹.
+const reverse = (word) => word.map((l) => -l).reverse();
+// Spell every letter of a word in others. Neighboring inverses cancel.
+const substitute = (word, spellings) =>
+  word
+    .flatMap((l) => (l > 0 ? spellings[l - 1] : reverse(spellings[-l - 1])))
+    .reduce((spelled, l) => (spelled.at(-1) === -l ? spelled.slice(0, -1) : [...spelled, l]), []);
+
 // The mate of a side is the one that leads back. Name one of the two, turning
 // counterclockwise or moving to the right, and give both a signed letter.
 function sidesOf(walls) {
@@ -33,7 +39,7 @@ function sidesOf(walls) {
     if (a.mate) continue;
     const error = (b) => matDiff(a.inward, b.outward);
     const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
-    if (b.mate || error(b) > 5e-4 * Math.max(1, ...a.inward.map(Math.abs))) throw tooLarge();
+    if (b.mate) throw tooLarge();
     a.mate = b;
     b.mate = a;
     const [x, y] = minus(a.normal, b.normal);
@@ -47,12 +53,9 @@ function sidesOf(walls) {
 }
 
 const repeat = (word, n) => Array(n).fill(word).flat();
+// A motion of finite order gives a relation by itself, and so does a walk round each corner of the cell.
 function relationsOf(sides, named) {
-  // A side that is its own mate stands for an involution, however far away.
-  const relations = named.flatMap((side) => {
-    const order = side.mate === side ? 2 : side.what.order;
-    return order ? [repeat([side.letter], order)] : [];
-  });
+  const relations = named.flatMap(({ letter, what: { order } }) => (order ? [repeat([letter], order)] : []));
 
   // Order sides about the interior point. At a crossing the mate of
   // that side is now behind. Continue at its next side (previous
@@ -70,7 +73,7 @@ function relationsOf(sides, named) {
     do {
       const corner = dir > 0 ? side.to : side.from;
       visited.add(corner);
-      sector += corner?.angle;
+      sector += corner.angle;
       word.push(side.letter);
       if (side.what.flip) dir = -dir;
       side = around(side.mate, -dir);
@@ -119,7 +122,7 @@ function eliminate(gens, relations, wallWords, keep) {
   return { gens, relations, wallWords };
 }
 
-export function presentation({ G, walls }, { sig }) {
+export function presentation({ walls }, { sig }) {
   const { sides, named } = sidesOf(walls);
   // The rims of a strip come last. They are no motions of the group, so what speaks of them goes.
   const own = named.filter((side) => side.what.type !== 'rim');
@@ -129,22 +132,10 @@ export function presentation({ G, walls }, { sig }) {
   const keep = /^o+$/.test(sig) ? cuffs(own, all) : [];
   const { gens, relations, wallWords } = eliminate(own, all, words, keep);
   const generators = gens.map(({ wall, outward, what }, i) => ({
-    name: letterName(i),
-    word: [i + 1],
+    name: String.fromCharCode(97 + i),
     wall,
     matrix: outward,
     what,
   }));
-  const basis = { gens: generators, standard: generators.map((g) => g.word), relations };
-  // The search for a smaller set can take longer than all the rest. Wait until
-  // a link or the sheet of Time + Color asks for one.
-  let sets;
-  const group = {
-    basis,
-    wallWords,
-    get sets() {
-      return (sets ??= [basis, smallerBasis(G, basis)].filter(Boolean));
-    },
-  };
-  return { generators, group };
+  return { generators, relations, wallWords };
 }

@@ -13,7 +13,7 @@ import { isStripChart } from './strip-chart.js';
 import { radialAcross } from './radial-chart.js';
 import { listedRound, riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
-import { straightRim, liesLevel } from './chart-kinds.js';
+import { straightRim, liesLevel, asBall } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
@@ -238,7 +238,7 @@ export function createPageSceneReach({
     if (m.kind === 'E') {
       const ec = activeEuclidChart();
       if (isFrieze(m) && ec === 'ring') rBase = Math.max(rBase, 9);
-      else if (ec === 'riemann' && !isFrieze(m) && !m.st?.rosette && !preRaw && !slimFluid && typeof disc.euclidGeom === 'function') {
+      else if (asBall(ec) && !isFrieze(m) && !m.st?.rosette && !preRaw && !slimFluid && typeof disc.euclidGeom === 'function') {
         const Ge = disc.euclidGeom();
         coneR = riemannConeRadius(Ge);
         lineR = riemannLineRadius(Ge);

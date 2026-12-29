@@ -27,7 +27,7 @@ test('each registered view and pattern supplies one exposure to its visible laye
       assert.equal(state.chart.id, chart.id);
       assert.equal(state.print.id, id);
       const scale = 200;
-      const still = { views: [{}], step: 0, scale, exposure: { pixels: 0 } };
+      const still = { step: 0, scale };
       const rest = pictureOf(state, still, { delta: 0 });
       assert.deepEqual(rest.uniforms, {
         ...state.chart.uniforms,
@@ -38,15 +38,12 @@ test('each registered view and pattern supplies one exposure to its visible laye
       });
       assert.equal(rest.active, false);
 
-      const views = [{}];
-      const exposure = { pixels: 5 };
       for (const marks of [false, true]) {
-        const shot = { views, step: 5, scale, exposure };
+        const shot = { step: 5, scale, blur: 5 };
         const f = pictureOf({ ...state, marks, preview: 0 }, shot, { delta: 0 });
-        assert.equal(f.views, views);
         assert.equal(f.active, true);
         assert.equal(f.view.print, id);
-        assert.equal(f.exposure, exposure);
+        assert.equal(f.blur, 5);
         const uniforms = { show: +marks, highlight: 1, unit: scale, open: 0 };
         assert.deepEqual(f.uniforms, { ...state.chart.uniforms, ...uniforms });
       }

@@ -10,7 +10,7 @@ import { createSkipMeterAudit } from './skip-meter-audit.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE, REST_MS } from './vsync.js';
 import { createCoveredClock } from './covered-clock.js';
-import { createScreenLink, screenByDefault } from './screen.js';
+import { createScreenLink, patchOf, screenByDefault } from './screen.js';
 import { createFidelityTracker, fidelityMark, fidelityTitle } from './fidelity.js';
 import { afterPrograms, createCanvasProbes, inFrame } from './meter-probes.js';
 import { OWNER_DEVICE_IDS, SKIP_LOG_DEVICE_ID_KEY, readParam, gpuTimerMs } from './skip-log-format.js';
@@ -502,7 +502,11 @@ export function createPageMeter(deps) {
   syncMon.setTrust(syncByShown());
 
   const screenLink = createScreenLink({
-    onHeld: (t, n, how, hz) => { const counted = syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
+    patch: () => {
+      const boxes = [deps.isShown2?.() && deps.getC2El?.(), deps.isShown3?.() && deps.getC3El?.()].filter(Boolean).map((el) => el.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height), at = patchOf(boxes[0]);
+      return at && { ...at, every: Math.max(1, screenHz().every || 1) };
+    },
+    onHeld: (t, n, how, hz, picture) => { const counted = picture ? syncMon.pictureStood(t, n, hz) : syncMon.screen(t, n, how, hz); if (counted) syncChanged(); return counted; },
     onChange: () => { metaDirty = true; paintAll(); },
   });
   // The opt-in WebKit lab stamps the actual submitted serial. An independent
@@ -515,6 +519,7 @@ export function createPageMeter(deps) {
     return true;
   };
 
+  let seenAt = 0;
   /** The monitor's numbers, with what the helper says of the screen beside them (what the mark and its note are made from). */
   function syncStats() {
     const st = syncMon.stats();
@@ -522,7 +527,11 @@ export function createPageMeter(deps) {
     // establish whether any two eligible reports actually arrived.
     st.stood.probe = !syncProbe ? 'unavailable' : !syncProbeOn ? 'off' : syncTrust ? 'counted' : 'diagnostic';
     st.screen = screenLink.stats();
-    if (strip?.watching()) st.screen = { state: 'watching', asked: true, strip: true };
+    // (the page has moved for a second and a half and nobody saw a picture move there, as in the black middle of one: what is lost of it is not known)
+    const now = performance.now(), moves = syncSerialT > 0 && now - syncSerialT < 300 && st.fpsFrames * (1000 / (st.fpsFull || 60)) > 900;
+    if (!moves || st.screen.flow) seenAt = now;
+    st.screen.picture &&= now - seenAt < 1500;
+    if (strip?.watching()) st.screen = { state: 'watching', asked: true, strip: true, picture: true };
     return st;
   }
 

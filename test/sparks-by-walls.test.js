@@ -240,7 +240,7 @@ test('a spark that goes over a wall goes on in the colour that it has', () => {
 
 // Where each time of "Time + Color" has a sheet of the piece's pictures to itself (src/fluid-sheets.js) what lies over a wall is a place on another sheet, and beside a square of the picture lies the next one.
 test('on a piece with a sheet for each time a star by a wall is whole on the sheet that the wall leads to, and nothing of it is on any other; and a speck that goes over a wall goes on there', () => {
-  tcSetRetryMs(0);
+  tcSetRetryMs(0); let sides = 0;
   try {
     for (const [sig, tc] of [['oo', 't3.1.0.0.0'], ['ooo', 'c2.0.0.1.0.0.0.0_t2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oi', 't8.1.0']]) {
       const d = pieceOf(sig, tc), N = sheetsOf(d), rho = 0.05, P = programsOf(d, rho), name = `${sig} ${tc}`, uvOf = (q) => inDisc(q).map((v, k) => (v - d.domCenter[k]) / (2 * d.domHalf[k]) + 0.5), up = shader(SPARK_SHADERS.SPARK_UPDATE_FS), [hx, hy] = d.domHalf.map((x) => acrossOf(N) * x);
@@ -267,7 +267,14 @@ test('on a piece with a sheet for each time a star by a wall is whole on the she
         seen++;
       });
       assert.ok(seen >= 6 && on >= 12 && other >= 6 && moved >= 4, `${name}: ${seen} walls, ${on} places with light, ${other} without, ${moved} specks`);
+      // (and a large star by the side of its square, whose own picture goes on over that, lays nothing on the next one)
+      const large = programsOf(d, 0.4);
+      for (let k = 0; k < N; k++) for (const [at, past] of [[[0.004, 0.5], [-0.004, 0.5]], [[0.996, 0.5], [1.004, 0.5]], [[0.5, 0.004], [0.5, -0.004]], [[0.5, 0.996], [0.5, 1.004]]]) {
+        const squares = squaresOf(large, onSheet(N, k, ...at)).filter((x) => x.image === 0), over = onSheet(N, k, ...past); if (!squares.length || !over.every((x) => x > 0 && x < 1) || lightAt(large, squares, onSheet(N, k, ...at))[3] < 0.05) continue;
+        assert.equal(lightAt(large, squares, over)[3], 0, `${name}: past the side of the sheet ${k}`); sides++;
+      }
     }
+    assert.ok(sides >= 8, `${sides} sides of a square with light`);
   } finally { tcClear(); tcSetRetryMs(400); }
 });
 

@@ -29,7 +29,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The page** | |
 | `page-boot.js`, `page-sleep.js` | the page opens, and rests while it is out of sight; it sleeps when no hand is on it |
 | `page-load.js` | a surface is opened: `load()`, a list of named steps |
-| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew |
+| `page-url.js`, `page-address.js`, `ball-words.js`, `draw-word.js`, `mini-link.js` | the address is kept to what is on the screen; its words, written and read; those of a picture far in on Riemann's sphere, and the one of what he drew; and the same view in Orbiflow Mini |
 | `page-layout.js` | which picture is in front, the scissors, the compact page |
 | `page-theme.js`, `page-chrome.js` | dark or light; the picture on the whole screen |
 | `page-popups.js` | one card, menu or list is up at a time |
@@ -38,13 +38,11 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
 | `page-charts.js`, `page-views.js` | the chart that a surface opens in, and another one taken, and which place of the pattern is in the middle of its pane; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
 | `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`), and how far that may be thrown (`open-wall.js`); home and the places Reload goes to (`place-target.js`); what stands under a point, and at which turns the pattern stands upright (`turn-stops.js`) |
-| `page-play.js` | Play, as the page has it (`play-controller.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`), and the one that Unfold opens in while his waits; the list of prints, and each print's own settings (`print-settings.js`) |
-| `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); when the print in front is in bloom at a point, by which Play goes from one to the next (`play-legs.js`) |
+| `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
 | `page-figures.js`, `page-copies.js` | the figures at the features; the Scrolls, the Clocks and Draw, which have a canvas of their own |
 | `page-time-color.js` | the card "Time + Color" on the page, and its key (`tc-key.js`) |
 | `page-pane.js` | the pane of its own (the canvas `#p2`, `vendor/motion/pattern-ext.js`) that draws the commas on the disc |
-| `page-tact.js` | the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
 | **A frame** | |
 | `page-loop.js` | the stages of a frame, in their order, each a function by its name |
 | `page-motion.js`, `page-lod.js`, `camera-accumulator.js` | what moved, how far, and how fine the pattern is drawn while it moves |
@@ -109,7 +107,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | The ball | `fluid-sphere-gl.js`, and its parts over one record: `fluid-sphere-step.js`, `fluid-sphere-render.js`, … |
 | The finer window of a zoom | what the three have alike: `fluid-zoom-core.js`, `fluid-zoom-runtime.js`, `fluid-zoom-step.js`; the plane's `fluid-zoom-gl.js`, the hyperbolic plane's `fluid-hyp-zoom-gl.js` (which of three charts it lies on: `fluid-hyp-window.js`; whether its ink is finer than the piece's, without which it is not opened: `fluid-display-hyp-child.js`; how coarse its ink is, place by place: `fluid-hyp-grain.js`), the ball's `fluid-sphere-zoom-gl.js` |
 | Beside the flow | the part of its pressure that reaches from cell to cell `fluid-gl-far.js`, on the planes `fluid-far-gl.js` and on the ball `fluid-sphere-far.js`; the cusps `fluid-cusp-gl.js`, the sparks `fluid-sparks-gl.js`, the glow `fluid-bloom-gl.js`, the shock filter `fluid-shock-gl.js` |
-| "Time + Color" on the fluid | a hand on the film `fluid-hold-gl.js`; one flow for both directions of time, in which some jets blow and the others catch, `fluid-turn-gl.js`: the walk along the wind by which the film finds its ink, Orbiflow Mini's way, `fluid-walk-shaders.js`, and what the jets lay on that way `fluid-mouths-gl.js`; the film it is caught by, its times, where two inks meet and the page a ball's film is kept on `tc-turn.js`, what of it touches the ball's cubes `fluid-sphere-turn.js`, the solve `fluid-turn-solve.js`; how much ink shows on a copied piece `fluid-veil.js` |
+| "Time + Color" on the fluid | a hand on the film `fluid-hold-gl.js`; one flow for both directions of time, in which some jets blow and the others catch, `fluid-turn-gl.js`: the walk along the wind by which the film finds both the inks that are shown, Orbiflow Mini's way, `fluid-walk-shaders.js`, what the jets lay on that way and take in `fluid-mouths-gl.js`, and how fine the film and the picture made of it are `plan-film.js`; the film it is caught by, its times, where two inks meet and the page a ball's film is kept on `tc-turn.js`, what of it touches the ball's cubes `fluid-sphere-turn.js`, the solve `fluid-turn-solve.js`; how much ink shows on a copied piece `fluid-veil.js` |
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
 | The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
 | The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-between.js` (where a surface has room for more than those at its features; what its places are called, and have by that through a cut and in a link, `jet-place-names.js`), `jet-packets.js`; what each has under "Time + Color", `jet-copies.js`; their inks `ink-palette.js`, `stream-ink.js` |

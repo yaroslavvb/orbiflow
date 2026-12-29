@@ -5,7 +5,7 @@
 import { flag } from './flags.js';
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { fluidDarkMode } from './fluid-shaders-common.js';
-import { computeViewportPptGrid, sampleUhpFold } from './fluid-ppt.js';
+import { computeViewportPptGrid, sampleUhpFold, inkPitchH } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { I3 } from './gl-math.js';
 import { COS_PI_12, bindHypChildDisplay, bindInks } from './fluid-display-uniforms.js';
@@ -151,7 +151,7 @@ function roundBox({ W, H, cx, cy, shut, before }, r) {
 const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 
 export function renderHyperbolicBranch(ctx, frame, out) {
-  const { W, H, Rpx, curDpr, G, picToDom } = frame;
+  const { W, H, wPx, hPx, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
   const { currentDomain, cuspGL } = ctx, F = hypFrame;
   F.hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
 
@@ -162,7 +162,9 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const lowTierH = plan.hypLowTier(ctx.dev, hLow);
   const { hypPlan, parentGridH, hypChildOn } = syncHyperbolicChild(ctx, frame, M, lowTierH);
   F.hypChildOn = hypChildOn;
-  showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn);
+  // (a film is shown on a picture with a texel to a pixel of the middle of the piece, where the view has that largest; and on a square one, for the display's programs are told one side)
+  const asked = ctx.turnWanted?.() ? inkPitchH(chart, wPx, hPx, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
+  showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn, asked > 0 ? [asked, asked] : null);
 
   // (the whole pane, where the picture has no rim: past 16 times, and in the geodesic strip)
   const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID, whole = !!G.deep || isStripGeom(G);

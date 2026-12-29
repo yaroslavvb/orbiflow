@@ -306,7 +306,7 @@ test('frames drawn ahead: a picture handed over too late for its refresh is a sk
 
 test('the screen\'s own word: a frame the display did not show while the page moved is a skip, in the one count', () => {
   const due = (i) => 1000 + i * T + 2.5 * T;                 // (when the picture of frame i is on the screen)
-  const watched = (st, state = 'watching') => ({ ...st, screen: { asked: true, state, display: { id: 2, name: 'DELL U3219Q', hz: 60 } } });
+  const watched = (st, state = 'watching') => ({ ...st, screen: { asked: true, state, picture: true, display: { id: 2, name: 'DELL U3219Q', hz: 60 } } });
   const mon = createSyncMonitor();
   const a = run(mon, 1000, 120);
   assert.equal(syncMark(watched(mon.stats()), a.t).ring, true);       // (a ring round the dot: the screen itself is watched)
@@ -328,7 +328,10 @@ test('the screen\'s own word: a frame the display did not show while the page mo
   assert.deepEqual([mk.dot, mk.skipTone, mk.skips, mk.screens], ['warn', 'warn', '1 skip', '1 the screen\'s']);
   let title = syncTitle(watched(st));
   assert.match(title, /Sync: 1 skip in 119 frames at 60 Hz \(the last: the screen did not show a frame handed over in time; its old picture stayed for a refresh\)\. It is the screen's own: the page's picture was handed over in time, and the display kept its old one or left it out\./);
-  assert.match(title, /The screen is watched too \(sync=screen\): a helper on this Mac counts the frames that this display \(DELL U3219Q\) did not show/);
+  assert.match(title, /The screen is watched too: a helper on this Mac looks at the middle of this picture on DELL U3219Q/);
+  // (two squares of its own see less than the picture loses: the star stays)
+  const squares = watched(st); squares.screen.picture = false;
+  assert.match(syncTitle(squares), /^The asterisk .*counts the frames that this display \(DELL U3219Q\) did not show.*a browser can lose pictures that they keep/s);
   assert.equal((title.match(/\d+ skips?\b/g) || []).length, 1);        // (one count of skips in the note, the one on the face)
   // a frame the window server left out, a second later: a second skip, the screen's own too
   assert.equal(mon.screen(due(110), 1, 'lost'), true);

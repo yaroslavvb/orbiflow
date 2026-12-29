@@ -27,7 +27,7 @@ import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
 import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
-import { unfoldsOnto, straightRim, liesLevel } from './chart-kinds.js';
+import { unfoldsOnto, straightRim, liesLevel, asBall } from './chart-kinds.js';
 import { placeUnit } from './place-hand.js';
 
 /** So many CSS px has a unit of the plane where something of the pattern can be seen. */
@@ -239,9 +239,12 @@ export function createPageCharts({ page, ask, parts }) {
     if (isKind('S')) { parts.openHand.stoodBy(() => standSphere(page.view.m.st, chart)); disc.setPeircePan(page.view.m.st.peircePan); }
   }
   function takeEuclidChart(chart) {
-    const sub = flatSubtype();
+    const sub = flatSubtype(), was = activeEuclidChart();
     setActiveEuclidChart(chart);
-    if (page.view.riemannSubtype !== sub) { page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub; }
+    // (the ball and the inverted plane are turned each by itself, and each stands again as the hand left it)
+    if (was !== chart && asBall(was)) page.view.turnedBalls[was] = page.view.riemannView;
+    if (page.view.riemannSubtype !== sub) { page.view.turnedBalls = {}; page.view.riemannSubtype = sub; }
+    if (asBall(chart)) page.view.riemannView = page.view.turnedBalls[chart] || (was === chart ? page.view.riemannView : defaultRiemannView(sub, chart));
     disc.setEuclidSubtype(sub);
     syncRingCopies();
     disc.setChart(chart);

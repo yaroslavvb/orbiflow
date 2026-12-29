@@ -21,6 +21,16 @@
 //              listens, and for a quarter of a minute after)
 //   --log FILE every line of the counters and every message to the pages, as JSON lines (to read a run afterwards)
 //
+// Those squares are windows of their own, and a browser's window loses pictures that they keep: on 28 Dec 2026, 43 of 539
+// in nine seconds. With --picture a page is told what became of its own picture instead: picture-watch.swift looks at the
+// patch of the screen that the page names (/events?x=..&y=..&w=..&h=..&every=..), and the squares stay away. macOS asks
+// for its permission to record the screen; nothing of what is read is kept. The page then hears `"by":"picture"`.
+//
+//   --picture      look at the page's own picture where macOS allows it (with --install: at every login)
+//   --no-square    and leave out the one square that stays then. It counts nothing: it keeps the screen awake. macOS leaves
+//                  out up to 27 of a browser's pictures a second, in spells, where nothing else on that screen has a new
+//                  picture at each refresh, and next to none where something has (README.md, "The square that stays")
+//
 // The page: open it once with sync=screen in its address,
 //   https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#sync=screen
 //   https://yaroslavvb.github.io/orbiflow/#sync=screen
@@ -85,7 +95,7 @@ if (has('--install') || has('--uninstall')) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${label}</string>
-  <key>ProgramArguments</key><array>${[process.execPath, path.join(here, 'present-live.mjs'), '--quiet'].map((s) => `<string>${xml(s)}</string>`).join('')}</array>
+  <key>ProgramArguments</key><array>${[process.execPath, path.join(here, 'present-live.mjs'), '--quiet', ...(has('--picture') ? ['--picture'] : [])].map((s) => `<string>${xml(s)}</string>`).join('')}</array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>LimitLoadToSessionType</key><string>Aqua</string>
@@ -97,21 +107,31 @@ if (has('--install') || has('--uninstall')) {
   process.exit(up ? 0 : 1);
 }
 
-const bin = path.join(here, 'present-times');
-if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(path.join(here, 'present-times.swift')).mtimeMs) {
-  console.error('building present-times…');
-  execFileSync('swiftc', ['-O', '-o', bin, path.join(here, 'present-times.swift')], { stdio: ['ignore', 'inherit', 'ignore'] });
+function built(name) {
+  const to = path.join(here, name), from = to + '.swift';
+  if (!fs.existsSync(to) || fs.statSync(to).mtimeMs < fs.statSync(from).mtimeMs) {
+    console.error(`building ${name}…`);
+    execFileSync('swiftc', ['-O', '-o', to, from], { stdio: ['ignore', 'inherit', 'ignore'] });
+  }
+  return to;
+}
+const bin = built('present-times'), reads = has('--picture') ? built('picture-watch') : '';
+const mayRead = () => { try { return JSON.parse(execFileSync(reads, ['--may'], { encoding: 'utf8' })).may; } catch { return false; } };
+if (reads && !mayRead()) {
+  try { execFileSync(reads, ['--ask']); } catch { /* it asks again at the next start */ }
+  console.error('present-live: macOS does not let this program read the screen yet (System Settings, Privacy & Security, Screen & System Audio Recording). Until then the squares count.');
 }
 const logFile = arg('--log', '');
 const logTo = logFile ? fs.createWriteStream(logFile, { flags: 'a' }) : null;
 const logLine = (kind, obj) => { if (logTo) logTo.write(JSON.stringify({ k: kind, at: Number(process.hrtime.bigint() / 1000n) / 1000, ...obj }) + '\n'); };
 
-const clients = new Set();
+const clients = new Map();        // the pages that listen, each with the reader of its own picture (null: the squares count for it)
 /** id -> { info, wit: Map(tag -> { child, ready, presenting, refreshMs, held, beatAt }), pend: [], both, alone } */
 const displays = new Map();
 let running = false, stopping = false, lingerTimer = null, respawnTimer = null, startedAt = 0;
 const send = (res, obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
-const broadcast = (obj) => { logLine('out', obj); for (const res of clients) send(res, obj); };
+const bySquares = () => [...clients].filter(([, reader]) => !reader).map(([res]) => res);
+const broadcast = (obj) => { logLine('out', obj); for (const res of bySquares()) send(res, obj); };
 const ofOf = (d) => [...d.wit.values()].filter((w) => w.ready).length;
 const pub = (d) => ({ ...d.info, of: ofOf(d), watching: ofOf(d) > 0, refreshMs: d.refreshMs || 1000 / (d.info.hz || 60), witnesses: d.wit.size });
 const listing = () => [...displays.values()].map(pub);
@@ -232,7 +252,50 @@ function stopAll() {
   broadcast({ t: 'displays', displays: [] });
 }
 function clientsChanged() {
-  if (clients.size > 0 || always) { clearTimeout(lingerTimer); lingerTimer = null; startAll(); } else if (running && !lingerTimer) lingerTimer = setTimeout(() => { lingerTimer = null; if (clients.size === 0 && !always) stopAll(); }, LINGER_MS);
+  if (bySquares().length > 0 || always) { clearTimeout(lingerTimer); lingerTimer = null; startAll(); } else if (running && !lingerTimer) lingerTimer = setTimeout(() => { lingerTimer = null; if (bySquares().length === 0 && !always) stopAll(); }, LINGER_MS);
+}
+
+/**
+ * A page that says where its picture is hears of that picture: the refreshes at which it should have changed and did not.
+ * Where the reader cannot be had, or ends, the squares take its place, and it is tried again and again, less often each time:
+ * the service of macOS that reads the screen (replayd) ends at times and is back after some seconds (28 Dec 2026, 17:15).
+ */
+const HUNG_MS = 4000, AGAIN_MS = [1000, 2000, 5000, 15000, 30000];
+function readFor(res, q, tries = 0) {
+  const [x, y, w, h] = ['x', 'y', 'w', 'h'].map((k) => Number(q.get(k) ?? NaN)), every = Math.max(1, Math.min(4, Math.round(Number(q.get('every'))) || 1));
+  if (!reads || ![x, y, w, h].every(Number.isFinite) || w < 8 || h < 8 || w > 400 || h > 400) return null;
+  const list = listDisplays(), d = list.find((o) => x >= o.x && y >= o.y && x + w <= o.x + o.w && y + h <= o.y + o.h);
+  if (!d) return null;
+  const child = spawn(reads, ['--display', String(d.id), '--rect', [x, y, w, h].join(','), '--every', String(every)], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const square = has('--no-square') ? null : spawn(bin, ['--stream', '--bare', '--no-activate', '--alpha', String(alpha), '--size', `${size},${size}`, '--origin', `4,${Math.round(d.h - size - 4)}`, '--display', String(d.id), '--tag', '0', '--transaction'], { stdio: 'ignore' });
+  if (square) square.on('error', () => {});
+  const reader = { display: d.id, held: 0, square: !!square, stop() { child.kill(); if (square) square.kill(); } };
+  let buf = '', told = false, startedAt = 0;
+  const hung = setTimeout(() => { if (!told) child.kill('SIGKILL'); }, HUNG_MS);
+  const tell = (m) => { logLine('out', m); send(res, m); };
+  child.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      let m;
+      try { m = JSON.parse(buf.slice(0, i)); } catch { m = {}; }
+      buf = buf.slice(i + 1);
+      if (m.t === 'start') { told = true; startedAt = Date.now(); tell({ t: 'displays', displays: list.map((o) => ({ ...o, of: +(o.id === d.id), watching: o.id === d.id, refreshMs: 1000 / (o.hz || 60) })) }); }
+      if (m.t === 'beat' && told) tell({ t: 'beat', by: 'picture', display: d.id, nowMs: m.nowMs, of: +m.ready, watching: m.ready, flow: m.flow });
+      if (m.t === 'held') { reader.held += m.n; tell({ t: 'skip', by: 'picture', how: 'held', display: d.id, atMs: m.atMs, n: m.n, seen: 1, of: 1 }); }
+    }
+  });
+  const gone = () => {
+    clearTimeout(hung);
+    if (square) square.kill();
+    if (clients.get(res) !== reader) return;
+    clients.set(res, null); clientsChanged(); send(res, { t: 'displays', displays: listing() });
+    const next = startedAt > 0 && Date.now() - startedAt > 30000 ? 0 : tries;
+    setTimeout(() => { if (clients.has(res) && !clients.get(res) && !stopping) { clients.set(res, readFor(res, q, next + 1)); clientsChanged(); } }, AGAIN_MS[Math.min(next, AGAIN_MS.length - 1)]);
+  };
+  child.on('error', gone);
+  child.on('close', gone);
+  return reader;
 }
 
 http.createServer((req, res) => {
@@ -250,14 +313,14 @@ http.createServer((req, res) => {
   if (u.pathname === '/events') {
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive' });
     send(res, { t: 'hello', v: 1, helper: 'present-live', witnesses: K, displays: listing() });
-    clients.add(res);
+    clients.set(res, readFor(res, u.searchParams));
     clientsChanged();
-    req.on('close', () => { clients.delete(res); clientsChanged(); });
+    req.on('close', () => { const reader = clients.get(res); clients.delete(res); if (reader) reader.stop(); clientsChanged(); });
     return;
   }
   if (u.pathname === '/status') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ helper: 'present-live', v: 1, running, since: startedAt, pages: clients.size, witnesses: K, displays: [...displays.values()].map((d) => ({ ...pub(d), held: d.held, lost: d.lost, byOneCounterAlone: d.alone, theCountersOwn: d.own })) }));
+    res.end(JSON.stringify({ helper: 'present-live', v: 1, running, since: startedAt, pages: clients.size, pictures: [...clients.values()].filter(Boolean).map((r) => ({ display: r.display, held: r.held, square: r.square })), mayRead: !!reads && mayRead(), witnesses: K, displays: [...displays.values()].map((d) => ({ ...pub(d), held: d.held, lost: d.lost, byOneCounterAlone: d.alone, theCountersOwn: d.own })) }));
     return;
   }
   // The two built pages, straight from the repository's docs folder (a page opened from here has no permission to ask for).
@@ -282,6 +345,6 @@ if (!quiet) {
   }, 30000);
 }
 
-const stop = () => { stopping = true; stopAll(); if (logTo) logTo.end(); setTimeout(() => process.exit(0), 50); };
+const stop = () => { stopping = true; for (const r of clients.values()) if (r) r.stop(); clients.clear(); stopAll(); if (logTo) logTo.end(); setTimeout(() => process.exit(0), 50); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

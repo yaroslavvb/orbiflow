@@ -86,10 +86,10 @@ test('a picture that is on the screen already is not drawn again', () => {
   const quotient = load('#k=*642&print=quotient');
   // The first picture of a chart also builds what a moving one needs.
   assert.deepEqual(count(quotient), [4, 0, 0]);
-  const { uniforms, views } = picture(quotient, false);
+  const { uniforms, pose } = picture(quotient, false);
   for (const change of [
     { uniforms: { ...uniforms, highlight: 2 } },
-    { views: views.map((v) => ({ ...v, radius: 2 * v.radius })) },
+    { pose: { ...pose, radius: 2 * pose.radius } },
     { size: [300, 200] },
   ])
     assert.deepEqual(count(quotient, change), [1, 0, 0]);
@@ -98,7 +98,7 @@ test('a picture that is on the screen already is not drawn again', () => {
   assert.deepEqual(count(quotient, { now: 5900 }), [0, 0, 0]);
   // Once a second it is, for a browser may lose it while the page is out of sight.
   assert.deepEqual(count(quotient, { now: 6000 }), [1, 0, 0]);
-  assert.deepEqual(count(update(quotient, { chart: 'klein' })), [4, 0, 0]);
+  assert.deepEqual(count(update(quotient, { chart: 'log' })), [4, 0, 0]);
   // A paused launch of the jets takes all of its steps in one picture, and then nothing is new.
   const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { view: { paused: true } });
   assert.ok(launch > 100);
@@ -126,7 +126,7 @@ test('a card that is too slow gets fewer pixels until there is another view', ()
     [200, 200, 200].map((n) => widthAfter(n)),
     [420, 300, 300],
   );
-  display.configure((state = update(state, { chart: 'klein' })));
+  display.configure((state = update(state, { chart: 'log' })));
   assert.equal(widthAfter(200), 420);
 });
 
@@ -158,7 +158,7 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   display.draw({ ...moving, size: [300, 200] });
   assert.deepEqual(held(), first);
   assert.deepEqual(configure({ ...jets, playing: true, rate: 4 }), [false, 0, 0]);
-  const chart = update(jets, { chart: 'klein' });
+  const chart = update(jets, { chart: 'log' });
   assert.deepEqual(configure(chart), [true, 0, 2]);
   // Two inks have pages of their own, and so a neighbor lookup of their own.
   assert.deepEqual(configure(update(chart, { tc: 'c2.0.0.1' })).slice(0, 2), [true, all + 2]);

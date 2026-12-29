@@ -13,7 +13,7 @@ import { hypZoomBase, hypAnchorCadence } from './plan-fluid-parts.js';
 import { createZoomInk } from './fluid-gl-ink.js';
 import { streamInkGap, streamInkLate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
-import { createSquareFbo, createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
+import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
 import { createHypSync, newHypWin, HYP_ZOOM_TAU_S, HYP_ZOOM_MIN_DWELL_S } from './fluid-hyp-zoom-sync.js';
 import { createHypWalls, createCoarseSplat, createFilmFrame } from './fluid-hyp-zoom-parts.js';
@@ -273,29 +273,29 @@ export function createFluidHypZoomGL(
     /** The part of the window's picture, 0 to 1, whose ink is coarse: what the page's meter asks (fluid-hyp-grain.js). */
     coarseInk: grain.coarse,
     /**
-     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the
-     * engine's (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program is
-     * begun. The layer is a picture of the piece: it is brought into the window's frame at
-     * every call, as the piece's ink is for the anchor (plainly: it is not sharpened). Gives whether the picture was made.
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layers`: the
+     * engine's (fluid-turn-gl.js, layers()), or null where none is shown; `warm`: a film may come, so the program is
+     * begun. They are pictures of the piece: both are brought into the window's frame at
+     * every call, as the piece's ink is for the anchor (plainly: they are not sharpened). Gives whether the picture was made.
      */
-    showFilm(layer, simTime = 0, warm = false) {
+    showFilm(layers, simTime = 0, warm = false) {
       film.off();
-      if (warm || layer) film.warm();
-      if (!layer || !stands() || !(win.halfR > 0) || !progs.shiftInitP) return false;
+      if (warm || layers) film.warm();
+      if (!layers || !stands() || !(win.halfR > 0) || !progs.shiftInitP) return false;
       const { dye } = rt.getFbos(), { dyeW, dyeH } = grid;
       if (!dye) return false;
-      // (the layer is of the piece's fineness, and the window shows a part of the piece: twice the anchor's grid holds it)
-      if (!frame.make(Math.max(64, Math.min(2 * anchorRes, 1024, Math.max(dyeW, dyeH))))) return false;
+      // (the layers are of the piece's fineness, and the window shows a part of the piece: a picture as fine as the window's ink holds them, and under a finger twice the anchor's grid)
+      if (!frame.make(Math.max(64, Math.min(dev.isTouch ? 2 * anchorRes : 1536, Math.max(dyeW, dyeH))))) return false;
       rt.setPassState();
       // (this picture is no part of the window's step: what the step wrote last stays what it wrote last)
       const last = rt.getLastFbo();
-      fillWindow(frame.layer(), layer.layer, frame.side(), frame.side(), false, layer.layer.w, fromPiece(), simTime, true, dye.read, 0);
+      const [blown, caught] = frame.layers(), side = frame.side();
+      for (const [to, from] of [[blown, layers.blown], [caught, layers.caught]]) fillWindow(to, from, side, side, false, layers.sides[0], fromPiece(), simTime, true, dye.read, 0);
       rt.setLastFbo(last);
       return film.show(dye.read, dyeW, dyeH, (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(frame.layer(), 1));
-        gl.uniform2f(u.uMuch, ...layer.much);
-        const cell = walls.texelOf(layer.res) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
-        gl.uniform2f(u.uCell, x, y);
+        // (how large a cell of the film is on the window, at the window's middle)
+        const cell = walls.texelOf(layers.cells[0]) * shrinkAt(win.mode, win.center[0], win.center[1]), x = cell / (2 * win.half[0]), y = cell / (2 * win.half[1]);
+        bindFilm(gl, rt, u, layers, blown, caught, 1, [x, y]);
         gl.uniform4f(u.uGrid, 1 / (x * dyeW), 0, 0, 1 / (y * dyeH));
       });
     },

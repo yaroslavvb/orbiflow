@@ -31,7 +31,7 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
-import { straightRim, liesLevel, isSheetChart } from './chart-kinds.js';
+import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { isStripChart, stripOfPx } from './strip-chart.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { IN_SIGHT } from './place-hand.js';
@@ -146,7 +146,7 @@ export function createPageCamera({ page, ask, parts }) {
   function fenceFlat() {
     const m = page.view.m;
     if (isRosette(m)) { const [halfW, halfH] = disc.halfE(); return fence(m, halfW, halfH); }
-    const r = disc.Rpx() / disc.scaleE;
+    const r = (disc.RpxBase() * page.view.patZoom) / disc.scaleE;
     return fence(m, r, r);
   }
   /** The marks of the cut to come go with the plane. */
@@ -183,7 +183,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   function slideFlat(from, to) {
     const ec = activeEuclidChart(), dx = to[0] - from[0], dy = to[1] - from[1];
-    if (ec === 'riemann') rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
+    if (asBall(ec)) rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
     else if (ec === 'ring') slideRing(wrapPi(dx), true);
     else if (!lockedRosette()) slidePlane(dx, dy);
     else {
@@ -207,7 +207,7 @@ export function createPageCamera({ page, ask, parts }) {
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
     if (!free) {
-      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a, p)); return; }
+      if (asBall(ec)) { rollRiemann(spinRiemannView(page.view.riemannView, a, p)); return; }
       if (ec === 'ring') { slideRing(-a, false); return; }
       if (isFrieze(page.view.m)) return;
       if (!own && lockedRosette()) {
@@ -489,7 +489,7 @@ export function createPageCamera({ page, ask, parts }) {
   function markZoomDirty() {
     if (stageAlone()) return;
     const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
-    if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
+    if (alone || (!!m && m.kind === 'E' && asBall(activeEuclidChart()))) page.pane.scStale = true;
     if (alone) fluid.setNeedsRender(true); else fluid.markDirty();
     page.pane.dirty2 = true;
     page.view.movedAt = performance.now();

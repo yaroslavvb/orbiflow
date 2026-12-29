@@ -19,15 +19,14 @@ function tube(sig) {
   const map = slide(sig === 'ff' ? 0 : -0.27, TAU / 4);
   const piece = { ends: [], center: ORIGIN };
   piece[1] = ways[sig].map((step) => ({ piece, hand: 1, map: step }));
-  const back = mul(map, rotation(TAU / 2));
-  const features = kinds[sig].map((kind, i) => ({ kind, length, frame: i ? back : map }));
+  const features = kinds[sig].map((kind, i) => ({ kind, length, frame: mul(map, rotation((i * TAU) / 2)) }));
   const tiles = column(H, map, sig === 'fx' ? length / 4 : length / 2); // a glide goes half as far
-  return { pieces: [piece], base: { piece, hand: 1, map }, features, tiles };
+  return { pieces: [piece], base: { piece, map }, features, tiles };
 }
 
 export function hyperbolic(signature) {
   const plan = planFor(signature);
-  const given = plan.tube ? tube(plan.sig) : { pieces: assemble(plan) };
+  const given = plan.parts.length ? { pieces: assemble(plan.parts) } : tube(plan.sig);
   const { pieces, base = basepoint(pieces) } = given;
   const faces = dirichlet(loops(base, plan.doubled));
   // Where the pieces lie around the cell, and a frame of one of them folded home.

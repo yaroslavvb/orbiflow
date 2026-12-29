@@ -22,6 +22,7 @@ import { rgbToLin, safeHexRgb, toColMajor3 } from './gl-math.js';
 import { compileProgramWithUniforms, createGlBuffer, createTex2D, createColorTex, attachTex2D, probeFormat, sizeCanvas, limitsOf, slantExtOf } from './gl-utils.js';
 import { touchScreen, density } from './browser.js';
 import { shaderCompile } from './shader-compile.js';
+import { soon } from './loop.js';
 import { cardIsBusy, drawFirst, nameOfTexts } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { DOMAIN_MAX_FOLD_STEPS, BAND_FIELD_SIZE, DOMAIN_H_VS, DOMAIN_E_VS, DOMAIN_H_FS, DOMAIN_E_FS } from './domain-gl-shaders.js';
@@ -85,6 +86,7 @@ const FIELD_NEARER = 8;
 /**
  * Create the WebGL2 Dirichlet fundamental-domain atlas renderer (`createDomainGLPass(gl, emptyVao, chainGL)`).
  */
+let passes = 0;
 export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   if (!gl || !emptyVao) return null;
   const asyncCompile = !!(opts && opts.asyncCompile);
@@ -95,11 +97,12 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
   // A program for each kind of plane, made when a picture of that kind first asks for it, and the other one when the page rests. (Until Mon 28 Dec 2026 both were made for either.)
   let progH = null;
   let progE = null;
+  const toBegin = new Set(), beginKey = `domain-gl.begin-${++passes}-`;
   const awaited = new Set();                               // (the kinds of which a picture has asked for the program: it is told when that is there)
   const jobs = new Map(), SPECS = { H: [DOMAIN_H_VS, DOMAIN_H_FS], E: [DOMAIN_E_VS, DOMAIN_E_FS] };
   const isMade = (kind) => !!(kind === 'E' ? progE : kind === 'H' ? progH : null);
   /** Can it draw a picture of that kind (of any, without one)? The first to ask has the program made. */
-  const isReady = (kind = progE ? 'E' : 'H') => !lost && !disposed && (isMade(kind) || (begin(kind), isMade(kind)));
+  const isReady = (kind = progE ? 'E' : 'H') => !lost && !disposed && (isMade(kind) || (beginAfter(kind), isMade(kind)));
   let wallUbo = null;
   let wallDomain = null;
   let wallCountCached = 0;
@@ -201,6 +204,15 @@ export function createDomainGLPass(gl, emptyVao, chainGL = null, opts = {}) {
       onError: () => jobs.set(kind, null),
       onCancel: () => jobs.set(kind, null),
     }));
+  }
+  /** The same for a picture that asks whether it is there: that one begins none itself, and the card is given it in a turn of its own after it. (Asked for once: each picture that comes meanwhile would put that turn off.) */
+  function beginAfter(kind) {
+    if (!asyncCompile) { begin(kind); return; }
+    awaited.add(kind);
+    if (!SPECS[kind] || jobs.has(kind) || isMade(kind) || lost || disposed || toBegin.has(kind)) return;
+    const task = shaderCompile.beginTask('Compiling folding shaders', 1, { quiet: true });      // (whoever waits for the page to be idle waits for it too)
+    toBegin.add(kind);
+    soon(beginKey + kind, () => { toBegin.delete(kind); begin(kind); task.finish(); return false; });
   }
   function forgetPrograms() {
     for (const job of jobs.values()) job?.cancel();

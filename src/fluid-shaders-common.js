@@ -31,8 +31,8 @@ layout(std140) uniform WallBlock {
 };`;
 
 /**
- * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, the fluid's own, which the jets that blow have laid, and the
- * film's, which is going to be caught (both: colour times amount, and the amount). One wind carries both, so they are two dyes in one fluid: a place shows their mixture,
+ * "Time + Color" with a time reversal (fluid-turn-gl.js): the two inks at a place, both the film's, the one that the jets that blow have laid and the
+ * one that is going to be caught (each: colour times amount, and the amount). One wind carries both, so they are two dyes in one fluid: a place shows their mixture,
  * as much of it as there is of the stronger. In the mixture the stronger counts for far more than its share, by the fourth power, for the two are not to be seen one through the other: ink fades with its
  * age, and the one that is nearer in time to its own jet has nearly all of the place. A black one has no claim to it, for it counts by its light where it has little.
  *
@@ -50,8 +50,19 @@ vec4 meet(vec4 ink, vec4 film, vec2 much) {
 }
 `;
 
+/** A picture read by a cubic (Catmull and Rom's), in five looks between its texels: it takes far less of the finest detail than the card's own reading. */
+export const CUBIC_GLSL = `
+vec4 cubicAt(sampler2D t, vec2 x) {
+  vec2 n = vec2(textureSize(t, 0)), p = x * n - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w2 = -1.5 * f3 + 2.0 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2, w = w1 + w2;
+  vec2 a = (i - 0.5) / n, m = (i + 0.5 + w2 / w) / n, b = (i + 2.5) / n;
+  float l = w0.x * w.y, r = w3.x * w.y, d = w.x * w0.y, u = w.x * w3.y, c = w.x * w.y;
+  return (textureLod(t, m, 0.0) * c + textureLod(t, vec2(a.x, m.y), 0.0) * l + textureLod(t, vec2(b.x, m.y), 0.0) * r
+    + textureLod(t, vec2(m.x, a.y), 0.0) * d + textureLod(t, vec2(m.x, b.y), 0.0) * u) / (c + l + r + d + u);
+}`;
+
 /**
- * The film's ink where a zoom window magnifies it: `c`, read softly, at the place u of a picture whose cells are `cell` wide in its own coordinates. `grid`: how many
+ * An ink of the film where a zoom window magnifies it: `c`, read softly, at the place u of a picture on which the film's cells are `cell` wide in its own coordinates. `grid`: how many
  * cells a pixel of the window goes, across the picture and up it: along the window's one side and its other. A cell need not be as high as it is long, so how many pixels wide it is
  * is counted across the edge. The film's edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
  * slope are asked for, and the way from the one to the other is made as short as a pixel or two. A place where the colour goes on evenly stays as it
@@ -73,6 +84,27 @@ vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
   float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(1.4 * wide, 1.0, 6.0), 0.0, 1.0);
   return clamp(c + (mix(to, to * to * (3.0 - 2.0 * to), 0.5) - at) * way * smoothstep(1e-4, 4e-3, far), vec4(0.0), vec4(1.0));
 }
+`;
+
+/**
+ * A zoom window's picture where time runs backwards: at each of its pixels the film's two inks, read from their layers at the places `blown` and `caught`, and mixed as the piece's picture has them (meet). Its own ink, `own`, is shown for as much as the film
+ * is still to come in. (Until Mon 28 Dec 2026 that was the ink that is blown there: another ink than the piece shows about the window, softer or finer than that, with the engine's own spots at its mouths.)
+ */
+export const WINDOW_FILM_GLSL = CUBIC_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
+uniform sampler2D uBlown, uCaught;
+uniform vec2 uMuch;                      // (how much is shown of the one, and of the other)
+uniform float uGain;                     // (how much of the film there is yet)
+uniform vec2 uCell;                      // (how large a cell of the film is on such a layer)
+uniform vec4 uGrid;                      // (how many of them a pixel of the window goes: steepen)
+vec4 filmInk(sampler2D t, vec2 u) {
+  // (where a pixel of the window has more than one of the film's cells it is the mean of four places of it, a quarter of its width from its middle; not where the next pixel has come home another way)
+  vec2 x = dFdx(u), y = dFdy(u); float wide = sqrt(max(dot(x / uCell, x / uCell), dot(y / uCell, y / uCell))), many = wide < 30.0 ? smoothstep(1.0, 1.5, wide) : 0.0;
+  float by; vec4 c = steepen(t, u, uCell, uGrid, textureLod(t, u, 0.0), by); if (by < 1.0) c = mix(cubicAt(t, u), c, by);
+  if (many <= 0.0) return c;
+  vec2 a = 0.25 * (x + y), b = 0.25 * (x - y);
+  return mix(c, 0.25 * (textureLod(t, u + a, 0.0) + textureLod(t, u - a, 0.0) + textureLod(t, u + b, 0.0) + textureLod(t, u - b, 0.0)), many);
+}
+vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { return mix(own, meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch), uGain); }
 `;
 
 /**

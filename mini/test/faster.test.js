@@ -19,6 +19,14 @@ test('a screen of 120 Hz gets a picture at every refresh, and a slower one no fe
   }
 });
 
+test('the clock of a print goes on by one picture while the shutter is open', async () => {
+  const { pictureOf } = await import('../viewer/picture.js');
+  const { PERIOD } = await import('../clock.js');
+  const state = { print: {}, scene: {}, chart: {} };
+  const open = (delta) => pictureOf(state, {}, { delta }).uniforms.open * PERIOD;
+  for (const delta of [0, 1 / 60, 1 / 120]) assert.ok(Math.abs(open(delta) - delta) < 1e-12);
+});
+
 test('the fluid takes one step to a picture, of the same time', () => {
   for (const sig of Object.values(example)) {
     let steps = 0;
@@ -37,7 +45,7 @@ test('the fluid takes one step to a picture, of the same time', () => {
 test('ink is drawn anew for every picture, and for every other one while the picture moves fast', () => {
   for (const tc of ['', '&tc=t2.0.0.1', '&tc=t2.0.0.r0']) {
     let inks = 0;
-    const seen = (_, { small }, name) => (inks += !small && /^(laid|meet)/.test(name));
+    const seen = (_, { show }, name) => (inks += !!show && /laid|meet/.test(name));
     const { draw } = jets('k=*642' + tc, { seen });
     while (draw({ delta: 1 / 120, pixels: 900 }).solved < 1);
     for (const [step, share] of [

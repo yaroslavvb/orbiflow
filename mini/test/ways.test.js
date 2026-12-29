@@ -93,11 +93,11 @@ test('a mirror takes a period from its highest corner to the next of that kind',
 
 // A viewer without a page, that has stood for a moment.
 function open(hash) {
-  globalThis.location = { hash, search: '' };
+  globalThis.location = { hash };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const { width, height } = screens[0];
   const canvas = Object.assign(new EventTarget(), { clientWidth: width, clientHeight: height });
-  const app = viewer(canvas, { configure() {} }, () => {});
+  const app = viewer(canvas, { configure() {}, draw() {} }, () => {});
   app.open();
   let now = 0;
   const step = (count) =>
@@ -115,7 +115,7 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
   const way = state.path;
   assert.equal(way.place.label, '∗6');
   step(10); // Play has gathered its pace
-  for (const patch of [{ print: 'pebbles' }, { chart: 'klein' }, { marks: true }, { tc: 'c2.1.0.0' }]) {
+  for (const patch of [{ print: 'pebbles' }, { chart: 'log' }, { marks: true }, { tc: 'c2.1.0.0' }]) {
     step(360);
     assert.ok(isAtSix(app), JSON.stringify(patch));
     app.change(patch);
@@ -134,7 +134,8 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
   // Once Play has stopped, the dots are those of the center that is nearest.
   app.change({ playing: false });
   for (const place of state.scene.places) {
-    app.lookAt(place.id);
+    app.change({ placeId: place.id });
+    app.reset();
     assert.equal(eye.ways()[0].place, place);
   }
 });
@@ -167,13 +168,13 @@ test('Play brings a view onto the line of a dot without a leap', () => {
 test('centers go on to stand in the middle at every period, whichever dot is pressed and whenever', () => {
   for (const [sig, rate] of [
     ['*642', 1],
-    ['*642', -1],
     ['*442', 1],
     ['3333', 1],
   ]) {
     const { app, step } = open(`#k=${sig}&print=clocks&rate=${rate}`);
     const { state, eye } = app;
-    app.lookAt(centersIn(state.scene)[0].id);
+    app.change({ placeId: centersIn(state.scene)[0].id });
+    app.reset();
     const { place } = eye.ways()[0];
     const press = (i) => app.follow(String(eye.ways()[i].angle));
     press(0);
@@ -201,26 +202,25 @@ test('at pace 1 a flower comes to the middle when it is as the last one was ther
     ['ii', 't3.1', 'cw'],
     ['ii', 't3.1', 'ccw'],
   ];
-  for (const [sig, tc, dir] of samples)
-    for (const rate of [1, -1]) {
-      const { app, step } = open(`#k=${sig}&tc=${tc}&print=clocks&rate=${rate}`);
-      const { state, eye } = app;
-      const { G } = state.scene;
-      app.follow(dir);
-      app.change({ playing: true });
-      step(60);
-      // What stands beside the middle, and the time of its clock in periods.
-      function look(periods) {
-        const { matrix, copy } = eye.pose();
-        const home = fold(state.scene, state.tc, { matrix: mul(matrix, G.slide(0.03, 0.7)), copy });
-        return { matrix: home.matrix, time: home.copy[2] * periods + home.copy[1] };
-      }
-      const periods = lapse(state, rate);
-      const first = look(0);
-      step(Math.round(360 * periods));
-      const then = look(periods);
-      const said = `${sig} ${tc} ${dir} at ${rate}, ${periods}`;
-      assert.ok(periods >= 0.5 && periods < 1.5 && same(then.matrix, first.matrix, 0.02), said);
-      assert.ok(Math.abs(mod(then.time - first.time + 0.5, 1) - 0.5) < 0.01, said);
+  for (const [sig, tc, dir] of samples) {
+    const { app, step } = open(`#k=${sig}&tc=${tc}&print=clocks`);
+    const { state, eye } = app;
+    const { G } = state.scene;
+    app.follow(dir);
+    app.change({ playing: true });
+    step(60);
+    // What stands beside the middle, and the time of its clock in periods.
+    function look(periods) {
+      const { matrix, copy } = eye.pose();
+      const home = fold(state.scene, state.tc, { matrix: mul(matrix, G.slide(0.03, 0.7)), copy });
+      return { matrix: home.matrix, time: home.copy[2] * periods + home.copy[1] };
     }
+    const periods = lapse(state, 1);
+    const first = look(0);
+    step(Math.round(360 * periods));
+    const then = look(periods);
+    const said = `${sig} ${tc} ${dir}, ${periods}`;
+    assert.ok(periods >= 0.5 && periods < 1.5 && same(then.matrix, first.matrix, 0.02), said);
+    assert.ok(Math.abs(mod(then.time - first.time + 0.5, 1) - 0.5) < 0.01, said);
+  }
 });

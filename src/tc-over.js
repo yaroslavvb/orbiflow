@@ -35,7 +35,7 @@ import { layDisc } from './paint-2d.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, sheetNear, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
-import { roundRim } from './chart-kinds.js';
+import { roundRim, asBall } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
 /** What the disc says of its chart's place on the canvas (`name`: hypGeom, sphereGeom or euclidGeom), or null where it says nothing. */
@@ -592,7 +592,7 @@ export function createTcOverlay(deps) {
     const toPic = kind === 'H' ? (x) => onH(apply3(to, x)) : (x) => apply3(to, x), fromPic = kind === 'H' ? (q) => onH(apply3(from, q)) : (q) => apply3(from, q);
     const pic = (s) => { const pt = disc.toPoint(s[0], s[1]); return pt && pt.p && Number.isFinite(pt.p[0]) && Number.isFinite(pt.p[1]) && Number.isFinite(pt.p[2]) ? pt.p : null; };
     // (of Riemann's sphere over a flat surface the pane's map gives the far side too: nothing is drawn through the ball)
-    const ball = kind === 'E' && disc.euclidChart === 'riemann' && typeof disc.unitAt === 'function';
+    const ball = kind === 'E' && asBall(disc.euclidChart) && typeof disc.unitAt === 'function';
     // (far in on that ball the plane's own middle is thousands of cells away: what is told of the lines goes out from the picture's own place)
     const globe = ball ? geomOf(disc, 'euclidGeom') : null, round = listedRound(globe), mid = fromPic(round ? [round[0], round[1], 1] : [0, 0, 1]);
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
@@ -616,7 +616,7 @@ export function createTcOverlay(deps) {
       lineReach,
       globe,
       // (the projective disc and Riemann's sphere show the plane to its end; the chart of a rosette's radii has none of its centre)
-      long: kind === 'E' && (disc.euclidChart === 'riemann' || disc.euclidChart === 'proj'),
+      long: kind === 'E' && (asBall(disc.euclidChart) || disc.euclidChart === 'proj'),
       plane: kind !== 'E' || !disc.euclidChart || disc.euclidChart === 'plane',
       // (the circle the ball ends at: whatever part of the plane is turned to the eye, the middle of the window is on it)
       limb: globe ? { cx: globe.cx, cy: globe.cy, R: globe.Rpx } : null,

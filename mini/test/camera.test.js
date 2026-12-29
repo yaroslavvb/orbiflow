@@ -4,28 +4,27 @@ import assert from 'node:assert/strict';
 import { lapse } from '../camera/course.js';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
-import { I3, ORIGIN, apply, compose, inv, mul, placeOf, range, rotation, total } from '../math.js';
+import { I3, ORIGIN, apply, compose, inv, minus, mul, placeOf, range, rotation, total } from '../math.js';
 import { shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
-import { close, example, load, sampleFor, stand } from './kit.js';
+import { close, example, load, sampleFor, shaped, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
-test('a chart change keeps the camera and reverse playback counts positive travel', () => {
+test('a chart change keeps the camera, and Play gathers its pace', () => {
   const state = load('#k=*642&chart=disc');
   const { eye } = stand(state);
   eye.reset({ zoom: 2, pan: [0.2, -0.1] });
   const before = eye.pose();
-  Object.assign(state, update(state, { chart: 'log', rate: -0.33, playing: true }));
-  eye.refit();
+  const { chart } = state;
+  Object.assign(state, update(state, { chart: 'log', rate: 0.33, playing: true }));
+  eye.refit(chart);
   assert.deepEqual(eye.pose(), before);
   const step = () => eye.expose(0.03).step;
   // It gathers its pace in a third of a second.
   const starts = range(12).map(step);
   assert.ok(starts.every((way, i) => !i || way >= starts[i - 1] - 1e-9) && starts[0] < 0.1 * starts[11]);
-  const back = step();
-  state.rate = 0.33;
-  assert.ok(back > 0.5 && Math.abs(step() - back) < 0.05);
+  assert.ok(step() > 0.5);
 });
 
 test('the globe opens where the endless squares of Peirce were left', () => {
@@ -94,11 +93,11 @@ test('a band and a strip start at their own height, wherever the last chart had 
 
 test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
   const beside = 362;
-  for (const { id, kind, opposite, round } of charts) {
+  for (const { id, kind, opposite, round } of shaped) {
     const { eye, step } = stand(load(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`), wide);
     const whole = eye.view();
     eye.resize(beside);
-    eye.resize(); // as when the page comes back into sight
+    eye.reset(); // which keeps that, as every new surface does
     const { center, radius } = eye.view();
     close(center, [(wide.width - (round ? beside : 0)) / 2, wide.height / 2], id);
     if (round) assert.ok(center[0] + radius <= wide.width - beside, id);
@@ -135,7 +134,7 @@ test('dial bearings move in screen coordinates after a turn on each geometry', (
       const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
       const { eye } = stand(state);
       const frame = mul(state.scene.world, rotation(0.75));
-      eye.reset({ frame });
+      eye.reset({ pose: { matrix: frame } });
       for (let i = 0; i < 3; i++) eye.expose(0.01);
       const step = mul(inv(frame), eye.pose().matrix);
       const d = Math.hypot(step[2], step[5]);
@@ -214,7 +213,7 @@ test('the camera knows how fast a ring goes, however many periods close it', () 
     const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
     const { eye, step } = stand(state);
     // On the middle line, where a period of the strip takes as long as its clock is late.
-    const [k] = state.chart.uniforms.setting;
+    const k = state.chart.uniforms.setting;
     const way = (0.54 * eye.view().radius * 2) / k / 360 / lapse(state, 1);
     const shot = step(40);
     assert.ok(shot.step > 0.99 * way && shot.step < 1.6 * way, `${tc}: ${shot.step} for ${way}`);
@@ -222,7 +221,7 @@ test('the camera knows how fast a ring goes, however many periods close it', () 
 });
 
 test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
-  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4&shutter=0'));
+  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4'));
   for (let i = 0; i < 3600; i++) {
     eye.expose(0.05);
     assert.ok(eye.pose().matrix.every((x) => Math.abs(x) < 100));
@@ -232,7 +231,6 @@ test('transported trajectory stays finite through several minutes of hyperbolic 
 test('the camera gives the pixels to a unit of length in the middle of each chart', () => {
   for (const [hash, over] of [
     ['#k=*642', 2],
-    ['#k=*642&chart=klein', 1],
     ['#k=*532', 1],
     ['#k=2222', 1],
   ]) {
@@ -244,20 +242,18 @@ test('the camera gives the pixels to a unit of length in the middle of each char
 
 test('an exposure is one step long, behind the picture, with soft ends on a long step', () => {
   const lens = shutter();
-  const record = (at, pixels, dt = 1 / 60) => lens.record({ at, pixels, dt });
-  const at = (open = 1) => {
-    const { middle, pixels, passes } = lens.expose({ x: 99 }, open, 864);
+  const record = (at, pixels) => lens.record({ at, pixels });
+  const at = () => {
+    const { middle, pixels, passes } = lens.expose({ x: 99 }, 864);
     // The five places of the last pass, with their light beside that of the one in the middle.
     const [a, b, c, d] = passes(0.1).at(-1)?.from ?? [];
     const x = (a ? [a, b, middle, c, d] : [middle]).map((p) => p.x);
     const light = passes(0.1).at(-1)?.share.toSpliced(2, 0, 1) ?? [1];
     return { x, light, pixels, passes: passes(2).length };
   };
-  // At rest and with the shutter shut the view is sharp, where it stands.
+  // At rest the view is sharp, where it stands.
   assert.deepEqual(at(), { x: [99], light: [1], pixels: 0, passes: 0 });
   record((t) => ({ x: 10 * t }), 10);
-  assert.deepEqual(at(0).x, [99]);
-  close(at(0.5).x, [9.5, 8.5, 7.5, 6.5, 5.5]);
   // The first moving picture has its whole step, evenly, and no older pose.
   let shot = at();
   close([shot.x, shot.light, shot.pixels].flat(), [9, 7, 5, 3, 1, 1, 1, 1, 1, 1, 10]);
@@ -286,7 +282,7 @@ test('an exposure is one step long, behind the picture, with soft ends on a long
   ]) {
     record(() => ({}), 1.5 * long);
     record(() => ({}), 1.5 * long);
-    const { pixels } = lens.expose({}, 1, side);
+    const { pixels } = lens.expose({}, side);
     assert.ok(Math.abs(pixels - 1.5 * 1.5 * long) < 1e-9);
   }
   // The picture after a stop is sharp at once.
@@ -298,8 +294,8 @@ test('the passes spread a picture over the whole exposure, with the light of the
   // Put a point in the middle, and let every pass take it to its other places too.
   function lightOf({ middle, passes }, apart) {
     const list = passes(apart);
-    const spread = list.map(({ to, from, share }) => {
-      const [far, ...others] = from.map(({ x }) => x - to.x);
+    const spread = list.map(({ from, share }) => {
+      const [far, ...others] = from.map(({ x }) => x - middle.x);
       const ways = others.length ? [far, ...others] : [far, far / 2, -far / 2, -far];
       return [[0, 1], ...ways.map((way, i) => [way, share[i]])];
     });
@@ -310,51 +306,48 @@ test('the passes spread a picture over the whole exposure, with the light of the
     const whole = total(points.map(([, light]) => light));
     return { passes: list.length, points: points.map(([x, light]) => [x, light / whole]) };
   }
-  for (const hz of [60, 120])
-    for (const [speed, most] of [
-      [0.5, 0],
-      [6, 1],
-      [12.5, 2],
-      [15, 2],
-      [18, 2],
-      [24, 3],
-      [60, 4],
-      [400, 5],
-    ]) {
-      // So many pixels in a 60th of a second, on a screen where 12 are a long step.
-      const lens = shutter();
-      const step = (speed * 60) / hz;
-      for (let i = 0; i < 4; i++)
-        lens.record({ at: (t) => ({ x: step * (i + t) }), pixels: step, dt: 1 / hz });
-      const soft = Math.min(1, Math.max(0, speed / 12 - 1));
-      const shot = lens.expose({}, 1, 864);
-      close(shot.pixels, speed * (1 + soft));
-      close(shot.middle.x, 4 * step - shot.pixels / 2);
-      const { passes, points } = lightOf(shot, 2);
-      assert.ok(passes <= most, `${passes} passes for ${speed} pixels`);
-      // How much of the light has come by each part of the way, beside what the curve says.
-      const curve = (u) => Math.min(1, u / soft, (1 + soft - u) / soft);
-      const parts = range(200).map((i) => ((i + 0.5) / 200) * (1 + soft));
-      const sum = total(parts.map(curve));
-      const off = range(41).map((i) => {
-        const x = 4 * step - (i / 40) * shot.pixels;
-        const seen = total(points.filter(([at]) => at > x).map(([, light]) => light));
-        return Math.abs(seen - total(parts.filter((u) => u < (i / 40) * (1 + soft)).map(curve)) / sum);
-      });
-      // The points are up to 2 pixels apart.
-      assert.ok(Math.max(...off) < 1 / shot.pixels + 0.005, `at ${speed}: ${Math.max(...off)}`);
-      // Nothing stands apart from the rest.
-      const all = points.map(([x]) => x).sort((a, b) => a - b);
-      assert.ok(all.every((x, i) => !i || x - all[i - 1] <= 2 + 1e-9));
-    }
+  for (const [step, most] of [
+    [0.5, 0],
+    [6, 1],
+    [12.5, 2],
+    [15, 2],
+    [18, 2],
+    [24, 3],
+    [60, 4],
+    [400, 5],
+  ]) {
+    // So many pixels a picture, on a screen where 12 are a long step.
+    const lens = shutter();
+    for (let i = 0; i < 4; i++) lens.record({ at: (t) => ({ x: step * (i + t) }), pixels: step });
+    const soft = Math.min(1, Math.max(0, step / 12 - 1));
+    const shot = lens.expose({}, 864);
+    close(shot.pixels, step * (1 + soft));
+    close(shot.middle.x, 4 * step - shot.pixels / 2);
+    const { passes, points } = lightOf(shot, 2);
+    assert.ok(passes <= most, `${passes} passes for ${step} pixels`);
+    // How much of the light has come by each part of the way, beside what the curve says.
+    const curve = (u) => Math.min(1, u / soft, (1 + soft - u) / soft);
+    const parts = range(200).map((i) => ((i + 0.5) / 200) * (1 + soft));
+    const sum = total(parts.map(curve));
+    const off = range(41).map((i) => {
+      const x = 4 * step - (i / 40) * shot.pixels;
+      const seen = total(points.filter(([at]) => at > x).map(([, light]) => light));
+      return Math.abs(seen - total(parts.filter((u) => u < (i / 40) * (1 + soft)).map(curve)) / sum);
+    });
+    // The points are up to 2 pixels apart.
+    assert.ok(Math.max(...off) < 1 / shot.pixels + 0.005, `at ${step}: ${Math.max(...off)}`);
+    // Nothing stands apart from the rest.
+    const all = points.map(([x]) => x).sort((a, b) => a - b);
+    assert.ok(all.every((x, i) => !i || x - all[i - 1] <= 2 + 1e-9));
+  }
 });
 
 test('the blur of a slow hand comes in softly', () => {
   // How much of the light comes from other places than the middle.
   const others = (pixels) => {
     const lens = shutter();
-    lens.record({ at: (t) => ({ x: pixels * t }), pixels, dt: 1 / 60 });
-    const [pass] = lens.expose({}, 1, 864).passes(2);
+    lens.record({ at: (t) => ({ x: pixels * t }), pixels });
+    const [pass] = lens.expose({}, 864).passes(2);
     return pass ? total(pass.share) / (1 + total(pass.share)) : 0;
   };
   const parts = range(41).map((i) => others(1.6 * 1.03 ** i));
@@ -367,45 +360,20 @@ test('the blur of a slow hand comes in softly', () => {
 test('the widest pass goes through the places where the view was, also on an arc', () => {
   const lens = shutter();
   const round = (time) => ({ x: Math.cos(time), y: Math.sin(time) });
-  for (let i = 0; i < 4; i++) lens.record({ at: (t) => round(0.2 * (i + t)), pixels: 20, dt: 1 / 120 });
-  const { middle, passes } = lens.expose({}, 1, 864);
+  for (let i = 0; i < 4; i++) lens.record({ at: (t) => round(0.2 * (i + t)), pixels: 24 });
+  const { middle, passes } = lens.expose({}, 864);
   const widest = passes(2).at(-1);
-  close([middle.x, middle.y], Object.values(round(0.4)));
-  const times = [1, 2, 4, 5].map((i) => 0.8 * (1 - i / 6));
+  close([middle.x, middle.y], Object.values(round(0.6)));
+  const times = [1, 2, 4, 5].map((i) => 0.8 - (0.4 * i) / 6);
   widest.from.forEach(({ x, y }, i) => close([x, y], Object.values(round(times[i]))));
   close(
     widest.share,
     [2 / 3, 1 / 3, 1 / 3, 2 / 3].map((x) => 1 - x),
   );
   // And the narrow ones follow the path in the middle of it.
-  const [{ to, from }] = passes(2);
-  const [dx, dy] = [from[0].x - to.x, from[0].y - to.y];
+  const [{ from }] = passes(2);
+  const [dx, dy] = [from[0].x - middle.x, from[0].y - middle.y];
   assert.ok(Math.abs(dx * middle.x + dy * middle.y) < 0.1 * Math.hypot(dx, dy));
-});
-
-test('motion is as soft at 120 pictures a second as at 60, and a lost picture leaves no gap', () => {
-  const lens = shutter();
-  const seen = () => {
-    const { pixels, passes } = lens.expose({}, 1, 864);
-    return {
-      x: passes(2)
-        .at(-1)
-        .from.map((p) => p.x),
-      pixels,
-    };
-  };
-  // Two pictures of 5 px each are in it, and four where the ends are soft.
-  for (const x of [0, 5, 10, 15]) lens.record({ at: (t) => ({ x: x + 5 * t }), pixels: 5, dt: 1 / 120 });
-  assert.equal(seen().pixels, 10);
-  close(seen().x, [19, 17, 13, 11]);
-  for (const x of [0, 12, 24, 36]) lens.record({ at: (t) => ({ x: x + 12 * t }), pixels: 12, dt: 1 / 120 });
-  assert.equal(seen().pixels, 48);
-  close(seen().x, [40, 32, 16, 8]);
-  // One that came two or three times later than it should have covers all of that way.
-  for (const late of [2, 3]) {
-    lens.record({ at: (t) => ({ x: 10 * t }), pixels: 10, dt: late / 120 });
-    assert.equal(seen().pixels, 10);
-  }
 });
 
 test('a moving picture has a blur of one step in every chart, and a stop is sharp', () => {
@@ -445,8 +413,7 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       const ways = across
         .flatMap((u) => across.map((v) => [(u * width - x) / radius, (y - v * height) / radius]))
         .filter((z) => chart.edge(z) * radius > 2)
-        .map((z) => [z, chart.fromModel(apply(back, chart.toModel(z)))])
-        .map(([z, old]) => (old ? radius * Math.hypot(z[0] - old[0], z[1] - old[1]) : 0))
+        .map((z) => radius * Math.hypot(...minus(z, chart.fromModel(apply(back, chart.toModel(z))))))
         .sort((a, b) => a - b);
       const step = ways[Math.floor(0.88 * ways.length)];
       // Some maps repeat the ball, and fromModel knows the first one only.
@@ -456,10 +423,10 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
           `${id} at ${zoom}: ${shot.step} for ${step}`,
         );
       for (let i = 1; i < 4; i++) shot = eye.expose(1 / 60);
-      assert.ok(shot.exposure.pixels >= shot.step && shot.exposure.pixels <= 2 * shot.step + 1e-9, id);
+      assert.ok(shot.blur >= shot.step && shot.blur <= 2 * shot.step + 1e-9, id);
       state.playing = false;
       shot = eye.expose(1 / 60);
-      assert.deepEqual([shot.step, shot.exposure.pixels, shot.smear(1)], [0, 0, []]);
+      assert.deepEqual([shot.step, shot.blur, shot.smear(1)], [0, 0, []]);
     }
 });
 
@@ -486,19 +453,11 @@ test('the way of an exposure goes on over a wall', () => {
         for (const turn of turns) {
           const [u, v] = chart.fromModel(apply(turn, chart.toModel([0, 0])));
           const off = Math.hypot(u, v) * eye.view().radius;
-          assert.ok(off < 1.5 * shot.exposure.pixels, `${hash} at ${i}: ${off} for ${shot.exposure.pixels}`);
+          assert.ok(off < 1.5 * shot.blur, `${hash} at ${i}: ${off} for ${shot.blur}`);
         }
     }
     assert.ok(crossed > 3, `${hash} crossed ${crossed} walls`);
   }
-});
-
-test('with the shutter shut a moving picture is sharp', () => {
-  const { eye } = stand(load('#k=332&play=1&rate=4&shutter=0'), wide);
-  for (let i = 0; i < 9; i++) eye.expose(1 / 60);
-  const shot = eye.expose(1 / 60);
-  assert.ok(shot.step > 0);
-  assert.deepEqual(shot.smear(1), []);
 });
 
 test('a pass looks where the picture has what a pixel showed at another time', () => {
@@ -530,22 +489,23 @@ test('a pass looks where the picture has what a pixel showed at another time', (
       return [x + u * r, y - v * r];
     };
     const { shot } = go(20);
-    const { lens, lenses, turns } = shot.smear(1).at(-1);
-    // Four pictures lie in this exposure, and both its ends are dark.
+    const { lenses, turns } = shot.smear(1).at(-1);
+    const lens = [...shot.pose.center, shot.pose.radius];
+    // Two pictures lie in this exposure, and both its ends are dark.
     assert.equal(turns.length, 4);
     [1, 2, 4, 5].forEach((sixth, i) => {
-      const { center, radius, matrix } = go(20 - (4 * sixth) / 6).view;
+      const { center, radius, matrix } = go(20 - (2 * sixth) / 6).view;
       for (const pixel of [
         [860, 480],
         [700, 300],
         [1000, 650],
       ]) {
-        const back = mul(G.inverse(shot.views[0].matrix), matrix);
+        const back = mul(G.inverse(shot.pose.matrix), matrix);
         const [x, y] = shown(lens, apply(back, seen([...center, radius], pixel)));
         const look = shown(lenses.slice(3 * i, 3 * i + 3), apply(turns[i], seen(lens, pixel)));
         const off = Math.hypot(look[0] - x, look[1] - y);
         const way = Math.hypot(pixel[0] - x, pixel[1] - y);
-        assert.ok(way > 3 && off < 0.06 * way, `${hash}: ${off} px off after ${way}`);
+        assert.ok(way > 1 && off < 0.06 * way, `${hash}: ${off} px off after ${way}`);
       }
     });
   }

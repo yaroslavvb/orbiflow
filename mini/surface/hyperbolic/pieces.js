@@ -28,8 +28,7 @@ function measure(end) {
 // their x and z components. For a cusp measure up to a unit horocycle.
 function normals([a, b, c]) {
   const u = (a.c * b.c + c.c) / (a.s * b.s);
-  const distance =
-    a.cusp || b.cusp ? Math.log(2 * u) : !a.cut !== !b.cut ? Math.asinh(u) : Math.acosh(Math.max(u, 1));
+  const distance = a.cusp || b.cusp ? Math.log(2 * u) : !a.cut !== !b.cut ? Math.asinh(u) : Math.acosh(u);
   const d = distance / 2;
   const x = Math.cosh(d);
   const z = Math.sinh(d);
@@ -66,91 +65,76 @@ function cap(e, incoming, outgoing) {
 }
 
 // Two half-turns squeeze a flat piece onto a segment. A twin closes a
-// collar with the reflection of its neck. The core lies outside all collars.
+// collar with the reflection of its neck.
 function pieceOf(triple) {
   const measured = triple.map(measure);
   const seams = normals(measured);
   const ends = measured.map((e, i) => cap(e, seams[(i + 1) % 3], seams[(i + 2) % 3]));
   const vertices = ends.flatMap((e) => e.vertices);
-  const twin = ends[1].side === 't';
   const self = {
     ends,
     seams,
-    sides: [...seams, ...ends.flatMap((e) => (e.cut ? [e.outside] : []))],
     vertices,
     center: H.middle(vertices),
     flat: ends.filter((e) => e.order === 2).length === 2,
-    twin,
-    core: !twin && ends.every((e) => e.kind !== 'corner'),
+    twin: ends[1].reflected,
   };
   for (const e of ends) e.piece = self;
   return self;
 }
 
-// Measure distances in turns around a cuff. Each sheet holds half a turn.
-// Two of the same hand meet after a half-turn about the middle, two of
-// opposite hands after a flip. A twist of a quarter turn slides them past each
-// other, so that a sheet borders both of the other piece. Without one it meets
-// the second in a point. The bridge leads from front to front.
-function sew(a, b) {
-  const { twist, length } = a.cut;
-  for (const hand of [1, -1])
-    a[hand] = [1, -1].flatMap((other) => {
-      const [offset, turn] = other === hand ? [twist, halfTurn] : [twist - 0.5, flip(1, -1)];
-      if (offset === -0.5) return [];
-      const map = compose(a.middle, slide(hand * offset * length), turn, inverse(b.middle));
-      return { piece: b.piece, hand: other, map };
-    });
-  a.bridge = a[1][0];
+// The steps from one sheet over a sewn cuff, first the one that keeps the hand. Measure
+// distances in turns around the cuff. Each sheet holds half a turn. Two of the same hand meet
+// after a half-turn about the middle, two of opposite hands after a flip. A twist of a quarter
+// turn slides them past each other, so that a sheet borders both of the other piece. Without
+// one it meets the second in a point.
+function across({ mate, middle, cut: { twist, length } }, hand) {
+  function step(to, turns, turn) {
+    const map = compose(middle, slide(turns * length), turn, inverse(mate.middle));
+    return { piece: mate.piece, hand: to, map };
+  }
+  const same = step(hand, hand * twist, halfTurn);
+  return twist ? [same, step(-hand, hand * (twist - 0.5), flip(1, -1))] : [same];
 }
 
 // All steps off one sheet of a piece, each over one of its sides, the seams and then the
 // cuffs. Nothing lies beyond a funnel, and a cone has no cuff.
 function steps(piece, hand) {
   const { seams, ends } = piece;
-  const back = -hand;
   function beyond(end) {
-    const { kind, middle, outside, side } = end;
+    const { kind, middle, outside, reflected, mate } = end;
     if (kind === 'mirror') return [{ piece, hand, map: reflection(outside) }];
-    if (kind === 'cross') return [{ piece, hand: back, map: H.about(middle, halfTurn) }];
-    if (side !== 't') return end[hand] ?? [];
-    return (ends[0][hand] ?? []).map((step) => ({ ...step, map: compose(flip(-1, 1), step.map) }));
+    if (kind === 'cross') return [{ piece, hand: -hand, map: H.about(middle, halfTurn) }];
+    if (reflected) return beyond(ends[0]).map((step) => ({ ...step, map: compose(flip(-1, 1), step.map) }));
+    return mate ? across(end, hand) : [];
   }
   return [
-    ...seams.map((over) => ({ piece, hand: back, map: reflection(over), over })),
+    ...seams.map((over) => ({ piece, hand: -hand, map: reflection(over), over })),
     ...ends.flatMap((end) => beyond(end).map((step) => ({ ...step, over: end.outside }))),
   ];
 }
 
-// The gluing graph. piece[1] and piece[-1] hold the steps off its front and
-// its back, end[1] and end[-1] those across one sewn cuff.
-export function assemble({ parts, cuts }) {
+// The gluing graph. The two sides of a cut are mates, and piece[1] and piece[-1] hold the steps
+// off its front and its back.
+export function assemble(parts) {
   const pieces = parts.map(pieceOf);
-  const ends = pieces.flatMap((p) => p.ends);
-  for (const cut of cuts) {
-    const [a, b] = ends.filter((e) => e.cut === cut && e.side !== 't');
-    if (b) {
-      sew(a, b);
-      sew(b, a);
-    }
-  }
+  const cuffs = pieces.flatMap((p) => p.ends).filter((e) => e.cut && !e.reflected);
+  for (const a of cuffs) a.mate = cuffs.find((b) => b !== a && b.cut === a.cut);
   for (const p of pieces) for (const hand of [1, -1]) p[hand] = steps(p, hand);
   return pieces;
 }
 
-export const endNamed = (pieces, name) => pieces.flatMap((p) => p.ends).find((e) => e.name === name);
-
 // Carry a value over the glued pieces. The cuts between them make a tree, so there is one way to each.
-function spread(start, value, across) {
+function spread(start, value, next) {
   const found = new Map([[start, value]]);
   for (const [piece, v] of found)
-    for (const { bridge } of piece.ends)
-      if (bridge && !found.has(bridge.piece)) found.set(bridge.piece, across(v, bridge));
+    for (const end of piece.ends)
+      if (end.mate && !found.has(end.mate.piece)) found.set(end.mate.piece, next(v, end));
   return found;
 }
 
-// One lift of each piece.
-export const placements = (start, map) => spread(start, map, (m, bridge) => compose(m, bridge.map));
+// One lift of each piece, from front to front.
+export const placements = (start, map) => spread(start, map, (m, end) => compose(m, across(end, 1)[0].map));
 
 // The first piece from which every other is reached in the fewest steps.
 export function innermost(pieces) {

@@ -1,0 +1,56 @@
+// The inverted plane (src/euclid-chart.js): his typed ask of Mon 28 Dec 2026, by Simone Conradi's picture of the Engel map.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { defaultRiemannView, euclidChartGeom, euclidChartName, euclidChartOf, euclidChartsFor, euclidZoomEnd, projectEuclid, stepRiemannView, unprojectEuclid } from '../src/euclid-chart.js';
+import { ballFrom, ballWords } from '../src/ball-words.js';
+import { ballOf, ballToken } from '../src/page-address.js';
+import { decode } from '../src/model.js';
+
+const W = 1400, H = 900, R = 0.47 * H, at = (more = {}) => euclidChartGeom('inverted', W, H, more);
+
+test('a wallpaper group has it, after Riemann\'s sphere, and no strip or rosette', () => {
+  assert.equal(euclidChartsFor('wallpaper').at(-1), 'inverted');
+  for (const s of ['frieze', 'rosette']) assert.ok(!euclidChartsFor(s).includes('inverted'));
+  assert.equal(euclidChartName('inverted'), 'Inverted plane');
+  assert.equal(euclidChartOf('#k=442&chart=inverted'), 'inverted');
+});
+
+test('it is w = 1/z to a tenth of a pixel in the whole pane, a third of one as small as it goes, and there and back again', () => {
+  for (const zoom of [0.4, 1, 3, 8]) for (const cellScale of [1, 0.7]) {
+    const G = at({ zoom, cellScale });
+    for (let i = 0; i < 200; i++) {
+      const x = ((i * 37) % 200) / 200 * W, y = ((i * 71) % 200) / 200 * H, z = [(x - W / 2) / R / zoom, (H / 2 - y) / R / zoom], l = z[0] ** 2 + z[1] ** 2;
+      if (l * R * R < 4) continue;
+      const { p } = unprojectEuclid(G, x, y), want = [z[0] / l / cellScale, -z[1] / l / cellScale], back = projectEuclid(G, want);
+      assert.ok(Math.hypot(back[0] - x, back[1] - y) < (zoom < 1 ? 0.35 : 0.1), `${zoom}: ${x},${y} came to ${back}`);
+      const own = projectEuclid(G, p);
+      assert.ok(Math.hypot(own[0] - x, own[1] - y) < 1e-6);
+    }
+  }
+});
+
+test('a hand slides it: infinity goes where the finger does', () => {
+  const G = at(), from = [0, 0], k = G.Rpx, to = [120 / k, 50 / k], V = stepRiemannView(defaultRiemannView('wallpaper', 'inverted'), from, to), N = at({ riemannView: V });
+  const far = projectEuclid(N, [1e9, 1e9]);
+  assert.ok(Math.hypot(far[0] - (W / 2 + 120), far[1] - (H / 2 - 50)) < 0.01, String(far));
+});
+
+test('an address has nothing to say of it as it opens, and says how it was slid, near by and far in', () => {
+  const home = defaultRiemannView('wallpaper', 'inverted');
+  assert.equal(ballToken(home, 'wallpaper', 'inverted'), '');
+  const m = decode('k=o&e=1_0') ?? decode('o'), V = stepRiemannView(home, [0, 0], [0.0011, -0.0004]);
+  const near = ballOf(ballToken(V, 'wallpaper', 'inverted')), px = (R_) => projectEuclid(at({ riemannView: R_ }), [2.5, 1.5]);
+  assert.ok(Math.hypot(...[0, 1].map((i) => px(near)[i] - px(V)[i])) < 0.1);
+  const look = { zoom: 300, off: [40, -25], ball: V }, q = new URLSearchParams(ballWords(m, { ...look, chart: 'inverted' }).join('&')), got = ballFrom(q, m, 'inverted');
+  assert.ok(got && Math.abs(got.zoom / 300 - 1) < 1e-6);
+  // (by the picture, for the shift and the turn are told together: what is seen of a place near the pane's middle)
+  const seen = ({ zoom, off, ball }) => at({ zoom, riemannView: ball, panX: off[0] * R, panY: off[1] * R }), G = seen(look), { p } = unprojectEuclid(G, W / 2 + 90, H / 2 - 60);
+  const [x, y] = projectEuclid(seen(got), p);
+  assert.ok(Math.hypot(x - W / 2 - 90, y - H / 2 + 60) < 0.5, `${x}, ${y}`);
+});
+
+test('a hand can go in on it: farther by infinity than elsewhere', () => {
+  const G = at();
+  assert.equal(euclidZoomEnd(G, 0, 0), 8);
+  assert.ok(euclidZoomEnd(G, W / 2 + 5, H / 2) > 1000);
+});

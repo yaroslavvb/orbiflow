@@ -269,7 +269,7 @@ export function createSphereTargets(gl, ball, formats) {
   }
 
   return {
-    countPass, createCubeFbo, deleteCube, blitCube, clearCubes, leave, ensureSim, ensureDye,
+    countPass, createCubeFbo, createDoubleCubeFbo, deleteCube, blitCube, clearCubes, leave, ensureSim, ensureDye,
     /** A fold table of the flow's cube, or of the ink's: an array for passes of several faces, or six pictures. */
     simArray: () => acquireFaceArrayFbo(ball.simRes, foldSimFmt, foldSimArrMrtW),
     dyeArray: () => acquireFaceArrayFbo(ball.dyeRes, foldDyeFmt, foldDyeArrMrtW),

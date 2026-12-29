@@ -1,9 +1,8 @@
 // Time + Color, the tc of a link. An assignment has n inks and m ticks of the
 // clock and says what each generator does to them: a shift `col` of the inks, an
-// offset in `time`, and in `rev` whether it reverses time. The link keeps the
-// chosen generating set, the renderer the standard one.
+// offset in `time`, and in `rev` whether it reverses time.
 import { crossing } from './copies.js';
-import { action, columnsOf, verify } from './time-color/actions.js';
+import { action, verify } from './time-color/actions.js';
 import { decode, encode } from './time-color/token.js';
 
 // The sheet edits an assignment with these.
@@ -17,35 +16,22 @@ function column(values, k, modulus, name) {
   return values ?? Array(k).fill(0);
 }
 
-// A change of basis is a change of coordinates for both halves of the
-// assignment. Read from the accepted standard images, never a stale draft.
-export function inBasis(tc, gens, set) {
-  const act = action(tc);
-  return { set, n: tc.n, m: tc.m, ...columnsOf(gens.map((g) => act(g.word))) };
-}
-
 // Take an assignment, or the token of one, that agrees with every relation of the group.
 export function assign(scene, input = '') {
-  const { n = 1, m = 1, set = 0, ...a } = typeof input === 'string' ? decode(input) : input;
-  const { group } = scene;
+  const { n = 1, m = 1, ...a } = typeof input === 'string' ? decode(input) : input;
+  const { length: k } = scene.generators;
   if (!integer(n, 1, 8) || !integer(m, 1, 12)) throw Error('Choose 1–8 colors and 1–12 time divisions.');
-  const basis = set === 0 ? group.basis : group.sets[set];
-  const k = basis?.gens.length;
-  if (!basis || (!k && (n > 1 || m > 1))) throw Error('This generator set is unavailable.');
+  if (!k && (n > 1 || m > 1)) throw Error('This surface has no motion to color.');
   if ([a.col, a.time].some((v) => v && v.length !== k))
     throw Error(
       'This link uses a different generator list. ' +
         `Open Time + Color to choose assignments for the ${k} current generators.`,
     );
   const rev = column(a.rev, k, 2, 'direction');
-  const col = column(a.col, k, n, 'color');
-  const time = column(a.time, k, m, 'time');
-  const act = action({ n, m, col, time, rev });
-  verify(basis, act);
-
-  // What it does in the standard set, and at each wall.
-  const tc = { set, n, m, ...columnsOf(basis.standard.map(act)) };
-  const standard = action(tc);
-  const shifts = scene.walls.map((wall, i) => crossing(wall, standard(group.wallWords[i]), tc));
-  return { ...tc, token: encode({ set, n, m, col, time, rev }), shifts };
+  const tc = { n, m, col: column(a.col, k, n, 'color'), time: column(a.time, k, m, 'time'), rev };
+  const act = action(tc);
+  verify(scene, act);
+  // What it does at each wall.
+  const shifts = scene.walls.map((wall, i) => crossing(wall, act(scene.wallWords[i]), tc));
+  return { ...tc, token: encode(tc), shifts };
 }

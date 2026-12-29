@@ -100,7 +100,7 @@ export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () 
   function reset() { tell(); letGo = 0; return mon.reset(); }
 
   const told = {};
-  for (const name of ['idle', 'paced', 'handed', 'rest', 'presented', 'noteDragFrame', 'noteGpuOverrun', 'noteGpuQueue', 'cardGiven', 'cardThrough', 'screen', 'missedSerial']) {
+  for (const name of ['idle', 'paced', 'handed', 'rest', 'presented', 'noteDragFrame', 'noteGpuOverrun', 'noteGpuQueue', 'cardGiven', 'cardThrough', 'screen', 'pictureStood', 'missedSerial']) {
     const call = mon[name];
     told[name] = (a, b, c, d, e) => (holding() ? inTurn(() => call(a, b, c, d, e)) : call(a, b, c, d, e));
   }

@@ -15,7 +15,7 @@ import {
   DETAIL_TAU_S, createZoomState, runSplatChunks, advanceEnterRamp, evaluateSyncGate, lockFactorNow, smoothCurlScale,
   snapHalfSpan, stepShutFade,
 } from './fluid-zoom-core.js';
-import { createZoomRuntime, createZoomFilm } from './fluid-zoom-runtime.js';
+import { createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import {
   zoomPasses, bindZoomShiftExtras, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
@@ -132,7 +132,7 @@ export function createFluidSphereZoomGL(
     },
   });
 
-  const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS);
+  const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS, dyeFmt);
   const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005 });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
@@ -266,28 +266,28 @@ export function createFluidSphereZoomGL(
     ...baseMethods,
     shownTex,
     /**
-     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layer`: the film's layer and what goes
-     * with it, pictures of the ball's page (fluid-turn-gl.js, layer()), or null where none is shown; `warm`: a film may come, so the program
+     * Before a frame is drawn: the window's ink with the film in it (shownTex), where a film is shown. `layers`: the film's two inks and what goes
+     * with them, pictures of the ball's page (fluid-turn-gl.js, layers()), or null where none is shown; `warm`: a film may come, so the program
      * is begun. A place of the window comes home by the window's own table. Gives whether the picture was made.
      */
-    showFilm(layer, simTime = 0, warm = false) {
+    showFilm(layers, simTime = 0, warm = false) {
       film.off();
-      if (warm || layer) film.warm();
-      if (!layer?.page || !stands() || !(curHalfR > 0)) return false;
+      if (warm || layers) film.warm();
+      if (!layers?.page || !stands() || !(curHalfR > 0)) { film.rest(); return false; }
+      const side = Math.max(DYE_RES, layers.finer || 0);
       return film.show(baseMethods.dyeTex(), DYE_RES, DYE_RES, (u) => {
-        gl.uniform1i(u.uLayer, rt.bindTex(layer.layer, 1));
-        gl.uniform1f(u.uLayerRes, layer.res);
-        gl.uniformMatrix3fv(u.uPage, false, layer.page.cols);
-        gl.uniform2f(u.uHalf, layer.page.half[0], layer.page.half[1]);
+        bindFilm(gl, rt, u, layers, layers.blown, layers.caught, 1);
+        layers.tellPartner(u, 5);
+        gl.uniformMatrix3fv(u.uPage, false, layers.page.cols);
+        gl.uniform2f(u.uHalf, layers.page.half[0], layers.page.half[1]);
         home.bind(u, 3, 4);
         gl.uniform1i(u.uUseFold, home.useFold());
         gl.uniform1f(u.uWinHalf, curHalfR);
         bindView(u);
-        gl.uniform2f(u.uMuch, ...layer.much);
         // (a step on the page is √2 of itself in angle, and one of the window's own chart twice, at the middle of each)
-        const [along, up] = layer.page.half.map((half) => 4 * curHalfR / DYE_RES / (2 * Math.SQRT2 * half / layer.res));
+        const [along, up] = layers.page.half.map((half, i) => 4 * curHalfR / side / (2 * Math.SQRT2 * half / layers.cells[i]));
         gl.uniform4f(u.uGrid, along, 0, 0, up);
-      });
+      }, side);
     },
     pressureIters: PRESSURE_ITERS,
     isSplatReady,
@@ -488,7 +488,7 @@ export function createFluidSphereZoomGL(
       gl.uniform1f(u.uDark, fluidDarkMode(dark, jets));
       if (u.uOverlay != null) gl.uniform1f(u.uOverlay, 0.0);
       if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, st.multiscale ? 1.0 : 0.0);
-      gl.uniform1f(u.uChildDyeRes, DYE_RES);
+      gl.uniform1f(u.uChildDyeRes, film.side() || DYE_RES);
       gl.uniform1i(u.uFilter, filter ? 1 : 0);
       gl.uniform1f(u.uSimTime, simTime);
       if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, dyeOnly ? 1 : 0);

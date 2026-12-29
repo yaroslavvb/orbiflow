@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
-import { CHARTS_MORE, CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
+import { CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
 import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
@@ -16,15 +16,14 @@ import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
 import { skinInk, skinPrint } from '../src/skin-print.js';
 import { QUOTIENT_PALETTE } from '../src/quotient-palette.js';
-import { RADIAL_CHARTS, RADIAL_RANGE, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
+import { radialStart, resetRadialParams, setRadialParam } from '../src/radial-chart.js';
 import { COLORS, FRIEZE_INFO, WALLPAPER_INFO, parseSignature as fullSignature, sigTokenOf } from '../src/signature.js';
-import { SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
+import { OWNER_DEVICE_IDS, SKIP_LOG_DISABLED_KEY, SKIP_LOG_MAX_ENTRIES } from '../src/skip-log-format.js';
 import {
   PEIRCE_K,
   peirceToS2,
   projectSphere,
   sphereChartGeom,
-  sphereChartsFor,
   sphereChartsListed,
   unprojectSphere,
 } from '../src/sphere-chart.js';
@@ -45,7 +44,8 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
+import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
@@ -89,6 +89,7 @@ test('the two apps have the same screens, period and symbols', () => {
   );
   assert.equal(PERIOD, TC_PERIOD);
   assert.deepEqual([SKIP_LOG_MAX_ENTRIES, SKIP_LOG_DISABLED_KEY], [40, 'orbiflow.skipLog.disabled']);
+  assert.deepEqual(own, OWNER_DEVICE_IDS); // the Macs that listen to their screen
   for (const sig of catalog) {
     const { frieze, rosette } = fullSignature(sig);
     assert.equal(surface(sig).figure, frieze ? 'strip' : rosette ? 'rosette' : undefined, sig);
@@ -194,14 +195,15 @@ test('a link of the full app opens at the same place, and Full leads back to it'
     const pose = eye.pose();
     // Such a link may spell a length, with five decimals.
     close(pose.matrix, standing(hash), hash, /&c=/.test(hash) ? 1e-5 : undefined);
-    const there = fullLink({ ...state, shutter: 35 }, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
+    const there = fullLink(state, { ...pose, zoom: 2, pan: [0.1, 0] }, new URL(github));
     const { hash: link } = new URL(there);
     if (state.scene.G.hand(pose.matrix) > 0) {
       close(standing(link), pose.matrix, link);
       assert.match(link, /&v=.*&z=2&pan=0.1_0/);
     }
-    assert.doesNotMatch(link, /camera|shutter/);
-    eye.reset({ dir: state.path.id });
+    assert.doesNotMatch(link, /camera/);
+    Object.assign(state, update(state, { dir: state.path.id }));
+    eye.reset();
     assert.deepEqual(eye.pose().matrix, state.path.frame);
   }
 });
@@ -218,14 +220,12 @@ test('Peirce covers neighbouring squares, the poles and their shared edges', () 
     }
 });
 
-test('the perspectives, their order and what the menu shows of them are those of the full app', () => {
-  const ids = (sig, all) => load('#k=' + sig).charts.flatMap((c) => (all || !c.aside ? [c.id] : []));
+test('the perspectives and their order are those of the menu of the full app', () => {
+  const ids = (sig) => load('#k=' + sig).charts.map((c) => c.id);
   assert.deepEqual(ids('*642'), CHARTS_OFFERED);
-  // Only Mini has the upper half-plane in its card at all times.
-  assert.deepEqual(ids('*642', true), [...CHARTS_OFFERED, ...CHARTS_MORE, 'uhp']);
-  assert.deepEqual(ids('*442', true), EUCLID_WALLPAPER_CHARTS);
+  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS);
   // It calls the strip of a frieze a plane, and so may a link.
-  assert.deepEqual(ids('*ii', true), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
+  assert.deepEqual(ids('*ii'), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
   assert.equal(load('#k=*ii&chart=plane').chart.id, 'strip');
   for (const [sig, kind] of [
     ['332', 'noncentro'],
@@ -233,23 +233,21 @@ test('the perspectives, their order and what the menu shows of them are those of
     ['2*3', 'centro'],
     ['1', 'noncentro'],
     ['x', 'centro'],
-  ]) {
+  ])
     assert.deepEqual(ids(sig), sphereChartsListed(kind), sig);
-    assert.deepEqual(ids(sig, true), sphereChartsFor(kind), sig);
-  }
-  // A link to the disc of the other balls opens the one that this ball has.
-  assert.equal(load('#k=332&chart=projdisc').chart.id, 'lambert');
+  // The charts that the full app keeps in its card open the first one here.
+  assert.equal(load('#k=332&chart=lambert').chart.id, 'globe');
 });
 
 test('the maps of a ball and the two balls of a plane are those of the full app', () => {
   const places = [-0.6, -0.2, 0, 0.3, 0.7].flatMap((x) => [-0.55, -0.1, 0.25, 0.6].map((y) => [x, y]));
-  for (const id of ['mercator', 'projdisc', 'lambert', 'lee', 'proj', 'riemann']) {
+  for (const id of ['mercator', 'projdisc', 'proj', 'riemann']) {
     const chart = charts.find((c) => c.id === id);
     const flat = chart.kind === 'E';
     // Both apps choose how large a unit looks. Find that from a place near the middle.
     const G = flat ? euclidChartGeom(id, 1000, 1000) : sphereChartGeom(id, 1000, 1000);
     const [read, write] = flat ? [unprojectEuclid, projectEuclid] : [unprojectSphere, projectSphere];
-    const unit = { lee: G.S * 1.5 * Math.SQRT2 * 1.4021821053254543, mercator: G.S * 2.35 }[id] ?? G.Rpx;
+    const unit = id === 'mercator' ? G.S * 2.35 : G.Rpx;
     const size = flat ? chart.toModel([0.1, 0])[0] / read(G, G.cx + 0.1 * unit, G.cy).p[0] : 1;
     for (const [x, y] of places) {
       const p = chart.toModel([x, y]);
@@ -281,23 +279,19 @@ test('the two charts of a strip are those of the full app, whatever the colors m
   }
 });
 
-test('every radial chart maps the screen as the full app does', (t) => {
+test('the log-radial disc maps the screen as the full app does, on every surface', (t) => {
   t.after(resetRadialParams);
-  for (const chart of RADIAL_CHARTS) {
-    const key = chart === 'soft' ? 'pull' : 'reach';
-    const { min, max } = RADIAL_RANGE[chart];
-    const state = load(`#k=*642&chart=${chart}&${key}=${max + 1}`);
-    assert.equal(load(encode(state)).chart.setting.value, max);
-    assert.equal(update(state, { chartParam: 0 }).chart.setting.value, min);
-    setRadialParam(chart, max);
+  for (const sig of ['*642', '3333', 'oo', 'oooooo', 'ff']) {
+    const state = load(`#k=${sig}&chart=log`);
+    setRadialParam('log', radialStart('log', TAU * (state.scene.cost - 2)));
     for (const { viewport } of DEVICES) {
-      const G = chartGeom(chart, viewport.width, viewport.height);
+      const G = chartGeom('log', viewport.width, viewport.height);
       const { eye } = stand(state, viewport);
       const { center, radius } = eye.view();
       assert.deepEqual(center, [G.cx, G.cy]);
       close(radius, G.Rpx);
       const q = state.chart.toModel([0.35, -0.4]);
-      close(q, unproject(G, G.cx + 0.35 * G.Rpx, G.cy + 0.4 * G.Rpx).p);
+      close(q, unproject(G, G.cx + 0.35 * G.Rpx, G.cy + 0.4 * G.Rpx).p, sig);
       const [u, v] = state.chart.fromModel(q);
       close([G.cx + u * G.Rpx, G.cy - v * G.Rpx], project(G, q));
       eye.reset({ zoom: 32, pan: [16, -8] });
@@ -332,20 +326,19 @@ test('saved assignments keep the same ordered generators wherever the old list w
   }
 });
 
-test('a cone or a corner of a ball or of a plane has the name and the place in a link that it has in the full app', () => {
+test('a cone or a corner of a ball or of a plane has the letter or the number that it has in the full app', () => {
   const balls = ['22(12)', '*22(12)', '(12)(12)', '*(12)(12)', '233', '*323', '342', '*253'];
   for (const sig of [...others.filter((sig) => surface(sig).kind !== 'H'), ...balls]) {
     const { G, sig: k, places, walls } = surface(sig);
     const model = reference(k);
     const cell = { G, walls };
-    const names = featuresOf(model);
     const { Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
     const into = Vi ?? inv(view);
     const cones = patternOf(model, 4, { cache: false }).cones.filter((c) => !c.port);
-    for (const { id, label, order, point } of places.filter((p) => p.order)) {
+    for (const [i, { label, point }] of places.filter((p) => p.order).entries()) {
       const at = (c) => placeOf(homeOf(cell, G.lift(G.norm(apply(into, c.p)))));
-      const here = cones.filter((c) => matDiff(at(c), point) < 1e-4).map((c) => names[c.f].key);
-      assert.ok(here.includes(id), `${sig}: ${label} of order ${order} is ${id}, and ${here} in the full app`);
+      const here = cones.filter((c) => matDiff(at(c), point) < 1e-4).map((c) => c.f);
+      assert.ok(here.includes(i), `${sig}: ${label} is place ${i}, and ${here} in the full app`);
     }
   }
 });
@@ -389,7 +382,7 @@ test('an assignment gives every feature the ink and the clock that it has in the
         }
     }
     // The turns of an icosahedron, for one, allow no assignment.
-    assert.ok(asked || !openSizes(scene.group.basis).length, sig);
+    assert.ok(asked || !openSizes(scene).length, sig);
   }
   tcClear();
 });
@@ -405,7 +398,8 @@ test('a rosette has the names, the group, the inks and the view of the full app'
     const { G, generators, places } = scene;
     const model = reference(sig);
     const domain = scrollLayoutDomain(model);
-    assert.deepEqual(places.map((p) => p.id), featuresOf(model).filter((f) => f.kind !== 'end').map((f) => f.key), sig);
+    const kinds = (list) => list.filter((f) => f.kind !== 'end').map(({ kind, order }) => [kind, order]);
+    assert.deepEqual(kinds(places), kinds(featuresOf(model)), sig);
     assert.deepEqual(range(generators.length), tcGens(domain).map((_, i) => i), sig);
     for (const [i, { M }] of tcGens(domain).entries()) {
       close(linear(generators[i].matrix), linear(M), `${sig} ${i}`);
@@ -613,6 +607,10 @@ test('the collector opens Orbiflow Mini for its tag and keeps the other viewer a
     assert.ok(result.ok, result.error);
     const ep = rowToEpisode({ ...result.items[0].episode, id: 7 });
     assert.deepEqual([ep.page, ep.host, ep.skips, ep.frames], [app, host, 1, 60]);
+    // It drops a name that it does not know, without a word.
+    const [sent] = JSON.parse(log.wire[0]).episodes;
+    const kept = { ...ep.diagnostics, ...ep };
+    assert.deepEqual(Object.keys(sent).filter((name) => !(name in kept)), []);
     const { simRes, dyeRes, renderW, renderH, shutTaps } = ep.gpuMetrics;
     assert.deepEqual([simRes, dyeRes, renderW, renderH, shutTaps], [160, 640, 800, 600, 1]);
     // The collector keeps a zero for whatever is missing, or a one for the size, and a reader

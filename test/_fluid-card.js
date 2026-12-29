@@ -8,14 +8,17 @@ import { factsOf, wholeText } from './_gl-mock.js';
 /** What the engine's record says of the pictures of a piece that has no sheets (src/fluid-gl-grids.js), for a test that hands one part of the engine a record of its own making. */
 export const ONE_SQUARE = Object.freeze({ across: 1, down: 1, texSide: (res) => res, usedRows: (res) => res, blitPiece(fbo, res) { this.blit(fbo, res, res); } });
 
+/** A unit has a picture of each kind of its own, and a sampler reads the one of its kind. */
+const KINDS = { TEXTURE_2D: 0x0de1, TEXTURE_CUBE_MAP: 0x8513, TEXTURE_2D_ARRAY: 0x8c1a }, READS = { sampler2D: KINDS.TEXTURE_2D, samplerCube: KINDS.TEXTURE_CUBE_MAP, sampler2DArray: KINDS.TEXTURE_2D_ARRAY };
+
 /** A WebGL2 that keeps, for every draw, the program and the values its uniforms held; the texture that each unit had, { id, w }, and the one that was drawn into (null: the canvas). */
 export function recordingGL({ halfFloats = true } = {}) {
   let id = 1, prog = null, clip = false, lastType = null, unit = 0, target = null;
-  const units = [];
+  const units = [], kinds = [];
   const real = {
     VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82, ACTIVE_UNIFORMS: 0x8b86,
     FRAMEBUFFER_COMPLETE: 0x8cd5, INVALID_INDEX: 0xffffffff, TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515, COLOR_ATTACHMENT0: 0x8ce0, TEXTURE0: 0x84c0,
-    MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, SCISSOR_TEST: 0x0c11, NO_ERROR: 0,
+    MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, SCISSOR_TEST: 0x0c11, NO_ERROR: 0, ...KINDS,
   };
   const draws = [], enums = new Map();
   const base = {
@@ -31,13 +34,13 @@ export function recordingGL({ halfFloats = true } = {}) {
     getUniformBlockIndex: () => 0, getExtension: () => ({}), getError: () => 0,
     // (a card with no half floats: a sheet of that kind, the last one given a size, cannot be drawn into)
     texImage2D: (...a) => { lastType = a[7]; if (units[unit]) units[unit].w = a[3]; }, texImage3D: (...a) => { lastType = a[8]; },
-    activeTexture: (u) => { unit = u - real.TEXTURE0; }, bindTexture: (_, t) => { units[unit] = t; },
-    bindFramebuffer: (_, f) => { target = f; }, framebufferTexture2D: (_, __, ___, t) => { if (target) target.tex = t; },
+    activeTexture: (u) => { unit = u - real.TEXTURE0; }, bindTexture: (kind, t) => { units[unit] = t; kinds[unit] = { ...kinds[unit], [kind]: t }; },
+    bindFramebuffer: (_, f) => { target = f; }, framebufferTexture2D: (_, at, __, t) => { if (target) { target.tex = t; (target.all ??= {})[at] = t; } }, framebufferTextureLayer: (_, at, t) => { if (target) { target.tex = t; (target.all ??= {})[at] = t; } },
     checkFramebufferStatus: () => (!halfFloats && lastType === gl.HALF_FLOAT ? 0 : real.FRAMEBUFFER_COMPLETE),
     getParameter: (k) => (k === real.MAX_DRAW_BUFFERS || k === real.MAX_COLOR_ATTACHMENTS ? 0 : 8192), isContextLost: () => false,
     useProgram: (p) => { prog = p; },
     enable: (k) => { if (k === real.SCISSOR_TEST) clip = true; }, disable: (k) => { if (k === real.SCISSOR_TEST) clip = false; },
-    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.facts, ...prog.values }, units: units.slice(), into: target ? target.tex : null }); },
+    drawArrays: () => { if (prog) draws.push({ src: prog.src, clip, u: { ...prog.facts, ...prog.values }, units: units.slice(), into: target ? target.tex : null, all: target ? Object.values(target.all || {}) : [], kinds: kinds.slice() }); },
   };
   for (const name of ['createTexture', 'createFramebuffer', 'createBuffer', 'createVertexArray', 'createQuery', 'createSampler', 'fenceSync']) base[name] = () => ({ id: id++ });
   const gl = new Proxy(base, {
@@ -52,6 +55,21 @@ export function recordingGL({ halfFloats = true } = {}) {
     set(t, key, v) { t[key] = v; return true; },
   });
   return { gl, draws };
+}
+
+const samplers = new Map();
+/**
+ * What a browser would refuse of these draws: a sampler of the program, whether the shader comes to it or not, stands on a unit that has a picture that is written ("Feedback loop formed between Framebuffer and
+ * active Texture"). The draw is not made then, and nothing is thrown: on Mon 28 Dec 2026 the ink that is going to be caught was black in every browser on a print that stood, and right on every card that asks nothing. Gives the samplers by name.
+ */
+export function readTheirTarget(draws) {
+  const found = new Set();
+  for (const { src, u, kinds, all } of draws) {
+    if (!all.length) continue;
+    if (!samplers.has(src)) samplers.set(src, [...src.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(sampler\w+)\s+([^;]+);/g)].flatMap((m) => m[2].split(',').map((x) => [x.trim().replace(/\[.*/, ''), READS[m[1]]])));
+    for (const [name, kind] of samplers.get(src)) for (const at of [u[name] ?? 0].flat()) { const t = kinds[at] && kinds[at][kind]; if (t && all.includes(t)) found.add(name); }
+  }
+  return [...found];
 }
 
 /**

@@ -18,13 +18,71 @@ and its line loses the star: `60 fps · 3 skips` counts what the screen left out
 [`#sync=screen`](https://yaroslavvb.github.io/orbiflow/#sync=screen), and remembers it until `#sync=noscreen`. The copies
 that the program serves itself, `http://127.0.0.1:8949/#sync=screen` and `/orbiflow#sync=screen`, have nothing to ask.
 
-It needs macOS 14, Node 22 and the Xcode command line tools, which build the counter at the first start. It needs no
-permission to record the screen, for it records nothing. Safari does not let a secure page reach it.
+It needs macOS 14, Node 22 and the Xcode command line tools, which build the counter at the first start. The squares need no
+permission to record the screen, for they record nothing. Safari does not let a secure page reach it.
 
 **What you see:** two see-through squares of 16 points in the bottom corners of each screen, while a page listens and for
 a quarter of a minute after. They take no click. Without a page there is nothing on the screen.
 
-## What it counts
+## The page's own picture: `--picture`
+
+The squares are windows of their own, and a browser's window loses pictures that they keep. On 28 Dec 2026 a scroll in
+Orbiflow Mini lost 43 of 539 pictures in nine seconds on the M5's panel. The page had handed over every one within 2 ms
+of its frame, and the squares saw one loss in two seconds. So with one more word the counter looks at the picture itself:
+
+```bash
+node tools/frame-truth/present-live.mjs --picture              # until you stop it
+node tools/frame-truth/present-live.mjs --install --picture    # now and at every login
+```
+
+`picture-watch.swift` asks macOS for a patch of up to 320 by 200 points in the middle of the page's picture, refresh by refresh.
+A refresh with no new picture there, while the picture moves, is a lost one. The patch is held against the one before
+and forgotten: nothing is kept, written down or sent. macOS wants the permission to record the screen for it (System
+Settings, Privacy & Security, Screen & System Audio Recording), and shows its sign for a recording while a page listens.
+One square stays then (below). Without the permission they count as before, and the page's line keeps its star.
+
+It speaks only of a picture that moves plainly: 9 of its last 12 changes, each in more than 0.2 % of the patch. What a
+motion lost before that was sure is told as soon as it is. Ground without a print and a still picture tell nothing. Where
+the page has moved for a second and a half and nothing is seen to move there, the page's line has its star again. It is silent too while another program's window lies over
+the page, or where the page stands in a frame, as on Spacesheep.
+
+The part of macOS that reads the screen (`replayd`) ends at times. Then the squares count and the star is back, until the
+reader has come up again: the counter tries after 1, 2, 5, 15 and then every 30 seconds, and ends one that hangs.
+
+`./picture-watch --selftest` runs its rule on made-up refreshes and on the ones of his recording of that day, where it
+finds all 65 that had no new picture.
+
+## The square that stays
+
+With `--picture` one square stays in the bottom left corner of the screen that the page is on, for as long as the page
+listens. It counts nothing. It keeps the pictures of the browser from being left out.
+
+The M5's panel leaves them out in spells: up to 27 a second for a minute and more, then under one. What the page does is
+the same in both, to a tenth of a ms. Read off the screen on 28 Dec 2026, a scroll over `2*2`, by turns:
+
+| What else is on that screen | Orbiflow Mini | Orbiflow |
+| --- | ---: | ---: |
+| nothing that moves | 12.9 lost a second | 19.1 |
+| one square of 16 points, a new picture at each refresh | 1.2 | 2.0 |
+
+Two squares on the *other* screen do nothing, nor does it help the page to draw later or to change something small of its
+own. To read the screen adds nothing to it (17.8 a second without the reader, 18.4 with it). Why macOS does it is not
+known. `--no-square` leaves the square out.
+
+**What the square does not help.** Chrome has a picture on the screen two refreshes after its frame, or three, and keeps to
+one of them for a visit. With two some pictures miss their refresh. From 416 seconds of recordings of that day:
+
+| From the frame to the screen | nothing else | the square |
+| --- | ---: | ---: |
+| Orbiflow, two refreshes (33.8 ms) | 9.8 lost a second | 3.0 |
+| Orbiflow, three (50.5 ms) | 3.5 | .6 |
+| Orbiflow Mini, always three | 13.1 | .8 |
+
+A filter that changes nothing (`brightness(1)`) on the box of the canvases makes it three. With the square it lost none in
+two fresh starts of nine seconds, and without the square 17 and 14 a second. It costs a refresh of delay under the hand,
+which is Yaroslav's to weigh.
+
+## What the squares count
 
 `present-times.swift` is a small Metal window that draws one frame at each refresh and asks the system when each was
 presented. `present-live.mjs` runs two of them on every screen. A refresh that both missed is the screen's, and it tells

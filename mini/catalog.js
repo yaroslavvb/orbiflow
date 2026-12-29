@@ -53,7 +53,7 @@ export const bags = [
     { sign: 'horn', name: 'A handle with cusps', lines: 'o*i - -/oi oii oiii' },
   ]),
   bag('Funnels', 44, 'flare', 'fff *** iff iif of 22f 23f 222f', '00001111', [
-    { sign: 'flare', name: 'Funnels and mirrors', lines: '*** *_*_* -/ff fff ffff' },
+    { sign: 'flare', name: 'Funnels and mirrors', lines: '*** - -/ff fff ffff' },
     { sign: 'spike', name: 'Funnels and cusps', lines: 'iff iif' },
     { sign: 'cap', name: 'Cone points and a funnel', lines: '2f* - -/22f 23f 222f' },
     { sign: 'stand', name: 'Handles and a funnel', lines: 'of off oof' },

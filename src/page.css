@@ -475,7 +475,7 @@ html.no-topline .fps-row { display: none; }
    last at this level, keeping the rim and selection on top. On the two charts that show a flat surface's whole plane the marks
    are on that canvas at rest too, over every print that has one of its own: the Clocks', the Scrolls' and Draw's lie under it. */
 .stage[data-print="fluid"] > .chain-gl, .stage[data-print="jets"] > .chain-gl,
-.stage[data-chart="riemann"] > .chain-gl, .stage[data-chart="proj"] > .chain-gl,
+.stage[data-chart="riemann"] > .chain-gl, .stage[data-chart="inverted"] > .chain-gl, .stage[data-chart="proj"] > .chain-gl,
 #c2 { z-index: 2; }
 .stage[data-print="clocks"] > .fluid-gl { z-index: 3; }
 .stage[data-pane="1"] > #c2 { pointer-events: none; }
@@ -501,7 +501,7 @@ html.no-topline .fps-row { display: none; }
 .ctrl-bar[data-dec="1"] .bar-key.go-on, .ctrl-bar[data-kind="B"] .bar-key.go-on { visibility: hidden; }
 .chart-store { display: none !important; }
 .chart-cycle .ic-chart { display: none; }
-.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="geodesic"] .ic-geodesic, .chart-cycle[data-chart="equi"] .ic-equi, .chart-cycle[data-chart="log"] .ic-log, .chart-cycle[data-chart="area"] .ic-area, .chart-cycle[data-chart="soft"] .ic-soft, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="lee"] .ic-lee, .chart-cycle[data-chart="mercator"] .ic-mercator, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
+.chart-cycle[data-chart="disc"] .ic-disc, .chart-cycle[data-chart="uhp"] .ic-uhp, .chart-cycle[data-chart="klein"] .ic-klein, .chart-cycle[data-chart="band"] .ic-band, .chart-cycle[data-chart="geodesic"] .ic-geodesic, .chart-cycle[data-chart="equi"] .ic-equi, .chart-cycle[data-chart="log"] .ic-log, .chart-cycle[data-chart="area"] .ic-area, .chart-cycle[data-chart="soft"] .ic-soft, .chart-cycle[data-chart="globe"] .ic-globe, .chart-cycle[data-chart="stereo"] .ic-stereo, .chart-cycle[data-chart="peirce"] .ic-peirce, .chart-cycle[data-chart="lee"] .ic-lee, .chart-cycle[data-chart="mercator"] .ic-mercator, .chart-cycle[data-chart="projdisc"] .ic-projdisc, .chart-cycle[data-chart="lambert"] .ic-lambert, .chart-cycle[data-chart="plane"] .ic-plane, .chart-cycle[data-chart="proj"] .ic-proj, .chart-cycle[data-chart="riemann"] .ic-riemann, .chart-cycle[data-chart="inverted"] .ic-inverted, .chart-cycle[data-chart="ring"] .ic-ring { display: block; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-plane { display: none; }
 .chart-cycle[data-chart="plane"][data-sub="frieze"] .ic-strip { display: block; }
 .ctrl-bar:not([data-kind="H"]):not([data-kind="S"]):not([data-kind="E"]) .chart-cycle { display: none; }

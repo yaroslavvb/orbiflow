@@ -99,7 +99,7 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   // (by the pixels that the window has at level 0, at any level. Until Fri 25 Dec 2026 it was by those of the canvas, which a
   // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter.
   // And where the ink has just gone to another grid, by how much its light has still to go over to that: fluid-gl-frame.js, weighLight)
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * (ctx.DYE_RES / frame.lightDye)));
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * ((ctx.shownSide ? ctx.shownSide() / ctx.across : ctx.DYE_RES) / frame.lightDye)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   // (as that of the whole picture, of which the piece has a square where that has sheets: fluid-sheets.js)
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.across * ctx.domHx, ctx.across * ctx.domHy);

@@ -221,6 +221,19 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     dyeCube.swap();
   }
 
+  /**
+   * What a hand draws while there is a film of the ink lies on a cube of its own as well, until the film has it (fluid-turn-gl.js, strokesOf; on the plane fluid-gl-step.js, onStrokes): `work`, which goes by ball.dyeCube, done on that one too.
+   * `begins`: a hand draws in this step.
+   */
+  function onStrokes(begins, work) {
+    const apart = now.film?.strokes(begins), all = ball.dyeCube;
+    if (!apart) return;
+    ball.dyeCube = apart;
+    setPassState();
+    try { work(); } finally { ball.dyeCube = all; }
+  }
+  function carryInks() { carryInk(); if (!now.film?.stands?.()) onStrokes(false, carryInk); }
+
   /** The seep and the symmetry of the ink in passes of their own, where they are not fused into the others (fluid.fusePasses off). */
   function finishInk() {
     const { dyeCube } = ball, w = now.dyeMrtW;
@@ -298,13 +311,14 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     now.inkDt = apart ? (inkS * pace) / Math.max(1, nInk) : now.dt;
     now.sim = programs.sim(mrtW);
     now.dye = programs.dye(dyeMrtW);
-    setPassState();
-    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly || nInk === 0);
-    // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
-    //  are left out: stirFlow)
     const { film } = ask;
     now.far = ask.far;
     now.film = film;
+    setPassState();
+    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly || nInk === 0);
+    if (film && effSplats?.some((pkt) => pkt?.isBrush)) onStrokes(true, () => laySplats.strokes(effSplats, dyeMrtW));
+    // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
+    //  are left out: stirFlow)
     now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;
     readFades(effDt / nSub, inkS / Math.max(1, nInk));
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
@@ -314,9 +328,9 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       if (now.curl > 0) stirFlow();
       projectFlow();
       carryFlow();
-      if (!ask.flowOnly && !apart) carryInk();
+      if (!ask.flowOnly && !apart) carryInks();
     }
-    for (let sub = 0; apart && sub < nInk; sub++) carryInk();
+    for (let sub = 0; apart && sub < nInk; sub++) carryInks();
     film?.keep(!ask.flowOnly);
 
     // A cadence hold above also returns true. Count only the pass that carried

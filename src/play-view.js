@@ -28,7 +28,7 @@ import { PLAY } from './play-numbers.js';
 import { goingSlide } from './play-state.js';
 import { createPlayLegs } from './play-legs.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { isSheetChart, liesLevel } from './chart-kinds.js';
+import { isSheetChart, liesLevel, asBall } from './chart-kinds.js';
 
 export const tiltOf = (deps) => (typeof deps.getUhpAngle === 'function' ? deps.getUhpAngle() : deps.page.view.uhpAngle) || 0;
 export const turnOf = (deps) => (typeof deps.getFrameTurn === 'function' ? deps.getFrameTurn() : 0) || 0;
@@ -109,7 +109,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   };
 
   const euclidChart = () => (typeof deps.activeEuclidChart === 'function' ? deps.activeEuclidChart() : 'plane');
-  const onBall = () => euclidChart() === 'riemann';
+  const onBall = () => asBall(euclidChart());
   const onMap = () => typeof deps.getSphereChart === 'function' && isSheetChart(deps.getSphereChart());
 
   const riemannViewOf = () => {

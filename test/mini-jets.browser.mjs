@@ -1,5 +1,5 @@
-// The ink across a mirror that shifts it and its clock, and the light of cells that are
-// open at a funnel, thin at a cusp, cut at the rim of a strip or without a wall.
+// The ink across a mirror that shifts it and its clock, the light of cells that are open at a
+// funnel, thin at a cusp, cut at the rim of a strip or without a wall, and nozzles of another size.
 //   node test/mini-jets.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
@@ -11,21 +11,27 @@ const hash =
 
 // A dark wall would pass any continuity check. Lay a smooth bright spot
 // over the wall, swapping the two ink slots in the second time phase.
-// The fluid should carry it as one uninterrupted plume. Six times a second
-// the sheet on show is also the one that the next pictures are drawn from.
+// The fluid should carry it as one uninterrupted plume. Six times a second a sheet
+// of ink is kept, from which the next pictures are drawn. The pass of the ink reads it.
 function sample({ uv, points, tall, hz }) {
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  let kept;
+  gl.drawArrays = (...how) => {
+    const program = gl.getParameter(gl.CURRENT_PROGRAM),
+      sheet = gl.getUniformLocation(program, 'kept');
+    if (sheet) {
+      gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, sheet));
+      kept = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    }
+    WebGL2RenderingContext.prototype.drawArrays.apply(gl, how);
+  };
   const {
     gpu: { dyeRes: w },
-    views: [
-      {
-        center: [cx, cy],
-        radius,
-      },
-    ],
+    pose: { center, radius },
   } = draw(hz / 6);
-  const gl = document.querySelector('canvas').getContext('webgl2');
-  const program = gl.getParameter(gl.CURRENT_PROGRAM);
-  gl.activeTexture(gl.TEXTURE0 + gl.getUniform(program, gl.getUniformLocation(program, 'dye')));
+  const [cx, cy] = center;
+  delete gl.drawArrays;
+  gl.bindTexture(gl.TEXTURE_2D, kept);
   // Two pages of so many texels in a row, and two rows. A texel is a square.
   const side = w / 2,
     high = 2 * Math.round((side * tall) / 2),
@@ -75,6 +81,29 @@ function lit({ seconds, hz }) {
   return gl.getError() ? 'error' : count / (width * height);
 }
 
+// How much the pictures after a change of the nozzles differ each from the one before: the mean over
+// the picture, of 255, for the largest step.
+function largestStep({ nozzle, pictures }) {
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  function picture() {
+    draw(1);
+    const size = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const rgb = new Uint8Array(4 * size[0] * size[1]);
+    gl.readPixels(0, 0, ...size, gl.RGBA, gl.UNSIGNED_BYTE, rgb);
+    return rgb;
+  }
+  let last = picture();
+  let most = 0;
+  mini.change({ nozzle });
+  while (pictures--) {
+    const next = picture();
+    const sum = next.reduce((sum, level, i) => sum + Math.abs(level - last[i]), 0);
+    most = Math.max(most, (4 * sum) / 3 / next.length);
+    last = next;
+  }
+  return gl.getError() ? 'error' : most;
+}
+
 await probe(async (open) => {
   const { scene, tc } = load(hash),
     { G, walls, low, span } = scene;
@@ -94,6 +123,28 @@ await probe(async (open) => {
       share = await page.evaluate(lit, { seconds: 4, hz });
     await page.close();
     console.log(sig, 'lit', share);
-    assert.ok(share > 0.02 && share < 0.6, sig + ' stays dark or runs away');
+    assert.ok(share > 0.008 && share < 0.6, sig + ' stays dark or runs away');
+  }
+  // Balls of ink give more light than very small nozzles, also where time turns round and the ink is on
+  // film. After a period all of the picture is laid by the nozzles of now.
+  for (const view of ['2223', '*ii&tc=t2.r0.r0', '*642&tc=c2.0.0.1_t2.0.0.r1']) {
+    const page = await open('#k=' + view + '&print=jets');
+    const shares = [];
+    for (const nozzle of [0.2, 1, 0.2]) {
+      await page.evaluate((nozzle) => mini.change({ nozzle }), nozzle);
+      shares.push(await page.evaluate(lit, { seconds: shares.length ? 6 : 8, hz }));
+    }
+    await page.close();
+    console.log(view, 'lit by small nozzles, balls and small ones again', shares);
+    const [small, ball, again] = shares;
+    assert.ok(ball > 1.25 * small && again < 1.2 * small && again > 0.8 * small, view);
+  }
+  // Under a hand on the slider the ink of a film comes up by degrees, and does not leap.
+  const landing = await open('');
+  await landing.evaluate(() => draw(1200));
+  for (const nozzle of [1, 0.2]) {
+    const step = await landing.evaluate(largestStep, { nozzle, pictures: 60 });
+    console.log('the first view, from', nozzle === 1 ? 0.2 : 1, 'to', nozzle, 'in steps up to', step);
+    assert.ok(step < 2, 'the ink on film leaps');
   }
 });

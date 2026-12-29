@@ -22,7 +22,7 @@ function lapOf({ G, places, radius, walls }, mirror, frame) {
 }
 
 export function pathsOf(scene) {
-  const { kind, sig, figure, G, center, generators, opening, places, world } = scene;
+  const { kind, sig, figure, G, generators, opening, places, world } = scene;
   // A strip only goes along, and a rosette round. The picture goes to the left, and the view against it.
   const go = { strip: G.slide, rosette: (x) => rotation(-x) }[figure];
   if (go)
@@ -37,15 +37,13 @@ export function pathsOf(scene) {
     list.push({ id, name, frame, motion, generator, place });
   }
 
-  // An axis can be approached from either pole. Measure a complete generator
-  // step in this frame so its direction matches the generator.
-  const measure = (frame, { matrix }) => compose(G.inverse(frame), matrix, frame);
+  // Round every cone, corner and cusp. An axis can be approached from either pole. Measure a complete
+  // step of its generator in this frame, so that the direction matches.
   for (const place of places) {
-    const { order, frame } = place;
+    const { order, frame, generator } = place;
     if (!order) continue;
-    const own = generators[place.generator];
-    const step = own && measure(frame, own);
-    const generator = own && place.generator;
+    const own = generators[generator];
+    const step = own && compose(G.inverse(frame), own.matrix, frame);
     if (order === Infinity)
       add('horo', motionName('limit').label, frame, horo, step ? step[2] : 1, generator, place);
     else {
@@ -54,20 +52,16 @@ export function pathsOf(scene) {
       add('orbit.' + order, name, frame, rotation, angle, generator, place);
     }
   }
+  // Then the other generators. A turn has its cone by now, and a limit its cusp.
   generators.forEach((g, i) => {
-    if (list.some((p) => p.generator === i)) return;
-    const { type, angle, length, at } = g.what;
+    const { type, center, angle, length } = g.what;
+    if (['turn', 'limit'].includes(type)) return;
     const name = motionName(type).label + ' ' + g.name;
-    if (g.what.center) add('turn', name, G.lift(g.what.center), rotation, angle, i);
-    else if (at) {
-      const frame = G.frame(center, at, TAU / 4);
-      add('horo', name, frame, horo, measure(frame, g)[2], i);
-    } else {
-      const id = type === 'slide' && sig.includes('o') ? 'handle' : type;
-      const frame = axisFrame(scene, g);
-      let lap; // told when somebody goes that way
-      add(id, name, frame, (part) => G.slide(part * (lap ??= length ?? lapOf(scene, g, frame))), 1, i);
-    }
+    if (center) return add('turn', name, G.lift(center), rotation, angle, i); // that of a rotoreflection
+    const id = type === 'slide' && sig.includes('o') ? 'handle' : type;
+    const frame = axisFrame(scene, g);
+    let lap; // told when somebody goes that way
+    add(id, name, frame, (part) => G.slide(part * (lap ??= length ?? lapOf(scene, g, frame))), 1, i);
   });
   // The product of a hyperbolic triangle's three mirrors is a glide.
   if (kind === 'H' && generators.length === 3 && generators.every((g) => g.what.type === 'mirror')) {

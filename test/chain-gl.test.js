@@ -1113,6 +1113,24 @@ test('on a card that links beside its line what a quick press may bring is linke
   }
 });
 
+// (The rule of Wed 23 Dec 2026, held by the browser's section "no picture makes what it is drawn with": of its thirteen first uses 2222's Clocks, taken to the map of the whole plane under Play, linked a program inside a picture on Mon 28 Dec, before that went live)
+test('a picture that lacks a program begins none itself: they are given to the card in a turn of their own after it, all that the last picture told of', async (t) => {
+  const { gl, links, chain } = onColdCard(t, { onWanted() {} }), { getExtension, getProgramParameter } = gl;
+  // (a card that says when a program is linked, as all of his do, is given a batch in the turn that it is begun in)
+  gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : getExtension?.call(gl, name) ?? null);
+  gl.getProgramParameter = (program, what) => (what === 0x91B1 ? true : getProgramParameter.call(gl, program, what));
+  chain.foresee(BY_TILE);
+  chain.open();
+  await isMade(chain);
+  const had = links.length;
+  for (const told of [WEAVE, { kind: 'E', chart: 'riemann', cones: [{}], lines: [{ open: true }], folds: 'first' }, WEAVE]) {
+    chain.foresee(told);
+    assert.deepEqual([links.length, chain.isReady()], [had, false], 'in the picture\'s own turn');
+  }
+  for (let i = 0; i < 400 && !chain.isReady(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([links.slice(had).sort(), chain.isReady()], [['kagome_poly', 'weave'], true], 'after it, and what no picture tells of any more is left');
+});
+
 // (what a press brought within a second of the last one, or under Play, had its programs and their first draws inside its picture: 0.6 s for the Weave with Riemann's sphere)
 test('a print that a press brings waits for what it is drawn with at rest, and the canvas\'s own painter has it until then; it moves sharp until what it needs as it moves is there, and the one before it is there at once', async (t) => {
   let asked = 0;

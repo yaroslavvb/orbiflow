@@ -98,10 +98,6 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     return dyeFaceRes(dev, renderFacts);
   }
 
-  const finestFacts = { curLowTier: false, tier: 0, G: 1, Gs: { chartId: GLOBE_ID }, wPx: 1e4, BASE_DYE_RES: baseDyeRes };
-  /** The finest side the ink's faces ever have on this device, for the sphere that is on: the globe's on a large picture at the full level. */
-  const finestDyeRes = () => { finestFacts.G = ball.groupSize; return dyeFaceRes(dev, finestFacts); };
-
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
     wPx: 0, hPx: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
@@ -395,7 +391,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   }
 
   return {
-    render, wantDyeRes, finestDyeRes, prepareTables,
+    render, wantDyeRes, prepareTables,
     lastBlurStats: () => lastBlurStats,
     /** The table of the sheet that the last frame showed, Peirce's or Lee's; null for a chart that reads none. (The shock filter
      *  reads the flow through it, after the picture: fluid-display-sphere.js.) */
