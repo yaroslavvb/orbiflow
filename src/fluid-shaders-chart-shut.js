@@ -112,6 +112,7 @@ export const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {
             }
           }
           tapLin = mix(tapLin, linMipOpticalLin(mJ, groundS), mipWJ);
+          dye.a += wJ * mipWJ * (clamp(mJ.a, 0.0, 1.0) - dJ.a);   // (and the ink's share is the average's, as in sheetLight)
         }
         light += wJ * tapLin;
       }
@@ -203,6 +204,8 @@ vec4 sheetLight(vec3 s, float zPix) {
       }
     }
     linCol = mix(linCol, linMipOpticalLin(mS, ground), mipWS);
+    // (and so is the ink's share the average's. By the one texel that was read of the ink a pixel by infinity had none of it now and then, and stood as a dark speck in the crowd's light through every zoom)
+    d.a = mix(d.a, mS.a, mipWS);
   }
   return vec4(linCol, clamp(d.a, 0.0, 1.0));
 }

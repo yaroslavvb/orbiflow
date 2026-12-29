@@ -31,9 +31,9 @@ const PAINTS = { 'the display': DISPLAY_E_FS, 'the one pass': CHART_PROGRAMS.shu
 function lightOf(d, H, places, more = {}) {
   const sh = ready(d.src.slice(d.src.lastIndexOf('#version'))), u = { ...d.u, ...more }, [kx, ky] = u.uInvPxScale;
   for (const k of ['uSheetStep', 'uSpanStride']) if (u[k]) u[k] = [0, 3, 6].map((i) => u[k].slice(i, i + 3));
-  sh.set({ uSymM: [], uSymT: [], uSoft: 0, ...u, uNoJit: 1, uDye: dye, uLinMip: light, uChildDye: () => [0, 0, 0, 0], uSheet: () => [0, 0, 0, 0], uSpan: () => [0, 0, 0, 0], uSheetOff: [0, 0] });
+  sh.set({ uSymM: [], uSymT: [], uSoft: 0, ...u, uNoJit: 1, uDye: more.uDye || dye, uLinMip: light, uChildDye: () => [0, 0, 0, 0], uSheet: () => [0, 0, 0, 0], uSpan: () => [0, 0, 0, 0], uSheetOff: [0, 0] });
   const linear = d.u.uSheetMap !== undefined && u.uSheetLinear > 0.5;
-  return places.map(([x, y]) => { const o = sh.run({ gl_FragCoord: [x / kx, (H - y) / ky, 0, 1] })?.o; return o ? lum(linear ? o : o.map(LIN)) : null; });
+  return places.map(([x, y]) => { const o = sh.run({ gl_FragCoord: [x / kx, (H - y) / ky, 0, 1] })?.o; return o ? (more.share ? o[3] : lum(linear ? o : o.map(LIN))) : null; });
 }
 
 test('at every level of the quality, and in every program of a ball that is flung at any pace, a place of the picture is as bright as in the still one: the average of the light has the share that the window\'s own pixel gives it', () => {
@@ -191,4 +191,26 @@ test('on the weakest phones too, whose ink is on the smallest grid in every char
       assert.ok(picture < window && Math.abs(fine - 1) < 2e-3, `${sig}, ${chart}: an ink of 256 cells is weighed as one ${fine.toFixed(3)} times as fine`);
     } finally { e.restore(); }
   }
+});
+
+test('by infinity the ink\'s share is the average\'s too: a pixel whose one texel of the ink is empty is as bright there as its neighbours, in every program of a hand that turns the ball or goes in on it', () => {
+  // (the readers of the sheet lay the plain ground where its share is none, and there stood dark specks in the crowd's light, on Riemann's sphere and in the middle of the inverted plane)
+  const model = makeModel(parseSignature('442')), piece = buildFluidDomain(model), P = picToDomMatrix(model, piece), seen = new Set();
+  for (const chart of ['riemann', 'inverted']) {
+    const e = flatEngine('desktop'), [W, H] = e.size, view = defaultRiemannView('wallpaper', 'inverted'), cellScale = model.cellScale || 1;
+    resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart });
+      const G = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }), places = [[0, 0], [3, 1], [-5, 4], [0, -9], [11, 0]].map(([x, y]) => [Math.round(W / 2) + x, Math.round(H / 2) + y]);
+      const draw = (more = {}) => { e.draws.length = 0; e.f.render({ W, H, dpr: 2, chart, subtype: 'wallpaper', zoom: 1, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true, ...more }); return e.draws.filter((d) => nameOf(d) && nameOf(d) !== 'the display'); };
+      const went = (px, zoomLogDelta) => ({ before: { kind: 'E', Vi: P.Vi, riemannView: px ? mul3(axisTurn(0, 1, 0, px / G.Rpx), view) : view, travel: 0, ...(zoomLogDelta && { zoomLogDelta, zoomPx: 40, zoomOffsetX: 0, zoomOffsetY: 0 }) }, open: 2, exposed: 1, taps: 8, shutter: 2, zooming: !!zoomLogDelta });
+      const slid = went(24); slid.before.Vi = P.Vi.map((v, i) => (i === 2 ? v + 0.02 : v)); slid.before.travel = 0.02;   // (the plane too: that is the one pass's)
+      for (let i = 0; i < 8; i++) { e.f.step(1 / 60); draw(); draw(went(24)); }
+      for (const how of [went(24), went(130), went(0, 0.1), slid]) for (const d of draw(how)) {
+        const sheet = nameOf(d) === 'the sheet', of = (uDye) => lightOf(d, H, places, { uDye, share: sheet }), full = of(dye), none = of(() => [0, 0, 0, 0]); seen.add(nameOf(d));
+        none.forEach((v, i) => assert.ok(full[i] > 0 && Math.abs(v / full[i] - 1) < 0.02, `${chart}, ${nameOf(d)}, ${places[i]}: ${v} for ${full[i]}`));
+      }
+    } finally { resetFlags(); e.restore(); }
+  }
+  assert.deepEqual([...seen].sort(), ['the one pass', 'the sheet']);
 });
