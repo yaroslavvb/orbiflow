@@ -158,6 +158,8 @@ test('n-1228-182757: what a press puts on, by the address after it: his example 
     ['237', '', [['step', 1], 'g0.1_c2'], [['n', 7], 'g0.1_c7']], ['532', '', [['n', 5], ''], [['step', 1], 'g0.1_c5']], ['1', '', [['step', 1], 'g0.1_c2']], ['.', '', [['n', 4], ''], [['step', 2], 'g0.2_c4']],
     // (an offset in time that is on is kept, and the period is cut as it is where that can say the pair, else in the least parts that can say both)
     ['3333', 't2.0.0.0', [['pair', 1, 0], 'c3.1.0.0_t3.1.0.0']], ['o', 't2.0.1', [['n', 3], 't2.0.1'], [['pair', 1, 0], 'c3.1.0_t6.2.3']], ['o', 't4.0.1', [['pair', 1, 0], 'c2.1.0_t4.2.1'], [['pair', 0, 0], 't4.0.1']], ['o', 'c4.0.2_t2.0.1', [['pair', 2, 0], 'c4.2.2_t2.1.1'], [['pair', 1, 0], 'c4.1.2_t4.1.2']],
+    // (and where the period is cut finer than the colors: solved by themselves the times would come out at 4 and 1 of 6 on ××, where the other glide has as good a value, and 2 and 1 on 632)
+    ['xx', 'c3.1.1_t6.2.2', [['pair', 2, 0], 'c3.2.2_t6.4.4']], ['632', 'c3.1.2_t6.2.4', [['pair', 1, 1], 'c3.2.1_t6.4.2']],
     // (a pair is no pair any more where the other two tabs change one half, and is one again by one press)
     ['*642', 'c2.0.0.1', [['pair', 1, 2], 'c2.0.0.1_t2.0.0.1'], [['pair', 0, 2], '']],
   ];
@@ -250,7 +252,7 @@ test('n-1228-182757: on every surface of the catalogue, with every step on and e
     if (!base || !tcGroup(base) || m.st.colorSym) continue;
     seen.surfaces++;
     const it = cardOn(t, sig), { turnings } = it.card.state(), turns = turnings.filter((r) => /1/.test(r)).slice(0, 1);
-    for (const [rev, texts] of [['', ['', 'g0.2_c4', 'g0.1_c6']], ...turns.map((r) => [r, ['', 'g0.1_c2']])]) for (const text of texts) {
+    for (const [rev, texts] of [['', ['', 'g0.2_c4', 'g0.1_c6']], ...turns.map((r) => [r, ['', 'g0.2_c4']])]) for (const text of texts) {
       tcSet({ ...(tcParse(text) ?? { set: 0, n: 1, generic: false, col: [], perms: [], step: 0, m: 1, time: [] }), rev: [...rev].map(Number), sig: tcSigOf(m) });
       const was = { ...tcGet() }, now = tcText(), keys = ['n', 'step', 'pair'].flatMap((act) => it.keys(act));
       assert.ok(keys.length >= 9, sig);

@@ -108,7 +108,7 @@ export function createTcDialog(deps) {
   const isOpen = () => open, viewNow = () => view;
   const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase, couples });
   const { stand, lockSheetHeight, free } = createTcStand({
-    pop, isOpen, view: viewNow, tabs: tabsNow, otherTabs: () => tabsNow().filter((x) => x !== tab).map((x) => panelHtml(view, x, lastPanelCtx).html),
+    pop, isOpen, view: viewNow, tabs: tabsNow, front: () => tab, html: (which) => panelHtml(view, which, lastPanelCtx).html,
   });
   const tellNoop = (control, reason) => noopOn(page, control, reason);
   const edit = createTcEdit({ page, view: viewNow, say: sayFor, render, dropRow: () => lit.drop(), tellNoop, onChange: deps.onChange });

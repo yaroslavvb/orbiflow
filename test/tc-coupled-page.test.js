@@ -65,6 +65,13 @@ test('n-1228-182757: the step stays from surface to surface with its colors, ove
   assert.deepEqual(waits.said.map(([, tc]) => tc), ['', '']);
 });
 
+test('n-1228-182757: Draw has its eight inks while time alone would move the colors, with an offset in time beside it too; two where a generator has two', async () => {
+  // (the count of colors is on then, for the prints that show the step. Draw offers as many inks as a coloring has)
+  const inks = ask((o) => [o.state().print, document.querySelectorAll('.draw-inks .draw-ink[data-ink^="c"]').length, new Set([...document.querySelectorAll('.draw-inks .draw-ink[data-ink^="c"]')].map((b) => b.style.getPropertyValue('--draw-ink'))).size]);
+  const seen = await Promise.all(['', '&tc=g0.1_c2', '&tc=g0.1_c2_t3.1.1.1', '&tc=t3.1.1.1', '&tc=g0.1_c3.1.1.1', '&tc=c3.1.1.1'].map((tc) => walk(`k=3333&print=draw${tc}`, [inks])));
+  assert.deepEqual(seen.map(({ said }) => said[0]), [['draw', 8, 8], ['draw', 8, 8], ['draw', 8, 8], ['draw', 8, 8], ['draw', 3, 3], ['draw', 3, 3]]);
+});
+
 test('n-1228-182757: M opens the view in Orbiflow Mini with the colors and the times, and no word of the step, which Mini does not know: by the usual generators where the page has others', async () => {
   const cases = [['*642', 'g0.1_c2.0.0.1_t2.0.0.1', 'c2.0.0.1_t2.0.0.1'], ['*642', 'g0.1_c2', null], ['*2223', 'g1.1_c2.0.1.1_t2.1.1.0', 'c2.1.0.1.0_t2.1.1.1.1'], ['*2223', 'g1.1_c2', null], ['*642', 'c2.0.0.1', 'c2.0.0.1'], ['3333', 'g0.1_c3_t3.1.1.1', 't3.1.1.1']];
   const seen = await Promise.all(cases.map(([sig, tc]) => walk(`k=${sig}&print=jets&tc=${tc}`, [NOW, { act: 'key', key: 'm' }, ...rest(4)])));

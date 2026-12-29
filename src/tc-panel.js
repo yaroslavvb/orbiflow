@@ -147,13 +147,14 @@ function cyclesHtml(q) {
  */
 function pairRow(v, i, name, { dis }) {
   const { n } = v, { p, t } = tcImages(v.a, v.k)[i], cur = pairOf(v, i), open = dis ? [0] : pairsOpen(v, i), values = open.includes(cur) ? open : [...open, cur];
-  const back = v.rev[i] ? 'backwards' : '', part = (j) => (j < 0 ? fracText(t, v.a.m) : j ? fracText(j, n) : ''), moved = (j) => (j < 0 ? p[0] : j), sameAs = (d) => (d ? `${part(d)} +${d}` : '0');
+  const part = (j) => (j < 0 ? fracText(t, v.a.m) : j ? fracText(j, n) : ''), on = (j) => (j < 0 ? p[0] : j), back = v.rev[i] ? 'backwards, ' : '';
   const chips = chipsHtml({
-    act: 'pair', gen: i, values, cur, disabled: dis || values.length < 2, part, swatch: (j) => inkCss(n, moved(j)), mark: (j) => (j < 0 && shiftOf(p) < 0 ? cyclesHtml(p) : ''), text: (j) => (moved(j) ? '+' + moved(j) : '0'),
-    title: (j) => `${name}: ${j < 0 ? [back, 'as Color and Time have it'].filter(Boolean).join(', ') : j ? `${[back, `${part(j)} of a period later`].filter(Boolean).join(', ')}, every color ${j} on` : `${back || 'at the same time'}, every color stays`}`,
+    act: 'pair', gen: i, values, cur, disabled: dis || values.length < 2, part, swatch: (j) => inkCss(n, on(j)), mark: (j) => (j < 0 && shiftOf(p) < 0 ? cyclesHtml(p) : ''), text: (j) => (on(j) ? '+' + on(j) : '0'),
+    title: (j) => `${name}: ${back}${j < 0 ? 'as Color and Time have it' : j ? `${part(j)} of a period later, every color ${j} on` : `${back ? '' : 'at the same time, '}every color stays`}`,
     none: (j) => {
-      const d = doubleUnder(n, v.step, j, open);
-      return d !== j ? `The same as ${sameAs(d)} under Advance` : cutFor(v, [j]) ? '' : 'Not with the offsets under Time';
+      const same = doubleUnder(n, v.step, j, open);
+      if (same !== j) return `The same as ${same ? `${part(same)} +${same}` : 0} under Advance`;
+      return cutFor(v, [j]) ? '' : 'Not with the offsets under Time';
     },
   });
   return [` tc-gen-pair${values.length > 3 ? ' tc-gen-many' : values.length === 3 ? ' tc-gen-four' : ''}`, `<span class="tc-chips" role="radiogroup" aria-label="The offset of ${esc(name)} in time and color">${chips}</span>`, v.rev[i] ? timeDirSvg(1) : ''];
