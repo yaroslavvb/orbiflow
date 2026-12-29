@@ -13,7 +13,7 @@ import { createApplyPrint } from './print-apply.js';
 import { PRINTS, entryOf } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { fitPrintMenu } from './print-menu-place.js';
-import { holdOpens, staysIsPress } from './page-pops.js';
+import { holdOpens } from './page-pops.js';
 import { createCutRow, createJetStyleRow, createMultiscale, createViscosityRow, createWellsRow } from './print-settings.js';
 import { createTcKey } from './tc-key.js';
 
@@ -215,7 +215,7 @@ export function createPrintMenuUI(deps) {
       if (k) onSetPrint(k);
     };
     printMenuEl.addEventListener('click', takeLine);
-    staysIsPress(printMenuEl, lineAt, takeLine);
+    holdOpens(printMenuEl, { byFinger: true, can: lineAt, open: takeLine });
     printMenuEl.addEventListener('keydown', onListKey);
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a
