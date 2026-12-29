@@ -90,7 +90,8 @@ export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -
  * How much softer a picture gets, a step at a time: the part of its width that it has left, and that of a side of its ink's grid.
  * The pixels go first, for the ink of the Jets is coarser than they are and nobody sees them go. They are more than half of what a
  * moving picture takes the card, and a quarter to a third of it at rest. There the ink's grids take the most (the ink itself, its
- * sparks, and where time runs backwards the walks to the film), and that is the last step.
+ * sparks, and where time runs backwards the walks to the film), and that is the last step. (The Ripples have a picture of .9 to .7 of
+ * the size only while it moves, on a canvas that keeps its own.)
  */
 export const SOFTER = Object.freeze([[1, 1], [0.9, 1], [0.8, 1], [0.7, 1], [0.7, 0.75]].map(([size, ink]) => Object.freeze({ size, ink })));
 /**

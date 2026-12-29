@@ -1168,9 +1168,9 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const raw = W * H * dpr * dpr, most = areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
       const tier = Number.isFinite(args.tier) ? args.tier : 0;
-      const shutSlow = tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1;
-      // (`size`: the part of its width that a picture has left which the page made softer: plan-late.js, SOFTER)
-      const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale) * size;
+      // (and so where the page has made the picture softer for a card that is late, `size` of its width: plan-late.js, SOFTER. At rest the Ripples are one pass)
+      const shutSlow = (tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1) * size;
+      const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale);
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
       // (as long as nothing stands on it the canvas has its size before the program is begun, and not in the first picture: the page stood there until the card was through with what the others had begun)
       if (!log.frames) sizeCanvas(canvas, wPx, hPx);
