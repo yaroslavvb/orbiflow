@@ -3,7 +3,7 @@
 // woven pile, a chosen line, marks that fade out.
 
 import { projectInto, bandLineScale } from './chart.js';
-import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, markRimInk, glowInk, markGlowInk, rimInk } from './marks.js';
+import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, litApart, LIT_MIRROR, glowInk, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
 import { radialMost } from './radial-chart.js';
@@ -246,6 +246,7 @@ export function paintChosenBands(ctx, pile, edge, dark) {
 
 /** No points, lines or strands. */
 export const NONE = Object.freeze([]);
+const NOBODY = new Set();
 /** How many features a draw paints: as many as have names, or, before there are any, as the collar has. */
 export const featureCount = (o) => (o.colors && o.colors.length && o.names ? o.names.length : o.collar ? o.collar.length : 0);
 /** The copies of each of the n features in a scene. */
@@ -270,25 +271,38 @@ export const ringStep = (gap) => (gap >= 7 ? 1 : gap >= 3.5 ? 2 : gap >= 1.75 ? 
 export const strideOf = (want) => (want >= 8 ? 8 : want >= 4 ? 4 : want >= 2 ? 2 : 1);
 
 /**
- * The points' marks of a picture, gathered so that all of one look are one path: how strong they are (`mult`, one of the three steps of the fade) and how wide the line round them is (`rim`, by quarters of a px: marks.js, markRim).
- * add(m, alpha): a mark { r, … } of that strength; each(f): f(list, mult, rim) for each look.
+ * The points' marks of a picture, gathered so that all of one look are one path: how strong they are (`mult`, one of the three steps of the fade), how wide the line round them is (`rim`, by quarters of a px: marks.js, markRim), and whether they are `lit`.
+ * add(m, alpha): a mark { c, r, … } of that strength; each(f): f(list, look) for each look.
  */
 export function marksByLook(most) {
   const looks = new Map();
   return {
     add(m, alpha) {
-      const step = markFadeBucket(alpha), rim = Math.max(1, Math.round(4 * markRim(m.r, most))), key = 64 * step + rim, look = looks.get(key);
-      if (look) look.list.push(m); else looks.set(key, { list: [m], mult: MARK_FADE_MULTS[step], rim: rim / 4 });
+      const step = markFadeBucket(alpha), rim = Math.max(1, Math.round(4 * markRim(m.r, most))), lit = !!m.c?.lit, key = 64 * (2 * step + lit) + rim, look = looks.get(key);
+      if (look) look.list.push(m); else looks.set(key, { list: [m], mult: MARK_FADE_MULTS[step], rim: rim / 4, lit });
     },
-    each(f) { for (const { list, mult, rim } of looks.values()) f(list, mult, rim); },
+    each(f) { for (const look of looks.values()) f(look.list, look); },
     get any() { return looks.size > 0; },
   };
 }
-/** Fill the points' marks of one look (marksByLook): the line round them, with sharp corners as the card has it (chain-gl-shaders.js, CONE_FS), then themselves. */
-export function fillMarks(ctx, path, { mult, rim }, ink, dark) {
+/**
+ * The lines of a picture painted, `paint(p)`, p.linesShown and p.segsShown among what it is told; and those of a mirror that is lit over the others, in the yellow (gen-omit.js). What the painter notes of the lines that it has drawn is told of all of them (p.generatorStroke, p.genStroked).
+ */
+export function paintLitApart(p, paint) {
+  const apart = litApart({ lines: p.linesShown, segs: p.segsShown });
+  if (!apart) { paint(p); return; }
+  const { linesShown, segsShown } = p, own = (of) => ({ linesShown: of.lines, segsShown: of.segs });
+  paint(Object.assign(p, own(apart.others)));
+  const over = { ...p, ...own(apart.lit), glidesShown: NONE, showRungs: false, selK: NOBODY, o: { ...p.o, mirrorInk: LIT_MIRROR } };
+  paint(over);
+  Object.assign(p, { linesShown, segsShown, generatorStroke: p.generatorStroke || over.generatorStroke, genStroked: p.genStroked || over.genStroked });
+}
+
+/** Fill the points' marks of one look (marksByLook), `inks` theirs (marks.js, markInks): the line round them, with sharp corners as the card has it (chain-gl-shaders.js, CONE_FS), then themselves. */
+export function fillMarks(ctx, path, { mult, rim }, inks) {
   const join = ctx.lineJoin;
-  ctx.lineJoin = 'miter'; ctx.lineWidth = rim; ctx.strokeStyle = markRimInk(dark); ctx.globalAlpha = mult; ctx.stroke(path); ctx.lineJoin = join;
-  ctx.fillStyle = ink; ctx.globalAlpha = MARK_FILL * mult; ctx.fill(path);
+  ctx.lineJoin = 'miter'; ctx.lineWidth = rim; ctx.strokeStyle = inks.rim; ctx.globalAlpha = mult; ctx.stroke(path); ctx.lineJoin = join;
+  ctx.fillStyle = inks.ink; ctx.globalAlpha = MARK_FILL * mult; ctx.fill(path);
   ctx.globalAlpha = 1;
 }
 

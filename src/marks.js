@@ -502,6 +502,17 @@ export const arcPen = (most) => 0.21 * most;
 export const crowdedAt = (most) => ({ lo: 0.2 * most, hi: 0.64 * most, small: 0.57 * most });
 /** The line round a point's mark. */
 export const markRimInk = (dark) => (dark ? 'rgba(12,18,17,0.72)' : 'rgba(255,255,255,0.78)');
+/** The yellow of what is lit, the generator of Time + Color with every copy of it, the dark line round that (tc-over.js), and a mirror's of its kind. The pane lays the marks of its points and its mirrors in it: gen-omit.js, filterMarksForOmit. */
+export const LIT_INK = '#ffd640', LIT_RIM = 'rgba(0,0,0,0.6)', LIT_MIRROR = 'rgba(255,214,64,0.62)';
+/** What a point's mark is laid in, and the line round it: one that is `lit`, or another, whose ink is the picture's. */
+export const markInks = (lit, ink, dark) => (lit ? { ink: LIT_INK, rim: LIT_RIM } : { ink, rim: markRimInk(dark) });
+/** The lines and the stretches of mirrors of a picture in two: { others, lit }, each { lines, segs }; or null where none is lit. */
+export function litApart({ lines, segs }) {
+  const its = [lines, segs].map((list) => (Array.isArray(list) ? list.filter((l) => l?.lit) : []));
+  if (!its[0].length && !its[1].length) return null;
+  const rest = (list) => (Array.isArray(list) ? list.filter((l) => !l?.lit) : list);
+  return { others: { lines: rest(lines), segs: rest(segs) }, lit: { lines: its[0], segs: its[1] } };
+}
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
 export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
 export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');

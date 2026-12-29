@@ -10,7 +10,7 @@
 import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch, closesIn } from './chart.js';
-import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FILL, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, markMost, nameAbove, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markRimInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, CUSP_ARROW, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, crowdedAt, lineRoom, arcPen, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
+import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FILL, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, markMost, nameAbove, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markInks, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, CUSP_ARROW, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, crowdedAt, lineRoom, arcPen, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
 import { radialRoom, radialScales } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
@@ -21,8 +21,9 @@ import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
+import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
+import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
@@ -709,7 +710,7 @@ export function createDiscPaint2D() {
   function paintCollars(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
-    const tileMode = !!(collarByF && o.collar.byTile);
+    const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
@@ -930,7 +931,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine);
     }
   }
 
@@ -982,12 +983,15 @@ export function createDiscPaint2D() {
       strokeGlows(ctx, lit, hiCol, pathOf);
       if (filled.length) { ctx.fillStyle = ink; ctx.globalAlpha = MARK_FILL; ctx.fill(pathOf(filled)); ctx.globalAlpha = 1; }
     };
-    /** The rings with their numbers, of high orders, `ink` theirs. */
-    const paintBadges = (badges, ink) => {
-      for (const { n, x, y, r, alpha } of smearBadges(ctx, badges, ink, ground)) {
-        if (alpha < 0.99) ctx.globalAlpha = alpha;
-        markBadge(ctx, n, x, y, r, ink, ground);
-        ctx.globalAlpha = 1;
+    /** The rings with their numbers, of high orders, `own` their ink where they are not lit. */
+    const paintBadges = (badges, own) => {
+      for (const lit of [false, true]) {
+        const { ink } = markInks(lit, own, dark);
+        for (const { n, x, y, r, alpha } of smearBadges(ctx, badges.filter((b) => !!b.c.lit === lit), ink, ground)) {
+          if (alpha < 0.99) ctx.globalAlpha = alpha;
+          markBadge(ctx, n, x, y, r, ink, ground);
+          ctx.globalAlpha = 1;
+        }
       }
     };
     const paintBigCone = (c, showHi) => {
@@ -1009,7 +1013,9 @@ export function createDiscPaint2D() {
     };
     if (!glDrewCones) {
       const bigCones = [], ringBadges = [], plain = marksByLook(most);
-      if ((isFluid || usedGL) && selC.size) paintSelectedCones(false);
+      // (over a print of this canvas too: it draws the first picture of a visit, until the card has its programs. Until Mon 28 Dec 2026 a chosen mark had its glow from the card alone, and came by it a moment later)
+      const glows = !over || isFluid || usedGL;
+      if (glows && selC.size) paintSelectedCones(false);
       for (const c of conesShown) {
         if (isPort(c) || isBend(c, ords) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
@@ -1025,12 +1031,12 @@ export function createDiscPaint2D() {
         }
         plain.add({ c, r: rr, x: px, y: py, alpha: 1 }, rRes.alpha);
       }
-      plain.each((list, mult, rim) => {
-        const stand = standing(list, { edge: rim, halo: inkAt(markRimInk(dark), mult), core: inkAt(ink, MARK_FILL * mult) });
-        if (stand.length) fillMarks(ctx, pathOf(stand), { mult, rim }, ink, dark);
+      plain.each((list, look) => {
+        const { mult, rim, lit } = look, inks = markInks(lit, ink, dark), stand = standing(list, { edge: rim, halo: inkAt(inks.rim, mult), core: inkAt(inks.ink, MARK_FILL * mult) });
+        if (stand.length) fillMarks(ctx, pathOf(stand), look, inks);
       });
       paintBadges(ringBadges, ink);
-      for (const c of bigCones) paintBigCone(c, isFluid || usedGL);
+      for (const c of bigCones) paintBigCone(c, glows);
     } else {
       if (selC.size) paintSelectedCones(true);
       if (isDomainGL && big && big.size) {
@@ -1133,14 +1139,15 @@ export function createDiscPaint2D() {
   }
 
   // ---- mirrors, crosscap cores, orthogeodesic arcs, elementary waist rungs, Euclidean mirrors/glides, and crown segs
-  function paintLinesAndRungs(ctx, p) {
+  const paintLinesAndRungs = (ctx, p) => paintLitApart(p, (p) => layLinesAndRungs(ctx, p));
+  function layLinesAndRungs(ctx, p) {
     const { o, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
     const hyp = o.kind === 'H', sample = lineSampler(p);
     p.generatorLine = null;
-    if (glDrewLines && p.isDomainGL && hyp && !over && selK.size && linesShown && linesShown.length) paintChosenLines(ctx, p);
+    if (glDrewLines && p.isDomainGL && !over && selK.size) paintChosenLines(ctx, p);
     if (!glDrewLines && hyp && !over) paintHypLines(ctx, p, sample);
     if (showRungs) paintRungs(ctx, p);
-    if (!glDrewLines && o.kind === 'E' && !over) paintPlaneLines(ctx, p, sample);
+    if (!glDrewLines && o.kind === 'E' && !over) { paintPlaneLines(ctx, p, sample); if (selK.size) paintChosenLines(ctx, p); }
     if (!glDrewSegs && hyp && !over && segsShown && segsShown.length) paintCrownMirrors(ctx, p, sample);
   }
 
@@ -1157,10 +1164,27 @@ export function createDiscPaint2D() {
     };
   }
 
-  // (the lines chosen, over the folding painter's)
+  /** The lines that are chosen, over the folding painter's, and on the flat plane over this one's: a cut's, a mirror's, on a strip its stretches, and a cross-cap's, whose glides a flat surface has in a list of their own. */
   function paintChosenLines(ctx, p) {
-    const { o, dark, selK, linesShown } = p, lines = linesShown.filter((l) => (l.mirror || l.cross || l.trans) && selK.has(l.c));
-    if (lines.length) strokeBy(ctx, [(pen) => { for (const l of lines) traceHypLine(pen, l.n, p); }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
+    const { o, dark, cx, cy, scaleE, selK, linesShown, segsShown, glidesShown } = p, flat = o.kind === 'E', big = Math.hypot(p.W, p.H) / scaleE + 2;
+    const glides = flat ? (glidesShown || []).filter((g) => g.p && g.t && isChosenLine(selK, g, 'cross')) : [], lines = [...(linesShown || []).filter((l) => (flat ? l.p && l.t : l.mirror || l.cross || l.trans) && isChosenLine(selK, l)), ...glides], stretches = flat ? (segsShown || []).filter((sg) => isChosenLine(selK, sg, 'mirror')) : [];
+    const ends = (l) => { const [x, y] = [cx + scaleE * l.p[0], cy - scaleE * l.p[1]], [u, v] = [scaleE * l.t[0] * big, -scaleE * l.t[1] * big]; return [x - u, y - v, x + u, y + v]; };
+    const lay = (pen, l) => { if (!flat) { traceHypLine(pen, l.n, p); return; } const [ax, ay, bx, by] = ends(l); pen.moveTo(ax, ay); pen.lineTo(bx, by); };
+    if (!lines.length && !stretches.length) return;
+    p.generatorStroke = true;
+    strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); for (const [a, b] of stretches) { pen.moveTo(cx + scaleE * a[0], cy - scaleE * a[1]); pen.lineTo(cx + scaleE * b[0], cy - scaleE * b[1]); } }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
+    // (a glide's arrowheads, over its line as the card's strands have them. Those of the folding painter's picture lie in that)
+    const its = p.glDrewLines ? [] : lines.filter((l) => flat && !l.mirror);
+    if (!its.length) return;
+    const heads = new Path2D(), stamp = flatHeads(p);
+    for (const l of its) { const seg = clipSegmentRect(...ends(l), -12, -12, p.W + 12, p.H + 12); if (seg) stamp(heads, l, seg); }
+    ctx.fillStyle = planeGlideInk(dark); ctx.fill(heads);
+  }
+
+  /** Arrowheads for the picture p of the flat plane: (path, l, seg) lays those of the line l along the stretch `seg` of it, px. */
+  function flatHeads(p) {
+    const { o, G, W, H, cx, cy, scaleE } = p, opts = markArrowOpts(o.kind, G, scaleE, markMost(W, H)), spec = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85), view = o.model?.st?.view || null, at = { cx, cy, scaleE };
+    return (path, l, seg) => arrowHeadsPath(path, euclidLineArrowPlacements(at, view, l, seg, spec, opts));
   }
 
   function paintHypLines(ctx, p, sample) {
@@ -1217,7 +1241,7 @@ export function createDiscPaint2D() {
 
   // Euclidean mirror lines, vertical frieze mirror segments, translation axes, and dashed glide axes
   function paintPlaneLines(ctx, p, sample) {
-    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, linesShown, segsShown, glidesShown } = p;
+    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, selK, linesShown, segsShown, glidesShown } = p;
     const mInkE = o.mirrorInk || mirrorInk(dark);
     const tInkE = transInk(dark, isFluid);
     const cInkE = planeGlideInk(dark);
@@ -1225,14 +1249,8 @@ export function createDiscPaint2D() {
     const most = markMost(W, H), dashes = () => steppedPath(G, { pen: dashPen(false, most) });
     const mirP = new Path2D(), crossP = dashes(), crossSolidE = dashes(), crossHeads = new Path2D();
     const transP = new Path2D(), transHeads = new Path2D();
-    const arrowOptsE = markArrowOpts(o.kind, G, scaleE, most);
     const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false, most);
-    const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85);
-    const eView = o.model?.st?.view || null;
-    const eArrowG = { cx, cy, scaleE };
-    const stampEArrows = (headPath, l, seg) => {
-      arrowHeadsPath(headPath, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, arrowOptsE));
-    };
+    const eView = o.model?.st?.view || null, stampEArrows = flatHeads(p);
     let hasMir = false, hasCr = false, hasCrSolid = false, hasTr = false;
     const traceEuclidDashes = (l, seg) => {
       const x0 = seg[0][0], y0 = seg[0][1], dx = seg[1][0] - x0, dy = seg[1][1] - y0;
@@ -1262,8 +1280,9 @@ export function createDiscPaint2D() {
       traceEuclidDashes(l, seg);
       stampEArrows(crossHeads, l, seg);
     };
+    // (what is chosen is laid over all this: paintChosenLines)
     for (const l of linesShown || []) {
-      if (!l.p || !l.t) continue;
+      if (!l.p || !l.t || isChosenLine(selK, l)) continue;
       const ax = cx + scaleE * (l.p[0] - l.t[0] * big), ay = cy - scaleE * (l.p[1] - l.t[1] * big);
       const bx = cx + scaleE * (l.p[0] + l.t[0] * big), by = cy - scaleE * (l.p[1] + l.t[1] * big);
       if (sample && !p.generatorLine && (l.mirror || l.trans)) sample(l.mirror ? 'mirror' : 'translation', ax, ay, bx, by);
@@ -1278,7 +1297,7 @@ export function createDiscPaint2D() {
       //  Until then it was dashed. The tint beyond the band, above, is what shows where the band ends.)
     }
     for (const seg of segsShown || []) {
-      if (Array.isArray(seg) && seg.length >= 2) {
+      if (Array.isArray(seg) && seg.length >= 2 && !isChosenLine(selK, seg, 'mirror')) {
         mirP.moveTo(cx + scaleE * seg[0][0], cy - scaleE * seg[0][1]);
         mirP.lineTo(cx + scaleE * seg[1][0], cy - scaleE * seg[1][1]);
         hasMir = true;
@@ -1292,7 +1311,7 @@ export function createDiscPaint2D() {
     }
     if (hasCr || (glidesShown && glidesShown.length)) {
       for (const g of glidesShown || []) {
-        if (!g.p || !g.t) continue;
+        if (!g.p || !g.t || isChosenLine(selK, g, 'cross')) continue;
         const ax = cx + scaleE * (g.p[0] - g.t[0] * big), ay = cy - scaleE * (g.p[1] - g.t[1] * big);
         const bx = cx + scaleE * (g.p[0] + g.t[0] * big), by = cy - scaleE * (g.p[1] + g.t[1] * big);
         layGlide(g, ax, ay, bx, by);

@@ -3,6 +3,7 @@
 
 import { flag } from './flags.js';
 import { featuresOf } from './model.js';
+import { litEntries } from './scene-by-feature.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
@@ -318,7 +319,10 @@ export function symCollarColors(domain, opts) {
  * under them (chain-gl-ribbons.js, drawRibbonsLayer), so it is painted into the picture of one cell with them. What else
  * shows that a feature is chosen (its point, its cuff, its line) lies on top and is the pane's (disc-paint-2d.js).
  */
-export const litBandsOf = (opts) => (opts && opts.collar && opts.collar.length && opts.selC && opts.selC.size ? opts.selC : null);
+export function litBandsOf(opts) {
+  const lit = opts && opts.collar && opts.collar.length && opts.selC ? litEntries(opts.collar, opts.selC) : null;
+  return lit && lit.size ? lit : null;
+}
 
 /**
  * Deterministic LRU bake cache key independent of viewport (st.view, st.root, chart, uhpAngle, zoom).

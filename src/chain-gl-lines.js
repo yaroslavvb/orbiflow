@@ -11,6 +11,7 @@ import { deepRadius, deepSight, pointAlong, runIn, stretchBetween } from './hyp-
 import { parseCssColor } from './chain-gl-geom.js';
 import { safeHexRgb } from './gl-math.js';
 import { bothBeyond, GLOW_WIDE } from './paint-2d.js';
+import { isChosenLine } from './scene-by-feature.js';
 import { DEFAULT_RING_HALF, LINE_FLOATS, LINE_STRIP_VERTS, WEAVE_VERTS, faded, inkOf, GLIDE_E_FLUID, GLIDE_E, CROSS_H, ARC_H, ZERO4, toColor4Over, bindChartProgram, uploadSubBuf, drawConeInsts, writeConeInst, funnelSeen } from './chain-gl-insts.js';
 
 /**
@@ -119,7 +120,7 @@ function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) 
 
 /** The lines of the flat plane, each a straight one from beyond one side of the picture to beyond the other. */
 function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
-  const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen, most } = frame, mirrorHalf = (pen * mirrorPen(false, most)) / 2, dashHalf = (pen * dashPen(false, most)) / 2;
+  const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen, most, selK, hiCol } = frame, mirrorHalf = (pen * mirrorPen(false, most)) / 2, dashHalf = (pen * dashPen(false, most)) / 2;
   const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
   const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
   const crossColE = toColor4Over(inkOf(GLIDE_E, dark), sharpLinear, gRgb, gCol);
@@ -127,7 +128,8 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   const aSpecE = euclidArrowSpec(scaleE / Math.max(1e-6, frame.zoom || 1), 85);
   const eView = frame.view || frame.model?.st?.view || null;
   const eArrowG = { cx: G.cx, cy: G.cy, scaleE };
-  const pushInfE = (l, halfW, col, dashOn, dashOff, withArrows = false) => {
+  /** heads: the ink of its arrowheads; null: it has none. */
+  const pushInfE = (l, halfW, col, dashOn, dashOff, heads = null) => {
     const px0 = G.cx + scaleE * l.p[0], py0 = G.cy - scaleE * l.p[1];
     const tl = Math.hypot(l.t[0], l.t[1]) || 1, tx = l.t[0] / tl, ty = -l.t[1] / tl;
     if (Math.abs((px0 - midX) * (-ty) + (py0 - midY) * tx) > halfDiag) return;
@@ -136,30 +138,37 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
     const sEndA = dashOn > 0 ? euclidLineCoord(eView, l, l.p[0] - l.t[0] * big, l.p[1] - l.t[1] * big) : 0;
     const dashTip = dashOn > 0 ? { x: specE.periodE, y: specE.dashE, z: sEndA, w: scaleE } : null;
     pushLineInst(0, 0, 0, halfW, ax, ay, bx, by, col, dashOn, dashOff, 1, 0, dashTip);
-    if (withArrows) {
+    if (heads) {
       const seg = clipSegmentRect(ax, ay, bx, by, -12, -12, W + 12, H + 12);
       if (seg) {
-        pushPlacedArrows(arrowInsts, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, markArrowOpts('E', G, scaleE, most, pen)), col);
+        pushPlacedArrows(arrowInsts, euclidLineArrowPlacements(eArrowG, eView, l, seg, aSpecE, markArrowOpts('E', G, scaleE, most, pen)), heads);
       }
     }
   };
+  const pushSegE = ([a, b], halfW, col, dashOff = 0) => pushLineInst(0, 0, 0, halfW, G.cx + scaleE * a[0], G.cy - scaleE * a[1], G.cx + scaleE * b[0], G.cy - scaleE * b[1], col, 0, dashOff, 1, 0);
+  // (what is chosen, a mirror's lines, its stretches on a strip or a cross-cap's glides, lies over its glow and over the others, as the 2D canvas has it, which draws the first picture of a visit: a whole line, a glide's as well, with its arrowheads. Until Tue 29 Dec 2026 a glide
+  //  was in dashes here and whole there, and changed as the card's first picture came)
+  const chosen = [...(lines || []).filter((l) => isChosenLine(selK, l)), ...(glides || []).filter((g) => isChosenLine(selK, g, 'cross'))].filter((l) => l.p && l.t), stretches = (segs || []).filter((sg) => isChosenLine(selK, sg, 'mirror'));
   if (lines) for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (!l.p || !l.t) continue;
+    if (!l.p || !l.t || isChosenLine(selK, l)) continue;
     if (l.mirror) pushInfE(l, mirrorHalf, mirrorCol, 0, 0);
-    else if (l.cross) pushInfE(l, dashHalf, crossColE, 7 * pen, 5 * pen, true);
-    else if (l.trans) pushInfE(l, (pen * mirrorPen(frame.fluidMarks, most)) / 2, transCol, 0, 0, true);
+    else if (l.cross) pushInfE(l, dashHalf, crossColE, 7 * pen, 5 * pen, crossColE);
+    else if (l.trans) pushInfE(l, (pen * mirrorPen(frame.fluidMarks, most)) / 2, transCol, 0, 0, transCol);
   }
   if (segs) for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
-    if (Array.isArray(seg) && seg.length >= 2) {
-      pushLineInst(0, 0, 0, mirrorHalf, G.cx + scaleE * seg[0][0], G.cy - scaleE * seg[0][1], G.cx + scaleE * seg[1][0], G.cy - scaleE * seg[1][1], mirrorCol, 0, 0, 1, 0);
-    }
+    if (Array.isArray(seg) && seg.length >= 2 && !isChosenLine(selK, seg, 'mirror')) pushSegE(seg, mirrorHalf, mirrorCol);
   }
   if (glides) for (let i = 0; i < glides.length; i++) {
     const g = glides[i];
-    if (g && g.p && g.t) pushInfE(g, dashHalf, crossColE, 7 * pen, 5 * pen, true);
+    if (g && g.p && g.t && !isChosenLine(selK, g, 'cross')) pushInfE(g, dashHalf, crossColE, 7 * pen, 5 * pen, crossColE);
   }
+  const glowHalf = mirrorHalf + (pen * GLOW_WIDE) / 2;
+  for (const l of chosen) pushInfE(l, glowHalf, hiCol, 0, WHOLE);
+  for (const sg of stretches) pushSegE(sg, glowHalf, hiCol, WHOLE);
+  for (const l of chosen) pushInfE(l, mirrorHalf, mirrorCol, 0, WHOLE, l.mirror ? null : crossColE);
+  for (const sg of stretches) pushSegE(sg, mirrorHalf, mirrorCol, WHOLE);
 }
 
 /**

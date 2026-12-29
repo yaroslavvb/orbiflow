@@ -1,11 +1,12 @@
 // sphere-cube-faces.js — a ribbon, a disc, a polygon and a mark of the round scene, laid on the six faces of the
 // cube map (as paths of a 2D canvas) or on the ball itself (as triangles, for the finer patch of a zoom).
 
-import { markShape, markBadge, markGrown, marked, isRingOrder, MARK_FILL, MARK_BADGE_R } from './marks.js';
+import { markShape, markBadge, markGrown, marked, isRingOrder, MARK_FILL, MARK_BADGE_R, LIT_INK, LIT_RIM } from './marks.js';
 import { apply3, cross3, dot3, mix3, norm3 } from './gl-math.js';
 import { earClip2D, signedArea2 } from './chain-gl-geom.js';
 import { halve } from './smooth.js';
 import { isFlipT3 } from './sphere-draw.js';
+import { appendSphereMark } from './sphere-marks.js';
 
 const TAU = 2 * Math.PI;
 
@@ -604,16 +605,18 @@ function markAxes(c) {
   return [e1, cross3(e1, p)];
 }
 
+/** How long a mark's radius is where standOnFace has it stand. */
+const UNIT_R = 10;
 /**
- * Draw a cone/corner mark at canonical S^2 point `p` with frame `T` onto a cubemap face using
- * the exact local 2x2 gnomonic Jacobian so marks stay 100% conformal across cube edges & corners. Under it the line round it, `rim` = { ink, by }: so much wider than the mark, in parts of its radius.
+ * The face's canvas set to the ball's own plane at the mark c, by the exact local 2x2 gnomonic Jacobian, so that a mark drawn there lies on the ball across the cube's edges and corners too: its middle at 0, its frame's first direction along x, its radius `angRad`
+ * UNIT_R long. False: it stands too far from this face to come into it, and nothing is set.
  */
-export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha = MARK_FILL, colors = null, dot = false, rim = null } = {}) {
+function standOnFace(ctx, c, angRad, face, S) {
   const p = c.p;
-  if (!p) return;
+  if (!p) return false;
   const F = face.F, R = face.R, D = face.D;
   const z = p[0] * F[0] + p[1] * F[1] + p[2] * F[2];
-  if (z < 0.42) return;
+  if (z < 0.42) return false;
   const invZ = 1 / z;
   const pR = p[0] * R[0] + p[1] * R[1] + p[2] * R[2];
   const pD = p[0] * D[0] + p[1] * D[1] + p[2] * D[2];
@@ -621,7 +624,7 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha 
   const v = pD * invZ;
   // (a mark whose middle lies beyond the face may still come into it: in the face's corner it is three times as long there as in the middle)
   const far = 1 + Math.max(0.18, 4.5 * angRad);
-  if (Math.abs(u) > far || Math.abs(v) > far) return;
+  if (Math.abs(u) > far || Math.abs(v) > far) return false;
 
   const halfS = 0.5 * S;
   const cx = halfS * (1 + u);
@@ -631,7 +634,6 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha 
   const k = halfS * invZ * invZ;
   const e1F = dot3(e1, F), e1R = dot3(e1, R), e1D = dot3(e1, D);
   const e2F = dot3(e2, F), e2R = dot3(e2, R), e2D = dot3(e2, D);
-  const UNIT_R = 10;
   const sc = (angRad / UNIT_R) * k;
 
   ctx.save();
@@ -643,17 +645,29 @@ export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha 
     cx,
     cy,
   );
+  return true;
+}
+/** The glow of a mark that is chosen, on a face: drawn before the marks, as wide as `wide` of its radius, both sides together (sphere-draw.js, laySphereMarks, has it at rest). */
+export function drawFaceGlow(ctx, c, ord, angRad, face, S, { ink, wide }) {
+  if (!standOnFace(ctx, c, angRad, face, S)) return;
+  ctx.beginPath();
+  if (marked(ord)) markShape(ctx, ord, 0, 0, UNIT_R, 0); else ctx.arc(0, 0, UNIT_R, 0, TAU);
+  ctx.lineJoin = 'round'; ctx.lineWidth = wide * UNIT_R; ctx.strokeStyle = ink; ctx.stroke();
+  ctx.restore();
+}
+/** A mark on a face; one that is lit (c.lit) in the yellow of that. Under it the line round it, `rim` = { ink, by }: so much wider than the mark, in parts of its radius. */
+export function drawFaceMark(ctx, c, ord, angRad, ink, ground, face, S, { alpha = MARK_FILL, colors = null, dot = false, rim = null } = {}) {
+  if (!standOnFace(ctx, c, angRad, face, S)) return;
   if (isRingOrder(ord) && !dot) {
-    const bCol = (colors && colors[c.f]) ? colors[c.f] : ink;
-    markBadge(ctx, ord, 0, 0, UNIT_R, bCol, ground);
+    markBadge(ctx, ord, 0, 0, UNIT_R, c.lit ? LIT_INK : (colors && colors[c.f]) || ink, ground);
   } else {
     const n = dot ? 0 : ord, lay = (fill, strong) => {
       ctx.beginPath();
       if (marked(n)) markShape(ctx, n, 0, 0, UNIT_R, 0); else ctx.arc(0, 0, UNIT_R, 0, TAU);
       ctx.fillStyle = fill; ctx.globalAlpha = strong; ctx.fill();
     };
-    if (rim) { const [kx, ky] = markGrown(n, rim.by); ctx.save(); ctx.scale(kx, ky); lay(rim.ink, alpha / MARK_FILL); ctx.restore(); }
-    lay(ink, alpha);
+    if (rim) { const [kx, ky] = markGrown(n, rim.by); ctx.save(); ctx.scale(kx, ky); lay(c.lit ? LIT_RIM : rim.ink, alpha / MARK_FILL); ctx.restore(); }
+    lay(c.lit ? LIT_INK : ink, alpha);
   }
   ctx.restore();
 }
@@ -766,6 +780,27 @@ export function emitSpherePolyTris(arr, pts, M, col4) {
   }
 }
 
+/** The row of points `pts`, a shape with its middle at 0 and no hollow side, `by` wider all round, and round where it has corners: a stroke's outer side. */
+function widened(pts, by) {
+  const out = [], n = pts.length, way = signedArea2(pts.map((p) => p[0]), pts.map((p) => p[1])) < 0 ? -1 : 1;
+  const turnOf = (i) => { const a = pts[i], b = pts[(i + 1) % n]; return Math.atan2(-way * (b[0] - a[0]), way * (b[1] - a[1])); };
+  for (let i = 0; i < n; i++) {
+    const from = turnOf((i + n - 1) % n);
+    let turn = turnOf(i) - from;
+    turn -= TAU * Math.round(turn / TAU);
+    const steps = Math.max(1, Math.ceil(Math.abs(turn) / 0.4));
+    for (let k = 0; k <= steps; k++) { const a = from + (k * turn) / steps; out.push([pts[i][0] + by * Math.cos(a), pts[i][1] + by * Math.sin(a)]); }
+  }
+  return out;
+}
+/** The glow of a mark that is chosen, for the patch: drawFaceGlow. `by`: how far beyond the mark it goes, in parts of its radius. */
+export function emitConeGlowTris(arr, c, ord, angRad, col4, by) {
+  if (!c.p) return;
+  if (!marked(ord) || isRingOrder(ord)) { emitSphereDiscTris(arr, c.p[0], c.p[1], c.p[2], angRad * ((marked(ord) ? MARK_BADGE_R : 1) + by), col4, 24); return; }
+  const pts = [], [e1, e2] = markAxes(c), p = c.p, on = ([u, v]) => norm3([0, 1, 2].map((i) => p[i] + angRad * (u * e1[i] + v * e2[i])));
+  appendSphereMark({ moveTo: (x, y) => pts.push([x, y]), lineTo: (x, y) => pts.push([x, y]), closePath() {} }, ord, 0, 0, 1, [1, 0, 0, 1]);
+  emitSpherePolyTris(arr, widened(pts, by).map(on), null, col4);
+}
 /** (`rim` = { col4, by }: the line round the mark, laid before it, so much wider than it in parts of its radius) */
 export function emitConeMarkTris(arr, c, ord, angRad, inkCol4, groundCol4, rim = null) {
   const p = c.p;

@@ -21,7 +21,7 @@
 //   S.setTorusTile(canvas)    copy the Pattern tile onto the torus now, or, while a sheet covers it, as that goes (null for the unpainted surface)
 //   S.setSkin(rule, world)    the print as a rule (skin-print.js) in the tile's place (null: none); world: from the torus's own
 //                             two coordinates to the model's home frame (a printed shape brings its own, shape.home)
-//   S.keepLast(moving, goes)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke;  S.dropLast()  it is, after all
+//   S.keepLast(moving, goes, under)  what stands there is to give way to other pictures of the figure, and (moving) to another pane: not at a stroke. under: with what is seen under the stage;  S.dropLast()  it is, after all
 //   S.card()                  the class of the graphics card (device-profile.js)
 //   S.blurInfo()              what the shutter did at the last frame (blur3.js);  S.setMotion({ rate, shutter })
 //   S.aside()                 where a hand has put the figure in its pane: { at: how far from its usual place, middle: that place, r: its radius, size: the pane's }, CSS px; null: nowhere else
@@ -561,9 +561,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /**
    * What stands on the stage is about to become another picture of the figure: the one of now goes over the next ones, and does not make place for them at a stroke. moving: its pane becomes another one, too,
    * and the figure goes from here to its place in that. It is asked before anything is changed, and may be asked again while the last one goes: the two together are the picture that goes then. goes: the ms
-   * that it takes to go, less where the copies are on their way, which would be seen twice.
+   * that it takes to go, less where the copies are on their way, which would be seen twice. under: { lay(g, box, k), alone }: what is seen under the stage goes with it, as `lay` puts it on a canvas, `box` of the page at k of its pixels to a CSS
+   * px; alone: the stage has nothing over it that is seen.
    */
-  S.keepLast = (moving = false, goes = GOES_OVER_MS) => {
+  S.keepLast = (moving = false, goes = GOES_OVER_MS, under = null) => {
     if (!cam || !S.pose || unseen || veiled || awaited || glFailed || gl.isContextLost() || calmMotion()) return;
     ensureSize();
     if (!(rectW > 2 && rectH > 2)) return;
@@ -573,10 +574,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (one that runs on from a hand's turn is another picture in every frame, and no hand or eye sees it change)
     if (!lastPicture || !ball || run) { letGo(); request(); return; }
     cam = matrices();
-    paintSharp();
+    if (under?.alone) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else paintSharp();
     if (kept) layLast();
+    if (under) {
+      const o = document.createElement('canvas'), g = o.getContext('2d');
+      o.width = canvas.width; o.height = canvas.height;
+      if (g) { under.lay(g, { left: rectLeft, top: rectTop, width: rectW, height: rectH }, canvas.width / rectW); lastPicture.under(o); }
+      // (the card has its copy, and this one is given back: 20 MB on a laptop, one each time a thumb leaves the end, which a browser would hold until it next sweeps)
+      o.width = o.height = 0;
+    }
     lastPicture.take(canvas.width, canvas.height);
-    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: lies(), q: turner.q, since: -1, much: 1, goes };
+    kept = { box: { left: rectLeft, top: rectTop, width: rectW, height: rectH }, stood: stands, lies: under?.alone ? null : lies(), q: turner.q, since: -1, much: 1, goes };
     request();
   };
   S.dropLast = () => { letGo(); moves = null; request(); };

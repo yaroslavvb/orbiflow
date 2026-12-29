@@ -355,7 +355,7 @@ export function drawRibbonsLayer(ctx, frame) {
         uploadSubBuf(gl, tierVbos[t], ctx[tierBufs[t]], tierTotals[t] * 9);
         for (let bi = 0; bi < tierBatches[t].length; bi++) batches.push(tierBatches[t][bi]);
       }
-      if (batches.length && !tileMode && litBands.has(f)) {
+      if (batches.length && litBands.has(f)) {
         runLitPassList(ctx, frame, batches, 'mail', 4.0, 0.9, hiCol);
         runLitPassList(ctx, frame, batches, 'edge', 5.0, 0.0, hiCol);
         runLitPassList(ctx, frame, batches, 'plain', 4.0, 0.0, hiCol);

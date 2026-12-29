@@ -12,8 +12,10 @@ import { ROWS } from '../src/plan-pane.js';
 import { programsOfScene } from '../src/chain-gl-layers.js';
 import { featuresOf, makeModel, parseSignature } from '../src/model.js';
 import { makeEmptyScene } from '../src/page-scene.js';
+import { LIT_INK, LIT_RIM } from '../src/marks.js';
 import { scene } from '../src/pattern.js';
 import { sceneByFeature } from '../src/scene-by-feature.js';
+import { SPHERE_CHARTS } from '../src/sphere-chart.js';
 
 const row = (name, more = {}) => ({ name, path: '2d', layer: 'c2', caps: () => true, draw: () => true, drew: null, warm: null, release: null, ...more });
 
@@ -91,7 +93,7 @@ function makeGL() {
     },
   });
 }
-const make2D = () => new Proxy({ measureText: (s) => ({ width: String(s || '').length * 7 }) }, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? () => undefined : undefined), set: () => true });
+const make2D = () => new Proxy({ measureText: (s) => ({ width: String(s || '').length * 7 }) }, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? () => undefined : undefined), set: (t, k, v) => { t[k] = v; return true; } });
 function makeCanvas(gl) {
   let ctx = null;
   return {
@@ -149,7 +151,7 @@ test('a row says whether it can draw with no effect: the 2D painters always, the
   assert.equal(D.domainGLStats(), null, 'and made no folding pass');
 });
 
-test('the globe omits the highlighted generator in GL and on refusal in 2D, then restores its mark on the next draw', async (t) => {
+test('the globe lays the mark of the highlighted generator in the yellow of what is lit, in GL and on refusal in 2D, and in its own ink on the next draw', async (t) => {
   const D = await withDisc(t, makeGL());
   const chain = D.getChainGL();
   chain.isReady = () => true;
@@ -166,7 +168,8 @@ test('the globe omits the highlighted generator in GL and on refusal in 2D, then
   };
   // With no collars or names, only the cone outlines close a path on the overlay: two for each mark, the line round it and its own.
   let outlines = 0;
-  Object.defineProperties(D.canvas.getContext('2d'), {
+  const g = D.canvas.getContext('2d'), inks = new Set(), told = (ctx) => Object.defineProperties(ctx, { fill: { value: () => { inks.add(ctx.fillStyle); } } });
+  Object.defineProperties(told(g), {
     createRadialGradient: { value: () => ({ addColorStop() {} }) },
     closePath: { value: () => { outlines++; } },
   });
@@ -175,14 +178,27 @@ test('the globe omits the highlighted generator in GL and on refusal in 2D, then
     chain.renderSphere = () => { tries++; return accepts; };
     const options = { kind: 'S', sphereChart: 'globe', sphereCanonScene, sphereView, scene, colors: [], collar: [] };
     for (const highlighted of [true, false]) {
-      outlines = 0;
+      outlines = 0; inks.clear();
       D.draw(highlighted ? { ...options, omitGen } : options);
       assert.equal(D.renderPath(), accepts ? 'sphere-gl' : '2d', label);
-      assert.equal(D.marksShown().cones, highlighted ? 1 : 2, label);
-      assert.deepEqual(D.marks().n, highlighted ? { 3: 1 } : { 3: 1, 5: 1 }, label);
-      assert.equal(outlines, highlighted ? 2 : 4, label);
+      // (until Mon 28 Dec 2026 it was left out, and where its yellow copy was too small to be drawn there was nothing)
+      assert.deepEqual([D.marksShown().cones, D.marksShown().lit], highlighted ? [1, 1] : [2, 0], label);
+      assert.deepEqual(D.marks().n, { 3: 1, 5: 1 }, label);
+      assert.equal(outlines, 4, label);
+      assert.deepEqual([LIT_INK, LIT_RIM].map((ink) => inks.has(ink)), [highlighted, highlighted], label);
     }
     assert.equal(tries, 2, label);
+  }
+  // (and in every other chart of the ball, whose sheets keep what they have lifted from picture to picture, and Peirce's its marks on a canvas of their own)
+  const { createElement } = document; document.createElement = (tag) => { const c = createElement(tag); told(c.getContext('2d')); return c; };
+  for (const sphereChart of SPHERE_CHARTS) for (const [label, scene, accepts] of [['canonical GL', null, true], ['turned GL', turned, true], ['GL refused', turned, false]]) {
+    chain.renderSphere = () => accepts;
+    const options = { kind: 'S', sphereChart, sphereCanonScene, sphereView, scene, colors: [], collar: [], ink: '#e8e8ee', orders: [5, 3] };
+    D.setChart(sphereChart);
+    for (const highlighted of [true, false]) {
+      inks.clear(); D.draw(highlighted ? { ...options, omitGen } : options);
+      assert.deepEqual([D.marksShown().lit, inks.has(LIT_INK), inks.has('#e8e8ee')], [highlighted ? 1 : 0, highlighted, true], `${sphereChart}, ${label}, ${highlighted}`);
+    }
   }
 });
 

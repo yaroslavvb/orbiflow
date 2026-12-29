@@ -1,10 +1,16 @@
 // gen-omit.js — match base G-layer generator marks against the generator highlighted in Time + Color (tc-over.js)
 // so that highlighting a generator in yellow replaces its base mark instead of drawing both in the same position.
+//
+// The marks of its kind are not left out for it but marked as lit, and the pane's own painters lay them in the yellow, as they lay the others: the points, and on the planes the mirrors (marks.js, markInks, LIT_MIRROR). The overlay lays the generator itself, and its near copies over these.
+// Until Tue 29 Dec 2026 they were left out, and the overlay drew those copies alone that stood far enough apart, and nine hundred at the most: with the seven of ∗237 lit one heptagon was yellow and all other points of that kind were bare, 42 of 176 of them where every mark
+// beside them had its full strength. A glide is left out still: it is in dashes, and those of the two would not lie on one another. So are the mirrors of a ball, whose copies are all drawn.
 
-import { apply3, describeIso, dot3, cross3, unit3, onH } from './tc-group.js';
-import { walkOf, flatLine, lineFamilies, flatCopies } from './tc-copies.js';
+import { I3, apply3, describeIso, dot3, cross3, fixOf, gapOf, unit3, onH } from './tc-group.js';
+import { walkOf, flatLine, headingAt, lineFamilies, flatCopies, mapWall } from './tc-copies.js';
+import { step as pointAlong } from './draw-geom.js';
 import { isPort } from './marks.js';
-import { unitLn } from './hyp.js';
+import { mcross, mdot, unitLn } from './hyp.js';
+import { isChosenLine } from './scene-by-feature.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
   const s = tol * (1 + Math.abs(u[2]) + Math.abs(v[2]));
@@ -37,11 +43,45 @@ const backOverWall = (walls, q0, q1, q2) => {
   return best;
 };
 
+/** The point halfway from a to b. */
+function halfway(kind, a, b) {
+  const x = a[0] + b[0], y = a[1] + b[1], z = a[2] + b[2];
+  if (kind === 'E') return [x / 2, y / 2, 1];
+  const l = Math.sqrt(Math.abs(x * x + y * y + (kind === 'H' ? -1 : 1) * z * z));
+  return [x / l, y / l, z / l];
+}
+/** So near to a stretch of a line a point lies on it. */
+const ON = 1e-5;
+/**
+ * The question whether a point of the piece, or of the ball, lies on the stretch `wall` of a mirror's line (tc-over.js, mirrorWallOf). Each picture asks it of every stretch that it shows, five thousand of ∗237 while that moves: so the stretch is told by a few numbers, once. A point of its
+ * line lies between its two ends where it is no farther from their middle than they are, and on a ray where it is not behind its end.
+ */
+function onStretch(kind, { type, a, b, d, m }) {
+  if (kind === 'E') {
+    const far = type === 'ray' ? Infinity : gapOf(kind, a, b), [x, y] = type === 'ray' ? d : [(b[0] - a[0]) / far, (b[1] - a[1]) / far];
+    return (q) => { const u = q[0] - a[0], v = q[1] - a[1], along = u * x + v * y; return Math.abs(u * y - v * x) < ON && along > -ON && along < far + ON; };
+  }
+  const H = kind === 'H', of = H ? mdot : dot3, to = type === 'ray' ? d : type === 'semi' ? m : halfway(kind, a, b), n = H ? unitLn(mcross(a, to)) : unit3(cross3(a, to)), least = type === 'seg' ? of(to, a) : 0;
+  return (q) => { const by = H ? ON * q[2] : ON; return Math.abs(of(q, n)) < by && of(q, to) > least - by; };
+}
+/** The points of the wall's own line hard by each of its ends, just past that. */
+function pastEnds(kind, wall) {
+  const { a } = wall, toward = (p, to) => headingAt(kind, p, kind === 'E' ? [to[0] - p[0], to[1] - p[1]] : to), back = (v) => Array.from(v, (x) => -x);
+  const out = (p, along, by) => fixOf(kind)(pointAlong(kind, p, back(along), by));
+  if (wall.type === 'ray') return [out(a, wall.d, 0.05)];
+  if (wall.type === 'semi') return [out(a, toward(a, wall.m), 0.05), out(wall.b, toward(wall.b, wall.m), 0.05)];
+  const by = 0.03 * gapOf(kind, a, wall.b);
+  return [out(a, toward(a, wall.b), by), out(wall.b, toward(wall.b, a), by)];
+}
+
 /**
  * Build a fast matcher in `grp` (base domain) coordinates for the generator matrix `M`,
  * or null if `M` draws no mark/line that overlaps G-layer symbols (e.g. translations or cusp horocycles).
+ * M may be told at any of its copies: Play's list tells a turn at the point of its kind that is nearest the middle of the picture, which lies up to seven steps from the piece on ∗237. (Until Tue 29 Dec 2026 it was looked for two steps from there, and the marks of its kind were not found.)
+ * `wall`: the stretch of its line that a mirror is lit by, with that stretch's copies and no more of the line (tc-over.js, mirrorWallOf). At a corner of an odd order the line goes on as another mirror's: only half of the sides of ∗237 lie under a copy that is lit,
+ * and until Tue 29 Dec 2026 the others were left out as well, and nothing was drawn there. So a line that is lit in parts keeps its ink (`inParts`), and of a list of stretches those are lit that lie under such a copy.
  */
-export function createGenOmit(kind, grp, M) {
+export function createGenOmit(kind, grp, M, wall = null) {
   if (!grp || !M) return null;
   const what = describeIso(kind, M);
   const hasCentre = what.type === 'turn' || what.type === 'roto';
@@ -62,59 +102,19 @@ export function createGenOmit(kind, grp, M) {
     else line = what.axis.slice();
   }
 
-  const key = `${kind}|${what.type}|${M.map((x) => Math.round(x * 1e5)).join(',')}`;
   const set = kind === 'S' ? null : walkOf(grp);
 
-  // Precompute local orbits in the fundamental cell so boundary points/lines match reliably.
-  let nearPts = null;
-  if (centre) {
-    if (kind === 'S') {
-      nearPts = [];
-      for (const E of grp.els || []) {
-        const q = unit3(apply3(E, centre));
-        if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-5)) nearPts.push(q);
-      }
-    } else {
-      nearPts = copiesNear(centre, grp.faces, 2,
-        (w, p) => { const q = apply3(w, p); return kind === 'H' ? onH(q) : [q[0], q[1], 1]; },
-        (q, v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5);
-    }
-  }
-
-  let nearLines = null, flatFamilies = null;
-  if (line) {
-    if (kind === 'S') {
-      nearLines = [];
-      for (const E of grp.els || []) {
-        const u = unit3(apply3(E, line));
-        if (!nearLines.some((v) => sameVec3(u, v, 1e-5))) nearLines.push(u);
-      }
-    } else if (kind === 'E') {
-      const all = flatCopies(grp, line, grp.p0, 0);
-      // Take the unique parallel families themselves when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
-      const src = all.length ? all : lineFamilies(grp, line);
-      flatFamilies = [];
-      const seenF = new Set();
-      for (const f of src) {
-        const k = `${Math.round(f.n[0] * 1e5)},${Math.round(f.n[1] * 1e5)},${Math.round((f.gap > 0 ? ((f.c % f.gap) + f.gap) % f.gap : f.c) * 1e4)}`;
-        if (seenF.has(k)) continue;
-        seenF.add(k);
-        flatFamilies.push(f);
-      }
-    } else {
-      nearLines = copiesNear(unitLn(line), grp.faces, 3, (w, l) => unitLn(apply3(w, l)),
-        (u, v) => sameVec3(u, v, 1e-5));
-    }
-  }
-
+  // (every stretch of mirror in a moving picture is carried into the piece, 22,800 of ∗237 on a laptop, over one wall after another. So the walls and the motions back over them stand in two rows of numbers here, and there is no Math.hypot in it, which took more of the time than all the rest)
+  const ways = kind === 'H' ? set.walls.length : 0, wallAt = new Float64Array(3 * ways), backBy = new Float64Array(6 * ways);
+  for (let i = 0; i < ways; i++) { wallAt.set(set.walls[i].w, 3 * i); backBy.set(set.walls[i].gInv.slice(0, 6), 6 * i); }
   const foldHPoint = (x0, x1) => {
-    let q0 = x0, q1 = x1, q2 = Math.hypot(1, x0, x1);
+    let q0 = x0, q1 = x1, q2 = Math.sqrt(1 + x0 * x0 + x1 * x1);
     for (let s = 0; s < 400; s++) {
-      const best = backOverWall(set.walls, q0, q1, q2);
-      if (!best) break;
-      const nq0 = best[0] * q0 + best[1] * q1 + best[2] * q2;
-      const nq1 = best[3] * q0 + best[4] * q1 + best[5] * q2;
-      q0 = nq0; q1 = nq1; q2 = Math.hypot(1, nq0, nq1);
+      let best = -1, bd = q2 * (1 - 1e-9);
+      for (let i = 0, o = 0; i < ways; i++, o += 3) { const dd = q2 * wallAt[o + 2] - q0 * wallAt[o] - q1 * wallAt[o + 1]; if (dd < bd) { bd = dd; best = i; } }
+      if (best < 0) break;
+      const o = 6 * best, nq0 = backBy[o] * q0 + backBy[o + 1] * q1 + backBy[o + 2] * q2, nq1 = backBy[o + 3] * q0 + backBy[o + 4] * q1 + backBy[o + 5] * q2;
+      q0 = nq0; q1 = nq1; q2 = Math.sqrt(1 + nq0 * nq0 + nq1 * nq1);
     }
     return [q0, q1, q2];
   };
@@ -142,21 +142,8 @@ export function createGenOmit(kind, grp, M) {
     return [q0, q1, 1];
   };
 
-  const hasPoint = (p) => {
-    if (!nearPts) return false;
-    if (kind === 'S') {
-      return nearPts.some((v) => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < 1e-4);
-    }
-    if (kind === 'E') {
-      const q = foldEPoint(p[0], p[1]);
-      const tol = 1e-4 * (grp.scale || 1);
-      return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1]) < tol);
-    }
-    const q = foldHPoint(p[0], p[1]);
-    return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-4 * (1 + q[2]));
-  };
-
-  const hasHLineVec = (n0, n1, n2) => {
+  /** The line of the hyperbolic plane with the unit normal (n0, n1, n2), as the symmetry has it that carries its point nearest the middle into the piece. */
+  const foldHLine = (n0, n1, n2) => {
     const invL = 1 / Math.sqrt(1 + n2 * n2);
     let q0 = n2 * n0 * invL, q1 = n2 * n1 * invL, q2 = (1 + n2 * n2) * invL;
     let u0 = n0, u1 = n1, u2 = n2;
@@ -172,6 +159,67 @@ export function createGenOmit(kind, grp, M) {
       const lu = 1 / Math.sqrt(Math.max(1e-300, nu0 * nu0 + nu1 * nu1 - nu2 * nu2));
       u0 = nu0 * lu; u1 = nu1 * lu; u2 = nu2 * lu;
     }
+    return [u0, u1, u2];
+  };
+
+  // Precompute local orbits in the fundamental cell so boundary points/lines match reliably.
+  let nearPts = null;
+  if (centre) {
+    if (kind === 'S') {
+      nearPts = [];
+      for (const E of grp.els || []) {
+        const q = unit3(apply3(E, centre));
+        if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-5)) nearPts.push(q);
+      }
+    } else {
+      nearPts = copiesNear(kind === 'H' ? foldHPoint(centre[0], centre[1]) : foldEPoint(centre[0], centre[1]), grp.faces, 2,
+        (w, p) => { const q = apply3(w, p); return kind === 'H' ? onH(q) : [q[0], q[1], 1]; },
+        (q, v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5);
+    }
+  }
+
+  let nearLines = null, flatFamilies = null;
+  if (line) {
+    if (kind === 'S') {
+      nearLines = [];
+      for (const E of grp.els || []) {
+        const u = unit3(apply3(E, line));
+        if (!nearLines.some((v) => sameVec3(u, v, 1e-5))) nearLines.push(u);
+      }
+    } else if (kind === 'E') {
+      const all = flatCopies(grp, line, grp.p0, 0);
+      // Take the unique parallel families themselves when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
+      const src = all.length ? all : lineFamilies(grp, line);
+      flatFamilies = [];
+      const seenF = new Set();
+      for (const f of src) {
+        const k = `${Math.round(f.n[0] * 1e5)},${Math.round(f.n[1] * 1e5)},${Math.round((f.gap > 0 ? ((f.c % f.gap) + f.gap) % f.gap : f.c) * 1e4)}`;
+        if (seenF.has(k)) continue;
+        seenF.add(k);
+        flatFamilies.push(f);
+      }
+    } else {
+      nearLines = copiesNear(foldHLine(...unitLn(line)), grp.faces, 3, (w, l) => unitLn(apply3(w, l)),
+        (u, v) => sameVec3(u, v, 1e-5));
+    }
+  }
+
+  const hasPoint = (p) => {
+    if (!nearPts) return false;
+    if (kind === 'S') {
+      return nearPts.some((v) => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < 1e-4);
+    }
+    if (kind === 'E') {
+      const q = foldEPoint(p[0], p[1]);
+      const tol = 1e-4 * (grp.scale || 1);
+      return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1]) < tol);
+    }
+    const q = foldHPoint(p[0], p[1]);
+    return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-4 * (1 + q[2]));
+  };
+
+  const hasHLineVec = (n0, n1, n2) => {
+    const [u0, u1, u2] = foldHLine(n0, n1, n2);
     for (let i = 0; i < nearLines.length; i++) {
       const v = nearLines[i], tol = 1e-4 * (1 + Math.abs(u2) + Math.abs(v[2]));
       if ((Math.abs(u0 - v[0]) < tol && Math.abs(u1 - v[1]) < tol && Math.abs(u2 - v[2]) < tol)
@@ -200,11 +248,19 @@ export function createGenOmit(kind, grp, M) {
 
   const hasSphereLine = (u) => nearLines && nearLines.some((v) => sameVec3(u, v, 1e-4));
 
+  /** The stretches that are lit and that a point of the piece may lie on: the wall itself, and its copies next door; of a ball all of them. */
+  const lits = lineKind === 'mirror' && wall ? [I3, ...(kind === 'S' ? grp.els || [] : grp.faces)].map((C) => onStretch(kind, mapWall(kind, fixOf(kind), C, wall))) : [];
+  /** Does the point p of a mirror lie on a stretch that is lit? */
+  const hasWallPoint = (p) => { const q = kind === 'S' ? p : kind === 'E' ? foldEPoint(p[0], p[1]) : foldHPoint(p[0], p[1]); return lits.some((on) => on(q)); };
+  const inParts = lits.length > 0 && !pastEnds(kind, wall).every(hasWallPoint);
+
   return {
-    key,
+    key: `${kind}|${what.type}|${M.map((x) => Math.round(x * 1e5)).join(',')}${inParts ? '|in parts' : ''}`,
     kind,
     hasCentre,
     lineKind,
+    inParts,
+    hasWallPoint,
     hasPoint,
     hasHLineVec,
     hasFlatLine,
@@ -218,18 +274,24 @@ export function createGenOmit(kind, grp, M) {
  */
 export const everyMirror = Object.freeze({ key: 'every mirror', every: true });
 
-/** The marks of a scene of the sphere without those of `omit` (filterMarksForOmit), and the scene with no other marks than these. */
+/**
+ * All left out but what is chosen: the marks of the features `cones` and the lines `cuts`. With the group's marks off a ball shows that much of them, as the other surfaces do (disc.js). Until Mon 28 Dec 2026 it showed nothing.
+ */
+export const allBut = ({ cones, cuts }) => ({ key: `all but ${[...cones].sort((a, b) => a - b).join()}|${[...cuts].join()}`, but: { cones, cuts } });
+
+/** The marks of a scene of the sphere as `omit` leaves them (filterMarksForOmit), and the scene with no other marks than these. */
 export const sphereMarksWithout = (sc, omit, fromMat) => filterMarksForOmit(omit, fromMat, { cones: sc.cones, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors });
 export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMarksWithout(sc, omit, fromMat) });
 
 /**
- * Filter scene mark arrays (`cones`, `lines`, `segs`, `glides`, `mirrors`) by omitting items belonging to `omit`.
+ * Filter scene mark arrays (`cones`, `lines`, `segs`, `glides`, `mirrors`) by omitting items belonging to `omit`, but its points and, on the planes, its mirrors: each of those is a copy of its own with `lit`, and is laid in the yellow.
  * `fromMat`: 3x3 matrix transforming scene coordinates into `omit`'s base domain frame (or null if already in base frame).
  * `selC`, `selK`, `lit`: Cut-mode selections that remain visible.
  */
 export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, segs = null, glides = null, mirrors = null, selC = null, selK = null, lit = null } = {}) {
   if (!omit) return { cones, lines, segs, glides, mirrors };
-  if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || !!selK?.has(l.c)), segs: segs && [], glides, mirrors: mirrors && [] };
+  if (omit.but) { const { cones: sel, cuts } = omit.but, all = (list) => (cuts.size ? list : list && []); return { cones: cones && cones.filter((c) => sel.has(c.f)), lines: all(lines), segs: all(segs), glides: all(glides), mirrors: all(mirrors) }; }
+  if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || isChosenLine(selK, l)), segs: segs && (selK?.size ? [...segs].filter((sg) => isChosenLine(selK, sg, 'mirror')) : []), glides, mirrors: mirrors && [] };
   const M = fromMat;
   const kind = omit.kind;
   const xformPt = (p) => {
@@ -261,7 +323,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
       const hit = omit.hasPoint(xformPt(c.p));
       if (hit) { fOmit.set(f, true); anyOmit = true; }
     }
-    if (anyOmit) outCones = cones.filter((c) => !c || isPort(c) || !fOmit.get(c.f));
+    if (anyOmit) outCones = cones.map((c) => (!c || isPort(c) || !fOmit.get(c.f) ? c : { ...c, lit: true }));
   }
 
   let outLines = lines, outSegs = segs, outGlides = glides, outMirrors = mirrors;
@@ -304,40 +366,38 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
     };
 
     if (lines && lines.length) {
-      outLines = lines.filter((l) => {
-        if (!l) return true;
-        if (selK && selK.has(l.c)) return true;
+      const its = (l) => {
+        if (!l || isChosenLine(selK, l)) return false;
         const isMir = !!l.mirror && omit.lineKind === 'mirror';
         const isGl = !!l.cross && omit.lineKind === 'glide';
-        if (!isMir && !isGl) return true;
-        if (kind === 'H') return !matchLineH(l.n);
-        if (kind === 'E' && l.p && l.t) return !matchFlatPT(l.p, l.t);
-        return true;
-      });
+        if ((!isMir && !isGl) || (isMir && omit.inParts)) return false;
+        if (kind === 'H') return matchLineH(l.n);
+        return !!(kind === 'E' && l.p && l.t && matchFlatPT(l.p, l.t));
+      };
+      outLines = omit.lineKind === 'mirror' ? lines.map((l) => (its(l) ? { ...l, lit: true } : l)) : lines.filter((l) => !its(l));
     }
 
     if (omit.lineKind === 'mirror' && segs && segs.length) {
-      outSegs = segs.filter((sg) => {
-        if (!Array.isArray(sg) || sg.length < 2) return true;
+      const its = (sg) => {
+        if (!Array.isArray(sg) || sg.length < 2 || isChosenLine(selK, sg, 'mirror')) return false;
         const a = sg[0], b = sg[1];
-        if (!a || !b) return true;
+        if (!a || !b) return false;
+        // (a stretch goes from corner to corner, or less far: one place of it speaks for all)
+        if (omit.inParts) return omit.hasWallPoint(xformPt(halfway(kind, a, b)));
         if (kind === 'H') {
           const n0 = a[1] * b[2] - a[2] * b[1], n1 = a[2] * b[0] - a[0] * b[2], n2 = -(a[0] * b[1] - a[1] * b[0]);
-          if (n0 * n0 + n1 * n1 - n2 * n2 <= 1e-24) return true;
-          return !matchLineH([n0, n1, n2]);
+          return n0 * n0 + n1 * n1 - n2 * n2 > 1e-24 && matchLineH([n0, n1, n2]);
         }
-        if (kind === 'E') {
-          return !matchFlatPT(a, [b[0] - a[0], b[1] - a[1]]);
-        }
+        if (kind === 'E') return matchFlatPT(a, [b[0] - a[0], b[1] - a[1]]);
         const c = cross3(a, b);
-        if (c[0] * c[0] + c[1] * c[1] + c[2] * c[2] <= 1e-18) return true;
-        return !matchSphereVec(c);
-      });
+        return c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 1e-18 && matchSphereVec(c);
+      };
+      outSegs = kind === 'S' ? segs.filter((sg) => !its(sg)) : [...segs].map((sg) => (its(sg) ? Object.assign(sg.slice(), { lit: true }) : sg));
     }
 
     if (omit.lineKind === 'glide' && glides && glides.length) {
       outGlides = glides.filter((g) => {
-        if (!g) return true;
+        if (!g || isChosenLine(selK, g, 'cross')) return true;
         if (kind === 'E' && g.p && g.t) return !matchFlatPT(g.p, g.t);
         if (kind === 'S' && g.n) return !matchSphereVec(g.n);
         return true;
@@ -345,7 +405,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
     }
 
     if (omit.lineKind === 'mirror' && mirrors && mirrors.length) {
-      outMirrors = mirrors.filter((mr) => (!mr || !mr.n ? true : !matchSphereVec(mr.n)));
+      outMirrors = omit.inParts ? mirrors : mirrors.filter((mr) => (!mr || !mr.n ? true : !matchSphereVec(mr.n)));
     }
   }
 

@@ -7,7 +7,7 @@ import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL } from './hyp-deep-zoom.js';
 import { MAX_FLUID_WALLS } from './fluid-domain.js';
 import { SWOLLEN } from './domain-bake.js';
 import { LAW_MOST } from './flat-law.js';
-import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
+import { MARK_FAMS, MARK_POINTS, MARK_INKS } from './flat-marks.js';
 import { GLSL_HEAD, QUAD_VS, SRGB_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 
 export const DOMAIN_MAX_WALLS = MAX_FLUID_WALLS;
@@ -545,13 +545,13 @@ vec3 lawAt(vec2 w, vec2 dx, vec2 dy, vec2 px) {
 const FLAT_MARKS_GLSL = `
 uniform int uMarkN;           // how many families of lines, and how many points one cell of the lattice has; both 0: no marks
 uniform int uMarkP;
-uniform vec4 uMarkFam[${MARK_FAMS}];     // of each family: its t at the place w, x w.x + y w.y + z; and 0 for the mirrors, 1 the glides, 2 the slides
+uniform vec4 uMarkFam[${MARK_FAMS}];     // of each family: its t at the place w, x w.x + y w.y + z; and which of the inks it has: 0 the mirrors, 1 the glides, 2 the slides, 7 a mirror that is lit
 uniform vec4 uMarkWay[${MARK_FAMS}];     // the way along it, a unit long; 1 where it is in dashes; 1 where it has arrows
 uniform vec2 uMarkFrom[${MARK_FAMS}];    // and how much farther on along it its dashes begin, and its arrows, than the place w says
 uniform vec4 uMarkPen;        // how wide a line is, the plane's unit; at most, CSS px; the dashes' step and the arrows', the plane's unit
 uniform vec4 uMarkPt[${MARK_POINTS}];      // of each point: its place by the lattice's two steps, its order, the radius of its mark, the plane's unit
-uniform vec2 uMarkTo[${MARK_POINTS}];      // and the way its mark is turned
-uniform vec4 uMarkInk[5];     // the mirrors', the glides', the slides' and the points' ink, and that of a line round each point (a fluid's), not premultiplied
+uniform vec2 uMarkTo[${MARK_POINTS}];      // and the way its mark is turned, a unit long, or two where it is lit
+uniform vec4 uMarkInk[${MARK_INKS}];     // the mirrors', the glides', the slides' and the points' ink, and that of the line round each point; both of a point that is lit; and a lit mirror's. Not premultiplied
 uniform float uMarkArrow;     // how large an arrow is, the plane's unit
 uniform vec3 uMarkFade;       // how small a mark is, CSS px, where it is gone, and from where on it is whole; and half of how wide the line round the largest is
 float markSeg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0.0, 1.0)); }
@@ -614,7 +614,8 @@ vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px, vec2 way) {
     if (seen <= 0.0) continue;
     vec2 d = lat + 0.5 * far - pt.xy;
     d -= floor(d + 0.5);
-    vec2 v = d.x * uE1 + d.y * uE2, to = uMarkTo[i], near = v + way * clamp(-dot(v, way) / max(1e-12, gone * gone), -0.5, 0.5);
+    bool lit = dot(uMarkTo[i], uMarkTo[i]) > 2.0;
+    vec2 v = d.x * uE1 + d.y * uE2, to = lit ? 0.5 * uMarkTo[i] : uMarkTo[i], near = v + way * clamp(-dot(v, way) / max(1e-12, gone * gone), -0.5, 0.5);
     if (dot(near, near) > 4.0 * r * r + 16.0 / (k * k)) continue;
     seen *= raw >= uMarkFade.y ? 1.0 : 0.4 + 0.6 * seen;
     float n = raw < 1.6 ? 0.0 : pt.z, off = markOff(vec2(dot(v, to), to.x * v.y - to.y * v.x), n, r) * aa, line = min(uMarkFade.z, max(0.175, 0.19 * raw)) / k, swept = smoothstep(0.5, 1.5, gone / r);
@@ -622,8 +623,8 @@ vec4 marksAt(vec2 w, vec2 lat, vec2 dx, vec2 dy, vec2 px, vec2 way) {
     // (a disc that covers as much as the mark's own shape does)
     float disc = r * (n < 1.5 ? 1.0 : n < 2.5 ? 0.71 : n < 3.5 ? 0.8 : n < 4.5 ? 0.86 : 0.98);
     if (swept > 0.0) cover = mix(cover, vec2(sweptBy(v, way, gone, 1.0 / aa, disc + line), sweptBy(v, way, gone, 1.0 / aa, disc)), swept);
-    if (uMarkInk[4].a > 0.0) c = inkOver(c, uMarkInk[4], seen * cover.x);
-    c = inkOver(c, uMarkInk[3], seen * cover.y);
+    c = inkOver(c, uMarkInk[lit ? 6 : 4], seen * cover.x);
+    c = inkOver(c, uMarkInk[lit ? 5 : 3], seen * cover.y);
   }
   return c;
 }

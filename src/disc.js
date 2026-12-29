@@ -28,7 +28,7 @@ import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { soon } from './loop.js';
-import { beyondInk, isRingOrder, mirrorInk, themeOf } from './marks.js';
+import { MARK_UNIT, beyondInk, isRingOrder, markMost, markRefScale, mirrorInk, plainMarkSize, themeOf } from './marks.js';
 import { psuMaxTravel, eMaxTravelPx, eExp, eLog, eMul } from './vendor/motion/motion-60hz.js';
 import { attachPatternGestures } from './pattern-gestures.js';
 import { IN_SIGHT, keptInSight } from './place-hand.js';
@@ -50,6 +50,7 @@ import { nameAhead, hasNamesToCome } from './copy-labels.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
+import { isChosenLine } from './scene-by-feature.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -896,19 +897,27 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   };
   /**
    * What of the group's marks the last picture was handed to draw (for the checks; WebGL2 and the 2D path draw from
-   * the same lists): { off: the marks' key is off, cones: points with a mark, mirrors, crosses: lines of crosscaps,
+   * the same lists): { off: the marks' key is off, cones: points with a mark, lit: more of all these, those of a generator that is lit (gen-omit.js), mirrors, crosses: lines of crosscaps,
    * segs: a crown's stretches of mirror, glides, ideal: dots of points at infinity }. Where a flat surface's whole plane is in the
    * picture, those of one cell of its lattice, a family of parallel lines as one (flat-marks.js): there the painter lists no more.
    */
   D.marksShown = () => {
     const cell = drew.shownRef && drew.shownRef.cell;
     if (cell) {
-      const of = (kind) => cell.lines.filter((l) => l.kind === kind).length, mirrors = of('mirror'), trans = of('slide');
-      return { off: false, cones: cell.points.length, lines: mirrors + trans, mirrors, crosses: 0, arcs: 0, trans, open: 0, segs: 0, glides: of('glide'), ideal: 0 };
+      const of = (kind) => cell.lines.filter((l) => l.kind === kind).length, mirrors = of('mirror'), trans = of('slide'), lit = cell.points.filter((p) => p.lit).length;
+      return { off: false, cones: cell.points.length - lit, lit: lit + of('lit'), lines: mirrors + trans, mirrors, crosses: 0, arcs: 0, trans, open: 0, segs: 0, glides: of('glide'), ideal: 0 };
     }
-    const r = drew.shownRef, len = (a) => (a ? a.length : 0), count = (a, key) => { let k = 0; if (a) for (const l of a) if (l[key]) k++; return k; };
-    return r ? { off: r.off, cones: len(r.cones), lines: len(r.lines), mirrors: count(r.lines, 'mirror'), crosses: count(r.lines, 'cross'), arcs: count(r.lines, 'arc'), trans: count(r.lines, 'trans'), open: count(r.lines, 'open'), segs: len(r.segs), glides: len(r.glides), ideal: len(r.ideal) } : null;
+    const r = drew.shownRef, count = (a, key) => { let k = 0; if (a) for (const l of a) if (l[key] && !l.lit) k++; return k; }, lit = (a) => (Array.isArray(a) ? a.filter((l) => l?.lit).length : 0), len = (a) => (a ? a.length - lit(a) : 0);
+    return r ? { off: r.off, cones: len(r.cones), lit: lit(r.cones) + lit(r.lines) + lit(r.segs), lines: len(r.lines), mirrors: count(r.lines, 'mirror'), crosses: count(r.lines, 'cross'), arcs: count(r.lines, 'arc'), trans: count(r.lines, 'trans'), open: count(r.lines, 'open'), segs: len(r.segs), glides: len(r.glides), ideal: len(r.ideal) } : null;
   };
+  let markPen = () => 1, litSize = null;
+  /**
+   * How many times as large as at zoom 1 the pane's last picture has the marks of the group and its mirrors: the zoom of a wallpaper is a magnifying glass (chain-gl-layers.js, pen; domain-cell.js, packMarks), but over a print on a canvas of its own they keep their size, as on every other surface. 1 as well
+   * where none are shown. On the round charts a mirror is so much wider at the most, and less where all is smaller: k, how many px a unit of the plane has there. What is lit is laid over them, and is no smaller (tc-over.js)
+   */
+  D.markPen = (k) => markPen(k);
+  /** How large the pane laid the marks of a turn of the plane that is lit in that picture (gen-omit.js): (p) → the radius of one at the point p of the picture, px, less where they go out, or a little more where it does not know which they are; null: it laid none, or it is another geometry. */
+  D.litSize = () => litSize;
   /** How the last picture drew its commas (for the checks): { round: copies drawn as curves, plain: with straight sides, sizes: how large each feature's print is }. */
   D.commaStats = () => drew.commaStats;
   /** For the checks: the names as last drawn. */
@@ -1085,6 +1094,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
     f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isRadial = isRadial; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
+    const glass = o.kind === 'E' && D.euclidSubtype === 'wallpaper' && !isFluid && !o.over;
+    if (!apart) {
+      const most = glass && !marksOff ? Math.max(1, D.zoom) : 1, first = D.scaleE / D.zoom;
+      markPen = most === 1 || D.euclidChart === 'plane' ? () => most : (k = Infinity) => Math.max(1, Math.min(most, k / first));
+      litSize = null;
+    }
     // which world draws, and the bad orbifold's and the sphere's painters in turn (src/plan-pane.js planPane)
     view.kind = o.kind; view.euclidChart = D.euclidChart; view.isFluid = isFluid; view.sphereCanonScene = !!o.sphereCanonScene;
     if (o.kind === 'S') tellChain(o, f);
@@ -1123,9 +1138,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (the open edges of a frieze are no longer drawn as lines at all: his note of Mon 7 Dec 2026, 17:02, "I don't
     // understand what this dashed line means. Does it need to be there? It's not a generator". They stay in this
     // list for the tint beyond the band, which goes with the marks.)
-    let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => selK.has(l.c));
+    const its = (list, kind) => (!marksOff || !list ? list || null : (selK.size ? [...list].filter((l) => isChosenLine(selK, l, kind)) : null));
+    let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => isChosenLine(selK, l));
     if (linesShown && sc.mirrorsUnder) linesShown = linesShown.filter((l) => !l.mirror);                 // (they are in the print's own picture: clocks-fold-gl.js)
-    let segsShown = marksOff ? null : sc.segs || null, glidesShown = marksOff ? null : sc.glides || null;
+    // (with the marks off a flat surface shows what is chosen of its stretches and its glides as well, as it does of its lines)
+    let segsShown = marksOff && o.kind !== 'E' ? null : its(sc.segs, 'mirror'), glidesShown = marksOff && o.kind !== 'E' ? null : its(sc.glides, 'cross');
     if (!marksOff && o.omitGen && o.omitGen.omit) {
       const filtered = filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, {
         cones: conesShown, lines: linesShown, segs: segsShown, glides: glidesShown, selC, selK, lit,
@@ -1134,6 +1151,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       linesShown = filtered.lines;
       segsShown = filtered.segs;
       glidesShown = filtered.glides;
+      if (o.kind === 'E' && !apart && !over && o.omitGen.omit.hasCentre) {
+        // (where the folding painter lays a whole plane its scene lists none of them: a mark has no more room than MARK_UNIT anyway. On the plane itself they shrink with a zoom as well)
+        const f = conesShown?.find((c) => c?.lit)?.f, Ge = D.euclidGeom(), { scaleE } = D, flat = D.euclidChart === 'plane', kRef = markRefScale('E', Ge, scaleE, !isFluid), unit = (o.markUnit && o.markUnit[f]) || MARK_UNIT, pen = !glass ? 1 : flat ? D.zoom : markPen();
+        litSize = (p) => { const { r, alpha } = plainMarkSize(flat ? scaleE : euclidScaleAt(Ge, p), kRef, unit, o.mark || null, markMost(W, H), pen); return r * alpha; };
+      }
     }
     const idealShown = !marksOff ? sc.ideal || null : chosen && sc.ideal ? sc.ideal.filter((c) => selC.has(c.f)) : null;
     drew.shownRef = { off: marksOff, cones: conesShown, lines: linesShown, segs: segsShown, glides: glidesShown, ideal: idealShown };
@@ -1561,7 +1583,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         }
         drew.patScale = 1.0;
         openBase();
-        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, conesUnder: glCones, glDrewLines: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
+        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, conesUnder: glCones, glDrewLines: glLines, linesUnder: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
         return drewProjGL;
       }
     }

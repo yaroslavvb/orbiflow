@@ -10,7 +10,8 @@ import { commasSphere } from './commas.js';
 import { I3 } from './hyp.js';
 import { sceneSphere } from './sphere.js';
 import { isSheetChart } from './sphere-chart.js';
-import { ordersOf } from './scene-by-feature.js';
+import { linesOfChosen, ordersOf } from './scene-by-feature.js';
+import { allBut } from './gen-omit.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
 import { isFlow } from './print-kinds.js';
@@ -40,17 +41,18 @@ export function createPageDraw2Sphere(deps, {
         weave: null,
       };
     }
-    const marks = marksOn();
+    // (with the group's marks off what is chosen is shown all the same: gen-omit.js, allBut)
+    const marks = marksOn() || f.sel.length > 0;
     const spherePlan = ask(planSphere(base, { marks, decomposing: f.decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: f.print.kind, figured: f.figuredPrint, woven: woven() }), answers);
     const t1 = performance.now();
     const sc = sceneInView(f, sKey, spherePlan.skipViewScene, t1);
     const t2 = performance.now();
-    const cones = chosenFeatures(f);
+    const cones = chosenFeatures(f), sel = { cones, cuts: new Set(linesOfChosen(feats, cones)) };
     const sphereCommas = spherePlan.commas ? commasOnSphere(m) : null;
     const sphereWeave = spherePlan.weave ? weaveOnSphere(m) : null;
     noteWeave(f, sphereWeave, spherePlan.kagome);
     const rest = ask(planSphereRest({ glide, pendingSlide, restAfter: NAME_REST }), { moving, holding, play, sinceMoved: () => performance.now() - movedAt }).rest;
-    const omitGen = omitGenOf(marks);
+    const omitGen = marksOn() ? omitGenOf(marks) : marks ? { omit: allBut(sel) } : null;
     const drawOpts = {
       kind: 'S', sphereChart, peircePan: m.st.peircePan, scene: spherePlan.skipViewScene ? null : sc, sphereCanonScene: sphereCanonCache.canonScene,
       sphereView: m.st.view, sphereCommas, sphereWeave,
@@ -59,10 +61,10 @@ export function createPageDraw2Sphere(deps, {
       ribbon: ribOf(m),
       colors: feats.map((x) => x.color),
       orders: ordersOf(feats),
-      sel: { cones, cuts: new Set() },
+      sel,
       names: feats.map((x) => (!spherePlan.named ? null : x.name)),
       dark: isDark(), motion, rest,
-      fluid: base.fluidOn, marks: marksOn(), zoom: patZoom,
+      fluid: base.fluidOn, marks, zoom: patZoom,
       ...(omitGen ? { omitGen } : null),
       onGeneratorDraw: (f.fluidyPrint || f.scrollLayout) && marksOn() ? onGeneratorDraw : null,
     };
@@ -151,7 +153,7 @@ export function createPageDraw2Sphere(deps, {
     const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '';
     // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
     // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
-    const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
+    const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${[...drawOpts.sel.cones].join()}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
     if (!firstRestOf(warmKey)) return;
     const make = () => {
       try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }

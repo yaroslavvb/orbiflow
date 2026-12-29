@@ -213,6 +213,7 @@ function flatLayer(model, palette) {
   for (const s of strands) for (const p of s) { const r = Math.hypot(p[0] - (model.euclid ? 0 : 0), p[1]); if (r > reach) reach = r; }
   const out = [];
   for (let f = 0; f < spec.feats; f++) out.push(Object.assign(f === spec.anchor ? strands : [], { strands: true, reach: f === spec.anchor ? reach : 0 }));
+  out.ofNone = true;                                               // (they stand by one feature's points, and are no part of it: scene-by-feature.js, litEntries)
   const perCopy = Math.round(spec.domain / Math.abs(area2(spec.base.poly)));
   out.info = {
     name: 'Quotient', quotient: spec.base.sign, tilesPerDomain: perCopy, exact: spec.exact, pieces: count,
@@ -375,6 +376,7 @@ function roundLayer(model, palette) {
   for (const s of strands) for (const p of s) { const r = Math.acos(Math.max(-1, Math.min(1, p[2]))); if (r > reach) reach = r; }
   const out = [];
   for (let f = 0; f < feats; f++) out.push(Object.assign(f === anchor ? strands : [], { strands: true, reach: f === anchor ? reach : 0 }));
+  out.ofNone = true;
   const perCopy = Math.round(all.length / st.spec.order);
   out.info = { name: 'Quotient', quotient: base.sign, tilesPerDomain: perCopy, exact: true, pieces: count, label: `Quotient: ${perCopy} ${perCopy === 1 ? 'triangle' : 'triangles'} of ${base.sign}` };
   return out;

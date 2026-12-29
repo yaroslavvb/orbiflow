@@ -315,6 +315,7 @@ function overlayOn({ kind, model, domain, group, disc, P }) {
 // ---- the rows of the card, and the generator that each lights (page-time-color.js), under the prints that are laid scroll by scroll
 /** The page's part of the card, over a pane of its own on a canvas that draws nothing: { on, over(i): a mouse comes over the row i }. */
 function cardRows(t) {
+  const looksAway = [];
   const { pop, key, over } = cardPage(t), canvas = { getContext: () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => {}), set: (o, k, v) => { o[k] = v; return true; } }), clientWidth: W, clientHeight: H, width: W, height: H, hidden: true };
   const asked = globalThis.requestAnimationFrame, none = () => {};
   globalThis.requestAnimationFrame = () => 1;
@@ -328,8 +329,8 @@ function cardRows(t) {
     page.view.m = m; page.print.kind = kind;
     tcClear(); if (text) tcSet({ ...tcParse(text), sig: tcSigOf(m) });
     const own = createPageTimeColor({
-      page, ask: { fluidy: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
-      parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null }, printMenu: { syncTimeColorKey: none, syncJetStyle: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
+      page, ask: { fluidy: () => false, marksOn: () => false }, dom: { $: (id) => ({ 'tc-over': canvas, 'tc-pop': pop, 'print-tc': key })[id] ?? null },
+      parts: { fluid: null, disc: pane, figures: { figureTheta: () => [] }, theme: { isDark: () => true }, meters: { getSkipLog: () => null, fidelity: { suppress: (ms) => { looksAway.push(ms); } } }, printMenu: { syncTimeColorKey: none, syncJetStyle: none }, charts: { syncRingCopies: none }, url: { touch: none }, popups: { closePopups: none } },
     });
     if (cut.length) {
       // (as page-cuts.js makes one)
@@ -341,7 +342,7 @@ function cardRows(t) {
     own.tcDialog.open(tab);
     try { does({ m, page, pane, own, pop }); } finally { own.tcDialog.close(); tcClear(); }
   }
-  return { on, over };
+  return { on, over, looksAway };
 }
 /** The picture is dragged a step on, along a wide bend, and told from the tile that has come under its middle. */
 function dragOn(m, step, scale) {
@@ -354,6 +355,15 @@ function drawn({ tcOverlay }) {
   const now = tcOverlay.state();
   return now.at ? now : null;
 }
+test('to the meter of pops what a row lights is another picture, and so is the one after it, when the row is left', (t) => {
+  const { on, looksAway } = cardRows(t);
+  on({ sig: '*237', kind: 'clocks' }, ({ own }) => {
+    const M = tcGenSets(own.tcBase())[0][0].M; looksAway.length = 0;
+    own.tcOverlay.show(M); assert.ok(drawn(own)); assert.deepEqual(looksAway, [450], 'once, as it is drawn');
+    own.tcOverlay.frame(2000); assert.equal(looksAway.length, 1, 'and not by the pictures after that');
+    own.tcOverlay.hide(); assert.equal(looksAway.length, 2);
+  });
+});
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** Places of the canvas, round its middle. */
 const ROUND_MIDDLE = Array.from({ length: 40 }, (_, k) => [W / 2 + 14 * Math.sqrt(k) * Math.cos(2.4 * k), H / 2 + 14 * Math.sqrt(k) * Math.sin(2.4 * k)]);
