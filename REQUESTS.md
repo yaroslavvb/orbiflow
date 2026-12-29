@@ -34111,7 +34111,18 @@ By principle:
 
 **The first release** went out at his word before the tests: stills of 15 prints on `o` and `∗442`, the chart's own five tests.
 
-**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not.
+**The second release** (the evening of the same day), after five lanes of tests and two fresh readers:
+
+- *Play* turned the great ball and lost infinity out of the pane in seconds. It moves the pattern along its plane now, round infinity, which stays where a hand has put it, at 100 px a second; *Spin* alone turns the picture.
+- *The Jets* opened a second fluid from 1.25 times on, which showed nothing: the finer window opens only where the ink is stretched. Dark specks at infinity in a zoom and a turn are gone, on Riemann's sphere too.
+- *Kagome* was one flat color on 12 of the 17 groups, and *Draw* on three: what lies over the plane's origin goes round the picture. Marks have their size again.
+- *A link* had lost a slide of a few px, 35 px at 8 times.
+
+**How the second was checked.** 92 browser checks in nine sections, the new one of this view among them; the whole unit suite on three lab boxes, where what fails fails on main too, or for want of git, a newer Node or the reports on the box; the four that the first release had broken pass. Not tried: WebKit, his devices, the rest of the browser suite.
+
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. A few flings can take infinity out of the pane, and Home brings it back.
+
+**His to decide.** Whether something should hold infinity near the pane under a fling.
 
 **Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.
 
