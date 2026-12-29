@@ -1,6 +1,7 @@
 // The 2D canvas's picture until the card has its painter (src/stand-in.js, euclid-draw.js: thinned): it holds neither the page nor that painter.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createStandIn } from '../src/stand-in.js';
 import { createEuclidDrawer } from '../src/euclid-draw.js';
 import { euclidChartGeom, defaultRiemannView, riemannConeRadius } from '../src/euclid-chart.js';
@@ -48,13 +49,25 @@ test('once nothing is on its way the picture is asked for and painted whole; and
   T.paint(); T.leave(); T.comes = false; T.go(500); assert.equal(T.asked, 0);
   const U = page(100);
   U.paint(); U.go(21000); assert.equal(U.asked, 1); U.paint(); assert.equal(U.painted.at(-1).isBrief, false);
+  // (under Play the next picture comes a frame later, and that one is whole too)
+  for (let i = 0; i < 3; i++) { U.go(16); U.paint(); assert.equal(U.painted.at(-1).isBrief, false); }
+  assert.equal(U.painted.length, 5);
+});
+
+test('a canvas that was wiped for another picture has none standing on it: the next one is painted, however soon it comes', () => {
+  const S = page(1000);
+  S.paint(); S.go(16); S.paint(); assert.equal(S.painted.length, 1);
+  S.leave(); S.paint(); assert.equal(S.painted.length, 2);
+  // (the pane says so wherever it wipes: disc.js. A Quotient that a drag had blurred on the card's canvas, or that another print had come over, would else find it blank for up to four times as long as it takes)
+  const said = fs.readFileSync(new URL('../src/disc.js', import.meta.url), 'utf8'), wipe = /const resetBaseCtx = \(\) => \{([\s\S]*?)\n {2}\};/.exec(said)[1];
+  assert.match(wipe, /standIn\.leave\(\)/);
 });
 
 /** What the 2D painter lays of a print on the inverted plane, far in: the points of its outlines, and how often it closes one that is not alone in its path. */
 function laid(sig, print, zoom, isBrief) {
-  const said = { points: 0, closed: 0, ground: null };
+  const said = { points: 0, closed: 0, ground: null, inks: new Set() };
   class Path { n = 0; moveTo() { this.n++; said.points++; } lineTo() { this.n++; said.points++; } quadraticCurveTo() { this.n++; said.points++; } arc() {} rect() {} closePath() { if (this.n > 200) said.closed++; } }
-  const make = () => new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h).fill(90) }), fill(path) { if (!path) said.ground ??= this.fillStyle; } }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
+  const make = () => new Proxy({ measureText: () => ({ width: 24 }), createRadialGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h).fill(90) }), fill(path) { if (!path) said.ground ??= this.fillStyle; else said.inks.add(String(this.fillStyle)); } }, { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => { o[k] = v; return true; } });
   const was = swapGlobals({ Path2D: Path, document: { createElement: () => ({ getContext: make }) } });
   try {
     const m = makeModel(parseSignature(sig)), feats = featuresOf(m), G = euclidChartGeom('inverted', 1300, 800, { subtype: 'wallpaper', zoom, riemannView: defaultRiemannView('wallpaper', 'inverted') });
@@ -69,6 +82,8 @@ test('far in on the inverted plane a stand-in lays so many points and no more, o
     const whole = laid(sig, print, 8, false), brief = laid(sig, print, 8, true);
     assert.equal(whole.closed, 0, `${sig}: closePath() over a path of many`);
     assert.ok(whole.points > 1.4 * brief.points && brief.points > 1e5 && brief.points < 1e6, `${sig}: ${brief.points} points of ${whole.points}`);
-    assert.match(String(brief.ground), /^rgb\(/, `${sig}: the ground of a stand-in is the print's light`);
+    assert.equal(brief.ground, whole.ground, `${sig}: the ground between its copies is the picture's`);
+    const light = (said) => [...said.inks].filter((ink) => /^rgb\(/.test(ink)).length;
+    assert.equal(light(brief), 1, `${sig}: and the print's light is laid where they are left out`);
   }
 });

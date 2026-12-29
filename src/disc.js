@@ -154,7 +154,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /** The 2D canvas's picture until the card has its painter (stand-in.js). A part that the figure wears is none, nor what lies over another canvas. */
   const standIn = createStandIn({ comes: () => !!glTask || !!chainGL?.isComing?.() || !!domainGLPass?.isComing?.(D.kind), ask: () => onShadersReady?.() });
   const paintStandIn = (o, f, draw) => {
-    if (aside || f.isFluid || f.over) { draw(false); return; }
+    if (aside || apart || f.isFluid || f.over) { draw(false); return; }
     const chart = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : f.chart;
     standIn.paint([o.kind, chart, o.st?.key, o.print, W, H, dpr, +f.dark, +f.marksOff].join('|'), draw);
   };
@@ -271,6 +271,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   });
   const resetBaseCtx = () => {
     lastRingRest = null;
+    standIn.leave();                       // (the canvas is wiped: no picture stands on it that need not be painted again)
     baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     baseCtx.clearRect(0, 0, W, H);
   };
