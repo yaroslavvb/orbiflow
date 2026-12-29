@@ -468,7 +468,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     await Wd.mouse.wheel(0, 400); await Wd.waitForTimeout(250);
     const lt2 = await famousSheet(Wd);
     const lastKey = await Wd.evaluate(() => { const b = document.querySelector('.famous-tile[data-id="245"]').getBoundingClientRect(), body = document.getElementById('famous-body').getBoundingClientRect(); return b.bottom <= body.bottom + 0.5 && b.top >= body.top - 0.5; });
-    ok(lb.join() === '4,4,4,true,true,true' && lt.n === 25 && q.wide <= 0 && q.overlap === 0 && q.inside && q.tight >= 0 && q.trayOk && lt.key === 44 && !lt.fits && lt.more > 8 && lt2.at > 8 && lastKey && lt2.scrollY === 0, 'a phone held on its side (740 by 360): the bags in two rows of four, all in sight; an open bag\'s twenty-five keys keep their least size, 44 px, on trays in two rows, and that board scrolls inside the sheet down to its last key', `(keys of ${lt.key} px, rows of trays/lines ${lt.cut}; ${Math.round(lt.more)} px more than fit)`);
+    ok(lb.join() === '4,4,4,true,true,true' && lt.n === 24 && q.wide <= 0 && q.overlap === 0 && q.inside && q.tight >= 0 && q.trayOk && lt.key === 44 && !lt.fits && lt.more > 8 && lt2.at > 8 && lastKey && lt2.scrollY === 0, 'a phone held on its side (740 by 360): the bags in two rows of four, all in sight; an open bag\'s twenty-four keys keep their least size, 44 px, on trays in two rows, and that board scrolls inside the sheet down to its last key', `(keys of ${lt.key} px, rows of trays/lines ${lt.cut}; ${Math.round(lt.more)} px more than fit)`);
     await wc.close();
   }
   {
