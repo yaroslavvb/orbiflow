@@ -57,16 +57,20 @@ export const periods = { flow: 3, ink: 5 };
 export function filmOf({ m, turned, first, divisions }, period, sheet) {
   const tick = period / divisions;
   const mirror = (period / m) * first; // the sum of two mirrored moments, but for whole ticks
-  const end = periods.flow * period;
-  const film = range(tick).map(() => sheet({ format: 'RG16F' }));
-  let taken = -1; // the last stretch on film
+  const film = range(tick).map((moment) => ({ shot: sheet({ format: 'RG16F' }), moment }));
+  let begin = 0; // the first stretch of these jets
+  let taken = -1; // the last one on film
+  const end = () => begin + periods.flow * period;
 
   // A page does now what the page whose clock is ahead by so many periods did so many ticks
   // ago. The sum of the clocks of two mirrored pages is less by as much.
   const ahead = (ticks) => mod(ticks / divisions, 1);
   const sum = (ahead) => mod(first / m - ahead, 1);
   // The last shot of a stretch, and the last one of the mirrored stretch, if there is any.
-  const shotOf = (i) => ({ shot: film[mod(i, tick)], ahead: ahead(Math.ceil((i - taken) / tick)) });
+  function shotOf(i) {
+    const { shot, moment } = film[mod(i, tick)];
+    return { shot, ahead: ahead((i - moment) / tick) };
+  }
   function mirrorOf(i) {
     if (!turned) return {};
     const { shot, ahead } = shotOf(mirror - 1 - i);
@@ -75,19 +79,22 @@ export function filmOf({ m, turned, first, divisions }, period, sheet) {
   const windOf = (i) => ({ ...shotOf(i), ...mirrorOf(i) });
   // The more shots are left to take, the less each is pulled. So the way to the film of the
   // last tick gets shorter in even steps, and the end leads to the start.
-  const pullOf = (i) => (i < tick ? 0 : 1 / (end - i));
+  const pullOf = (i) => (i < begin + tick ? 0 : 1 / (end() - i));
   // The sheet for a new shot.
   function next(i) {
     taken = i;
-    return film[mod(i, tick)];
+    film[mod(i, tick)].moment = i;
+    return film[mod(i, tick)].shot;
   }
-  const known = () => taken + 1 === end;
-  return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known };
+  const known = () => taken + 1 === end();
+  // From a stretch on other jets blow, and their flow has to come round too.
+  const again = (i) => (begin = i);
+  return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known, again };
 }
 
 // Take all of a film from an image.
 export function develop(film, pass, numbers) {
   const developed = pass('developed(p)');
   for (const i of range(film.tick))
-    developed(film.next(film.end - film.tick + i), { image: numbers, at: (i * image.shots) / film.tick });
+    developed(film.next(film.end() - film.tick + i), { image: numbers, at: (i * image.shots) / film.tick });
 }
