@@ -59,6 +59,30 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
   for (const [i, [{ told }]] of runs.entries()) assert.ok(told.some((x) => x.what === 'draw' && x.on === 'chain-gl'), `${names[i]}: the marks have their painter`);
 });
 
+// (his ask of Mon 28 Dec 2026 of a view that he had found: "slow to open … on the phone first time I boot it up (compiling kernels, and then solving for equations)". Its first picture, and the solve after it, waited for 4.3 s here,
+// 2.3 of them for programs that draw nothing until somebody turns the sphere; ∗642's for 3.9, and 1.7)
+const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2';
+test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
+  const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], [looks, drags] = await Promise.all([[], ['--drag', '700']].map((acts) => Promise.all(views.map(([at]) => opened('--seconds', '7', '--address', at, ...acts)))));
+  for (const [i, [at, soon, many]] of views.entries()) {
+    const [looked] = looks[i], [dragged] = drags[i], name = at.slice(0, 24), isLong = (x) => x.on === 'fluid-gl' && x.size > 14000;
+    assert.deepEqual([looked.errors, dragged.errors, asked(looked), asked(dragged)], [[], [], [], []], name);
+    assert.ok(looked.firstAt < soon, `${name}: the first picture after ${looked.firstAt.toFixed(0)} ms`);
+    assert.deepEqual(looked.told.filter((x) => x.at > 0 && isLong(x)).length, 0, `${name}: nothing of it for one who only looks`);
+    const links = dragged.told.filter((x) => x.what === 'link' && x.at > 0 && isLong(x));
+    assert.equal(links.length, many, `${name}: ${links.map((x) => x.size)}`);
+    assert.ok(links.every((x) => x.at > 700 + 510), `${name}: none under the hand: ${links.map((x) => x.at.toFixed(0))}`);
+    assert.deepEqual(dragged.told.filter((x) => x.what === 'draw' && x.at > 0 && isLong(x) && !x.isAhead).map((x) => x.size), [], `${name}: each is drawn with ahead of the picture that needs it`);
+  }
+});
+
+test('the next visit has all of it before its first picture, and that comes no later', async () => {
+  const [first, next] = await opened('--seconds', '9', '--visits', '2', '--address', FOUND, '--drag', '700');
+  assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 14000).map((x) => x.size)], [[], [], []]);
+  assert.ok(first.firstAt < 2300, `the first after ${first.firstAt.toFixed(0)} ms`);
+  assert.ok(next.firstAt < 700 && next.firstAt < first.firstAt, `after ${next.firstAt.toFixed(0)} ms`);
+});
+
 // (Mon 28 Dec 2026: at 15,000 times by the rim no chart can tell a slide to the shutter's passes, and the display exposes it, in a program of its own. The first hand asked for it: 40 sharp pictures, and then a stand of 333 ms in the middle of the drag)
 test('where the Jets are seen so deep that the display itself exposes a slide, its program is made while the picture stands; and nowhere else', async () => {
   const views = ['&lz=9.6&dr=0.97&da=0.6', '&lz=3.2&dr=0.9', ''], runs = await Promise.all(views.map((view) => opened('--seconds', '2', '--device', 'laptop', '--links', 'beside', '--address', `#k=3333&print=jets${view}`)));

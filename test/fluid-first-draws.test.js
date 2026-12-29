@@ -212,6 +212,7 @@ for (const khr of [true, false]) {
         holds(name + ' at rest again', v.frames(3), { ...how, still: true });
         // (Firefox links in the thread that shows the picture. Until Wed 23 Dec 2026 the programs of a zoom window were linked in one
         //  frame a tenth of a second after the first picture, 0.7 to 2.6 s on a desk, for a zoom that might never come)
+        if (chart === 'riemann') v.frames(20);              // (the sheet of a sphere, for it has turned)
         if (!khr && !(how.window && chart === 'uhp')) assert.equal(v.frames(30).reduce((n, { begun }) => n + begun, 0), 0, name + ': nothing is made for later');
       } finally { v.restore(); }
     }
@@ -318,6 +319,7 @@ test('the first drag makes no target, and a step of the quality, down or up, dra
       v.frames(8);
       const drag = v.frames(4, { move: true }).reduce((n, { made }) => n + made, 0);
       if (!how.window) assert.equal(drag, 0, `${sig} in ${chart}: the first drag makes ${drag} targets`);
+      v.frames(20);                                        // (the sheet of a sphere that has turned comes as it rests: ofMotion, fluid-gl-compile.js)
       for (const tier of [1, 2, 0]) {
         setKnobs(tierPreset(tier));
         const name = `${sig} in ${chart} at level ${tier}`;
