@@ -1048,15 +1048,25 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // What the helper has said of each picture, ms: so much of what is lost there has been matched with its word.
   const matched = new Map();
   /**
-   * The page's own picture stood on the screen for `refreshes` longer than it was due, at the refresh `t`: somebody has looked at it
+   * The page's own picture stood on the screen for `refreshes` longer than it was due, from the refresh `t` on: somebody has looked at it
    * (tools/frame-truth, picture-watch.swift). It is the whole truth of that moment, so what the page has counted of the same
    * delay is a part of it. And it is timed: two in a row are two, where the squares' word is one of a run.
    */
   function pictureStood(t, refreshes = 1, displayHz = 0) {
-    const at = dueAt(t, displayHz);
-    if (!at) return false;
-    const { s, T } = at;
-    let ms = Math.max(1, Math.round(refreshes) || 1) * T;
+    let counted = false, last = -1;
+    for (let k = 0; k < Math.max(1, Math.round(refreshes) || 1); k++) {
+      const due = t + k * (displayHz > 0 ? 1000 / displayHz : 1000 / hz), at = dueAt(due, displayHz);
+      if (!at) continue;                      // (at rest nothing was due)
+      // (one picture is not missed twice. Where a refresh lies halfway between two of them the next one is meant)
+      const s = at.s > last ? at.s : last + 1;
+      if (!has(s) || !linked[s % ring] || Math.abs(tRaf[s % ring] - (due - SCREEN_LAG * at.T)) > SCREEN_REACH * at.T) continue;
+      last = s;
+      if (stoodAt(s, at.T)) counted = true;
+    }
+    return counted;
+  }
+  function stoodAt(s, T) {
+    let ms = T;
     const match = (b, x) => { matched.set(b, (matched.get(b) || 0) + x); ms -= x; };
     for (let b = s - MERGE_FRAMES; b <= s + MERGE_FRAMES && ms > 0.01; b++) {
       const x = has(b) ? Math.min(ms, acc.lostAt(b) - (matched.get(b) || 0)) : 0;
@@ -1065,7 +1075,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     for (const b of matched.keys()) { if (has(b)) break; matched.delete(b); }
     if (!(ms > 0.01)) return false;
     const info = { why: 'its old picture was seen to stay on the screen' };
-    slip('screen', s, Math.max(1, Math.round(ms / T)), info);
+    slip('screen', s, 1, info);
     const counted = lose('screen', s, ms, info);
     if (counted) match(s, ms);
     return counted;

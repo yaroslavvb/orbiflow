@@ -33997,3 +33997,18 @@ By principle:
 **Not tried.** His laptop, his iPads and his phones, and Safari. The two older faults were mended by numbers and in a narrow window, not on a phone. The app on his iPad has the Mini of this afternoon until it is deployed again, on the laptop: `cd ~/git/orbiflow-ipad-app/mini-ipad && git fetch -q && git checkout -q origin/main && node ipad.mjs`.
 
 **Waiting for his look** · [Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*642&print=jets): a press on View, a held Play key.
+
+## Mon 28 Dec 2026, typed: every skip in the line and in the database, before the jitter is mended · Hub #609
+
+> before fixing the jitteriness make sure the telemetry is fixed, I want to make sure that all the skips are properly reflected in the telemetry displayed in the status line (and saved to database)
+
+**Class.** Every picture that the screen loses: the first of a motion as well as the rest, alone or 27 in a second, in both apps, in the line and in the saved reports.
+
+**What was found.** The screen of his laptop loses pictures in a state that comes and goes: up to 27 a second for a minute, then under one. The count was right in the middle of a motion and had holes at its edges:
+
+- *The first sixth of a second of a motion* was not told, for the helper was not sure yet that a picture moved. It keeps what it sees now, and tells it once it is sure.
+- *A stop of more than six refreshes* was not told. It tells up to fifteen, and the page takes those at which it had a picture due.
+- *A picture that stood two refreshes too long* was one hitch in the line and is two now, as the skips have it.
+- *A black middle*: the helper saw nothing move, the page had no star, and the line said 0. The patch is seven times as large, and after a second and a half in which the page moves and nothing is seen to, the star is back.
+
+**How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).

@@ -14,10 +14,10 @@ const HIS = [...'111211222111121112112121221211112221211221111321122112211211322
 const LOST = HIS.reduce((a, n) => a + n - 1, 0);
 
 /** The page draws at every refresh, in time; the screen shows its pictures as his did; the helper tells of it `after` refreshes later. lag: from a picture's frame to the screen. */
-function visit({ lag = 2, after = 5, clockToo = false } = {}) {
+function visit({ lag = 2, after = 5, clockToo = false, his = HIS } = {}) {
   const mon = createSyncMonitor({ targetHz: 60 }), holds = [];
   let at = 40;
-  for (const n of HIS) { if (n > 1) holds.push([at + 1, n - 1]); at += n; }
+  for (const n of his) { if (n > 1) holds.push([at + 1, n - 1]); at += n; }
   for (let i = 0, skip = 0; i < at + 20; i++) {
     const t = 1000 + i * T;
     for (const [r, n] of holds) if (r + after === i) mon.pictureStood(1000 + (r + lag) * T, n, 60);
@@ -39,6 +39,28 @@ test('his recording: every refresh without a new picture is a lost one, wherever
   assert.equal(createSyncMonitor().pictureStood(1000, 1, 60), false);          // (nothing had moved)
 });
 
+test('six recordings of the laptop, up to 27 lost in a second: all 1,827 are in the count of skips and in the cause that is saved', () => {
+  const { runs } = JSON.parse(fs.readFileSync(new URL('./fixtures/m5-lost-pictures.json', import.meta.url)));
+  let sum = 0;
+  for (const [name, text] of Object.entries(runs)) {
+    const his = [...text].map(Number), lost = his.reduce((a, n) => a + n - 1, 0), st = visit({ his });
+    assert.deepEqual([st.skips, Math.round(st.lostPictures), st.causeCounts.screen], [lost, lost, lost], name);
+    sum += lost;
+  }
+  assert.equal(sum, 1827);
+});
+
+test('a long stop is counted for the pictures that were due in it, and no rest is', () => {
+  const mon = createSyncMonitor({ targetHz: 60 });
+  for (let i = 0; i < 60; i++) mon.ended(mon.frame('pattern', 1000 + i * T, 60, 1), 1000 + i * T + 2);
+  assert.equal(mon.pictureStood(1000 + 42 * T, 10, 60), true);
+  assert.equal(mon.stats().skips, 10);
+  mon.rest();
+  // (the last picture is on the screen two refreshes after its frame; the helper saw it stand for a dozen, and the page had drawn none)
+  mon.pictureStood(1000 + 62 * T, 12, 60);
+  assert.ok(mon.stats().skips <= 11, String(mon.stats().skips));
+});
+
 test('what the page has counted of a delay is not counted again when it is seen on the screen', () => {
   const page = visit({ clockToo: true, after: 1e9 }), both = visit({ clockToo: true });
   assert.ok(page.lostPictures > 0.8 * LOST);
@@ -54,11 +76,11 @@ test('the star goes only where the picture itself is looked at', () => {
 test('the page says where its picture is on the screens, in points, and again after the window has moved', () => {
   const win = { screenX: 618, screenY: 1700, outerWidth: 1331, outerHeight: 1000, innerWidth: 1331, innerHeight: 900 };
   win.top = win;
-  assert.deepEqual(patchOf({ x: 0, y: 0, width: 1331, height: 900 }, win), { x: 1236, y: 2218, w: 96, h: 64 });
+  assert.deepEqual(patchOf({ x: 0, y: 0, width: 1331, height: 900 }, win), { x: 1124, y: 2150, w: 320, h: 200 });
   assert.deepEqual(patchOf({ x: 0, y: 0, width: 665.5, height: 450 }, { ...win, top: undefined }), null);       // (in a frame)
   const near = { ...win, innerWidth: 665.5, innerHeight: 450 };                                                  // (the browser's zoom at 200 %)
   near.top = near;
-  assert.deepEqual(patchOf({ x: 0, y: 0, width: 665.5, height: 450 }, near), { x: 1236, y: 2218, w: 96, h: 64 });
+  assert.deepEqual(patchOf({ x: 0, y: 0, width: 665.5, height: 450 }, near), { x: 1124, y: 2150, w: 320, h: 200 });
   const made = [], every = [], heard = [];
   class Source { constructor(url) { made.push(url); every.push(this); } close() {} }
   let at = { x: 10, y: 20, w: 96, h: 64, every: 1 }, look;
@@ -94,8 +116,9 @@ test('the page itself asks for its own picture: the pane in front, by its place 
   });
   t.after(() => { meter.screenLink.set(false); meter.fidelity.dispose(); });
   meter.syncApi().set({ screen: 8957 });
-  assert.equal(asked[0], 'http://127.0.0.1:8957/events?x=352&y=468&w=96&h=64&every=1');
+  assert.equal(asked[0], 'http://127.0.0.1:8957/events?x=240&y=400&w=320&h=200&every=1');
+  // (nobody sees a picture move there while the page moves on: the star comes back)
   front = 3;
   meter.screenLink.pause(); meter.screenLink.resume();
-  assert.match(asked[1], /x=952&/);
+  assert.match(asked[1], /x=900&/);
 });

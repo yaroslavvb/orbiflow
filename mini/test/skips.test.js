@@ -551,12 +551,12 @@ test('the program is told where our picture is, and again when the window has mo
   env.top = env;
   witness(() => {}, env);
   await new Promise(setImmediate);
-  assert.match(opened[0].address, /events\?x=552&y=518&w=96&h=64&every=1$/);
+  assert.match(opened[0].address, /events\?x=440&y=450&w=320&h=200&every=1$/);
   const beat = { data: JSON.stringify({ t: 'beat', by: 'picture', display: 1, nowMs: 5, of: 1 }) };
   opened[0].onmessage(beat);
   assert.equal(opened.length, 1);
   env.screenX = 300;
   opened[0].onmessage(beat);
   await new Promise(setImmediate);
-  assert.match(opened[1].address, /x=752&/);
+  assert.match(opened[1].address, /x=640&/);
 });
