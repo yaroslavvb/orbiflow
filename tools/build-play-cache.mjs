@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // build-play-cache.mjs — precomputes default opening Play geodesics/axes for every famous orbifold
-// so clicking Play starts with zero geodesic/weave search stall on the main thread.
+// so clicking Play starts with zero geodesic/weave search stall on the main thread. A half-plane without
+// its line here has no way to be zoomed for ever (src/uhp-axis.js), so what a link alone opens has one too.
 //   node tools/build-play-cache.mjs            write src/play-cache-data.js
 //   node tools/build-play-cache.mjs --check    exit 1 if src/play-cache-data.js is out of date
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { precoded } from './jets-list.mjs';
+import { BY_LINK, precoded } from './jets-list.mjs';
 import { parseSignature } from '../src/signature.js';
 import { makeModel, encode, decode } from '../src/model.js';
 import { standsMid, lineUnder, closedLines, alongFunnel } from '../src/tree.js';
@@ -193,7 +194,7 @@ export function computeGoLineFor(m, chartKind, uhpAngle = 0) {
 
 export function buildPlayCache() {
   const out = {};
-  for (const sig of precoded()) {
+  for (const sig of [...precoded(), ...BY_LINK]) {
     if (!sig) continue;
     const parsed = parseSignature(sig);
     if (!parsed || !parsed.orders) continue;

@@ -43,7 +43,6 @@
     { "id": "22", "sig": "22", "ascii": "22", "name": "Single Half-Turn Axis (C₂)", "aka": ["C₂", "Order 2", "BINAP / H₂O₂"], "categoryId": "spherical", "subfamilyId": "axial-spherical" },
     { "id": "2-star-3", "sig": "2∗3", "ascii": "2*3", "name": "Trigonal Antiprism (D₃d)", "aka": ["D₃d", "Order 12", "Chair cyclohexane / Calcite"], "categoryId": "spherical", "subfamilyId": "axial-spherical" },
     { "id": "star-288", "sig": "∗288", "ascii": "*288", "name": "Regular {8,8} Octagonal Tiling", "aka": ["[8,8]", "Poincaré genus-2 octagon"], "categoryId": "hyperbolic-triangles", "subfamilyId": "escher-coxeter" },
-    { "id": "star-238c", "sig": "∗238c", "ascii": "*238c", "name": "Octagon kaleidoscope in three colours", "aka": ["3-colour *238", "*238 over *248"], "categoryId": "hyperbolic-triangles", "subfamilyId": "escher-coxeter" },
     { "id": "642", "sig": "642", "ascii": "642", "name": "Dyck’s {6,4} Rotation Group", "aka": ["Δ(2,4,6)", "Accola–Maclachlan 8g+8", "Order 48 on genus 3"], "categoryId": "hyperbolic-triangles", "subfamilyId": "escher-coxeter" },
     { "id": "33i", "sig": "33∞", "ascii": "33i", "name": "Index-2 Modular Subgroup Γ²", "aka": ["Γ²", "Weber γ₂ = j^(1/3)", "Heegner–Stark"], "categoryId": "modular-cusped", "subfamilyId": "modular-classics" },
     { "id": "22ii", "sig": "22∞∞", "ascii": "22ii", "name": "Modular Curve X₀(5) (Γ₀(5))", "aka": ["Γ₀(5)", "X₀(5)", "Rogers–Ramanujan"], "categoryId": "modular-cusped", "subfamilyId": "modular-classics" },

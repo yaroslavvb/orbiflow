@@ -60,6 +60,26 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
   ok(bad.length === 0, 'on 3333 at every screen of his, in his window, in Spacesheep\'s frame and on a phone on its side: a press shows Jets, Clocks, Weave and Quotient, and the Pants with them while the Pants are in front, each a line of its own a hand can hit, the one in front ticked, all of it in the window, and no nozzles, no viscosity, no wells, no Turbulence and no cut under them; the key held with it up makes it the list of every print, with what the print in front has to set, all of it in the window too, and it stays as the finger leaves',
     bad.length ? `${bad.length}: ${bad.slice(0, 3).join(' | ')}` : `(as tall as ${said.join('; ')})`);
 
+  // ---- "Scrolls" and "Swirls", the Clocks' name since Mon 28 Dec 2026 (n-1228-135207), are one word at a glance: wherever both are in a list, the ones that move have their sign, and in the short list without the Scrolls the tick alone
+  {
+    const wrong = [];
+    for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) {
+      const { ctx, page: P } = await openBare(contextOf(device), 'k=3333&print=scrolls');
+      await rest(P);
+      const signs = () => P.evaluate(() => ['scrolls', 'clocks'].map((k) => { const l = document.querySelector(`#print-menu [data-print="${k}"]`), has = (s) => (l.querySelector(s)?.getBoundingClientRect().width ?? 0) > 0; return `${l.querySelector('.print-name').textContent}:${l.checkVisibility() ? `${has('.print-anim-ico') ? ' moves' : ''}${has('.print-chk') && l.getAttribute('aria-checked') === 'true' ? ' ticked' : ''}` : ' away'}`; }).join(', '));
+      for (const [print, short, long] of [['scrolls', 'Scrolls: ticked, Swirls: moves', 'Scrolls: ticked, Swirls: moves'], ['clocks', 'Scrolls: away, Swirls: ticked', 'Scrolls:, Swirls: moves']]) {
+        await put(P, print); await press(P, device.touch);
+        const s = await signs();
+        await hold(P, device.touch);
+        const l = await signs();
+        await shut(P);
+        if (s !== short || l !== long) wrong.push(`${device.id}, ${print} in front: pressed "${s}", held "${l}"`);
+      }
+      await ctx.close();
+    }
+    ok(wrong.length === 0, 'where the Scrolls and the Swirls are both in the list, short or long, on the laptop, the iPad and the phone, the Swirls have the sign of what moves', wrong.join(' | '));
+  }
+
   // ---- every kind of surface, and the Surface's own list
   {
     const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=3333&print=quotient');

@@ -96,7 +96,7 @@ test('every hyperbolic surface has a line for the band: a funnel\'s waist, or a 
     for (const pane of PANES) if (l.len > ratio(pane)) wide.push(`${pane.id} ${sig} ${(ratio(pane) / l.len).toFixed(2)}`);
   }
   assert.ok(HYPERBOLIC.length > 70 && slid > 400, `${HYPERBOLIC.length} surfaces, ${slid} places`);
-  assert.ok(kinds.funnel.length >= 13 && kinds.cut.length >= 27 && kinds.mirror.length >= 9 && kinds.loop.length > 30, JSON.stringify(Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.length]))));
+  assert.ok(kinds.funnel.length >= 13 && kinds.cut.length >= 27 && kinds.mirror.length >= 8 && kinds.loop.length > 30, JSON.stringify(Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.length]))));
   // a whole repeat and more is in sight as the band opens, on every screen; on a phone's square picture seven surfaces
   // whose shortest loop is longer than the picture is wide show nine tenths of one
   const few = wide.filter((w) => !/^pixel-/.test(w) || Number(w.split(' ')[2]) < 0.86), short = new Set(wide.map((w) => w.split(' ')[1]));

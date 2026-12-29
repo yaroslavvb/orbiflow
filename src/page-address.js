@@ -24,7 +24,7 @@ import { clamp } from './gl-math.js';
 import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
-import { takesTc } from './print-kinds.js';
+import { printIn, takesTc } from './print-kinds.js';
 import { tcParse } from './tc-store.js';
 import { deepMotionTold, deepUnit, encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
@@ -281,7 +281,7 @@ export function lookOf(hash, model, opts) {
   const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
   const nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
-  const printPaused = q.get('paused') === '1';
+  const printPaused = q.get('paused') === '1', print = printIn(q.get('print'), prints);
   const time = Number(q.get('time')?.trim() || NaN);
   return {
     ...chartIn(hash, q, model),
@@ -295,8 +295,8 @@ export function lookOf(hash, model, opts) {
     colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: far?.ball ?? (model.kind === 'E' ? ballOf(q.get('ball')) : null),
-    named: prints.includes(q.get('print')),
-    print: prints.includes(q.get('print')) ? q.get('print') : null,
+    named: !!print,
+    print,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
     eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, x, y } : { ...eye0, x, y },

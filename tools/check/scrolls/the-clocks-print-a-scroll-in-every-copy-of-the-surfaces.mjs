@@ -81,9 +81,9 @@ section('his note of Fri 11 Dec 2026 ("another pattern in addition to jets which
   await press(D, '#print-menu .print-opt[data-print="clocks"]', 8);
   await D.waitForFunction(() => window.orbiflow.clocks().on && window.orbiflow.clocks().drawn > 0, null, { timeout: 8000 }).catch(() => null);
   const a = await clk(D);
-  ok(a0.listed[0] === 'jets:Jets' && a0.listed.includes('scrolls:Scrolls') && a0.listed[a0.listed.indexOf('scrolls:Scrolls') + 1] === 'clocks:Clocks' && a0.listed[a0.listed.length - 1] === 'draw:Draw' && a0.listed.length === menuIdsOn(false).length && a.print === 'clocks' && /(^|&)print=clocks(&|$)/.test(a.address) && a.on && a.canvas && !a.fluid
+  ok(a0.listed[0] === 'jets:Jets' && a0.listed.includes('scrolls:Scrolls') && a0.listed[a0.listed.indexOf('scrolls:Scrolls') + 1] === 'clocks:Swirls' && a0.listed[a0.listed.length - 1] === 'draw:Draw' && a0.listed.length === menuIdsOn(false).length && a.print === 'clocks' && /(^|&)print=clocks(&|$)/.test(a.address) && a.on && a.canvas && !a.fluid
       && a.copies > 50 && a.drawn > 40 && a.index === 1 && a.classes.length === 1 && a.problem === '' && a.body > 200,
-    'the list of prints has "Clocks" paired with "Scrolls"; chosen, the page draws a scroll in every copy of the surface\'s piece on a canvas of its own (no fluid), all of one kind while no assignment is on, and the address says print=clocks',
+    'the list of prints has "Swirls", the page\'s name for the Clocks since Mon 28 Dec 2026, paired with "Scrolls"; chosen, the page draws a scroll in every copy of the surface\'s piece on a canvas of its own (no fluid), all of one kind while no assignment is on, and the address says print=clocks',
     `(${a0.listed.slice(-3).join(', ')}; ${a.copies} copies, ${a.drawn} drawn; ${a.classes.length} kind; ${R(a.ms)} ms a frame; ${a.address})`);
 
   // -- the animation: the bucket fills from nothing in the first half of the period and empties in the second, and it runs

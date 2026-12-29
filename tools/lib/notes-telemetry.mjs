@@ -116,7 +116,7 @@ export function isForPage(text) {
   });
 }
 
-const WORDS_OF_THE_PAGE = /\b(?:z?orb[iy]?[\s-]*(?:flow|fold)s?|fenchel|n[ie]{1,2}l+s+[eo]n|voronoi|jets?|poincar[eé]|half[\s-]plane|kagome|geodesics?|ripples?|unfold(?:ing)?|zip(?:\s+it\s+up)?|pairs? of pants|commas?(?:\s+visuali[sz]ation)?|generators?|time (?:plus|\+|and) colou?r|pebbles?|clocks?|scrolls?|chain(?:[\s-]*mail)?|weave|riemann(?:\s+sphere)?|projective(?:\s+(?:dis[ck]|plane|view))?|peirce|klein|conformal\s+ring|globe|sphere|lambert|hyperbolic|star (?:\d|one|two|three|four|five|six|seven|eight|infinity|x|dot))(?![a-z])/i;
+const WORDS_OF_THE_PAGE = /\b(?:z?orb[iy]?[\s-]*(?:flow|fold)s?|fenchel|n[ie]{1,2}l+s+[eo]n|voronoi|jets?|poincar[eé]|half[\s-]plane|kagome|geodesics?|ripples?|unfold(?:ing)?|zip(?:\s+it\s+up)?|pairs? of pants|commas?(?:\s+visuali[sz]ation)?|generators?|time (?:plus|\+|and) colou?r|pebbles?|clocks?|swirls?|scrolls?|chain(?:[\s-]*mail)?|weave|riemann(?:\s+sphere)?|projective(?:\s+(?:dis[ck]|plane|view))?|peirce|klein|conformal\s+ring|globe|sphere|lambert|hyperbolic|star (?:\d|one|two|three|four|five|six|seven|eight|infinity|x|dot))(?![a-z])/i;
 
 /**
  * Does a clip speak of the page at all, anywhere in it? He does not always open a note with its name. The command

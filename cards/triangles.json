@@ -692,58 +692,6 @@
         }
       ]
     },
-    "star-238c": {
-      "name": "The octagons in three colours",
-      "hook": "The octagon kaleidoscope, with three colours that its mirrors permute: every octagon has one, and no two that touch have the same.",
-      "family": "kind-triangle",
-      "events": [
-        {
-          "y": 1961,
-          "who": [
-            "vanderwaerden",
-            "burckhardt"
-          ],
-          "head": "A colouring is a smaller group",
-          "text": "In Zürich, Bartel van der Waerden and Johann Jakob Burckhardt describe every pattern whose symmetries permute its colours: each is fixed by a subgroup, with as many copies in the whole group as there are colours. Here there are three."
-        }
-      ],
-      "links": [
-        {
-          "field": "algebra",
-          "head": "All six orders of three colours",
-          "text": "The mirror along an octagon’s edge swaps that octagon’s colour with its neighbour’s. The mirror from its middle to a corner swaps the other two, and the mirror to the middle of an edge changes none. Between them they make all six orders."
-        },
-        {
-          "field": "art",
-          "y": 1959,
-          "who": [
-            "escher"
-          ],
-          "head": "Escher’s fish in four colours",
-          "text": "Circle Limit III, cut in 1959 on the tiling by octagons, has its fish in four colours: each string of fish is of one colour, and no two fish that touch are of the same."
-        }
-      ],
-      "kin": [
-        {
-          "id": "star-238",
-          "why": "the same without the colours"
-        },
-        {
-          "id": "433",
-          "why": "under Escher’s four-colour fish"
-        }
-      ],
-      "sources": [
-        {
-          "t": "Polychromatic symmetry (Wikipedia)",
-          "u": "https://en.wikipedia.org/wiki/Polychromatic_symmetry"
-        },
-        {
-          "t": "Circle Limit III (Wikipedia)",
-          "u": "https://en.wikipedia.org/wiki/Circle_Limit_III"
-        }
-      ]
-    },
     "star-288": {
       "name": "Octagons, eight at a corner",
       "hook": "Mirrors at 90°, 22.5° and 22.5°. Sixteen triangles fill one regular octagon with 45° corners; eight octagons meet at every point.",
@@ -1380,6 +1328,10 @@
         {
           "field": "crystals",
           "y": 1961,
+          "who": [
+            "vanderwaerden",
+            "burckhardt"
+          ],
           "head": "Colours that keep step",
           "text": "Each symmetry of the uncoloured pattern carries the crosses of one colour to crosses of one colour. Van der Waerden and Burckhardt defined such colourings in 1961, in a journal of crystallography. Escher had made them since the 1920s."
         },
@@ -1783,10 +1735,6 @@
         {
           "id": "star-238",
           "why": "a third its size, octagon mirrors"
-        },
-        {
-          "id": "star-238c",
-          "why": "three-coloured, its whole group"
         },
         {
           "id": "star-642",

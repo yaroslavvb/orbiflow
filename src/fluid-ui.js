@@ -7,8 +7,8 @@ function patternLabel({ printKind, isFluid, isClocks, isJets, isWaves }, loop) {
   if (isJets && isWaves) return 'The pattern, ripples: a pebble falls on each special place of the surface in turn, and its rings spread over the water at one speed, in the colour of that kind of place. Drag to slide it. With the scissors on, tap a feature to choose it.';
   if (isClocks) {
     return loop.clocksMode === 'draw'
-      ? 'The pattern, clocks: each scroll sweeps out its time, and you can paint in its colour on top. Drag to paint in the turbulence layer. With the scissors on, tap a feature to choose it.'
-      : 'The pattern, clocks. Drag to slide it. With the scissors on, tap a feature to choose it.';
+      ? 'The pattern, swirls: each of them fills and empties in its own time, and you can paint in its colour on top. Drag to paint in the turbulence layer. With the scissors on, tap a feature to choose it.'
+      : 'The pattern, swirls. Drag to slide it. With the scissors on, tap a feature to choose it.';
   }
   if (isJets) {
     return loop.jetsMode === 'draw'
