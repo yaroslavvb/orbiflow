@@ -176,7 +176,7 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => la
 // fluidAlone: does the fluid have the Pattern to itself, with nothing drawn above it?
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null }) {
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -442,6 +442,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (where the thumb has gone from the end and come back to it within one picture, the stage has been told of the way back, and the page has not changed panes: it is told of the end again. A walk by lot
     // left the closed shape standing there, Thu 24 Dec 2026)
     if (page.print.torusMode === 'tiled' && frame?.tile === 1) { if (told?.tile < 1) edgesOver(true, false); return; }
+    // (the way back from its end: the Pattern makes place for the stage, and nothing there wears the marks of the group, nor has the chart that the Pattern may stand in. So the picture of now goes over the next ones, the Pattern in it, as the
+    //  stage's own last one went over the Pattern on the way there. Until Mon 28 Dec 2026 all marks were gone from one picture to the next)
+    if (page.print.torusMode === 'tiled' && frame?.tile < 1 && !(told?.tile < 1) && layPattern && (marked() || !met)) stage.keepLast?.(false, GOES, { lay: layPattern, alone: !met });
     if (frame) standShape();
     updateRoll();
     layAnew();
@@ -691,7 +694,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     }
     if (softly && told?.tile === 1 && told.shape?.edges) {
       lined = true; seen = view; edged = told.shape;
-      stage.setTorusUnfold?.({ ...told, lines: true, goes: true });
+      // (beside a strip the stage is clear, and the tint of what lies beyond the group's own band was there at a stroke: there it goes with the page's ground under it)
+      const strip = page.view.m.kind === 'E' && !!page.view.m.st.frieze;
+      if (strip) stage.keepLast?.(false, GOES, { lay: layGround });
+      stage.setTorusUnfold?.({ ...told, lines: true, goes: !strip });
       going = setTimeout(edgesOver, GOES, true, false);
       return;
     }
@@ -704,6 +710,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     lined = !!open; edged = open;
     stage.setTorusUnfold?.(open ? { t: 0, tile: 1, zoom, off, hand, cellScale: disc.cellScale, whole: disc.whole, cover: disc.cover, kept: disc.kept, shape: open, lines: true, went } : null);
   }
+  /** The page's ground (page.css, --ground), all over a canvas. */
+  const layGround = (g) => { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim(); g.fillRect(0, 0, g.canvas.width, g.canvas.height); };
   /** The stage with nothing on it. */
   function emptied() {
     clearTimeout(going); going = 0; told = null;

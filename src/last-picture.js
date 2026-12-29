@@ -9,7 +9,8 @@
 //
 // And where a hand slides the picture (page-open-hand.js), how far each place of it has gone since is what the shutter smears it along (gl3.js, exposeSlide). At the end the shutter of the tiles' edges asks the same (edge-shutter.js).
 //
-//   createLastPicture(gl, { p, u })  -> { take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
+//   createLastPicture(gl, { p, u })  -> { under(picture), take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
+//        under  lays a picture under what stands on the canvas now, where that is clear: a canvas as large. For the one that is taken then
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
 //        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
 //        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px. (A globe that one sees into has two at each: globe-shutter.js)
@@ -75,6 +76,18 @@ export function createLastPicture(gl, { p, u }) {
   };
   return {
     drop,
+    under(picture) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, picture.width, picture.height);
+      // (the first row of a canvas is its upper one)
+      at(() => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); });
+      gl.useProgram(p);
+      gl.uniform2f(u.uWay, 0, 0); goes(null);
+      gl.uniform4f(u.uBox, -1, -1, 1, 1); gl.uniform1i(u.uLast, LAST_UNIT);
+      at();
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
+      gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+    },
     take(w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); at(() => gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 0, 0, w, h, 0)); },
     ways(moved, halfW, halfH) {
       gl.useProgram(p);

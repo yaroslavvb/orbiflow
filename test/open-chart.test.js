@@ -9,23 +9,24 @@ import { makeOpen } from '../src/open-unfold.js';
 import { poleOf } from '../src/disc-pole.js';
 import { whole } from '../src/in-steps.js';
 import { mul, tx } from '../src/hyp.js';
+import { createLastPicture } from '../src/last-picture.js';
 
 /** How long the last picture stands there, ms: over the Pattern's marks, and over a Pattern in another chart, which first comes up round it (src/torus-print.js; page.css has the same times). */
 const GOES = 420, COMES = 150;
 
 /** A surface opened as the page opens it, up to its end or a hair before it. told: what the stage was told to show, in turn. */
-function opened(name, chart, { marks = false } = {}) {
+function opened(name, chart, { marks = false, layPattern = null } = {}) {
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const m = makeModel(parseSignature(name)), page = { view: { m, chartKind: chart, patZoom: 1 }, print: { kind: 'quotient', cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
-  const box = { left: 0, top: 0, width: 800, height: 800 }, stage2 = { getBoundingClientRect: () => box, querySelectorAll: () => [], querySelector: () => null }, told = [];
+  const box = { left: 0, top: 0, width: 800, height: 800 }, stage2 = { getBoundingClientRect: () => box, querySelectorAll: () => [], querySelector: () => null }, told = [], kept = [];
   const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} };
-  const stage = { setTorusUnfold: (what) => { told.push(what); }, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 800 };
-  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, ownChart: () => chart, marked: () => marks });
+  const stage = { setTorusUnfold: (what) => { told.push(what); }, keepLast: (moving, goes, under) => { if (under) kept.push({ goes, under, told: told.length }); }, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 800 };
+  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, ownChart: () => chart, marked: () => marks, layPattern });
   whole(makeOpen(m, poleOf(chart)));
   print.reset('paint', 1);
   print.unfold({ t: 1, tile: 0 });
   print.unfold({ t: 0, tile: 1 - 1e-6 });
-  return { m, page, print, told, end() { print.unfold({ t: 0, tile: 1 }); page.print.torusMode = 'tiled'; print.reset('tiled', 1); }, back() { print.unfold({ t: 0, tile: 0.95 }); page.print.torusMode = 'paint'; print.reset('paint', 1); print.unfold({ t: 0, tile: 0.95 }); } };
+  return { m, page, print, told, kept, end() { print.unfold({ t: 0, tile: 1 }); page.print.torusMode = 'tiled'; print.reset('tiled', 1); }, back() { print.unfold({ t: 0, tile: 0.95 }); page.print.torusMode = 'paint'; print.reset('paint', 1); print.unfold({ t: 0, tile: 0.95 }); } };
 }
 
 test('in the discs, in the plane and on the globe the edges stand over the Pattern from the first moment, and go with it', () => {
@@ -106,4 +107,51 @@ test('from the end to the closed shape and back again within one picture, the ed
     const now = o.told.at(-1);
     assert.deepEqual([now?.tile, now?.lines, o.print.lined, !!now?.shape], [there.tile, there.lines, true, true], name);
   }
+});
+
+/** The same on a page that can lay its Pattern on another canvas. kept: what the stage was asked to keep with what lies under it, [{ goes, under, told: how many times it had been told of the way by then }…]. */
+const keeping = (name, chart, look) => opened(name, chart, { ...look, layPattern: (g) => { g.pattern = true; } });
+test('on the way back from the end the picture that stood there, the Pattern with its marks in it, goes over the stage\'s first ones: once, and before the stage is told of any', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const [name, chart] of [['*642', 'disc'], ['3333', 'klein'], ['333', 'plane'], ['2*i', 'plane'], ['532', 'globe']]) {
+      const o = keeping(name, chart, { marks: true });
+      o.end(); mock.timers.tick(2 * GOES);
+      const n = o.kept.length, said = o.told.length;
+      o.back();
+      const [it, ...more] = o.kept.slice(n), g = {};
+      assert.ok(it && !more.length && it.told === said && it.goes === GOES && !it.under.alone, `${name}: ${o.kept.length - n} kept, when the stage had been told ${it?.told - said} times of the way`);
+      it.under.lay(g); assert.ok(g.pattern, `${name}: the Pattern lies in it`);
+      assert.ok(!o.told.at(-1).lines && o.told.at(-1).tile < 1, `${name}: and the surface is there under it`);
+    }
+    // (where the Pattern stands in another chart there are no edges over it, and all of the picture goes over)
+    for (const [name, chart] of [['3333', 'uhp'], ['632', 'riemann'], ['532', 'mercator']]) { const o = keeping(name, chart, {}); o.end(); mock.timers.tick(2 * GOES); const n = o.kept.length; o.back(); assert.ok(o.kept.length === n + 1 && o.kept.at(-1).under.alone, `${name} in ${chart}`); }
+    // (and with no marks there is nothing on the Pattern that the copies have not)
+    const o = keeping('333', 'plane', {}); o.end(); mock.timers.tick(2 * GOES); const n = o.kept.length; o.back(); assert.equal(o.kept.length, n);
+  } finally { mock.timers.reset(); }
+});
+
+test('beside a strip, where the stage is clear, its last picture goes with the page\'s ground under it: what the Pattern has there comes up with the marks', () => {
+  const style = globalThis.getComputedStyle, had = globalThis.document; globalThis.getComputedStyle = () => ({ getPropertyValue: () => ' #131317' });
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const name of ['2*i', 'ii', 'i*', 'ix', '22i', '*ii', '*22i']) {
+      const o = keeping(name, 'plane', { marks: true }), filled = []; if (!o.told.at(-1)?.shape?.edges) continue;
+      globalThis.document = { ...globalThis.document, documentElement: {} };
+      o.end();
+      const it = o.kept.at(-1), now = o.told.at(-1); assert.ok(it?.goes === GOES && now.lines && !now.goes, `${name}: the edges alone, and the last picture over them`);
+      const g = { canvas: { width: 9, height: 7 }, fillRect: (...a) => filled.push([g.fillStyle, ...a]) }; it.under.lay(g); assert.deepEqual(filled, [['#131317', 0, 0, 9, 7]], name);
+    }
+  } finally { mock.timers.reset(); globalThis.getComputedStyle = style; globalThis.document = had; }
+});
+
+test('a picture that lies under the stage is laid where that is clear, the right way up, and the card is left as it was', () => {
+  const calls = [], K = { UNPACK_FLIP_Y_WEBGL: 'flip', UNPACK_PREMULTIPLY_ALPHA_WEBGL: 'premultiply', ONE: 'one', ONE_MINUS_DST_ALPHA: 'what is clear', BLEND: 'blend', DEPTH_TEST: 'depth', TEXTURE_2D: 'tex' };
+  const gl = new Proxy({}, { get: (o, k) => (k in K ? K[k] : /^[a-z]/.test(k) ? (...a) => { calls.push([k, ...a]); return {}; } : k) });
+  const last = createLastPicture(gl, { p: 'program', u: {} }), picture = { width: 40, height: 30 }; calls.length = 0;
+  last.under(picture);
+  const at = (name, ...a) => calls.findIndex((c) => c[0] === name && a.every((v, i) => c[i + 1] === v)), order = [at('pixelStorei', 'flip', true), at('texImage2D'), at('blendFunc', 'what is clear', 'one'), at('drawArrays')];
+  assert.ok(order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), order.join()); assert.equal(calls[at('texImage2D')].at(-1), picture);
+  for (const name of ['flip', 'premultiply']) assert.equal(calls.findLast((c) => c[0] === 'pixelStorei' && c[1] === name)[2], false, name);
+  assert.equal(calls.findLast((c) => c[1] === 'blend')[0], 'disable'); assert.equal(calls.findLast((c) => c[1] === 'depth')[0], 'enable');
 });
