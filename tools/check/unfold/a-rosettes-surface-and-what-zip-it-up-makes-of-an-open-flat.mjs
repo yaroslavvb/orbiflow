@@ -8,7 +8,9 @@ import { section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
 // are the right figures (test/rosettes.test.js pins their angles). Zip it up was not right: it gave every open end a
 // rim of its own, also where a mirror runs out to it, so that ∗n• and ∗• ended as a ball with two holes though a
 // wedge and a half-plane are one disc, and the friezes ∗∞∞, 2∗∞ and ∗22∞ likewise. Now such an end is a stretch of
-// its mirror's rim; a rosette's turn is one wedge and one zip; and where nothing is zipped there is no Zip button.
+// its mirror's rim; a rosette's turn is one wedge and one zip. (Where a surface was one disc, as those are, there was no
+// Zip button, for there was nothing to zip, until his note of Mon 28 Dec 2026, 14:43: "when I only have a single zip in
+// the zip proof, I still want to include it". Now the rim of each has its seam, as it has beside a cone point.)
 // An audit of every surface of the book found three more of the kind on hyperbolic surfaces (test/zipword.test.js).
 section('his note of Sat 5 Dec 2026, 22:54: a rosette\'s Surface, and what Zip it up makes of an open flat surface', async () => {
   const err0 = errors.length;
@@ -24,11 +26,12 @@ section('his note of Sat 5 Dec 2026, 22:54: a rosette\'s Surface, and what Zip i
     await rest(P);
   };
   const btn = (pg = P) => pg.evaluate(() => { const z = document.getElementById('unf-open'), r = z.getBoundingClientRect(); return { shown: !z.hidden && z.dataset.kind === 'zip' && getComputedStyle(z).display !== 'none' && r.width > 20 && r.height > 20, steps: window.orbiflow.state().zipSteps, sig: window.orbiflow.state().sig }; });
-  // (the surface in sight, from its Zip button to the last zip: the view as it opens, and as it ends)
-  const run = async () => {
+  // (the surface in sight, from its Zip button to the last zip: the view as it opens, and as it ends. plays: each step by a press, else all of them at a stroke)
+  const run = async (plays = true) => {
     await P.click('#unf-open'); await opened();
     const a = await zs();
-    for (let k = 0; k < a.steps; k++) { await P.click('#zip-next'); await landed(); }
+    if (plays) for (let k = 0; k < a.steps; k++) { await P.click('#zip-next'); await landed(); }
+    else { await P.evaluate((n) => window.orbiflow.zip.to(n), a.steps); await waitFrames(P, 2); }
     const b = await zs();
     await P.click('#unf-open'); await P.waitForFunction(() => !window.orbiflow.zip.state().open); await waitFrames(P, 2);
     return { a, b };
@@ -51,26 +54,29 @@ section('his note of Sat 5 Dec 2026, 22:54: a rosette\'s Surface, and what Zip i
   }
   ok(wide.length === 0, 'a half turn and a twelfth of a turn are the same patch, each as wide as its turn says', wide.length ? `(${wide.join('; ')})` : '(2•: half a turn; (12)•: a twelfth of a turn)');
 
-  // -- where nothing is zipped there is no button: the plane, a half-plane, a wedge between two mirrors, the strip
-  // between two mirrors; and a disc of mirrors whose corners are all at infinity, which was zipped into a sphere
-  const noBtn = [], seen = [];
-  for (const [sig, shown] of [['.', '•'], ['*.', '*•'], ['*5.', '*5•'], ['*2.', '*2•'], ['*ii', '*∞∞'], ['*22i', '*22∞'], ['*iii', '*∞∞∞']]) {
+  // -- what is one disc has one zip, the seam out to its rim: the plane, a half-plane, a wedge between two mirrors, the
+  // strip between two mirrors; and a disc of mirrors whose corners are all at infinity, which was zipped into a sphere
+  const single = [], seen = [];
+  for (const [sig, shown, word, corners, says] of [
+    ['.', '•', 'h m! h-', 0, /it is the open end, where the surface runs on for ever\./], ['*.', '*•', 'h e! m! h-', 0, /its rim is the mirror, and where the mirror runs out the rim is open \(the open end\)\./],
+    ['*5.', '*5•', 'h m1! e! m2! h-', 1, /a mirror with a corner, and where the mirror runs out the rim is open \(the open end\)\./], ['*2.', '*2•', 'h m1! e! m2! h-', 1, /a mirror with a corner, and where/],
+    ['*ii', '*∞∞', 'h e1! m1! e2! m2! h-', 0, /the rim is open \(the two open ends\)\./], ['*22i', '*22∞', 'h m1! m2! e! m3! h-', 2, /a mirror with two corners, and where the mirror runs out the rim is open \(the open end\)\./],
+    ['*iii', '*∞∞∞', 'h mx1! mx2! mx3! h-', 3, /its rim is the crown, a mirror with three corners\./]]) {
     await go(sig, shown);
-    const q = await btn();
-    seen.push(`${q.sig} ${q.steps}`);
-    if (q.sig !== shown || q.shown || q.steps !== 0) noBtn.push(`${shown}: on ${q.sig}, button ${q.shown ? 'shown' : 'hidden'}, ${q.steps} steps`);
+    const q = await btn(), r = q.shown ? await run(false) : null;
+    seen.push(`${q.sig}: ${r ? r.a.word : 'no button'}`);
+    if (!(q.sig === shown && q.steps === 1 && r && r.a.word === word && r.a.steps === 1 && r.a.pre === 0 && ends(r.b, 0, 1, 0) && r.b.corners.length === corners && says.test(r.b.cap))) single.push(`${shown}: on ${q.sig}, ${q.steps} steps, ${r ? `${r.a.word}, ends ${JSON.stringify(r.b.counts)} with ${r.b.corners.length} corners, "${r.b.cap}"` : 'no button'}`);
   }
-  ok(noBtn.length === 0, 'the plane, a half-plane, a wedge between mirrors, the strip between two mirrors and a disc of mirrors with its corners at infinity are one disc each, with nothing to zip: no Zip button', noBtn.length ? `(${noBtn.join('; ')})` : `(steps: ${seen.join(', ')})`);
-  // -- and an address that names the view there still opens it, and it says what the disc is
-  const said = [];
-  for (const [sig, shown, word, cap] of [['*5.', '*5•', 'm1! e! m2!', 'One flat disc: a mirror along its rim, and open where the mirror runs out. Nothing to zip here.'], ['.', '•', 'e!', 'The plane itself, one open disc: nothing to zip here.'],
-    ['*ii', '*∞∞', 'e1! m1! e2! m2!', 'One flat disc: a mirror along its rim, and open where the mirror runs out. Nothing to zip here.']]) {
+  ok(single.length === 0, 'the plane, a half-plane, a wedge between mirrors, the strip between two mirrors and a disc of mirrors with its corners at infinity are one disc each, and one zip makes it: the seam out to its rim, on which the corners stand', single.length ? `(${single.join('; ')})` : `(${seen.join('; ')})`);
+  // -- and an address written before opens the view there as it did, with the zip still to come
+  const kept = [];
+  for (const [sig, shown] of [['*5.', '*5•'], ['.', '•'], ['*ii', '*∞∞']]) {
     await go(sig, shown, '&dec=0&zip=0'); await opened();
     const z = await zs();
-    if (!(z.open && z.word === word && z.steps === 0 && z.cap === cap && ends(z, 0, 1, 0))) said.push(`${shown}: ${z.word}, ${z.steps} steps, "${z.cap}"`);
+    if (!(z.open && z.steps === 1 && z.pos === 0 && z.looks.join() === 'poly' && /^One patch: /.test(z.cap))) kept.push(`${shown}: ${z.word}, at ${z.pos} of ${z.steps} steps, "${z.cap}"`);
     await P.click('#unf-open'); await P.waitForFunction(() => !window.orbiflow.zip.state().open); await waitFrames(P, 2);
   }
-  ok(said.length === 0, 'an address that names the view on such a surface opens it all the same: one disc, a mirror along its rim and open where the mirror runs out (∗5•, ∗∞∞), or the plane itself (•)', said.join('; '));
+  ok(kept.length === 0, 'an address that names the view on such a surface opens it (∗5•, ∗∞∞, •): one patch, and nothing zipped yet', kept.join('; '));
 
   // -- the friezes: an end of its own is a rim; an end that a mirror runs out to is a stretch of the mirror's rim
   await go('ii', '∞∞');

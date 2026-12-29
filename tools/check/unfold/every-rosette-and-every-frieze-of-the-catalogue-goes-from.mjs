@@ -132,9 +132,9 @@ section('his ask of Fri 11 Dec 2026 ("try to find add unfolding animations to th
   // -- a surface with no unfolding. One that can never have one has no key (his note of Fri 11 Dec 2026, 20:38, on •: "clicking the folding button says no symmetry to unfold. In such cases, you can just hide the folding button"):
   // the bare plane and the bare sphere, a surface that is all funnel, a bad orbifold. One whose unfolding is not made
   // yet has Unfold all the same, gray, and a press of the hand says so beside it, opens nothing and is told to the
-  // telemetry once (principle 6). Since his note of Mon 14 Dec 2026, 10:00, one key carries Unfold and Zip it up: where
-  // there is something to zip that key brings Zip it up, and the gray Unfold is the switch at the end of the zipper's
-  // strip; where there is not, the key itself. An address opens the view on neither.
+  // telemetry once (principle 6). Since his note of Mon 14 Dec 2026, 10:00, one key carries Unfold and Zip it up: that
+  // key brings Zip it up there, and the gray Unfold is the switch at the end of the zipper's strip. An address opens the
+  // view on neither.
   // (o∗234 and 2345678 were the two whose unfolding was not made yet until Thu 24 Dec 2026, and ∗2345678 for some hours more. Nine cross-caps and more are what is left)
   const gray = [], graySaid = [];
   for (const [sig, why] of [['.', 'No symmetry to unfold'], ['1', 'No symmetry to unfold'], ['ff', 'All funnel: no tile to unfold'], ['22f', 'All funnel: no tile to unfold'], ['23', 'No pattern to unfold into'], ['xxxxxxxxx', 'No unfolding yet'], ['xxxxxxxxxxx', 'No unfolding yet']]) {

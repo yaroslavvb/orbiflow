@@ -149,6 +149,21 @@ test('he leaves it by the Pattern’s tab, by another surface, and by Zip it up,
   assert.ok(zip.zip && !zip.open); assert.deepEqual([opened.zip, opened.open, opened.worn], [false, true, 'quotient']); assert.deepEqual([shut.zip, shut.open, shut.worn], [false, false, 'clocks']);
 });
 
+// (By that switch the open pattern was taken away at a stroke, and for one picture its edges stood alone in the pane, with nothing between them. Found on Mon 28 Dec 2026, as the kaleidoscopes got the switch: their proof has a single zip)
+test('from Unfold over to Zip it up what lay open fades as the patch comes, wherever it stood, and the figure does not come back over the patch', async () => {
+  const over = { act: 'run', js: `const last = [...document.getElementById('unfview').children].find((e) => e.className === 'unf-last'), z = o.zip.state(); return JSON.stringify({ zip: z.open, there: z.drawn && !z.busy, unf: !!o.unfold.state().open, last: last ? Number(last.style.opacity || 1) : null, figure: document.getElementById('c3').style.opacity, patch: document.getElementById('zip-stage').style.opacity, away: document.getElementById('unfview').hidden });` };
+  const lanes = [['*642', '*22', '*2222'], ['*|*|*', '*5.', '532', '3333']];
+  await Promise.all(lanes.map(async (lane) => {
+    const ways = lane.flatMap((sig) => [0.3, 0.6, 1].map((at) => [sig, at])), all = await walk('k=2222&tab=surface', ways.map(([sig, at]) => [{ act: 'address', hash: `k=${encodeURIComponent(sig)}&tab=surface&dec=0` }, rest(24), run(`o.unfold.open(${at})`), rest(12), press('#unf-kind'), over, rest(5), over, rest(60), over]));
+    ways.forEach(([sig, at], i) => {
+      const what = `${sig} from ${at}`, [press1, soon, end] = all.slice(3 * i, 3 * i + 3);
+      assert.deepEqual([press1.zip, press1.unf, press1.last], [true, false, 1], `${what}: at the press all of it is still there`);
+      assert.ok(soon.last > 0 && soon.last < 1, `${what}: five pictures on it is on its way out, ${soon.last}`);
+      assert.deepEqual([end.zip, end.there, end.last, end.away, end.figure, end.patch], [true, true, null, true, '0', ''], `${what}: it is gone, and the patch stands there alone`);
+    });
+  }));
+});
+
 test('the marks stay as he has them, on or off, whichever way he turns them there', async () => {
   // (the Jets and the Pants open without the group's marks where he chooses them. That is no reason to put them out as those come back)
   for (const print of ['jets', 'pants', 'clocks']) for (const on of [true, false]) {

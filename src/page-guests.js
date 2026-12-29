@@ -80,7 +80,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
     parts.popups.closePopups();
-    if (unfNow()) hushed(() => unfView.close({ focus: false, now: true }));
+    // (by his own hand what lay open fades as the patch comes. Taken away at a stroke it left its edges alone in the pane for a picture, with no pattern between them: found on Mon 28 Dec 2026, when the way from
+    // the one to the other came to the kaleidoscopes)
+    if (unfNow()) hushed(() => unfView.close({ focus: false, now: at !== null || !unfView.onTorus() }));
     guestStage(quiet);
     if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, figurePlace, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
     const patch = patchOf(page.view.feats);
@@ -109,9 +111,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    *                         mirrors with a corner past 50, which have no Length: of ∗23n those of 66 to 71, 80, 82 to 90 and 92 to 99; none else that is known
    * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
    * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
-   * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
-   * no dead press): the Surface's key where the surface has nothing to zip either, else the key to Unfold on Zip's
-   * strip (page-guest-kinds.js, guestKeys).
+   * folding button." Where an unfolding is only not made yet the key to it is gray, and a press says so (principle 6:
+   * no dead press). That is the switch on Zip's strip, for the Surface's own key brings Zip it up there, which every
+   * surface has since Mon 28 Dec 2026 (page-guest-kinds.js, guestKeys; zipword.js, patchOf).
    */
   function unfoldWhy() {
     if (!page.view.m || unfoldKey()) return '';

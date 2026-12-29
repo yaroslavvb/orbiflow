@@ -53,6 +53,17 @@ test('a corner stands where a stretch of its mirror ends; none stands on a mirro
   }
 });
 
+// (∗237 has three corners, blue, orange and green on the Surface. With all of them blue here no test failed: found on Mon 28 Dec 2026, when such a mirror could first be zipped)
+test('a corner wears the colour that it has on the Surface: its own where the mirror stands alone, and that of its crown where the Surface has one name for them all', () => {
+  const names = (list) => list.map(({ order, color }) => order + ' ' + color).sort().join(', '); let own = 0;
+  for (const { sig, m, patch } of ZIPPED) {
+    const its = featuresOf(m).flatMap((x) => (x.kind === 'corner' || x.kind === 'ideal-corner' ? [x] : x.kind === 'crown' ? x.orders.map((order) => ({ order, color: x.color })) : []));
+    assert.equal(names([...patch.zips.values()].flatMap((z) => z.tips || [])), names(its), sig);
+    own += new Set(its.map((c) => c.color)).size > 1 ? 1 : 0;
+  }
+  assert.ok(own > 35, `${own} surfaces with corners of several colours`);
+});
+
 /** The crown of a mirror with corners, as zipview.js puts one on its hole; the crowns of a scene go to `list`: [{ id: the mirror's seam's, crown }]. */
 const crownsTo = (patch, list) => (scene, rim, hole) => {
   const z = rim.some((e) => e.s) ? null : [...patch.zips.values()].find((q) => q.first === rim[0].id);
