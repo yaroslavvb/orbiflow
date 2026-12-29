@@ -3,17 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { chartGLSL, charts } from '../charts.js';
-import { compute } from '../compute.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
 import { shutter } from '../shutter.js';
 import { encode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
-import { close, jets, load, stand } from './kit.js';
+import { close, load, stand } from './kit.js';
 import { picture, screen } from './webgl.js';
 
 const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-const [rings, near, stages, patches] = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
+const [rings, near, patches] = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
 
 test('its links lead to files', () => {
   const paths = [...readme.matchAll(/\]\((?!https?:|#)([^)#]+)/g)].map(([, path]) => path);
@@ -37,7 +36,7 @@ test('its print is drawn beside the others', async (t) => {
   t.after(() => prints.pop());
   const { canvas } = screen();
   let built = 0;
-  const display = renderer(canvas, compute(), () => built++);
+  const display = renderer(canvas, () => built++);
   const state = load('#k=*642&print=' + print.id);
   display.configure(state);
   display.draw(picture(state));
@@ -62,12 +61,6 @@ test('its shutter gives more light near the present', () => {
     share,
     [0.9, 0.7, 0.3, 0.1].map((x) => x / 0.5),
   );
-});
-
-test('its allowance picks as fine a flow as it says', () => {
-  const run = Function('compute', stages + '; return run')(compute);
-  const texels = (run, hash) => jets(hash, { run }).draw().grid.simRes;
-  assert.deepEqual([texels(run, ''), texels(run, '#k=*642'), texels(compute(), '#k=*642')], [226, 320, 160]);
 });
 
 test('its table of links has every key that a link can have', () => {

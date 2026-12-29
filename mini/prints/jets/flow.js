@@ -9,7 +9,7 @@ import { coarse } from './far.js';
 
 // The flow keeps one grid. Its texel is what makes the fluid thick, and a small cell looks best
 // in a thick one, on the hyperbolic plane only with a clock. A page has a whole number of texels.
-export function flowSize({ scene: { kind, cost }, side }) {
+export function flowSize({ kind, cost }, side) {
   const texels = {
     H: side > 1 && cost < 2.06 ? 113 : 160,
     E: touch ? 224 : 320,
@@ -54,7 +54,7 @@ export const flowGLSL = (turned) => `
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its
 // nozzle in less than a 60th of a second. In the middle of each stretch a film gets a shot of it.
-export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt }) {
+export function solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt }) {
   const blow = pass('vec3(push(p,moved(p)+fall(p)),pressure(p))');
   const [press, free, sift, gather] = ['press(p)', 'freed(p)', 'surplusOf(p)', 'farOf(p)'].map(pass);
   const carry = pass('wind(p)');
@@ -66,7 +66,7 @@ export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt 
 
   // Take the divergence out of the flow. What little is left makes the far pressure, which the
   // next step feels.
-  function relax({ velocity, spare, surplus, far }) {
+  function relax() {
     press(spare, { velocity });
     free(velocity, { velocity: spare });
     sift(surplus, { velocity });
@@ -75,10 +75,10 @@ export function solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt 
   return function march(quarter) {
     const here = Math.floor(quarter / 4); // the stretch that goes on
     const part = quarter % 4;
-    const inputs = { velocity, spare, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
-    run('blow', { scene, pass, ...inputs }, ({ spare, ...inputs }) => blow(spare, inputs));
+    const inputs = { velocity, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
+    blow(spare, inputs);
     [velocity, spare] = [spare, velocity];
-    run('pressure', { scene, pass, velocity, spare, surplus, far }, relax);
+    relax();
     if (film && part === 1) {
       hold(spare, { velocity, ...film.shotOf(here), pull: film.pullOf(here) });
       [velocity, spare] = [spare, velocity];

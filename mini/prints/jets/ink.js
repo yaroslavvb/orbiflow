@@ -10,7 +10,7 @@ import { reach } from './walk.js';
 // coarser one only when that is enough by a margin. Its size counts the texels along the longer side.
 // How many a sheet can have at most is up to atlas.js.
 const sizes = [640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096, 5120];
-export function inkSize({ side, pixels, present }) {
+export function inkSize(side, pixels, present) {
   const least = side > 1 ? 1024 : 640;
   const fit = (texels) => sizes.find((size) => size >= Math.max(texels, least)) ?? sizes.at(-1);
   return clamp(present, fit(side * pixels), fit(1.25 * side * pixels));
@@ -46,14 +46,13 @@ export const inkGLSL = `
 
 // Ink that flows on. Each picture is drawn from the sheet that is kept, and one is kept in its place
 // before the walk gets too long. A sheet gets another size when it is next drawn on.
-export function flowing({ scene, run, pass, inkSheet, winds }, size) {
+export function flowing({ pass, inkSheet, winds }, size) {
   const laid = pass('finish(past[0]>0. ? laid(p,0.) : read(kept,p))');
   let [dye, kept] = range(2).map(() => inkSheet({ size, mipmaps: true }));
   let since = 0;
   function draw(now, size, show) {
     dye = inkSheet({ size, mipmaps: true }, dye);
-    const inputs = { dye, kept, show, ...winds.around(now, since) };
-    run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => laid(dye, inputs));
+    laid(dye, { kept, show, ...winds.around(now, since) });
     return dye;
   }
   return {
@@ -71,7 +70,7 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
 // two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
 // A pause is the time from one sheet to the next, in stretches as all moments here.
 export function filmed({ film, pause, shape: [columns, rows], ...context }) {
-  const { scene, run, pass, inkSheet, winds } = context;
+  const { scene, pass, inkSheet, winds } = context;
   const count = Math.ceil(film.tick / pause);
   const long = Math.max(...scene.span) / Math.min(...scene.span);
   const size = Math.sqrt(((touch ? 24e6 : 40e6) / count) * (columns / rows) * long);
@@ -105,13 +104,11 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       // The film has the mirrored moment for good after a tick. Then its ink fades in.
       const dawn = clamp((4 * now) / film.tick - 4, 0, 1);
       const walks = winds.around(now, now - kept.way, now + later.way);
-      const inputs = { dye, kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
-      run('ink', { scene, pass, ...inputs }, ({ dye, ...inputs }) => {
-        meet(strong, { ...inputs, strong: spare, show: 0 });
-        spread(spare, { strong });
-        spread(strong, { strong: spare });
-        meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
-      });
+      const inputs = { kept: kept.sheet, later: later.sheet, clocks, dawn, ...walks };
+      meet(strong, { ...inputs, strong: spare, show: 0 });
+      spread(spare, { strong });
+      spread(strong, { strong: spare });
+      meet(dye, { ...inputs, strong, show: 1, weight: dye.texture === old?.texture ? weight : 1 });
       return dye;
     },
   };

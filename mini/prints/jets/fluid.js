@@ -26,7 +26,7 @@ const long = periods.ink * PERIOD * pictureHz;
 // after so many steps all of the ink there is new.
 const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 
-export function fluid(gpu, scene, run, tc, source, image) {
+export function fluid(gpu, scene, tc, source, image) {
   const clocks = clocksOf(tc);
   const { turned, phases } = clocks;
   const { planes } = source.uniforms;
@@ -39,7 +39,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
 
   const [side] = sideOf(1); // the pages of the flow in a row
   const shape = sideOf(planes); // those of the ink, and the rows
-  const simRes = run('grid', { scene, side }, flowSize);
+  const simRes = flowSize(scene, side);
   const flowSheet = sheetsOf(1, simRes / side);
   const inkSheet = planes > 1 ? sheetsOf(planes, simRes / side) : flowSheet;
 
@@ -52,11 +52,11 @@ export function fluid(gpu, scene, run, tc, source, image) {
 
   const film = phases > 1 ? filmOf(clocks, period, flowSheet) : null;
   const winds = windsOf({ pass, flowSheet, film, stretch });
-  const follow = (pixels, present) => run('sheet', { scene, side: shape[0], pixels, present }, inkSize);
+  const follow = (pixels, present) => inkSize(shape[0], pixels, present);
   let size = follow(0, 0); // of the ink on show
-  const context = { scene, run, pass, inkSheet, winds };
+  const context = { scene, pass, inkSheet, winds };
   const ink = turned ? filmed({ ...context, film, shape, pause: momentOf(lasts) }) : flowing(context, size);
-  const solve = () => solver({ scene, run, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
+  const solve = () => solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
   let march;
   if (image) develop(film, pass, gpu.load(image));
   else march = solve();

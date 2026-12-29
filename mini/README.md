@@ -128,21 +128,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 **The exposure** is a function that gives the light at `x` steps back, where `soft` is the part of the step before that it also covers. For more light near the present try `shutter((x, soft) => 1 + soft - x)` in [camera.js](camera.js).
 
-**A costly stage** goes through `run(stage, input, standard)`. The head of [compute.js](compute.js) lists the stages. In [main.js](main.js) replace `const run = compute()` with this, for a finer flow under the Jets where an allowance for each pass has room for it. That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
-
-```js
-const run = compute({
-  available: (stage) => (stage === 'grid' ? 2_000_000 : Infinity),
-  alternatives: {
-    grid: [4, 2].map((finer) => ({
-      flops: ({ scene, side }) => 12 * (finer * side * (scene.kind === 'E' ? 320 : 160)) ** 2,
-      run: (input, standard) => finer * standard(input),
-    })),
-  },
-});
-```
-
-The first estimate that fits wins, and the standard runs when none does. A plain `*642` gets a flow of 320 texels here, where the standard has 160. The landing pattern has two pages and keeps its 226.
+**A finer flow** under the Jets is a larger number in `flowSize` of [flow.js](prints/jets/flow.js). That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
 **A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. Anything else that does not work throws, and leaves the view as it was.
 

@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
-import { compute } from '../compute.js';
 import { apply, dot, mod, placeOf, range, total } from '../math.js';
 import { clocksOf } from '../prints/jets/atlas.js';
 import { stretchesOf } from '../prints/jets/film.js';
@@ -139,34 +138,6 @@ test('three inks take more pages of the ink and none of the flow', () => {
   assert.ok(color.dyeRes <= 1280);
 });
 
-test('a stage can go another way from the next step on without rebuilding either grid', () => {
-  const calls = [];
-  let passes = 0;
-  let limit = 0;
-  const pick = compute({
-    available: (stage) => (stage === 'pressure' ? limit : 0),
-    // Solve for the pressure again and again.
-    alternatives: {
-      pressure: [5, 3].map((times) => ({
-        flops: ({ velocity }) => velocity.width ** 2 * times,
-        run: (work, standard) => range(times).forEach(() => standard(work)),
-      })),
-    },
-  });
-  const run = (stage, ...args) => (calls.push(stage), pick(stage, ...args));
-  const seen = (...[, , name]) => (passes += /fall|^freed|^farOf/.test(name));
-  const { draw } = jets('#k=*642&tc=', { run, seen });
-  assert.deepEqual(calls, ['grid', 'sheet']);
-  for (const [i, cost] of [0, 4, 6].entries()) {
-    limit = 160 ** 2 * cost;
-    passes = calls.length = 0;
-    assert.deepEqual(draw({ pixels: 200 }).grid, { simRes: 160, dyeRes: 640 });
-    // The flow moves in two halves of a step. Each falls by the last far pressure and makes the next.
-    assert.equal(passes, 2 * (1 + 2 * [1, 3, 5][i]));
-    assert.deepEqual(calls, ['sheet', 'blow', 'pressure', 'blow', 'pressure', 'ink']);
-  }
-});
-
 test('the sheet of ink follows the view, and a coarser one waits for a margin', () => {
   const { draw, live } = jets('#k=*642');
   const count = live();
@@ -202,9 +173,9 @@ test('the texels of the ink are squares, as long as both sides of a page have ro
 
 test('every picture gets one step of the fluid, and a paused launch runs for a while first', () => {
   let halves = 0;
-  const run = (stage, ...args) => ((halves += stage === 'blow'), compute()(stage, ...args));
+  const seen = (...[, , name]) => (halves += name.startsWith('vec3(push'));
   for (const paused of [false, true]) {
-    const { draw } = jets('#k=*642', { run });
+    const { draw } = jets('#k=*642', { seen });
     const picture = (delta, paused = false) => {
       const before = halves;
       draw({ delta, paused });

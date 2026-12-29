@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
-import { compute } from '../compute.js';
 import { I3, minus, mul, placeOf, spaces, times, total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
@@ -14,7 +13,7 @@ import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
   const { canvas } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   function show(hash, ...ways) {
     const state = load(hash);
     display.configure(state);
@@ -32,7 +31,7 @@ test('every shader has a value for each uniform that it reads, and none that is 
 
 test('most surfaces find all programs of the jets built already', () => {
   const { canvas, live } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   const built = catalog.map((sig) => {
     const { Program: known = 0 } = live();
     display.configure(load(`#k=${sig}&print=jets`));
@@ -53,7 +52,7 @@ test('no point lies beyond a wall to spare', () => {
 
 test('the passes of an exposure follow the first one, down to two pixels of the screen', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   const state = load('#k=*642&print=clocks');
   display.configure(state);
   const moving = picture(state);
@@ -72,7 +71,7 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
 
 test('where copies get as small as you like a picture has a swatch, which keeps the mean of all', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   for (const chart of charts) {
     const state = load(`#k=${sampleFor(chart)}&chart=${chart.id}&print=clocks`);
     display.configure(state);
@@ -134,7 +133,7 @@ test('a swatch lies still on the pattern while the view goes home over walls', (
 
 test('a picture that is on the screen already is not drawn again', () => {
   const { canvas, drawn } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   function count(state, change = {}) {
     display.configure(state);
     const shot = { ...picture(state, false), delta: 0, active: false, ...change };
@@ -170,7 +169,7 @@ test('a picture that is on the screen already is not drawn again', () => {
 
 test('a card that is too slow gets fewer pixels until there is another view', () => {
   const { canvas } = screen();
-  const display = renderer(canvas, compute(), () => {});
+  const display = renderer(canvas, () => {});
   let state = load('#k=*642&print=clocks');
   let now = 0;
   // How wide the canvas is after so many late pictures, with a card that is through with each or not.
@@ -196,7 +195,7 @@ test('a card that is too slow gets fewer pixels until there is another view', ()
 test('a chart keeps the fluid, another assignment starts it again, and a bad shader changes nothing', () => {
   const { canvas, made, live } = screen();
   let changed;
-  const display = renderer(canvas, compute(), () => (changed = true));
+  const display = renderer(canvas, () => (changed = true));
   // A program stays for the next view that has the same. All else goes with its view.
   const held = () => {
     const { Program, Shader, ...rest } = live();

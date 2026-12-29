@@ -1,5 +1,4 @@
 // Start here. Join the parts, and draw 60 pictures a second, or 120 in the iPad app.
-import { compute } from './compute.js';
 import { meter } from './meter.js';
 import { renderer } from './render.js';
 import { handover, pacing } from './timing.js';
@@ -7,11 +6,10 @@ import { ui } from './ui.js';
 import { viewer } from './viewer.js';
 
 const canvas = document.querySelector('canvas');
-const run = compute();
 const pacer = pacing();
 const account = meter(__BUILD__, (picture) => page.report(picture));
 // New shaders take a while to build, and that is no skip.
-const display = renderer(canvas, run, account.rest);
+const display = renderer(canvas, account.rest);
 const app = viewer(canvas, display, () => page.sync(''));
 
 const complaint = app.open();

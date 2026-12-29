@@ -12,9 +12,9 @@ const mini = join(REPO_ROOT, 'mini');
 
 // This runs in the page.
 async function solve() {
-  const files = 'landing compute prints/jets prints/jets/film render/gpu viewer/link viewer/state'.split(' ');
+  const files = 'landing prints/jets prints/jets/film render/gpu viewer/link viewer/state'.split(' ');
   const mini = Object.assign({}, ...(await Promise.all(files.map((file) => import(`/${file}.js`)))));
-  const { landing, compute, default: jets, image, periods, gpu, decode, update } = mini;
+  const { landing, default: jets, image, periods, gpu, decode, update } = mini;
   const { scene, tc, nozzle } = update({}, decode(''));
   const canvas = document.createElement('canvas');
 
@@ -28,7 +28,7 @@ async function solve() {
       if (!/pack\((flow|developed)\(p\),turn\)/.test(code)) return draw;
       return (target, values) => (shots.set(target.texture, target), draw(target, values));
     }
-    const advance = jets.create({ ...card, pass }, scene, compute(), tc);
+    const advance = jets.create({ ...card, pass }, scene, tc);
     card.build();
     while (!flow && advance({ delta: 0, view: {}, nozzle, scale: 1 }).solved < periods.flow / periods.ink)
       await new Promise(requestAnimationFrame);

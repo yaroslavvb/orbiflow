@@ -92,7 +92,7 @@ function halfway({ G, sides, center }, matrix) {
   };
 }
 
-export function renderer(canvas, run, rebuilt) {
+export function renderer(canvas, rebuilt) {
   const programs = {}; // all that the page has had built, by their text
   const { gl, offscreen, field, mipmap } = gpu(canvas); // of the sheets that serve every view
   const watch = stopwatch(gl);
@@ -119,7 +119,7 @@ export function renderer(canvas, run, rebuilt) {
         pass: pass(chart),
         swatch: chart.swatch && { ...chart.swatch, pass: pass(chart.swatch.chart) },
         smear: owner.pass(looking(chart) + smearGLSL),
-        simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,
+        simulation: restart ? print.create?.(owner, scene, tc) : current.simulation,
         memory: restart ? owner : current.memory, // which has the fields of the simulation
         before: [], // the last pictures of this view, of which more is known later
         fineness: 1, // that it has come to
@@ -152,7 +152,7 @@ export function renderer(canvas, run, rebuilt) {
     const fineness = finenessAfter(current.before);
     // Go there by a little at every picture, for the eye sees a leap.
     current.fineness = Math.max(fineness, current.fineness - 0.02);
-    const ratio = run('display', { size, ratio: devicePixelRatio }, (w) => Math.min(w.ratio, 2.5));
+    const ratio = Math.min(devicePixelRatio, 2.5);
     const dpr = current.fineness * ratio;
     // Not to and fro at every other picture of a hand that goes at about that speed.
     small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;

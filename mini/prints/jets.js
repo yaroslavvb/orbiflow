@@ -122,7 +122,7 @@ export default {
   id: 'jets',
   name: 'Jets',
   animated: true,
-  create: (gpu, scene, run, tc) => fluid(gpu, scene, run, tc, sourceOf(scene, tc), flowOf(scene, tc)),
+  create: (gpu, scene, tc) => fluid(gpu, scene, tc, sourceOf(scene, tc), flowOf(scene, tc)),
   uniforms: (scene, tc) => tonesOf(tc),
   glsl: `
     ${atlasGLSL}

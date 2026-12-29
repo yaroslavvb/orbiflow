@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { camera } from '../camera.js';
 import { charts } from '../charts.js';
-import { compute } from '../compute.js';
 import { homeOf } from '../fold.js';
 import { input } from '../input.js';
 import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
@@ -189,7 +188,7 @@ export function fingers(ways, lifts, rate = 120) {
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
 // target and its inputs, and knows the constants of all and how many fields are in use.
 // Nothing may use a field that was given back.
-export function jets(hash, { seen = () => {}, made = () => {}, run = compute() } = {}) {
+export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   const { scene, print, tc } = load(hash);
   let live = 0;
   const uniforms = {};
@@ -214,7 +213,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
       };
     },
   };
-  const advance = print.create(gpu, scene, run, tc);
+  const advance = print.create(gpu, scene, tc);
   // One picture, with the cell so many pixels long.
   const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.8, pixels = 300, step } = {}) => {
     const scale = pixels / Math.max(...scene.span);

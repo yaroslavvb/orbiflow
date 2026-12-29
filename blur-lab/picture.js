@@ -6,7 +6,6 @@
 //
 // Each side is exposed onto its part of a board when it gets a picture. The board goes to the screen at every refresh,
 // with the dots on it, which are never blurred.
-import { compute } from '../mini/compute.js';
 import jets from '../mini/prints/jets.js';
 import { gpu } from '../mini/render/gpu.js';
 import { bleedOf } from './aim.js';
@@ -213,7 +212,6 @@ const presentGLSL = `
 export function painter(canvas) {
   const view = gpu(canvas);
   const { gl } = view;
-  const run = compute();
   const [crispen, collect, develop, put] = [crispGLSL, addGLSL, developGLSL, presentGLSL].map((code) => view.pass(code, {}));
   view.build();
   let shown; // the surface, its fluid and the passes made for it
@@ -230,7 +228,7 @@ export function painter(canvas) {
       const looking = scene.glsl + lensGLSL;
       const next = {
         ...{ scene, memory, passes },
-        fluid: jets.create(memory, scene, run, tc),
+        fluid: jets.create(memory, scene, tc),
         sharp: passes.pass(looking + sharpGLSL.replace('PRINT', jets.glsl), constants),
         shutter: passes.pass(looking + shutterGLSL, constants),
       };
