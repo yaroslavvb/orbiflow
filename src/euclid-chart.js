@@ -16,7 +16,7 @@ export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann', 'inverted'];
 // ring was the first: "make this original circular one the default, and the strip should be the second view".)
 export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
-export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'inverted', 'ring'];
+export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring', 'inverted'];   // (the first four in the order of their numbers, EUCLID_CHART_IDS)
 
 export const EUCLID_CHART_IDS = {
   plane: PLANE_ID,

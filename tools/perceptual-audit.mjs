@@ -346,7 +346,7 @@ export function evaluateViewportJacobianGrid(spec, runtime = {}) {
       subtype,
       zoom,
       cellScale,
-      riemannView: defaultRiemannView(subtype),
+      riemannView: defaultRiemannView(subtype, chart),
     });
   }
 
@@ -412,7 +412,7 @@ export function evaluateViewportJacobianGrid(spec, runtime = {}) {
       : Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, Ge.originScale || Ge.scaleE)));
     if (wave2) {
       const parentGridE = computeViewportPptGrid(domain, chart, {
-        W, H, zoom, dpr: 1.0, dyeRes, subtype, cellScale, riemannView: defaultRiemannView(subtype), Vi,
+        W, H, zoom, dpr: 1.0, dyeRes, subtype, cellScale, riemannView: defaultRiemannView(subtype, chart), Vi,
       });
       if (zoom > 1.25 || parentGridE.worstPpt > CHILD_PPT_THRESHOLD || (Ge.chartId === 0 && domain.rosette && wantSpan < eMax * 0.92)) {
         const simResE = domain.rosette ? (isPhone ? 160 : 256) : (isPhone ? 128 : 160);

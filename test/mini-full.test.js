@@ -223,7 +223,9 @@ test('Peirce covers neighbouring squares, the poles and their shared edges', () 
 test('the perspectives and their order are those of the menu of the full app', () => {
   const ids = (sig) => load('#k=' + sig).charts.map((c) => c.id);
   assert.deepEqual(ids('*642'), CHARTS_OFFERED);
-  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS);
+  // Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini").
+  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS.filter((id) => id !== 'inverted'));
+  assert.equal(load('#k=*442&chart=inverted').chart.id, 'plane');
   // It calls the strip of a frieze a plane, and so may a link.
   assert.deepEqual(ids('*ii'), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
   assert.equal(load('#k=*ii&chart=plane').chart.id, 'strip');
