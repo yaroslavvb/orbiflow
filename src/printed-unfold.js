@@ -14,7 +14,7 @@ import { makeModel, sigOf } from './model.js';
 import { flatFit } from './euclid-rosette.js';
 import { shapeKey } from './hyp-pieces.js';
 import { centreView, cloneState, geometry, homeRoot } from './tree.js';
-import { tcEffective, tcGet, tcLive } from './tc-store.js';
+import { tcGet, tcIsPlain, tcLive } from './tc-store.js';
 import { transpose3, wrapPi } from './gl-math.js';
 import { I3, apply, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
@@ -128,11 +128,11 @@ function discOf(id, model, domain) {
   return keep(kept, key, { mesh, steps, stand });
 }
 
-/** Is the picture the same at every copy of the tile: no colours and no timing go with the motions (tc-store.js)? (Under a print that takes none it is: the page keeps an assignment for the next one that does, and an address does not say it) */
-export function alike() {
-  const a = tcEffective(tcGet());
-  return !tcLive() || (a.n <= 1 && a.m <= 1);
-}
+/**
+ * Is the picture the same at every copy of the tile: no colours and no timing go with the motions (tc-store.js)? (Under a print that takes none it is: the page keeps an assignment for the next one that does, and an address does not say it. And colours that time alone moves
+ * are the same in all of them.)
+ */
+export const alike = () => !tcLive() || tcIsPlain({ ...tcGet(), step: 0 });
 
 /** From here on in the copies' share of the way the pattern itself fills what they leave of the disc. */
 const GROUND = 0.8, RING = 128, RINGS = 6;

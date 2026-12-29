@@ -29,7 +29,7 @@ import { geoWorker } from './geo-worker-client.js';
 import { createReproRunner } from './repro.js';
 import { tcSigOf, tcAddressText } from './fluid-domain.js';
 import { copiesOn, sheetsOf } from './tc-inks.js';
-import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive } from './tc-store.js';
+import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive, tcStep } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
 import { PRINTS, figured } from './print-kinds.js';
@@ -104,15 +104,15 @@ const inkApi = ({ setJetStyle, setJetWells, setWaveInks, parts: { fluid } }) => 
 const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, currentLoopProblem } } }) => ({
   // (tc-store.js: the assignment that is on, as an address says it. With a text, that one is put on for the surface that
   // is up; with '', none. `info` is what the fluid's builder had to say of it, `index` how many kinds of copy of the surface's
-  // piece there are under it, and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js. `sheets`: on how many sheets of its pictures those lie, fluid-sheets.js; 0 where they
+  // piece there are under it, `period` the time after which all of the picture is back and `beat` that after which the flow is (the same but where time by itself moves the colours, by `step` a beat), and `copies` how many of them the fluid's piece holds: all, or one for each time where its walls carry the colours, tc-inks.js. `sheets`: on how many sheets of its pictures those lie, fluid-sheets.js; 0 where they
   // lie side by side.)
   tc: (text) => {
     const m = page.view.m;
     if (text !== undefined && m) { const a = text ? tcParse(String(text)) : null; if (a) tcSet({ ...a, sig: tcSigOf(m) }); else tcClear(); }
     const a = tcGet(), d = fluid.getDomain();
     return {
-      text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic,
-      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period : 0,
+      text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic, step: tcStep(a),
+      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period * d.tc.beats : 0, beat: d && d.tc ? d.tc.period : 0,
       card: tcDialog.state(), over: tcOverlay.state(),
     };
   },

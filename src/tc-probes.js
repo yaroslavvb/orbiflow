@@ -33,6 +33,10 @@ function sourceE({ M, t }, u, v) {
  * Each row starts with x at the current Jets time. Column i+1 samples
  * g_i⁻¹ x. Compare its dye at t - slots[i].lag, recoloured by the forward
  * permutation slots[i].perm, to the current dye at x. Unused pairs are zero.
+ *
+ * Where time by itself moves the colours (tc-store.js, `step`) the last slot is
+ * that law: x itself one beat ago, its colours a step on. It says so (`isBeat`):
+ * no offset is as long as a beat.
  */
 export function makeTcProbes(domain, box) {
   // (where the walls carry the colours, tc-inks.js, the ink is kept as the piece has it at home, and each pair of places has a map of its own between its two inks,
@@ -54,11 +58,11 @@ export function makeTcProbes(domain, box) {
   if (groups > ROWS) return null;
   for (const g of list) {
     if (!g || (isH ? !finite(g.G, 9) : !finite(g.M, 4) || !finite(g.t, 2))) return null;
-    const lag = g.parts * hold.part;
-    if (!Number.isInteger(g.parts) || lag < 0 || lag >= tc.period ||
+    const lag = g.parts * hold.part, isBeat = !!tc.step && g.parts === tc.m;
+    if (!Number.isInteger(g.parts) || lag < 0 || (lag >= tc.period && !isBeat) ||
         !Array.isArray(g.p) || !g.p.length || new Set(g.p).size !== g.p.length ||
         !g.p.every(c => Number.isInteger(c) && c >= 0 && c < g.p.length)) return null;
-    slots.push({ lag, perm: g.p.slice() });
+    slots.push({ lag, perm: g.p.slice(), ...(isBeat ? { isBeat } : null) });
   }
 
   const uv = new Float32Array(ROWS * STRIDE);

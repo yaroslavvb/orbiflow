@@ -24,6 +24,9 @@ function past(history, at) {
 // tcRecolour estimates the ink from hue, so mixed dye is approximate.
 // Compare only rows with some visible ink on at least one side. A
 // missing counterpart counts. A blank grid is not evidence of a match.
+// What the ink was a beat ago, its colours a step on, is a pair like any
+// other, and not one of an offset: the delayed ones and their greatest lag
+// are the offsets' alone, each less than a beat, as who reads them expects.
 function compare(plan, history, clock, bytes) {
   let pairs = 0, sum = 0, delayed = 0, delaySum = 0;
   const groups = Math.ceil(plan.slots.length / 3);
@@ -42,7 +45,7 @@ function compare(plan, history, clock, bytes) {
       let d = 0;
       for (let c = 0; c < 3; c++) d += Math.abs(bytes[j + c] - 255 * ink[c]) / 3;
       sum += d; pairs++; used++;
-      if (slot.lag > 0) { delayed++; delaySum += d; }
+      if (slot.lag > 0 && !slot.isBeat) { delayed++; delaySum += d; }
     }
     if (!used) return null;
   }
@@ -94,7 +97,7 @@ export function createTcDiscrepancy({ onReading, probes = makeTcProbes } = {}) {
       out.peak = Math.max(out.peak, error);
       if (moving) { out.moving += v.pairs; out.moveSum += v.sum; }
       out.delayed += v.delayed; out.delaySum += v.delaySum;
-      for (const s of plan.slots) out.maxLag = Math.max(out.maxLag, s.lag);
+      for (const s of plan.slots) if (!s.isBeat) out.maxLag = Math.max(out.maxLag, s.lag);
     } };
   }
   function snapshot() {
