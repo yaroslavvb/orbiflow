@@ -62,7 +62,7 @@ test('a ball shows what is chosen on every chart, over a print and over a fluid,
 });
 
 test('a chosen mirror and a chosen cross-cap have their lines lit on a flat surface and on a hyperbolic one, by the 2D canvas in every chart and by the card\'s strands, and no other line is', (t) => {
-  const P = pane(t, W, H); let n = 0;
+  const P = pane(t, W, H), mid = (row) => [0, 1].map((i) => (Math.min(...row.map((q) => q[i])) + Math.max(...row.map((q) => q[i]))) / 2); let n = 0, heads = 0;
   // (a strip has one mirror or one cross-cap, and its lines, glides and stretches have no numbers: until Tue 29 Dec 2026 nothing on it showed that one was chosen, but for its band in the Chain)
   for (const [sigs, charts] of [[['**', '*x', '22*', 'xx', '22x', '*.'], ['plane', 'proj', 'riemann']], [['i*', 'ix', '*ii', '2*i'], ['plane', 'ring', 'riemann']], [['***', '2**', 'o*', '23x', 'xxx', '*i*'], ['disc', 'klein', 'uhp', 'band', 'log']]]) for (const sig of sigs) {
     const S = surface(sig, charts[0] === 'plane' ? 6 : 3.6);
@@ -79,9 +79,14 @@ test('a chosen mirror and a chosen cross-cap have their lines lit on a flat surf
       // (and over each glow a whole line, as the canvas has it in the first picture of a visit: the strands had a chosen glide of the plane in dashes until Tue 29 Dec 2026, and it changed as the card came)
       const core = (g) => all.some((l) => l !== g && l[12] === 0 && 2 * l[3] < 6 && [4, 5, 6, 7].every((i) => Math.abs(l[i] - g[i]) < 1e-6));
       if (S.m.kind === 'E') for (const g of wide) assert.ok(core(g), `${said}: a line that is lit has no whole line over its glow`);
+      // (and on the hyperbolic plane the arrowheads of a chosen cross-cap over that, in the glow's ink, as many as the strands have there and where those are: under the glow nobody saw them in the first picture of a visit)
+      if (S.m.kind === 'H' && x.kind === 'cross') {
+        const over = got.fills.filter((f) => f.ink === glowInk(true) && f.n > Math.max(...lit.map((s) => s.n))).map((f) => mid(f.row)), theirs = strands(S, G, W, H, { sel: { cones, cuts } }).marks.filter((r) => r[12] < 0 && r[4] > 0.9 && r[6] < 0.4 && r[0] > 20 && r[0] < W - 20 && r[1] > 20 && r[1] < H - 20);
+        assert.ok(theirs.length > 2, `${said}: ${theirs.length} arrowheads by the strands`); for (const r of theirs) assert.ok(over.some(([u, v]) => Math.hypot(u - r[0], v - r[1]) < r[2]), `${said}: no arrowhead over the glow at ${r[0].toFixed(0)}, ${r[1].toFixed(0)}`); heads++;
+      }
     } }
   }
-  assert.ok(n > 40, `${n} pictures`);
+  assert.ok(n > 40 && heads > 8, `${n} pictures, ${heads} of them with a chosen cross-cap's arrowheads`);
 });
 
 // (found by a reader, Tue 29 Dec 2026: with the × of 22× chosen the projective disc had a yellow ring 30 px wide at its edge, where all the plane's lines come together, each with a glow seven px wide)

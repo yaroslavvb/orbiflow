@@ -1188,7 +1188,7 @@ export function createDiscPaint2D() {
     const most = markMost(W, H), mW = mirrorPen(isFluid, most), room = lineRoom(o.model), lines = () => steppedPath(G, { pen: mW, room }), arcs = () => steppedPath(G, { pen: arcPen(most), room });
     const mirrorPath = lines(), crossPath = lines(), crossSolid = lines(), crossHeads = new Path2D();
     const transPath = lines(), transHeads = new Path2D(), arcPath = arcs(), arcSolid = arcs();
-    const selMirrors = [];
+    const selMirrors = [], selHeads = new Path2D();
     let hasMirrors = false, hasCross = false, hasCrossSolid = false, hasTrans = false, hasArcs = false;
     const arrowOpts = markArrowOpts(o.kind, G, scaleE, most);
     const baseHyp = hypBasePx(G);
@@ -1204,11 +1204,11 @@ export function createDiscPaint2D() {
         if (sample && !p.generatorLine && !on) sampleRun('mirror', l.n);
       } else if (l.cross) {
         if (on) selMirrors.push(lay); else if (traceHypDashes(crossPath, crossSolid, l, anc, baseHyp, false, p)) hasCross = hasCrossSolid = true;
-        if (traceHypArrows(crossHeads, l, anc, baseHyp, arrowOpts, p)) hasCross = true;
+        if (traceHypArrows(on ? selHeads : crossHeads, l, anc, baseHyp, arrowOpts, p) && !on) hasCross = true;
       } else if (l.trans) {
         if (on) selMirrors.push(lay); else { lay(transPath); hasTrans = true; }
         if (sample && !p.generatorLine && !on) sampleRun('translation', l.n, l.orient || 1);
-        if (traceHypArrows(transHeads, l, anc, baseHyp, arrowOpts, p)) hasTrans = true;
+        if (traceHypArrows(on ? selHeads : transHeads, l, anc, baseHyp, arrowOpts, p) && !on) hasTrans = true;
       } else if (l.arc && traceHypDashes(arcPath, arcSolid, l, anc, baseHyp, true, p)) hasArcs = true;
     }
     const mInk = o.mirrorInk || mirrorInk(dark, isFluid);
@@ -1225,7 +1225,8 @@ export function createDiscPaint2D() {
       ctx.fillStyle = cInk; ctx.fill(crossHeads);
     }
     if (hasArcs) strokeDashed(ctx, arcPath, arcSolid, 3 / 8, arcInk(dark));
-    strokeBy(ctx, selMirrors, chosenLook(mW, mInk, dark));
+    // (over a line that is chosen its arrowheads, in the glow's ink, as the card has them. Until Tue 29 Dec 2026 they lay under its glow, and came up with the card's first picture)
+    if (selMirrors.length) { strokeBy(ctx, selMirrors, chosenLook(mW, mInk, dark)); ctx.fillStyle = glowInk(dark); ctx.fill(selHeads); }
   }
 
   // Periodic waist rungs on elementary hyperbolic tubes (ff / f* / fx, chain with marks on)
