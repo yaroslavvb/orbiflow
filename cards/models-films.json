@@ -1,0 +1,189 @@
+{
+  "models": {
+    "borromean_film": {
+      "y": 1987,
+      "who": ["freedman", "skora", "brakke"],
+      "text": "No two of the rings are linked, yet the three hold together. The Borromeo family’s coat of arms has them round. Real ones cannot be, prove Michael Freedman and Richard Skora, through hyperbolic space in four dimensions; ovals will do. Ken Brakke found fifteen soap films on ovals. This alone is a surface with two sides.",
+      "sources": [
+        { "t": "K. Brakke, Soap films on the Borromean rings", "u": "https://kenbrakke.com/borromean/borromean.html" },
+        { "t": "Borromean rings (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Borromean_rings" },
+        { "t": "C. Séquin, Sculpture designs based on Borromean soap films (Berkeley, 2018)", "u": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2018/EECS-2018-192.pdf" }
+      ]
+    },
+    "trefoil_page": {
+      "y": 1968,
+      "who": ["milnor", "ghys"],
+      "text": "Round a knot given by an equation in complex numbers, John Milnor’s book shows, space is a book, its pages all bound at the knot. The trefoil’s are tori with one hole. Étienne Ghys calls it a “dream book”, with no first page. At the key point of the proof, he writes, others put “See Milnor, chapter 2” or copy it out.",
+      "sources": [
+        { "t": "É. Ghys, A singular mathematical promenade, pages 159 to 163 and 182 (arXiv)", "u": "https://arxiv.org/pdf/1612.06373" },
+        { "t": "Milnor map (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Milnor_map" },
+        { "t": "S. Schleimer and H. Segerman, Seifert surfaces for torus knots and links, printed in 2012", "u": "https://gallery.bridgesmathart.org/exhibitions/2013-joint-mathematics-meetings/schleimer-segerman" }
+      ]
+    },
+    "figure_eight_film": {
+      "y": 1974,
+      "who": ["riley", "thurston"],
+      "text": "Robert Riley, out of work in Southampton, finds the space round this knot hyperbolic. In 1976 he gives his name in a common room at Warwick. A “tall man sprawled over three chairs” springs up: Bill Thurston, a year into a conjecture that covers it all. Unrolled in that space, the film has an edge that fills a sphere.",
+      "sources": [
+        { "t": "R. Riley, A personal account of the discovery of hyperbolic structures on some knot complements (arXiv)", "u": "https://arxiv.org/pdf/1301.4601" },
+        { "t": "K. Brakke, Soap films on knots", "u": "https://kenbrakke.com/knots/default.htm" },
+        { "t": "Cannon–Thurston map, on the edge that fills a sphere (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Cannon%E2%80%93Thurston_map" }
+      ]
+    },
+    "solomon_page": {
+      "y": 2006,
+      "who": ["pentecost", "stoddart"],
+      "text": "Cari Pentecost, a student of Fraser Stoddart’s at UCLA, is making molecular Borromean rings. She puts copper in with zinc, and ten times out of ten other crystals come: two rings, each twice through the other. Late Roman floors have that knot; so has a library ceiling at UCLA. A torus with two holes hangs in the knot.",
+      "sources": [
+        { "t": "Chemists make molecular rings in shape of King Solomon’s knot (Phys.org, 2007)", "u": "https://phys.org/news/2007-01-chemists-molecular-king-solomon.html" },
+        { "t": "L4a1, Solomon’s knot (The Knot Atlas)", "u": "https://katlas.org/wiki/L4a1" },
+        { "t": "Solomon’s knot (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Solomon%27s_knot" }
+      ]
+    },
+    "cinquefoil_page": {
+      "y": 1915,
+      "who": ["yusef"],
+      "text": "Morocco’s plain red flag can be taken for a signal at sea. Sultan Yusef sets a green star on it, the five-pointed seal of Solomon. Drawn, as it often is, with every line over one and under the next, the star is this knot. Two discs joined by five twisted bands hang in it: 2 − 5 = −3 and one rim, so two handles.",
+      "sources": [
+        { "t": "The decree on the flag, 17 November 1915 (Bulletin officiel, Rabat, page 838, in French)", "u": "https://web.archive.org/web/20210717014503/www.sgg.gov.ma/BO/fr/1915/bo_162_fr.pdf" },
+        { "t": "5_1, the interlaced pentagram (The Knot Atlas)", "u": "https://katlas.org/wiki/5_1" },
+        { "t": "Morocco, with the star drawn both ways (Flags of the World)", "u": "https://www.crwflags.com/fotw/flags/ma.html" }
+      ]
+    },
+    "triple_page": {
+      "y": 1913,
+      "who": ["dudeney"],
+      "text": "Henry Dudeney prints a puzzle “as old as the hills”: join three houses to water, gas and electricity, no pipe crossing another. On paper it cannot be done, and his answer is a trick. On a torus it can. Widen the pipes into ribbons and this surface appears: six places, nine pipes, three rims, 6 − 9 + 3 = 0, a torus.",
+      "sources": [
+        { "t": "H. Dudeney, Perplexities, puzzle 146 (The Strand Magazine 46, 1913, page 110, Internet Archive)", "u": "https://archive.org/details/strandmagazineil0046vari/page/110/mode/1up" },
+        { "t": "Three utilities problem (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Three_utilities_problem" },
+        { "t": "S. Baader, Bipartite graphs and combinatorial adjacency (arXiv)", "u": "https://arxiv.org/pdf/1111.3747" }
+      ]
+    },
+    "hexafoil_page": {
+      "y": 1965,
+      "who": ["pham", "brieskorn"],
+      "text": "For Feynman’s integrals Frédéric Pham works out the surfaces on which powers of several numbers add up to one. Egbert Brieskorn, leafing through journals in MIT’s library in 1966, finds them, and in fourteen days has all 28 smooth spheres of seven dimensions. With the powers 2 and 6 the rims link as in a Star of David.",
+      "sources": [
+        { "t": "G.-M. Greuel and W. Purkert, Life and work of Egbert Brieskorn (arXiv)", "u": "https://arxiv.org/pdf/1711.09600" },
+        { "t": "Frédéric Pham (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Fr%C3%A9d%C3%A9ric_Pham" },
+        { "t": "L6a3, the link of the Star of David (The Knot Atlas)", "u": "https://katlas.org/wiki/L6a3" }
+      ]
+    },
+    "hopf_band": {
+      "y": 2000,
+      "who": ["giroux", "goodman-n", "harer"],
+      "text": "Emmanuel Giroux lectures at Stanford; weeks later he and a listener, Noah Goodman, have each proved a conjecture of John Harer’s. The surfaces that fill space as pages fill a book are all built from a disc and ribbons like this, with a full twist, stuck on crosswise or taken off. Two of them make the trefoil’s page.",
+      "sources": [
+        { "t": "E. Giroux and N. Goodman, On the stable equivalence of open books in three-manifolds (arXiv)", "u": "https://arxiv.org/pdf/math/0509555" },
+        { "t": "Seifert surface, with a picture of this band (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Seifert_surface" },
+        { "t": "Emmanuel Giroux (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Emmanuel_Giroux" }
+      ]
+    },
+    "trefoil_moebius": {
+      "y": 1880,
+      "when": "about 1880",
+      "who": ["simony", "zollner"],
+      "text": "In Leipzig a medium had put knots into a sealed cord, and the astronomer Karl Friedrich Zöllner saw a fourth dimension at work. Oskar Simony of Vienna needs only three. Give a band three half twists, join its ends and slit it lengthwise: one long band falls out, knotted. The first band’s edge was that knot all along.",
+      "sources": [
+        { "t": "O. Simony, Über die empirische Natur unserer Raumvorstellungen, pages 320 to 330 (Vienna, 1886, in German)", "u": "https://opac.geologie.ac.at/ais312/dokumente/SVVNWK_26_0301-0346.pdf" },
+        { "t": "M. Gardner, Making Möbius strips and other strange structures (Scientific American, 1957)", "u": "https://www.scientificamerican.com/article/mathematical-games-1957-06/" },
+        { "t": "Endless cord, tying knots in (Encyclopedia.com)", "u": "https://www.encyclopedia.com/science/encyclopedias-almanacs-transcripts-and-maps/endless-cord-tying-knots" }
+      ]
+    },
+    "ring_chain": {
+      "y": 1819,
+      "who": ["wildey"],
+      "text": "Thomas Wildey, a blacksmith from England, founds the Odd Fellows of America in a Baltimore tavern. Their badge, on lodges and gravestones, is a chain of three links, for friendship, love and truth. A film across such a chain is a pair of pants: three discs joined at four crossings, 3 − 4 = −1, three rims and no handle.",
+      "sources": [
+        { "t": "The history of Odd Fellowship (Independent Order of Odd Fellows)", "u": "https://odd-fellows.org/history/wildeys-odd-fellowship" },
+        { "t": "Independent Order of Odd Fellows (Scottish Rite Masonic Museum)", "u": "https://srmmlonlineexhibitions.omeka.net/exhibits/show/the-secret-society-lantern--ma/masonic-slides/independent-order-of-odd-fello" },
+        { "t": "C. Rogers, The genus zero, 3-component fibered links in S³ (arXiv, 2020)", "u": "https://arxiv.org/pdf/2006.01341" }
+      ]
+    },
+    "schwarz_film": {
+      "y": 1865,
+      "who": ["schwarz", "plateau"],
+      "text": "Hermann Schwarz computes the film on four edges of a tetrahedron; turned about edge after edge, it spreads through all space. He sends plaster models to Joseph Plateau in Ghent, who studies soap films and has been blind since 1843. Plateau has the outline of one made in wire and dipped, and out comes the surface.",
+      "sources": [
+        { "t": "J. Plateau, Statics of liquids (1873), sections 8 and 141, in K. Brakke’s translation", "u": "https://kenbrakke.com/PlateauBook/plateaubook.html" },
+        { "t": "H. A. Schwarz, Gesammelte mathematische Abhandlungen 1, pages 1 to 5 (Internet Archive, in German)", "u": "https://archive.org/details/gesammeltemathem01schwuoft" },
+        { "t": "Joseph Antoine Ferdinand Plateau (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Plateau/" }
+      ]
+    },
+    "hexagon_film": {
+      "y": 2007,
+      "when": "about 2007",
+      "who": ["richey"],
+      "text": "For a science fair Lauren Richey, at school in Utah, examines a beetle from Brazil that is equally green from every side. Its scales are two labyrinths on the plan of diamond, one of shell, one of air. The wall between is like this film: hung in six edges of a cube, it repeats without end by half-turns about them.",
+      "sources": [
+        { "t": "Futuristic computing designs inside beetle scales (Brigham Young University, 2010)", "u": "https://news.byu.edu/news/futuristic-computing-designs-inside-beetle-scales" },
+        { "t": "R. Ebihara and others, Cuticle network and orientation preference of photonic crystals in the scales of the weevil Lamprocyphus augustus (2018)", "u": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6127177/" },
+        { "t": "The Diamond (D) surface (EPINET, Canberra)", "u": "https://epinet.anu.edu.au/page/epinet2_mathematics_d_surface" }
+      ]
+    },
+    "schwarz_lantern": {
+      "y": 1880,
+      "who": ["schwarz", "genocchi", "peano"],
+      "text": "A textbook measures curved surfaces by ever finer triangles. On a cylinder, Hermann Schwarz writes to Angelo Genocchi in Turin, these can add up without limit. In 1882 Giuseppe Peano, about to teach from it, finds the flaw too and hears it is known. The lantern folds from a flat sheet; in German it is Schwarz’s boot.",
+      "sources": [
+        { "t": "Schwarz lantern (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Schwarz_lantern" },
+        { "t": "Greco, Mazzucchi and Pagani, on Peano, Genocchi and Schwarz (arXiv, 2014)", "u": "https://arxiv.org/pdf/1412.2691" },
+        { "t": "Giuseppe Peano (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Peano/" }
+      ]
+    },
+    "hyperbolic_disc": {
+      "y": 1997,
+      "who": ["taimina", "henderson-d", "thurston", "hilbert"],
+      "text": "Daina Taimiņa is shown a hyperbolic plane of taped paper rings, William Thurston’s idea, so tattered that David Henderson fears to handle it. She crochets one that lasts. This disc is exact: its rim, 2.3 times a flat one’s, goes in five waves. No smooth surface in space is the whole plane, David Hilbert proved in 1901.",
+      "sources": [
+        { "t": "D. Henderson and D. Taimiņa, Crocheting the hyperbolic plane (2001)", "u": "https://pi.math.cornell.edu/~dtaimina/crochet/hplane.htm" },
+        { "t": "J. Gemmer and S. Venkataramani, Shape selection in non-Euclidean plates (arXiv, 2010)", "u": "https://arxiv.org/pdf/1005.4442" },
+        { "t": "Daina Taimiņa (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Daina_Taimi%C5%86a" }
+      ]
+    },
+    "long_trefoil": {
+      "y": 1958,
+      "who": ["gardner", "fox", "conway"],
+      "text": "Fold the arms, take both ends of a string, unfold: it has this knot. No one has proved, says Martin Gardner, that its mirror image, tied next, cannot undo it. But “this is not so”, writes Ralph Fox in 1961: a two-sided sheet edged by the string needs a handle for each. John Conway had rediscovered a proof at school.",
+      "sources": [
+        { "t": "R. H. Fox, A quick trip through knot theory, pages 140 to 142 (University of Georgia, 1961)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/quickfox.pdf" },
+        { "t": "M. Gardner, Left or right?, pages 167 and 168 of his first book of columns, from Scientific American, March 1958 (Internet Archive, to borrow)", "u": "https://archive.org/details/scientificameric00gard/page/167/mode/1up" },
+        { "t": "M. Gardner, Knotted Doughnuts, pages 60 to 62, with Conway’s proof (Internet Archive, to borrow)", "u": "https://archive.org/details/knotteddoughnuts00mart/page/60/mode/1up" }
+      ]
+    },
+    "sextic_page": {
+      "y": 1974,
+      "who": ["arnold", "varchenko", "brieskorn"],
+      "text": "Vladimir Arnold cannot leave the Soviet Union. His talk on critical points can: Alexander Varchenko smuggles it out, Egbert Brieskorn gives it in Vancouver. Simple ones come singly; where three curves touch, with these rings round the point, there is one for each shape of torus. Three discs, twelve bands: four handles.",
+      "sources": [
+        { "t": "V. I. Arnold, Critical points of smooth functions, delivered by E. Brieskorn (Proceedings of the congress in Vancouver, 1974, pages 19 to 39)", "u": "https://web.archive.org/web/20131228045844/http://www.mathunion.org/ICM/ICM1974.1/Main/icm1974.1.0019.0040.ocr.pdf" },
+        { "t": "A. Givental, As a matter of thought, in memory of Arnold (Berkeley, 2010)", "u": "https://math.berkeley.edu/~giventh/arnold_en.pdf" },
+        { "t": "K. Saito, Einfach-elliptische Singularitäten, page 295, on the three curves and their torus (Inventiones mathematicae, 1974, in German)", "u": "https://gdz.sub.uni-goettingen.de/download/pdf/PPN356556735_0023/LOG_0024.pdf#page=8" }
+      ]
+    }
+  },
+  "people": {
+    "freedman": { "name": "Michael Freedman", "born": 1951, "died": null, "tag": "topologist, San Diego and Microsoft" },
+    "skora": { "name": "Richard Skora", "born": null, "died": null, "tag": "topologist" },
+    "riley": { "name": "Robert Riley", "born": 1935, "died": 2000, "tag": "topologist, Southampton and Binghamton" },
+    "pentecost": { "name": "Cari Pentecost", "born": null, "died": null, "tag": "chemist, Los Angeles" },
+    "stoddart": { "name": "Fraser Stoddart", "born": 1942, "died": 2024, "tag": "chemist, Los Angeles and Northwestern" },
+    "yusef": { "name": "Yusef of Morocco", "born": 1882, "died": 1927, "tag": "sultan of Morocco from 1912" },
+    "dudeney": { "name": "Henry Dudeney", "born": 1857, "died": 1930, "tag": "writer of puzzles, Sussex" },
+    "pham": { "name": "Frédéric Pham", "born": 1938, "died": null, "tag": "mathematical physicist, Saclay and Nice" },
+    "brieskorn": { "name": "Egbert Brieskorn", "born": 1936, "died": 2013, "tag": "geometer, Göttingen and Bonn" },
+    "giroux": { "name": "Emmanuel Giroux", "born": 1961, "died": null, "tag": "geometer, Lyon and Montreal" },
+    "goodman-n": { "name": "Noah Goodman", "born": null, "died": null, "tag": "topologist, now cognitive scientist" },
+    "harer": { "name": "John Harer", "born": null, "died": null, "tag": "mathematician, Duke University" },
+    "simony": { "name": "Oskar Simony", "born": 1852, "died": 1915, "tag": "mathematician and explorer, Vienna" },
+    "zollner": { "name": "Karl Friedrich Zöllner", "born": 1834, "died": 1882, "tag": "astrophysicist, Leipzig" },
+    "wildey": { "name": "Thomas Wildey", "born": 1782, "died": 1861, "tag": "blacksmith, London and Baltimore" },
+    "plateau": { "name": "Joseph Plateau", "born": 1801, "died": 1883, "tag": "physicist, Ghent" },
+    "richey": { "name": "Lauren Richey", "born": null, "died": null, "tag": "student of physics, Utah" },
+    "genocchi": { "name": "Angelo Genocchi", "born": 1817, "died": 1889, "tag": "mathematician, Turin" },
+    "peano": { "name": "Giuseppe Peano", "born": 1858, "died": 1932, "tag": "mathematician and logician, Turin" },
+    "henderson-d": { "name": "David Henderson", "born": 1939, "died": 2018, "tag": "geometer, Cornell" },
+    "varchenko": { "name": "Alexander Varchenko", "born": 1949, "died": null, "tag": "mathematician, Moscow and Chapel Hill" }
+  }
+}

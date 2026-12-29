@@ -37,7 +37,7 @@ import { askBack, noteUse, openContext } from './rooms.js';
 import { onSmallPicture, painterAhead, programsAhead } from './programs-ahead.js';
 import { loop } from './loop.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
-import { mirrorInk4, mirrorPen } from './marks.js';
+import { crowdedAt, markMost, mirrorInk4, mirrorPen } from './marks.js';
 import { mdot } from './hyp.js';
 import { isGeoStale } from './tree.js';
 import { createGpuFenceTracker, fenceMetrics } from './gpu-monitor.js';
@@ -67,8 +67,8 @@ uniform vec3 uTint;              // the ink of the outlines
 uniform float uLineA;            // the outline's strength
 uniform vec2 uBack;              // the exposure's beginning and end, in steps back from now
 uniform vec4 uMirror;            // the mirrors' ink and its strength; 0 where the pane draws them, or nobody
-uniform float uMirrorHalf;       // half their width, css px
-uniform float uAllLines;         // a unit of so few px and less is all mirrors: no place of the piece is half a line's width from every one
+uniform vec3 uMirrorLaw;         // half their width, css px; how near two of them stand where they are gone (marks.js, crowdedAt); and half of how wide one is at the most on the surface, the plane's unit (lineRoom)
+uniform vec2 uAllLines;          // a unit of so few px and less has mirrors too close to be told apart; and how much of the plane they cover there
 uniform float uLinesApart;       // a radial view: how far apart the mirrors stand where they do so the most, in the plane's unit; 0 elsewhere (linesOut)
 uniform highp sampler2D uTips;   // where a mirror runs to a cusp, two to a wall: the ideal point, and 1
 uniform vec3 uRingInk;
@@ -124,9 +124,9 @@ void main() {
   // (a pixel by the rim, whose copy is too small to draw, is not folded: it is the ground, or nothing but mirrors)
   float mine = form(qPic, uSizeBy), unit = unitBy(mine);
   // (toward the rim of the disc the mirrors crowd in its last few px, and are the gray of one line there. A radial view has a tenth of its
-  // radius for that, a pale ring 40 px wide on his laptop: its mirrors go out where they stand from three px to one apart, as they do up a cusp)
-  float linesOut = uLinesApart > 0.0 ? clamp((uLinesApart * unit - 1.0) / 2.2, 0.0, 1.0) : 1.0;
-  if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines || linesOut <= 0.0)) { lay(c, uMirror.rgb, uMirror.a * linesOut); o = inside < 1.0 ? mix(outside, c, inside) : c; return; }
+  // radius for that, a pale ring 40 px wide on his laptop: its mirrors go out where they crowd, as they do up a cusp)
+  float gone = uMirrorLaw.y, linesOut = uLinesApart > 0.0 ? clamp((uLinesApart * unit / gone - 1.0) / 2.2, 0.0, 1.0) : 1.0;
+  if (uReach * uGrow * unit < ${FOLD_LEAST.toFixed(2)} && (uMirror.a <= 0.0 || unit <= uAllLines.x || linesOut <= 0.0)) { lay(c, uMirror.rgb, uMirror.a * linesOut * uAllLines.y); o = inside < 1.0 ? mix(outside, c, inside) : c; return; }
   ivec2 cell = ivec2(clamp(pos / uSize, vec2(0.0), vec2(0.999)) * vec2(uSeedN));
   vec4 m0 = texelFetch(uSeeds, ivec2(3 * cell.x, cell.y), 0);
   mat3 M = mat3(m0.xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 1, cell.y), 0).xyz, texelFetch(uSeeds, ivec2(3 * cell.x + 2, cell.y), 0).xyz);
@@ -172,14 +172,17 @@ void main() {
     }
   }
   if (uMirror.a > 0.0) {
-    float line = 0.0;
-    // (the mirrors: a line where the nearest is within half its width. All of them are one ink laid once, as the canvas strokes
-    // them: where they crowd to the rim they are the gray of one line. A place the folding did not get home is beyond one still)
+    // (of: how large a copy is here, in a radial view the mean of what it is along the radius and across it, as the marks have it: marks.js, screenScaleAt. Not asked where a line has no end to its room, on a surface that is all funnel)
+    bool isHeld = uMirrorLaw.z < 1e5;
+    float of = unit; if (isHeld && uChart == 5) { vec2 both = radialPlace(mine).xy; of = uRpx * sqrt(both.x * both.y); }
+    float line = home ? 0.0 : uAllLines.y, half_ = (isHeld ? min(uMirrorLaw.x, uMirrorLaw.z * of) : uMirrorLaw.x) * uDpr;
+    // (the mirrors: a line where the nearest is within half its width, and that is no more than so much of a copy. All of them are one ink laid once, as the canvas strokes
+    // them. A place the folding did not get home has the mean of them)
     for (int i = 0; i < ${MAX_FLUID_WALLS}; i++) {
-      if (i >= uWallCount || line >= 1.0) break;
+      if (i >= uWallCount || line >= 1.0 || !home) break;
       if (!(uWallInv1[i].w > 0.0)) continue;
       vec3 w = uWallW[i].xyz - vec3(0.0, 0.0, 1.0);
-      float gap = -form(q, w), wide = pressed ? length(vec2(form(vx, w), form(vy, w))) : px * sqrt(2.0 * w.z + gap * gap), here = clamp(0.5 + uMirrorHalf * uDpr - gap / max(1e-12, wide), 0.0, 1.0);
+      float gap = -form(q, w), wide = pressed ? length(vec2(form(vx, w), form(vy, w))) : px * sqrt(2.0 * w.z + gap * gap), off = gap / max(1e-12, wide), here = clamp(min(0.5, half_ - off) + min(0.5, half_ + off), 0.0, 1.0);
       if (here <= line) continue;
       // (towards a cusp the lines crowd, and go out where they stand from three px to one apart, if there is the room for it on
       // the screen: disc-paint-2d.js, paintCrownMirrors)
@@ -187,7 +190,7 @@ void main() {
       for (int j = 0; j < 2; j++) {
         vec4 tip = texelFetch(uTips, ivec2(j, i), 0);
         // (how large the cusp's own disc is there, half of what it takes of the radius: chart.js, projectIdeal)
-        if (tip.w > 0.5) { float far = max(1e-9, abs(form(tip.xyz, by))), room = uChart == 5 ? 0.5 * uRpx * max(0.0, 1.0 - radialR(log(max(1.0, far)))) : (uChart == 1 || uChart == 4 ? uUhp.y : uRpx) / far; left = min(left, max(clamp((-0.5 * unit * form(q, tip.xyz) - 1.0) / 2.2, 0.0, 1.0), clamp(2.0 - 0.25 * sqrt(12.8 * room), 0.0, 1.0))); }
+        if (tip.w > 0.5) { float far = max(1e-9, abs(form(tip.xyz, by))), room = uChart == 5 ? 0.5 * uRpx * max(0.0, 1.0 - radialR(log(max(1.0, far)))) : (uChart == 1 || uChart == 4 ? uUhp.y : uRpx) / far; left = min(left, max(clamp((-0.5 * unit * form(q, tip.xyz) / gone - 1.0) / 2.2, 0.0, 1.0), clamp(2.0 - 0.35 * sqrt(12.8 * room / gone), 0.0, 1.0))); }
       }
       line = max(line, here * left);
     }
@@ -276,9 +279,9 @@ export function foldOf(set) {
     const s = tipLength(X, a, b) / (X[2] < 0 ? -1 : 1);
     tips.set([X[0] * s, X[1] * s, X[2] * s, 1], 4 * (2 * i + put++));
   }
-  // (a piece with mirrors for all its walls: half a line's width covers it where its inner circle has no more px across)
-  const allLines = mirror.length && mirror.every(Boolean) ? (0.5 * mirrorPen(true)) / Math.max(1e-6, innerRadius(set, tips)) : 0;
-  return (set._fold = { buf, wallCount, inradiusCosh, times, tips, mirrors: mirror.some(Boolean), allLines, linesApart: mirror.some(Boolean) ? 2 * mirrorRoom(set, at.filter((_, i) => mirror[i])) : 0 });
+  // (a piece with mirrors for all its walls: they are not to be told apart where its inner circle is a pixel across)
+  const inner = mirror.length && mirror.every(Boolean) ? Math.max(1e-6, innerRadius(set, tips)) : Infinity;
+  return (set._fold = { buf, wallCount, inradiusCosh, times, tips, mirrors: mirror.some(Boolean), inner, linesApart: mirror.some(Boolean) ? 2 * mirrorRoom(set, at.filter((_, i) => mirror[i])) : 0 });
 }
 /** The most room that a place of the piece about its scroll has from the nearest of these walls, its mirrors. */
 function mirrorRoom(set, mirrors) {
@@ -372,10 +375,11 @@ export function createFoldPainter(gl, P) {
     const { faint, tint: [red, green, blue, much] } = inksOf(dark);
     gl.uniform1f(u.uFaint, faint); gl.uniform3f(u.uTint, red, green, blue); gl.uniform1f(u.uLineA, much);
     const ink = pic.mirrors && F.mirrors ? mirrorInk4(dark, true) : null;
-    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); gl.uniform1f(u.uMirrorHalf, 0.5 * mirrorPen(true));
-    // (the strip has no rim that they could crowd to)
-    const isRadial = G.chartId === RADIAL_ID, crowds = isRadial && !isStripGeom(G);
-    gl.uniform1f(u.uAllLines, isRadial ? 0 : F.allLines); gl.uniform1f(u.uLinesApart, crowds ? F.linesApart : 0); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
+    gl.uniform4f(u.uMirror, ink ? ink[0] : 0, ink ? ink[1] : 0, ink ? ink[2] : 0, ink ? ink[3] : 0); const most = markMost(pic.W, pic.H), half = 0.5 * mirrorPen(true, most), isRadial = G.chartId === RADIAL_ID, crowds = isRadial && !isStripGeom(G);      // (the strip has no rim that they could crowd to)
+    // (a triangle's mirrors, so wide of the plane's own measure, leave the middle of it bare: as much as its inner circle, that much smaller, is of the whole one)
+    const room = Math.min(1e6, pic.lineRoom || 1e6) / 2, bare = Math.max(0, 1 - Math.min(room, half / Math.max(1e-6, 0.55 / F.inner)) / F.inner);
+    gl.uniform3f(u.uMirrorLaw, half, crowdedAt(most).lo, room);
+    gl.uniform2f(u.uAllLines, isRadial ? 0 : 0.55 / F.inner, 1 - bare * bare); gl.uniform1f(u.uLinesApart, crowds ? F.linesApart : 0); gl.uniform1i(u.uTips, bindTex2D(gl, tips, 4));
     const stops = pic.ring ? pic.ring.stops : null, rgb = stops && clockRimColor(cls, dark, bg, set.cover, pic.ring.least), nRing = rgb ? Math.min(RING_STOPS, stops.length) : 0;
     for (let i = 0; i < nRing; i++) { ring[2 * i] = stops[i].r; ring[2 * i + 1] = stops[i].w; }
     gl.uniform1i(u.uRingN, nRing); gl.uniform2fv(u.uRing, ring);
@@ -394,18 +398,18 @@ export function createFoldPainter(gl, P) {
  *   W, H      its size, css px; dark, bg: the theme and the ground's three bytes; still: the Scrolls
  *   cls, expo what each kind of copy shows (kindsAt), and how far the fronts go in the exposure (clocks-exposure.js)
  *   closed    the surface has no open end: the far copies merge into a ring at a round rim
- *   mirrors   the mirrors' lines are this painter's to draw
+ *   mirrors   the mirrors' lines are this painter's to draw; lineRoom: and so wide at the most on the surface (marks.js, lineRoom)
  */
-export function foldPicture({ set, G, T, W, H, dark, bg, still, cls, expo, closed, mirrors, finer = 1 }) {
+export function foldPicture({ set, G, T, W, H, dark, bg, still, cls, expo, closed, mirrors, lineRoom = Infinity, finer = 1 }) {
   if (!canFold(set, G) || !bg) return null;
   if (finer > 1) { G = { ...G, cx: G.cx / finer, cy: G.cy / finer, Rpx: G.Rpx / finer }; W /= finer; H /= finer; }
   const view = G.chartId === RADIAL_ID ? G : null, round = !!view || G.chartId === DISC_ID || G.chartId === KLEIN_ID;
   const ring = closed && round && set.cover > 0 ? clockRimRing({ cx: G.cx, cy: G.cy, Rpx: G.Rpx, klein: G.chartId === KLEIN_ID, view }, set.r, FOLD_LEAST, FOLD_DOT_FULL, W, H) : null;
-  return { set, G, W, H, dark, bg, still, cls, expo, mirrors: !!mirrors, over: false, seeds: seedsOf(set, G, T, W, H), ring };
+  return { set, G, W, H, dark, bg, still, cls, expo, lineRoom, mirrors: !!mirrors, over: false, seeds: seedsOf(set, G, T, W, H), ring };
 }
 /** … and of its mirrors' lines alone, to lie over a print that draws its own copies (draw-view.js). */
-export function foldLines({ set, G, T, W, H, dark }) {
-  const pic = foldPicture({ set, G, T, W, H, dark, bg: NO_GROUND, still: true, cls: NO_KINDS, expo: null, closed: false, mirrors: true });
+export function foldLines({ set, G, T, W, H, dark, lineRoom }) {
+  const pic = foldPicture({ set, G, T, W, H, dark, lineRoom, bg: NO_GROUND, still: true, cls: NO_KINDS, expo: null, closed: false, mirrors: true });
   if (pic) pic.over = true;
   return pic;
 }

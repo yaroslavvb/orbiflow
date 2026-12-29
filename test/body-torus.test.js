@@ -13,7 +13,7 @@ import { createBodyFigure, wordOf } from '../src/body-figure.js';
 import { edgesOf } from '../src/cut-band-edge.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
 import { giveFigure, printedShape } from '../src/printed-shapes.js';
-import { SHAPES, TORUS_R, TORUS_r } from '../src/surface-shapes.js';
+import { TORUS, TORUS_R, TORUS_r } from '../src/torus-shape.js';
 import { MODEL_R, meshOf } from '../src/surface-mesh.js';
 import { axesOf, viewOf } from '../src/turn.js';
 import { HOME_EYE } from '../src/round-plate.js';
@@ -37,7 +37,7 @@ const turnOf = ([x, , z]) => Math.atan2(z, x - SCALE * TORUS_R) / TAU;
 
 test('the figure is the page\'s donut: closed, each of its points stands on that, in its light, and wears the place of the print that is there', () => {
   assert.ok(isTorus(makeModel('o')) && !isTorus(makeModel('2222')) && !isTorus(makeModel('oo')) && !isTorus(makeModel('**')));
-  const { place } = meshOf(SHAPES.torus), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(place), own = (p) => axes.map((a) => a.reduce((s, v, i) => s + v * p[i], 0) / SCALE ** 2);
+  const { place } = meshOf(TORUS), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(place), own = (p) => axes.map((a) => a.reduce((s, v, i) => s + v * p[i], 0) / SCALE ** 2);
   for (const how of MANY) {
     const { shape } = torus(how, { open: 0 }), { pos, norm, uv, tri } = shape.mesh.at(1), { r, u, e } = axesOf(shape.start), world = (A, i) => [0, 1, 2].map((k) => r[k] * A[3 * i] + u[k] * A[3 * i + 1] + e[k] * A[3 * i + 2]), says = JSON.stringify(how);
     assert.equal(shape.id, 'torus');

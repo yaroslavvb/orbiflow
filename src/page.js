@@ -11,6 +11,7 @@ import './frame-clock.js'; // first: full-rate requestAnimationFrame inside spac
 import { loop, request, later } from './loop.js';
 import { perf } from './perf.js';
 import { getFlags, onFlagsChange } from './flags.js';
+import { installThirdRefresh } from './third-refresh.js';
 import { getKnobs, onKnobsChange } from './knobs.js';
 import { COLORS } from './model.js';
 import { setSceneDefer } from './pattern.js';
@@ -89,6 +90,7 @@ const ask = createPageAsk(page, { fluidHasPiece: () => !!(parts.fluid && parts.f
 const all = { page, ask, parts, dom };
 
 const { $, still, rootEl, p2El, stage2, activeTouchPtrs } = dom;
+installThirdRefresh(rootEl);
 const print = page.print;
 const { fluidy, strandy, woven, styleOf, marksDefault, marksOn, activeSphereChart, activeEuclidChart, renderChart, renderFlatChart, renderSphereChart, renderMarks } = ask;
 
@@ -219,7 +221,7 @@ parts.places = createPagePlaces(all);
     RGB, still, spans, finishChainGl,
     // (a figure that opens may ask for another picture of the globe than the closed one's: torus-print.js, layOut)
     getSphereChart: () => parts.loop?.torusPrint.chart() || renderSphereChart(), getPatZoom: renderZoom,
-    getDrawing: () => surfaceViews.drawing(),
+    getDrawing: () => surfaceViews.drawing(), isDrawingComing: () => surfaceViews.coming(),
     getActiveTouchPtrs: () => activeTouchPtrs,
     // (and at the end of Unfold the mirrors are drawn over the Pattern: torus-print.js, omits)
     getOmitGen: () => parts.timeColor.tcOverlay?.omitFilter?.() ?? parts.loop?.torusPrint.omits ?? null,

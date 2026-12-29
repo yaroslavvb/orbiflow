@@ -1,0 +1,156 @@
+{
+  "models": {
+    "morin": {
+      "y": 1967,
+      "who": ["morin", "froissart"],
+      "text": "Halfway through turning a sphere inside out, suggests the physicist Marcel Froissart in Seattle, a quarter turn should swap outside and inside: the rest is then the first half run backwards. Bernard Morin models it in plasticine. All can see the outside; only Morin, who is blind, can describe the nine chambers within.",
+      "sources": [
+        { "t": "F. Apéry and G. Francis, A tribute to Bernard Morin (University of Illinois, 2020)", "u": "https://gkfweb.math.illinois.edu/morinapery5feb22/MorinObituary24dec20.pdf" },
+        { "t": "J. M. Sullivan, The Optiverse and other sphere eversions (arXiv)", "u": "https://arxiv.org/abs/math/9905020" },
+        { "t": "Morin surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Morin_surface" }
+      ]
+    },
+    "horned_sphere": {
+      "y": 1924,
+      "who": ["alexander"],
+      "text": "J. W. Alexander lets a sphere grow two horns, splits each, hooks the branches together, and so on for ever (a drawing has to stop). It is still a sphere, but a loop round one horn never comes off. His note ends by withdrawing a proof that no such thing exists, “announced by me two years ago, but never published”.",
+      "sources": [
+        { "t": "J. W. Alexander, An example of a simply connected surface bounding a region which is not simply connected (1924)", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/alex11.pdf" },
+        { "t": "L. Grillet, 3D printed models of wild spheres (Bridges, 2022)", "u": "https://archive.bridgesmathart.org/2022/bridges2022-413.pdf" },
+        { "t": "Alexander horned sphere (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Alexander_horned_sphere" }
+      ]
+    },
+    "fox_artin": {
+      "y": 1948,
+      "who": ["fox", "artin"],
+      "text": "Ralph Fox and Emil Artin spoil a sphere with a single horn. Each loop of it is pulled through the last, smaller and smaller, without end: “just the chain stitch of knitting”, says a footnote. Inside and outside match a round ball’s, yet no stretching of space makes it round. One point forbids it, where the horn ends.",
+      "sources": [
+        { "t": "L. Grillet, 3D printed models of wild spheres (Bridges, 2022)", "u": "https://archive.bridgesmathart.org/2022/bridges2022-413.pdf" },
+        { "t": "Fox and Artin, Some wild cells and spheres in three-dimensional space (Annals of Mathematics, 1948)", "u": "https://doi.org/10.2307/1969408" },
+        { "t": "Wild arc (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Wild_arc" }
+      ]
+    },
+    "gomboc": {
+      "y": 1995,
+      "who": ["domokos", "arnold", "varkonyi"],
+      "text": "At a Hamburg congress Gábor Domokos lives on a hot dog a day to afford lunch with Vladimir Arnold; they talk on the last day. Flat shapes without dents balance on edge in at least four ways. Solids may need fewer, says Arnold. In 2006 Domokos and Péter Várkonyi find one with two: no hidden weight, yet it rights itself.",
+      "sources": [
+        { "t": "G. Domokos, My lunch with Arnol’d (The Mathematical Intelligencer, 2006)", "u": "https://www.gomboc.eu/docs/99.pdf" },
+        { "t": "Várkonyi and Domokos, Mono-monostatic bodies: the answer to Arnold’s question (2006)", "u": "https://www.gomboc.eu/docs/100.pdf" },
+        { "t": "Gömböc (Wikipedia)", "u": "https://en.wikipedia.org/wiki/G%C3%B6mb%C3%B6c" }
+      ]
+    },
+    "oloid": {
+      "y": 1970,
+      "who": ["schatz"],
+      "text": "Swiss patent number 500,000 goes to the sculptor Paul Schatz for a body that tumbles as it rolls. In 1929 he had cut from a cube a belt of blocks that turns inside out; a diagonal, carried along, sweeps out this shape. It rolls on its whole skin, touching in a line as long as that diagonal. It stirs lakes and sewage.",
+      "sources": [
+        { "t": "Oloid (Wikipedia, in German)", "u": "https://de.wikipedia.org/wiki/Oloid" },
+        { "t": "Swiss patent 500 000 (Google Patents, in German)", "u": "https://patents.google.com/patent/CH500000A/de" },
+        { "t": "Dirnböck and Stachel, The development of the oloid (Journal for Geometry and Graphics, 1997)", "u": "https://www.geometrie.tuwien.ac.at/stachel/jgg0113.pdf" }
+      ]
+    },
+    "sphericon": {
+      "y": 1969,
+      "when": "about 1969",
+      "who": ["roberts-c", "boeding", "hirsch-d"],
+      "text": "Colin Roberts, a joiner’s apprentice, asks if a Möbius strip needs a hole. He planes this in mahogany, one face, two edges, gives it to his sister and forgets it until 1997. Meanwhile a sculpture rolls off Alan Boeding’s desk: he bends the two edges in pipe and dances on them. David Hirsch’s patent becomes a toy duck.",
+      "sources": [
+        { "t": "I. Stewart, Cone with a twist (Scientific American, 1999)", "u": "https://web.archive.org/web/20190212154635/http://www.mathias.org/steve/sphericons/sa.htm" },
+        { "t": "A. Boeding, Circle dancing (The Christian Science Monitor, 1988)", "u": "https://www.csmonitor.com/1988/0427/ualan.html" },
+        { "t": "Sphericon (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Sphericon" }
+      ]
+    },
+    "meissner": {
+      "y": 1911,
+      "who": ["meissner", "man-ray"],
+      "text": "Ernst Meissner rounds three edges of a swollen tetrahedron until it is equally wide in every direction, like a ball: a flat plate glides on a few of them. Nothing of the same width is thought to hold less. Man Ray photographs one in Paris and in 1949 paints it as Hamlet: it reminds him of a skull and Ophelia’s breast.",
+      "sources": [
+        { "t": "Kawohl and Weber, Meissner’s mysterious bodies (2011)", "u": "https://www.mi.uni-koeln.de/mi/Forschung/Kawohl/kawohl/pub100.pdf" },
+        { "t": "Man Ray, Shakespearean Equation: Hamlet (Cleveland Museum of Art)", "u": "https://www.clevelandart.org/art/1992.301" },
+        { "t": "Reuleaux tetrahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Reuleaux_tetrahedron" }
+      ]
+    },
+    "monge_ellipsoid": {
+      "y": 1796,
+      "who": ["monge"],
+      "text": "Through every point but four run two lines of strongest and weakest bend. Gaspard Monge traces them round the four, which he calls umbilics. France’s new parliament, he proposes, should sit under the upper half: ribs along the lines, glass between, a chandelier at each umbilic, the speaker under one. It is never built.",
+      "sources": [
+        { "t": "G. Monge, Application de l’analyse à la géométrie, pp. 154–156 (edition of 1850, in French)", "u": "https://archive.org/details/bub_gb_iCEOAAAAQAAJ" },
+        { "t": "J. Sotomayor, Historical comments on Monge’s ellipsoid (arXiv)", "u": "https://arxiv.org/abs/math/0411403" },
+        { "t": "J. Sotomayor, An encounter in the realm of structural stability (arXiv, 2020)", "u": "https://arxiv.org/abs/2009.05638" }
+      ]
+    },
+    "heart": {
+      "y": 1988,
+      "when": "late 1980s",
+      "who": ["taubin", "hauser"],
+      "text": "Gabriel Taubin, at work on a thesis about computers that see, builds surfaces with awkward points, where the equation fixes no tangent plane. One comes out as a heart. It is awkward at the notch, the tip and all round the middle, where the eye sees nothing amiss. Herwig Hauser’s gallery in Vienna calls it Süss: sweet.",
+      "sources": [
+        { "t": "I. Peterson, Algebraic hearts (Mathematical Association of America, 2002)", "u": "https://web.archive.org/web/20070209171305/http://www.maa.org/mathland/mathtrek_02_11_02.html" },
+        { "t": "Heart surface (MathWorld)", "u": "https://mathworld.wolfram.com/HeartSurface.html" },
+        { "t": "H. Hauser, Gallery of singular algebraic surfaces (University of Vienna)", "u": "https://homepage.univie.ac.at/herwig.hauser/gallery.html" }
+      ]
+    },
+    "tannery_pear": {
+      "y": 1892,
+      "who": ["tannery", "zoll"],
+      "text": "On a round ball every straight path comes back to its start. Jules Tannery finds another shape where it does: set off at a slant, and after two turns the path closes in a bent figure eight. The price is a sharp tip, with only 120 degrees round it. Otto Zoll, a student of Hilbert’s, publishes one without in 1903.",
+      "sources": [
+        { "t": "Tannery’s pear (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/tannery/tannery.shtml" },
+        { "t": "G. Valent, Zoll and Tannery metrics from a superintegrable geodesic flow (arXiv)", "u": "https://arxiv.org/abs/1404.1793" },
+        { "t": "Zoll surface (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Zoll_surface" }
+      ]
+    },
+    "tannery_lemon": {
+      "y": 1975,
+      "who": ["berger"],
+      "text": "Marcel Berger’s seminar meets in the village of Besse over shapes where every straight walk leads home. On this one, with tips of 120 and 180 degrees, it takes up to five turns. In French such a meeting is a round table, so the book is signed Arthur Besse. Bourbaki’s first congress, they hear later, had the same hotel.",
+      "sources": [
+        { "t": "M. Berger, Yves et Arthur: quelques souvenirs (Annales de l’Institut Fourier, 2007, in French)", "u": "https://aif.centre-mersenne.org/item/10.5802/aif.2326.pdf" },
+        { "t": "Lange and Soethe, Sharp systolic inequalities for rotationally symmetric 2-orbifolds (arXiv)", "u": "https://arxiv.org/abs/2108.13183" },
+        { "t": "Arthur Besse (Wikipedia, in French)", "u": "https://fr.wikipedia.org/wiki/Arthur_Besse" }
+      ]
+    },
+    "spindle_2": {
+      "y": 1838,
+      "who": ["minding", "liebmann"],
+      "text": "That a whole sphere cannot be bent is well known, says Ferdinand Minding. (Heinrich Liebmann proves it 61 years on.) But slit from pole to pole it winds up tighter, parts of it lying on others. Wound exactly twice round it makes this, with 180 degrees round either tip: every point between is two points of the sphere.",
+      "sources": [
+        { "t": "F. Minding, Ueber die Biegung krummer Flächen, pp. 367–368 (Crelle’s Journal, 1838, in German)", "u": "https://zenodo.org/records/1917393" },
+        { "t": "H. Karcher, Surfaces of revolution with constant Gauss curvature (3D-XplorMath)", "u": "https://www.virtualmathmuseum.org/docs/ConstKSurfofRev.pdf" },
+        { "t": "Heinrich Liebmann (Wikipedia, in German)", "u": "https://de.wikipedia.org/wiki/Heinrich_Liebmann" }
+      ]
+    },
+    "spindle_3": {
+      "y": 2003,
+      "who": ["carroll-s", "guica", "minding"],
+      "text": "Sean Carroll and Monica Guica give the world two hidden dimensions, shaped like this: a ball with a slice out, the gap closed. If empty space grows heavier, only the tips sharpen. An American football, they call it; sadly, they add, no model true to length fits into ordinary space. Ferdinand Minding’s, of 1838, does.",
+      "sources": [
+        { "t": "Carroll and Guica, Sidestepping the cosmological constant with football-shaped extra dimensions (arXiv)", "u": "https://arxiv.org/abs/hep-th/0302067" },
+        { "t": "F. Minding, Ueber die Biegung krummer Flächen, pp. 367–368 (Crelle’s Journal, 1838, in German)", "u": "https://zenodo.org/records/1917393" }
+      ]
+    }
+  },
+  "people": {
+    "froissart": { "name": "Marcel Froissart", "born": 1934, "died": 2015, "tag": "theoretical physicist, Paris" },
+    "alexander": { "name": "J. W. Alexander", "born": 1888, "died": 1971, "tag": "topologist, Princeton" },
+    "fox": { "name": "Ralph Fox", "born": 1913, "died": 1973, "tag": "topologist, Princeton" },
+    "domokos": { "name": "Gábor Domokos", "born": 1961, "died": null, "tag": "engineer and mathematician, Budapest" },
+    "varkonyi": { "name": "Péter Várkonyi", "born": 1979, "died": null, "tag": "engineer, Budapest" },
+    "roberts-c": { "name": "Colin Roberts", "born": null, "died": null, "tag": "joiner, Baldock, England" },
+    "boeding": { "name": "Alan Boeding", "born": null, "died": null, "tag": "sculptor and dancer, Indiana" },
+    "hirsch-d": { "name": "David Hirsch", "born": null, "died": null, "tag": "inventor of games and toys, Israel" },
+    "meissner": { "name": "Ernst Meissner", "born": 1883, "died": 1939, "tag": "professor of mechanics, Zürich" },
+    "man-ray": { "name": "Man Ray", "born": 1890, "died": 1976, "tag": "artist and photographer, Paris" },
+    "monge": { "name": "Gaspard Monge", "born": 1746, "died": 1818, "tag": "geometer, Mézières and Paris" },
+    "taubin": { "name": "Gabriel Taubin", "born": null, "died": null, "tag": "computer scientist, IBM and Brown" },
+    "hauser": { "name": "Herwig Hauser", "born": 1956, "died": null, "tag": "algebraic geometer, Vienna" },
+    "tannery": { "name": "Jules Tannery", "born": 1848, "died": 1910, "tag": "mathematician, Paris" },
+    "zoll": { "name": "Otto Zoll", "born": null, "died": null, "tag": "mathematician, Göttingen" },
+    "berger": { "name": "Marcel Berger", "born": 1927, "died": 2016, "tag": "geometer, Paris" },
+    "liebmann": { "name": "Heinrich Liebmann", "born": 1874, "died": 1939, "tag": "geometer, Leipzig and Heidelberg" },
+    "carroll-s": { "name": "Sean Carroll", "born": 1966, "died": null, "tag": "physicist, Chicago and Johns Hopkins" },
+    "guica": { "name": "Monica Guica", "born": null, "died": null, "tag": "theoretical physicist, Chicago" }
+  }
+}

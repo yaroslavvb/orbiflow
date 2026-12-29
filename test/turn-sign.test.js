@@ -8,20 +8,22 @@ import { createTurnSign } from '../src/turn-sign.js';
 import { createPageMotion } from '../src/page-motion.js';
 import { createCameraAccumulator } from '../src/camera-accumulator.js';
 import { sceneNear } from '../src/place-target.js';
+import { LENS_LONG, badgeOf, cornerRadius, markMost, markRim, mirrorPen } from '../src/marks.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 const DEG = Math.PI / 180, SHIFT = { pointerType: 'mouse', shiftKey: true }, [W, H] = [1200, 800];
 /** A canvas that keeps the strokes of its last picture, { ink, width, rows }, how many smears were filled on it, and how often it was cleared. */
-function tablet() {
+function tablet([w, h] = [W, H]) {
   const is = { strokes: [], smears: 0, cleared: 0, row: null, rows: [] }, noop = () => {};
   const ctx = new Proxy({
     clearRect() { is.strokes = []; is.smears = 0; is.cleared++; }, beginPath() { is.rows = []; }, moveTo(x, y) { is.rows.push((is.row = [[x, y]])); }, lineTo(x, y) { is.row.push([x, y]); }, fill() { is.smears++; },
     stroke() { is.strokes.push({ ink: ctx.strokeStyle, width: ctx.lineWidth, rows: is.rows }); },
   }, { get: (own, k) => (k in own ? own[k] : noop) });
-  return Object.assign(is, { canvas: { hidden: true, width: 0, height: 0, clientWidth: W, clientHeight: H, getContext: () => ctx } });
+  return Object.assign(is, { canvas: { hidden: true, width: 0, height: 0, clientWidth: w, clientHeight: h, getContext: () => ctx } });
 }
 /** The surface in that chart with the page's sign over it, and a hand that has turned it by `by` with Shift and rests: a picture of the sign after each frame, as the page's loop has it. */
-function signed(sig, chart) {
-  const S = patternUnder(sig, { chart, picks: true, size: [W, H] }), T = tablet(), lit = { on: false };
+function signed(sig, chart, size = [W, H]) {
+  const S = patternUnder(sig, { chart, picks: true, size }), T = tablet(size), lit = { on: false };
   S.parts.timeColor = { tcOverlay: { isOn: () => lit.on } }; S.parts.theme = { isDark: () => false };
   const sign = createTurnSign({ page: S.page, parts: S.parts, dom: { $: () => T.canvas } }), mid = [S.disc.cx(), S.disc.cy()], spot = (a) => [mid[0] + 220 * Math.cos(a), mid[1] - 220 * Math.sin(a)];
   // (the motion of a frame, as the loop hands it to what lies over the pattern: page-loop.js, stepInput)
@@ -36,10 +38,12 @@ function signed(sig, chart) {
   };
   return { S, T, lit, sign, mid, frames, spot, turn(by, n = 30) { S.say('pointerdown', 1, spot(at), SHIFT); frames(); for (let i = 1, from = at; i <= n; i++) { at = from + (by * i) / n; S.say('pointermove', 1, spot(at), SHIFT); frames(); } frames(40); }, lift: () => S.say('pointerup', 1, spot(at), SHIFT) };
 }
+/** The stops of that surface as it opens there, the nearest first. */
+const signedStops = (sig, chart, size) => { const S = patternUnder(sig, { chart, picks: true, size }); return S.parts.pick.turnStops(S.disc.cx(), S.disc.cy()).filter(({ by }) => by > 0.2).sort((a, b) => a.by - b.by); };
 const askew = ([x, y], mid) => { const a = Math.atan2(mid[1] - y, x - mid[0]) / DEG; return Math.abs(a - 90 * Math.round(a / 90)); };
 /** What the yellow of the last picture is: the rings by their middles, and the lines. */
 function shows({ strokes }) {
-  const yellow = strokes.filter(({ ink }) => /^rgba\(255,214,64/.test(ink)).flatMap(({ rows }) => rows), closed = (r) => r.length > 40 && Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 1e-6 && Math.max(...r.map((p) => Math.hypot(p[0] - r[0][0], p[1] - r[0][1]))) < 30;
+  const yellow = strokes.filter(({ ink }) => /^rgba\(255,214,64/.test(ink)).flatMap(({ rows }) => rows), closed = (r) => r.length > 40 && Math.hypot(r[0][0] - r.at(-1)[0], r[0][1] - r.at(-1)[1]) < 1e-6 && Math.max(...r.map((p) => Math.hypot(p[0] - r[0][0], p[1] - r[0][1]))) < 80;   // (a ring is 24 px from its middle on most screens, and 33 in a large picture)
   return { rings: yellow.filter(closed).map((r) => [0, 1].map((k) => r.slice(1).reduce((s, p) => s + p[k], 0) / (r.length - 1))), lines: yellow.filter((r) => !closed(r)) };
 }
 
@@ -63,6 +67,21 @@ test('at rest at a stop what stands upright is shown there: a ring round a point
     }
   }
   assert.ok(seen.p >= 3 && seen.n >= 7 && seen.ends >= 8 && seen.X >= 1 && seen.across >= 1, JSON.stringify(seen));
+});
+
+test('a ring goes round the mark that stands there, clear of it, a number in its own ring too, and a lit line is wider than the mirror under it, at each of his screens and in the picture of his note of Mon 28 Dec 2026, 12:18', () => {
+  for (const size of [...DEVICES.map(({ viewport: v }) => [v.width, v.height]), [2020, 1387]]) {
+    const most = markMost(...size), said = `${size.join(' by ')}, where the largest mark is ${most} px`;
+    for (const [sig, chart, kind] of [['23i', 'disc', 'ends'], ['442', 'plane', 'n'], ['*532', 'globe', 'ends'], ['*642', 'disc', 'across']]) {
+      const stop = signedStops(sig, chart, size).find(({ of }) => of[kind]); if (!stop) continue;
+      const R = signed(sig, chart, size); R.turn(stop.by + 1.2 * DEG); const yellow = R.T.strokes.filter(({ ink }) => /^rgba\(255,214,64/.test(ink)), dark = R.T.strokes.filter(({ ink }) => /^rgba\(0,0,0/.test(ink));
+      assert.ok(yellow.length === 1 && dark.length === 1 && yellow[0].width > mirrorPen(false, most) && dark[0].width > yellow[0].width + 1.5, `${sig}, ${said}: a line ${yellow[0]?.width} px wide, dark round it ${dark[0]?.width}`);
+      for (const [x, y] of shows(R.T).rings) {
+        const row = yellow[0].rows.find((r) => r.length > 40 && Math.hypot(r[0][0] - x, r[0][1] - y) < 80), far = Math.hypot(row[0][0] - x, row[0][1] - y) - dark[0].width / 2, badge = badgeOf(12, most), reach = Math.max(cornerRadius(3, most) + markRim(most, most) / 2, LENS_LONG * most + markRim(most, most) / 2, badge.r + badge.pen / 2);
+        assert.ok(far > reach && far < 1.6 * reach, `${sig}, ${said}: the ring leaves ${far.toFixed(1)} px free, and a mark reaches ${reach.toFixed(1)}`);
+      }
+    }
+  }
 });
 
 test('beside the stops nothing is shown, nor under a fast hand; and with the hand gone the sign goes in a fifth of a second and gives the canvas back', () => {

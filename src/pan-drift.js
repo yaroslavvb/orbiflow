@@ -43,7 +43,9 @@ function movedPoints(step, m, disc, from, to) {
     if (disc.sphereChart !== step.chart) return null;
     const a = liftToS2(from), b = liftToS2(to);
     if (!a || !b) return null;
-    return [apply(m.st.view, apply(transpose3(step.before), a)), b];
+    const end = apply(m.st.view, apply(transpose3(step.before), a)), { then, radius } = step;
+    // (an open ball of Unfold that has drawn back by the step, open-ball.js: the disc has it as it was before that)
+    return [then ? liftToS2([(end[0] * then.r) / radius, (end[1] * then.r + then.up) / radius]) : end, b];
   }
   if (m.kind !== 'E' || disc.euclidChart !== 'plane') return null;
   // An unrestricted flat pan translates the existing view.

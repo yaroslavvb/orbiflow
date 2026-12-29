@@ -121,6 +121,8 @@ section('his note of Sat 5 Dec 2026, 22:54: a rosette\'s Surface, and what Zip i
     const pose = await P.evaluate(() => { const stands = window.orbiflow.stage.pose, t = (stands.named ?? stands).pieces[0].tube || {}; return { style: t.style, foot: t.cones && t.cones[0] ? t.cones[0].base : null, halfH: t.halfH, waistR: t.waistR }; });
     // (the figure alone: on a wide window the title and the keys lie over the picture's corner)
     const bare = await P.addStyleTag({ content: 'main.app > .fps-row, main.app > .top, main.app > .ctrl-bar, .win-foot, main.app::after { visibility: hidden !important; }' });
+    // (the key of the surface's other drawings lies over the picture, and what it shows has red rims too: since Mon 28 Dec 2026 this one has some)
+    await P.evaluate(() => { document.getElementById('sv-key').style.visibility = 'hidden'; });
     const shot = (await P.locator('#c3').screenshot()).toString('base64');
     await bare.evaluate((el) => el.remove());
     const g = await P.evaluate(async (b64) => {

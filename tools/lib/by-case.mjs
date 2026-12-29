@@ -26,13 +26,13 @@ export const RULES = Object.freeze({
 
 /**
  * The files of src/ that the build writes itself (GENERATED in tools/build.mjs): copies of what is written somewhere
- * else. The census does not read them. One, the geo worker, is a minified bundle of 46 modules of src/, which are
+ * else. The census does not read them. Two, the geo worker and the maker of the drawings of a surface, are minified bundles of modules of src/, which are
  * counted where they are written; a plan's frozen table that reaches the bundle would otherwise be refused there as
  * an engine's new place, in a file that is nobody's, when the bundle is next made again. The other three are lists of
  * data made from cards/ and data/ (JSON), which the census does not read either; none of them holds a place.
  * test/by-case.test.js holds this list to the build's.
  */
-export const GENERATED = Object.freeze(['src/cards-data.js', 'src/famous-data.js', 'src/geo-worker-data.js', 'src/play-cache-data.js']);
+export const GENERATED = Object.freeze(['src/cards-data.js', 'src/famous-data.js', 'src/geo-worker-data.js', 'src/play-cache-data.js', 'src/surface-worker-data.js']);
 export const isGenerated = (file) => GENERATED.includes(file);
 
 /** The files the census reads, by their path from the repository's root: src/*.js as a shell lists them, so nothing under src/vendor and no file whose name begins with a dot; and not the files the build generates. */

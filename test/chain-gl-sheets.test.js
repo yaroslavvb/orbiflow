@@ -18,6 +18,7 @@ import { enterDeepFromChart, deepProjectInto, deepViewRadius } from '../src/hyp-
 import { radialEnds } from '../src/radial-chart.js';
 import { indexAt, sheetOf, sheetLevelFor, stepAt } from '../src/tile-sheet.js';
 import { lightIn, lightOut, parseHexRgb } from '../src/gl-math.js';
+import { lineRoom, markMost } from '../src/marks.js';
 import { createProxyMockGl } from './_gl-mock.js';
 
 const KLEIN = 'k=ooo&p=adC.beA.cfB.def&c=3.93594624883_0.375_1_o0/3.93594624883_0.375_2_o1/3.93594624883_0.375_3_o2/3.93594624883_0.375_0/3.93594624883_0.375_0/3.93594624883_0.375_0';
@@ -49,7 +50,7 @@ function frameOf(m, collar, { chart = 'disc', W = 1212, H = 1082, dpr = 2, V = n
   const tiles = sc.tiles.map((t) => ({ ...t, Mc: V ? mul(V, t.Mc || mul(t.M, m.geo.C[t.y])) : t.Mc }));
   return {
     G, W, H, fboDpr: dpr, chartRpx: G.Rpx, sceneR: null, collar, scene: { ...sc, tiles }, model: m, useCull: true, isEuclid: false, noLines: false,
-    isDisc: chart === 'disc', isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', sharpLinear: true, edgeRgb: [255, 255, 255], zWmax: 1, ribbon: 0.075,
+    isDisc: chart === 'disc', isUhp: chart === 'uhp', isBand: chart === 'band', isKlein: chart === 'klein', sharpLinear: true, edgeRgb: [255, 255, 255], zWmax: 1, ribbon: 0.075, most: markMost(W, H), lineRoom: lineRoom(m),
   };
 }
 
@@ -250,9 +251,9 @@ test('the band\'s picture and the half-plane\'s lie on the print\'s own colour, 
     assert.ok(under && under.every((v) => v > 0 && v < 1), `${sig}, ${chart}: ${under}`);
     assert.ok(fade[0] > 1 && fade[1] > fade[0] && fade[1] < 1.5, `${sig}, ${chart}: the pieces go out between ${fade}`);
   }
-  // (with the group's mirrors over it the edge is of their ink, as close as they lie there)
+  // (with the group's mirrors over it the edge has their ink in it, as close as they lie there: a quarter of the plane is under them, marks.js, lineRoom. Until Mon 28 Dec 2026 they were as wide there as in the middle, and the edge was all but wholly their gray, over 0.5)
   const grey = (more) => { const [r, g, b] = seen('*642', 'band', more).under, v = lightOut(0.2126 * r + 0.7152 * g + 0.0722 * b); return v; }, ink = 'rgba(150,160,168,0.62)';
-  assert.ok(grey({ drawLines: true, segs: [[]], mirrorInk: ink }) > 0.5 && grey({ drawLines: true, segs: [], mirrorInk: ink }) < 0.35, `${grey({ drawLines: true, segs: [[]], mirrorInk: ink })} and ${grey({})}`);
+  assert.ok(grey({ drawLines: true, segs: [[]], mirrorInk: ink }) > 0.32 && grey({ drawLines: true, segs: [], mirrorInk: ink }) < 0.3, `${grey({ drawLines: true, segs: [[]], mirrorInk: ink })} and ${grey({})}`);
   // (a round picture has its end elsewhere, an open end parts the tiles to show the ground, and the plane is none of this)
   for (const [sig, chart, more] of [['642', 'disc'], ['642', 'klein'], ['222f', 'band'], ['222f', 'uhp'], ['642', 'band', { isEuclid: true, isBand: false }]]) {
     const { under, fade } = seen(sig, chart, more);

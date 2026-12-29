@@ -1,5 +1,5 @@
-// cusp-mirrors.test.js — the mirrors that run up a corner at infinity, in the radial views (src/radial-chart.js): a line has the ink that its room to the next one asks for at every place, whole at 3.2 px and gone at one, as in the other charts, and
-// none is missing. Until Mon 28 Dec 2026 they went out along a circle about the corner's place at the rim, as in the charts that keep angles: a black half disc among lines 7 px apart in the log view of ∗23∞. And most of those whose ends both lie past the
+// cusp-mirrors.test.js — the mirrors that run up a corner at infinity, in the radial views (src/radial-chart.js): a line has the ink that its room to the next one asks for at every place, whole at 6.4 px and gone at two, as in the other charts, and
+// none is missing. (3.2 and one until the lines were twice as wide, Mon 28 Dec 2026: marks.js, crowdedAt.) Until Mon 28 Dec 2026 they went out along a circle about the corner's place at the rim, as in the charts that keep angles: a black half disc among lines 7 px apart in the log view of ∗23∞. And most of those whose ends both lie past the
 // rim were left out: of ∗∞∞∞'s about a corner there stood a bundle in the middle and nothing beside it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,13 +11,13 @@ import { scene } from '../src/pattern.js';
 import { chartGeom, projectInto, projectIdeal, radialSeen } from '../src/chart.js';
 import * as radial from '../src/radial-chart.js';
 import { createDiscPaint2D } from '../src/disc-paint-2d.js';
-import { mirrorInk } from '../src/marks.js';
+import { crowdedAt, markMost, mirrorInk } from '../src/marks.js';
 import { setFadeZUniform } from '../src/chain-gl-insts.js';
 import { LINE_FS } from '../src/chain-gl-shaders.js';
 import { lineRecords } from './_line-records.js';
 import { swapGlobals } from './_dom.js';
 
-const { RADIAL_CHARTS, resetRadialParams, setRadialParam } = radial, W = 1376, H = 894, LO = 1, HI = 3.2, clamp = (v) => Math.max(0, Math.min(1, v));
+const { RADIAL_CHARTS, resetRadialParams, setRadialParam } = radial, W = 1376, H = 894, { lo: LO, hi: HI } = crowdedAt(markMost(W, H)), clamp = (v) => Math.max(0, Math.min(1, v));
 
 /**
  * The lines up a corner at infinity X (its horocycle of length 1, as the null vector), told by where they stand along it: x turns from the one that passes the picture's middle. at(x, q): that line's place where a turn is q long. room(x, q): how
@@ -59,10 +59,10 @@ function standing(sig, deep) {
   return { m, X: nearest() };
 }
 const pixel = shader(LINE_FS);
-/** The ink of the strands' painter at a place of a line, by the card's own shader for the records that are that line's. */
+/** The ink of the strands' painter at a place of a line, by the card's own shader for the records that are that line's: how strong it is there, and not how narrow (uLineRoom). */
 function cardInk(G, records) {
   const { u, gl, names } = listener(), four = (r, k) => r.slice(4 * k, 4 * k + 4), segs = records.filter((r) => r[14] === 1);
-  chartUniforms(gl)(names, G); setFadeZUniform(gl, 'uFadeZ', false, G, 9); pixel.set({ ...u, uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: 1, uSize: [W, H], vColor: [1, 1, 1, 1], vEndDir: [0, 0, 0, 0] });
+  chartUniforms(gl)(names, G); setFadeZUniform(gl, 'uFadeZ', false, G, 9); pixel.set({ ...u, uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: 1, uSize: [W, H], uLineRoom: 1e6, vColor: [1, 1, 1, 1], vEndDir: [0, 0, 0, 0] });
   return (N) => {
     const mine = segs.filter((r) => { const k = Math.sign(r[0] * N[0] + r[1] * N[1]) || 1; return Math.hypot(k * r[0] - N[0], k * r[1] - N[1], k * r[2] - N[2]) < 1e-4 * Math.hypot(...N); });
     return (x, y) => mine.reduce((most, r) => Math.max(most, pixel.run({ vP0: four(r, 0), vEndA: four(r, 1), vDash: [...r.slice(12, 15), 0], vTip0: four(r, 4), vTip1: four(r, 5), vTipLeast: r.slice(24, 26), vCssPos: [x, y], vUv: [(x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx] })?.o[3] ?? 0), 0);

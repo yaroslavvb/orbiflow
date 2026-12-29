@@ -34,7 +34,7 @@ section('the ⓘ\'s card', async () => {
   await rest(D); await aboutRest(D);
   let g = await card(D);
   ok(g.open && g.modal && g.id === '237' && g.own && g.base && g.sig === '237' && /Hurwitz/.test(g.name) && g.hook.length > 40 && g.pills.includes('Hyperbolic') && g.pills.includes('one shape only') && g.expanded === 'true', 'an address with info=1 opens the card of the surface on the page: its signature on a key, its name, what it is, and a line of why it matters (237: the Hurwitz orbifold; hyperbolic; one shape only)', `(${g.name}: ${g.hook})`);
-  ok(g.people.includes('hurwitz') && g.people.includes('klein') && g.years.includes('1893') && g.events.length >= 3 && g.links.length >= 2 && g.kin.length >= 2 && g.tile === 'kind-triangle' && g.labels.join(', ') === 'People, History, Connections, Relatives, Its kind', 'it is of people, history and connections: who (Klein and Hurwitz among them), a line of years (1893 among them), the fields it turns up in, its relatives, its kind', `(${g.people.length} people; ${g.years.join(' ')}; ${g.links.join(', ')}; ${g.kin.join(' ')})`);
+  ok(g.people.includes('hurwitz') && g.people.includes('klein') && g.years.includes('1893') && g.events.length >= 3 && g.links.length >= 2 && g.kin.length >= 2 && g.tile === 'kind-triangle' && g.labels.join(', ') === 'People, Models, History, Connections, Relatives, Its kind', 'it is of people, models, history and connections: who (Klein and Hurwitz among them), a line of years (1893 among them), the fields it turns up in, its relatives, its kind', `(${g.people.length} people; ${g.years.join(' ')}; ${g.links.join(', ')}; ${g.kin.join(' ')})`);
   ok(Math.abs((g.sheet.x + g.sheet.r) / 2 - g.mid) < 1.5 && g.sheet.y >= 0 && g.sheet.b <= g.vh && g.a && g.b && g.b.x >= g.a.r - 1 && Math.abs(g.a.y - g.b.y) < 40 && g.wide <= 0, 'on a wide screen the card stands in the middle of what the column of controls leaves, as far as it has the room, in two columns: the surface and its people on the left, its history and connections on the right', `(the sheet ${Math.round(g.sheet.w)} by ${Math.round(g.sheet.h)} px)`);
   ok(!/\barea\b/i.test(g.text) && !/scissors/i.test(g.text) && !g.cut && !g.labels.includes('Cut into pairs of pants'), 'nothing on it of the area or of the scissors, and nothing of how this surface is cut: that is put away with the scissors');
   // (a year of the history opens in place)
@@ -61,7 +61,7 @@ section('the ⓘ\'s card', async () => {
   const rel = g.kin[0];
   g = await press(D, `#about .ab-kinkey[data-go="${rel}"]`);
   ok(g.place === 'card' && g.id === rel && g.own && !g.base && g.put && g.depth === 1 && g.page === '237', 'a relative pressed: its card, and the page under it still has 237', `(${rel}: ${g.name})`);
-  await D.click('#about .ab-show'); await D.waitForFunction(() => { const s = window.orbiflow.about.state(); return s.base && s.depth === 0; }); await rest(D); await aboutRest(D);
+  await D.click('#about .ab-show[data-show]'); await D.waitForFunction(() => { const s = window.orbiflow.about.state(); return s.base && s.depth === 0; }); await rest(D); await aboutRest(D);
   g = await card(D);
   ok(g.open && g.id === rel && g.base && g.depth === 0 && !g.put && !g.back && g.page !== '237' && /&info=1$/.test(g.address) && (await D.evaluate((id) => window.orbiflow.famous.tree().entries.find((e) => e.id === id).text === window.orbiflow.state().sig, rel)), '"Show it on the page" puts that surface up: the card is now of the surface on the page', `(${g.page})`);
   // (its kind; everyone)

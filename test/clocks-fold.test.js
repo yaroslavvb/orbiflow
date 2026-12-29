@@ -102,10 +102,11 @@ test('the mirrors: every wall that is one is told with what makes a distance of 
   const S = clocksOf('*238'), F = foldOf(S.set), stride = 4 * MAX_FLUID_WALLS;
   assert.equal(F.mirrors, true);
   assert.equal(F.wallCount, 3);
-  assert.ok(F.allLines > 2 && F.allLines < 8, `${F.allLines}`);
+  // (how much room its inner circle has: by it and the lines' width the shader knows how much of the plane they cover where they are too close to be told apart)
+  assert.ok(F.inner > 0.07 && F.inner < 0.28, `${F.inner}`);
   for (let i = 0; i < 3; i++) assert.ok(F.buf[2 * stride + 4 * i + 3] > 0);
   assert.equal(foldOf(clocksOf('3333').set).mirrors, false);
-  assert.equal(foldOf(clocksOf('3333').set).allLines, 0);
+  assert.equal(foldOf(clocksOf('3333').set).inner, Infinity);
   // (∗23∞: two of its three mirrors run to the cusp, and one of them on its own to none)
   const I = clocksOf('*23i'), E = foldOf(I.set), tips = [];
   for (let i = 0; i < E.wallCount; i++) for (let j = 0; j < 2; j++) if (E.tips[4 * (2 * i + j) + 3] > 0) tips.push([...E.tips.subarray(4 * (2 * i + j), 4 * (2 * i + j) + 3)]);

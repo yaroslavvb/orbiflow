@@ -14,14 +14,17 @@ const PLACES = { card: cardHtml, person: personHtml, field: fieldHtml, people: e
 /**
  * The sheet. els: { dialog, back, close, body } (page.template.html, #about); opts:
  *   current()   the surface on the page: { sig, text, want, cutting, parting, legend, unfolded, tries } (sig as sigOf gives
- *               it, text as the page writes it, want the card the book last put up, cutting: the scissors are on,
+ *               it, text as the page writes it, want the card the book last put up, drawing: the model that the Surface has in front ('' none), cutting: the scissors are on,
  *               and then how it comes apart and whose names stand in the pictures; unfolded: what Unfold has open
  *               (unfoldview.js, told), or null; tries: a bad one's neighbours);
  *   canShow(id) the page opens that card's surface;   onShow(id) put it on the page;   onTry(text) a neighbour;
+ *   onModel(drawing, id) put that model in front, of the surface of card `id`, or (null) of the one on the page;
+ *   paint(el, drawing, cords) a model's small picture behind an element (cords: how its rims are drawn, surface-views.js);
+ *   unpaint() those that are still to come are not wanted any more;
  *   onOpen() before the sheet comes up;   onChange() the address is to be
  *   written again (the sheet came or went, or stands somewhere else);   from: what a closing sheet hands the focus to.
  */
-export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onChange, from }) {
+export function createAbout(els, { current, canShow, onShow, onTry, onModel = () => {}, paint = () => {}, unpaint = () => {}, onOpen, onChange, from }) {
   const dlg = els.dialog, body = els.body;
   let open = false;
   /** Where the sheet stands: the places gone through, the last one shown. The first is the surface on the page. */
@@ -30,8 +33,18 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
 
   /** The surface on the page, as a place. */
   function basePlace() {
-    const now = current();
-    return { t: 'card', id: now && now.sig ? cardFor(now.sig, now.want || null).id : null, base: true, open: new Set(), scroll: 0 };
+    const now = current(), id = now && now.sig ? cardFor(now.sig, now.want || null).id : null;
+    // (the model that he is looking at is the one that he asks about: its story is open)
+    return { t: 'card', id, base: true, open: new Set(now && now.drawing ? [`${id}:models:${now.drawing}`] : []), scroll: 0 };
+  }
+  /** The models' small pictures, one after another once the card stands: a drawing's mesh takes a tenth of a second the first time, and a press is answered before that. */
+  let painting = 0;
+  function pictures() {
+    const mine = ++painting, left = [...body.querySelectorAll('[data-drawing]')];
+    // (those of the card that he has left would be made before these)
+    unpaint();
+    const step = () => { if (mine !== painting || !open) return; const el = left.shift(); if (!el) return; try { paint(el, el.dataset.drawing, 'cords' in el.dataset); } catch { /* a picture less */ } setTimeout(step, 0); };
+    if (left.length) setTimeout(step, 0);
   }
   function render({ keepScroll = false } = {}) {
     const p = top();
@@ -44,6 +57,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
     dlg.dataset.wide = body.querySelector('.ab-card:not(.ab-solo)') ? '1' : '0';   // (a card with a history has two columns where there is room)
     els.back.hidden = stack.length < 2;
     body.scrollTop = keepScroll ? p.scroll || 0 : 0;
+    pictures();
   }
   /** Bring one of the card's lines into sight (the one a person's page led to). */
   function bring(item) {
@@ -77,6 +91,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
   function close(quiet = false) {
     if (!open) return;
     open = false; stack = [];
+    unpaint();
     if (typeof dlg.close === 'function' && dlg.open) dlg.close(); else dlg.removeAttribute('open');
     body.textContent = '';
     focusQuiet(from);
@@ -103,22 +118,33 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
     render();
   }
 
+  /** The picture that was pressed stays where it was (`was`), though a story above it went; and its own, `told`, comes into sight, as far as the picture may still be seen over it. */
+  function keepInSight(tog, was, told) {
+    body.scrollTop += tog.getBoundingClientRect().top - was;
+    if (!told) return;
+    const view = body.getBoundingClientRect(), by = Math.min(told.getBoundingClientRect().bottom + 12 - view.bottom, tog.getBoundingClientRect().top - 8 - view.top);
+    if (by > 0) body.scrollBy({ top: by, behavior: calmMotion() ? 'auto' : 'smooth' });
+  }
   /** A line of the card opens, or shuts: `tog` is its key. */
   function toggle(tog) {
-    const key = tog.dataset.toggle, p = top(), on = !p.open.has(key);
+    const key = tog.dataset.toggle, p = top(), on = !p.open.has(key), one = tog.dataset.one, was = one ? tog.getBoundingClientRect().top : 0;
+    // (of the models one story is open at a time)
+    if (on && one) for (const other of [...p.open].filter((k) => k.startsWith(one))) { p.open.delete(other); for (const el of body.querySelectorAll('[data-toggle], [data-item]')) if (el.dataset.toggle === other) el.setAttribute('aria-expanded', 'false'); else if (el.dataset.item === other) el.hidden = true; }
     if (on) p.open.add(key); else p.open.delete(key);
     tog.setAttribute('aria-expanded', String(on));
     const box = body.querySelector(`[data-item="${CSS.escape(key)}"]`), more = box ? (box.classList.contains('ab-more') ? box : box.querySelector('.ab-more')) : null;
     if (more) more.hidden = !on;
+    if (one) keepInSight(tog, was, on ? more : null);
     // (the key that brought more people goes, and the first of them is where the keys stand)
     if (on && tog.classList.contains('ab-chip-more') && more) focusQuiet(more.querySelector('.ab-chip'));
   }
   body.addEventListener('click', (ev) => {
     const at = (key) => (ev.target instanceof Element ? ev.target.closest(`[data-${key}]`) : null);
-    const tog = at('toggle'), tr = at('try'), sh = at('show'), g = at('go');
+    const tog = at('toggle'), tr = at('try'), sh = at('show'), md = at('model'), g = at('go');
     if (tog) toggle(tog);
     else if (tr) onTry(tr.dataset.try || '');
     else if (sh) onShow(sh.dataset.show);
+    else if (md) { const p = top(); onModel(md.dataset.model, p.base ? null : p.id); }
     else if (g) go(g.dataset.go, g.dataset.open || null);
   });
   els.back.addEventListener('click', back);
@@ -165,7 +191,8 @@ export function createAbout(els, { current, canShow, onShow, onTry, onOpen, onCh
         name: text('.ab-name'), sig: text('.ab-sig'), hook: text('.ab-hook'), pills: q('.ab-pill').map((x) => x.textContent),
         people: q('.ab-people .ab-chip[data-go]').map((x) => (x.dataset.go || '').slice(2)), peopleShown: q('.ab-people .ab-chip[data-go]').filter((x) => !x.closest('[hidden]')).length, events: q('.ab-history:not(.ab-kindstory) .ab-ev .ab-head').map((x) => x.textContent),
         kindEvents: q('.ab-kindstory .ab-ev').length, links: q('.ab-linkt b').map((x) => x.textContent), kin: q('.ab-kinkey').map((x) => x.dataset.go),
-        opened: p ? [...p.open] : [], cut: !!body.querySelector('.ab-cut'), put: !!body.querySelector('.ab-show'), sources: q('.ab-sources a').map((x) => x.getAttribute('href')),
+        models: q('.ab-modkey').map((x) => x.querySelector('.ab-modpic').dataset.drawing), pictured: q('.ab-modpic[data-pic]').length, told: q('.ab-modtold:not([hidden])').map((x) => x.dataset.item.split(':').pop()),
+        opened: p ? [...p.open] : [], cut: !!body.querySelector('.ab-cut'), put: !!body.querySelector('.ab-show[data-show]'), sources: q('.ab-sources a').map((x) => x.getAttribute('href')),
       };
     },
   };

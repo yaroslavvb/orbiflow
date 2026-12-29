@@ -9,7 +9,7 @@ import { euclidChartGeom } from '../src/euclid-chart.js';
 import { makeModel, pan } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import {
-  hypBasePx, hypDashSpec, hypLinePhase, getHypLineAnchors, traceHypDashedLine, euclidDashSpec, euclidLineCoord, clipSegmentRect,
+  hypBasePx, hypDashSpec, hypLinePhase, getHypLineAnchors, traceHypDashedLine, euclidDashSpec, euclidLineCoord, clipSegmentRect, lineRoom, markMost,
 } from '../src/marks.js';
 import { swapGlobals } from './_dom.js';
 
@@ -43,7 +43,7 @@ export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.1
       drawLines: true, W, H, G, zoom, scaleE, model: m, scene: sc, view: m.st.view, isEuclid: flat, isEuclidRing: false, isFluidMarks: false, fluidMarks: false,
       isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isRadial: isRadialChart(chart), chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
       gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: null, colors: [], selK: null, selC: new Set(),
-      useCull: cull, marksOff: true, pen: 1, laid: 1, fboDpr: 1, sceneR: out, chartRpx: G.Rpx,
+      useCull: cull, marksOff: true, most: markMost(W, H), lineRoom: flat ? 0 : lineRoom(m), pen: 1, laid: 1, fboDpr: 1, sceneR: out, chartRpx: G.Rpx,
     };
     drawLinesLayer(ctx, frame);
     const records = Array.from({ length: ctx.count }, (_, i) => Array.from(ctx.lineBuf.subarray(i * LINE_FLOATS, (i + 1) * LINE_FLOATS)));
@@ -57,7 +57,7 @@ function restDashesHyp(m, sc, G, flags, W, H) {
   const anchors = getHypLineAnchors(sc, m), base = hypBasePx(G), out = [];
   for (const l of sc.lines) {
     if (!(l.cross || l.arc)) continue;
-    const anc = anchors && anchors.get(l), spec = hypDashSpec(base, anc ? anc.stepL : 0, !!l.arc), dashes = [];
+    const anc = anchors && anchors.get(l), spec = hypDashSpec(base, anc ? anc.stepL : 0, !!l.arc, markMost(W, H)), dashes = [];
     traceHypDashedLine(pairsPath(dashes), pairsPath([]), G, { ...flags, W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx }, l.n, spec, anc ? hypLinePhase(l.n, anc.q, spec.periodH).s0 : 0);
     out.push({ n: l.n, spec, dashes });
   }
@@ -66,7 +66,7 @@ function restDashesHyp(m, sc, G, flags, W, H) {
 
 // (as paintPlaneLines of src/disc-paint-2d.js lays them)
 function restDashesFlat(m, sc, G, scaleE, zoom, W, H) {
-  const spec = euclidDashSpec(scaleE / zoom, false), view = m.st.view, big = Math.hypot(W, H) / scaleE + 2, out = [];
+  const spec = euclidDashSpec(scaleE / zoom, false, markMost(W, H)), view = m.st.view, big = Math.hypot(W, H) / scaleE + 2, out = [];
   for (const l of [...(sc.lines || []).filter((q) => q.cross), ...(sc.glides || [])]) {
     if (!l.p || !l.t) continue;
     const seg = clipSegmentRect(G.cx + scaleE * (l.p[0] - l.t[0] * big), G.cy - scaleE * (l.p[1] - l.t[1] * big), G.cx + scaleE * (l.p[0] + l.t[0] * big), G.cy - scaleE * (l.p[1] + l.t[1] * big), 0, 0, W, H);
