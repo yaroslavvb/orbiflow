@@ -3,6 +3,7 @@
 // chain-gl-ribbons.js, the lines in chain-gl-lines.js, and what the layers share in chain-gl-insts.js.
 
 import { isOutlineOnlyCollar } from './prints.js';
+import { litEntries } from './scene-by-feature.js';
 import { MARK_SHAPE_MIN, MARK_FILL, MARK_REACH, markMost, lineRoom, markRefScale, largeMarkSize, plainMarkSize, markPen, markRim, marked, isPort, isBend, markTurn, markHeading, MARK_UNIT, beyondCorners } from './marks.js';
 import { projectInto, uhpReachSeen, funnelView, bandReachSeen } from './chart.js';
 import { projectEuclidInto, euclidMarkAngle } from './euclid-chart.js';
@@ -402,7 +403,7 @@ export function renderSceneContent(ctx, params, fluidMarks = false) {
     chartScale: isEuclid ? scaleE : (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx), chartRpx: isEuclid ? scaleE : G.Rpx,
     gRgb, gCol, edgeRgb, hiCol, inkRgb, inkLin, rimByF,
     dark: params.dark, ribbon: params.ribbon, collar: params.collar, byF: params.byF, collarByF: params.collarByF || null,
-    colors: params.colors, selC: params.selC, selK: params.selK, litBands: params.litBands || params.selC, n,
+    colors: params.colors, selC: params.selC, selK: params.selK, litBands: litEntries(params.collar, params.litBands || params.selC), n,
     cones: params.cones, mark: params.mark, mirrorInk: params.mirrorInk,
     // (the picture's largest mark, by which the marks and the lines of the group are drawn: marks.js. A cell that is painted for the folding painter is told that of the picture which it is for)
     most: params.most || markMost(params.W, params.H), lineRoom: isEuclid ? 0 : params.lineRoom || lineRoom(params.model),

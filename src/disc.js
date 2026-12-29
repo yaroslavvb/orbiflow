@@ -1533,7 +1533,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
         }
         drew.patScale = 1.0;
         openBase();
-        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, conesUnder: glCones, glDrewLines: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
+        drawEuclidProjected(ctx, { ...euclidBaseOpts, isFluid: !!marksAlone, overlayOnly: true, glDrewCones: glCones && !hasSelOverlay, conesUnder: glCones, glDrewLines: glLines, linesUnder: glLines, glDrewSegs: glSegs, onGeneratorDraw: null });
         return drewProjGL;
       }
     }

@@ -15,7 +15,7 @@
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { linChanToSrgb, srgbChanToLin } from './gl-math.js';
-import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markRimInk, markRefScale } from './marks.js';
+import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
 import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf } from './gl-utils.js';
@@ -28,11 +28,12 @@ import { blurOnsetRamp, exposureSpan } from './chain-gl-geom.js';
 import { radialTravelPx, softEnd } from './exposure.js';
 import { sphereDashSpec, buildCircleDashArcs } from './sphere-dashes.js';
 import { globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
-import { featureCount, conesByFeature, collarPlaces } from './paint-2d.js';
-import { sampleArcS2, forEachSphereKagomePatch, isFlipT3 } from './sphere-draw.js';
+import { featureCount, conesByFeature, collarPlaces, GLOW_WIDE } from './paint-2d.js';
+import { litEntries } from './scene-by-feature.js';
+import { sampleArcS2, forEachSphereKagomePatch, isFlipT3, chosenOn, chosenLine } from './sphere-draw.js';
 import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { sphereMarksWithout } from './gen-omit.js';
-import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris } from './sphere-cube-faces.js';
+import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, drawFaceGlow, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris, emitConeGlowTris } from './sphere-cube-faces.js';
 import { GLOBE_SPECS, CHART_SPECS, SHEET_SPECS } from './sphere-gl-shaders.js';
 import { GLOBE_MAP_RMAX, mulSO3, SPHERE_MAX_TAPS, chooseSphereBlurPlan, directSphereTaps, shutterWeight, sphereTurnBank, directSphereRotations, globeMapWindow, chooseChartBlurTaps, sphereShutterMoments } from './sphere-shutter.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
@@ -103,7 +104,14 @@ function commaColor(p, colors, edge) {
 }
 /** Which generator the page has left out, if it has. */
 const omitKeyOf = (o) => (o.omitGen && o.omitGen.omit ? o.omitGen.omit.key : '');
-
+/** Which features are chosen, and whether the ball's mirror or its cross-cap is: the marks have a glow under them for it. */
+const chosenKeyOf = (o) => `${[...chosenOn(o)].sort((a, b) => a - b).join()}${chosenLine(o) ? '/' : ''}`;
+/** How wide the glow of a chosen mark is that is `r` px large, in parts of that, both sides together, and how much larger it is drawn than the mark, if that is small; null where it has none. (sphere-draw.js, laySphereMarks) */
+function glowOf(r, most) {
+  if (!(r >= CHOSEN_FROM * most)) return null;
+  const large = Math.max(CHOSEN_LEAST * most, r);
+  return { grown: large / r, wide: markGlow(large, most) / large };
+}
 
 /**
  * The scene's marks as they are painted: the dashes of its mirrors (or of its segments, where it has no whole mirrors)
@@ -631,7 +639,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const rDashRef = rRefMarks / Math.max(1, zMarkBucket);
     const dark = !!o.dark, ink = inkOf(o), ground = groundOf(o);
     const mInkCol = o.mirrorInk || mirrorInk(dark, false);
-    const mKey = `${canonScene ? canonScene.key : ''}|${o.marks !== false ? omitKeyOf(o) : ''}|${Math.round(rRefMarks)}|${Math.round(rDashRef)}|${most}|${dark ? 1 : 0}|${mInkCol}|${ink}|${ground}|${Array.isArray(o.orders) ? o.orders.join(',') : ''}`;
+    const mKey = `${canonScene ? canonScene.key : ''}|${o.marks !== false ? omitKeyOf(o) : ''}|${chosenKeyOf(o)}|${Math.round(rRefMarks)}|${Math.round(rDashRef)}|${most}|${dark ? 1 : 0}|${mInkCol}|${ink}|${ground}|${Array.isArray(o.orders) ? o.orders.join(',') : ''}`;
     if (marksZoomKey === mKey && marksZoomVbo) return;
     if (marksZoomVbo && typeof gl.deleteBuffer === 'function') {
       gl.deleteBuffer(marksZoomVbo);
@@ -647,11 +655,13 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const gCol4 = parseColorLin4(glideInk(dark, false), 1);
     const inkCol4 = parseColorLin4(ink, MARK_FILL), rimCol4 = parseColorLin4(markRimInk(dark));
     const groundCol4 = parseColorLin4(ground, 1);
+    if (chosenLine(o)) { const wide = dashHalf + (0.5 * GLOW_WIDE) / rRefMarks, col4 = parseColorLin4(glowInk(dark), 1); for (const rb of [...mirrors, ...glides]) emitLoadedRibbonTris(arr, loadRibbonWorld(rb, null), false, wide, col4, false); }
     for (const rb of mirrors) emitLoadedRibbonTris(arr, loadRibbonWorld(rb, null), false, dashHalf, mCol4, false);
     for (const rb of glides) emitLoadedRibbonTris(arr, loadRibbonWorld(rb, null), false, dashHalf, gCol4, false);
     // (a radius in px as an angle on the ball)
-    const full = globeMarkRadius(rRefMarks, most);
-    for (const { c, ord } of cones) { const r = Math.min(full, room[c.f] * rRefMarks); emitConeMarkTris(arr, c, ord, r / rRefMarks, inkCol4, groundCol4, { col4: rimCol4, by: markRim(r, most) / 2 / r }); }
+    const full = globeMarkRadius(rRefMarks, most), sizeOf = (c) => Math.min(full, room[c.f] * rRefMarks), sel = chosenOn(o);
+    if (sel.size) for (const { c, ord } of cones) if (sel.has(c.f)) { const r = sizeOf(c), glow = glowOf(r, most); if (glow) emitConeGlowTris(arr, c, ord, (glow.grown * r) / rRefMarks, parseColorLin4(markGlowInk(dark), 1), glow.wide / 2); }
+    for (const { c, ord } of cones) { const r = sizeOf(c); emitConeMarkTris(arr, c, ord, r / rRefMarks, inkCol4, groundCol4, { col4: rimCol4, by: markRim(r, most) / 2 / r }); }
     if (arr.length > 0) {
       marksZoomVbo = createGlBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
       marksZoomVerts = arr.length / 7;
@@ -926,7 +936,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   /** The collars, the last feature's first: ONE base ribbon per strand, plus pre-rotated bounding-cap centers per copy! */
   function collarLayer(o, canonScene, colors, edge, rRef, within) {
     const nS = featureCount(o);
-    const selCS = (o.sel && o.sel.cones) || new Set();
+    const selCS = litEntries(o.collar, chosenOn(o));
     const RIB_S = o.ribbon || 0.075;
     const collarTiersPre = [];
     if (o.collar && o.collar.length) {
@@ -1233,13 +1243,14 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     }
   }
 
-  /** The dashes of a line, each with its own share of the ink (b.pale, by steps of a tenth of it). */
-  function paintDashes(ctx, face, S, ribbons, ink) {
+  /** The dashes of a line, each with its own share of the ink (b.pale, by steps of a tenth of it). `halfOf`: how wide each is to either side. */
+  function paintDashes(ctx, face, S, ribbons, ink, halfOf = (b) => b.half) {
     const paths = new Map();
     for (const b of ribbons) {
-      if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, b.half, face)) continue;
+      const half = halfOf(b);
+      if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, half, face)) continue;
       const k = Math.round(8 * Math.log2(b.pale)), path = paths.get(k) ?? new Path2D();
-      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, b.half, face, S, false)) paths.set(k, path);
+      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), false, half, face, S, false)) paths.set(k, path);
     }
     ctx.fillStyle = ink;
     for (const [k, path] of paths) { ctx.globalAlpha = 2 ** (k / 8); ctx.fill(path); }
@@ -1290,7 +1301,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
         const share = isFluid ? (part) => part : inkShare(ink, ground);
         return list.filter((b) => {
           const c = [b.cx, b.cy, b.cz], half = (0.5 * dashPen(asFluid, sized.most)) / sized.px(c);
-          b.half = Math.max(least, half); b.pale = half < least ? share(half / least) : 1;
+          b.half = Math.max(least, half); b.pale = half < least ? share(half / least) : 1; b.glow = b.half + (0.5 * GLOW_WIDE) / sized.px(c);
           return sized.in(c);
         });
       };
@@ -1321,13 +1332,19 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
           if (!layers.collarsFirst) paintCollars(ctx, face, S, layers);
         }
         if (marks) {
+          if (chosenLine(o)) for (const list of [marks.mirrors, marks.glides]) paintDashes(ctx, face, S, list, glowInk(dark), (b) => b.glow);
           paintDashes(ctx, face, S, marks.mirrors, inkM);
           paintDashes(ctx, face, S, marks.glides, inkG);
+          // (no two of them touch; and the line round it is as wide as at rest: marks.js, markRim)
+          const angOf = (c, as) => (as.dot ? as.ang : Math.min(as.ang, marks.room[c.f])), sel = chosenOn(o);
+          if (sel.size) for (const { c, ord } of marks.cones) {
+            const as = sel.has(c.f) && sized.mark(c), ang = as && angOf(c, as), glow = as && glowOf(ang * sized.px(c.p), sized.most);
+            if (glow) drawFaceGlow(ctx, c, as.dot ? 0 : ord, ang * glow.grown, face, S, { ink: markGlowInk(dark), wide: glow.wide });
+          }
           for (const { c, ord } of marks.cones) {
             const as = sized.mark(c);
             if (!as) continue;
-            // (no two of them touch; and the line round it is as wide as at rest: marks.js, markRim)
-            const ang = as.dot ? as.ang : Math.min(as.ang, marks.room[c.f]), r = ang * sized.px(c.p);
+            const ang = angOf(c, as), r = ang * sized.px(c.p);
             drawFaceMark(ctx, c, ord, ang, ink, ground, face, S, { alpha: as.fade, colors: asFluid ? o.colors || [] : null, dot: as.dot, rim: { ink: rimInkNow, by: markRim(r, sized.most) / 2 / r } });
           }
         }
@@ -1365,7 +1382,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   function buildBakeKey(o, canonScene, faceSize, rBucket, marksInTex, sized = null) {
-    const selStr = o.sel && o.sel.cones && o.sel.cones.size ? [...o.sel.cones].sort((a, b) => a - b).join(',') : '';
+    const selStr = chosenKeyOf(o);
     const colStr = Array.isArray(o.colors) ? o.colors.join(',') : '';
     const collarSig = o.collar ? o.collar.map((c) => {
       if (!c) return '0';

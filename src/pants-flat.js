@@ -256,7 +256,7 @@ function built(m, cut) {
 export function pantsOfFlat(m, cut = 'own') {
   if (!hasPantsFlat(m)) return [];
   const made = built(m, cut);
-  made.out.cut = made.cut;
+  made.out.cut = made.cut; made.out.ofNone = true;                // (an entry is a pair of pants, and no feature: scene-by-feature.js, litEntries)
   return made.out;
 }
 

@@ -218,6 +218,11 @@ export function createGenOmit(kind, grp, M) {
  */
 export const everyMirror = Object.freeze({ key: 'every mirror', every: true });
 
+/**
+ * All left out but what is chosen: the marks of the features `cones` and the lines `cuts`. With the group's marks off a ball shows that much of them, as the other surfaces do (disc.js). Until Mon 28 Dec 2026 it showed nothing.
+ */
+export const allBut = ({ cones, cuts }) => ({ key: `all but ${[...cones].sort((a, b) => a - b).join()}|${[...cuts].join()}`, but: { cones, cuts } });
+
 /** The marks of a scene of the sphere without those of `omit` (filterMarksForOmit), and the scene with no other marks than these. */
 export const sphereMarksWithout = (sc, omit, fromMat) => filterMarksForOmit(omit, fromMat, { cones: sc.cones, segs: sc.segs, glides: sc.glides, mirrors: sc.mirrors });
 export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMarksWithout(sc, omit, fromMat) });
@@ -229,6 +234,7 @@ export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMark
  */
 export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, segs = null, glides = null, mirrors = null, selC = null, selK = null, lit = null } = {}) {
   if (!omit) return { cones, lines, segs, glides, mirrors };
+  if (omit.but) { const { cones: sel, cuts } = omit.but, all = (list) => (cuts.size ? list : list && []); return { cones: cones && cones.filter((c) => sel.has(c.f)), lines: all(lines), segs: all(segs), glides: all(glides), mirrors: all(mirrors) }; }
   if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || !!selK?.has(l.c)), segs: segs && [], glides, mirrors: mirrors && [] };
   const M = fromMat;
   const kind = omit.kind;

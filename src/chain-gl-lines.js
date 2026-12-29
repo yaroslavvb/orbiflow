@@ -118,7 +118,7 @@ function layRingLines(ctx, frame, fluidRing, mirrorCol, transCol, pushLineInst) 
 
 /** The lines of the flat plane, each a straight one from beyond one side of the picture to beyond the other. */
 function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
-  const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen, most } = frame, mirrorHalf = (pen * mirrorPen(false, most)) / 2, dashHalf = (pen * dashPen(false, most)) / 2;
+  const { W, H, G, scaleE, dark, sharpLinear, gRgb, gCol, lines, segs, glides, pen, most, selK, hiCol } = frame, mirrorHalf = (pen * mirrorPen(false, most)) / 2, dashHalf = (pen * dashPen(false, most)) / 2;
   const big = Math.hypot(W, H) / Math.max(1e-6, scaleE) + 2;
   const halfDiag = 0.5 * Math.hypot(W, H) + 20, midX = 0.5 * W, midY = 0.5 * H;
   const crossColE = toColor4Over(inkOf(GLIDE_E, dark), sharpLinear, gRgb, gCol);
@@ -142,9 +142,11 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
       }
     }
   };
+  // (the line of a mirror or of a cross-cap that is chosen lies over its glow, and over the others)
+  const isLit = (l) => !!(selK && l && l.p && l.t && selK.has(l.c)), lit = [...(lines || []), ...(glides || [])].filter(isLit);
   if (lines) for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (!l.p || !l.t) continue;
+    if (!l.p || !l.t || isLit(l)) continue;
     if (l.mirror) pushInfE(l, mirrorHalf, mirrorCol, 0, 0);
     else if (l.cross) pushInfE(l, dashHalf, crossColE, 7 * pen, 5 * pen, true);
     else if (l.trans) pushInfE(l, (pen * mirrorPen(frame.fluidMarks, most)) / 2, transCol, 0, 0, true);
@@ -157,8 +159,10 @@ function layFlatLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   }
   if (glides) for (let i = 0; i < glides.length; i++) {
     const g = glides[i];
-    if (g && g.p && g.t) pushInfE(g, dashHalf, crossColE, 7 * pen, 5 * pen, true);
+    if (g && g.p && g.t && !isLit(g)) pushInfE(g, dashHalf, crossColE, 7 * pen, 5 * pen, true);
   }
+  for (const l of lit) pushInfE(l, mirrorHalf + (pen * GLOW_WIDE) / 2, hiCol, 0, WHOLE);
+  for (const l of lit) if (l.mirror) pushInfE(l, mirrorHalf, mirrorCol, 0, WHOLE); else pushInfE(l, dashHalf, crossColE, 7 * pen, 5 * pen, true);
 }
 
 /**

@@ -22,6 +22,7 @@ import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
+import { litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
@@ -705,7 +706,7 @@ export function createDiscPaint2D() {
   function paintCollars(ctx, p) {
     const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
-    const tileMode = !!(collarByF && o.collar.byTile);
+    const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
@@ -926,7 +927,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine);
     }
   }
 
@@ -1005,7 +1006,9 @@ export function createDiscPaint2D() {
     };
     if (!glDrewCones) {
       const bigCones = [], ringBadges = [], plain = marksByLook(most);
-      if ((isFluid || usedGL) && selC.size) paintSelectedCones(false);
+      // (over a print of this canvas too: it draws the first picture of a visit, until the card has its programs. Until Mon 28 Dec 2026 a chosen mark had its glow from the card alone, and came by it a moment later)
+      const glows = !over || isFluid || usedGL;
+      if (glows && selC.size) paintSelectedCones(false);
       for (const c of conesShown) {
         if (isPort(c) || isBend(c, ords) || (over && !(big && big.has(c.f)))) continue;
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
@@ -1026,7 +1029,7 @@ export function createDiscPaint2D() {
         if (stand.length) fillMarks(ctx, pathOf(stand), { mult, rim }, ink, dark);
       });
       paintBadges(ringBadges, ink);
-      for (const c of bigCones) paintBigCone(c, isFluid || usedGL);
+      for (const c of bigCones) paintBigCone(c, glows);
     } else {
       if (selC.size) paintSelectedCones(true);
       if (isDomainGL && big && big.size) {
@@ -1133,10 +1136,10 @@ export function createDiscPaint2D() {
     const { o, over, selK, linesShown, segsShown, showRungs, glDrewLines, glDrewSegs } = p;
     const hyp = o.kind === 'H', sample = lineSampler(p);
     p.generatorLine = null;
-    if (glDrewLines && p.isDomainGL && hyp && !over && selK.size && linesShown && linesShown.length) paintChosenLines(ctx, p);
+    if (glDrewLines && p.isDomainGL && !over && selK.size) paintChosenLines(ctx, p);
     if (!glDrewLines && hyp && !over) paintHypLines(ctx, p, sample);
     if (showRungs) paintRungs(ctx, p);
-    if (!glDrewLines && o.kind === 'E' && !over) paintPlaneLines(ctx, p, sample);
+    if (!glDrewLines && o.kind === 'E' && !over) { paintPlaneLines(ctx, p, sample); if (selK.size) paintChosenLines(ctx, p); }
     if (!glDrewSegs && hyp && !over && segsShown && segsShown.length) paintCrownMirrors(ctx, p, sample);
   }
 
@@ -1153,10 +1156,12 @@ export function createDiscPaint2D() {
     };
   }
 
-  // (the lines chosen, over the folding painter's)
+  /** The lines that are chosen, over the folding painter's, and on the flat plane over this one's: a cut's, a mirror's, and a cross-cap's, whose glides a flat surface has in a list of their own. */
   function paintChosenLines(ctx, p) {
-    const { o, dark, selK, linesShown } = p, lines = linesShown.filter((l) => (l.mirror || l.cross || l.trans) && selK.has(l.c));
-    if (lines.length) strokeBy(ctx, [(pen) => { for (const l of lines) traceHypLine(pen, l.n, p); }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
+    const { o, dark, cx, cy, scaleE, selK, linesShown, glidesShown } = p, flat = o.kind === 'E', big = Math.hypot(p.W, p.H) / scaleE + 2;
+    const lines = [...(linesShown || []), ...((flat && glidesShown) || [])].filter((l) => (flat ? l.p && l.t : l.mirror || l.cross || l.trans) && selK.has(l.c));
+    const lay = (pen, l) => { if (!flat) { traceHypLine(pen, l.n, p); return; } const [x, y] = [cx + scaleE * l.p[0], cy - scaleE * l.p[1]], [u, v] = [scaleE * l.t[0] * big, -scaleE * l.t[1] * big]; pen.moveTo(x - u, y - v); pen.lineTo(x + u, y + v); };
+    if (lines.length) strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
   }
 
   function paintHypLines(ctx, p, sample) {

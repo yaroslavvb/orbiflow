@@ -15,6 +15,16 @@ export const ordersWith = (feats, corners) => ordersOf(feats).concat(corners.map
 /** The feature of a cut's copy: its side's own, where the cut's two sides are told apart, or the cut's. */
 export const cutFeat = (featAt, e) => (e.s !== undefined ? featAt.get('c' + e.c + (e.s ? '+' : '-')) : null) || featAt.get('c' + e.c);
 
+/** Nobody: whose entries are lit of a print none of whose entries is a feature's. */
+const NO_ENTRY = new Set();
+/**
+ * Of the features `sel` that are chosen those whose entry of the print `collar` is lit: all of them, but nobody where an entry is no feature's. The Quotient and the Pants have one for each kind of tile (byTile), or all of their pieces in one (ofNone).
+ * Until Mon 28 Dec 2026 a painter took such an entry for that of the feature with its number: with P4 of 442 chosen every side of every tile was yellow, and the first picture of 237 with its P2 chosen had a yellow rim.
+ */
+export const litEntries = (collar, sel) => (collar && (collar.byTile || collar.ofNone) ? NO_ENTRY : sel);
+/** The lines of the group that the chosen mirrors and cross-caps are, by the numbers that a scene's lines have (l.c). */
+export const linesOfChosen = (feats, sel) => feats.filter((x) => (x.kind === 'mirror' || x.kind === 'cross') && sel.has(x.i)).map((x) => x.end.c);
+
 /** What cornerNo goes by: the features of the surface m, `feats`, and by name in `featAt`. */
 export const featuresBy = (m, feats, featAt) => ({ featAt, nF: feats.length, isMD: m.kind === 'H' && !!m.st.mirrorDouble });
 /** A corner's number: its feature's, on a surface whose corners are features, or its place behind them (mirrorCorners). */

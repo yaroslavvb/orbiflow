@@ -22,7 +22,9 @@
 //                   far out a scene would go told where none is walked: by the rim the folding painter comes to the picture
 //                   that the strands' has there (sceneR; chain-gl-rim.js); and with the painters told by what a sharp picture
 //                   of the view is told apart (pictureKey): in a flick they read the two before it too (chain-gl-kept.js;
-//                   QUEUE.md, item 52).
+//                   QUEUE.md, item 52). And since 28 Dec 2026 with what is chosen shown on a ball: with the marks off those
+//                   of the chosen features are drawn all the same (marksS, omitS), as on the other surfaces, and a chosen
+//                   mirror or cross-cap tells its lines, there and on the plane (linesOfChosen).
 //                   The lines ending in `// ~` tell the test what the old conditions came to, and change nothing.
 //   planned()       and the functions after it are draw2 and its steps as src/ has them (COPIES, below, says in which
 //                   file), pasted the same way: what a frame gathers, the stages it asks in their order, the answers it
@@ -91,7 +93,8 @@ import { isFlow, usesScrollLayout as usesScrollLayoutReal } from '../src/print-k
 import { CELL_PRINTS } from '../src/prints.js';
 import { isRingOrder } from '../src/marks.js';
 import { startsOf } from '../src/page-scene.js';
-import { mirrorCorners, ordersOf, ordersWith } from '../src/scene-by-feature.js';
+import { linesOfChosen, mirrorCorners, ordersOf, ordersWith } from '../src/scene-by-feature.js';
+import { allBut } from '../src/gen-omit.js';
 import { untilRest } from '../src/page-lod.js';
 import { isSheetChart } from '../src/sphere-chart.js';
 import { pageOf, withPage } from './support/page-of.js';
@@ -631,7 +634,8 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
       };
     }
     const useSphereGL = !fluidOn && disc.chainGL() && flag('sphere.gl');
-    const skipViewScene = (useSphereGL || (fluidOn && !marksOn() && !decomposing)) && !!(motion || disc.moving() || glide || playCtrl.getPlay());
+    const marksS = marksOn() || sel.length > 0;
+    const skipViewScene = (useSphereGL || (fluidOn && !marksS && !decomposing)) && !!(motion || disc.moving() || glide || playCtrl.getPlay());
     note('sphere', useSphereGL, skipViewScene, useSphereGL ? 'sphere-gl' : 'sphere-2d', skipViewScene ? 'none' : 'full', !!(figured(print.kind) && !fluidOn), !!(woven() && !fluidOn), print.kind === 'kagome', decomposing); // ~
     const t1 = performance.now();
     let sc = getSc();
@@ -659,7 +663,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
       }
     }
     const t2 = performance.now();
-    const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i));
+    const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i)), selS = { cones, cuts: new Set(linesOfChosen(feats, cones)) }, omitS = !marksOn() && marksS ? { omit: allBut(selS) } : null;
     let sphereCommas = null;
     if (figured(print.kind) && !fluidOn) {
       if (!sphereCanonCache.commas || sphereCanonCache.commasStyle !== styleOf()) { sphereCanonCache.commas = commasSphere(m.st, styleOf()); sphereCanonCache.commasStyle = styleOf(); }
@@ -706,10 +710,11 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
       ribbon: ribOf(m),
       colors: feats.map((x) => x.color),
       orders: feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)),
-      sel: { cones, cuts: new Set() },
+      sel: selS,
       names: feats.map((x) => (!decomposing ? null : x.name)),
       dark: isDark(), motion, rest: restS,
-      fluid: fluidOn, marks: marksOn(), zoom: patZoom,
+      fluid: fluidOn, marks: marksS, zoom: patZoom,
+      ...(omitS ? { omitGen: omitS } : null),
       onGeneratorDraw: (fluidy() || scrollLayout) && marksOn() ? onGeneratorDraw : null,
     };
     perf.startSpan(spanDiscDraw);
@@ -721,11 +726,11 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     if (!fluidOn && !inLodStill) fstate.drewNonFluid2 = true;
     const tEndS = performance.now();
     finishRestTimer(restS, tEndS, fluidOn);
-    if (restS && (!fluidOn || isFlow(print.kind)) && marksOn() && disc.warmSphereMarks) {
+    if (restS && (!fluidOn || isFlow(print.kind)) && marksS && disc.warmSphereMarks) {
       const box2S = disc.rect();
       const dprS = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
       // (each zoom that comes to rest: the painter says whether the marks' size has changed by it)
-      const warmKeyS = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}|${Math.round(box2S.width)}|${Math.round(box2S.height)}|${dprS}|${patZoom.toFixed(3)}`;
+      const warmKeyS = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitS ? '|' + omitS.omit.key : ''}|${[...cones].join()}|${Math.round(box2S.width)}|${Math.round(box2S.height)}|${dprS}|${patZoom.toFixed(3)}`;
       if (draw2.warmedKey !== warmKeyS) {
         draw2.warmedKey = warmKeyS;
         setTimeout(() => {
@@ -922,6 +927,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
   );
   note('lines', useOnlyLines); // ~
   const cones = new Set(sel.filter(isFeat).map((e) => featAt.get(keyOf(e)).i)), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
+  const lines = new Set([...cuts, ...linesOfChosen(feats, cones)]);
   for (const c of cuts) for (const f of carvedSide(c)) cones.add(f);
   for (const x of feats) if (x.kind === 'crown' && cones.has(x.i)) for (const k of x.corners) cones.add(nF + k);
   const needMarkUnitsNow = marksOn() || cones.size > 0 || active !== null;
@@ -1043,7 +1049,7 @@ function legacy(preRaw = null, motion = null, allowOnlyLines = false) {
     commas: commasArg,
     colors: feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
     orders: feats.map((x) => ((x.kind === 'cone' || x.kind === 'corner') && Number.isFinite(x.order) ? x.order : 0)).concat(extraCorners.map((p) => (Number.isFinite(p) ? p : 0))),
-    markUnit: needMarkUnits && markUnitsFor === encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
+    markUnit: needMarkUnits && markUnitsFor === encKey ? markUnitsCached : null, sel: { cones, cuts: lines }, mark,
     preview: sel.length === 2 ? pv : null,
     names: feats.map((x) => (!decomposing || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
     carryNames,
@@ -1256,19 +1262,20 @@ function drawSphere(f) {
       weave: null,
     };
   }
-  const marks = marksOn();
+  // (with the group's marks off what is chosen is shown all the same: gen-omit.js, allBut)
+  const marks = marksOn() || f.sel.length > 0;
   const spherePlan = ask(planSphere(base, { marks, decomposing: f.decomposing, motion, glide, sphereGL: flag('sphere.gl'), print: f.print.kind, figured: f.figuredPrint, woven: woven() }), answers);
   note('sphere', spherePlan.useSphereGL, spherePlan.skipViewScene, spherePlan.painter, spherePlan.scene, spherePlan.commas, spherePlan.weave, spherePlan.kagome, spherePlan.named); // ~
   const t1 = performance.now();
   const sc = sceneInView(f, sKey, spherePlan.skipViewScene, t1);
   const t2 = performance.now();
-  const cones = chosenFeatures(f);
+  const cones = chosenFeatures(f), sel = { cones, cuts: new Set(linesOfChosen(feats, cones)) };
   const sphereCommas = spherePlan.commas ? commasOnSphere(m) : null;
   const sphereWeave = spherePlan.weave ? weaveOnSphere(m) : null;
   noteWeave(f, sphereWeave, spherePlan.kagome);
   const rest = ask(planSphereRest({ glide, pendingSlide, restAfter: NAME_REST }), { moving, holding, play, sinceMoved: () => performance.now() - movedAt }).rest;
   note('sphereRest', rest); // ~
-  const omitGen = omitGenOf(marks);
+  const omitGen = marksOn() ? omitGenOf(marks) : marks ? { omit: allBut(sel) } : null;
   const drawOpts = {
     kind: 'S', sphereChart, peircePan: m.st.peircePan, scene: spherePlan.skipViewScene ? null : sc, sphereCanonScene: sphereCanonCache.canonScene,
     sphereView: m.st.view, sphereCommas, sphereWeave,
@@ -1277,10 +1284,10 @@ function drawSphere(f) {
     ribbon: ribOf(m),
     colors: feats.map((x) => x.color),
     orders: ordersOf(feats),
-    sel: { cones, cuts: new Set() },
+    sel,
     names: feats.map((x) => (!spherePlan.named ? null : x.name)),
     dark: isDark(), motion, rest,
-    fluid: base.fluidOn, marks: marksOn(), zoom: patZoom,
+    fluid: base.fluidOn, marks, zoom: patZoom,
     ...(omitGen ? { omitGen } : null),
     onGeneratorDraw: (f.fluidyPrint || f.scrollLayout) && marksOn() ? onGeneratorDraw : null,
   };
@@ -1366,7 +1373,7 @@ function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
   const stands = isSheetChart(sphereChart) ? '|' + drawOpts.sphereView.map((x) => x.toFixed(3)).join() : '';
   // (each zoom that comes to rest: whether the marks' size has changed by it the painter says, and has nothing to do where it has not. By halves of the zoom, as
   // it was until Thu 24 Dec 2026, a smaller one left the marks to the first picture of the next turn)
-  const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
+  const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${[...drawOpts.sel.cones].join()}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
   if (!firstRestOf(warmKey)) return;
   const make = () => {
     try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
@@ -1505,10 +1512,10 @@ function showAgain(f, look, painter, t1) {
 
 function chosenOf(f) {
   const { sel, feats } = f;
-  const cones = chosenFeatures(f), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
+  const cones = chosenFeatures(f), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c)), lines = new Set([...cuts, ...linesOfChosen(feats, cones)]);
   for (const c of cuts) for (const i of carvedSide(c)) cones.add(i);
   for (const x of feats) if (x.kind === 'crown' && cones.has(x.i)) for (const k of x.corners) cones.add(feats.length + k);
-  return { cones, cuts };
+  return { cones, cuts, lines };
 }
 
 function noScene({ m, times }, { chartNow, phase }, scenePlan) {
@@ -1579,7 +1586,7 @@ function makeMarkUnits({ m, feats, encKey }, extraCorners, sc) {
   markUnitsFor = encKey;
 }
 
-function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
+function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts, lines }, built, sc, drawPlan) {
   const { m, feats, print, active, motion, fluidyPrint, base } = f;
   const commas = figuresOf(f, extraCorners, built, drawPlan);
   let bandGroups = null;
@@ -1602,7 +1609,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, c
     commas,
     colors: tones ? [...feats, ...extraCorners].map(() => tones[1]) : feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
     orders: ordersWith(feats, extraCorners),
-    markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
+    markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts: lines }, mark,
     preview: drawPlan.preview ? f.pv : null,
     names: feats.map((x) => (!drawPlan.named || coat.apart === 'plain' || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
     carryNames: drawPlan.carryNames,
@@ -2059,8 +2066,8 @@ test('the copies are their sources: planned() is draw2 and its steps as src/ has
   // Fingerprints of the old draw2 with the documented changes above, and of the original stage.
   const sha1 = (lines) => crypto.createHash('sha1').update(lines.join('\n')).digest('hex');
   const beforeGeneratorOptions = copy('legacy').filter(l => !/^ +(onGeneratorDraw|exposeGenerators):/.test(l));
-  assert.equal(sha1(beforeGeneratorOptions), 'b3ecc8fd81b22a3a25317afb99bef686aecd71fc', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, and omits the retired strip pan');
-  assert.equal(copy('legacy').length, 596); assert.equal(sha1(copy('legacy')), '42900203a8d787e112d744222d2e2d601bb4472b', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, without the retired strip pan');
+  assert.equal(sha1(beforeGeneratorOptions), 'ac351bb9e4673e419f744e4d0568fb53cc6a34f0', 'legacy() without generator options includes the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, and omits the retired strip pan');
+  assert.equal(copy('legacy').length, 599); assert.equal(sha1(copy('legacy')), '60b495397925b115e903b40efb302a0c62708e9e', 'legacy() includes the generator options of d8944238, the Riemann Weave, the Quotient and the Pants, every picture of them drawn, rFade (where no scene is walked too), the whole plane by one painter, a ball\'s marks made at rest for each zoom and over a fluid, the marks laid over the folded picture and the picture\'s key, without the retired strip pan');
   assert.equal(copy('legacyStage').length, 26); assert.equal(sha1(copy('legacyStage')), 'cb4f62f2dafe971ea8424c766b618a9998a1433d', 'legacyStage() is the stage as it stood at 791c7f8, untouched');
 });
 

@@ -18,6 +18,7 @@ import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
 import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
+import { litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
@@ -929,7 +930,7 @@ export function createEuclidDrawer(labelTracker) {
         }
       }
 
-      paintCollarTiers(ctx, tiers.byCol, selC.has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, litEntries(o.collar, selC).has(f), edge, dark, !!got.fine);
     }
   }
 
@@ -1022,8 +1023,10 @@ export function createEuclidDrawer(labelTracker) {
   }
 
   function paintLines(ctx, p) {
-    const { o, G, W, H, dark, isFluid, selK, linesShown, segsShown, glidesShown } = p;
-    if (p.glDrewLines || p.over) return;
+    const { o, G, W, H, dark, isFluid, selK } = p;
+    if (p.over || (p.glDrewLines && !(o.linesUnder && selK.size))) return;
+    // (linesUnder: the card has laid the lines, and knows none that is chosen. Those alone are laid once more, over their glow. A cross-cap's are among the glides)
+    const isLit = (l) => !!l && selK.has(l.c), some = (list) => (p.glDrewLines ? (list || NONE).filter(isLit) : list), linesShown = some(p.linesShown), glidesShown = some(p.glidesShown), segsShown = p.glDrewLines ? NONE : p.segsShown;
     const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
@@ -1095,7 +1098,7 @@ export function createEuclidDrawer(labelTracker) {
       ctx.fill(slides.heads);
     }
     if (crosses.mask || glides.length) {
-      for (const g of glides) crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
+      for (const g of glides) if (isLit(g)) selMirrors.push((pen) => traceLineInto(pen, g.p, g.t, p)); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
       if (crosses.mask) {
         ctx.save();
         ctx.setLineDash([(7 / 12) * DASH_LAP * most, (5 / 12) * DASH_LAP * most]);
@@ -1151,14 +1154,21 @@ export function createEuclidDrawer(labelTracker) {
         if (r2 >= 0.996) return;
         fade = Math.max(0, Math.min(1, (1 - r2) / 0.12));
         if (fade < 0.04) return;
+        // (the disc presses the plane toward its rim: a circle there is so much shorter that way than its mean size, and as much longer across. Until Mon 28 Dec 2026 a mark lay round in the first picture of a visit, and pressed from the
+        //  card's first one on, which has it on the plane itself: domain-gl-shaders.js, marksAt)
+        const q = Math.sqrt(1 - r2);
+        fn(px, py, k, fade, squeezed(px - cx, py - cy, q, 1 / q));
+        return;
       }
       fn(px, py, k, fade, null);
     };
+    /** What lies at (x, y) from the middle of a round picture, `out` times as long on the way out from there and `round` times across it: the two columns of a matrix. */
+    const squeezed = (x, y, out, round) => { const l = Math.hypot(x, y) || 1, u = x / l, v = y / l; return [round + (out - round) * u * u, (out - round) * u * v, (out - round) * u * v, round + (out - round) * v * v]; };
     /**
      * How the ball lays a small thing down that lies on it at (x, y) of its picture, z of the way to the eye: as wide as it is along the rim, and z of that toward it. So a mark comes over the rim as a line, as the card lays them (domain-gl-shaders.js, marksAt), and not at one stroke, as wide as it is
-     * in the middle. (Until Mon 28 Dec 2026 each was there at once at four fifths of its size.) As the two columns of a matrix.
+     * in the middle. (Until Mon 28 Dec 2026 each was there at once at four fifths of its size.)
      */
-    const pressed = (x, y, z) => { const l = Math.hypot(x, y) || 1, u = x / l, v = y / l; return [1 + (z - 1) * u * u, (z - 1) * u * v, (z - 1) * u * v, 1 + (z - 1) * v * v]; };
+    const pressed = (x, y, z) => squeezed(x, y, z, 1);
     // (… of a mark that the picture shows turned by `ang`: its own way on the ball is that one before the ball pressed it)
     const turned = ([a, b, c, d], ang) => {
       if (ang === null) return [a, b, c, d];
@@ -1193,7 +1203,9 @@ export function createEuclidDrawer(labelTracker) {
     // (for the sake of a chosen one the marks are laid once more over the card's. In motion the card has exposed its own, and the chosen ones alone are, over their glow)
     const again = !!o.conesUnder && !!shutterOn(ctx);
 
-    if (isFluid && selC.size && !glDrewCones) {
+    // (over a print of this canvas too, which is the first picture of a visit: disc-paint-2d.js, paintCones)
+    const glows = !over || isFluid;
+    if (glows && selC.size && !glDrewCones) {
       const ports = [], lit = [];
       for (const c of conesShown) {
         if (isBend(c, ords) || !selC.has(c.f)) continue;
@@ -1247,7 +1259,7 @@ export function createEuclidDrawer(labelTracker) {
           const rRes = largeMarkSize(k, kRef, unitOf(c), most);
           const coneFade = rRes.alpha * fade;
           if (!(coneFade > 0.01)) return;
-          const R2 = rRes.r, one = [{ ...at(c, ord, px, py, R2, coneFade, down), glow: markGlow(R2, most) }], lit = isFluid && selC.has(c.f);
+          const R2 = rRes.r, one = [{ ...at(c, ord, px, py, R2, coneFade, down), glow: markGlow(R2, most) }], lit = glows && selC.has(c.f);
           if (isRingOrder(ord) && R2 >= MARK_BADGE_MIN * most) { paintBadge(one[0], colors[c.f] || ink); return; }
           countMark(c, ord, px, py, R2, angleOf(c, ord, R2));
           if (lit && shutterOn(ctx)) smearRings(ctx, one, { core: hiCol }, shapeOf);

@@ -15,7 +15,7 @@ import { psuI, psuInv } from './vendor/psu.js';
 import { markUnits, isRingOrder } from './marks.js';
 import { isMotif } from './motifs.js';
 import { makeEmptyScene, EMPTY_COMMAS } from './page-scene.js';
-import { mirrorCorners, ordersWith } from './scene-by-feature.js';
+import { linesOfChosen, mirrorCorners, ordersWith } from './scene-by-feature.js';
 import {
   ask, planPhase, planPainter, planReproject, planLines, planScene, planTiler, planDraw, planFallback, planRedraw, planAnchor,
   planLoad, planWarm,
@@ -197,13 +197,13 @@ export function createPageDraw2Plane(deps, {
     return true;
   }
 
-  /** What is chosen: the features, with those a chosen cut carves off and a chosen crown's corners; and the cuts. */
+  /** What is chosen: the features, with those a chosen cut carves off and a chosen crown's corners; the cuts; and the lines that are lit for it, the cuts' and a chosen mirror's or cross-cap's own (until Mon 28 Dec 2026 such a one was shown by its band in the Chain, and in no other print). */
   function chosenOf(f) {
     const { sel, feats } = f;
-    const cones = chosenFeatures(f), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c));
+    const cones = chosenFeatures(f), cuts = new Set(sel.filter((e) => !isFeat(e)).map((e) => e.c)), lines = new Set([...cuts, ...linesOfChosen(feats, cones)]);
     for (const c of cuts) for (const i of carvedSide(c)) cones.add(i);
     for (const x of feats) if (x.kind === 'crown' && cones.has(x.i)) for (const k of x.corners) cones.add(feats.length + k);
-    return { cones, cuts };
+    return { cones, cuts, lines };
   }
 
   /** An empty scene in the scene's place, in the form that buildSceneForCurrent gives (page-scene.js), with how far out a walked one would go: by the rim the folding painter comes to the picture that the strands' has there (chain-gl-rim.js). */
@@ -278,7 +278,7 @@ export function createPageDraw2Plane(deps, {
   }
 
   /** All that the painters are told of the frame. */
-  function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts }, built, sc, drawPlan) {
+  function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts, lines }, built, sc, drawPlan) {
     const { m, feats, print, active, motion, fluidyPrint, base } = f;
     const commas = figuresOf(f, extraCorners, built, drawPlan);
     let bandGroups = null;
@@ -300,7 +300,7 @@ export function createPageDraw2Plane(deps, {
       commas,
       colors: tones ? [...feats, ...extraCorners].map(() => tones[1]) : feats.map((x) => x.color).concat(extraCorners.map((_, k) => (crownOf(k) || { color: '#555' }).color)),
       orders: ordersWith(feats, extraCorners),
-      markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts }, mark,
+      markUnit: drawPlan.needMarkUnits && markUnitsFor === f.encKey ? markUnitsCached : null, sel: { cones, cuts: lines }, mark,
       preview: drawPlan.preview ? f.pv : null,
       names: feats.map((x) => (!drawPlan.named || coat.apart === 'plain' || x.kind === 'crown' ? null : x.name)).concat(extraCorners.map(() => null)),
       carryNames: drawPlan.carryNames,

@@ -2,7 +2,7 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { sheetOf, sheetCopies, onKnot } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, laySphereMarks, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, laySphereMarks, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb, chosenOn, chosenLine } from './sphere-draw.js';
 import { GLOBE_ID } from './chart-ids.js';
 import { MARK_REACH, markMost, markRefScale, mirrorInk, glideInk, dashPen, glowInk } from './marks.js';
 import { sphereMarkAxes, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
@@ -167,7 +167,7 @@ function strokeGlobeLines(ctx, sc, view, o, { W, H, cx, cy, Rpx, dark, isFluid }
     if (!circles || !circles.length) continue;
     const path = new Path2D();
     if (!traceSphereGlobeDashes(path, circles, view, cx, cy, Rpx, sphereDashSpec(rpxBase, glide ? 'glide' : 'mirror', most))) continue;
-    strokeSphereDashes(ctx, path, dashPen(isFluid, most), glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
+    strokeSphereDashes(ctx, path, dashPen(isFluid, most), glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid), chosenLine(o) ? glowInk(dark) : null);
     any = true;
   }
   return any;
@@ -279,7 +279,7 @@ export function createSpherePainter(labelTracker) {
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         strokeGlobeLines(ctx, mRef, useViewOnRef ? viewS : null, o, { W, H, cx, cy, Rpx, dark, isFluid: false });
         const most = markMost(W, H);
-        laySphereMarks(ctx, globeMarks(mRef, useViewOnRef ? viewS : null, o.orders, { cx, cy, Rpx, most }, null, []), { ink, ground, dark, most });
+        laySphereMarks(ctx, globeMarks(mRef, useViewOnRef ? viewS : null, o.orders, { cx, cy, Rpx, most }, null, []), { ink, ground, dark, most, sel: chosenOn(o) });
         ctx.restore();
       } else {
         let projSc = refSc;
@@ -436,7 +436,7 @@ export function createSpherePainter(labelTracker) {
 
     // 5. Spherical cone & corner marks (front hemisphere)
     const most = markMost(W, H), list = marksOff ? [] : globeMarks(markScS, null, o.orders, { cx, cy, Rpx, most }, markStats, []);
-    laySphereMarks(ctx, list, { ink, ground, dark, most, colors: isFluid ? o.colors : null });
+    laySphereMarks(ctx, list, { ink, ground, dark, most, colors: isFluid ? o.colors : null, sel: chosenOn(o) });
     o.onGeneratorDraw?.(stroked || list.length > 0, !!o.marksExposed);
 
     // Selected cones & feature name pills on front hemisphere when decomposing
