@@ -111,6 +111,21 @@ test('the picture goes up and down the ends till its line is a quarter of a unit
   });
 });
 
+test('thrown along its line again and again while Play goes, the picture keeps that line level, and Play goes on along it', () => {
+  for (const sig of TUBES) for (const size of [[930, 443], [443, 960]]) {
+    const S = patternUnder(sig, { chart: 'geodesic', size, slides: true, plays: true }), [W, H] = size, upright = H > W, { play, charts, camera } = S.parts, off = () => { const n = charts.bandState(); return Math.max(Math.abs(n.depth), n.off); };
+    camera.setZoom(W > H ? 0.5 : 1); play.goOn(true); S.frames(20);
+    for (let k = 0; k < 8; k++) {
+      let P = upright ? [0.45 * W, 0.15 * H] : [0.15 * W, 0.4 * H];
+      S.say('pointerdown', 1, P); S.frames(); for (let i = 0; i < 5; i++) { P = upright ? [P[0] + 1, P[1] + 0.11 * H] : [P[0] + 0.11 * W, P[1] - 1]; S.say('pointermove', 1, P); S.frames(); } S.say('pointerup', 1, P);
+      for (let i = 0; i < 6; i++) { S.frames(5); assert.ok(off() < 1e-6, `${sig} at ${size}: in throw ${k + 1} its line is ${off()} off level`); }
+    }
+    S.frames(300);
+    const was = S.page.view.trip; S.frames(10);
+    assert.ok(play.getPlay() && off() < 1e-6 && S.page.view.trip - was > 0.05, `${sig} at ${size}: Play goes on, ${S.page.view.trip - was} units in ten pictures, with its line ${off()} off level`);
+  }
+});
+
 test('the hand with Alt takes the whole picture up and down its ends, and along the line it slides the surface: no way is dead', () => {
   eachPane((S, what, size) => {
     const upright = size[1] > size[0];

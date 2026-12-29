@@ -207,6 +207,12 @@ export function bandPlayLine(model) {
   return { F, Fi: inv(F), len: best ? best.len : 0 };
 }
 
+/**
+ * On the geodesic strip that line is the strip's own, level through the middle wherever a hand has slid the surface: the frame on it whose heading is F's way.
+ * (Told by what the hand has made, as elsewhere, it is off by e times as much with every unit of the way: three throws in a row along the line, forty units, and Play tipped 22f's picture over.)
+ */
+export function stripPlayLine(F) { const G = frameAt(ORIGIN, [F[0] < 0 ? -1 : 1, 0, 0]); return { F: G, Fi: inv(G), d: 0 }; }
+
 // The line as it is seen from the place in the middle of the pane, `at`: `way`, the direction in which its nearest point lies, radians, and `far`, how far off that is (less than 0: the other way). A line is level where its way is
 // across the strip.
 
