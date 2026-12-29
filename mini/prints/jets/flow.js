@@ -54,14 +54,14 @@ export const flowGLSL = (turned) => `
 
 // Solve for the flow, by a quarter of a stretch of time at once, for a narrow stream leaves its
 // nozzle in less than a 60th of a second. In the middle of each stretch a film gets a shot of it.
-export function solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt }) {
+export function solver({ span, pass, sheetsOf, flowSheet, film, winds, dt }) {
   const blow = pass('vec3(push(p,moved(p)+fall(p)),pressure(p))');
   const [press, free, sift, gather] = ['press(p)', 'freed(p)', 'surplusOf(p)', 'farOf(p)'].map(pass);
   const carry = pass('wind(p)');
   const [hold, shoot] = film ? ['hold(p)', 'flow(p)'].map(pass) : [];
   let [velocity, spare] = [flowSheet(), flowSheet()];
   // The far part of the pressure and what it is made from.
-  const farSheet = sheetsOf(1, ...coarse(scene.span));
+  const farSheet = sheetsOf(1, ...coarse(span));
   const [surplus, far] = range(2).map(() => farSheet({ format: 'RG16F' }));
 
   // Take the divergence out of the flow. What little is left makes the far pressure, which the
@@ -72,7 +72,7 @@ export function solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt }) {
     sift(surplus, { velocity });
     gather(far, { surplus });
   }
-  return function march(quarter) {
+  function march(quarter) {
     const here = Math.floor(quarter / 4); // the stretch that goes on
     const part = quarter % 4;
     const inputs = { velocity, far, dt, seconds: young((quarter + 1) * dt), ...film?.mirrorOf(here) };
@@ -86,5 +86,10 @@ export function solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt }) {
     }
     // The wind of a stretch is the one in its middle, and until then the last one there is.
     if (part < 2) carry(winds.next(here), { velocity, ...film?.mirrorOf(here) });
+  }
+  // Go on with it to a moment, or until the film has all of it.
+  let quarters = 0; // that are solved
+  return function solve(moment) {
+    while (quarters < 4 * moment && !film?.known()) march(quarters++);
   };
 }

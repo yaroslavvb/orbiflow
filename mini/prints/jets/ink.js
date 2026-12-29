@@ -68,12 +68,12 @@ export function flowing({ pass, inkSheet, winds }, size) {
 // Ink on film. While a view is solved every sheet that is kept goes on a reel, which holds a
 // tick of the clock in 40 million texels, or 24 on a touch screen. From then on a picture is
 // two walks, back to one of them and ahead to the one that has the ink of the mirrored moment.
-export function filmed({ clocks, shape: [columns, rows], ...context }) {
-  const { scene, pass, inkSheet, winds } = context;
+export function filmed({ clocks, span, shape: [columns, rows], ...context }) {
+  const { pass, inkSheet, winds } = context;
   const { tick, ahead, sum, mirror } = clocks;
   const pause = clocks.momentOf(clocks.lasts); // from one sheet to the next
   const count = Math.ceil(tick / pause);
-  const long = Math.max(...scene.span) / Math.min(...scene.span);
+  const long = Math.max(...span) / Math.min(...span);
   const size = Math.sqrt(((touch ? 24e6 : 40e6) / count) * (columns / rows) * long);
   // Eight bits do for a look, but they would never let the last of an ink fade.
   const sheet = () => inkSheet({ size, format: 'SRGB8_ALPHA8' });

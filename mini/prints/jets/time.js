@@ -5,6 +5,9 @@
 import { PERIOD, pictureHz } from '../../clock.js';
 import { gcd, mod } from '../../math.js';
 
+// The steps of so many periods.
+export const stepsIn = (periods) => periods * PERIOD * pictureHz;
+
 // A walk along the winds goes through so many stretches, at most.
 export const reach = 5;
 
@@ -28,7 +31,7 @@ export function clocksOf({ m, time, rev }) {
   const period = stretchesOf(m);
   const stretch = PERIOD / period; // in seconds
   const tick = period / divisions;
-  const momentOf = (step) => (step * period) / (pictureHz * PERIOD); // whole numbers stay whole
+  const momentOf = (step) => (step * period) / stepsIn(1); // whole numbers stay whole
   const lasts = Math.floor(reach / momentOf(1)); // the steps for which a sheet of ink is kept
 
   // A page does now what the page whose clock is ahead by so many periods did so many ticks
