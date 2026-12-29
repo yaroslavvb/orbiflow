@@ -623,10 +623,9 @@ export function createPageCamera({ page, ask, parts }) {
   }
   // (what the hand that zooms a flat picture has had: how far in, where it left it, and when)
   const pull = { far: 1, left: 0, at: -Infinity }, PULL_MS = 250;
-  /** The zoom of a flat picture a step on from `was`: softly to the end that its place has (chart-common.js, zoomToward), or, to a number that was asked for, straight there. */
-  function zoomOfFlat(was, factor, x, y, asked) {
+  /** The zoom of a flat picture a step on from `was`: softly to the end that its place has (chart-common.js, zoomToward). */
+  function zoomOfFlat(was, factor, x, y) {
     const end = zoomEnd(x, y), now = performance.now();
-    if (asked) return Math.min(was * factor, Math.max(was, end));
     if (was !== pull.left || now - pull.at > PULL_MS) pull.far = was;
     const next = zoomToward(was, factor, end, pull.far);
     Object.assign(pull, { far: Math.max(pull.far, next), left: next, at: now });
@@ -654,7 +653,7 @@ export function createPageCamera({ page, ask, parts }) {
     const b = toBand(p.p);
     return b && Math.abs(b[1]) < 1.5 ? b : null;
   }
-  function zoomPlain(factor, x, y, asked) {
+  function zoomPlain(factor, x, y) {
     const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
     // (about the middle of the picture, which a ball or a disc that was zoomed in about a pointer has its own far away from: under Play the hyperbolic ones still went by their own until Sat 26 Dec 2026, and out of the pane)
     if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle(factor > 1);
@@ -665,7 +664,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (G) y = Math.min(y, G.y0 - 0.5);
     else if (held && isFrieze(m)) y = disc.cy();
     const before = held ? pointUnder(x, y, G) : null;
-    const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y, asked) : was * factor);
+    const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y) : was * factor);
     if (Math.abs(next - was) < 1e-9) return false;
     // A final two-finger sample can arrive on release, before the next
     // animation tick. Include its pivot correction even for a fixed midpoint.
@@ -734,9 +733,9 @@ export function createPageCamera({ page, ask, parts }) {
 
   /**
    * Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is
-   * known better; asked: the zoom it comes to is a number that was asked for (the slider of the view's card), and has no soft end.
+   * known better.
    */
-  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, asked = false) {
+  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
     if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet()) return zoomAlongAxis(factor);
@@ -747,7 +746,7 @@ export function createPageCamera({ page, ask, parts }) {
       const logZ = Math.min(Math.log(patZoomMax()), Math.max(Math.log(patZoomMin()), page.view.patLogZoom + by));
       if (deep || logZ > DEEP_ENTER_LOG_Z) return zoomDeep(logZ, x, y);
     }
-    return zoomPlain(Number.isFinite(dLogZ) ? Math.exp(dLogZ) : factor, x, y, asked);
+    return zoomPlain(Number.isFinite(dLogZ) ? Math.exp(dLogZ) : factor, x, y);
   }
 
   /** Zoom to z about the middle; `quiet`: the address is not written for it. → the zoom that it came to */

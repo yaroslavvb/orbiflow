@@ -1123,11 +1123,11 @@ export function attachPatternGestures(
     const near = [Math.min(width, Math.max(0, own[0])), Math.min(height, Math.max(0, own[1]))], isIn = near[0] === own[0] && near[1] === own[1];
     return isIn || (nearer && D.placed?.().byHand) ? near : mid;
   };
-  /** A zoom asked for by a control, about the picture's middle: the + and − keys', or, `source` 'asked', to a number that was asked for (the slider of the view's card). */
-  D.zoomBy = (dLogZ, x = D.middle(dLogZ > 0)[0], y = D.middle(dLogZ > 0)[1], source) => queueZoom(dLogZ, x, y, 0, source);
+  /** A zoom by the + and − keys, about the picture's middle. */
+  D.zoomBy = (dLogZ, x = D.middle(dLogZ > 0)[0], y = D.middle(dLogZ > 0)[1]) => queueZoom(dLogZ, x, y);
   /**
-   * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift, the wheel of the
-   * view's card): the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
+   * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift):
+   * the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
    * out of sight, as a ball's is that was zoomed in about a pointer.
    */
   const turnMiddle = () => {
@@ -1148,8 +1148,6 @@ export function attachPatternGestures(
     if (!more && !round.held()) onPanEnd();
     return more;
   };
-  /** A turn asked for by a control (the view's card): played out as the wheel's turn is. A positive one takes the picture anticlockwise on the screen. */
-  D.turnBy = (dTurn) => queueTurn(dTurn, ...turnMiddle());
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
   const swipe = (dx, dy, when, bridge, ax, ay, recvNow) => {
     if (D.kind === 'B') return;
@@ -1244,7 +1242,7 @@ export function attachPatternGestures(
         if (!dTurn) return true;
         clearTimeout(shiftRest);
         dropSwipe();
-        const atPtr = D.toPoint(x, y);
+        const atPtr = turnsAt(x, y);
         const atCtr = atPtr ? null : D.toPoint(getCx(), getCy());
         if (!atPtr && !atCtr) return true;
         const [ax, ay] = atPtr ? [x, y] : [getCx(), getCy()];

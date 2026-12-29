@@ -162,8 +162,11 @@ test('where the deep camera tells the picture in another frame under such a drag
   S.say('pointermove', 1, round(middleOf(S), 0.3 + by + 0.5 * DEG), { pointerType: 'mouse', ...SHIFT }); S.frames(4); assert.equal(asked, 3);
 });
 
-test('the wheel of the view\'s card turns a frieze\'s ring too', () => {
-  // (in the ring's middle there is no place of the strip, and until Sun 27 Dec 2026 that wheel did nothing there)
-  const S = turnable('*22i', 'ring'); S.disc.turnBy(0.4); S.frames(60);
-  assert.ok(Math.abs(S.turned - 0.4) < 1e-3, `turned by ${S.turned.toFixed(3)}`);
+test('a wheel with Shift turns a frieze\'s ring from its middle too, where there is no place of the strip', () => {
+  const by = [0, 260].map((aside) => {
+    const S = turnable('*22i', 'ring'), [x, y] = middleOf(S);
+    for (let i = 0; i < 4; i++) { S.say('wheel', 0, [x + aside, y], { deltaX: 0, deltaY: 4.000244, deltaMode: 0, wheelDeltaY: -120, shiftKey: true }); S.frames(6); } S.frames(60);
+    return S.turned;
+  });
+  assert.ok(Math.abs(by[0]) > 0.05 && Math.abs(by[0] - by[1]) < 1e-3, `turned by ${by.map((v) => v.toFixed(3))}`);
 });
