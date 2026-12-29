@@ -315,6 +315,8 @@ test('the way back of a tapped turn is soft: it slows down, turns round and rest
     // (from one picture to the next its pace changes by no more than a turn's own does as it sets out and lands, and a third)
     assert.ok(Math.max(...turns) < 0.03, `${name}: ${steps.slice(begun - 3).map((s) => ((s * 180) / Math.PI).toFixed(2)).join(' ')} degrees a picture`);
   }
+  // (once round a cusp, which is a mark as well: the picture is where it was)
+  for (const X0 of [[1, 0, 1], [-1.2, 1.6, 2]]) { const S = patternUnder('23i', { chart: 'disc', plays: true, playable: (S) => { const X = apply(S.page.view.gone, X0); return { kind: 'round', X: [X[0], X[1], Math.hypot(X[0], X[1])], total: 1, swing: 1 }; } }); let far = 0; tap(S, [690, 350], { rest: 0 }); for (let i = 0; i < 9; i++) S.frames(); tap(S, [690, 350], { rest: 0 }); for (let i = 0; i < 40; i++) { S.frames(); far = Math.max(far, S.page.view.gone[8]); } assert.ok(far > 1 + 1e-6 && S.page.view.gone.every((v, i) => Math.abs(v - (i % 4 ? 0 : 1)) < 1e-9) && !S.parts.play.getPlay() && Math.abs(zoomOf(S) - 2) < 1e-9, `round ${X0}: ${S.page.view.gone.map((v) => v.toFixed(4))}, ${zoomOf(S)} times`); }
   // (a mark whose turn is under way: two taps on it take back their own, and that one goes on to its end)
   const at = [690, 350], S = patternUnder('2222', { chart: 'plane', plays: true, playable: (S) => ({ kind: 'turn', p: S.mark(), total: Math.PI, swing: 0.5 }) }), M = S.hold(at), E = S.hold([at[0] + 30, at[1]]); S.mark = () => S.disc.toPoint(...M()).z.slice(0, 2);
   tap(S, at); S.frames(27); tap(S, at); S.frames(3); tap(S, at); S.frames(200); const m = M(), e = E(), turned = Math.atan2(m[1] - e[1], e[0] - m[0]);
