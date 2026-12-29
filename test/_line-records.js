@@ -6,14 +6,17 @@ import { drawLinesLayer } from '../src/chain-gl-lines.js';
 import { LINE_FLOATS } from '../src/chain-gl-insts.js';
 import { CHARTS, chartGeom, isRadialChart } from '../src/chart.js';
 import { euclidChartGeom } from '../src/euclid-chart.js';
-import { makeModel, pan } from '../src/model.js';
+import { featuresOf, makeModel, pan } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { sceneByFeature } from '../src/scene-by-feature.js';
 import {
   hypBasePx, hypDashSpec, hypLinePhase, getHypLineAnchors, traceHypDashedLine, euclidDashSpec, euclidLineCoord, clipSegmentRect, lineRoom, markMost,
 } from '../src/marks.js';
 import { swapGlobals } from './_dom.js';
 
 const noop = () => {};
+/** The cuffs of a scene as the page hands them on, each with its feature's number. */
+const cuffsOf = (sc, m, feats = featuresOf(m)) => sceneByFeature(sc, m, feats, new Map(feats.map((x) => [x.key, x])), feats.map(() => null)).funnels;
 
 /** A card that keeps the lines it is handed. */
 function keepingCard() {
@@ -43,7 +46,7 @@ export function lineRecords(sig, chart, { W = 1000, H = 700, zoom = 1, by = [0.1
     const frame = {
       drawLines: true, W, H, G, zoom, scaleE, model: m, scene: sc, view: m.st.view, isEuclid: flat, isEuclidRing: false, isFluidMarks: false, fluidMarks: over,
       isDisc: chart === 'disc', isUhp: chart === 'uhp', isKlein: chart === 'klein', isBand: chart === 'band', isRadial: isRadialChart(chart) || chart === 'geodesic', chartScale: flat ? scaleE : G.Rpx, dark: false, sharpLinear: false, gRgb: [1, 1, 1],
-      gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: over ? sc.funnels : null, colors: new Proxy([], { get: () => '#ff0000' }), selK: null, selC: new Set(),
+      gCol: [1, 1, 1, 1], hiCol: [1, 0, 0, 1], inkLin: [0, 0, 0], mirrorInk: null, lines: sc.lines, segs: sc.segs, glides: sc.glides, funnels: over ? cuffsOf(sc, m) : null, colors: new Proxy([], { get: () => '#ff0000' }), selK: null, selC: new Set(),
       useCull: cull, marksOff: !over, most: markMost(W, H), lineRoom: flat ? 0 : lineRoom(m), pen: 1, laid: 1, fboDpr: 1, sceneR: out, chartRpx: G.Rpx,
     };
     drawLinesLayer(ctx, frame);

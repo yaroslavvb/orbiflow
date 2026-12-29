@@ -307,14 +307,16 @@ function layHypLines(frame, mirrorCol, transCol, pushLineInst, arrowInsts) {
   /** The cuffs of the open funnels with their arrows. */
   const layCuffs = () => {
     if (frame.marksOff || !frame.funnels) return;
-    const fColors = frame.colors;
+    // (one end of a tube to both sides of its waist, as f× and f∗ have it, has one cuff there: a line in one ink, laid once as the canvas strokes it)
+    const fColors = frame.colors, laidOf = frame.lineRoom === Infinity ? new Set() : null;
     for (let i = 0; i < frame.funnels.length; i++) {
       const fn = frame.funnels[i];
       funnelView(G, fn.n, G.Rpx, funnelSeen);
       if (funnelSeen[0]) continue;
       const fcRgb = safeHexRgb(fColors && fColors[fn.f], gRgb);
       // (over a print with a canvas of its own the cuff itself is a line among the marks, as the resting overlay strokes it: disc-paint-2d.js, paintFunnelCuffs)
-      if (frame.fluidMarks) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
+      if (frame.fluidMarks && !laidOf?.has(fn.f)) emitHypLine(fn.n, dashPen(false, most) / 2, toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.65], sharpLinear, gRgb, gCol), 0, WHOLE);
+      laidOf?.add(fn.f);
       const fCol = toColor4Over([fcRgb[0], fcRgb[1], fcRgb[2], 0.9], sharpLinear, gRgb, gCol);
       pushHypArrows(fn, fn.n, fn.orient || 1, fCol);
     }

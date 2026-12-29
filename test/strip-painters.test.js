@@ -118,6 +118,7 @@ test('over a print with a canvas of its own a line of the group lies over the cu
     const { records } = lineRecords(sig, chart, { over: true, by: null }), isCuff = (r) => r[8] - Math.max(r[9], r[10]) > 0.6, cuffs = records.map((r, i) => (isCuff(r) ? i : -1)).filter((i) => i >= 0), lines = records.map((r, i) => (isCuff(r) ? -1 : i)).filter((i) => i >= 0);
     assert.ok(cuffs.length && lines.length, `${sig} in ${chart}: ${cuffs.length} cuffs and ${lines.length} lines, ${records.map((r) => r.slice(8, 12).map((v) => v.toFixed(2)))}`);
     assert.ok(Math.max(...cuffs) < Math.min(...lines), `${sig} in ${chart}: the cuffs are laid as ${cuffs}, the lines as ${lines}`);
+    assert.equal(cuffs.length, sig === 'ff' ? 2 : 1, `${sig} in ${chart}: a cuff to each of its ends, laid once`);
   }
 });
 
