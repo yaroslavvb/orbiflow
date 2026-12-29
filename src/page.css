@@ -241,7 +241,7 @@ html.no-topline .fps-row { display: none; }
 #views-key .views-keyic:not(:empty) { display: grid; place-items: center; }
 #views-key .views-keyic:not(:empty) + .views-q { display: none; }
 #views-key .views-keypic-now { display: block; width: 21px; height: 21px; }
-#views-key, .views-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#views-key, .views-row, #print-pick, .print-opt { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* (each answers a hold) */
 @media (min-width: 900px) { .work[data-main="surface"][data-dec="1"] #views-key { visibility: visible; } }
 .work[data-main="surface"][data-kind="H"] .win-bar[data-guest="unf"] #views-key { visibility: visible; }
 .views-note { --views-flip: up; position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; box-sizing: border-box; width: min(224px, calc(100% - 12px)); max-height: min(360px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }

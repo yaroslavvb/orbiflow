@@ -154,9 +154,6 @@ export function installPathPop({ $, still, playCtrl, fullAddress, framed, FULL, 
  * before. One press, one answer: the click that ends a hold that was answered is taken away before any listener hears it,
  * wherever it lands: the key, or what the hold opened under the finger. `can(ev)`: whether a hold there does anything now.
  * (Play's key and Reload's have a hold of their own, holdKey.)
- *
- * The lines of a list have it too (page-views.js, page-print-menu.js), and there a hold does what a press does: Android takes a
- * finger that stays a moment for its own long press and sends no click for it, and the line that it was on was a dead press.
  */
 export function holdOpens(root, { can = () => true, open, hold = PATH.hold }) {
   if (!root) return () => {};
@@ -214,6 +211,13 @@ export function holdOpens(root, { can = () => true, open, hold = PATH.hold }) {
     if (win) for (const [type, fn] of onWin) win.removeEventListener(type, fn, true);
   };
 }
+
+/**
+ * A finger or a Pencil that stays on a line of a list has pressed it. Android takes one that stays 0.4 s for its own long press and
+ * sends no click for it, and the line was a dead press (n-1223-105453 has met that in Play's card). A mouse's button is a press as it
+ * comes up, however long it was down, and none where it has slid off. lineAt(ev): the line that a press is on, or null; press(ev).
+ */
+export const staysIsPress = (list, lineAt, press) => holdOpens(list, { can: (ev) => /touch|pen/.test(ev.pointerType) && !!lineAt(ev), open: press });
 
 /**
  * Reload (#reset2). A press is the way home (`wayHome`, page-places.js): the picture goes home, or, with a generator chosen

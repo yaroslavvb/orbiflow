@@ -15,7 +15,7 @@ import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from
 import { afterTap, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn, fillViews, longList, markViews, takeView, viewLineOf } from './view-list.js';
-import { holdOpens } from './page-pops.js';
+import { holdOpens, staysIsPress } from './page-pops.js';
 import { createViewsStand } from './views-stand.js';
 import { PLACE_SAYS } from './place-hand.js';
 
@@ -114,7 +114,7 @@ export function createViewsUI(deps) {
     if (viewsFor !== sig) {
       viewsFor = sig;
       fillViews(viewsRowsEl, v, (id) => viewRow(v, id));
-      viewsNote.dataset.many = rows.length > 4 ? '1' : '';   // (page.css: the rows of a phone on its side, and how tall two columns are)
+      viewsNote.dataset.many = rows.length > 4 ? '1' : '';   // (page.css: how close the rows of a phone on its side stand, and the strip's drawings)
       stand.formAnew();                                      // (another surface's views: a list of another length)
     }
     viewsHeadEl.textContent = viewsHead(rows.length);
@@ -155,7 +155,7 @@ export function createViewsUI(deps) {
       takeView(b, { now: () => viewsNow().now, onWhy: deps.onWhy, setView: deps.setChart });          // (the short list stays, and syncChartUI moves its tick)
     };
     viewsRowsEl.addEventListener('click', takeLine);
-    holdOpens(viewsRowsEl, { can: lineAt, open: takeLine });
+    staysIsPress(viewsRowsEl, lineAt, takeLine);
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the
     //  key. Nothing of it reaches the page, whose own arrows slide the picture.)
