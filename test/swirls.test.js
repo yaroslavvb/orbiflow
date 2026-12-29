@@ -33,8 +33,8 @@ test('no text of the template has the old name, in sight, under a mouse or for a
   assert.equal(shown.filter((s) => s === 'Swirls').length, 1, 'and the list has the new one, once');
 });
 
-/** A string that says something: a capital with words after it, or a stop. An id, a file's name, a selector, a list of classes and a program of the card have neither, or are told by their first lines. */
-const isSaid = (s) => /\b[A-Z][a-z]* \w|\w[.,:;…?!](?: |$)/.test(s) && !/\bvoid main\b|\buniform \w+ |\bgl_[A-Z]|\bvec[234]\b/.test(s);
+/** A string that says something: a capital with words after it, one word with a capital, as a name in a list has, or a stop. An id, a file's name, a selector, a list of classes and a program of the card have none of these, or are told by their first lines. */
+const isSaid = (s) => /\b[A-Z][a-z]* \w|^[A-Z][a-z]+$|\w[.,:;…?!](?: |$)/.test(s) && !/\bvoid main\b|\buniform \w+ |\bgl_[A-Z]|\bvec[234]\b/.test(s);
 /** Real ones, on the cards of quartz and of ammonia. */
 const REAL = ['Quartz watches and clocks', 'Caesium clocks soon beat its precision'];
 test('no string of src/ that says something has it either', () => {
@@ -42,7 +42,7 @@ test('no string of src/ that says something has it either', () => {
   assert.ok(said.length > 4000, `${said.length} strings are read`);
   assert.deepEqual(said.map(([file, s]) => [file, REAL.reduce((t, real) => t.replaceAll(real, ''), s)]).filter(([, s]) => OLD.test(s)), []);
   // (the lines that had it, which this has to know for words)
-  for (const s of ['The pattern, clocks. Drag to slide it.', ' different copies for the Clocks.', 'Animate Scrolls (Clocks): in every copy']) assert.ok(isSaid(s) && OLD.test(s), s);
+  for (const s of ['The pattern, clocks. Drag to slide it.', ' different copies for the Clocks.', 'Animate Scrolls (Clocks): in every copy', 'Clocks']) assert.ok(isSaid(s) && OLD.test(s), s);
   for (const s of ['clocks fold', 'clocks clocks-gl clocks-ball', './clocks.js', 'canvas.clocks-gl:not([hidden])', 'clocks']) assert.ok(!isSaid(s), s);
 });
 
