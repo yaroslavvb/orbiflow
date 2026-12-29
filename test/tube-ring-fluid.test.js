@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chartGeom, project, scalesAt, unproject } from '../src/chart.js';
-import { bindRadialUniform } from '../src/radial-chart.js';
+import { RADIAL_GLSL, bindRadialUniform } from '../src/radial-chart.js';
 import { alongRing, holeRadius, ringInPane, setRingRound } from '../src/ring-chart.js';
 import { INKS_ROUND_GLSL, pieceRound, RING_STEP_GLSL, windowRound } from '../src/fluid-ring-round.js';
 import { repeatsUnder } from '../src/ring-copies.js';
@@ -19,6 +19,7 @@ import { hypFlowTravelPx, packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_H_FAST_FS } from '../src/fluid-shaders-display-h.js';
 import { FLOW_FLUID_H_FS } from '../src/fluid-shaders-flow-h.js';
 import { SHOCK_SHADERS } from '../src/fluid-shock-gl.js';
+import { BLUR_H, FS_H as WATER_FS } from '../src/waves-gl.js';
 import { COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL, GLSL_HDR } from '../src/fluid-shaders-common.js';
 import { computeHypChildPlan, winResAtOne } from '../src/fluid-child-plan.js';
 import { WIN_BAND, freshWindow, fromWin } from '../src/fluid-hyp-window.js';
@@ -27,7 +28,7 @@ import { HYP_ZOOM_SHADERS } from '../src/fluid-hyp-zoom-gl.js';
 import { goesRound } from '../src/fluid-hyp-zoom-sync.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
 import { bandPoint, det, inv, mul, tx } from '../src/hyp.js';
-import { I3 } from '../src/gl-math.js';
+import { I3, lightIn, lightOut } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
 
 tcSetRetryMs(0);
@@ -58,7 +59,7 @@ function told(G, d, P) {
     uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uSize: [G.W, G.H], uDpr: 2, uInvPxScale: [0.5, 0.5], uDeepAxis: [0, 0, 0, 0], uPicToDom: cols(P.M), uColorPerm0: P.colorPerm || inkHome(d.colorSym),
     uWallW: four(buf, 0, MAX_FLUID_WALLS), uWallInv0: four(buf, W, MAX_FLUID_WALLS), uWallInv1: four(buf, 2 * W, MAX_FLUID_WALLS), uWallInv2: four(buf, 3 * W, MAX_FLUID_WALLS), uWallCount: count, uMaxFoldSteps: 24, uInradiusCosh: inradiusCosh,
     uColorSym: d.colorSym?.mode || 0, uSheets: d.colorSym?.sheets || 0, ...(M ? { uInk: [0, 1, 2].map((c) => M.M.slice(3 * c, 3 * c + 3)), uInkInv: [0, 1, 2].map((c) => M.Minv.slice(3 * c, 3 * c + 3)) } : null),
-    uUhpPeriod: round.turn, uRingStep: [round.from, round.there, round.back], uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDyeRes: 1024,
+    uUhpPeriod: 0, uRingStep: [round.turn, round.from, round.there, round.back], uDomCenter: d.domCenter, uDomHalf: d.domHalf, uDyeRes: 1024,
   };
   bindRadialUniform({ uniform4f: (loc, ...v) => { u[loc] = v; } }, { uRadial: 'uRadial' }, G);
   return u;
@@ -232,11 +233,42 @@ test('the shock filter\'s flow is told from as many repeats nearer too: a pixel 
   assert.ok(n > 40, `${n} pixels`);
 });
 
+// (told from the top, as every other chart's are, the water of a Length of 7 was noise from two repeats round on)
+test('the Ripples: a ring of water stands as far from its pebble as it does on the surface, all the way round; there is none past the rim and none in the hole; and a slide is exposed by the turn that it is', () => {
+  const toss = tosses(71), water = shader(WATER_FS), shut = shader(BLUR_H); let n = 0, far = 0;
+  eachCase(({ d, P, G, what }) => {
+    if (d.tc) return;
+    const u = told(G, d, P), round = pieceRound(d, P.M, G), drawn = (sh, x, y) => sh.run({ gl_FragCoord: [2 * x, 2 * (G.H - y), 0, 1] })?.o;
+    water.set({ ...u, uCount: 1, uSrcB: [[-1, 1e9, 1, 0]], uSrcC: [[1, 0, 0, 0]], uSrcD: [[0, 1, 0, 0]], uSrcA: [[0, 0, 1, 0]], uRing: [0.5, 0.12, 1, 0.7], uLook: [3.2, 0, 1, 0], uDark: 1, uInk: [[1, 1, 1]] });
+    for (const [x, y, p] of pxOn(G, toss, 8, 1.4)) {
+      const s = alongRing(p), k = Math.round((s - round.from / G.rn) / round.len), { q } = foldPoint(d, mulv(P.M, bandPoint(s - k * round.len, Math.atan(p[1]))), 400);
+      const pebble = foldPoint(d, mulv(P.M, bandPoint(round.from / G.rn + (toss() - 0.5) * G.len, 1.2 * (toss() - 0.5))), 400).q, off = farH(q, pebble), w = Math.min(0.12, 1.6 / scalesAt(G, p)[0]);
+      if (off < 0.7 || byWall(d, q)) continue;
+      n++; far += Math.abs(s) > 12;
+      const seen = (at) => { water.set({ uSrcA: [[...pebble, at]] }); return drawn(water, x, y)[0]; };
+      assert.ok(seen(off) > 0.94, `${what}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${s.toFixed(1)} round: ${seen(off).toFixed(2)} on the ring of water`);
+      for (const side of [-1.6, 1.6]) assert.ok(seen(off + side * w) < 0.1, `${what}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${s.toFixed(1)} round: ${seen(off + side * w).toFixed(2)} beside it`);
+    }
+    for (const [r, on] of [[1.02 * G.Rpx, false], [0.96 * holeRadius(G), false], [0.98 * G.Rpx, true], [1.04 * holeRadius(G), true]]) assert.equal(!!drawn(water, G.cx + 0.6 * r, G.cy - 0.8 * r), on, `${what}: ${r.toFixed(0)} px out`);
+    // (and through the shutter, in a picture that says of every place where it is)
+    const by = 0.13 * G.len, step = tx(by), light = (at) => at.map((v, i) => lightIn(v / [G.W, G.H][i]));
+    shut.set({ ...u, uPrevFromNow: cols(step), uShutTex: ([a, b]) => [a, 1 - b, 0.5, 1], uOpen: 1, uTaps: 2, uTurn: 0, uJitter: 0, uGrown: 0, uPivot: [0, 0] });
+    for (const [x, y, p] of pxOn(G, toss, 4, 1.4)) {
+      // (the moments stand on the straight way between the place and where the step took it, as on every chart of the plane)
+      const was = mulv(step, p), places = [0.25, 0.75].map((t) => { const [a, b] = p.map((v, i) => v + t * (was[i] - v)); return project(G, [a, b, Math.hypot(1, a, b)]); });
+      if (places.some(([a, b]) => !(a > 2 && b > 2 && a < G.W - 2 && b < G.H - 2))) continue;
+      const got = drawn(shut, x, y), [a, b] = places.map(light), want = a.map((v, i) => lightOut((v + b[i]) / 2));
+      for (const i of [0, 1]) assert.ok(Math.abs(got[i] - want[i]) < 4e-3, `${what}: ${x.toFixed(0)}, ${y.toFixed(0)} through the shutter is ${got.slice(0, 2)}, for ${want}`);
+    }
+  });
+  assert.ok(n > 100 && far > 15, `${n} pixels, ${far} of them farther round than twelve units`);
+});
+
 test('so many repeats on, the inks are turned as often: the words of the page and of the card', () => {
-  const sh = shader(`${GLSL_HDR}${COLOR_SYM_UNIFORMS_GLSL}${COLOR_TURN_GLSL}${RING_STEP_GLSL}${INKS_ROUND_GLSL}\nout vec4 o;\nvoid main() { o = vec4(0.0); }`);
+  const sh = shader(`${GLSL_HDR}${COLOR_SYM_UNIFORMS_GLSL}${RADIAL_GLSL}${COLOR_TURN_GLSL}${RING_STEP_GLSL}${INKS_ROUND_GLSL}\nout vec4 o;\nvoid main() { o = vec4(0.0); }`);
   for (const [n, sheets] of [[3, 0], [2, 4], [5, 3]]) for (const [there, back] of [[1, n - 1], [n + 1, n + 1]]) {
     const sym = { mode: n, name: 'wheel', sheets };
-    sh.set({ uColorSym: n, uSheets: sheets, uRingStep: [0, there, back] });
+    sh.set({ uColorSym: n, uSheets: sheets, uRingStep: [0, 0, there, back] });
     for (const from of [[0, 0, 0], [1, 1, sheets ? 1 : 0]]) for (const k of [0, 1, 3, -2, 8]) { let perm = from; for (let i = 0; i < Math.abs(k); i++) perm = crossInk(sym, perm, k > 0 ? there : back); assert.deepEqual([...sh.call('inksRound', from, k)], perm, `${n} inks, ${sheets} sheets, ${k} on`); }
   }
   assert.ok(inkCode({ mode: 3, name: 'wheel' }, [2, 1, 0]) === 5 && det(inv(mul(tx(1), tx(2)))) > 0 && baseFluidDomain(makeModel('ff')).walls.length === 2);

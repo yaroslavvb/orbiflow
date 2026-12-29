@@ -175,7 +175,7 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
         uSize: size,
         uInvPxScale,
         uPicToDom: toCol3(picToDom),
-        uUhpPeriod: round?.turn || uhpPeriod,
+        uUhpPeriod: uhpPeriod,
         uWallCount: { i: wallCount },
         uMaxFoldSteps: { i: maxFoldSteps },
         uInradiusCosh: inradiusCosh,

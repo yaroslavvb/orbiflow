@@ -27,6 +27,8 @@ import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, 
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, bindDeepUniforms, deepStepPx } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
 import { isStripGeom } from './strip-chart.js';
+import { isRingGeom } from './ring-chart.js';
+import { RING_STEP_GLSL, bindRingStep, pieceRound } from './fluid-ring-round.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
@@ -228,7 +230,7 @@ uniform mat3 uPicToDom;
 uniform int uWallCount;
 uniform int uMaxFoldSteps;
 uniform float uInradiusCosh;
-${HYP_SCREEN_TO_Q_GLSL}
+${HYP_SCREEN_TO_Q_GLSL}${RING_STEP_GLSL}
 ${worstWallGLSL('worstWall', 'uWallCount', MAX_WALLS)}${overWallXYGLSL('overWall')}
 ` + ringsOf(
     '0.5 * (dot(x.xy - A.xy, x.xy - A.xy) - (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)) * (dot(x.xy - A.xy, x.xy + A.xy) / (x.z + A.z)))',
@@ -240,10 +242,10 @@ ${worstWallGLSL('worstWall', 'uWallCount', MAX_WALLS)}${overWallXYGLSL('overWall
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   float bandOff = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y));
-  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx));
+  float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : roundBeyond(length(pos - uCenter), uRpx));
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
-  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out. The geodesic strip, which goes with them, has none)
+  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out. The geodesic strip, which goes with them, has none, and a tube's ring has the one of its hole too)
   bool isDiscRim = uChart == 0 || uChart == 2;
   bool isRound = isDiscRim || uChart == 5;
   float soft = isRound ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
@@ -259,16 +261,20 @@ void main() {
   } else if (uChart == 4) {
     upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
   } else if (uChart == 5) {
-    // (the shorter of its two scales too)
-    float r = min(length(pos - uCenter) / uRpx, 0.9995), rho = radialRho(r), along = radialDr(rho), least = min(along, r > 1e-4 ? r / sinh(rho) : along);
-    if (isStrip()) least = uRadial.z / cosh(uRadial.y * (uRadial.w > 0.5 ? pos.x - uCenter.x : pos.y - uCenter.y) / uRpx);
+    // (the shorter of its two scales too; a tube's ring has one)
+    float far = length(pos - uCenter) / uRpx, least;
+    if (isRing()) { float r = clamp(far, uRadial.w, 1.0); least = uRadial.z * r * cos(1.57079633 + uRadial.y * log(r)); }
+    else if (isStrip()) least = uRadial.z / cosh(uRadial.y * (uRadial.w > 0.5 ? pos.x - uCenter.x : pos.y - uCenter.y) / uRpx);
+    else { float r = min(far, 0.9995), rho = radialRho(r), along = radialDr(rho); least = min(along, r > 1e-4 ? r / sinh(rho) : along); }
     upp = 1.0 / (max(1e-5, least) * uRpx * uDpr);
   } else {
     vec2 z = (pos - uCenter) / uRpx;
     float left = max(5e-4, 1.0 - dot(z, z));
     upp = (uChart == 2 ? 1.0 : 2.0) / (uRpx * left * uDpr);
   }
-  vec3 q = uPicToDom * screenToQPic(pos);
+  // (a pixel of the ring from as many repeats nearer as it has digits for: fluid-ring-round.js)
+  vec2 k = vec2(pos.x - uCenter.x, uCenter.y - pos.y) / uRpx;
+  vec3 q = uPicToDom * (uRingStep.x > 0.0 ? ringNearer(k, ringSteps(k)) : screenToQPic(pos));
   q.z = sqrt(1.0 + q.x * q.x + q.y * q.y);
   for (int step = 0; step < 96; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
@@ -1056,6 +1062,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       setHypUniforms(u, view.geom);
       bindDeepUniforms(gl, u, view.geom);
       gl.uniformMatrix3fv(u.uPicToDom, false, colMajor(picToDom.M));
+      bindRingStep(gl, u, pieceRound(domain, picToDom.M, view.geom));
       gl.uniform1i(u.uWallCount, wallCount);
       gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
       gl.uniform1f(u.uInradiusCosh, inradiusCosh);
@@ -1104,7 +1111,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       if (G.deep) return deepStepPx(G.deep, W, H, scratchB).far;
       const d0 = Math.acosh(Math.max(1, scratchB[8]));
       const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
-      return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) ? G.S : G.Rpx);
+      // (on a tube's ring a step along the waist turns the picture, and the rim goes the farthest)
+      return (d0 + dRot) * (isRingGeom(G) ? G.rn * G.Rpx : G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) ? G.S : G.Rpx);
     }
     if (domain.kind === 'E') {
       const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi;

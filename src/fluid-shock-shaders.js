@@ -51,11 +51,9 @@ vec3 placeAt(vec2 pos) {
 }
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
-  int round_ = 0;
-  if (uUhpPeriod > 0.0) {
-    if (isRing()) { float n = round((atan(pos.x - uCenter.x, uCenter.y - pos.y + 1e-9) - uRingStep.x) / uUhpPeriod); round_ = int(n); gBack = vec2(sin(n * uUhpPeriod), cos(n * uUhpPeriod)); }
-    else pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
-  }
+  int steps = ringSteps(vec2(pos.x - uCenter.x, uCenter.y - pos.y));
+  gBack = vec2(sin(float(steps) * uRingStep.x), cos(float(steps) * uRingStep.x));
+  if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - uCenter.x) / uUhpPeriod);
   float bandRim = abs(uSize.y > uSize.x ? (pos.x - uCenter.x) : (pos.y - uCenter.y)) - 1.57079632679 * uUhp.y;
   float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? bandRim : roundBeyond(length(pos - uCenter), uRpx));
   if (distRim >= 0.0) { o = vec4(0.0); return; }
@@ -68,7 +66,7 @@ void main() {
   q.z = sqrt(1.0 + dot(q.xy, q.xy));
   mat3 Mfold = mat3(1.0);
   ivec3 perm = ivec3(0, 0, uOnSheet);
-  if (uSheets != 0) perm = inksRound(perm, round_);
+  if (uSheets != 0) perm = inksRound(perm, steps);
   for (int step = 0; step < 48; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
     int best = worstWallShock(q, uWallCount);

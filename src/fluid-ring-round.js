@@ -10,14 +10,19 @@ import { crossInk, inkCode, inkHome, wallCode } from './color-sym.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { alongRing, isRingGeom } from './ring-chart.js';
 
-/** What a program is told of a repeat of the piece round the ring (bindRingStep): the turn at which the piece's own middle stands, and what one repeat does to its inks, on and back. */
+/**
+ * What a program is told of a repeat of the piece round the ring (bindRingStep; after RADIAL_GLSL): the turn that it makes, or 0 where the view is no ring; the turn at which the piece's own middle stands; and what one repeat does to its inks, on and
+ * back. So how many of them on from there the place k stands, in the rim's radii from the middle, y up; and the place that shows the same so many repeats nearer.
+ */
 export const RING_STEP_GLSL = `
-uniform vec3 uRingStep;`;
+uniform vec4 uRingStep;
+int ringSteps(vec2 k) { return uRingStep.x > 0.0 ? int(round((atan(k.x, k.y + 1e-12) - uRingStep.y) / uRingStep.x)) : 0; }
+vec3 ringNearer(vec2 k, int n) { return ringToQ(atan(k.x, k.y + 1e-12) - float(n) * uRingStep.x, length(k)); }`;
 
 /** For the shaders, after that and COLOR_TURN_GLSL (fluid-shaders-common.js): the inks `perm` as they are n repeats of the piece on round the ring, or back. */
 export const INKS_ROUND_GLSL = `
 ivec3 inksRound(ivec3 perm, int n) {
-  int one = int((n > 0 ? uRingStep.y : uRingStep.z) + 0.5);
+  int one = int((n > 0 ? uRingStep.z : uRingStep.w) + 0.5);
   for (int i = 0; i < 64; i++) { if (i >= abs(n)) break; perm = crossInk(perm, one); }
   return perm;
 }`;
@@ -49,8 +54,8 @@ export function pieceRound(domain, M, G) {
 
 /** … told to a program whose words hold RING_STEP_GLSL. */
 export function bindRingStep(gl, u, round) {
-  const { from, there, back } = round || NONE;
-  if (u.uRingStep != null) gl.uniform3f(u.uRingStep, from, there, back);
+  const { turn, from, there, back } = round || NONE;
+  if (u.uRingStep != null) gl.uniform4f(u.uRingStep, turn, from, there, back);
 }
 
 /**

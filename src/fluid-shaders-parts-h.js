@@ -286,20 +286,17 @@ const FOLD_ARGS = { most: 'maxFoldSteps', inradius: 'inradiusCosh', count: 'wall
 // … brought home to the piece (foldHypQ), and where it lies in the piece's pictures (computeHypUvDom).
 export const FOLD_H_DISPLAY_GLSL = SCREEN_TO_QPIC_GLSL + `
 ` + worstWallGLSL('worstWallFast', 'wallCount') + overWallXYGLSL('overWallFast') + RING_STEP_GLSL + `
-uniform float uUhpPeriod;       // px across the half-plane's picture; round a tube's ring, radians (fluid-ring-round.js, pieceRound)
-int gRound = 0;                 // … and how many of these a pixel of the ring was told nearer to the piece's own middle than it is
+uniform float uUhpPeriod;
+int gRound = 0;                 // (how many repeats of the piece nearer to its own middle a pixel of a tube's ring was told than it is)
 vec3 screenToFoldQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx) {
   // Only the base ink repeats. The child window, horizon and lighting
   // still use the original pixel. Reduce before constructing large q.
-  if (uUhpPeriod > 0.0) {
-    if (isRing()) {
-      vec2 k = vec2(pos.x - center.x, center.y - pos.y) / rpx;
-      float a = atan(k.x, k.y + 1e-12), n = round((a - uRingStep.x) / uUhpPeriod);
-      gRound = int(n);
-      return ringToQ(a - n * uUhpPeriod, length(k));
-    }
-    pos.x -= uUhpPeriod * round((pos.x - center.x) / uUhpPeriod);
+  if (uRingStep.x > 0.0) {
+    vec2 k = vec2(pos.x - center.x, center.y - pos.y) / rpx;
+    gRound = ringSteps(k);
+    return ringNearer(k, gRound);
   }
+  if (uUhpPeriod > 0.0) pos.x -= uUhpPeriod * round((pos.x - center.x) / uUhpPeriod);
   return screenToQPic(pos, chart, uhpParam, center, rpx);
 }
 vec3 foldHypQ(vec2 pos, int chart, vec4 uhpParam, vec2 center, float rpx, mat3 picToDom, int wallCount, int maxFoldSteps, float inradiusCosh) {

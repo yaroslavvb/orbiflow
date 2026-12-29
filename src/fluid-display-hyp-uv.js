@@ -51,9 +51,9 @@ export function uhpPeriodPx(domain, M, G, before = null) {
  * How often the picture shows the piece again, for a program that brings its pixels home (screenToFoldQ): across the half-plane by uhpPeriodPx, which is given back, and round a tube's ring by the turn after which the piece comes again.
  */
 export function bindPeriod(gl, u, domain, M, G, before = null) {
-  const round = pieceRound(domain, M, G), across = round.turn ? 0 : uhpPeriodPx(domain, M, G, before);
-  gl.uniform1f(u.uUhpPeriod, round.turn || across);
-  bindRingStep(gl, u, round);
+  const across = uhpPeriodPx(domain, M, G, before);
+  gl.uniform1f(u.uUhpPeriod, across);
+  bindRingStep(gl, u, pieceRound(domain, M, G));
   return across;
 }
 
