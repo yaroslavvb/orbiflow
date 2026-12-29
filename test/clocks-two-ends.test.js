@@ -88,6 +88,26 @@ test('the canvas fills the empty parts colour by colour, thin, a small scroll\'s
   }
 });
 
+test('where time by itself moves the colours the empty part has an ink of its own, the next round\'s as the scroll empties: laid by the kind of copy, with the full part whole over it; the outlines have none of either', () => {
+  // (n-1228-182757, the third tab of Time + Color. Two kinds of copy of one colour at home may be in different rounds: here the first fills in the colour 0 over its own, and the second empties of it over the colour 1)
+  const [a, b] = [0, 1].map((c) => clockInk(2, c)), hue = (ink) => ink.map((x) => Math.round(255 * x)).join(), lod = 2, at = (x) => ({ lod, px: 20, pts: Float32Array.from(SCROLLS[lod].poly.flatMap(([u, v]) => [x + 20 * u, 100 - 20 * v])), runs: [0, SCROLLS[lod].rl.length - 1] });
+  const kind = (ph, empty) => ({ ph, ink: a, empty, colour: 0, emptyColour: empty === a ? 0 : 1, part: fillShare(ph), span: SCROLLS.map((m) => fillRungs(ph, m)), sweep: null }), cls = [kind(0.2, a), kind(0.8, b)];
+  const bucket = (name) => ({ both: name, fill: null, edge: null, pole: null, poled: false, body: 1, line: 1, sizes: [] });
+  const laid = { byKind: true, paths: [bucket('kind 0'), bucket('kind 1')], items: [[at(100)], [at(200)]], faint: [[], []], flats: [[], []], slid: [[], []], flatKept: [null, null], dots: [[], []], dotted: 0, frames: 0 };
+  const empties = [], full = [], lines = [], g = { globalCompositeOperation: 'source-over', beginPath() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {}, stroke(p) { if (p) lines.push(p); }, fill(p) { if (p) empties.push([p, this.fillStyle]); else full.push([this.globalCompositeOperation, this.fillStyle]); } };
+  createClocksPaint({ width: 300, height: 200 })(g, { W: 300, H: 200, dark: true, laid, still: false }, cls, { dPhi: 0, soft: 0 }, null, false);
+  assert.deepEqual(empties, [['kind 0', `rgba(${hue(a)},${CLOCK_FAINT})`], ['kind 1', `rgba(${hue(b)},${CLOCK_FAINT})`]]);
+  assert.deepEqual(full, [['lighter', `rgba(${hue(a)},${1 - CLOCK_FAINT})`], ['source-over', `rgba(${hue(a)},1)`]], 'what is added up is of one colour');
+  assert.deepEqual(lines, ['kind 0', 'kind 1']);
+  // and the mesh of a moving picture has the same two
+  for (const [dark, ground] of GROUNDS) {
+    const words = createClockMesh().build({ items: laid.items, flats: [[], []], slid: [[], []], dotList: [[], []] }, cls, dark, -1, { emptyFirst: true, skipCoveredEmpty: true, rimBg: ground }), x = new Float32Array(words.buffer, words.byteOffset, words.length), seen = [new Set(), new Set()];
+    for (let i = 0; i < words.length; i += 3) seen[x[i] < 150 ? 0 : 1].add(words[i + 2] >>> 0);
+    const word = (rgb) => { const [r, gr, bl] = rgb.map((v) => Math.round(255 * v)); return (r | (gr << 8) | (bl << 16) | (255 << 24)) >>> 0; };
+    for (const [i, empty] of [[0, a], [1, b]]) assert.ok(seen[i].has(word(a)) && seen[i].has(word(emptyRgbOf(empty, ground, dark))) && !seen[i].has(word(emptyRgbOf(empty === a ? b : a, ground, dark))), `kind ${i}, ${dark ? 'dark' : 'light'}`);
+  }
+});
+
 test('the full part of a clock is the rest of its ink, added: where a scroll is full the two make the whole ink, at its edge as inside; a scroll of the still print has all of it at once', () => {
   const lod = 2, M = SCROLLS[lod], ink = clockInk(1, 0), hue = ink.map((x) => Math.round(255 * x)).join(), last = M.rl.length - 1;
   const it = { lod, px: 20, pts: Float32Array.from(M.poly.flatMap(([u, v]) => [100 + 20 * u, 100 - 20 * v])), runs: [0, last] };

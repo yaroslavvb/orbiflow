@@ -33,7 +33,7 @@ const FULL = 0.2;
 /** A surface with the assignment `text` on, and a print beside it that is in bloom by it, on a clock that the test turns. */
 function withTime(sig, text = '', more = {}) {
   const now = { t: 0 }, print = { tc: null, mark: 0 };
-  const getTact = () => ({ tc: print.tc, now: now.t, bloomAt: (_, v) => ({ every: TC_PERIOD, at: TC_PERIOD * (v ? v.t / print.tc.m + (v.r ? -FULL : FULL) : FULL) }) });
+  const beats = () => print.tc?.beats ?? 1, getTact = () => ({ tc: print.tc, beats: beats(), now: now.t, bloomAt: (_, v) => ({ every: TC_PERIOD, at: TC_PERIOD * (v ? (beats() * v.t) / print.tc.m + (v.r ? -FULL : FULL) : FULL) }) });
   const rig = createPlayRig(sig, { ...more, deps: { getTact, tactMark: () => print.mark, getPageBase: () => baseFluidDomain(rig.m), ...more.deps } });
   const put = (next) => {
     tcClear();
@@ -192,7 +192,7 @@ function film(rig, dir, { secs = 40, rate = 1, id, within = 0.5 } = {}) {
       if (c && b.d < within && b.d <= a.d && b.d < c.d) {
         // (it goes straight through the middle, or past it: the squares of the distances on either side say when)
         const t = b.t + ((b.t - a.t) / 2) * ((a.d ** 2 - c.d ** 2) / (a.d ** 2 - 2 * b.d ** 2 + c.d ** 2)), tc = rig.plan(), y = [c.p[0] + 0.004, c.p[1] + 0.003], v = tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, m.kind === 'H' ? [...y, Math.hypot(1, ...y)] : [...y, 1])).vi];
-        comes.push({ t, late: off(t - TC_PERIOD * (v ? v.t / tc.m + (v.r ? -FULL : FULL) : FULL)) });
+        comes.push({ t, late: off(t - TC_PERIOD * (v ? (tc.beats * v.t) / tc.m + (v.r ? -FULL : FULL) : FULL)) });
       }
     }
     now.t += 1 / 60; paces.push(q.v);
@@ -207,6 +207,10 @@ test('Sun 27 Dec 2026, 20:27, ∗642 at speed 1: each six-center comes to the mi
     ['632', 't3.1.2', 0, 'f0', { start: 5 }], ['333', 't3.1.0', 30, 'f0', { start: 1 }], ['*632', '', 30, 'f0', { every: 6 }], ['442', 't4.1.1', 45, 'f0', { start: 1 }], ['2*i', 't2.1.0', 0, 'f0', {}],
     // (as they open, where the way leads past the centers: each is in bloom as it passes the middle)
     ['*632', '', 0, 'f0', { every: 6, open: true, start: 3 }], ['442', '', 0, 'f0', { every: 6, open: true }], ['*632', 't2.1.0.1', 0, 'f0', { every: 6, open: true, start: 2 }], ['*642', '', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
+    // (time by itself moves the colours, n-1228-182757: a flower opens with each beat, in the next colour, and Play goes from one to the next in a beat. Half of the period and one of two colours on is then nothing: they open together. Of three colours half
+    // of the period is a beat and a half, and they open by halves again)
+    ['*642', 'g0.1_c2', 300, 'k0', { every: 6 }], ['*642', 'g0.1_c2.0.0.1_t2.0.0.1', 300, 'k0', { view: HIS, every: 6, start: 2 }], ['*642', 'g0.1_c3_t2.0.0.1', 300, 'k0', { every: 3, start: 1 }], ['632', 'g0.1_c2_t3.1.2', 0, 'f0', { start: 5 }],
+    ['333', 'g0.1_c3_t3.1.0', 30, 'f0', { every: 6, start: 1 }], ['442', 'g0.1_c2_t4.1.1', 45, 'f0', { start: 1 }], ['*642', 'g0.1_c4', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
   ]) {
     const rig = withTime(sig, text), what = `${sig} ${text} ${dir} at ${rate}`;
     if (view) applyView(rig.m, view); else if (!open) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p);

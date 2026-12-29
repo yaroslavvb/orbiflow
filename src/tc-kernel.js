@@ -1346,9 +1346,10 @@ export function heldSet(kind, gens, images, m) {
 
 /**
  * Those of them that cost something, each with what it is to the flow. (Their products are made of what the offsets say, and only what comes of that is told so: tc-group.js, flowValue. The other way round a product under a
- * reversal lost its colours.) `rule`: a plan's { beats, step }, or nothing where time moves no colour.
+ * reversal lost its colours.) Where that comes to nothing, as half of the period and one colour on does with two colours a step apart, it is asked for all the same: its two sides are two copies on the fluid's piece, and are to flow alike.
+ * `rule`: a plan's { beats, step }, or nothing where time moves no colour.
  */
-const heldIn = (kind, gens, images, m, { beats = 1, step = 0 } = {}) => heldSet(kind, gens, images, m).filter(({ v }) => v).map((g) => ({ ...g, v: flowValue(g.v, m, beats, step) })).filter(heldCosts);
+const heldIn = (kind, gens, images, m, { beats = 1, step = 0 } = {}) => heldSet(kind, gens, images, m).filter(heldCosts).map((g) => ({ ...g, v: flowValue(g.v, m, beats, step) }));
 
 /**
  * The law of an assignment as the fluid's torus can be held to it (flat surfaces; fluid-hold-gl.js): for each

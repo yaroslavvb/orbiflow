@@ -16,10 +16,10 @@ import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf, foldPoint } from '../src/fluid-domain.js';
 import { packHypWallBuf } from '../src/fluid-gl-programs.js';
 import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
-import { turnFor, turnPage, turnTimes, TURN_SHOTS, TURN_FLOWS } from '../src/tc-turn.js';
+import { tellHues, turnFor, turnOdd, turnPage, turnTimes, TURN_SHOTS, TURN_FLOWS } from '../src/tc-turn.js';
 import { createTurnGL } from '../src/fluid-turn-gl.js';
 import { BATCH_SPLAT_DYE_FS } from '../src/fluid-shaders-splat.js';
-import { buildJets, setJetLook, jetPackets } from '../src/jets.js';
+import { buildJets, setJetLook, jetPackets, tcInk } from '../src/jets.js';
 import { inkMouths, inkReach, inkAt } from '../src/jet-packets.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
@@ -34,6 +34,7 @@ function lay(sig, text) {
   tcClear();
   tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const d = buildFluidDomain(m), turn = turnFor(d), set = buildJets(m, d);
+  if (turn?.step) tellHues(turn, tcInk);                                                         // (as the page's settings do it: fluid-settings.js)
   return { m, d, turn, set, page: d.kind === 'S' ? { ...turnPage(d.group, turn, set.radius), G: turn.G, group: d.group, p0: turn.p0 } : null };
 }
 // (one of every kind of piece: a wallpaper with mirrors and one without, a cell with none of either, a strip, a rosette, triangles and polygons of the hyperbolic plane with and without cusps and
@@ -282,6 +283,19 @@ test('the two inks on show are one film\'s, found by one program: what a place s
   assert.ok(far(own, [0.8, 0, 0, 0.8]) < 1e-9 && far(other, [0, 0.8, 0, 0.8]) < 1e-9, `${own} and ${other}`);
 });
 
+test('where time by itself moves the colours too, the two films that a frame shows as the lag comes round are a beat apart and in other colours: each is turned by itself, and then they are mixed', () => {
+  // (n-1228-182757, the third tab of Time + Color. Here the film of now is red and the one of a beat before it green, and both are to be shown as blue)
+  const N = 32, EVERY = 1 / 4, layer = glsl(TURN_PROGRAMS.layer[1]), film = (rgb) => ({ size: [N, N], at: () => [...rgb, 0.8].map(Math.cbrt) }), [red, green, blue] = [0, 1, 2].map((c) => [0, 1, 2].map((i) => (i === c ? 0.8 : 0)));
+  const uHue = Array(32).fill(0); uHue[1] = 2 / 3; uHue[16] = 1 / 3; uHue[17] = 1 / 3;
+  const told = { ...BARE, ...blows([STILL, STILL], EVERY, [STILL, STILL], EVERY / STRETCH), uTurned: 1, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0.35, uRow2: STRETCHES, uT1: [EVERY, 0.11, 1], uT2: [EVERY, 0.11, 1], uDrawn: 0, uSides: [N, N], uIA: film(red), uIA2: film(green), uIB: NONE, uHue, uHueN: 1, uHueN2: 1, uApart: 1 };
+  const shown = layer(told, [16.5, 16.5]).o;
+  assert.ok(far(shown, [...blue, 0.8]) < 1e-9, `${shown}`);
+  // (one of them may have to be left as it is; and with no step the mixture is turned, as it was until then)
+  const one = layer({ ...told, uHueN: 0 }, [16.5, 16.5]).o, both = layer({ ...told, uApart: 0 }, [16.5, 16.5]).o;
+  assert.ok(far(one, [0.65 * red[0], 0, 0.35 * blue[2], 0.8]) < 1e-9, `${one}`);
+  assert.ok(far(both, [...blue, 0.8]) > 0.1, `${both}`);
+});
+
 test('towards a strip\'s sides and a rosette\'s rim the film\'s ink thins out as the fluid\'s does, step by step', () => {
   // (the fluid takes its part of it at every step, fluid-shaders-sim.js. Until Sun 27 Dec 2026, when the film found its ink by a walk, it was the fluid's own that was filmed; with fast jets on 6• the walk's ink ran on
   //  past the rim, on 15 of a hundred places where the fluid has none)
@@ -439,7 +453,7 @@ function account({ d, turn }) {
 }
 
 test('each picture of the film, and both inks of each frame, are told what stands round their time: the picture before, the winds since that one, how long ago it was, how fast an ink fades, what the mouths of that time laid after it and how often, and a hand\'s stroke; and the same of the film a period before', () => {
-  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0']]) {
+  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['*442', 'g0.1_c2_t2.0.0.r0']]) {
     const s = lay(sig, text), { d, turn, set } = s, T = turn.period, EVERY = T / TURN_SHOTS, EARLIER = 1 / 120, tau = turn.at * turn.part, p = account(s), { ctx } = p, box = ctx.domainBox(), isH = d.kind === 'H', name = `${sig} ${text}`;
     const alike = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 3e-5), turned = Array.from(toColMajor3(turn.G, new Float32Array(9)));
     // (some steps are longer than others, as on a busy machine. In the middle a hand draws; then the first well goes, and the Trail slider is moved)
@@ -498,7 +512,9 @@ test('each picture of the film, and both inks of each frame, are told what stand
         // (in every frame since it was drawn until the film has it: the frame of that very step goes back to the new picture, and has it from there)
         if (pass === blown) { const seen = fresh; assert.deepEqual([told.uDrawn, seen && reads.uIB], [seen ? 2 : 0, seen && { of: 'strokes', at: clock }], `${name}: a stroke of now, in the frame at ${clock.toFixed(3)}`); over += seen; }
         else if (!n) { const has = drawn.includes(next); assert.deepEqual([told.uDrawn, has && reads.uIB], [has ? 1 : 0, has && { of: 'keep', at: next }], `${name}: a stroke, in the frame at ${clock.toFixed(3)}`); strokes += has; }
-        assert.equal(told.uHueN > 0, pass === caught && !!turn.hues, `${name}: the colours are turned in the ink that is going to be caught alone`);
+        // (where time moves the colours too, by which of the two ways each film is turned goes by how many beats it stands off)
+        const [first, second] = turn.step && turnOdd(clock, tau, T) ? [turn.huesOn, turn.hues] : [turn.hues, turn.huesOn], isCaught = pass === caught;
+        assert.deepEqual([told.uHueN > 0, told.uHueN2 > 0, told.uApart], [isCaught && !!first, isCaught && !!turn.step && !!second, isCaught && turn.step ? 1 : 0], `${name}: the colours are turned in the ink that is going to be caught alone`);
         frames++; seconds += n;
       }
       // (a place that the walk has left the piece of the hyperbolic plane by comes home by the table of no motion, and goes to its partner by the turn's)
