@@ -22,7 +22,7 @@ function guestTakes(ev, guest, step) {
 /** guestPress(el, res): says why a press on a guest's key opened nothing (page-bar-keys.js). */
 export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const { stage, cuts, catalog, timeColor: { tcDialog }, guests: { unfOpenBtn, guestKinds, zipNow, unfNow } } = parts;
-  const { layout: { shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
+  const { layout: { shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, views: { isNoteOpen, closeViewsNote }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
   const bookOpen = () => catalog.famous.isOpen();
   /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
   const seesPattern = () => shown2() || parts.print?.lent();
@@ -42,8 +42,10 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   window.addEventListener('keyup', (ev) => { if (ev.key === 'z' || ev.key === 'Z') page.hand.zKeyHeld = false; });
   window.addEventListener('blur', () => { page.hand.zKeyHeld = false; });
 
+  /** A list that is up goes wherever the keyboard is: a finger's hold leaves it on the key, and a stroke over the picture on nothing. */
   function onEscape(ev) {
     if (isPrintMenuOpen()) { closePrintMenu(true); ev.preventDefault(); }
+    else if (isNoteOpen()) { closeViewsNote(true); ev.preventDefault(); }
     else if (tcDialog.isOpen()) { tcDialog.close(true); ev.preventDefault(); }   // (the card "Time + Color", with the keyboard outside it)
     else cuts.choose(null);
   }

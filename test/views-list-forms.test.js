@@ -137,6 +137,8 @@ const HANDS = {
   'held, and another line pressed': [(L) => [hold(L[0]), click(`${L[1]} ${L[2]}:not([aria-checked="true"])`, 1)], 'away*'],
   'held, and the line in front pressed': [(L) => [hold(L[0]), click(`${L[1]} ${L[2]}[aria-checked="true"]`)], 'away*'],
   'held, and Escape': [(L) => [hold(L[0]), key('Escape')], 'away*'],
+  'held, and Escape with the keyboard on its key': [(L) => [hold(L[0]), run(`document.querySelector('${L[0]}').focus()`), key('Escape')], 'away*'],
+  'a press, and Escape with the keyboard on nothing': [(L) => [click(L[0]), run('document.activeElement.blur()'), key('Escape')], 'away*'],
   'held, and a tap on the picture': [(L) => [hold(L[0]), onPicture(0)], 'away'],
   'held, and another card opened': [(L) => [hold(L[0]), run('o.centre.open()')], 'away'],
 };
