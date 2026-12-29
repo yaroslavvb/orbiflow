@@ -76,6 +76,16 @@ export function addCrosscap(scene, { n, rim, now }) {
 }
 
 /**
+ * The rim, and then the seam, for the lines that run on it: more points than the sheet has there, or the oval is seen to be made of straight pieces ("the lines are quite angular, so I should use curve": his note of
+ * Sun 13 Dec 2026, 12:28, on ×). In the order of the sheet's own, and asked as a scene is: { point(i), n }
+ */
+export function rimOf(cap, moment, n = 240) {
+  const P = new Float64Array(3 * n), ring = ringOf(cap, 0, moment);
+  for (let i = 0; i < n; i++) { const a = (TAU * i) / n - cap.axis + TAU / 4, c = Math.cos(a); put(cap, ring, c, Math.sin(a), high(c), P, 3 * i); }
+  return { point: (i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]], n };
+}
+
+/**
  * Where the sheet passes through itself, from the rim inward, as a line; null: nowhere yet. Its two halves are mirror images, a and -a, so they meet where y is
  * 0 beside the middle line, at cos a = -far / (2 round). That begins at the rim, across from a = 0, as soon as the hole is narrower than its oval.
  */

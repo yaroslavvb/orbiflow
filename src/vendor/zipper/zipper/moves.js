@@ -14,7 +14,7 @@
 
 import { Scene, addCell, roundHole } from '../geo/scene.js';
 import { addTube, addFoot } from '../geo/features.js';
-import { addCrosscap, capAt, crossingOf } from '../geo/crosscap.js';
+import { addCrosscap, capAt, crossingOf, rimOf } from '../geo/crosscap.js';
 import { handleChart, crosscapChart, holeOn, holeAt, beside } from '../geo/charts.js';
 import { siteBeside, sphereSite } from '../geo/sites.js';
 import { TAU, add, sub, cross, dot, len, lerp, norm, slerp, rotate, smooth, ramp } from '../geo/vec.js';
@@ -113,17 +113,15 @@ function gather(a) {
 }
 
 // ---- the pair's hole, or holes, shut
-/** The pair's edges on a ring as they are zipped. arrows(): how much of their arrowheads is there. */
-const pairOn = (a, scene, { ring, n: count = n }, edges, arrows) => scene.addLines((sc) => wordLines(sc, ring, count, edges, { size: a.size, hot: () => a.s.id, arrows }));
-/** The arrowheads go as the two edges meet. */
-const untilMet = (at) => () => 1 - ramp(at.u, 0.7, 0.95);
+/** The pair's edges on a ring of n samples as they are zipped: their arrowheads go as the two edges meet. */
+const pairOn = (a, at, scene, ring, edges) => scene.addLines((sc) => wordLines(sc, ring, n, edges, { size: a.size, hot: () => a.s.id, arrows: () => 1 - ramp(at.u, 0.7, 0.95) }));
 /** A loop beside the pair, where hole() has it. */
 const riding = (a, scene, loop, hole) => addLoop(scene, hole, () => laid(loop.edges, 0, 1, a.ink), { size: a.size });
 
 const SHUTS = {
   cap: (a) => phase(SHUT.cap, (at) => ballWith(a, (scene, L) => {
     const [g] = a.rims, { site } = L.sites[g.site], rim = addPurse(scene, L, g.site, { r: g.r1 * L.R, axis: g.a1, progress: () => at.u });
-    pairOn(a, scene, { ring: rim }, spread(g, g.a1, 0, a.ink), untilMet(at));
+    pairOn(a, at, scene, rim, spread(g, g.a1, 0, a.ink));
     for (const l of g.loops) { const hole = holeAt(siteBeside(site, APART * L.R, g.a1 + l.off), LOOP * L.R); riding(a, scene, l, () => hole); }
     // (a cone point is where the pair's two edges meet: across from the loop)
     if (a.point && (a.point.kind === 'cone' || a.point.kind === 'cusp')) scene.addConeMarks((sc) => {
@@ -135,7 +133,7 @@ const SHUTS = {
   handle: (a) => phase(SHUT.handle, (at) => ballWith(a, (scene, L) => {
     const [A, B] = a.rims, ends = addTube(scene, L, A.site, B.site, { progress: () => at.u });
     // (each edge goes once round the end of its half, from the side away from the other hole; the second half's columns run the other way round)
-    [A, B].forEach((g, i) => pairOn(a, scene, { ring: ends[i] }, laid([{ ...g.pair[0], s: i ? -g.pair[0].s : g.pair[0].s }], 0.5, 1.5, a.ink), untilMet(at)));
+    [A, B].forEach((g, i) => pairOn(a, at, scene, ends[i], laid([{ ...g.pair[0], s: i ? -g.pair[0].s : g.pair[0].s }], 0.5, 1.5, a.ink)));
     for (const [g, other] of [[A, B], [B, A]]) for (const l of g.loops) {
       const chart = handleChart(L, g.site, other.site);
       riding(a, scene, l, () => holeOn(chart, beside(chart, chart.end(smooth(at.u)), Math.PI, LOOP * L.R), Math.PI, LOOP * L.R));
@@ -153,16 +151,17 @@ function crosscap(a) {
     const { site } = L.sites[g.site], how = { axis: seamAxis(g), rh: g.r1 * L.R }, foot = addFoot(scene, L, g.site, capAt(site, how));
     turnsAsOne(scene, a.slot.center, axis, () => momentOf(at.u).folded * angle);
     let now = null;                                          // (the crosscap as it stands: its site has turned with the ball)
-    scene.onUpdate(() => { const moment = momentOf(at.u); now = { cap: capAt(sphereSite(site.c, site.R, turned(site.n, moment), turned(site.e1, moment)), how), moment }; });
-    const rim = addCrosscap(scene, { n, rim: foot.rim, now: () => now });
+    scene.onUpdate(() => { const moment = momentOf(at.u), cap = capAt(sphereSite(site.c, site.R, turned(site.n, moment), turned(site.e1, moment)), how); now = { cap, moment, rim: rimOf(cap, moment) }; });
+    addCrosscap(scene, { n, rim: foot.rim, now: () => now });
     // (the arrowheads stay until the two edges have come to run the same way round, side by side)
-    pairOn(a, scene, rim, spread(g, g.a1, 0, a.ink), () => 1 - ramp(now.moment.drawn, 0, 0.5));
+    const on = (i) => i;
+    scene.addLines(() => wordLines(now.rim, on, now.rim.n, spread(g, g.a1, 0, a.ink), { size: a.size, hot: () => a.s.id, arrows: () => 1 - ramp(now.moment.drawn, 0, 0.5) }));
     // Where the sheet passes through itself: the red line of Unfold (his note of Mon 14 Dec 2026, 10:14)
     scene.addLines(() => { const points = crossingOf(now.cap, now.moment); return points && { points, ...CROSSING, alpha: 1, cross: true }; });
     // (the pair's two corners, which are one point of the surface)
-    scene.addMarkers((sc) => {
+    scene.addMarkers(() => {
       const alpha = ramp(at.u, 0, 0.15) * (1 - ramp(at.u, 0.9, 1));
-      return alpha > 0.01 ? [0, 0.5].map((f) => ({ p: fracPoint(sc, rim.ring, rim.n, g.a1 / TAU + f), color: a.colorOf(a.s.id), size: 7, shape: 'dot', alpha })) : null;
+      return alpha > 0.01 ? [0, 0.5].map((f) => ({ p: fracPoint(now.rim, on, now.rim.n, g.a1 / TAU + f), color: a.colorOf(a.s.id), size: 7, shape: 'dot', alpha })) : null;
     });
     for (const l of g.loops) riding(a, scene, l, () => { const chart = crosscapChart(now.cap, now.moment); return holeOn(chart, beside(chart, chart.seam, 0, LOOP * L.R), 0, LOOP * L.R); });
   }));

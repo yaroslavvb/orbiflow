@@ -138,8 +138,8 @@ test('beside one crosscap no cone point stands behind it in the end, however man
   for (const sig of ['2*x', '2xx', 'o2x', 'o33', '237', '2*32']) assert.equal(coneRing(patchFor(sig)).under, false, sig);
 });
 
-test('the sheet of a crosscap: sewn to the ball without a gap and one way round, its triangles\' sides kept short all the way; the red line lies on both of its halves; and beside the oval none of its inside is seen', async () => {
-  const { addCrosscap, capAt, putOnCap, crossingOf } = await import('../src/vendor/zipper/geo/crosscap.js'), { addFoot } = await import('../src/vendor/zipper/geo/features.js'), { Scene } = await import('../src/vendor/zipper/geo/scene.js');
+test('the sheet of a crosscap: sewn to the ball without a gap and one way round, its triangles\' sides kept short all the way; its rim is drawn without corners; the red line lies on both of its halves; and beside the oval none of its inside is seen', async () => {
+  const { addCrosscap, capAt, putOnCap, crossingOf, rimOf } = await import('../src/vendor/zipper/geo/crosscap.js'), { addFoot } = await import('../src/vendor/zipper/geo/features.js'), { Scene } = await import('../src/vendor/zipper/geo/scene.js');
   const L = ballOf(SLOT, 40, { kind: 'ball', rims: new Map(), tubes: [], caps: [], aim: [0] }), scene = new Scene(), cap = capAt(L.sites[0].site, { axis: 0.7, rh: 0.27 });
   let moment = { folded: 0, drawn: 0 };
   const rim = addCrosscap(scene, { n: 40, rim: addFoot(scene, L, 0, cap).rim, now: () => ({ cap, moment }) }), { indices } = scene.finish(), sides = new Map();
@@ -150,6 +150,15 @@ test('the sheet of a crosscap: sewn to the ball without a gap and one way round,
   let most = 0;
   for (let i = 0; i <= 60; i++) { moment = { folded: Math.min(1, i / 40), drawn: Math.max(0, (i - 40) / 20) }; scene.update(); for (const [a, b] of sides.values()) most = Math.max(most, len(sub(scene.point(a), scene.point(b)))); }
   assert.ok(most < 0.14, `the longest side ${most.toFixed(3)}`);
+  // The line that the pair is drawn on runs through the rim's points and has more between them, so that the oval is round to the eye
+  for (let i = 0; i <= 10; i++) {
+    moment = { folded: Math.min(1, i / 7), drawn: Math.max(0, (i - 7) / 4) }; scene.update();
+    const line = rimOf(cap, moment), by = line.n / rim.n, piece = (j) => unit(sub(line.point((j + 1) % line.n), line.point(j)));
+    for (let j = 0; j < rim.n; j++) assert.ok(len(sub(line.point(j * by), scene.point(rim.ring(j)))) < 1e-6, `at ${i}, ${j}`);
+    const bend = Math.max(...Array.from({ length: line.n }, (_, j) => deg(piece(j), piece((j + 1) % line.n))));
+    // (as the loop is born the rim has a true corner for a moment, and the seam has one at either end)
+    if (moment.folded > 0.7 && moment.drawn < 0.6) assert.ok(bend < 7, `at ${i}: a corner of ${bend.toFixed(1)} degrees`);
+  }
   // The red line lies where two points of the sheet are, one of each half, all the way until the oval has shut
   for (let i = 1; i <= 30; i++) {
     moment = { folded: Math.min(1, i / 20), drawn: Math.max(0, (i - 20) / 11) };
