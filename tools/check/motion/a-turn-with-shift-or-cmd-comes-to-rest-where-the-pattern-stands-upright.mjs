@@ -25,8 +25,9 @@ const askew = (a) => Math.abs(a - 90 * Math.round(a / 90));
 /** How many pixels of the sign's yellow stand on the canvas over the picture, and how many of them at the ring round each of these places. */
 const yellow = (P, at) => P.evaluate((at) => {
   const c = document.getElementById('tc-over'), ring = at.map(() => 0); if (c.hidden || !c.width) return { all: 0, ring };
-  const b = c.getBoundingClientRect(), k = c.width / b.width, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let all = 0;
-  for (let j = 0, i = 0; j < c.height; j++) for (let l = 0; l < c.width; l++, i += 4) if (d[i + 3] > 60 && d[i] > 180 && d[i + 1] > 140 && d[i + 2] < 120) { all++; at.forEach(([x, y], q) => { const r = Math.hypot(l / k - x + b.left, j / k - y + b.top); if (r > 10 && r < 16) ring[q]++; }); }
+  // (a ring goes round the mark there, 2.4 times as large as the picture's largest one, which is 10 px or a hundredth of the picture: src/turn-sign.js. Until Mon 28 Dec 2026 it was 13 px in every picture)
+  const b = c.getBoundingClientRect(), k = c.width / b.width, R = 0.024 * Math.max(1000, Math.min(b.width, b.height)), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let all = 0;
+  for (let j = 0, i = 0; j < c.height; j++) for (let l = 0; l < c.width; l++, i += 4) if (d[i + 3] > 60 && d[i] > 180 && d[i + 1] > 140 && d[i + 2] < 120) { all++; at.forEach(([x, y], q) => { const r = Math.hypot(l / k - x + b.left, j / k - y + b.top); if (Math.abs(r - R) < 3) ring[q]++; }); }
   return { all, ring };
 }, at);
 
