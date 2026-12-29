@@ -73,7 +73,7 @@ export function createPageCharts({ page, ask, parts }) {
   };
   /** The ring of a tube (ring-chart.js) goes by the surface's Length as that stands, and by eight repeats, or as many as close its colors and its times. */
   function syncRing() {
-    const { m } = page.view, base = isAllFunnel(m) && takesTc(print.kind) ? parts.timeColor.tcBase() : null, tc = base && (parts.timeColor.tcFluidDomain() || parts.timeColor.clocksPlan(m, base))?.tc;
+    const m = page.view.m, base = isAllFunnel(m) && takesTc(print.kind) ? parts.timeColor.tcBase() : null, tc = base && (parts.timeColor.tcFluidDomain() || parts.timeColor.clocksPlan(m, base))?.tc;
     if (isAllFunnel(m)) disc.setRingRound(waistLength(m), ringCopies(tc ? repeatsUnder(tc, picToPieceRaw(m, base), waistLength(m)) : 1));
   }
   const syncRingCopies = () => {
