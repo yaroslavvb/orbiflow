@@ -381,13 +381,17 @@ test('a look at a wallpaper on Riemann\'s sphere takes nothing from the ways of 
   // (∗642 along the dot of his note of 27 Dec went by the pixels from then on, 0.47 a second for 0.29, with each flower at some moment of its round)
   let ways = 0;
   for (const [sig, kind] of [['*642', 'k0'], ['3333', 'f0'], ['oo', ''], ['*532', 'f0'], ['432', 'f0'], ['1', ''], ['22', 'f0'], ['x', '']]) for (const chart of ['', ...(createPlayRig(sig).m.kind === 'S' ? ['peirce', 'mercator'] : ['band'])]) {
-    const make = (deps) => { const rig = createPlayRig(sig, { chart, deps }); if (kind) bring(rig.m, kindsOf(rig.m).find((x) => x.id === kind).p); return rig; }, plain = make({}), after = make({ activeEuclidChart: () => 'riemann' });
-    for (const dir of some(waysOf(plain).concat(plain.ctrl.pathTicks()), 3)) {
-      const a = go(plain, dir), b = go(after, dir);
-      assert.deepEqual([b.v, b.legs.list, b.legs.least], [a.v, a.legs.list, a.legs.least], `${sig} ${chart} ${dir}`); ways++;
+    const make = (deps) => { const rig = createPlayRig(sig, { chart, deps }); if (kind) bring(rig.m, kindsOf(rig.m).find((x) => x.id === kind).p); return rig; }, plain = make({});
+    // (and the view w = 1/z of the wallpaper groups is that sphere too)
+    for (const flat of ['riemann', 'inverted']) {
+      const after = make({ activeEuclidChart: () => flat });
+      for (const dir of some(waysOf(plain).concat(plain.ctrl.pathTicks()), 3)) {
+        const a = go(plain, dir), b = go(after, dir);
+        assert.deepEqual([b.v, b.legs.list, b.legs.least], [a.v, a.legs.list, a.legs.least], `${sig} ${chart} ${dir}, after a wallpaper on the chart ${flat}`); ways++;
+      }
     }
   }
-  assert.ok(ways > 60, `${ways} ways`);
+  assert.ok(ways > 120, `${ways} ways`);
 });
 
 test('a dot along a mirror of a ball goes as fast as the list\'s own key for that mirror, whichever way round: one line has one pace', () => {
