@@ -26,7 +26,7 @@ const PANE = 1000;                                                           // 
 const pictureOf = (m, chart, more = {}) => euclidChartGeom(chart, PANE, PANE, { cellScale: cellScaleOf(m), ...more });
 
 /** The ball's radius at zoom 1, in the picture's own (`unit` below, by which a shift is told): the inverted plane's is the larger one. */
-const sizeOf = (chart) => (chart === 'inverted' ? FLAT_BALL : 1);
+export const sizeOf = (chart) => (chart === 'inverted' ? FLAT_BALL : 1);
 
 /** The surface's two steps: how many of them the plane's place w is from its origin, and how far so many of them go, both as the chart has the plane. */
 function stepsOf(m) {

@@ -21,7 +21,15 @@ performance.now = () => clock;
 // the frame itself.
 const calm = 75;
 const lostIn = (list) => total(list.map(({ lost }) => lost));
-function show({ hz, card, script = () => 1, stall = () => 0, active = () => true, safari = false }) {
+function show({
+  hz,
+  card,
+  script = () => 1,
+  stall = () => 0,
+  active = () => true,
+  safari = false,
+  wet = false,
+}) {
   const T = 1000 / hz;
   const div = hz / 60;
   const pictures = [];
@@ -56,7 +64,7 @@ function show({ hz, card, script = () => 1, stall = () => 0, active = () => true
       pictures.push(picture);
       if (query) query.of = picture;
     });
-    const record = { now, beat, work, active: picture.active, fineness };
+    const record = { now, beat, work, active: picture.active, fineness, wet };
     before = [...before, record].slice(-180);
     meter.drawn(record);
     return picture;
@@ -146,6 +154,8 @@ test('a card that is too slow gets fewer pixels, and one that is only held up ke
     assert.deepEqual(slow(12), [[1], 0]);
     assert.deepEqual(slow(24), [[1, 0.7], 0]);
     assert.deepEqual(slow(40), [[1, 0.7, 0.5], 0]);
+    // What a hand on the slider of the nozzle costs passes.
+    assert.deepEqual(run({ hz, card: () => 40, wet: true })[0], [1]);
     for (const safari of [false, true])
       for (const load of [
         { card: () => 16 }, // all of its time, and yet in time

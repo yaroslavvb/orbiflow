@@ -1,7 +1,7 @@
 // The fluid of the jets, by steps and by pictures. A step takes the flow on, and every tenth or so
 // keeps a sheet of ink. A picture is the ink of now, found from that sheet by the winds since then.
 // Where time turns round, a view begins with a solve, which puts the flow and the ink on film. After a
-// change of the nozzles the ink of a film is laid anew, by a few sheets at each picture.
+// change of the nozzles the ink of a film is laid anew while the pattern goes on.
 //
 // The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
 // reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
@@ -31,7 +31,8 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const { planes } = source.uniforms;
   const pressure = pressureOf(scene.span);
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
-  const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
+  const code =
+    flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   const [side] = sideOf(1); // the pages of the flow in a row
@@ -64,6 +65,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
   let steps = image ? solve - soak : 0;
   let laid = 0; // the last step whose ink was kept
   let due = 0; // and the one up to which that on a film has to be laid anew
+  let ready = 0; // toward its next sheet. A film with shorter ticks has fewer of them, which are larger
   const lay = (step) => ink.keep(momentOf((laid = step)), size);
   function step() {
     steps++;
@@ -90,16 +92,18 @@ export function fluid(gpu, scene, run, tc, source, image) {
     owed -= count;
     for (let i = 0; i < count; i++) step();
     const wet = steps >= solve && laid < due;
-    for (let i = 0; wet && i < 120 / pictureHz; i++) lay(laid + lasts);
+    ready = wet ? ready + 120 / pictureHz : 0;
+    for (; ready >= clocks.divisions; ready -= clocks.divisions) lay(laid + lasts);
     // At 120 steps a second every other one is enough while the picture moves.
     const late = steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
     const anew = size !== present || other || wet || late;
     if (anew) {
-      dye = ink.show(momentOf(steps), size);
+      // Sheets of another age come up at once, so let such a picture take the place of the last by degrees.
+      dye = ink.show(momentOf(steps), size, wet ? 0.2 : 1);
       gpu.mipmap(dye);
       shown = steps;
     }
     const solved = turned ? Math.min(1, steps / solve) : 1;
-    return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew };
+    return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew, wet };
   };
 }

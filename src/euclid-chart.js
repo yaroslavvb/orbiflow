@@ -16,7 +16,7 @@ export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann', 'inverted'];
 // ring was the first: "make this original circular one the default, and the strip should be the second view".)
 export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
-export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'inverted', 'ring'];
+export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring', 'inverted'];   // (the first four in the order of their numbers, EUCLID_CHART_IDS)
 
 export const EUCLID_CHART_IDS = {
   plane: PLANE_ID,
@@ -304,6 +304,15 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
 
 /** The radius (px) at which the conformal ring draws the height y of a frieze's strip. */
 export const ringRadius = (G, y) => G.ringMid * Math.exp(Math.max(-6, Math.min(6, y / G.ringKappa)));
+
+export const isInverted = (G) => !!G && G.chart === 'inverted';
+/** How far infinity is from the picture's farthest corner on the inverted plane, and where it stands: { x, y, past: that way, px, k: the px that the place at |w| = 1 is from it, unit: how many px a unit of the plane has at the ring a cell from its origin }. */
+export function invertedAt(G) {
+  const { cx, cy, Rpx, stereoR, riemannView: M, W, H } = G, x = cx - Rpx * M[2], y = cy + Rpx * M[5];
+  return { x, y, k: 2 * Rpx * stereoR, unit: 2 * Rpx * stereoR * (G.cellScale || 1) ** 2, past: Math.hypot(Math.max(Math.abs(x), Math.abs(W - x)), Math.max(Math.abs(y), Math.abs(H - y))) };
+}
+/** The inverted plane shows a disc of the plane, r about a place `far` from the plane's origin, as a disc too: by how much its middle stands farther from infinity than the place itself does, and its radius, px. With the origin in it, it is all that lies outside of a circle (both less than 0). */
+export function invertedDisc(k, far, r) { const l = far * far - r * r || 1e-12; return { out: (far * far) / l, r: (k * r) / l }; }
 
 const _from = [0, 0], _seen = { x: 0, y: 0, up: 0, px: 0 };
 /**
