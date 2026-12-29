@@ -35,9 +35,9 @@ export const CHARTS = ['disc', 'uhp', 'klein', 'band'];
  */
 export const CHARTS_OFFERED = ['disc', 'log', 'band'];
 /**
- * The charts the view's card offers beside those (view-pop.js): Klein's disc and the other radial views, his notes of
- * Sat 19 Dec 2026 and Sun 20 Dec 2026, 11:24 ("the log radial disc should replace the Klein disc, and the Klein disc
- * should go into the advanced menu"). The short list keeps its three, and has one of these while it is in front. They
+ * The charts that the long list, which the views' key shows as it is held, has after those (view-list.js): Klein's disc
+ * and the other radial views, his notes of Sat 19 Dec 2026 and Sun 20 Dec 2026, 11:24 ("the log radial disc should replace
+ * the Klein disc, and the Klein disc should go into the advanced menu"). The short list has one while it is in front. They
  * are not among CHARTS: the sweeps, the canaries and the night's lab go through that list, print by print.
  */
 export const CHARTS_MORE = ['klein', ...RADIAL_CHARTS.filter((c) => c !== 'log')];

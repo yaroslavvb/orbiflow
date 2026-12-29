@@ -100,7 +100,7 @@ export function budgetPage({ beats = 24, setOut = { rest: 0, drag: 6, zoom: 6, p
   };
   const over = (el) => { const r = el.getBoundingClientRect(), at = { bubbles: true, cancelable: true, composed: true, pointerId: 9, pointerType: touch ? 'pen' : 'mouse', isPrimary: true, clientX: r.left + 8, clientY: r.top + 8 }; for (const type of ['pointerover', 'pointerenter', 'pointermove']) el.dispatchEvent(new PointerEvent(type, at)); };
   const way = (i) => (2 * i < beats + setOut.drag ? 1 : -1), goes = { rest: () => S.frame(), play: () => S.frame(), drag: (i) => S.frame(() => drag(way(i))), zoom: (i) => window.__net.go('zoom', way(i)) };
-  const rows = () => [...document.querySelectorAll('#path-ways .path-way')].filter((b) => !b.disabled), CARDS = ['path', 'centre', 'viewCard', 'about', 'famous'];
+  const rows = () => [...document.querySelectorAll('#path-ways .path-way')].filter((b) => !b.disabled), CARDS = ['path', 'centre', 'about', 'famous'];
 
   /** Where time turns round the film of it is solved first, some steps to a frame, and then comes in. */
   const solves = () => { const t = page().jetsTurn?.(); return !!t?.wanted && (t.solve.armed || t.solve.left > 0 || t.shown < 1); };

@@ -323,7 +323,7 @@ export const FILES = [
   'fluid/slider-follows-every-frame.mjs',
   'fluid/resting-jets-sharp-on-a-desk.mjs',
   'fluid/the-jets-are-as-fine-in-the-log-radial-disc-and-on-the-band.mjs',
-  'ui/the-views-key-held-opens-its-card.mjs',
+  'ui/the-views-key-held-shows-every-view.mjs',
   'ui/the-equal-area-disc-is-one-hold-away.mjs',
   'ui/the-radial-views.mjs',
   'pane/the-light-of-a-radial-view-and-of-the-band-is-one-at-rest.mjs',

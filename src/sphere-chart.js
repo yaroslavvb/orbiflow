@@ -28,13 +28,13 @@ defineFlag('peirce.lut', true, { desc: 'Pre-baked 512x512 RGBA16F periodic looku
 //   - lee      (5): Lee's conformal triangle, the ball on a tetrahedron's faces: sphere-sheet.js.
 //   - mercator (6): Mercator's strip, the ball unrolled from its upright axis: sphere-sheet.js.
 
-// The charts a ball has, by its kind, in the order of the view's card.
+// The charts a ball has, by its kind, in the order of the long list of views.
 export const SPHERE_CENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'projdisc', 'lee'];
 export const SPHERE_NONCENTRO_CHARTS = ['globe', 'stereo', 'peirce', 'mercator', 'lambert', 'lee'];
 export const SPHERE_CHARTS = ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator'];
 /**
- * The charts of a ball that the short list under the views' key does not offer, and the view's card does (view-pop.js),
- * as the hyperbolic plane has CHARTS_MORE (chart.js). Mercator's strip is in the short list: he asked for it by its name
+ * The charts of a ball that the short list under the views' key does not offer, and the long one does (view-list.js), as
+ * the hyperbolic plane has CHARTS_MORE (chart.js). Mercator's strip is in the short list: he asked for it by its name
  * three times (Sun 13 Dec 2026, typed, "Implement mercator strip view for spherical"; Tue 15 Dec, 14:10, "I still don't
  * have a mercator view for spherical orbifolds"; Sat 19 Dec, 22:52, "like the Mercator projection"). Lee's triangle is
  * one of the "couple of other flat visualizations" of his note of Sat 12 Dec, 21:42, never asked for by a name: it
@@ -120,7 +120,7 @@ export function sphereChartsFor(subtype) {
   return SPHERE_CHARTS;
 }
 
-/** The short list for a ball whose chart in front is `now`: its charts but the card's own, and the one in front where it is one of those. */
+/** The short list for a ball whose chart in front is `now`: its charts but the long list's own, and the one in front where it is one of those. */
 export const sphereChartsListed = (subtype, now = '') => sphereChartsFor(subtype).filter((c) => c === now || !SPHERE_CHARTS_MORE.includes(c));
 
 

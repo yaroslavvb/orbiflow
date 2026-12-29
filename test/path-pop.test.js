@@ -375,7 +375,7 @@ function cardOverPlay({ dir = null, on = false } = {}) {
   const none = () => false;
   installKeyboard({
     page: { hand: {}, layout: { decomposing: false, mainTab: 'pattern' } }, ask: {}, dom: { $ },
-    parts: { paths, play: playCtrl, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: none } }, guests: { zipNow: () => null, unfNow: () => null }, layout: { both: () => true, shown2: () => true, shown3: none }, printMenu: { isPrintMenuOpen: none }, chrome: { isFull: none }, about: { infoUp: none } },
+    parts: { paths, play: playCtrl, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: none } }, guests: { zipNow: () => null, unfNow: () => null }, layout: { both: () => true, shown2: () => true, shown3: none }, printMenu: { isPrintMenuOpen: none }, views: { isNoteOpen: none }, chrome: { isFull: none }, about: { infoUp: none } },
   }, () => {});
   const chip = (id) => dom.waysBox.children.find((b) => b.dataset.way === id);
   /** A press on a thing of the card or off it, as the document hears it first, and the keyboard goes with it: to the chip, as in Chrome on a Mac, or to none, as in Safari. */

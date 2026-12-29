@@ -294,8 +294,8 @@ test('a wheel over a disc makes the picture larger, and rolls none of its tiles'
 });
 
 test('the keys + and − zoom about the middle of the pane, wherever a wheel has been before them, past 16 times too', () => {
-  // (on a disc of the hyperbolic plane they went by the chart's own middle, which a zoom about another place takes out of the pane: + took what stood in the middle of the pane from it, and − left the pane empty. The slider of the
-  // view's card does as they do. Met in the pass of Thu 24 Dec 2026, Hub #570)
+  // (on a disc of the hyperbolic plane they went by the chart's own middle, which a zoom about another place takes out of the pane: + took what stood in the middle of the pane from it, and − left the pane empty. Met in
+  // the pass of Thu 24 Dec 2026, Hub #570)
   /** Where the place that is at `at` now stands later: by the way that the page keeps, which has the changes of the deep camera in it. */
   const holdH = (S, at) => { const own = apply(inv(S.page.view.gone), S.disc.toPoint(...at).p); return () => S.disc.toScreen(apply(S.page.view.gone, own), at); };
   let past16 = 0;

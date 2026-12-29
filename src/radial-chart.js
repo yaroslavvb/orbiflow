@@ -19,7 +19,7 @@
 
 import { RADIAL_ID } from './chart-ids.js';
 
-/** The radial charts, in the order the view's card shows them. */
+/** The radial charts, in the order the long list of views has them. */
 export const RADIAL_CHARTS = Object.freeze(['equi', 'log', 'area', 'soft']);
 const INDEX = { equi: 0, log: 1, area: 2, soft: 3 };
 /** A chart's number among the radial ones (what the shaders are told), or -1. */
@@ -31,10 +31,10 @@ export const isRadialChart = (chart) => INDEX[chart] !== undefined;
  * that end at a rim it is the reach, how far from the middle the rim is; for the soft one, k.
  */
 export const RADIAL_RANGE = Object.freeze({
-  equi: Object.freeze({ min: 2, max: 9, start: 6, name: 'Reach' }),
-  log: Object.freeze({ min: 2, max: 12, start: 8, name: 'Reach' }),
-  area: Object.freeze({ min: 2, max: 8, start: 5, name: 'Reach' }),
-  soft: Object.freeze({ min: 1, max: 4, start: 2.5, name: 'Pull' }),
+  equi: Object.freeze({ min: 2, max: 9, start: 6 }),
+  log: Object.freeze({ min: 2, max: 12, start: 8 }),
+  area: Object.freeze({ min: 2, max: 8, start: 5 }),
+  soft: Object.freeze({ min: 1, max: 4, start: 2.5 }),
 });
 /** Does the picture end at a rim that is a circle of the plane (a reach), and not at the plane's own infinity? */
 export const radialEnds = (kind) => kind !== 3;
@@ -49,11 +49,11 @@ const TILE_AT = Object.freeze({ equi: 0.4, soft: 0.55 });
 const TILES_SEEN = 12;
 /** The soft disc opens pulled back at least this far: at 1 it is Poincaré's disc, and choosing it would change nothing. */
 const SOFT_LEAST = 1.5;
-/** The slider's step: a view's opening number is one of the slider's own. */
+/** A view's opening number is a round one: one of these steps. */
 export const RADIAL_STEP = 0.05;
 
 /**
- * What a chart's number is until a hand sets it, by the surface: `area` is the area of its tile (the orbifold's own).
+ * What a chart's number is, by the surface: `area` is the area of its tile (the orbifold's own).
  * The tile is taken for a disc of that area, of radius rho: the equidistant and the soft disc open with that disc's
  * edge at TILE_AT of the radius; the log-radial disc opens with the equidistant's reach, the same piece of the plane
  * with its far part pressed together (a reach that put the tile at 0.4 there would leave a wide ring past the last
@@ -61,7 +61,7 @@ export const RADIAL_STEP = 0.05;
  * large tiles (oooooo: rho 3.09) opens far out, with its middle tile small and its neighbours round it, and one of
  * small tiles (∗642: rho 0.29) opens near, at the chart's least, filled with tiles that can be told apart: the
  * numbers that suit the one leave the other a speck in an empty disc, or one tile and no neighbour.
- * Held to the chart's range and to the slider's step. With no area (or none that is a number) it is the chart's `start`.
+ * Held to the chart's range and to RADIAL_STEP. With no area (or none that is a number) it is the chart's `start`.
  */
 export function radialStart(chart, area) {
   const R = RADIAL_RANGE[chart];
@@ -77,11 +77,11 @@ export function radialStart(chart, area) {
 
 const fixedStarts = () => ({ equi: RADIAL_RANGE.equi.start, log: RADIAL_RANGE.log.start, area: RADIAL_RANGE.area.start, soft: RADIAL_RANGE.soft.start });
 const starts = fixedStarts(), state = fixedStarts();
-/** A radial chart's number as it stands (the page keeps it in the address); undefined for any other chart. */
+/** A radial chart's number as it stands; undefined for any other chart. */
 export const radialParam = (chart) => state[chart];
-/** What it is on this surface until a hand sets it (the address names the number only where it is another). */
+/** What this surface gives it (an address names the number only where it is another). */
 export const radialStartNow = (chart) => starts[chart];
-/** Set it, held to the chart's range. Returns what it now is. */
+/** Set it to an address's, held to the chart's range. Returns what it now is. */
 export function setRadialParam(chart, v) {
   const R = RADIAL_RANGE[chart];
   if (!R) return undefined;
@@ -89,20 +89,13 @@ export function setRadialParam(chart, v) {
   state[chart] = Number.isFinite(x) ? Math.max(R.min, Math.min(R.max, x)) : starts[chart];
   return state[chart];
 }
-/** How near the surface's own number a hand's is taken for it: the slider comes to rest there (view-pop.js). */
-export const RADIAL_SNAP = 0.1;
 /**
- * A surface is opened. A view whose number no hand has set gets the one this surface's tile gives it (radialStart). A
- * hand's number stays, through a change of surface too (a choice of his is his to change: principle 5; and two
- * surfaces are compared at one reach), until the hand puts it back on the surface's own. `forget`: a link is opened,
- * and a number the link does not name is the surface's own.
+ * A surface is opened: each view gets the number that this surface's tile gives it (radialStart). Another one stands in an
+ * address alone, and for the surface of that address. (From Sat 19 to Mon 28 Dec 2026 the view's card had a slider for it,
+ * and a hand's number went on to the next surface. He had moved it once, the evening it came.)
  */
-export function startRadialParams(area, forget = false) {
-  for (const c of RADIAL_CHARTS) {
-    const hand = !forget && Math.abs(state[c] - starts[c]) > 1e-9;
-    starts[c] = radialStart(c, area);
-    if (!hand) state[c] = starts[c];
-  }
+export function startRadialParams(area) {
+  for (const c of RADIAL_CHARTS) state[c] = starts[c] = radialStart(c, area);
 }
 /** Back to what each is where no surface is known (the tests). */
 export function resetRadialParams() { Object.assign(starts, fixedStarts()); Object.assign(state, fixedStarts()); }

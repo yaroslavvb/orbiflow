@@ -6,7 +6,7 @@ import { inkAt } from '../helpers/drawing-seen.mjs';
 // panel … I need to have editing for the wheels, like selecting a wheel. I should be able to … move it around") ----
 // The list his note belongs to: every thing that stands (a wheel, a cannon, a pulse), under every hand (a mouse, a
 // finger, a pencil), in every chart of a flat, a round and a hyperbolic surface (the charts are the page's own, those of
-// the view's card and the half-plane), at his screens. Here: on the laptop under a mouse, every chart of 2222, ∗532 and ∗237 with a wheel, and the
+// the long list and the half-plane), at his screens. Here: on the laptop under a mouse, every chart of 2222, ∗532 and ∗237 with a wheel, and the
 // first chart of each with all three things, and ∗2222, which opens with the scissors on; on the iPad under a finger, his own view of 2222 and the first chart of
 // the two others, with the taps and the second finger; on the iPad under a pencil and on the Pixel 10 under a finger,
 // a view each. The pointers are the browser's own (a pencil is a mouse event it is told is a pen's), not his devices.
@@ -78,14 +78,14 @@ section('In Draw a thing that is chosen is carried by its middle and sized by it
       }, [box.x, box.y, box.w, box.h, a, e, step]);
       const white = (c) => !!c && c[0] >= 235 && c[1] >= 235 && c[2] >= 235 && c[3] >= 200;
 
-      // (every view of the surface, as the view's card has them: the short list under the views' key has had three and the
-      // one in front since Thu 17 and Sun 20 Dec 2026. A view with no Draw is gray in both and says why, the radial ones
-      // since Sat 19 Dec, and is not taken. The half-plane is in neither any more, and a link still opens it)
+      // (every view of the surface, as the long list has them, which its key shows by the right button: the short one has had
+      // three and the one in front since Thu 17 and Sun 20 Dec 2026. A view with no Draw would be gray in both, say why, and
+      // not be taken. The half-plane is in neither any more, and a link still opens it)
       const head = await P.evaluate(() => {
-        const o = window.orbiflow, s = o.state();
-        o.viewCard.open();
-        const { views } = o.viewCard.state();
-        o.viewCard.close();
+        const o = window.orbiflow, s = o.state(), key = document.getElementById('views-key');
+        key.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+        const views = o.views().rows;
+        key.click();
         return { sig: s.sig, kind: s.kind, chart: s.chart, charts: [...views.filter((x) => !x.why).map((x) => x.id), ...(s.kind === 'H' ? ['uhp'] : [])], gray: views.filter((x) => x.why).map((x) => x.id) };
       });
       const charts = v.charts === 'all' ? head.charts : v.charts === 'first' || !v.charts ? [head.chart] : v.charts;

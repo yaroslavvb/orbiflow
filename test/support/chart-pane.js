@@ -5,7 +5,7 @@ import { SPHERE_CHARTS, projectSphere, unprojectSphere, sphereChartGeom, sphereS
 import { euclidChartGeom, euclidChartsFor, euclidScaleAt, euclidSubtype, euclidViewRadius, projectEuclid, unprojectEuclid } from '../../src/euclid-chart.js';
 import { GLOBE_ID } from '../../src/chart-ids.js';
 
-/** Every chart there is for the surface m, those of the view's card among them. */
+/** Every chart there is for the surface m, those of the long list of views among them. */
 export const chartsOf = (m) => (m.kind === 'H' ? [...new Set([...CHARTS, ...CHARTS_OFFERED, ...CHARTS_MORE])] : m.kind === 'S' ? SPHERE_CHARTS : euclidChartsFor(euclidSubtype(m)));
 
 /** The pane that shows m in `chart`. `pane.zoom`, `pane.pan` (a sheet's slide) and `pane.riemannView` may be moved. */

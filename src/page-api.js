@@ -511,10 +511,9 @@ const handApi = ({
   setPrintPaused: (on, time) => { play.setPrintPaused(on, time); address(); return play.isPrintPaused(); },
 });
 
-/** The three cards of the pattern's keys: each is opened, put away, and says what it lists. */
-const cardsApi = ({ parts: { play, centre: { centrePop }, viewCard: { viewPop }, paths: { pathPop, shareLink } } }) => ({
+/** The two cards of the pattern's keys: each is opened, put away, and says what it lists. */
+const cardsApi = ({ parts: { play, centre: { centrePop }, paths: { pathPop, shareLink } } }) => ({
   centre: { open: () => centrePop.open(), close: () => centrePop.close(false), state: () => centrePop.state() },
-  viewCard: { open: () => viewPop.open(), close: () => viewPop.close(false), state: () => viewPop.state() },
   path: { get: () => play.getPath(), set: (p) => play.setPath(p), can: () => play.pathCan(), ticks: () => play.pathTicks(), open: () => pathPop.open(), close: () => pathPop.close(), state: () => pathPop.state(), link: () => shareLink() },
 });
 

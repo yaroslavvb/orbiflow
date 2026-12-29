@@ -44,7 +44,7 @@ function picture(sig, { chart = 'riemann', ball = FAR_ASIDE, size = SIZES.laptop
   let camera = null, play = null;
   const disc = createDisc(canvas(), {
     onPan: (from, to, batch, anew) => camera.movePattern(from, to, batch, anew), onTurn: (p, a) => camera.turnPattern(p, a),
-    onZoom: (factor, x, y, twin, source, by) => camera.zoomPattern(factor, x, y, by, source === 'asked'),
+    onZoom: (factor, x, y, twin, source, by) => camera.zoomPattern(factor, x, y, by),
   });
   disc.kind = 'E'; disc.setEuclidSubtype(m.st.rosette ? 'rosette' : m.st.frieze ? 'frieze' : 'wallpaper'); disc.setCellScale(scaleOf(m)); disc.setChart(chart); disc.setRiemannView(ball);
   camera = createPageCamera({
@@ -323,7 +323,7 @@ test('what a shutter is told of a hand that takes the whole ball along, and of t
     const pic = picture('442');
     try {
       const { disc, camera, page, m, W, H } = pic, [fx, fy] = projectFar(pic), V = [1, 0, 0, 0, 1, 0, 0, 0, 1], corners = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, H / 2]];
-      if (zoom > 1) camera.zoomPattern(zoom, fx, fy, NaN, true);
+      if (zoom > 1) camera.zoomPattern(zoom, fx, fy);
       const shutter = createFluidShutter({
         deps: { getChartKind: () => 'riemann', getUhpAngle: () => 0, getRiemannView: () => page.view.riemannView, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'E' } }, isWaves: () => false, devLoop: { isPhone: false },
       });
@@ -339,15 +339,15 @@ test('what a shutter is told of a hand that takes the whole ball along, and of t
       camera.movePlace(24, -10);
       told().forEach((ways, i) => assert.ok(ways && ways.every(([x, y]) => Math.hypot(x - 24, y + 10) < 1.1), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: a slide by 24, -10 px is told as ${ways?.map((w) => w.map((v) => v.toFixed(1)))}`));
       // (a zoom runs out: by a three thousandth, about a place of the picture, whose corners it takes a third of a px along)
-      camera.zoomPattern(Math.exp(3e-4), 0.3 * W, 0.4 * H, NaN, true);
+      camera.zoomPattern(Math.exp(3e-4), 0.3 * W, 0.4 * H);
       told().forEach((ways, i) => assert.ok(!ways || ways.every((w) => Math.hypot(...w) < 1), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: the last hair of a zoom is told as ${ways?.map((w) => w.map((v) => v.toFixed(1)))}`));
       // and a zoom that is one, about the place that it is made about
-      if (zoom < 1e10) { camera.zoomPattern(1.05, 0.3 * W, 0.4 * H, NaN, true); told().forEach((ways, i) => assert.ok(ways && ways.every((w, k) => Math.hypot(w[0] - (corners[k][0] - 0.3 * W) * (1 - 1 / 1.05), w[1] - (corners[k][1] - 0.4 * H) * (1 - 1 / 1.05)) < 0.01), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: a zoom by a twentieth, ${ways}`)); }
+      if (zoom < 1e10) { camera.zoomPattern(1.05, 0.3 * W, 0.4 * H); told().forEach((ways, i) => assert.ok(ways && ways.every((w, k) => Math.hypot(w[0] - (corners[k][0] - 0.3 * W) * (1 - 1 / 1.05), w[1] - (corners[k][1] - 0.4 * H) * (1 - 1 / 1.05)) < 0.01), `at ${zoom}, ${i ? 'the fluid' : 'the pane'}: a zoom by a twentieth, ${ways}`)); }
     } finally { pic.end(); }
   }
 });
 
-test('the slider and the keys go in about the middle of the picture, and so does a wheel under Play', () => {
+test('the keys go in about the middle of the picture, and so does a wheel under Play', () => {
   for (const how of ['zoomBy', 'play']) {
     const pic = picture('442');
     try {
@@ -358,19 +358,13 @@ test('the slider and the keys go in about the middle of the picture, and so does
       if (how === 'zoomBy') for (let i = 0; i < 6; i++) disc.zoomBy(-Math.log(1.2)); else { pic.playing(); pic.wheel(-8, 200, 300); }
       pic.run();
       assert.ok(pic.z() < z / 2.5 && pic.apart(pic.at(...mid), was) < 0.01, `${how}: from ${z} to ${pic.z()}, the middle's place went ${pic.apart(pic.at(...mid), was)} px`);
-      // to a number that is asked for: there, with no soft end short of it
+      // (and they come to the end of the place as a hand does, slower and slower)
       if (how === 'zoomBy') {
-        const end = camera.zoomEnd(), to = (z) => { disc.zoomBy(Math.log(z / pic.z()), undefined, undefined, 'asked'); pic.run(); };
-        to(end); assert.ok(near(pic.z(), end), `${pic.z()} of ${end}`);
-        to(2 * end); assert.ok(near(pic.z(), end));
-        // (the keys' own steps come to it as a hand's do, slower and slower)
-        to(end / 3); const steps = [];
+        const end = camera.zoomEnd(), steps = [];
+        disc.zoomBy(Math.log(end / 3 / pic.z())); pic.run(); assert.ok(near(pic.z(), end / 3));
         for (let i = 0; i < 12; i++) { const was = pic.z(); disc.zoomBy(Math.log(1.2)); pic.run(); steps.push(Math.log(pic.z() / was)); }
         assert.ok(near(pic.z(), end) && steps[0] > 0.18 && steps.every((s, i) => !i || s < steps[i - 1] + 1e-9) && steps.filter((s) => s > 1e-6 && s < 0.17).length > 3, `the keys: ${steps.map((s) => s.toFixed(3))}`);
-        to(end / 3);
       }
-      disc.turnBy(0.3); pic.run();
-      assert.ok(pic.apart(pic.at(...mid), was) < 0.5, 'and a turn by the card is about it too');
     } finally { pic.end(); }
   }
 });

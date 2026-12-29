@@ -122,7 +122,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
       await pick(P, sig);
       await rest(P);
       const v = await readViews(P);
-      // (the Equal-area disc is in the view's card alone since his note of Wed 23 Dec 2026, 17:31: ui/the-equal-area-disc-is-one-hold-away.mjs)
+      // (the Equal-area disc is in the long list alone since his note of Wed 23 Dec 2026, 17:31: ui/the-equal-area-disc-is-one-hold-away.mjs)
       if (v.family !== 'S_noncentro' || v.ids.join(',') !== 'globe,stereo,peirce,mercator') {
         nonCentroBad.push(`${sig}:${v.family}:[${v.ids.join(',')}]`);
       }

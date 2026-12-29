@@ -57,7 +57,7 @@ test('SPHERE_CHARTS, SPHERE_CENTRO_CHARTS, SPHERE_NONCENTRO_CHARTS, normSphereCh
   // (by their numbers: an address may name a chart by its number)
   assert.deepEqual(SPHERE_CHARTS, ['globe', 'stereo', 'peirce', 'projdisc', 'lambert', 'lee', 'mercator']);
   // (the short list has Mercator's strip, which he asked for by name three times, and leaves the equal-area disc, by his
-  // note of Wed 23 Dec 2026, 17:31, and Lee's triangle to the view's card; a ball that stands in one has it in its list,
+  // note of Wed 23 Dec 2026, 17:31, and Lee's triangle to the long one; a ball that stands in one has it in its list,
   // in its own place)
   assert.deepEqual(sphereChartsListed('centro'), ['globe', 'stereo', 'peirce', 'mercator', 'projdisc']);
   assert.deepEqual(sphereChartsListed('noncentro'), ['globe', 'stereo', 'peirce', 'mercator']);

@@ -36,7 +36,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-api.js` | `window.orbiflow`, which the checks and the measuring tools ask |
 | **The pattern** | |
 | `page-disc.js`, `page-fluid.js` | the engines `disc.js` and `fluid-loop.js`, as the page has them |
-| `page-charts.js`, `page-views.js` | the chart that a surface opens in, and another one taken, and which place of the pattern is in the middle of its pane; the views' key and its list (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
+| `page-charts.js`, `page-views.js` | the chart that a surface opens in, and another one taken, and which place of the pattern is in the middle of its pane; the views' key and its list, short and long (`views-stand.js`, `view-list.js`), and the aim of a surface with an open funnel (`funnel-aim.js`) |
 | `page-camera.js`, `page-open-hand.js`, `page-places.js`, `page-pick.js` | the pattern is moved, turned and zoomed; the same hand on what Unfold has laid open, from the flat tile on (`open-hand.js`), how far that may be thrown (`open-wall.js`), and how large a ball is drawn that is turned (`open-ball.js`); home and the places Reload goes to (`place-target.js`); what stands under a point, and at which turns the pattern stands upright (`turn-stops.js`) |
 | `page-print.js`, `page-print-menu.js` | another print is taken (`print-apply.js`), and the one that Unfold opens in while his waits; the list of prints, and each print's own settings (`print-settings.js`) |
 | `page-play.js`, `page-tact.js` | Play, as the page has it (`play-controller.js`); the print in front as Play keeps step with it (`play-legs.js`): the clock that it goes by, and when it is in bloom at a point |
@@ -60,7 +60,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | `page-ui-input.js` | what the page hears: the keys of the bar (`page-bar-keys.js`), the keyboard (`page-keyboard.js`), the window |
 | `page-pen.js`, `key-note.js` | the Apple Pencil; why a press did nothing |
 | `page-sig-field.js`, `page-catalog.js` | the field a surface is typed in, with its cost and its pad of signs (`sig-cost.js`, `sig-pad-ui.js`); the famous orbifolds (`famous.js`, `famous-warm.js`) |
-| `page-pops.js`, `page-view-card.js`, `page-about.js` | the cards that a hold opens (`pop-card.js` is what they share); the card of the view; the (i) card |
+| `page-pops.js`, `page-about.js` | the cards that a hold opens (`pop-card.js` is what they share), and the hold itself; the (i) card |
 | `page-words.js` | what the page says in words |
 | **The meters** | |
 | `page-meters.js`, `page-meter.js` | the meters as the page has them; the top line |
@@ -88,7 +88,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | Play | `play-*.js` | `play-controller.js` |
 | The plan: who draws what, by print, chart, device and level | `plan-*.js`, `device-profile.js`, `governor.js` | `plan-pattern.js` |
 | The meters and the telemetry | `vsync.js`, `clock-rate.js` (how fast the browser's frame clock beats, and the screen), `covered-clock.js` (the beats of a window that another one covers, kept from it), `card-pace.js` (is the graphics card through with each picture as soon as with the one before), `skip-*.js`, `episode-fields.js`, `fidelity*.js`, `meter-*.js`, `telemetry-transport.js`, `perf.js`, `latency.js`, `repro.js` | `skip-log.js` |
-| Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `view-pop.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
+| Cards and catalogues | `about.js`, `about-html.js`, `famous.js` and `famous-*.js`, `describe.js`, `cards.js`, `views-note.js`, `centre-pop.js`, `path-pop.js` | the card's own file |
 | Small shared things | `gl-math.js` (numbers, vectors, 3 × 3 matrices), `browser.js` (the time, less motion, what points at the window), `in-steps.js` (what takes long, made in steps), `gl-utils.js`, `shader-compile.js`, `programs-ahead.js` (a painter's programs, made between two pictures, or at once where the picture would take longer without them), `first-draw.js` (a program's first draw, made ahead, in the page's one line to its card), `card-programs.js` (the programs that the card is linking, whether all else waits for them, and which ones it made on earlier visits), `gpu-monitor.js`; the page's drawing contexts, of which a browser keeps so many and no more: each is opened in `rooms.js`, which lets go of those that were put away and gets back those that were taken, by the numbers of `plan-rooms.js` | |
 | Switches | `flags.js` (`opt=` in the address), `knobs.js` (`q=`), `url-param-store.js` | `flags.js` |
 

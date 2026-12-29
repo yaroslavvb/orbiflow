@@ -29,6 +29,8 @@ after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 
 const rest = (n, ms) => Array.from({ length: n }, () => ({ act: 'rest', ...(ms ? { ms } : {}) })), key = (k) => ({ act: 'key', key: k });
 const go = (hash, n = 30) => [{ act: 'address', hash: `#${hash}` }, ...rest(n)], click = (on, n = 6) => [{ act: 'click', on }, ...rest(n)], run = (js, n = 6) => [{ act: 'run', js }, ...rest(n)];
+/** A key held down for longer than a hold takes: the whole list of the prints, or of the views. */
+const hold = (on) => [{ act: 'pointerdown', on }, rest(3, 400), { act: 'pointerup' }, rest(6)];
 /** A question to the page, a function that is run there; what it gives is a line of the walk. */
 const ask = (fn, ...a) => ({ act: 'run', js: `return JSON.stringify((${fn})(o${a.map((v) => `, ${JSON.stringify(v)}`).join('')}))` });
 /** A walk from an address: what the page answered to each question, in their order. */
@@ -59,17 +61,17 @@ const ROWS = () => {
   }).filter(Boolean);
 };
 test('the arrow keys go along every row of choices on the page, the tools and the inks of Draw among them', async () => {
-  const [draw, views, prints, card, tc, reload, forms] = (await Promise.all([
+  const [draw, views, prints, allViews, tc, reload, forms] = (await Promise.all([
     walk('k=3333&print=draw', [ask(ROWS)]),
     walk('k=3333&print=quotient', [click('#views-key'), ask(ROWS)]),
     walk('k=3333&print=quotient', [click('#print-pick'), ask(ROWS)]),
-    walk('k=3333&print=quotient', [run('o.viewCard.open()'), ask(ROWS)]),
+    walk('k=3333&print=quotient', [hold('#views-key'), ask(ROWS)]),
     walk('k=442&print=jets', [click('#print-tc', 20), ask(ROWS)]),
     walk('k=3333&print=quotient', [run('o.centre.open()'), ask(ROWS)]),
     walk('k=ooo&print=quotient&tab=surface', [click('#sv-key', 12), ask(ROWS)]),
   ])).flat();
   assert.deepEqual(draw.map((r) => [r.name, r.n]), [['Tool', 6], ['Color', 11]]);
-  for (const [name, rows] of Object.entries({ draw, views, prints, card, tc, reload, forms })) {
+  for (const [name, rows] of Object.entries({ draw, views, prints, allViews, tc, reload, forms })) {
     assert.ok(rows.length >= 1, `${name}: a row of choices is in sight`);
     for (const r of rows) assert.ok(r.from >= 0 && r.next >= 0 && r.next !== r.from && r.back === r.from, `${name}, ${r.name}: ${r.n} choices, from the ${r.from} to the ${r.next} and back to the ${r.back}`);
   }
@@ -117,8 +119,8 @@ test('and its patch has the keys + and −, with the keyboard on nothing too: th
   assert.deepEqual(await walk('k=3333&print=quotient&tab=surface&zip=1', [rest(20), nowhere, zooms, key('+'), rest(4), zooms, key('-'), key('-'), rest(4), zooms]), [[1, 1], [1, 1.2], [1, 0.83]]);
 });
 test('a card or a list that is open goes as the picture goes onto the whole screen: Tab finds nothing of it there, and one Escape brings the page back', async () => {
-  const OPENS = { 'path-pop': run('o.path.open()', 10), 'view-pop': run('o.viewCard.open()', 10), 'centre-pop': run('o.centre.open()', 10), 'tc-pop': click('#print-tc', 20), 'print-menu': click('#print-pick'), 'views-note': click('#views-key'), 'sv-board': click('#sv-key', 12) };
-  const up = ask(() => [...document.querySelectorAll('#path-pop, #view-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board')].filter((e) => !e.hidden).map((e) => e.id)), isFull = ask(() => document.documentElement.classList.contains('full'));
+  const OPENS = { 'path-pop': run('o.path.open()', 10), 'centre-pop': run('o.centre.open()', 10), 'tc-pop': click('#print-tc', 20), 'print-menu': click('#print-pick'), 'views-note': click('#views-key'), 'sv-board': click('#sv-key', 12) };
+  const up = ask(() => [...document.querySelectorAll('#path-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board')].filter((e) => !e.hidden).map((e) => e.id)), isFull = ask(() => document.documentElement.classList.contains('full'));
   // (the key pressed by the keyboard, which moves no pointer: a press beside it shuts most of them by itself. And the list of prints takes 180 ms to shut)
   const press = run(`const b = document.getElementById('full-btn'); b.focus(); b.click();`, 16), CASES = Object.keys(OPENS).flatMap((id) => ['laptop', 'pixel-10'].map((device) => [id, device]));
   const said = await Promise.all(CASES.map(([id, device]) => walk({ 'tc-pop': 'k=442&print=jets', 'sv-board': 'k=ooo&print=quotient&tab=surface' }[id] ?? 'k=3333&print=quotient', [OPENS[id], up, press, up, isFull, ask(STOPS), key('Escape'), rest(2), isFull], device)));
@@ -197,10 +199,10 @@ test('Play\'s key says along what the pattern will slide only while that is the 
 const SLIDERS = () => [...document.querySelectorAll('input[type=range]')].filter((e) => !e.closest('[hidden]') && !e.disabled && e.getBoundingClientRect().width > 0)
   .map((e) => [e.getAttribute('aria-label') || e.id, e.getAttribute('aria-valuetext') ?? e.value, (document.querySelector(`output[for="${e.id}"]`) ?? e.parentElement.querySelector('output'))?.textContent ?? null]).filter(([, , shown]) => shown !== null);
 test('a slider tells a reader of the screen the number that it shows, also where it goes by a logarithm', async () => {
-  const pace = [[0, 1].map((f) => [{ act: 'range', on: '#path-rate', f }, ask(SLIDERS)]), [0.33, 0.5, 1, 4, 8].map((r) => [click(`#path-ticks [data-rate="${r}"]`), ask(SLIDERS)])], zoom = [0.5, 1, 2, 4, 8].map((z) => [click(`#view-zoom-ticks [data-zoom="${z}"]`, 90), ask(SLIDERS)]);
-  const list = [{ act: 'pointerdown', on: '#print-pick' }, rest(3, 400), { act: 'pointerup' }, rest(6)];              // (held: the whole list, with what the print has of its own)
+  const pace = [[0, 1].map((f) => [{ act: 'range', on: '#path-rate', f }, ask(SLIDERS)]), [0.33, 0.5, 1, 4, 8].map((r) => [click(`#path-ticks [data-rate="${r}"]`), ask(SLIDERS)])];
+  const list = hold('#print-pick');                                                                                   // (the whole list, with what the print has of its own)
   const said = await Promise.all([
-    walk('k=3333&print=quotient', [run('o.path.open()', 10), ask(SLIDERS), pace]), walk('k=3333&print=quotient&chart=log', [run('o.viewCard.open()', 10), ask(SLIDERS), zoom, { act: 'range', on: '#view-zoom', f: 0.9 }, ask(SLIDERS)]),
+    walk('k=3333&print=quotient', [run('o.path.open()', 10), ask(SLIDERS), pace]),
     walk('k=*642&print=jets', [list, ask(SLIDERS), click('#jet-style-toggle'), ask(SLIDERS)]), walk('k=ooo&print=pants', [list, ask(SLIDERS)]), walk('k=o33&dec=1&print=quotient', [ask(SLIDERS)]),
   ]);
   const names = new Set();
