@@ -12,7 +12,7 @@ const mini = join(REPO_ROOT, 'mini');
 
 // This runs in the page.
 async function solve() {
-  const files = 'landing prints/jets prints/jets/film render/gpu viewer/link viewer/state'.split(' ');
+  const files = 'landing prints/jets prints/jets/film prints/jets/image render/gpu viewer/link viewer/state'.split(' ');
   const mini = Object.assign({}, ...(await Promise.all(files.map((file) => import(`/${file}.js`)))));
   const { landing, default: jets, image, periods, gpu, decode, update } = mini;
   const { scene, tc, nozzle } = update({}, decode(''));
@@ -42,7 +42,7 @@ async function solve() {
     return film;
   }
 
-  // Some of the shots go onto a sheet of paper, as film.js reads them. The large nozzles forgive the small
+  // Some of the shots go onto a sheet of paper, as image.js reads them. The large nozzles forgive the small
   // errors of a picture that is a third as heavy. Thin streams get knots from them.
   const film = await filmOf(null);
   const [{ width, height }] = film;
@@ -97,7 +97,7 @@ try {
   await page.goto('http://mini/');
   const { bytes, shots, width, height, fastest, most, off } = await page.evaluate(solve);
   console.log(`${shots} shots of ${width} × ${height}, as fast as ${fastest.toFixed(3)}`);
-  if (fastest > most) throw Error(`The picture has room for ${most}, see prints/jets/film.js`);
+  if (fastest > most) throw Error(`The picture has room for ${most}, see prints/jets/image.js`);
   writeFileSync(join(mini, 'landing.webp'), Buffer.from(bytes));
   writeFileSync(join(mini, 'test/landing.txt'), fluidMark() + '\n');
   console.log(`mini/landing.webp has ${bytes.length} bytes, and its flow is ${(100 * off).toFixed(1)} % off`);

@@ -10,12 +10,6 @@
 import { PERIOD } from '../../clock.js';
 import { mod, range } from '../../math.js';
 
-// The film of the landing comes as an image, see landing.js, with fewer shots than a film has. The rows of
-// a flow stand apart there, each with all its shots one above the other and the first once more, for a
-// file gets small when neighbors are alike. The two numbers of a flow stand side by side. Each is the root
-// of its share of the fastest one, for most of a flow is slow.
-export const image = { shots: 30, fastest: 1.2 };
-
 export const filmGLSL = (turned) => `
   uniform sampler2D shot, mirrored; // what the jets that blow do now and at the mirrored moment
   uniform float ahead, sum; // how far the clocks of the first are ahead, and the sum of two
@@ -25,19 +19,7 @@ export const filmGLSL = (turned) => `
   vec2 caught(vec2 p) { return ${turned ? '-read(mirrored,pageAt(p,sum,-1.,0)).xy' : 'vec2(0.)'}; }
   // Small differences grow in a fluid, so it never comes round to a hair. Pull it toward
   // the film of the last tick.
-  vec3 hold(vec2 p) { return vec3(mix(flow(p),blown(p),pull),pressure(p)); }
-  // A shot between two of an image.
-  uniform sampler2D image;
-  uniform float at;
-  vec2 shown(float x, float row) {
-    vec2 p = vec2(.5*x,(${image.shots + 1}.*row+at+.5)/float(textureSize(image,0).y));
-    vec2 root = 2.*vec2(read(image,p).x,read(image,p+vec2(.5,0.)).x)-1.;
-    return ${image.fastest}*root*abs(root);
-  }
-  vec2 developed(vec2 p) {
-    float y = p.y*float(textureSize(image,0).y/${image.shots + 1})-.5, row = floor(y);
-    return mix(shown(p.x,row),shown(p.x,row+1.),y-row);
-  }`;
+  vec3 hold(vec2 p) { return vec3(mix(flow(p),blown(p),pull),pressure(p)); }`;
 
 // A period is so many stretches of time of about a thirtieth of a second, each with one wind. A
 // whole number of them fills each of the m ticks of an assignment.
@@ -80,11 +62,4 @@ export function filmOf({ m, first, divisions }, period, sheet) {
   }
   const known = () => taken + 1 === end;
   return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known };
-}
-
-// Take all of a film from an image.
-export function develop(film, pass, numbers) {
-  const developed = pass('developed(p)');
-  for (const i of range(film.tick))
-    developed(film.next(film.end - film.tick + i), { image: numbers, at: (i * image.shots) / film.tick });
 }

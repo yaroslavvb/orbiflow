@@ -1,4 +1,4 @@
-// prints/jets/stream.js, the ink of a jet, and where jets.js lets it look. The functions of their shader run here.
+// prints/jets/stream.js, the ink of a jet, and where source.js lets it look. The functions of their shader run here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';

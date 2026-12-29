@@ -3,19 +3,16 @@
 // Where time turns round, a view begins with a solve, which puts the flow and the ink on film. The flow
 // does not know how large the nozzles are. So after a change of their size only the ink of a film is laid
 // anew, while the pattern goes on.
-//
-// The source is GLSL with functions and the uniforms that they read. nearby(p) lists the jets that
-// reach a texel and listAt(p) reads them, push(p,v) gives the flow after their push, lay(list,p,…) the
-// ink that they lay, and swift(list,v) says where a walk has to look closely. One uniform, planes,
-// is the number of pages of ink for each clock, one for each shift of the inks.
-// The flow of the landing is solved already, and comes as an image.
 import { PERIOD, pictureHz } from '../../clock.js';
+import { flowOf } from '../../landing.js';
 import { atlas, clocksOf } from './atlas.js';
 import { farGLSL } from './far.js';
-import { develop, filmGLSL, filmOf, periods, stretchesOf } from './film.js';
+import { filmGLSL, filmOf, periods, stretchesOf } from './film.js';
 import { flowGLSL, flowSize, solver } from './flow.js';
+import { develop, imageGLSL } from './image.js';
 import { filmed, flowing, inkGLSL, inkSize } from './ink.js';
 import { pressureOf } from './pressure.js';
+import { sourceOf } from './source.js';
 import { reach, walkGLSL, windsOf } from './walk.js';
 
 // The steps of a launch that is paused, or the page would stand at the round heads with which the
@@ -26,14 +23,15 @@ const long = periods.ink * PERIOD * pictureHz;
 // after so many steps all of the ink there is new.
 const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 
-export function fluid(gpu, scene, tc, source, image) {
+export function fluid(gpu, scene, tc) {
   const clocks = clocksOf(tc);
   const { turned } = clocks;
-  const { planes } = source.uniforms;
+  const source = sourceOf(scene, tc);
+  const { planes } = source.uniforms; // of ink for each clock
   const pressure = pressureOf(scene.span);
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
-  const code =
-    flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
+  const moving = flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + imageGLSL;
+  const code = moving + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   const [side] = sideOf(1); // the pages of the flow in a row
@@ -55,6 +53,7 @@ export function fluid(gpu, scene, tc, source, image) {
   let size = follow(0, 0); // of the ink on show
   const context = { scene, pass, inkSheet, winds };
   const ink = turned ? filmed({ ...context, film, shape, pause: momentOf(lasts) }) : flowing(context, size);
+  const image = flowOf(scene, tc); // the flow of the landing is solved already
   let march;
   if (image) develop(film, pass, gpu.load(image));
   else march = solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
