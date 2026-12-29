@@ -119,12 +119,13 @@ export function strokeWithChart(ctx, trace, width, ink) {
 // ---- marks
 
 /** So many marks or rings of one look go through the shutter in their shape in a picture, the largest of them: towards a rim they are specks by the hundred, side by side. One that reaches no further than SPECK_PX from its middle is
- *  a speck too, unless it is of the FEW largest or the picture goes less than SLOW_PX, where one sees its shape: then one of half that size is. */
-const MOST_MARKS = 24, FEW = 6, SPECK_PX = 5, SLOW_PX = 6;
+ *  a speck too, unless it is of the FEW largest or the picture goes less than SLOW_PX, where one sees its shape: then one of half that size is. Of the glows round chosen ones more do (MOST_GLOWS): a small one is a single piece, and as a speck
+ *  a yellow dot lay over a long thin mark, on the projective disc from the 25th on. */
+const MOST_MARKS = 24, MOST_GLOWS = 60, FEW = 6, SPECK_PX = 5, SLOW_PX = 6;
 /** Those of the list that keep their shape; `more`: how much further each reaches than its r tells. */
-function inShape(list, more, { stepPx, steps }) {
+function inShape(list, more, { stepPx, steps }, most = MOST_MARKS) {
   const all = list.filter((m) => m.r > SPECK_PX / 2 - more).sort((a, b) => b.r - a.r), seen = stepPx * steps < SLOW_PX ? all.length : all.filter((m) => m.r > SPECK_PX - more).length;
-  return new Set(all.slice(0, Math.min(MOST_MARKS, Math.max(FEW, seen))));
+  return new Set(all.slice(0, Math.min(most, Math.max(FEW, seen))));
 }
 /** So many rows are enough of each where they are many (lit-exposure.js, shapes). */
 const rowsOf = (n) => (n > 8 ? 6 : 11);
@@ -175,7 +176,7 @@ export function smearRings(ctx, list, { width = 0, core }, shapeOf = () => null)
   const shut = list.length ? shutterOn(ctx) : null;
   if (!shut) return list;
   // (one that goes further than it is large covers a place beside its way for as long as there is of it there: smear.js, smearOfDot. A slower one is a line that goes round)
-  const wideOf = (m) => m.glow ?? width, most = inShape(list, list.reduce((w, m) => Math.max(w, wideOf(m)), 0) / 2, shut), went = new Set(), sets = [], things = [];
+  const wideOf = (m) => m.glow ?? width, most = inShape(list, list.reduce((w, m) => Math.max(w, wideOf(m)), 0) / 2, shut, MOST_GLOWS), went = new Set(), sets = [], things = [];
   for (const m of most) {
     const is = shapeOf(m), width = wideOf(m);
     if (is) { went.add(m); things.push({ m, v: vertexOf(m), alpha: m.alpha, ...(isRingOrder(is.n) ? { dot: { x: m.x, y: m.y, r: m.r + width / 2 } } : { polys: () => bandOf(is, m, width, most.size <= 8) }) }); continue; }
