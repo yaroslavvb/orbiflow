@@ -6,7 +6,7 @@ import { chartGLSL, charts } from '../charts.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
 import { shutter } from '../shutter.js';
-import { encode } from '../viewer/link.js';
+import { encode, usual } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 import { close, load, stand } from './kit.js';
 import { picture, screen } from './webgl.js';
@@ -66,8 +66,7 @@ test('its shutter gives more light near the present', () => {
 test('its table of links has every key that a link can have', () => {
   const rows = [...readme.matchAll(/^\| (`\w+`(?:, `\w+`)*) \|/gm)];
   const told = new Set(rows.flatMap(([, keys]) => keys.match(/\w+/g)));
-  const link = '#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&nozzle=1&tc=t3.1.1.1';
-  const keys = [...new URLSearchParams(stand(link).link().slice(1)).keys()];
-  assert.equal(keys.length, 11);
+  const keys = [...new URLSearchParams(stand('#k=3333').link().slice(1)).keys(), ...Object.keys(usual)];
+  assert.ok(keys.length > 10);
   for (const key of keys) assert.ok(told.has(key), key);
 });

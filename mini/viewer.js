@@ -13,7 +13,12 @@ import { update } from './viewer/state.js';
 export function viewer(canvas, display, changed) {
   const state = {};
   let action = 'ambient'; // the last thing that happened, for the next picture to tell
-  const eye = camera(canvas, state, (what) => (action = what));
+  // Play goes on in every picture, so it does not take the word from a choice.
+  const eye = camera(
+    canvas,
+    state,
+    (what) => (action = what === 'play' && action !== 'ambient' ? action : what),
+  );
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
   const link = () => encode(state, eye.pose());
@@ -51,12 +56,13 @@ export function viewer(canvas, display, changed) {
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
-    if (scene !== next.scene) stand(patch.camera);
-    else if (assigned) {
+    if (scene !== next.scene || patch.camera) stand(patch.camera);
+    else {
+      if (refit) eye.refit(chart);
       // The camera stays where it is, now in the copy that has no shift and no delay, and Play goes on.
       const { copy, ...rest } = eye.pose();
-      eye.reset({ pose: rest });
-    } else if (refit) eye.refit(chart);
+      if (assigned) eye.reset({ pose: rest });
+    }
     // The line that nobody chose takes the picture to the left whenever Play starts, however a hand has turned it.
     if (path !== next.path || (patch.playing && next.path.toLeft)) play.take();
     // The telemetry calls the action by the first key of the patch.
@@ -96,7 +102,7 @@ export function viewer(canvas, display, changed) {
   // motion with a name it goes at once.
   function follow(dir) {
     const way = play.ways().find(({ angle }) => String(angle) === dir);
-    if (way) play.join(way);
+    if (way) play.join(way); // while the state has the old path, for the view may stand on that
     change({ dir, placeId: null, path: way });
     if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }

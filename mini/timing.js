@@ -71,8 +71,10 @@ export function pacing() {
       previous = grid = undefined;
       waits = [];
     },
-    // A beat: whether to draw, the time and the number of its refresh, the refreshes to
-    // a picture, those and the pictures in a second, ms to a refresh, s to a picture.
+    // A beat is one refresh of the screen at which the browser calls us. It has
+    //   draw, at, refresh   whether it gets a picture, its time in ms and its number
+    //   hz, drawHz, div     how many refreshes and pictures a second has, and refreshes a picture
+    //   nominalMs, dt       the ms from refresh to refresh, and the seconds from picture to picture
     step(now, spare) {
       learn(now - previous, spare);
       previous = now;

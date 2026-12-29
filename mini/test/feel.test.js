@@ -467,6 +467,22 @@ test('a round of strokes leaves the picture as it was, and a band is always leve
   }
 });
 
+// A stroke that begins in the middle goes straight, whatever was before. A band keeps its depth all the same, or it
+// would not stand level.
+test('a band stands level after strokes that all begin in the middle', () => {
+  const { eye, touch, state } = glass(shaped.find((c) => c.level));
+  const start = eye.pose().matrix;
+  for (const [x, y] of [
+    [0, -150],
+    [200, 0],
+    [0, 150],
+    [-200, 0],
+  ])
+    touch(fingers([(ms) => [Math.min(1, ms / 400) * x, Math.min(1, ms / 400) * y]], 700), 600);
+  const [, , , turned] = mul(state.scene.G.inverse(start), eye.pose().matrix);
+  close(turned, 0, 'sine of the turn', 1e-9);
+});
+
 test('a band goes on and on, up as well as down', () => {
   const band = shaped.find((c) => c.level);
   for (const down of [1, -1]) {

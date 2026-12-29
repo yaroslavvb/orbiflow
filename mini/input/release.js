@@ -1,28 +1,11 @@
 // What a hand lets go of, and how that runs on. The picture should feel the same as in the full app, so
 // the numbers here are those of its src/release.js.
 import { TAU, apply, clamp, dot, inv, minus, quantile, range, sum, times, total } from '../math.js';
-import { none, pixels } from './trail.js';
+import { isPair, none, pixels, wayOf, whole } from './grip.js';
 
 const least = 0.08; // the speed of a throw, in px a millisecond
 const friction = 0.01; // what brings one to an end, in the same
 const decay = [500, 500, 500, 250]; // the ms in which each part of it fades
-
-// A grip is the places of two fingers, or twice the place of one. As a whole it is their
-// middle, half their distance and the direction from one to the other.
-const isPair = ([x, y, u, v]) => x !== u || y !== v;
-export function whole([x, y, u, v]) {
-  const [dx, dy] = [(u - x) / 2, (v - y) / 2];
-  return [x + dx, y + dy, Math.hypot(dx, dy), Math.atan2(dy, dx)];
-}
-// The way from grip to grip. Less than 24 px apart two fingers have no reliable angle or
-// spread.
-export function wayOf(from, to) {
-  const [x, y, r, a] = whole(from);
-  const [u, v, s, b] = whole(to);
-  const apart = Math.min(r, s) > 12;
-  const turn = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-  return [u - x, v - y, apart ? turn : 0, apart ? Math.log(s / r) : 0];
-}
 
 // The speed at the very end of a stroke, as a part of its mean. That is the slope there of the
 // parabola that fits the stroke best, for a fingertip often rolls back a little as it lifts.

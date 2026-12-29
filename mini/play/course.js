@@ -102,8 +102,8 @@ function strandsOf(state) {
   // takes a period.
   const speed = speedOf(G, path);
   const longest = speed ? (2 * (reach + fence)) / speed : PERIOD;
-  for (const way of [1, -1]) {
-    const step = path.motion((way * longest) / 200);
+  for (const sense of [1, -1]) {
+    const step = path.motion((sense * longest) / 200);
     let strand = start;
     let view = start;
     for (let rest = 200; rest && list.length < 100; rest--) {

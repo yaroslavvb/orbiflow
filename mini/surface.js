@@ -19,6 +19,22 @@ import { sphere } from './surface/sphere.js';
 // and a writer of saved views. It gives either the faces of the cell, each as the motion over it
 // to a neighbor, or some steps that generate the group. A strip has its rims beside them.
 const compilers = { S: sphere, E: flat, H: hyperbolic };
+
+// A scene has its kind, sig and cost, and
+//   G, center, world, local        the space, the middle of the cell, the frame that stands there and its inverse
+//   walls, vertices                the sides and the corners of the cell, see surface/cell.js
+//   inradius, radius, reach, area  how large it is
+//   generators, relations          of the group, see surface/presentation.js
+//   features, places, marks        cones and the like, those that Centre goes to, and what shows on the picture
+//   paths, pathOf                  the ways that Play can go, and the one for a direction, see surface/paths.js
+//   opening, savedView, viewOf     the view at the start, and a reader and a writer of the v of a link
+//   tiles                          what Quotient paints, see surface/tiles.js
+//   figure                         'strip' or 'rosette', of what goes only two ways
+//   opposite                       whether a symmetry takes each point of a sphere to the opposite one
+//   repeat, shortest               of a plane, after how much across and up it repeats, and where its shortest slide
+//                                  takes the picture, in degrees
+//   glsl, uniforms, normals, project, low, span
+//                                  for the shaders, see surface/shader.js
 export function surface(text) {
   const signature = parseSignature(text);
   const { sig, kind, cost } = signature;

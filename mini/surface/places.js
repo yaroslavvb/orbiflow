@@ -1,4 +1,9 @@
-// The points and cuts of a surface that the camera can go to.
+// The points and cuts of a surface that the camera can go to. A place has
+//   id, kind, order   its number, and what it is, such as a cone of order three. Only a cone and a corner have an order
+//   label, color      for the controls
+//   frame, point      where a view of it stands, and the point itself, in the cell
+//   copies            () => that point and its images round about, the nearest to the cell first
+//   generator         the number of the one that keeps it, or -1
 import { copiesOf, homeOf } from '../fold.js';
 import { I3, ORIGIN, TIP, apply, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';

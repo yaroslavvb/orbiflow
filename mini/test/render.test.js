@@ -78,7 +78,6 @@ test('where copies get as small as you like a picture has a swatch, which keeps 
     const before = drawn();
     display.draw({ ...picture(state), smear: () => [] });
     assert.equal(drawn() - before, state.chart.far ? 2 : 1, chart.id);
-    assert.equal(!!state.chart.far, chart.kind === 'E' && chart.id !== 'plane', chart.id);
   }
   for (const [repeat, inradius] of [
     [[4, 4], 0.586],

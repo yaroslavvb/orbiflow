@@ -12,7 +12,7 @@ import { bearingOf, minus, sum, times } from './math.js';
 const sweep = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
 
 export function input(canvas, state, eye, { reset, aim }) {
-  const { drag, anew, forget } = dragger(state, eye);
+  const { drag, forget, straighten } = dragger(state, eye);
 
   // What goes far enough without a finger aims Play.
   let run; // how far the picture went lately in that way
@@ -58,7 +58,7 @@ export function input(canvas, state, eye, { reset, aim }) {
       [dx, dy, angle] = [0, 0, arc + angle * (share || 1)];
     }
     const by = times(1 / radius, [dx, -dy]);
-    if (!held || state.playing) anew();
+    if (!held || state.playing) forget();
     if (source === 'wheel') over = allowed(chart, place);
     if (Math.hypot(dx, dy) > 1e-7) {
       if (pans) eye.shift(dx, dy, source);
@@ -86,7 +86,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     if (angle && !level && (turns || allowed(chart, pivot) || source === 'wheel')) {
       const middle = centered || !allowed(chart, pivot);
       eye.turn(heldIn(state).toModel(middle ? [0, 0] : pivot), angle);
-      anew();
+      forget();
     }
     // A ball stays in the middle of the screen, and a band at its height. There the model
     // slides back under the fingers. Play has every picture by its middle.
@@ -108,7 +108,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     run = [0, 0];
     // A stroke from near the middle goes straight, whatever was before.
     const { center, radius } = eye.view();
-    if (Math.hypot(...minus(locate(canvas, e), center)) < radius / 4) forget();
+    if (Math.hypot(...minus(locate(canvas, e), center)) < radius / 4) straighten();
     // A field would keep the focus, for the default of a touch is prevented below.
     globalThis.document?.activeElement?.blur();
   });
@@ -116,7 +116,7 @@ export function input(canvas, state, eye, { reset, aim }) {
   let scrolled = 0;
   canvas.addEventListener('wheel', ({ timeStamp }) => {
     if (timeStamp - scrolled > 1200) {
-      forget();
+      straighten();
       run = [0, 0];
     }
     scrolled = timeStamp;
@@ -133,7 +133,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     touch.stop(hidden);
     scroll.stop();
     run = [0, 0];
-    anew();
+    forget();
   }
   stop();
   return {

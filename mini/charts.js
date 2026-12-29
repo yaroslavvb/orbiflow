@@ -1,4 +1,4 @@
-// A chart maps the picture, in view radii with y pointing up, to the model. The first five words make one, and a drag
+// A chart maps the picture, in view radii with y pointing up, to the model. The first six words make one, and a drag
 // then moves the model straight from one point to another. The others are for whom they stand under.
 //   id, name   for links, for the list and for its icon in ui/icons.js
 //   kind       the geometry that it shows, S, E or H, or the strip of a frieze up to its rims, or a rosette
@@ -7,11 +7,11 @@
 //              body of a function of p in a shader, or a place outside the edge for a point
 //              out of sight. It can start from z, which is not far away and shows q
 //   edge       the distance to its rim, negative outside, and edgeGLSL, the same
+//   zoom       the limits of its zoom, inside zoomRange
 // The list, viewer/state.js:
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 //   opposite   only for surfaces with a symmetry to the opposite point
 // The lens, camera.js:
-//   zoom       the limits of its zoom, inside zoomRange
 //   round      an end at a circle. It stands beside the toolbar and not under it
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   middle     a place to tell its scale by, where that is not its center

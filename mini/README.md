@@ -22,9 +22,12 @@ flowchart LR
   link[Link or controls] --> state[Next state]
   state --> cell[Cell, walls, group]
   cell --> tc[Time + Color]
-  cell --> places[Places and paths]
-  places --> camera
-  hand[Hand] --> camera[Camera]
+  cell --> places[Places]
+  cell --> paths[Paths]
+  places --> camera[Camera]
+  paths --> play[Play]
+  play --> camera
+  hand[Hand] --> camera
   camera --> shutter[Exposure]
   shutter --> picture[Record of one picture]
   cell --> print[Print]
@@ -35,7 +38,7 @@ flowchart LR
   smear --> meter[Skips and report]
 ```
 
-Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre and the hand go straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) moves the camera on and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
+Read [main.js](main.js) first, then [viewer.js](viewer.js). Every link and every choice is a patch. `update` in [state.js](viewer/state.js) makes the next state of it, and the viewer takes that up only after the surface, the assignment and the shader have all worked. So a mistake never disturbs the picture on the screen. Centre goes straight to the camera. At every beat of the screen `step` in [viewer.js](viewer.js) lets first the hand and then [Play](play.js) move that on, and makes the record of one picture, [render.js](render.js) draws it, and [meter.js](meter.js) finds out what became of it.
 
 These objects go from module to module.
 
@@ -49,6 +52,8 @@ These objects go from module to module.
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
 | `state` | Every choice as the thing itself: a print, a chart, a path or a place. Only the viewer writes it | [state.js](viewer/state.js) |
+| place | A cone, a corner, a cusp, a handle or another feature that Centre can go to, with its `label` and `color`, the `frame` of a view of it and its `copies` round about | [places.js](surface/places.js) |
+| beat | A refresh of the screen: whether to `draw`, `at` what time, and how many refreshes and pictures there are in a second | [timing.js](timing.js) |
 | pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`, and the turn of a `ball` that the tile lies on. For Play the `course`, the same view from its path, and whether a hand has moved it since, `loose` | [camera.js](camera.js) |
 | picture | The record of one picture. The head of its module lists who writes which field, and `mini.frame()` in the console gives the last one | [picture.js](viewer/picture.js) |
 
@@ -84,12 +89,12 @@ A folder holds the private parts of the module that it is named after: only `sur
 
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
-| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, and `test/mini-link.test.js` fails until a new one stands there |
+| A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, `PRINTS` in its `src/mini-link.js`, and `test/mini-link.test.js` fails until a new one stands there |
 | A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse and for the same map in its shader, `camera.test.js` for the blur, `feel.test.js` for a hand and `input.test.js` for the wheel. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
-| A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
+| A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js). `update` in [state.js](viewer/state.js) makes a number of its text and keeps that in its limits, and `pictureOf` in [picture.js](viewer/picture.js) hands it to the shaders. A row in the table of [links](#links). `fullLink` only if another value is usual in the full app | `viewer.test.js` has a list of every setting and sends them through a link. Nothing finds a number without limits, or a row that is missing |
 | A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Some thirty tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
-| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
-| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
+| A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and `collector/src/stats-ingest.js`, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
+| A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | `ui.test.js` asks for the icon. How it looks and what it does only a browser sees: `node test/mini-view.browser.mjs` in the repository, where a new one needs a line |
 
 **A print.** This one is complete.
 
@@ -133,7 +138,7 @@ The camera uses `toModel` to keep a finger on its point and `fromModel` to measu
 
 **A finer flow** under the Jets is a larger number in `flowSize` of [flow.js](prints/jets/flow.js). That is a thinner fluid, for it is smoothed by the texel. Its plumes reach farther and are more ragged.
 
-**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A chart that the surface does not have gives way to its first. So does a print, to the first of the list. Anything else that does not work throws, and leaves the view as it was.
+**A patch from the console** says things in the words of `decode` in [link.js](viewer/link.js), so `sig` for `k` and `playing` for `play`. A print, a chart or a way that is not there gives way to the first. A symbol or an assignment that does not work throws, and so does a word that no view has, and the view stays as it was.
 
 ```js
 mini.change({ sig: '3333', print: 'quotient' });
@@ -167,7 +172,7 @@ Toward that pole the copies get smaller than a pixel, and too many walls lie on 
 
 **The nozzle of a jet** is a round spot. What passes under it takes ink along, in bands of two tones, with a flash of white as a round begins. Where the fluid slows down a stream gets wider by itself, for as much ink comes by there as leaves the nozzle, and it curls where the fluid does.
 
-**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 the Jets look as they did until the morning of 28 December 2026: each is a large soft ball of ink. The viewer opens at 0.8, a little below that. A ball swells with the flash, and for almost half of a round it is dark and wipes away what comes under it, or the whole picture would fill up. Where two balls overlap their inks melt into each other, and where time turns round a ball swallows the ink that comes to it. All of that goes by degrees as the slider moves down, and at 0.2 a stream starts as a fine line with a round end. Only at 0.75 there is a step. Above it a light glows in the middle of each flower, and at a corner of mirrors the nozzles stand in pairs beside the mirror, where small ones stand on the mirror itself. That makes another flow.
+**The key of the prints, held down,** has a slider under them for the size of the nozzles. At 1 each jet is a large soft ball of ink. The viewer opens at 0.8, a little below that. A ball swells with the flash, and for almost half of a round it is dark and wipes away what comes under it, or the whole picture would fill up. Where two balls overlap their inks melt into each other, and where time turns round a ball swallows the ink that comes to it. All of that goes by degrees as the slider moves down, and at 0.2 a stream starts as a fine line with a round end. Only at 0.75 there is a step. Above it a light glows in the middle of each flower, and at a corner of mirrors the nozzles stand in pairs beside the mirror, where small ones stand on the mirror itself. That makes another flow.
 
 A change shows at the nozzles at once, and in the whole picture some six seconds later, when the older ink has gone. A page that is paused flows on for that and then stands again. Where time turns round, the ink on film is laid anew, also on a page that is paused, and takes a second, or more for a clock of many ticks. Each picture of that time lies thinly over the last one, for a sheet of another age comes up at once. Another flow has to be solved first, under its bar, and the last picture stands meanwhile. The full app has the same slider, and “Full” always names the size.
 
@@ -206,7 +211,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
-**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. An angle, on the dial and in a link, tells where the picture goes, and a path with a name takes it the same way as in the full app. When nobody has picked one, a plane slides to the left along its shortest line, and the other surfaces go along a glide or round their highest cone. On Riemann’s sphere a flick only rolls the ball, and Play keeps its axis on it. A motion that is chosen in its card starts it at once.
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. An angle, on the dial and in a link, tells where the picture goes, and a path with a name takes it the same way as in the full app. When nobody has picked one, a plane slides to the left along its shortest line, and the other surfaces go along a glide, or round the first cone, corner or cusp of their symbol. On Riemann’s sphere a flick only rolls the ball, and Play keeps its axis on it. A motion that is chosen in its card starts it at once.
 
 **Play goes from center to center.** The dial in its card has a light dot for each way from the center in the middle of the view to the next ones of its kind. At pace 1 each takes one period, and so does a mirror, from its highest corner to the next one, or once round a rim without a corner. So a dot that is pressed as a flower opens leads from one open flower to another. Where the clock of the next copy is late, the way there takes just as long, or a period more where that is less than a half. When another dot is pressed on the way, Play leads the view over to the new line within a second and keeps the time. Behind a center of odd order, such as ∗7 in ∗237, a line does not go on in the same steps. There only the first of the next centers comes on time.
 
@@ -216,7 +221,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 `60 fps* · 0 skips` comes from one account. While something moves, a new picture is due 60 times a second on most screens. When the old one stays instead, that is a skip, and the rate is the full one less the skips of the last second. Three witnesses say when a picture came: the frame that it was drawn for, the moment the browser had it, and the moment the graphics card was done. The latest of them decides.
 
-The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. Your own Macs listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
+The star marks what a page cannot know. A browser can lose a picture that came in time, on the M5 up to fifteen in a second, and nothing in the page tells of it. A [small program](https://github.com/yaroslavvb/orbiflow/tree/main/tools/frame-truth) on the same Mac can look at the middle of the picture (`--picture`) and tell us. Then the star goes, and the line counts those too. Without that word it keeps two squares of its own on the screen, which see only some of them, and the star stays. The Macs that [screen.js](meter/screen.js) names listen in Chrome without being asked, and any other browser after one visit with `#sync=screen`. `#sync=noscreen` stops it. Click the line to count from zero.
 
 Only the two published pages and the iPad app report, under `orbiflow-mini`, and never a driven browser. A report has the numbers of the pictures that moved and the link of the view, which says where the camera stood. It never has a picture.
 

@@ -27,13 +27,13 @@ function straight(G, p, q, far, { half: from }) {
 }
 
 export function dragger(state, eye) {
-  // What the next slide has to know of those before it: that place half way, and the depth of a chart with a slide of
-  // its own. Begin anew after a turn.
-  let stand;
-  function anew() {
-    stand = { half: ORIGIN, depth: 0 };
+  // What the next slide has to know of those before it: that place half way, and how deep the picture of a chart with a
+  // slide of its own stands. After a turn, or a step of Play, all of it is out of date.
+  let kept;
+  function forget() {
+    kept = { half: ORIGIN, depth: 0 };
   }
-  anew();
+  forget();
   // Take what is at a to b, and the same step again for each of so many doublings. Close to a rim a small step can
   // go so far that numbers fail, so eight units in all have to do.
   function drag(a, b, source, doublings = 0) {
@@ -41,14 +41,14 @@ export function dragger(state, eye) {
     const [p, q] = [toModel(a), toModel(b)];
     const part = Math.min(1, 8 / 2 ** doublings / G.dist(p, q));
     const { motion, ...then } =
-      state.chart.slide?.(a, b, stand) ?? straight(G, p, G.mix(p, q, part), 2 ** doublings, stand);
+      state.chart.slide?.(a, b, kept) ?? straight(G, p, G.mix(p, q, part), 2 ** doublings, kept);
     const all = (t) => range(doublings).reduce((M) => mul(M, M), motion(t));
-    if (eye.transform(all, source)) Object.assign(stand, then);
+    if (eye.transform(all, source)) Object.assign(kept, then);
     // Up a cusp the view goes only so deep. Go half as far then, and so on. A flick that just stood
     // there would leap once more when it has slowed down.
     else if (Math.hypot(...minus(a, b)) > 1e-7) drag(a, blend(a, b, 0.5), source, doublings);
   }
-  // The next one goes straight, whatever was before.
-  const forget = () => (stand.half = ORIGIN);
-  return { drag, anew, forget };
+  // The next one goes straight, whatever was before. A band keeps its depth, or it would not stand level.
+  const straighten = () => (kept.half = ORIGIN);
+  return { drag, forget, straighten };
 }

@@ -2,15 +2,15 @@
 // horocycle in a frame of its own, and its motion is told there. The same frame recenters
 // the camera, even after the user pans. A path has
 //   id         for links
-//   name       that of its place or its generator, and what kind of motion it is, as motions.js tells it
+//   name       that of its place or its generator
+//   what       kind of motion it is, as motions.js tells it
 //   frame      where it begins. A view that stands there looks along it
-//   bearing    in place of a frame, where the picture goes on the screen, however the view stands. A strip has both
 //   motion     (seconds) => how far it goes in its frame, and unasked, the same when nobody chose it
 //   place      the one that it goes round
 //   generator  the number of the one that it follows
-//   toLeft     for the line of a plane that nobody chose. It takes the picture to the left, whichever way that is
-// One that is chosen by an angle has no frame but its `bearing`, which is fixed to the view. One that leads from a
-// center to the next has the `angle` of its dot on the dial, see play/ways.js.
+// One that an angle tells has a motion and, in place of a frame, its `bearing`: where it takes the picture on the screen,
+// however the view stands. A strip has both. One that leads from a center to the next has the `angle` of its dot on the
+// dial, see play/ways.js. The line of a plane that nobody chose is marked `toLeft`, for it takes the picture there.
 import { PERIOD } from '../clock.js';
 import { ORIGIN, TAU, apply, compose, horo, leastBy, rotation, velocityOf } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';

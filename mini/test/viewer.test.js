@@ -230,6 +230,21 @@ test('a choice is told by the next picture, or by the first one that counts afte
   assert.deepEqual(actions(1), ['sig']);
   app.change({ print: 'jets' });
   assert.deepEqual(actions(4), ['print', 'print', 'print', 'ambient']);
+  // Play moves every picture, and leaves the word to a choice all the same.
+  app.change({ playing: true });
+  assert.deepEqual(actions(3), ['playing', 'play', 'play']);
+  app.change({ marks: true });
+  assert.deepEqual(actions(2), ['marks', 'play']);
+});
+
+test('a patch can hold a chart, an assignment or a place to stand, alone or together', () => {
+  const app = stand('#k=*532&chart=mercator&print=clocks');
+  app.eye.shift(300, 200, 'drag');
+  app.step();
+  app.change({ chart: 'globe', tc: 't2.1.1.1' });
+  assert.deepEqual(app.eye.pose().pan, [0, 0]);
+  app.change({ camera: { zoom: 3, pan: [0.1, 0] } });
+  assert.deepEqual([app.eye.pose().zoom, app.eye.pose().pan], [3, [0.1, 0]]);
 });
 
 test('the address follows a choice while Play runs, and then rests', () => {

@@ -3,8 +3,9 @@
 // does after a finger.
 import { clamp, minus, sum, times } from '../math.js';
 import { locate, reducedMotion } from './contacts.js';
+import { none, pixels } from './grip.js';
 import { pull, throwOf } from './release.js';
-import { follower, none, pixels, trail } from './trail.js';
+import { follower, trail } from './trail.js';
 
 const turnPerPixel = Math.PI / 520;
 

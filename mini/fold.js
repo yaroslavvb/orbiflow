@@ -26,8 +26,8 @@ export const homeOf = (cell, frame, point) => fold(cell, null, { matrix: frame }
 // same again.
 export const copyAfter = (scene, tc, step) => fold(scene, tc, { matrix: mul(step, scene.world) }).copy;
 export function meeting(scene, tc, step) {
-  const [shift, delay, way] = copyAfter(scene, tc, step);
-  return range(100).find((n) => n && isWhole(n * shift) && isWhole(way > 0 ? n * delay : n / 2));
+  const [shift, delay, forth] = copyAfter(scene, tc, step);
+  return range(100).find((n) => n && isWhole(n * shift) && isWhole(forth > 0 ? n * delay : n / 2));
 }
 // How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
 // the hyperbolic plane has these.
