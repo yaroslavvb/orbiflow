@@ -155,7 +155,11 @@ export function keepStaticUv(ctx, frame, F) {
   if (!shut && canCacheUv && !bakeCacheReady && typeof ctx.stageCorePending === 'function') {
     ctx.stageCorePending('H');
   }
-  if (!shut && canCacheUv && bakeCacheReady && (uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
+  // (in the first moments of a visit the program that folds a picture as it moves is still to come, and one that moves is drawn as one that stands: fluid-gl-compile.js, ofMotion)
+  const isOwed = !!ctx.isOwed?.('displayHFastP');
+  if (isOwed && shut) { ctx.askOwed('displayHFastP'); ctx.askOwed('flowFluidHP'); }
+  F.byPlaces = !shut || isOwed;
+  if (F.byPlaces && canCacheUv && bakeCacheReady && (isOwed || uvCache.streak >= 1 || uvCache.bakedDomainSeq !== ctx.domainSeq) && !uvCache.valid && (!F.isUhp || F.meshYMax > 0)) {
     bakeDisplayUv(ctx, frame, F, needCuspUv ? displayUvCuspFmt : displayUvFmt, needCuspUv);
     // Pre-allocate full-size shutter FBOs while at rest so the very first fast swipe/turn
     // never stalls deleting and reallocating two full-resolution Retina textures mid-gesture.

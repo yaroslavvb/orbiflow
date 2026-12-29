@@ -17,6 +17,10 @@ export const filmStub = () => ({
   setHold: () => 0,
   holdStats: () => ({ on: false, rate: 0, ...NO_HOLD, weights: [0, 0, 0] }),
   setTurn: () => {},
+  readTurnFilm: () => null,
+  giveTurnFilm: () => false,
+  walkTurn: () => false,
+  canWalkTurn: () => false,
   turnStats: () => ({ ...NO_TURN, want: false, can: false, touch: false }),
 });
 
@@ -130,6 +134,8 @@ export function installFilm(ctx) {
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),
     // (a film may come to be shown on this piece: a zoom window begins the program by which its ink meets it)
     turnWanted: () => turnOn && !!turnFor(ctx.currentDomain),
+    /** Whether that film is there, or never comes. */
+    filmSettled() { const st = turnGL?.stats(); return !!st && (st.ready || st.stuck); },
     /** Another card's context: their programs and pictures are gone. */
     filmLost() {
       if (holdGL) holdGL.lost();
@@ -166,6 +172,22 @@ export function installFilm(ctx) {
       if (jets !== undefined) turnJets = jets;
       if (band && turnGL) turnGL.setBand(band);
     },
+    /** The flow of the film's period as numbers, or null, and such a flow for the film (fluid-turn-gl.js, read and give). */
+    readTurnFilm(asked) { const t = turnGL && turnNow(), film = t ? turnGL.read(ctx, t, ctx.currentDomain, asked) : null; ctx.setVp(0, 0); return film; },
+    giveTurnFilm(film) { const t = turnNow(); if (!t) return false; ctx.setPassState(); ctx.setVp(0, 0); const done = turnGL.give(ctx, t, ctx.currentDomain, film); givenBack(t); ctx.setVp(0, 0); if (done) ctx.farWhole(); return done; },
+    /** The film's ink made of its flow with no step of the fluid, the k-th walk of `all` (fluid-turn-gl.js, walk). The fluid's ink is another after the last: what is made of it is made anew. */
+    walkTurn(k, all) {
+      const t = turnNow();
+      if (!t) return false;
+      ctx.setPassState(); ctx.setVp(0, 0);
+      const done = turnGL.walk(ctx, t, ctx.currentDomain, k, all);
+      givenBack(t);
+      if (done && k === all - 1) { turnPicture = null; ctx.invalidateZooms(); ctx.sparks.layAgain(); }
+      ctx.setVp(0, 0);
+      return done;
+    },
+    /** Whether that is enough for this piece. (A cusp has ink of its own, which comes into it from the fluid's step by step.) */
+    canWalkTurn: () => !(ctx.currentDomain?.kind === 'H' && ctx.cuspGL?.count() > 0),
     /** Whether there can be no film yet: the card is still making what it is drawn with, or no step has asked for it. (Asking has it made.) */
     turnAwaited() { const t = turnNow(); return !t || turnGL.isAwaited(ctx, t, ctx.currentDomain); },
     /**

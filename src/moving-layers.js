@@ -79,6 +79,7 @@ export const OVER = Object.freeze({
   },
   'euclid-draw.js': {
     in: ['drawEuclidProjected'],
+    layMean: stands('euclid-draw.js', 'the ground of the picture that stands in until the painter of the card is there, under its copies: stand-in.js'),
     openChart: PICTURE, paintOpenTint: PICTURE, paintPrint: PICTURE, paintFar: PICTURE, shadeLimb: PICTURE,
     paintLines: row('euclid-draw.js', 'pane-shutter.js'), paintCones: row('euclid-draw.js', 'pane-shutter.js'), paintPreview: row('euclid-draw.js', 'pane-shutter.js'), paintNames: row('euclid-draw.js', 'pane-shutter.js'),
     strokeDisc: row('paint-2d.js', 'pane-shutter.js'),

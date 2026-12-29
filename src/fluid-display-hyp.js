@@ -28,12 +28,13 @@ import { sheetsOf } from './tc-inks.js';
  *   hypChildOn    the fine window is shown                         mainOutFbo    where the frame is painted (null: the canvas)
  *   hasCusps, showCusps         the piece has inks of its cusps' own, and this frame shows them
  *   canCacheUv, needCuspUv      the places of a picture that stands still can be kept, and with the cusps' beside them
+ *   byPlaces      it is drawn from those: it stands, or cannot be drawn otherwise yet
  *   shownDyeFbo, linMipObjH     the ink that is shown, and the small picture of its light, or null
  *   didMip        coarser copies of the one or the other are read
  */
 const hypFrame = {
   M: I3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
-  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false,
+  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, canCacheUv: false, needCuspUv: false, byPlaces: false,
   shownDyeFbo: null, linMipObjH: null, didMip: false,
 };
 
@@ -95,11 +96,11 @@ function mipHypDye(ctx, frame, F) {
 
 // The picture, from the places kept for it where it stands still and they are good.
 function paintHypPicture(ctx, frame, F) {
-  const { wPx, hPx, useBilinear, shut } = frame;
+  const { wPx, hPx, useBilinear } = frame;
   const { gl, uvCache } = ctx;
   prepareDeepSlide(ctx, frame);
   try {
-    if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
+    if (F.byPlaces && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);

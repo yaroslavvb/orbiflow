@@ -52,7 +52,7 @@ function declaredBy(program) {
     for (const [, name] of source.matchAll(BLOCKS)) blocks.add(name);
     for (const [, type, names] of source.matchAll(UNIFORMS)) {
       for (const one of names.split(',')) {
-        const [, name, many] = /(\w+)\s*(?:\[\s*(\w+)\s*\])?\s*$/.exec(one) ?? refuse(`a uniform it cannot read: ${type} ${one}`);
+        const [, name, many] = /(\w+)\s*(?:\[\s*(\w+)\s*\])?\s*$/.exec(one.replace(/\[\s*(\w+)\s*\*\s*(\w+)\s*\]/, (_, a, b) => `[${(numbers.get(a) ?? Number(a)) * (numbers.get(b) ?? Number(b))}]`)) ?? refuse(`a uniform it cannot read: ${type} ${one}`);
         const size = many === undefined ? 1 : Number(many) || (numbers.get(many) ?? refuse(`an array whose size is no number: ${one}`));
         if (!uniforms.has(name)) uniforms.set(name, { name: many === undefined ? name : `${name}[0]`, size, type: typeOf(type) });
       }

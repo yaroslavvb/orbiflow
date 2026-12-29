@@ -21,7 +21,7 @@ import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D } from './paint-2d.js';
+import { TAU, strokeRim, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
@@ -56,6 +56,8 @@ function comesNear(sight, x, y, z, far) {
 
 /** A run of places, laid into a path. */
 const layPts = (path, pts) => { for (let i = 0; i < pts.length; i++) { if (i) path.lineTo(pts[i][0], pts[i][1]); else path.moveTo(pts[i][0], pts[i][1]); } };
+/** An outline of many in one path, shut (shutAt). */
+const layShut = (path, pts) => { layPts(path, pts); if (pts.length) shutAt(path, pts[0][0], pts[0][1]); };
 function uhpRotN(G, n) {
   return [G.cosA * n[0] - G.sinA * n[1], G.sinA * n[0] + G.cosA * n[1], n[2]];
 }
@@ -404,11 +406,10 @@ export function createDiscPaint2D() {
                 else if (j === 1) { mx0 = (lx + px) / 2; my0 = (ly + py) / 2; path.moveTo(mx0, my0); }
                 else path.quadraticCurveTo(lx, ly, (lx + px) / 2, (ly + py) / 2);
                 lx = px; ly = py;
-              } else if (j === 0) path.moveTo(px, py); else path.lineTo(px, py);
+              } else if (j === 0) path.moveTo(x0 = px, y0 = py); else path.lineTo(px, py);
             }
             if (layer && maxX > 0 && minX < W && maxY > 0 && minY < H) noteSpan(commaStats, minX, maxX, minY, maxY, Math.max(1, Math.min(W, H)));
-            if (round) { path.quadraticCurveTo(lx, ly, (lx + x0) / 2, (ly + y0) / 2); path.quadraticCurveTo(x0, y0, mx0, my0); }
-            path.closePath();
+            if (round) { path.quadraticCurveTo(lx, ly, (lx + x0) / 2, (ly + y0) / 2); path.quadraticCurveTo(x0, y0, mx0, my0); } else shutAt(path, x0, y0);
           }
         }
         paintFigures(ctx, path, o.colors[f], !layer, selC.has(f), p);
@@ -435,13 +436,14 @@ export function createDiscPaint2D() {
       const ch = Math.cosh(half), sh = Math.sinh(half), h = Math.hypot(n[0], n[1]);
       const p0 = [(n[2] * n[0]) / h, (n[2] * n[1]) / h, h], v = [n[1] / h, -n[0] / h, 0];
       const N = Math.max(8, Math.min(48, Math.ceil((2 * Rpx / h) / 10)));
+      let x0 = 0, y0 = 0;
       for (let s = -1; s <= 1; s += 2) for (let i = 0; i <= N; i++) {
         const u = (s < 0 ? -0.5 + i / N : 0.5 - i / N) * Math.PI, cu = Math.cos(u), su = Math.sin(u);
         const wx = p0[0] * ch + v[0] * ch * su - s * n[0] * sh * cu, wy = p0[1] * ch + v[1] * ch * su - s * n[1] * sh * cu, wz = p0[2] * ch - s * n[2] * sh * cu;
         const px = cx + (Rpx * wx) / wz, py = cy - (Rpx * wy) / wz;
-        if (s < 0 && i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+        if (s < 0 && i === 0) path.moveTo(x0 = px, y0 = py); else path.lineTo(px, py);
       }
-      path.closePath();
+      shutAt(path, x0, y0);
     };
     const band = (l, half) => {
       const path = new Path2D();
@@ -522,24 +524,25 @@ export function createDiscPaint2D() {
     const lay = (path, slow, l, half) => {
       if (!hyp) { slow.push(band(l, half)); return; }
       if (isKlein) { traceKleinBand(path, l.n, half); return; }
-      if (isRadial) { const pts = radialBand(G, unitLn(l.n), half); if (pts) { layPts(path, pts); path.closePath(); } return; }
+      if (isRadial) { const pts = radialBand(G, unitLn(l.n), half); if (pts) layShut(path, pts); return; }
       if (!isBand && layHypLune(path, l, half)) return;
       if (isUhp) {
         const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = Math.sinh(half);
         const vTop = (G.y0 + 8) / G.S, N = 14;
+        let x0 = 0, y0 = 0;
         for (let i = 0; i <= N; i++) {
           const v = (vTop * i) / N, px = uhpLineX(G, nx, a, b, s, v), py = G.y0 - G.S * v;
-          if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+          if (i === 0) path.moveTo(x0 = px, y0 = py); else path.lineTo(px, py);
         }
         for (let i = N; i >= 0; i--) {
           const v = (vTop * i) / N, px = uhpLineX(G, nx, a, b, -s, v), py = G.y0 - G.S * v;
           path.lineTo(px, py);
         }
-        path.closePath();
+        shutAt(path, x0, y0);
         return;
       }
       if (isBand) {
-        if (bandLineScale(G, l.n, 60)) { layPts(path, bandCurve(G, l.n, half).concat(bandCurve(G, l.n, -half).reverse())); path.closePath(); }
+        if (bandLineScale(G, l.n, 60)) layShut(path, bandCurve(G, l.n, half).concat(bandCurve(G, l.n, -half).reverse()));
         return;
       }
       const q = band(l, half); if (q) slow.push(q);
@@ -583,7 +586,7 @@ export function createDiscPaint2D() {
       for (let i = 0, n = pts.length; i < n; i++) { const pt = pts[i], q = pts[(i + 1) % n]; a += pt[0] * q[1] - q[0] * pt[1]; }
       const fwd = a >= 0, n = pts.length;
       for (let i = 0; i < n; i++) { const pt = pts[fwd ? i : n - 1 - i]; if (i) path.lineTo(pt[0], pt[1]); else path.moveTo(pt[0], pt[1]); }
-      path.closePath();
+      if (n) shutAt(path, ...pts[fwd ? 0 : n - 1]);
     };
     // (a band point by point: the two curves at the distance `half` from the line, out to the edge of the picture)
     const ptsOf = (l, half) => {

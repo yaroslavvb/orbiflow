@@ -125,16 +125,22 @@ export function roundKeep(poly, hyp = false) {
 }
 
 /**
- * The curve of a closed outline, for a test or another drawer: path gets moveTo, quadraticCurveTo and closePath.
+ * An outline of thousands in one path is shut by a line to where it began, and never by closePath(): that has Chrome look over all that the
+ * path holds by then, so that a list of copies takes as long as the square of its length. The Quotient of 333 on the inverted plane, 8 times in,
+ * held the page for 6.6 s, all but a tenth of a second of it here, and a fill cannot tell the two apart (Mon 28 Dec 2026).
+ */
+export const shutAt = (path, x0, y0) => path.lineTo(x0, y0);
+
+/**
+ * The curve of a closed outline, for a test or another drawer: path gets moveTo and quadraticCurveTo.
  * xs, ys: the outline's n points in px (a point given twice running stays a corner).
  */
 export function roundOutline(path, xs, ys, n) {
-  if (n < 3) { for (let i = 0; i < n; i++) { if (i) path.lineTo(xs[i], ys[i]); else path.moveTo(xs[i], ys[i]); } if (n > 1) path.closePath(); return; }
+  if (n < 3) { for (let i = 0; i < n; i++) { if (i) path.lineTo(xs[i], ys[i]); else path.moveTo(xs[i], ys[i]); } if (n > 1) shutAt(path, xs[0], ys[0]); return; }
   const mx0 = (xs[0] + xs[1]) / 2, my0 = (ys[0] + ys[1]) / 2;
   path.moveTo(mx0, my0);
   for (let i = 1; i < n; i++) { const j = i + 1 === n ? 0 : i + 1; path.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[j]) / 2, (ys[i] + ys[j]) / 2); }
-  path.quadraticCurveTo(xs[0], ys[0], mx0, my0);
-  path.closePath();
+  path.quadraticCurveTo(xs[0], ys[0], mx0, my0);              // (it is shut by that: shutAt)
 }
 
 /** How much of the window (its shorter side, minDim px) a comma's box takes: the most of all is kept, for the page's comma-screen-fill. */
