@@ -313,6 +313,12 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.steps(), 0, 'rest phase sweep keeps spatial camera shutter steps === 0');
   assert.equal(P.stats().scale, 1, 'rest phase sweep keeps full 1:1 resolution');
 
+  // 6b) and on the inverted plane, whose ball is 128 times larger, the fronts go by the scale that the picture has, and not by that at the far side of the ball: they took all seven moments there at rest
+  const Ginv = euclidChartGeom('inverted', 443, 771, { subtype: 'wallpaper', zoom: 1 }), rest = { set, W: 443, H: 771, dpr: 2, G: Ginv, V: V0, still: false, dark: true, ground: [19, 19, 23], shutter: 2, period: 6 };
+  P.forget(); P.draw({ ...rest, kinds: kRest1, open: 0, at: 200 }); P.draw({ ...rest, kinds: kRest2, open: 0.0167, at: 216.7 });
+  assert.ok(uniforms.get('uTaps') >= 1 && uniforms.get('uTaps') < 7, `${uniforms.get('uTaps')} moments`);
+  P.forget(); P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: V0, kinds: kRest2, still: false, dark: true, ground: [19, 19, 23], shutter: 2, open: 0, period: 6, at: 217 });
+
   // 7) Coupled camera pan + phase sweep populates trailing uBack array and uDPhi alongside P.taps() > 0
   uniforms.clear();
   const kRest3 = [{ ink: [0.95, 0.55, 0.2], ph: 0.306 }, { ink: [0.25, 0.7, 0.95], ph: 0.806 }];

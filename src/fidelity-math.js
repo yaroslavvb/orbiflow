@@ -6,7 +6,7 @@ import { middleOf } from './disc-rim-gap.js';
 import { chartGeom, projectInto, scalesAt, unproject } from './chart.js';
 import { bandMaxTravelPx, discMaxTravelPx } from './chain-gl-geom.js';
 import { sphereChartGeom, isSheetChart, sheetStep, projectSphereInto, unprojectSphere } from './sphere-chart.js';
-import { euclidChartGeom, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
+import { euclidChartGeom, FLAT_BALL, projectEuclidInto, riemannTurnPx, unprojectEuclid } from './euclid-chart.js';
 import { onBall } from './chart-common.js';
 import { wentAt } from './exposure.js';
 import { apply } from './hyp.js';
@@ -935,7 +935,8 @@ export function computeCameraFidelityMotion({
   }
 
   const zoomPx = Math.abs(Math.log(Math.max(0.25, zoomRatio))) * Math.max(400, zoomReach);
-  const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, effRpx)) : 0;
+  // (a slider's step goes by the picture's radius, which is not that of the inverted plane's ball)
+  const slidePx = hadSlide ? Math.max(10, Math.max(0, slideDelta) * Math.max(200, kind === 'E' && chart === 'inverted' ? effRpx / FLAT_BALL : effRpx)) : 0;
   // A centred spin has no heading at the centre. Retain the sign of
   // travel along the rim. Do not infer a spin from a mixed pan.
   if (!turnPx && rotRad && dx * dx + dy * dy < 1e-4) turnPx = Math.sign(rotRad) * flowPx;
