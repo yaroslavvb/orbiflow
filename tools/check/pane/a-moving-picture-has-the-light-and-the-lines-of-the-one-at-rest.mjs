@@ -87,8 +87,9 @@ section('a moving picture has the light and the lines of the one at rest, as its
     const to = async (hash) => { await standAt(page, address(hash), { zoom: Number(/z=(\d+)/.exec(hash)?.[1] ?? 1) }); return (await page.evaluate((t) => window.__finger.hold(t), tier)) + size; };
     for (const hash of steps) {
       const is = await to(hash), r = await page.evaluate(() => window.__finger.step(6)), least = r.blur && r.still && r.went > 0.1;
-      // (the Ripples are a dark picture, of which a hundredth is little; the projective disc's marks are dashes a pixel wide; and a lower level draws the moving strands on fewer pixels)
-      put('light', least && Math.abs(r.light) < (/waves|projdisc/.test(is) || tier ? 3 : 1.5), `${is} ${n2(r.light)} %`);
+      // (the Ripples are a dark picture, of which a hundredth is little; the projective disc's marks are dashes a pixel wide; on Peirce's square one size does for all the marks of a ball that turns, within a fifth of what each has at rest, sphere-gl.js, ballInk: 2 % of the light since they are twice
+      // as large, Mon 28 Dec 2026; and a lower level draws the moving strands on fewer pixels)
+      put('light', least && Math.abs(r.light) < (/waves|projdisc|peirce.*marks/.test(is) || tier ? 3 : 1.5), `${is} ${n2(r.light)} %`);
       put('where', least && r.off < 0.7, `${is} ${n2(r.off)} of ${n2(r.went)}`);
       put('lifted', r.lifted < 0.3 && Math.abs(r.lost) < 0.6, `${is} ${n2(r.lifted)}, ${n2(r.lost)} %`);
       if (/marks/.test(is) && !/chain/.test(is)) put('gone', least && r.gone < (/projdisc/.test(is) ? 900 : 250), `${is} ${r.gone}`);
@@ -108,7 +109,7 @@ section('a moving picture has the light and the lines of the one at rest, as its
     await ctx.close();
   }
   const say = (what) => (bad[what].length ? bad[what] : seen[what]).join('; ');
-  ok(!bad.light.length, 'one step of a finger between two rests: its blurred picture has the light of the two sharp ones, within a hundredth and a half (the Ripples, the projective disc with its marks and his phone at level 1, within three)', `(${say('light')})`);
+  ok(!bad.light.length, 'one step of a finger between two rests: its blurred picture has the light of the two sharp ones, within a hundredth and a half (the Ripples, the projective disc and Peirce\'s square with their marks and his phone at level 1, within three)', `(${say('light')})`);
   ok(!bad.where.length, 'and lies midway between them: it is as far from their middle as seven tenths of the way from one to the other, at most', `(${say('where')})`);
   ok(!bad.lifted.length, 'and as the finger is lifted from a picture that stands, nothing in it changes', `(${say('lifted')})`);
   ok(!bad.gone.length, 'the marks and the line round a ball are there as it turns: few places are darker than before the step and than after it', `(${say('gone')})`);

@@ -1342,7 +1342,7 @@ export function createDiscPaint2D() {
       if (!stops || !(r1 > SMALL)) { tipPathCache.set(T, plain); return plain; }
       const key = isUhp ? Math.round(pt.u * 1e6) : Math.round(Math.atan2(T[1], T[0]) * 1e6);
       let f = fans.get(key);
-      if (!f) fans.set(key, (f = { path: steppedPath(G, lines), x: pt.x, y: pt.y, r1, least: r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) }));
+      if (!f) fans.set(key, (f = { path: steppedPath(G, { ...lines, few: true }), x: pt.x, y: pt.y, r1, least: r1 >= 2 * SMALL ? 0 : Math.round(FADE_LEVELS * (2 - r1 / SMALL)) }));
       tipPathCache.set(T, f.path);
       return f.path;
     };

@@ -16,7 +16,7 @@ import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
 import { MARK_FAMS, MARK_POINTS } from './flat-marks.js';
-import { ARROW_MOST, MARK_FILL, MARK_FADE_LO, MARK_FADE_HI, lineRoom, markMost, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
+import { ARROW_MOST, MARK_FILL, MARK_FADE_LO, MARK_FADE_HI, flatLineRoom, lineRoom, markMost, markRefScale, mirrorPen, mirrorInk4, transInk4, glideInk, planeGlideInk, markRimInk, euclidDashSpec, euclidArrowSpec } from './marks.js';
 
 /** Whether the chart of that number (uChart) is one whose rim is a straight line: the half-plane or the band. */
 export const straightId = (id) => id === UHP_ID || id === BAND_ID;
@@ -181,15 +181,12 @@ export function packLaw(law, { zoom = 1, edge = null } = {}) {
   return { n: law.fams.length, fam, line, tone, ink, shear: law.shear ? [law.shear.off[0], law.shear.off[1], law.shear.step] : [0, 0, 0] };
 }
 
-/** Over another canvas: how large the copies are, against the plane's at zoom 1, where a line begins to thin with them. */
-const THIN_FROM = 0.5;
-
 /**
  * The marks as the shader takes them (FLAT_MARKS_GLSL). G: the chart; cssScale: how many CSS px the plane's unit has in the
  * plane chart at zoom 1, by which a line has its share of the cell far out, as in the atlas of the plane; over: they lie
  * over another canvas (a fluid's, the Clocks'), in the inks and the finer pen that marks have there, and keep their size
  * under a zoom, where in the prints drawn here a zoom is a magnifying glass (chain-gl-layers.js, pen). There a line keeps
- * its width until the copies are half as large as in the plane (THIN_FROM): so fine a one would soon be lost.
+ * its width until the copies are half as large as in the plane (marks.js, flatLineRoom).
  * steps: what the pose was told less of (ball-near.js, poseAt). The dashes and the arrows along a line do not repeat by the cell: they are told by how much they begin sooner for it, or they would go to and fro on their lines as he drags.
  */
 export function packMarks(marks, G, { cssScale, over = false, dark = false, mirrorInk = null, ink = null, groundSrgb, groundLin, steps = [0, 0] }) {
@@ -200,7 +197,7 @@ export function packMarks(marks, G, { cssScale, over = false, dark = false, mirr
   marks.points.forEach((p, i) => { pt.set([p.at[0], p.at[1], p.n, Math.min(p.unit, (most * mag) / kRef)], 4 * i); to.set(p.to, 2 * i); });
   const all = [parseCssColor(mirrorInk, mirrorInk4(dark, over)), parseCssColor(over ? glideInk(dark, true) : planeGlideInk(dark)), transInk4(dark, over), [...inkRgb, MARK_FILL], parseCssColor(markRimInk(dark))];
   all.forEach((c, i) => inks.set(over ? [...rgbToLin(c), c[3]] : rgbaOverGroundToLin(c, groundSrgb, groundLin), 4 * i));
-  return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [pen / (cssScale * (over ? THIN_FROM : 1)), pen * mag, dash, arrows], arrow: (ARROW_MOST * most * mag) / kRef, fade: [MARK_FADE_LO * most, MARK_FADE_HI * most, 0.14 * most] };
+  return { lines: marks.lines.length, points: marks.points.length, fam, way, from, pt, to, inks, pen: [flatLineRoom(pen, cssScale, over), pen * mag, dash, arrows], arrow: (ARROW_MOST * most * mag) / kRef, fade: [MARK_FADE_LO * most, MARK_FADE_HI * most, 0.14 * most] };
 }
 
 /**

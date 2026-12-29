@@ -9,11 +9,12 @@ import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, markRimInk, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, MARK_GLOW, DASH_LAP,
   MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
-  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
+  mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, flatLineRoom, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
   euclidArrowSpec, euclidCurveArrowPlacements,
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
+import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
 import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
@@ -272,14 +273,14 @@ function traceS2FadeRuns(buckets, runs, G, step) {
   return mask;
 }
 
-/** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. */
-const fourPaths = () => [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+/** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. by: how wide it is, { pen, room }, where it narrows with the copies (line-steps.js). */
+const fourPaths = (G, by = null) => Array.from({ length: 4 }, () => (by ? steppedPath(G, { ...by, flat: true }) : new Path2D()));
 const LINE_FADE_MULTS = [0.07, 0.22, 0.55, 1.0];
 function strokeLineFades(ctx, paths, mask) {
   for (let bi = 0; bi < 4; bi++) {
     if (!(mask & (1 << bi))) continue;
     ctx.globalAlpha = LINE_FADE_MULTS[bi];
-    ctx.stroke(paths[bi]);
+    if (paths[bi].stroke) paths[bi].stroke(ctx); else ctx.stroke(paths[bi]);
   }
 }
 
@@ -1004,9 +1005,11 @@ export function createEuclidDrawer(labelTracker) {
     p.arrows = { spec: euclidArrowSpec(G.scaleE / Math.max(1e-6, o.zoom || 1), 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
-    const mirrors = { paths: fourPaths(), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
-    const crosses = { paths: fourPaths(), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
-    const slides = { paths: fourPaths(), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
+    // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. Not the dashed ones, whose dashes would begin anew at every step)
+    const by = round ? { pen: mW, room: flatLineRoom(mW, G.scaleE / Math.max(1e-6, o.zoom || 1), isFluid) } : null;
+    const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
+    const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
+    const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
     const selMirrors = [];
     // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
     const lay = (l, kind) => {

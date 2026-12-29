@@ -443,6 +443,11 @@ export function lineRoom(model) {
   const area = model && model.kind === 'H' && model.st ? areaOfState(model.st) : 0;
   return area > 1e-9 ? LINE_ROOM * Math.sqrt(area) : Infinity;
 }
+/**
+ * The same on the flat plane, where its picture shrinks toward an edge (Riemann's sphere, the projective disc): as wide as the pen where a copy is as large as in the plane at zoom 1, `cssScale` px to the unit, and beyond it a share of the copy; over a fluid only from half that size on, for so fine a one
+ * would soon be lost there.
+ */
+export const flatLineRoom = (pen, cssScale, over) => pen / (cssScale * (over ? 0.5 : 1));
 /** … and of an arc between two features. */
 export const arcPen = (most) => 0.21 * most;
 /**

@@ -2,7 +2,8 @@
 // invisible. Generators should be more prominent, so make them, make them at least two times larger". The painters: the 2D canvas's, for the plane, the hyperbolic plane, the ball and Riemann's sphere; the card's strands (chain-gl-layers.js),
 // the folding painter's atlas, what the flat charts' shader is told (domain-cell.js, packMarks), and the size that a ball's faces are painted for (sphere-gl.js).
 //
-// What a mark was until that note stands here in numbers of its own, and nothing that these tests ask of the page is newer than the note: on the page before it every one of them fails.
+// What a mark was until that note stands here in numbers of its own, and nothing that these tests ask of the page is newer than the note: on the page before it each of them fails but one, that no two marks lie over one another, which the larger ones had to keep. (How the 2D canvas narrows a line:
+// test/line-steps.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
