@@ -27,7 +27,8 @@ export default {
     uniform vec3 cusps[${room(cusps.length, 4)}];
     uniform int pointCount, lineCount, cuspCount;
     uniform int show, highlight; // 1 to show them all, the number of the one lit or 0
-    uniform float unit, cellRadius; // the pixels to a unit of length in the middle of the chart
+    uniform float unit, cellRadius; // the pixels to a unit of length in the middle of the chart, or on a
+                                    // ball where copies are largest
 
     // How far q lies outside the mark of a turn, with a corner on the x axis, in CSS pixels
     // like all that follows.

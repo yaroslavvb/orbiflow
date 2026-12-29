@@ -1,7 +1,7 @@
 // What the shaders of a print show, pixel by pixel, beside the same rule in numbers.
 //   node test/mini-prints.browser.mjs [page.html]
 import assert from 'node:assert/strict';
-import { homeOf } from '../mini/fold.js';
+import { copiesOf, homeOf } from '../mini/fold.js';
 import { apply, clamp, mix, mul, near, range, total } from '../mini/math.js';
 import { COLORS } from '../mini/palette.js';
 import { prints } from '../mini/prints.js';
@@ -353,6 +353,23 @@ await probe(async (open) => {
     sizes.push(litOf(await around([center[0] - r * radius, center[1]])));
   }
   assert.ok(sizes[1] > 9 && sizes[1] < sizes[0] / 2, `marks of ${sizes} square pixels`);
+  // On a ball they go by the largest copies in sight. With the farthest point in front those are at its rim.
+  {
+    const { scene, chart } = load('#k=*442&chart=riemann');
+    const view = { sig: '*442', print: 'clocks', chart: 'riemann', ball: half };
+    const { matrix, center, radius } = await phone.evaluate(show, view);
+    const far = ([x, y]) => Math.hypot(x, y);
+    const spots = copiesOf(scene, scene.marks.points[0].at, far, 9)
+      .map(({ p }) => apply(scene.G.inverse(matrix), p))
+      .filter((p) => far(p) > 5)
+      .map((p) => chart.fromModel(p, half))
+      .filter((z) => far(z) < 0.95)
+      .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
+    assert.ok(spots.length > 3, `${spots.length} marks by the rim of a ball`);
+    const lights = [];
+    for (const spot of spots) lights.push(litOf(await around(spot)));
+    assert.ok(Math.min(...lights) > 5, `marks by the rim of a ball have ${lights} square pixels`);
+  }
   console.log(
     'Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.',
   );

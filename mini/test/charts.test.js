@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts, chartGLSL } from '../charts.js';
 import { fold } from '../fold.js';
-import { TAU, mul, range, spaces } from '../math.js';
+import { TAU, apply, mul, range, spaces, times } from '../math.js';
 import { assign } from '../time-color.js';
 import { close, dice, load, shaped } from './kit.js';
 
@@ -40,6 +40,18 @@ test('a ball can stand any way under its model, also with the farthest point in 
       // That point itself is infinitely far, but no number.
       assert.ok(chart.toModel([0, 0], half).every(Number.isFinite), chart.kind);
     }
+});
+
+test('a ball tells how large the largest copies in sight are, for the marks', () => {
+  const { largest, ball } = shaped.find((c) => c.largest);
+  const rings = [0, 0.2, 0.4, 0.6, 0.8, 0.9, 1].flatMap((r) => range(720).map((i) => [r, (i * TAU) / 720]));
+  const places = rings.map(([r, angle]) => times(r, [Math.cos(angle), Math.sin(angle)]));
+  for (const angle of [0, 0.56, 1.4, 1.7, 2.6, Math.PI]) {
+    const turned = spaces.S.rotate([0.6, 0.8, 0], angle);
+    // A copy is so much larger, the farther it is from the farthest point.
+    const seen = places.map((z) => (1 + apply(turned, ball.toModel(z))[2]) / 2);
+    close(largest(turned), Math.max(...seen), String(angle), 0.01);
+  }
 });
 
 test('the swatch of a plane has one whole repeat of the pattern, with its inks and its clocks', () => {

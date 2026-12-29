@@ -6,7 +6,7 @@ import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { PERIOD } from '../clock.js';
 import { homeOf } from '../fold.js';
-import { apply, compose, dot, mix, mul, near, placeOf, range } from '../math.js';
+import { I3, apply, compose, dot, mix, mul, near, placeOf, range } from '../math.js';
 import { describeIso } from '../motions.js';
 import { COLORS, INKS } from '../palette.js';
 import { prints } from '../prints.js';
@@ -27,7 +27,8 @@ test('each registered view and pattern supplies one exposure to its visible laye
       assert.equal(state.chart.id, chart.id);
       assert.equal(state.print.id, id);
       const scale = 200;
-      const still = { step: 0, scale };
+      const pose = { ball: I3 };
+      const still = { pose, step: 0, scale };
       const rest = pictureOf(state, still, { delta: 0 });
       assert.deepEqual(rest.uniforms, {
         ...state.chart.uniforms,
@@ -39,7 +40,7 @@ test('each registered view and pattern supplies one exposure to its visible laye
       assert.equal(rest.active, false);
 
       for (const marks of [false, true]) {
-        const shot = { step: 5, scale, blur: 5 };
+        const shot = { pose, step: 5, scale, blur: 5 };
         const f = pictureOf({ ...state, marks, preview: 0 }, shot, { delta: 0 });
         assert.equal(f.active, true);
         assert.equal(f.view.print, id);

@@ -20,11 +20,13 @@ export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing, nozzle } = state;
   // How far the clock of the pattern goes in an exposure, in periods.
   const open = tick.delta / PERIOD;
+  // How many pixels a unit of length has where copies are largest, by which the marks go.
+  const unit = shot.scale * (chart.largest?.(shot.pose.ball) ?? 1);
   return {
     ...tick,
     ...shot,
     nozzle,
-    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale, open },
+    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit, open },
     active: !!((tick.delta && print.animated) || shot.step),
     view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
   };

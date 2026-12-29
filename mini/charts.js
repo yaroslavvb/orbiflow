@@ -21,6 +21,7 @@
 //   inset      how far inside its edge the pivot of a drag has to stay
 //   opposite   surfaces only with a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
+//   largest    how large the largest copies in sight are for a turn of its ball, beside those of the whole ball
 //   swatch     for copies as small as you like, a flat chart and how much of that the pattern repeats
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 // A surface opens in the first chart of its kind.
@@ -215,6 +216,7 @@ export const charts = [
   {
     kind: 'E',
     ...turning,
+    largest: ([, , , , , , x, y, z]) => (1 + (z > 0 ? 1 : Math.hypot(x, y))) / 2,
     on: laid(2.1, (k) => ({
       toModel: (z, ball = lean) => [...times(k, stereographic.fromModel(turning.toModel(z, ball))), 1],
       fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / k, y / k]), ball),
