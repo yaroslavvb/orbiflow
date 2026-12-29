@@ -368,8 +368,9 @@ test('a dot of a ball goes no slower than from a center to the next one like it 
       const asked = Math.min(apart, (2 * Math.PI) / about) / TC_PERIOD, byPixels = PLAY.PX_PER_SEC / scale;
       assert.ok(Math.abs(q.v - Math.max(asked, byPixels)) < 1e-6, `${what}: ${q.v}, for ${asked} by the period and ${byPixels} by the pixels`);
       if (asked > byPixels) seen.slow++; else seen.fast++; if (about > 1) seen.about++;
-      // (nearer it goes as many pixels a second as it did, and does not race)
-      rig.setZoom(4); assert.ok(Math.abs(go(rig, dir).v * 4 - q.v) < 1e-6, `${what}, four times nearer: ${go(rig, dir).v}`); rig.setZoom(1);
+      // (nearer it goes as many pixels a second as it did, and does not race; and farther off the ball turns as fast as it did, or faster by the pixels)
+      rig.setZoom(4); assert.ok(Math.abs(go(rig, dir).v * 4 - q.v) < 1e-6, `${what}, four times nearer: ${go(rig, dir).v}`);
+      rig.setZoom(0.5); assert.ok(Math.abs(go(rig, dir).v - Math.max(asked, 2 * byPixels)) < 1e-6, `${what}, half as large: ${go(rig, dir).v}`); rig.setZoom(1);
     }
     assert.ok(Math.abs(go(rig, null).v - PLAY.PX_PER_SEC / scale) < 1e-9, `${sig} ${chart} on the ${id}: Play with no way chosen`);
   }
@@ -423,15 +424,17 @@ test('a swipe turns a ball into another way, and Play goes over to the pace of t
   secs(1); hand = true; swipe = { steering: true, dir: [0, 1], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
   assert.ok(Math.abs(paces.at(-1) - (2 * Math.PI) / TC_PERIOD) < 1e-3 && Math.max(...paces.slice(1).map((v, i) => Math.abs(v / paces[i] - 1))) < 0.06, `${paces.at(-1)} at the end`);
   for (const sig of ['.', '3.', '*5.']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); for (const dir of [0, 90]) assert.ok(Math.abs(go(r, dir).v - (2 * Math.PI) / TC_PERIOD) < 1e-9, `${sig} on Riemann's sphere, ${dir}: ${r.ctrl.getPlay().v}`); }
+  // (a wallpaper and a strip have many centers there, and go by the pixels as they did)
+  for (const sig of ['442', '*632', '2222', '2*i']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); assert.ok(Math.abs(go(r, 0).v * r.paintView().originScale - PLAY.PX_PER_SEC) < 1e-6, `${sig} on Riemann's sphere: ${r.ctrl.getPlay().v * r.paintView().originScale} px a second`); }
 });
 
 test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
   // (and on a sheet of the ball it went on by the legs of the dot that it had left)
-  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee']]) {
+  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee'], ['1', 0, 'peirce'], ['x', 180, 'mercator'], ['*', 30, 'lee']]) {
     let hand = false, swipe = null;
     const scale = () => rig.paintView().sphereGeom?.S ?? rig.paintView().originScale, rig = withTime(sig, '', { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
-    bring(m, kindsOf(m)[0].p);
+    if (kindsOf(m).length) bring(m, kindsOf(m)[0].p);
     const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * scale()); });
     secs(4); const was = q.v; px.length = 0;
     hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);

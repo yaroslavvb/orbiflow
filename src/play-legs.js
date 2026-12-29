@@ -220,14 +220,13 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   }
 
   /**
-   * How far a dot of a ball's dial goes in a period at the least, where it leads to no place like the one that it leaves; 0 for any other way. It is as far as two centers of the highest order that are alike stand apart. Where the ball has no two, the picture
+   * How far a dot of a ball's dial goes in a period at the least, where it leads to no place like the one that it leaves; 0 on any other surface. It is as far as two centers of the highest order that are alike stand apart. Where the ball has no two, the picture
    * is itself again after the whole round, or after a part of it about a center; and on × each place is like the one at the back. (On a sheet a ball with centers has legs, or goes as far by the pixels; the bare one, ∗ and × go a lap, as the others do there.)
    */
   function leastWay({ axis, pan, len }) {
     const m = deps.page.view.m;
-    if (typeof state.path.dir !== 'number' || !(len > 0)) return 0;
     if (onBall()) return axis && deps.isRosette(m) ? TURN : 0;               // (a rosette on Riemann's sphere has one axis, and its two ends are not alike)
-    if (m?.kind !== 'S') return 0;
+    if (m?.kind !== 'S' || !(len > 0)) return 0;                             // (a swipe over a sheet of the ball leads off every line)
     const points = pointsIn(m, len, deps.orderAt);
     if (pan) return points.length ? 0 : (len * TC_PERIOD) / legsBy([{ d: len }], [0, 0], TC_PERIOD, FAST, false)[0].time;
     const high = Math.max(...points.map(({ order }) => order)), kin = points.filter(({ order }) => order === high);
