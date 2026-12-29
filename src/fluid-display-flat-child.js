@@ -15,7 +15,7 @@ const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
 function placeRiemannWindow(ctx, frame, Vi, eMax, at) {
   const { W, H, cx, cy, Rpx, wholeDpr, Ge } = frame;
   // (no farther out than the ball's nearer side goes, unless the picture stands farther out itself: far in by the plane's infinity)
-  const mid = unprojectEuclid(Ge, W / 2, H / 2), wMax = 1.5 * Math.max(Ge.stereoR || 2.1, frame.zoom > 8 && mid ? Math.hypot(mid.p[0], mid.p[1]) : 0);
+  const mid = unprojectEuclid(Ge, W / 2, H / 2), wMax = 1.5 * Math.max(Ge.homeR || 2.1, frame.zoom > 8 && mid ? Math.hypot(mid.p[0], mid.p[1]) : 0);
   const parentDx = eMax / Math.max(64, ctx.DYE_RES / ctx.inkPart);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxSc = 0, cnt = 0;
   for (let iy = 0; iy < 5; iy++) {

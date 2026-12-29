@@ -24,11 +24,10 @@ const tonesGLSL = `
 // A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
   ${tonesGLSL}
-  // A jet has a radius, a push, a sway and a slower sway, and a nozzle with a part of that
-  // radius. Its slot is the place of its ink in the palette, and its number sets its clock. A
-  // copy of it has a place with a direction, the four numbers of copies.js and the jet that owns it.
+  // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its ink in the
+  // palette, and its number sets its clock. A copy of it has a place with a direction, the four
+  // numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
-  uniform float nozzles[${jets}];
   uniform int slots[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
@@ -102,7 +101,7 @@ function sourceOf(scene, tc) {
     ...tonesOf(tc),
     planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
-    nozzles: jets.map(({ nozzle }) => nozzle),
+    usual: jets[0].usual,
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length),
     places: copies.flatMap((c) => c.place),
     copies: copies.flatMap((c) => c.copy),

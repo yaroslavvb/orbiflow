@@ -210,8 +210,9 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
   };
   const advance = print.create(gpu, scene, run, tc);
   // One picture, with the cell so many pixels long.
-  const draw = ({ delta = 1 / 60, paused = false, pixels = 300, step } = {}) => {
-    const shot = advance({ delta, step, view: { paused }, scale: pixels / Math.max(...scene.span) });
+  const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.2, pixels = 300, step } = {}) => {
+    const scale = pixels / Math.max(...scene.span);
+    const shot = advance({ delta, step, view: { paused }, nozzle, scale });
     assert.ok(shot.dye.own.live, 'the picture is gone');
     return shot;
   };
@@ -223,7 +224,7 @@ export function jets(hash, { seen = () => {}, made = () => {}, run = compute() }
 export function fluidMark() {
   let code;
   const { uniforms } = jets('', { made: (name, text) => name.startsWith('vec3(push') && (code = text) });
-  const { tones, lists, ...numbers } = uniforms;
+  const { tones, lists, usual, ...numbers } = uniforms;
   const shaders = [streamGLSL, walkGLSL, inkGLSL].reduce((text, ink) => text.replace(ink, ''), code);
   const round = (_, v) => (typeof v === 'number' ? +v.toFixed(5) : v);
   const text = shaders.replace(/\/\/.*|\s/g, '') + JSON.stringify(numbers, round);

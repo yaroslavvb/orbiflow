@@ -3,7 +3,7 @@
 import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
 
-const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1 };
+const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.2 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -31,7 +31,7 @@ const readView = (v) => v && { numbers: numbers(v.replace(/_f$/, '')), turned: v
 export function decode(hash) {
   const link = { ...usual, ...read(hash) };
   // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
-  const { k, tc, chart, dir, rate, z, ball } = link;
+  const { k, tc, chart, dir, rate, nozzle, z, ball } = link;
   const pan = numbers(link.pan);
   const pose = readCamera(link.camera);
   // How far the picture was panned says nothing without the chart that it was panned in.
@@ -46,6 +46,7 @@ export function decode(hash) {
     paused: link.paused === '1',
     marks: link.marks === '1',
     rate,
+    nozzle,
     v: readView(link.v),
     zoom: !ball && within(z, zoomRange) ? +z : undefined,
     pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
@@ -54,7 +55,7 @@ export function decode(hash) {
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, playing, paused, marks, rate } = state;
+  const { scene, print, chart, tc, dir, playing, paused, marks, rate, nozzle } = state;
   const link = {
     k: scene.sig,
     print: print.id,
@@ -65,6 +66,7 @@ export function encode(state, pose) {
     paused: +paused,
     marks: +marks,
     rate,
+    nozzle,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
   };
   const said = new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));

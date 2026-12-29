@@ -58,20 +58,6 @@ test('a plume runs on a mirror, where it is its own image, and a split one keeps
   }
 });
 
-test('all nozzles of a surface are very small and equally wide, but for jets that the fluid needs wider', () => {
-  for (const sig of ['*642', '*8.', '632', 'o', '*532']) {
-    const s = surface(sig);
-    const jets = nozzles(s, assign(s)).filter(({ push }) => push);
-    const wide = jets.map(({ nozzle, radius }) => nozzle * radius);
-    const usual = Math.min(...wide);
-    assert.ok(
-      jets.every(({ nozzle }) => nozzle > 0.26 && nozzle < 0.61),
-      sig,
-    );
-    jets.forEach(({ nozzle }, i) => assert.ok(nozzle < 0.271 || wide[i] < 1.001 * usual, sig));
-  }
-});
-
 test('no more than four copies of jets reach one place, as many as the list of a texel holds', () => {
   for (const sig of catalog) {
     const s = surface(sig);
@@ -363,7 +349,19 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     assert.equal(count['finish(meet(p))'] - before['finish(meet(p))'], 3000);
     assert.ok(count['blown(p)+caught(p)'] - before['blown(p)+caught(p)'] < 900);
     assert.ok(longest() < 0.172, `${hash} walks for ${longest()} s`);
-    assert.equal(live(), fields - 2, 'the sheets of the flowing ink go when it is on film');
+    // After a change of the nozzles all of the ink on film is laid anew, within a second and while the
+    // pattern goes on. Then it is as before, with no sheet more.
+    const sheets = reel.length;
+    const old = { ...count };
+    range(60).forEach(() => draw({ nozzle: 1 }));
+    const anew = reel.slice(sheets - 1);
+    const pause = anew[1] - anew[0];
+    anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
+    close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
+    assert.equal(count['finish(meet(p))'] - old['finish(meet(p))'], 120);
+    range(60).forEach(() => draw({ nozzle: 1 }));
+    assert.equal(reel.length, sheets - 1 + anew.length);
+    assert.equal(live(), fields);
   }
   // A paused launch is solved too, and the picture then follows the zoom.
   const { draw } = clockwork('#k=*642&tc=t2.0.0.r0');

@@ -18,6 +18,19 @@
   font-size: 12.5px;
 }
 
+/* What the Jets have to set, under the list of the prints. */
+#nozzle {
+  min-height: var(--row);
+  margin-top: 5px;
+  padding: 4px 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  input {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+}
+
 .options {
   gap: 5px;
 }

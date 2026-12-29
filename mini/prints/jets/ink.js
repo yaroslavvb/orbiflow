@@ -62,7 +62,6 @@ export function flowing({ scene, run, pass, inkSheet, winds }, size) {
       [dye, kept, since] = [kept, dye, now];
       return kept;
     },
-    release: () => [dye, kept].forEach((sheet) => sheet.release()),
   };
 }
 
@@ -95,7 +94,6 @@ export function filmed({ film, pause, shape: [columns, rows], ...context }) {
       reel.push({ ...reel.shift(), time: now });
       copy(reel.at(-1).sheet, { kept: ink.keep(now, size) });
     },
-    release: ink.release,
     show(now, size) {
       dye = inkSheet({ size, mipmaps: true }, dye);
       // Without a least way ahead a picture would now and then be a copy of two sheets, and softer.

@@ -52,7 +52,7 @@ import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
-import { flatSphereDisc } from './chart-kinds.js';
+import { flatSphereDisc, asBall } from './chart-kinds.js';
 import { hasRoomForAll } from './rooms.js';
 
 /**
@@ -262,7 +262,7 @@ export function createClocksView(deps) {
   /** One frame of a flat surface on Riemann's sphere or the projective disc, on the ball's own canvas. true if it was drawn there. */
   function drawBall(size) {
     const m = deps.getModel(), disc = deps.getDisc();
-    if (!m || m.kind !== 'E' || !disc || (disc.euclidChart !== 'riemann' && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare(disc.zoom > 8)) return false;   // (farther in than that, with the plane's infinity in sight, the canvas's walk has no copy large enough to draw)
+    if (!m || m.kind !== 'E' || !disc || (!asBall(disc.euclidChart) && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare(disc.zoom > 8)) return false;   // (farther in than that, with the plane's infinity in sight, the canvas's walk has no copy large enough to draw)
     const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
     const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();
@@ -636,7 +636,7 @@ export function createClocksView(deps) {
       const size = paneSize(), at = scene(size);
       if (!at || !set) return null;
       const { m, disc, F } = at;
-      const onBall = m.kind === 'E' && (disc.euclidChart === 'riemann' || disc.euclidChart === 'proj') && typeof disc.euclidGeom === 'function';
+      const onBall = m.kind === 'E' && (asBall(disc.euclidChart) || disc.euclidChart === 'proj') && typeof disc.euclidGeom === 'function';
       if (!onBall && folded) askedWalk(size);
       else if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
       const C = carrier(disc, set.kind);

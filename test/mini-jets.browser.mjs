@@ -1,5 +1,5 @@
-// The ink across a mirror that shifts it and its clock, and the light of cells that are
-// open at a funnel, thin at a cusp, cut at the rim of a strip or without a wall.
+// The ink across a mirror that shifts it and its clock, the light of cells that are open at a
+// funnel, thin at a cusp, cut at the rim of a strip or without a wall, and nozzles of another size.
 //   node test/mini-jets.browser.mjs [page.html]
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
@@ -101,5 +101,19 @@ await probe(async (open) => {
     await page.close();
     console.log(sig, 'lit', share);
     assert.ok(share > 0.008 && share < 0.6, sig + ' stays dark or runs away');
+  }
+  // Balls of ink give more light than very small nozzles, also where time turns round and the ink is on
+  // film. After a period all of the picture is laid by the nozzles of now.
+  for (const view of ['2223', '*ii&tc=t2.r0.r0', '*642&tc=c2.0.0.1_t2.0.0.r1']) {
+    const page = await open('#k=' + view + '&print=jets');
+    const shares = [];
+    for (const nozzle of [0.2, 1, 0.2]) {
+      await page.evaluate((nozzle) => mini.change({ nozzle }), nozzle);
+      shares.push(await page.evaluate(lit, { seconds: shares.length ? 6 : 8, hz }));
+    }
+    await page.close();
+    console.log(view, 'lit by small nozzles, balls and small ones again', shares);
+    const [small, ball, again] = shares;
+    assert.ok(ball > 1.25 * small && again < 1.2 * small && again > 0.8 * small, view);
   }
 });

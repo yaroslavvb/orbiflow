@@ -45,7 +45,7 @@ const walk = (name, way, sheet, lengths) => `
         vec2 from = p-drift(v,middle,way*part);
         faded *= exp(-FADE*part);
         trip += length((from-p)*vec2(textureSize(${sheet},0)));
-        if (list.x > 0.) ink = over(ink,faded*lay(list,p,from,way,time,part));
+        if (list.x > 0.) ink = over(ink,lay(list,p,from,way,time,part,faded));
         p = from;
         time -= way*part;
         home(p,turn);

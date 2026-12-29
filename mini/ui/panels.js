@@ -80,18 +80,22 @@ export function panels({ state, preview }, clearNotice) {
     if (inside) key.focus({ preventScroll: true });
   }
 
-  // A key that opens a panel when it is pressed, or held.
-  function menu(id, content, title, fill, props = {}) {
+  // A key that opens a panel when it is pressed, and when it is held one that can have more in it.
+  function menu(id, content, title, fill, props = {}, more = fill) {
     const onclick = ({ detail }) => toggle(key, title, fill, !detail);
     const key = el('button#' + id, content, { label: title, onclick }, props);
-    behind(key, title, fill);
+    behind(key, title, more);
     return key;
   }
-  // The panel that a key keeps for when it is held. If that has nothing to offer, holding
-  // the key is pressing it.
+  // The panel that a key keeps for when it is held, also while another of that key is open. If it has
+  // nothing to offer, holding the key is pressing it.
   function behind(key, title, fill, ready = () => true) {
     key.ariaExpanded = false;
-    hold(key, (keyboard) => (ready() ? toggle(key, title, fill, keyboard) : key.click()));
+    hold(key, (keyboard) => {
+      if (!ready()) return key.click();
+      if (open === key) dismiss();
+      toggle(key, title, fill, keyboard);
+    });
   }
 
   // A tap elsewhere shuts it. A drag of the picture does not, and the panel shows what

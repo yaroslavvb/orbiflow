@@ -319,10 +319,7 @@ await probe(async (open) => {
   const center = [left / 2, down / 2];
   // A disc stands beside the toolbar. Alone it has the window, and so has the band.
   const stands = (at) =>
-    desk.waitForFunction(
-      (at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01),
-      at,
-    );
+    desk.waitForFunction((at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01), at);
   const middleOfAll = [across / 2, down / 2];
   await stands(center);
   await desk.click('#bare');
@@ -341,6 +338,25 @@ await probe(async (open) => {
   await desk.click('#layers');
   await desk.click('#layers');
   assert.equal(await desk.evaluate(() => document.activeElement.tagName), 'BODY');
+  // Held down, also while its list is open, the key of the prints has the nozzle of the Jets under
+  // them. The arrows move it, and no other print has one.
+  await desk.click('#layers');
+  assert.equal(await desk.locator('#nozzle').count(), 0);
+  await desk.click('#layers', { delay: 650 });
+  assert.equal(await desk.locator('[data-print]').count(), prints.length);
+  assert.ok(await desk.isHidden('#nozzle'));
+  await desk.evaluate(() => mini.change({ print: 'jets' }));
+  assert.equal(await desk.inputValue('#nozzle input'), '0.2');
+  await desk.fill('#nozzle input', '1');
+  await has(() => /nozzle=1(&|$)/.test(mini.link()));
+  assert.equal(await desk.innerText('#nozzle output'), '1.00');
+  await desk.focus('#nozzle input');
+  await desk.keyboard.press('ArrowLeft');
+  await has(() => /nozzle=0\.95/.test(mini.link()));
+  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.2 }));
+  assert.ok(!/nozzle/.test(await desk.evaluate(() => mini.link())));
+  await desk.click('#layers');
+  assert.ok(await desk.isHidden('#sheet'));
   await desk.keyboard.press('g');
   await has(() => /marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');

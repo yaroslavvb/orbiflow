@@ -34,7 +34,7 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
 
 test('every setting of a view survives its link', () => {
   const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
-  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4 });
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4, nozzle: 0.55 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);
@@ -62,6 +62,10 @@ test('a camera and an assignment go round through the same link, and a usual val
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
   assert.equal(load('#k=o&rate=99').rate, 16);
+  assert.deepEqual(
+    ['', '&nozzle=0', '&nozzle=7', '&nozzle=0.33', '&nozzle=x'].map((n) => load('#k=o' + n).nozzle),
+    [0.2, 0.1, 1, 0.35, 0.2],
+  );
   // Nor is a place on a ball that the full app has turned, however deep it lies.
   const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
   assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);
