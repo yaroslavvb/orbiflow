@@ -52,8 +52,10 @@ export function buildZoomCurlDiffGLSL(fnCallPrefix, coordVar, epsExpr, argSuffix
 // `stream`: a statement that adds the i-th copy of a stream's ink to `acc` and `dom` (zStreamCopy), where the shader
 // has `cell` and `back2`, and the nozzle's `inv` and `cut`; `streamVars`: what that statement keeps of the copy that
 // gives most of the level, declared; `streamMid`: where that copy stands in the flow's square, from it; `streamWide`:
-// the window's coarsest texel, in the length the radius is in (zStreamCoarse).
-export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell', tint = '' }) {
+// the window's coarsest texel, in the length the radius is in (zStreamCoarse). `narrow`: where a jet's ink is no
+// stream's (on the ball), the statement that adds the i-th copy of a nozzle narrower than the page's own to wSum, and to `near`
+// its level where the fluid's way comes nearest to it (zNarrowInk).
+export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, boostScale, boostCap, stream = null, streamVars = '', streamMid = 'vec2(0.5)', streamWide = 'cell', tint = '', narrow = '' }) {
   return `  ${stream ? 'vec2 rank = vec2(0.0);\n  ' : ''}for (int p = 0; p < ${maxPkt}; p++) {
     if (p >= uPktCount) break;
     vec2 rng = uPktRange[p]; int i0 = int(rng.x + 0.5), i1 = int(rng.y + 0.5);
@@ -62,13 +64,21 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
     int iStart = max(i0, 0), iEnd = min(i1, min(uCopyCount, ${maxCopy}));
     if (iStart >= iEnd) continue;
     float radius = max(${copies}[iStart].w, minR);
-    float r2 = max(1e-6, radius * radius);${stream ? `
+    float r2 = max(1e-9, radius * radius);${stream ? `
     if (colH.w < ${STREAM_GAIN_CUT}) {
       vec3 acc = vec3(0.0), dom = vec3(0.0);
       ${streamVars}
-      float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}), cut = zStreamCut(radius, back2, uInkGap, uInkLate);
+      float times = inkTimes(-uInkRate, ${copies}[iStart].w, radius);
+      float inv = 1.0 / r2, coarse = zStreamCoarse(radius, ${streamWide}), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times);
       for (int i = iStart; i < iEnd; i++) { ${stream} }
-      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, ${streamMid}, 1.0, colH.rgb, ${STREAM_GAIN.toFixed(1)} - colH.w);
+      cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, ${streamMid}, 1.0, colH.rgb, ${STREAM_GAIN.toFixed(1)} - colH.w, times);
+      continue;
+    }` : ''}${narrow ? `
+    float times = inkTimes(colH.w, ${copies}[iStart].w, radius);
+    if (times > 1.0) {
+      float near = 0.0;
+      for (int i = iStart; i < iEnd; i++) { ${narrow} }
+      cur = mix(cur, vec4(clamp(colH.rgb, 0.0, 1.0), 1.0), zNarrowInk(wSum, near, times));
       continue;
     }` : ''}
     for (int i = iStart; i < iEnd; i++) {

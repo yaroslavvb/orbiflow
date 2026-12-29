@@ -4,7 +4,7 @@
 // fluid-sphere-zoom-shaders.js's.
 
 import { defineFlag, flag } from './flags.js';
-import { atOneScale, fluidDarkMode } from './fluid-shaders-common.js';
+import { atOneScale, fluidDarkMode, inkKind } from './fluid-shaders-common.js';
 import { sphereChartGeom } from './sphere-chart.js';
 import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 import { toColMajor3, transpose3 } from './gl-math.js';
@@ -141,6 +141,8 @@ export function createFluidSphereZoomGL(
   // (held as it is while the picture moves; and then to be filled anew when it rests)
   let suppressedByMotion = false, needsResync = false;
   let oneScaleVelFresh = false, lastParentVelTex = null, parentVelRes = 0;
+  // (for how long the window's ink was carried since a lay of it: a narrow nozzle's asks, NARROW_INK_GLSL)
+  let sinceInk = 0;
   let activeChart = 'globe';
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
@@ -204,10 +206,13 @@ export function createFluidSphereZoomGL(
     oneScaleVelFresh = false;
   }
 
-  function laySplatInk({ prog, u }, copyCount, pktCount) {
-    const { dye } = rt.getFbos();
+  /** `way`: for how long the flow has carried the ink since the lay before, where a nozzle is narrower than the page's own, else 0. */
+  function laySplatInk({ prog, u }, copyCount, pktCount, way) {
+    const { dye, vel } = rt.getFbos();
     gl.useProgram(prog);
     bindForSplats(u, dye, DYE_RES);
+    gl.uniform1i(u.uInkFlow, vel.read.attach(3));
+    gl.uniform1f(u.uInkWay, way);
     gl.uniform1i(u.uCopyCount, copyCount);
     gl.uniform1i(u.uPktCount, pktCount);
     gl.uniform4fv(u.uSplatPR, pack.pr);
@@ -258,7 +263,7 @@ export function createFluidSphereZoomGL(
 
   const baseMethods = methods(() => {
     lastEffBlend = 0; curHalfR = 0; curB = I3.slice(); sphereShutFade = 1;
-    letGo(); lastParentVelTex = null; film.off();
+    letGo(); lastParentVelTex = null; sinceInk = 0; film.off();
   });
   /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
   const shownTex = () => film.tex(baseMethods.dyeTex());
@@ -302,9 +307,11 @@ export function createFluidSphereZoomGL(
       const dyeOnly = !!(opts && opts.dyeOnly);
       if (!rt.ensureSplatProgs()) return false;
       rt.setPassState();
+      const way = queue.some((p) => p && inkKind(p) < 0) ? sinceInk : 0;
       const flushChunk = (copyCount, pktCount, hasPush) => {
         if (hasPush && st.multiscale && !dyeOnly) laySplatFlow(progs.splatVelP, copyCount);
-        laySplatInk(progs.splatDyeP, copyCount, pktCount);
+        laySplatInk(progs.splatDyeP, copyCount, pktCount, way);
+        sinceInk = 0;
       };
       const lay = (pkts, scale) => {
         pack.scale = scale;
@@ -415,6 +422,7 @@ export function createFluidSphereZoomGL(
       const anchorRate = st.multiscale ? ANCHOR_RATE : ONE_SCALE.anchorRate;
       const { vel } = rt.getFbos();
 
+      if (!dyeOnly) sinceInk += advDt;
       runZoomPdeStep({
         gl, rt, progs, simW: SIM_RES, simH: SIM_RES, dyeW: DYE_RES, dyeH: DYE_RES, iters, dt: advDt, velDissip, dyeDissip,
         curlScale: smoothCurlScale(st.blendAlpha, st.detailTimer), vt,

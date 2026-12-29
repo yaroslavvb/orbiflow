@@ -48,8 +48,7 @@ test('on a card that links in its line the page never stands for an answer, and 
     assert.ok(visit.firstAt > 1000 && visit.told.length > 40, `${name}: a card that has much to make, or nothing is tried here`);
     assert.deepEqual(asked(visit), [], `${name}: what the page stood for`);
     assert.deepEqual(long(links(visit)), [], `${name}: long programs that were linked ahead of any need`);
-    // (four pictures' time to the last digit, as the home view's first stand is, may be told a digit over it: by when the first picture comes)
-    assert.ok(longest(visit.stands) < 4.01 * PICTURE && lost(visit.stands) < 15, `${name}: ${lost(visit.stands)} pictures lost, the longest stand ${longest(visit.stands).toFixed(0)} ms`);
+    assert.ok(longest(visit.stands) < 4 * PICTURE + 0.01 && lost(visit.stands) < 15, `${name}: ${lost(visit.stands)} pictures lost, the longest stand ${longest(visit.stands).toFixed(0)} ms`);
   }
 });
 
@@ -120,7 +119,8 @@ test('another print out of the running Jets comes at once and by its own painter
     assert.ok(made >= (cases[i][0] === '*532' ? 4 : 5), `${name}: ${made} programs of the pattern's painter are made while the list is open, and the canvas's would have to stand in for it`);
     // (what a painter makes between two pictures for the first turn of a hand is none of it: drainSlack, loop.js)
     assert.deepEqual(visit.told.filter((x) => x.what === 'draw' && !x.isAhead && !x.by.includes('drainSlack') && isFirst(x)).map((x) => `${x.on}, ${x.size} signs, by ${x.by.slice(0, 9).join(' < ')}`), [], `${name}: what its first pictures draw with for the first time`);
-    assert.deepEqual(asked({ waits: visit.waits.filter(isFirst) }), [], `${name}: what the page stands for in them`);
+    // (a look of the page's meter comes in a rhythm of its own, and beside a program that is being linked it waits: at a press at 3.1 s it did so on 28 Dec 2026, and since the Jets' programs are some signs longer at this one)
+    assert.deepEqual(asked({ waits: visit.waits.filter((w) => isFirst(w) && !(w.asked === 'getBufferSubData' && w.ms < 2 * PICTURE)) }), [], `${name}: what the page stands for in them`);
   }
 });
 

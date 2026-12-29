@@ -197,8 +197,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
-  /** What the prints that move are set to: the Jets' viscosity and look, the Ripples' inks, "Time + Color". */
+  /** What the prints that move are set to: the Jets' nozzles, viscosity and look, the Ripples' inks, "Time + Color". */
   function takeFluid(look) {
+    if (look) fluid.setNozzle(look.nozzle);                                    // (null, where the address does not say it, is the size that the page opens with)
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
     // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)

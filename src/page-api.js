@@ -81,7 +81,8 @@ const engineApi = ({ parts: { meters: { governor, holdTier } } }) => ({
 });
 
 /** What stands beside the fluid's own slice, on orbiflow.fluid. */
-const fluidApi = ({ parts: { fluid, printMenu: { getViscosity, setViscosity, getMultiscale, setMultiscale } } }) => ({
+const fluidApi = ({ parts: { fluid, printMenu: { setNozzle, getViscosity, setViscosity, getMultiscale, setMultiscale } } }) => ({
+  nozzle: askOrSet(() => fluid.getNozzle(), setNozzle),
   viscosity: askOrSet(getViscosity, setViscosity),
   multiscale: askOrSet(getMultiscale, setMultiscale),
   // ("Time + Color": the hand that draws the flow towards the film that has the law, fluid-hold-gl.js. With a number,
@@ -349,6 +350,7 @@ const stateApi = ({
       kagomeReason: kagome.reason || null,
       fluidMode: fluid.getMode(),
       jetsLook: fluid.getJetsLook(),
+      jetsNozzle: fluid.getNozzle(),
       jetsViscosity: getViscosity(),
       jetsMultiscale: getMultiscale(),
       waveInks: fluid.getWaveInks(),

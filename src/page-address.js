@@ -22,6 +22,7 @@ import { ballWords, ballFrom, sizeOf } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
+import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
 import { takesTc } from './print-kinds.js';
@@ -119,7 +120,7 @@ function chartIn(hash, q, model) {
 }
 
 /** The print, always (an address that names none shows the print its reader wants, printWant), and what is set of it. */
-function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jetWells, jetStyle, tc, each, fig, waveInks }) {
+function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsViscosity, jetWells, jetStyle, tc, each, fig, waveInks }) {
   const words = ['print=' + print.kind];
   if (marksOn !== marksDefault) words.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
   if (print.kind === 'jets') {
@@ -127,6 +128,7 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsViscosity, jet
     const token = jetStyle ? jetStyleToken(jetStyle) : '';
     if (token && token !== jetStyleToken(defaultJetStyle(jetsLook, !!tcParse(tc)?.rev.length))) words.push('tune=' + token);
     if (Number.isInteger(jetWells) && jetWells >= 0) words.push('wells=' + jetWells);
+    if (Number.isFinite(jetsNozzle) && jetsNozzle !== JETS_NOZZLE) words.push('nozzle=' + r3(jetsNozzle));
     if (Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) words.push('visc=' + r3(jetsViscosity));
   }
   // (the colouring and the timing of the Jets, the Clocks and the Scrolls, "Time + Color": said only while one is on
@@ -279,6 +281,7 @@ export function lookOf(hash, model, opts) {
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
   const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
+  const nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);
@@ -322,6 +325,7 @@ export function lookOf(hash, model, opts) {
     jets: q.get('jets') === 'fill' ? 'fill' : q.get('jets') === 'glow' ? 'glow' : null,
     jetStyle: q.get('print') === 'jets' ? parseJetStyle(q.get('tune')) : null,
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
+    nozzle: Number.isFinite(nozzle) ? nozzleOf(nozzle) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
     each: /^(?:c[0-7]{1,99}(?:_t(?:r?[0-9ab]){1,99})?|t(?:r?[0-9ab]){1,99})$/.test(q.get('each') || '') ? q.get('each') : '',
