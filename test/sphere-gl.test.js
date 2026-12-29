@@ -17,6 +17,8 @@ import { exposureSpan } from '../src/chain-gl-geom.js';
 import { CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { softEnd } from '../src/exposure.js';
 import { parseHexRgb, rgbToLin, toColMajor3 } from '../src/gl-math.js';
+import { weave } from '../src/weave.js';
+import { weaveStrands } from '../src/weave-strands.js';
 import { createTape, createTapeGL, readShaderInterface } from '../tools/lib/gl-tape.mjs';
 import { shaderCompile } from '../src/shader-compile.js';
 import { firstBusy } from '../src/shader-progress-ui.js';
@@ -720,6 +722,15 @@ test('sphere-gl: a turn\'s marked texture is made at rest, off the frame (warmMa
   bare.frame({ o: { ...PRINT, marks: false } });
   const plain = bare.frame({ o: { ...PRINT, marks: false }, motion: turning });
   assert.deepEqual([plain.info.marksInTex, plain.faces], [false, 0]);
+});
+
+test('sphere-gl: a weave with one colour to a strand, as the closed shape wears it, is another set of faces than the Pattern\'s own; and asked with no marks, the set that is not worn is made ahead', () => {
+  const W = weave(STAR532, null), own = { sphereWeave: W, marks: false }, strands = { sphereWeave: weaveStrands(STAR532, W), marks: false }, p = cardPass();
+  assert.deepEqual([own, strands, own, strands].map((o) => p.frame({ o }).faces), [6, 6, 0, 0], 'each is painted once, and none is taken for the other');
+  const ahead = cardPass();
+  ahead.frame({ o: own });
+  const made = ahead.warm({ o: strands });
+  assert.deepEqual([made.said, made.faces, ahead.frame({ o: strands }).faces, ahead.frame({ o: own }).faces], [true, 6, 0, 0]);
 });
 
 // The marks of Lee's triangle and of Mercator's strip (his note of Sat 12 Dec 2026, 21:42; the maps of Tue 22 Dec). At rest a

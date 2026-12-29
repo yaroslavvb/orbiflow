@@ -20,7 +20,11 @@ import { poincareOf, seenAt } from '../src/disc-pole.js';
 import { apply } from '../src/three-planes.js';
 import { shapeOf } from './_open-helpers.js';
 import { fakeCanvas, swapGlobals } from './_dom.js';
-import { createMockGl } from './_gl-mock.js';
+import { createMockGl, createProxyMockGl } from './_gl-mock.js';
+import { fakeClock } from './_clock.js';
+import { createStage3 } from '../src/gl3.js';
+import { posedAs } from '../src/gl3-model.js';
+import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 
 /** Where a point of the picture, 0 to 1 across and down, stands on the screen, as the browser lays it: the shape kept, all of it in the box or the box full of it, from the place given. */
 function stands(was, now, held, [u, v]) {
@@ -199,7 +203,7 @@ test('as the copies come, the last picture lies on the new one: each place of th
 /**
  * The figure's print, over a stage that only says what it is told. of(): that, since it was asked last; press(): Unfold is pressed, and the scissors are put away as its view comes; box: the pane.
  */
-function figureOf(t, sig, { cut = true, kind = 'clocks' } = {}) {
+function figureOf(t, sig, { cut = true, kind = 'clocks', isAwaited = () => false, isDark = () => true } = {}) {
   const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) });
   const had = swapGlobals({ document: { createElement: canvas }, getComputedStyle: () => ({ display: 'block', visibility: 'visible' }) });
   t.after(had.restore);
@@ -207,16 +211,20 @@ function figureOf(t, sig, { cut = true, kind = 'clocks' } = {}) {
   t.mock.method(globalThis.performance, 'now', () => clock);
   const page = { view: { m: makeModel(parseSignature(sig)), chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: cut, mainTab: 'surface' }, pane: {} };
   const box = { left: 0, top: 0, width: 334, height: 328 }, layer = Object.assign(canvas(), { width: 668, height: 656, id: 'c2', classList: { contains: () => false }, getBoundingClientRect: () => box });
-  const said = [], of = () => said.splice(0);
+  let none = Infinity;
+  const said = [], of = () => { none = Infinity; return said.splice(0); };
   const stage = {
     setTorusUnfold: (way) => said.push(way ? way.cell : 'bare'), setSkin() {}, setTorusTile: (tile) => said.push(tile ? 'a picture' : 'bare'), setFine() {}, card: () => 'desktop_high', side: () => 1100,
     keepLast: (moving, goes) => said.push(moving ? 'the last picture stays, and the figure is to go elsewhere' : goes < 150 ? 'the last picture stays for a moment' : 'the last picture stays'),
+    recolour: (ms) => { if (ms) said.push('its colours go over'); else none = said.length; },
   };
   const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, putAside() {}, invalidateSize() {} };
-  const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark: () => true });
+  const print = createTorusPrint({ stage, stage2: { getBoundingClientRect: () => box, querySelectorAll: () => [layer] }, disc, page, isDark, isAwaited });
   whole(makeOpen(page.view.m));
   if (page.view.m.kind === 'H') giveFigure(page.view.m, createBodyFigure(page.view.m));
-  return { page, print, box, of, press() { print.changes(); page.layout.decomposing = false; box.width = box.height = 700; }, later(ms) { clock += ms; } };
+  /** Has the stage been told, before the picture that came since it was asked last, that nothing of the one before goes into that? */
+  const alone = () => none <= said.indexOf('a picture');
+  return { page, print, box, of, alone, press() { print.changes(); page.layout.decomposing = false; box.width = box.height = 700; }, later(ms) { clock += ms; } };
 }
 
 test('as Unfold puts the scissors away the figure keeps the picture that it wears until the next one is drawn', (t) => {
@@ -250,18 +258,25 @@ test('as Unfold puts the scissors away the figure keeps the picture that it wear
 });
 
 test('as Unfold begins and ends, whatever stood there goes over what comes after it: a print that a bare figure takes as well, and the figure\'s own picture once it is folded back', (t) => {
-  for (const [sig, kind] of [['2222', 'jets'], ['442', 'kagome'], ['xx', 'clocks'], ['oo', 'pebbles']]) {
+  for (const [sig, kind] of [['2222', 'jets'], ['442', 'kagome'], ['532', 'weave'], ['xx', 'clocks'], ['oo', 'pebbles']]) {
     // The scissors hold the figure apart with nothing on it, or its print has just been told anew: it has no picture as yet.
-    const { print, of, press, later } = figureOf(t, sig, { kind });
+    const { print, of, alone, press, later } = figureOf(t, sig, { kind });
     press();
     print.reset('paint', 1); of();
     print.paint();
     assert.deepEqual(of().slice(0, 2), ['the last picture stays', 'a picture'], `${sig}: its print goes over the bare figure`);
     // It opens. No picture of the way is laid over the next one, but for a print that is another at another size (a scroll that is far off is a dot, a jet's glow is so many px wide): that goes over once where the Pattern's own picture takes the
-    // place of the tile's, and once where it gives it back.
-    const over = [];
-    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 1], [0, 0.7], [0, 0.5], [0, 0.3], [0.6, 0]]) { print.unfold({ t, tile }); print.paint(); const now = of(); assert.ok(!now.includes('the last picture stays'), `${sig}: no picture of the way is laid over the next ones for long, where the copies move`); if (now.includes('the last picture stays for a moment')) over.push(tile); }
-    assert.deepEqual(over, kind === 'clocks' || kind === 'jets' ? [0.6, 0.5] : [], `${sig}: nothing else of that on the way`);
+    // place of the tile's, and once where it gives it back. And a weave goes over in the middle of the fold from one colour a strand to those of the Pattern, on the sheet itself, and there again on the way back (weave-strands.js).
+    // (The last one: from among the copies into the fold at a stroke, as a press on the rail may. The two are pictures of other places then, and nothing goes over the next one: it stands there at once)
+    const over = [], inks = [], woven = kind === 'weave' || kind === 'kagome';
+    for (const [t, tile] of [[0.98, 0], [0.4, 0], [0, 0], [0, 0.4], [0, 0.5], [0, 0.6], [0, 0.7], [0, 1], [0, 0.7], [0, 0.5], [0, 0.3], [0, 0], [0.3, 0], [0.6, 0], [0, 0.3], [0.7, 0]]) {
+      print.unfold({ t, tile }); print.paint(); const byItself = alone(), now = of();
+      if (woven && (tile === 0.4 || t === 0.7 || (tile === 0.3 && inks.length > 1))) assert.ok(byItself, `${sig}, at ${t}, ${tile}: a picture of other places, and nothing of the one before goes into it on the sheet`);
+      assert.ok(!now.includes('the last picture stays'), `${sig}: no picture of the way is laid over the next ones for long, where the copies move`);
+      if (now.includes('the last picture stays for a moment')) over.push(tile);
+      if (now.includes('its colours go over')) { inks.push(t); assert.ok(now.indexOf('its colours go over') < now.indexOf('a picture'), `${sig}: asked while the stage has the picture of before`); }
+    }
+    assert.deepEqual([over, inks], [kind === 'clocks' || kind === 'jets' ? [0.6, 0.5] : [], woven ? [0.4, 0.6] : []], `${sig}: nothing else of that on the way`);
     // Shut again, and the view with the copies goes.
     print.unfold({ t: 1, tile: 0 }); of();
     print.unfold(null);
@@ -274,4 +289,78 @@ test('as Unfold begins and ends, whatever stood there goes over what comes after
     print.reset('paint', 1); of(); print.paint();
     assert.ok(!of().includes('the last picture stays'), `${sig}: long after a press nothing stays`);
   }
+});
+
+test('beside the scissors a flat shape keeps its picture while a hand slides the small Pattern, until there is one of the place where that lies now', (t) => {
+  // (told where the repeat lies by now and left with the picture of a step before, the shape had its print torn along the edges of the repeat for as long as the hand went. Seen by a reader on Tue 29 Dec 2026, and older than that)
+  for (const [sig, kind] of [['442', 'weave'], ['2222', 'pebbles'], ['xx', 'weave']]) {
+    const { page, print, of } = figureOf(t, sig, { kind }), where = (x) => !!x?.key, words = (said) => said.map((x) => (where(x) ? 'where it lies' : x));
+    print.reset('paint', 1); of(); print.paint(); print.paint(); of();
+    let comes = 0;
+    for (let k = 1; k <= 12; k++) {
+      // (a hand goes in some of the frames, and rests in the others)
+      if (k % 4) { page.view.m = decode(`k=${sig}`); page.view.m.st.view = [1, 0, 0.21 * k, 0, 1, 0.13 * k, 0, 0, 1]; }
+      print.paint(); const now = of(), told = now.findIndex(where), picture = now.indexOf('a picture');
+      if (told >= 0) { comes++; assert.ok(picture >= 0 && picture < told, `${sig}, step ${k}: ${words(now)}`); }
+    }
+    assert.ok(comes >= 3, `${sig}: where the hand rests it has one of there, ${comes} times`);
+  }
+});
+
+test('another print, or theme, that comes while a weave goes over to its other colours stands there by itself, and so does the bare ground of one that is still to come', (t) => {
+  // (the Jets chosen in that fifth of a second came up over the weave, and so would the Voronoi, or a light sheet over the dark one)
+  let awaited = false, dark = true;
+  for (const [what, change, waits] of [['the Jets, awaited', (page) => { page.print.kind = 'jets'; awaited = true; }, true], ['the Voronoi', (page) => { page.print.kind = 'voronoi'; }], ['the light theme', () => { dark = false; }]]) {
+    awaited = false; dark = true;
+    const { page, print, of, alone } = figureOf(t, '442', { kind: 'weave', cut: false, isAwaited: () => awaited, isDark: () => dark });
+    print.reset('paint', 1);
+    for (const at of [0.6, 0.4]) { of(); print.unfold({ t: at, tile: 0 }); print.paint(); }
+    assert.ok(of().includes('its colours go over'), what);
+    change(page); if (waits) print.reset('paint', 1); else print.paint();
+    assert.ok(alone(), `${what}: nothing of the one before goes into it`); assert.ok(of().includes('a picture'), what);
+  }
+});
+
+/** The stage itself over a card that draws nothing, with the figure of `sig` on it in a print. to(t, tile): the next picture, with Unfold so far; it gives how much of the picture before this one the sheet has still. */
+function stageOf(t, sig) {
+  const calm = { matches: false, addEventListener() {} }, clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => calm } });
+  t.after(() => { clock.uninstall(); page.restore(); });
+  const gl = createProxyMockGl(), box = { left: 0, top: 0, width: 800, height: 600 }; let old = null;
+  gl.uniform1f = (where, x) => { if (where?.name === 'uOld') old = x; };
+  const canvas = gl.canvas = { style: { setProperty() {} }, dataset: {}, width: 0, height: 0, clientWidth: 800, clientHeight: 600, addEventListener() {}, closest: () => null, getBoundingClientRect: () => box, getContext: (k) => (k === 'webgl2' ? gl : null) };
+  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }) }), shape = shapeOf(makeModel(parseSignature(sig))), tile = { width: 64, height: 64 };
+  S.setPose(posedAs(shape.id, [0, 0, 0], 1.1), { color: () => [0, 0, 0], name: () => '', order: () => 0, port: () => null, twisting: null, selected: new Set(), loop: null, cutNo: () => '', cutSide: () => -1, guest: false });
+  const to = (t, at = 0) => { clock.tick(1000 / 60); S.setTorusUnfold({ shape, t, tile: at, zoom: 1, cellScale: 1, cell: { disc: true, k: 0.4 } }); old = null; S.render(clock.now()); return old; };
+  const wears = () => S.setTorusTile(tile, 10, 10);
+  S.setTorusUnfold({ shape, t: 1, tile: 0, zoom: 1, cellScale: 1, cell: { disc: true, k: 0.4 } }); wears(); to(1);
+  return { S, to, wears };
+}
+
+test('the picture in other colours comes out of the one before it on the sheet, by and by; and where the tile lies flat nothing of that one is left, however quick the thumb', (t) => {
+  const { S, to, wears } = stageOf(t, '532'), few = (seen, most) => seen.every((x, i) => !i || (x <= seen[i - 1] + 1e-9 && seen[i - 1] - x < most));
+  assert.equal(to(0.5), 0, 'nothing is mixed in where nobody has asked for it');
+  const go = (at) => { to(at); S.recolour(200); wears(); };
+  // A thumb that rests in the middle of the fold: a fifth of a second.
+  go(0.48);
+  const rests = Array.from({ length: 15 }, () => to(0.48));
+  assert.ok(rests[0] > 0.98 && rests[5] > 0.4 && rests[5] < 0.7 && rests[13] === 0 && few(rests, 0.13), `at rest: ${rests.map((x) => x.toFixed(2))}`);
+  // A quick one, that is among the copies three pictures later. (Until Tue 29 Dec 2026 the picture of before was mixed in there too, at places of the new one: ink on the empty ground between the bands, seen by a reader)
+  for (const way of [[0.32, 0.16, 0], [0.2, 0], [0]]) {
+    go(0.48);
+    const quick = way.map((x) => to(x)), among = [0.1, 0.3, 0.6].map((x) => to(0, x));
+    assert.ok(quick.every((x, i) => x <= way[i] / 0.48 + 1e-9) && quick.at(-1) === 0 && among.every((x) => x === 0), `by way of ${way}: ${quick.map((x) => x.toFixed(2))}, then ${among}`);
+  }
+  // Up again as quickly, to the closed shape: no more of it in any picture than in the one before, and never more than all of it.
+  for (const way of [[0.75, 0.95, 1], [0.6, 0.65, 0.7, 0.8, 0.9, 1, 1]]) {
+    go(0.58); const up = way.map((x) => to(x));
+    assert.ok(up[0] <= 1 && few(up, 1), `up by way of ${way}: ${up.map((x) => x.toFixed(2))}`);
+  }
+  // Turned back half way it goes back from there, and is no picture's leap. Another print puts an end to it.
+  go(0.45); const there = Array.from({ length: 6 }, () => to(0.45)).at(-1);
+  S.recolour(200); wears(); const back = to(0.52);
+  assert.ok(Math.abs(back - (1 - there)) < 0.12, `turned back at ${there.toFixed(2)}, it goes on from ${back.toFixed(2)}`);
+  S.recolour(0); wears(); assert.equal(to(0.52), 0);
+  // (nor is there anything of it where the figure was not in sight, or its picture has been taken off)
+  S.veil(true); S.recolour(200); wears(); S.veil(false); assert.equal(to(0.5), 0);
+  go(0.48); S.setTorusTile(null); wears(); assert.equal(to(0.48), 0);
 });

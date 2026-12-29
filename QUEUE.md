@@ -884,7 +884,6 @@ What infinity itself shows is his to say (`DESIGN_PRINCIPLES.md`, "His to decide
 
 ### 41. Small ones of 22 December
 
-- On a ball or a flat cone the Weave's strands have the Pattern's three colours, which the surface's own turns change among themselves: in the Surface a strand that comes round a cone point meets itself in another colour. One colour for each class of strands would be right there (`sphere.js` weaveSphere, `euclid-prints.js` weaveEuclid).
 - On the closed figure the prints that are pictures are sharp at rest since 24 December, and the Clocks and the Scrolls are worked out at every pixel of it since 27 December, while they run too (`src/skin-scrolls.js`). Still soft there: the Jets, by their ink's own grid (3 to 8 px of the screen to a cell on a laptop; windows of ink twice as fine would show on `oo` and `532`, for up to 3 ms of an M4's time); Draw's wheels and pulses, which are read off one picture (1 to 6 px of a laptop's screen to one of its own: its painter in the figure's own canvas would do); and the woven prints for as long as a slider is held.
 - In Orbiflow Mini the two half turns of a typed ball such as `2.2.10` stand equally far, and the last digit of a number still puts them in order (`preference` in `mini/surface/presentation.js`). On 28 of the 98 names `22n` up to 99 it has them the other way round than the full app, so a link with Time + Color says something else there. The full app has one order for every browser since 25 December, by which way they stand round the piece's point (`standardGens` in `src/tc-group.js`).
 
@@ -1294,6 +1293,9 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 - **In the tab Coupled a press can give a row above the pressed one a chip more**, and on the laptop and the iPad a line more, by which the pressed row goes down by 22 px (5,544 of 625,045 presses, all from states in which both halves were set apart). Its place could be kept from the start, for a taller card. And on a phone a press on another count of colors makes the sheet taller under the finger, by up to 43 px on the Pixel 10 and 91 on the Pixel 9, as before the tab was there: the sheet could keep the room of the tallest count, or the row of the counts could stand at its foot.
 - **On a flow that is stopped the first drag of a visit has no blur, on a card that never met the page** (or whose shaders a release has changed). What a motion is drawn with comes by itself after sixty pictures (`bringOwed`, `src/fluid-gl-compile.js`), and a stopped flow draws none. Done when a page that rests makes them at rest, for whoever was here before. (With the flow going it has its blur since Tue 29 Dec 2026: `REQUESTS.md`, that entry.)
 
+- **What the readers of the strands' one color found beside it** (Tue 29 Dec 2026, Hub #627), all of it older. On `2222` the two sides of the glued border differ over 2.35 % of its length in the Voronoi and over 1.11 % in the Drops; on every other surface that was asked they agree to half a percent. The Weave's band round the neck of a crown has a wavy, notched edge, on `333∗∞` and `o∗∞`.
+- **As Unfold passes the middle of the fold in the Weave of a ball or a flat surface, the picture in the Pattern's colors is painted and sent to the card in that very frame** (`src/torus-print.js`, `wear`): 9 to 16 ms of the thread on the busy mini, where the frames about it take 3 to 5. On the card there is room for two by then (`recolour`, `src/gl3.js`). Painted ahead, while the shape rests or begins to open, the change itself would cost nothing. In WebKit, where each such picture is dearest, nobody has measured it.
+
 **Done when** each is mended, or tried and found right.
 
 ## Waits on his word
@@ -1312,6 +1314,11 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
     and the Pixel 9 with it); the Pixel 10 at night (`labs.pixel10: "night"` in his private file; on demand
     otherwise); the iPad (Auto-Lock Never and his OK for a run to open a browser on it, and no iPad lab before a
     lock check that fails closed); and which machine runs item 2 after every push.
+  - *Partly answered,* his typed word of Tue 29 Dec 2026, 00:39: *"also the laptop should allow batch jobs when inactive,
+    so overnight is fine"*. So tests, sweeps and builds may run on the laptop while nobody uses it, through `run_remote
+    --host m5` (`AGENTS.md`, the verification commands). The night lab is another question: it looks at his real display,
+    its own approval above stays his, and it wants the laptop alone from 01:15 to 04:45. When he approves it, it has to
+    take the three places of `~/.local/state/run_capped/` for that time, or refuse while one is taken.
 - **An iPad without the laptop** (his typed ask of Sat 12 Dec 2026, 20:18: *"all the devices should be testable
   there"*, on the Intel). The iPad tools need Xcode (`devicectl` comes with it), on a machine that stays at home, and
   each iPad plugged into it once and trusted. Xcode 27 runs on Apple silicon only. The mini could take it, with more

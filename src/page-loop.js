@@ -109,8 +109,9 @@ export function createPageLoop(deps) {
   // What the last picture was: exposed to its motion, the sharp one moved (planReproject), and in which theme.
   const last = { blurred: false, reproj: false, dark: isDark() };
   // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
-  // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf).
-  const coat = { apart: '', px: null };
+  // 'plain': with no names). px: how wide its painters' px is there (torus-print.js, penOf). inStrands: a weave has one colour to a strand there (weave-strands.js);  inBoth: and is wanted in the Pattern's as well, for Unfold is open and goes over
+  // from the one to the other.
+  const coat = { apart: '', px: null, inStrands: false, inBoth: false };
   // What the Jets and the Fluid show, in a word: their settings, how often their ink was begun anew, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
   // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
   // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
@@ -381,7 +382,7 @@ export function createPageLoop(deps) {
   }
 
   /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
-  const asSeen = (draw) => { coat.px = torusPrint.px(); return torusPrint.through(draw, standing); };
+  const asSeen = (draw) => { coat.px = torusPrint.px(); coat.inStrands = torusPrint.inStrands(); coat.inBoth = torusPrint.inBoth(); return torusPrint.through(draw, standing); };
   function standing(draw) {
     const { motion, didMove, zoomChanged, preScene } = fstate;
     fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;

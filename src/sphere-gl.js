@@ -31,7 +31,7 @@ import { globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
 import { featureCount, conesByFeature, collarPlaces, GLOW_WIDE } from './paint-2d.js';
 import { litEntries } from './scene-by-feature.js';
 import { sampleArcS2, forEachSphereKagomePatch, isFlipT3, chosenOn, chosenLine } from './sphere-draw.js';
-import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
+import { bandRadius, bodiesOf, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { sphereMarksWithout } from './gen-omit.js';
 import { CUBE_FACES, subdivideSphereSmooth, subdivideSphereQuadratic, buildBaseRibbon, capHitsFace, traceFacePoly, loadRibbonWorld, traceLoadedRibbon, buildDashedRibbons, drawFaceMark, drawFaceGlow, emitLoadedRibbonTris, emitSpherePolyTris, emitConeMarkTris, emitConeGlowTris } from './sphere-cube-faces.js';
 import { GLOBE_SPECS, CHART_SPECS, SHEET_SPECS } from './sphere-gl-shaders.js';
@@ -896,24 +896,21 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     lastBareKey = '';
   }
 
-  /** A weave's bands in the order they are painted, and the short pieces that go over them where the band on top is not the later one. */
+  /** What is laid of a weave, coat after coat: of each of its bodies (sphere-bands.js, bodiesOf) the ground that it clears round itself, its edge, and itself; and the short pieces that go over them where the band on top is not the later one. */
   function weaveLayer(o, edge, rRef) {
-    const weaveBandsPre = [];
+    const weaveCoatsPre = [];
     const kagomePatchesPre = [];
     if (o.sphereWeave && o.sphereWeave.bands && o.sphereWeave.bands.length) {
       const bands = o.sphereWeave.bands;
       /** A band's colours, and the half widths of the ground it clears round itself, of its edge and of its body. */
       const coats = (b) => { const at = weaveCoats(b, o.woven, rRef); return { color: b.color, edgeColor: edgeTint(b.color, edge), haloH: at.halo, edgeH: at.edge, bodyH: at.body }; };
+      bodiesOf(bands).forEach((body, i) => {
+        const laid = body.map((b) => ({ base: buildBaseRibbon(b.pts, true), ...coats(b) })).filter(({ base }) => base);
+        if (i) for (const { base, haloH } of laid) if (haloH > 0) weaveCoatsPre.push({ base, half: haloH, color: groundOf(o) });
+        for (const { base, edgeH, edgeColor } of laid) weaveCoatsPre.push({ base, half: edgeH, color: edgeColor });
+        for (const { base, bodyH, color } of laid) weaveCoatsPre.push({ base, half: bodyH, color });
+      });
       if (o.woven) {
-        for (let bi = 0; bi < bands.length; bi++) {
-          const b = bands[bi];
-          const base = buildBaseRibbon(b.pts, true);
-          if (base) {
-            const band = { base, ...coats(b) };
-            if (bi === 0) band.haloH = 0;
-            weaveBandsPre.push(band);
-          }
-        }
         forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], null, { bothHemispheres: true }, (band, q, tVec, near, bUnder, sinCross) => {
           const angHalf = patchReach(bands, near, bUnder, sinCross, rRef);
           const bH = buildBaseRibbon(sampleArcS2(q, tVec, angHalf, 8), false);
@@ -923,14 +920,9 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
             kagomePatchesPre.push({ q, bH, bE, bB, ...coats(band) });
           }
         });
-      } else {
-        for (const b of bands) {
-          const base = buildBaseRibbon(b.pts, true);
-          if (base) weaveBandsPre.push({ base, ...coats(b) });
-        }
       }
     }
-    return { weaveBandsPre, kagomePatchesPre };
+    return { weaveCoatsPre, kagomePatchesPre };
   }
 
   /** The collars, the last feature's first: ONE base ribbon per strand, plus pre-rotated bounding-cap centers per copy! */
@@ -1006,18 +998,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   function buildZoomMeshFromLayers(o, layers) {
-    const { ground, edge, colors, hiStroke, weaveBandsPre, kagomePatchesPre, collarTiersPre, collarsFirst } = layers;
+    const { ground, edge, colors, hiStroke, weaveCoatsPre, kagomePatchesPre, collarTiersPre, collarsFirst } = layers;
     const zArr = [];
     const groundCol4 = parseColorLin4(ground, 1);
     const hiCol4 = parseColorLin4(hiStroke, 1);
-    if (weaveBandsPre.length) {
-      for (let i = 0; i < weaveBandsPre.length; i++) {
-        const wb = weaveBandsPre[i];
-        const m = loadRibbonWorld(wb.base, null);
-        if (wb.haloH > 0) emitLoadedRibbonTris(zArr, m, true, wb.haloH, groundCol4, false);
-        emitLoadedRibbonTris(zArr, m, true, wb.edgeH, parseColorLin4(wb.edgeColor, 1), false);
-        emitLoadedRibbonTris(zArr, m, true, wb.bodyH, parseColorLin4(wb.color, 1), false);
-      }
+    if (weaveCoatsPre.length) {
+      for (const { base, half, color } of weaveCoatsPre) emitLoadedRibbonTris(zArr, loadRibbonWorld(base, null), true, half, parseColorLin4(color, 1), false);
       for (let i = 0; i < kagomePatchesPre.length; i++) {
         const kp = kagomePatchesPre[i];
         emitLoadedRibbonTris(zArr, loadRibbonWorld(kp.bH, null), false, kp.haloH, groundCol4, false);
@@ -1103,27 +1089,11 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     entry.meshArgs = null;
   }
 
-  function paintWeave(ctx, face, S, { ground, weaveBandsPre, kagomePatchesPre }) {
-    if (!weaveBandsPre.length) return;
-    for (let i = 0; i < weaveBandsPre.length; i++) {
-      const wb = weaveBandsPre[i];
-      const b = wb.base;
-      if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, wb.haloH || wb.edgeH, face)) continue;
-      const m = loadRibbonWorld(b, null);
-      if (wb.haloH > 0) {
-        const pH = new Path2D();
-        if (traceLoadedRibbon(pH, m, true, wb.haloH, face, S, false)) {
-          ctx.fillStyle = ground; ctx.fill(pH);
-        }
-      }
-      const pE = new Path2D();
-      if (traceLoadedRibbon(pE, m, true, wb.edgeH, face, S, false)) {
-        ctx.fillStyle = wb.edgeColor; ctx.fill(pE);
-      }
-      const pB = new Path2D();
-      if (traceLoadedRibbon(pB, m, true, wb.bodyH, face, S, false)) {
-        ctx.fillStyle = wb.color; ctx.fill(pB);
-      }
+  function paintWeave(ctx, face, S, { ground, weaveCoatsPre, kagomePatchesPre }) {
+    for (const { base: b, half, color } of weaveCoatsPre) {
+      if (!capHitsFace(b.cx, b.cy, b.cz, b.boundAng, half, face)) continue;
+      const path = new Path2D();
+      if (traceLoadedRibbon(path, loadRibbonWorld(b, null), true, half, face, S, false)) { ctx.fillStyle = color; ctx.fill(path); }
     }
     for (let i = 0; i < kagomePatchesPre.length; i++) {
       const kp = kagomePatchesPre[i];
@@ -1395,7 +1365,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       }
       return `p${c.length}:${c.look || ''}:${c.rib ? c.rib.toFixed(4) : ''}${fSig}`;
     }).join('|') : '';
-    const weaveKey = o.sphereWeave ? `w${o.sphereWeave.bands ? o.sphereWeave.bands.length : 0}:${o.woven ? 1 : 0}` : '';
+    const weaveKey = o.sphereWeave ? `w${o.sphereWeave.bands ? o.sphereWeave.bands.length : 0}:${o.woven ? 1 : 0}${o.sphereWeave.strands ? ':strands' : ''}` : '';
     const commaKey = o.sphereCommas ? `c${o.sphereCommas.count || 0}:${o.sphereCommas.size ? o.sphereCommas.size.toFixed(4) : ''}:${o.sphereCommas.key || ''}` : '';
     const marksKey = marksInTex ? `${o.fluidMarks ? 'f1' : 'm1'}:${o.mirrorInk || ''}:${Array.isArray(o.orders) ? o.orders.join(',') : ''}:${omitKeyOf(o)}${sized ? ':' + sized.key : ''}` : 'm0';
     return [
@@ -1734,7 +1704,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     sphereChart = 'globe', peircePan = null, zoom = 1,
     isPhone = false,
   } = {}) {
-    if (!o || !canonScene || o.marks === false) return false;
+    if (!o || !canonScene) return false;
     // Also build the zoom VBO off-frame at rest so zooming past 1.05 * faceSize never triangulates mid-gesture.
     const G = sphereChartGeom(sphereChart, W, H, peircePan, zoom, fitW || W), refBase = RpxBase > 0 ? RpxBase : G.RpxBase;
     const { faceSize, rBucket, key: m0Key, maxCache } = resolveCubeTarget(o, canonScene, refBase, Rpx, dpr, isPhone);
@@ -1745,6 +1715,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
       Object.assign(entry, bakeCubemap(tex, o, canonScene, faceSize, rBucket, false, false), { meshArgs: { o, canonScene, rRef: rBucket } });
     }
     ensureEntryZoomMesh(cubeCache.get(m0Key));
+    if (o.marks === false) return true;
     // A deep zoom has its marks from triangles of their own, cut for the zoom: up to 14 ms of work, and it stood in
     // the first frame of the turn.
     if (patchMarksR > 0) {

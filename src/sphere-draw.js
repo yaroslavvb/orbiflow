@@ -14,7 +14,7 @@ import { sphereMarkAxes, rotatedAxes, appendSphereMark, appendMarkRim, globeMark
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
 import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, outlinesFirst, recordMarkStat, openChart, shutAt, strokeRim, GLOW_WIDE } from './paint-2d.js';
 import { litEntries } from './scene-by-feature.js';
-import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
+import { bandRadius, bodiesOf, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { strokeWithChart } from './pane-shutter.js';
 import { add3, apply3, combine3, cross3, det3, len3, norm3, sub3, transpose3, clamp01 } from './gl-math.js';
@@ -597,14 +597,15 @@ export function strokeSphereDashes(ctx, path, width, ink, glow = null) {
 export function paintStereoWeave(ctx, { G, o, ground, edge, viewS, isDisc, zCut }) {
   if (!o.sphereWeave || !o.sphereWeave.bands || !o.sphereWeave.bands.length) return;
   const { W, H, cx, cy, Rpx } = G, bands = o.sphereWeave.bands, R = bandRadius(G.RpxBase);
-  for (let bi = 0; bi < bands.length; bi++) {
-    const b = bands[bi], runs = clipStereoRuns(b.pts, viewS, true, zCut);
-    if (!runs.length) continue;
-    const haloP = o.woven && bi > 0 ? new Path2D() : null, edgeP = new Path2D(), bodyP = new Path2D();
-    layCoats(runs, G, weaveCoats(b, o.woven, R), { halo: haloP, edge: edgeP, body: bodyP });
-    if (haloP) { ctx.fillStyle = ground; ctx.fill(haloP); }
-    fillBand(ctx, edgeP, bodyP, b.color, edge);
-  }
+  // (each band is filled by itself: two that cross in one path may leave a hole where they do)
+  bodiesOf(bands).forEach((body, i) => {
+    const color = body[0].color, laid = body.map((b) => ({ runs: clipStereoRuns(b.pts, viewS, true, zCut), coats: weaveCoats(b, o.woven, R) }));
+    for (const [coat, ink] of [['halo', o.woven && i > 0 && ground], ['edge', edgeInk(color, edge)], ['body', color]]) {
+      if (!ink) continue;
+      ctx.fillStyle = ink;
+      for (const { runs, coats } of laid) { const path = new Path2D(); if (layCoats(runs, G, coats, { [coat]: path })) ctx.fill(path); }
+    }
+  });
   if (!o.woven) return;
   forEachSphereKagomePatch(bands, o.sphereWeave.crossings || [], viewS, {
     bothHemispheres: true,

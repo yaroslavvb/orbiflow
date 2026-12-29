@@ -26227,7 +26227,7 @@ What wears nothing: the bare sphere, strips and rosettes, what is all funnel, an
 
 **How it was checked.** 0, every surface of the catalogue: points that are sewn into one are one point of the surface, and at most 0.3 % of a sheet is turned over. 1, the list on 36 surfaces, on the laptop and the Pixel 10. 7, Length and Twist move the print in small steps. The Jets', the Scrolls' and the Clocks' ink agrees over the seams.
 
-**Left.** On a ball or a flat cone the Weave's strands keep the Pattern's three colours, so a strand can meet itself in another colour at a cone point. A surface that opens with the scissors on was bare from a link, and Plain was not kept for the next surface: both answered on Wed 23 Dec, below. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [o∗333](https://yaroslavvb.github.io/orbiflow/#k=o*333&tab=surface), [o2223](https://yaroslavvb.github.io/orbiflow/#k=o2223&tab=surface); then type another surface.
+**Left.** On a ball or a flat cone the Weave's strands keep the Pattern's three colours, so a strand can meet itself in another colour at a cone point. (One colour since Tue 29 Dec 2026, by his answer.) A surface that opens with the scissors on was bare from a link, and Plain was not kept for the next surface: both answered on Wed 23 Dec, below. **Not tried.** His devices, Safari. **Waiting for his look** · the M5 in Chrome: [o∗333](https://yaroslavvb.github.io/orbiflow/#k=o*333&tab=surface), [o2223](https://yaroslavvb.github.io/orbiflow/#k=o2223&tab=surface); then type another surface.
 
 ## Tue 22 Dec 2026, 12:02 and 12:04, spoken · n-1222-120255, n-1222-120402, n-1222-120451 · The Quotient on a surface is as sharp as the screen, and a turn as fine · Hub #519, #520, #521
 
@@ -28960,7 +28960,7 @@ The first episode on the iPad counts 22 lost pictures, and I first put them down
 
 (In the middle of the work on the requests of 23 and 24 December; "this" is the Quotient on the band and the Jets that run backwards on a ball.)
 
-**Class.** Everything that the page does, over its lists: every surface, print, chart, tab and hand. Nine readers looked for faults, each from a side of its own: random walks through the built page, the pictures' own symmetry, every surface opened, hands and motion, state and addresses, Time + Color, the figure in space, words and keys, and what the queue and the failing checks already knew. They told 97. Others who had not found them tried to refute each one: five were told twice, two had been mended meanwhile, one is as he asked, and two are his to settle (`DESIGN_PRINCIPLES.md`, "His to decide": a strand of two colours in the Weave, and names whose colour cannot be read). The other 87 stood. They are mended in lanes, each read by somebody else and settled after that.
+**Class.** Everything that the page does, over its lists: every surface, print, chart, tab and hand. Nine readers looked for faults, each from a side of its own: random walks through the built page, the pictures' own symmetry, every surface opened, hands and motion, state and addresses, Time + Color, the figure in space, words and keys, and what the queue and the failing checks already knew. They told 97. Others who had not found them tried to refute each one: five were told twice, two had been mended meanwhile, one is as he asked, and two are his to settle (`DESIGN_PRINCIPLES.md`, "His to decide": a strand of two colours in the Weave (answered on Tue 29 Dec 2026), and names whose colour cannot be read). The other 87 stood. They are mended in lanes, each read by somebody else and settled after that.
 
 The first part is the five lanes below: the row of keys, the words, the pictures, the stopped prints, and Time + Color. The second part, under "A hand on the picture" and after it, has hands, addresses, what is laid past a zoom of 16 with its lines and marks, the Jets there and on large surfaces and zoomed balls, the cuts, and the figure in space. The first went live on Sat 26 Dec at 02:58, the second that evening.
 
@@ -29115,7 +29115,7 @@ A step of a crown's Length takes 0.7 to 1.8 ms more. The graphics card takes abo
 - A print pressed on a ball's flat chart while the Jets or the Clocks run, or within about a second of the load, still begins with the wide bands (item 50).
 - The Clocks and Draw that run out of sight, behind a Surface in Plain, still ask for 60 frames a second (item 58).
 - `∗642` with Unfold half open and the print stopped draws in every frame though nothing moves (item 47, older).
-- On `××` a strand still has another color on the other side of the glide.
+- On `××` a strand still has another color on the other side of the glide. (One color since Tue 29 Dec 2026, by his answer.)
 
 **Not tried.** His iPads, phones and laptop, and Safari itself. A card that is truly late: it goes hot and cool by turns now, about each second, and the telemetry should say whether such an iPad loses more pictures.
 
@@ -35771,3 +35771,49 @@ By principle: 0, both sliders of Mini and the card in both apps; 2, a press, a d
 **Not tried**: his devices, Safari. The iPad app has it when it is installed anew.
 
 **Waiting for his look** · the laptop: [`∗442` in Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=clocks&chart=proj&play=1), then hold Play.
+
+## Tue 29 Dec 2026, 00:39, typed · p-6cbf38dd-1229-0039 · On the Surface a strand of the Weave has one color · Hub #627
+
+> Yes, the strand should have one color
+
+(His answer to a question that the pass over the full app had left him, Hub #570, and that had stood in `DESIGN_PRINCIPLES.md` since Thu 24 Dec. He had been told that some shapes, `532` and `332` among them, would then have a Weave of a single color. The other half of his message, that his laptop may do batch work while nobody uses it, is a rule for his machines: `AGENTS.md`, the verification commands.)
+
+**Class.** The Weave on every closed shape of a round or a flat surface, over the Lengths, and the older Weave that a link can still bring there (`print=kagome`); all of the way through Unfold and back; with the scissors on; both painters; by night and by day. On the hyperbolic surfaces it was right: there a band is a closed line of the surface, and has one color.
+
+**What was wrong.** A band of the Pattern has its color by the way it runs, or on a globe by its place in the list of great circles, so that two that cross mostly have two. The surface's own turns and mirrors lay some of these bands on one another. On the closed shape those are one strand, and it had two or three colors, with a straight edge between them that is no line of the pattern: 27 of the 50 shapes that were measured first, and 24 in the older Weave.
+
+**Built.**
+
+- **On the Surface a strand has one color all along** ([`src/weave-strands.js`](src/weave-strands.js)), one of those that its bands have in the Pattern. Two strands that have the same ones to choose from have two.
+- **It is one body too.** At the five-fold point of `532` three bands of one strand meet, and a turn that keeps the point lays each on the next, so none can be the one on top. They run into one another there. Between two strands one lies over the other, everywhere the same one.
+- **The Pattern keeps its colors**, in its own tab and in the small pane beside the shape when the scissors are on.
+- **As Unfold passes the middle of the fold the Pattern's colors come**, in a fifth of a second, on the sheet itself, which goes on moving meanwhile. A thumb that rests just there does not make it flicker. Each strand has the color that most of it has in the tile that opens, so little changes there: 39 % of the ink on `532`, 22 on `4∗2`, 12 on `442`, nothing on `∗442` and `∗2222`.
+- **What lies open has the Pattern's colors, each copy as it lies.** Until now all copies of a ball's or a flat surface's tile wore the colors of the one, and before the end the whole pattern was colored anew at one stroke: 62 % of the ink on `532`. For the older Weave that was mended on Thu 24 Dec.
+- **No names on the shape.** With the scissors on, a flat surface wore the picture of the small pane with the names of the ends in it: `∗2222`, which opens so, had a star and half a number on its corners. Found on the way, in every still print; the shape has the print alone now. (The Jets, the Fluid, the Ripples and Draw have the names there still.)
+- **And no tear beside the scissors.** While a hand slid the small Pattern of a flat surface, the print of the shape beside it broke along the edges of its repeat. It keeps its picture now until there is one of the new place. (Older than this ask; a reader saw it.)
+
+**Checked.**
+
+- *By the painted picture*, a meter that finds the faults of the page before: 228 shapes and themes, 57 surfaces in both Weaves, then 124 with other Lengths and 16 with cuts. No strand with two colors, and no edge that breaks where the tile is glued to itself. The page before had 122 of the 228 wrong.
+- *By the group*, told a second way: 3,376 flat surfaces, a Length each hundredth from .8 to 5, and 686 balls with turns of up to 99. No Length changes the color of a strand ([`test/weave-strands.test.js`](test/weave-strands.test.js), which also reckons with the real opening that no other choice of colors would keep a tenth more of the ink).
+- *The Pattern beside the page before*, 146 pairs over all charts of a ball and a plane: the same to the pixel. *Other prints on the Surface*, 100 views, closed, half open and with copies, 40 of them Swirls and Scrolls with a color assignment: the same to the pixel, but for the names that are gone from the flat ones under the scissors. (Between those places, while Unfold moves, a colored `432` in Swirls differs in a hundredth of its pixels: its copies are read off a picture that goes along in twenty steps.)
+- *Three readers who had built none of it* went through the motion, the code and all else that a strand touches. They found what the first version had wrong: the small pane in the strands' colors; the sheet seen twice under a thumb, 30 to 90 px apart, and all colors changed at a stroke under a hand that turned it; strands that traded their colors for nothing; twice as many pictures on a ball's way as needed; and that no test would have noticed a shape without strands.
+- *Two more read what had been mended* and found the next ones: a quick thumb was among the copies before the colors had gone over, and had ink of the picture before at places not its own; a press on Unfold's rail, or an address, laid the shape's last picture torn over the copies for a tenth of a second; Jets chosen in the fifth of a second in which the colors go over came up over the old Weave; and in WebKit a link from the running Jets to a still print with the scissors on left the Jets on the shape.
+- *Two last ones had those mends alone.* The one found no fault in the motion: 3,542 pictures of walks by lot through Unfold, each an exact mix of the two looks, where the version before has 52 wrong ones of 546. The other walked by lot through the scissors and found one: Swirls chosen while the small Pattern still went on after a flick came to the shape when that stood still, 1.6 s later. That is mended as well.
+- Each find has a test. [A browser section](tools/check/unfold/a-strand-of-the-weave-has-one-color-on-the-shape.mjs) fails on the first version in three of its checks and on the second in two. Twenty-four faults planted one at a time are each seen.
+- *The page's own checks.* 95 browser sections, those nearest to the change: 85 pass, 8 more at a second run on a quieter machine, and 2 fail on `main` alike (`sec:af8cffd286e0`, `sec:5113e25584b0`); the ten closest once more after the last join. 7,733 unit tests before that join, of which the 19 that fail are the 19 of `main`, and the 250 nearest after it. The 72 kept films fit.
+
+By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, Play and a hand that turns the figure meanwhile; 3, the colors go over while the sheet is exposed as ever; 5, the color goes by the surface alone, so an address, a reload and another print between bring the same; 7, no slider changes a color, and nothing leaps in the fold; 8, below; 10, the meter for this looks at the painted picture; 11, below.
+
+**What it costs.** Nothing at rest and under Play. In Unfold a ball's copies are read off one picture of the globe, made anew in twenty steps of their way (the page before made none there). In the first frame past the middle of the fold the thread has 9 to 16 ms to do, on the busy mini. A Length under the scissors takes the thread 5 to 10 % more in the Pebbles.
+
+**Known.**
+
+- `532`, `∗532`, `332`, `∗332`, `3∗2`, `2∗2`, `∗33` and `2∗3` have one strand, and so a Weave of a single color on the Surface. So have `∗nn` with an odd n and `2∗n`, by name.
+- **Two strands that meet head-on at a cone point** of even order look like one band that changes its color there: `2∗22`, `4∗2`, `442`, `432` and a dozen others. By the group each of the two turns back at the point. It was so before. His to say (`DESIGN_PRINCIPLES.md`).
+- Close up on an open ball the Weave is soft while a hand moves, and sharp a third of a second after it rests: each copy is read in its own place of the globe now. In the hyperbolic plane every print is so once the copies are out.
+- A page loaded anew with the thumb just at the middle of the fold may have the other colors there.
+
+**Not tried.** His laptop, his iPads and phones, and Safari: the picture that is made in the middle of the fold is dearest there. (In this Mac's own WebKit, for two things alone: the link from the Jets, and a quick thumb.)
+
+**Waiting for his look** · the laptop in Chrome: [`532`](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface), [`432`](https://yaroslavvb.github.io/orbiflow/#k=432&print=weave&tab=surface) and [`442`](https://yaroslavvb.github.io/orbiflow/#k=442&print=weave&tab=surface), closed; [`532` half way in Unfold](https://yaroslavvb.github.io/orbiflow/#k=532&print=weave&tab=surface&unf=0.15), the thumb drawn over the middle and back; [`xx` with the scissors on](https://yaroslavvb.github.io/orbiflow/#k=xx&print=weave&tab=surface).
