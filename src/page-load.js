@@ -29,7 +29,7 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc, pane: { pane }, stage } = parts;
   const print = page.print;
-  const { marksDefault, activeChart, clampPatZoom, onBand, radialRefused, viewOf } = ask;
+  const { marksDefault, activeChart, activeEuclidChart, clampPatZoom, onBand, radialRefused, viewOf } = ask;
   const { uhpAngleFor, aim, aims, aimLook } = parts.aim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
@@ -70,7 +70,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (m.kind === 'E') {
       const sub = euclidSubtype(m) || 'wallpaper';
       if (look && look.euclidChart) parts.charts.setActiveEuclidChart(look.euclidChart);
-      page.view.riemannView = (look && look.ball) || defaultRiemannView(sub); page.view.riemannSubtype = sub;
+      page.view.riemannView = (look && look.ball) || defaultRiemannView(sub, activeEuclidChart()); page.view.turnedBalls = {}; page.view.riemannSubtype = sub;
       disc.setEuclidSubtype(sub);
       disc.setRiemannView(page.view.riemannView);
     }

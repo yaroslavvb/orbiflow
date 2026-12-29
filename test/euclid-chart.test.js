@@ -46,7 +46,7 @@ function assertSO3(R, label = 'R') {
 }
 
 test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChart, and euclidChartOf', () => {
-  assert.deepEqual(EUCLID_WALLPAPER_CHARTS, ['plane', 'proj', 'riemann']);
+  assert.deepEqual(EUCLID_WALLPAPER_CHARTS, ['plane', 'proj', 'riemann', 'inverted']);
   // (his note of Fri 11 Dec 2026, 11:41: "for the frieze patterns, make the flat strip the default view". From Sun 6
   //  Dec, at his word of that day, a frieze opened in its ring; the ring is its second view now. It has no sphere.)
   assert.deepEqual(EUCLID_FRIEZE_CHARTS, ['plane', 'ring']);
@@ -55,7 +55,7 @@ test('constants, euclidSubtype, euclidChartsFor, normEuclidChart, nextEuclidChar
   assert.equal(defaultEuclidChart('rosette'), 'plane');
   assert.equal(defaultEuclidChart(), 'plane');
   assert.deepEqual(EUCLID_ROSETTE_CHARTS, ['plane', 'riemann']);
-  assert.deepEqual(EUCLID_CHARTS, ['plane', 'proj', 'riemann', 'ring']);
+  assert.deepEqual(EUCLID_CHARTS, ['plane', 'proj', 'riemann', 'inverted', 'ring']);
   assert.deepEqual(EUCLID_CHART_IDS, { plane: 0, proj: 1, riemann: 2, ring: 3 });
   assert.equal(EUCLID_RING_COPIES, 8);
   assert.ok(Math.abs(RING_KAPPA - 8 / Math.PI) < 1e-15);

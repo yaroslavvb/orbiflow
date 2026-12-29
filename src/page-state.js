@@ -26,6 +26,7 @@ export function createPageState() {
       uhpAngle: 0,                          // which way the half-plane has its point at infinity
       zoomAxis: null,                       // the line that a zoom from a catalog's place keeps to in the half-plane (uhp-axis.js)
       riemannView: defaultRiemannView('wallpaper'), // how the Riemann sphere of a flat pattern is turned (euclid-chart.js)
+      turnedBalls: {},                     // … and how that of a chart was left which is not in front, by its name (page-charts.js)
       riemannSubtype: 'wallpaper',          // the kind of flat pattern it was last set up for
       patZoom: 1,                           // the pattern's magnification
       patLogZoom: 0,                        // its logarithm, which goes on where the number itself is held back (hyp-deep-zoom.js)

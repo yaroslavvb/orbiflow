@@ -1,6 +1,7 @@
 // fluid-gl-compile.js — the engine's programs: which there are, when the card makes each, and how they are begun and drawn with ahead
 // of their first use, so that no frame waits for one.
 
+import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns } from './first-draw.js';
@@ -119,7 +120,7 @@ const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpape
  */
 function alsoFor(d, chart, far) {
   const hold = !!holdOf(d), turn = !!turnFor(d), H = d?.kind === 'H', type = typeOf(d);
-  const bent = d?.kind === 'E' ? normEuclidChart(chart, type) : 'plane', sphere = bent === 'riemann';
+  const bent = d?.kind === 'E' ? normEuclidChart(chart, type) : 'plane', sphere = asBall(bent);
   return [
     ...((H ? d.colorSym?.mode !== 1 && !d.hasFunnel : sphere && type === 'wallpaper') ? ['mip.light'] : []),
     ...(bent !== 'plane' ? ['chart.shut'] : []), ...(sphere ? ['chart.up'] : []),

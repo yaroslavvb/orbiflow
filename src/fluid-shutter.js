@@ -13,7 +13,7 @@ import { intoPane, radialTravelPx, wentAt, zoomOrSlide } from './exposure.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { inv, mul } from './hyp.js';
 import { shutterMostNext, belowBlur, shutterTaps } from './plan-fluid-loop.js';
-import { isSphereDiscChart, roundRim } from './chart-kinds.js';
+import { isSphereDiscChart, roundRim, asBall } from './chart-kinds.js';
 
 function isIdentityStep(s, absFirst = true) {
   if (!s) return true;
@@ -103,7 +103,7 @@ export function createFluidShutter({ deps, loop, isWaves, devLoop }) {
 
   // Riemann's sphere turned under a plane that may have stood: its way (camPx), and the pose before.
   function sphereTurnPx(now, was, disc, W, H) {
-    if (!(now.chart === 'riemann' && now.riemannView && was.riemannView)) return 0;
+    if (!(asBall(now.chart) && now.riemannView && was.riemannView)) return 0;
     const rpx = (disc && typeof disc.Rpx === 'function' && disc.Rpx()) || 0.47 * Math.min(W, H);
     return riemannTurnPx({ ...now, Rpx: rpx }, was.riemannView, W, H);
   }

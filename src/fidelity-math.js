@@ -16,7 +16,7 @@ import { genLog, psuMaxTravel, eLog, eMaxTravelPx, eApply } from './vendor/motio
 import { GAP_SEEN_PX, exposureGhost, ringSpinMotion } from './ghost-model.js';
 import { ghostGradeOf } from './meter-words.js';
 import { UHP_ID, BAND_ID, RADIAL_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
-import { roundRim } from './chart-kinds.js';
+import { roundRim, asBall } from './chart-kinds.js';
 
 export const QUAD_VS = `#version 300 es
 precision highp float;
@@ -787,10 +787,10 @@ const asideFor = (width, height, aside) => (aside?.[0] || aside?.[1] ? [aside[0]
  * beside one another: from a million times on a smooth zoom was a pop, or two, and from a hundred million on nothing was one, a leap neither, for a card had no digits left for the window itself. Such a picture is told by the window's middle,
  * as one past 16 times on the hyperbolic plane is.
  */
-export const isVastBall = (kind, chart, Rpx, W, H) => kind === 'E' && chart === 'riemann' && Rpx > 500 * Math.max(W, H);
+export const isVastBall = (kind, chart, Rpx, W, H) => kind === 'E' && asBall(chart) && Rpx > 500 * Math.max(W, H);
 /** That disc on this chart, or null where the picture ends at none. Its edge is softer where the picture is a sphere's. */
 export const chartDiscMask = (kind, chart, radius, width, height, fitW, aside) => (roundRim(kind, chart)
-  ? discMaskFor(radius, width, height, kind === 'S' || chart === 'riemann' ? 0.5 : 1, fitW, aside) : null);
+  ? discMaskFor(radius, width, height, kind === 'S' || asBall(chart) ? 0.5 : 1, fitW, aside) : null);
 /** … and of a picture that ends at none: where it stands, and how far it reaches from there (0: it goes on for ever). */
 const placeMask = (width, height, aside, reach) => (aside?.[0] || aside?.[1] ? [0, 0, 0, 0.5, ...asideFor(width, height, aside), reach / width, reach / height] : [0, 0, 0]);
 /** … and of a figure on the Surface's stage (gl3.js, aside), which a hand can take to the edge of its pane as well. null: it stands in its usual place. */
@@ -862,7 +862,7 @@ export function computeCameraFidelityMotion({
     }
   } else if (kind === 'E') {
     const Ge = euclidChartGeom(chart, safeW, safeH, { subtype: euclidSubtype, zoom: safeZoom, scaleE, cellScale, riemannView, fitW });
-    if (chart === 'riemann') {
+    if (asBall(chart)) {
       if (riemannView && prevRiemannView) {
         // (the ball's middle, `ballAt`, is far outside a picture that was zoomed in a thousand times about a pointer: what counts is what is in the picture)
         const ball = ballAt ? { ...Ge, cx: ballAt[0], cy: ballAt[1] } : Ge;
