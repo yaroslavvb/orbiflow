@@ -144,8 +144,9 @@ export function createGovernor(opts = {}) {
   let behind = 0, timesLate = 0, lateUntil = -Infinity, trialLooks = 0, trialLost = 0, againFrom = -Infinity;
   // Any other card gives up its picture's fineness first, a step at a time, and has it back (governor-softer.js). `shown`: the step
   // that the knobs were set to last; `lookedAt`: the look before.
+  // `elsewhere`: how far behind the card is with another pane's pictures, while the pattern is not in sight.
   const ladder = createSofter(C);
-  let shown = 0, lookedAt = -Infinity;
+  let shown = 0, lookedAt = -Infinity, elsewhere = 0;
 
   /** The level stands where it is: somebody holds it, the card's class locks it, or the governor is off. */
   const isHeld = () => mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true;
@@ -305,7 +306,8 @@ export function createGovernor(opts = {}) {
   /**
    * The look on a card whose picture gets softer before its level is touched. The level goes by the runs of late frames as before,
    * but it waits while it is the card that is late, for the picture to have been tried; and where the browser says that the card
-   * was in time with every picture (WebKit, by its fences) it stays: it has nothing for a script or a clock that is late.
+   * was in time with every picture (WebKit, by its fences) it stays: it has nothing for a script or a clock that is late. With the
+   * Surface alone in sight there is no picture to be made softer, and the level is all that a late card is given, as before.
    */
   function sampleSoft(ts, inSight) {
     if (ts - lookedAt >= C.RESTED_MS) rested();
@@ -313,11 +315,12 @@ export function createGovernor(opts = {}) {
     const { extremeMaxTier, nonFluidMaxTier } = device.gpuInfo;
     const canSoften = inSight && softerAt(device.view, tier, 1) > 0 && ladder.steps < device.softest;
     const canLower = inSight && !isHeld() && tier < (look.isFluid ? extremeMaxTier : nonFluidMaxTier);
-    const late = inSight ? lateness(device.view, look, ladder.steps) : null;
-    const word = ladder.look(ts, { late, lost: look.winLost, drawn: look.winFrames, canSoften, canLower });
+    const late = lateness(device.view, look, ladder.steps);
+    elsewhere = inSight ? 0 : Math.min(1, Math.max(0, elsewhere + late));
+    const word = ladder.look(ts, { late: inSight ? late : null, lost: look.winLost, drawn: look.winFrames, canSoften, canLower });
     if (word) return climb(word, ts);
     const why = isHeld() ? '' : reasonToStepDown();
-    const wasInTime = look.dCardSeen > 0 && look.dCardSeen >= look.dFrames / 2 && !ladder.isLate();
+    const wasInTime = look.dCardSeen > 0 && look.dCardSeen >= look.dFrames / 2 && !ladder.isLate() && elsewhere === 0;
     if (why && !wasInTime && !ladder.isTrying(canSoften)) return stepDown(why, ts);
     return !ladder.levels && stepUpIfCalm(ts);
   }

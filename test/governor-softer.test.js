@@ -256,6 +256,13 @@ test('what is late while another pane is in sight says nothing of the pattern\'s
   m.at.inSight = true;
   assert.deepEqual(m.run(1).steps, [], 'nor is it held against the pattern when it comes in sight');
   m.gov.dispose();
+  // (with the Surface alone in sight, the Jets on the figure, there is no picture to be made softer. So a card that is late has its level there, as
+  // ever: as first built an iPad had nothing at all there, for its late times were not looked at, and so it passed for in time. And one in time has none)
+  for (const [late, levels] of [[4, [[1, 'handover-skips'], [2, 'gpu-skips-extreme']]], [0, []]]) {
+    const figure = looking('ipad', { late: () => late, runs: () => 6, seen: 30, inSight: false });
+    assert.deepEqual([figure.run(20).levels.map((x) => x.slice(1)), figure.steps], [levels, []], `the Surface alone, the card late ${late} times in a look`);
+    figure.gov.dispose();
+  }
   for (const name of Object.keys(LAST)) {
     const held = looking(name, { late: () => 5, search: '?tier=0' });
     held.run(60);
