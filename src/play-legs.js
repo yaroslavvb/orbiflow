@@ -5,12 +5,13 @@
 // time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it
 // switches from one to another, and they both bloom in the center of the screen".
 //
-//   createPlayLegs(…) → { paceOf, keepStep, forget }
+//   createPlayLegs(…) → { paceOf, leastOf, keepStep, forget }
 //     paceOf(line)     the pace of the leg that the way is on, at speed 1; 0 where it has no next place. The legs are kept with the line, `legs`:
 //                        list       those of one round, in their order: { way, time }, the way in the slide's own units, the time in seconds at speed 1; null: it has none
 //                        k, left    which of them the picture is on, and how much of its way is left
 //                        every      how often the print is in bloom at such a place, seconds
 //                        bloom      a time of the print's own clock at which it is so at the end of this leg; NaN: nothing opens there
+//     leastOf(line)    the pace that a dot of a ball's dial goes at the least where it has no legs, at speed 1 and a zoom of 1; 0: it goes by the pixels alone
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
 //
@@ -25,6 +26,11 @@
 // one, and between a half and one and a half whatever it is. (Where the way leads over the places at two distances by turns, as at a
 // mirror's corner of odd order, Play goes the longer way faster: "the time to get to it … should be exactly one period".) A dot that
 // leads far takes some whole periods more, so that Play does not race, and so does a leg that is more than twice as long as another.
+//
+// The eight dots of a ball lead over its centers by chance alone, and by the pixels they went once round in the same time whatever was on it, 27 s in his window. That is about right where centers like each other stand 63 to 110 degrees
+// apart. On a ball with one axis, or none, nothing like the place in the middle comes before the back, or before the whole round: there the pixels were 2.2 and 4.4 times slower than the rule, and than Spin and the mirrors at the same speed.
+// His note of Mon 28 Dec 2026, 13:42, of one bare sphere at speed 4, five seconds after he had gone from Spin to a dot: "it's very slow". So a dot goes no slower there than the rule asks (leastWay); the page's own line, by his word of 14 Dec, goes
+// as many pixels a second on every surface.
 
 import { apply, mul, tx, ORIGIN } from './hyp.js';
 import { apply3, clamp, combine3, cross3, dot3, mod, norm3, rodrigues, wrapPi } from './gl-math.js';
@@ -197,9 +203,10 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const m = deps.page.view.m, G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
     if (!m || m.kind === 'B' || onBall() || !(line.len > 0) || (line.pan && !G)) return null;
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
-    // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point)
+    // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point.
+    //  How fast a dot goes there: leastWay. The nearest may be behind: along a mirror of ∗332 a three has the next like it 110 degrees off on the one side and 250 on the other)
     const isNamed = typeof state.path.dir === 'string', goesRound = (m.kind === 'S' && !line.pan) || line.spin;
-    if (goesRound ? on[0].d > (isNamed ? TURN : TURN / 2) - SAME : line.pan && !mark) return null;
+    if (goesRound ? Math.min(...waysOf(on)) > (isNamed ? TURN : TURN / 2) - SAME : line.pan && !mark) return null;
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, stops = [{ d: 0, p: mark?.p }, ...on];
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);
     const every = blooms[0]?.every ?? TC_PERIOD, times = blooms.map((b, i) => (b ? b.at : values[i] ? (every * values[i].t) / tc.m : 0));
@@ -212,9 +219,26 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return { list, k, left, every, bloom: blooms[0] && !isTurned ? times[k + 1] + rounds * round : NaN };
   }
 
+  /**
+   * How far a dot of a ball's dial goes in a period at the least, where it leads to no place like the one that it leaves; 0 for any other way. It is as far as two centers of the highest order that are alike stand apart. Where the ball has no two, the picture
+   * is itself again after the whole round, or after a part of it about a center; and on × each place is like the one at the back. (On a sheet a ball with centers has legs, or goes as far by the pixels; the bare one, ∗ and × go a lap, as the others do there.)
+   */
+  function leastWay({ axis, pan, len }) {
+    const m = deps.page.view.m;
+    if (typeof state.path.dir !== 'number' || !(len > 0)) return 0;
+    if (onBall()) return axis && deps.isRosette(m) ? TURN : 0;               // (a rosette on Riemann's sphere has one axis, and its two ends are not alike)
+    if (m?.kind !== 'S') return 0;
+    const points = pointsIn(m, len, deps.orderAt);
+    if (pan) return points.length ? 0 : (len * TC_PERIOD) / legsBy([{ d: len }], [0, 0], TC_PERIOD, FAST, false)[0].time;
+    const high = Math.max(...points.map(({ order }) => order)), kin = points.filter(({ order }) => order === high);
+    const apart = kin.flatMap((a, i) => kin.slice(i + 1).filter(({ id }) => id === a.id).map(({ p }) => Math.acos(clamp(dot3(a.p, p), -1, 1))));
+    const about = points.find(({ p }) => Math.hypot(...cross3(p, axis)) < MIDDLE)?.order ?? 1, isBackAlike = !kin.length && m.st.group.some(({ M }) => M[0] + M[4] + M[8] < SAME - 3);
+    return Math.min(TURN / (isBackAlike ? 2 : about), ...apart);
+  }
+
   const forget = (q) => { if (q) q.legs = null; };
-  /** The legs of a line or of a slide, kept with it, and what the print was by which they were told (tactMark). */
-  const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null }, { mark: deps.tactMark?.() ?? null }));
+  /** The legs of a line or of a slide, kept with it, and what the print was by which they were told (tactMark); where it has none, the least pace (leastOf's). */
+  const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null, least: leastWay(line) / TC_PERIOD }, { mark: deps.tactMark?.() ?? null }));
   const pace = ({ list, k }) => (list ? list[k].way / list[k].time : 0);
 
   /** At this speed the print comes to each place as it is in bloom there: it does not where the flowers open by halves and Play goes twice as fast, nor while it stands. */
@@ -235,8 +259,8 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
    */
   function keepStep(q, dt, free, rate, share, byPixels) {
     // (a hand is at the picture, or the slide goes over to another line: the legs are told from where that ends)
-    if (!free && (!q.legs || q.legs.list)) { if (q.legs) q.legs.isOld = true; return q.v; }
-    if (q.legs && (q.legs.isOld || q.legs.mark !== (deps.tactMark?.() ?? null))) forget(q);
+    if (!free) { if (q.legs) q.legs.isOld = true; if (!q.legs || q.legs.list) return q.v; }
+    else if (q.legs && (q.legs.isOld || q.legs.mark !== (deps.tactMark?.() ?? null))) forget(q);
     const L = kept(q);
     if (!L.list) {
       // (a swipe has turned it off its line, say: it goes over to that pace by and by, and what the zoom does to it is done at once)
@@ -258,5 +282,5 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return near ? (L.isSet ? to : q.v) : q.v + (to - q.v) * Math.min(1, dt / EASE);
   }
 
-  return { paceOf: (line) => pace(kept(line)), keepStep, forget };
+  return { paceOf: (line) => pace(kept(line)), leastOf: (line) => kept(line).least ?? 0, keepStep, forget };
 }
