@@ -13,7 +13,8 @@ import { sphereMarkPieces, rotatedAxes } from '../src/sphere-marks.js';
 import { arrowHeadHalves } from '../src/marks.js';
 import { euclidChartGeom, unprojectEuclid } from '../src/euclid-chart.js';
 import { litCanvas, LitPath, lightness, average } from './support/lit-canvas.js';
-import { lit, W, H, BLUE, BLACK, WHITE } from './support/lit-view.js';
+import { lit, planOf, W, H, BLUE, BLACK, WHITE } from './support/lit-view.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
 
 globalThis.Path2D ??= LitPath;
 
@@ -53,7 +54,7 @@ function beside(sig, chart, type, look, { within = 1e9, N = 16, count = 480 } = 
 const VIEWS = [
   ['3333', 'disc', 'turn', { move: { turn: 2.667 } }], ['3333', 'disc', 'turn', { move: { turn: 2.667 }, ground: BLACK, tc: 'c3.2.2.2' }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: BLACK }],
   ['442', 'plane', 'turn', { move: { slide: 0.05 } }], ['532', 'globe', 'turn', { move: { slide: 0.05 } }], ['237', 'band', 'turn', { move: { turn: 2.667 } }],
-  // (and with tails, in colors: at each corner, at every second one, and the two hooked ones of a lens. The hundreds by a painter of their own)
+  // (and with tails, in colors: at each corner, at every second one, and the two hooked ones of a lens. Each tail by itself, and those of the hundreds, further down)
   ['3333', 'disc', 'turn', { move: { turn: 2.667 }, tc: 'c3.1.1.1' }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE, tc: 'c4.3.3' }], ['632', 'plane', 'turn', { move: { slide: 0.12 }, ground: BLACK, tc: 'c2.1.0', order: 6 }], ['2222', 'plane', 'turn', { move: { slide: 0.12 }, tc: 'c2.1.1.0' }],
   ['432', 'globe', 'turn', { move: { slide: 0.05 }, tc: 'c2.1.0', order: 4 }], ['22222', 'band', 'turn', { move: { turn: 2.667 }, ground: BLACK, tc: 'c2.1.1.1.1' }],
   ['*642', 'disc', 'mirror', { move: { turn: 2 } }], ['*642', 'disc', 'mirror', { move: { turn: 2 }, ground: WHITE }], ['*642', 'disc', 'mirror', { move: { turn: 0.25 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 }, ground: WHITE }],
@@ -179,6 +180,35 @@ test('no part of a lit mark is gone while a ball turns slowly', () => {
     const lost = parts.filter((p, i) => { const want = shows(average(was[i])); return want > 20 && shows(A.canvas.at(p, BLACK.rgb)) < 0.5 * want; });
     assert.ok(parts.length > 8, `${chart}: ${parts.length} parts`);
     assert.deepEqual(lost.map((p) => p.map(Math.round).join(' ')), [], `532, ${chart}, of ${parts.length}`);
+  }
+});
+
+/** The tails of the lit marks as the sharp drawing has them, those of a copy that a mirror makes too: the middle of each, and of a hooked one that of its first half (it is laid in two, with a hair between them). (The dark edge is one stroke for a mark, and so says how many it has.) No specks, and none by the side of the window. */
+function tailsOf(ops) {
+  const edges = ops.filter((o) => o.line), fills = ops.filter((o) => !o.line).map((o) => o.rows), out = [], middle = (r) => [0, 1].map((k) => r.reduce((n, p) => n + p[k], 0) / r.length);
+  for (const { rows } of edges) {
+    const core = fills.shift(), [x, y] = middle(core[0]), tails = fills.splice(0, rows.length - core.length);
+    if (Math.hypot(core[0][0][0] - x, core[0][0][1] - y) > 5 && x > 40 && x < W - 40 && y > 40 && y < H - 40) out.push(...tails.map(([q]) => middle(q.length === 4 ? q : [q[1], q[q.length - 2]])));
+  }
+  return out;
+}
+// (a mark's tails are a small part of it, and the average of the whole picture did not see it when they were gone: by the painter of the hundreds, that of a sheet's many copies, or with the generator's own in place of those of a copy that a
+//  mirror makes. Found by putting those faults in, Mon 28 Dec 2026)
+test('each tail of a lit mark is there in motion, where the average of the sharp pictures has it: of a few marks and of more than forty, which have a painter of their own; on the copies that a mirror makes the way that theirs go; and as the colors come while the picture goes', () => {
+  for (const [sig, chart, order, tc, zoom, slide, more = 0] of [['2222', 'plane', 2, 'c2.1.1.0', 1, 0.12], ['2222', 'plane', 2, 'c2.1.1.0', 0.4, 0.12, 40], ['2222', 'plane', 2, 'c2.1.1.0', 0.4, 0.04, 40], ['4*2', 'plane', 4, 'c4.0.1', 0.35, 0.12, 40], ['3*3', 'plane', 3, 'c3.0.1', 0.4, 0.12, 40],
+    ['442', 'plane', 4, 'c2.1.0', 0.3, 0.12, 40], ['3333', 'disc', 3, 'c3.2.2.2', 1, 0.04], ['432', 'peirce', 4, 'c2.1.0', 0.5, 0.05, 40]]) for (const late of [false, true]) {
+    // (`late`: nothing is on as the picture sets out)
+    const plan = { now: null }, look = { move: { slide }, ground: BLACK, order, zoom, deps: { planNow: () => plan.now } }, [A, B] = [0, 1].map(() => lit(sig, chart, 'turn', look)), on = planOf(A.m, baseFluidDomain(A.m), tc), is = `${sig} ${chart} under ${tc}, ${slide} a picture${late ? ', put on as it goes' : ''}`;
+    if (!late) plan.now = on;
+    for (let i = 0; i < 9; i++) { A.sharp(); B.sharp(); }
+    for (let i = 0; i < 6; i++) { if (i === 5) plan.now = on; A.moved(); B.go(1); if (i === 5) B.sharp(); }
+    const { steps, copies } = A.over.state(), N = 96, w = exposureWeights(N, steps - 1), light = (at) => at.map((v, c) => v - BLACK.rgb[c]);
+    // (half of the way back it is there for the longest time. It is less than two px wide: by few pictures along the way it would be missed)
+    B.go(-steps / 2); const at = tailsOf(B.sharp()), was = at.map(() => []);
+    for (let j = 0, u = -steps / 2; j < N; j++) { const to = -((j + 0.5) / N) * steps; B.go(to - u); u = to; B.sharp(); at.forEach((p, i) => was[i].push([B.canvas.at(p, BLACK.rgb), w[j]])); }
+    const there = at.map((p, i) => { const want = light(average(was[i])), got = light(A.canvas.at(p, BLACK.rgb)); return want.reduce((n, v, c) => n + v * got[c], 0) / want.reduce((n, v) => n + v * v, 0); });
+    assert.ok(copies.marks > more && at.length >= 3, `${is}: ${copies.marks} copies, ${at.length} tails looked at`);
+    assert.deepEqual(there.filter((x) => !(x > 0.4 && x < 2)).map((x) => x.toFixed(2)), [], `${is}: of ${at.length} tails`);
   }
 });
 
