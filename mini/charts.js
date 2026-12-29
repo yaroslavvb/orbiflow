@@ -14,7 +14,9 @@
 //   go         the motion of the model for so far along that way
 //   pans       a drag moves the picture and not the model, up and down at most so far
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
-//   centered   a turn about its middle, wherever the hand is, and in the hyperbolic plane a drag
+//   ball       the space and the map of a ball that the model lies on. A hand turns that ball, and the model
+//              stays where it is on it. The maps above get the turn as well, or else take that of the start
+//   centered   a drag and a turn by its middle, wherever the hand is
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
 //   opposite   surfaces only with a symmetry to the opposite point
@@ -24,7 +26,7 @@
 import * as peirce from './charts/peirce.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { apply, clamp, compose, mix, mul, range, rotation, spaces, times, transpose } from './math.js';
+import { I3, apply, clamp, compose, mix, mul, range, rotation, spaces, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without an end.
 export const zoomRange = [0.18, 128];
@@ -34,10 +36,6 @@ const along = (p, r) => times(r / (length(p) || 1), p);
 const discEdge = { round: true, zoom: [0.35, 128], edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { zoom: zoomRange, edge: () => 1, edgeGLSL: '1.' };
 
-// The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.
-const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
-const tilt = [1, 0, 0, 0, c, s, 0, -s, c];
-const tiltGLSL = `mat3(${transpose(tilt)})`;
 const wide = 2.35; // radians of the ball in Mercator's map, or units of a strip, to a view radius
 const stereographic = {
   kind: 'S',
@@ -45,7 +43,7 @@ const stereographic = {
     const k = 2 / (1 + x * x + y * y);
     return [k * x, k * y, k - 1];
   },
-  fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
+  fromModel: ([x, y, t]) => times(1 / Math.max(1e-12, 1 + t), [x, y]),
   glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
   backGLSL: 'return p.xy/(1.+p.z);',
 };
@@ -58,6 +56,21 @@ const globe = {
   glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
   backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
 };
+
+// A ball that a hand turns. Like the matrix of a view its turn leads from the picture to the ball.
+const turning = {
+  id: 'riemann',
+  name: 'Riemann sphere',
+  ...discEdge,
+  ball: { G: spaces.S, toModel: globe.toModel },
+  toModel: (z, ball = I3) => apply(ball, globe.toModel(z)),
+  fromModel: (p, ball = I3) => globe.fromModel(apply(transpose(ball), p)),
+  glsl: 'return ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));',
+  backGLSL: 'p = p*ball; return p.z > 0. ? p.xy : vec2(2.);',
+};
+// That of a plane leans back by 32° at the start, so that its pole of far points is behind.
+const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
+export const lean = [1, 0, 0, 0, c, -s, 0, s, c];
 
 // A radial chart has a law for the distance d shown at radius r. Give d(r) and r(d), each here and in GLSL.
 const radial = ([distance, distanceGLSL], [radius, radiusGLSL]) => ({
@@ -180,21 +193,17 @@ export const charts = [
     glsl: 'return vec3(5.2*z/sqrt(1.-min(.998,dot(z,z))),1.);',
     backGLSL: 'return p.xy/length(vec3(p.xy,5.2));',
   },
-  // The plane on a ball, by stereographic projection from a pole that is tilted out of sight.
+  // The plane on a ball, by stereographic projection. All its far points are one pole.
   {
-    id: 'riemann',
-    name: 'Riemann sphere',
     kind: 'E',
-    ...discEdge,
-    centered: true,
-    inset: 0.02,
-    toModel: (z) => [...times(4.2, stereographic.fromModel(apply(transpose(tilt), globe.toModel(z)))), 1],
-    fromModel: ([x, y]) => globe.fromModel(apply(tilt, stereographic.toModel([x / 4.2, y / 4.2]))),
-    glsl: `vec3 p = vec3(z,sqrt(max(0.,1.-dot(z,z))))*${tiltGLSL};
-      return vec3(4.2*p.xy/(1.+p.z),1.);`,
+    ...turning,
+    toModel: (z, ball = lean) => [...times(4.2, stereographic.fromModel(turning.toModel(z, ball))), 1],
+    fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / 4.2, y / 4.2]), ball),
+    glsl: `vec3 p = ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));
+      return vec3(4.2*p.xy/above(p),1.);`,
     backGLSL: `vec2 u = p.xy/4.2;
       float k = 2./(1.+dot(u,u));
-      vec3 seen = ${tiltGLSL}*vec3(k*u,k-1.);
+      vec3 seen = vec3(k*u,k-1.)*ball;
       return seen.z > 0. ? seen.xy : vec2(2.);`,
   },
   {
@@ -235,7 +244,7 @@ export const charts = [
     kind: 'rosette',
     ...oneWay(round, (angle) => rotation(-angle)),
   },
-  { id: 'riemann', name: 'Riemann sphere', ...globe, kind: 'rosette' },
+  { ...turning, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },
   { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
   { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: Infinity, ...infinite, ...peirce },
@@ -268,11 +277,13 @@ export const charts = [
   },
 ];
 
-export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL }) => `
+export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL, ball }) => `
   const vec3 border = vec3(${kind === 'strip' ? '0.' : '.32,.38,.37'}); // a strip has no line at its rims
   uniform float setting; // a scale of the chart that depends on the surface
+  uniform mat3 ball; // how the ball under the model is turned
+  const bool onBall = ${!!ball};
   // A card can lose the asinh of a large negative number.
   float arsinh(float x) { return sign(x)*asinh(abs(x)); }
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
-  vec3 toModel(vec2 z) { ${glsl} }
+  vec3 toModel(vec2 z, mat3 ball) { ${glsl} }
   vec2 fromModel(vec3 p, vec2 z, vec3 q) { ${backGLSL} }`;

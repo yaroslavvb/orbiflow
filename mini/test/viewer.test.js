@@ -40,7 +40,7 @@ test('every setting of a view survives its link', () => {
   const link = decode(words);
   for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
   // The camera keeps its place in the pose, and a link of the full app has its own words for it.
-  const others = ['sig', 'pose', 'v', 'zoom', 'pan'];
+  const others = ['sig', 'pose', 'v', 'zoom', 'pan', 'ball'];
   assert.deepEqual(Object.keys(link).sort(), [...Object.keys(unusual), ...others].sort());
 });
 
@@ -62,9 +62,32 @@ test('a camera and an assignment go round through the same link, and a usual val
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
   assert.equal(load('#k=o&rate=99').rate, 16);
-  // Nor is a place on a ball that the full app has turned, however deep it lies.
-  const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
-  assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);
+});
+
+test('a link holds how a ball is turned, and one from before opens with the usual lean', () => {
+  const turned = '-0.9679894842_0.1664499973_0.0789550987_0.1704606972';
+  for (const [sig, tc] of [
+    ['*442', 't2.1.1.1'],
+    ['5.', 't5.1'],
+  ]) {
+    const usual = load(`#k=${sig}&chart=riemann`);
+    const camera = encode(usual, stand(usual).eye.pose()).match(/camera=[^&]*/)[0];
+    const { app, step } = open(`#k=${sig}&chart=riemann&print=clocks&${camera}&ball=${turned}`);
+    const { ball, matrix } = app.eye.pose();
+    close(ball[8], -0.9294184862, sig, 1e-8); // its farthest point is nearly in front
+    assert.match(app.link(), RegExp(`&ball=${turned}$`));
+    assert.match(app.fullAddress(), RegExp(`&chart=riemann&v=[^&]*&ball=${turned}$`));
+    // Another assignment leaves it as it is, and only its own chart tells of it.
+    app.change({ tc });
+    step(10);
+    assert.deepEqual([app.eye.pose().ball, app.eye.pose().matrix], [ball, matrix], sig);
+    app.change({ chart: 'plane' });
+    assert.doesNotMatch(app.link(), /ball=/);
+    const before = open(`#k=${sig}&chart=riemann&${camera}`).app.eye.pose();
+    assert.deepEqual([before.ball, before.matrix], [stand(usual).eye.pose().ball, matrix], sig);
+  }
+  for (const text of ['', '1_2_3', '0_0_0_0', '1_x_0_0'])
+    assert.equal(decode('#k=632&ball=' + text).ball, undefined);
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {

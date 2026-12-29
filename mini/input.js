@@ -44,9 +44,11 @@ export function input(canvas, state, eye, { reset, aim }) {
   // is too narrow far out. A turn and a zoom are about a place on the screen.
   let over; // whether the hand has been over the picture since it came down
   function gesture({ source, at, end, half, about, way: [dx, dy, angle, zoom], runs }) {
-    const { G } = state.scene;
-    const { along, toModel, edge, slide, pans, centered, level, inset = 0.002 } = state.chart;
-    const { center, radius, zoom: scale } = eye.view();
+    const { scene, chart } = state;
+    const { along, edge, slide, pans, centered, level, ball, inset = 0.002 } = chart;
+    // What the hand moves is the model, or the ball that it lies on.
+    const { G, toModel } = ball ?? { G: scene.G, toModel: chart.toModel };
+    const { center, radius, zoom: scale, ball: turned } = eye.view();
     const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
     // Two fingers turn a ring or a rosette by their twist, and by their slide the more the farther they are
     // from its middle. Both together are the turn of a hand that holds it. Within 28 px of it a finger slips.
@@ -81,8 +83,8 @@ export function input(canvas, state, eye, { reset, aim }) {
       if (Math.hypot(...minus(a, b)) > 1e-7) move(a, blend(a, b, 0.5), doublings);
     }
 
-    // Deep in the picture two fingers hold their point after all, for its middle is far away.
-    const held = (!half || level || scale > 16) && !(centered && G.curvature < 0);
+    // On such a ball two fingers hold their point after all, and deep in a picture, for its middle is far away.
+    const held = (!half || level || (ball && allowed(place)) || scale > 16) && !centered;
     if (!held || state.playing) anew();
     if (source === 'wheel') over = allowed(place);
     if (Math.hypot(dx, dy) > 1e-7) {
@@ -100,8 +102,11 @@ export function input(canvas, state, eye, { reset, aim }) {
         else if (allowed(b) && over) move(upTo(b, a), b);
         over ||= !runs && (allowed(a) || allowed(b));
       }
-      // A flick turns Play. Some pictures only go along or round.
-      const [ahead, up] = along ? [lever * along(place, sum(place, by), slip), 0] : [dx, dy];
+      // A flick turns Play. Some pictures only go along or round. In the others Play takes the way of the model in
+      // the middle, and how the ball under it was turned decides which that is.
+      const [x, y] = minus(...[by, [0, 0]].map((z) => chart.toModel(z, turned)));
+      const way = times(Math.hypot(dx, dy) / Math.hypot(x, y), [x, -y]);
+      const [ahead, up] = along ? [lever * along(place, sum(place, by), slip), 0] : way;
       if (runs && state.playing && (along || !slide)) steer(ahead, up);
     }
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
@@ -117,7 +122,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     // A ball stays in the middle of the screen, and a band at its height. There the model
     // slides back under the fingers. Play has every picture by its middle.
     if (zoom) {
-      const stays = level || (G.curvature > 0 && !pans);
+      const stays = level || (scene.G.curvature > 0 && !pans);
       eye.zoom(Math.exp(zoom), stays || (state.playing && !pans) ? center : still);
       const then = times(radius / eye.view().radius, there);
       if (stays && !state.playing && allowed(there) && allowed(then)) move(there, then);

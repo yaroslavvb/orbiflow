@@ -58,7 +58,7 @@ const pictureGLSL = `
   uniform float fine; // the size of this pass beside that of the canvas
   void main() {
     vec2 z = through();
-    vec3 q = toModel(z);
+    vec3 q = toModel(z,ball);
     vec2 right = fine*within(q,dFdx(q)), up = fine*within(q,dFdy(q));
     float rim = chartEdge(z)*lens.z;
     if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
@@ -140,7 +140,7 @@ export function renderer(canvas, run, rebuilt) {
   }
   function paint(picture) {
     const { pose, size, time, smear } = picture;
-    const { matrix, copy: tile, center, radius } = pose;
+    const { matrix, copy: tile, ball, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
     const fineness = finenessAfter(current.before);
@@ -167,7 +167,7 @@ export function renderer(canvas, run, rebuilt) {
     const passes = smear(close / dpr);
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     // Both programs are offered all of this, and take by name what they read.
-    const all = { ...uniforms, ...picture.uniforms, ...halfway(scene, matrix), size, dpr, lens, tile, time };
+    const all = { ...uniforms, ...picture.uniforms, ...halfway(scene, matrix), size, dpr, lens, ball, tile, time };
     const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
       current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
@@ -180,7 +180,7 @@ export function renderer(canvas, run, rebuilt) {
   // a tenth of a second. Do that with the first picture and not under the first touch. One
   // pixel does. The smaller sheets, for a flick, are made here too.
   function warm(show, spread, lens) {
-    const still = { lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
+    const still = { lenses: lens, turns: I3, balls: I3, places: 1, share: [0, 0, 0, 0] };
     const pixel = { width: 1, height: 1 }; // of a sheet, or of the canvas, which has no buffer
     const [[one, two]] = [1, coarse].map(offscreen);
     show({ ...one, ...pixel });

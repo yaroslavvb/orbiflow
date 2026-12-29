@@ -7,7 +7,7 @@ import { homeOf } from '../fold.js';
 import { I3, ORIGIN, apply, compose, inv, minus, mul, placeOf, range, rotation, total } from '../math.js';
 import { shutter } from '../shutter.js';
 import { update } from '../viewer/state.js';
-import { close, example, load, sampleFor, shaped, stand } from './kit.js';
+import { close, example, load, sampleFor, shaped, spaceOf, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
@@ -71,6 +71,26 @@ test('a plane and the balls it goes on show the pattern as near as the other did
     eye.refit(last);
     close(eye.pose().zoom, zoom, id);
     if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
+  }
+});
+
+test('a ball stays as a hand has turned it on another chart, and leans back again at the start', () => {
+  for (const sig of ['*442', '5.']) {
+    const state = load(`#k=${sig}&chart=riemann&paused=1`);
+    const { eye, step } = stand(state);
+    const { ball: start, matrix } = eye.pose();
+    eye.turn([0.36, 0.48, 0.8], 2);
+    step();
+    const { ball } = eye.pose();
+    assert.notDeepEqual(ball, start);
+    for (const id of ['plane', 'riemann']) {
+      const last = state.chart;
+      Object.assign(state, update(state, { chart: id }));
+      eye.refit(last);
+      close([...eye.pose().ball, ...eye.pose().matrix], [...ball, ...matrix], id);
+    }
+    eye.reset();
+    assert.deepEqual(eye.pose().ball, start);
   }
 });
 
@@ -200,12 +220,31 @@ test('Play turns a rosette about its own point on a ball that was rolled, whiche
       eye.transform((t) => G.slide(0.8 * t, 1), 'drag');
       step(30);
       // Where its point stands on the ball, and one beside it.
-      const seen = (p) => apply(inv(eye.pose().matrix), p);
+      const seen = (p) => apply(inv(mul(eye.pose().matrix, eye.pose().ball)), p);
       const [point, beside] = [ORIGIN, G.polar(0.3, 1)].map(seen);
       step(600);
       close(seen(ORIGIN), point, sig, 1e-6);
       assert.ok(G.dist(seen(G.polar(0.3, 1)), beside) > 0.02, sig);
     }
+});
+
+test('Play goes on as it would while a hand rolls the ball under it, also on its way to another line', () => {
+  const [alone, held] = [false, true].map((rolls) => {
+    const state = load('#k=*442&chart=riemann&play=1');
+    const { eye, step } = stand(state);
+    step(20);
+    const [way] = eye.ways();
+    eye.join(way);
+    Object.assign(state, update(state, { dir: String(way.angle), path: way }));
+    for (let i = 0; i < 400; i++) {
+      if (rolls) eye.transform((t) => spaceOf(state).slide(0.02 * t, i / 50), 'drag');
+      step();
+    }
+    return eye.pose();
+  });
+  close([...held.matrix, ...held.course], [...alone.matrix, ...alone.course], '', 1e-9);
+  assert.deepEqual(held.copy, alone.copy);
+  assert.notDeepEqual(held.ball, alone.ball);
 });
 
 test('the camera knows how fast a ring goes, however many periods close it', () => {
@@ -465,44 +504,55 @@ test('a pass looks where the picture has what a pixel showed at another time', (
     ['#k=*642', 0.05],
     ['#k=2222', 0.02],
     ['#k=*532&chart=globe', 0.05],
+    ['#k=2222&chart=riemann', 0.02],
+    ['#k=5.&chart=riemann', 0.02],
   ]) {
     const state = load(hash);
     const { chart, scene } = state;
     const { G } = scene;
-    // A pan, a turn and a zoom at once, for so many pictures and a part of one.
+    // A pan, a turn and a zoom at once, for so many pictures and a part of one. Under a ball that turns the
+    // model goes its own way, as in Play.
     function go(pictures) {
       const { eye } = stand(state, wide);
       let shot;
       for (let left = pictures; left > 1e-9; left--) {
         const part = Math.min(1, left);
-        eye.transform((t) => G.slide(pan * part * t, 0.4), 'pan');
+        eye.transform((t) => spaceOf(state).slide(pan * part * t, 0.4), 'pan');
         eye.turn(ORIGIN, 0.03 * part);
+        state.chart = { ...chart, ball: undefined };
+        if (chart.ball) eye.transform((t) => G.rotate(G.polar(0.4, 2), 0.03 * part * t), 'play');
+        state.chart = chart;
         eye.zoom(1.02 ** part, [900, 400]);
         shot = eye.expose(1 / 120);
       }
       return { shot, view: eye.view() };
     }
     // From a pixel to the model that a view shows there, and back.
-    const seen = ([x, y, r], [u, v]) => chart.toModel([(u - x) / r, (y - v) / r]);
-    const shown = ([x, y, r], p) => {
-      const [u, v] = chart.fromModel(p);
+    const seen = ([x, y, r], ball, [u, v]) => chart.toModel([(u - x) / r, (y - v) / r], ball);
+    const shown = ([x, y, r], ball, p) => {
+      const [u, v] = chart.fromModel(p, ball);
       return [x + u * r, y - v * r];
     };
     const { shot } = go(20);
-    const { lenses, turns } = shot.smear(1).at(-1);
-    const lens = [...shot.pose.center, shot.pose.radius];
+    const { lenses, turns, balls } = shot.smear(1).at(-1);
+    const { center, radius, ball } = shot.pose;
+    const lens = [...center, radius];
     // Two pictures lie in this exposure, and both its ends are dark.
     assert.equal(turns.length, 4);
     [1, 2, 4, 5].forEach((sixth, i) => {
-      const { center, radius, matrix } = go(20 - (2 * sixth) / 6).view;
+      const { center, radius, matrix, ball: was } = go(20 - (2 * sixth) / 6).view;
       for (const pixel of [
         [860, 480],
         [700, 300],
         [1000, 650],
       ]) {
         const back = mul(G.inverse(shot.pose.matrix), matrix);
-        const [x, y] = shown(lens, apply(back, seen([...center, radius], pixel)));
-        const look = shown(lenses.slice(3 * i, 3 * i + 3), apply(turns[i], seen(lens, pixel)));
+        const [x, y] = shown(lens, ball, apply(back, seen([...center, radius], was, pixel)));
+        const look = shown(
+          lenses.slice(3 * i, 3 * i + 3),
+          ball,
+          apply(turns[i], seen(lens, balls[i], pixel)),
+        );
         const off = Math.hypot(look[0] - x, look[1] - y);
         const way = Math.hypot(pixel[0] - x, pixel[1] - y);
         assert.ok(way > 1 && off < 0.06 * way, `${hash}: ${off} px off after ${way}`);

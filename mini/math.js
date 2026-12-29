@@ -172,3 +172,13 @@ export const spaces = {
   E: space('E', 0),
   H: space('H', -1, Math.sinh, Math.cosh),
 };
+
+// A turn of a ball in a link is a quaternion, with the opposite of the usual sign of w. That is the four
+// numbers of the turn in another order, and the same change of order leads back.
+const reorder = ([a, b, c, d]) => [-d, c, b, -a];
+export const quaternionOf = (m) => reorder(spaces.S.spinor(m));
+export function turnOf(quaternion) {
+  const size = Math.hypot(...quaternion);
+  if (quaternion.length === 4 && size > 1e-8 && isFinite(size))
+    return spaces.S.matrixOf(unit(reorder(quaternion), size), 1);
+}

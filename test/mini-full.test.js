@@ -34,6 +34,7 @@ import {
   projectEuclid,
   unprojectEuclid,
 } from '../src/euclid-chart.js';
+import { ballOf, ballToken } from '../src/page-address.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcLocate, tcPlan } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcClear, tcFresh, tcImages, tcParse, tcSet } from '../src/tc-store.js';
@@ -44,7 +45,7 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
@@ -257,6 +258,26 @@ test('the maps of a ball and the two balls of a plane are those of the full app'
       close(chart.toModel([(u - G.cx) / unit, (G.cy - v) / unit]), p, id, 1e-6);
       close(chart.toModel(chart.fromModel(p)), p, id, 1e-6);
     }
+  }
+});
+
+test('a ball that a hand has turned in the one app stands so in the other', () => {
+  const view = ballOf('-0.9679895_0.16645_0.0789551_0.1704607');
+  for (const sig of ['*442', '632', '2222', 'o', '22x', '5.', '*3.', '.']) {
+    const hash = `#k=${sig}&chart=riemann&v=${sig.endsWith('.') ? '3.2_3.2_.4' : '.3_-.2_.4'}&ball=${ballToken(view)}&z=1.5&pan=.2_-.1`;
+    const state = load(hash);
+    const { eye } = stand(state);
+    eye.reset(decode(hash));
+    const { matrix, ball, zoom, pan } = eye.pose();
+    close(ball, transpose(view), sig, 1e-6);
+    close([zoom, ...pan], [1.5, 0.2, -0.1], sig);
+    // Its own link holds that, and Full hands it back.
+    const again = decode(encode(state, eye.pose()));
+    close([...again.ball, ...again.pose.matrix], [...ball, ...matrix], sig, 1e-9);
+    const there = new URLSearchParams(new URL(fullLink(state, eye.pose(), new URL(github))).hash.slice(1));
+    close(ballOf(there.get('ball')), view, sig, 1e-6);
+    assert.deepEqual([there.get('z'), there.get('pan')], ['1.5', '0.2_-0.1'], sig);
+    if (!sig.endsWith('.')) close(standing('#' + there), matrix, sig, 1e-6);
   }
 });
 
