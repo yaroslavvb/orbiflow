@@ -381,7 +381,7 @@ test('a look at a wallpaper on Riemann\'s sphere takes nothing from the ways of 
   let ways = 0;
   for (const [sig, kind] of [['*642', 'k0'], ['3333', 'f0'], ['oo', ''], ['*532', 'f0'], ['432', 'f0'], ['1', ''], ['22', 'f0'], ['x', '']]) for (const chart of ['', ...(createPlayRig(sig).m.kind === 'S' ? ['peirce', 'mercator'] : ['band'])]) {
     const make = (deps) => { const rig = createPlayRig(sig, { chart, deps }); if (kind) bring(rig.m, kindsOf(rig.m).find((x) => x.id === kind).p); return rig; }, plain = make({});
-    // (and the view w = 1/z of the wallpaper groups is that sphere too)
+    // (nor from what comes after one on the inverted plane, w = 1/z, where Play goes on the plane itself)
     for (const flat of ['riemann', 'inverted']) {
       const after = make({ activeEuclidChart: () => flat });
       for (const dir of some(waysOf(plain).concat(plain.ctrl.pathTicks()), 3)) {
