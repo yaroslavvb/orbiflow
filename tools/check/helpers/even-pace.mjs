@@ -15,10 +15,12 @@ function cardTakes(ms) {
   P.getParameter = function (p) { return p === DISJOINT ? false : was.getParameter.call(this, p); };
 }
 
-/** A page at a device's size on that clock and that card, its Jets having run for `warm` frames. */
+// What the card of a device calls itself, by which the page knows how much to ask of it (src/device-profile.js): the Pixel 10's begins at level 1.
+const CARDS = { 'ipad-chrome': 'Apple GPU', 'pixel-9': 'Mali-G715', 'pixel-10': 'PowerVR D-Series DXT-48-1536' };
+/** A page at a device's size on that clock and with that card, its Jets having run for `warm` frames. */
 export async function pageOn(id, hash, { ms = 5, warm = 200 } = {}) {
-  const device = pickDevices(id)[0], ipad = id.startsWith('ipad'), ctx = await browser.newContext({ ...contextOf(device), serviceWorkers: 'block' });
-  await ctx.addInitScript(steppedInit, { card: ipad ? 'Apple GPU' : id.startsWith('pixel') ? 'Mali-G715' : '', ipad, alike: true });
+  const device = pickDevices(id)[0], ctx = await browser.newContext({ ...contextOf(device), serviceWorkers: 'block' });
+  await ctx.addInitScript(steppedInit, { card: CARDS[id] || '', ipad: id.startsWith('ipad'), alike: true });
   await ctx.addInitScript(cardTakes, ms);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text()); });
@@ -33,7 +35,8 @@ export async function pageOn(id, hash, { ms = 5, warm = 200 } = {}) {
  * change by in the frame after, as a part of the two together: near 0 where a place goes on evenly, and 1 where it stands and leaps by turns.
  *   stands   the part of all the change that is in squares that stand and leap (over a half; an eddy that comes through a square and is gone may come to that too, in one of a thousand)
  *   moves    how much a square that changes at all changes in a frame, in levels of 255;   part   how many of the squares do
- *   window   whether the page has a window of finer ink over the picture;   hot   whether it takes the card for a late one;   pops   how many pops the page itself has counted in them, and in the `lead` frames before them
+ *   window   whether the page has a window of finer ink over the picture;   hot   whether it takes the card for a late one;   level   its quality (0 the full one);   pops   how many pops the page itself has counted in them, and in the
+ *            `lead` frames before them
  */
 export const evenPace = (page, { frames = 21, cell = 32, lead = 0 } = {}) => page.evaluate(async ({ frames, cell, lead }) => {
   const S = window.__step, o = window.orbiflow, pops = () => o.fidelity.get().pops || 0, before = pops();
@@ -70,5 +73,5 @@ export const evenPace = (page, { frames = 21, cell = 32, lead = 0 } = {}) => pag
     sum += much; moving++; if (turn / way > 0.5) stands += much;
   }
   const f = o.fluid();
-  return { stands: stands / sum, moves: sum / Math.max(1, moving), part: moving / (wide * high), window: !!(f.sphereZoomActive || f.hypZoomActive || f.zoomActive), hot: f.gpuHot, pops: pops() - before };
+  return { stands: stands / sum, moves: sum / Math.max(1, moving), part: moving / (wide * high), window: !!(f.sphereZoomActive || f.hypZoomActive || f.zoomActive), hot: f.gpuHot, level: o.perf.tier().tier, pops: pops() - before };
 }, { frames, cell, lead });

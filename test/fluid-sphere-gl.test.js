@@ -61,7 +61,7 @@ function createMockSphereGL({ fboFloatComplete = true, maxDrawBuffers = 0, maxCo
     }
     if (src.includes('uGroupTex') && src.includes('uGroupSize')) return 'BAKE_FOLD_FS';
     if (src.includes('uDyeHat')) return 'MACCORMACK_DYE_FS';
-    if (src.includes('uPktRange') && src.includes('uPktColor')) return 'SPLAT_DYE_FS';
+    if (src.includes('uPktRange') && src.includes('uPktColor') && src.includes('uTarget')) return 'SPLAT_DYE_FS';
     if (src.includes('uPktRange') && src.includes('uSplatV3')) return 'SPLAT_VEL_FS';
     if (src.includes('uReachRad') && !src.includes('uDyeHat')) return 'SEEP_DYE_FS';
     if (src.includes('uGroupTex') && src.includes('uVelocity')) return 'SYNC_VEL_FS';
@@ -780,11 +780,15 @@ test('sphere fluid motion surrogate: dyeTex, highResTouch iters, half-cadence st
     assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier: 0, gpuClass: 'mobile_mid' }), true);
     assert.equal(stats.drawsByProgram.size, 0, 'odd surrogate frame must skip PDE GPU passes on mobile/Tier 1+');
 
-    // Step 3 (even tick 2): runs PDE with buffered splats flushed (2 packets -> at least 2 SPLAT_DYE_FS draws)
+    // Step 3 (even tick 2): runs PDE with buffered splats flushed (their pushes in a pass, and their ink in the one pass that carries the ink)
     stats.drawsByProgram.clear();
+    const { uniform1i } = gl, told = [];
+    gl.uniform1i = (loc, v) => { if (loc?.name === 'uPktCount') told.push(v); uniform1i(loc, v); };
     assert.equal(solver.step({ dt: 1 / 60, splats: null, motionAlpha: 0.8, tier: 0, gpuClass: 'mobile_mid' }), true);
+    gl.uniform1i = uniform1i;
     assert.equal(stats.drawsByProgram.get('PRESSURE_FS'), 6 * 6);
-    assert.ok((stats.drawsByProgram.get('SPLAT_DYE_FS') || 0) >= 6, 'buffered splats flushed on next PDE step');
+    assert.deepEqual([stats.drawsByProgram.get('SPLAT_VEL_FS'), stats.drawsByProgram.get('SPLAT_DYE_FS') || 0, stats.drawsByProgram.get('ADVECT_DYE_FS')], [6, 0, 6]);
+    assert.deepEqual(told, [splats.length, 0, splats.length], 'buffered splats flushed on next PDE step');
 
     // 3. 2-pass coprime SO(3) tent shutter on Globe (nTaps > 1, open > 0, distinct before.view)
     const progsBeforeTent = stats.programsCompiled;
@@ -1598,6 +1602,25 @@ test('a step that is put off asks nothing of the film, and the one after it has 
   two(1 / 30, {}, 40);
   assert.ok(Math.abs(numbers.ADVECT_VEL_FS.uDt - 1 / 20) < 1e-9);
   assert.equal(counted.reduce((a, n) => a + n, 0) / 2, 72);
+  solver.destroy();
+});
+
+test('where the ink is carried in one pass, that pass lays the jets\' last spots too, once: not in the second part of a long step, and a hand\'s strokes have a pass of their own', () => {
+  // (since Mon 28 Dec 2026: a pass over the six faces to lay them took the card as long as the one that carries the ink, and the ball takes that step in every picture)
+  const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' }), told = [], { uniform1i } = gl;
+  gl.uniform1i = (loc, v) => { if (loc?.name === 'uPktCount') told.push(v); uniform1i(loc, v); };
+  solver.setDomain(buildFluidDomain(makeModel(parseSignature('2*2'))), { preserve: false });
+  const jet = { kind: 'S', copies: [{ p: [0, 0, 1], v: [0.4, 0, 0] }], radius: 0.05, color: [0, 1, 0] }, jets = (n) => Array(n).fill(jet), stroke = { ...jet, isBrush: true };
+  /** How many splats each pass is told that lays any (the flow's first, and 0 where the ink is carried and nothing laid), and the passes that only lay ink. */
+  const step = (more, splats = jets(3)) => { told.length = 0; stats.drawsByProgram.clear(); assert.equal(solver.step({ dt: 1 / 60, splats, dyeAdvect: 'semilag', ...more }), true); return [told.slice(), (stats.drawsByProgram.get('SPLAT_DYE_FS') || 0) / 2]; };
+  assert.deepEqual(step({}), [[3, 0, 3], 0]);
+  assert.deepEqual(step({}, []), [[0], 0], 'with no splats none are laid again');
+  assert.deepEqual(step({ dt: 1 / 12, chart: 'stereo' }), [[3, 0, 3, 0], 0], 'a long step has two parts at the pace of this chart');
+  assert.deepEqual(step({}, jets(10)), [[8, 2, 8, 0, 2], 1], 'as many as a pass takes, and the rest with the ink');
+  assert.deepEqual(step({}, [...jets(2), stroke]), [[3, 3, 0], 1], 'a hand draws');
+  assert.deepEqual(step({ dyeAdvect: 'maccormack' }), [[3, 3, 0], 1], 'the ink is carried in two passes');
+  assert.deepEqual(step({ useFuse: false }), [[3, 3, 0], 1], 'no passes are shared');
+  assert.deepEqual(step({ flowOnly: true }), [[3], 0], 'the ink stands still');
   solver.destroy();
 });
 

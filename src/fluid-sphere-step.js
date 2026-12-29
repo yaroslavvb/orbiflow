@@ -10,6 +10,8 @@ import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 const PRESSURE_OMEGA = 0.85;
 /** The flow is carried this many seconds in one step at the most, before the chart's pace. */
 const STEP_MOST_S = 1 / 12;
+/** The jets drive the flow no faster than this, in the ball's radii a second: the most that was measured is 2.3 (surface 1, Mon 28 Dec 2026). */
+const JETS_SPEED_MOST = 4;
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseIters`: the pressure's iterations at rest; `hand`: fluid-sphere-hand.js. */
 export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, programs, folds, laySplats, hand, setPassState }) {
@@ -35,6 +37,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     fuse: false, fuseFold: 0, semilag: false, skipSyncVel: false, calm: false,
     dt: 0, iters: 0, curl: 0, velDissip: 0, dyeDissip: 0,            // `dt`: how long the flow carries in one part of the step
     seep: 0, seepCap: 0, reachRad: 0, reachCos: 0, reachSin: 0,
+    spots: 0,                                                        // how many packets of splats wait for the next pass that carries the ink, to be laid by it
     far: null,                                                       // what gives the far part of the pressure (fluid-gl-far.js), or null
     film: null,                                                      // time that runs backwards ("Time + Color", fluid-turn-gl.js), or null
   };
@@ -180,9 +183,11 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   /** Dye RK2 advection (+ fused syncDye when fluid.fusePasses is on): the whole of it, or the predictor that MacCormack corrects. */
   function carryInk() {
     const { dyeCube, dyeTmpCube } = ball, w = now.dyeMrtW, { advectDyeP } = now.dye;
-    const table = now.fuseFold ? folds.dyeTable(w) : null;
+    const table = now.fuseFold ? folds.dyeTable(w) : null, { spots } = now;
     bindAdvectDye(advectDyeP, dyeCube, now.dt, now.semilag ? now.dyeDissip : 1.0, now.fuseFold, now.semilag && now.fuse ? now.seep : 0.0, now.seepCap, now.reachCos, now.reachSin);
     if (now.semilag) {
+      if (spots) laySplats.tellSpots(advectDyeP.u, spots);
+      now.spots = 0;
       targets.blitCube(dyeCube.write, advectDyeP, w, table, 2);
       dyeCube.swap();
     } else {
@@ -256,6 +261,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform1i(p.u.uDye, srcDyeCube.read.attach(1));
     folds.bindState(p.u, 2, 3, ball.dyeRes, !!fuseArg);
     gl.uniform1i(p.u.uFuseFold, fuseArg);
+    gl.uniform1i(p.u.uPktCount, 0);
     // (MacCormack takes the way there and back for what the reading loses: read sharper on the way there than on the way back, it gives the ink more than it
     //  had, and old plumes get teeth like a comb's. Where swirl is added the eddies hide them, and that look is left as it is)
     gl.uniform1i(p.u.uSharp, now.semilag || (now.curl > 0 && !now.film) ? 1 : 0);
@@ -308,8 +314,11 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     now.far = ask.far;
     now.film = film;
     setPassState();
-    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly);
-    if (film && effSplats?.some((pkt) => pkt?.isBrush)) onStrokes(true, () => laySplats.strokes(effSplats, dyeMrtW));
+    // (where the ink is carried in one pass, that lays its spots too. A hand's strokes have a pass of their own as they had: the flow under a finger brings the
+    //  ink from further away than the jets' does, and with a film they are laid a second time, from the same buffers)
+    const drawn = !!effSplats?.some((pkt) => pkt?.isBrush), carry = now.semilag && now.fuse && !ask.flowOnly && !drawn ? JETS_SPEED_MOST * now.dt : 0;
+    now.spots = effSplats && effSplats.length > 0 ? laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly, carry) : 0;
+    if (film && drawn) onStrokes(true, () => laySplats.strokes(effSplats, dyeMrtW));
     // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
     //  are left out: stirFlow)
     now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;

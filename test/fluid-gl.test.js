@@ -4151,7 +4151,7 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
   // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window. And until Mon 28 Dec 2026 its own
   // ink went on in every second frame, though it is seen beside the window: over 62 % of his picture of 2∗2, stereographic at 1.52)
   const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarGain: 'evened', uWind: 'carried', uSharp: 'ink' };
-  const run = (gpuClass, chart, on) => {
+  const run = (gpuClass, chart, on, tier = 0) => {
     const env = createMockWebGL2Env({ fboFloatComplete: true });
     try {
       resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
@@ -4159,13 +4159,13 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
       gl.useProgram = (p) => { prog = p; useProgram(p); };
       gl.uniform1f = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
       gl.drawArrays = (...args) => { const kind = Object.keys(KIND).find((u) => prog?.uniforms.includes(u)); if (kind && !prog.uniforms.includes('uHalfR')) { const { uDt = 0, uDissip = 0 } = told.get(prog) || {}; passes.push(`${KIND[kind]} ${uDt.toFixed(5)} ${uDissip.toFixed(5)}`); } drawArrays(...args); };
-      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
       f.setVisible(true);
       f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
       for (let i = 0; i < 76; i++) {
         passes = [];
         f.queueSplat({ kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }], color: [0.3, 0.9, 0.8], radius: 0.04 });
-        f.step(1 / 60, { tier: 0 });
+        f.step(1 / 60, { tier, gpuClass });
         if (i >= 60) frames.push(passes);
         f.render(view);
       }
@@ -4180,6 +4180,12 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
     assert.ok(home.ink.every((n) => n > 0 && n === home.ink[0]), `${at}: without the window the ink goes on in every frame`);
     assert.deepEqual(under.ink, home.ink, `${at}: and so it does under it`);
     assert.deepEqual(under.dt, home.dt, `${at}: for as long`);
+  }
+  // (at a lower level a card puts off every second step of a ball: a phone from level 1 on, where his Pixel 10 begins. The window goes on in every frame there too, and now the ball beside it does)
+  for (const [gpuClass, tier] of [['mobile_mid', 1], ['desktop_igpu', 1], ['mobile_low', 2], ['tablet_high', 2]]) {
+    const under = run(gpuClass, 'stereo', true, tier), home = run(gpuClass, 'stereo', false, tier), at = `${gpuClass} at level ${tier}`;
+    assert.ok(home.ink.every((n, i) => n === home.ink[i & 1]) && home.ink[0] * home.ink[1] === 0 && home.dt[0] > 1 / 31, `${at}: without the window it takes the time of two frames in every second one (${home.ink}, of ${home.dt[0]} s)`);
+    assert.ok(under.ink.every((n) => n > 0 && n === under.ink[0]) && under.dt.every((dt) => Math.abs(2 * dt - home.dt[0]) < 2e-5), `${at}: under it a step in every frame (${under.ink}, of ${under.dt[0]} s)`);
   }
 });
 

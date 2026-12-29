@@ -216,24 +216,12 @@ uniform vec4 uPktRange[8];`,
 ` + clampVel3GLSL('vel'),
 };
 
-// The spots of ink of a batch of splats.
-export const SPLAT_DYE_SPEC = {
-  usesFold: true,
-  uniforms: `uniform samplerCube uTarget;
-uniform sampler2D uGrpTex;
-uniform int uUseFold;
-uniform int uIdIdx;
-uniform int uRes;
-uniform vec3 uSplatQ[64];
+// The spots of ink of a batch of splats, laid on the ink `cur` of the place q (one that is brought home); none is narrower than minR.
+const SPOTS_UNIFORMS_GLSL = `uniform vec3 uSplatQ[64];
 uniform int uPktCount;
 uniform vec4 uPktRange[8];
-uniform vec3 uPktColor[8];`,
-  helpers: GROUP_GLSL + SPLAT_W_GLSL,
-  evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
-  vec4 cur = textureLod(uTarget, p, 0.0);
-  float minR = 0.85 * (2.0 / float(uRes)) * invLen;
-` + foldDyeSetupGLSL('uUseFold') + `
-
+uniform vec3 uPktColor[8];`;
+const LAY_SPOTS_GLSL = SPLAT_W_GLSL + `vec4 laySpots(vec4 cur, vec3 q, float minR) {
   for (int m = 0; m < 8; m++) {
     if (m >= uPktCount) break;
     vec4 pr = uPktRange[m];
@@ -254,7 +242,25 @@ uniform vec3 uPktColor[8];`,
 ` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uPktColor[m]', 'hard', '      ') + `
     }
   }
-  return cur;`,
+  return cur;
+}
+`;
+
+// … in a pass of their own.
+export const SPLAT_DYE_SPEC = {
+  usesFold: true,
+  uniforms: `uniform samplerCube uTarget;
+uniform sampler2D uGrpTex;
+uniform int uUseFold;
+uniform int uIdIdx;
+uniform int uRes;
+${SPOTS_UNIFORMS_GLSL}`,
+  helpers: GROUP_GLSL + LAY_SPOTS_GLSL,
+  evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
+  vec4 cur = textureLod(uTarget, p, 0.0);
+  float minR = 0.85 * (2.0 / float(uRes)) * invLen;
+` + foldDyeSetupGLSL('uUseFold') + `
+  return laySpots(cur, q, minR);`,
 };
 
 // The same flow in every copy: the base cell's, turned.
@@ -444,13 +450,15 @@ export const ADVECT_VEL_SPEC = {
 ` + clampVel3GLSL('outV'),
 };
 
-// The ink carried back along the flow for a step, in one pass, read sharp where a face has the texels for it.
+// The ink carried back along the flow for a step, in one pass, read sharp where a face has the texels for it. The spots of a last batch of splats are laid in the same pass (uPktCount: none, 0), as in one before it:
+// on the ink at the place that it comes from. (A pass over the six faces takes as long as this whole one, and until Mon 28 Dec 2026 they had one of their own.)
 export const ADVECT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uVelocity;\nuniform samplerCube uDye;\n${SPHERE_FOLD_UNIFORMS}
 uniform float uDt;\nuniform float uDissip;\nuniform float uSeepRate;\nuniform float uSeepCap;\nuniform vec2 uReachCS;
-uniform int uSharp;                      // (0: read as the way back is, by MACCORMACK_DYE_SPEC)`,
-  helpers: GROUP_GLSL + '\n' + CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL + `
+uniform int uSharp;                      // (0: read as the way back is, by MACCORMACK_DYE_SPEC)
+${SPOTS_UNIFORMS_GLSL}`,
+  helpers: GROUP_GLSL + '\n' + LAY_SPOTS_GLSL + CUBE_FACE_DIR_GLSL + DOMINANT_CUBE_FACE_UV_GLSL + `
 vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
   vec4 hw = textureLod(tex, p, 0.0);
   float res = float(textureSize(tex, 0).x);
@@ -478,7 +486,9 @@ vec4 sampleCubeAdvectClamped(samplerCube tex, vec3 p) {
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
 ` + foldDyeSetupGLSL('uFuseFold') + `
   vec3 pPrev = rk2Trace(uVelocity, q, -uDt);
-  vec4 cur = clamp(uDissip * sampleCubeAdvectClamped(uDye, pPrev), vec4(0.0), vec4(1.0));
+  vec4 cur = sampleCubeAdvectClamped(uDye, pPrev);
+  if (uPktCount > 0) cur = laySpots(cur, pPrev, 0.85 * (2.0 / float(uRes)) * invLen);
+  cur = clamp(uDissip * cur, vec4(0.0), vec4(1.0));
 ` + sphereSeepGLSL('uDye', 'uReachCS.x', 'uReachCS.y', true) + `
   return cur;`,
 };

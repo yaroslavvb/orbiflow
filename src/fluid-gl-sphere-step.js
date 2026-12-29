@@ -25,7 +25,7 @@ function readSphereKnobs(ctx, sg, stepOpts, S) {
   S.kAdvS = plan.sphereAdvect(null, S);
 }
 
-/** Whether the window lies over the ball's picture (childCoveredS): how its ink is carried goes by that. Gives whether it is held down. */
+/** Whether the window lies over the ball's picture (childCoveredS): how the ball's ink is carried goes by that, and that no step is put off. Gives whether it is held down. */
 function readCover(ctx, S) {
   const { sphereZoomGL, lastShut } = ctx, { playOrPaint, mAlpha } = S;
   const suppressed = !!(sphereZoomGL && (
@@ -74,8 +74,9 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       zooming: isZooming,
       playing: S.isPlaying,
       painting: S.isPainting,
-      // (for a film no step of a long frame is put off: with the next it would be longer than a step carries)
-      forceStep: S.forceStep || (S.filmed && S.dt > plan.PAIRED_FRAME_MOST),
+      // (a card at a lower level puts off every second step of a ball, his phone's always; not under a window, which goes on in every frame and leaves the rest of the
+      //  picture to the ball. And for a film no step of a long frame is put off: with the next it would be longer than a step carries)
+      forceStep: S.forceStep || S.childCoveredS || (S.filmed && S.dt > plan.PAIRED_FRAME_MOST),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       far: ctx.farPart,

@@ -151,13 +151,13 @@ test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveB
 
 /**
  * What the ball's cube and its window are asked for in two seconds: `frames`, how long each picture stands, in sixtieths of a second, round and round; `cover`, how much of the window is seen (0: there is none); `comes`, for how
- * many frames it stands, is gone, and stands again.
+ * many frames it stands, is gone, and stands again. `kept`: of which of its steps the cube is told that it may not be put off.
  */
 const film = { flow() {}, keep() {} };
 function twoSecondsOf(frames, { filmed, dev, cover = 1, hot = false, comes = 0, multiscale = false }) {
-  const steps = [], windows = [];
+  const steps = [], windows = [], kept = [];
   let time = 0;
-  const sg = { isReady: () => true, simFaceRes: 160, dyeFaceRes: 768, velTex: () => ({}), dyeTex: () => ({}), step: (o) => { steps.push({ ...o, dyeAdvect: undefined, stepClock: undefined, splats: (o.splats || []).map((x) => x.n) }); return true; } };
+  const sg = { isReady: () => true, simFaceRes: 160, dyeFaceRes: 768, velTex: () => ({}), dyeTex: () => ({}), step: (o) => { steps.push({ ...o, dyeAdvect: undefined, stepClock: undefined, forceStep: undefined, splats: (o.splats || []).map((x) => x.n) }); kept.push(!!o.forceStep); return true; } };
   const sphereZoomGL = { isActive: () => cover > 0, blendWeight: () => cover, effectiveBlendWeight: () => cover, dyeRes: 1280, step: (o) => { windows.push(o); return true; }, applySplatBatch: () => true };
   const ctx = sphereCtx(sg, sphereZoomGL, { lastShut: null, lastViewS: null, dev, devGl: dev, gpuHot: hot, multiscale, ballFilmed: () => filmed, ballFilm: film });
   for (let i = 0; time < 2 - 1e-9; i++) {
@@ -167,7 +167,7 @@ function twoSecondsOf(frames, { filmed, dev, cover = 1, hot = false, comes = 0, 
     stepFluidFrame(ctx, dt, { tier: 1 });
     time += dt;
   }
-  return { steps, windows, frames: Math.round(time * 60), time };
+  return { steps, windows, kept, frames: Math.round(time * 60), time };
 }
 // (Telemetry of Mon 28 Dec 2026, 15:25 to 15:41: 2∗2, stereographic at 1.52, on his laptop. The window of finer ink has a quarter of that picture whole, and beside it the ball's own ink stood still in every second picture, or in four of five while the card was late)
 test('under its window of finer ink a ball takes in every frame the very step that it takes without one, on every device, with a film and without, on a late card too, and so does the window', () => {
@@ -180,6 +180,8 @@ test('under its window of finer ink a ball takes in every frame the very step th
       const under = twoSecondsOf(frames, { filmed, dev, hot, ...how });
       assert.deepEqual(under.steps, bare.steps, `${at}, ${JSON.stringify(how)}: the ball`);
       if (!how.comes) assert.deepEqual(under.windows.map((x) => x.dt), bare.steps.map((x) => x.dt), `${at}, ${JSON.stringify(how)}: the window`);
+      // (a card at a lower level puts off every second step of a ball, fluid-sphere-step.js)
+      if (!how.comes) assert.ok(under.kept.every(Boolean) && (filmed || !bare.kept.some(Boolean)), `${at}, ${JSON.stringify(how)}: under the window no step of the ball is put off`);
     }
   }
 });

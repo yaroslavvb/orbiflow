@@ -726,8 +726,9 @@ test('432 on the stereographic view, at home and under its window: the jets and 
       let laid = 0, carried = 0, steps = 0, layers = 0;
       for (let i = 0; i < 120; i++) {
         for (const x of p.step()) {
-          // (a pass of the ink writes three faces, and one of the flow six: the first of the two is counted)
-          if (x.tag === 'SPLAT_DYE_FS' && !x.set.uFaceBase) laid += x.set.uPktCount;
+          // (a pass of the ink writes three faces, and one of the flow six: the first of the two is counted. The ink is carried in one pass here, and laid by it)
+          if (x.tag === 'ADVECT_DYE_FS' && !x.set.uFaceBase) laid += x.set.uPktCount;
+          assert.notEqual(x.tag, 'SPLAT_DYE_FS');
           if (x.tag === 'ADVECT_VEL_FS') { carried += x.set.uDt / pace; steps++; }
         }
         layers += p.draw().filter((x) => x.tag === 'film:layer').length;

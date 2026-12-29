@@ -6,19 +6,20 @@ import { evenPace, pageOn } from '../helpers/even-pace.mjs';
 // the rest, was taken to be hidden by it, and went on in every second picture, or in every fifth while the card was late: the middle flowed at sixty pictures a second and all about it stood and leapt, at 30 or 12.
 //
 // The measure (even-pace.mjs): how much each small square of the picture changes from one frame to the next, and whether that is about the same in the frame after, or the square stands and leaps by turns. The list: every chart of the ball, and one far in, without colours, with
-// an offset in time and with a reversal, on a card that is late and one in time, on his laptop, an iPad and a phone; and the windows of the two planes beside them, where the piece has always gone on with its window.
+// an offset in time and with a reversal, on a card that is late and one in time, on his laptop, an iPad and two phones, of which one begins at quality level 1; and the windows of the two planes beside them, where the piece has always gone on
+// with its window.
 const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', LATE = 14, IN_TIME = 5;
 const OF = (chart, z, sig, more = '') => `k=${sig}&chart=${chart}&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=${z}&marks=0${more}`;
 
 async function evenOn(views, what) {
   const err0 = errors.length, bad = [], said = [];
-  for (const [name, id, hash, ms] of views) {
+  for (const [name, id, hash, ms, level = 0] of views) {
     const { ctx, page } = await pageOn(id, hash, { ms }), r = await evenPace(page, { lead: hash === HIS ? 100 : 0 }).finally(() => ctx.close());
-    const line = `${name}, ${id}, a card ${ms === LATE ? 'that is late' : 'in time'}: ${(100 * r.stands).toFixed(2)} % of what changes stands and leaps, ${r.pops} pops; ${r.moves.toFixed(1)} levels a frame over ${(100 * r.part).toFixed(0)} % of the picture`;
+    const line = `${name}, ${id}, a card ${ms === LATE ? 'that is late' : 'in time'}, level ${r.level}: ${(100 * r.stands).toFixed(2)} % of what changes stands and leaps, ${r.pops} pops; ${r.moves.toFixed(1)} of 255 a frame over ${(100 * r.part).toFixed(0)} % of the picture`;
     said.push(line);
     // (on the build before 58 % in his view on a late card and 60 on one in time, 41 in Peirce's square, 33 on Lambert's disc, 6 on the hemisphere, 5 on the globe four times nearer, and 0.7 on the globe at 1.6, where the window
     //  leaves but a rim. Now 0.12 at the most, and on the two planes 0.03, as it was. And the page counted 5 pops in the 121 pictures of his view on a late card)
-    if (!(r.window && r.part > 0.05 && r.stands < 0.003 && r.pops === 0 && (id !== 'laptop' || r.hot === (ms === LATE)))) bad.push(`${line}${r.window ? '' : '; it has no window'}${id === 'laptop' && r.hot !== (ms === LATE) ? '; the page takes the card for another' : ''}`);
+    if (!(r.window && r.part > 0.05 && r.stands < 0.003 && r.pops === 0 && r.level === level && (id !== 'laptop' || r.hot === (ms === LATE)))) bad.push(`${line}${r.window ? '' : '; it has no window'}${r.level !== level || (id === 'laptop' && r.hot !== (ms === LATE)) ? '; the page takes the card for another' : ''}`);
   }
   ok(bad.length === 0, what, bad.length ? bad.join(' | ') : said.join(' | '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
@@ -31,7 +32,7 @@ section('The Jets of a zoomed ball go on in every picture beside its window of f
 ], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 60);
 
 section('The Jets go on in every picture beside a window of finer ink: a ball on a tablet and on a phone, with an offset in time and with a reversal, and the two planes', () => evenOn([
-  ['his view', 'ipad-chrome', HIS, LATE], ['his view', 'pixel-10', HIS, IN_TIME],
+  ['his view', 'ipad-chrome', HIS, LATE], ['his view', 'pixel-10', HIS, IN_TIME, 1], ['his view', 'pixel-9', HIS, IN_TIME],
   ['432 with an offset', 'laptop', OF('stereo', 1.6, '432', '&tc=t4.1.0'), LATE], ['432 with a reversal', 'laptop', OF('stereo', 1.6, '432', '&tc=t2.r0.0'), LATE],
   ['3333, its disc', 'laptop', 'k=3333&chart=disc&print=jets&z=2&marks=0', LATE], ['2222, the plane', 'laptop', 'k=2222&chart=plane&print=jets&z=2&marks=0', LATE],
 ], 'every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 50);
