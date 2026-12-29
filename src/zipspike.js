@@ -39,7 +39,7 @@ export const MARK_BEYOND = 0.07;
  * site 0 are theirs (view.js, freeSite), so the points keep to the ring between, 0.62 out, and their spikes are
  * smaller. More points than have room on their ring are smaller still.
  * under: beside one crosscap and nothing else they lie along the lower side of the ring. The crosscap stands up on the
- * screen in the end (vendor/zipper/zipper/lie.js, lastLook), and a point above it would stand behind it.
+ * screen in the end (vendor/zipper/zipper/lie.js, lastStand), and a point above it would stand behind it.
  */
 export function coneRing(patch) {
   const zips = patch && patch.zips ? [...patch.zips.values()] : [];

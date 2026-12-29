@@ -186,7 +186,7 @@ function sheetScene(st, { id, sense, color, R, center, sh = shaper(R, center) })
   const size = 0.11 * R, edges = () => [0, 1].map((k) => ({ id, s: sense, f0: k / 2, f1: (k + 1) / 2, color: color() }));
   scene.addLines((sc) => {
     const k = settledAt(st);
-    if (k === 0) return wordLines(sc, ring, cols, edges(), { size, hot: () => id, arrows: () => (st.leg === 2 ? 1 - ramp(smooth(st.u), 0, 0.5) : 1) });
+    if (k === 0) return wordLines(sc, ring, cols, edges(), { size, hot: () => id, turning: true, arrows: () => (st.leg === 2 ? 1 - ramp(smooth(st.u), 0, 0.5) : 1) });
     const c0 = color(), c1 = THEME.soft, col = [c0[0] + (c1[0] - c0[0]) * k, c0[1] + (c1[1] - c0[1]) * k, c0[2] + (c1[2] - c0[2]) * k];
     return [0, 1].map((e) => ({ points: arcPoints(sc, ring, cols, e / 2, (e + 1) / 2), color: col, width: 2.6 + 2.2 * (1 - k), alpha: 1 - 0.55 * k, xray: 0.4 }));
   });

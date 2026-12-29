@@ -16,6 +16,7 @@ import { cameraMatrices, makeCamera, viewFromAzEl } from '../src/vendor/zipper/r
 import { hiddenBehind } from '../src/vendor/zipper/render3d-mesh.js';
 import { createSelfCross } from '../src/self-cross.js';
 import { PAGE_MIRROR, CROSS_LINE } from '../src/unfold-look.js';
+import { crossFilm } from '../src/zip-unfold.js';
 
 /** Beside the catalogue: typed ones, from two features to ten and more, with everything that a ball can carry beside a crosscap. */
 const TYPED = ['333x', 'fx', 'fxx', 'xff', 'ix', 'ixx', '2*x', '2*22x', '5x', '222x', '2222x', '23ix', 'iix', '2xx', '22xxx', '*xx', '**xx', '***xx', '*23x', '*23*45xx', 'xxxx', 'xxxxx', 'ox', 'oxx', 'o2x', 'o*x', '22ff**xx', '2222222222x', '*****xx', 'xxxxxxxxxxxx'];
@@ -66,6 +67,21 @@ test('and one sees it by the arrows: at first they point against one another acr
   const bad = [];
   for (const { name, seen } of MADE) { const [first, last] = [seen[0], seen.filter((q) => q.ways.length === 2).at(-1)].map((q) => dot(...q.ways)); if (!(first < -0.9 && last > 0.99)) bad.push(`${name}: ${first.toFixed(2)}, and at last ${last.toFixed(2)}`); }
   assert.equal(bad.length, 0, `${bad.length} of ${MADE.length} crosscaps: ${bad.slice(0, 6).join('; ')}`);
+});
+
+test('the arrowhead on the half that swings through does not leap round: it is smaller and smaller until its place on the rim runs the other way, and then it grows again, on × too', () => {
+  // (it turned right round from one picture to the next, and its ends went .15 of the ball's radius. Where something is left over the pair's ends lie at the foot of the oval, and both heads turn little by little)
+  const headsOf = (scene, id) => { const lines = scene.lines(); return lines.flatMap((l, i) => (l.edge === id ? [lines[i + 1] && !lines[i + 1].edge && lines[i + 1].points.length === 9 && lines[i + 1].alpha > 0.02 ? lines[i + 1] : null] : [])); };
+  /** The longest way that an end of an arrowhead goes in a sixtieth of a second, and how small the smallest is. */
+  const inMotion = (seconds, at) => {
+    const N = Math.round(60 * seconds), seen = ({ points: p, alpha }) => alpha * Math.hypot(p[3] - p[0], p[4] - p[1], p[5] - p[2]); let was = null, most = 0, least = Infinity;
+    for (let i = 0; i <= N; i++) { const now = at(i / N); now.forEach((p, k) => { const q = was?.[k]; if (p) least = Math.min(least, seen(p) / p.alpha); if (was && (p || q)) most = Math.max(most, p && q ? p.alpha * apartOf(p.points, q.points) : seen(p || q)); }); was = now; }
+    return { most, least };
+  };
+  const rows = CROSSED.filter((z) => ['fx', '2x', 'xx', '333x', '*23*45xx'].includes(z.sig)).map((z) => { const { ph } = making(z); return { name: z.name, turns: !z.s.next, ...inMotion(ph.seconds, (u) => { ph.step(u); ph.scene.update(); return headsOf(ph.scene, z.s.id); }) }; });
+  const { radius } = slots(1).frame, fold = crossFilm({ id: 'x', sense: 1, color: () => [0.2, 0.4, 0.6], flat: 0.8 * radius, ball: radius }).row[1]; fold.scene.finish();
+  rows.push({ name: '×, by the unfolding\'s film', turns: true, ...inMotion(fold.seconds, (u) => { fold.set(u); fold.scene.update(); return headsOf(fold.scene, 'x'); }) });
+  assert.ok(rows.length === 8 && rows.every((r) => r.most < 0.025 && (!r.turns || r.least < 0.001)), rows.map((r) => `${r.name}: ${r.most.toFixed(3)} in a picture at the most, ${r.least.toFixed(3)} long at the least`).join('; '));
 });
 
 test('the pair\'s two corners come together as one point and stay so; what is left over hangs on that point', () => {

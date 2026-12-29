@@ -155,7 +155,7 @@ function crosscap(a) {
     addCrosscap(scene, { n, rim: foot.rim, now: () => now });
     // (the arrowheads stay until the two edges have come to run the same way round, side by side)
     const on = (i) => i;
-    scene.addLines(() => wordLines(now.rim, on, now.rim.n, spread(g, g.a1, 0, a.ink), { size: a.size, hot: () => a.s.id, arrows: () => 1 - ramp(now.moment.drawn, 0, 0.5) }));
+    scene.addLines(() => wordLines(now.rim, on, now.rim.n, spread(g, g.a1, 0, a.ink), { size: a.size, hot: () => a.s.id, turning: true, arrows: () => 1 - ramp(now.moment.drawn, 0, 0.5) }));
     // Where the sheet passes through itself: the red line of Unfold (his note of Mon 14 Dec 2026, 10:14)
     scene.addLines(() => { const points = crossingOf(now.cap, now.moment); return points && { points, ...CROSSING, alpha: 1, cross: true }; });
     // (the pair's two corners, which are one point of the surface)
