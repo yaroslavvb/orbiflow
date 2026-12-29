@@ -374,10 +374,13 @@ export function createPageCamera({ page, ask, parts }) {
     if (pv && pv.a) { pv.a = apply(S, pv.a); pv.b = apply(S, pv.b); if (pv.line) pv.line = apply(S, pv.line); }
     if (glide) { glide.p = apply(S, glide.p); if (glide.lay) glide.lay = apply(S, glide.lay); }
   }
-  /** So do the whole motion since home, which begins again where it outgrows a number, and the camera of the Clocks. */
+  /**
+   * So do the whole motion since home, which begins again where it outgrows its digits, and the camera of the Clocks. (It is made tidy by the squares of its numbers, and of those of a million four digits are left, some fifteen units on. Until Tue 29 Dec 2026
+   * it began again at a million million: a finger that went round a long tube's ring, ring-chart.js, came by twenty units in one stroke, and from there on it was no motion, and then no number. The view that is chosen next is turned by it: page-charts.js, leaveBand.)
+   */
   function carryFrames(S) {
     page.view.gone = tidy(mul(S, page.view.gone));
-    if (!(Math.abs(page.view.gone[8]) < 1e12)) page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    if (!(Math.abs(page.view.gone[8]) < 1e6)) page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     clocksCam.M = mul(S, clocksCam.M);
   }
   /** Keep the view as it stands. → takes the page back to it from a step S */

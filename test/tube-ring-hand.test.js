@@ -6,6 +6,7 @@ import { createPanDrift } from '../src/pan-drift.js';
 import { IN_SIGHT } from '../src/place-hand.js';
 import { cornerFrom } from '../src/chart-common.js';
 import { holeRadius, ringOfPx, waistRadius } from '../src/ring-chart.js';
+import { bandLineOf } from '../src/band-line.js';
 import { clock, opens, patternUnder } from './_pattern-hand.js';
 import { apart, drag, notches, swipe, twoFingers } from './_open-hand-helpers.js';
 
@@ -46,6 +47,24 @@ test('what a hand takes hold of stays under it all the way round; and a pull str
     assert.ok(Math.abs(goes()) < 1e-6, `${what}: a pull straight out turned it by ${goes()}`);
     assert.deepEqual([S.G().cx, S.G().cy, S.page.view.patZoom], was);
   });
+});
+
+// (found by hands drawn from a seed, tools/lib/page-twin/walks.mjs, Tue 29 Dec 2026)
+test('however far a finger goes round, at any Length, the page knows how far the plane has gone, and the view that is chosen next stands by its waist', () => {
+  for (const sig of TUBES) for (const len of [2.4, 7]) {
+    const S = on(sig, SIZES[1]), what = `${sig}, ${len} long`; opens(S, `k=${sig}&chart=ring`); const [[, id]] = S.sliders(); S.slide('len', id, len, true); S.frames(4); const r = waistRadius(S.G()) / S.G().Rpx;
+    S.say('pointerdown', 1, S.at(0, r), { pointerType: 'touch' }); S.frames();
+    for (let k = 1; k <= 70; k++) {
+      S.say('pointermove', 1, S.at(11 * k, r), { pointerType: 'touch' }); S.frames();
+      const g = S.page.view.gone; assert.ok(g.every(Number.isFinite) && Math.abs(g[8] * g[8] - g[2] * g[2] - g[5] * g[5] - 1) < 0.02 && Math.abs(g[4] - 1) < 1e-3, `${what}, ${11 * k} degrees round: ${g}`);
+    }
+    S.say('pointerup', 1, S.at(770, r), { pointerType: 'touch' }); S.frames(60);
+    // (level, or on a round chart of 22f as that chart has it: with the point of the rim up that was up as it opened, page-charts.js, leaveBand)
+    for (const chart of ['disc', 'log', 'ring', 'band', 'disc']) {
+      S.parts.charts.setChart(chart); S.frames(4); const V = S.page.view.m.st.view, { n } = bandLineOf(S.page.view.m), turns = sig === '22f' && /disc|log/.test(chart);
+      assert.ok(V.every(Number.isFinite) && Math.abs(n[2]) < 1e-5 && (turns || Math.abs(n[0]) < 1e-5), `${what}, then ${chart}: its waist by ${n}`);
+    }
+  }
 });
 
 test('a flick runs on round the ring the way that it was thrown, slower and slower, and comes to rest', () => {
