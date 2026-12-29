@@ -13,7 +13,7 @@
 
 import { det, mul } from './hyp.js';
 import { tcColorOf, tcMoves, tcLocate, tcEachNow, tcMirrorBeside } from './tc-kernel.js';
-import { apply3, flowOf, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js';
+import { apply3, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js';
 import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
 import { shapeOfKey } from './fluid-domain-key.js';
@@ -96,7 +96,7 @@ function homeward(tc, nz, vi) {
 function firstOf(tc, nz, J0) {
   const mr = tc.n > 1 ? tcMirrorBeside(tc, [J0[2], J0[5], J0[8]]) : null;
   if (!mr || !(nz.kind === 'corner' || nz.kind === 'mirror' || mr.dist < 2 * nz.radius)) return { c: 0, t: 0, r: 0 };
-  const { p } = flowOf(tc)[mr.vi], kept = p[0] === 0 ? 0 : p.findIndex((x, c) => x === c);
+  const p = tc.vals[mr.vi].p, kept = p[0] === 0 ? 0 : p.findIndex((x, c) => x === c);
   return { c: Math.max(0, kept), t: 0, r: 0 };
 }
 const alike = (a, b) => a.c === b.c && a.t === b.t && !a.r === !b.r;
