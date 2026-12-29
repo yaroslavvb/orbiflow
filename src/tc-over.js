@@ -970,11 +970,11 @@ export function createTcOverlay(deps) {
     const sizeOf = (k) => (marked(n) ? k.R : (k.R * 5) / TURN_MARK_PX);
     const paintMarks = (g, list, edge) => {
       const core = (k) => { g.beginPath(); appendSphereMark(g, n, k.x, k.y, sizeOf(k), k.axes); };
-      const tail = (q) => { g.beginPath(); g.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) g.lineTo(q[i][0], q[i][1]); g.closePath(); };
-      // (the dark edge under all of them, then the marks: each part filled by itself, so that no two cancel)
+      const tail = (q) => { g.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) g.lineTo(q[i][0], q[i][1]); g.closePath(); };
+      // (the dark edge under all of them, that of a mark in one stroke: it lets the picture through, and was twice as dark where a tail begins. Then the marks: each part filled by itself, so that no two cancel)
       g.strokeStyle = ink.halo; g.lineWidth = edge; g.fillStyle = ink.image;
-      for (const k of list) { g.globalAlpha = k.alpha; core(k); g.stroke(); for (const q of k.tails) { tail(q); g.stroke(); } }
-      for (const k of list) { g.globalAlpha = k.alpha; core(k); g.fill(); for (const q of k.tails) { tail(q); g.fill(); } }
+      for (const k of list) { g.globalAlpha = k.alpha; core(k); for (const q of k.tails) tail(q); g.stroke(); }
+      for (const k of list) { g.globalAlpha = k.alpha; core(k); g.fill(); for (const q of k.tails) { g.beginPath(); tail(q); g.fill(); } }
       g.globalAlpha = 1;
     };
     const marks = (list, edge) => {

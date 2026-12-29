@@ -84,6 +84,8 @@ function marksOn(canvas, tails) {
   const filled = canvas.ops.filter((o) => !o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5).map((o) => o.rows[0]), out = [];
   assert.equal(filled.length % (1 + tails), 0, `${filled.length} outlines in marks of ${tails} tails`);
   for (let i = 0; i < filled.length; i += 1 + tails) { const c = [0, 1].map((k) => filled[i].reduce((s, p) => s + p[k], 0) / filled[i].length); out.push({ x: c[0], y: c[1], tails: filled.slice(i + 1, i + 1 + tails) }); }
+  // (its dark edge lets the picture through, and is one stroke under all of it: by two it was darker where a tail begins)
+  assert.deepEqual(canvas.ops.filter((o) => o.line).map((o) => o.rows.length), out.map(() => 1 + tails));
   return out;
 }
 /** Which way round the middle (x, y) a tail points on the screen, whose y runs down: 1 for counter-clockwise. */
