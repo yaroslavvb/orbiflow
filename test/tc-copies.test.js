@@ -421,9 +421,9 @@ test('a turn that a row of the card lights is the screw that the row says, seen 
   const { on, over } = cardRows(t);
   let screws = 0, back = 0, plain = 0;
   for (const [sig, text] of [['333', ''], ['333', 'c3.1.1'], ['333', 'c3.2.2_t3.1.1'], ['442', 'c4.1.1'], ['442', 'c4.3.1'], ['442', 'c2.1.0_t4.1.1'], ['632', 'c6.1.2'], ['632', 'c3.1.2'], ['2222', 'c2.1.1.0'], ['2222', 't4.r3.r1.r2'], ['4*2', 'c4.0.1'], ['4*2', 't4.r0.1'], ['3*3', 'c3.0.2'], ['5.', 'c5.2'], ['532', 'p5.24310.12034'], ['432', 'c2.1.0'], ['55', 'c5.3'],
-    ['3333', 'c3.1.1.1'], ['444', 'c4.1.2'], ['444', 't4.1.2'], ['4*4', 'c4.0.3'], ['*642', 'c2.1.0.0'], ['3333', 'p4.2130.2013.1203'], ['88i', 'c8.1.3']]) for (const kind of ['clocks', 'scrolls', 'draw']) {
+    ['3333', 'c3.1.1.1'], ['444', 'c4.1.2'], ['444', 't4.1.2'], ['4*4', 'c4.0.3'], ['*642', 'c2.1.0.0'], ['3333', 'p4.2130.2013.1203'], ['88i', 'c8.1.3'], ['*332', 'g1_t3.r0.1'], ['*632', 'g1_t3.r0.1']]) for (const kind of ['clocks', 'scrolls', 'draw']) {
     on({ sig, kind, text, tab: 'color' }, ({ m, pop, own }) => {
-      const card = own.tcDialog.state(), rows = pop.innerHTML.split('<div class="tc-gen').filter((r) => r.includes('class="tc-name"')), base = own.scrollBase(), gens = tcGenSets(base)[0];
+      const card = own.tcDialog.state(), rows = pop.innerHTML.split('<div class="tc-gen').filter((r) => r.includes('class="tc-name"')), base = own.scrollBase(), gens = tcGenSets(base)[card.set];
       for (let step = 0; step < 5; step++) {
         dragOn(m, step, tcGroup(base).scale || 1);
         card.gens.forEach((row, i) => {
@@ -437,7 +437,8 @@ test('a turn that a row of the card lights is the screw that the row says, seen 
           // (by the row's own words: by how many colors of all it goes on, or by how much of the period later)
           const rise = (n * (row.col ? row.col / card.n : kind === 'scrolls' || row.back ? 0 : row.time / card.m)) % n;
           assert.equal(its, rise ? 2 : 1, `${is}: its mark in the card`);
-          assert.ok(rows[i].includes(tailsPath(n, rise, 5.2)), `${is}: with those tails`);
+          // (a turn of a smaller set may go clockwise)
+          assert.ok(rows[i].includes(tailsPath(n, gens[i].what.angle < 0 && rise ? n - rise : rise, 5.2)), `${is}: with those tails`);
           if (!mark) return;
           assert.equal(mark.m, mark.sense < 0 && rise ? n - rise : rise, is); assert.equal(mark.tails, screwTails(n, rise), is);
           if (rise) screws++; else plain++;

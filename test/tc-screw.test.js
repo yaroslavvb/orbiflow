@@ -13,7 +13,7 @@ import { createTcOverlay } from '../src/tc-over.js';
 import { headingH } from '../src/tc-copies.js';
 import { step } from '../src/draw-geom.js';
 import { apply3, cross3, describeIso, fixOf, gcd, invIso, mod, mul3, offsetsFit, permMul, permShift, riseOf, squareTo, valMul } from '../src/tc-group.js';
-import { tcGenSets, tcGroup, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
+import { tcGenSets, tcGroup, tcLocate, tcRows, tcStandAgain, tcTurnings } from '../src/tc-kernel.js';
 import { tcClear, tcImages, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, buildFluidDomain, picToDomMatrix, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { makeModel } from '../src/model.js';
@@ -193,6 +193,24 @@ test('a copy that a mirror makes is the screw from its other side; where the mir
     assert.ok(by.m === 1 && by.on > 0 && by.back > 0, `${sig} ${colors}: ${JSON.stringify(by)}`);
     assert.ok(in_.m === 1 && in_.on > 0 && in_.back === 0, `${sig} ${times}: ${JSON.stringify(in_)}`);
   }
+});
+
+// (the colors of a picture change with nothing put on and no motion where its view comes to stand on another copy of them: tc-kernel.js, tcStandAgain. The marks are told by what lies there now)
+test('as the view stands on another copy of the colors, and nothing has moved, each mark is told by the colors that lie there now', () => {
+  const on = colored('3333', 'disc'), [{ M }] = tcGenSets(on.base)[0], tc = on.take({ n: 4, generic: true, perms: ['2130', '2013', '1203'].map((p) => [...p].map(Number)) }), said = new Set();
+  on.light(M);
+  for (let vi = 0; vi < tc.N; vi++) {
+    tcStandAgain(on.m.st, new Map([[tc.uid, { tc, vi }]]));
+    const canvas = on.picture(), { mark } = on.over.state(), at = (p) => tcLocate(tc, tcPlaceOf(on.m, tc, p)).vi;
+    for (const { x, y, tails } of marksOn(canvas, mark.tails)) {
+      const p = on.pane.toPoint(x, y)?.p; if (!p || p[2] > 200) continue;
+      // (what a step round it, counter-clockwise, does to the colors)
+      const m = riseOf(3, tc.vals[tc.mul[at(beside('H', p, 0.3 + (2 * Math.PI) / 3, 0.03)) * tc.N + tc.inv[at(beside('H', p, 0.3, 0.03))]]]);
+      for (const q of tails) assert.equal(pointsRound(q, x, y), m === 1 ? 1 : -1, `on the copy ${vi}: 3 over ${m} at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+      if (Math.hypot(x - mark.x, y - mark.y) < 0.5) said.add(mark.m);
+    }
+  }
+  assert.deepEqual([...said].sort(), [1, 2], 'and the generator\'s own is now the one, now the other');
 });
 
 // (a screw with fewer tails than its mark has corners has them at every second corner, or third, and the picture says of none that it is to be the first. By the copy of the piece that is met first, in a list that is made anew several times a second, they leapt from corner to corner)
