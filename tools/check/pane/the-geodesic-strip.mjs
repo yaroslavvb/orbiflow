@@ -113,7 +113,7 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
 
-for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}: a hand on it, its address, Centre, and another view and back, on the ${device.id}`, async () => {
+for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}, on the ${device.id}: a hand on it, its address, Centre, and another view and back`, async () => {
   const err0 = errors.length, rows = [], told = [];
   const INV = (g) => [g[0], g[3], -g[6], g[1], g[4], -g[7], -g[2], -g[5], g[8]], by = (M, q) => [0, 3, 6].map((i) => M[i] * q[0] + M[i + 1] * q[1] + M[i + 2] * q[2]);
   const { ctx, page: P } = await openBare(contextOf(device), 'k=ff&chart=geodesic&print=pebbles&marks=0');
@@ -152,7 +152,7 @@ for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE
 }, 25);
 
 // (Play: along the line, a repeat after another, and the line stays level)
-for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}: Play on ${sigs.join(' and ')}`, async () => {
+for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.join(' and ')}: Play`, async () => {
   const err0 = errors.length, rows = [], told = [];
   for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=pebbles&marks=1&dec=0`, 'laptop');
