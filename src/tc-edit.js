@@ -1,17 +1,21 @@
 // tc-edit.js — what a press in Time + Color's card (tc-ui.js) puts on: a count, an offset, the way a generator's time runs,
-// another set of generators, permutations of the colours. Where one generator changes, the others follow as little as the
-// group's relations ask, and the card's line says who did.
+// another set of generators, permutations of the colours; and under Coupled the step that time takes by itself, and both halves of a
+// generator at once. Where one generator changes, the others follow as little as the group's relations ask, and the card's line says who did.
 
-import { tcSet, tcClear, tcImages, tcIsPlain } from './tc-store.js';
+import { tcSet, tcClear, tcImages, tcIsPlain, tcStep, stepHolds } from './tc-store.js';
 import { tcRows, tcCheck, tcMend, valueOfWord } from './tc-kernel.js';
 import { offsetsWith, offsetsFit, offsetsNear, countOpen, permShift, permCycles } from './tc-group.js';
 import { retimeOffsets } from './tc-offset-solve.js';
-import { pad, permAt, shown } from './tc-look.js';
+import { pad, pairOf, permAt, shiftOf, shown } from './tc-look.js';
+import { cutFor, stepKept } from './tc-open.js';
 
 /** Some generators by name, for the card's line: "a", "a and b", "a, b and c". */
 const namesOfGens = (v, ids) => { const who = ids.map((i) => shown(v, i).label); return who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]; };
 /** The generators `ids` changed with the one that was pressed. */
 const followed = (v, ids) => `${namesOfGens(v, ids)} ${ids.length > 1 ? 'follow' : 'follows'}, to fit the group`;
+
+/** What went for something else that was pressed, in another tab maybe. */
+const STEP_OFF = 'Advance is off', BOX_OFF = 'Any permutation is off';
 
 /** The offsets that are on in the count the card shows: none where the assignment has another count. */
 const colorsOn = (v) => (v.a.n === v.n ? pad(v.a.col, v.k) : new Array(v.k).fill(0));
@@ -62,10 +66,11 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     return offsetsFit(v.rows, moved, mod) ? moved : new Array(v.k).fill(0);
   }
   function setColors(n) {
-    const v = view(), a = v.a;
+    const v = view(), a = v.a, step = stepKept(tcStep(a), n, v.rev.some(Boolean));
     if (n === v.n) return;   // (the count that is on: its permutations stay, and a draft of them)
     draft = null; keptPerms = null;
-    put({ n, col: a.generic ? new Array(v.k).fill(0) : carried(v, a.col, a.n, n), generic: a.generic, perms: [] });
+    if (tcStep(a) && !step) say(STEP_OFF);
+    put({ n, step, col: a.generic ? new Array(v.k).fill(0) : carried(v, a.col, a.n, n), generic: a.generic, perms: [] });
   }
   function setParts(m) {
     const v = view(), time = retimeOffsets(pad(v.a.time, v.k), v.a.m, m);
@@ -100,12 +105,40 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     put({ m: v.m, time });
   }
 
-  /** One half of the assignment put down: the offsets in time, or the colouring. */
+  // ---- Coupled: what time does by itself, and both halves of a generator at once
+
+  /** A beat later all of the picture is `s` colours on. It is of cyclic colourings alone (his words, Mon 28 Dec 2026, 18:27: "Restrict attention to cyclic color permutations only"), and all else that is on stays. */
+  function setStep(s) {
+    const v = view();
+    if (s === tcStep(v.a)) return;
+    if (v.a.generic) say(BOX_OFF);
+    put({ n: v.n, step: s, ...(v.a.generic && boxDown(v, v.n)) });
+  }
+  /** Generator `gen` is `j` colours on and as many of the n parts of the period later. The others follow in each half as they do in its own tab. */
+  function setPair(gen, j) {
+    const v = view(), { n } = v, { m, generic } = v.a, said = generic ? [BOX_OFF] : [];
+    if (j < 0 || j === pairOf(v, gen)) return;       // (what it has already, made here or, as it is, in the two other tabs)
+    if (!cutFor(v, [j])) { say('Not with the offsets under Time'); return; }
+    const down = generic && boxDown(v, n), was = down ? down.col : colorsOn(v), late = pad(v.a.time, v.k).map((x) => x % m), col = offsetsFor(v.rows, was, n, gen, j);
+    if (!col) return;
+    if (!generic && j !== was[gen]) keptPerms = null;
+    // (where every generator has such a pair already, or nothing, and none turns time round, the halves are one number and are solved once: so pairs stay pairs)
+    const paired = !v.rev.some(Boolean) && was.every((c, i) => c * m === late[i] * n), whole = paired ? cutFor(v, col) : 0, cut = whole || cutFor(v, [j]);
+    const time = whole ? col.map((c) => (c * cut) / n) : offsetsFor(v.trows, late.map((x) => (x * cut) / m), cut, gen, (j * cut) / n);
+    if (!time) return;
+    const with1 = col.flatMap((c, i) => (i !== gen && (was[i] || late[i]) && (c !== was[i] || time[i] * m !== late[i] * cut) ? [i] : []));
+    if (with1.length) said.push(followed(v, with1));
+    if (said.length) say(said.join('. '));
+    put({ ...down, n, m: cut, col, time });
+  }
+
+  /** What a tab shows is put down: the offsets in time, the colouring, or under Coupled both and the step. */
   function clearHalf(which) {
     const v = view();
     draft = null; keptPerms = null;
     if (v.off) { tcClear(); if (onChange) onChange(); return; }
-    if (which === 'time') put({ time: new Array(v.k).fill(0), rev: [] });
+    if (which === 'coupled') put({ step: 0, col: new Array(v.k).fill(0), generic: false, perms: [], time: new Array(v.k).fill(0), rev: [] });
+    else if (which === 'time') put({ time: new Array(v.k).fill(0), rev: [] });
     // (the box of "Any permutation" is put down with the colouring: his note of Wed 16 Dec 2026, 14:23. It stays where
     //  the surface takes no offset at all, 532: permutations are then all there is, and the box cannot be unticked)
     else if (v.a.generic && v.turn) put({ n: countOpen(v.rows, v.k, v.n) ? v.n : v.turn, col: new Array(v.k).fill(0), generic: false, perms: [] });
@@ -131,7 +164,8 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
    * The turnings `rev` are put on (one 0 or 1 for each generator; a map of the group into a group of two). The
    * offsets in time stay where they still fit the relations as the new turnings make them; where they do not, as
    * few of them move as can be, and the card's line says how many. `by`: the generator whose key was pressed;
-   * another generator that had to turn with it is named.
+   * another generator that had to turn with it is named. A step of Coupled that does not go with it is put down: only where that
+   * waits, under Draw, for else the way back is gray (tc-panel.js, waysHtml).
    */
   function putTurns(rev, by) {
     const v = view(), m = v.m, cur = delaysOn(v).map((x) => ((x % m) + m) % m);
@@ -139,10 +173,11 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const time = offsetsNear(rows, cur, m) || new Array(v.k).fill(0);
     const said = [], with1 = rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : []));
     if (with1.length) said.push(followed(v, with1));
-    const moved = time.filter((x, j) => x !== cur[j]).length;
+    const moved = time.filter((x, j) => x !== cur[j]).length, holds = stepHolds(v.a.n, tcStep(v.a), any);
     if (moved) said.push(moved === 1 ? 'One delay changed to fit the symmetry' : `${moved} delays changed to fit the symmetry`);
+    if (!holds) said.push(STEP_OFF);
     if (said.length) say(said.join('. '));
-    put({ m, time, rev: any ? rev.slice() : [] });
+    put({ m, time, rev: any ? rev.slice() : [], ...(!holds && { step: 0 }) });
   }
   /** A generator's time runs on (`back` 0) or back (1). Those the relations tie to it follow, as few as can be. */
   function setTurn(gen, back) {
@@ -153,23 +188,26 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
 
   // ---- permutations of the colours
 
-  /** The box of "Any permutation", ticked: the offsets that are on as permutations, or the ones it was put down with. */
+  /** The box of "Any permutation", ticked: the offsets that are on as permutations, or the ones it was put down with. The step of Coupled is of cyclic colourings alone, and is put down. */
   function permsOn() {
     const v = view(), n = v.n, saved = keptPerms;
     draft = null; keptPerms = null;
-    if (saved && saved.sig === v.sig && saved.set === v.set && saved.offsetN === n) put({ n: saved.n, generic: true, perms: saved.perms });
-    else put({ n, generic: true, perms: colorsOn(v).map((d) => permShift(n, d)) });
+    if (tcStep(v.a)) say(STEP_OFF);
+    if (saved && saved.sig === v.sig && saved.set === v.set && saved.offsetN === n) put({ n: saved.n, step: 0, generic: true, perms: saved.perms });
+    else put({ n, step: 0, generic: true, perms: colorsOn(v).map((d) => permShift(n, d)) });
   }
-  /** The box put down: the permutations as offsets where they are offsets, and no colouring where they are not. */
-  function permsOff() {
-    const v = view(), n = v.n;
+  /** What puts the box down, with `offsetN` colours from then on: the permutations as offsets where they are offsets, and no colouring where they are not. They are kept, with their count, for a switch straight back. */
+  function boxDown(v, offsetN) {
+    const n = v.n, perms = (v.a.perms || []).filter((p) => Array.isArray(p) && p.length === n), shift = perms.length === v.k && perms.every((p) => shiftOf(p) >= 0);
     draft = null;
-    if (!v.turn) return;
-    // (switch to a usable count, keeping the original count and permutations for a switch straight back)
-    const offsetN = countOpen(v.rows, v.k, n) ? n : v.turn;
-    const perms = (v.a.perms || []).filter((p) => Array.isArray(p) && p.length === n), shift = perms.length === v.k && perms.every((p) => p.every((x, c) => x === (c + p[0]) % n));
     if ((!shift || offsetN !== n) && perms.length === v.k) keptPerms = { sig: v.sig, set: v.set, n, offsetN, perms: perms.map((p) => p.slice()) };
-    put({ n: offsetN, generic: false, col: shift && offsetN === n ? perms.map((p) => p[0]) : new Array(v.k).fill(0), perms: [] });
+    return { n: offsetN, generic: false, col: shift && offsetN === n ? perms.map((p) => p[0]) : new Array(v.k).fill(0), perms: [] };
+  }
+  /** The box put down by a press on it: where the count has no offset, at one that has. */
+  function permsOff() {
+    const v = view();
+    draft = null;
+    if (v.turn) put(boxDown(v, countOpen(v.rows, v.k, v.n) ? v.n : v.turn));
   }
   /**
    * A generator's permutation is changed: on the picture at once if the set fits the group. If it does not, the
@@ -199,7 +237,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   }
 
   return {
-    setColors, setParts, setColor, setDelay, clearHalf, setSet, setTurn, setPerm,
+    setColors, setParts, setColor, setDelay, setStep, setPair, clearHalf, setSet, setTurn, setPerm,
     setGeneric(on) { if (on) permsOn(); else permsOff(); },
     /** The draft that is kept for what `v` shows, or null: one of another surface, set or count is put down. */
     draftFor(v) {

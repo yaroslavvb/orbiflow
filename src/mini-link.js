@@ -13,13 +13,13 @@ export function miniHome(href, elsewhere = false) {
 }
 
 /** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
- *  generators, where the address has others. */
+ *  generators, where the address has others or a step of Coupled, which Mini does not know; null: without that nothing is on. */
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
   if (chart) link.set('chart', chart);
-  if (tc && link.has('tc')) link.set('tc', tc);
+  if (tc && link.has('tc')) link.set('tc', tc); else if (tc === null) link.delete('tc');
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)
   link.set('marks', marks ? '1' : '0');

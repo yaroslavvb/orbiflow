@@ -1,5 +1,5 @@
 // tc-ui.js — the dialog "Time + Color": for each generator of the surface's group, an offset in time and an offset
-// (or a permutation) of the colours.
+// (or a permutation) of the colours; and what time does to the colours by itself.
 //
 // His words (Thu 10 Dec 2026): "replace multiscale checkbox ... by new control which allows me to specify coloring of
 // the group ... I want to see the list of generators, and then for each generator, I specify an offset ... When I
@@ -20,6 +20,11 @@
 // run, on and back, and one of them is on. The ways the generators can be turned at once are the maps of the group into
 // a group of two, so a generator that the relations tie to others takes those with it. The offsets on offer are then
 // the ones that fit the relations as the turned generators change them (tcRows with the turnings).
+//
+// The third tab, Coupled, says both halves with one number (his words, Mon 28 Dec 2026, 18:27: "I want to have the third tab, which allows me
+// to do [coupled] specifications. For instance, an example could be: advancing by half a period, also rotates the colors. Restrict attention to
+// cyclic color permutations only"). Its row Advance is that very example, time by itself: half a period later every colour is one on, whatever the
+// surface. The rows under it give a generator the same part of both rounds. In a print that goes by no beats there is no such tab.
 
 import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
@@ -28,12 +33,12 @@ import { permCycles, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
 import { arrowStep, focusQuiet } from './pop-card.js';
-import { createTcLook, shown } from './tc-look.js';
+import { createTcLook, pairOf, shown } from './tc-look.js';
 import { cardHtml, panelHtml } from './tc-panel.js';
 import { createTcEdit } from './tc-edit.js';
 import { createTcHover, rowOf } from './tc-hover.js';
 import { createTcStand } from './tc-stand.js';
-import { noColoring } from './tc-open.js';
+import { noColoring, noPairs, tcKeyOff } from './tc-open.js';
 import { genLabel, setLabel } from './tc-marks.js';
 import { nowMs } from './browser.js';
 
@@ -41,6 +46,8 @@ export { fracText, timeDirSvg, genLabel, setLabel, genDiagramSvg, setDiagramHtml
 export { permCycleGroups } from './tc-group.js';
 export { openingOf, plainHalf, tcSummary, tcKeyOff } from './tc-open.js';
 
+/** The tabs, in their order. (Color first, Time second: his note of Mon 14 Dec 2026, 14:25, "maybe the color should be the first choice, and time the second") */
+const TABS = ['color', 'time', 'coupled'];
 const WHY_MS = 2600;   // (how long the card's line says why a gray count is gray, after a press on it)
 
 /** The keys of a kind in the card, and of one generator's row where `el` is in one. */
@@ -78,6 +85,7 @@ const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
  *   getBase()  the surface's own domain for the fluid (not a kernel's), or null while there is none
  *   overlay    tc-over.js's overlay: show(M), hide()
  *   still()    it stands still (the Scrolls): the card has the colours alone, and no tab for time
+ *   couples?() it goes by beats, each with a colour (the Jets and the Clocks: print-kinds.js, takesStep): the card has the tab Coupled as well
  *   defer?(f, ms)  f is called between two pictures with the time it may take, `ms` at the most, and again after a later one
  *              as long as it returns true
  *   atRest?()  nothing on the page moves, and no hand has been on it for a while
@@ -87,17 +95,20 @@ export function createTcDialog(deps) {
   const { pop, page, overlay } = deps;
   const none = { open() {}, close() {}, toggle() {}, isOpen: () => false, sync() {}, state: () => ({ open: false }) };
   if (!pop) return none;
-  let open = false, tab = 'color', lastKey = '', watch = 0;
+  let open = false, tab = 'color', lastTab = 'color', lastKey = '', watch = 0;   // (lastTab: the last one that he chose)
   let pressing = false, owed = false;     // (a pointer is down in the card; a look that waits for it to be let go)
   let acting = false;                     // (what was pressed is being done, and the card is written after it)
   let view = null, lastPanelCtx = null;   // (what the card shows now, tc-look.js; and what was told with it when the card was last written, tc-panel.js)
   let whyNot = '', whyTimer = 0;          // (what the card's line says for a moment)
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
   const still = () => typeof deps.still === 'function' && !!deps.still();
+  const couples = () => !still() && !!deps.couples?.();
+  /** The tabs that the print in front has. */
+  const tabsNow = () => TABS.slice(0, still() ? 1 : couples() ? 3 : 2);
   const isOpen = () => open, viewNow = () => view;
-  const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase });
+  const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase, couples });
   const { stand, lockSheetHeight, free } = createTcStand({
-    pop, isOpen, view: viewNow, still, otherTab: () => panelHtml(view, tab === 'color' ? 'time' : 'color', lastPanelCtx).html,
+    pop, isOpen, view: viewNow, tabs: tabsNow, otherTabs: () => tabsNow().filter((x) => x !== tab).map((x) => panelHtml(view, x, lastPanelCtx).html),
   });
   const tellNoop = (control, reason) => noopOn(page, control, reason);
   const edit = createTcEdit({ page, view: viewNow, say: sayFor, render, dropRow: () => lit.drop(), tellNoop, onChange: deps.onChange });
@@ -106,9 +117,9 @@ export function createTcDialog(deps) {
   function told(v) {
     const a = v.a, info = tcInfo(), dis = !!v.off || !!v.wait, draft = edit.draftFor(v);
     return {
-      dis, ...countsOf(v, dis), draft, pinned: lit.pinned(), noTime: still(), whyNot, problem: info.sig === v.sig ? info.problem : '',
+      dis, ...countsOf(v, dis), draft, pinned: lit.pinned(), noTime: still(), tabs: tabsNow(), whyNot, problem: info.sig === v.sig ? info.problem : '',
       shownPerms: draft ? draft.perms : a.generic ? a.perms : null,
-      plainTime: !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor: noColoring(a),
+      plainTime: !a.time.some((x) => x % a.m) && !v.rev.some(Boolean), plainColor: noColoring(a), plainPairs: noPairs(a),
     };
   }
 
@@ -119,14 +130,14 @@ export function createTcDialog(deps) {
     // or a key asks for is written at once; a look that only follows the fluid waits)
     if (!force && pressing) { owed = true; return; }
     owed = false;
-    const noTime = still();
-    if (noTime) tab = 'color';
+    const tabs = tabsNow();
+    if (!tabs.includes(tab)) tab = 'color';
     view = look();
     const v = view, ctx = told(v);
     // (the generators by their names too: those are read off the picture as it stands, and a card written between a slide and the
     //  piece that goes with it said Mirror 1, Mirror 2, Mirror 3, and went on saying so)
     const gens = v.sets.map((s, j) => s.map((g, i) => [g.what.type, g.what.order, wordText(g.word), v.setNames[j][i].label]));
-    const key = JSON.stringify([v.sig, tab, noTime, v.a, v.n, v.m, ctx.draft, v.off, !!v.wait, v.set, gens, ctx.problem, ctx.pinned, whyNot]);
+    const key = JSON.stringify([v.sig, tab, tabs, v.a, v.n, v.m, ctx.draft, v.off, !!v.wait, v.set, gens, ctx.problem, ctx.pinned, whyNot]);
     if (!force && key === lastKey) return;
     lastKey = key; lastPanelCtx = ctx;
     const keep = keyboardIn(pop);
@@ -145,7 +156,7 @@ export function createTcDialog(deps) {
   // ahead, some steps between two pictures, and the press finds it done.
   function* ahead(base) {
     const v = yield* lookBy(base);
-    for (const which of ['color', 'time']) { yield; panelHtml(v, which, told(v)); }
+    for (const which of tabsNow()) { yield; panelHtml(v, which, told(v)); }
   }
   let readied = { base: null, steps: null };
   /** Some more of it, for `ms`: whether there is more to come. */
@@ -200,7 +211,7 @@ export function createTcDialog(deps) {
   function tabPositions() {
     if (!deps.onTabSwitch || !open || pop.hidden || document.hidden) return null;
     const tops = [];
-    for (const which of ['color', 'time']) {
+    for (const which of tabsNow()) {
       const rect = pop.querySelector('#tc-tab-' + which)?.getBoundingClientRect?.();
       if (!rect || !rect.width || !rect.height || !Number.isFinite(rect.top)) return null;
       tops.push(rect.top + pop.scrollTop);
@@ -231,17 +242,14 @@ export function createTcDialog(deps) {
     const actName = t.dataset.act, val = Number(t.dataset.val), gen = Number(t.dataset.gen);
     if (actName === 'close') { close(true); return; }
     if (actName === 'tab') {
-      const from = tab, to = t.dataset.tab === 'color' ? 'color' : 'time';
+      const from = tab, to = tabsNow().includes(t.dataset.tab) ? t.dataset.tab : 'color';
       const before = from !== to && tabPositions();
-      tab = to;
+      tab = lastTab = to;
       pop.scrollTop = 0;
       render(true);
       focusQuiet(pop.querySelector('#tc-tab-' + tab));
       const after = before && tab === to && tabPositions();
-      if (after) {
-        const [a, b] = after.map((y, i) => y - before[i]);
-        deps.onTabSwitch({ from, to, offsetPx: Math.abs(a) >= Math.abs(b) ? a : b });
-      }
+      if (after) deps.onTabSwitch({ from, to, offsetPx: after.map((y, i) => y - before[i]).reduce((a, b) => (Math.abs(a) >= Math.abs(b) ? a : b)) });
       return;
     }
     const uid = tcUid();
@@ -251,6 +259,8 @@ export function createTcDialog(deps) {
     else if (actName === 'm') press(() => edit.setParts(val));
     else if (actName === 'col') press(() => edit.setColor(gen, val));
     else if (actName === 'time') press(() => edit.setDelay(gen, val));
+    else if (actName === 'step') press(() => edit.setStep(val));
+    else if (actName === 'pair') press(() => edit.setPair(gen, val));
     else if (actName === 'perm') press(() => edit.setPerm(gen, t.dataset.val.split('.').map(Number)));
     else if (actName === 'none') press(() => edit.clearHalf(tab));
     // (what was on already: nothing is put on, and the press goes into the record of those that changed nothing. One on the
@@ -293,10 +303,12 @@ export function createTcDialog(deps) {
   // that surface's, and the watch below shows it then)
   tcListen((a, how) => { if (!how.rewrite) render(); });
 
+  /** The tab that the card opens at where none is asked for: the last one, and Coupled where the two others have nothing to set (237: what the key would be gray for in a print without that tab). */
+  const tabToOpen = () => (couples() && tcKeyOff(page.view.m, deps.getBase()) ? 'coupled' : lastTab);
   function openPop(which) {
     const prevTab = tab;
-    if (which === 'time' || which === 'color') tab = which;
-    if (still()) tab = 'color';
+    if (TABS.includes(which)) tab = lastTab = which; else if (!open) tab = tabToOpen();
+    if (!tabsNow().includes(tab)) tab = 'color';
     if (open) { if (tab !== prevTab) pop.scrollTop = 0; render(true); return; }
     // (the other cards go first: what is up when the card is placed is what stays up beside it)
     if (deps.onBeforeOpen) deps.onBeforeOpen();
@@ -346,10 +358,10 @@ export function createTcDialog(deps) {
       if (!open || !view) return { open: false };
       const a = view.a, draft = edit.draftFor(view);
       return {
-        open: true, tab, sig: view.sig, set: view.set || 0, sets: view.sets.map(setLabel), off: view.off || '', n: view.n, m: view.m, generic: !!a.generic,
+        open: true, tab, sig: view.sig, set: view.set || 0, sets: view.sets.map(setLabel), off: view.off || '', n: view.n, m: view.m, step: view.step, generic: !!a.generic,
         // (time's way: the turnings that are on, as one 0 or 1 a generator, and every one the card lists)
         rev: view.pat, turnings: view.turnings.slice(),
-        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), label: shown(view, i).label, what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, back: !!view.rev[i], canTurn: !!view.canTurn[i], perm: a.generic ? permCycles(edit.permOf(view, i)) : null })),
+        gens: view.gens.map((g, i) => ({ name: nameOf(g, view.set), label: shown(view, i).label, what: genLabel(g.what), col: a.n === view.n ? (a.col[i] || 0) % a.n : 0, time: a.m === view.m ? (a.time[i] || 0) % a.m : 0, pair: pairOf(view, i), back: !!view.rev[i], canTurn: !!view.canTurn[i], perm: a.generic ? permCycles(edit.permOf(view, i)) : null })),
         draft: draft ? draft.bad : '', note: (pop.querySelector('#tc-note') || {}).textContent || '', hover: lit.hover(), pinned: lit.pinned(), armed: null,
       };
     },

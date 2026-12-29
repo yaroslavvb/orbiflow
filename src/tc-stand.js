@@ -1,7 +1,9 @@
 // tc-stand.js — where Time + Color's card (tc-ui.js) stands: directly under the bar of keys, or, on a narrow screen, as a
-// sheet at its foot, as tall as the taller of its two tabs.
+// sheet at its foot, as tall as the tallest of its tabs.
 
 import { placeUnderBar, putAt } from './float-place.js';
+import { pairOf } from './tc-look.js';
+import { stepsOpen } from './tc-open.js';
 
 /** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? */
 const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight);
@@ -10,7 +12,7 @@ const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * p
  * well, on a phone narrower than his, where a word is cramped still (page.css).
  */
 function giveWordsRoom(box) {
-  const rows = box.querySelector('.tc-gens-time');
+  const rows = box.querySelector('.tc-gens-time, .tc-gens-pair');
   if (!rows) return;
   for (const more of ['tc-gens-tight', 'tc-gens-apart']) if ([...rows.querySelectorAll('.tc-what')].some(cramped)) rows.classList.add(more);
 }
@@ -29,30 +31,30 @@ function tallerWith(panel, html) {
   return delta;
 }
 
-/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); still(): it has one tab; otherTab(): the HTML of the tab that is not in front. */
-export function createTcStand({ pop, isOpen, view, still, otherTab }) {
-  let sheetKey = '', sheetSurfKey = '';   // (the bottom sheet's height, held so that the Color and Time tabs never jump vertically)
+/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); tabs(): the tabs it has; otherTabs(): the HTML of those that are not in front. */
+export function createTcStand({ pop, isOpen, view, tabs, otherTabs }) {
+  let sheetKey = '', sheetSurfKey = '';   // (the bottom sheet's height, held so that the tabs never jump vertically)
 
   /** The card is as tall as what is in it. */
   function free() { pop.style.minHeight = ''; sheetKey = ''; sheetSurfKey = ''; }
 
   /**
-   * On narrow screens (<= 700 px) where the card is a bottom sheet, match its height to the taller of Color and Time
-   * so switching between the two tabs leaves the tabs completely still vertically (his note of Mon 14 Dec 2026, 20:36).
+   * On narrow screens (<= 700 px) where the card is a bottom sheet, match its height to the tallest of its tabs
+   * so switching between them leaves the tabs completely still vertically (his note of Mon 14 Dec 2026, 20:36).
    * Asked for each time the card has been written: its words are given their room first, which its height goes by.
    */
   function lockSheetHeight() {
     giveWordsRoom(pop);
     if (window.innerWidth > 700) { free(); return; }
-    const v = view(), noTime = still();
-    const surfKey = `${v.sig}|${v.set || 0}|${noTime ? 1 : 0}|${window.innerWidth}x${window.innerHeight}`;
-    const key = `${surfKey}|${v.a.generic ? 1 : 0}|${v.n}|${v.m}|${v.pat}|${!!v.off}|${!!v.wait}`;
+    const v = view();
+    const surfKey = `${v.sig}|${v.set || 0}|${tabs().length}|${window.innerWidth}x${window.innerHeight}`;
+    // (last: which rows of Coupled have one chip more, for what is no pair or no step that is offered)
+    const key = `${surfKey}|${v.a.generic ? 1 : 0}|${v.n}|${v.m}|${v.pat}|${!!v.off}|${!!v.wait}|${v.gens.map((_, i) => (pairOf(v, i) < 0 ? 1 : 0)).join('')}|${stepsOpen(v.n).includes(v.step)}`;
     if (key === sheetKey && pop.style.minHeight) return;
     const prev = surfKey === sheetSurfKey ? parseFloat(pop.style.minHeight) || 0 : 0;
     pop.style.minHeight = '';
     let tall = pop.getBoundingClientRect().height;
-    const more = noTime ? 0 : tallerWith(pop.querySelector('#tc-panel'), otherTab());
-    if (more > 0) tall += more;
+    tall += Math.max(0, ...otherTabs().map((html) => tallerWith(pop.querySelector('#tc-panel'), html)));
     const maxH = parseFloat(getComputedStyle(pop).maxHeight);
     if (Number.isFinite(maxH) && maxH > 0) tall = Math.min(tall, maxH);
     if (prev > tall) tall = prev;

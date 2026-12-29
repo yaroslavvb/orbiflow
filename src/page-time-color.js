@@ -12,12 +12,12 @@
 //   countOn()              the copies are counted on to the surface as it is now, before a cut and after it
 
 import { request, later, soon } from './loop.js';
-import { runsOn, usesScrollLayout } from './print-kinds.js';
+import { runsOn, takesStep, usesScrollLayout } from './print-kinds.js';
 import { rosetteFlows } from './print-on.js';
 import { isRosette } from './euclid-chart.js';
 import { isGeoStale } from './tree.js';
 import { tcSigOf, tcAddressText, baseFluidDomain, scrollLayoutDomain, domainShapeKey, shapeOfKey, picToDomMatrix, tcPlanOn } from './fluid-domain.js';
-import { tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
+import { tcGet, tcIsPlain, tcListen, tcLive, tcUid, tcInfo } from './tc-store.js';
 import { tcApplies, tcGroup, tcTakeUp } from './tc-kernel.js';
 import { tellJets, tellJetsOnce } from './jets.js';
 import { createTcDialog } from './tc-ui.js';
@@ -84,7 +84,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     atRest: () => !parts.playWarm.busy() && performance.now() - page.hand.lastInputAt > 1500,
     // (the Scrolls are the Clocks standing still: they take the colours and no times. His note of Sat 12 Dec 2026,
     // 22:00, "the scrolls view should have the color offset editor, just like I have in Clockwork")
-    still: () => print.kind === 'scrolls',
+    still: () => print.kind === 'scrolls', couples: () => takesStep(print.kind),
     // (every other floating dialog goes before Time + Color opens)
     onBeforeOpen: () => parts.popups.closePopups('tc'),
     onCentreGen: (base, setIdx, genIdx) => parts.places.centreOnGen(base, setIdx, genIdx),
@@ -101,8 +101,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
     return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
   }
+  /** What is on is nothing but what time does by itself (tc-store.js, `step`), and the print in front goes by no beats: it waits, and there is no plan. (With one Draw would count its inks by those colours) */
+  const stepWaits = () => !!tcGet().step && !takesStep(print.kind) && tcIsPlain({ ...tcGet(), step: 0 });
   function clocksPlan(model, base, waits = false) {
-    if (!waits && !tcLive()) return null;
+    if (!waits && (!tcLive() || stepWaits())) return null;
     const uid = tcUid();
     if (clocksPlanMemo.base !== base || clocksPlanMemo.uid !== uid) {
       let plan = null;
