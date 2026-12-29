@@ -15,6 +15,8 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     listedAt = isOpen ? listedAt || performance.now() : 0;
     return isOpen && performance.now() - listedAt > 1000;
   }
+  /** Is a hand at a key of the page, at a list that is open or at the Surface's tab: is something else about to be asked of the card? */
+  const isElsewhere = () => !!parts.catalog?.famous?.isOpen() || ['prints', 'views', 'figure'].some((what) => parts.copies?.isNear(what));
   return createFluidLoop({
     asyncCompile: true,
     getTorusCell: () => parts.loop?.torusPrint?.fluidCell,
@@ -49,7 +51,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     isToBeWorn: () => print.torusMode === 'coming',
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead)
-    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : isChoosing()),
+    handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'views' || what === 'figure' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),
     getDisc: () => parts.disc,
     getClocksView: () => parts.copies?.clocksView,
     hitAt: (p, unit) => parts.pick.hitAt(p, unit),

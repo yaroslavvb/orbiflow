@@ -252,7 +252,7 @@ export function installPrograms(ctx) {
     const kind = ctx.currentDomain?.kind;
     if (args?.seeding || (ctx.renderCount < 90 && ctx.turnWanted?.() && !ctx.filmSettled())) return true;
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
-    const unasked = ctx.renderCount >= UNASKED_AFTER && comeUnasked();
+    const unasked = ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else');
     const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => unasked || wanted.has(key) || (BY_HAND.includes(key) && ctx.handNear('sliders')));
     const next = ctx.hasParallelCompile && theLinks.isBeside() ? own.find((key) => !programs[key] && !lazyPending.some((it) => it.key === key)) : null;
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });

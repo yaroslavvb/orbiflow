@@ -44,7 +44,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     asyncCompile: !!(opts && opts.asyncCompile),
     onShadersReady: opts && typeof opts.onReady === 'function' ? opts.onReady : null,
     holdOff: opts && typeof opts.holdOff === 'function' ? opts.holdOff : null,   // (whether the programs' first draws wait, though the card is free: first-draw.js)
-    // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', at the 'sliders', or at the tab of the 'figure')
+    // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', at the 'sliders', or at the tab of the 'figure'; and whether it is at anything 'else' than the picture)
     handNear: opts && typeof opts.handNear === 'function' ? opts.handNear : () => false,
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,
     isKept: opts && typeof opts.isKept === 'function' ? opts.isKept : () => false,    // (whether its ink waits out of sight for its print to come back)

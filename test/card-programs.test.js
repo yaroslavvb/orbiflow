@@ -138,6 +138,14 @@ test('what is kept from visit to visit is what was met last', () => {
 });
 
 // (an error that is thrown while the page's script runs, and caught at once, cost every opening in a driven browser a quarter of a second: 0.33 s to the end of the script, and 0.50)
+test('somebody was here before if this browser kept anything of any build', () => {
+  const box = drawer(), met = (browser) => createMet({ storage: () => box, browser });
+  assert.equal(met('one').isReturning(), false, 'a stranger');
+  const first = met('one'); first.add(['of another build']);
+  assert.deepEqual([first.isReturning(), met('one').isReturning(), met('the next version').isReturning()], [true, true, false], 'who comes back; and a browser whose own card has made nothing yet');
+  assert.equal(createMet({ storage: () => { throw new Error('nothing may be kept'); }, browser: 'one' }).isReturning(), false);
+});
+
 test('a first visit, with nothing kept, throws nothing', () => {
   const session = new Session(), thrown = [];
   session.connect(); session.on('Debugger.paused', ({ params }) => { if (/xception/.test(params.reason)) thrown.push(params.data?.description?.split('\n')[0]); });

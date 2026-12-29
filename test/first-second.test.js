@@ -83,6 +83,21 @@ test('the ink goes over to another grid once the program for it is there, and no
   assert.deepEqual(its.map(({ what, isAhead }) => [what, !!isAhead]), [['link', false], ['draw', true], ['draw', true]]);
 });
 
+// (from the evening of Mon 28 Dec 2026 to the morning after they had it as a stranger has: the first drag in a view after a release went sharp to its end, and its ghosts were counted, on his laptop 8 in 29 pictures)
+test('whoever was here before, with another build of the page, has it unasked within some seconds, and no later a first picture: the first drag finds it there; and so has everybody whose card links beside its line', async () => {
+  const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], ways = [['--back'], ['--links', 'beside']];
+  const runs = await Promise.all(ways.flatMap((way) => views.map(([at]) => opened('--seconds', '8', '--drag', '6000', '--address', at, ...way))));
+  for (const [i, [visit]] of runs.entries()) {
+    const [at, soon, many] = views[i % 2], name = `${at.slice(0, 24)} ${ways[i >> 1].join(' ')}`, isLong = (x) => x.on === 'fluid-gl' && x.size > 16000, after = visit.told.filter((x) => x.at > 0 && isLong(x)), held = after.filter((x) => i < 2 || x.what === 'draw');
+    assert.deepEqual([visit.errors, asked(visit)], [[], []], name);
+    assert.ok(visit.firstAt < soon, `${name}: the first picture after ${visit.firstAt.toFixed(0)} ms`);
+    if (i < 2) assert.ok(held.filter((x) => x.what === 'link').length >= many - 1, `${name}: ${held.map((x) => x.size)}`);
+    assert.ok(held.every((x) => x.at > 900), `${name}: nothing holds the card in the first second: ${held.map((x) => `${x.what} ${x.size} at ${x.at.toFixed(0)}`)}`);
+    assert.deepEqual(after.filter((x) => x.at >= 6000).map((x) => `${x.what} ${x.size} at ${x.at.toFixed(0)}`), [], `${name}: all of it is there before the hand`);
+    assert.ok(after.some((x) => x.what === 'draw'), `${name}: and has been drawn with`);
+  }
+});
+
 test('the next visit has all of it before its first picture, and that comes no later', async () => {
   const [first, next] = await opened('--seconds', '9', '--visits', '2', '--address', FOUND, '--drag', '700');
   assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 16000).map((x) => x.size)], [[], [], []]);
@@ -104,13 +119,16 @@ test('nor as another surface is chosen under the running Jets', async () => {
 });
 
 test('what that card has made is made ahead again on the next visit, and costs nothing; and one that links beside its line has all of it ahead on the first', async () => {
-  // (on the first the Surface is pressed, and what it is drawn with is made then)
-  const press = ['--press', '#tab-surface@2400'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '4', '--visits', '2', ...press), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);
+  // (on the first the pattern is moved and the Surface is pressed, and what each is drawn with is made then)
+  const acts = ['--drag', '2500', '--press', '#tab-surface@6500'], [[first, next], [mac]] = await Promise.all([opened('--seconds', '8', '--visits', '2', ...acts), opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside')]);
   const worn = (visit) => links(visit, 2400).filter((x) => x.on === 'c3'), isPrint = (x) => x.size > 25000;
   assert.ok(!worn(first).some(isPrint), 'the program by which the Surface wears a print');
   for (const [name, visit] of [['the next visit', next], ['a Mac', mac]]) assert.ok(worn(visit).some(isPrint) && worn(visit).length >= 13, `${name}: that one, and all others of the Surface`);
   assert.ok(links(mac).some((x) => x.on === 'fluid-gl' && isPrint(x)), 'and what a picture of the other geometry is drawn with');
-  assert.deepEqual([asked(next, -Infinity, 2400), lost(next.stands.filter((x) => x.at < 2400))], [[], 0]);
+  // (but for a short one that no hand has asked for yet, by which the ink goes over to another grid: that comes unasked once the pictures have gone on for a second)
+  const isAnew = (x) => x.at >= 0 && x.at < 2400 && x.ms >= 1;
+  assert.deepEqual(next.told.filter(isAnew).map((x) => [x.on, x.what, x.size < 12000, x.at > 900]), [['fluid-gl', 'draw', true, true]]);
+  assert.deepEqual([asked(next, -Infinity, 2400), lost(next.stands.filter((x) => x.at < 900))], [[], 0]);
 });
 
 test('on the card that links in its line what a surface of the other geometry is drawn with is made while the catalogue is open, once that has come up', async () => {
@@ -125,13 +143,14 @@ test('on the card that links in its line what a surface of the other geometry is
 test('the first press of the Surface: a finger has its programs begun as it comes down, a mouse that rests on the tab has them drawn with, and the page stands for no answer', async () => {
   const [[phone], [mac], [passes]] = await Promise.all([
     opened('--seconds', '3', '--press', '#tab-surface@1500'),
-    opened('--seconds', '3', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@1500', '--press', '#tab-surface@1800'),
+    // (once this card has what a motion is drawn with: that comes in the second second, unasked, and a mouse that is at the tab by then waits for the first draw that is under way)
+    opened('--seconds', '4.5', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@3000', '--press', '#tab-surface@3300'),
     opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside'),
   ]);
   const drawn = ({ told }) => told.find((x) => x.what === 'draw' && x.on === 'c3' && x.size > 25000);
   assert.ok(drawn(phone) && !drawn(phone).isAhead, 'the phone has its figure');
-  assert.deepEqual([asked(phone, 1500), asked(mac, 1500)], [[], []]);
-  assert.ok(drawn(mac).isAhead && drawn(mac).at < 1800, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
+  assert.deepEqual([asked(phone, 1500), asked(mac, 3000)], [[], []]);
+  assert.ok(drawn(mac).isAhead && drawn(mac).at < 3300, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
   assert.equal(drawn(passes), undefined, 'and not before a hand comes, under a print that never rests');
   // (a visit stood for each of those programs, 13 to 15 ms: 14 times in this half of a second)
   const stood = passes.waits.filter(({ by }) => by.some((x) => x.includes('finishSome')));
