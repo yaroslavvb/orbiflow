@@ -173,15 +173,15 @@ export function whatOf(z) {
 
 /**
  * What a zip does, in a sentence or two. z: the zip (patchOf); first: the patch is flat before it (it is blown up
- * into a ball first); how: 'fold' where the view plays the unfolding's own motion (zip-unfold.js: the crosscap of ×).
+ * into a ball first); how: 'fold' where the view plays the unfolding's own motion (zip-unfold.js: the crosscap of ×,
+ * which begins with a bowl).
  */
 export function sayZip(z, first = false, how = '') {
   if (!z) return '';
-  if (how === 'fold' && z.kind === 'cross') return 'First the patch is rounded into a bowl, its edges round the rim. Two edges with matching arrows are zipped crosswise, each point to the opposite one: the rim closes twice round an oval, and the oval shuts into the seam of a crosscap.';
-  const up = first ? 'First the patch is blown up into a ball with a hole, its edges round the rim. ' : '';
+  const up = how === 'fold' && z.kind === 'cross' ? 'First the patch is rounded into a bowl, its edges round the rim. ' : first ? 'First the patch is blown up into a ball with a hole, its edges round the rim. ' : '';
   if (z.kind === 'cone') return `${up}Two edges that meet at a corner are zipped. The seam ends at that corner: a cone point of order ${z.order}.`;
   if (z.kind === 'cusp') return `${up}Two edges that meet at a corner are zipped. The seam ends at that corner: a cusp, a point infinitely far off.`;
-  if (z.kind === 'cross') return `${up}Two edges with matching arrows are zipped crosswise, each point to the opposite one: a crosscap.`;
+  if (z.kind === 'cross') return `${up}Two edges with matching arrows are zipped crosswise, each point to the opposite one: the rim closes twice round an oval, and the oval shuts into the seam of a crosscap.`;
   if (z.kind === 'sphere') return `${up}The two edges are zipped together, closing the ball into a sphere.`;
   if (z.kind === 'seam') {
     const nc = z.corners || z.stretches;

@@ -19,10 +19,14 @@ export const SIZES = Object.freeze({
   hole: 0.23,      // a plain hole, and the hole a zipper starts from
   rc: 0.47,        // the collar of a crosscap
   H: 0.36, k: 0.2, // crosscap: the crossing segment runs from H - k to H + k above the sheet
+  oval: 0.19,      // half the width of the oval that its rim lies twice round before that is drawn into the segment
   arch: 0.66,      // handle: how far the Bezier handles reach out of the two holes (half as far again on the ball)
 });
 
 const PHI = (1 + Math.sqrt(5)) / 2;
+
+/** As the renderer's view opens: the direction from a ball to the eye, and what is up and to the right on the screen. */
+export const EYE = norm([0, -Math.cos((55 * Math.PI) / 180), Math.sin((55 * Math.PI) / 180)]), UP = norm(sub([0, 0, 1], scale(EYE, EYE[2]))), RIGHT = [1, 0, 0];
 
 /** The unit vectors V turned together, so that `from` comes to point at `to` (unit vectors too). */
 function turnedOnto(V, from, to) {
@@ -37,10 +41,10 @@ function turnedOnto(V, from, to) {
  * one that points at the eye of the renderer's default view, sites 1-5 ring it in counter-clockwise order, 6-10 ring
  * the far side, 11 is opposite. Then the whole is turned: with the middle of the sites `aim` lists to the viewer, and
  * a little below the centre of the view, so that what stands on them is seen from slightly above (a handle shows its
- * arch); with none listed, with the middle of sites 0, 1 and 2.
+ * arch); with none listed, with the middle of sites 0, 1 and 2. And then by `tip`, { axis, angle }, if there is one.
  */
-export function ball({ R = 1, center = [0, 0, 0], n, aim = [] }) {
-  const K = n / 5, f = norm([0, -Math.cos((55 * Math.PI) / 180), Math.sin((55 * Math.PI) / 180)]);
+export function ball({ R = 1, center = [0, 0, 0], n, aim = [], tip = null }) {
+  const K = n / 5, f = EYE;
   let V = [];
   for (const a of [-1, 1]) for (const b of [-1, 1]) { V.push([0, a, b * PHI]); V.push([a, b * PHI, 0]); V.push([b * PHI, 0, a]); }
   V = V.map(norm);
@@ -56,9 +60,10 @@ export function ball({ R = 1, center = [0, 0, 0], n, aim = [] }) {
     for (const i of aim) m = add(m, V[i]);
     const l = Math.hypot(m[0], m[1], m[2]);
     // where the middle should point: the eye's direction tipped down the screen by `tilt`
-    const up = norm(sub([0, 0, 1], scale(f, f[2]))), tilt = 0.14;
-    V = turnedOnto(V, l > 0.3 ? scale(m, 1 / l) : V[aim[0]], norm(sub(scale(f, Math.cos(tilt)), scale(up, Math.sin(tilt)))));
+    const tilt = 0.14;
+    V = turnedOnto(V, l > 0.3 ? scale(m, 1 / l) : V[aim[0]], norm(sub(scale(f, Math.cos(tilt)), scale(UP, Math.sin(tilt)))));
   } else V = turnedOnto(V, norm(add(add(V[0], V[1]), V[2])), f);
+  if (tip) V = V.map((v) => rotate(v, tip.axis, tip.angle));
   const adj = (a, b) => Math.abs(dot(V[a], V[b]) - 1 / Math.sqrt(5)) < 1e-6;
   const sites = [];
   for (let v = 0; v < 12; v++) {

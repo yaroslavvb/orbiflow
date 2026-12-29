@@ -5,7 +5,7 @@
 //   { kind: 'poly' }
 //   { kind: 'ball', rims: Map(wordKey -> site), turns: Map(wordKey -> where its word begins, in turns round the site),
 //     tubes: [{ a, b }], caps: [site], axes: Map(site -> the direction in which that crosscap's seam is highest),
-//     aim: the sites that the ball is turned to beside those it uses (ballOf) }
+//     aim: the sites that the ball is turned to beside those it uses (ballOf); tip: how it is tipped then, or null (geo/layouts.js, ball) }
 // nextLooks() carries the looks across a zip (and lie.js, arrived, how what is left over lies in them); buildScene()
 // turns a state and its looks into a Scene.
 //
@@ -39,8 +39,8 @@ export function slots(k) {
 
 // ---- looks
 export const polyLook = () => ({ kind: 'poly' });
-const bareBall = () => ({ kind: 'ball', rims: new Map(), turns: new Map(), tubes: [], caps: [], axes: new Map(), aim: [] });
-export const cloneLook = (l) => ({ kind: 'ball', rims: new Map(l.rims), turns: new Map(l.turns), tubes: l.tubes.map((t) => ({ ...t })), caps: l.caps.slice(), axes: new Map(l.axes), aim: l.aim });
+const bareBall = () => ({ kind: 'ball', rims: new Map(), turns: new Map(), tubes: [], caps: [], axes: new Map(), aim: [], tip: null });
+export const cloneLook = (l) => ({ kind: 'ball', rims: new Map(l.rims), turns: new Map(l.turns), tubes: l.tubes.map((t) => ({ ...t })), caps: l.caps.slice(), axes: new Map(l.axes), aim: l.aim, tip: l.tip });
 /** The look of the ball that a zip of `comp` begins on: a flat patch has been blown up by then, its rim about site 0. */
 export const ballLook = (look, comp) => (look.kind === 'ball' ? look : { ...bareBall(), rims: new Map([[rimKeys(comp)[0], 0]]) });
 /** The twelve sites as they lie to one another, for what does not ask how the ball is turned: which are neighbours, and in what directions. */
@@ -113,7 +113,7 @@ export const holeRadius = (len) => Math.min(0.42, 0.21 + 0.03 * Math.min(len, 7)
 /** Samples round every rim of a ball (geo/layouts.js). */
 export const SAMPLES = 40;
 /** The ball of a component, turned so that the sites its look uses face the viewer, and those of its aim before all: every tidy picture shows its pieces. */
-export const ballOf = (slot, n, look) => ball({ R: slot.R, center: slot.center, n, aim: [...look.aim, ...[...usedSites(look)].sort((a, b) => a - b)] });
+export const ballOf = (slot, n, look) => ball({ R: slot.R, center: slot.center, n, aim: [...look.aim, ...[...usedSites(look)].sort((a, b) => a - b)], tip: look.tip });
 
 /** The colour an edge is drawn in: its pair's, or ink where it is never zipped. */
 export const inkOf = (colorOf) => (e) => (e.s ? colorOf(e.id) : THEME.ink);
@@ -134,9 +134,9 @@ export const zippedLine = (kind) => ({ color: THEME.soft, width: LINE_W, alpha: 
  */
 export function drawBallStatic(scene, comp, look, slot, n, { colorOf, hot = null, picks = [], skipKeys = null, seam = zippedLine, crown = null }) {
   const L = ballOf(slot, n, look), taken = new Set();
-  const seamed = (ring, kind, i) => scene.addLines((sc) => ({ points: ringPoints(sc, ring, n, 0, n), xray: 0.4, ...seam(kind, i) }));
-  look.tubes.forEach((t, i) => { seamed(addTube(scene, L, t.a, t.b, { progress: () => 1 })[0], 'handle', i); taken.add(t.a); taken.add(t.b); });
-  look.caps.forEach((s, i) => { seamed(addCrosscapFeature(scene, L, s, { progress: () => 1, axis: look.axes.get(s) }), 'crosscap', i); taken.add(s); });
+  const seamed = ({ ring, n: N }, kind, i) => scene.addLines((sc) => ({ points: ringPoints(sc, ring, N, 0, N), xray: 0.4, ...seam(kind, i) }));
+  look.tubes.forEach((t, i) => { seamed({ ring: addTube(scene, L, t.a, t.b, { progress: () => 1 })[0], n }, 'handle', i); taken.add(t.a); taken.add(t.b); });
+  look.caps.forEach((s, i) => { seamed(addCrosscapFeature(scene, L, s, { axis: look.axes.get(s) }), 'crosscap', i); taken.add(s); });
   const keys = rimKeys(comp);
   comp.rims.forEach((rim, ri) => {
     const key = keys[ri], s = look.rims.get(key);
