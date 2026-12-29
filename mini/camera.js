@@ -110,6 +110,9 @@ export function camera(canvas, state, changed) {
     const { scene, chart, tc } = state;
     const { G } = scene;
     let p = pose;
+    // A link from before a ball had a turn of its own can have the point of a rosette elsewhere, and no hand
+    // could bring that back to the middle of its plane.
+    if (scene.figure === 'rosette') p = carry(p, G.lift(placeOf(G.inverse(p.matrix))));
     if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
       const [x, y] = p.pan;
       const at = (dx) => last.toModel([(dx - x) / p.zoom, y / p.zoom]);

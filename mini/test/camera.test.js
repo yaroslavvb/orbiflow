@@ -6,6 +6,7 @@ import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
 import { I3, ORIGIN, apply, compose, inv, minus, mul, placeOf, range, rotation, total } from '../math.js';
 import { shutter } from '../shutter.js';
+import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, sampleFor, shaped, spaceOf, stand } from './kit.js';
 
@@ -92,6 +93,18 @@ test('a ball stays as a hand has turned it on another chart, and leans back agai
     eye.reset();
     assert.deepEqual(eye.pose().ball, start);
   }
+});
+
+test('the point of a rosette comes to the middle of its plane, wherever a link from before has it on the ball', () => {
+  const link = '#k=5.&chart=riemann&paused=1&camera=1_0_0_0.6_0_0.8_0_1_0_-0.8_0_0.6_0_0_1_1';
+  const state = load(link);
+  const { eye } = stand(state);
+  eye.reset(decode(link));
+  close(placeOf(eye.pose().matrix), [0.8, 0, 0.6]);
+  const last = state.chart;
+  Object.assign(state, update(state, { chart: 'plane' }));
+  eye.refit(last);
+  close(placeOf(eye.pose().matrix), ORIGIN);
 });
 
 test('a band and a strip start at their own height, wherever the last chart had gone', () => {
