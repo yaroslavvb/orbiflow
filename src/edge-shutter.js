@@ -83,7 +83,7 @@ vec4 lightAt(vec2 at, vec4 nothing) {
   return mix(mix(asLight(texelFetch(uFrom, i, 0)), asLight(texelFetch(uFrom, ivec2(j.x, i.y), 0)), f.x), mix(asLight(texelFetch(uFrom, ivec2(i.x, j.y), 0)), asLight(texelFetch(uFrom, j, 0)), f.x), f.y);
 }
 void main() {
-  vec3 a = stoodAt(vAt, uBack[0], uNow[0], uThen, uKind), b = stoodAt(vAt, uBack[1], uNow[1], uThen, uKind), c = stoodAt(vAt, uBack[2], uNow[2], uThen, uKind), goes = 4.*b - 3.*a - c, bends = 2.*(a + c) - 4.*b;
+  vec3 a = stoodAt(vAt, uBack[0], uNow[0], uThen, uKind, 1.), b = stoodAt(vAt, uBack[1], uNow[1], uThen, uKind, 1.), c = stoodAt(vAt, uBack[2], uNow[2], uThen, uKind, 1.), goes = 4.*b - 3.*a - c, bends = 2.*(a + c) - 4.*b;
   vec3 far = vec3(within(uNow[0]), within(uNow[1]), within(uNow[2]));
   vec4 all = vec4(0.), nothing = asLight(vec4(0.));
   float n = 0., none = max(a.z, max(b.z, c.z));

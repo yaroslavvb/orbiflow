@@ -12,10 +12,11 @@
 //   whyNot                  what the card's line says for a moment, or ''
 //   problem                 what the fluid's builder says of the assignment, or ''
 
-import { tcIsPlain } from './tc-store.js';
+import { tcImages, tcIsPlain } from './tc-store.js';
 import { tcValidPerms } from './tc-kernel.js';
-import { offsetsOpen, permId, permCycles, permCycleGroups } from './tc-group.js';
+import { offsetsOpen, permId, permCycles, permCycleGroups, riseOf } from './tc-group.js';
 import { genChipHtml, genIconHtml } from './gen-chip.js';
+import { otherSide } from './marks.js';
 import { capital } from './gen-names.js';
 import { permAt, shown } from './tc-look.js';
 import { COLOR_COUNTS, TIME_PARTS, plainHalf } from './tc-open.js';
@@ -137,6 +138,12 @@ function permStripHtml(gen, curP, valid, n, name, dis) {
   return `<div class="tc-perm-strip" role="radiogroup" data-gen="${gen}" aria-label="The permutation of ${esc(name)}">${chips}</div>`;
 }
 
+/** The mark of generator i in its row: of a turn the one that is lit over the picture (tc-over.js), the screw that what the row says makes of it, for the way that the generator goes. */
+function iconOf(v, i, { shownPerms, noTime }) {
+  const { icon } = shown(v, i), { order, angle } = v.gens[i].what, value = tcImages(v.a, v.k)[i], m = icon.shape === 'mark' ? riseOf(order, shownPerms ? { ...value, p: permAt(shownPerms, i, v.n) } : value, v.a.m, noTime) : 0;
+  return m ? { ...icon, m: angle < 0 ? otherSide(order, m) : m } : icon;
+}
+
 /** The generators, a row to each. */
 function gensHtml(v, which, ctx) {
   const time = which === 'time', row = time ? timeRow : v.a.generic ? permRow : colorRow;
@@ -144,7 +151,7 @@ function gensHtml(v, which, ctx) {
     // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
     //  it is in a word or three, on every row, as before: a hand and the checks find a row by it. One that belongs to no
     //  feature is called by that word itself: it has its mark alone, and its number after the word)
-    const nm = shown(v, i), name = nm.label, own = nm.ends.length > 0, lab = genLabel(g.what) + (own || !nm.n ? '' : ' ' + nm.n), [more, body] = row(v, i, name, ctx);
+    const nm = { ...shown(v, i), icon: iconOf(v, i, ctx) }, name = nm.label, own = nm.ends.length > 0, lab = genLabel(g.what) + (own || !nm.n ? '' : ' ' + nm.n), [more, body] = row(v, i, name, ctx);
     const chip = own ? genChipHtml(nm) : `<span class="gen-chip">${genIconHtml(nm.icon)}</span>`;
     const head = `<span class="tc-name" title="${esc((own ? name + ': ' + lab : capital(lab)) + ' · right-click to centre')}">${chip}</span><span class="tc-what">${esc(lab)}</span>`;
     return `<div class="tc-gen${i === ctx.pinned ? ' pinned' : ''}${more}" data-gen="${i}">${head}${body}</div>`;

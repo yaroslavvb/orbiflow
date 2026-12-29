@@ -417,11 +417,11 @@ export function openShutter({ kind, G, was: shown, motion, pointAt, before = 0, 
     const ink = inkOf(core), rim = halo && inkOf(halo), between = rim ? lerp(under, (rim.rgb[0] + rim.rgb[1] + rim.rgb[2]) / 3, rim.own) : under;
     laid = HUNDREDS.lay(ctx, { core: ink, halo: rim, ground: under, edgeOn, soft, dpr, paler: (alpha, share) => forShare(ink, between, alpha, share), ...how }) || laid;
   }
-  /** Marks by the hundred on a chart that keeps angles, as `shapes` has small things: `list` = [{ v, x, y, R, axes, sense, alpha }…] of one `order`, `size`: smear-many.js, mark (`core`). Those that did not move are given back. */
+  /** Marks by the hundred on a chart that keeps angles, as `shapes` has small things: `list` = [{ v, x, y, R, axes, m, alpha }…] of one `order`, m its screw, `size`: smear-many.js, mark (`core`). Those that did not move are given back. */
   function manyMarks(ctx, list, { order, size, edge, ...look }) {
     const still = [];
     HUNDREDS.begin({ width: 1, edge, W: G.W, H: G.H });
-    for (const t of list) { const d = wayOnLine(t.v, null, straight); if (d && Math.hypot(d[0], d[1]) >= goes) HUNDREDS.mark(t.x, t.y, t.R, t.axes[0], t.axes[1], order, t.sense, size, d[0], d[1], t.alpha); else still.push(t); }
+    for (const t of list) { const d = wayOnLine(t.v, null, straight); if (d && Math.hypot(d[0], d[1]) >= goes) HUNDREDS.mark(t.x, t.y, t.R, t.axes[0], t.axes[1], order, t.m, size, d[0], d[1], t.alpha); else still.push(t); }
     layMany(ctx, { ...look, most: 5, rimmed: 0.6, heads: false });
     return still;
   }

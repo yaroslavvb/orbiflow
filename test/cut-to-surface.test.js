@@ -178,14 +178,14 @@ test('printedShape, doubleDomain, printedUnfold, chartGeom, and Surface mesh inv
     }
   }
   const oiiDrawings = drawingsOf(sigOf(makeModel('oii')));
-  assert.deepEqual(oiiDrawings.map((d) => d.id), ['torus_2cusp']);
-  const kOii = kindOf(meshOf(SHAPES.torus_2cusp));
+  assert.equal(oiiDrawings[0].id, 'catenoid_enneper');
+  const kOii = kindOf(meshOf(SHAPES.catenoid_enneper));
   assert.equal(kOii.handles, 1);
   assert.equal(kOii.rims, 2);
   assert.equal(kOii.orientable, true);
 
   const s532Drawings = drawingsOf(sigOf(makeModel('532')));
-  assert.deepEqual(s532Drawings.map((d) => d.id), ['icosahedron', 'dodecahedron']);
+  assert.ok(['icosahedron', 'dodecahedron'].every((id) => s532Drawings.some((d) => d.id === id)));
   for (const id of ['icosahedron', 'dodecahedron']) {
     const km = kindOf(meshOf(SHAPES[id]));
     assert.equal(km.handles, 0);

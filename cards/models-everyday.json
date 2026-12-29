@@ -1,0 +1,270 @@
+{
+  "models": {
+    "coffee_mug": {
+      "y": 1955,
+      "who": ["kelley", "crane", "segerman"],
+      "text": "In a footnote to his General Topology, John Kelley calls a topologist “a man who doesn’t know the difference between a doughnut and a coffee cup”. Each has one hole: the mug’s is in its handle, and the hollow for the coffee is a dent. Keenan Crane and Henry Segerman have printed the stages between them, in porcelain.",
+      "sources": [
+        { "t": "J. L. Kelley, General Topology (1955), page 88 (Internet Archive)", "u": "https://archive.org/download/dli.ernet.425390/425390-General%20Topology_djvu.txt" },
+        { "t": "Topology (Wikipedia), with the porcelain model", "u": "https://en.wikipedia.org/wiki/Topology" },
+        { "t": "3D printed porcelain mugs and doughnuts (3DPrint.com, 2015)", "u": "https://3dprint.com/88049/3d-printed-topology-joke/" }
+      ]
+    },
+    "utah_teapot": {
+      "y": 1974,
+      "when": "1974–75",
+      "who": ["newell", "blinn"],
+      "text": "Over tea, Sandra Newell remarks that the tea set might be worth modelling. Her husband Martin draws the pot for his thesis, and it becomes the test piece of computer graphics. Jim Blinn squashes it by a quarter in a demonstration, and likes it so. A china one with the lid off has two holes: the handle and the spout.",
+      "sources": [
+        { "t": "C. Yuksel, J. Blinn and M. Newell, The Return of the Utah Teapot (SIGGRAPH 2026)", "u": "https://graphics.cs.utah.edu/teapot/The_Return_of_the_Utah_Teapot.pdf" },
+        { "t": "The Utah Teapot (University of Utah)", "u": "https://graphics.cs.utah.edu/teapot/" }
+      ]
+    },
+    "pretzel": {
+      "y": 2016,
+      "who": ["hansson"],
+      "text": "The Nobel Prize in Physics rewards ideas from topology. Thors Hans Hansson explains them with a bun, a bagel and a pretzel out of a bag: no hole, one, two. A staff member’s wife had to bake the pretzel: “Most pretzels have three holes”, he says on the radio. So has this one: its dough meets itself in three places.",
+      "sources": [
+        { "t": "How a bagel, cinnamon bun and pretzel explain this year’s Nobel Prize in Physics (CBC Radio, 2016)", "u": "https://www.cbc.ca/radio/asithappens/as-it-happens-tuesday-edition-1.3790820/how-a-bagel-cinnamon-bun-and-pretzel-explain-this-year-s-nobel-prize-in-physics-1.3790823" },
+        { "t": "Physics Nobel Awarded for Breakthroughs in Exotic States of Matter (Scientific American, 2016)", "u": "https://www.scientificamerican.com/article/physics-nobel-awarded-for-breakthroughs-in-exotic-states-of-matter1/" }
+      ]
+    },
+    "shirt_button": {
+      "y": 1908,
+      "when": "about 1908",
+      "who": ["kolmogorov", "ellison"],
+      "text": "Andrei Kolmogorov, five years old, runs the mathematics pages of Spring Swallows, the journal of his aunt’s small school near Yaroslavl. He asks in how many ways a button with four holes can be sewn on. A quilt by Elaine Krajenke Ellison, shown in 2013, has all 63. Each hole drilled through the disc makes a handle.",
+      "sources": [
+        { "t": "E. K. Ellison, Kolmogorov’s Question (Bridges 2013)", "u": "https://archive.bridgesmathart.org/2013/bridges2013-397.pdf" },
+        { "t": "V. M. Tihomirov, Andrei Nikolaevich Kolmogorov (1988), on Spring Swallows", "u": "https://www.cambridge.org/core/journals/ergodic-theory-and-dynamical-systems/article/andrei-nikolaevich-kolmogorov/BA90D694AE61C5783CD64A3EC5FFC6C0" },
+        { "t": "V. M. Tikhomirov, The Joy of Mathematical Discovery (Vestnik RAN, 2023, in Russian), on the button", "u": "https://sciencejournals.ru/issues/vestnik/2023/vol_93/iss_4/Vestnik2304012Tikhomirov/Vestnik2304012Tikhomirov.pdf" }
+      ]
+    },
+    "wiffle_ball": {
+      "y": 1953,
+      "who": ["mullany"],
+      "text": "David N. Mullany, out of work in Connecticut, cuts patterns into hollow plastic balls made to hold perfume. With eight slots in one half a ball curves and spares his son’s arm. Eight openings into one hollow make seven handles. So do the human body’s eight: two nostrils, four drains for tears and both ends of the gut.",
+      "sources": [
+        { "t": "No Whiffs Here: The History of the Wiffle Ball (National Baseball Hall of Fame)", "u": "https://baseballhall.org/discover/wiffle-ball" },
+        { "t": "K. Yates, How many holes does the human body have? (Live Science, 2025)", "u": "https://www.livescience.com/physics-mathematics/mathematics/how-many-holes-does-the-human-body-have" }
+      ]
+    },
+    "bagel_half": {
+      "y": 1999,
+      "who": ["ushio", "hart-g"],
+      "text": "Keizo Ushio drills about a hundred holes through a ring of red granite, in a line that turns once as it goes round. It comes apart into two equal rings, linked. His teacher named his work Oushi Zokei: Oushi is Ushio with its last letter put first. George Hart cuts a bagel the same way, and gains room for cream cheese.",
+      "sources": [
+        { "t": "G. Hart, Mathematically Correct Breakfast", "u": "https://georgehart.com/bagel/bagel.html" },
+        { "t": "N. Friedman and C. Séquin, Keizo Ushio’s Sculptures, Split Tori and Möbius Bands", "u": "https://webhomes.maths.ed.ac.uk/~v1ranick/papers/keizo.pdf" }
+      ]
+    },
+    "klein_stein": {
+      "who": ["stoll"],
+      "text": "Half a pint goes inside and half a pint outside, writes Clifford Stoll, who sells it in glass, and its volume is 0.0 ml. The mug has two walls, and its hollow handle leads from the cup into the space between them, so the glass has only one side. It also works as a barometer. It is almost impossible to clean.",
+      "sources": [
+        { "t": "Drinking Mug Klein Bottles (Acme Klein Bottle, archived 2020)", "u": "https://web.archive.org/web/20201123100650/https://www.kleinbottle.com/drinking_mug_klein_bottle.htm" },
+        { "t": "Clifford Stoll (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Clifford_Stoll" }
+      ]
+    },
+    "trousers": {
+      "y": 1986,
+      "who": ["anderson-a", "dewitt", "krasnikov"],
+      "text": "Arlen Anderson and Bryce DeWitt put a quantum field on a pair of trousers: space is one ring at the waist and two at the cuffs. Where the legs part they find an infinitely bright flash and conclude that space does not split. In 2016 Sergey Krasnikov replies that the flash comes from their method, not from the trousers.",
+      "sources": [
+        { "t": "S. Krasnikov, Finite energy quantization on a topology changing spacetime (arXiv, 2016)", "u": "https://arxiv.org/abs/1601.01655" },
+        { "t": "A. Anderson and B. DeWitt, Does the topology of space fluctuate? (INSPIRE, 1986)", "u": "https://inspirehep.net/literature/231592" },
+        { "t": "Pair of pants (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Pair_of_pants_(mathematics)" }
+      ]
+    },
+    "bell_bottoms": {
+      "y": 1943,
+      "who": [],
+      "text": "Recruits at the naval station in San Diego learn to knot their trousers at both cuffs and swing them overhead into the water. With two of the three openings shut, the trapped air can hold a man up for two hours. Sailors wore them flared by 1813. On the surface with three funnels the flare goes on for ever.",
+      "sources": [
+        { "t": "How to Use Trousers as a Life Preserver (Intelligence Bulletin, February 1943; Lone Sentry)", "u": "https://lonesentry.com/articles/intelligence-report/trousers.html" },
+        { "t": "Men’s Uniforms (Naval History and Heritage Command)", "u": "https://www.history.navy.mil/research/library/online-reading-room/title-list-alphabetically/u/uniforms-usnavy/mens-uniforms.html" },
+        { "t": "Bell-bottoms (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Bell-bottoms" }
+      ]
+    },
+    "t_shirt": {
+      "y": 2021,
+      "who": ["richeson", "riemann"],
+      "text": "A T-shirt and a pair of pants are told apart by “a topologist, not a geometer”, David Richeson writes. Bernhard Riemann counted holes by cuts from edge to edge that leave a thing in one piece: a straw bears one, pants two, a shirt three. Cut round where a sash would run, the shirt falls into two pairs of pants.",
+      "sources": [
+        { "t": "D. Richeson, Topology 101: The Hole Truth (Quanta Magazine, 2021)", "u": "https://www.quantamagazine.org/topology-101-how-mathematicians-study-holes-20210126/" }
+      ]
+    },
+    "monkey_pants": {
+      "y": 2010,
+      "who": ["fujiwara", "thurston", "delp"],
+      "text": "Issey Miyake’s March show in Paris takes up the eight geometries of space. Its designer, Dai Fujiwara, had written to William Thurston: each explained his trade with oranges. Thurston and Kelly Delp then cut paper with wavy edges that curve it when joined. This has four six-sided pieces, and a fourth hole for the tail.",
+      "sources": [
+        { "t": "K. Delp and W. Thurston, Playing with Surfaces: Spheres, Monkey Pants, and Zippergons (Bridges 2011)", "u": "https://archive.bridgesmathart.org/2011/bridges2011-1.pdf" },
+        { "t": "Stretching shapes and building tools: topology at Cornell (2024)", "u": "https://as.cornell.edu/news/stretching-shapes-and-building-tools-topology-cornell" },
+        { "t": "F. Laudenbach and A. Papadopoulos, W. P. Thurston and French Mathematics (arXiv, 2019), on the show", "u": "https://arxiv.org/abs/1912.03115" }
+      ]
+    },
+    "kaleidocycle": {
+      "y": 1929,
+      "who": ["schatz", "walker", "schattschneider"],
+      "text": "Paul Schatz, a sculptor, tries to set the twelve signs of the zodiac on a dodecahedron. He comes upon a ring of six links that turns inside out without end. In 1977 Wallace Walker and Doris Schattschneider print such rings with M. C. Escher’s patterns. Round each corner the paper makes a full turn: a flat torus.",
+      "sources": [
+        { "t": "Kaleidocycle (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Kaleidocycle" },
+        { "t": "Paul Schatz (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Paul_Schatz" },
+        { "t": "H. Kociemba, Necessary and Sufficient Criteria for the Realizability of Kaleidocycles (arXiv, 2026)", "u": "https://arxiv.org/abs/2610.13961" }
+      ]
+    },
+    "tetra_pak": {
+      "y": 1944,
+      "who": ["wallenberg", "rausing"],
+      "text": "Ruben Rausing wants a milk carton at once: he has bought cows, he jokes, and they are waiting to be milked. Erik Wallenberg, 28, in charge while his chief is in the army, rolls paper into a tube and presses it shut at both ends, the second time crosswise. The patent application does not name him; a medal comes in 1991.",
+      "sources": [
+        { "t": "Tetra Pak: The Shape of Innovation (Quartr)", "u": "https://quartr.com/insights/edge/tetra-pak-the-shape-of-innovation" },
+        { "t": "Erik Wallenberg (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Erik_Wallenberg" },
+        { "t": "Packaging success (Swedish Intellectual Property Office)", "u": "https://www.prv.se/en/patents/the-advanced-patent-guide/examples-of-what-patents-cost/examples-of-patents/packaging-success/" }
+      ]
+    },
+    "tea_bag": {
+      "y": 1997,
+      "who": ["earwicker", "hirschberg"],
+      "text": "Paul Earwicker’s wife, a teacher, has her class test a maker’s claim that tetrahedral bags give the tea twice the room. The tetrahedron is no trouble; the plain square bag ends in “disaster”, for paper bends but does not stretch. Dan Hirschberg folds this one from two squares. How much one can hold is still not known.",
+      "sources": [
+        { "t": "Maximum volume of a tea bag (The Geometry Junkyard)", "u": "https://ics.uci.edu/~eppstein/junkyard/teabag.html" },
+        { "t": "Paper bag problem (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Paper_bag_problem" }
+      ]
+    },
+    "recycling_symbol": {
+      "y": 1996,
+      "who": ["long", "anderson-g"],
+      "text": "Cliff Long points out a second recycling sign, met on the front page of the Toledo Blade. Its arrows all fold alike: three half twists, and its edge a trefoil knot. In this one, Gary Anderson’s, two folds cancel and one is left. Variants bothered him at first. Later: “The more variations made on it, the better it is.”",
+      "sources": [
+        { "t": "D. Bailey, The Recycling Symbol and its Designer, Gary Anderson", "u": "https://sites.google.com/site/davidbaileytessellations/m%C3%B6bius-strip/gary-anderson" },
+        { "t": "A Symbol for Global Circulation (ThatsMaths, 2017)", "u": "https://thatsmaths.com/2017/11/23/a-symbol-for-global-circulation/" },
+        { "t": "Recycling symbol (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Recycling_symbol" }
+      ]
+    },
+    "cone_442": {
+      "y": 1941,
+      "who": ["escher"],
+      "text": "At Christmas M. C. Escher fills a sheet with angels and devils. Rolled up until like lies on like, the endless drawing comes down to this paper cone, with half an angel and half a devil on it. Wing tips meet at its tip. Its rim is a mirror down the middle of both; at the one corner they stand foot to foot.",
+      "sources": [
+        { "t": "D. Dunham, The Symmetry of Circle Limit IV (slides, 2009), with the drawing of 1941", "u": "https://www.d.umn.edu/~ddunham/dunbr09tlk.pdf" },
+        { "t": "Circle Limit IV, Heaven and Hell (Escher in Het Paleis)", "u": "https://www.escherinhetpaleis.nl/en/about-escher/escher-today/circle-limit-iv-heaven-and-hell" },
+        { "t": "V. Hart, OrbiFold and Cut (Bridges 2013), on paper rolled into cones", "u": "https://archive.bridgesmathart.org/2013/bridges2013-635.pdf" }
+      ]
+    },
+    "cone_333": {
+      "y": 1991,
+      "who": ["conway", "doyle", "gilman", "thurston"],
+      "text": "The handouts of a summer course in Minneapolis open an Orbifold Shop and give every customer a coupon for two dollars. One order spends it all on this cone: a mirror for a dollar, a cone point of order 3 for two thirds of one, a corner of order 3 for a third. There are 17 such orders, one for each wallpaper pattern.",
+      "sources": [
+        { "t": "Conway, Doyle, Gilman and Thurston, Geometry and the Imagination in Minneapolis (arXiv)", "u": "https://arxiv.org/abs/1804.03055" }
+      ]
+    },
+    "cone_2222": {
+      "y": 1868,
+      "who": ["bunsen"],
+      "text": "Robert Bunsen wants glass funnels with an angle “as nearly 60° as possible”. A round filter paper, folded twice and opened, makes only half a turn round its tip, and so it stands at 60°. This cone makes half a turn too. It is a brick wall rolled up: a quarter of one brick, a long side folded in the middle and glued.",
+      "sources": [
+        { "t": "Bunsen’s rapid filtration, in Fresenius, Quantitative Chemical Analysis (1874)", "u": "https://distantreader.org/stacks/trust/uc2/uc2_ark+=13960=t8sb3zk79.txt" },
+        { "t": "Funnel and method of filtering (US patent 2,321,639), on the folded paper", "u": "https://patents.google.com/patent/US2321639A/en" },
+        { "t": "W. Jensen, The Hirsch and Büchner Filtration Funnels (2006)", "u": "https://homepages.uc.edu/~jensenwb/reprints/128.%20Vacuum%20Filtration.pdf" }
+      ]
+    },
+    "open_carton": {
+      "y": 1944,
+      "who": ["rausing-e", "rausing"],
+      "text": "One seam is pressed and the next is not: two corners, an open mouth, and milk on its way. Seal it through the milk, says Elisabeth Rausing at lunch. Her husband Ruben fears a burnt taste; she asks whether he has tried. Back at the laboratory he fills a paper tube, shuts it with hot clamps and tastes nothing burnt.",
+      "sources": [
+        { "t": "Tetra Pak, The history of an idea, with Rausing’s own account (archived)", "u": "https://web.archive.org/web/20230306203752/https://www.tetrapak.com/content/dam/tetrapak/media-box/global/en/documents/9901en_1low.pdf" },
+        { "t": "Tetra Pak (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Tetra_Pak" }
+      ]
+    },
+    "soccer_ball": {
+      "y": 1962,
+      "who": ["nielsen-e", "parker"],
+      "text": "Eigil Nielsen, once Denmark’s goalkeeper, makes a football of 12 pentagons and 20 hexagons. Britain’s road signs show it in hexagons alone, which can never close. In 2017 Matt Parker petitions for a correction. A sign’s purpose, the government replies, is “not to raise public appreciation and awareness of geometry”.",
+      "sources": [
+        { "t": "Update the UK Traffic Signs Regulations to a geometrically correct football (petition to Parliament, 2017)", "u": "https://petition.parliament.uk/archived/petitions/202305" },
+        { "t": "Eigil Nielsen (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Eigil_Nielsen_(footballer,_born_1918)" },
+        { "t": "D. Kotschick, The Topology and Combinatorics of Soccer Balls (2006)", "u": "https://www.math.upenn.edu/~mlazar/math170/soccerballs.pdf" }
+      ]
+    },
+    "volleyball": {
+      "y": 1895,
+      "who": ["morgan-w"],
+      "text": "William Morgan wants a milder game than basketball for the older men of the YMCA in Holyoke, and calls it Mintonette. The basketball is too heavy, its bladder too light, so he has a ball made. The later one of 18 strips is a cube blown up, three strips to a face, each face across the next: its quarter turns are gone.",
+      "sources": [
+        { "t": "History: the origins of volleyball (FIVB)", "u": "https://www.fivb.com/volleyball/the-game/history/" },
+        { "t": "Volleyball, the ball (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Volleyball_(ball)" },
+        { "t": "Tetrahedral symmetry (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Tetrahedral_symmetry" }
+      ]
+    },
+    "tennis_ball": {
+      "y": 2020,
+      "who": ["ghomi", "wenk", "zalgaller", "conway"],
+      "text": "Mohammad Ghomi and James Wenk prove a guess of Viktor Zalgaller’s: the shortest closed orbit from which a satellite sees all of a round asteroid is four half-circles, laid out like this seam or a baseball’s. John Conway’s guess was a joke: no two definitions of such a seam agree, unless that was obvious from the start.",
+      "sources": [
+        { "t": "M. Ghomi and J. Wenk, Shortest closed curve to inspect a sphere (arXiv, 2020)", "u": "https://arxiv.org/abs/2010.15204" },
+        { "t": "Baseball Cover, with Conway’s conjecture (MathWorld)", "u": "https://mathworld.wolfram.com/BaseballCover.html" },
+        { "t": "Seam line of a tennis ball (Mathcurve)", "u": "https://mathcurve.com/courbes3d.gb/couture/couture.shtml" }
+      ]
+    },
+    "trionda": {
+      "y": 2015,
+      "who": ["swart"],
+      "text": "World Cup balls have gone from 32 panels to 14, to 8, to 6. “Tongue in cheek”, David Swart predicts four for the next: a tetrahedron with its edges wound into spirals. It comes in 2026, two World Cups late, with waves for spirals. Twelve turns carry it to itself, against sixty for the classic ball, and no mirror does.",
+      "sources": [
+        { "t": "D. Swart, Soccer Ball Symmetry (Bridges 2015)", "u": "https://archive.bridgesmathart.org/2015/bridges2015-151.pdf" },
+        { "t": "The surprising math and physics behind the 2026 World Cup soccer ball (Scientific American)", "u": "https://www.scientificamerican.com/article/the-surprising-math-and-physics-behind-the-2026-trionda-world-cup-soccer-ball/" }
+      ]
+    },
+    "brazuca": {
+      "y": 2012,
+      "who": ["fan", "jin"],
+      "text": "Over a million Brazilians vote on a name for the World Cup ball and prefer Brazuca to Bossa Nova. Its six panels are the faces of a cube with every edge bent into an S: the 24 turns survive, the mirrors do not. In Taipei two chemists, Yuan-Jia Fan and Bih-Yaw Jin, ask which cages of carbon could have that symmetry.",
+      "sources": [
+        { "t": "Adidas Brazuca (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Adidas_Brazuca" },
+        { "t": "Y.-J. Fan and B.-Y. Jin, From the Brazuca ball to octahedral fullerenes (arXiv, 2014)", "u": "https://arxiv.org/abs/1406.7058" },
+        { "t": "D. Swart, Soccer Ball Symmetry (Bridges 2015)", "u": "https://archive.bridgesmathart.org/2015/bridges2015-151.pdf" }
+      ]
+    }
+  },
+  "people": {
+    "kelley": { "name": "John L. Kelley", "born": 1916, "died": 1999, "tag": "topologist, Berkeley" },
+    "crane": { "name": "Keenan Crane", "born": null, "died": null, "tag": "computer scientist, Carnegie Mellon" },
+    "segerman": { "name": "Henry Segerman", "born": 1979, "died": null, "tag": "geometer, Oklahoma State University" },
+    "newell": { "name": "Martin Newell", "born": null, "died": null, "tag": "computer scientist, University of Utah" },
+    "blinn": { "name": "Jim Blinn", "born": 1949, "died": null, "tag": "computer scientist, Utah and NASA" },
+    "hansson": { "name": "Thors Hans Hansson", "born": 1950, "died": null, "tag": "theoretical physicist, Stockholm" },
+    "kolmogorov": { "name": "Andrei Kolmogorov", "born": 1903, "died": 1987, "tag": "mathematician, Moscow" },
+    "ellison": { "name": "Elaine Krajenke Ellison", "born": null, "died": null, "tag": "mathematics teacher and quilter, Florida" },
+    "mullany": { "name": "David N. Mullany", "born": null, "died": null, "tag": "inventor of the Wiffle ball, Connecticut" },
+    "ushio": { "name": "Keizo Ushio", "born": 1951, "died": null, "tag": "stone sculptor, Japan" },
+    "hart-g": { "name": "George Hart", "born": 1955, "died": null, "tag": "sculptor and geometer, New York" },
+    "stoll": { "name": "Clifford Stoll", "born": 1950, "died": null, "tag": "astronomer and writer, California" },
+    "anderson-a": { "name": "Arlen Anderson", "born": null, "died": null, "tag": "physicist, University of Texas" },
+    "dewitt": { "name": "Bryce DeWitt", "born": 1923, "died": 2004, "tag": "physicist, University of Texas" },
+    "krasnikov": { "name": "Sergey Krasnikov", "born": 1961, "died": 2024, "tag": "physicist, Pulkovo Observatory" },
+    "richeson": { "name": "David Richeson", "born": null, "died": null, "tag": "mathematician, Dickinson College" },
+    "fujiwara": { "name": "Dai Fujiwara", "born": 1967, "died": null, "tag": "fashion designer, Tokyo" },
+    "delp": { "name": "Kelly Delp", "born": null, "died": null, "tag": "mathematician, Buffalo and Cornell" },
+    "schatz": { "name": "Paul Schatz", "born": 1898, "died": 1979, "tag": "sculptor and inventor, Switzerland" },
+    "walker": { "name": "Wallace Walker", "born": null, "died": 2003, "tag": "artist and designer, New York" },
+    "schattschneider": { "name": "Doris Schattschneider", "born": 1939, "died": null, "tag": "mathematician, Moravian College" },
+    "earwicker": { "name": "Paul Earwicker", "born": null, "died": null, "tag": "defence researcher, Farnborough" },
+    "hirschberg": { "name": "Dan Hirschberg", "born": null, "died": null, "tag": "computer scientist, Irvine, California" },
+    "long": { "name": "Cliff Long", "born": 1931, "died": 2002, "tag": "mathematician, Bowling Green, Ohio" },
+    "bunsen": { "name": "Robert Bunsen", "born": 1811, "died": 1899, "tag": "chemist, Heidelberg" },
+    "rausing-e": { "name": "Elisabeth Rausing", "born": 1894, "died": 1946, "tag": "teacher, wife of Ruben Rausing" },
+    "nielsen-e": { "name": "Eigil Nielsen", "born": 1918, "died": 2000, "tag": "goalkeeper and ball maker, Copenhagen" },
+    "parker": { "name": "Matt Parker", "born": 1980, "died": null, "tag": "mathematician and comedian, Britain" },
+    "morgan-w": { "name": "William G. Morgan", "born": 1870, "died": 1942, "tag": "physical director, YMCA, Holyoke" },
+    "ghomi": { "name": "Mohammad Ghomi", "born": null, "died": null, "tag": "geometer, Georgia Tech" },
+    "wenk": { "name": "James Wenk", "born": null, "died": null, "tag": "mathematician, Georgia Tech" },
+    "zalgaller": { "name": "Viktor Zalgaller", "born": 1920, "died": 2020, "tag": "geometer, Leningrad" },
+    "swart": { "name": "David Swart", "born": null, "died": null, "tag": "mathematical artist, Waterloo, Canada" },
+    "fan": { "name": "Yuan-Jia Fan", "born": null, "died": null, "tag": "chemist, National Taiwan University" },
+    "jin": { "name": "Bih-Yaw Jin", "born": null, "died": null, "tag": "chemist, National Taiwan University" }
+  }
+}

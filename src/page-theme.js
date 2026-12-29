@@ -44,6 +44,7 @@ export function createPageTheme({ page, parts, dom: { rootEl } }) {
     parts.fluid.onThemeChange();
     try { page.pane.cutInkCached = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || (dark ? '#3cb8ab' : '#0f766e'); } catch { page.pane.cutInkCached = dark ? '#3cb8ab' : '#0f766e'; }
     parts.stage.setTheme(dark ? { front: [0.42, 0.74, 0.7], back: [0.88, 0.78, 0.52], ink: [0.93, 0.93, 0.95], hi: [1.0, 0.84, 0.25], cut: [0.235, 0.722, 0.671] } : { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16], hi: [1.0, 0.77, 0.0], cut: [0.03, 0.36, 0.33] });
+    parts.surfaceViews.sync();                                             // (its small pictures are in the stage's inks)
     parts.guests.getZipView()?.theme();
     parts.guests.getUnfView()?.theme();
     parts.copies.drawView.touch(); parts.copies.drawUi.sync();

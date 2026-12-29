@@ -112,12 +112,14 @@ ${SRGB_GLSL}
 ${SEEN}
 void main() { o = asCanvas(texture(uSrc, gl_FragCoord.xy * uInv)); }`;
 // uTap: what each read weighs, the latest first; uMuch: what they all weigh together.
-const GATHER_FS = `${GLSL_HEAD}uniform highp sampler2D uSrc;
+// (and what a gather is told besides, and says: that of a globe that one sees into has the same, globe-shutter.js)
+export const GATHER_HEAD = `${GLSL_HEAD}uniform highp sampler2D uSrc;
 uniform vec2 uInv; uniform vec2 uSpan; uniform int uTaps; uniform float uTap[${FINE_TAPS}]; uniform float uMuch; uniform int uLinear; uniform int uEncode;
 out vec4 o;
 ${SRGB_GLSL}
 ${SEEN}
-${WAY_ROUND_GLSL}
+${WAY_ROUND_GLSL}`;
+const GATHER_FS = `${GATHER_HEAD}
 void main() {
   vec2 px = gl_FragCoord.xy, d = wayRound(px);
   if (dot(d, d) < 0.0025) {
@@ -264,8 +266,8 @@ export function createGuard(watch = 60, late = 5, calm = 300) {
  *   B.hull(cam, VPs, back)  the small drawing of the ways is begun (cam: the eye now, VPs: the eye when the shutter
  *                           opened; back: so many of its own last steps a figure that moves by itself is taken back meanwhile); after it the
  *                           caller draws every surface with B.prog (uBall, then its mesh)
- *   B.gather(K, small, spanDiv, behind)  the smear is made, onto the canvas, of the K moments (small: were they drawn small? behind: the one
- *                           moment is the picture of now, and not that of the exposure's middle)
+ *   B.gather(K, small, spanDiv, behind, by)  the smear is made, onto the canvas, of the K moments (small: were they drawn small? behind: the one
+ *                           moment is the picture of now, and not that of the exposure's middle; by: with this program, { p, u, look(src, w, h), tell() }, and not with the gather's own: globe-shutter.js)
  *   B.ground                the colour of what is behind the canvas on the page, three numbers of 0 to 1: the caller says it
  */
 export const BLUR3_PROGRAM_SPECS = [
@@ -366,11 +368,12 @@ export function createBlur3(gl, compile, opts = {}) {
     if (fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false)) frame('waySmall', 4, 4, tex(4, 4, gl.NEAREST), true);
     letGo(); unbind();
   };
-  /** draw() into a frame of the kind that moments are drawn in, of a few pixels: for the first draw with a program there (gl3.js, "what the stage is made of, and when"). */
-  B.first = (draw) => {
+  /** draw() into a frame of the kind that moments are drawn in, or (sums) added up in, of a few pixels: for the first draw with a program there (gl3.js, "what the stage is made of, and when"). */
+  B.first = (draw, sums = false) => {
     const had = [textures, buffers, frames];
     textures = []; buffers = []; frames = [];
-    if (frame('ms', 4, 4, null, true, samples)) draw();
+    // (a card draws nothing into a picture that is read in the same draw, and says so as an error: the program reads what is bound, and that was the sum itself. Found Mon 28 Dec 2026)
+    if (sums ? fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false) : frame('ms', 4, 4, null, true, samples)) { gl.bindTexture(gl.TEXTURE_2D, null); draw(); }
     letGo(); unbind();
     [textures, buffers, frames] = had;
   };
@@ -483,10 +486,10 @@ export function createBlur3(gl, compile, opts = {}) {
   };
   B.hull = (cam, VPs, back = 0, clear = true, stepScale = 1) => hullInto(wayFbo, sw, sh, B.w / 2, B.h / 2, cam, VPs, back, clear, stepScale);
   B.hullSmall = (cam, VPs, clear = true, stepScale = 1) => hullInto(waySmallFbo, B.mw, B.mh, B.mw / 2, B.mh / 2, cam, VPs, 0, clear, stepScale);
-  /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. */
-  B.flat = (ways) => {
-    noWays(wayFbo, sw, sh);
-    ways(B.w / 2, B.h / 2);
+  /** The ways of a picture that lies flat, which ways(halfW, halfH) draws for each pixel of it (last-picture.js): no figure has a hull there. None: a gather of its own knows them, and what is drawn after this has others (small: in the drawing for one moment). */
+  B.flat = (ways, small) => {
+    if (small) noWays(waySmallFbo, B.mw, B.mh); else noWays(wayFbo, sw, sh);
+    ways?.(B.w / 2, B.h / 2);
     count('fboPasses');
   };
   /** The picture `src` smeared along the ways `ways`, and nothing left bound. */
@@ -502,12 +505,13 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.uniform1i(u.uTaps, reads); gl.uniform1fv(u.uTap, list); gl.uniform1f(u.uMuch, total(list));
     gl.uniform1i(u.uLinear, +linear); gl.uniform1i(u.uEncode, +encode); gl.uniform3fv(u.uGround, B.ground);
   };
-  B.gatherMoment = (k) => {
-    const u = gather.u;
+  B.gatherMoment = (k, by = gather) => {
+    const { p, u } = by;
+    by.look?.(little, B.mw, B.mh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sumFbo);
     gl.viewport(0, 0, B.mw, B.mh);
     blendMoment(k);
-    gl.useProgram(gather.p); gl.bindVertexArray(tri);
+    gl.useProgram(p); by.tell?.(); gl.bindVertexArray(tri);
     gl.uniform2f(u.uInv, 1 / B.mw, 1 / B.mh); gl.uniform2f(u.uSmall, 1, 1);
     gl.uniform2f(u.uSpan, -0.5, 0.5);
     tapsBy(u, ofMoment(k), false, false);
@@ -528,12 +532,13 @@ export function createBlur3(gl, compile, opts = {}) {
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.enable(gl.DEPTH_TEST);
   };
-  B.gather = (K, small, spanDiv = K, behind = false) => {
-    const u = gather.u;
+  B.gather = (K, small, spanDiv = K, behind = false, by = gather) => {
+    const { p, u } = by, src = !small ? shot : K < 2 ? little : sum;
+    by.look?.(src, small ? B.mw : B.w, small ? B.mh : B.h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, B.w, B.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.useProgram(gather.p); gl.bindVertexArray(tri);
+    gl.useProgram(p); by.tell?.(); gl.bindVertexArray(tri);
     gl.uniform2f(u.uInv, 1 / B.w, 1 / B.h); gl.uniform2f(u.uSmall, sw / B.w, sh / B.h);
     // (each of the K moments stands in the middle of its own K-th of the exposure: half a gap to either side;
     // when segmented hulls already encode one K-th step per segment, spanDiv is 1. behind: the one moment is that of now,
@@ -541,7 +546,7 @@ export function createBlur3(gl, compile, opts = {}) {
     if (behind) gl.uniform2f(u.uSpan, 0, 1); else gl.uniform2f(u.uSpan, -0.5 / spanDiv, 0.5 / spanDiv);
     // (several moments went into the sum by what each weighs: B.end. Between two of them the reads are alike)
     tapsBy(u, K >= 2 ? alike.subarray(0, reads).fill(1 / reads) : ofMoment(0), small && K >= 2, true);
-    drawGather(way, !small ? shot : K < 2 ? little : sum, 'blurPasses');
+    drawGather(way, src, 'blurPasses');
     gl.enable(gl.DEPTH_TEST);
   };
   return B;

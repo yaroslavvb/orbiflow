@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFidelityTracker } from '../src/fidelity.js';
 import { lightIn, lightOut } from '../src/gl-math.js';
-import { overlayUploadBounds, createClocksShutter, globeExposure, COPY_LIFT_BY_NIGHT, FRAG, SHEET_FRAG } from '../src/clocks-shutter-gl.js';
+import { markMost, mirrorPen } from '../src/marks.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
+import { overlayUploadBounds, createClocksShutter, globeExposure, copyLift, FRAG, SHEET_FRAG } from '../src/clocks-shutter-gl.js';
 import { sheetOf, sphereChartGeom } from '../src/sphere-chart.js';
 import { shader } from './_glsl-card.js';
 import { withPage } from './support/page-of.js';
@@ -384,17 +386,17 @@ test('clocks-shutter-gl reuses overlayTex via texSubImage2D and restores full vi
   // The copy is laid as light over a dark page alone, and only where it was brought down.
   shutter.blur({ ...opts, dark: true });
   shutter.blur({ ...opts, dark: true, src: { width: 896, height: 896 }, W: 448, H: 448, mode: 1, geom: [224, 224, 200], overlay: { tagName: 'CANVAS', width: 896, height: 896 } });
-  assert.deepEqual(lifts, [1, 1, COPY_LIFT_BY_NIGHT, 1]);
+  assert.deepEqual(lifts, [1, 1, copyLift(markMost(1705, 1082)), 1]);
 });
 
 test("a mirror's line has the light of the rest in the shutter's copy of the marks, by night and by day", () => {
-  // one row of pixels across a line 1.1 px wide, at rest at two pixels to a CSS pixel, and as the copy has it: the mean of
+  // one row of pixels across a line, `wide` px, at rest at two pixels to a CSS pixel, and as the copy has it: the mean of
   // two and two, read between its pixels, and laid over the ground with the shader's power
-  const lineIn = (ink, alpha, ground, lift) => {
+  const lineIn = (wide, ink, alpha, ground, lift) => {
     let rest = 0, copied = 0;
     const seen = (a) => lightIn(a * ink + (1 - a) * ground) - lightIn(ground);
     for (let at = 20; at < 22; at += 0.05) {
-      const full = Array.from({ length: 44 }, (_, i) => alpha * Math.max(0, Math.min(i + 1, at + 2.2) - Math.max(i, at))), half = Array.from({ length: 22 }, (_, i) => (full[2 * i] + full[2 * i + 1]) / 2);
+      const full = Array.from({ length: 44 }, (_, i) => alpha * Math.max(0, Math.min(i + 1, at + 2 * wide) - Math.max(i, at))), half = Array.from({ length: 22 }, (_, i) => (full[2 * i] + full[2 * i + 1]) / 2);
       for (let i = 2; i < 42; i++) {
         const u = (i + 0.5) / 2 - 0.5, j = Math.floor(u);
         rest += seen(full[i]);
@@ -404,9 +406,14 @@ test("a mirror's line has the light of the rest in the shutter's copy of the mar
     return copied / rest;
   };
   const night = [0.87, 0.44, 0.078], day = [0.25, 0.4, 0.97];          // (marks.js, MIRROR_INK over a print, on the page's own grounds)
-  assert.ok(lineIn(...night, 1) < 0.75, `as it was: ${lineIn(...night, 1).toFixed(2)}`);
-  assert.ok(Math.abs(lineIn(...night, COPY_LIFT_BY_NIGHT) - 1) < 0.1, `by night: ${lineIn(...night, COPY_LIFT_BY_NIGHT).toFixed(2)}`);
-  assert.ok(Math.abs(lineIn(...day, 1) - 1) < 0.1, `by day, as it is: ${lineIn(...day, 1).toFixed(2)}`);
+  // (1.1 px, as they were until Mon 28 Dec 2026, and as wide as they are at each of his screens and in the window that he spoke from: with one power for all of them the wide ones had a quarter more light in motion than at rest)
+  const pens = new Set([...DEVICES.map(({ viewport: v }) => [v.width, v.height]), [2560, 1440], [2020, 1387]].map((s) => markMost(...s)));
+  assert.ok(lineIn(1.1, ...night, 1) < 0.75, `as it was: ${lineIn(1.1, ...night, 1).toFixed(2)}`); assert.ok(pens.size > 3);
+  for (const most of [5, ...pens]) {
+    const wide = mirrorPen(true, most), is = lineIn(wide, ...night, copyLift(most)), day1 = lineIn(wide, ...day, 1);
+    assert.ok(Math.abs(is - 1) < 0.05, `by night, ${wide.toFixed(2)} px wide: ${is.toFixed(2)}`);
+    assert.ok(Math.abs(day1 - 1) < 0.1, `by day, as it is, ${wide.toFixed(2)} px wide: ${day1.toFixed(2)}`);
+  }
 });
 
 test('mr-05: clocks-ball-gl reports renderPath clocks-ball-gl (not 2d-blur), ignores late-frame rotational pops on moving ball, and still catches forced quality steps (n-1213-091017)', async () => {

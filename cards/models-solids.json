@@ -1,0 +1,219 @@
+{
+  "models": {
+    "durer_solid": {
+      "y": 1514,
+      "who": ["durer", "macgillavry"],
+      "text": "Albrecht Dürer left no word on what the block of stone in his engraving Melencolia I is. Most see a cube stretched along a diagonal, two tips cut off, and put the sharp angle of a face anywhere from 72 to 82 degrees. In 1981 Carolina MacGillavry, who wrote a book on Escher’s symmetries, got 79 and thought of calcite.",
+      "sources": [
+        { "t": "H. Ishizu, Another solution to the polyhedron in Dürer’s Melencolia, with a table of the proposals (2009)", "u": "https://www.bigakukai.jp/aesthetics_online/aesthetics_13/text/text13_ishizu.pdf" },
+        { "t": "Futamura, Frantz and Crannell, Party game for a 500th anniversary (arXiv)", "u": "https://arxiv.org/pdf/1405.6481" },
+        { "t": "Carolina MacGillavry (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Carolina_Henriette_MacGillavry" }
+      ]
+    },
+    "associahedron": {
+      "y": 1951,
+      "who": ["tamari", "stasheff", "milnor", "haiman"],
+      "text": "Its 14 corners are the ways to bracket five letters; along an edge one pair moves. Dov Tamari draws it in his Paris thesis. Ten years on, Jim Stasheff, unaware of it, finds it anew in his; John Milnor makes a model for the defence. For more letters it is “a mythical polytope”, writes Mark Haiman in 1984, and builds it.",
+      "sources": [
+        { "t": "Pilaud, Santos and Ziegler, Celebrating Loday’s associahedron, page 2 (arXiv)", "u": "https://arxiv.org/pdf/2305.08471" },
+        { "t": "É. Ghys, A singular mathematical promenade, pages 191 to 198 (arXiv)", "u": "https://arxiv.org/abs/1612.06373" },
+        { "t": "M. Haiman, Constructing the associahedron, the manuscript of 1984", "u": "https://math.berkeley.edu/~mhaiman/ftp/assoc/manuscript.pdf" }
+      ]
+    },
+    "snub_dodecahedron": {
+      "y": 1538,
+      "when": "after 1538",
+      "who": ["andreae", "kepler"],
+      "text": "An unknown hand draws its net, and the workshop of Hieronymus Andreae cuts it in wood, with thirteen pentagons, one too many. No book came of it, and until 2008 Johannes Kepler, in 1619, was held to be the first since Archimedes to find the solid. Folded face out or face in, such a net makes a left one or a right one.",
+      "sources": [
+        { "t": "V. Viana, Archimedean solids in the fifteenth and sixteenth centuries, with the block in figure 17 (2024)", "u": "https://repositorio-aberto.up.pt/items/71d45022-a7b1-4a52-8a37-677f5bc414e3" },
+        { "t": "Another block of the set: the solid inside the net of a dodecahedron (Albertina, Vienna)", "u": "https://sammlungenonline.albertina.at/objects/287259/netz-des-dodekaeders-mit-angabe-der-abstumpfung-zum-abgeflac" },
+        { "t": "Snub dodecahedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Snub_dodecahedron" }
+      ]
+    },
+    "snub_cube": {
+      "y": 1525,
+      "who": ["durer", "stevin"],
+      "text": "Albrecht Dürer prints it as a net to cut out and fold, six squares among 32 triangles, and does not say that it has a left and a right form. In 1583 Simon Stevin admits that he cannot tell how it comes from a cube, nor fit it into a sphere. Ruler and compass could not help him: its proportions hang on a cubic equation.",
+      "sources": [
+        { "t": "V. Viana, Archimedean solids in the fifteenth and sixteenth centuries (2024)", "u": "https://repositorio-aberto.up.pt/items/71d45022-a7b1-4a52-8a37-677f5bc414e3" },
+        { "t": "G. Hart, Dürer’s polyhedra", "u": "https://www.georgehart.com/virtual-polyhedra/durer.html" },
+        { "t": "Snub cube (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Snub_cube" }
+      ]
+    },
+    "steffen": {
+      "y": 1978,
+      "who": ["steffen", "connelly", "euler"],
+      "text": "Klaus Steffen’s recipe is one handwritten page: hinge 14 stiff triangles, and whoever “did not mess up everything” has a closed skin that moves. Euler thought it impossible; Robert Connelly’s, a year older, has twice the corners. That in mid-motion no face cuts another is proved in 2025; cardboard had seemed enough.",
+      "sources": [
+        { "t": "K. Steffen, A symmetric flexible Connelly sphere with only nine vertices, the page itself (1978)", "u": "https://pi.math.cornell.edu/~connelly/Steffen.pdf" },
+        { "t": "R. Connelly, The rigidity of polyhedral surfaces, with a net to cut out (1979)", "u": "https://pi.math.cornell.edu/~connelly/pdf/10.2307_2689778.pdf" },
+        { "t": "Alexandrov and Volokitin, Steffen’s flexible polyhedron is embedded (arXiv, 2025)", "u": "https://arxiv.org/pdf/2508.02392" }
+      ]
+    },
+    "weaire_phelan": {
+      "y": 1993,
+      "who": ["weaire", "phelan", "brakke", "pauling"],
+      "text": "With Ken Brakke’s program Denis Weaire and his student Robert Phelan find a foam with 0.3 per cent less film than Kelvin’s: three bubbles like this to one with twelve sides. Brakke had looked too, ten feet from a book by Linus Pauling on his father’s shelf that shows the pattern. It frames Beijing’s Olympic pool.",
+      "sources": [
+        { "t": "K. Brakke, Beating Kelvin’s partition of space", "u": "https://kenbrakke.com/kelvin/kelvin.html" },
+        { "t": "Kelvin conjecture overthrown, the news of December 1993 (Geometry Junkyard)", "u": "https://ics.uci.edu/~eppstein/junkyard/froth.html" },
+        { "t": "Weaire–Phelan structure (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Weaire%E2%80%93Phelan_structure" }
+      ]
+    },
+    "kelvin_cell": {
+      "y": 1887,
+      "who": ["kelvin", "king-a"],
+      "text": "Lord Kelvin meets a niece at the door with soap and a tray of wire figures. He wants an ether to carry light and finds a foam of such cells, hexagons bent by a hair. “Utterly frothy”, says a colleague. Unbent, it has the least skin for its size of convex solids filling space by shifts: two proofs in 2026, a day apart.",
+      "sources": [
+        { "t": "E. Klarreich, Foams and honeycombs (American Scientist, 2000)", "u": "https://www.americanscientist.org/sites/americanscientist.org/files/2005711137_306.pdf" },
+        { "t": "D. Weaire, Kelvin’s foam structure: a commentary (2008)", "u": "https://doi.org/10.1080/09500830701697498" },
+        { "t": "Hales and Song, The truncated octahedral conjecture (arXiv, 2026)", "u": "https://arxiv.org/abs/2609.00997" }
+      ]
+    },
+    "tetartoid": {
+      "y": 1822,
+      "who": ["mohs", "rammelsberg", "naumann"],
+      "text": "Friedrich Mohs makes it on paper: one face in four of the 48 that go with the cube’s symmetry, left or right. None is known in nature. In 1853 Carl Rammelsberg sees a tetrahedron’s faces and pyrite’s on one crystal, against the rules. Its symmetry is that quarter, shows Carl Friedrich Naumann: twelve turns, no mirror.",
+      "sources": [
+        { "t": "F. Mohs, Treatise on mineralogy, volume 1, pages 55 and 142 (the English edition of 1825, Internet Archive; in German 1822)", "u": "https://archive.org/details/treatiseonminera01mohsrich/page/55/mode/2up" },
+        { "t": "C. F. Naumann, Notiz über die Tetartoëdrie im Tesseralsysteme, pages 465 to 468 (in German, Annalen der Physik, 1855, Internet Archive)", "u": "https://archive.org/details/sim_annalen-der-physik_1855_95_7/page/465/mode/2up" },
+        { "t": "Dodecahedron: tetartoid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Dodecahedron#Tetartoid" }
+      ]
+    },
+    "pyritohedron": {
+      "y": 1801,
+      "who": ["hauy"],
+      "text": "Naturalists had taken this crystal of fool’s gold for the regular dodecahedron. René Just Haüy builds it from small cubes, each layer set back two rows from the last, and asks what step would give the regular one. It is the golden ratio, and rows come only whole: from cubes, he concludes, that solid cannot be built.",
+      "sources": [
+        { "t": "R. J. Haüy, Traité de minéralogie, volume 1, pages 415 and 416 (in French, Internet Archive)", "u": "https://archive.org/details/traitdeminra01ha/page/415/mode/2up" },
+        { "t": "Haüy’s figure of the cubes (Wikimedia Commons)", "u": "https://commons.wikimedia.org/wiki/File:Crystallography_Ha%C3%BCy_integrant_molecules_form_pentagonal_dodecahedron_of_pyrite_1801.jpg" },
+        { "t": "Dodecahedron: pyritohedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Dodecahedron#Pyritohedron" }
+      ]
+    },
+    "disphenoid": {
+      "y": 1950,
+      "who": ["leech", "akopyan", "petrunin"],
+      "text": "Opposite edges are equal, so its four faces are one triangle. John Leech, just out of Cambridge, lists its properties, the last three “possibly new”. Fifteen years later he finds his lattice in 24 dimensions. On no other convex solid can a closed string be taut, clear of itself and as long as one likes: proved in 2017.",
+      "sources": [
+        { "t": "Akopyan and Petrunin, Long geodesics on convex surfaces (arXiv)", "u": "https://arxiv.org/pdf/1702.05172" },
+        { "t": "J. Leech, Some properties of the isosceles tetrahedron (1950)", "u": "https://www.cambridge.org/core/journals/mathematical-gazette/article/abs/some-properties-of-the-isosceles-tetrahedron/23F3292B17F99A7CFDB4A1035ED2111E" },
+        { "t": "John Leech (MacTutor)", "u": "https://mathshistory.st-andrews.ac.uk/Biographies/Leech/" }
+      ]
+    },
+    "c70": {
+      "y": 1985,
+      "who": ["kroto", "taylor-r"],
+      "text": "Carbon atoms cluster in sixties, and always with some seventies: Harold Kroto calls them the Lone Ranger and Tonto, or Don Quixote and Sancho Panza. In 1990 Roger Taylor parts them on a column; sixty runs magenta, seventy red. The red’s spectrum has five lines, one for each kind of place an atom has in this shape.",
+      "sources": [
+        { "t": "H. Kroto, Symmetry, space, stars and C60, Nobel lecture, pages 58 and 70 to 72", "u": "https://www.nobelprize.org/uploads/2018/06/kroto-lecture.pdf" },
+        { "t": "The discovery of buckminsterfullerene (Royal Society of Chemistry)", "u": "https://edu.rsc.org/download?ac=11216" },
+        { "t": "C70 fullerene (Wikipedia)", "u": "https://en.wikipedia.org/wiki/C70_fullerene" }
+      ]
+    },
+    "twisted_prism_5": {
+      "y": 2003,
+      "who": ["rambau", "schoenhardt"],
+      "text": "On a triangle Erich Schönhardt’s twisted prism cannot be cut into tetrahedra without a new corner: no line between two corners runs inside. On a pentagon some do. Whether they are enough was often asked, and nobody knew until Jörg Rambau, a guest at Berkeley, sliced such prisms level: for a small twist they are not.",
+      "sources": [
+        { "t": "J. Rambau, On a generalization of Schönhardt’s polyhedron, as printed (Berkeley, 2005)", "u": "https://library.slmath.org/books/Book52/files/27rambau.pdf" },
+        { "t": "J. Rambau, the preprint of October 2003 (Berkeley)", "u": "https://library.slmath.org/preprints/files/2003/2003-013/2003-013.pdf" },
+        { "t": "Schönhardt polyhedron (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Sch%C3%B6nhardt_polyhedron" }
+      ]
+    },
+    "twisted_prism_6": {
+      "y": 1993,
+      "who": ["kresling"],
+      "text": "In Biruta Kresling’s bionics class a student twists a paper tube, and by accident it buckles into a belt of triangles like the one between these lids, every second fold inwards. Pushed on, it snaps flat. The air sacs of a hawkmoth fold in much the same way. Engineers make bellows, antennas and crawling robots of it.",
+      "sources": [
+        { "t": "Ye and others, A novel radially closable tubular origami structure, with the pattern’s history (Actuators, 2022)", "u": "https://www.mdpi.com/2076-0825/11/9/243" },
+        { "t": "B. Kresling, The fifth fold (Symmetry: Culture and Science, 2020)", "u": "https://journal-scs.symmetry.hu/abstract/?pid=814" },
+        { "t": "Bershadsky and Paulino, on thick origami Kresling structures, with the hawkmoth (engrXiv, 2024)", "u": "https://engrxiv.org/preprint/view/3811" }
+      ]
+    },
+    "scutoid": {
+      "y": 2018,
+      "who": ["escudero", "grima"],
+      "text": "Cells packed in a bent sheet can have six neighbours on one side, five on the other. The shape that allows it had no name; a plate on a beetle’s back, the scutellum, lent one, says the paper. It was a joke, says co-author Clara Grima: Escu-toid, for Luis Escudero, who led the work. His daughter made some in plasticine.",
+      "sources": [
+        { "t": "Á. Bayón, on scutoids in nature and on the name (in Spanish, Muy Interesante, 2023)", "u": "https://muyinteresante.okdiario.com/naturaleza/59740.html" },
+        { "t": "Nature reveals a new shape: the scutoid (Lehigh University)", "u": "https://news.lehigh.edu/nature-reveals-a-new-shape-the-scutoid" },
+        { "t": "Scutoid (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Scutoid" }
+      ]
+    },
+    "perfect_box": {
+      "y": 2009,
+      "who": ["reiter", "sawyer", "guy"],
+      "text": "Its edges, 271, 106 and 103, are whole numbers; so are both diagonals of each face and all four through the middle. Whether an upright box can do as much is not known, and Richard Guy asked for one that leans. Clifford Reiter hunted it for several summers; with the student Jorge Sawyer and a new method it took minutes.",
+      "sources": [
+        { "t": "Sawyer and Reiter, Perfect parallelepipeds exist (arXiv)", "u": "https://arxiv.org/pdf/0907.0220" },
+        { "t": "Reiter and Sawyer solve a long-standing problem (Lafayette College, 2009)", "u": "https://news.lafayette.edu/2009/07/27/professor-cliff-reiter-and-jorge-sawyer-10-solve-long-standing-mathematical-problem/" },
+        { "t": "Euler brick (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Euler_brick" }
+      ]
+    },
+    "perfect_box_2": {
+      "y": 2012,
+      "who": ["sokolowsky", "vanhooft", "volkert", "reiter"],
+      "text": "All thirteen lengths are whole, and four faces are rectangles: one right angle more and it is the upright box that nobody has found. In a summer programme three students and Clifford Reiter find endlessly many like it. In one the last angle is 90° to 87 decimal places. It never gets there, they conjecture.",
+      "sources": [
+        { "t": "Sokolowsky, VanHooft, Volkert and Reiter, An infinite family of perfect parallelepipeds, the preprint (Internet Archive)", "u": "https://web.archive.org/web/20190909181333/https://webbox.lafayette.edu/~reiterc/nt/ppinf/ppinf2_preprint.pdf" },
+        { "t": "The summer programme of 2012 (Lafayette College)", "u": "https://math.lafayette.edu/opportunities/reu/summer-2012-reu/" },
+        { "t": "Sawyer and Reiter, Perfect parallelepipeds exist, where this box is (arXiv)", "u": "https://arxiv.org/pdf/0907.0220" }
+      ]
+    },
+    "noperthedron": {
+      "y": 2025,
+      "who": ["steininger", "yurkevich", "rupert"],
+      "text": "Jakob Steininger and Sergey Yurkevich, friends since their days at mathematics olympiads, prove that it cannot pass through a hole in a copy of itself. A cube can, as Prince Rupert had said; a film of that had set them looking. A computer rules out every position, in 18 million blocks. A fan made a pencil pot of it.",
+      "sources": [
+        { "t": "E. Klarreich, First shape found that can’t pass through itself (Quanta, 2025)", "u": "https://www.quantamagazine.org/first-shape-found-that-cant-pass-through-itself-20251024/" },
+        { "t": "Steininger and Yurkevich, A convex polyhedron without Rupert’s property (arXiv)", "u": "https://arxiv.org/pdf/2508.18475" }
+      ]
+    },
+    "snow_crystal": {
+      "y": 1611,
+      "who": ["kepler", "nakaya", "libbrecht"],
+      "text": "Snow has six corners as an octahedron has, writes Johannes Kepler in a New Year’s gift to his patron. It snows again; he looks, and every star is flat: he leaves the mistake in and asks why. Ukichiro Nakaya finds out when: near −2 °C and −15 °C, with columns in between. Kenneth Libbrecht is still working out why.",
+      "sources": [
+        { "t": "R. Boyle, Toward a grand unified theory of snowflakes (Quanta, 2019)", "u": "https://www.quantamagazine.org/toward-a-grand-unified-theory-of-snowflakes-20191219/" },
+        { "t": "P. Ball, 400 years of snowflakes", "u": "https://philipball.blogspot.com/2011/12/400-years-of-snowflakes.html" },
+        { "t": "J. Kepler, Strena seu De nive sexangula (in Latin, The Latin Library)", "u": "https://www.thelatinlibrary.com/kepler/strena.html" }
+      ]
+    }
+  },
+  "people": {
+    "durer": { "name": "Albrecht Dürer", "born": 1471, "died": 1528, "tag": "painter and engraver, Nuremberg" },
+    "macgillavry": { "name": "Carolina MacGillavry", "born": 1904, "died": 1993, "tag": "crystallographer, Amsterdam" },
+    "tamari": { "name": "Dov Tamari", "born": 1911, "died": 2006, "tag": "mathematician; thesis in Paris, 1951" },
+    "stasheff": { "name": "Jim Stasheff", "born": 1936, "died": null, "tag": "topologist, Chapel Hill" },
+    "milnor": { "name": "John Milnor", "born": 1931, "died": null, "tag": "topologist, Princeton and Stony Brook" },
+    "haiman": { "name": "Mark Haiman", "born": null, "died": null, "tag": "mathematician, Berkeley" },
+    "andreae": { "name": "Hieronymus Andreae", "born": null, "died": 1556, "tag": "block cutter and printer, Nuremberg" },
+    "stevin": { "name": "Simon Stevin", "born": 1548, "died": 1620, "tag": "mathematician and engineer, Leiden" },
+    "steffen": { "name": "Klaus Steffen", "born": 1945, "died": null, "tag": "mathematician, Düsseldorf" },
+    "connelly": { "name": "Robert Connelly", "born": 1942, "died": null, "tag": "geometer, Cornell" },
+    "weaire": { "name": "Denis Weaire", "born": 1942, "died": null, "tag": "physicist, Trinity College Dublin" },
+    "phelan": { "name": "Robert Phelan", "born": null, "died": null, "tag": "physicist, Trinity College Dublin" },
+    "brakke": { "name": "Ken Brakke", "born": null, "died": null, "tag": "mathematician, Susquehanna University" },
+    "king-a": { "name": "Agnes Gardner King", "born": null, "died": 1929, "tag": "painter, Lord Kelvin’s niece" },
+    "mohs": { "name": "Friedrich Mohs", "born": 1773, "died": 1839, "tag": "mineralogist; made the hardness scale" },
+    "rammelsberg": { "name": "Carl Rammelsberg", "born": 1813, "died": 1899, "tag": "chemist and mineralogist, Berlin" },
+    "naumann": { "name": "Carl Friedrich Naumann", "born": 1797, "died": 1873, "tag": "mineralogist, Freiberg and Leipzig" },
+    "leech": { "name": "John Leech", "born": 1926, "died": 1992, "tag": "mathematician, Glasgow and Stirling" },
+    "akopyan": { "name": "Arseniy Akopyan", "born": null, "died": null, "tag": "geometer, IST Austria" },
+    "petrunin": { "name": "Anton Petrunin", "born": null, "died": null, "tag": "geometer, Penn State" },
+    "taylor-r": { "name": "Roger Taylor", "born": null, "died": 2006, "tag": "chemist, Sussex" },
+    "rambau": { "name": "Jörg Rambau", "born": null, "died": null, "tag": "mathematician, Bayreuth" },
+    "kresling": { "name": "Biruta Kresling", "born": null, "died": null, "tag": "designer, bionics, Paris" },
+    "escudero": { "name": "Luis M. Escudero", "born": null, "died": null, "tag": "biologist, Seville" },
+    "grima": { "name": "Clara Grima", "born": 1971, "died": null, "tag": "mathematician, Seville" },
+    "reiter": { "name": "Clifford Reiter", "born": null, "died": null, "tag": "mathematician, Lafayette College" },
+    "sawyer": { "name": "Jorge Sawyer", "born": null, "died": null, "tag": "student, Lafayette College" },
+    "sokolowsky": { "name": "Benjamin Sokolowsky", "born": null, "died": null, "tag": "student, Bucknell University" },
+    "vanhooft": { "name": "Amy VanHooft", "born": null, "died": null, "tag": "student, Brockport" },
+    "volkert": { "name": "Rachel Volkert", "born": null, "died": null, "tag": "student, Northern Iowa" },
+    "steininger": { "name": "Jakob Steininger", "born": null, "died": null, "tag": "mathematician, Statistics Austria" },
+    "yurkevich": { "name": "Sergey Yurkevich", "born": null, "died": null, "tag": "mathematician, Vienna" },
+    "libbrecht": { "name": "Kenneth Libbrecht", "born": 1958, "died": null, "tag": "physicist, Caltech" }
+  }
+}

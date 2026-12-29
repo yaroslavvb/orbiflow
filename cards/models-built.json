@@ -1,0 +1,103 @@
+{
+  "models": {
+    "lawson_k33": {
+      "y": 1944,
+      "who": ["turan"],
+      "text": "In a labour camp Pál Turán pushes bricks by rail from each kiln to each yard; at crossings trucks jump. How few will do, he asks; an AI settles it in 2026. Three houses with gas, water and light need one. In space, none: the nine lines, swollen in the 3-sphere until inside and outside match, have 9 − 6 + 1 = 4 handles.",
+      "sources": [
+        { "t": "The fascinating history of the brick factory problem, with Turán’s own words (Mapping Ignorance, 2013)", "u": "https://mappingignorance.org/2013/08/13/the-fascinating-history-of-the-brick-factory-problem/" },
+        { "t": "M. Schaefer and D. Štefankovič, Crossing numbers of complete graphs: the independent odd crossing number (arXiv, 2026, after OpenAI’s proof)", "u": "https://arxiv.org/abs/2611.21516" },
+        { "t": "S. Brendle, Minimal surfaces in S³: a survey of recent results (arXiv)", "u": "https://arxiv.org/abs/1307.6938" }
+      ]
+    },
+    "lawson_41": {
+      "y": 2010,
+      "who": ["kapouleas", "schoen-r", "wiygul"],
+      "text": "Where two great spheres would cross at right angles, five pillars and five windows take turns, and four wings fan out. Whether they can “flap”, as on Scherk’s tower, Nikolaos Kapouleas asks in a paper for his teacher Richard Schoen’s sixtieth birthday. Not even a little, he and his pupil David Wiygul prove in 2019.",
+      "sources": [
+        { "t": "N. Kapouleas and D. Wiygul, The index and nullity of the Lawson surfaces (arXiv, 2019)", "u": "https://arxiv.org/abs/1904.05812" },
+        { "t": "N. Kapouleas, Doubling and desingularization constructions for minimal surfaces, section 4.2 (arXiv, 2010)", "u": "https://arxiv.org/abs/1012.5788" },
+        { "t": "Nikolaos Kapouleas, his teacher and his pupils (Mathematics Genealogy Project)", "u": "https://mathgenealogy.org/id.php?id=32521" }
+      ]
+    },
+    "lawson_51": {
+      "y": 2021,
+      "who": ["heller-l", "heller-s", "traizet", "charlton"],
+      "text": "This lantern of six pillars takes almost two spheres of film. Lynn and Sebastian Heller and Martin Traizet write the shortfall as a power series: the logarithm of 2, then, suggests WolframAlpha, nine quarters of 1 + 1/8 + 1/27 and so on. It fits to 50 decimals; they cannot prove it. Two months on, Steven Charlton can.",
+      "sources": [
+        { "t": "S. Charlton, L. Heller, S. Heller and M. Traizet, Minimal surfaces and alternating multiple zetas (arXiv, 2024)", "u": "https://arxiv.org/abs/2407.07130" },
+        { "t": "L. Heller, S. Heller and M. Traizet, Complete families of embedded high genus CMC surfaces in the 3-sphere (arXiv, August 2021; from October on with Charlton’s proof)", "u": "https://arxiv.org/abs/2108.10214" },
+        { "t": "Apéry’s constant, the sum 1 + 1/8 + 1/27 + … (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Ap%C3%A9ry%27s_constant" }
+      ]
+    },
+    "saint_gilles": {
+      "y": 1150,
+      "when": "12th century",
+      "who": ["de-l-orme", "bramante"],
+      "text": "Under the steps a half-round vault climbs between wall and pillar, a strip with two edges that could go on for ever. Masons looked up to whoever could draw it, writes Philibert de l’Orme in 1567; it is easier than they thought. The Vatican’s winding ramp, he adds, is by a man who lacked the geometry. It is Bramante’s.",
+      "sources": [
+        { "t": "Vis de Saint-Gilles (Wikipedia, in French)", "u": "https://fr.wikipedia.org/wiki/Vis_de_Saint-Gilles" },
+        { "t": "P. de l’Orme, Le premier tome de l’architecture, Book IV, chapter XIX (1567; transcribed at Tours, in French)", "u": "https://web.archive.org/web/20220807225444/http://architectura.cesr.univ-tours.fr/traite/Textes/LES1653.pdf" },
+        { "t": "Bramante Staircase (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Bramante_Staircase" }
+      ]
+    },
+    "jacobs_ladder": {
+      "y": 1981,
+      "who": ["phillips", "sullivan-d", "ghys"],
+      "text": "Anthony Phillips and Dennis Sullivan draw a jail cell window, a jungle gym and a Loch Ness monster, all infinite, and Jacob’s ladder. To topologists the four are one: infinitely many handles, one way to infinity. Their ladder has a foot, as in the dream. In 1995 Étienne Ghys lets it run both ways: that makes two.",
+      "sources": [
+        { "t": "A. Phillips and D. Sullivan, Geometry of leaves (Topology, 1981)", "u": "https://www.math.stonybrook.edu/~dennis/publications/PDF/DS-pub-0051.pdf" },
+        { "t": "É. Ghys, Topologie des feuilles génériques (Annals of Mathematics, 1995, in French)", "u": "https://perso.ens-lyon.fr/ghys/articles/topologiefeuilles.pdf" },
+        { "t": "J. Arredondo and C. Ramírez Maluendas, On the infinite Loch Ness monster (arXiv, 2017)", "u": "https://arxiv.org/abs/1701.07151" }
+      ]
+    },
+    "mobius_shorts": {
+      "y": 1951,
+      "who": ["giorgini"],
+      "text": "Vittorio Giorgini helps his father put on Italy’s first high-fashion show. Near eighty he has a “sphere” and four “tori” carved in alabaster. In 2020 the sphere and two tori prove to be shorts nobody can put on: a loop, and a strip through it from edge to edge. No twist, one side, one edge: a Klein bottle with a hole.",
+      "sources": [
+        { "t": "D. Giorgi, M. Del Francia, M. Ferri and P. Cignoni, Topological classification of Vittorio Giorgini’s sculptures (Bridges, 2020)", "u": "https://archive.bridgesmathart.org/2020/bridges2020-121.pdf" },
+        { "t": "D. Ulivieri, Vittorio Giorgini in New York (Heritage, 2025)", "u": "https://www.mdpi.com/2571-9408/8/3/111" },
+        { "t": "Klein bottle, with the Möbius shorts (mathcurve)", "u": "https://mathcurve.com/surfaces.gb/klein/klein.shtml" }
+      ]
+    },
+    "tetrapod": {
+      "y": 1950,
+      "who": ["danel"],
+      "text": "Concrete cubes withstand waves less well than rough rocks of the same weight. So Pierre Danel’s laboratory in Grenoble lists what a better block must do, and arrives at “a sort of sea monster with four tentacles”. Japan’s engineers do not wait for a licence. It can weigh 80 tonnes; for the sofa it comes in grey felt.",
+      "sources": [
+        { "t": "P. Danel, Tetrapods (Coastal Engineering Proceedings, 1953)", "u": "https://icce-ojs-tamu.tdl.org/icce/article/view/1812" },
+        { "t": "A. Gordenker, So what the heck is that: tetrapod (The Japan Times, 2014)", "u": "https://www.japantimes.co.jp/news/2014/04/14/reference/tetrapod/" },
+        { "t": "Tetrapod, the structure (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Tetrapod_(structure)" }
+      ]
+    },
+    "biprism": {
+      "y": 1993,
+      "when": "about 1993",
+      "who": ["conway", "radin", "schmitt"],
+      "text": "John Conway seeks in vain one flat tile whose pattern no shift repeats; Charles Radin knows one for space, Peter Schmitt’s bumpy cube. At once they are on the floor over a sheet of paper, smoothing it into this. It stacks in layers, each turned on the last. The flat one is found in 2022, two years too late for Conway.",
+      "sources": [
+        { "t": "C. Radin, Conway and aperiodic tilings (arXiv, 2020)", "u": "https://arxiv.org/abs/2008.09085" },
+        { "t": "J. Conway on his aperiodic biprism (a message of 13 December 1993, The Geometry Junkyard)", "u": "https://ics.uci.edu/~eppstein/junkyard/biprism.html" },
+        { "t": "Einstein problem (Wikipedia)", "u": "https://en.wikipedia.org/wiki/Einstein_problem" }
+      ]
+    }
+  },
+  "people": {
+    "turan": { "name": "Pál Turán", "born": 1910, "died": 1976, "tag": "number theorist, Budapest" },
+    "kapouleas": { "name": "Nikolaos Kapouleas", "born": null, "died": null, "tag": "geometer, Brown University" },
+    "wiygul": { "name": "David Wiygul", "born": null, "died": null, "tag": "geometer, Long Beach and Trento" },
+    "heller-l": { "name": "Lynn Heller", "born": null, "died": null, "tag": "geometer, Hannover and Beijing" },
+    "heller-s": { "name": "Sebastian Heller", "born": null, "died": null, "tag": "geometer, Hannover and Beijing" },
+    "traizet": { "name": "Martin Traizet", "born": null, "died": null, "tag": "geometer, Tours" },
+    "charlton": { "name": "Steven Charlton", "born": null, "died": null, "tag": "number theorist, Hamburg and Bonn" },
+    "de-l-orme": { "name": "Philibert de l’Orme", "born": 1514, "died": 1570, "tag": "royal architect, Lyon and Paris" },
+    "bramante": { "name": "Donato Bramante", "born": 1444, "died": 1514, "tag": "architect, Milan and Rome" },
+    "phillips": { "name": "Anthony Phillips", "born": 1938, "died": null, "tag": "topologist, Stony Brook" },
+    "sullivan-d": { "name": "Dennis Sullivan", "born": 1941, "died": null, "tag": "topologist, New York and Stony Brook" },
+    "giorgini": { "name": "Vittorio Giorgini", "born": 1926, "died": 2010, "tag": "architect, Florence and New York" },
+    "danel": { "name": "Pierre Danel", "born": 1902, "died": 1966, "tag": "hydraulic engineer, Grenoble" },
+    "radin": { "name": "Charles Radin", "born": 1945, "died": null, "tag": "mathematician, Austin, Texas" },
+    "schmitt": { "name": "Peter Schmitt", "born": null, "died": null, "tag": "mathematician, Vienna" }
+  }
+}

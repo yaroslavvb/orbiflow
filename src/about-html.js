@@ -1,7 +1,8 @@
 // about-html.js — what the ⓘ's sheet (about.js) says, as HTML: a surface's card, a person, a field, and everyone. The
 // words are cards.js's, and each is escaped where it is set in.
 
-import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
+import { CARDS, PEOPLE, FIELDS, cardFor, isGeneral, hueOf, signOf, sigOfCard, factsOf, readingOf, lifeOf, whenOf, initialsOf, chipName, peopleOf, modelsOf, standingOf, everyone, fieldLinks, HUE, KIND } from './cards.js';
+import { brokenName } from './surface-views.js';
 import { signSvg, fieldSvg } from './emblem.js';
 import { SHOWCASE } from './famous.js';
 import { fillOf } from './famous-signs.js';
@@ -116,6 +117,23 @@ function peopleOn(id, open) {
     + (few ? '' : `<button class="ab-chip ab-chip-more" type="button" aria-expanded="${restOn}" data-toggle="${esc(id)}:people" aria-label="${who.length - SHOWN} more people">+${who.length - SHOWN}</button><span class="ab-more ab-chips-rest"${restOn ? '' : ' hidden'}>${who.slice(SHOWN).map(chip).join('')}</span>`)
     + '</div></section>';
 }
+/**
+ * The surface as others have built it: a small picture and a name for each of its models, and the story of the one that is open under the row that it stands in. (One at a time: a press on
+ * another's picture puts the first one's story away.) The pictures are painted once the card stands (about.js): `data-drawing` says of what. His ask of Mon 28 Dec 2026:
+ * "maybe the information card should also include this extra information". front: the one that the Surface has in front; canPut: the page can put them there. Of a cover it is said how many copies of the
+ * surface (`sigText`) make it up: counted, and never typed.
+ */
+function modelsOn(id, sig, open, { front = '', canPut = true, sigText = '' } = {}) {
+  const all = modelsOf(sig), group = `${id}:models:`;
+  if (!all.length) return '';
+  const key = (m) => `<li><button class="ab-modkey" type="button" aria-expanded="${open.has(group + m.id)}" data-toggle="${esc(group + m.id)}" data-one="${esc(group)}"><span class="ab-modpic" data-drawing="${esc(m.id)}"${m.cords ? ' data-cords' : ''} aria-hidden="true"></span><b>${esc(brokenName(m.name))}</b></button></li>`;
+  const told = (m) => {
+    const when = whenOf(m), read = m.sources.map((s) => `<a class="ab-quiet" href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}${OUT}</a>`).join('');
+    const put = canPut && m.id !== front ? `<button class="ab-show ab-show-s" type="button" data-model="${esc(m.id)}">Show it in 3D</button>` : '';
+    return `<li class="ab-more ab-modtold" data-item="${esc(group + m.id)}"${open.has(group + m.id) ? '' : ' hidden'}><p>${when ? `<b class="ab-modwhen">${esc(when)}</b> ` : ''}${esc(m.text)}</p>${m.base && sigText ? `<p class="ab-modcopies">${m.copies ? `${m.copies} copies of ${esc(sigText)} make it up.` : `It is laid with copies of ${esc(sigText)}, without end.`}</p>` : ''}${m.who.length ? `<p class="ab-who">${namedIn(m)}</p>` : ''}<p class="ab-modend">${put}${read}</p></li>`;
+  };
+  return section('Models', `<ul class="ab-mods">${all.map((m) => key(m) + told(m)).join('')}</ul>`, ' ab-models');
+}
 /** How the surface on the page comes apart, and whose names stand in its pictures: only while the scissors are on. */
 function cutOn(now) {
   if (!now || !now.cutting || !now.parting) return '';
@@ -148,17 +166,18 @@ export function cardHtml(place, now, canShow) {
   const typed = base && !own;                                // (a surface with no card of its own: its kind's card under its own head)
   const name = c && !typed ? c.name : '';
 
-  const hook = c ? `<p class="ab-hook">${typed ? `<span class="ab-kindline">No story is told of this one alone. Its kind: <b>${esc(c.name)}</b>.</span> ` : ''}${esc(c.hook)}</p>` : '';
+  const hook = c ? `<p class="ab-hook">${typed ? `<span class="ab-kindline">${modelsOf(sig).length ? '' : 'No story is told of this one alone. '}Its kind: <b>${esc(c.name)}</b>.</span> ` : ''}${esc(c.hook)}</p>` : '';
   const tries = asOnPage && now.tries && now.tries.length ? `<p class="ab-tries">Near it, and sound: ${now.tries.map((t) => `<button class="try-btn" type="button" data-try="${esc(t)}">${esc(star(t))}</button>`).join(' ')}</p>` : '';
   const onPage = !!(now && now.sig && cardFor(now.sig, now.want || null).id === id);
   const put = !base && own && !onPage && canShow(id) ? `<p class="ab-put"><button class="ab-show" type="button" data-show="${esc(id)}">Show ${esc(c.sig)} on the page</button></p>` : '';
   const a = column('ab-a', heroHtml(id, { sig, sigText, name, open }) + hook + tries + put + (c ? peopleOn(id, open) : ''));
+  const models = sig ? modelsOn(id, sig, open, { front: asOnPage || onPage ? now.drawing : '', canPut: asOnPage || canShow(id), sigText }) : '';
 
   // (its history and its connections; a card with next to no history of its own also tells its kind's)
   const fam = c && c.family;
-  const b = c ? column('ab-b', section('History', timeline(id, open), ' ab-history')
+  const b = c ? column('ab-b', models + section('History', timeline(id, open), ' ab-history')
     + (fam && c.events.length < 2 ? section('The story of its kind', timeline(fam, open), ' ab-history ab-kindstory') : '')
-    + section('Connections', linksOf(id, open))) : '';
+    + section('Connections', linksOf(id, open))) : column('ab-b', models);
   const around = column('ab-c', (c ? section(!general ? 'Relatives' : KIND[id] && /^kind-/.test(id) ? 'Among them' : 'Where to see it', kinOf(id)) : '')
     + (fam ? section('Its kind', tile(fam)) : '')
     + (base ? cutOn(now) + unfoldedOn(now) : ''));
@@ -178,11 +197,14 @@ const soloHtml = ({ t, id }, { hue, sign, name, what, pills = '', rest, foot = '
 const signKey = (svg) => `<div class="ab-key" data-art="sign"><span class="ab-sign" aria-hidden="true">${svg}</span></div>`;
 
 export function personHtml(place) {
-  const pid = place.id, p = PEOPLE[pid], at = standingOf(pid), life = lifeOf(p), cards = new Set(at.map((s) => s.id)).size;
-  const rows = at.map((s) => `<li class="ab-ev"><button class="ab-row" type="button" data-go="${esc(s.id)}" data-open="${esc(s.id)}:${s.at}:${s.k}">${yearHead(s.when, s.head)}${sigKey(s.id, 'ab-sigkey ab-sigkey-s')}</button></li>`);
+  const pid = place.id, p = PEOPLE[pid], at = standingOf(pid), life = lifeOf(p), cards = new Set(at.filter((s) => s.id).map((s) => s.id)).size, alone = at.filter((s) => !s.id).length;
+  // (the story of a drawing whose surface has no card of its own: there is nowhere to go, and it says which surface that is)
+  const rows = at.map((s) => (s.id ? `<li class="ab-ev"><button class="ab-row" type="button" data-go="${esc(s.id)}" data-open="${esc(s.id)}:${s.at}:${s.k}">${yearHead(s.when, s.head)}${sigKey(s.id, 'ab-sigkey ab-sigkey-s')}</button></li>`
+    : `<li class="ab-ev"><p class="ab-row ab-row-still">${yearHead(s.when, s.head)}<span class="ab-of">a drawing of ${esc(star(s.of))}</span></p></li>`));
+  const on = [cards ? `on ${cards === 1 ? 'one card' : cards + ' cards'}` : '', alone ? `in ${alone === 1 ? 'one story' : alone + ' stories'}` : ''].filter(Boolean).join(' and ');
   return soloHtml(place, {
     hue: hueOfPerson(pid), sign: face(pid, 'ab-face-big'), name: p.name, what: `${life ? esc(life) + ' · ' : ''}${esc(p.tag)}`,
-    pills: `<p class="ab-pills">${pill(`on ${cards === 1 ? 'one card' : cards + ' cards'}`)}</p>`,
+    pills: `<p class="ab-pills">${pill(on)}</p>`,
     rest: section('Where they come in', yearList(at.map((s) => s.when), rows), ' ab-history'), foot: `<footer class="ab-foot">${EVERYONE}</footer>`,
   });
 }

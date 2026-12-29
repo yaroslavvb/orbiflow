@@ -2,10 +2,10 @@
 // globe / stereographic / Peirce 2D canvas painting extracted from disc.js.
 
 import { sheetOf, sheetCopies, onKnot } from './sphere-chart.js';
-import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, paintSphereMarksFlush, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb } from './sphere-draw.js';
+import { createSphereDrawer, paintSphereNamePills, paintStereoWeave, paintStereoCollars, inOrder, recordSphereMark, laySphereMarks, drawSphereDiscRim, projectSphereCompat, strokeSphereDashes, cutAtLimb } from './sphere-draw.js';
 import { GLOBE_ID } from './chart-ids.js';
-import { MARK_FADE, markRefScale, mirrorInk, glideInk, dashPen, glowInk } from './marks.js';
-import { sphereMarkAxes, globeMarkRadius, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
+import { MARK_REACH, markMost, markRefScale, mirrorInk, glideInk, dashPen, glowInk } from './marks.js';
+import { sphereMarkAxes, globeMarkRadius, chartMarkSize, roomOnBall } from './sphere-marks.js';
 import { sphereDashSpec, traceSphereGlobeDashes } from './sphere-dashes.js';
 import { roundOutline, noteSpan, shutAt, edgeInk, outlinesFirst, conesByFeature, collarPlaces, strokeRim } from './paint-2d.js';
 import { createCopyLabelChooser } from './copy-labels.js';
@@ -160,14 +160,14 @@ function paintBadOrbifold(ctx, { o, W, H, cx, cy, Rpx, dark, ground, ink }) {
 
 /** The globe's mirrors and glides in their dashes; `view` turns a scene that is not turned already. Was any seen? */
 function strokeGlobeLines(ctx, sc, view, o, { W, H, cx, cy, Rpx, dark, isFluid }) {
-  const rpxBase = rpxBaseOf(W, H, Rpx, o.zoom);
+  const rpxBase = rpxBaseOf(W, H, Rpx, o.zoom), most = markMost(W, H);
   let any = false;
   for (let glide = 0; glide < 2; glide++) {
     const circles = glide ? sc.glides : sc.mirrors && sc.mirrors.length ? sc.mirrors : sc.segs;
     if (!circles || !circles.length) continue;
     const path = new Path2D();
-    if (!traceSphereGlobeDashes(path, circles, view, cx, cy, Rpx, sphereDashSpec(rpxBase, glide ? 'glide' : 'mirror'))) continue;
-    strokeSphereDashes(ctx, path, dashPen(isFluid), glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
+    if (!traceSphereGlobeDashes(path, circles, view, cx, cy, Rpx, sphereDashSpec(rpxBase, glide ? 'glide' : 'mirror', most))) continue;
+    strokeSphereDashes(ctx, path, dashPen(isFluid, most), glide ? glideInk(dark, isFluid) : o.mirrorInk || mirrorInk(dark, isFluid));
     any = true;
   }
   return any;
@@ -201,18 +201,18 @@ export function createSpherePainter(labelTracker) {
   let s2x = new Float64Array(64), s2y = new Float64Array(64);
   const _outP = [0, 0, 0], _pq = [0, 0];
 
-  function globeMarks(sc, view, orders, cx, cy, Rpx, stats, ctx, badges) {
-    let any = false;
-    const r = globeMarkRadius(Rpx);
-    for (const c of sc?.cones || []) {
+  /** The marks on the half of the globe that is turned to the eye, counted in `stats` and noted in `list` for laySphereMarks, each where it is given. */
+  function globeMarks(sc, view, orders, { cx, cy, Rpx, most }, stats, list = null) {
+    const cones = sc?.cones || [], room = roomOnBall(cones), full = globeMarkRadius(Rpx, most);
+    for (const c of cones) {
       if (!c.p) continue;
       const p = view ? apply3(view, c.p) : c.p;
       if (p[2] <= 0) continue;
       const T = view && c.T ? mul3(view, c.T) : c.T;
       const ord = orders ? orders[c.f] : (c.order || 0);
-      if (recordSphereMark(stats, ctx, badges, c, ord, cx + Rpx * p[0], cy - Rpx * p[1], r, sphereMarkAxes(null, T, p), p[2])) any = true;
+      recordSphereMark(stats, list, most, c, ord, cx + Rpx * p[0], cy - Rpx * p[1], Math.min(full, room[c.f] * Rpx), sphereMarkAxes(null, T, p), p[2]);
     }
-    return any;
+    return list;
   }
 
   /**
@@ -220,9 +220,9 @@ export function createSpherePainter(labelTracker) {
    */
   function computeSphereGLMarkStats({ o, refSc, useViewOnRef, viewS, sphereChart, G, W, H, cx, cy, Rpx, marksOff, markStats }) {
     if (marksOff || o.motion || !refSc.cones) return;
-    const ordsS = o.orders || null;
+    const ordsS = o.orders || null, most = markMost(W, H), out = MARK_REACH * most, room = roomOnBall(refSc.cones);
     if (sphereChart === 'globe') {
-      globeMarks(refSc, useViewOnRef ? viewS : null, ordsS, cx, cy, Rpx, markStats);
+      globeMarks(refSc, useViewOnRef ? viewS : null, ordsS, { cx, cy, Rpx, most }, markStats);
     } else if (sphereChart === 'stereo' || sphereChart === 'projdisc' || sphereChart === 'lambert') {
       const zLim = sphereChart === 'projdisc' ? -0.02 : (sphereChart === 'lambert' ? -0.995 : G.zCut);
       const kRefS = markRefScale('S', G);
@@ -232,12 +232,12 @@ export function createSpherePainter(labelTracker) {
         if (p[2] < zLim) continue;
         projectSphereCompat(G, p, _outP);
         const px = _outP[0], py = _outP[1], k = _outP[2];
-        if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+        if (px < -out || px > W + out || py < -out || py > H + out) continue;
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
-        const rRes = chartMarkSize(k, kRefS);
+        const rRes = chartMarkSize(k, kRefS, most);
         if (!(rRes.alpha > 0)) continue;
         const T = c.T && useViewOnRef ? mul3(viewS, c.T) : c.T;
-        recordSphereMark(markStats, null, null, c, ord, px, py, rRes.r, sphereMarkAxes(G, T, p), 1, rRes.alpha);
+        recordSphereMark(markStats, null, most, c, ord, px, py, Math.min(rRes.r, room[c.f] * k), sphereMarkAxes(G, T, p), 1, rRes.alpha);
       }
     } else {
       // (a sheet: Peirce's square, Lee's triangle, Mercator's strip. A mark stands at every copy of the ball in sight)
@@ -250,17 +250,17 @@ export function createSpherePainter(labelTracker) {
         if (onBranch && !sheet.half) continue;             // (an end of Mercator's strip)
         sheet.fromBall(p, _pq);
         const u0 = _pq[0], v0 = _pq[1];
-        const rRes = chartMarkSize(G.S * sheet.scaleAt(p), kRefP);
+        const k = G.S * sheet.scaleAt(p), rRes = chartMarkSize(k, kRefP, most);
         if (!(rRes.alpha > 0)) continue;
-        const r = rRes.r;
+        const r = Math.min(rRes.r, room[c.f] * k);
         const ord = ordsS ? ordsS[c.f] : (c.order || 0);
         for (let ti = 0; ti < markTiles.length; ti++) {
           const tile = markTiles[ti];
           if (onBranch && !tile.even) continue;
           const s = tile.s;
           const px = G.cx + G.S * (tile.u + s * u0 + G.ox), py = G.cy - G.S * (tile.v + s * v0 + G.oy);
-          if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
-          recordSphereMark(markStats, null, null, c, ord, px, py, r, null, 1, rRes.alpha);
+          if (px < -out || px > W + out || py < -out || py > H + out) continue;
+          recordSphereMark(markStats, null, most, c, ord, px, py, r, null, 1, rRes.alpha);
         }
       }
     }
@@ -278,12 +278,8 @@ export function createSpherePainter(labelTracker) {
         ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU); ctx.clip();
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         strokeGlobeLines(ctx, mRef, useViewOnRef ? viewS : null, o, { W, H, cx, cy, Rpx, dark, isFluid: false });
-        if (mRef.cones && mRef.cones.length) {
-          const ringBadgesS = [];
-          ctx.beginPath();
-          const hasDotsS = globeMarks(mRef, useViewOnRef ? viewS : null, o.orders, cx, cy, Rpx, null, ctx, ringBadgesS);
-          paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: MARK_FADE });
-        }
+        const most = markMost(W, H);
+        laySphereMarks(ctx, globeMarks(mRef, useViewOnRef ? viewS : null, o.orders, { cx, cy, Rpx, most }, null, []), { ink, ground, dark, most });
         ctx.restore();
       } else {
         let projSc = refSc;
@@ -439,11 +435,9 @@ export function createSpherePainter(labelTracker) {
     const stroked = !marksOff && !!markScS && strokeGlobeLines(ctx, markScS, null, o, { W, H, cx, cy, Rpx, dark, isFluid });
 
     // 5. Spherical cone & corner marks (front hemisphere)
-    const ringBadgesS = [];
-    ctx.beginPath();
-    const hasDotsS = !marksOff && globeMarks(markScS, null, o.orders, cx, cy, Rpx, markStats, ctx, ringBadgesS);
-    paintSphereMarksFlush(ctx, { hasDots: hasDotsS, ringBadges: ringBadgesS, ink, ground, alpha: sphereMarkFade(isFluid), colors: isFluid ? o.colors : null });
-    o.onGeneratorDraw?.(stroked || hasDotsS || ringBadgesS.length > 0, !!o.marksExposed);
+    const most = markMost(W, H), list = marksOff ? [] : globeMarks(markScS, null, o.orders, { cx, cy, Rpx, most }, markStats, []);
+    laySphereMarks(ctx, list, { ink, ground, dark, most, colors: isFluid ? o.colors : null });
+    o.onGeneratorDraw?.(stroked || list.length > 0, !!o.marksExposed);
 
     // Selected cones & feature name pills on front hemisphere when decomposing
     paintSphereNamePills(ctx, labelChooser, labelTracker, {

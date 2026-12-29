@@ -19,11 +19,12 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 // (and in how many ways it is drawn ahead. The print's program in three: as it stands, laid over what is there, and as a depth alone; the edges of a figure
 // that opens in two, and the copies that wear no print in two; the stage's last picture in one; the figure's own programs in five; a torus's rule in one. Until Thu 24 Dec
 // 2026 they were five, and six for a torus: every surface opens on the stage since then, and what that is drawn with is made ready with the rest. And into a frame of the shutter in six: four are the
-// edges' own, and two the print's and its lines', since Sun 27 Dec: the second picture under the tab is smeared, and had them)
+// edges' own, and two the print's and its lines', since Sun 27 Dec: the second picture under the tab is smeared, and had them.
+// And in six more since Mon 28 Dec: the shutter of an open ball in four, its blocks, a picture, the moments that it adds up and the ground under them; what stands upright over an open tile; and what tells the shutter of a ball's far half)
 const VIEWS = [
-  ['3333 in the Quotient', 'k=3333&print=quotient', 19],
-  ['the torus o in the Quotient', 'k=o&print=quotient', 20],
-  ['the ball 223 in the Quotient', 'k=223&print=quotient', 19],
+  ['3333 in the Quotient', 'k=3333&print=quotient', 25],
+  ['the torus o in the Quotient', 'k=o&print=quotient', 26],
+  ['the ball 223 in the Quotient', 'k=223&print=quotient', 25],
   ['*642 in the Jets', 'k=*642&print=jets', 0],
 ];
 
