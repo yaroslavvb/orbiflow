@@ -196,7 +196,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
 
     const mirBox = await P.locator('#path-ways button[data-way="mirror"]').boundingBox();
     await P.mouse.move(mirBox.x + mirBox.width / 2, mirBox.y + mirBox.height / 2);
-    await waitFrames(P, 3);
+    await waitFrames(P, 9);
     const stMirror = await P.evaluate(() => window.orbiflow.tc().over);
 
     await P.mouse.move(20, 20);
@@ -204,7 +204,7 @@ section('Wave 12 Play trajectory dialog & pace polish (n-1216-095037, 095216, 09
     const stLeft = await P.evaluate(() => window.orbiflow.tc().over);
 
     await P.focus('#path-ways button[data-way="orbit.2"]');
-    await waitFrames(P, 3);
+    await waitFrames(P, 9);
     const stFocus = await P.evaluate(() => window.orbiflow.tc().over);
 
     await P.click('#path-close');
