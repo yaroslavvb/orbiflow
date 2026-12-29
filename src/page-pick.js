@@ -136,7 +136,7 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
     const pic = turnable(m, x, y), G = m.kind === 'E' ? disc.euclidGeom() : null;
     if (!pic) return null;
     if (pic.kind === 'ring') return ringTurns(sceneNear(m, [0, 0], G.ringHalf + 1), G.ringKappa);
-    if (pic.kind === 'tube') { const { half } = disc.hypGeom(); return tubeTurns(scene(m, half + 1, { cache: false, round: half }), pic.c); }
+    if (pic.kind === 'tube') { const G = disc.hypGeom(); return tubeTurns(scene(m, G.half + 1, { cache: false, round: G }), pic.c); }
     // (on the plane the open tile is larger as yet than its pattern will be, and where a place of that is seen is not told)
     const sees = G && disc.isElsewhere() ? undefined : (p) => inPane(pic.on(p));
     if (pic.kind === m.kind) return uprightTurns(m.kind, layRound(m, pic.c), pic.at, x, y, sees);

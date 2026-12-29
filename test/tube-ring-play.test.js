@@ -23,7 +23,7 @@ function on(sig, len, chart = 'ring') {
   /** So many seconds go by; → how far along the waist it went, to the right at the top; and how far round, degrees, as a clock goes. */
   const along = (s) => { const was = slid; S.frames(Math.round(60 * s)); return slid - was; }, goes = (s) => (along(s) * G().rn) / DEG;
   /** What the page has of the picture for a tap: its features, and the marks once round, shown. */
-  const marked = () => { S.page.view.feats = featuresOf(S.m); S.page.choice.marksHis = true; S.page.pane.sc = scene(S.m, G().half + 1, { cache: false, round: G().half }); };
+  const marked = () => { S.page.view.feats = featuresOf(S.m); S.page.choice.marksHis = true; S.page.pane.sc = scene(S.m, G().half + 1, { cache: false, round: G() }); };
   return Object.assign(S, { G, at, lies, along, goes, marked });
 }
 const eachTube = (go, lens = LENGTHS) => { for (const sig of TUBES) for (const len of lens) go(on(sig, len), `${sig}, ${len} long`, sig, len); };

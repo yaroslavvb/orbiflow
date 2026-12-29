@@ -2,17 +2,18 @@
 // have this view, at the laptop's size and at a phone's, at zoom 1, nearer and farther, at the Lengths that a slider reaches: there the ring is as thin as a tire or all but a disc, and up to twenty-eight units go round to either side of its top.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartGeom, project, projectInto, scalesAt, unproject } from '../src/chart.js';
+import { chartGeom, project, projectInto, scalesAt, unproject, viewRadius } from '../src/chart.js';
 import { carrier } from '../src/chart-carrier.js';
 import { bindRadialUniform } from '../src/radial-chart.js';
-import { alongRing, holeRadius, ringLargest, setRingRound, waistRadius } from '../src/ring-chart.js';
-import { FLOW_CHART_FS, FUNNEL_VS, RIBBON_VS } from '../src/chain-gl-shaders.js';
+import { alongRing, holeRadius, ringLargest, setRingRound, shorterRound, waistRadius } from '../src/ring-chart.js';
+import { FLOW_CHART_FS, FUNNEL_VS, LINE_FS, RIBBON_VS } from '../src/chain-gl-shaders.js';
 import { KEPT_FS } from '../src/chain-gl-kept.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { largestPx, middleScale } from '../src/chain-gl-ribbons.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
-import { makeModel, setLen } from '../src/model.js';
+import { makeModel, setLen, settle, shift } from '../src/model.js';
+import { scene } from '../src/pattern.js';
 import { baseFluidDomain, picToPieceRaw, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { apply3, invIso } from '../src/tc-group.js';
@@ -29,7 +30,8 @@ import { arrowPeriod } from '../src/lit-copies.js';
 import { overlayClipOf, tcGenShapes } from '../src/tc-over.js';
 import { copiesInView, figureCopies, figureOf, traceCurve, wallCurve } from '../src/tc-copies.js';
 import { createDrawInk } from '../src/draw-ink.js';
-import { apply, bandPoint, dist, mdot, mul, rot, tx, ty } from '../src/hyp.js';
+import { stripSeen } from '../src/strip-chart.js';
+import { apply, bandPoint, dist, mdot, mul, posOf, rot, tx, ty } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
 import { foldCard } from './_fold-card.js';
 import { shader } from './_glsl-card.js';
@@ -69,6 +71,24 @@ test('the strands: a point stands where the chart has it all the way round, a ba
     const most = Math.max(...Array.from({ length: 400 }, (_, i) => project(G, bandPoint(0, -1.57 + (3.14 * i) / 400))[2]));
     assert.ok(Math.abs(ringLargest(G) - most) < 1e-3 * most && largestPx(G, [0, 0, 1], { maxR: 1, maxScaleMul: 3 }) >= 0.999 * most && middleScale(G) === G.S, `${what}: ${largestPx(G, [0, 0, 1], { maxR: 1, maxScaleMul: 3 })} for ${most}`);
   });
+});
+
+// (the short lines across the waist, of the Chain, were told by the sum of their two ends, which is no point of the plane, and from seven tenths of a unit before the seam on none was listed: 7 of the 8 of ff, and one that went out under a hand. Seen in
+// Chrome, Tue 29 Dec 2026. And 22f's tiles were walked to all the way round, by numbers that had no digits left there: at some turns of a long one the walk found sixty thousand of its thirty-two, in half a minute)
+test('what a scene lists copy by copy is there all the way round, however the ring is turned: where one stands along the waist another stands a repeat on', () => {
+  let n = 0;
+  for (const sig of TUBES) for (const len of [0.8, 2.4, 5, 7]) {
+    const m = tubeOf(sig, len); standOnBand(m); const G = ring(LAPTOP, 1, [0, 0], waistLength(m));
+    for (let k = 0; k < 9; k++, shift(m, tx(0.1377 * G.len)), settle(m)) {
+      const sc = scene(m, viewRadius(G), { cache: k % 2 > 0, round: G });
+      assert.deepEqual([sc.lines.length, sc.funnels.length], [sig === '22f' ? 0 : 1, 2], `${sig} ${len} long: the waist, which 22f has by its cuffs alone, and a cuff to either side`);
+      for (const key of ['cones', 'rows', 'edges', 'rungs', 'tiles']) {
+        const at = (sc[key] || []).map((q) => alongRing(q.p || q.a || posOf(q.M))), what = `${sig} ${len} long, turned by ${(k * 0.1377).toFixed(2)} of a repeat: the ${key}`;
+        assert.ok(at.length <= 32, `${what}: ${at.length}`); assert.deepEqual(at.filter((x) => !at.some((y) => Math.abs(shorterRound(G, y - x - G.len)) < 2e-3)).map((x) => x.toFixed(2)), [], what); assert.equal(at.length % G.repeats, 0, what); n += at.length;
+      }
+    }
+  }
+  assert.ok(n > 4000, `${n} things`);
 });
 
 test('the ends: each has its tint on its own side of the waist, out to the rim and in to the hole', () => {
@@ -211,6 +231,25 @@ test('f∗\'s mirror is the waist, one circle as wide as every mirror and nowher
     }
   }
   for (const sig of ['ff', 'fx', '22f']) assert.ok(!foldOf(scrollsOf(sig, 2.4, ring(LAPTOP)).set).mirrors, sig);
+});
+
+// (how far along its line a place stands is told by an arsinh. The card's own takes the logarithm of x + sqrt(x x + 1), and of a large number below nothing no digit is left: from some seven units on to the left the dashes of f×'s glide lay in disorder,
+// along a quarter of the ring, and on the geodesic strip where that is seen from far off. Seen in Chrome, Tue 29 Dec 2026)
+test('the dashes of a line lie in their places all along the waist, to the left as to the right', () => {
+  const sh = shader(LINE_FS); let n = 0;
+  const along = (G, far, what) => {
+    const per = 16 / G.S, dash = 9 / G.S, phase = 0.37 * per; let off = 0;
+    sh.set({ ...told(G), uLineRoom: 1e6, uFadeZ: [1e30, 2e30], vColor: [1, 1, 1, 1], vP0: [0, 1, 0, 1.5], vEndA: [0, 0, 0, 0], vEndDir: [0, 0, 0, 0], vDash: [9, 0, 0, 0], vTip0: [per, dash, phase, 0], vTip1: [0, 0, 0, 0], vTipLeast: [0, 0] });
+    for (let k = 0; k <= 400; k++) {
+      const s = far * (k / 200 - 1), [x, y] = project(G, bandPoint(s, 0)), u = s + phase - per * Math.round((s + phase) / per), want = Math.max(0, Math.min(1, 0.5 - G.S * (Math.abs(u) - dash / 2) * 2));
+      const got = sh.run({ vCssPos: [x, y], vUv: [(x - G.cx) / G.Rpx, (G.cy - y) / G.Rpx] })?.o[3] ?? 0; n++;
+      if (Math.abs(got - want) > 0.35) off++;
+    }
+    assert.ok(off < 4, `${what}: ${off} of 401 places along it`);
+  };
+  eachLook((G, what) => along(G, 0.999 * G.half, what));
+  const strip = chartGeom('geodesic', ...LAPTOP, 0, 0.35, LAPTOP[0]); along(strip, Math.min(12, stripSeen(strip)[0]), 'the geodesic strip, from far off');
+  assert.ok(n > 3000);
 });
 
 test('Draw: a stroke lies on its line and is as wide as the ring has it there, one that goes on round the ring too; and it is cut at no rim', () => {

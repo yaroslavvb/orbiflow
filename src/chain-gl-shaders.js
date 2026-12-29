@@ -1313,7 +1313,7 @@ void main() {
       vec3 q = radialToQ(uv);
       vec4 way = radialWay(q, vP0.xyz);
       float off = dot(vP0.xy, q.xy) - vP0.z * q.z;
-      sSurf = asinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
+      sSurf = arsinh((vP0.y * q.x - vP0.x * q.y) / (length(vP0.xy) * sqrt(1.0 + off * off)));
       kPx = uRpx * length(vec2(way.w * way.x, way.z * way.y)); aside = uRpx / length(way.zw / way.xy);
       if (vDash.z > 0.5) { ends = endsCov(kPx * (sSurf - vEndA.x) * uDpr, kPx * (vEndA.y - sSurf) * uDpr); dPerp = length(vec2(dPerp, kPx * max(0.0, max(vEndA.x - sSurf, sSurf - vEndA.y)))); }
     } else if (vDash.z > 0.5) {
