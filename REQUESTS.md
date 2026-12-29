@@ -34094,3 +34094,23 @@ By principle:
 **Not tried.** The Dell, his own Chrome, a panel at 120. **Known.** Only a Mac with the helper gains.
 
 **Waiting for his look** · the laptop in Chrome, both apps, a scroll.
+
+## Mon 28 Dec 2026, typed: an inverted plane among the views of the wallpaper groups · Hub #619
+
+> is there a symmetry + projection view that may look similar to this one?
+
+(With Simone Conradi's picture of the map behind Engel expansions, F(z) = z(1 + ⌊1/z⌋) − 1. Offered a flat 1/z chart, about 17:35:)
+
+> yes, add it
+
+> Can you first do a release before testing, and then continue with the testing for second release
+
+**Class.** A view that every wallpaper group and every print has.
+
+**Built.** *Inverted plane*, the fourth view of a wallpaper group (`chart=inverted`): w = 1/z, the plane's infinity in the middle and every straight line of the pattern a circle through it. It is Riemann's sphere seen from over infinity, 128 times as large over a plane as many times smaller, which is flat to a tenth of a px in the pane; so the ball's painters draw it, and none has a line of its own for it (`src/euclid-chart.js`, `FLAT_BALL`; `asBall`, `src/chart-kinds.js`). A drag slides it, a zoom goes in by infinity without end, and the ball and it keep each its own turn.
+
+**The first release** went out at his word before the tests: stills of 15 prints on `o` and `∗442`, the chart's own five tests.
+
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not.
+
+**Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.

@@ -15,7 +15,7 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { straightRim, isSheetChart } from './chart-kinds.js';
+import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
@@ -393,7 +393,7 @@ export function attachPatternGestures(
     for (const way of [pend, run?.behind]) if (way) { way.from = told(way.from); way.to = told(way.to); }
   };
   /** A least step in the chart's own unit, `eps`, and no more than `px` of the screen: on Riemann's sphere, a thousand times nearer, a ten-thousandth of its radius is 50. */
-  const leastStep = (eps, px) => (D.kind === 'E' && D.euclidChart === 'riemann' ? Math.min(eps, px / getRpx()) : eps);
+  const leastStep = (eps, px) => (D.kind === 'E' && asBall(D.euclidChart) ? Math.min(eps, px / getRpx()) : eps);
   let dragPrev = 0, dragFresh = false, dragMissed = 0;
   const resetHardDrag = () => { dragPrev = 0; dragFresh = false; dragMissed = 0; };
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
@@ -1529,7 +1529,7 @@ export function attachPatternGestures(
         run.vx *= 0.25; run.vy *= 0.25;
         if (Math.hypot(run.vx, run.vy) < RUN_END * 4) return endRun();
       }
-    } else if (D.kind === 'S' || (D.kind === 'E' && D.euclidChart === 'riemann')) {
+    } else if (D.kind === 'S' || (D.kind === 'E' && asBall(D.euclidChart))) {
       const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
       const stepPxX = run.vx * far, stepPxY = run.vy * far;
       run.vx *= k; run.vy *= k;
@@ -1850,7 +1850,7 @@ export function attachPatternGestures(
         way.fresh = false;
         stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel');
       }
-    } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && wheelChart === 'riemann')) {
+    } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && asBall(wheelChart))) {
       if (sx || sy) {
         const isE = wheelKind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
         const sc = Gs.originScale || getRpx();

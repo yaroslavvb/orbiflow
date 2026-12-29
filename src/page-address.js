@@ -6,6 +6,7 @@
 //   lookOf(hash, model, opts)   the same words read back
 //   named(hash)                 an address as somebody types one for a surface, `#532`, said as the page says it
 
+import { asBall } from './chart-kinds.js';
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
@@ -81,9 +82,9 @@ export function sameView(a, b, kind) {
  * opened the sphere as it stands at first, and so did the address in an episode of the telemetry, so that what he saw
  * round the plane's infinity (his notes of Sat 12 Dec 2026, 21:57 and 21:59) could not be opened from it.
  */
-export function ballToken(R, subtype = 'wallpaper') {
+export function ballToken(R, subtype = 'wallpaper', chart = 'riemann') {
   if (!Array.isArray(R) || R.length !== 9 || !R.every(Number.isFinite)) return '';
-  const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype));
+  const q = mat3ToQuat(R), q0 = mat3ToQuat(defaultRiemannView(subtype, chart));
   return Math.abs(q.reduce((a, x, i) => a + x * q0[i], 0)) > 1 - 1e-9 ? '' : turnToken(R);
 }
 /** The turn a token says, or null. */
@@ -147,9 +148,9 @@ function placeWords({ m, activeEuclidChart, riemannView, patZoom, viewOffset, de
   const words = [], v = viewToken(read ? { ...m, st: { ...m.st, view: read } } : m), opens = m.kind === 'S' && m.st.stand && m.st.stand !== 'ball' ? homeTokenSphere(m.st) : home;
   if (v && !sameView(v, opens, m.kind)) words.push('v=' + v);
   if (copy) words.push('copy=' + copy);                                     // (and, with Time + Color, which copy of the pattern that is told from: tc-kernel.js, tcCopyWord)
-  const onBall = m.kind === 'E' && activeEuclidChart === 'riemann', ball = onBall ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper') : '';
+  const onBall = m.kind === 'E' && asBall(activeEuclidChart), ball = onBall ? ballToken(riemannView, euclidSubtype(m) || 'wallpaper', activeEuclidChart) : '';
   // (past 8 times the ball, the zoom and the shift are told by words of their own, whose digits do not run out: at a million times the seventh of these was fifty px)
-  if (onBall && patZoom > ZOOM_MAX) return [...words, ...ballWords(m, { zoom: patZoom, off: viewOffset, ball: riemannView })];
+  if (onBall && patZoom > ZOOM_MAX) return [...words, ...ballWords(m, { zoom: patZoom, off: viewOffset, ball: riemannView, chart: activeEuclidChart })];
   if (ball) words.push('ball=' + ball);
   // (by the size that it was laid for. With the Surface in front the disc has the small one that its coat is drawn on, and until Fri 25 Dec 2026 a link made there opened four times as far from the rim)
   if (deep) return [...words, ...deep];
@@ -262,7 +263,7 @@ export function lookOf(hash, model, opts) {
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
   const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
-  const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && flatChart === 'riemann' ? ballFrom(q, model) : null;
+  const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1';
   const time = Number(q.get('time')?.trim() || NaN);
