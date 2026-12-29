@@ -150,6 +150,10 @@ html.no-topline .fps-row { display: none; }
    two to a row, and the print in front makes five of the four, the first has a row to itself) */
 .print-menu:not([data-all="1"]) .print-pair { display: contents; }
 .print-menu[data-all="1"] [data-print="clocks"] > .print-chk, .print-menu:not([data-all="1"]) .print-anim-ico { display: none; }
+/* (and where the Scrolls are in front, and so in the short list too, it has its sign there as well, in the tick's place: "Scrolls" and "Swirls",
+   its name since Mon 28 Dec 2026, are one word at a glance) */
+.print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-anim-ico { display: inline-grid; width: 14px; color: var(--muted); }
+.print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-chk { display: none; }
 .print-menu:not([data-all="1"]):has(.print-opt[data-more="1"][data-away="0"]) .print-opt[data-print="jets"] { grid-column: 1 / -1; }
 @media (pointer: coarse) { .print-opt { min-height: 40px; font-size: 15.5px; } .print-menu { gap: 0; } }
 @media (hover: hover) { .print-opt:hover { background: var(--card); } }

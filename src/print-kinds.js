@@ -39,13 +39,20 @@ const FAMILY = {
   // (the Ripples, waves.js; his note of Wed 9 Dec 2026, 09:14. They have the Jets' place on the page, the marks over
   // them, the picture's own motion, and a renderer of their own, waves-gl.js. They left the list: a link opens them)
   waves: 'flow',
-  // (clocks.js, clocks-view.js; his note of Fri 11 Dec 2026: a scroll in every copy, filling and emptying once a period)
+  // (clocks.js, clocks-view.js; his note of Fri 11 Dec 2026: a scroll in every copy, filling and emptying once a period. The page calls them
+  // Swirls since Mon 28 Dec 2026, his note of 13:52, "Clocks should be renamed to swirls"; this code, the telemetry and every address that the
+  // page writes keep the first name)
   clocks: 'copies',
   // (draw-view.js, draw-ui.js; his note of Sat 12 Dec 2026, 19:51: what he draws on the picture, with things that move by
   // themselves, a wheel, a cannon, a pulse)
   draw: 'copies',
 };
 export const PRINTS = Object.keys(FAMILY);
+
+/** The name that the page has for a print, where an address may say that in place of its row's. */
+const ALSO = { swirls: 'clocks' };
+/** The print, one of `prints`, that an address's word means, or null. */
+export const printIn = (word, prints = PRINTS) => { const kind = ALSO[word] ?? word; return prints.includes(kind) ? kind : null; };
 
 /** What the page opens in. The three below take its place for a while, unless he has chosen a print himself. */
 export const HOME_PRINT = 'jets';

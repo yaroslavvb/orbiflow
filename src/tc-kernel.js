@@ -1176,7 +1176,7 @@ function planOf(base, sig, link, clocks) {
   // Count only up to the existing Clocks bound even on an untrusted link.
   // This lets the card distinguish the requested count from the renderer limit.
   const Q = imageOf(images, m, CLOCK_MAX_INDEX);
-  if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies for the Clocks.');
+  if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies.');
   // (the fluid needs a copy for each time alone where its walls can carry the colours: tc-inks.js)
   const count = !Q ? 'over ' + CLOCK_MAX_INDEX : !clocks && inksCanCross({ kind: grp.kind, turns: Q.list.some((v) => v.r), vals: Q.list }) ? new Set(Q.list.map((v) => v.t)).size : Q.list.length;
   if (!Q || count > limit) {

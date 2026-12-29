@@ -64,7 +64,7 @@ test('n-1215-175109: nameOfPrint maps plane and plain to Plain while preserving 
   assert.equal(nameOfPrint('drops'), 'Commas');
   assert.equal(nameOfPrint('waves'), 'Ripples');
   assert.equal(nameOfPrint('ripples'), 'Still ripples');
-  for (const [k, want] of [['jets', 'Jets'], ['chain', 'Chain'], ['scrolls', 'Scrolls'], ['clocks', 'Clocks'], ['weave', 'Weave'], ['pebbles', 'Pebbles'], ['draw', 'Draw']]) {
+  for (const [k, want] of [['jets', 'Jets'], ['chain', 'Chain'], ['scrolls', 'Scrolls'], ['clocks', 'Swirls'], ['weave', 'Weave'], ['pebbles', 'Pebbles'], ['draw', 'Draw']]) {
     assert.equal(nameOfPrint(k), want, k);
   }
 });

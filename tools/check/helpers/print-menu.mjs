@@ -3,7 +3,7 @@
 // lines it has no picture for: a rosette most of them, and the Pants wherever there are no pairs of pants to show, the page's
 // own opening surface among them.)
 const menu = {
-  jets: 'Jets', chain: 'Voronoi', scrolls: 'Scrolls', clocks: 'Clocks',
+  jets: 'Jets', chain: 'Voronoi', scrolls: 'Scrolls', clocks: 'Swirls',
   weave: 'Weave', pebbles: 'Pebbles', quotient: 'Quotient', pants: 'Pants', draw: 'Draw',
 };
 export const MENU_IDS = Object.keys(menu);
