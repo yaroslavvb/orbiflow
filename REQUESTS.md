@@ -34539,3 +34539,25 @@ Four parts, each built by one and read by another who had built none of it, join
 **Left.** The drawings stand in the figure's plain ink: a print on a coffee mug needs the mug's map to the plane (`QUEUE.md`, item 30, with what else is left).
 
 **Waiting for his look** · the laptop in Chrome: [the key on `oo`, and Lawson's surface for the pretzel](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=lawson) · [its card](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&info=1) · [the donut's board](https://yaroslavvb.github.io/orbiflow/#k=o&tab=surface) · [Klein's surface on `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [Petersen's thirty-gon on `2,3,30`](https://yaroslavvb.github.io/orbiflow/#k=2,3,30&tab=surface&sv=petersen) · [Costa's surface](https://yaroslavvb.github.io/orbiflow/#k=oiii&tab=surface&sv=costa) · [Dyck's surface](https://yaroslavvb.github.io/orbiflow/#k=xxx&tab=surface&dec=0&sv=lawson_dyck).
+
+## Mon 28 Dec 2026, 21:05, spoken · n-1228-210511 · The slider of the nozzle in the full app too · Hub #616
+
+> Feedback for OrbiFlow, the nozzle thing that I have for [Orbi|OrbiFold|Orbiflow Tinea,] Mini, I also want this control on the [Orbi|OrbiFold Fool.|Orbiflow Pool.]
+
+**Read as.** The full app is to have the slider that Orbiflow Mini has.
+
+**Class.** The same setting in the other app. The entry of 16:54 that day (`p-7b38f420-1228-1654`) has both halves, how it works and how it was checked.
+
+**Telemetry**, 21:01 to 21:09 (52 episodes). On the laptop in Chrome, the full app at build `5a9ce64` on GitHub Pages, 60 pictures a second: `∗442` in the Jets at three times (12 episodes), `∗∞∞` (22), `3333`, `ff`, where he opened the list of the prints, and `∞∞`. Nearest to the note: episode 45397, ended 21:05:08, `∗442` in the plane under `t4.r1.0.r2`, 3 skips in 328 frames. [His view](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3). Replay: `node tools/repro-episode.mjs 45397`.
+
+**Built.** It was in its last tests as he spoke, and went live at 22:13 in build `eda24b5`. Hold Layers: it is the first slider under the prints, with the mark of a nozzle, and it stands at 1.00.
+
+**His view at 0.2.** Half of its copies run backwards, and no view that was looked at before the release was as near as this one. So it was drawn afterwards, at his laptop's size, by the page in Chrome on a clock without a late picture, and by the engine alone on the lab machines.
+
+- The streams are thin, whole and clean. With one step in six late by one to three pictures they stay so.
+- On a machine so busy that it draws ten to twenty pictures a second, unevenly, thin streams have torn rims there. At 1 the soft balls hide that. Nothing was changed for it.
+- Under a magnifier the rim of a slow, wide stream has teeth, two pixels deep, as fine as the film keeps its ink. Asking at twice and at four times as many places on the way past a nozzle left them as they were, so that was not taken over.
+
+**Not tried**: his laptop itself, an iPad and a phone.
+
+**Waiting for his look** · the laptop: [his view at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3&nozzle=0.2).
