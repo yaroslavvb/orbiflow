@@ -56,13 +56,13 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
       // (the middle, as the picture that is read counts its pixels: the one at 0 has its own middle at a half)
       const about = { cX: box.left - stage.left + G.cx - 0.5, cY: box.top - stage.top + G.cy - 0.5 }, at = (a, far = R) => [box.left + G.cx + far * Math.sin(a), box.top + G.cy - far * Math.cos(a)];
       const hand = (type, [x, y], down) => pane.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: down, pressure: down ? 0.5 : 0 }));
-      const still = async (from, places, n = 24) => { for (let i = 0; i < n; i++) await S.frame(from ? () => hand('pointermove', places, 1) : null); };
+      const still = async (place, n = 24) => { for (let i = 0; i < n; i++) await S.frame(() => hand('pointermove', place, 1)); };
       /** Round by `da` a frame, the finger `far` from the middle: the worst change beyond the turn once it goes evenly, and the worst after the finger has stopped and let go. */
       const turn = async (da, far, n = 10) => {
         let a = 0.5, go = { max: 0 }, stop = { max: 0 };
         await S.frame(() => hand('pointerdown', at(a, far), 1)); for (let i = 0; i < 12; i++) { a += da; await S.frame(() => hand('pointermove', at(a, far), 1)); }
         let A = K.grab(); for (let i = 0; i < n; i++) { a += da; await S.frame(() => hand('pointermove', at(a, far), 1)); const B = K.grab(), d = K.beyond(A, B, { turn: da, ...about }); if (d.max > go.max) go = { ...d, at: i }; A = B; }
-        await still(true, at(a, far));
+        await still(at(a, far));
         A = K.grab(); for (let i = 0; i < 16; i++) { await S.frame(i === 8 ? () => hand('pointerup', at(a, far), 0) : null); const B = K.grab(), d = K.beyond(A, B); if (d.max > stop.max) stop = { ...d, at: i }; A = B; }
         return { go, stop };
       };
@@ -73,9 +73,9 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
       Object.assign(out, { on: await turn(3 / R, R), back: await turn(-3 / R, 0.94 * G.Rpx) });
       document.getElementById('reset2').click(); await S.frames(40); await S.breathe(); await S.frames(10);
       // (a finger straight out over the waist: 40 px, and the picture stands)
-      const before = K.grab(); await S.frame(() => hand('pointerdown', at(1, R - 20), 1)); for (let i = 1; i <= 12; i++) await S.frame(() => hand('pointermove', at(1, R - 20 + (40 * i) / 12), 1)); await still(true, at(1, R + 20), 8); await S.frame(() => hand('pointerup', at(1, R + 20), 0)); await S.frames(30); out.pulled = K.beyond(before, K.grab());
+      const before = K.grab(); await S.frame(() => hand('pointerdown', at(1, R - 20), 1)); for (let i = 1; i <= 12; i++) await S.frame(() => hand('pointermove', at(1, R - 20 + (40 * i) / 12), 1)); await still(at(1, R + 20), 8); await S.frame(() => hand('pointerup', at(1, R + 20), 0)); await S.frames(30); out.pulled = K.beyond(before, K.grab());
       // (an eighth of the way round by a hand, and the picture is itself again)
-      for (let i = 0; i <= 40; i++) await S.frame(() => hand(i ? 'pointermove' : 'pointerdown', at(0.4 + (eighth * i) / 40), 1)); await still(true, at(0.4 + eighth)); await S.frame(() => hand('pointerup', at(0.4 + eighth), 0)); await S.frames(40); out.whole = K.beyond(before, K.grab());
+      for (let i = 0; i <= 40; i++) await S.frame(() => hand(i ? 'pointermove' : 'pointerdown', at(0.4 + (eighth * i) / 40), 1)); await still(at(0.4 + eighth)); await S.frame(() => hand('pointerup', at(0.4 + eighth), 0)); await S.frames(40); out.whole = K.beyond(before, K.grab());
       out.zoom = await window.__drive.zoom(1, 1.12, 24, 2);
       return out;
     }, print);
@@ -105,7 +105,7 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
 }, 30);
 
 for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}, on the ${device.id}: what a hand takes of it goes round with the hand, its address opens it again, Centre is home, and it comes back from the other views as it was`, async () => {
-  const err0 = errors.length, rows = [], told = [], half = Math.PI;
+  const err0 = errors.length, rows = [], told = [], ROUND = 2 * Math.PI;
   const INV = (g) => [g[0], g[3], -g[6], g[1], g[4], -g[7], -g[2], -g[5], g[8]], by = (M, q) => [0, 3, 6].map((i) => M[i] * q[0] + M[i + 1] * q[1] + M[i + 2] * q[2]);
   const { ctx, page: P } = await openBare(contextOf(device), 'k=ff&chart=ring&print=pebbles&marks=0');
   await rest(P);
@@ -114,7 +114,7 @@ for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE
   // (a place of the pattern, by the point of the plane that it stood at as the page opened: `gone` is the plane's own motion since)
   const taken = async (p) => { const t = await P.evaluate(([x, y]) => ({ p: window.orbiflow.disc.toPoint(x, y).p, g: window.orbiflow.gone() }), [p[0] - r[0], p[1] - r[1]]); return by(INV(t.g), t.p); };
   /** How far from the finger's own direction out of the middle that place stands now, px along the finger's circle; and from its own circle. */
-  const off = async (q, p, far, g) => { const now = await P.evaluate(() => window.orbiflow.gone()), [x, y] = await P.evaluate((p) => window.orbiflow.disc.toScreen(p), by(now, q)), to = [p[0] - r[0] - g.cx, p[1] - r[1] - g.cy], a = Math.atan2(y - g.cy, x - g.cx) - Math.atan2(to[1], to[0]); return [Math.abs(a - 2 * half * Math.round(a / (2 * half))) * Math.hypot(...to), Math.abs(Math.hypot(x - g.cx, y - g.cy) - far)]; };
+  const off = async (q, p, far, g) => { const now = await P.evaluate(() => window.orbiflow.gone()), [x, y] = await P.evaluate((p) => window.orbiflow.disc.toScreen(p), by(now, q)), to = [p[0] - r[0] - g.cx, p[1] - r[1] - g.cy], a = Math.atan2(y - g.cy, x - g.cx) - Math.atan2(to[1], to[0]); return [Math.abs(a - ROUND * Math.round(a / ROUND)) * Math.hypot(...to), Math.abs(Math.hypot(x - g.cx, y - g.cy) - far)]; };
   const down = (p) => (device.touch ? finger('touchStart', [p]) : P.mouse.move(...p).then(() => P.mouse.down())), to = (p) => (device.touch ? finger('touchMove', [p]) : P.mouse.move(...p)), up = () => (device.touch ? finger('touchEnd', []) : P.mouse.up());
   let most = 0, strokes = 0;
   for (const sig of TUBES) {
