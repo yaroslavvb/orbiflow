@@ -34158,3 +34158,36 @@ By principle:
 **How it was checked.** In Chromium on the mini: opened from the hash, the search, alone, on the Surface and at a phone's size; Escape, the key both ways, and an address typed over another. `test/full-address.test.js`.
 
 **Waiting for his look** · [`442`, Pebbles, full](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles&full=1) · the laptop, and a phone.
+
+## Mon 28 Dec 2026, about 12:24, typed · p-920d8254-1228-1224 · More choices of surfaces: famous shapes for all of the catalogue, and their stories on the card · Hub #601
+
+*"Can you go over orbiflow and add more choices of surfaces? For instance, oo has three choices. Go through existing choices. Make sure they look nice. (theta pretzel is a little awkward). Go ahead and find other interesting choices for the surfaces in the catalog, and maybe the information card should also include this extra information. I want to find interesting homeomorphic examples of surfaces which are famous or have literature covering it. Feel free to use Modal or colab for GPU rendering, don't exceed $10 on modal"*
+
+**Class.** The other drawings of a surface: the board at the upper left of the Surface, the drawings on it, and the information card. So every surface of the catalogue, every drawing that was there, and the words told of each. Principle 1 asks for all of the list and 9 for a name and no paragraph on the board; the paragraph is on the card.
+
+**Built.**
+
+| | before | now |
+| --- | ---: | ---: |
+| Drawings | 29 | 207 |
+| Surfaces of the catalogue that have one | 21 of 149 | 149 of 149 |
+| Choices on `o`, `oo`, `×`, `∗642`, `.` | 3, 1, 3, 0, 0 | 22, 7, 8, 7, 4 |
+
+1. **What they are.** Each is a published object, looked up in opened sources and rebuilt from its own formula, corners or photograph: Boy's and Morin's surfaces, Lawson's minimal surfaces, Klein's surface as Helaman Ferguson carved it, the flat torus of the Hévéa team, Costa's surface and its relatives, Clebsch's and Cayley's cubics, a slice of a Calabi–Yau space, Seifert surfaces on knots, the regular maps of Klein, Dyck, Gordan and Boole Stott as solids with flat faces, Leonardo's hollow solids, the Gömböc, the noperthedron of 2025; and a coffee mug, the Utah teapot, a pretzel, a pair of trousers, a mason's screw stair and four World Cup balls. One is laid out for this page: Petersen's graph on a surface with three handles, for `2,3,30`, which had nothing.
+2. **Two kinds.** A model is the surface itself. Its handles, rims and cross-caps are counted on its mesh, and a drawing cannot be listed under a surface that it is not. A cover is made of so many copies of the surface: 168 of `237` are Klein's surface. For the maps, the surfaces with ends and the Seifert surfaces that is proved by running through all their groups of symmetries (`tools/lib/quotients.mjs`, `test/surface-covers.test.js`), not by Euler numbers alone. Those groups also found the drawings for `o∗∞`, `333∗∞`, `2225` and `∗2225`.
+3. **The old ones.** The theta pretzel is gone: Blaine Lawson's minimal surface with two handles stands in its place, as the smooth button that two physicists saw under the microscope. So are the triple torus and the tubes on hubs (a pretzel, and Leonardo's tetrahedron, prism and octahedron), and the punctured tori and the horn that were made up (Chen and Gackstatter's surface, a catenoid with a handle, an ideal tetrahedron). The Clifford torus was an egg with a dent, and shows its square net now. The strange surface of *The Symmetries of Things* is one smooth sheet. The solids have edges that catch the light. Old links find the new ones.
+4. **A rim is what the surface says it is.** On `o∗∗∗` the film in the Borromean rings hangs in three red wires, which are mirrors. On `o∞∞∞` the same film is cut off along a thin pale cord, for it runs on for ever there. Red says a mirror, or that a sheet passes through itself, and nothing else. A line that lies on a sheet is engraved in its own colour.
+5. **The card has a part "Models"**: their pictures, and under the one that is pressed its story in two to four sentences, with the people, one to three sources, and for a cover the number of copies. "Show it in 3D" puts it in front. Every sentence was written from opened pages by one reader and gone over by a second.
+6. **A worker makes them.** The board of the donut has 22 pictures. A mesh takes 5 to 150 ms, and on the page each would have held up a press or a picture. So the page asks a worker by name (`src/surface-maker.js`), and has none of their formulas in its own program.
+7. **The scissors with another drawing in front** cut something that one sees again: the page's own shape comes in front, and the drawing is back when the rims have closed. (From 20 to 28 Dec a press did nothing visible: `QUEUE.md`, item 65, which had it.)
+8. **Read by others.** Every family of drawings had a builder, a reviewer who looked for faults and a mender. The code that shows them had three fresh readers and one who tried to refute them: some thirty faults, among them a stage that stood empty while a drawing was made, a drawing that was lost after the scissors, a picture that arrived late over the right one, and on a dark page a small picture in the light theme's inks. All are mended, and each has a check.
+
+**Checks.** TO COME
+
+**The principles.** 1: every surface of the catalogue was gone through, and has at least one. 2: the board is walked with the arrows as before. 4: every drawing fills the same ball, and stands clear of the key. 5: `sv=` in the address names the drawing, and old names lead on. 6: a press is answered by its tile at once and by the drawing within a tenth of a second on the lab machine. 7: a link to a drawing opens on it, with no other picture first, and the finer mesh takes the coarse one's place in the same frame. 8: the longest wait between two frames while eight of them were called up was 50 ms. 9: names of one to three words. 10: the meter is told of a change of drawing, as before. 11: below.
+
+**Not tried.** TO COME Neither Modal nor Colab was needed: nothing was spent.
+
+**Left.** The drawings stand in the figure's plain ink: a print on a coffee mug needs the mug's map to the plane (`QUEUE.md`, item 30, with what else is left).
+
+**Waiting for his look** · the laptop in Chrome: [the key on `oo`, and Lawson's surface for the pretzel](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&sv=lawson) · [its card](https://yaroslavvb.github.io/orbiflow/#k=oo&tab=surface&info=1) · [the donut's board](https://yaroslavvb.github.io/orbiflow/#k=o&tab=surface) · [Klein's surface on `237`](https://yaroslavvb.github.io/orbiflow/#k=237&tab=surface&sv=eightfold_way) · [Petersen's thirty-gon on `2,3,30`](https://yaroslavvb.github.io/orbiflow/#k=2,3,30&tab=surface&sv=petersen) · [Costa's surface](https://yaroslavvb.github.io/orbiflow/#k=oiii&tab=surface&sv=costa) · [Dyck's surface](https://yaroslavvb.github.io/orbiflow/#k=xxx&tab=surface&dec=0&sv=lawson_dyck).
