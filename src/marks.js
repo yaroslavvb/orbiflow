@@ -304,8 +304,11 @@ function lensTail(x, y, r, a) {
   for (let i = 0; i <= LENS_PARTS; i++) { const t = from + ((to - from) * i) / LENS_PARTS; out.push(on(R, t)); back.unshift(on(R - TAIL_WIDE * r, t)); }
   return out.concat(back);
 }
-/** A tail as convex pieces, for a painter that takes no others: one, or the straight parts of a lens's. */
-export const tailPieces = (q) => Array.from({ length: q.length / 2 - 1 }, (_, i) => [q[i], q[i + 1], q[q.length - 2 - i], q[q.length - 1 - i]]);
+/** A tail as convex pieces, for a painter that takes no others: one, or the two halves of a lens's. (The smear of a thing is a little darker at each seam: by its four straight parts such a tail was striped.) */
+export function tailPieces(q) {
+  const parts = q.length / 2 - 1, by = Math.ceil(parts / 2), last = q.length - 1;
+  return Array.from({ length: parts / by }, (_, i) => [q[i * by], q[(i + 1) * by], q[last - (i + 1) * by], q[last - i * by]]);
+}
 
 /** The badge of the order n at a mark's radius r: { label, r (its ring's radius, px), pen (how wide that is), font }. */
 export function badgeOf(n, r) {

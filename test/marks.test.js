@@ -205,7 +205,7 @@ test('the lens of 2 over 1 has two hooked tails: its sides go on past the tips, 
   assert.ok(q[half - 1][0] > 0 && q[half - 1][1] < -a1, 'the top one curls to the right');
   q.forEach((p, i) => assert.ok(Math.hypot(p[0] + w[i][0], p[1] + w[i][1]) < 1e-9, 'and the bottom one is it turned by half a round'));
   const area = (p) => p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + (x * v - y * u) / 2; }, 0), pieces = tailPieces(q);
-  assert.ok(pieces.length > 1 && Math.abs(pieces.reduce((s, p) => s + Math.abs(area(p)), 0) - Math.abs(area(q))) < 1e-9, 'its pieces are all of it');
+  assert.ok(pieces.length === 2 && Math.abs(pieces.reduce((s, p) => s + Math.abs(area(p)), 0) / Math.abs(area(q)) - 1) < 0.02, 'its two halves are all of it, but for what a straight side leaves out');
   for (const p of pieces) p.forEach((_, i) => { const [a, b, c] = [0, 1, 2].map((k) => p[(i + k) % 4]); assert.equal(Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])), Math.sign(area(p)), 'and convex'); });
   const [bar] = turnTails(4, 1, 0, 0, r, 0);
   assert.deepEqual(tailPieces(bar), [bar], 'a straight one is a piece by itself');
