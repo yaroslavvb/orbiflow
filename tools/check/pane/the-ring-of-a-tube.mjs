@@ -132,7 +132,9 @@ for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE
     const snap = (Q) => Q.evaluate(() => { const D = window.orbiflow.disc, w = document.getElementById('c2').getBoundingClientRect(), G = window.orbiflow.paintView().geom; return [-0.4, 0.3].flatMap((a) => { const at = D.toPoint(G.cx + (G.S / G.rn) * Math.sin(a), G.cy - (G.S / G.rn) * Math.cos(a)); return at ? at.p.slice(0, 2) : [NaN, w.width]; }); }), mine = (await state(P)).address, here = await snap(P);
     const { ctx: c2, page: Q } = await openBare(contextOf(device), mine); await rest(Q);
     const theirs = (await state(Q)).address, there = await snap(Q); await Q.click('#reset2'); await rest(Q); const home = (await state(Q)).address; await c2.close();
-    if (!(theirs === mine && here.every((v, i) => Math.abs(v - there[i]) < 2e-3 * (1 + Math.abs(v))))) rows.push(`${device.id}, ${sig}: ${mine} opens as ${theirs}, ${here.map((v) => v.toFixed(3))} for ${there.map((v) => v.toFixed(3))}`);
+    // (a view that lies half a turn on is told by pi or by its opposite, and is one)
+    const oneWay = (a) => a.replaceAll('-3.1415926536', '3.1415926536');
+    if (!(oneWay(theirs) === oneWay(mine) && here.every((v, i) => Math.abs(v - there[i]) < 2e-3 * (1 + Math.abs(v))))) rows.push(`${device.id}, ${sig}: ${mine} opens as ${theirs}, ${here.map((v) => v.toFixed(3))} for ${there.map((v) => v.toFixed(3))}`);
     if (/[&](v|pan|z)=/.test(home)) rows.push(`${device.id}, ${sig}: at Centre its address is ${home}`);
     // through the other views and back
     for (const other of ['disc', 'band', 'log', 'geodesic']) { await P.evaluate((k) => window.orbiflow.setChart(k), other); await rest(P); await P.evaluate(() => window.orbiflow.setChart('ring')); await rest(P); const b = await P.evaluate(() => window.orbiflow.band()); if (!(b.off < 1e-6 && Math.abs(b.depth) < 1e-6 && (await state(P)).chart === 'ring')) rows.push(`${device.id}, ${sig}: back from ${other} its waist stands ${JSON.stringify(b)}`); }
@@ -144,8 +146,8 @@ for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
 
-// (Play: round, a repeat in a period at speed 1, the way that its list or its dial says, and the waist stays on its circle)
-for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.join(' and ')}: Play goes round, either way, as fast as along the band, and nothing changes but the turn`, async () => {
+// (Play: round, as many px of the waist a second as along the band's; by a way of its list a repeat in a period at speed 1, either way round; and the waist stays on its circle)
+for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.join(' and ')}: Play goes round, as fast on the screen as along the band, and by a way of its list a repeat in a period, either way; and nothing changes but the turn`, async () => {
   const err0 = errors.length, rows = [], told = [];
   for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=ring&print=pebbles&marks=1&dec=0`, 'laptop');
@@ -153,20 +155,21 @@ for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}, on ${sigs.jo
       const S = window.__step, K = window.__ink, fn = window.orbiflow, along = (g) => Math.asinh(g[2] / Math.hypot(1, g[5])), out = {};
       /** How far along the waist it goes a picture, over 60 of them, and once more by the way `chosen` in the list. */
       const pace = async () => { const a = along(fn.gone()); await S.frames(60); return (along(fn.gone()) - a) / 60; }, choose = async (chosen) => { fn.path.open(); await S.frames(30); const row = [...document.querySelectorAll('#path-ways .path-way')].find((b) => b.textContent.trim().endsWith(chosen)); row?.click(); await S.frames(200); return !!row; };
-      fn.setChart('band'); await S.frames(40); document.getElementById('go2').click(); await S.frames(200); out.band = await pace(); document.getElementById('go2').click(); await S.frames(60);
+      fn.setChart('band'); await S.frames(40); document.getElementById('go2').click(); await S.frames(200); out.band = 60 * (await pace()) * fn.paintView().geom.S; document.getElementById('go2').click(); await S.frames(60);
       fn.setChart('ring'); await S.frames(40); document.getElementById('reset2').click(); await S.frames(60); document.getElementById('go2').click(); await S.frames(600);
       const G = fn.paintView().geom, box = document.getElementById('c2').getBoundingClientRect(), stage = document.getElementById('stage2').getBoundingClientRect(), about = { cX: box.left - stage.left + G.cx - 0.5, cY: box.top - stage.top + G.cy - 0.5 };
-      out.stands = fn.band(); out.ring = await pace(); out.len = G.len; let A = K.grab(); out.worst = 0;
+      out.stands = fn.band(); out.ring = 60 * (await pace()) * G.S; out.len = G.len; let A = K.grab(); out.worst = 0;
       for (let i = 0; i < 20; i++) { const a = along(fn.gone()); await S.frames(1); const B = K.grab(), turn = G.rn * (along(fn.gone()) - a); out.worst = Math.max(out.worst, K.beyond(A, B, { turn, ...about }).max); A = B; }
       for (const way of ['CW', 'CCW']) out[way] = (await choose(way)) ? await pace() : null;
       return out;
     });
     await ctx.close();
-    const n = (v) => (v === null ? 'none' : (360 * v).toFixed(2));
-    told.push(`${sig}, in the plane's units to six seconds: ${n(r.band)} along the band, ${n(r.ring)} round the ring, clockwise ${n(r.CW)}, the other way ${n(r.CCW)}, of ${r.len.toFixed(2)} a repeat; ${pct(r.worst)} beyond the turn`);
-    if (!(Math.abs(r.stands.off) < 1e-6 && Math.abs(r.stands.depth) < 1e-6 && Math.abs(r.ring) > 0.002 && Math.abs(r.ring - r.band) < 0.02 * Math.abs(r.band) && r.CW > 0 && r.CCW < 0 && Math.abs(r.CW + r.CCW) < 0.02 * r.CW && r.worst <= 0.05)) rows.push(`${sig}: its waist stands ${JSON.stringify(r.stands)}; ${told.at(-1)}`);
+    // (a period is six seconds)
+    const legs = (v) => (v === null ? NaN : (360 * v) / r.len);
+    told.push(`${sig}: ${r.band.toFixed(0)} px a second along the band, ${r.ring.toFixed(0)} of the waist round the ring; clockwise ${legs(r.CW).toFixed(2)} of a repeat in a period, and the other way ${legs(r.CCW).toFixed(2)}; ${pct(r.worst)} beyond the turn`);
+    if (!(Math.abs(r.stands.off) < 1e-6 && Math.abs(r.stands.depth) < 1e-6 && Math.abs(r.ring) > 50 && Math.abs(r.ring - r.band) < 0.02 * Math.abs(r.band) && Math.abs(legs(r.CW) - 1) < 0.03 && Math.abs(legs(r.CCW) + 1) < 0.03 && r.worst <= 0.05)) rows.push(`${sig}: its waist stands ${JSON.stringify(r.stands)}; ${told.at(-1)}`);
   }
-  ok(rows.length === 0 && told.length === 2, `${sigs.join(' and ')}: Play turns the ring as fast as it takes the band along, both ways, with the waist on its circle, and nothing changes but the turn`,
+  ok(rows.length === 0 && told.length === 2, `${sigs.join(' and ')}: Play turns the ring as fast on the screen as it takes the band along, by a way of its list a repeat in a period, both ways, with the waist on its circle, and nothing changes but the turn`,
     rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);
