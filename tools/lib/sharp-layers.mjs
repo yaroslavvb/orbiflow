@@ -381,7 +381,7 @@ const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', 
 const STOPS = [['opens', 0.3], ['tile', 0.5], ['copies', 0.75], ['end', 1]];
 const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 /** The charts that came once the views had their budgets (data/budgets.json): each stands at a turn of its own, for one more in the round would put every view after it in another print, whose budget nobody has. */
-const LATER = { inverted: 0, geodesic: 4 };
+const LATER = { inverted: 0, geodesic: 4, 'tube ring': 5 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.
@@ -394,7 +394,7 @@ export function gridOf({ prints, chartsOf }) {
   const views = [], add = (name, hash, motions, act = '') => views.push({ name, hash, motions, act }), all = [...HANDS, 'play'], over = ['pebbles', 'jets', 'weave', 'clocks'];
   let turn = 0;
   for (const { sig, kind, few } of KINDS) for (const chart of few ? chartsOf(kind).filter((c) => !chartsOf('centro').includes(c)) : chartsOf(kind)) {
-    const at = `k=${sig}&chart=${chart}`, nth = LATER[chart] ?? turn++, print = over[nth % over.length];
+    const at = `k=${sig}&chart=${chart}`, nth = LATER[`${kind} ${chart}`] ?? LATER[chart] ?? turn++, print = over[nth % over.length];
     prints.forEach((p, i) => add(`pattern/${sig}/${chart}/${p}`, `${at}&print=${p}&dec=0`, p === 'pebbles' ? all : [all[(nth + i) % all.length]], p === 'draw' ? 'draw' : ''));
     add(`scissors/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=1`, HANDS, nth % 3 ? 'choose:0,1' : '');
     add(`lit/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=0`, [all[nth % all.length]], 'lit:');
