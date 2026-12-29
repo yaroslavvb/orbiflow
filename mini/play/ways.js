@@ -48,8 +48,8 @@ export function dialOf({ scene, place, path, playing }, pose) {
   return center ? waysOf(scene, pose, center) : [];
 }
 // A link tells a way by its angle alone. It is that of any center, and the view stands on its line.
-export function wayAt({ scene, path: { bearing } }, pose) {
-  const centers = bearing == null ? [] : centersOf(scene);
+export function wayAt({ scene, path: { bearing, frame } }, pose) {
+  const centers = bearing == null || frame ? [] : centersOf(scene);
   const all = centers.flatMap((place) => waysOf(scene, pose, place));
   return all.find(({ angle, aside }) => angle === bearing && aside < 1e-3);
 }

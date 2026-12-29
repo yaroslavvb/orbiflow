@@ -162,6 +162,23 @@ test('another coloring leaves Play on its way, as a hand or the end of a funnel 
   }
 });
 
+// The view of a strip goes home over walls that turn it round, and a link tells the copy where it stands.
+test('Left and Right of a strip are those of the screen, in whatever copy a link opens it', () => {
+  for (const sig of ['*ii', '22i', '2*i', '*22i'])
+    for (const [dir, way] of [
+      ['ccw', 1],
+      ['cw', -1],
+    ]) {
+      const page = stand(`#k=${sig}&print=clocks&play=1&dir=${dir}`);
+      for (let i = 0; i < 8; i++) {
+        page.step(80);
+        const other = stand(page.link());
+        other.step(9);
+        for (const one of [page, other]) assert.ok(way * next(one)[0] > 0, `${sig} ${dir} ${i}`);
+      }
+    }
+});
+
 test('Play turns back up a cusp, and the hand stops before the numbers fail', () => {
   const hand = stand('#k=*iii&dir=mirror.1&play=1&rate=4');
   const { state } = hand;

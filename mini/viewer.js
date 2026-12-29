@@ -71,7 +71,7 @@ export function viewer(canvas, display, changed) {
       if (way) play.resume((state.path = way));
     } catch ({ message }) {
       try {
-        adopt({ ...requested, tc: '', dir: null });
+        adopt({ ...requested, tc: '' });
       } catch {
         if (!state.scene) adopt(decode(''));
       }

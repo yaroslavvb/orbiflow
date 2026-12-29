@@ -106,11 +106,16 @@ test('a new surface forgets the path and the place of the last one, and keeps wh
   const sphere = update(state, { sig: '532' });
   assert.deepEqual([sphere.dir, sphere.placeId, sphere.place, sphere.tc.token], [null, null, undefined, '']);
   assert.deepEqual([sphere.chart.id, sphere.print.id], ['globe', 'clocks']);
-  assert.equal(update(state, { sig: '*732' }).chart.id, 'log');
-  // A chart that the surface does not have gives way to the first one. Anything else that a link asks for has
-  // to be there.
+  // The chart comes back with the next surface that has it, unless a link asks for none.
+  for (const from of [state, sphere]) assert.equal(update(from, { sig: '*732' }).chart.id, 'log');
+  assert.equal(update(sphere, decode('#k=*732')).chart.id, 'disc');
+  // What the surface does not have gives way to the first one, and the rest of a link stays.
   for (const id of ['band', 'klein', 'none']) assert.equal(load('#k=o&chart=' + id).chart.id, 'plane');
-  assert.throws(() => load('#k=o&dir=orbit.2'), /No such trajectory/);
+  const { dir, path, print, tc } = load('#k=*2223&print=none&dir=slide&tc=c2.1.0.1.0');
+  assert.deepEqual(
+    [dir, path.id, print.id, tc.token],
+    [null, load('#k=*2223').path.id, 'jets', 'c2.1.0.1.0'],
+  );
 });
 
 test('the full app gets the same view, in its own words, wherever this page stands', () => {
@@ -140,7 +145,7 @@ test('a change moves the link and the address, and one that fails moves nothing'
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
   // The ball is a word of the camera.
-  const bad = [{ sig: '23' }, { dir: 'orbit.9' }, { tc: 'garbled' }, { ball: [1, 0, 0, 0, 1, 0, 0, 0, 1] }];
+  const bad = [{ sig: '23' }, { tc: 'garbled' }, { ball: [1, 0, 0, 0, 1, 0, 0, 0, 1] }];
   for (const patch of bad) {
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);

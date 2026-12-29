@@ -23,7 +23,7 @@ export function update(old, patch) {
   // Where the camera is to stand is no part of the state.
   const { sig, tc, print, chart, camera, ...settings } = {
     print: old.print?.id,
-    chart: old.chart?.id,
+    chart: old.asked,
     ...patch,
   };
   const stray = Object.keys(settings).find((word) => old.scene && !(word in old));
@@ -35,12 +35,17 @@ export function update(old, patch) {
   next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || usual.nozzle;
   next.place = find(next.scene.places, next.placeId);
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');
-  // A print or a chart that is not there gives way to the first.
+  // A print, a chart or a way that is not there gives way to the first. The chart that somebody asked for comes back
+  // with the next surface that has it, for a name that is typed leads over other ones.
   next.print = find(prints, print) ?? prints[0];
+  next.asked = chart;
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
-  next.path = patch.path ?? (fresh || 'dir' in patch ? next.scene.pathOf(next.dir) : old.path);
-  if (!next.path) throw Error('No such trajectory on this surface.');
+  if (fresh || 'dir' in patch) {
+    const { pathOf } = next.scene;
+    if (!pathOf(next.dir)) next.dir = null;
+    next.path = patch.path ?? pathOf(next.dir);
+  }
   if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   return next;
 }

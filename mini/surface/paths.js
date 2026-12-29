@@ -4,6 +4,7 @@
 //   id         for links
 //   name       that of its place or its generator, and what kind of motion it is, as motions.js tells it
 //   frame      where it begins. A view that stands there looks along it
+//   bearing    in place of a frame, where the picture goes on the screen, however the view stands. A strip has both
 //   motion     (seconds) => how far it goes in its frame, and unasked, the same when nobody chose it
 //   place      the one that it goes round
 //   generator  the number of the one that it follows
@@ -38,7 +39,8 @@ export function pathsOf(scene) {
   if (go)
     return ['Left', 'Right'].map((word, i) => {
       const motion = (seconds) => go(((i ? -2 : 2) * seconds) / PERIOD);
-      return { id: i ? 'cw' : 'ccw', name: plain(word), frame: opening, motion };
+      const bearing = figure === 'strip' ? [180, 0][i] : undefined; // for it always lies level
+      return { id: i ? 'cw' : 'ccw', name: plain(word), frame: opening, bearing, motion };
     });
   const list = [];
   // `along` leads so many periods of the clock along a path. Unasked the view goes that way. Who chooses it has the
