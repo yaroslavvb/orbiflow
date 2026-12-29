@@ -23,9 +23,10 @@ import { plateSheet } from './open-end.js';
 import { wrapPi } from './unfold-cell.js';
 import { cross3 as cross, dot3 as dot } from './gl-math.js';
 import { createRest } from './in-steps.js';
-import { cornerSpots } from './rim.js';
+import { cornerSpots, openEndsOf } from './rim.js';
 import { TIP_MOUTH, ballSheet, cellMesh, readCell, rimLines } from './skin-ball.js';
-import { frontOf, partCrown, ringOf, skinMap } from './skin-map.js';
+import { frontOf, named, partCrown, ringOf, skinMap } from './skin-map.js';
+import { evenMouths } from './skin-mouth.js';
 
 /** The order of a corner of the cell that is a corner of the order a on the one leaf and of the order b on the other: its angle is the mean of the two, so that the cell is as large as the surface's own. */
 const between = (a, b) => (a === b ? a : 2 / (1 / a + 1 / b));
@@ -81,8 +82,8 @@ function partsOf(home, front) {
 }
 
 /** The sheet on a ball. Round the figure's crown its corners come the other way than along the front, so that the half toward the eye is the back of the pairs of pants, and the cell, behind, their front: with a crown and without, for a Twist to turn every print the same way. */
-function* onBall(W, pose, names, ways, rest, patterns) {
-  const sheet = yield* ballSheet(pose, W, names, ways.map((w) => w && [w.q, ...w.two, w.p].map((x) => (x === null ? null : x - w.first))), rest, patterns);
+function* onBall(W, pose, names, ways, rest, patterns, made) {
+  const sheet = yield* ballSheet(pose, W, names, ways.map((w) => w && [w.q, ...w.two, w.p].map((x) => (x === null ? null : x - w.first))), rest, patterns, made);
   return sheet && { ...sheet, flip: 0, halves: ways.map((w) => w && [w.one, w.two]) };
 }
 
@@ -110,13 +111,13 @@ function alike(upper, lower, high, low) {
  * The sheet on a plate or on a tube, by the plans that Unfold has for them. A plan finds which corner goes on which by their orders: here each corner of the
  * cell has a number for its order, and the two corners of the figure that stand there on the two leaves the same one.
  */
-function* byPlan(W, pose, ways, orderOf, rest, patterns) {
+function* byPlan(W, pose, ways, orderOf, rest, patterns, made) {
   const p = pose.pieces[0], signs = new Map(), signOf = (r, x) => 1000 + 50 * r + x;
   ways.forEach((w, r) => { if (w) [w.q, ...w.one, w.p].forEach((x, i) => { for (const c of [x, i && i <= w.two.length ? w.two[i - 1] : null]) if (c !== null) signs.set(c, orderOf(c) === Infinity ? Infinity : signOf(r, i)); }); });
   const M = W.mirrors, cornerSign = (s) => { const r = M.findIndex((x) => s >= x.firstSide && s <= x.lastSide + 1), i = s - M[r].firstSide, w = ways[r], c = i === 0 ? w.q : i > w.one.length ? w.p : w.one[i - 1]; return signs.get(c); };
   const { read, H, cusps, tips } = readCell(W, cornerSign, p.tube ? TIP_MOUTH : 1);
   yield* rest();
-  const mesh = yield* cellMesh(W, [...cusps, ...tips], patterns, 1, {}, rest), n = mesh.n, pos = new Float32Array(3 * n);
+  const mesh = yield* cellMesh(W, [...cusps, ...tips], patterns, 1, made, rest), n = mesh.n, pos = new Float32Array(3 * n);
   yield* rest();
   for (let v = 0; v < n; v++) { const c = 1 / (1 + mesh.U[3 * v + 2]); pos[3 * v] = c * mesh.U[3 * v]; pos[3 * v + 1] = c * mesh.U[3 * v + 1]; }
   // (the page's tube has the crowns in the order the surface lists them, whichever of them the front comes to first)
@@ -137,7 +138,7 @@ function* byPlan(W, pose, ways, orderOf, rest, patterns) {
   // which half of the surface the cell goes on, where no corner says it: the one that has the print turned as on every other figure, a Twist too
   let outward = 0;
   for (let t = 0; t < mesh.tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((i) => [0, 1, 2].map((j) => at[3 * mesh.tri[t + i] + j] - pose.centre[j])); outward += dot(a, cross(b, c)); }
-  return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails: rimLines(W, mesh, at), folds: p.plate && read ? raysOf(W, read) : [], stand, spikes: thorns(p), flip: outward > 0 === ccw(mesh) ? 1 : 0, halves };
+  return { scene: { n, hyp: { mesh, handle: { W } }, M: { xy: mesh.uv, tri: mesh.tri } }, pos: at, rails: rimLines(W, mesh, at), folds: p.plate && read ? raysOf(W, read) : [], stand, onto: plan.onto, spikes: thorns(p), flip: outward > 0 === ccw(mesh) ? 1 : 0, halves };
 }
 /**
  * The sheet of a polygon of mirrors, on its plate. The surface is one leaf of the pillow with the same points, each side of it a mirror, as it is in Unfold, whose own way onto the plate it goes
@@ -222,6 +223,8 @@ const ccw = ({ tri, U, piece }) => { for (let t = 0; t < tri.length; t += 3) { c
 /** The cell's corner s, or a point well down the needle that ends there. */
 const cornerAt = ({ cell }, s) => cell.verts[s % cell.k];
 
+/** So many rings of the number that Unfold's has the sheet starts with where a crown is laid out once more (skin-mouth.js; the others: skin-ball.js, SHARE): it bends by so little then that the last stage finds less to cut, and a figure is made in no more time than it was. */
+const ROUGH = +(globalThis.process?.env.ROUGH ?? 0.5);
 /** What a surface's sheet is made from: { parts, ways, names } (partsOf), its cell W, and whether it is a polygon of mirrors (leaf), which is one leaf of the cell, with all the sides mirrors. null for a surface that has none. */
 function cellFor(home, front) {
   const had = front && partsOf(home, front), W = had && makeWorld('twin', had.parts);
@@ -254,11 +257,16 @@ export function* twinSheet(home, pose, rest = createRest()) {
     if (map) patterns.push(map.place);
     yield* rest();
   }
-  const sheet = leaf ? yield* onLeaf(W, pose, names, rest, patterns) : p.shape ? (p.plate || p.tube ? yield* byPlan(W, pose, ways, orderOf, rest, patterns) : null) : yield* onBall(W, pose, names, ways, rest, patterns);
+  // (does a mirror have a corner at infinity? A polygon of mirrors wears its horns as they are)
+  const mouths = !leaf && W.sides.some(({ cornerOrder }) => cornerOrder === Infinity), made = mouths ? { share: ROUGH } : {};
+  const sheet = leaf ? yield* onLeaf(W, pose, names, rest, patterns) : p.shape ? (p.plate || p.tube ? yield* byPlan(W, pose, ways, orderOf, rest, patterns, made) : null) : yield* onBall(W, pose, names, ways, rest, patterns, made);
   if (!sheet || !sheet.pos.every(Number.isFinite)) return null;
   // (its cone points, as Unfold's own scenes list theirs: where each is on the flat tile, and its number)
   sheet.scene.cones = W.sides.flatMap((x, s) => (x.cone >= 0 ? [{ q: apply(W.A, W.cell.verts[s % W.cell.k]), order: parts.cones[x.cone], cls: x.cone }] : []));
   sheet.scene.told = toldOf(sheet.flip, sheet.halves);
   sheet.featOf = (cls) => (names[cls] && names[cls].k !== undefined ? { k: names[cls].k } : { f: cls });
-  return sheet;
+  if (!mouths) return sheet;
+  const map = skinMap(home, sheet.scene, named(sheet.featOf)), even = map && (yield* evenMouths(sheet, map, openEndsOf(pose), pose.radius, rest));
+  // (the rays that a plate was laid by are no lines of it any more)
+  return even ? { ...even, rails: rimLines(W, even.scene.hyp.mesh, even.pos), folds: [] } : sheet;
 }

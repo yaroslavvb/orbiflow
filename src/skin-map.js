@@ -264,6 +264,9 @@ function matchEnds(F, C, costOf, prefer, flips) {
   return best;
 }
 
+/** By the names that a sheet has for its marked points (featOf: skin-sheet.js), how well an end a of the front and an end b of the cell go together beyond their kind: matchEnds' `prefer`. */
+export const named = (featOf) => (a, b) => { const f = b.cls === undefined ? null : featOf(b.cls); return f && ((a.f !== undefined && f.f === a.f) || (a.k !== undefined && f.k === a.k)) ? 1 : 0; };
+
 /** The corner between two lines, as long as the sine of its angle: of an ideal one, where that is nought, a point of the light cone, and it needs no case of its own. */
 const cornerOf = (L, k) => { const c = mcross(L[(k + L.length - 1) % L.length], L[k]); return c[2] < 0 ? less(c) : c; };
 /**

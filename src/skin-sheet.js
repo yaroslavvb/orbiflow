@@ -39,7 +39,7 @@ import { oneSided, sidesOf } from './seam-light.js';
 import { sigOf, makeModel, piecesOf, cutsOf, madeCut, featuresOf } from './model.js';
 import { build } from './figure-layout.js';
 import { pose } from './figure.js';
-import { skinMap } from './skin-map.js';
+import { named, skinMap } from './skin-map.js';
 import { hasSheet, twinSheet } from './skin-twin.js';
 import { createSheet } from './skin-cut.js';
 import { evened, onLines, withRimsSewn } from './skin-even.js';
@@ -273,14 +273,16 @@ const others = (m) => {
   const ids = Object.keys(m.st.cuts).filter((c) => m.st.cuts[c].vis), turned = (c, by) => (c.tw || 0) + by;
   if (!ids.length) return [];
   const stretched = [0, 1].map((k) => { let i = k; return recut(m, (c) => (!c.vis ? {} : i++ % 2 ? { len: 0.75 * c.len, tw: turned(c, -0.3) } : { len: 1.4 * c.len, tw: turned(c, 0.3) })); });
-  return [...stretched, ...[0.3, -0.3].map((by) => recut(m, (c) => (c.vis ? { tw: turned(c, by) } : {})))];
+  const oth = globalThis.process?.env.OTH, ends = oth && m.st.corners.some((o) => o === Infinity) ? oth.split(',').map((x) => x.split('/').map(Number)).map(([len, tw]) => recut(m, (c) => (c.vis ? { len, tw } : {}))) : [];
+  if (ends.length && globalThis.process?.env.INSTEAD) return ends;
+  return [...stretched, ...[0.3, -0.3].map((by) => recut(m, (c) => (c.vis ? { tw: turned(c, by) } : {}))), ...ends];
 };
 
 /** Where the points of a hyperbolic surface's sheet lie in the pattern: { mesh, P (three numbers a point), frame (carries them to the home frame) }, or null. */
 function* sheetPlaces(model, sheet, key, rest) {
   if (!sheet.scene.hyp || !sheet.scene.hyp.mesh) return null;
   const m = isGeoStale(model) ? { ...model, geo: geometry(model.st) } : model;
-  const prefer = (a, b) => { const f = b.cls === undefined ? null : sheet.featOf(b.cls); return f && ((a.f !== undefined && f.f === a.f) || (a.k !== undefined && f.k === a.k)) ? 1 : 0; };
+  const prefer = named(sheet.featOf);
   // (which end goes on which is settled once, by the shape that the surface has at home)
   const first = () => skinMap(sheet.home, sheet.scene, prefer, folds.get(key) || null);
   if (!folds.has(key)) { const f = first(); folds.set(key, f && f.fit); }
