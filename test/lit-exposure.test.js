@@ -31,6 +31,7 @@ import { chartGeom, projectIdeal } from '../src/chart.js';
 import { deepUnproject, enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { chartPane, chartsOf } from './support/chart-pane.js';
 import { LitPath } from './support/lit-canvas.js';
+import { planOf } from './support/lit-view.js';
 
 globalThis.Path2D ??= LitPath;
 
@@ -53,9 +54,9 @@ function sketch() {
   });
   return { ctx, take: () => { const f = filled; filled = []; return f; } };
 }
-/** The marks among the outlines that were filled, of a turn of order n: { x, y, a }, the middle and the angle of the corner that lies along the heading. */
-function marksIn(filled, n) {
-  const out = [], step = n >= 3 ? 1 + Math.min(n, 6) : 1;                 // (a core, and its tails)
+/** The marks among the outlines that were filled, each a core and its `tails`: { x, y, a }, the middle and the angle of the corner that lies along the heading. */
+function marksIn(filled, tails) {
+  const out = [], step = 1 + tails;
   for (let i = 0; i < filled.length; i += step) {
     const p = filled[i], x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length;
     out.push({ x, y, a: Math.atan2(p[0][1] - y, p[0][0] - x) });
@@ -63,15 +64,16 @@ function marksIn(filled, n) {
   return out;
 }
 
-/** The overlay over the surface m as `pane` shows it: `light(M)` a generator, `picture()` a picture of the page. `more`: more of what it is handed. */
-function bench(m, pane, more = {}) {
+/** The overlay over the surface m as `pane` shows it: `light(M)` a generator, `picture()` a picture of the page. `more`: more of what it is handed; `tc`: the colors that the picture has (lit-view.js, planOf). */
+function bench(m, pane, more = {}, tc = '') {
   const base = baseFluidDomain(m), grp = base && tcGroup(base), pen = sketch();
   if (!grp) return null;
+  const plan = planOf(m, base, tc);
   let t = 1000;
   globalThis.window = { devicePixelRatio: 2 };
   const over = createTcOverlay({
     canvas: { getContext: () => pen.ctx, clientWidth: W, clientHeight: H, width: 2 * W, height: 2 * H, hidden: true },
-    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ...more,
+    getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, planNow: () => plan, ...more,
   });
   /** A picture of the page, that came by `motion`; `sharp`: the pattern is drawn sharp again (page-loop.js). */
   const picture = (motion = null, sharp = false) => over.frame(t += 1000 / 60, motion, sharp);
@@ -106,9 +108,9 @@ function camera(m, pane) {
   };
 }
 
-/** His 3333 with a generator lit in the middle: `play(n)` turns it about the lit point as Play at ×8 does, and says of each picture what was drawn. */
-function lit3333(chart = 'disc') {
-  const m = makeModel('3333'), pane = chartPane(m, chart), b = bench(m, pane), [g] = b.turns(), c = onH(apply3(inv(picToDomMatrix(m, b.base).M), g.what.centre));
+/** His 3333 with a generator lit in the middle, in the colors `tc`: `play(n)` turns it about the lit point as Play at ×8 does, and says of each picture what was drawn. */
+function lit3333(chart = 'disc', tc = '') {
+  const m = makeModel('3333'), pane = chartPane(m, chart), b = bench(m, pane, {}, tc), [g] = b.turns(), c = onH(apply3(inv(picToDomMatrix(m, b.base).M), g.what.centre));
   shift(m, slide(c, [0, 0, 1]));
   b.light(g.M);
   const cam = camera(m, pane);
@@ -116,8 +118,8 @@ function lit3333(chart = 'disc') {
   const play = (n, a = STEP, shut = false) => Array.from({ length: n }, () => {
     const motion = cam.frame(() => cam.turn(a));
     b.pen.take(); b.picture(shut ? motion : null);
-    const filled = b.pen.take();
-    return { filled, marks: marksIn(filled, 3), drew: b.over.drew(), state: b.over.state() };
+    const filled = b.pen.take(), state = b.over.state();
+    return { filled, marks: marksIn(filled, state.mark.tails), drew: b.over.drew(), state };
   });
   return { ...b, m, pane, cam, play };
 }
@@ -207,37 +209,43 @@ test('what is lit is drawn by the page\'s loop, in the frame of the pattern unde
 
 // Every turn of these surfaces, in every chart that shows them: the plane's groups, the friezes and rosettes among them, the ball's and the hyperbolic plane's.
 const TURNS = '3333 442 *642 237 *632 2222 532 *332 632 333 *442 4*2 3*3 2*22 22* 22x 432 *532 3*2 225 *225 2*3 5* *237 2223 *2223 *3333 4*3 222x 23i *23i 2345 24i 33* 3*33 22i 2*i 3. *3.'.split(' ');
-test('lighting a generator turns no mark: it lies as the pane\'s own mark of that point does, the generator\'s and every copy\'s, in every chart', () => {
-  const off = [], seen = { charts: new Set(), marks: 0, turns: 0 };
-  for (const sig of TURNS) {
+// (and some of them in colors, under which the marks have tails, at as many corners or at every second or third: tc-copies.js, layTails)
+const COLORED = [['3333', 'c3.1.1.1'], ['442', 'c2.1.0'], ['632', 'c2.1.0'], ['632', 'c3.1.2'], ['*442', 'c2.1.0.0'], ['4*2', 'c4.0.1'], ['432', 'c2.1.0'], ['*642', 'c2.1.0.0'], ['4.', 'c2.1']];
+test('lighting a generator turns no mark: it lies as the pane\'s own mark of that point does, the generator\'s and every copy\'s, in every chart, whatever tails it has', () => {
+  const off = [], seen = { charts: new Set(), marks: 0, turns: 0, tails: 0 };
+  for (const [sig, tc] of [...TURNS.map((sig) => [sig, '']), ...COLORED]) {
     const m = makeModel(sig);
     for (const chart of chartsOf(m)) {
-      const pane = chartPane(m, chart), b = bench(m, pane);
+      const pane = chartPane(m, chart), b = bench(m, pane, {}, tc);
       if (!b) continue;
       const own = paneMarks(m, pane);
       for (const { M, n } of turnsOf(m, b.base)) {
         b.light(M);
         seen.turns++; seen.charts.add(m.kind + chart);
         let worst = 0, k = 0;
-        for (const l of marksIn(b.pen.take(), n)) {
+        const { mark } = b.over.state(), tails = mark ? mark.tails : 0;
+        // (the one that would say how many tails they all have is out of sight)
+        if (tc && !mark) { b.pen.take(); b.over.hide(); continue; }
+        seen.tails += tails;
+        for (const l of marksIn(b.pen.take(), tails)) {
           const p = own.filter((o) => o.n === n && Math.hypot(o.x - l.x, o.y - l.y) < 0.5);
           if (!p.length) continue;                                         // (farther out than the scene goes, or the other copy of a sheet)
           k++; worst = Math.max(worst, Math.min(...p.map((o) => apart(l.a, o))));
         }
         seen.marks += k;
-        if (!k || worst > 0.02) off.push(`${sig} ${chart}: order ${n}, ${k} marks, off by ${(worst * 180 / Math.PI).toFixed(1)} degrees`);
+        if (!k || worst > 0.02) off.push(`${sig} ${chart} ${tc}: order ${n}, ${k} marks, off by ${(worst * 180 / Math.PI).toFixed(1)} degrees`);
         b.over.hide();
       }
     }
   }
-  assert.ok(seen.charts.size >= 18 && seen.marks > 3000, `${seen.turns} turns in ${seen.charts.size} charts, ${seen.marks} marks`);
+  assert.ok(seen.charts.size >= 18 && seen.marks > 3000 && seen.tails > 100, `${seen.turns} turns in ${seen.charts.size} charts, ${seen.marks} marks, ${seen.tails} tails of the generators\' own`);
   // (at one corner of 4∗2 and one of 2∗3 the pane's own marks are not carried by the surface's symmetry: there the lit ones are, and differ)
   assert.deepEqual(off.filter((x) => !/^(4\*2|2\*3) /.test(x)), []);
 });
 
-test('his view of 3333: the lit triangle turns with the tile under it, 2.67 degrees a picture, and each copy with its own', () => {
-  for (const chart of ['disc', 'uhp', 'band', 'klein']) {
-    const { m, pane, play } = lit3333(chart), mid = pane.toScreen([0, 0, 1]);
+test('his view of 3333: the lit triangle turns with the tile under it, 2.67 degrees a picture, and each copy with its own, with tails and without', () => {
+  for (const [chart, tc] of [['disc', ''], ['disc', 'c3.1.1.1'], ['uhp', ''], ['band', 'c3.2.2.2'], ['klein', '']]) {
+    const { m, pane, play } = lit3333(chart, tc), mid = pane.toScreen([0, 0, 1]);
     let was = null;
     for (let i = 0; i < 9; i++) {
       const [{ marks }] = play(1), own = paneMarks(m, pane).filter((o) => o.n === 3), at = (l) => own.find((o) => Math.hypot(o.x - l.x, o.y - l.y) < 0.5), lit = marks.find((l) => Math.hypot(l.x - mid[0], l.y - mid[1]) < 0.5);
@@ -282,12 +290,13 @@ test('the shutter: a thing of the picture put back by a step is where it stood, 
 
 // (what the copies are in motion, and that both are sharp again when it is over: test/lit-smear.test.js)
 test('his view of 3333 through the shutter: the copies are blurred, and the mark in the middle, which only turns, is drawn as at rest', () => {
-  for (const chart of ['disc', 'uhp', 'band', 'klein']) {
-    const { m, pane, play } = lit3333(chart), mid = pane.toScreen([0, 0, 1]), [first] = play(1, STEP, true), [, , next] = play(3, STEP, true);
+  for (const [chart, tc] of [['disc', 'c3.1.1.1'], ['uhp', 'c3.2.2.2'], ['band', ''], ['klein', 'c3.1.1.1']]) {
+    const { m, pane, play } = lit3333(chart, tc), mid = pane.toScreen([0, 0, 1]), [first] = play(1, STEP, true), [, , next] = play(3, STEP, true), { tails } = next.state.mark;
+    assert.equal(tails, tc ? 3 : 0, chart);
     assert.deepEqual([first.drew.exposed, next.drew.exposed, next.drew.sharpPx < 1.4], [true, true, true], chart);
     assert.ok(next.state.steps > 1.3 && next.state.steps <= 2, `${chart}: ${next.state.steps.toFixed(2)} steps long`);
-    const [l] = marksIn(next.filled.slice(-4), 3), o = paneMarks(m, pane).find((q) => q.n === 3 && Math.hypot(q.x - mid[0], q.y - mid[1]) < 0.5);
-    assert.ok(Math.hypot(l.x - mid[0], l.y - mid[1]) < 0.5 && apart(l.a, o) < 1e-3, `${chart}: its core and its three tails are the last that is filled`);
+    const [l] = marksIn(next.filled.slice(-1 - tails), tails), o = paneMarks(m, pane).find((q) => q.n === 3 && Math.hypot(q.x - mid[0], q.y - mid[1]) < 0.5);
+    assert.ok(Math.hypot(l.x - mid[0], l.y - mid[1]) < 0.5 && apart(l.a, o) < 1e-3, `${chart}: its core and its ${tails} tails are the last that is filled`);
   }
 });
 

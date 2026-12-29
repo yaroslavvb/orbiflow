@@ -228,7 +228,7 @@ export function createLitCopies() {
    * Of the copies `list` = [{ centre, near }…] of a turn's mark those that a picture shows, as layLines has lines: [{ i, x, y, px, alpha, dx, dy }…], which of the list, where on the canvas, how large a step of the surface is there, how strong it is and its way back. `least`: as large as this a step is where a copy is drawn at all, px.
    */
   function marksIn(shutter, { list, kind, G, W, H, to, step, least }) {
-    if (!turns || turns.list !== list) turns = { list, sense: null, at: Float64Array.from(list.flatMap(({ centre, near }) => [centre, near[0], near[2]].flatMap((p) => [p[0], p[1], p[2] ?? 1]))), gap: list.map(({ centre, near }) => Math.max(1e-9, gapOf(kind, centre, near[0]))) };
+    if (!turns || turns.list !== list) turns = { list, at: Float64Array.from(list.flatMap(({ centre, near }) => [centre, near[0], near[2]].flatMap((p) => [p[0], p[1], p[2] ?? 1]))), gap: list.map(({ centre, near }) => Math.max(1e-9, gapOf(kind, centre, near[0]))) };
     const { at: P, gap } = turns, pad = 20 + Math.min(400, shutter.stepPx * shutter.steps), out = [];
     for (let i = 0; i < list.length; i++) {
       put(kind, G, to, P, 9 * i); const x = s[0], y = s[1];
@@ -239,13 +239,12 @@ export function createLitCopies() {
     }
     return out;
   }
-  /** Hundreds of them painted: `seen`, marksIn; `large(px)`: how large a mark is drawn where a step is so large; `look`: { order, core, edge }. */
-  function layMarks(ctx, shutter, seen, { list, kind, G, W, H, to, at, large, look: { order, core, edge }, ink }) {
-    const senseOf = ({ centre, near }) => { const [c, a, b] = [centre, near[0], near[1]].map(at), z = c && a && b ? (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) : 0; return order >= 3 ? Math.sign(-z) : 0; }, sense = (turns.sense ||= []);
+  /** Hundreds of them painted: `seen`, marksIn; `large(px)`: how large a mark is drawn where a step is so large; `look`: { order, core, edge, screw(of the list) }. */
+  function layMarks(ctx, shutter, seen, { list, kind, G, W, H, to, large, look: { order, core, edge, screw }, ink }) {
     MANY.begin({ width: 1, edge, W, H });
     for (const { i, x, y, px, alpha, dx, dy } of seen) {
       put(kind, G, to, turns.at, 9 * i + 6); const u = s[0] - x, v = s[1] - y, l = Math.sqrt(u * u + v * v) || 1;
-      MANY.mark(x, y, large(px), u / l, v / l, order, (sense[i] ??= senseOf(list[i])), core, dx, dy, eighth(alpha));
+      MANY.mark(x, y, large(px), u / l, v / l, order, screw(list[i]), core, dx, dy, eighth(alpha));
     }
     shutter.layMany(ctx, { core: ink.image, halo: ink.halo, most: 5, rimmed: 0.6, heads: false });
   }

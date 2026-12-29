@@ -248,45 +248,66 @@ export function markShape(path, n, x, y, r, ang) {
   }
 }
 
-/** A turn mark's tails, in shares of the mark's radius: how long (the Tables' proportions for 3, 4 and 6), how wide, and how far inside the core they begin. */
+/**
+ * A screw's tails, in shares of the mark's radius: how long (the Tables' proportions for 3, 4 and 6), how wide, and how
+ * far inside the core they begin. A lens's go on along its sides, round by LENS_SWEEP, radians, in LENS_PARTS straight
+ * parts.
+ */
 export const tailLong = (n) => (n === 3 ? 0.82 : n === 4 ? 0.68 : 0.62);
-export const TAIL_WIDE = 0.175, TAIL_INSET = 0.167;
+export const TAIL_WIDE = 0.175, TAIL_INSET = 0.167, LENS_SWEEP = (32 * Math.PI) / 180;
+const LENS_PARTS = 4;
+/** How many tails the screw n over m has, n / gcd(n, m): one for each step of its stair, and none where nothing rises. */
+export function screwTails(n, m) {
+  let steps = m ? 1 : 0;
+  while ((steps * m) % n) steps++;
+  return steps;
+}
+/** The screw n over m seen from its other side: the same step on for a turn that goes the other way round. */
+export const otherSide = (n, m) => (m ? n - m : 0);
 
 /**
- * The tails that give a turn's mark its sense, as the International Tables for Crystallography draw a screw axis
- * (and his catalogue of polar groups after them): at every corner of the core a straight bar that prolongs the side
- * arriving there, the corners taken the way of the turn, so that the mark is a pinwheel whose tails point the way
- * the turn goes. A half turn goes neither way and has none. A mark of order ten or more is a ring (markShape): six
- * tails leave it along the ring.
- *   n      the turn's order
+ * The tails that make the mark of a turn the screw n over m, as the International Tables for Crystallography draw one,
+ * and his catalogue of polar groups after them (the Animated Groups repository, enumerate/correspondence_symbols.py): a
+ * turn by an n-th of a round, counter-clockwise on the screen, that takes the colors (or the time) m n-ths of their
+ * round on. They stand evenly round the core, the first at the corner along `ang`. Each is a straight bar that prolongs
+ * the side arriving at its corner, the corners taken counter-clockwise, the way that the stair climbs. Where m is over
+ * half of n it climbs in fewer steps the other way, and the mark is the mirror image. At half of n the screw is its own
+ * mirror image, and is drawn as the catalogue has it, clockwise. The two of a lens go on along its sides. A mark of
+ * order ten or more is a ring (markShape), and its tails leave it along the ring.
  *   r, ang the mark's radius and its heading, as markShape takes them (px; on the screen, y down)
- *   sense  +1: the turn is counter-clockwise on the screen; -1: clockwise; 0: none
- * Returns one four-cornered figure a tail, [[x, y] × 4]: its first side lies along the core's side, from just
- * inside the corner to the tail's end; the other long side is on the core's side of it.
+ * Returns an outline for each: along the side's line from just inside the corner to the tail's end, and back on the
+ * core's side of that line.
  */
-export function turnTails(n, x, y, r, ang, sense) {
-  if (!(n >= 3) || !sense || !(r > 0)) return [];
-  const ring = n >= MARK_RING_MIN, m = ring ? 6 : n, rr = cornerRadius(n, r), s = sense > 0 ? 1 : -1;
-  const side = 2 * rr * Math.sin(Math.PI / m), long = Math.min(tailLong(n) * r, 0.9 * side), wide = TAIL_WIDE * r, inset = TAIL_INSET * r;
-  const out = [];
-  for (let k = 0; k < m; k++) {
-    const a = ang + (TAU * k) / m, vx = x + rr * Math.cos(a), vy = y + rr * Math.sin(a);
-    let dx, dy;
-    if (ring) {
-      // (along the ring, the way of the turn: counter-clockwise on a screen with y down is the way the angle falls)
-      dx = s * Math.sin(a); dy = -s * Math.cos(a);
-    } else {
-      // (the corner before this one, going round the way of the turn: the side from it arrives here)
-      const b = a + (s * TAU) / m, px = x + rr * Math.cos(b), py = y + rr * Math.sin(b), l = Math.hypot(vx - px, vy - py);
-      dx = (vx - px) / l; dy = (vy - py) / l;
-    }
-    // (the tail's body hangs on the core's side of the side's line)
-    let nx = -dy, ny = dx;
-    if (nx * (vx - x) + ny * (vy - y) > 0) { nx = -nx; ny = -ny; }
-    const x0 = vx - dx * inset, y0 = vy - dy * inset, x1 = vx + dx * long, y1 = vy + dy * long;
-    out.push([[x0, y0], [x1, y1], [x1 + nx * wide, y1 + ny * wide], [x0 + nx * wide, y0 + ny * wide]]);
-  }
-  return out;
+export function turnTails(n, m, x, y, r, ang) {
+  const count = r > 0 ? screwTails(n, m) : 0, way = 2 * m < n ? 1 : -1, tail = n === 2 ? lensTail : n >= MARK_RING_MIN ? ringTail : sideTail;
+  return Array.from({ length: count }, (_, k) => tail(x, y, r, ang + (TAU * k) / count, way, n, count));
+}
+/** The tail at the corner of a polygon that lies along `a`: the side arrives from the corner before it, going round `way`, 1 for counter-clockwise (on a screen with y down the way that the angle falls). */
+function sideTail(x, y, r, a, way, n) {
+  const rr = cornerRadius(n, r), b = a + (way * TAU) / n, u = rr * Math.cos(a), v = rr * Math.sin(a);
+  return bar(x, y, r, u, v, u - rr * Math.cos(b), v - rr * Math.sin(b), Math.min(tailLong(n) * r, 1.8 * rr * Math.sin(Math.PI / n)));
+}
+function ringTail(x, y, r, a, way, n, count) {
+  const rr = cornerRadius(n, r), c = Math.cos(a), s = Math.sin(a);
+  return bar(x, y, r, rr * c, rr * s, way * s, -way * c, Math.min(tailLong(n) * r, 1.8 * rr * Math.sin(Math.PI / count)));
+}
+/** A bar that goes `long` px on from the place (u, v) of the core's edge, seen from its middle (x, y), in the direction (dx, dy). Its body hangs on the core's side of its line. */
+function bar(x, y, r, u, v, dx, dy, long) {
+  const l = Math.hypot(dx, dy), ex = dx / l, ey = dy / l, wide = (v * ex > u * ey ? -1 : 1) * TAIL_WIDE * r, inset = TAIL_INSET * r;
+  const at = (along, off) => [x + u + along * ex - off * ey, y + v + along * ey + off * ex];
+  return [at(-inset, 0), at(long, 0), at(long, wide), at(-inset, wide)];
+}
+/** The tail at the tip of a lens that lies along `a`: the side that comes to the tip clockwise goes on past it, on the circle through both tips. */
+function lensTail(x, y, r, a) {
+  const tip = LENS_LONG * r, deep = (LENS_WIDE * r) / 2, R = (tip * tip + deep * deep) / (2 * deep), at = Math.asin(tip / R), from = at - (TAIL_INSET * r) / R, to = at + LENS_SWEEP, c = Math.cos(a), s = Math.sin(a), out = [], back = [];
+  const on = (R1, t) => { const u = R1 * Math.sin(t), v = R - deep - R1 * Math.cos(t); return [x + c * u - s * v, y + s * u + c * v]; };
+  for (let i = 0; i <= LENS_PARTS; i++) { const t = from + ((to - from) * i) / LENS_PARTS; out.push(on(R, t)); back.unshift(on(R - TAIL_WIDE * r, t)); }
+  return out.concat(back);
+}
+/** A tail as convex pieces, for a painter that takes no others: one, or the two halves of a lens's. (The smear of a thing is a little darker at each seam: by its four straight parts such a tail was striped.) */
+export function tailPieces(q) {
+  const parts = q.length / 2 - 1, by = Math.ceil(parts / 2), last = q.length - 1;
+  return Array.from({ length: parts / by }, (_, i) => [q[i * by], q[(i + 1) * by], q[last - (i + 1) * by], q[last - i * by]]);
 }
 
 /** The badge of the order n at a mark's radius r: { label, r (its ring's radius, px), pen (how wide that is), font }. */
@@ -367,6 +388,11 @@ export function markPath(n, r) {
   const a0 = -Math.PI / 2 + (n % 2 ? 0 : Math.PI / n);
   for (let k = 0; k < n; k++) { const a = a0 + (TAU * k) / n; pts.push(f(rr * Math.cos(a)) + ' ' + f(rr * Math.sin(a))); }
   return 'M' + pts.join('L') + 'Z';
+}
+/** And the tails that make it the screw n over m (turnTails), a path of their own: '' where it has none. */
+export function tailsPath(n, m, r) {
+  const at = n === 2 ? 0 : -Math.PI / 2 + (n % 2 ? 0 : Math.PI / n), f = (v) => Math.round(v * 100) / 100;
+  return turnTails(n, m, 0, 0, r, at).map((q) => `M${q.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`).join('');
 }
 
 // Mirror-line RGBA inks shared by 2D canvas and WebGL renderers (night/day and over-fluid variants).

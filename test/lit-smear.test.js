@@ -49,15 +49,18 @@ function beside(sig, chart, type, look, { within = 1e9, N = 16, count = 480 } = 
   return { places: both.length, off: Math.sqrt(sum(([a, b]) => large(a.map((x, i) => x - b[i])) ** 2) / both.length), strength: ab / sum(([a]) => dot(a, a)), alike: ab / Math.sqrt(sum(([a]) => dot(a, a)) * sum(([, b]) => dot(b, b))), most: Math.max(...got.map(lightness)) };
 }
 
-// Each kind of thing that is lit, over the grounds of the prints: marks with tails and lenses, mirrors, a glide's dashes, the arrowheads of slides, the curve about a point at infinity.
+// Each kind of thing that is lit, over the grounds of the prints: marks, mirrors, a glide's dashes, the arrowheads of slides, the curve about a point at infinity.
 const VIEWS = [
-  ['3333', 'disc', 'turn', { move: { turn: 2.667 } }], ['3333', 'disc', 'turn', { move: { turn: 2.667 }, ground: BLACK }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: BLACK }],
+  ['3333', 'disc', 'turn', { move: { turn: 2.667 } }], ['3333', 'disc', 'turn', { move: { turn: 2.667 }, ground: BLACK, tc: 'c3.2.2.2' }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: BLACK }],
   ['442', 'plane', 'turn', { move: { slide: 0.05 } }], ['532', 'globe', 'turn', { move: { slide: 0.05 } }], ['237', 'band', 'turn', { move: { turn: 2.667 } }],
+  // (and with tails, in colors: at each corner, at every second one, and the two hooked ones of a lens. The hundreds by a painter of their own)
+  ['3333', 'disc', 'turn', { move: { turn: 2.667 }, tc: 'c3.1.1.1' }], ['442', 'plane', 'turn', { move: { slide: 0.24 }, ground: WHITE, tc: 'c4.3.3' }], ['632', 'plane', 'turn', { move: { slide: 0.12 }, ground: BLACK, tc: 'c2.1.0', order: 6 }], ['2222', 'plane', 'turn', { move: { slide: 0.12 }, tc: 'c2.1.1.0' }],
+  ['432', 'globe', 'turn', { move: { slide: 0.05 }, tc: 'c2.1.0', order: 4 }], ['22222', 'band', 'turn', { move: { turn: 2.667 }, ground: BLACK, tc: 'c2.1.1.1.1' }],
   ['*642', 'disc', 'mirror', { move: { turn: 2 } }], ['*642', 'disc', 'mirror', { move: { turn: 2 }, ground: WHITE }], ['*642', 'disc', 'mirror', { move: { turn: 0.25 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 } }], ['*632', 'plane', 'mirror', { move: { turn: 2 }, ground: WHITE }],
   ['*332', 'globe', 'mirror', { move: { slide: 0.04 } }], ['*332', 'globe', 'mirror', { move: { slide: 0.008 } }], ['22x', 'plane', 'glide', { move: { turn: 2 } }], ['22x', 'plane', 'glide', { move: { slide: 0.15 }, ground: BLACK }],
   ['o', 'plane', 'slide', { move: { slide: 0.1 } }], ['o*∞∞', 'disc', 'slide', { move: { turn: 2.667 } }, 300], ['*237', 'disc', 'mirror', { move: { turn: 2.667 } }], ['*642', 'band', 'mirror', { move: { turn: 2 } }], ['222x', 'disc', 'glide', { move: { turn: 2 } }, 300], ['∞∞∞', 'disc', 'limit', { move: { turn: 1.33 } }], ['*23∞', 'disc', 'limit', { move: { turn: 2.667 }, ground: BLACK }],
 ];
-const named = ([sig, chart, type, { move, ground }]) => `${sig} ${chart}, a ${type}, ${JSON.stringify(move)} over ${ground === WHITE ? 'white' : ground === BLACK ? 'black' : 'blue'}`;
+const named = ([sig, chart, type, { move, ground, tc }]) => `${sig} ${chart}, a ${type}${tc ? ` under ${tc}` : ''}, ${JSON.stringify(move)} over ${ground === WHITE ? 'white' : ground === BLACK ? 'black' : 'blue'}`;
 for (const v of VIEWS) test(`what is lit over a moving picture is the average of its sharp pictures: ${named(v)}`, () => {
   const r = beside(v[0], v[1], v[2], v[3], { within: v[4] }), said = Object.entries(r).map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ');
   assert.ok(r.places > 100, said);
@@ -164,7 +167,7 @@ test('a small thing is as large in its smear as it stands, whichever way it goes
 });
 test('no part of a lit mark is gone while a ball turns slowly', () => {
   for (const chart of ['lambert', 'peirce', 'globe']) {
-    const look = { move: { turn: 0.7 }, ground: BLACK, order: 3 }, A = lit('532', chart, 'turn', look), B = lit('532', chart, 'turn', look), shows = (c) => lightness(c) - lightness(BLACK.rgb), N = 8;
+    const look = { move: { turn: 0.7 }, ground: BLACK, order: 3, tc: 'p5.24310.12034' }, A = lit('532', chart, 'turn', look), B = lit('532', chart, 'turn', look), shows = (c) => lightness(c) - lightness(BLACK.rgb), N = 8;
     for (let i = 0; i < 9; i++) A.sharp();
     for (let i = 0; i < 6; i++) A.moved();
     B.go(6); for (let i = 0; i < 9; i++) B.sharp();
