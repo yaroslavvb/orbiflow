@@ -24,9 +24,9 @@ const kinds = {
 
 // Tell apart the items that have the same label, or the same id, by their order.
 export function numbered(items, key, rename) {
-  return items.map((item) => {
-    const same = items.filter((x) => x[key] === item[key]);
-    return same.length > 1 ? rename(item, same.indexOf(item)) : item;
+  return items.map((item, i) => {
+    const alike = (list) => list.filter((x) => x[key] === item[key]).length;
+    return alike(items) > 1 ? rename(item, alike(items.slice(0, i))) : item;
   });
 }
 
@@ -58,7 +58,7 @@ export function namesOf({ generators, places, figure }) {
     if (!hits.length && type === 'mirror' && mirrors.length === 1) hits = mirrors;
     if (!hits.length) return motionName(type);
     const [place] = hits;
-    if (type !== 'mirror') return placeName(place);
+    if (type !== 'mirror') return place.name;
     // A mirror is named after the corners at its ends. The cell can cut it short, and
     // then only one is found. If there are just two the other is known. Else it is ∗, as for one that
     // runs to the rim of a strip.

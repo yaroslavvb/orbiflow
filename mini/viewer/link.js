@@ -2,7 +2,7 @@
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
-import { quaternionOf, turnOf } from '../math.js';
+import { inReach, quaternionOf, turnOf } from '../math.js';
 
 export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8 };
 
@@ -20,7 +20,7 @@ function readCamera(text) {
   const [shift, delay, ...signs] = copy;
   const valid =
     within(zoom, zoomRange) &&
-    [x, y, ...matrix, delay].every((v) => Math.abs(v) <= 1e4) &&
+    inReach([x, y, ...matrix, delay]) &&
     Math.abs(shift) <= 1 && // a hair less than one is written as one
     signs.length === 2 &&
     signs.every((v) => Math.abs(v) === 1);

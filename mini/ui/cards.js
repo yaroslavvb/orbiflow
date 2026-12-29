@@ -3,7 +3,7 @@
 // while one is open is a function.
 import './cards.css';
 import { exactRate } from '../clock.js';
-import { motionTitle, placeName, plain } from '../names.js';
+import { motionTitle, plain } from '../names.js';
 import { prints } from '../prints.js';
 import { directionDial } from './dial.js';
 import { el, lit, option } from './elements.js';
@@ -20,7 +20,7 @@ export function chartMenu({ state }, choose) {
 
 // A named place or motion, whose id can be that choice of the state. Its wall in the picture
 // lights up with it. choose() gets the id, and whether that was the choice already.
-function chip({ state, preview }, choice, name, { id, generator = -1 }, choose, props = {}) {
+function chip({ state, preview }, choice, { id, name, generator = -1 }, choose, props = {}) {
   const chosen = () => state[choice] === id;
   const onclick = () => choose(id, chosen());
   return el('button', nameTag(name), lit(preview, generator), { ariaPressed: chosen, onclick }, props);
@@ -82,7 +82,8 @@ function pathList(viewer, go) {
   const choose = (id, isOn) => go(isOn && state.playing && !scene.figure ? null : id);
   const keys = scene.paths
     .filter((p) => p.id !== 'spin' || scene.kind === 'S')
-    .map((p) => chip(viewer, 'dir', nameOf(p), p, choose, { title: titleOf(p), 'data-way': p.id }));
+    .map((p) => ({ ...p, name: nameOf(p) }))
+    .map((p) => chip(viewer, 'dir', p, choose, { title: titleOf(p), 'data-way': p.id }));
   return el('div.keys.options', ...keys);
 }
 export function playCard(viewer, go) {
@@ -92,6 +93,6 @@ export function playCard(viewer, go) {
 }
 
 export function placeList(viewer, choose) {
-  const key = (place) => chip(viewer, 'placeId', placeName(place), place, choose);
+  const key = (place) => chip(viewer, 'placeId', place, choose);
   return el('div.keys.options', ...viewer.state.scene.places.map(key));
 }

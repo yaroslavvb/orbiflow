@@ -7,9 +7,9 @@ import { ORIGIN, apply, dot, isWhole, mul, near, placeOf, range } from './math.j
 // order 99 that can take 99 of them.
 const limits = { steps: 100, cpu: 1e-7, gpu: 1e-6 };
 
-// Bring a pose home, or rather one point of its frame.
+// Bring a pose home, or rather one point of its frame. A frame alone begins in the cell itself.
 export function fold({ G, walls }, tc, pose, point = ORIGIN) {
-  let { matrix, copy } = pose;
+  let { matrix, copy = identity } = pose;
   for (let step = 0; step < limits.steps; step++) {
     const p = apply(matrix, point);
     const depths = walls.map((w) => dot(w.normal, p));
@@ -24,8 +24,7 @@ export const homeOf = (cell, frame, point) => fold(cell, null, { matrix: frame }
 
 // The copy to which a step leads from the middle of the cell, and after how many of them its ink and its clock are the
 // same again.
-export const copyAfter = (scene, tc, step) =>
-  fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
+export const copyAfter = (scene, tc, step) => fold(scene, tc, { matrix: mul(step, scene.world) }).copy;
 export function meeting(scene, tc, step) {
   const [shift, delay, way] = copyAfter(scene, tc, step);
   return range(100).find((n) => n && isWhole(n * shift) && isWhole(way > 0 ? n * delay : n / 2));

@@ -41,6 +41,9 @@ export { zoomRange } from './charts/edges.js';
 export { plane } from './charts/flat.js';
 export { lean } from './charts/sphere.js';
 
+// What a hand moves is the model, or the ball that it lies on.
+export const heldIn = ({ chart, scene }) => chart.ball ?? { G: scene.G, toModel: chart.toModel };
+
 export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL, ball }) => `
   const vec3 border = vec3(${kind === 'strip' ? '0.' : '.32,.38,.37'}); // a strip has no line at its rims
   uniform float setting; // a scale of the chart that depends on the surface

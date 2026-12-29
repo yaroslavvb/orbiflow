@@ -109,7 +109,7 @@ function summary(pictures) {
 // The sheet of ink follows the zoom, so it does not end one.
 const subject = ({ view, gpu, fineness }) => [view.sig, view.chart, view.print, gpu.simRes, fineness].join();
 
-export function telemetry(buildId, env = globalThis) {
+export function telemetry(buildId, env) {
   const { page, send } = destination(env);
   const sessionId = randomId();
   const history = [];

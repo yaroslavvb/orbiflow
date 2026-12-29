@@ -1,8 +1,9 @@
 // The hand moves the view. For each picture it gives one drag, turn and zoom in CSS
 // pixels, and the chart decides how the drag moves its model. A zoom only changes the
 // lens, never the surface or its symmetries.
+import { heldIn } from './charts.js';
 import { contacts, locate } from './input/contacts.js';
-import { allowed, dragger, heldIn, upTo } from './input/drag.js';
+import { allowed, dragger, upTo } from './input/drag.js';
 import { wheel } from './input/wheel.js';
 import { through } from './lens.js';
 import { bearingOf, minus, sum, times } from './math.js';
@@ -36,33 +37,32 @@ export function input(canvas, state, eye, { reset, aim }) {
     const onChart = (spot) => through(view, spot);
     let [dx, dy, angle, zoom] = way;
     const now = runs ? at : sum(at, [dx, dy]);
+    const place = onChart(at);
+    // On such a ball two fingers hold their point after all, and deep in a picture, for its middle is far away.
+    const held = (!half || level || (ball && allowed(chart, place)) || view.zoom > 16) && !centered;
+    // A finger that holds a point takes it there in one step, and a band always goes in one. All else
+    // goes in 32 small steps, so that a way twice as long goes twice as far, where a single step would
+    // leap at a rim.
+    const doublings = level || (held && !runs) ? 0 : 5;
     if (turns) {
       // A drag turns this one too. Two fingers do so by their twist, and by their slide the more the farther they
       // are from its middle. Both together are the turn of a hand that holds it. A flick goes round from where the
       // finger was at the `end`, for the picture came after it some way behind.
-      const place = onChart(runs ? end : at);
-      const lever = radius * Math.hypot(...place); // px to a radian
+      const from = onChart(runs ? end : at);
+      const lever = radius * Math.hypot(...from); // px to a radian
       const share = half ? 1 / (1 + (lever / half) ** 2) : 0;
-      const steps = runs || (half && view.zoom <= 16) ? 32 : 1; // as below
+      const steps = 2 ** doublings;
       const by = times((1 - share) / radius / steps, [dx, -dy]);
-      const arc = steps * sweep(place, sum(place, by), 28 / radius);
-      if (runs && state.playing) steer(lever * sweep(place, sum(place, times(steps, by)), 28 / radius), 0);
+      const arc = steps * sweep(from, sum(from, by), 28 / radius);
+      if (runs && state.playing) steer(lever * sweep(from, sum(from, times(steps, by)), 28 / radius), 0);
       [dx, dy, angle] = [0, 0, arc + angle * (share || 1)];
     }
     const by = times(1 / radius, [dx, -dy]);
-    const place = onChart(at);
-
-    // On such a ball two fingers hold their point after all, and deep in a picture, for its middle is far away.
-    const held = (!half || level || (ball && allowed(chart, place)) || view.zoom > 16) && !centered;
     if (!held || state.playing) anew();
     if (source === 'wheel') over = allowed(chart, place);
     if (Math.hypot(dx, dy) > 1e-7) {
       if (pans) eye.shift(dx, dy, source);
       else {
-        // A finger that holds a point takes it there in one step, and a band always goes in one. All else
-        // goes in 32 small steps, so that a way twice as long goes twice as far, where a single step would
-        // leap at a rim.
-        const doublings = level || (held && !runs) ? 0 : 5;
         // What was let go near the rim or beyond it runs on a little further in, and beside
         // the picture all goes by the middle.
         const near = runs && source !== 'wheel' ? upTo(chart, [0, 0], place, 0.1) : place;

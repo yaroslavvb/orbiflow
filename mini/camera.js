@@ -1,17 +1,17 @@
 // Where the viewer stands, and the way that the view came since the last picture.
 import { scaleOf, travel } from './camera/travel.js';
-import { lean } from './charts.js';
+import { heldIn, lean } from './charts.js';
 import { identity } from './copies.js';
 import { depthOf, fold } from './fold.js';
 import { through } from './lens.js';
-import { I3, clamp, mul, sum, times } from './math.js';
+import { I3, blend, clamp, inReach, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
 // that lies too far out to draw opens in the middle of the cell.
 function openingOf(scene, v) {
   const frame = (v && scene.savedView(v.numbers, v.turned)) || scene.opening;
-  return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
+  return inReach(frame) ? frame : scene.world;
 }
 
 // A pose after a motion M of the model, which takes the course along, or of the ball that it lies on.
@@ -55,11 +55,10 @@ export function camera(canvas, state, tell) {
     size = [canvas.clientWidth, canvas.clientHeight];
     blur.clear();
   }
-  // The pose with a zoom that the chart allows. A panned disc would end up off-screen if its pan stayed.
-  function within(p, wanted) {
-    const zoom = zoomFor(wanted);
-    const pan = p.pan.map((x) => (x * zoom) / p.zoom);
-    return { ...p, zoom, pan: panFor(pan, zoom) };
+  // The pose at another zoom, about a place of the screen or else about the middle of the room.
+  function zoomed(p, zoom, at = room().map((s) => s / 2)) {
+    const about = at.map((x, i) => (x - room()[i] / 2) / unit()); // as a pan
+    return { ...p, zoom, pan: panFor(blend(about, p.pan, zoom / p.zoom), zoom) };
   }
   // Another chart keeps the same point in the middle. The last one may have panned far
   // away, where it repeats and this one has nothing.
@@ -72,7 +71,7 @@ export function camera(canvas, state, tell) {
       p = fold(scene, tc, { ...carry(p, G.frame(at(0), at(1e-4))), pan: [0, 0] });
     }
     if (chart.level) p = { ...p, pan: [0, 0] }; // nothing would move it back
-    stand(within(p, (p.zoom * startOf(chart)) / startOf(last)));
+    stand(zoomed(p, zoomFor((p.zoom * startOf(chart)) / startOf(last))));
     blur.clear();
   }
   // Take up a saved pose. Else go to the place that was chosen, to the v of a link, to the start of a
@@ -88,11 +87,11 @@ export function camera(canvas, state, tell) {
       zoom: zoom ?? startOf(chart),
       pan: pan ?? [0, 0],
       ball: ball ?? (scene.figure ? I3 : lean),
-      course: mul(G.inverse(path.frame ?? matrix), matrix),
+      course: I3,
       ...saved,
     };
-    stand(within(p, p.zoom));
     resize();
+    stand(zoomed(p, zoomFor(p.zoom)));
     tell('reset');
   }
 
@@ -105,7 +104,7 @@ export function camera(canvas, state, tell) {
     const { at: before, end: from, action = what } = move;
     const at = (t) => step(before(t), t);
     const end = fold(scene, tc, at(1));
-    if (![...end.matrix, ...end.pan].every((x) => Math.abs(x) <= 1e4)) return; // too far to come back
+    if (!inReach([...end.matrix, ...end.pan])) return; // too far to come back
     if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, from.matrix))) return;
     move = { at, end, action };
     return end;
@@ -114,7 +113,7 @@ export function camera(canvas, state, tell) {
   const follow = (course) => Object.assign(pose, { course, loose: false });
   const transform = (motion, what) => edit((p, t) => (state.chart.ball ? roll : carry)(p, motion(t)), what);
   function turn(point, angle) {
-    const { G } = state.chart.ball ?? state.scene;
+    const { G } = heldIn(state);
     transform((t) => state.chart.turns?.(-t * angle) ?? G.rotate(point, t * angle), 'turn');
   }
   function shift(dx, dy, what) {
@@ -125,13 +124,7 @@ export function camera(canvas, state, tell) {
     const start = move.end.zoom;
     const ratio = zoomFor(start * factor) / start;
     if (ratio === 1) return;
-    const magnify = (p, t) => {
-      const scale = ratio ** t;
-      const { center } = view(p);
-      const pan = p.pan.map((v, i) => v + ((1 - scale) * (at[i] - center[i])) / unit());
-      return { ...p, zoom: p.zoom * scale, pan: panFor(pan, p.zoom * scale) };
-    };
-    edit(magnify, 'zoom');
+    edit((p, t) => zoomed(p, p.zoom * ratio ** t, at), 'zoom');
   }
   // Go on to the next picture, and expose it on the way.
   function expose() {

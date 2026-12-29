@@ -1,6 +1,6 @@
 // Play gathers its pace in a third of a second. When it goes another way, what the two differ
 // by fades away in the same time, so that the picture bends and never turns a corner.
-import { azimuth, minus, mul, rotation, sum, times } from '../math.js';
+import { azimuth, minus, mul, rotation, sum, times, velocityOf } from '../math.js';
 
 export const rise = (age) => {
   const u = Math.min(1, age / 0.32);
@@ -8,7 +8,7 @@ export const rise = (age) => {
 };
 
 export function pace() {
-  let age, last, fading; // in seconds, the last speed, and what is left of other ones
+  let age, last, fading; // in seconds, the last velocity, and what is left of other ones
   function clear() {
     [age, last, fading] = [0, null, []];
   }
@@ -18,9 +18,9 @@ export function pace() {
     // The next picture comes after dt. So many seconds of the way go by in one of the clock. The motion has two
     // parts, the present way and then what is left of others. In both t runs from 0 to 1.
     step(G, dt, rate, motion, turns) {
-      const speed = [2, 5, 3].map((i) => 1e3 * rate * motion(1e-3)[i]); // across, up and round
-      if (turns && last) fading.push({ age: 0, more: minus(last, speed) });
-      last = speed;
+      const velocity = times(rate, velocityOf(motion));
+      if (turns && last) fading.push({ age: 0, more: minus(last, velocity) });
+      last = velocity;
       age += dt;
       fading = fading.map((f) => ({ ...f, age: f.age + dt })).filter((f) => f.age < 0.32);
       const time = dt * rise(age);

@@ -9,10 +9,12 @@
 //   place      the one that it goes round
 //   generator  the number of the one that it follows
 //   toLeft     for the line of a plane that nobody chose. It takes the picture to the left, whichever way that is
+// One that is chosen by an angle has no frame but its `bearing`, which is fixed to the view. One that leads from a
+// center to the next has the `angle` of its dot on the dial, see play/ways.js.
 import { PERIOD } from '../clock.js';
-import { ORIGIN, TAU, apply, compose, horo, leastBy, placeOf, rotation } from '../math.js';
+import { ORIGIN, TAU, apply, compose, horo, leastBy, rotation, velocityOf } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
-import { motionName, numbered, placeName, plain } from '../names.js';
+import { motionName, numbered, plain } from '../names.js';
 
 // A mirror goes from the highest corner on it to the next one of that kind, as the ways of the dial do. A rim without
 // a corner goes once round, from its jet to the next, and on a ball round the whole of that, as Spin does. The frame
@@ -55,10 +57,10 @@ export function pathsOf(scene) {
 
   // Round every cone, corner and cusp. How far round a cusp, its generator tells.
   for (const place of places) {
-    const { order, frame, generator } = place;
+    const { name, order, frame, generator } = place;
     if (!order) continue;
     const cusp = order === Infinity;
-    const more = { name: placeName(place), what: { type: cusp ? 'limit' : 'turn', order }, place, generator };
+    const more = { name, what: { type: cusp ? 'limit' : 'turn', order }, place, generator };
     const own = generators[generator];
     const far = own ? Math.abs(compose(G.inverse(frame), own.matrix, frame)[2]) : 1;
     if (cusp) add('horo', frame, (n) => horo(n * far), more);
@@ -98,7 +100,8 @@ function first(scene) {
 // viewer's frame, after any pan or turn. Go as fast as along the first path, where that leads anywhere.
 function bearing(scene, degrees) {
   const { G, radius } = scene;
-  const speed = 1e3 * G.dist(ORIGIN, placeOf(first(scene).motion(1e-3))) || (4 * radius) / PERIOD;
+  const [x, y] = velocityOf(first(scene).motion);
+  const speed = Math.hypot(x, y) || (4 * radius) / PERIOD;
   return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
 }
 // The path that a direction tells, by its name or by an angle. Without one a plane slides along the shortest slide of

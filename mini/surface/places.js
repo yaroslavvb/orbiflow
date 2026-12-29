@@ -2,7 +2,7 @@
 import { copiesOf, homeOf } from '../fold.js';
 import { I3, ORIGIN, TIP, apply, flip, mul, placeOf } from '../math.js';
 import { keeps } from '../motions.js';
-import { numbered } from '../names.js';
+import { numbered, placeName } from '../names.js';
 import { COLORS } from '../palette.js';
 
 const signs = { corner: '∗', mirror: '∗', cross: '×', port: 'o', free: 'o', funnel: 'f' };
@@ -37,5 +37,6 @@ export function placesOf(scene) {
       const color = COLORS[number % COLORS.length];
       return { id, kind, order, label: labelOf(f), color, frame, point, copies, generator };
     });
-  return numbered(places, 'label', (place, i) => ({ ...place, label: place.label + subscript(i + 1) }));
+  const told = numbered(places, 'label', (p, i) => ({ ...p, label: p.label + subscript(i + 1) }));
+  return told.map((place) => ({ ...place, name: placeName(place) }));
 }

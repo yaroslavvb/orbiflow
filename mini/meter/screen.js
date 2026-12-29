@@ -35,7 +35,7 @@ function wanted(env) {
 
 // Tell of every refresh that the screen missed. The answer tells of a picture that is drawn
 // whether somebody sees what becomes of it.
-export function witness(missed, env = globalThis) {
+export function witness(missed, env) {
   const now = () => env.performance.now();
   const heard = {}; // when each screen was last said to be watched
   let screens = [];

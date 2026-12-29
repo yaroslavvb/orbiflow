@@ -46,7 +46,7 @@ export function viewer(canvas, display, changed) {
   function adopt(patch) {
     const next = update(state, patch);
     display.configure(next);
-    const { scene, chart, tc } = state;
+    const { scene, chart, tc, path } = state;
     Object.assign(state, next);
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
@@ -57,6 +57,8 @@ export function viewer(canvas, display, changed) {
       const { copy, ...rest } = eye.pose();
       eye.reset({ pose: rest });
     } else if (refit) eye.refit(chart);
+    // The line that nobody chose takes the picture to the left whenever Play starts, however a hand has turned it.
+    if (path !== next.path || (patch.playing && next.path.toLeft)) play.take();
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
   }
@@ -67,8 +69,8 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
-      const way = play.wayHere();
-      if (way) play.resume((state.path = way));
+      state.path = play.wayHere() ?? state.path;
+      play.take();
     } catch ({ message }) {
       try {
         adopt({ ...requested, tc: '' });

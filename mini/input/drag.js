@@ -1,8 +1,7 @@
 // How the model goes when a hand takes it from one place of the chart to another.
+import { heldIn } from '../charts.js';
 import { ORIGIN, apply, blend, minus, mul, range, sum } from '../math.js';
 
-// What a hand moves is the model, or the ball that it lies on.
-export const heldIn = ({ chart, scene }) => chart.ball ?? { G: scene.G, toModel: chart.toModel };
 // Whether it can take hold there. A strip it takes from anywhere.
 export const allowed = ({ kind, edge, inset = 0.002 }, z, margin = inset) =>
   kind === 'strip' || edge(z) > margin;

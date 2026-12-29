@@ -25,6 +25,8 @@ export const minus = (a, b) => a.map((x, i) => x - b[i]);
 export const times = (s, a) => a.map((x) => s * x);
 export const blend = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
 export const unit = (a, length = Math.hypot(...a)) => a.map((x) => x / length);
+// How large the numbers of a view may be. A hand stops before that, and a link with larger ones is refused.
+export const inReach = (numbers) => numbers.every((x) => Math.abs(x) <= 1e4);
 export const near = (a, b, error = 1e-5) => a.every((x, i) => Math.abs(x - b[i]) < error);
 export const matDiff = (a, b) => Math.max(...minus(a, b).map(Math.abs));
 export const azimuth = ([x, y]) => Math.atan2(y, x);
@@ -69,6 +71,8 @@ export function horo(t) {
   return [1, t, t, -t, 1 - h, -h, t, h, 1 + h];
 }
 export const TIP = [0, -1, 1];
+// How fast a motion begins: across, up and round, in a second.
+export const velocityOf = (motion) => [2, 5, 3].map((i) => 1e3 * motion(1e-3)[i]);
 
 // The three spaces are one construction. The curvature k enters through the form
 // x² + y² + k z², with the sine and cosine of the matching circle, which for the plane is a line.

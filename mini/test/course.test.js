@@ -146,6 +146,20 @@ test('the view that goes home ends what a press on a dot had begun', () => {
   for (let i = 0; i < 90; i++) assert.ok(speed(next(page)) < most, `picture ${i}`);
 });
 
+test('Play that nobody aimed takes a plane to the left when it starts, however a hand has turned it', () => {
+  for (const sig of ['o', '333', '*442']) {
+    const page = stand(`#k=${sig}&print=clocks`);
+    for (const turn of [1.5, 1.5, 2]) {
+      page.eye.turn([0, 0, 1], turn);
+      page.step();
+      page.change({ playing: true });
+      page.step(9);
+      assert.ok(next(page)[0] > -1e-6, `${sig} ${page.play.bearing()}`);
+      page.change({ playing: false });
+    }
+  }
+});
+
 test('another coloring leaves Play on its way, as a hand or the end of a funnel has turned it', () => {
   for (const [hash, tc, turn] of [
     ['k=2222', 't2.1.1.0', 3],
