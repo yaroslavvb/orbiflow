@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHAPES } from '../src/surface-shapes.js';
-import { edgesOn, homeEye, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
+import { edgesOn, homeEye, rounder, meshOf, kindOf, madeOf, crossingsOf, seamsOf, MODEL_R, ROUGH } from '../src/surface-mesh.js';
 import { surfaceOf, surfaceKey, orbifoldKey, drawingsOf, listed, lines, copiesIn, figureName, brokenName, DRAWING_NAMES, RENAMED } from '../src/surface-views.js';
 import { thumbOf } from '../src/surface-thumb.js';
 import { modelPose, emitModel, ABOVE, ROOM } from '../src/gl3-model.js';
@@ -263,6 +263,21 @@ test('the stage is handed a drawing as one piece of a pose, and lays its sheet, 
   // a line on flat faces is rounded off and has no bead: a star polyhedron has up to eighty of them, and looked made of matches
   assert.ok(lay('roman').beads.every((b) => b.r === SEAM_BEAD));
   assert.equal(lay('great_icosahedron').beads.length, 0);
+});
+
+test('a rim is drawn round, and keeps the corners that it has', () => {
+  const ring = Array.from({ length: 40 }, (_, i) => { const a = (2 * Math.PI * (i + 0.2 * Math.sin(3 * i))) / 40; return [3 * Math.cos(a), 3 * Math.sin(a), 1]; }), off = (P) => Math.max(...P.map((p, i) => { const q = P[(i + 1) % P.length]; return 3 - Math.hypot((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }));
+  const round = rounder({ closed: true, points: ring, cord: true });
+  assert.ok(round.closed && round.cord && ring.every((p) => round.points.includes(p)), 'it goes through every point it had');
+  assert.ok(round.points.every((p) => Math.abs(Math.hypot(p[0], p[1]) - 3) < 2e-4 && p[2] === 1), 'and every new one lies on the ring');
+  assert.ok(off(round.points) < 0.3 * off(ring), `${off(ring)} off the round before, ${off(round.points)} now`);
+  // a square is a square, and so is an open line with one corner; an open line keeps its ends
+  const square = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]];
+  assert.deepEqual(rounder({ closed: true, points: square }).points, square);
+  assert.deepEqual(rounder({ closed: false, points: square.slice(0, 3) }).points, square.slice(0, 3));
+  const arc = rounder({ closed: false, points: ring.slice(0, 9) }).points;
+  assert.deepEqual([arc[0], arc[arc.length - 1]], [ring[0], ring[8]]);
+  assert.ok(arc.length > 20 && arc.every((p) => Math.abs(Math.hypot(p[0], p[1]) - 3) < 2e-4));
 });
 
 test('a line that stops is rounded off, each place once: a ball as thick as the line, lit from outside, in the mesh', () => {

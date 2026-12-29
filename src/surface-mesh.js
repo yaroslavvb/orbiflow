@@ -307,6 +307,35 @@ export function rimsOf(mesh) {
   return mesh.rims;
 }
 
+/** From here on a line shows its corners (as the cosine of a turn: 4 degrees), and from here on it has them (20 degrees). */
+const SHOWS = 0.9976, CORNER = 0.94;
+/**
+ * A line with more points where it bends, each on the curve that its neighbours lie on: a rail runs along the edge of a sheet, 50 pixels a step on a tablet, and showed a corner at every point. Twice over, a step is halved
+ * that turns by more than 4 degrees at either end. A corner of its own, of 20 degrees and more, the line keeps.
+ */
+export function rounder({ closed, points, ...more }) {
+  let P = points;
+  for (let t = 0; t < 2; t++) {
+    const n = P.length, at = (i) => (closed ? P[(i + n) % n] : P[i]), bends = [], ways = [], Q = [];
+    for (let i = 0; i < n; i++) {
+      const a = at(i - 1) && sub(P[i], at(i - 1)), b = at(i + 1) && sub(at(i + 1), P[i]), la = a ? len(a) : 0, lb = b ? len(b) : 0;
+      bends.push(la && lb ? dot(a, b) / (la * lb) : -1);
+      // (the way of the circle through the three points)
+      const w = la && lb ? mix3(b.map((x) => x / lb), a.map((x) => x / la), lb / (la + lb)) : [0, 0, 0], l = len(w) || 1;
+      ways.push(w.map((x) => x / l));
+    }
+    for (let i = 0; i < n; i++) {
+      Q.push(P[i]);
+      const j = (i + 1) % n, q = at(i + 1);
+      if (!q || Math.min(bends[i], bends[j]) < CORNER || Math.min(bends[i], bends[j]) > SHOWS) continue;
+      const by = len(sub(q, P[i])) / 8;
+      Q.push([0, 1, 2].map((k) => (P[i][k] + q[k]) / 2 + by * (ways[i][k] - ways[j][k])));
+    }
+    P = Q;
+  }
+  return { ...more, closed, points: P };
+}
+
 /**
  * The rims as they are drawn: [{ closed, points, cord }]. A rim is a mirror's. But where the sheet ends only because the drawing does (`cut`, surface-shapes.js) it runs on, along a cord; and where nothing of it is left to
  * see (`left`) it has no edge. So one rim may be drawn in pieces: a ramp that climbs for ever has a mirror along either side, and is cut off below and above.
@@ -458,6 +487,6 @@ export function madeOf(shape, k = 1, frame = null) {
   const mesh = meshOf(shape, k, frame), { pos, nrm, left = null, flat = false, centre, radius } = mesh, { tri, fades } = apart(mesh);
   return {
     id: shape.id, closed: !!shape.closed, sides: shape.sides, both: !!shape.both, ends: !!shape.ends, flat, fine: k === 1 || !!(shape.mesh && !shape.mesh.length),
-    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k), lines: linesOf(shape, k), seams: seamsOf(shape, k),
+    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k).map(rounder), lines: linesOf(shape, k), seams: seamsOf(shape, k),
   };
 }
