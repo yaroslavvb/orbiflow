@@ -174,13 +174,14 @@ export function installFilm(ctx) {
     },
     /** The flow of the film's period as numbers, or null, and such a flow for the film (fluid-turn-gl.js, read and give). */
     readTurnFilm(asked) { const t = turnGL && turnNow(), film = t ? turnGL.read(ctx, t, ctx.currentDomain, asked) : null; ctx.setVp(0, 0); return film; },
-    giveTurnFilm(film) { const t = turnNow(); if (!t) return false; ctx.setPassState(); ctx.setVp(0, 0); const done = turnGL.give(ctx, t, ctx.currentDomain, film); ctx.setVp(0, 0); if (done) ctx.farWhole(); return done; },
+    giveTurnFilm(film) { const t = turnNow(); if (!t) return false; ctx.setPassState(); ctx.setVp(0, 0); const done = turnGL.give(ctx, t, ctx.currentDomain, film); givenBack(t); ctx.setVp(0, 0); if (done) ctx.farWhole(); return done; },
     /** The film's ink made of its flow with no step of the fluid, the k-th walk of `all` (fluid-turn-gl.js, walk). The fluid's ink is another after the last: what is made of it is made anew. */
     walkTurn(k, all) {
       const t = turnNow();
       if (!t) return false;
       ctx.setPassState(); ctx.setVp(0, 0);
       const done = turnGL.walk(ctx, t, ctx.currentDomain, k, all);
+      givenBack(t);
       if (done && k === all - 1) { turnPicture = null; ctx.invalidateZooms(); ctx.sparks.layAgain(); }
       ctx.setVp(0, 0);
       return done;

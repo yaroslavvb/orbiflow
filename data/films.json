@@ -42,32 +42,32 @@
     "flow": 1,
     "solver": {
       "src/fluid-shaders-sim.js": "5d97d1dfe9",
-      "src/fluid-shaders-common.js": "0d2b652907",
+      "src/fluid-shaders-common.js": "e8f0cf0a15",
       "src/fluid-shaders-fold.js": "1f90cb57e4",
       "src/fluid-shaders-parts-h.js": "330076188b",
       "src/fluid-shaders-flow-h.js": "a41a5ca6f7",
-      "src/fluid-shaders-splat.js": "c4b22bdd60",
+      "src/fluid-shaders-splat.js": "fa04a4ff97",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "977bef13f5",
-      "src/fluid-substeps.js": "fb19f89c1f",
+      "src/fluid-gl-step.js": "557be84736",
+      "src/fluid-substeps.js": "ecee8d4ed8",
       "src/fluid-quality.js": "7a9e86e845",
-      "src/fluid-cusp-gl.js": "b62eccffff",
-      "src/fluid-cusp-shaders.js": "c1baf534db",
-      "src/fluid-cusp-splats.js": "cb936f7a5e",
+      "src/fluid-cusp-gl.js": "89815ce19a",
+      "src/fluid-cusp-shaders.js": "26f7fcbefe",
+      "src/fluid-cusp-splats.js": "cffa425cda",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "82ae4388fe",
+      "src/fluid-gl-splats.js": "8565558ca2",
       "src/fluid-hold-gl.js": "9cb6da0c24",
       "src/fluid-hold-shaders.js": "8d08f68d36",
       "src/plan-fluid-step.js": "286ec0ed11",
       "src/fluid-turn-film.js": "c995d78077",
-      "src/fluid-turn-gl.js": "ec70ba8ab1",
+      "src/fluid-turn-gl.js": "fc10df98a5",
       "src/fluid-turn-shaders.js": "170d650851",
       "src/fluid-feed.js": "c938fb854e",
       "src/fluid-domain-copies.js": "5b084c5036",
-      "src/jet-packets.js": "ff08e7a7a1",
-      "src/jet-look.js": "04f04e4bf7",
+      "src/jet-packets.js": "683bfe51ce",
+      "src/jet-look.js": "d0a297907a",
       "src/tc-turn.js": "22916375b8"
     },
     "films": {
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "five more files are watched, and the films of the phone were made on Mon 28 Dec 2026 with the same solver as the others"
+    "same": "the size of the nozzles is new (#616): at the size that the page opens with a jet pushes the fluid as before, and only its ink is laid otherwise, before the push of the same step"
   }
 }
