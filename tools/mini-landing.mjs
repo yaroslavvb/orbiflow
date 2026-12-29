@@ -42,8 +42,8 @@ async function solve() {
     return film;
   }
 
-  // Some of the shots go onto a sheet of paper, as film.js reads them. The file has to keep every gray, for
-  // thin streams get knots from the errors of a smaller one.
+  // Some of the shots go onto a sheet of paper, as film.js reads them. The large nozzles forgive the small
+  // errors of a picture that is a third as heavy. Thin streams get knots from them.
   const film = await filmOf(null);
   const [{ width, height }] = film;
   const deep = image.shots + 1;
@@ -63,7 +63,7 @@ async function solve() {
     }
   }
   context.putImageData(picture, 0, 0);
-  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 1 });
+  const blob = await paper.convertToBlob({ type: 'image/webp', quality: 0.95 });
 
   const flow = Object.assign(new Image(), { src: URL.createObjectURL(blob) });
   await flow.decode();

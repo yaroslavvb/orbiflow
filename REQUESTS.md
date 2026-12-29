@@ -33888,7 +33888,7 @@ By principle:
 
 **His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini. *He said it at 16:54 that day: a setting, behind the long press (`p-7b38f420-1228-1654`, below).*
 
-**Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
+**Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#nozzle=0.2), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0&nozzle=0.2), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets&nozzle=0.2), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets&nozzle=0.2).
 
 ## Mon 28 Dec 2026, about 14:23, typed · n-1228-142300-1 · Orbiflow Mini on the iPad: the blur of a 120 Hz picture · Hub #608
 
@@ -34195,7 +34195,7 @@ By principle: 0, one scale and one word in both apps, and in this one every way 
 
 **Not tried**: his laptop, iPads and phones, and Safari, for both apps. The app of Mini on the iPad has the slider only once it is installed anew.
 
-**Waiting for his look** · the laptop first, where he asked. In Mini, hold Layers and slide: [the opening view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), and [the same at 1](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=jets&tc=c2.0.0.1_t2.0.0.r1&nozzle=1). In the full app: [`2222` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&nozzle=0.2) and [`∗642` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&nozzle=0.2).
+**Waiting for his look** · the laptop first, where he asked. In Mini, hold Layers and slide: [the opening view](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#nozzle=0.2), and [the same at 1](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2A642&print=jets&tc=c2.0.0.1_t2.0.0.r1&nozzle=1). In the full app: [`2222` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&nozzle=0.2) and [`∗642` at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&nozzle=0.2).
 
 ## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
 
@@ -35725,3 +35725,27 @@ Asked: *"When nobody has picked a direction, should Mini slide along the shortes
 **Known.** A pattern with several lines that are equally short has one of them by rule. Handed over with M from a tile that is a mirror image, the full app takes another one of those. In the hyperbolic plane Mini still goes its own way.
 
 **Waiting for his look** · any device: [`442` in Orbiflow Mini](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=442&play=1), Play as it opens.
+
+## Tue 29 Dec 2026, about 11:06, typed · p-7b38f420-1229-1106 · The Jets' nozzles open at 0.8, in Orbiflow Mini and in the full app · Hub #634
+
+> make the 0.8 nozzle size the default for mini and full
+
+**Class.** What a view of the Jets opens with where nothing says how large the nozzles are: in both apps, on every surface, by an address, a link, a key or a press. And what is made beforehand for such a view.
+
+**Telemetry**, 11:00 to 11:09 (6 episodes), on the laptop in Chrome. In the full app at build `e46931b` he had `3333` in the disc, whole and up to 8 times near. In Mini at build `dbe08217` he had its opening view, with the slider at 0.8 (episodes 46145 and 46146, the later one ended 11:06:34). [His view in the full app](https://yaroslavvb.github.io/orbiflow/#k=3333&p=01a.a23&c=2.63392_0_0&print=jets).
+
+**Built in Orbiflow Mini**, which went out first. The full app's part has its own release and its own lines here.
+
+1. **Mini opens at 0.8**, and no longer at 0.2. A link without a size means 0.8 now, also one that was made before that day. One that says a size keeps it, and "Full" and M always say it. The size had stood in two places, and a link with a size that is no number still meant 0.2.
+2. **The opening picture still plays at once.** Its flow is stored, and above 0.75 the jets of a mirrored corner blow from other places, so it was solved anew. It has thirty shots of a period where it had fifteen, and is 4.3 % off the solved flow where it was 9.2 %. Large nozzles forgive a lighter picture, and so it weighs less for all that: the page has 320,000 characters, from 413,000. A link to the opening view with small nozzles solves its flow first now, under the bar, as one with large ones did.
+3. **Two faults of the slider are mended**, live since the night before. With delays alone the Jets of a mirrored corner moved six times a second from half a minute after a slide past 0.75. And a view that opened with a small nozzle solved its flow twice.
+
+**Checks.** All 220 unit tests of Mini, the 87 of the Motion Blur Lab, and the 54 that set Mini beside the full app. Its seven browser checks in Chrome on the mini, with small nozzles and large ones now: the first view through 1, 0.7 and 0.2 goes in steps of at most 2 of 255. The opening view from the stored flow beside the solved one over 300 pictures: 0.4 of 255 apart, and it never leaps or stands.
+
+By principle: 0, one number, and all that is made beforehand; 5, the slider's place, a reload and another print are as they were; 7, the stored start beside the solved one; 9, no word is new; 10, not touched.
+
+**His to say.** Mini's jets have a step at 0.75. Below it those of a mirrored corner stand on the mirror itself, and that makes another flow. So the first notch below the usual size changes the flowers of such a view, and where time turns round its picture stands for about a second. The step could be at 0.45, and the sizes from 0.5 on keep the flow. That changes how 0.5 to 0.75 look now.
+
+**Not tried**: his devices, Safari. The iPad app has the old size until it is installed anew.
+
+**Waiting for his look** · the laptop: [Mini as it opens](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), and [his `3333` there](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=3333&print=jets).

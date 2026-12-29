@@ -9,21 +9,22 @@ import { periods } from '../mini/prints/jets/film.js';
 import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
+// Some with very small nozzles. Their ink stands in thin lines, and at a corner of mirrors they make another flow.
 const views = [
   '*442&tc=t2.0.0.r0&z=.4',
   '*244&tc=t2.0.0.r0&z=.4',
-  '*2222&tc=t2.0.0.0.r0&z=.5',
+  '*2222&tc=t2.0.0.0.r0&z=.5&nozzle=.2',
   '**&tc=t2.0.r0.0&z=.5',
-  '*632&tc=t2.r0.r0.r0&z=.5',
+  '*632&tc=t2.r0.r0.r0&z=.5&nozzle=.2',
   'o&tc=t2.0.r0&z=.5',
-  '22x&tc=t2.r0.0&z=.5',
+  '22x&tc=t2.r0.0&z=.5&nozzle=.2',
   '*222&tc=t2.r0.0.0',
   '*642&tc=t2.0.0.r1',
-  '*642&tc=t4.r1.0.r2',
+  '*642&tc=t4.r1.0.r2&nozzle=.2',
   '*642&tc=t6.r1.r1.r1',
   '*iii&tc=t3.r1.r1.r1',
   'ii&tc=t2.r0',
-  '*22i&tc=t2.r0.0.0',
+  '*22i&tc=t2.r0.0.0&nozzle=.2',
   '*4.&tc=t2.r1.0',
 ];
 

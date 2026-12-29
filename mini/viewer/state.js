@@ -7,6 +7,7 @@ import { ORIGIN, TAU, clamp, placeOf } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
+import { usual } from './link.js';
 
 const find = (list, id) => list.find((item) => item.id === id);
 
@@ -51,7 +52,7 @@ export function update(old, patch) {
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
   next.rate = roundRate(next.rate);
-  next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || 0.2;
+  next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || usual.nozzle;
   next.place = find(next.scene.places, next.placeId);
   next.print = find(prints, print);
   if (!next.print) throw Error('Unknown pattern.');

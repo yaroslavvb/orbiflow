@@ -346,7 +346,7 @@ await probe(async (open) => {
   assert.equal(await desk.locator('[data-print]').count(), prints.length);
   assert.ok(await desk.isHidden('#nozzle'));
   await desk.evaluate(() => mini.change({ print: 'jets' }));
-  assert.equal(await desk.inputValue('#nozzle input'), '0.2');
+  assert.equal(await desk.inputValue('#nozzle input'), '0.8');
   await desk.fill('#nozzle input', '1');
   await has(() => /nozzle=1(&|$)/.test(mini.link()));
   assert.equal(await desk.innerText('#nozzle output'), '1.00');
@@ -365,7 +365,7 @@ await probe(async (open) => {
   const sheet = await desk.locator('#sheet').boundingBox();
   assert.ok(low.height > 24 && low.y + low.height <= sheet.y + sheet.height, 'the slider is out of sight');
   await desk.setViewportSize({ width: across, height: down });
-  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.2 }));
+  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.8 }));
   assert.ok(!/nozzle/.test(await desk.evaluate(() => mini.link())));
   // Held once more the key shuts what it had opened. After a slide by the mouse the keyboard is with the
   // picture, and with the key if that had opened the list.
@@ -382,7 +382,7 @@ await probe(async (open) => {
   await desk.focus('#nozzle input');
   await desk.keyboard.press('Escape');
   assert.equal(await desk.evaluate(() => document.activeElement.id), 'layers');
-  await desk.evaluate(() => (document.activeElement.blur(), mini.change({ print: 'clocks', nozzle: 0.2 })));
+  await desk.evaluate(() => (document.activeElement.blur(), mini.change({ print: 'clocks', nozzle: 0.8 })));
   await desk.keyboard.press('g');
   await has(() => /marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');
