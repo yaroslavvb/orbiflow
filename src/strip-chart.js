@@ -30,8 +30,14 @@ export const isStripGeom = (G) => G.chartId === RADIAL_ID && G.rk === STRIP;
 export const STRIP_HALF = 2.5;
 /** And so many along it at the most, to either side, where a pane is longer than 2.3 times its width: at half the size those are eleven and a half, and from twelve on a card has no digits left to tell two places of the line apart. (In a full screen of 1920 by 500, 19 units to either side at half the size, 22f's Jets were noise from the fourteenth on, and its Chain ended in loose ends there.) */
 export const STRIP_ALONG = 5.75;
-/** So far off the line the middle of the picture goes at the most, in the plane's unit: beyond there is nothing that a print has. */
-export const STRIP_REACH = 3;
+/** So far off the line the middle of the picture goes at the most, in the plane's unit: there the last of the Jets stands in the middle. */
+export const STRIP_REACH = 2.5;
+/**
+ * And so far a hand takes it that slides or throws the picture, on a pane that shows `half` units to either side across the line. Some of the pattern stays in the pane then, as in every other view. What flows and what is drawn goes out to the ends (`far`);
+ * any other print lies about the line, and with that the picture goes till the line is a quarter of a unit inside the pane's edge, or, near by, as deep into an end as into a funnel elsewhere (model.js, FUNNEL_DEPTH_MAX).
+ * (By the three units of the day that it was made a few throws left a pane with none of 22f's Chain in it.)
+ */
+const handReach = (half, far) => (far ? STRIP_REACH : Math.min(STRIP_REACH, Math.max(1.5, half - 0.25)));
 /** And so far the picture is made smaller: twice as much of the ends as holds what a print lays there, and twice as many repeats. */
 export const STRIP_ZOOM_MIN = 0.5;
 /** Where the painters that ask for a view's rim are told that it is, in the plane's unit: no picture comes to it. */
@@ -47,9 +53,13 @@ export const stripPoint = (s, d) => { const c = Math.cosh(d); return [Math.sinh(
 
 /** So many css px the plane's unit has at zoom 1 on a pane of W by H. */
 const unitPx = (W, H) => Math.max(10, Math.min(W, H) / (2 * STRIP_HALF), Math.max(W, H) / (2 * STRIP_ALONG));
-/** Where the line stands from the pane's middle, [right, down] css px, that a hand would have `off` px aside, down, or to the right where it stands upright: so that the middle of the picture is at the most STRIP_REACH off it. */
-export function lineAside(W, H, zoom, off) {
-  const most = STRIP_REACH * unitPx(W, H) * zoom, at = Math.max(-most, Math.min(most, off));
+/**
+ * Where the line stands from the pane's middle, [right, down] css px, that is to be `off` px aside, down, or to the right where it stands upright: no farther than STRIP_REACH.
+ * `slid`: { from, far }, if it is a hand that slides it from there, and whether its print goes out to the ends. That takes it no farther out than handReach, or than it stands.
+ */
+export function lineAside(W, H, zoom, off, slid = null) {
+  const unit = unitPx(W, H) * zoom, side = Math.sign(off), held = slid ? Math.max(side * slid.from, unit * handReach(Math.min(W, H) / (2 * unit), slid.far)) : Infinity;
+  const at = side * Math.min(Math.abs(off), STRIP_REACH * unit, held);
   return H > W ? [at, 0] : [0, at];
 }
 

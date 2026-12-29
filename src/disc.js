@@ -373,9 +373,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const round = D.kind !== 'E' || roundRim(D.kind, D.euclidChart);
     return round && !elsewhere ? base * D.zoom * ballSize() - IN_SIGHT : round || D.euclidChart === 'ring' ? base * (D.zoom - 1) : 0;
   };
-  /** A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. */
-  const standAt = (c) => {
-    const [x, y] = middleAt(), at = isGeodesic() ? null : keptInSight(c, mostOut(RpxBase), [W, H]), [right, down] = at ? [at[0] - x, at[1] - y] : lineAside(W, H, D.zoom, W < H ? c[0] - x : c[1] - y);
+  /**
+   * A hand has its middle at the place c of the pane, or as near to that as leaves some of it in sight: the shift is what is seen of it. (`slides`: by a slide, { far }: whether its print goes out to the ends of the geodesic strip. A zoom about a place may go
+   * nearer to one that is far off that strip's line: strip-chart.js, lineAside)
+   */
+  const standAt = (c, slides = null) => {
+    const [x, y] = middleAt(), at = isGeodesic() ? null : keptInSight(c, mostOut(RpxBase), [W, H]), lineOf = ([a, b]) => (W < H ? a - x : b - y);
+    const [right, down] = at ? [at[0] - x, at[1] - y] : lineAside(W, H, D.zoom, lineOf(c), slides && { from: lineOf([cx, cy]), far: slides.far });
     viewOffX = right / RpxBase; viewOffY = down / RpxBase;
     bumpLayout();
   };
@@ -603,13 +607,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.paneMiddle = () => { ensureSize(); return middleAt(); };
   /** Has the whole picture a way to go in its pane, [across, up and down]? */
   D.goesIn = () => { const goes = hasViewOffset(); return isGeodesic() ? [W < H, W >= H] : [goes && !isStrip(), goes]; };
-  /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js). → how far that went: at the edge some of it stays in sight */
-  D.shiftBy = (dx, dy) => {
+  /** A hand takes the whole picture along in its pane, (dx, dy) px (place-hand.js); `far`: its print goes out to the ends of a tube (page-camera.js, movePlace). → how far that went: at the edge some of it stays in sight */
+  D.shiftBy = (dx, dy, far = false) => {
     ensureSize();
     // (it goes on from where it is seen. In a pane that has become narrower that is nearer than the place that is kept, and the hand had that way to make up first: nothing moved, and then the picture leapt)
     const was = [cx, cy];
     byHand = true;
-    standAt([cx + dx, cy + dy]);
+    standAt([cx + dx, cy + dy], { far });
     const went = [cx - was[0], cy - was[1]];
     zoomed = { log: zoomed.log, x: zoomed.x + went[0], y: zoomed.y + went[1] };
     return went;

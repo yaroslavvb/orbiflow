@@ -2,7 +2,8 @@
 // The page's own camera, charts and hand, by a clock turned by hand (_pattern-hand.js): for the surfaces that have this view, on a screen that is wider than high and on one that is higher than wide.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STRIP_REACH, stripSides } from '../src/strip-chart.js';
+import { stripSides } from '../src/strip-chart.js';
+import { FUNNEL_DEPTH_MAX } from '../src/model.js';
 import { mdot } from '../src/hyp.js';
 import { patternUnder } from './_pattern-hand.js';
 import { apart, drag, notches, swipe, twoFingers } from './_open-hand-helpers.js';
@@ -18,6 +19,7 @@ const far = ([W, H], x, y) => [W * x, H * y];
 
 test('what a hand takes hold of stays under it, along the line and off it, with a mouse, a finger, a pen and two fingers; and the line lies level all the way, the strip\'s own', () => {
   eachPane((S, what, size) => {
+    S.page.print.kind = 'jets';                                                                  // (which goes out to the ends, and a hand with it)
     assert.ok(S.lies() < 1e-9, `${what}: it opens on its line`);
     const A = far(size, 0.4, 0.55);
     for (const [type, B] of [['mouse', far(size, 0.75, 0.4)], ['touch', far(size, 0.2, 0.7)], ['pen', far(size, 0.62, 0.6)]]) {
@@ -48,13 +50,54 @@ test('a wheel zooms about the place under the pointer, in and out again, and a s
   });
 });
 
-test('the picture goes up and down the ends as far as a print lays anything there, and along the line for ever; a hand that turns it turns nothing', () => {
+/** Thrown up the ends or down them (`way`) again and again, till it goes no farther. */
+function thrown(S, size, way) {
+  const A = far(size, 0.5, 0.5), B = size[1] > size[0] ? [A[0] + way * 0.4 * size[0], A[1]] : [A[0], A[1] + way * 0.4 * size[1]];
+  for (let i = 0; i < 12; i++) {
+    S.say('pointerdown', 1, A, { pointerType: 'touch' }); S.frames();
+    for (let k = 1; k <= 6; k++) { S.say('pointermove', 1, A.map((v, j) => v + ((B[j] - v) * k) / 6), { pointerType: 'touch' }); S.frames(); }
+    S.say('pointerup', 1, B, { pointerType: 'touch' }); S.frames(60);
+  }
+  return stripSides(S.G());
+}
+test('no throw takes the pattern out of the pane, as in every other view, and with a print that goes out to the ends the last of it comes to the middle: up and down, from half the size to eight times', () => {
+  eachPane((S, what, size) => {
+    for (const [print, far1] of [['chain', false], ['pebbles', false], ['clocks', false], ['jets', true], ['waves', true], ['draw', true]]) for (const zoom of far1 || print === 'chain' ? [0.5, 1, 1.5, 2, 4, 8] : [2]) for (const way of [1, -1]) {
+      S.page.print.kind = print; S.disc.setViewOffset(0, 0); S.parts.camera.setZoom(zoom); S.frames(10);
+      const [lo, hi] = thrown(S, size, way), near = Math.max(0, lo, -hi), off = (way * (lo + hi)) / 2;
+      assert.ok(Math.abs(S.page.view.patZoom - zoom) < 1e-9 && off > 1.49, `${what} at ${zoom}, ${print}: from ${lo} to ${hi}`);
+      // (every print has something at the line, and all but the Weave of ff .3 off it; and the last of the Jets is 2.45 off it. Nearer by a throw into an end is as deep as into a funnel elsewhere)
+      if (far1) assert.ok(Math.abs(off - 2.5) < 1e-9, `${what} at ${zoom}, ${print}: the middle is ${off} off the line`);
+      else assert.ok(zoom <= 2 ? near <= (zoom <= 1.5 ? 0 : 0.2501) : Math.abs(off - FUNNEL_DEPTH_MAX) < 1e-9, `${what} at ${zoom}, ${print}: the nearest place of the pane is ${near} off the line, and its middle ${off}`);
+    }
+  });
+});
+
+test('a wheel zooms about a place of the last Jets, from home and from where a throw has the picture, and keeps it under the pointer all the way in; and then a slide goes out to it, and back at once', () => {
+  eachPane((S, what, size) => {
+    const upright = size[1] > size[0], at = (d) => { const G = S.G(); return upright ? [G.cx - G.S * d, 0.4 * size[1]] : [0.4 * size[0], G.cy - G.S * d]; };
+    for (const first of [0, 1]) {
+      S.page.print.kind = 'jets'; S.parts.camera.setZoom(1); S.disc.setViewOffset(0, 0); S.frames(10);
+      if (first) thrown(S, size, 1);
+      const P = at(2.4), held = S.hold(P);
+      for (let i = 0; i < 40 && S.page.view.patZoom < 7.9; i++) { notches(S, 1, P); assert.ok(apart(held(), P) < 0.6, `${what}, ${first ? 'thrown' : 'home'}: at ${S.page.view.patZoom.toFixed(2)} it stands at ${held()}, for ${P}`); }
+      assert.ok(S.page.view.patZoom > 7.9, `${what}: ${S.page.view.patZoom}`);
+      const was = S.off(), [dx, dy] = upright ? [0.3 * size[0], 0] : [0, 0.3 * size[1]], M = far(size, 0.5, 0.5);
+      drag(S, M, [M[0] + dx, M[1] + dy], { pointerType: 'mouse' })(); S.frames(30);
+      assert.ok(S.off() >= was - 1e-9 && S.off() <= 2.5 + 1e-9, `${what}: slid outward from ${was} to ${S.off()}`);
+      const it = S.hold(M); drag(S, M, [M[0] - dx, M[1] - dy], { pointerType: 'mouse' })(); S.frames(30);
+      assert.ok(apart(it(), [M[0] - dx, M[1] - dy]) < 1, `${what}: and back it stands at ${it()}`);
+    }
+  });
+});
+
+test('the picture goes up and down the ends till its line is a quarter of a unit inside the pane\'s edge, and along the line for ever; a hand that turns it turns nothing', () => {
   eachPane((S, what, size) => {
     const upright = size[1] > size[0], A = far(size, 0.5, 0.5), ways = upright ? [[0.45, 0], [-0.45, 0]] : [[0, 0.45], [0, -0.45]];
     for (const [x, y] of ways) {
       for (let i = 0; i < 12; i++) { drag(S, A, [A[0] + x * size[0], A[1] + y * size[1]], { moves: 6, stay: 12 })(); S.frames(60); }
       const [lo, hi] = stripSides(S.G());
-      assert.ok(Math.abs(Math.abs((lo + hi) / 2) - STRIP_REACH) < 1e-6, `${what}: the middle of the picture is ${(lo + hi) / 2} off the line`);
+      assert.ok(Math.abs(Math.abs((lo + hi) / 2) - 2.25) < 1e-6, `${what}: the middle of the picture is ${(lo + hi) / 2} off the line`);
       assert.ok(Math.abs(S.off() - (lo + hi) / 2) < 1e-9, what);
     }
     const turned = S.turning(), P = far(size, 0.5, 0.5);

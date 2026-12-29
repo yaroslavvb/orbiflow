@@ -32,6 +32,7 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
+import { isFlow } from './print-kinds.js';
 import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { isStripChart, stripOfPx } from './strip-chart.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
@@ -744,7 +745,7 @@ export function createPageCamera({ page, ask, parts }) {
    */
   function movePlace(dx, dy) {
     holdPose();
-    const went = disc.deep() ? slideDeepScreen(dx, dy) : disc.shiftBy(dx, dy);
+    const went = disc.deep() ? slideDeepScreen(dx, dy) : disc.shiftBy(dx, dy, isFlow(page.print.kind) || page.print.kind === 'draw');
     if (!went[0] && !went[1]) return went;
     page.pane.sharpAnchor = null;
     disc.invalidateSharpAnchor();
