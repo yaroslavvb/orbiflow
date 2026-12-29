@@ -108,9 +108,9 @@ function camera(m, pane) {
   };
 }
 
-/** His 3333 with a generator lit in the middle, in the colors `tc`: `play(n)` turns it about the lit point as Play at ×8 does, and says of each picture what was drawn. */
-function lit3333(chart = 'disc', tc = '') {
-  const m = makeModel('3333'), pane = chartPane(m, chart), b = bench(m, pane, {}, tc), [g] = b.turns(), c = onH(apply3(inv(picToDomMatrix(m, b.base).M), g.what.centre));
+/** His 3333 with a generator lit in the middle, in the colors `tc` (`more`: bench): `play(n)` turns it about the lit point as Play at ×8 does, and says of each picture what was drawn. */
+function lit3333(chart = 'disc', tc = '', more = {}) {
+  const m = makeModel('3333'), pane = chartPane(m, chart), b = bench(m, pane, more, tc), [g] = b.turns(), c = onH(apply3(inv(picToDomMatrix(m, b.base).M), g.what.centre));
   shift(m, slide(c, [0, 0, 1]));
   b.light(g.M);
   const cam = camera(m, pane);
@@ -123,6 +123,14 @@ function lit3333(chart = 'disc', tc = '') {
   });
   return { ...b, m, pane, cam, play };
 }
+
+test('where the pane has the marks of a turn\'s copies they go through its shutter, and the page hears of it: a picture of the motion is exposed, though nothing drawn here moves, and the one after it stands sharp', () => {
+  const it = lit3333('disc', '', { hasMarks: () => true }), moved = it.play(6, STEP, true);
+  for (const { drew, state } of moved.slice(1)) assert.ok(drew.exposed && state.steps >= 1 && state.copies.marks > 3 && drew.sharpPx < 1, `${JSON.stringify(drew)}, ${state.copies.marks} copies`);
+  it.picture(null, true); assert.deepEqual([it.over.drew().exposed, it.over.state().steps], [false, 0]);
+  // (and where nothing goes nothing is exposed)
+  it.picture(null, true); assert.equal(it.over.drew().exposed, false);
+});
 
 /**
  * The pane's own marks of the surface m as `pane` shows it: { x, y, n, lies }, `lies` the angles that the mark of order n may lie at

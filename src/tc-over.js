@@ -1130,7 +1130,8 @@ export function createTcOverlay(deps) {
     const every = Math.ceil(sharp.size / 40), were = [...stood.values()].flatMap((p) => p.at);
     for (const of of sharp) if (i++ % every === 0 && stood.has(of)) sharpPx = Math.max(sharpPx, wentPx({ at: were, rows: stood.get(of).rows }, here.get(of)));
     stood = here;
-    last = { sharpPx, exposed: !!shutter && shutter.laid(), stepPx: shutter ? shutter.stepPx : 0, steps: shutter ? shutter.steps : 0, at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, m: mark.m, sense: n >= 3 ? (over ? -fig.sense : fig.sense) : 0, tails: mark.tails.length, x: mark.x, y: mark.y, r: mark.R, turn: Math.atan2(mark.axes[1], mark.axes[0]) } : null };
+    // (a turn's copies that the pane has laid went through its shutter with the pattern: a sharp picture has to follow those as well)
+    last = { sharpPx, exposed: !!shutter && (shutter.laid() || (v.inPane && goes && tally.marks > 0)), stepPx: shutter ? shutter.stepPx : 0, steps: shutter ? shutter.steps : 0, at: o, to: e, type: shapes.what.type, t: now - t0, long, arrows, copies: tally, mark: mark ? { order: n, m: mark.m, sense: n >= 3 ? (over ? -fig.sense : fig.sense) : 0, tails: mark.tails.length, x: mark.x, y: mark.y, r: mark.R, turn: Math.atan2(mark.axes[1], mark.axes[0]) } : null };
     held = kind === 'H' && (long > 0 || mark) ? { grp, at: PLACES.map(([x, y]) => [x * W, y * H, mp.back([x * W, y * H])]), deep: !!geomOf(disc, 'hypGeom')?.deep, stayed } : null;
     again = !!stayed && !held;
     } finally {

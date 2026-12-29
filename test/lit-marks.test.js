@@ -10,7 +10,7 @@ import { discCell, flatCell, packMarks } from '../src/domain-cell.js';
 import { MARK_FAMS, flatMarksOf } from '../src/flat-marks.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { LIT_INK, LIT_MIRROR, LIT_RIM, isBend, isPort, markRimInk, mirrorInk } from '../src/marks.js';
-import { apply3, gapOf, invIso, mul3 } from '../src/tc-group.js';
+import { apply3, fixOf, gapOf, invIso, mul3 } from '../src/tc-group.js';
 import { tcGenSets, tcGroup } from '../src/tc-kernel.js';
 import { createTcOverlay, tcGenShapes } from '../src/tc-over.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
@@ -144,13 +144,14 @@ const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) 
 const along = (kind, a, u, far, by) => { const out = []; for (let s = -far; s <= far; s += by) out.push(kind === 'E' ? [a[0] + s * u[0], a[1] + s * u[1], 1] : pointAlong(kind, a, u, s)); return out; };
 test('of a mirror that is lit those stretches of mirrors are yellow whose middles lie under its copies, and those whole lines that do all along; one that does in parts keeps its ink; and none is left out but the circles of a ball, whose copies are all drawn', () => {
   let yellow = 0, own = 0, parts = 0, gone = 0;
-  for (const sig of ['*237', '*642', '*832', '*433', '*2223', '*23i', '*3333', '3*4', '*632', '*333', '*442', '*2222', '4*2', '3*3', '*532', '*432', '*332', '*225', '*223', '3*2', '2*3', '*2.', '*3.', '*5.']) {
+  for (const sig of ['*237', '*642', '*832', '*433', '*2223', '*23i', '*24i', '*iii', '22*i', '*3333', '3*4', '*632', '*333', '*442', '*2222', '4*2', '3*3', '*532', '*432', '*332', '*225', '*223', '3*2', '2*3', '*33', '*2.', '*3.', '*5.']) {
     const S = lightable(sig, 4), { kind } = S.m;
     for (const { g, name, fig } of mirrorsOf(S)) {
-      if (fig.wall?.type !== 'seg') continue;
+      if (!fig.wall) continue;
       const Pn = chartPane(S.m, kind === 'S' ? 'lambert' : chartsOf(S.m)[0], { W, H }), back = invIso(kind, S.home), at = (x) => Pn.toScreen(apply3(back, x)), inSight = (x) => { const s = at(x); return !!s && s[0] > 0 && s[0] < W && s[1] > 0 && s[1] < H && !(kind === 'H' && x[2] > 3); };
-      const walls = [fig.wall, ...figureCopies(S.grp, fig, copiesInView(S.grp, at, W, H, null, 2400)).walls].map((w) => [w.a, w.b]);
-      const isLit = (x) => walls.some(([a, b]) => { const long = gapOf(kind, a, b); return gapOf(kind, a, x) + gapOf(kind, x, b) - long < 2e-3 * long; });
+      // (a wall from corner to corner; one that goes on for ever, from its corner the way d; or half a circle of a ball, over its middle m)
+      const walls = [fig.wall, ...figureCopies(S.grp, fig, copiesInView(S.grp, at, W, H, null, 2400)).walls], on = (a, b, x) => { const long = gapOf(kind, a, b); return gapOf(kind, a, x) + gapOf(kind, x, b) - long < 2e-3 * long; };
+      const isLit = (x) => walls.some((w) => (w.type === 'seg' ? on(w.a, w.b, x) : w.type === 'semi' ? on(w.a, w.m, x) || on(w.m, w.b, x) : gapOf(kind, fixOf(kind)(pointAlong(kind, w.a, w.d, gapOf(kind, w.a, x))), x) < 2e-2));
       const omit = createGenOmit(kind, S.grp, g.M, fig.wall), less = filterMarksForOmit(omit, S.home, S.sc), said = `${sig}, ${name}`; if (omit.inParts) parts++;
       if (kind === 'S') {
         const left = S.sc.mirrors.filter((m) => !less.mirrors.includes(m)); gone += left.length;
@@ -159,12 +160,12 @@ test('of a mirror that is lit those stretches of mirrors are yellow whose middle
       }
       for (const list of ['lines', 'segs', 'glides', 'cones']) assert.equal([...(less[list] || [])].length, [...(S.sc[list] || [])].length, `${said}: all of its ${list} are there`);
       const told = (seg) => [0.49, 0.5, 0.51].map((s) => { const q = [0, 1, 2].map((i) => (1 - s) * seg[0][i] + s * seg[1][i]), l = kind === 'E' ? q[2] : Math.sqrt(q[2] ** 2 - q[0] ** 2 - q[1] ** 2); return apply3(S.home, q.map((v) => v / l)); }).filter(inSight);
-      for (const seg of less.segs || []) { const on = told(seg).map(isLit); if (!on.length) continue; assert.ok(on.every((v) => v === !!seg.lit), `${said}: a stretch is ${seg.lit ? '' : 'not '}yellow, and ${on.some(Boolean) ? 'a' : 'no'} copy lies over its middle`); if (seg.lit) yellow++; else own++; }
+      for (const seg of less.segs || []) { const its = told(seg).map(isLit); if (!its.length) continue; assert.ok(its.every((v) => v === !!seg.lit), `${said}: a stretch is ${seg.lit ? '' : 'not '}yellow, and ${its.some(Boolean) ? 'a' : 'no'} copy lies over its middle`); if (seg.lit) yellow++; else own++; }
       for (const l of (less.lines || []).filter((l) => l.mirror)) {
-        const foot = kind === 'E' ? [l.p[0], l.p[1], 1] : (() => { const [a, b, c] = l.n, k = Math.sqrt(1 + c * c); return [(a * c) / k, (b * c) / k, k]; })(), u = kind === 'E' ? l.t : [-l.n[1], l.n[0], 0].map((v) => v / Math.hypot(l.n[0], l.n[1])), on = along(kind, foot, u, kind === 'E' ? 9 : 1.6, 0.21).map((p) => apply3(S.home, p)).filter(inSight).map(isLit);
+        const foot = kind === 'E' ? [l.p[0], l.p[1], 1] : (() => { const [a, b, c] = l.n, k = Math.sqrt(1 + c * c); return [(a * c) / k, (b * c) / k, k]; })(), u = kind === 'E' ? l.t : [-l.n[1], l.n[0], 0].map((v) => v / Math.hypot(l.n[0], l.n[1])), its = along(kind, foot, u, kind === 'E' ? 9 : 1.6, 0.21).map((p) => apply3(S.home, p)).filter(inSight).map(isLit);
         // (a line of the plane that the window shows a good piece of: its copies come again in less)
-        if (on.length < (kind === 'E' ? 30 : 4)) continue;
-        assert.ok(on.every(Boolean) === !!l.lit, `${said}: a line is ${l.lit ? '' : 'not '}yellow, and copies lie over ${on.filter(Boolean).length} of ${on.length} places of it`); if (l.lit) yellow++; else own++;
+        if (its.length < (kind === 'E' ? 30 : 4)) continue;
+        assert.ok(its.every(Boolean) === !!l.lit, `${said}: a line is ${l.lit ? '' : 'not '}yellow, and copies lie over ${its.filter(Boolean).length} of ${its.length} places of it`); if (l.lit) yellow++; else own++;
       }
     }
   }

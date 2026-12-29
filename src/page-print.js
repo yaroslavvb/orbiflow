@@ -226,7 +226,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (isKind('B')) return;                                                    // (a bad orbifold's picture is a diagram: it has no marks)
     if (on === marksOn()) { page.choice.marksHis = on; return; }
     page.choice.marksHis = on;
-    parts.meters.endStreak();
+    parts.meters.endStreak(); parts.meters.fidelity?.suppress(450);
     if (!fluidy()) parts.pane.paneBuild(false, false);
     fluid.markDirty();
     page.pane.scStale = true; page.pane.dirty2 = true; request();

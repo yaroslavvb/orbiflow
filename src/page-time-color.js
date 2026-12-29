@@ -78,7 +78,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     defer: (fn) => later('tc-over', fn), soon: (fn) => soon('tc-look', fn),
     // (a frame that is only asked for draws nothing: frame-state.js, gate)
     again: () => { page.pane.dirty2 = true; request('tc-over'); },
-    onChange: () => { page.pane.dirty2 = true; if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
+    // (what a row lights, or puts out, is another picture to the meter, as an assignment is, below. Until Tue 29 Dec 2026 a mouse over the rows of Play's list on ∗237 was 8 pops in 21 rows)
+    onChange: () => { page.pane.dirty2 = true; parts.meters?.fidelity?.suppress(450); if (fluid && (fluidy() || fluid.hasOverlay?.())) fluid.setOverlayDirty(true); request('tc-over'); },
   });
   const tcDialog = createTcDialog({
     pop: $('tc-pop'), key: $('print-tc'), back: $('print-tc'), getBase: tcListed, overlay: { show: (M) => tcOverlay.show(M, { row: true }), hide: tcOverlay.hide },
