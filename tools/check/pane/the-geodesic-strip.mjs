@@ -113,43 +113,48 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
 
-section(`${NOTE}: a hand on it, its address, Centre, another view and back, and Play`, async () => {
+for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) section(`${NOTE}: a hand on it, its address, Centre, and another view and back, on the ${device.id}`, async () => {
   const err0 = errors.length, rows = [], told = [];
   const INV = (g) => [g[0], g[3], -g[6], g[1], g[4], -g[7], -g[2], -g[5], g[8]], by = (M, q) => [0, 3, 6].map((i) => M[i] * q[0] + M[i + 1] * q[1] + M[i + 2] * q[2]);
-  for (const device of pickDevices('laptop,ipad-chrome,pixel-10')) {
-    const { ctx, page: P } = await openBare(contextOf(device), 'k=ff&chart=geodesic&print=pebbles&marks=0');
-    await rest(P);
-    const cdp = device.touch ? await ctx.newCDPSession(P) : null, r = await P.evaluate(() => { const b = document.getElementById('c2').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
-    const at = (a, b) => [r[0] + a * r[2], r[1] + b * r[3]], finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i + 1 })) });
-    // (a place of the pattern, by the point of the plane that it stood at as the page opened: `gone` is the plane's own motion since)
-    const taken = async (p) => { const t = await P.evaluate(([x, y]) => ({ p: window.orbiflow.disc.toPoint(x, y).p, g: window.orbiflow.gone() }), [p[0] - r[0], p[1] - r[1]]); return by(INV(t.g), t.p); };
-    const off = async (q, p) => { const g = await P.evaluate(() => window.orbiflow.gone()), s = await P.evaluate((p) => window.orbiflow.disc.toScreen(p), by(g, q)); return Math.hypot(s[0] + r[0] - p[0], s[1] + r[1] - p[1]); };
-    const down = (p) => (device.touch ? finger('touchStart', [p]) : P.mouse.move(...p).then(() => P.mouse.down())), to = (p) => (device.touch ? finger('touchMove', [p]) : P.mouse.move(...p)), up = () => (device.touch ? finger('touchEnd', []) : P.mouse.up());
-    let most = 0, strokes = 0;
-    for (const sig of TUBES) {
-      if (sig !== 'ff') await go(P, `k=${sig}&chart=geodesic&print=pebbles&marks=0&dec=0`, sig);
-      for (const path of [[[0.4, 0.6], [0.66, 0.6]], [[0.5, 0.7], [0.48, 0.5]], [[0.6, 0.4], [0.42, 0.62]]]) {
-        const ps = path.map(([a, b]) => at(a, b)), q = await taken(ps[0]);
-        await down(ps[0]); for (let i = 1; i <= 10; i++) { await to(ps[0].map((v, k) => v + ((ps[1][k] - v) * i) / 10)); await P.waitForTimeout(12); }
-        await P.waitForTimeout(240); await waitFrames(P, 3); const held = await off(q, ps[1]); await up(); await rest(P); const left = await off(q, ps[1]), b = await P.evaluate(() => window.orbiflow.band());
-        most = Math.max(most, held, left); strokes++;
-        if (!(held <= 0.6 && left <= 0.6 && b.off < 1e-6 && Math.abs(b.depth) < 1e-6)) rows.push(`${device.id}, ${sig}, from ${path[0]} to ${path[1]}: the place taken is ${held.toFixed(2)} px from the hand and ${left.toFixed(2)} once it has let go, and its line ${b.off.toExponential(1)} off level`);
-      }
-      // the address of where a hand has left it, zoomed, on a page of its own: the same picture; and Centre
-      await P.evaluate(() => window.orbiflow.setZoom(1.4)); await rest(P);
-      const snap = (Q) => Q.evaluate(() => { const D = window.orbiflow.disc, w = document.getElementById('c2').getBoundingClientRect(); return [[0.3, 0.3], [0.7, 0.6]].flatMap(([a, b]) => D.toPoint(a * w.width, b * w.height).p.slice(0, 2)); }), mine = (await state(P)).address, here = await snap(P);
-      const { ctx: c2, page: Q } = await openBare(contextOf(device), mine); await rest(Q);
-      const theirs = (await state(Q)).address, there = await snap(Q); await Q.click('#reset2'); await rest(Q); const home = (await state(Q)).address; await c2.close();
-      if (!(theirs === mine && here.every((v, i) => Math.abs(v - there[i]) < 2e-3 * (1 + Math.abs(v))))) rows.push(`${device.id}, ${sig}: ${mine} opens as ${theirs}, ${here.map((v) => v.toFixed(3))} for ${there.map((v) => v.toFixed(3))}`);
-      if (/[&](v|pan)=/.test(home)) rows.push(`${device.id}, ${sig}: at Centre its address is ${home}`);
-      // through the other views and back
-      for (const other of ['disc', 'band', 'log']) { await P.evaluate((k) => window.orbiflow.setChart(k), other); await rest(P); await P.evaluate(() => window.orbiflow.setChart('geodesic')); await rest(P); const b = await P.evaluate(() => window.orbiflow.band()); if (!(b.off < 1e-6 && Math.abs(b.depth) < 1e-6 && (await state(P)).chart === 'geodesic')) rows.push(`${device.id}, ${sig}: back from ${other} its line stands ${JSON.stringify(b)}`); }
-    }
-    told.push(`${device.id}: ${strokes} strokes, ${most.toFixed(2)} px under the hand`);
-    await ctx.close();
-  }
-  // Play: along the line, a repeat after another, and the line stays level; the wheel zooms about the pointer
+  const { ctx, page: P } = await openBare(contextOf(device), 'k=ff&chart=geodesic&print=pebbles&marks=0');
+  await rest(P);
+  const cdp = device.touch ? await ctx.newCDPSession(P) : null, r = await P.evaluate(() => { const b = document.getElementById('c2').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
+  const at = (a, b) => [r[0] + a * r[2], r[1] + b * r[3]], finger = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i + 1 })) });
+  // (a place of the pattern, by the point of the plane that it stood at as the page opened: `gone` is the plane's own motion since)
+  const taken = async (p) => { const t = await P.evaluate(([x, y]) => ({ p: window.orbiflow.disc.toPoint(x, y).p, g: window.orbiflow.gone() }), [p[0] - r[0], p[1] - r[1]]); return by(INV(t.g), t.p); };
+  const off = async (q, p) => { const g = await P.evaluate(() => window.orbiflow.gone()), s = await P.evaluate((p) => window.orbiflow.disc.toScreen(p), by(g, q)); return Math.hypot(s[0] + r[0] - p[0], s[1] + r[1] - p[1]); };
+  const down = (p) => (device.touch ? finger('touchStart', [p]) : P.mouse.move(...p).then(() => P.mouse.down())), to = (p) => (device.touch ? finger('touchMove', [p]) : P.mouse.move(...p)), up = () => (device.touch ? finger('touchEnd', []) : P.mouse.up());
+  let most = 0, strokes = 0;
   for (const sig of TUBES) {
+    if (sig !== 'ff') await go(P, `k=${sig}&chart=geodesic&print=pebbles&marks=0&dec=0`, sig);
+    for (const path of [[[0.4, 0.6], [0.66, 0.6]], [[0.5, 0.7], [0.48, 0.5]], [[0.6, 0.4], [0.42, 0.62]]]) {
+      const ps = path.map(([a, b]) => at(a, b)), q = await taken(ps[0]);
+      await down(ps[0]); for (let i = 1; i <= 10; i++) { await to(ps[0].map((v, k) => v + ((ps[1][k] - v) * i) / 10)); await P.waitForTimeout(12); }
+      await P.waitForTimeout(240); await waitFrames(P, 3); const held = await off(q, ps[1]); await up(); await rest(P); const left = await off(q, ps[1]), b = await P.evaluate(() => window.orbiflow.band());
+      most = Math.max(most, held, left); strokes++;
+      if (!(held <= 0.6 && left <= 0.6 && b.off < 1e-6 && Math.abs(b.depth) < 1e-6)) rows.push(`${device.id}, ${sig}, from ${path[0]} to ${path[1]}: the place taken is ${held.toFixed(2)} px from the hand and ${left.toFixed(2)} once it has let go, and its line ${b.off.toExponential(1)} off level`);
+    }
+    // the address of where a hand has left it, zoomed, on a page of its own: the same picture; and Centre
+    await P.evaluate(() => window.orbiflow.setZoom(1.4)); await rest(P);
+    const snap = (Q) => Q.evaluate(() => { const D = window.orbiflow.disc, w = document.getElementById('c2').getBoundingClientRect(); return [[0.3, 0.3], [0.7, 0.6]].flatMap(([a, b]) => D.toPoint(a * w.width, b * w.height).p.slice(0, 2)); }), mine = (await state(P)).address, here = await snap(P);
+    const { ctx: c2, page: Q } = await openBare(contextOf(device), mine); await rest(Q);
+    const theirs = (await state(Q)).address, there = await snap(Q); await Q.click('#reset2'); await rest(Q); const home = (await state(Q)).address; await c2.close();
+    if (!(theirs === mine && here.every((v, i) => Math.abs(v - there[i]) < 2e-3 * (1 + Math.abs(v))))) rows.push(`${device.id}, ${sig}: ${mine} opens as ${theirs}, ${here.map((v) => v.toFixed(3))} for ${there.map((v) => v.toFixed(3))}`);
+    if (/[&](v|pan)=/.test(home)) rows.push(`${device.id}, ${sig}: at Centre its address is ${home}`);
+    // through the other views and back
+    for (const other of ['disc', 'band', 'log']) { await P.evaluate((k) => window.orbiflow.setChart(k), other); await rest(P); await P.evaluate(() => window.orbiflow.setChart('geodesic')); await rest(P); const b = await P.evaluate(() => window.orbiflow.band()); if (!(b.off < 1e-6 && Math.abs(b.depth) < 1e-6 && (await state(P)).chart === 'geodesic')) rows.push(`${device.id}, ${sig}: back from ${other} its line stands ${JSON.stringify(b)}`); }
+  }
+  told.push(`${device.id}: ${strokes} strokes, ${most.toFixed(2)} px under the hand`);
+  await ctx.close();
+  ok(rows.length === 0 && told.length === 1, `ff, f×, f∗ and 22f under ${device.touch ? 'a finger' : 'the mouse'} on the ${device.id}: along the line, off it and aslant the place taken is within 0.6 px of the hand, held and let go, and the line is level; the address of what a hand has left opens as the same picture, and Centre is home; and from the other views it comes back on its line`,
+    rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}, 25);
+
+// (Play: along the line, a repeat after another, and the line stays level)
+for (const sigs of [['ff', 'fx'], ['f*', '22f']]) section(`${NOTE}: Play on ${sigs.join(' and ')}`, async () => {
+  const err0 = errors.length, rows = [], told = [];
+  for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=pebbles&marks=1&dec=0`, 'laptop');
     const r = await page.evaluate(async () => {
       const S = window.__step, K = window.__ink, fn = window.orbiflow, g0 = fn.gone(); document.getElementById('go2').click();
@@ -161,7 +166,7 @@ section(`${NOTE}: a hand on it, its address, Centre, another view and back, and 
     told.push(`${sig} plays ${r.step.toFixed(2)} px a picture, ${pct(r.worst)} beyond it`);
     if (!(r.went > 0.5 && Math.abs(r.b1.off) < 1e-6 && Math.abs(r.b1.depth) < 1e-6 && Math.abs(r.step) > 0.2 && r.worst <= 0.04)) rows.push(`${sig} under Play for 20 s: its line stands ${JSON.stringify(r.b1)}, it goes ${r.step.toFixed(2)} px a picture and ${pct(r.worst)} of white beyond that`);
   }
-  ok(rows.length === 0 && told.length === 7, 'ff, f×, f∗ and 22f, on the laptop under the mouse, on the iPad and the Pixel 10 under a finger: along the line, off it and aslant the place taken is within 0.6 px of the hand, held and let go, and the line is level; the address of what a hand has left opens as the same picture, and Centre is home; from the other views it comes back on its line; and Play goes along it for 20 s with the line level and nothing changed but the place',
+  ok(rows.length === 0 && told.length === 2, `${sigs.join(' and ')}: Play goes along the line for 20 s with the line level, and nothing changes but the place`,
     rows.length ? `${rows.length}: ${rows.slice(0, 7).join('; ')}` : `(${told.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
-}, 60);
+}, 25);
