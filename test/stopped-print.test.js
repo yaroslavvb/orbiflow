@@ -81,10 +81,12 @@ test('it stays sharp as Unfold opens it, and is painted anew when it has run or 
     ['the end of Unfold', [run('o.unfold.open(0)'), ...rest(20), run('o.unfold.to(1)'), ...rest(60), run(GO), ...rest(30), run(STOP), ...rest(20), run('o.unfold.to(0.3)'), ...looks(4), run('o.unfold.close()'), ...looks(130)]],
     // (their style with every number of its own, which is then the same in either look. Last, for as they run in it 3333 has a finer window of the ink: below)
     ['another style', [run("o.jetStyle('kick')"), ...looks(until)]], ['another look', [run("o.setJetsLook('fill')"), ...looks(until)]],
+    // (where time runs backwards the ink is laid at that size in every picture, whether the flow runs or not: jet-packets.js, inkAt)
+    ['other nozzles', [run('o.fluid.nozzle(0.2)'), ...looks(until)]],
     ['colours', [run("o.tc('c2.1')"), ...looks(20)]], ['no colours', [run("o.tc('')"), ...looks(until)]],
   ]);
   assert.deepEqual(jets.Unfold.said.map((s) => s.split(' ')[0]), ['sharp'], 'from the press of Unfold on');
-  for (const name of ['another style', 'another look', 'no colours', 'it has run', 'its context was lost', 'the end of Unfold']) {
+  for (const name of ['another style', 'another look', 'other nozzles', 'no colours', 'it has run', 'its context was lost', 'the end of Unfold']) {
     const { said } = jets[name];
     assert.match(said.at(-1), /^sharp (\d+) of \1$/, `${name}: sharp again`);
     assert.ok(said.some((s) => s.startsWith('soft 0 of ')), `${name}: painted anew (${said.join(', ')})`);

@@ -11,6 +11,7 @@ import { turnFor, turnHues } from './tc-turn.js';
 import { tcInfo, tcTurns, tcUid } from './tc-store.js';
 import { sigToken } from './model.js';
 import { copiesOn } from './tc-inks.js';
+import { nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
 import { JETS_PEN_LOOK } from './fluid-paint.js';
@@ -132,6 +133,15 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     JET_ENGINE.viscosity = next;
     applyEngineTuning('jets-viscosity');
     return loop.jetsViscosity;
+  }
+
+  /** Set how large the Jets' nozzles are (nozzle.js). The flow goes on as it was, and the ink of the new size comes with the next step. */
+  function setNozzle(v) {
+    const next = nozzleOf(v);
+    if (next === loop.jetsNozzle && JET_TUNE.ink === next) return next;
+    loop.jetsNozzle = JET_TUNE.ink = next;
+    if (deps.getPrintKind() === 'jets') { loop.fluidNeedsRender = true; reqFrame('jets-nozzle'); }
+    return next;
   }
 
   function setMultiscale(on) {
@@ -281,7 +291,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
 
   return {
     PEN, brushKick, getJetStyle, setJetStyle, jetFade, numbersFor, applyEngineTuning, tuneForRound, activateClocksGL,
-    getViscosity: () => loop.jetsViscosity, setViscosity, getMultiscale: () => loop.jetsMultiscale, setMultiscale,
+    getViscosity: () => loop.jetsViscosity, setViscosity, getNozzle: () => loop.jetsNozzle, setNozzle, getMultiscale: () => loop.jetsMultiscale, setMultiscale,
     getJetsLook: () => loop.jetsLook, setJetsLook,
     buildSet, installSet, dropSet, loopProblem, checkFeedback,
     getJetWells, setJetWells, wellOverride: () => requestedWells, askWells: (n) => { requestedWells = n; },

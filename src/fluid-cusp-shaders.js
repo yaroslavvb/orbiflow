@@ -3,7 +3,7 @@
 
 import { QUAD_VS } from './gl-utils.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, clampVelGLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, SPLAT_W_GLSL, NARROW_INK_GLSL, clampVelGLSL,
   buildCatmull5TapGLSL, worstWallGLSL,
 } from './fluid-shaders-common.js';
 
@@ -181,21 +181,31 @@ export const CUSP_SPLAT_VEL_FS = buildCuspMirrorFS(true,
   }
 ` + velOut('vel'));
 
+// (uInkFlow, over uYRange, and uInkWay: the cusp's flow, and for how long it carries the ink from one lay to the next, seconds, which only a nozzle narrower than the page's own asks: NARROW_INK_GLSL. `way` is in lengths of the surface, x round
+// the cusp and s up it, as the line from a copy to the texel is)
 export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
-  'uniform sampler2D uTarget;\nuniform vec2 uSRange;\nuniform float uTime;\nuniform int uPktCount;\nuniform vec4 uPktRange[12];\nuniform vec3 uPktColor[12];\nuniform vec2 uSplatXS[32];\n',
+  'uniform sampler2D uTarget;\nuniform sampler2D uInkFlow;\nuniform vec2 uYRange;\nuniform float uInkWay;\nuniform vec2 uSRange;\nuniform float uTime;\nuniform int uPktCount;\nuniform vec4 uPktRange[12];\nuniform vec3 uPktColor[12];\nuniform vec2 uSplatXS[32];\n',
   `  vec2 uv = (vec2(ij) + 0.5) / uSize;
   float x = uv.x, s = mix(uSRange.x, uSRange.y, uv.y);
   vec4 cur = texelFetch(uTarget, ij, 0);
+  vec2 way = uInkWay > 0.0 && exp(s) < uYRange.y ? uInkWay * textureLod(uInkFlow, vec2(x, clamp((exp(s) - uYRange.x) / (uYRange.y - uYRange.x), 0.001, 0.999)), 0.0).xy : vec2(0.0);
   float minR = 0.85 * (uSRange.y - uSRange.x) / uSize.y;
   for (int p = 0; p < 12; p++) {
     if (p >= uPktCount) break;
     vec4 pr = uPktRange[p];
     int iStart = int(pr.x + 0.5), iEnd = int(pr.y + 0.5);
     float rEff = max(pr.z, minR), r2Inv = 1.0 / max(1e-6, rEff * rEff);
-    float isHard = pr.w > 0.5 ? 1.0 : 0.0, cut = isHard > 0.5 ? 1.0 : 14.0, wSum = 0.0;
+    float isHard = pr.w > 0.5 ? 1.0 : 0.0, cut = isHard > 0.5 ? 1.0 : 14.0, wSum = 0.0, times = inkTimes(pr.w, pr.z, rEff);
     for (int i = iStart; i < iEnd && i < 32; i++) {
       float xs = uSplatXS[i].x, ss = uSplatXS[i].y, dyTerm = 2.0 * max(0.0, cosh(s - ss) - 1.0);
-      if (dyTerm * r2Inv < cut) {
+      if (times > 1.0) {
+        float up = 2.0 * sinh(0.5 * (s - ss)), about = exp(-0.5 * (s + ss));
+        for (int mir = 0; mir < 2; mir++) {
+          if (mir == 1 && uIdeal == 0) break;
+          float dx0 = fract(x - (mir == 0 ? xs : 1.0 - xs) + 0.5) - 0.5;
+          for (int m = -2; m <= 2; m++) { vec2 d = vec2(about * (dx0 + float(m)), up); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); }
+        }
+      } else if (dyTerm * r2Inv < cut) {
         float eSum = exp(-(s + ss));
         for (int mir = 0; mir < 2; mir++) {
           if (mir == 1 && uIdeal == 0) break;
@@ -208,13 +218,13 @@ export const CUSP_SPLAT_DYE_FS = buildCuspMirrorFS(false,
       }
     }
     if (wSum > 1e-5) {
-      float alpha = clamp((1.0 - exp(-min(1.2, wSum) * (isHard > 0.5 ? 0.14 : 1.5))) * smoothstep(uSRange.y, uSRange.y - 0.65, s), 0.0, 1.0);
+      float alpha = clamp((1.0 - exp(-min(1.2, wSum) * (isHard > 0.5 ? 0.14 : 1.5 * times))) * smoothstep(uSRange.y, uSRange.y - 0.65, s), 0.0, 1.0);
       vec3 srcRgb = clamp(uPktColor[p], 0.0, 1.0) * alpha;
       cur = vec4(clamp(srcRgb + cur.rgb * (1.0 - alpha), 0.0, 1.0), clamp(alpha + cur.a * (1.0 - alpha), 0.0, 1.0));
     }
   }
   o = cur;`,
-  SPLAT_W_GLSL);
+  SPLAT_W_GLSL + NARROW_INK_GLSL);
 
 export const CUSP_SYNC_VEL_FS = GLSL_HDR + `
 uniform sampler2D uVelocity;

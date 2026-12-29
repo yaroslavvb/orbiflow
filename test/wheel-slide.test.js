@@ -81,13 +81,14 @@ test('a slow creep with pauses in it goes as far as one slide; a value set meanw
 
 test('every slider of the page has it', () => {
   const ids = [...read('src/page.template.html').matchAll(/<input type="range" id="([\w-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids.sort(), ['cut-range', 'jet-curl', 'jet-kick', 'jet-speed', 'jet-trail', 'path-rate', 'unf-range', 'view-param', 'view-zoom', 'visc-range', 'wells-range', 'zip-range'], 'a new slider comes with two fingers: name it here and where it gets them');
+  assert.deepEqual(ids.sort(), ['cut-range', 'jet-curl', 'jet-kick', 'jet-speed', 'jet-trail', 'nozzle-range', 'path-rate', 'unf-range', 'view-param', 'view-zoom', 'visc-range', 'wells-range', 'zip-range'], 'a new slider comes with two fingers: name it here and where it gets them');
   const has = (file, text) => assert.ok(read(file).includes(text), `${file}: ${text}`);
   has('src/unfoldview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });");
   has('src/zipview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: grab });");
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
   has('src/view-pop-rows.js', 'wheelSlide(zoomIn, { over: zoomIn.parentElement || zoomIn });');
   has('src/view-pop-rows.js', 'wheelSlide(paramIn, { over: paramIn.parentElement || paramIn });');
+  has('src/print-settings.js', 'wheelSlide(range, { over: row, onStart: tune });');
   has('src/print-settings.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
   has('src/print-settings.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
   has('src/print-settings.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');

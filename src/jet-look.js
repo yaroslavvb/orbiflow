@@ -15,7 +15,7 @@ export const TUNE = {
   apart: 6,       // how far a nozzle stands from its nearest copy, in nozzle radii (round a cone point of order six and more it is farther: coneNozzle)
   thin: 0.45,     // how much narrower a nozzle may be made to fit its feature's room
   tilt: 0.9,      // how far the nozzle of a cone point of order 2 is turned from straight away from the point (radians); of order n, 4/n² of it
-  ink: 1,         // the ink's thread, as a part of the nozzle's width
+  ink: 1,         // the ink's thread, as a part of the nozzle's width: what the menu calls the nozzle's size (nozzle.js). Under 1 it is laid as many times as fast (inkRate)
   band: 0.55,     // how long one band of a tone lasts (seconds)
   sway: 1,        // how far the jets sway (1: as each kind of feature sets it)
   wide: 1,        // the nozzle's width (1: as the surface's room sets it)

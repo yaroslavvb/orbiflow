@@ -3,6 +3,7 @@
 
 import { apply } from './hyp.js';
 import { wrap01 } from './fluid-domain-flat.js';
+import { inkKind } from './fluid-shaders-common.js';
 import { CUSP_Y_MIN, CUSP_Y_MAX, CUSP_S_MIN, CUSP_S_MAX, domainVelToCusp, wrapDist } from './fluid-cusp-frame.js';
 
 const MAX_CUSP_SPLATS = 4;
@@ -21,8 +22,10 @@ function collectHitsForSlot(sl, pkt) {
   const isDeep = deepKind > 0;
   const sVelMin = CUSP_S_MIN - 3.5 * radius;
   const sVelMax = Math.log(CUSP_Y_MAX) + 3.5 * radius;
-  const sDyeMin = CUSP_S_MIN - 3.5 * dyeRadius;
-  const sDyeMax = CUSP_S_MAX + 3.5 * dyeRadius;
+  // (the way on which a narrow nozzle's ink is laid reaches no farther than the spot of the page's own size)
+  const inkFar = 3.5 * dyeRadius * Math.max(1, -inkKind(pkt));
+  const sDyeMin = CUSP_S_MIN - inkFar;
+  const sDyeMax = CUSP_S_MAX + inkFar;
   const velHits = [];
   const dyeHits = [];
   for (let k = 0; k < copies.length; k++) {
@@ -51,7 +54,7 @@ function collectHitsForSlot(sl, pkt) {
       velHits.push({ xs: wrap01(tr.xs), ss, ys: tr.ys, vx: tr.vx, vy: tr.vy });
     }
   }
-  return { velHits, dyeHits, radius, dyeRadius, push, deepKind, color: pkt.color || [0.3, 0.85, 0.8] };
+  return { velHits, dyeHits, radius, dyeRadius, kind: deepKind > 0 ? 1 + deepKind : inkKind(pkt), color: pkt.color || [0.3, 0.85, 0.8] };
 }
 
 /** `cusps`: what the solver's parts share, `passes`: how it draws (fluid-cusp-gl.js). Gives lay(queue, …). */
@@ -78,11 +81,14 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
     vCnt = 0;
   }
 
-  function flushDye(sl, fuseFlag) {
+  function flushDye(sl, fuseFlag, inkFor) {
     if (dPkts > 0) {
       sl.mipDirty = true;
       const u = passes.bind(programs.p.splatDye, DYE_W, DYE_H, sl, fuseFlag);
       gl.uniform1i(u.uTarget, sl.dye.read.attach(0));
+      gl.uniform1i(u.uInkFlow, sl.vel.read.attach(1));
+      gl.uniform2f(u.uYRange, CUSP_Y_MIN, CUSP_Y_MAX);
+      gl.uniform1f(u.uInkWay, inkFor);
       gl.uniform2f(u.uSRange, CUSP_S_MIN, CUSP_S_MAX);
       if (u.uTime != null) gl.uniform1f(u.uTime, cusps.simTime);
       gl.uniform1i(u.uPktCount, dPkts);
@@ -105,8 +111,8 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
     }
   }
 
-  function addInk(sl, { dyeHits, dyeRadius, push, deepKind, color }, fuseFlag) {
-    if (dPkts >= MAX_CUSP_DYE_PKTS || dHits + dyeHits.length > MAX_CUSP_DYE_HITS) flushDye(sl, fuseFlag);
+  function addInk(sl, { dyeHits, dyeRadius, kind, color }, fuseFlag, inkFor) {
+    if (dPkts >= MAX_CUSP_DYE_PKTS || dHits + dyeHits.length > MAX_CUSP_DYE_HITS) flushDye(sl, fuseFlag, inkFor);
     const start = dHits;
     for (let i = 0; i < dyeHits.length; i++, dHits++) {
       splatXSBuf[dHits * 2] = dyeHits[i].xs;
@@ -114,23 +120,26 @@ export function createCuspSplats(gl, cusps, { programs, passes }) {
     }
     const p4 = dPkts * 4, p3 = dPkts * 3;
     pktRangeBuf[p4] = start; pktRangeBuf[p4 + 1] = dHits; pktRangeBuf[p4 + 2] = dyeRadius;
-    pktRangeBuf[p4 + 3] = deepKind > 0 ? 1 + deepKind : (push ? 0 : 1);
+    pktRangeBuf[p4 + 3] = kind;
     pktColorBuf[p3] = color[0]; pktColorBuf[p3 + 1] = color[1]; pktColorBuf[p3 + 2] = color[2];
     dPkts++;
   }
 
-  /** The packets laid on the cusp `sl`: their pushes (`doVel`), as strong as `velScale` says, and their ink (`doDye`). */
-  return function lay(sl, queue, doVel, doDye, velScale, fuseFlag) {
+  /**
+   * The packets laid on the cusp `sl`: their ink (`doDye`), which the cusp's flow carries for `inkFor` seconds from one lay to the next, and their pushes (`doVel`), as strong as `velScale` says. The ink first: it asks for the flow that has
+   * carried it until now.
+   */
+  return function lay(sl, queue, doVel, doDye, velScale, fuseFlag, inkFor) {
     vCnt = dPkts = dHits = 0;       // (a pass that threw has left its count)
+    const infos = [];
     for (let i = 0; i < queue.length; i++) {
-      const pkt = queue[i];
-      if (!pkt || pkt.kind !== 'H') continue;
-      const info = collectHitsForSlot(sl, pkt);
-      if (!info) continue;
-      if (doVel && info.velHits.length > 0) addPush(sl, info, velScale, fuseFlag);
-      if (doDye && info.dyeHits.length > 0) addInk(sl, info, fuseFlag);
+      const pkt = queue[i], info = pkt && pkt.kind === 'H' ? collectHitsForSlot(sl, pkt) : null;
+      if (info) infos.push(info);
     }
+    const way = infos.some(({ kind }) => kind < 0) ? inkFor : 0;
+    if (doDye) for (const info of infos) if (info.dyeHits.length > 0) addInk(sl, info, fuseFlag, way);
+    flushDye(sl, fuseFlag, way);
+    if (doVel) for (const info of infos) if (info.velHits.length > 0) addPush(sl, info, velScale, fuseFlag);
     flushVel(sl, fuseFlag);
-    flushDye(sl, fuseFlag);
   };
 }

@@ -102,6 +102,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     pendingParentSphereSplats: [],
     brushQueued: 0,                                      // (how many splats of the pencil's there have been)
     simTime: 0, awakeUntilSim: 0, energy: 0,
+    inkFor: 1 / 60,                                      // (for how long the flow carries the ink from one lay of it to the next, seconds: a narrow nozzle's is laid along that way, fluid-gl-splats.js)
     stepCount: 0,
     lastStepDt: 1 / 60,
     lastSwipeSurrogateActive: false,

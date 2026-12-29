@@ -14,6 +14,8 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     ['Unfold, over a key of its strip', 'k=442&tab=surface&unf=0.5', null, 'unf-range', '#unf-next', '#unf-scrub'],
     ['Unfold, a hyperbolic surface', 'k=*2223&tab=surface&unf=0.5', null, 'unf-range', '#unf-scrub', '#unf-scrub'],
     ['Zip it up', 'k=x&tab=surface&zip=0.5', null, 'zip-range', '#zip-scrub', '#zip-scrub'],
+    // (from the middle of its way: the page opens with the nozzles at the slider's right end)
+    ['the nozzles', 'k=3333&print=jets&nozzle=0.4', 'prints', 'nozzle-range', '#nozzle-range', '#nozzle-range'],
     ['the viscosity', 'k=3333&print=jets', 'prints', 'visc-range', '#visc-range', '#visc-range'],
     ['Play\'s pace', 'k=442&print=chain', 'pace', 'path-rate', '#path-rate', '#path-rate'],
   ];
@@ -37,12 +39,14 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     await wheel(P, 0, 20, 6); await P.waitForTimeout(260);
     const d = await val(P, id), all = a.hi - a.lo, should = (from, way) => Math.max(a.lo, Math.min(a.hi, from + (way * all) / px));
     const near = (v, w) => Math.abs(v - w) <= a.step / 2 + 0.004 * all;
+    // (the way back begins where the fingers had stopped, between two steps of the slider, and not where the knob showed them: wheel-slide.js)
+    const right = should(a.v, r), left = should(right, l);
     const line = `${what}: ${a.v.toFixed(2)}, ${b.v.toFixed(2)}, ${c.v.toFixed(2)}`;
     said.push(line);
-    if (!(r > 20 && l < -40 && near(b.v, should(a.v, r)) && b.v > a.v && near(c.v, should(b.v, l)) && c.v < a.v && Math.abs(d.v - c.v) < 1e-9)) bad.push(`${line}, for ${should(a.v, r).toFixed(3)} and ${should(b.v, l).toFixed(3)} (${r} px right and ${-l} px left on a way of ${Math.round(px)}); up and down ${d.v.toFixed(2)}`);
+    if (!(r > 20 && l < -40 && near(b.v, right) && b.v > a.v && near(c.v, left) && c.v < a.v && Math.abs(d.v - c.v) < 1e-9)) bad.push(`${line}, for ${right.toFixed(3)} and ${left.toFixed(3)} (${r} px right and ${-l} px left on a way of ${Math.round(px)}); up and down ${d.v.toFixed(2)}`);
     await ctx.close();
   }
-  ok(bad.length === 0 && said.length === list.length, 'two fingers going right over Unfold\'s rail (and over the keys beside it), Zip it up\'s, the viscosity and Play\'s pace take the knob as far as they go, going left back, and up and down not at all; the cut cards\' Length and Twist had it', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
+  ok(bad.length === 0 && said.length === list.length, 'two fingers going right over Unfold\'s rail (and over the keys beside it), Zip it up\'s, the nozzles, the viscosity and Play\'s pace take the knob as far as they go, going left back, and up and down not at all; the cut cards\' Length and Twist had it', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
 
   // Dye wells uses integer stops and starts at the natural count, which can be an endpoint.
   {
@@ -70,15 +74,17 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     await P.focus('#print-pick');
     await P.keyboard.press('ArrowDown');
     await P.keyboard.press('Tab');
+    const nozzle = await read();
+    await P.keyboard.press('Tab');
     const visc = await read();
     await P.keyboard.press('Tab');
     await P.keyboard.press('ArrowLeft');
     const lower = await read();
     await P.keyboard.press('Shift+Tab');
     const back = await read();
-    ok(visc.focus === 'visc-range' && lower.focus === 'wells-range' && lower.alone && lower.value === last.value - 1 &&
+    ok(nozzle.focus === 'nozzle-range' && visc.focus === 'visc-range' && lower.focus === 'wells-range' && lower.alone && lower.value === last.value - 1 &&
        lower.count === lower.wells && lower.count < last.count && back.focus === 'visc-range' && !back.alone,
-      'Tab moves between Jets sliders, Left selects the preceding well count and Shift+Tab returns to Viscosity', JSON.stringify({ lower, back }));
+      'Tab goes from the prints to Nozzle and on from slider to slider, Left selects the preceding well count and Shift+Tab returns to Viscosity', JSON.stringify({ nozzle, visc, lower, back }));
     await P.click('#jet-style-toggle');
     const moved = [];
     for (const id of ['jet-curl', 'jet-speed', 'jet-kick', 'jet-trail']) {

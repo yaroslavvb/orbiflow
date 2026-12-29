@@ -1,7 +1,7 @@
 // fluid-sphere-step-shaders.js — The passes of the fluid on the ball, each as buildFaceShader (fluid-sphere-cube.js) takes it: the
 // tables that bring a place home, the splats, the same flow and ink in every copy, the flow's step, and the ink's.
 
-import { SPLAT_W_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL } from './fluid-shaders-common.js';
+import { SPLAT_W_GLSL, NARROW_INK_GLSL, buildCatmull5TapGLSL, buildSeep8TapGLSL, blendInkIntoCurGLSL } from './fluid-shaders-common.js';
 import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL, GROUP_GLSL } from './fluid-sphere-cube.js';
 
 // The last lines of a pass of the flow: held to 28, and to none where it is not a number.
@@ -216,10 +216,12 @@ uniform vec4 uPktRange[8];`,
 ` + clampVel3GLSL('vel'),
 };
 
-// The spots of ink of a batch of splats.
+// The spots of ink of a batch of splats. uInkFlow, uInkWay: the flow that carries the ink, and for how long it does from one lay to the next (seconds), which only a nozzle narrower than the page's own asks (NARROW_INK_GLSL).
 export const SPLAT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uTarget;
+uniform samplerCube uInkFlow;
+uniform float uInkWay;
 uniform sampler2D uGrpTex;
 uniform int uUseFold;
 uniform int uIdIdx;
@@ -228,11 +230,12 @@ uniform vec3 uSplatQ[64];
 uniform int uPktCount;
 uniform vec4 uPktRange[8];
 uniform vec3 uPktColor[8];`,
-  helpers: GROUP_GLSL + SPLAT_W_GLSL,
+  helpers: GROUP_GLSL + SPLAT_W_GLSL + NARROW_INK_GLSL,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
   vec4 cur = textureLod(uTarget, p, 0.0);
   float minR = 0.85 * (2.0 / float(uRes)) * invLen;
 ` + foldDyeSetupGLSL('uUseFold') + `
+  vec3 way = uInkWay > 0.0 ? uInkWay * textureLod(uInkFlow, q, 0.0).xyz : vec3(0.0);
 
   for (int m = 0; m < 8; m++) {
     if (m >= uPktCount) break;
@@ -241,17 +244,18 @@ uniform vec3 uPktColor[8];`,
     int iEnd = int(pr.y + 0.5);
     float rEff = max(pr.z, minR);
     float r2Inv = 1.0 / max(1e-6, rEff * rEff);
-    float hard = pr.w;
+    float hard = pr.w, times = inkTimes(hard, pr.z, rEff);
     float wSum = 0.0;
     for (int j = iStart; j < iEnd && j < 64; j++) {
       vec3 d = q - uSplatQ[j];
+      if (times > 1.0) { wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv); continue; }
       float arg = dot(d, d) * r2Inv;
       if (hard > 0.5 ? arg < 1.0 : arg < 14.0) {
         wSum += splatW(arg, hard);
       }
     }
     if (wSum > 1e-5) {
-` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uPktColor[m]', 'hard', '      ') + `
+` + blendInkIntoCurGLSL('min(1.2, wSum)', 'uPktColor[m]', 'hard', '      ', 'times') + `
     }
   }
   return cur;`,

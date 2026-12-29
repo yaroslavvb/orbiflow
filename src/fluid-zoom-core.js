@@ -4,6 +4,7 @@
 // Its programs and targets are fluid-zoom-runtime.js's, its shaders fluid-zoom-shaders.js's, and its step fluid-zoom-step.js's.
 
 import { packInkWas } from './stream-ink.js';
+import { inkKind } from './fluid-shaders-common.js';
 
 export {
   INK_WAS_SPAN, packInkWas, unpackInkWas, SOFT_RATE, STREAM_INK,
@@ -67,13 +68,14 @@ export function advanceEnterRamp(state, dt, tau) {
 /**
  * What the passes' blend reads of a spot besides its colour: 1 where it has an edge (a well); -1 or under for the
  * ink of a nozzle that stands in a stream (zStreamCopy: a jet's), by as much under as its colour's change since the
- * step before (packInkWas); else its strength over one, from -0.4 to 0.48.
+ * step before (packInkWas); else its strength over one, from -0.4 to 0.48. (On the ball no jet's ink is a stream's, and
+ * -1 and under is that of a nozzle narrower than the page's own: inkKind.)
  */
 export const STREAM_GAIN = -1;
 export const STREAM_GAIN_CUT = '-0.6';
 export function encodeSplatGain(pkt, push) {
   if (!push) return 1.0;
-  return pkt.stream ? STREAM_GAIN - packInkWas(pkt.color, pkt.colorWas) : Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1));
+  return pkt.stream ? STREAM_GAIN - packInkWas(pkt.color, pkt.colorWas) : inkKind(pkt) || Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1));
 }
 
 export function packSplatPktMeta(colBuf, rngBuf, pktIdx, pkt, push, start, end) {

@@ -78,7 +78,7 @@ test('what the passes read of a spot besides its colour: a well, a strength, or 
   // is asked. A window that keeps no such copy has the middle of the flow's square.)
   assert.ok(loop.includes('zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, vec2(0.5), 1.0, colH.rgb,'));
   // (and whether the window's texels are many to the nozzle: by the texel's own width where the window names no other)
-  assert.ok(loop.includes('float inv = 1.0 / r2, coarse = zStreamCoarse(radius, cell), cut = zStreamCut(radius, back2, uInkGap, uInkLate);'));
+  assert.ok(loop.includes('float inv = 1.0 / r2, coarse = zStreamCoarse(radius, cell), cut = zStreamCut(radius, back2, uInkGap, uInkLate, times);'));
   const kept = buildZoomSplatPktLoopGLSL({ maxPkt: 12, maxCopy: 48, copies: 'uSplat', argExpr: 'd2 / r2', boostScale: '1.0', boostCap: '0.5', stream: 'copy(i);', streamVars: 'vec3 domAt = vec3(0.0);', streamMid: 'uvOf(domAt)', streamWide: 'wideOf()' });
   assert.ok(kept.includes('zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, inv, cell, coarse, uInkFlow, uvOf(domAt), 1.0, colH.rgb,'));
   assert.ok(kept.includes('coarse = zStreamCoarse(radius, wideOf()),') && !kept.includes('zStreamCoarse(radius, cell)'));
@@ -116,11 +116,11 @@ test('a lay that comes late follows the fluid as far as it went, and a window li
   assert.equal(streamInkLate(streamInkGap(1 / 60)), 1);
 
   // The nozzle: how much of the way back is followed.
-  assert.ok(ZOOM_SPLAT_INK_GLSL.includes(`max(0.0, ${STREAM_INK.reach.toFixed(3)} * late - sqrt(log(1.0 / zStreamLevel(pace)) + 0.6931472))`));
-  assert.ok(ZOOM_SPLAT_INK_GLSL.includes('float zStreamCut(float r, float b2, float gap, float late) {'));
+  assert.ok(ZOOM_SPLAT_INK_GLSL.includes(`max(0.0, ${STREAM_INK.reach.toFixed(3)} * late * times - sqrt(log(1.0 / zStreamLevel(pace)) + 0.6931472))`));
+  assert.ok(ZOOM_SPLAT_INK_GLSL.includes('float zStreamCut(float r, float b2, float gap, float late, float times) {'));
   for (const [name, shaders] of Object.entries({ HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS, ZOOM_SPLAT_SHADERS, ZOOM_INK_SHADERS })) {
     const src = Object.values(shaders).find((v) => typeof v === 'string' && v.includes('zStreamInk(cur,'));
-    assert.ok(/cut = zStreamCut\((r|rEff|radius), back2, uInkGap, uInkLate\);/.test(src), `${name}: the way back is told how late the lay is`);
+    assert.ok(/cut = zStreamCut\((r|rEff|radius), back2, uInkGap, uInkLate, times\);/.test(src), `${name}: the way back is told how late the lay is`);
   }
   // The tiles: a corner lists a stream's copy that many times as far, and a texel does not turn it away sooner.
   const { HYP_ZOOM_INK_VS, HYP_ZOOM_INK_FS } = HYP_ZOOM_INK_SHADERS, { ZOOM_INK_VS } = ZOOM_INK_SHADERS;
@@ -315,7 +315,7 @@ test('the nozzle\'s side stands where a ribbon of whole ink carries the light of
   assert.ok(ZOOM_SPLAT_INK_GLSL.includes(`rest = max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace));`));
   // The ink inside the line is whole: the ribbon's cover is all that scales it (what is wanting of it: "once",
   // below), and no level by the pace.
-  assert.ok(ZOOM_SPLAT_INK_GLSL.includes('float alpha = clamp(mask * mix(fresh, 1.0 - exp(-spot * zSoftRate(spot)), rest), 0.0, 1.0);'));
+  assert.ok(ZOOM_SPLAT_INK_GLSL.includes('float alpha = clamp(mask * mix(fresh, laid, rest), 0.0, 1.0);'));
   assert.ok(ZOOM_SPLAT_INK_GLSL.includes('return vec4(clamp(ink * alpha + cur.rgb * (1.0 - alpha), 0.0, 1.0), clamp(alpha + cur.a * (1.0 - alpha), 0.0, 1.0));'));
   assert.ok(!/zStreamPeak|peak/.test(ZOOM_SPLAT_INK_GLSL));
   // Fluid at rest takes the window's own soft spot, at the window's own rate; and the old law is still there, with
@@ -375,13 +375,14 @@ test('fluid is painted once: a side takes what is wanting of its cover, and the 
 // A jet's fluid about its nozzle, which stands at 0 and has the radius 1: `pace` radii a step upwards through its middle, and
 // round again beside it, about two places `wide` radii to either hand (the flow of the stream function -pace·x·exp(-r²/2wide²)).
 const turning = (pace, wide) => ([x, y]) => { const g = pace * Math.exp(-(x * x + y * y) / (2 * wide * wide)); return [(g * x * y) / (wide * wide), g * (1 - (x * x) / (wide * wide))]; };
-/** The ink that a step lays at the place p on fluid that had none, by the flat window's own words. */
+/** The ink that a step lays at the place p on fluid that had none, by the flat window's own words, from a nozzle of the page's own size. */
 function inkByShader(sh, flow, p, cell) {
   const span = 12, gap = 1 / 60, sampler = Object.assign(([u, v]) => [...flow([span * (u - 0.5), span * (v - 0.5)]).map((c) => c / gap), 0, 0], { size: [2048, 2048] });
-  sh.set({ uInkFlow: sampler, uInkGap: gap, uInkLate: 1 });
-  const back = sh.call('eStreamBack', p.map((c) => c / span + 0.5), span), b2 = back[0] ** 2 + back[1] ** 2, cut = sh.call('zStreamCut', 1, b2, gap, 1);
-  const [, acc, dom] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0], p[0] ** 2 + p[1] ** 2, cut * (p[0] * back[0] + p[1] * back[1]), cut * cut * b2, 1);
-  return sh.call('zStreamInk', [0, 0, 0, 0], [0, 0], [acc[0], acc[1], 0], dom, cut * cut * b2, cut, 1, cell, sh.call('zStreamCoarse', 1, cell), sampler, [0.5, 0.5], 1, [1, 1, 1], 0)[0][3];
+  sh.set({ uInkFlow: sampler, uInkGap: gap, uInkLate: 1, uInkRate: 1 });
+  const [back, bend] = sh.call('eStreamBack', p.map((c) => c / span + 0.5), span, [0, 0]), b2 = back[0] ** 2 + back[1] ** 2, cut = sh.call('zStreamCut', 1, b2, gap, 1, 1);
+  assert.deepEqual(bend, [0, 0], 'the way\'s bend is not asked for');
+  const [, acc, dom] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0], p[0] ** 2 + p[1] ** 2, cut * (p[0] * back[0] + p[1] * back[1]), cut * cut * b2, 1, 1);
+  return sh.call('zStreamInk', [0, 0, 0, 0], [0, 0], [acc[0], acc[1], 0], dom, cut * cut * b2, cut, 1, cell, sh.call('zStreamCoarse', 1, cell), sampler, [0.5, 0.5], 1, [1, 1, 1], 0, 1)[0][3];
 }
 /** The same in JavaScript, with the line by the pace at the place `asked` (of the foot of the nozzle's middle on the line of the fluid's way), and by `share` of it. */
 function inkByPlace(flow, p, cell, asked, share) {
@@ -403,10 +404,10 @@ function outline(inkAt) {
 // it. (Until Sat 26 Dec 2026: "One line" at STREAM_INK.)
 test('a nozzle has one line for all of its fluid: its side is one even line round it, however the fluid turns beside it', () => {
   for (const line of [
-    `float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 : 0.0;`,
+    `float pace = coarse < 1.0 ? ${STREAM_INK.beside.toFixed(3)} * length(zInkFlow(flow, clamp(mid, vec2(0.0), vec2(1.0)))) * sqrt(inv) / 60.0 / times : 0.0;`,
     'float zStreamLevel(float pace) {',
     // (a copy says when it comes to give most of the level, and the window keeps where it stands)
-    'bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv) {',
+    'bool zStreamCopy(inout vec3 acc, inout vec3 dom, float e2, float eb, float b2, float inv, float times) {',
     'if (level <= dom.x) return false;',
     // (the flow is read as a smooth surface, by four reads, in every window)
     'vec2 zInkFlow(sampler2D flow, vec2 uv) {',
@@ -438,9 +439,10 @@ test('where a window\'s texels are few to a nozzle it lays the window\'s own sof
     `float rest = max(coarse, 1.0 - smoothstep(${STREAM_INK.still[0].toFixed(3)}, ${STREAM_INK.still[1].toFixed(3)}, pace));`,
     // (the soft spots' sum, which the ink takes that is at rest in either way, laid as zBlendSplatInk lays it: one spot
     // a lay at the window's own rate, with no count of the time between two lays)
-    'acc.y += exp(-min(40.0, e2 * inv));',
-    'float spot = min(1.2, acc.y);',
-    'float alpha = clamp(mask * mix(fresh, 1.0 - exp(-spot * zSoftRate(spot)), rest), 0.0, 1.0);',
+    // (a nozzle narrower than the page's own has one of its own: below)
+    ': exp(-min(40.0, e2 * inv));',
+    'float spot = min(1.2, acc.y), laid = times > 1.0 ? zNarrowInk(acc.y, acc.x, times) : 1.0 - exp(-spot * zSoftRate(spot));',
+    'float alpha = clamp(mask * mix(fresh, laid, rest), 0.0, 1.0);',
     'float alpha = clamp(1.0 - exp(-wSum * effRate), 0.0, 1.0);',
   ]) assert.ok(ZOOM_SPLAT_INK_GLSL.includes(line), line);
   assert.ok(!/uInkSteps|float steps/.test(ZOOM_SPLAT_INK_GLSL + STREAM_INK_UNIFORMS));
@@ -461,6 +463,59 @@ test('where a window\'s texels are few to a nozzle it lays the window\'s own sof
   assert.ok(coarse(3.5) > 0.9);
 });
 
+// His ask of Mon 28 Dec 2026, about 16:54, that the size of the Jets' nozzles be a row of the menu (src/nozzle.js). A nozzle with few texels to it has the window's soft spot, whose rate goes by its level (SOFT_RATE).
+// Laid along the way of the fluid a narrow one has no such level at a texel, and by what it has there its streams were up to 0.38 thinner in ink than those of the page's own size.
+test('a narrow nozzle with few texels to it leaves a stream what the round spots of one of the page\'s own size leave in it, and whole along its length', () => {
+  const sh = shader(ZOOM_SPLAT_SHADERS.ZOOM_SPLAT_DYE_FS), phases = [0, 0.2, 0.4, 0.6, 0.8];
+  // (the ink of a place `y` beside the middle of a stream that goes `pace` of the page's own radii in a step, once it is past; the ribbon left out of it)
+  const left = (size, pace, y, phase) => {
+    let keep = 1; const steps = Math.ceil(4 / pace) + 2, inv = 1 / (size * size);
+    for (let k = -steps; k <= steps; k++) {
+      const x = (k + phase) * pace, [, acc] = sh.call('zStreamCopy', [0, 0, 0], [0, 0, 0], x * x + y * y, -x * pace, pace * pace, inv, 1 / size), w = Math.min(1.2, acc[1]);
+      keep *= size < 1 ? 1 - sh.call('zNarrowInk', acc[1], acc[0], 1 / size) : Math.exp(-w * sh.call('zSoftRate', w));
+    }
+    return 1 - keep;
+  };
+  let worst = 0, sum = 0, n = 0, uneven = 0;
+  for (const pace of [0.15, 0.3, 0.6, 0.9, 1.2]) for (const y of [0, 0.4, 0.8, 1.2, 1.6, 2]) {
+    const own = phases.reduce((m, phase) => m + left(1, pace, y, phase) / phases.length, 0);
+    for (const size of [0.5, 0.3, 0.2, 0.1]) {
+      const mine = phases.map((phase) => left(size, pace, y * size, phase)), off = Math.abs(mine.reduce((a, b) => a + b, 0) / phases.length - own);
+      worst = Math.max(worst, off); sum += off; n++; uneven = Math.max(uneven, Math.max(...mine) - Math.min(...mine));
+    }
+  }
+  assert.ok(sum / n < 0.012 && worst < 0.065, `the ink is off by ${(sum / n).toFixed(4)} in the mean and by ${worst.toFixed(3)} at the most`);
+  assert.ok(uneven < 0.05, `and along a stream it goes up and down by ${uneven.toFixed(3)}`);
+});
+
+// Of the windows alone, whose texels are fine enough to show it (∗238 at 9.2 times and 0.2 of the page's nozzle, Mon 28 Dec 2026).
+test('past a narrow nozzle the fluid is followed round the bend of its way: by a straight one a stream that turns had a tooth to a step along its sides', () => {
+  const sh = shader(ZOOM_SPLAT_SHADERS.ZOOM_SPLAT_DYE_FS), span = 12, gap = 1 / 60, phases = [0, 0.2, 0.4, 0.6, 0.8], most = { bent: 0, straight: 0 }, gentle = { bent: 0, straight: 0 }; let sum = 0, n = 0;
+  for (const size of [0.2, 0.1]) for (const pace of [0.6, 1]) for (const wide of [2, 3, 6]) {
+    // (fluid that turns round a place `wide` radii of the page's own nozzle beside this one, which stands at 0)
+    const turn = -pace / wide, sampler = Object.assign(([u, v]) => [(-turn * span * (v - 0.5)) / gap, (turn * (span * (u - 0.5) - wide)) / gap, 0, 0], { size: [2048, 2048] });
+    sh.set({ uInkFlow: sampler, uInkGap: gap, uInkLate: 1, uInkRate: 1 / size });
+    for (const y of [-1.2, 0, 1.2]) {
+      // (the ink of a place two steps down the stream, and then of where its fluid was a step before, and so on, by the way back itself: the dye is carried by that)
+      const all = phases.map((phase) => {
+        const a = turn * (2 + phase), l = wide - y * size, sums = [0, 0]; let p = [wide - l * Math.cos(a), -l * Math.sin(a)];
+        for (let k = 0; k < 6; k++) {
+          const uv = p.map((c) => c / span + 0.5), [back, bend] = sh.call('eStreamBack', uv, span, [0, 0]);
+          [bend, [0, 0]].forEach((by, i) => { sums[i] += sh.call('eStreamCopy', [0, 0, 0], [0, 0, 0], [0.5, 0.5], uv, span, p, back, by, back[0] ** 2 + back[1] ** 2, 1, 1 / (size * size), 1 / size)[1][1]; });
+          p = p.map((c, i) => c + back[i]);
+        }
+        return sums;
+      });
+      const [bent, straight] = [0, 1].map((i) => { const of = all.map((s) => s[i]); return (Math.max(...of) - Math.min(...of)) / Math.max(...of); });
+      for (const of of wide > 5 ? [most, gentle] : [most]) { of.bent = Math.max(of.bent, bent); of.straight = Math.max(of.straight, straight); }
+      sum += bent; n++;
+    }
+  }
+  const says = ({ bent, straight }) => `along a stream the ink goes up and down by ${bent.toFixed(3)} of itself, and by the straight way by ${straight.toFixed(2)}`;
+  assert.ok(gentle.bent < 0.02 && gentle.straight > 0.3, `a gentle bend: ${says(gentle)}`);
+  assert.ok(most.bent < 0.25 && sum / n < 0.04 && most.straight > 0.6, `a sharp one, of half a radian in a step: ${says(most)}`);
+});
+
 test('each window knows a stream in both ways it lays ink, and the piece\'s own picture lays it as it did', () => {
   const windows = {
     'the hyperbolic window, by passes': HYP_ZOOM_SPLAT_SHADERS, 'the hyperbolic window, by tiles': HYP_ZOOM_INK_SHADERS,
@@ -470,7 +525,7 @@ test('each window knows a stream in both ways it lays ink, and the piece\'s own 
     const dye = Object.entries(shaders).filter(([, src]) => typeof src === 'string' && src.includes('zStreamInk(cur,'));
     assert.equal(dye.length, 1, `${name}: one program lays a stream's ink (${Object.keys(shaders)})`);
     const [key, src] = dye[0];
-    for (const uniform of ['uniform sampler2D uInkFlow;', 'uniform float uInkGap;', 'uniform float uInkLate;']) {
+    for (const uniform of ['uniform sampler2D uInkFlow;', 'uniform float uInkGap;', 'uniform float uInkLate;', 'uniform float uInkRate;']) {
       assert.equal(src.split(uniform).length, 2, `${name} ${key}: ${uniform}`);
     }
     assert.ok(src.includes('zStreamCut(') && /[he]StreamCopy\(acc, dom, (mid|domAt),/.test(src), `${name} ${key}: the nozzle's copies, and the copy that gives most of the level kept`);
@@ -491,7 +546,7 @@ test('each window knows a stream in both ways it lays ink, and the piece\'s own 
     for (const [a, b] of ['{}', '()', '[]']) assert.equal(src.split(a).length, src.split(b).length, `${name} ${key}: ${a}${b}`);
     assert.ok(!/undefined|\[object|NaN/.test(src), `${name} ${key}`);
   }
-  assert.equal(STREAM_INK_UNIFORMS.split('uniform').length, 4);
+  assert.equal(STREAM_INK_UNIFORMS.split('uniform').length, 5);
   // (the hyperbolic window's characteristic coarsest texel: disc corner clamped inside r=0.60, UHP row >= 0.65*center.y
   //  so wide zoom windows never evaluate lam=25 outside the unit disc and flip abruptly from ribbon to soft spot)
   for (const shaders of [HYP_ZOOM_SPLAT_SHADERS, HYP_ZOOM_INK_SHADERS]) {
@@ -500,15 +555,16 @@ test('each window knows a stream in both ways it lays ink, and the piece\'s own 
     assert.ok(src.includes('if (uWinMode == 0 && dot(corner, corner) > 0.36) corner *= 0.60 / length(corner);'));
     assert.ok(src.includes('return max(2.0 * uWinHalf.x / resF.x, 2.0 * uWinHalf.y / resF.y) * lamWin(corner, uWinMode);'));
   }
-  for (const [name, src] of Object.entries({ INK_H_FS, INK_E_FS })) assert.ok(!/zStream|uInkFlow|swept/.test(src), `${name}: the piece's own ink is the soft spot`);
+  // (the piece's own ink is the soft spot, along the fluid's way where a nozzle is narrow: jets-nozzle.test.js)
+  for (const [name, src] of Object.entries({ INK_H_FS, INK_E_FS })) assert.ok(!/zStream|uInkGap|swept/.test(src), `${name}: the piece's own ink is the soft spot`);
   // The sphere's window lays the soft spot too. Counted on Sat 19 Dec 2026: the old ink left no ribbed line in six
   // deep views of it (3.2 to 4.1 of the screen's pixels to a texel on the laptop and the iPad, 2 on a phone), a
   // ribbon made its sides steeper by 0 to 7 levels a pixel, and it made a jet's copies less alike at the scale of
   // the whole sphere (77.8 to 112.6 in a hundred on a phone, against 89.9 to 104.1).
   const sphere = Object.entries(SPHERE_ZOOM_SPLAT_SHADERS).filter(([, src]) => typeof src === 'string');
   assert.ok(sphere.length >= 2, Object.keys(SPHERE_ZOOM_SPLAT_SHADERS).join());
-  // (the shared ink's functions stand in its source, as in every window's; none is called, and no flow is handed in)
-  for (const [name, src] of sphere) assert.ok(!/zStreamInk\(cur|zStreamCut\((r|rEff|radius),|zStreamCoarse\((r|rEff|radius),|[hes]StreamCopy\(|uInkFlow|uInkGap/.test(src), `${name}: the sphere's window lays no stream`);
+  // (the shared ink's functions stand in its source, as in every window's; none is called. It is handed the flow for a narrow nozzle's soft spot)
+  for (const [name, src] of sphere) assert.ok(!/zStreamInk\(cur|zStreamCut\((r|rEff|radius),|zStreamCoarse\((r|rEff|radius),|[hes]StreamCopy\(|uInkGap/.test(src), `${name}: the sphere's window lays no stream`);
   assert.equal(sphere.filter(([, src]) => src.includes('zBlendSplatInk(cur,')).length, 1, 'the sphere\'s window lays the soft spot');
 });
 
