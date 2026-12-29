@@ -150,5 +150,5 @@ export function telemetry(buildId, env = globalThis) {
     if (picture.now - episode.pictures[0].now >= 60000) seal('periodic');
   }
 
-  return { record, close: seal, episodes: () => history.slice() };
+  return { record, seal, episodes: () => history.slice() };
 }

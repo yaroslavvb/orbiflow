@@ -9,8 +9,9 @@
 //                whether it is active, with something that moves
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
 //                wet, whether ink on film was laid anew beside it, and work, with its start and
-//                behind, whether the graphics card was still at the one before. When it answers
-//                the stopwatch adds ms and done, or else busy, the last refresh at which it still ran
+//                behind, whether the graphics card was still at the one before. The stopwatch adds busy,
+//                the last refresh at which it still ran, answered once it is through, and ms and done where
+//                the card has a timer
 //   main.js      cpuMs
 //   meter.js     watched, whether the screen has a word too
 //   skips.js     taken, when the browser had it, ms and ticks, how long the one before

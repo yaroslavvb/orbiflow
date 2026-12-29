@@ -226,17 +226,19 @@ test('a browser that calls less often is believed when the page has time to spar
 });
 
 // An account that hears of pictures one by one: the refresh at which each is drawn, how many ms later the
-// browser and the card are through with it, and whether it moves. The card answers for one when the next is drawn.
-function book({ hz = 60, drawHz = 60, ahead = true, within = tolerance } = {}) {
+// browser and the card are through with it, and whether it moves. The card answers for one when so many more are drawn.
+function book({ hz = 60, drawHz = 60, ahead = true, within = tolerance, behind = 1 } = {}) {
   const said = [];
   const { drawn, handed, rest, ...others } = account(ahead, (picture) => said.push(picture), within);
   const nominalMs = 1000 / hz;
   let last;
+  const waiting = [];
   function draw(refresh, { had = 1, done = 5, active = true } = {}) {
     const [now, beat] = [refresh * nominalMs, { refresh, hz, drawHz, div: hz / drawHz, nominalMs }];
-    if (last) last.work.answered = true;
+    if (waiting.length === behind) waiting.shift().work.answered = true;
     if (last && ahead) handed(beat, last.had);
     drawn((last = { now, beat, active, had, work: { start: now, done: now + done } }));
+    waiting.push(last);
     if (!ahead) handed(beat, had);
   }
   // What it says of all pictures since it was asked last.
@@ -368,6 +370,29 @@ test('who looks at our own picture tells of all that he saw, and what we knew is
   assert.equal(missing, 65);
   assert.equal(visit(false), missing);
   assert.equal(visit(true), missing, 'a delay that the card told of too is one delay');
+});
+
+test('a stall that the screen tells of too is counted once, however long, and its word may come before our picture', () => {
+  for (const hz of [60, 120])
+    for (const lost of [3, 5, 9, 14]) {
+      const { draw, told, missed } = book({ hz });
+      const div = hz / 60;
+      for (let i = 0; i < 90; i++) {
+        // The browser calls no frame for so many pictures. The old one is on the screen two refreshes after its frame.
+        if (i === 42) missed(42 * T, lost * div, true);
+        draw((i < 40 ? i : i + lost) * div);
+      }
+      assert.equal(lostIn(told()), lost, `${hz} Hz`);
+    }
+  // A card that answers for a picture when six more are drawn.
+  for (const behind of [1, 3, 6]) {
+    const { draw, told, missed } = book({ behind });
+    for (let i = 0; i < 200; i++) {
+      if (i % 20 === 2 && i > 20) missed((i - 2) * T, 1, true);
+      draw(i);
+    }
+    assert.equal(lostIn(told()), 9, `${behind} pictures later`);
+  }
 });
 
 // A page on a Mac with two screens, and the program there that sees them: the lines that the page has opened to it,
