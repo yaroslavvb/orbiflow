@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { landing } from '../landing.js';
-import { range } from '../math.js';
 import { image } from '../prints/jets/image.js';
 import { encode } from '../viewer/link.js';
 import { fluidMark, jets, load } from './kit.js';
