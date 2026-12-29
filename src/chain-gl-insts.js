@@ -88,6 +88,7 @@ export function bindChartProgram(ctx, frame, progObj, vao = null, isEuclid = fra
   gl.uniform1f(progObj.u.uDpr, fboDpr);
   ctx.setChartUniforms(progObj.u, G, isEuclid);
   if (progObj.u.uPen) gl.uniform2f(progObj.u.uPen, frame.px ? frame.px[0] : 0, frame.px ? frame.px[1] : 1);
+  if (progObj.u.uLineRoom) gl.uniform1f(progObj.u.uLineRoom, frame.lineRoom > 0 ? Math.min(1e6, frame.lineRoom) : 1e6);
   if (progObj.u.uLinePen) gl.uniform2f(progObj.u.uLinePen, ...(frame.linePen || ONE_PX));
   setFadeZUniform(gl, progObj.u.uFadeZ, isEuclid, G, sceneR, open);
 }

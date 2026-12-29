@@ -90,19 +90,21 @@ test('on the card that links in its line what a surface of the other geometry is
   for (let i = 1; i < made.length; i++) assert.ok(made[i].picture > made[i - 1].picture, 'one after another, with pictures between them');
 });
 
-// (the tape's card takes 6 ms for each thousand signs of a program's text. The sheets that a time offset may need (fluid-sheets.js) made the fluid's an eighth longer, Mon 28 Dec 2026, and the visit here 0.1 s; an M4 that never saw
-//  them takes no longer for them than before. So the mouse comes, and presses, 0.1 s later than it did: it is the 0.3 s between the two that count)
+// (what is linked is finished together: at one program a turn the last of the stage's fifteen came after this mouse had, Mon 28 Dec 2026, and a question to this card waits for a picture's work each time)
 test('the first press of the Surface: a finger has its programs begun as it comes down, a mouse that rests on the tab has them drawn with, and the page stands for no answer', async () => {
   const [[phone], [mac], [passes]] = await Promise.all([
     opened('--seconds', '3', '--press', '#tab-surface@1500'),
-    opened('--seconds', '3', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@1600', '--press', '#tab-surface@1900'),
+    opened('--seconds', '3', '--device', 'laptop', '--links', 'beside', '--hover', '#tab-surface@1500', '--press', '#tab-surface@1800'),
     opened('--seconds', '2.5', '--device', 'laptop', '--links', 'beside'),
   ]);
   const drawn = ({ told }) => told.find((x) => x.what === 'draw' && x.on === 'c3' && x.size > 25000);
   assert.ok(drawn(phone) && !drawn(phone).isAhead, 'the phone has its figure');
-  assert.deepEqual([asked(phone, 1500), asked(mac, 1600)], [[], []]);
-  assert.ok(drawn(mac).isAhead && drawn(mac).at < 1900, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
+  assert.deepEqual([asked(phone, 1500), asked(mac, 1500)], [[], []]);
+  assert.ok(drawn(mac).isAhead && drawn(mac).at < 1800, `the print's program is drawn with before the press: at ${drawn(mac).at.toFixed(0)}`);
   assert.equal(drawn(passes), undefined, 'and not before a hand comes, under a print that never rests');
+  // (a visit stood for each of those programs, 13 to 15 ms: 14 times in this half of a second)
+  const stood = passes.waits.filter(({ by }) => by.some((x) => x.includes('finishSome')));
+  assert.ok(stood.length <= 2, `the stage's programs are asked for ${stood.length} times where the card has a picture's work before the question`);
 });
 
 // (out of the running Jets, which never rest, a press found nothing made until Sun 27 Dec 2026: the canvas's painter stood in for the print's own for 0.9 s on

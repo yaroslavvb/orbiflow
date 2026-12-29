@@ -1377,7 +1377,7 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 /* The one chip a generator is drawn as (gen-chip.js): in Play's list, in Reload's, in a row of Time + Color. The mark
    in the feature's colour, the name as the cut cards say a feature's (.feat): bold, in that colour. */
 .gen-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
-.gen-ico { flex: none; display: block; width: 16px; height: 16px; color: var(--muted); }
+.gen-ico { flex: none; display: block; width: 16px; height: 16px; overflow: visible; color: var(--muted); }
 .gen-name { min-width: 0; font-weight: 700; letter-spacing: 0.01em; }
 
 /* Special-points menu on Reload (#reset2, centre-pop.js) */

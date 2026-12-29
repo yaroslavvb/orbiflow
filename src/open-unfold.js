@@ -26,6 +26,7 @@
 //        partsOf   a rule's parts of the mesh (skin-print.js, skinParts), kept; partsIn: the same in steps
 //        landed    in the disc: the copies that have come to rest, as one mesh (open-landed.js)
 //        beyond(mid)   what lies beyond the waists of its funnels, where no copy comes, as a mesh of the disc (open-beyond.js); null where it has none. mid: as for `whole`
+//        aside(tile, camera, side)   on a ball, how far what is open lies from the pane's middle, an angle (open-wall.js, asideOf)
 
 import { I3, PLANES, apply, det, mul, onto, partWay } from './three-planes.js';
 import { PAPER, openMesh, openParts, paperOf } from './open-shape.js';
@@ -51,6 +52,7 @@ import { seenFar } from './disc-pole.js';
 import { COPIES_S, SETS_OFF, flatCamera, flatCopies, secondsOf, setOff, slidAway } from './open-flat.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
+import { asideOf } from './open-wall.js';
 
 /** The copies come so far out: in the disc, all but the last pixels of it, which the pattern itself fills (groundOf); in the plane, open-flat.js. (In Klein's disc the tiles by the rim are thin slivers along it: out to 0.998 of it there are a quarter as many as to 0.985 of Poincaré's) */
 const farIn = (pole) => (pole ? 2 * Math.atanh(0.985) : Math.atanh(0.998));
@@ -136,7 +138,7 @@ function* copiesOf(o) {
   if (!plane.kappa) return yield* flatCopies(o);
   // (on the sphere they are all that there are, and the globe comes to its own size with them)
   const round = plane.kappa < 0, c = yield* o.copiesTo(round ? 2 * Math.PI : farIn(pole)), seen = (far) => (round ? Math.sin(Math.min(far, Math.PI / 2)) : seenFar(far, pole));
-  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: secondsOf(c.takes, LANDS[plane.kappa], size) };
+  return { count: c.count, capped: c.capped, steps: c.steps, depth: c.depth, at: c.at, landed: c.landed, came: c.came, cover: c.cover, far: c.far, begun: c.begun, ring: c.ring, about: c.about, net: c.net, grown: drawnBack(Math.log(size), c.steps.map(({ t0, t1, far }, k) => [k ? t0 + 0.8 * (t1 - t0) : t1, Math.log(0.93 / seen(far))])), seconds: secondsOf(c.takes, LANDS[plane.kappa], size) };
 }
 /**
  * So many seconds longer that way is than the copies' share leaves it, where the tile's middle has `far` to go in the hyperbolic plane: no faster than the eye can follow, a second for each
@@ -377,6 +379,6 @@ export function openShape(model, w, same = true, pole = 1, hand = null) {
   /** The place of the plane that lies in the pane's middle: where he has the picture, `mid` of the disc; else the disc's own middle. */
   const paneMiddle = (mid) => (mid ? apply(o.plane.inv(near), mid) : [-near[6], -near[7], near[8]]);
   if (H) return { ...shape, view: near, whole: (mid) => (o.left ? o.copies : o.copies.about(paneMiddle(mid))), net: (mid) => (o.left ? null : o.copies.net(paneMiddle(mid))), camera: (tile) => discView(goes, setOff(tile, o.copies.seconds, longerBy(Math.acosh(Math.max(1, goes[8])), o.copies.seconds))), ground: (made) => groundOf(o.copies, made), landed: o.landed, beyond: (mid) => beyondAt(o, paneMiddle(mid)) };
-  if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])) };
+  if (S) return { ...shape, view: near, camera: (tile) => globeView(goes, ease(tile / LANDS[-1])), aside: (tile, camera, side) => asideOf(shape, tile, camera, side) };
   return { ...shape, view: near, camera: flatCamera(o.size, goes, turn, !!o.left), ...(hand && { whole: (_, border) => slidAway(o.copies, near, border) }) };
 }

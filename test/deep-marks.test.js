@@ -14,7 +14,7 @@ import { defaultUhpAngle, projectInto, unproject, unprojectNearRim } from '../sr
 import { figuresFor, framesOf, sizesFor } from '../src/commas.js';
 import { I3, ORIGIN, apply, fromDisc, inv, mcross, mdot, mul, rot, toOrigin, tx } from '../src/hyp.js';
 import { bindDeepUniforms, deepMiddle } from '../src/hyp-deep-zoom.js';
-import { hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, markUnits, plateInk, traceHypDashedLine } from '../src/marks.js';
+import { cornerRadius, hypArrowSpec, hypBasePx, hypDashSpec, hypLineArrowPlacements, hypLinePhase, hypLineScreenRuns, lineRoom, markMost, markUnits, plateInk, traceHypDashedLine } from '../src/marks.js';
 import { depthIn, featuresOf, makeModel, settle, shift } from '../src/model.js';
 import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { rims, scene } from '../src/pattern.js';
@@ -128,14 +128,14 @@ function byCard(pic, { sc, n, orders, unit, frames }, laid = 1) {
   }
   return { lines, points, records, dots };
 }
-/** What a program of the card's painter is told of the picture's chart: { G, told }, its uniforms by their names. to: how far out the picture's list goes. */
-function toldOf(pic, source, to) {
+/** What a program of the card's painter is told of the picture's chart: { G, told }, its uniforms by their names. to: how far out the picture's list goes; room: how wide a line is at the most on the surface (marks.js, lineRoom), or as wide as its pen everywhere. */
+function toldOf(pic, source, to, room = 1e6) {
   const G = pic.G(), { gl, told } = listener(source); bindDeepUniforms(gl, { uDeepAxis: 'uDeepAxis', uDeepRim: 'uDeepRim' }, G); setFadeZUniform(gl, 'uFadeZ', false, G, to);
-  return { G, told: Object.assign(told, { uChart: G.chartId, uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uDpr: 1, uSize: [W, H], uUhp: [G.y0 ?? 0, G.S ?? 1, G.cosA ?? 1, G.sinA ?? 0] }) };
+  return { G, told: Object.assign(told, { uChart: G.chartId, uCenter: [G.cx, G.cy], uRpx: G.deep ? 1 : G.Rpx, uDpr: 1, uSize: [W, H], uLineRoom: room, uUhp: [G.y0 ?? 0, G.S ?? 1, G.cosA ?? 1, G.sinA ?? 0] }) };
 }
 /** How strong the lines of these records are together at a place of the picture, each laid over the others, by the very text of the card's shader (run by _glsl-lines.js) */
-function inkAt(pic, records, to = 6.6) {
-  const { G, told } = toldOf(pic, LINE_VS + LINE_FS, to); told.uArcStrip = +(G.chartId !== 2); told.aCorner = [0, 0];
+function inkAt(pic, records, to = 6.6, room = 1e6) {
+  const { G, told } = toldOf(pic, LINE_VS + LINE_FS, to, room); told.uArcStrip = +(G.chartId !== 2); told.aCorner = [0, 0];
   const corner = glsl(LINE_VS, told), pixel = glsl(LINE_FS, told), fours = (r, k) => r.slice(4 * k, 4 * k + 4);
   const runs = records.map((r) => { Object.assign(told, { aP0: fours(r, 0), aEndA: fours(r, 1), aColor: fours(r, 2), aDash: fours(r, 3), aTip0: fours(r, 4), aTip1: fours(r, 5), aTipLeast: r.slice(24, 26) }); return { r, told: corner('main') }; });
   // (a line 4 px off has no ink there; by Klein's rim the px of a unit that is told is the mean of two)
@@ -209,8 +209,8 @@ test('past 16 times the page\'s own draw has the points where the camera has the
       for (const z of [15.9, 16.5]) {
         pic.zoomTo(z, ...near); const sc = sceneOf(pic, 6.2);
         const at = sc.sc.cones.map((c) => { projectInto(pic.G(), c.p, q); return [q[0], q[1]]; }).filter(([x, y]) => x > 8 && y > 8 && x < W - 8 && y < H - 8);
-        // (the middle of a triangle's own box lies up to a px beside its place)
-        for (const [x, y] of at) { points++; assert.ok(drawn(pic, sc).points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 1.5), `${chart} at ${z} times: the mark at ${x.toFixed(1)}, ${y.toFixed(1)} is not there`); }
+        // (the middle of a triangle's own box lies up to a quarter of its radius beside its place)
+        for (const [x, y] of at) { points++; assert.ok(drawn(pic, sc).points.some((o) => Math.hypot(o[0] - x, o[1] - y) < 0.3 * cornerRadius(3, markMost(W, H))), `${chart} at ${z} times: the mark at ${x.toFixed(1)}, ${y.toFixed(1)} is not there`); }
       }
     } finally { pic.end(); }
   }
@@ -436,14 +436,14 @@ test('a generator that is lit, and a point\'s name, go on in the picture as the 
 
 // (It is the copy nearest the middle of the chart that is lit below 16 times, and past them the one in the middle of the window. From the one to the other it leapt to another mirror of the picture as the zoom passed 16, half of the times on ∗642)
 test('what is lit stays lit on its own copy as a hand zooms in past 16 times and out again', async () => {
-  const { createTcOverlay } = await import('../src/tc-over.js'), { baseFluidDomain, picToDomMatrix, tcSetRetryMs } = await import('../src/fluid-domain.js'), { tcGenSets, tcGroup } = await import('../src/tc-kernel.js'); tcSetRetryMs(0);
+  const { createTcOverlay, OWN } = await import('../src/tc-over.js'), { baseFluidDomain, picToDomMatrix, tcSetRetryMs } = await import('../src/fluid-domain.js'), { tcGenSets, tcGroup } = await import('../src/tc-kernel.js'); tcSetRetryMs(0);
   let looks = 0, seen = 0, gone = 0;
   for (const [chart, place, sig] of [['disc', [0, 0]], ['disc', [0.42, 0.2]], ['disc', [-0.3, 0.12]], ['klein', [0.05, 0.02]], ['klein', [0.5, 0.25]], ['uhp', [0.3, 0.35]], ['band', [0.3, 0.35]], ...Object.keys(PLACES).map((c) => [c, [0.3, 0.2], '*237'])].map((l) => [...l, '*642'])) for (const g of [0, 1, 2]) {
     const pic = picture(sig, chart, place, 15.2), { m, disc } = pic, late = [];
     try {
       // (its own stroke is the one over the dark one that is wider; the arrowheads and the ghosts of what moves have others)
       let row = [], clip = null, on = new Set(), under = 0;
-      const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'clearRect' ? () => { on = new Set(); } : k === 'beginPath' ? () => { row = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => { row.push([x, y]); } : k === 'arc' ? () => { clip = null; row = []; } : k === 'clip' ? () => { clip = row.length > 2 ? row : null; } : k === 'stroke' ? () => { const wide = t.lineWidth; if (under > 5.5 && wide >= 3 && wide < 4) squares([row], clip && ((x, y) => !within(clip, x, y)), on); under = wide; } : noop), set: (t, k, v) => { t[k] = v; return true; } });
+      const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'clearRect' ? () => { on = new Set(); } : k === 'beginPath' ? () => { row = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => { row.push([x, y]); } : k === 'arc' ? () => { clip = null; row = []; } : k === 'clip' ? () => { clip = row.length > 2 ? row : null; } : k === 'stroke' ? () => { const wide = t.lineWidth, own = [OWN.line, OWN.wall].some((k) => Math.abs(wide - k * markMost(W, H)) < 1e-6); if (under > wide && own) squares([row], clip && ((x, y) => !within(clip, x, y)), on); under = wide; } : noop), set: (t, k, v) => { t[k] = v; return true; } });
       const base = baseFluidDomain(m), grp = tcGroup(base), lit = () => {
         const over = createTcOverlay({ canvas: { getContext: () => ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => disc, picToDom: picToDomMatrix, defer: (fn) => late.push(fn), again() {} });
         over.show(tcGenSets(base).flat()[g].M); for (let i = 0; i < 20 && late.length; i++) for (const fn of late.splice(0)) while (fn()); return over;
@@ -468,17 +468,18 @@ test('what is lit stays lit on its own copy as a hand zooms in past 16 times and
 });
 
 // (Nobody had asked for this in a test, and the reader of these mends took it out unseen: without it every line went on to the rim itself, and they crowded there into one band of light)
-test('by the disc\'s rim the lines go out over the same px past 16 times as below, and on Klein\'s chart they stand to its last px', () => {
-  for (const [chart, inside] of [['disc', [12, 17, 24, 32]], ['klein', [3, 6]]]) {
-    const place = [0.97, 0], pic = picture('*3333', chart, place, 15.9);
+test('by the disc\'s rim the lines go out over the same px past 16 times as below, and are as narrow there; and on Klein\'s chart they stand to its last px', () => {
+  for (const [chart, inside, narrow] of [['disc', [12, 17, 24, 32], false], ['klein', [3, 6], false], ['disc', [17, 24, 32], true], ['klein', [6, 12], true]]) {
+    const place = [0.97, 0], pic = picture('*3333', chart, place, 15.9), room = narrow ? lineRoom(pic.m) : undefined;
     try {
       const told = [15.9, 16.5].map((z) => {
-        pic.zoomTo(z); const G = pic.G(), light = inkAt(pic, byCard(pic, sceneOf(pic, 7.6)).records, chart === 'klein' ? 5.2 : 6.6);
+        pic.zoomTo(z); const G = pic.G(), light = inkAt(pic, byCard(pic, sceneOf(pic, 7.6)).records, chart === 'klein' ? 5.2 : 6.6, room);
         // (the rim's circle: where its middle is, and how large it is; a row of places along it, so many px inside)
         const R = (pic.disc.Rpx() / pic.disc.zoom) * z, C = [W / 2 - place[0] * R, H / 2 + place[1] * R], from = Math.atan2(H / 2 - C[1], W / 2 - C[0]);
         return inside.map((d) => { let sum = 0, n = 0; for (let along = -240; along <= 240; along += 1.5) { const a = from + along / R, x = C[0] + (R - d) * Math.cos(a), y = C[1] + (R - d) * Math.sin(a); if (!(x > 1 && y > 1 && x < W - 1 && y < H - 1)) continue; n++; sum += light(x, y); } return n > 200 ? sum / n : NaN; });
       }), [below, past] = told, at = `${chart}, ${inside.join(', ')} px inside the rim: ${below.map((v) => v.toFixed(3)).join(' ')} of the ink at 15.9 times, ${past.map((v) => v.toFixed(3)).join(' ')} at 16.5`;
-      if (chart === 'disc') assert.ok(below[0] < 0.01 && past[0] < 0.01 && below[1] > 0.04, at); else assert.ok(below[0] > 0.2, at);
+      // (narrow: as the page has them, no wider than so much of a copy. The rest is told of lines as wide as the pen, or there would be little to see going out)
+      if (narrow) assert.ok(below[0] > 0.004 && below[0] < 0.25, at); else if (chart === 'disc') assert.ok(below[0] < 0.01 && past[0] < 0.01 && below[1] > 0.04, at); else assert.ok(below[0] > 0.2, at);
       for (const [i, v] of below.entries()) assert.ok(Math.abs(past[i] - v) < 0.02 + 0.15 * v, at);
     } finally { pic.end(); }
   }
@@ -512,7 +513,8 @@ test('laid over the folding painter\'s picture by and by the marks have so much 
       // (of a line's record the ink is the numbers from the ninth on, of a mark's from the fifth, and the last of its four is how strong it is; a mark says at its thirteenth what it is)
       for (const [name, at, A, B] of [['line', 8, all.records, some.records], ['mark', 4, all.dots, some.dots]]) for (const [i, a] of A.entries()) {
         const b = B[i], kind = name === 'line' ? 'line' : a[12] === -1 ? 'arrow' : 'point'; kinds[kind]++;
-        for (let k = 0; k < a.length; k++) assert.ok(Math.abs(b[k] - (k === at + 3 ? 0.3 : 1) * a[k]) < 1e-5 * (1 + Math.abs(a[k])), `${sig}, ${kind} ${i}: its number ${k} is ${b[k]} where three tenths are laid, ${a[k]} where all is`);
+        // (and the line round a mark goes with it, whose own four are the next)
+        for (let k = 0; k < a.length; k++) assert.ok(Math.abs(b[k] - (k === at + 3 || (name === 'mark' && k === at + 7) ? 0.3 : 1) * a[k]) < 1e-5 * (1 + Math.abs(a[k])), `${sig}, ${kind} ${i}: its number ${k} is ${b[k]} where three tenths are laid, ${a[k]} where all is`);
       }
       most += Object.values(kinds).filter(Boolean).length; assert.ok(kinds.line && kinds.point, `${sig}: ${JSON.stringify(kinds)}`);
     } finally { pic.end(); }

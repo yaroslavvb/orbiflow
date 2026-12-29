@@ -14,12 +14,12 @@ import { LINE_FIELD_FS } from '../src/chain-gl-shaders.js';
 import { BAND_FIELD_SIZE, DOMAIN_H_FS, DOMAIN_MAX_WALLS } from '../src/domain-gl-shaders.js';
 import { buildFluidDomain, foldPoint, picToDomMatrix } from '../src/fluid-domain.js';
 import { toColMajor3 } from '../src/gl-math.js';
-import { apply, inv, mcross, mdot, mul, rot, tx } from '../src/hyp.js';
-import { mirrorPen } from '../src/marks.js';
+import { apply, inv, mcross, mdot, mul, rot, tx, unitPt } from '../src/hyp.js';
+import { crowdedAt, lineRoom, markMost, mirrorPen, screenScaleAt } from '../src/marks.js';
 import { cuspDepth, makeModel, parseSignature, settle, shift } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 
-const W = 700, H = 700, dpr = 2, INK = 0.62, PEN = mirrorPen(false);
+const W = 700, H = 700, dpr = 2, INK = 0.62, MOST = markMost(W, H), PEN = mirrorPen(false, MOST);
 
 /** The surface with its picture's middle so many units deep in the nearest cusp, a little to the side of a mirror, and that cusp's corner straight up. */
 function inCusp(sig, depth) {
@@ -27,19 +27,19 @@ function inCusp(sig, depth) {
   shift(m, mul(rot(turn), mul(tx(-depth - Math.log(X[2])), rot(-turn)))); shift(m, mul(aside, mul(tx(0.06), inv(aside)))); const Y = nearest(); shift(m, rot(Math.PI / 2 - Math.atan2(Y[1], Y[0]))); settle(m);
   assert.ok(Math.abs(cuspDepth(m) - depth) < 0.02, `${sig}: ${cuspDepth(m)} deep`); return m;
 }
-/** The shader over that picture, on a black ground: how strong a white ink of INK comes out at a place, css px. gone: how far the marks have gone over; steps: how many times a pixel may be folded. */
-function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, more = {}, text = DOMAIN_H_FS } = {}) {
+/** The shader over that picture, on a black ground: how strong a white ink of INK comes out at a place, css px. gone: how far the marks have gone over; steps: how many times a pixel may be folded; room: how wide a line is at the most on the surface (marks.js, lineRoom), or as wide as the pen everywhere. */
+function inked(m, { chart = 'disc', zoom = 1, gone = 0, lays = 0, steps = 56, room = 1e6, more = {}, text = DOMAIN_H_FS } = {}) {
   const G = chartGeom(chart, W, H, 0, zoom), dom = buildFluidDomain(m), { buf, wallCount, inradiusCosh } = packDomainWalls(dom), P = new Float32Array(9); toColMajor3(picToDomMatrix(m, dom).M, P);
   const row = (k) => Array.from({ length: DOMAIN_MAX_WALLS }, (_, i) => Array.from(buf.subarray(4 * (k * DOMAIN_MAX_WALLS + i), 4 * (k * DOMAIN_MAX_WALLS + i) + 4))), black = () => [0, 0, 0, 1];
   const told = {
     uWallW: row(0), uWallInv0: row(1), uWallInv1: row(2), uWallInv2: row(3), uWallCount: wallCount, uInradiusCosh: inradiusCosh, uMaxFoldSteps: steps, uPicToDom: Array.from(P), uDeepAxis: [0, 1, 0, 0], uDeepRim: [0, 0, 0, 0],
     uChart: G.chartId, uUhp: [0, 1, 1, 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: dpr, uSize: [W, H], uInvPxScale: [1 / dpr, 1 / dpr], uOpaqueRim: 0, uBakeTex: black, uBakeSize: 2048, uBakeZoom: 1, uBakeLinear: 1, uDstLinear: 1, uGroundLin: [0, 0, 0], uGroundSrgb: [0, 0, 0],
-    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uBandLaw: [0, 0, 1, 1], uMarked: 0, uMarkedTex: black, uPrintMean: [0, 0, 0, 0], uPast: [1, 0, 1, 0], uGoes: 0, uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
+    uColorSym: 0, uColorPerm0: [0, 1, 2], uDark: 1, uBands: 0, uLines: 0, uCuffs: 0, uBandLaw: [0, 0, 1, 1], uMarked: 0, uMarkedTex: black, uPrintMean: [0, 0, 0, 0], uPast: [1, 0, 1, 0], uGoes: 0, uMirror: [1, 1, 1, INK], uMirrorInk: [1, 1, 1, INK], uMirrorPen: [PEN, lays, G.Rpx / zoom, gone], uMirrorLaw: [PEN / 2, crowdedAt(MOST).lo, room], uFadeZ: [0, 0], gl_FragCoord: [0, 0, 0, 1], ...more,
   }, run = glsl(text, told), srgb = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
   const at = (x, y) => { told.gl_FragCoord = [x * dpr, (H - y) * dpr, 0, 1]; const got = run('main'); return !got ? 0 : gone > 0.5 ? srgb(got.o[0]) : got.o[0]; };
   // (how many times as large as in its piece the picture shows the place p of the plane, whichever copy it lies in)
   const M = picToDomMatrix(m, dom).M, larger = (p) => { const q = foldPoint(dom, apply(M, p)).q; return ((chart === 'klein' ? 2 : 1) * zoom * (1 + q[2])) / (1 + p[2]); };
-  return { G, at, larger, told };
+  return { G, at, larger, told, gone };
 }
 /** Where the surface's mirrors cross the picture's row y: { x, p: the place of the plane, lean: how much longer than across it the row goes over a line, up: it runs up a cusp }, from left to right. */
 function crossings(m, G, y, far = 4.6) {
@@ -51,11 +51,12 @@ function crossings(m, G, y, far = 4.6) {
   }
   return out.sort((a, b) => a.x - b.x).filter((c, i, l) => !i || c.x - l[i - 1].x > 1e-4);
 }
-/** The lines that stand by themselves in that row, `clear` px and more from the next: how wide each comes out, css px across it, by all of its ink. */
-function widths(m, look, y, clear = 5) {
-  const all = crossings(m, look.G, y), out = [];
+/** The lines that stand by themselves in that row, `clear` px and more from the next, farther than where they begin to go out for it: how wide each comes out, css px across it, by all of its ink. */
+function widths(m, look, y, clear = SWOLLEN * crowdedAt(MOST).hi) {
+  const all = crossings(m, look.G, y), out = [], reach = (o) => (0.5 * SWOLLEN * PEN + 1 / dpr) * Math.min(40, o.lean);
   for (const [i, c] of all.entries()) {
-    const left = i ? c.x - all[i - 1].x : 99, right = i < all.length - 1 ? all[i + 1].x - c.x : 99, half = Math.min(9, left / 2, right / 2); if (half < clear / 2 || c.lean > 1.6 || Math.hypot(c.x - look.G.cx, y - look.G.cy) > 0.87 * look.G.Rpx) continue;
+    // (as the atlas has them they go out by how far apart they stand in it, where a copy that is larger here has them nearer)
+    const near = clear * (look.gone ? 1 : Math.max(1, look.larger(c.p))), beside = [all[i - 1], all[i + 1]].filter(Boolean), apart = Math.min(99, ...beside.map((o) => Math.abs(o.x - c.x))), half = Math.min(9, apart / 2, ...beside.map((o) => Math.abs(o.x - c.x) - reach(o))); if (apart < near || half < reach(c) || c.lean > 1.6 || Math.hypot(c.x - look.G.cx, y - look.G.cy) > 0.87 * look.G.Rpx) continue;
     let sum = 0; for (let k = Math.ceil((c.x - half) * dpr); k < (c.x + half) * dpr; k++) sum += look.at((k + 0.5) / dpr, y) / dpr;
     out.push({ ...c, wide: sum / (INK * c.lean), larger: look.larger(c.p) });
   }
@@ -79,13 +80,31 @@ test('once they have gone over the mirrors are as wide as the pen wherever they 
   let lines = 0;
   for (const [sig, chart, zoom] of [['*23∞', 'disc', 1], ['*23∞', 'klein', 1], ['*∞∞∞', 'disc', 2.2], ['22*∞', 'klein', 1.3]]) {
     const m = inCusp(sig, 1.1), look = inked(m, { chart, zoom, gone: 1 });
-    // (of a row that has the pattern's unit 7 px wide and more, and the lines past where they begin to go out up the cusp)
-    for (const y of [352.25, 480.25]) for (const l of widths(m, look, y, 6)) { if (project(look.G, l.p)[2] < 14) continue; lines++; assert.ok(Math.abs(l.wide / PEN - 1) < 0.08, `${sig}, ${chart} at ${zoom} times, at ${l.x.toFixed(1)}, ${y}: ${l.wide.toFixed(2)} px wide, the pen ${PEN}`); }
+    // (of a row that has the pattern's unit 14 px wide and more, and the lines past where they begin to go out up the cusp)
+    for (const y of [352.25, 480.25]) for (const l of widths(m, look, y)) { if (project(look.G, l.p)[2] < 28) continue; lines++; assert.ok(Math.abs(l.wide / PEN - 1) < 0.08, `${sig}, ${chart} at ${zoom} times, at ${l.x.toFixed(1)}, ${y}: ${l.wide.toFixed(2)} px wide, the pen ${PEN}`); }
     // (the corner at infinity is right over the middle: up to it the lines close in, and where they are a px apart none is left)
     const { G } = look, tip = chart === 'klein' ? null : G.cy - G.Rpx, light = (d) => { let s = 0; for (let x = -3; x < 3; x += 0.25) s += look.at(G.cx + 0.06 * G.Rpx * (d / G.Rpx) + x, tip + d) / 24; return s; };
     if (tip !== null && tip > 0) assert.ok(light(0.02 * G.Rpx) < 0.01 && light(0.62 * G.Rpx) > 0.05, `${sig}: ${light(0.02 * G.Rpx)} of the ink by the tip, ${light(0.62 * G.Rpx)} far down`);
   }
   assert.ok(lines > 40, `${lines} lines`);
+});
+
+// (his note of Thu 17 Dec 2026: "as everything around it shrinks, the generator size should also shrink")
+test('and none is wider than so much of a copy: toward the rim they are as narrow as the other painters have them', () => {
+  let narrow = 0, whole = 0;
+  for (const [m, chart, zoom] of [[makeModel(parseSignature('*237')), 'disc', 1.4], [makeModel(parseSignature('*642')), 'klein', 1], [inCusp('*23∞', 1.1), 'disc', 1], [makeModel(parseSignature('*2223')), 'klein', 1.3]]) {
+    const room = lineRoom(m), { G, at } = inked(m, { chart, zoom, gone: 1, room }), lines = scene(m, 4.4, { cache: false }).segs.map(([a, b, , tips]) => { const n = mcross(a, b), l = Math.sqrt(mdot(n, n)); return { a, b, n: n.map((v) => v / l), up: !!tips }; });
+    // (each stretch of a mirror in its middle, where no other one is near)
+    for (const { a, b, n, up } of lines) {
+      const p = unitPt([0, 1, 2].map((i) => a[i] + b[i])), [x, y] = project(G, p), k = screenScaleAt('H', G, x, y), want = Math.min(PEN, room * k); if (!(x > 12 && y > 12 && x < W - 12 && y < H - 12 && k > 12) || up) continue;
+      if (lines.some((o) => { const c = Math.abs(mdot(n, o.n)); return Math.abs(c - 1) > 1e-6 && Math.asinh(Math.abs(mdot(p, o.n))) * k < 9; })) continue;
+      // (straight across it on the screen, by the way along it: Klein's chart keeps no angle)
+      const [x2, y2] = project(G, unitPt(p.map((v, i) => v + 1e-4 * (b[i] - a[i])))), l = Math.hypot(x2 - x, y2 - y); let wide = 0; for (let s = -4; s < 4; s += 0.125) wide += (0.125 * at(x - (s * (y2 - y)) / l, y + (s * (x2 - x)) / l)) / INK;
+      if (want < 0.95 * PEN) narrow++; else whole++;
+      assert.ok(Math.abs(wide - want) < 0.09 * want + 0.05, `${chart} at ${zoom} times, at ${x.toFixed(1)}, ${y.toFixed(1)}: ${wide.toFixed(2)} px wide for ${want.toFixed(2)}, the unit ${k.toFixed(0)} px`);
+    }
+  }
+  assert.ok(narrow > 12 && whole > 25, `${narrow} narrower than the pen, ${whole} as wide`);
 });
 
 // (Most of the picture lies in the arms of the cusps, and only by their tips do the lines come close: elsewhere the shader spares itself the rest)
@@ -120,7 +139,7 @@ test('while the marks go over the picture is the atlas that has them and the one
 test('a mirror up a cusp is laid twice where the surface is one side of a mirror, as the other painter lays it, and the others once', () => {
   const m = inCusp('*23∞', 0.9), once = inked(m, { gone: 1 }), twice = inked(m, { gone: 1, lays: 1 }), seen = { up: 0, other: 0 };
   for (const y of [352.25, 470.25, 540.25]) for (const [i, c, all] of ((l) => l.map((c, i) => [i, c, l]))(crossings(m, once.G, y))) {
-    if (project(once.G, c.p)[2] < 25 || all.some((o, j) => j !== i && Math.abs(o.x - c.x) < 7)) continue; const [a, b] = [once, twice].map((l) => l.at(c.x, y)); seen[c.up ? 'up' : 'other']++;
+    if (project(once.G, c.p)[2] < 50 || all.some((o, j) => j !== i && Math.abs(o.x - c.x) < 7)) continue; const [a, b] = [once, twice].map((l) => l.at(c.x, y)); seen[c.up ? 'up' : 'other']++;
     assert.ok(Math.abs(a - INK) < 0.03 && Math.abs(b - (c.up ? 1 - (1 - INK) ** 2 : INK)) < 0.03, `${c.up ? 'up the cusp' : 'another'} at ${c.x.toFixed(1)}, ${y}: ${a.toFixed(3)} and ${b.toFixed(3)}`);
   }
   assert.ok(seen.up > 6 && seen.other > 3, JSON.stringify(seen));

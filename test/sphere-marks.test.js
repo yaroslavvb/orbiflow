@@ -6,7 +6,7 @@ import { sceneSphere } from '../src/sphere.js';
 import { projectSphere, SPHERE_CHARTS, sphereChartGeom } from '../src/sphere-chart.js';
 import { sphereMarkAxes, appendSphereMark, globeMarkRadius } from '../src/sphere-marks.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
-import { MARK_MAX, MARK_FLOOR, markRefScale, markLocalRadius } from '../src/marks.js';
+import { MARK_MAX, MARK_FLOOR, markMost, markRefScale, markLocalRadius } from '../src/marks.js';
 import { pick } from '../tools/lib/devices.mjs';
 
 const hisView = '-0.2385222_0.906087_-0.0706005_0.3422413';
@@ -69,13 +69,16 @@ test('the globe overlay and its GL counterpart both compress every shape toward 
       if (z < 0) { assert.deepEqual(points, []); continue; }
       const front = [];
       if (order < 10) appendSphereMark({ moveTo: (x,y) => front.push([x,y]), lineTo: (x,y) => front.push([x,y]), closePath() {} },
-        order, 0, 0, globeMarkRadius(Rpx), [1,0,0,1]);
+        order, 0, 0, globeMarkRadius(Rpx, markMost(W, H)), [1,0,0,1]);
       else front.push([1,0]);
-      assert.equal(points.length, front.length);
-      points.forEach(([u, v], i) => {
+      // (the line round a mark is laid before it, the same shape a little larger: a badge has none)
+      const rim = order < 10 ? points.slice(0, front.length) : [], own = points.slice(rim.length);
+      assert.equal(own.length, front.length);
+      own.forEach(([u, v], i) => {
         assert.ok(Math.abs(u - (cx + x*Rpx) - z * front[i][0]) < 1e-8);
         assert.ok(Math.abs(v - cy - front[i][1]) < 1e-8);
       });
+      rim.forEach(([u, v], i) => { const out = Math.hypot((u - cx - x*Rpx) / z, v - cy) - Math.hypot(...front[i]); assert.ok(out > 1 && out < 5, `order ${order}, ${z}: the line round it reaches ${out} px farther`); });
     }
   }
 });
@@ -156,7 +159,8 @@ test('sphere overlay painter renders *532 cone marks proportionally to local sca
       const minSpan = Math.min(...spans), maxSpan = Math.max(...spans);
       assert.ok(Object.values(markStats.big).every((b) => b.r <= MARK_MAX + 1e-6), `${chart}: markStats <= MARK_MAX`);
       if (chart !== 'lambert') {
-        assert.ok(maxSpan > 0.5 && maxSpan <= MARK_MAX * 2.5, `${chart}: span in bounds (${minSpan.toFixed(2)}..${maxSpan.toFixed(2)})`);
+        // (the longest is a lens's, from tip to tip, with the line round it)
+        assert.ok(maxSpan > 0.5 && maxSpan <= MARK_MAX * 2.9, `${chart}: span in bounds (${minSpan.toFixed(2)}..${maxSpan.toFixed(2)})`);
       } else {
         assert.ok(maxSpan > 0.5, `${chart}: draws marks`);
       }

@@ -8,7 +8,6 @@ import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
 import { sameView } from './three-planes.js';
 import { inv3, parseHexRgb, rgbToLin, smooth } from './gl-math.js';
 import { LANDS, inversePlane, printFrame } from './printed-unfold.js';
-import { ballInPane, clearOfPane } from './open-wall.js';
 import { isDiscShape } from './printed-shapes.js';
 import { chartGeom, viewRadius } from './chart.js';
 import { seamsSeen } from './open-seams.js';
@@ -22,7 +21,7 @@ import { WHOLE } from './open-shape.js';
 import { fadeCol, mirrorCol } from './gl3-mesh.js';
 import { TINT, TINTS, tintsOf, tintTable } from './body-tints.js';
 import { featuresOf } from './model.js';
-import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
+import { GLOBE_DEPTH_GLSL, SHADE_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
 import { FINER, PARTS, SMALL, WORN, inkOf } from './open-picture.js';
@@ -271,10 +270,11 @@ uniform vec4 uGlobe;
 uniform float uGlobePx;                                   // the globe's radius, px
 uniform vec3 uGlobeShine, uGlobeRim;
 ${GLOBE_LIGHT_GLSL}
+${SHADE_GLSL}
 /** A colour of the globe in its light, at q of its radius from the middle; seen from within, through where a copy is still to come, it lies in the shade. */
 vec3 globeLit(vec3 c, vec3 q) {
   vec3 lit = mix(c, linToSrgb(applyGlobeLighting(srgbToLin(c), q.xy, vec2(0.), 1., uGlobeShine, uGlobe.y)), uGlobe.x);
-  return lit*mix(.42, 1., smoothstep(-.12, .06, q.z));
+  return lit*shadeAt(q.z);
 }
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.
@@ -500,8 +500,6 @@ const SHUT_TILL = 0.02;
 const SHUT_INK = 0.45;
 /** The copies fewer sides away from the tile than this are the near ones. */
 const NEAR = 3;
-/** Where a hand has turned a ball so that less than this of what is open lies in the pane, its outline comes up (open-wall.js, ballInPane). */
-const LITTLE = 0.4;
 /** How far a flat surface's end pales in the bare figure (gl3-shaders.js, vT.y 2). */
 const PALE = 0.72;
 function shutLeft({ shape, t, plain }) {
@@ -881,7 +879,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
       gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.uniform1f(u.uGone, 0);
     } else copiesOver(made, more ?? shape.copies);
     if (pen) edging(last, made);
-    if (pen && f.ball && frame.hand && !last) edges.outline(pen, 1 - smooth(ballInPane(shape, tile, f, clearOfPane(w, openW, frame.foot)) / LITTLE));
+    // (a ball that has drawn back, for its tile has been turned aside, is seen by its outline: open-ball.js)
+    if (pen && f.outline > 0 && !frame.outlined) edges.outline(pen, f.outline);
     /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. But not beyond the waist of a funnel, where no copy lies either. */
     // (deep: they lay their depth. Not where the whole sheet comes over them)
     function copiesOver(made, copies = shape.copies, deep = true) {
@@ -963,6 +962,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
+  /** The outline of a ball that went in or out while the shutter was open, laid over the picture that has come of that, which has none (frame.outlined). rounds: where it was (open-ball.js, roundsOf);  pen: { w, h, px, theme };  ground: what it is seen on. */
+  draw.outline = (rounds, pen, ground) => edges?.swept(pen, rounds, ground);
   /** The seams of the open tile and of the copies beside it, as they were last drawn (open-seams.js); null while the figure is on its way, and of one that does not open. */
   draw.seams = () => (told ? seamsSeen(told, draw.spot) : null);
   /**

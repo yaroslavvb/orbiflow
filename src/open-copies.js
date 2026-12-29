@@ -12,6 +12,7 @@
 //        at(i, share)   where copy i stands when `share` of all of them are made: a matrix, null until it leaves. (On its way over a mirror it is no
 //                       motion of the plane but the picture of one in space, seen from above: three-planes.js, partWay). One that hangs on a copy that is on its way goes with it
 //        landed(share)  how many of them are at rest by then: they are told in the order that they come to it, the tile itself first
+//        came(i, share)  how much of its own way copy i has made by then, 0 to 1
 //        depth(i)       how many sides lie between it and the tile
 //        cover(share)   how far from the middle those at rest cover the plane by then
 //        far(share)     how far out they reach that have set off by then;   begun(share): so many of them, from the first on, the tile with them;   ring: the places round the tile
@@ -303,5 +304,5 @@ export function* openCopies({ plane, sides, mirrors, ring, reach, most = 700, me
       mine(i) { if (!own) { const back = plane.inv(by); own = new Uint8Array(list.length); for (const c of copies) { const p = found.at(plane.unit(apply(mul(back, c.g), O))); if (p?.i !== undefined) own[p.i] = 1; } } return !!own[i]; },
     });
   }
-  return { net, roundTo, count: N, takes, at, landed, depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
+  return { net, roundTo, count: N, takes, at, landed, came: (i, made) => (i ? Math.max(0, Math.min(1, (made - copies[i].t0) / (copies[i].t1 - copies[i].t0))) : 1), depth: (i) => copies[i].depth, cover: (made) => covers[landed(made)], far: (made) => steps.reduce((f, s) => (s.t0 < made ? s.far : f), copies[0].far), begun: (made) => copies.reduce((n, c) => n + (c.index === 0 || c.t0 < made), 0), ring, steps, capped: beyond < reach, about };
 }
