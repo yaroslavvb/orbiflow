@@ -79,8 +79,9 @@ one of them for a visit. With two some pictures miss their refresh. From 416 sec
 | Orbiflow Mini, always three | 13.1 | .8 |
 
 A filter that changes nothing (`brightness(1)`) on the box of the canvases makes it three. With the square it lost none in
-two fresh starts of nine seconds, and without the square 17 and 14 a second. It costs a refresh of delay under the hand,
-which is Yaroslav's to weigh.
+two fresh starts of nine seconds, and without the square 17 and 14 a second. It costs a refresh of delay under the hand.
+Since the evening of 28 Dec 2026 the full app has it in Chrome on a Mac, to be tried at his word (`src/third-refresh.js`);
+`?opt=mac.third:0` in the address takes it away.
 
 ## What the squares count
 

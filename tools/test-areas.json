@@ -746,6 +746,7 @@
     "src/tc-turn.js": "fluid",
     "src/tc-ui.js": "model",
     "src/telemetry-transport.js": "meters",
+    "src/third-refresh.js": "motion",
     "src/three-planes.js": "unfold",
     "src/tile-locate.js": "pane",
     "src/tile-set.js": "pane",
