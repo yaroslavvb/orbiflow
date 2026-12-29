@@ -1,3 +1,4 @@
+// The teaching example in docs/orbiflow-mini, not Orbiflow Mini.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dot, lift, project, reflection, star642, transform } from '../docs/orbiflow-mini/geometry.js';

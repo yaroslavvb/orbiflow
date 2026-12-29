@@ -18,9 +18,7 @@ import {
   times,
   total,
 } from '../math.js';
-import { viewer } from '../viewer.js';
-import { update } from '../viewer/state.js';
-import { close, fingers, heldBy, load, same, sampleFor, shaped, stand } from './kit.js';
+import { close, fingers, heldBy, same, sampleFor, shaped, stand } from './kit.js';
 import { gestures, ipad, played, way } from './gestures.js';
 
 const line = (far, [x, y], [across, down]) => [(t) => [x + across * far(t), y + down * far(t)]];
@@ -32,10 +30,11 @@ const pinch = (half, [x, y] = [0, 0], turned = () => 0) =>
 const fast = way(1.5);
 
 // A chart on an iPad, at 120 pictures a second. Without walls the pose stays in one tile.
-function glass(chart, { link = '&paused=1', walls = [], ...options } = {}) {
-  const state = load(`#k=${sampleFor(chart)}&chart=${chart.id}&print=quotient${link}`);
+function glass(chart, { walls = [], ...options } = {}) {
+  const link = `#k=${sampleFor(chart)}&chart=${chart.id}&print=quotient&paused=1`;
+  const hand = stand(link, ipad, { hz: 120, ...options });
+  const { state } = hand;
   if (walls) state.scene = { ...state.scene, walls };
-  const hand = stand(state, ipad, { hz: 120, ...options });
   const { G } = state.scene;
   const lens = () => {
     const { center, radius } = hand.eye.view();
@@ -55,7 +54,7 @@ function glass(chart, { link = '&paused=1', walls = [], ...options } = {}) {
   }
   // How many pixels of the middle it is from a point there before to the one there now.
   const gone = (point) => G.dist(point, under([0, 0])) * hand.step().scale;
-  return { ...hand, state, under, placeOf, lens, gone };
+  return { ...hand, under, placeOf, lens, gone };
 }
 const plane = shaped.find((c) => c.id === 'plane');
 // Those that a hand can take any way. A strip only goes along, and a rosette round.
@@ -90,27 +89,27 @@ test('two fingers run on the same however far apart they lift, and a finger that
   // Its own way after the first lift is no pinch any more.
   for (const gap of [1, 9, 17, 30, 60]) close(zoomAfter(gap), once, `${gap} ms`, 0.04);
   // The last one goes on alone, and the picture with it.
-  const { play, under, eye } = glass(shaped[0]);
+  const { touch, under, eye } = glass(shaped[0]);
   const ways = [() => [-100, 0], (t) => [100 + way(0.4)(t), 40]];
   const events = fingers(ways, [150, 700]).filter(([ms, type]) => ms < 600 || type !== 'up');
-  play(events.filter(([ms]) => ms < 300));
+  touch(events.filter(([ms]) => ms < 300));
   const { radius } = eye.view();
   const place = events
     .filter(([ms, , id]) => id === 2 && ms < 300)
     .at(-1)
     .slice(3);
-  play([[0, 'move', 2, ...place]], 400);
+  touch([[0, 'move', 2, ...place]], 400);
   const held = under(place);
-  play([[0, 'move', 2, place[0] + 80, place[1] - 30]], 400);
+  touch([[0, 'move', 2, place[0] + 80, place[1] - 30]], 400);
   close(under([place[0] + 80, place[1] - 30]), held, 'the point under it', 1e-6);
   close(eye.view().radius, radius, 'no zoom', 1e-3);
 });
 
 test('a tap, a finger that rests and a slow one let go of nothing', () => {
   const runs = (ways, lifts, type) => {
-    const { play, eye } = glass(shaped[0]);
+    const { touch, eye } = glass(shaped[0]);
     const before = eye.view();
-    const shots = play(fingers(ways, lifts), 1500, type);
+    const shots = touch(fingers(ways, lifts), 1500, type);
     const last = [lifts].flat().at(-1) + 8;
     return { gone: total(shots.filter(({ ms }) => ms > last + 120).map(({ step }) => step)), before, eye };
   };
@@ -138,9 +137,9 @@ test('a tap, a finger that rests and a slow one let go of nothing', () => {
   const [, , , x] = flick.at(-1);
   const rolled = [...flick.slice(0, -1), [167, 'move', 1, x - 1, 0], [175, 'up', 1, x - 2, 0]];
   const far = (events) => {
-    const { play, placeOf, under } = glass(plane);
+    const { touch, placeOf, under } = glass(plane);
     const point = under([0, 0]);
-    play(events, 4000);
+    touch(events, 4000);
     return placeOf(point)[0];
   };
   assert.ok(far(rolled) > 0.6 * far(flick), `${far(rolled)} px, and ${far(flick)} without`);
@@ -170,8 +169,8 @@ test('a flick never speeds up or stops short, wherever it is and whatever the ch
         [0, 1],
       ],
     ]) {
-      const { play } = glass(chart, { walls: null });
-      const shots = play(fingers(line(fast, place, direction), 150), 900);
+      const { touch } = glass(chart, { walls: null });
+      const shots = touch(fingers(line(fast, place, direction), 150), 900);
       const name = `${chart.id} from ${place} to ${direction}`;
       // The ends of a chart take or bring points, so look at the fastest of eight pictures.
       const runs = shots.filter(({ ms }) => ms > 158 + 60).map(({ step }) => step);
@@ -185,9 +184,9 @@ test('a flick never speeds up or stops short, wherever it is and whatever the ch
 test('a flick up a cusp or out in a funnel comes to its end softly, and does not go on later', () => {
   for (const chart of shaped.filter(({ id }) => ['disc', 'band'].includes(id)))
     for (const sig of ['iii', '22f']) {
-      const { play, step } = stand(load(`#k=${sig}&chart=${chart.id}&paused=1`), ipad, { hz: 120 });
+      const { touch, step } = stand(`#k=${sig}&chart=${chart.id}&paused=1`, ipad, { hz: 120 });
       for (let i = 0; i < 3; i++) {
-        play(fingers(line(way(2), [0, 0], [0, 1]), 130));
+        touch(fingers(line(way(2), [0, 0], [0, 1]), 130));
         const steps = range(240).map(() => step().step);
         const stood = steps.indexOf(0);
         const more = stood < 0 ? 0 : Math.max(...steps.slice(stood));
@@ -197,8 +196,8 @@ test('a flick up a cusp or out in a funnel comes to its end softly, and does not
 });
 
 test('the picture comes close behind two fingers from their first pixel on', () => {
-  const { play } = glass(plane);
-  const shots = play(
+  const { touch } = glass(plane);
+  const shots = touch(
     fingers(
       pinch((t) => 80 + 0.5 * t),
       400,
@@ -218,9 +217,9 @@ test('the picture goes evenly under a hand, and starts and stops softly', () => 
     [60, 120, 0.26],
     [60, 60, 0.26],
   ]) {
-    const { play } = glass(plane, { hz });
+    const { touch } = glass(plane, { hz });
     const go = way(1, { up: 1, slow: 300, down: 1 });
-    const shots = play(fingers(line(go, [-200, 0], [1, 0]), 700, rate));
+    const shots = touch(fingers(line(go, [-200, 0], [1, 0]), 700, rate));
     const each = 1000 / hz;
     const steps = shots.map(({ step }) => step / each);
     const middle = steps.filter((_, i) => shots[i].ms > 170 && shots[i].ms < 300);
@@ -245,7 +244,7 @@ const round = (places) => (t) => {
 
 test('a point stays under the finger in every chart, over the rim and back too', () => {
   for (const chart of free) {
-    const { eye, play, under, gone } = glass(chart);
+    const { eye, touch, under, gone } = glass(chart);
     const [side, edge] = [0.85, 0.9].map((part) => Math.round(part * eye.view().radius));
     // Near the middle, then in from the rim, then beyond it and back the same way.
     for (const places of [
@@ -268,13 +267,13 @@ test('a point stays under the finger in every chart, over the rim and back too',
       const middle = under([0, 0]);
       const held = under(from);
       const events = fingers([round(places)], 400 * (places.length - 1));
-      play([...events.slice(0, -1), [events.at(-1)[0], 'move', 1, ...last]], 300);
+      touch([...events.slice(0, -1), [events.at(-1)[0], 'move', 1, ...last]], 300);
       // Peirce repeats its square, and the point may be seen in another one.
       const error = places.length < 3 ? 1e-6 : 0.02;
       if (!radial(chart)) close(under(last), held, `${chart.id} from ${from}`, error);
       // Where a disc is too narrow far out, its middle goes as far as the finger.
       else if (places.length < 3) close(gone(middle), apart(from, last), chart.id, 0.02);
-      play([[0, 'up', 1, ...last]], 200);
+      touch([[0, 'up', 1, ...last]], 200);
     }
   }
 });
@@ -305,14 +304,14 @@ test('a strip goes along with a finger from anywhere and lies level, and a ring 
       const off = ({ under }, place, [x]) => mod(under(place)[0] - x + 8, 16) - 8;
       const [held, between] = [stroke, two].map(({ under }) => under(from));
       const events = fingers([round([from, ...ways])], 400 * ways.length);
-      stroke.play([...events.slice(0, -1), [events.at(-1)[0], 'move', 1, ...last]], 300);
+      stroke.touch([...events.slice(0, -1), [events.at(-1)[0], 'move', 1, ...last]], 300);
       // Two that part and turn keep what is between them there, and turn a ring only by their share.
       const parted = pinch(
         (t) => 60 + t / 10,
         from,
         (t) => t / 900,
       );
-      two.play(
+      two.touch(
         fingers(parted, 300).filter(([, type]) => type !== 'up'),
         300,
       );
@@ -341,14 +340,14 @@ test('two fingers that go round the middle of a ring or a rosette turn it as muc
       ['both on one side', round(150, 0), round(240, 0.7)],
       ['one close to the middle', round(60, 0)],
     ]) {
-      const { play, under } = glass(chart);
+      const { touch, under } = glass(chart);
       const top = under([0, -220]);
       const events = fingers(ways, 300).map(([ms, type, ...at]) => [
         ms,
         type === 'up' ? 'move' : type,
         ...at,
       ]);
-      play(events, 300);
+      touch(events, 300);
       const said = `${chart.kind}, ${name}`;
       close(under(times(220, [Math.sin(0.75), -Math.cos(0.75)])), top, said, 0.05);
     }
@@ -356,13 +355,13 @@ test('two fingers that go round the middle of a ring or a rosette turn it as muc
 
 test('a rosette goes round with a finger, and its point stays in the middle', () => {
   const chart = shaped.find((c) => c.turns && c.kind === 'rosette');
-  const { play, under, lens, eye, state } = glass(chart);
+  const { touch, under, lens, eye, change } = glass(chart);
   const round = (t) => times(220, [Math.sin(t / 400), -Math.cos(t / 400)]);
   const held = under(round(0));
   const events = fingers([round], 1200);
-  play([...events.slice(0, -1), [1200, 'move', 1, ...round(1200)]], 300);
+  touch([...events.slice(0, -1), [1200, 'move', 1, ...round(1200)]], 300);
   close(under(round(1200)), held, 'the point under it', 0.01);
-  play([[0, 'up', 1, ...round(1200)]], 2000);
+  touch([[0, 'up', 1, ...round(1200)]], 2000);
   const { matrix } = eye.pose();
   close(placeOf(matrix), ORIGIN, 'the middle');
   // Two fingers with the point between them bring it nearer and turn it, and still it stands there.
@@ -371,7 +370,7 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
     [50, 30],
     (t) => t / 900,
   );
-  play(fingers(parted, 300), 1000);
+  touch(fingers(parted, 300), 1000);
   assert.ok(eye.view().zoom > 1.4 && !same(eye.pose().matrix, matrix, 0.1));
   close(lens().slice(0, 2), [0, 0]);
   close(placeOf(eye.pose().matrix), ORIGIN);
@@ -379,11 +378,9 @@ test('a rosette goes round with a finger, and its point stays in the middle', ()
   // middle again.
   const turned = eye.pose().matrix;
   for (const id of ['riemann', 'plane']) {
-    const last = state.chart;
-    Object.assign(state, update(state, { chart: id }));
-    eye.refit(last);
+    change({ chart: id });
     close(eye.pose().matrix, turned, id);
-    play(fingers(line(fast, [0, 0], [0.8, 0.6]), 200), 500);
+    touch(fingers(line(fast, [0, 0], [0.8, 0.6]), 200), 500);
     const middle = under(lens().slice(0, 2));
     assert.equal(same(middle, ORIGIN, 0.1), id === 'plane', id);
   }
@@ -396,16 +393,16 @@ test('a hand rolls a ball right round, any way, and what lies on it stays there'
       [0, -1],
       [0.6, 0.8],
     ]) {
-      const { eye, play, under } = glass(chart);
+      const { eye, touch, under } = glass(chart);
       const { matrix, ball } = eye.pose();
       const said = `${chart.kind} to ${[across, down]}`;
       // Six strokes, each a sixth of the way round. The farthest point comes by in front.
       const [from, to] = [-240, 240].map((x) => [x * across, x * down]);
       const turns = range(6).map(() => {
         const held = under(from);
-        play([...fingers([round([from, to])], 400).slice(0, -1), [400, 'move', 1, ...to]], 300);
+        touch([...fingers([round([from, to])], 400).slice(0, -1), [400, 'move', 1, ...to]], 300);
         close(under(to), held, said, 1e-6);
-        play([[0, 'up', 1, ...to]], 200);
+        touch([[0, 'up', 1, ...to]], 200);
         return eye.pose().ball;
       });
       assert.ok(Math.min(...turns.map((turn) => turn[8])) < -0.8, said);
@@ -418,16 +415,16 @@ test('a hand rolls a ball right round, any way, and what lies on it stays there'
 
 test('a hand that holds the farthest point takes it along, and a flick runs on over it', () => {
   for (const chart of balls) {
-    const { eye, play, lens } = glass(chart);
+    const { eye, touch, lens } = glass(chart);
     const { matrix } = eye.pose();
     eye.reset({ ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] });
     const events = fingers(line(way(0.4), [0, 0], [0.8, -0.6]), 400);
-    play(events.slice(0, -1), 300);
+    touch(events.slice(0, -1), 300);
     // Where the south pole of the ball stands on the screen.
     const { ball } = eye.pose();
     close(times(lens()[2], [-ball[6], ball[7]]), events.at(-2).slice(3), chart.kind, 0.01);
-    play([[0, ...events.at(-1).slice(1)]], 100);
-    const steps = play(fingers(line(fast, [-200, 20], [1, 0]), 150), 900).map(({ step }) => step);
+    touch([[0, ...events.at(-1).slice(1)]], 100);
+    const steps = touch(fingers(line(fast, [-200, 20], [1, 0]), 150), 900).map(({ step }) => step);
     assert.ok(Math.max(...steps) > 5 && Math.max(...steps) < 60, `${chart.kind}: ${Math.max(...steps)} px`);
     assert.deepEqual(eye.pose().matrix, matrix, chart.kind);
   }
@@ -435,7 +432,7 @@ test('a hand that holds the farthest point takes it along, and a flick runs on o
 
 test('a round of strokes leaves the picture as it was, and a band is always level', () => {
   for (const chart of shaped.filter((c) => c.kind === 'H' && !radial(c))) {
-    const { eye, play, state } = glass(chart);
+    const { eye, touch, state } = glass(chart);
     const start = eye.pose();
     const { G } = state.scene;
     // Round a triangle, in three strokes. Where the same point is in the middle again the
@@ -446,13 +443,13 @@ test('a round of strokes leaves the picture as it was, and a band is always leve
       [20, -160],
       [-150, 100],
     ];
-    for (let i = 0; i < 3; i++) play(fingers([round([corners[i], corners[i + 1]])], 480), 400);
+    for (let i = 0; i < 3; i++) touch(fingers([round([corners[i], corners[i + 1]])], 480), 400);
     const way = () => mul(G.inverse(start.matrix), eye.pose().matrix);
     const [x, y] = apply(way(), ORIGIN);
     close(way(), G.slide(G.dist(ORIGIN, apply(way(), ORIGIN)), Math.atan2(y, x)), chart.id, 0.01);
     if (!chart.level) continue;
     // Any way in it goes along its line, and then straight up or down from there.
-    play(
+    touch(
       fingers(
         [
           round([
@@ -473,9 +470,9 @@ test('a round of strokes leaves the picture as it was, and a band is always leve
 test('a band goes on and on, up as well as down', () => {
   const band = shaped.find((c) => c.level);
   for (const down of [1, -1]) {
-    const { play, eye, state } = glass(band, { walls: null });
+    const { touch, eye, state } = glass(band, { walls: null });
     const stroke = fingers(line(way(1), [10, -150 * down], [0, down]), 300);
-    const ways = range(30).map(() => total(play(stroke, 700).map(({ step }) => step)));
+    const ways = range(30).map(() => total(touch(stroke, 700).map(({ step }) => step)));
     for (const [i, far] of ways.entries()) close(far, ways[0], `stroke ${i}`, 0.03);
     const { matrix } = eye.pose();
     close(mul(state.scene.G.inverse(matrix), matrix), I3, 'the view is still a motion', 1e-6);
@@ -484,13 +481,13 @@ test('a band goes on and on, up as well as down', () => {
 
 test('what begins beside the picture holds nothing, and runs on by its middle', () => {
   for (const chart of free.filter((c) => c.round && !radial(c))) {
-    const { eye, play } = glass(chart);
+    const { eye, touch } = glass(chart);
     const before = eye.view();
     const events = fingers(line(way(1), [600, 160], [0, -1]), 300);
-    play(events.slice(0, -1));
+    touch(events.slice(0, -1));
     assert.deepEqual(heldBy(chart, eye.view()), heldBy(chart, before), chart.id);
     // As in the full app, where such a flick is not lost.
-    const shots = play([[0, 'up', 1, ...events.at(-1).slice(3)]], 1500);
+    const shots = touch([[0, 'up', 1, ...events.at(-1).slice(3)]], 1500);
     assert.ok(total(shots.map(({ step }) => step)) > 100, chart.id);
   }
 });
@@ -509,14 +506,14 @@ test('a flick that comes and goes between two pictures takes the picture along',
 
 test('two fingers slide the middle, and pinch and twist about the place between them', () => {
   for (const chart of free) {
-    const { eye, play, under, placeOf, lens, gone } = glass(chart);
+    const { eye, touch, under, placeOf, lens, gone } = glass(chart);
     // A slide goes as far as the fingers, wherever they are. On a ball that they turn they hold what is between them.
     if (!chart.pans && !chart.level) {
       const middle = under([0, 0]);
       const between = under([180, 120]);
       const slide = [-1, 1].map((side) => (t) => [180 + 90 * side, 120 - way(0.4)(t)]);
       const events = fingers(slide, 400).filter(([, type]) => type !== 'up');
-      play(events, 300);
+      touch(events, 300);
       const [x, y] = placeOf(middle);
       const far = way(0.4)(events.at(-1)[0]);
       if (chart.ball) close(under([180, 120 - far]), between, chart.id, 0.01);
@@ -524,7 +521,7 @@ test('two fingers slide the middle, and pinch and twist about the place between 
         assert.ok(y < 0 && Math.abs(x) < 1, `${chart.id}: to ${[x, y]}`);
         close(gone(middle), far, chart.id, 0.02);
       }
-      play(
+      touch(
         [
           [0, 'up', 1, 90, 120 - far],
           [0, 'up', 2, 270, 120 - far],
@@ -541,7 +538,7 @@ test('two fingers slide the middle, and pinch and twist about the place between 
     const half = (t) => 100 + 50 * Math.min(1, t / 300);
     const twist = (t) => Math.min(0.4, t / 700);
     const pinched = fingers(pinch(half, at, twist), 500).filter(([, type]) => type !== 'up');
-    play(pinched, 300);
+    touch(pinched, 300);
     close(eye.view().zoom / zoom, 1.5, chart.id, 0.01);
     if (ball(chart) || chart.level) close(lens().slice(0, 2), stood.slice(0, 2), chart.id);
     if (!radial(chart) || !chart.centered) close(under(at), held, `${chart.id}, what is between them`, 0.02);
@@ -551,8 +548,8 @@ test('two fingers slide the middle, and pinch and twist about the place between 
 test('the picture goes on from the hand into its run without a leap, and keeps up after a pause', () => {
   for (const hz of [60, 120])
     for (const rate of [60, 120, 240]) {
-      const { play } = glass(plane, { hz });
-      const shots = play(fingers(line(way(1), [-100, 0], [1, 0]), 300, rate), 200);
+      const { touch } = glass(plane, { hz });
+      const shots = touch(fingers(line(way(1), [-100, 0], [1, 0]), 300, rate), 200);
       const steps = shots.filter(({ ms }) => ms > 200 && ms < 420).map(({ step }) => (step * hz) / 1000);
       const said = `${hz} pictures and ${rate} reports a second: ${steps.map((x) => x.toFixed(2))}`;
       assert.ok(Math.min(...steps) > 0.75 && Math.max(...steps) < 1.06, said);
@@ -560,16 +557,16 @@ test('the picture goes on from the hand into its run without a leap, and keeps u
   // Two that slide, and one of them lifts late.
   for (const late of [9, 40, 60]) {
     const side = [-100, 100].map((x) => (t) => [x + way(1)(t) - 150, 0]);
-    const shots = glass(plane).play(fingers(side, [300, 300 + late]), 200);
+    const shots = glass(plane).touch(fingers(side, [300, 300 + late]), 200);
     const steps = shots.filter(({ ms }) => ms > 200 && ms < 420).map(({ step }) => (step * 120) / 1000);
     assert.ok(Math.min(...steps) > 0.72, `${late} ms apart: ${steps.map((x) => x.toFixed(2))}`);
   }
   // A hand that stops for 40 ms on the way. The picture stays about 50 ms behind it.
   const go = (t) => Math.min(t, 150) + Math.max(0, t - 190);
-  const { play } = glass(plane);
+  const { touch } = glass(plane);
   const events = fingers([(t) => [go(t) - 200, 0]], 500).filter(([ms]) => ms < 150 || ms > 190);
   let gone = 0;
-  for (const { ms, step } of play(events)) {
+  for (const { ms, step } of touch(events)) {
     gone += step;
     if (ms > 60) assert.ok(go(ms) - gone < 62, `${go(ms) - gone} px behind at ${ms}`);
   }
@@ -577,10 +574,10 @@ test('the picture goes on from the hand into its run without a leap, and keeps u
 
 test('whoever asks for less motion gets the way of the finger, and no run', () => {
   globalThis.matchMedia = () => ({ matches: true });
-  const { play, under, placeOf } = glass(plane);
+  const { touch, under, placeOf } = glass(plane);
   const middle = under([0, 0]);
   const events = fingers(line(way(1), [0, 0], [1, 0]), 200);
-  play(events, 1000);
+  touch(events, 1000);
   delete globalThis.matchMedia;
   close(placeOf(middle), events.at(-2).slice(3));
 });
@@ -588,9 +585,9 @@ test('whoever asks for less motion gets the way of the finger, and no run', () =
 test('two fingers side by side neither zoom nor turn, and a third one changes nothing', () => {
   const side = [100, 200].map((x) => (t) => [x + way(0.5)(t), 60]);
   const slid = (ways, lifts) => {
-    const { play, eye, turned } = glass(plane);
+    const { touch, eye, turned } = glass(plane);
     const { zoom } = eye.view();
-    play(fingers(ways, lifts), 3000);
+    touch(fingers(ways, lifts), 3000);
     close([eye.view().zoom, turned()], [zoom, 0]);
     return eye.view();
   };
@@ -598,62 +595,32 @@ test('two fingers side by side neither zoom nor turn, and a third one changes no
   assert.deepEqual(slid([...side, () => [-300, -200]], 300), two);
 });
 
-// The whole page without its screen, with Play on. It tells where the picture goes in a second:
-// its middle, across and down in pixels, the direction of that in degrees from east, and as far
-// as its fastest parts.
-function playing(chart, link = '&play=1') {
-  globalThis.location = { hash: `#k=${sampleFor(chart)}&chart=${chart.id}${link}` };
-  globalThis.history = { replaceState: (_, title, to) => (location.hash = to) };
-  const canvas = Object.assign(new EventTarget(), {
-    clientWidth: ipad.width,
-    clientHeight: ipad.height,
-    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+// A page with Play on, or as the link has it, at 120 pictures a second.
+const playing = (chart, link = '&play=1') =>
+  stand(`#k=${sampleFor(chart)}&chart=${chart.id}${link}`, ipad, { hz: 120 });
+// Where the middle of each of the next pictures goes, across and up in pixels, but for those that come home
+// over a wall.
+function goes({ state, eye, step }, count) {
+  return range(count).map(() => {
+    const { chart, scene } = state;
+    const { matrix, copy, ball } = eye.pose();
+    const middle = apply(matrix, chart.toModel([0, 0], ball));
+    step();
+    const now = eye.view();
+    const z = chart.fromModel(apply(scene.G.inverse(now.matrix), middle), now.ball);
+    return now.copy === copy ? times(now.radius, z) : null;
   });
-  const app = viewer(canvas, { configure() {}, draw() {} }, () => {});
-  app.open();
-  let now = 0;
-  const { G } = app.state.scene;
-  const under = (z) => apply(app.eye.pose().matrix, app.state.chart.toModel(z, app.eye.pose().ball));
-  function step(n = 1) {
-    const shots = [];
-    while (n--) {
-      now += 1000 / 120;
-      const middle = under([0, 0]);
-      const back = app.eye.pose();
-      const picture = app.step(now, { at: now, dt: 1 / 120 });
-      const { matrix, ball } = app.eye.pose();
-      const z = chart.fromModel(apply(G.inverse(matrix), middle), ball);
-      const crossed = app.eye.pose().copy !== back.copy;
-      const [to, by] = crossed ? [null, null] : [bearingOf(z), times(120 * app.eye.view().radius, z)];
-      shots.push({ to, by, speed: 120 * picture.step, ms: now });
-    }
-    return shots;
-  }
-  function play(events, more = 0) {
-    const shots = [];
-    const start = now;
-    for (const [ms, type, pointerId, x, y] of events) {
-      while (now - start < ms + 8) shots.push(...step());
-      const at = { clientX: ipad.width / 2 + x, clientY: ipad.height / 2 + y };
-      const event = new Event('pointer' + type);
-      Object.assign(event, { pointerId, pointerType: 'touch', button: 0, ...at });
-      Object.defineProperty(event, 'timeStamp', { value: start + ms });
-      canvas.dispatchEvent(event);
-    }
-    return [...shots, ...step(Math.ceil((more * 120) / 1000))];
-  }
-  return { app, step, play };
 }
 
 test('Play starts softly, and goes on under a hand that rests', () => {
   for (const chart of shaped) {
-    const { step, play } = playing(chart);
-    const speeds = step(120).map(({ speed }) => speed);
+    const { step, touch } = playing(chart);
+    const speeds = range(120).map(() => 120 * step().step);
     const [pace] = speeds.slice(-1);
     assert.ok(pace > 1 && speeds[1] < 0.02 * pace, `${chart.id} begins at ${speeds[1]} of ${pace} px/s`);
     const leaps = speeds.map((x, i) => Math.abs(x - (speeds[i - 1] ?? 0)));
     assert.ok(Math.max(...leaps) < 0.08 * pace, `${chart.id} leaps by ${Math.max(...leaps)} of ${pace} px/s`);
-    const held = play([[0, 'down', 1, 20, 10]], 500).map(({ speed }) => speed);
+    const held = touch([[0, 'down', 1, 20, 10]], 500).map(({ step }) => 120 * step);
     assert.ok(Math.min(...held) > 0.9 * pace, `${chart.id}: ${Math.min(...held)} of ${pace} px/s`);
   }
 });
@@ -662,10 +629,10 @@ test('Play bends into another way, and turns no corner', () => {
   for (const chart of free.filter(({ slide, kind }) => !slide && kind !== 'rosette'))
     // Along the path that it takes unasked, and along one that was asked for.
     for (const link of ['&play=1', '&play=1&dir=0']) {
-      const { step, app } = playing(chart, link);
-      const [start] = step(120).slice(-1);
-      app.follow('90');
-      const ways = [start, ...step(60)].map(({ by }) => by);
+      const page = playing(chart, link);
+      const [start] = goes(page, 120).slice(-1);
+      page.follow('90');
+      const ways = [start, ...goes(page, 60)];
       const pace = Math.hypot(...ways.findLast(Boolean));
       const news = ways.map((way, i) => (way && ways[i - 1] ? apart(way, ways[i - 1]) / pace : 0));
       assert.ok(Math.max(...news) < 0.13, `${chart.id} ${link}: ${Math.max(...news)} of its pace is new`);
@@ -674,18 +641,17 @@ test('Play bends into another way, and turns no corner', () => {
 
 test('a finger that is down holds the picture again, whatever else happens to that', () => {
   for (const [name, happens] of Object.entries({
-    'Play starts': (app) => app.change({ playing: true }),
-    'back to the start': (app) => app.reset(),
-    'another chart': (app) => app.change({ chart: 'log' }),
+    'Play starts': ({ change }) => change({ playing: true }),
+    'back to the start': ({ reset }) => reset(),
+    'another chart': ({ change }) => change({ chart: 'log' }),
   })) {
-    const { app, play } = playing(shaped[0], '');
-    play([
+    const page = playing(shaped[0], '');
+    page.touch([
       [0, 'down', 1, 0, 0],
       [20, 'move', 1, 20, 0],
     ]);
-    happens(app);
-    const shots = play([[0, 'move', 1, 100, 0]], 300);
-    const gone = total(shots.map(({ speed }) => speed / 120));
+    happens(page);
+    const gone = total(page.touch([[0, 'move', 1, 100, 0]], 300).map(({ step }) => step));
     assert.ok(gone > 60, `${name}: ${gone} px`);
   }
 });
@@ -693,15 +659,15 @@ test('a finger that is down holds the picture again, whatever else happens to th
 test('a flick aims Play the way that it went', () => {
   for (const chart of free.filter(({ slide, ball }) => !slide && !ball))
     for (const angle of [20, 110, 250]) {
-      const { step, play, app } = playing(chart);
-      step(60);
+      const page = playing(chart);
+      page.step(60);
       const [x, y] = [Math.cos((angle * Math.PI) / 180), -Math.sin((angle * Math.PI) / 180)];
-      play(fingers(line(way(1.5), [0, 0], [x, y]), 120), 4000);
-      const went = step(30).filter(({ to }) => to !== null);
-      const said = `${chart.id}: a flick to ${angle}°, and Play goes to ${went.map(({ to }) => to.toFixed(0))}`;
-      assert.equal(app.state.path.bearing != null, true, said);
+      page.touch(fingers(line(way(1.5), [0, 0], [x, y]), 120), 4000);
+      const went = goes(page, 30).filter(Boolean).map(bearingOf);
+      const said = `${chart.id}: a flick to ${angle}°, and Play goes to ${went.map((to) => to.toFixed(0))}`;
+      assert.equal(page.state.path.bearing != null, true, said);
       assert.ok(
-        went.every(({ to }) => angleBetween(to, angle) < 2),
+        went.every((to) => angleBetween(to, angle) < 2),
         said,
       );
     }
@@ -720,17 +686,17 @@ test('a flick turns the Play of a strip or a rosette round, by the way that it t
     [rosette, 220, -1, 'cw'],
     [rosette, 220, 1, 'ccw'],
   ]) {
-    const { step, play, app } = playing(chart);
+    const { state, eye, step, touch, change } = playing(chart);
     step(60);
     const said = `${chart.kind} ${chart.id}: a flick by ${across} at ${y}`;
-    assert.equal(app.state.path.id, 'ccw', said);
+    assert.equal(state.path.id, 'ccw', said);
     // The other way first, or a flick along would change nothing.
-    if (dir === 'ccw') app.change({ dir: 'cw' });
-    play(fingers(line(way(1.5), [0, y], [across, 0]), 120), 4000);
-    assert.equal(app.state.path.id, dir, said);
-    const { matrix } = app.eye.pose();
+    if (dir === 'ccw') change({ dir: 'cw' });
+    touch(fingers(line(way(1.5), [0, y], [across, 0]), 120), 4000);
+    assert.equal(state.path.id, dir, said);
+    const { matrix } = eye.pose();
     step(10);
-    const went = mul(app.state.scene.G.inverse(app.eye.pose().matrix), matrix);
+    const went = mul(state.scene.G.inverse(eye.pose().matrix), matrix);
     assert.ok((chart === rosette ? -went[3] : went[2]) * (dir === 'ccw' ? -1 : 1) > 0, said);
   }
 });
@@ -739,19 +705,16 @@ test('a flick turns the Play of a strip or a rosette round, by the way that it t
 test('a flick rolls a ball, and Play goes on along the ball as it went', () => {
   for (const chart of balls)
     for (const link of ['&play=1', '&play=1&dir=60']) {
-      const [app, alone] = [0, 1].map(() => {
-        const { step, play, app } = playing(chart, link);
-        step(60);
-        return { ...app, play };
-      });
-      const { path } = app.state;
-      const { ball } = app.eye.pose();
-      app.play(fingers(line(way(1.5), [0, 0], [0.6, -0.8]), 120), 3000);
-      alone.play([[120, 'none', 1, 0, 0]], 3000);
+      const [page, alone] = [0, 1].map(() => playing(chart, link));
+      for (const { step } of [page, alone]) step(60);
+      const { path } = page.state;
+      const { ball } = page.eye.pose();
+      page.touch(fingers(line(way(1.5), [0, 0], [0.6, -0.8]), 120), 3000);
+      alone.touch([[120, 'none', 1, 0, 0]], 3000);
       const said = `${chart.kind} ${link}`;
-      assert.equal(app.state.path, path, said);
-      assert.ok(!same(app.eye.pose().ball, ball, 0.5), said);
-      close(app.eye.pose().matrix, alone.eye.pose().matrix, said, 1e-6);
+      assert.equal(page.state.path, path, said);
+      assert.ok(!same(page.eye.pose().ball, ball, 0.5), said);
+      close(page.eye.pose().matrix, alone.eye.pose().matrix, said, 1e-6);
     }
 });
 
@@ -793,7 +756,7 @@ test('in the app a slide on the trackpad runs on as far as a flick, unless the f
   const start = to(0);
   const flick = glass(plane);
   const point = flick.under(start);
-  flick.play(fingers([to], lifts), 4000);
+  flick.touch(fingers([to], lifts), 4000);
   const landed = flick.placeOf(point);
   assert.ok(apart(landed, to(lifts)) > 700);
   for (const rest of [1, 11]) {

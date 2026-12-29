@@ -56,7 +56,7 @@ Points are columns, matrices are row-major, and a line is the covector that vani
 
 ## Where to look
 
-A folder holds the private parts of the module that it is named after: only `surface.js` and its own folder import from `surface/`. Each module begins with what it is for, and each test in `test/` with the modules that it is about.
+A folder holds the private parts of the module that it is named after: only `surface.js` and its own folder import from `surface/`. Each module begins with what it is for, and each test in `test/` with the modules or the behavior that it is about.
 
 | To change | Start here |
 | --- | --- |
@@ -85,9 +85,9 @@ A folder holds the private parts of the module that it is named after: only `sur
 | | Touch | What fails when a step is missing |
 | --- | --- | --- |
 | A print | A module in [prints/](prints/), and the list in [prints.js](prints.js) | `build.test.js` finds a module that is not in the list. `render.test.js` finds a name that no shader declares and asks for a value of each uniform, in every chart and on every surface of the catalog. In a browser `node test/mini-prints.browser.mjs` in the repository holds the pixels of Pebbles and Quotient to their rules, and the marks over every print. The M key of the full app has a list of these prints, and `test/mini-link.test.js` fails until a new one stands there |
-| A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse, `camera.test.js` for the blur and `input.test.js` for the gestures. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
+| A chart | An entry in the file of its geometry in [charts/](charts/), and an icon with the same id in [icons.js](ui/icons.js). A surface opens in the first chart of its kind | `ui.test.js` asks for the icon, `charts.test.js` for the inverse and for the same map in its shader, `camera.test.js` for the blur, `feel.test.js` for a hand and `input.test.js` for the wheel. `test/mini-full.test.js` in the repository holds the charts and their order against the menu of the full app |
 | A setting in the link | `usual`, `decode` and `encode` in [link.js](viewer/link.js), and `fullLink` if the full app does not know it | `viewer.test.js` sends every setting through a link |
-| A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Most tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
+| A symbol | A tray in [catalog.js](catalog.js), then `WRITE=1 node --test test/catalog.test.js` | `test/mini-full.test.js` in the repository holds the trays against those of the full app. Some thirty tests go through the whole catalog. [catalog.txt](test/catalog.txt) has a line for each surface, with its generators, relations, places and paths, so a change of any of them shows up as a difference to read |
 | A number in the report | `summary` in [telemetry.js](meter/telemetry.js), and the collector, which drops a name that it does not know | `test/mini-full.test.js` in the repository reads a report as the collector does, and finds a name that it drops |
 | A control | A key in [ui.js](ui.js) or a row in [cards.js](ui/cards.js), its icon in [icons.js](ui/icons.js) | Only a browser sees it: `node test/mini-view.browser.mjs` in the repository |
 
@@ -125,7 +125,7 @@ export default {
 }
 ```
 
-The camera uses `toModel` to keep a finger on its point and `fromModel` to measure how far a picture goes. The shaders use `glsl` for every pixel, and `backGLSL` to blur it along its way. No unit test compares them, so drag a new chart and see that it stays under the finger, and give it a line in `test/mini-exposure.browser.mjs`. The head of [charts.js](charts.js) lists what else a chart can say.
+The camera uses `toModel` to keep a finger on its point and `fromModel` to measure how far a picture goes. The shaders use `glsl` for every pixel, and `backGLSL` to blur it along its way. `charts.test.js` runs both and compares them. Drag a new chart all the same and see that it stays under the finger, and give it a line in `test/mini-exposure.browser.mjs`. The head of [charts.js](charts.js) lists what else a chart can say.
 
 ## To try another way
 

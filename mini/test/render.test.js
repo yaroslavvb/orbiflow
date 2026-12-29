@@ -103,8 +103,7 @@ test('a swatch lies still on the pattern while the view goes home over walls', (
     ['3*3', 'c2.1.0_t2.1.0'],
     ['o', 'c5.3.1_t3.0.1'],
   ]) {
-    const state = load(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
-    const { eye, step } = stand(state);
+    const { state, eye, step } = stand(`#k=${sig}&tc=${tc}&chart=proj&play=1`);
     const { repeat } = latticeOf(state.scene, state.tc);
     let [ground, last, crossed] = [I3, null, 0];
     for (let i = 0; i < 400; i++) {
@@ -227,7 +226,7 @@ test('a chart keeps the fluid, another assignment starts it again, and a bad sha
   const clocks = update(chart, { print: 'clocks' });
   configure(clocks);
   const kept = held();
-  const print = { ...jets.print, id: 'none', glsl: 'broken' };
+  const print = { ...jets.print, id: 'none', glsl: 'vec3 paint(Sample s) { return broken; }' };
   assert.throws(() => display.configure({ ...clocks, print }), /broken/);
   assert.deepEqual(held(), kept);
   assert.deepEqual(configure(clocks), [false, 0, 0]);

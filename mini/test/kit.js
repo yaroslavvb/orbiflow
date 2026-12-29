@@ -2,17 +2,15 @@
 // canvas and a hand, or a graphics card that only notes what it is asked to do.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { camera } from '../camera.js';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
-import { input } from '../input.js';
 import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
 import { meter } from '../meter.js';
 import { COLORS } from '../palette.js';
-import { player } from '../play.js';
 import { inkGLSL } from '../prints/jets/ink.js';
 import { streamGLSL } from '../prints/jets/stream.js';
 import { walkGLSL } from '../prints/jets/walk.js';
+import { viewer } from '../viewer.js';
 import { decode } from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 
@@ -115,41 +113,36 @@ export function dice(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-// The camera and the hand on a canvas. Time goes on by whole pictures, 60 a second or as
-// many as asked for.
-export function stand(state, { width, height } = screens[0], { hz = 60, aim = () => {} } = {}) {
+// The page without its screen and its controls: the viewer, opened at a link, over a canvas that hears what
+// a hand does. Time goes on by whole pictures, 60 a second or as many as asked for.
+export function stand(
+  hash,
+  { width, height } = screens[0],
+  { hz = 60, configure = () => {}, draw = () => {} } = {},
+) {
+  globalThis.location = new URL(hash, github);
+  globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: width,
     clientHeight: height,
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
-  const eye = camera(canvas, state, () => {});
-  const { bearing, ways, step: go, begin } = player(state, eye);
-  const { expose, reset } = eye;
-  Object.assign(eye, {
-    bearing,
-    ways,
-    reset: (where) => (reset(where), begin()),
-    expose: (dt, navigating) => (go(dt, navigating), expose()),
-  });
+  let synced = 0; // how often the controls had to catch up
+  const app = viewer(canvas, { configure, draw }, () => synced++);
   // Count how many radians counterclockwise the hand turns the view.
-  const { turn } = eye;
+  const { turn } = app.eye;
   let turned = 0;
-  eye.turn = (point, angle) => {
+  app.eye.turn = (point, angle) => {
     turned -= angle;
     turn(point, angle);
   };
-  const hand = input(canvas, state, eye, { reset() {}, aim });
-  eye.reset();
+  const complaint = app.open();
   let now = 100;
-  // Take so many pictures, and give what the camera says of the last one.
+  // Take so many pictures, and give the record of the last one.
   function step(n = 1) {
-    let shot;
-    while (n--) {
-      now += 1000 / hz;
-      shot = eye.expose(1 / hz, hand.step(now, 1 / hz));
-    }
-    return shot;
+    let picture;
+    while (n--) picture = app.step((now += 1000 / hz), { at: now, dt: 1 / hz, drawHz: hz });
+    return picture;
   }
   // An event at the middle of the canvas, or at so many pixels from it.
   function send(type, { at: [x, y] = [0, 0], time = now, ...details } = {}) {
@@ -159,9 +152,9 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     canvas.dispatchEvent(event);
   }
   // What fingers do from now on, as [ms, type, id, x, y], and then so many ms more. An event
-  // is 8 ms old before the page hears of it, as on an iPad. It gives what the camera says of
-  // every picture, and when that was.
-  function play(events, more = 0, pointerType = 'touch') {
+  // is 8 ms old before the page hears of it, as on an iPad. It gives the record of every picture,
+  // and when that was.
+  function touch(events, more = 0, pointerType = 'touch') {
     const shots = [];
     const start = now;
     const list = [...events];
@@ -175,9 +168,9 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     }
     return shots;
   }
-  return { eye, hand, step, send, play, turned: () => turned };
+  return { ...app, complaint, step, send, touch, turned: () => turned, synced: () => synced };
 }
-// Fingers as `play` takes them. Each is a function from ms to a place, [x, y] from the middle
+// Fingers as `touch` takes them. Each is a function from ms to a place, [x, y] from the middle
 // of the canvas, and lifts after so many ms. An iPad tells 120 places a second, on half pixels
 // and at whole ms.
 export function fingers(ways, lifts, rate = 120) {

@@ -2,7 +2,7 @@
 // picture in all, in px, where to, how much larger the picture is in the end and how far it has
 // turned, both ways in degrees. tools/mini-feel.mjs asks the code of the full app again.
 import { ORIGIN, apply, inv, mul } from '../math.js';
-import { fingers, load, stand } from './kit.js';
+import { fingers, stand } from './kit.js';
 
 // How far a finger has gone that goes v px a ms: it starts within `up` ms, and from `slow` on
 // it loses all but the part `left` of that within `down` ms.
@@ -85,10 +85,9 @@ export function outcome({ middle: [x, y], radius, points: [[a, b], [c, d]] }) {
   return [gone, gone > 1 ? degrees(dx, dy) : 0, radius / RADIUS, degrees(c - a, d - b)];
 }
 export function played({ ways, lifts }, { hz = 120, rate } = {}) {
-  const state = load('#k=*642&print=quotient&paused=1');
-  const { eye, play } = stand(state, ipad, { hz });
+  const { state, eye, touch } = stand('#k=*642&print=quotient&paused=1', ipad, { hz });
   const { course } = eye.pose();
-  play(fingers(ways, lifts, rate), 4000);
+  touch(fingers(ways, lifts, rate), 4000);
   const { center, radius, course: now } = eye.view();
   const back = mul(inv(now), course);
   function show(point) {

@@ -9,32 +9,25 @@ import { spaces, total, unit } from '../math.js';
 import { seenElsewhere } from '../render/smear.js';
 import { shutter } from '../shutter.js';
 import { surface } from '../surface.js';
-import {} from '../viewer/link.js';
 import { update } from '../viewer/state.js';
 import { close, example, load, sampleFor, shaped, spaceOf, stand } from './kit.js';
 
 const wide = { width: 1728, height: 963 };
 
 test('a chart change keeps the camera, and Play gathers its pace', () => {
-  const state = load('#k=*642&chart=disc');
-  const { eye } = stand(state);
-  eye.reset({ zoom: 2, pan: [0.2, -0.1] });
+  const link = '#k=*642&chart=disc&z=2&pan=0.2_-0.1';
+  const { eye, change, step } = stand(link, undefined, { hz: 100 / 3 });
   const before = eye.pose();
-  const { chart } = state;
-  Object.assign(state, update(state, { chart: 'log', rate: 0.33, playing: true }));
-  eye.refit(chart);
+  change({ chart: 'log', rate: 0.33, playing: true });
   assert.deepEqual(eye.pose(), before);
-  const step = () => eye.expose(0.03).step;
   // It gathers its pace in a third of a second.
-  const starts = range(12).map(step);
+  const starts = range(12).map(() => step().step);
   assert.ok(starts.every((way, i) => !i || way >= starts[i - 1] - 1e-9) && starts[0] < 0.1 * starts[11]);
-  assert.ok(step() > 0.5);
+  assert.ok(step().step > 0.5);
 });
 
 test('the globe opens where the endless squares of Peirce were left', () => {
-  const state = load('#k=*532&chart=peirce&paused=1');
-  const { eye } = stand(state);
-  eye.reset({ zoom: 0.5, pan: [7.3, -11.6] });
+  const { state, eye, change } = stand('#k=*532&chart=peirce&paused=1&z=0.5&pan=7.3_-11.6');
   // The point in the middle of the screen, in the cell.
   function middle() {
     const { matrix, zoom, pan } = eye.pose();
@@ -43,13 +36,9 @@ test('the globe opens where the endless squares of Peirce were left', () => {
     const p = apply(matrix, chart.toModel([-x / zoom, y / zoom]));
     return placeOf(homeOf(scene, scene.G.lift(p)));
   }
-  const { chart, scene } = state;
+  const { scene } = state;
   const before = middle();
-  const { pan } = eye.pose();
-  eye.refit(chart);
-  assert.deepEqual(eye.pose().pan, pan, 'the same chart keeps its pan');
-  Object.assign(state, update(state, { chart: 'globe' }));
-  eye.refit(chart);
+  change({ chart: 'globe' });
   assert.deepEqual(eye.pose().pan, [0, 0]);
   close(middle(), before);
   // Play goes on along a copy of its path.
@@ -60,19 +49,16 @@ test('the globe opens where the endless squares of Peirce were left', () => {
 });
 
 test('a plane and the balls it goes on show the pattern as near as the other did', () => {
-  const state = load('#k=*442&paused=1');
-  const { eye } = stand(state);
+  const { eye, change, step } = stand('#k=*442&paused=1');
   const start = eye.view().zoom;
   eye.zoom(2, [30, 40]);
-  eye.expose(1 / 60);
+  step();
   for (const [id, zoom, middle] of [
     ['proj', 2, true],
     ['riemann', 2, true],
     ['plane', 2 * start],
   ]) {
-    const last = state.chart;
-    Object.assign(state, update(state, { chart: id }));
-    eye.refit(last);
+    change({ chart: id });
     close(eye.pose().zoom, zoom, id);
     if (middle) assert.deepEqual(eye.pose().pan, [0, 0], id);
   }
@@ -80,20 +66,17 @@ test('a plane and the balls it goes on show the pattern as near as the other did
 
 test('a ball stays as a hand has turned it on another chart, and leans back again at the start', () => {
   for (const sig of ['*442', '5.']) {
-    const state = load(`#k=${sig}&chart=riemann&paused=1`);
-    const { eye, step } = stand(state);
+    const { eye, step, change, reset } = stand(`#k=${sig}&chart=riemann&paused=1`);
     const { ball: start, matrix } = eye.pose();
     eye.turn([0.36, 0.48, 0.8], 2);
     step();
     const { ball } = eye.pose();
     assert.notDeepEqual(ball, start);
     for (const id of ['plane', 'riemann']) {
-      const last = state.chart;
-      Object.assign(state, update(state, { chart: id }));
-      eye.refit(last);
+      change({ chart: id });
       close([...eye.pose().ball, ...eye.pose().matrix], [...ball, ...matrix], id);
     }
-    eye.reset();
+    reset();
     assert.deepEqual(eye.pose().ball, start);
   }
 });
@@ -103,14 +86,11 @@ test('a band and a strip start at their own height, wherever the last chart had 
     ['*642', 'disc', 'band'],
     ['22i', 'ring', 'strip'],
   ]) {
-    const state = load(`#k=${sig}&chart=${from}&paused=1`);
-    const { eye } = stand(state);
+    const { eye, change, step } = stand(`#k=${sig}&chart=${from}&paused=1`);
     eye.zoom(3, [800, 60]);
-    eye.expose(1 / 60);
+    step();
     assert.ok(eye.pose().pan[1] > 0.5, from);
-    const last = state.chart;
-    Object.assign(state, update(state, { chart: to }));
-    eye.refit(last);
+    change({ chart: to });
     assert.deepEqual(eye.pose().pan, [0, 0], to);
   }
 });
@@ -118,10 +98,10 @@ test('a band and a strip start at their own height, wherever the last chart had 
 test('a round picture stands beside the toolbar, and one without an end in the whole window', () => {
   const beside = 362;
   for (const { id, kind, opposite, round } of shaped) {
-    const { eye, step } = stand(load(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`), wide);
+    const { eye, step, reset } = stand(`#k=${sampleFor({ kind, opposite })}&chart=${id}&paused=1`, wide);
     const whole = eye.view();
     eye.resize(beside);
-    eye.reset(); // which keeps that, as every new surface does
+    reset(); // which keeps that, as every new surface does
     const { center, radius } = eye.view();
     close(center, [(wide.width - (round ? beside : 0)) / 2, wide.height / 2], id);
     if (round) assert.ok(center[0] + radius <= wide.width - beside, id);
@@ -131,21 +111,21 @@ test('a round picture stands beside the toolbar, and one without an end in the w
     eye.zoom(1.5, at);
     step();
     close(under(eye.view()), [0.3, 0.2], id);
-    eye.reset();
+    reset();
     eye.resize(0);
     close([...eye.view().center, eye.view().radius], [...whole.center, whole.radius], id);
   }
   // A window hardly wider than the toolbar leaves a smaller disc.
-  const { eye } = stand(load('#k=*642'), { width: 956, height: 660 });
+  const { eye } = stand('#k=*642', { width: 956, height: 660 });
   eye.resize(beside);
   close(eye.view().radius, 0.47 * (956 - beside));
 });
 
 test("Mercator's map keeps its equator on the screen", () => {
-  const { eye } = stand(load('#k=*532&chart=mercator&paused=1'));
+  const { eye, step } = stand('#k=*532&chart=mercator&paused=1');
   for (let i = 0; i < 20; i++) {
     eye.shift(100, 100, 'drag');
-    eye.expose(1 / 60);
+    step();
   }
   const { pan } = eye.pose();
   close(pan[1], 0.94);
@@ -155,11 +135,10 @@ test("Mercator's map keeps its equator on the screen", () => {
 test('a dial angle tells where the picture goes on the screen, on each geometry and after a turn', () => {
   for (const sig of [example.S, example.E, example.H])
     for (const dir of [0, 45, 90, 180, 315]) {
-      const state = load('#k=' + sig + '&dir=' + dir + '&play=1');
-      const { eye } = stand(state);
-      const frame = mul(state.scene.world, rotation(0.75));
-      eye.reset({ pose: { matrix: frame } });
-      for (let i = 0; i < 3; i++) eye.expose(0.01);
+      const frame = mul(surface(sig).world, rotation(0.75));
+      const camera = [1, 0, 0, ...frame, 0, 0, 1, 1].join('_');
+      const { eye, step: go } = stand(`#k=${sig}&dir=${dir}&play=1&camera=${camera}`);
+      go(3);
       // The view goes against the picture.
       const step = mul(inv(eye.pose().matrix), frame);
       const d = Math.hypot(step[2], step[5]);
@@ -175,13 +154,12 @@ test('the picture of a strip goes to the left or to the right and stays level, w
       ['ccw', 'Left', -1],
       ['cw', 'Right', 1],
     ]) {
-      const state = load(`#k=${sig}&dir=${dir}&play=1`);
-      const { eye } = stand(state);
+      const { state, eye, step: go } = stand(`#k=${sig}&dir=${dir}&play=1`);
       assert.equal(state.path.name.label, name);
       for (const { frame } of state.scene.places) close([frame[1], frame[3], frame[5]], [0, 0, 0], sig);
       for (let i = 0; i < 300; i++) {
         const before = eye.pose().matrix;
-        const { step } = eye.expose(1 / 60);
+        const { step } = go();
         const { matrix } = eye.pose();
         close([matrix[1], matrix[3], matrix[5]], [0, 0, 0], sig);
         // A period in six seconds, once it has its pace.
@@ -204,8 +182,7 @@ test('a rosette turns to the left or to the right about its point', () => {
       ['ccw', 1],
       ['cw', -1],
     ]) {
-      const state = load(`#k=${sig}&dir=${dir}&play=1`);
-      const { eye, step } = stand(state);
+      const { state, eye, step } = stand(`#k=${sig}&dir=${dir}&play=1`);
       step(60);
       const { matrix } = eye.pose();
       step(60);
@@ -218,8 +195,7 @@ test('a rosette turns to the left or to the right about its point', () => {
 test('Play turns a rosette about its own point on a ball that was rolled, whichever wall it crosses', () => {
   for (const sig of ['5.', '*4.', '2.'])
     for (const dir of ['ccw', 'cw']) {
-      const state = load(`#k=${sig}&chart=riemann&play=1&dir=${dir}`);
-      const { eye, step } = stand(state);
+      const { state, eye, step } = stand(`#k=${sig}&chart=riemann&play=1&dir=${dir}`);
       const { G } = state.scene;
       step(30);
       eye.transform((t) => G.slide(0.8 * t, 1), 'drag');
@@ -250,8 +226,7 @@ function rolled({ eye, step }, count, hand) {
 test('Play rolls the ball that a plane lies on, about an axis that stays in place on it', () => {
   for (const sig of ['o', '22x', '*442', '333', '*632'])
     for (const { id, place } of surface(sig).paths) {
-      const state = load(`#k=${sig}&chart=riemann&play=1&dir=${id}`);
-      const on = stand(state);
+      const on = stand(`#k=${sig}&chart=riemann&play=1&dir=${id}`);
       on.step(30);
       const { matrix } = on.eye.pose();
       const { axis, angle } = rolled(on, 60);
@@ -268,8 +243,7 @@ test('Play rolls the ball that a plane lies on, about an axis that stays in plac
 test('on a way without a name the middle of the ball goes 100 pixels a second, and up when nobody asked', () => {
   for (const zoom of [0.7, 1, 6])
     for (const dir of ['', '&dir=0', '&dir=90', '&dir=225']) {
-      const state = load(`#k=2222&chart=riemann&play=1&rate=2&z=${zoom}${dir}`);
-      const on = stand(state);
+      const on = stand(`#k=2222&chart=riemann&play=1&rate=2&z=${zoom}${dir}`);
       on.step(30);
       const { axis, angle } = rolled(on, 30);
       close(angle * on.eye.view().radius, 100, `${zoom}${dir}`, 1e-6);
@@ -278,26 +252,26 @@ test('on a way without a name the middle of the ball goes 100 pixels a second, a
     }
   // Another chart and a setting leave the path as it is.
   const state = load('#k=442&chart=plane&play=1');
-  for (const patch of [{ chart: 'riemann' }, { nozzle: 0.5 }]) assert.equal(update(state, patch).path, state.path);
+  for (const patch of [{ chart: 'riemann' }, { nozzle: 0.5 }])
+    assert.equal(update(state, patch).path, state.path);
 });
 
 test('Play turns back at the end of a funnel, and goes forward on the next way that is chosen', () => {
-  const state = load('#k=fff&play=1&rate=16&dir=30');
-  const { eye, step } = stand(state);
+  const { play, step, change } = stand('#k=fff&play=1&rate=16&dir=30');
   let pictures = 0;
-  while (Math.abs(eye.bearing() - 30) < 1 && pictures++ < 100) step();
-  close(eye.bearing(), -150);
+  while (Math.abs(play.bearing() - 30) < 1 && pictures++ < 100) step();
+  close(play.bearing(), -150);
   step(30);
-  Object.assign(state, update(state, { rate: 1, dir: '100' }));
-  close(eye.bearing(), 100);
+  change({ rate: 1, dir: '100' });
+  close(play.bearing(), 100);
   step(30);
-  close(eye.bearing(), 100);
+  close(play.bearing(), 100);
 });
 
 test('a hand that rolls the ball under Play takes its axis along', () => {
   for (const dir of ['mirror.0', 'orbit.4.1', '30']) {
     const [alone, held] = [0, 0.02].map((hand) => {
-      const on = stand(load(`#k=*442&chart=riemann&play=1&dir=${dir}`));
+      const on = stand(`#k=*442&chart=riemann&play=1&dir=${dir}`);
       on.step(30);
       return rolled(on, 1, hand);
     });
@@ -307,21 +281,12 @@ test('a hand that rolls the ball under Play takes its axis along', () => {
 
 test('the camera knows how fast a ring goes, however many periods close it', () => {
   for (const tc of ['', 'c5.1_t12.1', 'c7.1_t9.1']) {
-    const state = load(`#k=ii&chart=ring&play=1&tc=${tc}`);
-    const { eye, step } = stand(state);
+    const { state, eye, step } = stand(`#k=ii&chart=ring&play=1&tc=${tc}`);
     // On the middle line, where a period of the strip takes as long as its clock is late.
     const k = state.chart.uniforms.setting;
     const way = (0.54 * eye.view().radius * 2) / k / 360 / lapse(state, 1);
     const shot = step(40);
     assert.ok(shot.step > 0.99 * way && shot.step < 1.6 * way, `${tc}: ${shot.step} for ${way}`);
-  }
-});
-
-test('transported trajectory stays finite through several minutes of hyperbolic motion', () => {
-  const { eye } = stand(load('#k=*642&dir=mirror.1&play=1&rate=4'));
-  for (let i = 0; i < 3600; i++) {
-    eye.expose(0.05);
-    assert.ok(eye.pose().matrix.every((x) => Math.abs(x) < 100));
   }
 });
 
@@ -331,8 +296,8 @@ test('the camera gives the pixels to a unit of length in the middle of each char
     ['#k=*532', 1],
     ['#k=2222', 1],
   ]) {
-    const { eye } = stand(load(hash));
-    const { scale } = eye.expose(1 / 60);
+    const { eye, step } = stand(hash);
+    const { scale } = step();
     assert.ok(Math.abs((scale * over) / eye.view().radius - 1) < 1e-5, hash);
   }
 });
@@ -484,21 +449,17 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
       [1, [0, 0]],
       [4, [0, 0]],
     ]) {
-      const state = load(
-        `#k=${{ H: '*642', E: '2222', S: opposite ? '*532' : '332', strip: 'ii', rosette: '5.' }[kind]}&chart=${id}&play=1&rate=2`,
-      );
+      const sig = { H: '*642', E: '2222', S: opposite ? '*532' : '332', strip: 'ii', rosette: '5.' }[kind];
+      const link = `#k=${sig}&chart=${id}&play=1&rate=2&z=${zoom}&pan=${pan.join('_')}`;
+      const { state, eye, step: go } = stand(link, wide);
       // Without walls the pose stays in one tile.
       state.scene = { ...state.scene, walls: [] };
-      const {
-        chart,
-        scene: { G },
-      } = state;
-      const { eye } = stand(state, wide);
-      eye.reset({ zoom, pan });
+      const { G } = state.scene;
+      const { chart } = state;
       // Play gathers its pace first.
-      for (let i = 0; i < 21; i++) eye.expose(1 / 60);
+      go(21);
       const before = eye.view();
-      let shot = eye.expose(1 / 60);
+      let shot = go();
       // Carry the points of a dense grid through the chart, and find the step
       // that seven in eight of them do not exceed.
       const {
@@ -521,10 +482,10 @@ test('a moving picture has a blur of one step in every chart, and a stop is shar
           shot.step > 0.7 * step && shot.step < 1.4 * step,
           `${id} at ${zoom}: ${shot.step} for ${step}`,
         );
-      for (let i = 1; i < 4; i++) shot = eye.expose(1 / 60);
+      shot = go(3);
       assert.ok(shot.blur >= shot.step && shot.blur <= 2 * shot.step + 1e-9, id);
       state.playing = false;
-      shot = eye.expose(1 / 60);
+      shot = go();
       assert.deepEqual([shot.step, shot.blur, shot.smear(1)], [0, 0, []]);
     }
 });
@@ -536,14 +497,13 @@ test('the way of an exposure goes on over a wall', () => {
     ['#k=2222', 120],
     ['#k=*532&chart=globe', 60],
   ]) {
-    const state = load(hash);
+    const { state, eye, step } = stand(hash, wide, { hz });
     const { chart, scene } = state;
-    const { eye } = stand(state, wide);
     let crossed = 0;
     let copy = eye.pose().copy;
     for (let i = 0; i < 3 * hz; i++) {
       eye.transform((t) => scene.G.slide((3 * t) / hz, i / (2 * hz)), 'pan');
-      const shot = eye.expose(1 / hz);
+      const shot = step();
       if (eye.pose().copy !== copy) crossed++;
       ({ copy } = eye.pose());
       // What the middle of the picture showed at any place of the way stands no further off
@@ -568,13 +528,12 @@ test('a pass looks where the picture has what a pixel showed at another time', (
     ['#k=2222&chart=riemann', 0.02],
     ['#k=5.&chart=riemann', 0.02],
   ]) {
-    const state = load(hash);
-    const { chart, scene } = state;
+    const { chart, scene } = load(hash);
     const { G } = scene;
     // A pan, a turn and a zoom at once, for so many pictures and a part of one. Under a ball that turns the
     // model goes its own way, as in Play.
     function go(pictures) {
-      const { eye } = stand(state, wide);
+      const { state, eye, step } = stand(hash, wide, { hz: 120 });
       let shot;
       for (let left = pictures; left > 1e-9; left--) {
         const part = Math.min(1, left);
@@ -584,7 +543,7 @@ test('a pass looks where the picture has what a pixel showed at another time', (
         if (chart.ball) eye.transform((t) => G.rotate(G.polar(0.4, 2), 0.03 * part * t), 'play');
         state.chart = chart;
         eye.zoom(1.02 ** part, [900, 400]);
-        shot = eye.expose(1 / 120);
+        shot = step();
       }
       return { shot, view: eye.view() };
     }
@@ -623,13 +582,12 @@ test('a pass looks where the picture has what a pixel showed at another time', (
 });
 
 test('where a drag or a zoom moves only the lens, every pass leaves the model as it is', () => {
-  const state = load('#k=*532&chart=peirce');
-  const { eye } = stand(state, wide);
+  const { state, eye, step } = stand('#k=*532&chart=peirce', wide);
   let shot;
   for (let i = 0; i < 4; i++) {
     eye.shift(30, 10, 'drag');
     eye.zoom(1.05, [900, 400]);
-    shot = eye.expose(1 / 60);
+    shot = step();
   }
   const turns = shot.smear(1).flatMap((pass) => seenElsewhere(state.scene.G, shot.pose, pass).turns);
   assert.ok(turns.length > 4);

@@ -11,6 +11,7 @@ import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
+import { functionsOf } from './glsl.js';
 import { close, jets } from './kit.js';
 
 test('every feature of the catalog has a jet, and each jet stands in the tile', () => {
@@ -328,26 +329,32 @@ function clockwork(hash) {
 }
 
 test('the steps of a walk end at the same parts of a stretch, however much of it has gone by', () => {
-  const [, rule] = walkGLSL.match(/ part = (.*);\n/);
-  const partOf = Function('left', 'size', 'return ' + rule.replace(/ceil|max/g, 'Math.$&'));
+  // A walk through one wind, slow, fast or fast beside a nozzle. Only how long its steps are counts.
+  let [size, steps] = [];
+  const past = [0, 0, 0, 0, 0, 0];
+  const nothing = () => [0, 0, 0, 0];
+  const { laid } = functionsOf(walkGLSL, {
+    ...{ past, seconds: 0, listAt: () => [1, 0, 0, 0], lay: (...step) => (steps.push(step[5]), nothing()) },
+    ...{ swift: () => size === 1 / 240, drift: () => [size < 1 / 59 ? 2 : 0, 0], textureSize: () => [1, 1] },
+    ...{ over: nothing, pressed: nothing, pageAt: nothing, flowUV: nothing, read: nothing },
+    ...{ home: () => true, ball: () => 0, inkAt: () => 0, lookup: 0 },
+  });
   for (const m of [1, 7, 8, 11]) {
     const stretches = stretchesOf(m);
     // A picture at 60 or 120 a second need not come at a quarter of a stretch.
     for (const step of range(120 * PERIOD)) {
       const now = ((step + 1) * stretches) / (120 * PERIOD);
-      const whole = ((now - Math.ceil(now) + 1) * PERIOD) / stretches;
-      for (const [size, most] of [
-        [whole, 1],
+      past[0] = ((now - Math.ceil(now) + 1) * PERIOD) / stretches;
+      for (const [longest, most] of [
+        [past[0], 1],
         [1 / 60, 2],
         [1 / 240, 8],
       ]) {
-        let left = whole;
-        for (let steps = 0; left > 1e-9; steps++) {
-          const part = partOf(left, size);
-          assert.ok(part > 0 && part < 1.2 * size && steps < most, `a step of ${part} s of ${left}`);
-          left -= part;
-          close(left / size, Math.round(left / size));
-        }
+        [size, steps] = [longest, []];
+        laid([0, 0], 0);
+        assert.ok(steps.length <= most && steps.every((part) => part > 0 && part < 1.2 * size), `${steps}`);
+        let left = past[0];
+        for (const part of steps) close((left -= part) / size, Math.round(left / size));
         close(left, 0);
       }
     }

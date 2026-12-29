@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
 import { I3, ORIGIN, apply, dot, minus, mul, placeOf, angleBetween } from '../math.js';
 import { headingOf } from '../play/course.js';
-import { close, load, same, stand } from './kit.js';
+import { close, same, stand } from './kit.js';
 
 function drag({ eye, step }, { G }, way, angle) {
   eye.transform((t) => G.slide(t * way, angle), 'pan');
@@ -16,10 +16,9 @@ const depth = ({ eye }, { G, center }) => G.dist(center, placeOf(eye.pose().matr
 // Two lines that differ in the last digit are two ways after a hundred seconds.
 test('a mirror and a handle stay under Play for six minutes', () => {
   const play = (sig, dir) => {
-    const state = load(`#k=${sig}&dir=${dir}&play=1&rate=8`);
-    const hand = stand(state);
+    const hand = stand(`#k=${sig}&dir=${dir}&play=1&rate=8`);
     hand.step(8);
-    return { ...hand, ...state };
+    return { ...hand, ...hand.state };
   };
   // The last three go round five and seven corners, or from one cusp to another.
   for (const [sig, dir] of [
@@ -53,8 +52,8 @@ test('a mirror and a handle stay under Play for six minutes', () => {
 
 test('Play goes on at its own pace wherever a hand has left the view, and from every opening', () => {
   for (const sig of ['*642', '*237', '3333', 'ooo', '222f', 'fff', '*iii', 'o*i', 'ooooooo', '2222']) {
-    const state = load(`#k=${sig}&play=1`);
-    const hand = stand(state);
+    const hand = stand(`#k=${sig}&play=1`);
+    const { state } = hand;
     const { G } = state.scene;
     // How much the path changes a view on it in a picture. No view near it goes further
     // than √3 times that.
@@ -79,55 +78,55 @@ test('a short drag leaves Play on its line, and at its pace', () => {
     ['*732', 'mirror.2'],
     ['*23i', 'mirror.1'],
   ]) {
-    const state = load(`#k=${sig}&dir=${dir}&play=1&rate=8`);
-    const hand = stand(state);
+    const hand = stand(`#k=${sig}&dir=${dir}&play=1&rate=8`);
+    const { state } = hand;
     const { G } = state.scene;
     // How far one picture takes the middle of the view, by the course that it is on.
     const pace = () => G.dist(ORIGIN, placeOf(headingOf(state, hand.eye.pose().course)(1 / 60)));
     hand.step(20);
-    const before = hand.eye.bearing() ?? 0;
+    const before = hand.play.bearing() ?? 0;
     const along = pace();
     drag(hand, state.scene, 0.7, ((before + 90) * Math.PI) / 180);
     hand.step(20);
-    const after = hand.eye.bearing();
+    const after = hand.play.bearing();
     if (dir !== 'spin') close(pace(), along * Math.cosh(0.7), sig, 1e-3);
     for (let i = 0; i < 6; i++) {
       hand.step(300);
       // Up a cusp it can have turned back, along the same line.
-      const turned = ((hand.eye.bearing() - after) * Math.PI) / 180;
+      const turned = ((hand.play.bearing() - after) * Math.PI) / 180;
       assert.ok(Math.abs(Math.sin(turned)) < 2e-4, `${sig} ${dir}`);
     }
   }
 });
 
 test('Play turns back up a cusp, and the hand stops before the numbers fail', () => {
-  const state = load('#k=*iii&dir=mirror.1&play=1&rate=4');
-  const hand = stand(state);
+  const hand = stand('#k=*iii&dir=mirror.1&play=1&rate=4');
+  const { state } = hand;
   const seen = new Set();
-  const first = hand.eye.bearing();
+  const first = hand.play.bearing();
   for (let i = 0; i < 60; i++) {
     hand.step(30);
-    seen.add(angleBetween(hand.eye.bearing(), first) > 90);
+    seen.add(angleBetween(hand.play.bearing(), first) > 90);
     assert.ok(depth(hand, state.scene) < 2.1);
   }
   assert.equal(seen.size, 2, 'to and fro');
   // From further up, where a hand can go, it comes back too.
-  const up = (hand.eye.bearing() * Math.PI) / 180;
+  const up = (hand.play.bearing() * Math.PI) / 180;
   for (let i = 0; i < 8; i++) drag(hand, state.scene, 0.9, up);
   assert.ok(depth(hand, state.scene) > 3);
   hand.step(600);
   assert.ok(depth(hand, state.scene) < 2.1);
   // Nowhere else does it turn. A mirror goes all the way round a sphere.
-  const round = stand(load('#k=*&play=1&rate=8'));
-  const bearing = round.eye.bearing();
+  const round = stand('#k=*&play=1&rate=8');
+  const bearing = round.play.bearing();
   for (let i = 0; i < 100; i++) {
     round.step(5);
-    close(round.eye.bearing(), bearing);
+    close(round.play.bearing(), bearing);
   }
   for (const sig of ['*iii', '23i', 'ff', '222f', 'oi']) {
-    const state = load('#k=' + sig);
+    const hand = stand('#k=' + sig);
+    const { state } = hand;
     const { G } = state.scene;
-    const hand = stand(state);
     for (let i = 0; i < 60; i++) drag(hand, state.scene, 0.9, 4.712);
     const { matrix } = hand.eye.pose();
     close(mul(G.inverse(matrix), matrix), I3, sig, 1e-6);
@@ -136,10 +135,10 @@ test('Play turns back up a cusp, and the hand stops before the numbers fail', ()
 
 test('cells that reach far keep their numbers, wherever a hand and Play go', () => {
   for (const sig of ['oo*53292', 'o*53343*7', '*553332x', 'i34*i55773', '*795533*93']) {
-    const state = load(`#k=${sig}&play=1&rate=8`);
-    const hand = stand(state);
+    const hand = stand(`#k=${sig}&play=1&rate=8`);
+    const { state } = hand;
     for (const angle of [0.3, 1.9, 3.5, 5.1]) {
-      hand.eye.reset();
+      hand.reset();
       for (let i = 0; i < 30; i++) {
         drag(hand, state.scene, 0.9, angle);
         hand.step(12);

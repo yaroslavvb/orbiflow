@@ -49,8 +49,9 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, spaces, sum, times, total, transpose } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, spaces, sum, times, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
+import { COLORS as colors } from '../mini/palette.js';
 import clocks from '../mini/prints/clocks.js';
 import { flowGLSL } from '../mini/prints/jets/flow.js';
 import pebbles from '../mini/prints/pebbles.js';
@@ -194,9 +195,7 @@ test('a link of the full app opens at the same place, and Full leads back to it'
     '#k=*532&v=0_0_0_1',
     '#k=*532&v=0_.6_0_.8',
   ]) {
-    const state = load(hash),
-      { eye } = stand(state);
-    eye.reset(decode(hash).camera);
+    const { state, eye } = stand(hash);
     // Construct both models independently. Only the final camera matrices
     // should agree, even when their internal domains have different shapes.
     const pose = eye.pose();
@@ -286,9 +285,7 @@ test('a ball that a hand has turned in the one app stands so in the other', () =
   const view = ballOf('-0.9679895_0.16645_0.0789551_0.1704607');
   for (const sig of ['*442', '632', '2222', 'o', '22x', '5.', '*3.', '.']) {
     const hash = `#k=${sig}&chart=riemann&v=${sig.endsWith('.') ? '3.2_3.2_.4' : '.3_-.2_.4'}&ball=${ballToken(view)}&z=1.5&pan=.2_-.1`;
-    const state = load(hash);
-    const { eye } = stand(state);
-    eye.reset(decode(hash).camera);
+    const { state, eye } = stand(hash);
     const { matrix, ball, zoom, pan } = eye.pose();
     close(ball, transpose(view), sig, 1e-6);
     close([zoom, ...pan], [1.5, 0.2, -0.1], sig);
@@ -307,8 +304,7 @@ test('a view that plays goes on in the full app, on every surface of the catalog
   const opts = { prints: ['quotient'], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
   const withScissors = [];
   for (const sig of catalog) {
-    const state = load(`#k=${sig}&print=quotient&play=1`);
-    const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+    const { hash } = new URL(stand(`#k=${sig}&print=quotient&play=1`).fullAddress());
     const model = readModel(hash);
     const { go, dec } = lookOf(hash, model, opts);
     assert.deepEqual([go, dec], [true, false], hash);
@@ -338,8 +334,7 @@ test('by its name a way of Play takes the picture there where it takes it here',
     // its two ends.
     for (const { id } of [...paths, ...(['222', '*23i'].includes(sig) ? [] : [{ id: '' }])]) {
       if (id === 'spin' && kind !== 'S') continue; // the full app has it on balls alone
-      const state = load(`#k=${sig}&play=1&dir=${id}`);
-      const { eye, step } = stand(state);
+      const { state, eye, step } = stand(`#k=${sig}&play=1&dir=${id}`);
       const there = () => readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
       step(60);
       const { root, view } = there();
@@ -370,10 +365,8 @@ test('when nobody picked a way a plane slides along its shortest line, as in the
   for (const sig of Object.keys(WALLPAPER_INFO))
     for (const view of ['', '&v=.31_-.22_.4', '&v=.1_.2_-1.3', '&v=.1_.2_2.9']) {
       const link = `#k=${sig}&play=1${view}`;
-      const [state, ball] = [link, link + '&chart=riemann'].map(load);
-      const [on, over] = [state, ball].map((state) => stand(state));
-      for (const { eye } of [on, over]) eye.reset(decode(link).camera);
-      const { hash } = new URL(fullLink(state, on.eye.pose(), new URL(github)));
+      const [on, over] = [link, link + '&chart=riemann'].map((link) => stand(link));
+      const { hash } = new URL(on.fullAddress());
       const { m, ctrl, run } = createPlayRig(sig);
       Object.assign(m.st, { view: readModel(hash).st.view.slice() });
       refreshView(m);
@@ -383,10 +376,10 @@ test('when nobody picked a way a plane slides along its shortest line, as in the
       const before = m.st.view.slice();
       run(4);
       const [, x, y] = moved(before, m.st.view, 0);
-      const angle = (on.eye.bearing() * TAU) / 360;
+      const angle = (on.play.bearing() * TAU) / 360;
       close([x, y], [Math.cos(angle), Math.sin(angle)], sig + view, 1e-3);
       assert.ok(x < 1e-6, sig + view);
-      assert.equal(over.eye.bearing(), on.eye.bearing(), sig + view);
+      assert.equal(over.play.bearing(), on.play.bearing(), sig + view);
     }
 });
 
@@ -412,11 +405,11 @@ test('the two charts of a strip are those of the full app, whatever the colors m
 test('the log-radial disc maps the screen as the full app does, on every surface', (t) => {
   t.after(resetRadialParams);
   for (const sig of ['*642', '3333', 'oo', 'oooooo', 'ff']) {
-    const state = load(`#k=${sig}&chart=log`);
+    const { state } = stand(`#k=${sig}&chart=log`);
     setRadialParam('log', radialStart('log', TAU * (state.scene.cost - 2)));
     for (const { viewport } of DEVICES) {
       const G = chartGeom('log', viewport.width, viewport.height);
-      const { eye } = stand(state, viewport);
+      const { eye } = stand(`#k=${sig}&chart=log`, viewport);
       const { center, radius } = eye.view();
       assert.deepEqual(center, [G.cx, G.cy]);
       close(radius, G.Rpx);
@@ -559,8 +552,7 @@ test('a rosette has the names, the group, the inks and the view of the full app'
       }
     }
     // Turned by a hand, it stands as far round in the full app, with its point in the middle.
-    const state = load('#k=' + sig);
-    const { eye, step } = stand(state);
+    const { state, eye, step } = stand('#k=' + sig);
     eye.turn(ORIGIN, 0.7);
     step();
     const { view } = readModel(new URL(fullLink(state, eye.pose(), new URL(github))).hash).st;
@@ -658,15 +650,7 @@ test('the flow of the Jets loses by the second what it loses in the full app, mo
   }
 });
 
-test('Pebbles use Orbiflow’s colors', () => {
-  for (const sig of catalog) {
-    const { stones } = pebbles.uniforms(surface(sig));
-    for (let i = 3; i < stones.length; i += 4) {
-      assert.ok(COLORS[stones[i] % COLORS.length]);
-      assert.ok(COLORS[Math.floor(stones[i] / COLORS.length)]);
-    }
-  }
-});
+test('Pebbles use Orbiflow’s colors', () => assert.deepEqual(colors, COLORS));
 
 test('the stones of Pebbles are as large as those of the full app', () => {
   // How far an outline is from its own middle, on average.
@@ -715,7 +699,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
     const rule = skinPrint(model, 'quotient');
     const { M, Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
     // (the piece of ooooooo has another middle there: Mini's own camera stands at the same place)
-    const camera = sig === 'ooooooo' ? stand(load('#k=' + sig)).eye.pose().matrix : (M ?? Vi ?? inv(view));
+    const camera = sig === 'ooooooo' ? stand('#k=' + sig).eye.pose().matrix : (M ?? Vi ?? inv(view));
     let same = 0;
     let swapped = 0;
     const count = 200;

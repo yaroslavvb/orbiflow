@@ -66,9 +66,8 @@ test('its shutter gives more light near the present', () => {
 test('its table of links has every key that a link can have', () => {
   const rows = [...readme.matchAll(/^\| (`\w+`(?:, `\w+`)*) \|/gm)];
   const told = new Set(rows.flatMap(([, keys]) => keys.match(/\w+/g)));
-  const state = load('#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&nozzle=1');
-  const link = encode(update(state, { tc: 't3.1.1.1' }), stand(state).eye.pose());
-  const keys = [...new URLSearchParams(link.slice(1)).keys()];
+  const link = '#k=3333&chart=log&print=clocks&dir=0&play=1&paused=1&marks=1&rate=4&nozzle=1&tc=t3.1.1.1';
+  const keys = [...new URLSearchParams(stand(link).link().slice(1)).keys()];
   assert.equal(keys.length, 11);
   for (const key of keys) assert.ok(told.has(key), key);
 });

@@ -2,10 +2,11 @@
 // texels near by do what nine sweeps would, and one over places on a coarse sheet does what they leave.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TAU, clamp, range, total } from '../math.js';
+import { TAU, clamp, mix, range, times, total } from '../math.js';
 import { circle, farGLSL } from '../prints/jets/far.js';
 import { flowGLSL } from '../prints/jets/flow.js';
 import { pressureOf } from '../prints/jets/pressure.js';
+import { functionsOf } from './glsl.js';
 import { close } from './kit.js';
 
 const n = 32; // texels of a page that repeats, as wide as a torus
@@ -18,24 +19,19 @@ const across = (f) => field((i, j) => (x / 2) * (at(f, i + 1, j) - at(f, i - 1, 
 const up = (f) => field((i, j) => (y / 2) * (at(f, i, j + 1) - at(f, i, j - 1)));
 const size = (f) => Math.hypot(...f);
 
-// Do what a function of the GLSL says: every line adds a matrix times the three numbers of a texel.
+// A look between four texels.
+function between(f, [x, y]) {
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const row = (j) => mix(f(i, j), f(i + 1, j), x - i);
+  return mix(row(j), row(j + 1), y - j);
+}
+// What a pass makes of a sheet, given by its three numbers.
 const { glsl, uniforms } = pressureOf(span);
-function run(name, state) {
-  const [body] = glsl.match(RegExp(`vec3 ${name}[^}]*`));
-  const lines = body.match(/all \+= .*/g).map((line, i) => {
-    assert.ok(line.includes(`mat3(${[0, 1, 2].map((k) => `${name}Weights[${3 * i + k}]`)})`));
-    const ways = line.match(/-?\d+(?=\.\*d)/g).map(Number);
-    return [...uniforms[name + 'Weights'].slice(9 * i, 9 * i + 9), ...ways];
-  });
-  assert.ok(lines.every((m) => m.length === 11));
-  return range(3).map((row) =>
-    field((i, j) => {
-      let all = 0;
-      for (const m of lines)
-        for (const [k, f] of state.entries()) all += m[3 * k + row] * at(f, i + m[9], j + m[10]);
-      return all;
-    }),
-  );
+const read = (sheet, [i, j]) => [...sheet.map((f) => at(f, i, j)), 0];
+function run(name, sheet) {
+  const pass = functionsOf(glsl, { ...uniforms, velocity: sheet, dx: [1, 0], dy: [0, 1], read })[name];
+  const all = range(n * n).map((k) => pass([k % n, Math.floor(k / n)]));
+  return [0, 1, 2].map((i) => all.map((v) => v[i]));
 }
 
 test('the passes solve for as much of the pressure as nine sweeps, whatever the wave', () => {
@@ -78,56 +74,46 @@ test('the old pressure fades within some seconds, so that rounding cannot pile u
 });
 
 test('no wave gets more than its share of the far pressure, and the long ones get some', () => {
-  // A look between four texels, as a list of ways with their weights.
-  const look = (x, y, w) =>
-    [0, 1].flatMap((i) =>
-      [0, 1].map((j) => {
-        const [a, b] = [Math.floor(x) + i, Math.floor(y) + j];
-        return [a, b, w * (1 - Math.abs(x - a)) * (1 - Math.abs(y - b))];
-      }),
-    );
-  const potential = Function('r', `return Math.${farGLSL.match(/sum \+= \((log.*?)\)\*r\*c/)[1]}`);
-  // The flux is read on the sides of a square two texels wide, and the sum has this factor. With
-  // other numbers a fluid at rest can run away in a sharp corner.
-  assert.match(
-    farGLSL,
-    /size = 2\.\*texel\(\)[^]*\/3\.;[^]*flux\(p\+dx\+s\*dy\)[^]*vec4\(4\.\*reach\*reach\//,
-  );
-  // Near the rim of the disc the circle reaches fewer texels.
+  // A round on a flat page, in texels: the pressure that a divergence makes, the push of that and what divergence
+  // the push has. The page has a unit to so many texels, the most that the circle can reach there.
   for (const reach of range(circle.reach).map((i) => i + 1)) {
-    const places = range(circle.rings * circle.spokes).flatMap((i) => {
-      const ring = Math.floor(i / circle.spokes) + 0.5;
-      const r = ring / circle.rings;
-      const angle = (TAU / circle.spokes) * ((i % circle.spokes) + 0.5 * ring);
-      const weight = (potential(r) * r * reach ** 2) / (circle.rings * circle.spokes);
-      return look(reach * r * Math.cos(angle), reach * r * Math.sin(angle), weight);
-    });
-    // What a round takes away of a wave with so many turns in 48 texels.
-    const share = (k, l) => {
-      const [u, v] = [k, l].map((n) => (TAU * n) / 48);
-      const far = -total(places.map(([i, j, w]) => w * Math.cos(u * i + v * j)));
-      const side = (a, b) => Math.sin(a) ** 2 * (0.5 + 0.5 * Math.cos(b));
-      return far * (side(u, v) + side(v, u));
+    const same = (p) => p;
+    let sheet; // that is read
+    const page = {
+      ...{ TAU, curvature: 0, dx: [1, 0], dy: [0, 1], here: [0, 0, 1, 1], surplus: 0, far: 0 },
+      ...{ scale: () => 1, texel: () => [1 / reach, 1 / reach], clockAt: () => [0, 1], act: same },
+      ...{ stand: same, lift: same, fold: same, project: same, address: same },
+      ...{ spotOf: (p) => times(1 / reach, p), toPage: (z) => times(reach, z) },
+      after: ([x, y], _, [, , u, v]) => [x + 2 * u, y + 2 * v],
+      read: (_, p) => [between(sheet, p)],
+      flux: (p) => [0, 1].map((k) => between((x, y) => fall([x, y])[k], p)),
     };
+    const { surplusOf, farOf, fall } = functionsOf(farGLSL, page);
+    // What a round takes away of a wave with so many turns in 48 texels.
+    function share(k, l) {
+      const wave = (x, y) => Math.cos((TAU * (k * x + l * y)) / 48);
+      sheet = wave;
+      const [far] = farOf([0, 0]);
+      sheet = (x, y) => far * wave(x, y);
+      return -surplusOf([0, 0])[0];
+    }
     const shares = range(25 * 25 - 1).map((i) => share((i + 1) % 25, Math.floor((i + 1) / 25)));
+    // With other numbers a fluid at rest can run away in a sharp corner.
     assert.ok(Math.min(...shares) > -1e-9 && Math.max(...shares) < 0.9, `${reach}: ${Math.max(...shares)}`);
     if (reach === circle.reach) assert.ok(share(1, 0) > 0.05);
   }
 });
 
 test('the flow spreads by one length each way, however fast it goes and however long the page is', () => {
-  const [, spread, share] = flowGLSL(false).match(/SPREAD = ([\d.]+);[^]* s = (.*);\n/);
-  const body = share.replace('span.yx/span', 'long');
-  const code = `const dt = 1/120, SPREAD = ${spread}; return ${body}`;
-  const shareOf = Function('clamp', 'f', 'long', code).bind(null, clamp);
-  // A very long page counts as one of four squares, or a fluid at rest would grow there.
-  for (const long of [0.02, 0.4, 1, 2.5, 50]) {
-    for (const f of range(9).map((i) => i / 8)) {
-      const s = shareOf(f, long);
-      // A look between two texels, and the two beside it.
-      const weights = [s * (1 - f), (1 - 2 * s) * (1 - f) + s * f, (1 - 2 * s) * f + s * (1 - f), s * f];
-      const sum = (power) => total(weights.map((w, i) => w * (i - 1 - f) ** power));
-      close([sum(0), sum(1), sum(2)], [1, 0, (spread * clamp(long, 1 / 4, 4)) / 120], `${long}, ${f}`);
-    }
+  // A look at a place, f beyond the middle of a texel, as the sums of the powers of how far off that is.
+  function spread(f, long) {
+    const flow = ([x, y]) => [0, 1, 2].map((power) => between((i) => (i - f) ** power, [x - 0.5, y]));
+    const page = { flow, span: [1, long], dx: [1, 0], dy: [0, 1], dt: 1 / 120 };
+    return functionsOf(flowGLSL(false), page).smoothed([f + 0.5, 0.5]);
   }
+  const [, , usual] = spread(0, 1);
+  // A very long page counts as one of four squares, or a fluid at rest would grow there.
+  for (const long of [0.02, 0.4, 1, 2.5, 50])
+    for (const f of range(8).map((i) => i / 8))
+      close(spread(f, long), [1, 0, usual * clamp(long, 1 / 4, 4)], `${long}, ${f}`);
 });

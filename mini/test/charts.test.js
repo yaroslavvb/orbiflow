@@ -2,17 +2,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
-import { charts, chartGLSL } from '../charts.js';
+import { charts, chartGLSL, lean } from '../charts.js';
 import { fold } from '../fold.js';
-import { TAU, apply, mul, range, spaces, times } from '../math.js';
+import { I3, TAU, apply, mul, range, spaces, times } from '../math.js';
 import { latticeOf } from '../render/swatch.js';
 import { assign } from '../time-color.js';
-import { close, dice, load, shaped } from './kit.js';
+import { functionsOf } from './glsl.js';
+import { close, dice, load, sampleFor, shaped } from './kit.js';
 
-test('a chart is invertible on its visible interior and defines both shader functions', () => {
+test('a chart is invertible on its visible interior, and its maps in a shader are the same', () => {
   assert.equal(new Set(charts.map((c) => c.id + (c.kind === 'rosette'))).size, charts.length);
   for (const chart of shaped) {
-    assert.doesNotMatch(chartGLSL(chart), /undefined/);
+    const { scene, tc } = load('#k=' + sampleFor(chart));
+    const ball = chart.ball ? lean : I3;
+    const given = { ...scene.uniforms(tc), ...chart.uniforms, ball };
+    const shader = functionsOf(scene.glsl + chartGLSL(chart), given);
     const places = [
       [0, 0],
       [0.23, -0.34],
@@ -21,8 +25,19 @@ test('a chart is invertible on its visible interior and defines both shader func
     const inside = places.filter((z) => chart.edge(z) > 0);
     assert.ok(inside.length > (chart.id === 'ring' ? 1 : 2), chart.id);
     for (const z of inside) {
-      const p = chart.toModel(z);
-      close(chart.toModel(chart.fromModel(p)), p, chart.id + ' ' + z, 1e-5);
+      const p = chart.toModel(z, ball);
+      close(chart.toModel(chart.fromModel(p, ball), ball), p, chart.id + ' ' + z, 1e-5);
+      close(
+        shader.toModel(
+          z,
+          [0, 1, 2].map((i) => [ball[i], ball[3 + i], ball[6 + i]]),
+        ),
+        p,
+        chart.id,
+        1e-6,
+      );
+      close(shader.fromModel(p, z, p), z, chart.id, 1e-5);
+      close(shader.chartEdge(z), chart.edge(z), chart.id);
     }
   }
 });
