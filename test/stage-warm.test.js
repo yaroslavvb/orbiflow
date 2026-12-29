@@ -111,7 +111,8 @@ test('the stage is made a little at a time, and the card is asked nothing while 
     if (turns === 0 || turns === 9 || turns === 30) gl.card.behind = 5;   // (the pattern's own pictures are being got ready)
     more = stage.warm(true);
     const now = gl.log.slice(at).filter((x) => x === 'begun' || x === 'finished');
-    assert.ok(now.length <= 1, `turn ${turns} begins one program, or finishes one: ${now}`);
+    // (those that are linked are finished together: the first question has waited for the card's process, and the others find it free)
+    assert.ok(now.length <= 1 || now.every((x) => x === 'finished'), `turn ${turns} begins one program, or finishes some: ${now}`);
   }
   assert.ok(turns < 200, 'and it comes to an end');
   assert.equal(gl.begun.length, 16, 'the figure, its shutter, the signs on it, the print it may wear with the edges of its open tile and their own shutter, the copies of it that wear none, the last picture that goes over it, what a turn of it lights and the shutter of a ball that one sees into, and the rule a torus may');

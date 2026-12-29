@@ -2205,8 +2205,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     return work();
   };
   const behindIt = (more) => { if (more) turnsOf(gl).sent(); return more; }, progsOf = (torus) => (torus ? [skinProg, plainProgs, printProg] : [printProg, plainProgs]);
-  // (as many of them in one turn as a millisecond has room for. One a turn, as until Mon 28 Dec 2026, each program that the stage came to have put the first draws of all of them off by 0.05 s)
-  const finishSome = (torus) => { const from = performance.now(); let more; do more = progsOf(torus).some((p) => p.finish()); while (more && performance.now() - from < 1); return more; };
+  /**
+   * One is finished, and as many after it as another millisecond has room for. The first question waits for all that the card's process has before it, under the Jets a picture's work, and the next ones find it free.
+   * With one a turn, as until Mon 28 Dec 2026, a visit stood so for each of them, and each program that the stage came to have put the first draws of all off by 0.05 s.
+   */
+  const finishSome = (torus) => {
+    const one = () => progsOf(torus).some((p) => p.finish());
+    if (!one()) return false;
+    for (const from = performance.now(); performance.now() - from < 1 && one(););
+    return true;
+  };
   S.warm = (torus = false, free = true) => inTurn(() => behindIt(step(asks) || progsOf(torus).some((p) => p.begin(free)) || step(meshes)
     || progsOf(torus).some((p) => p.linking()) || finishSome(torus)));
   S.isHeld = (torus = false) => !glFailed && !!life && (asks.length > 0 || progsOf(torus).some((p) => !p.isBegun()));
