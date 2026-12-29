@@ -32,7 +32,7 @@ const sampleGLSL = `
   uniform float open; // how far a clock goes in the exposure, in periods
   struct Sample {
     vec3 p;            // the point, folded into the cell
-    vec2 xy, uv;       // p in the tangent plane at the center, p on the page of a texture
+    vec2 xy;           // p in the tangent plane at the center
     vec2 clock;        // the delay of this copy in periods, and the direction of its time
     float phase;       // its own clock, modulo one
     float shift, hand; // of its inks in turns, and the side it shows
@@ -71,7 +71,6 @@ const pictureGLSL = ({ far, swatch }) => `
     s.view = there*matrixOf(undo(stand(q)),1.);
     s.pixel = sqrt(max(1e-12,.5*(dot(right,right)+dot(up,up))))/inradius;
     s.xy = tangent(local*s.p);
-    s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
     s.phase = fract(s.clock.x + s.clock.y*time/PERIOD);
     vec3 color = mark(s,${swatch ? 'paintSmall(s,q)' : 'paint(s)'});

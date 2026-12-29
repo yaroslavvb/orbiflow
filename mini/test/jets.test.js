@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { AGE, PERIOD, young } from '../clock.js';
+import { homeOf } from '../fold.js';
 import { apply, dot, mod, placeOf, range, total } from '../math.js';
 import { clocksOf } from '../prints/jets/atlas.js';
 import { stretchesOf } from '../prints/jets/film.js';
-import {} from '../prints/jets/flow.js';
 import { imagesOf, nozzles } from '../prints/jets/nozzles.js';
+import { withPage } from '../prints/jets/page.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -16,7 +17,7 @@ import { close, jets } from './kit.js';
 
 test('every feature of the catalog has a jet, and each jet stands in the tile', () => {
   for (const sig of catalog) {
-    const s = surface(sig);
+    const s = withPage(surface(sig));
     const tc = assign(s);
     const jets = nozzles(s, tc);
     assert.deepEqual(new Set(jets.map((j) => j.feature)), new Set(s.features), sig);
@@ -40,7 +41,7 @@ test('every feature of the catalog has a jet, and each jet stands in the tile', 
 });
 
 test('a jet of a corner makes one plume with its image, or stands alone where mirrors would split the two', () => {
-  const s = surface('*642');
+  const s = withPage(surface('*642'));
   const plain = assign(s);
   const timed = { ...plain, shifts: plain.shifts.map((w) => w.with(1, 0.5)) };
   for (const tc of [plain, timed]) {
@@ -57,7 +58,7 @@ test('a jet of a corner makes one plume with its image, or stands alone where mi
 
 test('the jets of a corner stand beside a mirror, with a light in the middle of each flower', () => {
   for (const sig of ['*642', '*442', '*333', '*532', '*882', '632', '2*32']) {
-    const s = surface(sig);
+    const s = withPage(surface(sig));
     const tc = assign(s);
     const [jets, lights] = [1, 0].map((pushes) => nozzles(s, tc).filter(({ push }) => +!!push === pushes));
     for (const { feature, frame, radius, usual, rhythm } of jets) {
@@ -77,7 +78,7 @@ test('the jets of a corner stand beside a mirror, with a light in the middle of 
 
 test('no more than four copies of jets reach one place, as many as the list of a texel holds', () => {
   for (const sig of catalog) {
-    const s = surface(sig);
+    const s = withPage(surface(sig));
     const tc = assign(s);
     const scale = (x, y) => 1 / Math.max(1e-4, 1 + (s.G.curvature * (x * x + y * y)) / 4);
     const copies = nozzles(s, tc).flatMap((jet) =>
@@ -118,6 +119,27 @@ test('the features take the inks in the order of the symbol, wherever the polygo
   assert.deepEqual([slots.slice(0, 3), planes, tones.length], [[0, 1, 2], 1, 48]);
 });
 
+// The fluid reads across a wall at the home of each texel. A home outside the page
+// answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
+test('the page of a surface holds its whole cell, funnels and lunes included', () => {
+  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
+    const scene = withPage(surface(sig));
+    const { G, low, span } = scene;
+    const homes = range(900).map((i) => {
+      const u = (i + 0.5) / 900;
+      const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
+      const home = homeOf(scene, G.lift(G.polar(far[G.kind], 2.399963 * i)));
+      return scene.project(placeOf(home));
+    });
+    const outside = homes
+      .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')
+      .filter((z) => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
+    // A sphere without walls has no far side here.
+    if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
+    else assert.equal(outside.length, 0, sig);
+  }
+});
+
 test('three inks take more pages of the ink and none of the flow', () => {
   const grid = (hash) => jets(hash).draw({ pixels: 240 }).grid;
   const plain = grid('#k=**&tc=t6.0.0.1');
@@ -147,7 +169,7 @@ test('the sheet of ink follows the view, and a coarser one waits for a margin', 
 test('the texels of the ink are squares, as long as both sides of a page have room', () => {
   for (const sig of ['*642', '3333', '*23i', '**', 'o', '*532']) {
     const { draw } = jets('#k=' + sig + '&tc=');
-    const { span } = surface(sig);
+    const { span } = withPage(surface(sig));
     for (const pixels of [300, 900, 1700, 3000]) {
       const { width, height } = draw({ pixels }).dye;
       assert.ok(Math.max(width, height) <= 2048 && !(width % 2) && !(height % 2));

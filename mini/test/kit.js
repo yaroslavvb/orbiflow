@@ -8,6 +8,7 @@ import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
 import { meter } from '../meter.js';
 import { COLORS } from '../palette.js';
 import { inkGLSL } from '../prints/jets/ink.js';
+import { withPage } from '../prints/jets/page.js';
 import { streamGLSL } from '../prints/jets/stream.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { viewer } from '../viewer.js';
@@ -190,6 +191,7 @@ export function fingers(ways, lifts, rate = 120) {
 // Nothing may use a field that was given back.
 export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   const { scene, print, tc } = load(hash);
+  const { span } = withPage(scene);
   let live = 0;
   const uniforms = {};
   const gpu = {
@@ -216,7 +218,7 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   const advance = print.create(gpu, scene, tc);
   // One picture, with the cell so many pixels long.
   const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.8, pixels = 300, step } = {}) => {
-    const scale = pixels / Math.max(...scene.span);
+    const scale = pixels / Math.max(...span);
     const shot = advance({ delta, step, view: { paused }, nozzle, scale });
     assert.ok(shot.dye.texture.live, 'the picture is gone');
     return shot;

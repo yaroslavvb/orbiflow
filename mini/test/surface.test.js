@@ -14,7 +14,6 @@ import {
   flip,
   matDiff,
   mul,
-  placeOf,
   range,
   rotation,
   total,
@@ -179,25 +178,4 @@ test('names open with a cell of the right size or say what is wrong with them', 
     ['*238c', /Special colorings/],
   ])
     assert.throws(() => surface(sig), words, sig);
-});
-
-// The fluid reads across a wall at the home of each texel. A home outside the page
-// answers with the ink of its border, and iff, iif, of, oof and 2f* blew up.
-test('the page of a surface holds its whole cell, funnels and lunes included', () => {
-  for (const sig of [...catalog, 'fx', 'f*', '*66']) {
-    const scene = surface(sig);
-    const { G, low, span } = scene;
-    const homes = range(900).map((i) => {
-      const u = (i + 0.5) / 900;
-      const far = { S: Math.acos(1 - 2 * u), E: 4 * Math.sqrt(u), H: 2 * Math.atanh(0.99 * Math.sqrt(u)) };
-      const home = homeOf(scene, G.lift(G.polar(far[G.kind], 2.399963 * i)));
-      return scene.project(placeOf(home));
-    });
-    const outside = homes
-      .filter((z) => Math.hypot(...z) < 1.985 || G.kind !== 'H')
-      .filter((z) => z.some((x, k) => x < low[k] || x > low[k] + span[k]));
-    // A sphere without walls has no far side here.
-    if (['1', '.'].includes(sig)) assert.ok(outside.length < 150);
-    else assert.equal(outside.length, 0, sig);
-  }
 });

@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { catalog } from '../catalog.js';
 import { I3, azimuth, matDiff, placeOf } from '../math.js';
 import { motionTitle } from '../names.js';
+import { withPage } from '../prints/jets/page.js';
 import { surface } from '../surface.js';
 import { along } from './kit.js';
 
@@ -32,7 +33,8 @@ function spell(word) {
 
 function describe(sig) {
   const scene = surface(sig);
-  const { kind, cost, walls, inradius, radius, span, opening, features } = scene;
+  const { kind, cost, walls, inradius, radius, opening, features } = scene;
+  const { span } = withPage(scene);
   const { generators, relations, places, paths } = scene;
   // A generator with what it is called and does.
   const motions = generators.map(({ name, what }, i) =>

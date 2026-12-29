@@ -3,6 +3,7 @@
 // does. A wall crossing changes the page in the boundary stencil exactly as it does in the final
 // picture.
 import { gcd } from '../../math.js';
+import { pageGLSL } from './page.js';
 
 // A touch screen goes with a smaller graphics card.
 export const touch = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -25,7 +26,7 @@ export function clocksOf({ m, time, rev }) {
 }
 
 // The pages that run backwards come after those that run forwards.
-export const atlasGLSL = `
+export const atlasGLSL = `${pageGLSL}
   uniform vec2 side; // the pages in a row and the rows
   uniform float divisions, phases; // the clocks that run forwards, and all of them
   uniform float first; // the delay on the first page that runs backwards
@@ -129,6 +130,9 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
     const columns = Math.ceil(Math.sqrt(phases * planes));
     return [columns, Math.ceil((phases * planes) / columns)];
   }
+  // What all sheets have in common: where a page lies on the surface, and the clocks of the pages.
+  const { world, low, span } = scene;
+  const common = { world, low, span, divisions, phases, first: first / m, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
   const bake = gpu.pass(code + seams, constants);
 
@@ -138,7 +142,7 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
   function sheetsOf(planes, across, up = across) {
     const side = sideOf(planes);
     const lookup = gpu.field(side[0] * across, side[1] * up, { format: 'RGBA32F' });
-    const pages = { side, flowSide: sideOf(1), planes, divisions, phases, first: first / m, lookup };
+    const pages = { ...common, side, planes, lookup };
     bake(lookup, pages);
     return ({ size, ...options } = {}, old) => {
       const [width, height] = size ? squares(scene, side, size) : [lookup.width, lookup.height];

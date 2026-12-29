@@ -11,6 +11,7 @@ import { filmGLSL, filmOf, periods, stretchesOf } from './film.js';
 import { flowGLSL, flowSize, solver } from './flow.js';
 import { develop, imageGLSL } from './image.js';
 import { filmed, flowing, inkGLSL, inkSize } from './ink.js';
+import { withPage } from './page.js';
 import { pressureOf } from './pressure.js';
 import { sourceOf } from './source.js';
 import { reach, walkGLSL, windsOf } from './walk.js';
@@ -23,7 +24,8 @@ const long = periods.ink * PERIOD * pictureHz;
 // after so many steps all of the ink there is new.
 const soak = (periods.ink - periods.flow + 1) * PERIOD * pictureHz;
 
-export function fluid(gpu, scene, tc) {
+export function fluid(gpu, surface, tc) {
+  const scene = withPage(surface);
   const clocks = clocksOf(tc);
   const { turned } = clocks;
   const source = sourceOf(scene, tc);

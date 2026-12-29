@@ -43,7 +43,7 @@ const inkGLSL = `
   }`;
 
 const sharpGLSL = `
-  struct Sample { vec3 p; vec2 xy, uv, clock; float phase, shift, hand, pixel; };
+  struct Sample { vec3 p; vec2 xy, clock; float phase, shift, hand, pixel; };
   uniform int lines, wallCount;
   PRINT
   // The walls in gray, two pixels wide. Near a rim they thin out before they run together.
@@ -65,7 +65,6 @@ const sharpGLSL = `
     vec4 there = act(copy,way);
     s.pixel = 2.*HALF/(lens.z*dpr*(1.+curvature*dot(w,w))*inradius);
     s.xy = tangent(local*s.p);
-    s.uv = toPage(project(s.p));
     s.shift = there.x; s.clock = there.yz; s.hand = there.w; s.phase = 0.;
     result = vec4(cover*lightOf(lines == 1 ? wall(s) : paint(s)),cover);
   }`;

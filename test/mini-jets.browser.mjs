@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { apply, inv, range } from '../mini/math.js';
 import { palette } from '../mini/palette.js';
+import { withPage } from '../mini/prints/jets/page.js';
 import { load } from '../mini/test/kit.js';
 import { hz, probe } from './mini-probe.mjs';
 
@@ -106,10 +107,10 @@ function largestStep({ nozzle, pictures }) {
 
 await probe(async (open) => {
   const { scene, tc } = load(hash),
-    { G, walls, low, span } = scene;
+    { G, walls, low, span, project } = withPage(scene);
   const { from, to } = walls[tc.shifts.findIndex(([shift, delay]) => shift && delay)];
   const back = inv(new URLSearchParams(hash).get('camera').split('_').slice(3, 12).map(Number));
-  const uv = scene.project(G.mix(from, to, 0.5)).map((v, i) => (v - low[i]) / span[i]);
+  const uv = project(G.mix(from, to, 0.5)).map((v, i) => (v - low[i]) / span[i]);
   const points = range(400).map((i) => apply(back, G.mix(from, to, (i + 0.5) / 400)));
   const page = await open(hash),
     tones = palette(2).map(({ deep }) => deep),
