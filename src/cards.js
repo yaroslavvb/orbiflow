@@ -1,7 +1,7 @@
 // cards.js — Lookup, person/field indexing, and cross-linking for the ⓘ info card data (`cards-data.js`).
 
 import { CARDS, PEOPLE, MODELS } from './cards-data.js';
-import { copiesIn, drawingsOf } from './surface-views.js';
+import { copiesIn, drawingsOf, lines } from './surface-views.js';
 import { parseSignature, classifySignature, orderText } from './signature.js';
 import { keyOfSig, list, nameOf, turnText, word } from './describe.js';
 import { LOOKS } from './famous-signs.js';
@@ -249,18 +249,16 @@ let standing = null;
 /**
  * Where a person stands: every event and connection they are named in, on every card, by year (those with no year
  * last): [{ id, at: 'events' | 'links' | 'models', k, y, when, head }]. `id` is the card, `k` the place in its list, or the model's
- * name. A model that several surfaces have is told once, on the first of their cards.
+ * name. A model that several surfaces have is told once, on the card of one that it is, before one that it only covers. Where none of them has a card, id is null, and `of` says of which surface it is a drawing.
  */
 export function standingOf(pid) {
   if (!standing) {
     standing = new Map();
     const told = new Set(), stand = (p, at) => { if (!standing.has(p)) standing.set(p, []); standing.get(p).push(at); };
+    const tell = (m, id, of = '') => { if (told.has(m.id)) return; told.add(m.id); for (const p of m.who) stand(p, { id, at: 'models', k: m.id, y: Number.isInteger(m.y) ? m.y : null, m: 0, when: whenOf(m), head: m.name, ...(of ? { of } : {}) }); };
+    for (const covers of [false, true]) for (const id of Object.keys(CARDS)) for (const m of modelsOf(sigOfCard(id))) if (!m.base || covers) tell(m, id);
+    for (const { typed } of lines()) for (const m of modelsOf(parseSignature(typed === '1' ? '' : typed))) tell(m, null, typed);
     for (const [id, c] of Object.entries(CARDS)) {
-      for (const m of modelsOf(sigOfCard(id))) {
-        if (told.has(m.id)) continue;
-        told.add(m.id);
-        for (const p of m.who) stand(p, { id, at: 'models', k: m.id, y: Number.isInteger(m.y) ? m.y : null, m: 0, when: whenOf(m), head: m.name });
-      }
       for (const at of ['events', 'links']) {
         // (a line that names no month stands where its card puts it: after the line before it of the same year, so
         // that a reply dated "1958" never comes before the letter of "December 1958" it answers)

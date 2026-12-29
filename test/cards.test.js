@@ -396,9 +396,9 @@ test('every card has a sign and a hue, every field a sign', () => {
 test('the people: who they are, when they lived, and where they come in', () => {
   const all = everyone();
   assert.ok(all.length >= 150, `${all.length} people`);
-  // (one who comes only into the story of a drawing whose surface has no card of its own, oooooo say, is found there)
-  const told = new Set(Object.values(MODELS).flatMap((m) => m.who));
-  assert.deepEqual(Object.keys(PEOPLE).filter((p) => !all.includes(p) && !told.has(p)), [], 'nobody is held who is on no card');
+  assert.deepEqual(Object.keys(PEOPLE).filter((p) => !all.includes(p)), [], 'nobody is held who stands nowhere');
+  // (a drawing that is one surface and covers others leads to the card of the one that it is: Lajos Szilassi's torus to ○, and not to 632)
+  assert.deepEqual([standingOf('szilassi').find((s) => s.k === 'szilassi').id, standingOf('menger').map((s) => [s.id, s.of])], ['wp-o', [[null, 'ooooo']]]);
   for (const pid of all) {
     const p = PEOPLE[pid];
     assert.ok(p.name.length > 3 && p.tag.length > 2 && p.tag.length <= MAX.tag, pid);
@@ -407,7 +407,8 @@ test('the people: who they are, when they lived, and where they come in', () => 
     const at = standingOf(pid);
     assert.ok(at.length >= 1, `${pid} stands somewhere`);
     for (const s of at) {
-      if (s.at === 'models') assert.ok(MODELS[s.k].who.includes(pid) && modelsOf(sigOfCard(s.id)).some((m) => m.id === s.k && m.name === s.head), `${pid} in the story of ${s.k} on ${s.id}`);
+      // (a drawing whose surface has no card stands under the surface's own name)
+      if (s.at === 'models') { const sig = s.id ? sigOfCard(s.id) : parseSignature(s.of), all = modelsOf(sig); assert.ok(MODELS[s.k].who.includes(pid) && all.some((m) => m.id === s.k && m.name === s.head), `${pid} in the story of ${s.k} on ${s.id || s.of}`); }
       else assert.ok((CARDS[s.id][s.at][s.k].who || []).includes(pid) && CARDS[s.id][s.at][s.k].head === s.head, `${pid} on ${s.id}`);
     }
     assert.deepEqual(at.map((s) => (s.y === null ? Infinity : s.y)), at.map((s) => (s.y === null ? Infinity : s.y)).sort((a, b) => a - b), `${pid}: by year`);

@@ -166,12 +166,12 @@ export function cardHtml(place, now, canShow) {
   const typed = base && !own;                                // (a surface with no card of its own: its kind's card under its own head)
   const name = c && !typed ? c.name : '';
 
-  const hook = c ? `<p class="ab-hook">${typed ? `<span class="ab-kindline">No story is told of this one alone. Its kind: <b>${esc(c.name)}</b>.</span> ` : ''}${esc(c.hook)}</p>` : '';
+  const hook = c ? `<p class="ab-hook">${typed ? `<span class="ab-kindline">${modelsOf(sig).length ? '' : 'No story is told of this one alone. '}Its kind: <b>${esc(c.name)}</b>.</span> ` : ''}${esc(c.hook)}</p>` : '';
   const tries = asOnPage && now.tries && now.tries.length ? `<p class="ab-tries">Near it, and sound: ${now.tries.map((t) => `<button class="try-btn" type="button" data-try="${esc(t)}">${esc(star(t))}</button>`).join(' ')}</p>` : '';
   const onPage = !!(now && now.sig && cardFor(now.sig, now.want || null).id === id);
   const put = !base && own && !onPage && canShow(id) ? `<p class="ab-put"><button class="ab-show" type="button" data-show="${esc(id)}">Show ${esc(c.sig)} on the page</button></p>` : '';
   const a = column('ab-a', heroHtml(id, { sig, sigText, name, open }) + hook + tries + put + (c ? peopleOn(id, open) : ''));
-  const models = sig ? modelsOn(id, sig, open, { front: asOnPage ? now.drawing : '', canPut: asOnPage || canShow(id), sigText }) : '';
+  const models = sig ? modelsOn(id, sig, open, { front: asOnPage || onPage ? now.drawing : '', canPut: asOnPage || canShow(id), sigText }) : '';
 
   // (its history and its connections; a card with next to no history of its own also tells its kind's)
   const fam = c && c.family;
@@ -197,11 +197,14 @@ const soloHtml = ({ t, id }, { hue, sign, name, what, pills = '', rest, foot = '
 const signKey = (svg) => `<div class="ab-key" data-art="sign"><span class="ab-sign" aria-hidden="true">${svg}</span></div>`;
 
 export function personHtml(place) {
-  const pid = place.id, p = PEOPLE[pid], at = standingOf(pid), life = lifeOf(p), cards = new Set(at.map((s) => s.id)).size;
-  const rows = at.map((s) => `<li class="ab-ev"><button class="ab-row" type="button" data-go="${esc(s.id)}" data-open="${esc(s.id)}:${s.at}:${s.k}">${yearHead(s.when, s.head)}${sigKey(s.id, 'ab-sigkey ab-sigkey-s')}</button></li>`);
+  const pid = place.id, p = PEOPLE[pid], at = standingOf(pid), life = lifeOf(p), cards = new Set(at.filter((s) => s.id).map((s) => s.id)).size, alone = at.filter((s) => !s.id).length;
+  // (the story of a drawing whose surface has no card of its own: there is nowhere to go, and it says which surface that is)
+  const rows = at.map((s) => (s.id ? `<li class="ab-ev"><button class="ab-row" type="button" data-go="${esc(s.id)}" data-open="${esc(s.id)}:${s.at}:${s.k}">${yearHead(s.when, s.head)}${sigKey(s.id, 'ab-sigkey ab-sigkey-s')}</button></li>`
+    : `<li class="ab-ev"><p class="ab-row ab-row-still">${yearHead(s.when, s.head)}<span class="ab-of">a drawing of ${esc(star(s.of))}</span></p></li>`));
+  const on = [cards ? `on ${cards === 1 ? 'one card' : cards + ' cards'}` : '', alone ? `in ${alone === 1 ? 'one story' : alone + ' stories'}` : ''].filter(Boolean).join(' and ');
   return soloHtml(place, {
     hue: hueOfPerson(pid), sign: face(pid, 'ab-face-big'), name: p.name, what: `${life ? esc(life) + ' · ' : ''}${esc(p.tag)}`,
-    pills: `<p class="ab-pills">${pill(`on ${cards === 1 ? 'one card' : cards + ' cards'}`)}</p>`,
+    pills: `<p class="ab-pills">${pill(on)}</p>`,
     rest: section('Where they come in', yearList(at.map((s) => s.when), rows), ' ab-history'), foot: `<footer class="ab-foot">${EVERYONE}</footer>`,
   });
 }

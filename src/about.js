@@ -20,10 +20,11 @@ const PLACES = { card: cardHtml, person: personHtml, field: fieldHtml, people: e
  *   canShow(id) the page opens that card's surface;   onShow(id) put it on the page;   onTry(text) a neighbour;
  *   onModel(drawing, id) put that model in front, of the surface of card `id`, or (null) of the one on the page;
  *   paint(el, drawing, cords) a model's small picture behind an element (cords: how its rims are drawn, surface-views.js);
+ *   unpaint() those that are still to come are not wanted any more;
  *   onOpen() before the sheet comes up;   onChange() the address is to be
  *   written again (the sheet came or went, or stands somewhere else);   from: what a closing sheet hands the focus to.
  */
-export function createAbout(els, { current, canShow, onShow, onTry, onModel = () => {}, paint = () => {}, onOpen, onChange, from }) {
+export function createAbout(els, { current, canShow, onShow, onTry, onModel = () => {}, paint = () => {}, unpaint = () => {}, onOpen, onChange, from }) {
   const dlg = els.dialog, body = els.body;
   let open = false;
   /** Where the sheet stands: the places gone through, the last one shown. The first is the surface on the page. */
@@ -40,6 +41,8 @@ export function createAbout(els, { current, canShow, onShow, onTry, onModel = ()
   let painting = 0;
   function pictures() {
     const mine = ++painting, left = [...body.querySelectorAll('[data-drawing]')];
+    // (those of the card that he has left would be made before these)
+    unpaint();
     const step = () => { if (mine !== painting || !open) return; const el = left.shift(); if (!el) return; try { paint(el, el.dataset.drawing, 'cords' in el.dataset); } catch { /* a picture less */ } setTimeout(step, 0); };
     if (left.length) setTimeout(step, 0);
   }
@@ -188,7 +191,7 @@ export function createAbout(els, { current, canShow, onShow, onTry, onModel = ()
         people: q('.ab-people .ab-chip[data-go]').map((x) => (x.dataset.go || '').slice(2)), peopleShown: q('.ab-people .ab-chip[data-go]').filter((x) => !x.closest('[hidden]')).length, events: q('.ab-history:not(.ab-kindstory) .ab-ev .ab-head').map((x) => x.textContent),
         kindEvents: q('.ab-kindstory .ab-ev').length, links: q('.ab-linkt b').map((x) => x.textContent), kin: q('.ab-kinkey').map((x) => x.dataset.go),
         models: q('.ab-modkey').map((x) => x.querySelector('.ab-modpic').dataset.drawing), pictured: q('.ab-modpic[data-pic]').length, told: q('.ab-modtold:not([hidden])').map((x) => x.dataset.item.split(':').pop()),
-        opened: p ? [...p.open] : [], cut: !!body.querySelector('.ab-cut'), put: !!body.querySelector('.ab-show'), sources: q('.ab-sources a').map((x) => x.getAttribute('href')),
+        opened: p ? [...p.open] : [], cut: !!body.querySelector('.ab-cut'), put: !!body.querySelector('.ab-show[data-show]'), sources: q('.ab-sources a').map((x) => x.getAttribute('href')),
       };
     },
   };

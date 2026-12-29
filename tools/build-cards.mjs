@@ -33,7 +33,7 @@ export const MAX = { name: 30, hook: 140, head: 48, text: 240, linkHead: 40, why
 // hearsay, the names of groups and of crystal classes, and the marks of careless typing.
 const PRAISE = /\b(famous(ly)?|remarkabl[ey]|beautiful(ly)?|profound(ly)?|elegant(ly)?|iconic|legendary|celebrated|stunning(ly)?|crucial(ly)?|fundamental(ly)?|deep(ly)?|reportedly|allegedly|it is said)\b/i;
 const BANNED = /\b(area|scissors)\b/i;
-const TECH = /(PSL|PGL|SL\(|χ|Schläfli|\bp[1-6][mg1]?[mg1]?\b(?!\w)|\bcmm\b|\bpmm\b|\bpgg\b|\bpmg\b|D_?\d+[hd]|A[₀-₉]|S[₀-₉]|\$\d)/;
+const TECH = /(PSL|PGL|SL\(|χ|Schläfli symbol|\bp[1-6][mg1]?[mg1]?\b(?!\w)|\bcmm\b|\bpmm\b|\bpgg\b|\bpmg\b|D_?\d+[hd]|A[₀-₉]|S[₀-₉]|\$\d)/;
 const PAGE = /\bthis page\b/i;
 
 /** The surfaces of the list: [{ id, sig, ascii, cat, local }] (local: one of Orbiflow's own, which the showcase has no page for). */

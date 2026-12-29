@@ -32,14 +32,19 @@ test('what is needed now is made first, then the pictures, then what may be need
   assert.equal(asked.length, 5);
 });
 
-test('a board that is put away takes its questions with it, and not the drawing that was pressed', () => {
+test('a board that is put away takes its questions with it, and not the drawing that was pressed, nor the picture on the key, nor those of the card', () => {
   const { w, asked, answer } = slow(), maker = createMaker({ start: () => w });
-  for (const id of ['a', 'b', 'c']) maker.picture({ id }, () => {});
+  for (const id of ['a', 'b', 'c']) maker.picture({ id, of: 'board' }, () => {});
+  maker.picture({ id: 'd', of: 'card' }, () => {}); maker.picture({ id: 'c', of: 'key' }, () => {});
   maker.ahead(['a', 'b', 'c']); maker.want('c');
-  maker.rest();
-  answer(new Uint8ClampedArray(4)); answer(); answer();
-  assert.deepEqual(asked.map(said), ['picture a', 'coarse c', 'fine c']);
+  maker.rest('board');
+  for (let i = 0; i < 5; i++) answer();
+  assert.deepEqual(asked.map(said), ['picture a', 'coarse c', 'fine c', 'picture c', 'picture d']);
   assert.equal(maker.state().waiting, 0);
+  // (and a card that is left takes its own)
+  for (const [id, of] of [['e', 'card'], ['f', 'card'], ['g', 'board']]) maker.picture({ id, of }, () => {});
+  maker.rest('card'); answer(); answer();
+  assert.deepEqual(asked.slice(5).map(said), ['picture e', 'picture g']);
 });
 
 test('a worker that falls over, or none at all: the same program runs on the page, and nothing is lost', () => {

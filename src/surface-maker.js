@@ -7,8 +7,8 @@
 //   want(id)            it is needed now: it is made before anything else, first coarse (its small picture is drawn from that) and then fine. onMade(id, fine) says so each time
 //   failed(id)          it cannot be made
 //   ahead(ids)          they may be needed next: the worker makes them once nothing else is asked for
-//   picture(ask, then)  its small picture, { id, px, inks, cords }: then(bytes) once it is there
-//   rest()              what has not been begun of the pictures and of what is made ahead is not needed any more
+//   picture(ask, then)  its small picture, { id, px, inks, cords, of }: then(bytes) once it is there. of: who asks, the 'key', whose picture is the first of all, the 'board' or the 'card'
+//   rest(of)            what it asked for and has not been begun is not needed any more, and of the board what is made ahead
 //
 // Where a browser has no worker, or it falls over, the same program runs on the page itself, and every answer is there at once.
 
@@ -16,7 +16,7 @@ import { SURFACE_WORKER_SOURCE } from './surface-worker-data.js';
 import { madeOf } from './surface-mesh.js';
 import { TORUS } from './torus-shape.js';
 
-const FIRST = 0, FINE = 1, PICTURE = 2, AHEAD = 3;
+const FIRST = 0, FINE = 1, FACE = 2, PICTURE = 3, AHEAD = 4;
 
 function startWorker(source) {
   if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function') return null;
@@ -89,8 +89,8 @@ export function createMaker({ onMade = () => {}, source = SURFACE_WORKER_SOURCE,
   return {
     have, want, failed: (id) => failed.has(id),
     ahead: (ids) => { begin(); if (here) return; for (const id of ids) if (!failed.has(id) && !have(id)?.fine) mesh(id, false, AHEAD); next(); },
-    picture: (ask, then) => { jobs.push({ ...ask, want: 'picture', turn: PICTURE, then }); next(); },
-    rest: () => { for (let i = jobs.length; i--;) if (jobs[i].turn > FINE) jobs.splice(i, 1); },
+    picture: (ask, then) => { jobs.push({ ...ask, want: 'picture', turn: ask.of === 'key' ? FACE : PICTURE, then }); next(); },
+    rest: (of) => { for (let i = jobs.length; i--;) if (jobs[i].want === 'picture' ? jobs[i].of === of : of === 'board' && jobs[i].turn === AHEAD) jobs.splice(i, 1); },
     state: () => ({ worker: !!worker, here: !!here, waiting: jobs.length + (busy ? 1 : 0), made: [...made].filter(([, m]) => m).map(([id, m]) => (m.fine ? id : id + '~')), failed: [...failed] }),
   };
 }

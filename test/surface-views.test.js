@@ -152,7 +152,7 @@ test('a rim is a mirror on one surface and an end that runs on for ever on anoth
 });
 
 test('a long word on a tile breaks where its parts meet, and a name read out has nothing in it', () => {
-  assert.equal(brokenName('Octahemioctahedron'), 'Octahemi\u00adoctahedron');
+  for (const [name, broken] of [['Octahemioctahedron', 'Octahemi\u00adoctahedron'], ['Small cubicuboctahedron', 'Small cubicub\u00adoctahedron'], ['Dodecadodecahedron', 'Dodeca\u00addodecahedron'], ['Trihexaflexagon', 'Trihexa\u00adflexagon'], ['Pseudosphere', 'Pseudo\u00adsphere'], ['Perfect parallelepiped', 'Perfect parallel\u00adepiped']]) assert.equal(brokenName(name), broken);
   assert.equal(brokenName('Boy’s surface'), 'Boy’s surface');
   assert.ok(Object.values(DRAWING_NAMES).every((n) => !n.includes('\u00ad')));
 });
@@ -597,4 +597,24 @@ test('the little picture of the key is drawn in the page\'s own memory, so that 
   createSurfacePics({ stage: {}, isDark: () => false, sigNow: () => null, surfaceKey: () => '' }).paint(face, 'double', 26);
   assert.equal(face.style.backgroundImage, 'url("data:,")');
   assert.deepEqual(asked, [{ willReadFrequently: true }]);
+});
+
+test('a picture that has been overtaken is not put over the right one', (t) => {
+  // (found by a reader on Mon 28 Dec 2026: Blum's cyclide pressed and a quarter of a second later the torus again left the cyclide on the key, under the torus's name)
+  const prevDoc = globalThis.document, prevData = globalThis.ImageData;
+  let drawn = '';
+  globalThis.ImageData = class { constructor(bytes) { this.of = bytes.of; } };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ putImageData: (d) => { drawn = d.of; }, clearRect() {}, save() {}, restore() {}, scale() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, ellipse() {}, moveTo() {}, lineTo() {}, createRadialGradient: () => ({ addColorStop() {} }) }), toDataURL: () => `data:${drawn}` }) };
+  t.after(() => { globalThis.ImageData = prevData; if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc; });
+  const asked = [], maker = { picture: (ask, then) => asked.push({ ...ask, come: () => then(Object.assign([], { of: ask.id })) }) };
+  const { paint } = createSurfacePics({ stage: {}, isDark: () => false, sigNow: () => null, surfaceKey: () => '', maker }), face = { dataset: {}, style: {} }, shows = () => face.style.backgroundImage;
+  paint(face, 'coffee_mug', 26, false, 'key'); asked[0].come();
+  assert.deepEqual([asked[0].of, shows()], ['key', 'url("data:coffee_mug")']);
+  // another is pressed, and before its picture has come the first one again
+  paint(face, 'blum_cyclide', 26, false, 'key'); paint(face, 'coffee_mug', 26, false, 'key');
+  asked[1].come();
+  assert.equal(shows(), 'url("data:coffee_mug")');
+  // and it is there at once when it is wanted
+  paint(face, 'blum_cyclide', 26, false, 'key');
+  assert.deepEqual([asked.length, shows()], [2, 'url("data:blum_cyclide")']);
 });

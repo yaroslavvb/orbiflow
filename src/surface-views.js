@@ -304,8 +304,8 @@ export function drawingsOf(sig) {
   }));
 }
 
-/** A name as a tile writes it: a long word of a solid may be broken where its parts meet (Octahemi-octahedron), and nowhere else. */
-export const brokenName = (name) => name.replace(/(hemi|dodeca|cubi|icosi)(?=[a-z]{6})/gi, '$1\u00ad');
+/** A name as a tile writes it: a long word may be broken where its parts meet (Octahemi-octahedron, Trihexa-flexagon), and nowhere else. */
+export const brokenName = (name) => name.replace(/([a-z]{4})(octahedron|dodecahedron|hedron|sphere|flexagon|epiped)/gi, '$1\u00ad$2');
 
 /** Every drawing that is listed, once: [{ id }]. (The tests, and the builder of the cards.) */
 export const listed = () => [...new Set(lines().map((l) => l.id))].map((id) => ({ id }));
