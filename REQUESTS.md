@@ -35856,7 +35856,7 @@ By principle: 0 and 1, the class above, over the page's own lists; 2, a thumb, P
 
 | Gone | Lines | Its use, and what one notices |
 | --- | ---: | --- |
-| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. Small nozzles now blow from the same places as large ones, as in the full app: at a corner of mirrors two fine lines beside the mirror, where there was one on it. The slider has no step and no second solve, and the landing plays at once at any size |
+| A second set of jets, for nozzles of 0.75 and less | 36 | From the hours of 28 Dec when 0.2 was the usual size. He made 0.8 the usual one on 29 Dec, and had looked at smaller ones for half a minute. The slider stays, but **a small nozzle looks otherwise on surfaces with mirrors**: two fine lines beside a mirror, as in the full app, where there was one on it. It has no step and no second solve now, and the landing plays at once at any size. Should he miss the lines on the mirrors, `09bcb96eb` is the one commit to take back |
 | The softer picture on a graphics card that cannot keep up | 31 | Never once in 1,261 episodes, and Safari and the iPad app cannot tell that a card is late. On such a card pictures now come late and sharp. He had said yes to it on 25 Dec |
 | Sending a report again that was refused | 62, with the rules that moved | It helped in none of 1,115 reports. One that is refused is lost |
 | The slots for another way to compute a stage (`mini/compute.js`) | 22 | From a “maybe” of 20 Dec. Nobody had filled one |
