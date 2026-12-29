@@ -12,8 +12,11 @@
 //        made       the share of the copies' way;  by: how the hand has turned it (open-hand.js);  aside(side): how far what is open lies from the pane's middle, an angle, 0 where that is on it (open-wall.js, asideOf). side: 1 in front, -1 on the far side
 //   heldAt(from, at, after, { r, own })   → { to, off, then }: where the place `from` of it has to turn to, for it to be at `at`, px from the ball's middle, once the ball has its new size;  off: how far beside that it is all the same, px;
 //        then: how the ball stands by that.  after(M): how it stands when it has turned by M more, { r, up }: its radius, and how far its middle is above where that is now;  r: the radius that it has now
+//   roundsOf([latest, mid, first], { soft, wide, high })   → [{ share, wide, f }], or null: there is none. Where the outline was while the shutter was open, with so much of a soft end (exposure.js), the latest first: how much of the light is of then, how many
+//        px it went over meanwhile (0: it stood), and the frame of then (printed-unfold.js, printFrame), told from those of the exposure's end, its middle and its beginning. wide, high: the pane, CSS px
 
 import { cross3, dot3, smoothstep } from './gl-math.js';
+import { exposureWeights } from './exposure.js';
 
 /** One that is so many times as large as all of it has room for shows its outline as it draws back, and all of that from so many on: one that is hardly larger is in the pane as it is. */
 const LARGER = Object.freeze([1.08, 1.2]);
@@ -75,4 +78,22 @@ export function heldAt(from, [x, y], after, { r, own }) {
   let to = on(size); if (apartBy(from, to) > most) to = onTheWay(from, to, most);
   const then = after(turnTo(from, to));
   return { to, then, off: Math.hypot(then.r * to[0] - x, then.r * to[1] + then.up - y) };
+}
+
+/** So wide the rings of a moving outline are at the least, px, and there are no more of them than that. */
+const RING = 1.5, ROUNDS = 24;
+/**
+ * The outline goes in and out with the ball, and so goes no place of that: each has its turn too, and beside the ball there is none. Smeared as the ball's places are it stood sharp in the middle of its way with a glow on its inner side, and went from
+ * size to size in steps. And where the ball turns at one size it stands, and was soft all the same. (Found by the second reader, Mon 28 Dec 2026)
+ */
+export function roundsOf(frames, { soft, wide, high }) {
+  const [latest, mid, first] = frames, gone = (a, b) => (Math.abs(a.x - b.x) * wide + Math.hypot((a.shift[0] - b.shift[0]) * wide, (a.shift[1] - b.shift[1]) * high)) / 2, n = Math.min(ROUNDS, Math.ceil((gone(latest, mid) + gone(mid, first)) / RING));
+  if (!(mid.outline > 0)) return null;
+  if (n < 2) return [{ share: 1, wide: 0, f: mid }];
+  /** Along the curve through the three, u of the way from the latest to the first. */
+  const at = (u, of) => (2 * u - 1) * (u - 1) * of(latest) + 4 * u * (1 - u) * of(mid) + u * (2 * u - 1) * of(first), size = (f) => f.x;
+  return Array.from(exposureWeights(n, soft), (share, i) => {
+    const u = (i + 0.5) / n, f = { ...mid, x: at(u, size), y: at(u, (f) => f.y), shift: [0, 1].map((c) => at(u, (f) => f.shift[c])), outline: Math.max(0, Math.min(1, at(u, (f) => f.outline))) };
+    return { share, wide: Math.max(1, (Math.abs(at(i / n, size) - at((i + 1) / n, size)) * wide) / 2), f };
+  });
 }

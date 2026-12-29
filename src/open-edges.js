@@ -20,7 +20,7 @@ import { pageLook } from './unfold-look.js';
 import { POLE_GLSL } from './disc-pole.js';
 import { det, mul } from './three-planes.js';
 import { rimInk } from './marks.js';
-import { parseHexRgb } from './gl-math.js';
+import { linChanToSrgb, parseHexRgb, srgbChanToLin } from './gl-math.js';
 
 export const MIRROR = -1, RIM = -2;
 /** How wide the lines are, CSS px: the tile's own, those of its copies, and a mirror's among those; and a globe's outline, as the Pattern has it. */
@@ -153,6 +153,14 @@ const ROUND = 96, OUTLINE = {
   uv: Float32Array.from({ length: 2 * ROUND }, (_, i) => (i % 2 ? Math.sin : Math.cos)((2 * Math.PI * (i >> 1)) / ROUND)),
   edges: { opening: { ends: Uint32Array.from({ length: 2 * ROUND }, (_, i) => ((i + 1) >> 1) % ROUND), kind: new Int16Array(ROUND).fill(RIM) } },
 };
+/**
+ * The globe's outline, `much` of it, that went over `wide` px in a share of the time that the shutter was open: how strong a line so wide shows as much light. (What is laid on the canvas is mixed in the screen's own numbers. So each of the soft sides of
+ * a line, a px of the screen wide, has less light than half as much of its middle)
+ */
+function sweptOver(wide, share, much, ink, ground, px) {
+  const [c, g] = [ink[1], ground[1]], line = WIDE.rim * much, bare = srgbChanToLin(g), lit = (a) => srgbChanToLin(g + a * Math.min(1, line) * (c - g)) - bare, side = (4 * lit(0.25) + 2 * lit(0.5) + 4 * lit(0.75) + lit(1)) / 12;
+  return (linChanToSrgb(bare + Math.min(1, share / wide) * ((Math.max(1, line) - 1 / px) * lit(1) + (2 / px) * side)) - g) / (c - g);
+}
 /** A place of the flat picture as the lines have it: on a round surface, of the globe. */
 const placeAt = (ball, x, y) => { if (!ball) return [x, y, 0]; const r = x * x + y * y; return [(2 * x) / (1 + r), (2 * y) / (1 + r), (1 - r) / (1 + r)]; };
 /** How deep the sheet of copy i lies among the copies, for gl3-printed.js: each under the ones that came before it. */
@@ -183,7 +191,7 @@ export function createEdgePass(gl, { p, u }) {
 
   const inkOf = (look, kind, copy) => (kind === RIM ? [...look.rim, WIDE.rim] : kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
   /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; full: and none of them lets through what is under it; late: so much there is of those that come with the end. */
-  function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, full = false, over = false, late = 1 }) {
+  function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, full = false, over = false, late = 1, pale = false }) {
     gl.useProgram(p);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
@@ -201,16 +209,17 @@ export function createEdgePass(gl, { p, u }) {
     gl.depthMask(own || (!place && copies));
     // (and so did it of theirs: a piece ends in a px that it covers by half, and the next one, no nearer to the eye, was not drawn over that. Every line had a pale px at each of its joints, and in motion a dark thread from each. Since
     // Mon 28 Dec 2026 it is drawn over it, but for lines that are pale themselves, of which no px may be drawn twice: those of the disc, of a strip that runs out, and what comes with the end of the way)
-    if (full || own) gl.depthFunc(gl.LEQUAL);
+    if ((full || own) && !pale) gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.bindVertexArray(null); };
 
   /**
-   * Round the sheet: `mesh`, as it stands now, t shut, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
+   * Round the sheet: `mesh`, as it stands now, t shut, with place, the figure in the world, and left, how much of its width there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.   much, pale: how strong it is, of a pale
+   * one, of which no px is drawn twice.
    * frame: { f, w, h, px, theme, bells }, the frame of the printed pass (printFrame), the picture's size, CSS px, the pixels of the screen to one, and how much there is still of the funnels' bells.
    */
-  function onSheet(frame, { edges, uv: own }, camera, { mesh = null, t = 0, place = null, left = 1, depth = 0, over = false }) {
+  function onSheet(frame, { edges, uv: own }, camera, { mesh = null, t = 0, place = null, left = 1, much = 1, depth = 0, over = false, pale = false }) {
     // (as it lies flat it is cut where it goes over the waist of a funnel, and what lies past that may go: past)
     const opening = mesh ? edges.opening : edges.lying ?? edges.opening, uv = edges.uv ?? own, n = opening.kind.length, at = mesh ? t : `flat ${frame.f.ball}`;
     if (!n || !(left > 0)) return;
@@ -231,8 +240,8 @@ export function createEdgePass(gl, { p, u }) {
       held.opening = opening; held.inks = look;
       gl.bindBuffer(gl.ARRAY_BUFFER, inks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...opening.kind].flatMap((k) => inkOf(look, k, false))), gl.STATIC_DRAW);
     }
-    begin(frame, camera, { left, place, over });
-    for (let i = 0; i < 3; i++) gl.vertexAttrib4f(3 + i, STILL[3 * i], STILL[3 * i + 1], STILL[3 * i + 2], [depth, 1, 0][i]);
+    begin(frame, camera, { left, place, over, pale });
+    for (let i = 0; i < 3; i++) gl.vertexAttrib4f(3 + i, STILL[3 * i], STILL[3 * i + 1], STILL[3 * i + 2], [depth, much, 0][i]);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
     end();
   }
@@ -304,6 +313,8 @@ export function createEdgePass(gl, { p, u }) {
     onSheet, onCopies,
     /** The globe's outline, `much` of it (0 to 1), behind what is open on its near half and before what is on the far one. */
     outline: (frame, much) => onSheet(frame, OUTLINE, STILL, { left: much, depth: 1, over: true }),
+    /** And wherever it was while the shutter was open, on that ground: one that stood, or rings that lie side by side, each before the last (open-ball.js, roundsOf). */
+    swept: (frame, rounds, ground) => rounds.forEach(({ f, share, wide }, i) => onSheet({ ...frame, f }, OUTLINE, STILL, { depth: 1 - 0.02 * i, over: true, ...(wide ? { left: wide / WIDE.rim, much: sweptOver(wide, share, f.outline, inksOf(frame.theme).rim, ground, frame.px), pale: true } : { left: f.outline }) })),
     /** How much of the cut's line there is, when the figure is t shut. */
     comes: (t) => Math.min(1, (1 - t) / COMES),
     /** The first draw of the one layout, and of the other (gl3.js, "what the stage is made of, and when"): nothing, in one place. */

@@ -10,7 +10,7 @@ import { SWIPES, swipeAs } from './_his-swipes.js';
 import { I3, PLANES, apply, mul } from '../src/three-planes.js';
 import { between, handOf, handToken } from '../src/open-hand.js';
 import { printFrame } from '../src/printed-unfold.js';
-import { heldAt, turnTo } from '../src/open-ball.js';
+import { heldAt, roundsOf, turnTo } from '../src/open-ball.js';
 import { quatToMat3 } from '../src/sphere.js';
 
 const { inv } = PLANES[-1], DEG = Math.PI / 180, FAMILIES = ['332', '*332', '3*2', '432', '*432', '532', '*532', '33', '*44', '3*', '3x', '223', '*223', '2*3'];
@@ -254,6 +254,24 @@ test('a ball that has little or nothing left to draw back has its places held to
     const was = byOf(S); go(sizeOf(S) + 120, 6); assert.ok(turned(byOf(S), was) > 15, `${says}: ${turned(byOf(S), was).toFixed(0)} degrees beside the ball`);
     go(190, 6); assert.ok(turned(byOf(S)) < 2.5, `${says}: back again, and ${turned(byOf(S)).toFixed(1)} degrees from where it was`); S.say('pointerup', 1, far(d), more);
   }
+});
+
+test('while the shutter is open the outline is wherever it was: rings that lie side by side over all of its way, each by its share of the light; and one that stands is one', () => {
+  // (it was smeared as the places of the ball are, and goes no way of theirs: it stood sharp in the middle of its way, with a glow on its inner side, and a swipe had it go in by steps. By px: tools/check, the section of this lane)
+  const [W, H] = PANES.laptop, told = (S, deg, tile) => ({ ...S.told, tile: tile || 1e-9, zoom: 1, off: [0, 0], hand: { by: over(0.5, deg), zoom: 1, off: [0, 0], goes: I3 } });
+  for (const [sig, tile, a, b] of [['*532', 0, 20, 26], ['*532', 0, 58, 70], ['*532', 0, 80, 66], ['*332', 0, 30, 38], ['532', 0.22, 40, 52]]) for (const soft of [0, 0.6, 1]) {
+    const S = ballAt(sig, { tile }), was = told(S, a, tile), now = told(S, b, tile), moves = between(was, now, -1), at = (x) => printFrame({ ...now, ...moves(x) }, W, H, W), steps = 1 + soft, says = `${sig} at ${tile}, from ${a} to ${b} degrees, a soft end of ${soft}`;
+    const rings = roundsOf([at(0), at(steps / 2), at(steps)], { soft, wide: W, high: H }), px = rings.map(({ f }) => (f.x * W) / 2), all = [0, steps].map((x) => (at(x).x * W) / 2).sort((x, y) => x - y);
+    assert.ok(rings.length > 1 && Math.abs(rings.reduce((sum, r) => sum + r.share, 0) - 1) < 1e-6 && rings.every((r) => r.share > 0 && r.f.outline > 0 && r.f.outline <= 1), `${says}: ${rings.length} rings`);
+    // (each beside the next, with neither a gap nor a px that two of them have, from the one end to the other, and where the ball was then. None is less than a px wide)
+    px.forEach((r, i) => {
+      assert.ok(Math.abs(r - (at(((i + 0.5) / rings.length) * steps).x * W) / 2) < 1, `${says}: ring ${i} at ${r.toFixed(1)} px`); if (!i) return;
+      const apart = Math.abs(r - px[i - 1]), wide = (rings[i].wide + rings[i - 1].wide) / 2; assert.ok(Math.abs(apart - wide) < 0.35 || (wide < 1.2 && apart < wide), `${says}: ring ${i} is ${apart.toFixed(2)} px from the one before, and they are ${wide.toFixed(2)} wide`);
+    });
+    const ends = [px[0], px.at(-1)].map((r, i) => [r, rings.at(-i).wide / 2]).sort((x, y) => x[0] - y[0]); assert.ok(Math.abs(ends[0][0] - ends[0][1] - all[0]) < 1 && Math.abs(ends[1][0] + ends[1][1] - all[1]) < 1, `${says}: from ${ends[0][0]} to ${ends[1][0]} px of ${all}`);
+  }
+  const S = ballAt('*532'), still = [110, 118, 126].map((deg) => printFrame(told(S, deg, 0), W, H, W)); assert.deepEqual(roundsOf(still, { soft: 1, wide: W, high: H }), [{ share: 1, wide: 0, f: still[1] }]);
+  const none = [0, 1, 2].map((deg) => printFrame(told(ballAt('33'), 60 + deg, 0), W, H, W)); assert.equal(roundsOf(none, { soft: 1, wide: W, high: H }), null);
 });
 
 test('the shutter has the ball as large as it was at each moment of a picture: a step ago as in the picture before, and on the way there between the two', () => {

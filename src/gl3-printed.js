@@ -880,7 +880,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     } else copiesOver(made, more ?? shape.copies);
     if (pen) edging(last, made);
     // (a ball that has drawn back, for its tile has been turned aside, is seen by its outline: open-ball.js)
-    if (pen && f.outline > 0) edges.outline(pen, f.outline);
+    if (pen && f.outline > 0 && !frame.outlined) edges.outline(pen, f.outline);
     /** The copies, and the pattern itself behind them all: it comes out from under the last ones to the rim of the disc, where they end. But not beyond the waist of a funnel, where no copy lies either. */
     // (deep: they lay their depth. Not where the whole sheet comes over them)
     function copiesOver(made, copies = shape.copies, deep = true) {
@@ -962,6 +962,8 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
   }
   /** Where a place of the flat picture stands as it was last drawn, css px: of the disc itself, whose radius is one, or of the plane that the tile lies in. null while the figure is still on its way. */
   draw.spot = ([x, y]) => { if (!seat) return null; const q = apply(seat.M, [x, y, 1]); return { x: seat.x + q[0] * seat.unit, y: seat.y - q[1] * seat.unit }; };
+  /** The outline of a ball that went in or out while the shutter was open, laid over the picture that has come of that, which has none (frame.outlined). rounds: where it was (open-ball.js, roundsOf);  pen: { w, h, px, theme };  ground: what it is seen on. */
+  draw.outline = (rounds, pen, ground) => edges?.swept(pen, rounds, ground);
   /** The seams of the open tile and of the copies beside it, as they were last drawn (open-seams.js); null while the figure is on its way, and of one that does not open. */
   draw.seams = () => (told ? seamsSeen(told, draw.spot) : null);
   /**
