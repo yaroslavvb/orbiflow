@@ -7,6 +7,7 @@
 //   tabs                    the tabs that the print has, of 'color', 'time' and 'coupled'
 //   plainTime, plainColor   nothing is on in that half
 //   plainPairs              no generator has both halves (tc-open.js, noPairs)
+//   had                     under Coupled: what generators had that was no pair and went with a press, { p, t, m } by the generator (tc-ui.js, hadOf)
 //   draft                   the permutations that do not fit the group yet (tc-edit.js), or null
 //   shownPerms              the permutations to show, the draft's or the assignment's
 //   pinned                  the generator whose name was pressed, or -1
@@ -33,13 +34,18 @@ const rowHtml = (id, label, chips, more = '') => `<div class="tc-row${more}"><sp
  * nothing, and a press on it is told why (so it is `aria-disabled`, which still hears a press, and not `disabled`,
  * which a finger cannot reach). The one that is on stays a key.
  * `mark(v)`: a drawing in place of the text, where it gives one, and `part(v)`: a part of the period in front of the swatch. With either a
- * reader of the screen is told the title. `cls`: the class that they have their look by.
+ * reader of the screen is told the title. `cls`: the class that they have their look by. `gone`: a value whose chip is there no more, and its
+ * place in front of the others is kept.
  */
-function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, part = null, swatch = null, none = null, mark = null, cls = 'tc-chip' }) {
+function chipsHtml({ act, gen = -1, values, cur, text, title, disabled, part = null, swatch = null, none = null, mark = null, cls = 'tc-chip', gone = null }) {
   const has = values.includes(cur);   // (the Tab key stops at the chip that is on; where none is, at the first)
-  return values.map((v, vi) => {
-    const why = none && !disabled && v !== cur ? none(v) : '', drawn = mark ? mark(v) : '', ink = swatch && !drawn ? swatch(v) : '', first = part ? part(v) : '';
-    return `<button type="button" class="${cls}" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}"${mark || part ? ` aria-label="${esc(title(v))}"` : ''}>${first ? `<span class="tc-part">${esc(first)}</span>` : ''}${ink ? `<i class="tc-sw" style="background:${ink}"></i>` : ''}${drawn || esc(text(v))}</button>`;
+  const face = (v) => {
+    const drawn = mark ? mark(v) : '', ink = swatch && !drawn ? swatch(v) : '', first = part ? part(v) : '';
+    return `${first ? `<span class="tc-part">${esc(first)}</span>` : ''}${ink ? `<i class="tc-sw" style="background:${ink}"></i>` : ''}${drawn || esc(text(v))}`;
+  };
+  return (gone === null ? '' : `<span class="${cls} tc-gone" aria-hidden="true">${face(gone)}</span>`) + values.map((v, vi) => {
+    const why = none && !disabled && v !== cur ? none(v) : '';
+    return `<button type="button" class="${cls}" role="radio" aria-checked="${v === cur}" tabindex="${v === cur || (!has && !vi) ? 0 : -1}" data-act="${act}"${gen >= 0 ? ` data-gen="${gen}"` : ''} data-val="${v}"${disabled ? ' disabled' : ''}${why ? ' aria-disabled="true" data-none="1"' : ''} title="${esc(why || title(v))}"${mark || part ? ` aria-label="${esc(title(v))}"` : ''}>${face(v)}</button>`;
   }).join('');
 }
 
@@ -143,13 +149,15 @@ function cyclesHtml(q) {
 
 /**
  * Under Coupled: a chip is one number that says both halves, `j` colours on and as many of the n parts of the period later. A pair that is one law with a smaller one while Advance is on stands in its place, gray.
- * What the two other tabs have made of a generator that is no such pair is one chip more, the last, as it is (the value -1).
+ * What the two other tabs have made of a generator that is no such pair is one chip more, the first, as it is (the value -1). It goes with the press on another one, and its place stays: the keys stand at the right,
+ * and none of them goes from under the hand.
  */
-function pairRow(v, i, name, { dis }) {
-  const { n } = v, { p, t } = tcImages(v.a, v.k)[i], cur = pairOf(v, i), open = dis ? [0] : pairsOpen(v, i), values = open.includes(cur) ? open : [...open, cur];
-  const part = (j) => (j < 0 ? fracText(t, v.a.m) : j ? fracText(j, n) : ''), on = (j) => (j < 0 ? p[0] : j), back = v.rev[i] ? 'backwards, ' : '';
+function pairRow(v, i, name, { dis, had }) {
+  const { n } = v, cur = pairOf(v, i), open = dis ? [0] : pairsOpen(v, i), values = open.includes(cur) ? open : [cur, ...open];
+  const odd = cur < 0 ? { ...tcImages(v.a, v.k)[i], m: v.a.m } : had?.get(i), gone = odd && cur >= 0, room = values.length + (gone ? 1 : 0);
+  const part = (j) => (j < 0 ? fracText(odd.t, odd.m) : j ? fracText(j, n) : ''), on = (j) => (j < 0 ? odd.p[0] : j), back = v.rev[i] ? 'backwards, ' : '';
   const chips = chipsHtml({
-    act: 'pair', gen: i, values, cur, disabled: dis || values.length < 2, part, swatch: (j) => inkCss(n, on(j)), mark: (j) => (j < 0 && shiftOf(p) < 0 ? cyclesHtml(p) : ''), text: (j) => (on(j) ? '+' + on(j) : '0'),
+    act: 'pair', gen: i, values, cur, gone: gone ? -1 : null, disabled: dis || values.length < 2, part, swatch: (j) => inkCss(n, on(j)), mark: (j) => (j < 0 && shiftOf(odd.p) < 0 ? cyclesHtml(odd.p) : ''), text: (j) => (on(j) ? '+' + on(j) : '0'),
     title: (j) => `${name}: ${back}${j < 0 ? 'as Color and Time have it' : j ? `${part(j)} of a period later, every color ${j} on` : `${back ? '' : 'at the same time, '}every color stays`}`,
     none: (j) => {
       const same = doubleUnder(n, v.step, j, open);
@@ -157,7 +165,7 @@ function pairRow(v, i, name, { dis }) {
       return cutFor(v, [j]) ? '' : 'Not with the offsets under Time';
     },
   });
-  return [` tc-gen-pair${values.length > 3 ? ' tc-gen-many' : values.length === 3 ? ' tc-gen-four' : ''}`, `<span class="tc-chips" role="radiogroup" aria-label="The offset of ${esc(name)} in time and color">${chips}</span>`, v.rev[i] ? timeDirSvg(1) : ''];
+  return [` tc-gen-pair${odd && room === 4 ? ' tc-gen-four tc-gen-stack' : room > 3 ? ' tc-gen-many' : room === 3 ? ' tc-gen-four' : ''}`, `<span class="tc-chips" role="radiogroup" aria-label="The offset of ${esc(name)} in time and color">${chips}</span>`, v.rev[i] ? timeDirSvg(1) : ''];
 }
 /** The pairs that the group leaves generator `i`: what it can have of the colours and, where some generator turns time round, of the period as well. */
 function pairsOpen(v, i) {
@@ -205,8 +213,8 @@ function advanceRow(v, { dis }) {
   const { n, step } = v, open = stepsOpen(n), turned = v.rev.some(Boolean);
   // (a press here puts the box of "Any permutation" down. On a surface that takes no offset of colours nothing would bring his permutations back)
   const held = v.a.generic && !v.turn && !noColoring(v.a);
-  const chips = chipsHtml({
-    act: 'step', values: open.includes(step) ? open : [...open, step], cur: step, disabled: dis, part: (s) => (s ? beatText(n, s) : ''), swatch: (s) => inkCss(n, s), text: (s) => (s ? '+' + s : '0'),
+  const chips = chipsHtml({   // (a step that only an address says is one chip more, the first)
+    act: 'step', values: open.includes(step) ? open : [step, ...open], cur: step, disabled: dis, part: (s) => (s ? beatText(n, s) : ''), swatch: (s) => inkCss(n, s), text: (s) => (s ? '+' + s : '0'),
     title: (s) => (s ? `${beatText(n, s)} of a period later: every color ${s} on` : 'Time moves no color'),
     none: (s) => (!stepHolds(n, s, turned) ? 'Not with time reversal' : held ? 'Not with Any permutation' : ''),
   });

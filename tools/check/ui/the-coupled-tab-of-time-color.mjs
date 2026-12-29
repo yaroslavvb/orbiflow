@@ -126,6 +126,24 @@ const COUPLED = () => {
       O.tc('');
       return said;
     },
+    /** From each of these states every open key for an offset or a step pressed, at each of the tabs, the card opened anew for each: how far the key goes from where it was pressed, at the most. */
+    async stays(states) {
+      const said = { tried: 0, far: 0, at: '' }, keys = () => [...pop.querySelectorAll('[data-act="col"], [data-act="time"], [data-act="pair"], [data-act="step"]')].filter((b) => !b.disabled && b.getAttribute('aria-checked') !== 'true' && b.getAttribute('aria-disabled') !== 'true');
+      for (const [sig, law] of states) for (const tab of ['color', 'time', 'coupled']) {
+        await show(sig);
+        const anew = () => { O.tcCard(false); O.tc(law); O.tcCard(tab); };
+        anew();
+        for (let i = 0, n = keys().length; i < n; i++) {
+          anew();
+          const key = keys()[i], { act, gen, val } = key.dataset, mid = () => { const b = box(pop.querySelector(`[data-act="${act}"]${gen === undefined ? '' : `[data-gen="${gen}"]`}[data-val="${val}"]`)); return [b.l + b.w / 2, b.t + b.h / 2]; }, was = mid();
+          key.click(); said.tried++;
+          const now = mid(), far = Math.hypot(now[0] - was[0], now[1] - was[1]);
+          if (far > said.far) { said.far = far; said.at = `, ${act} ${val}${gen === undefined ? '' : ` on ${gen}`} of ${sig} with ${law}`; }
+        }
+      }
+      O.tcCard(false); O.tc('');
+      return said;
+    },
   };
 };
 
@@ -134,7 +152,10 @@ const SWEPT = [
   ['*642', ['', 'c2.0.0.1_t2.0.0.1', 'g0.1_c2', 'g0.1_c3', 'g0.2_c4', 'g0.1_c8', 'c2.1.1.1', 't2.1.1.1', 'c2.1.1.1_t2.r0.r0.r0']], ['*iii', ['', 'c2.1.1.1', 'g0.1_c6']], ['*23i', ['', 'c2.1.1.0', 'g0.3_c6']], ['2*22', ['', 'g0.1_c4', 'c2.1.0.0']],
   ['632', ['c6.1.2', 'c6.1.2_t6.1.2', 'g0.1_c6']], ['442', ['c4.1.1_t4.2.2', 'g0.2_c4.1.1']], ['o*ii', ['', 'g0.1_c8']], ['333', ['', 'c3.1.0', 't6.4.0', 'p3.120.012']], ['237', ['', 'g0.1_c7', 'g0.3_c8']], ['ooooooo', ['', 'g0.1_c4']],
 ];
-section('n-1228-182757: at each of his screens, and on a phone of 360 px, dark and light, the tab Coupled stands with no word cut, no key out of the card and none under a finger\'s size, whatever is on; and the three tabs stand still as he goes from one to another', async () => {
+// (each with a generator or more whose offsets are no pair: that is one chip more in its row under Coupled, which comes with a press at the other tabs and goes with one there. On a phone the sheet is as tall as that tab wants it, so
+//  a press under Color moved the whole card by a line until the tab was reckoned with such a chip in every row)
+const PRESSED = [['*642', 'c2.0.0.1'], ['333', 'c3.1.0'], ['333', 't3.1.0'], ['442', 'c4.1.1'], ['442', 'c2.1.0_t2.0.1'], ['632', 't6.1.2'], ['2222', 'c4.1.1.1_t2.1.0.0'], ['3333', 'c3.1.1.0'], ['*333', 'p3.102.021.210']];
+section('n-1228-182757: at each of his screens, and on a phone of 360 px, dark and light, the tab Coupled stands with no word cut, no key out of the card and none under a finger\'s size, whatever is on; the three tabs stand still as he goes from one to another, and a key that is pressed stays under the hand', async () => {
   const err0 = errors.length, all = [...pickDevices('all'), { id: 'small', name: 'a phone of 360 px' }];
   // (the card stands four ways: 352 px wide under a mouse and under a finger, and as a sheet as wide as the phone. Each has the whole list once, and the screens that differ from them by their height the surface that the page opens on)
   const WHOLE = ['laptop', 'ipad-chrome', 'pixel-10', 'small'];
@@ -148,6 +169,10 @@ section('n-1228-182757: at each of his screens, and on a phone of 360 px, dark a
       s.cards += one.cards; s.rows += one.rows; s.bad.push(...one.bad); s.moved = Math.max(s.moved, one.moved);
     }
     ok(s.bad.length === 0 && s.cards === swept.flatMap(([, laws]) => laws).length && s.rows >= 27 && s.moved < 0.6, `${device.name}${light ? ', light' : ''}: nothing cut and nothing over another thing in ${s.cards} cards, and the tabs stand still`, `${s.bad.length} faults${s.bad.length ? ': ' + s.bad.slice(0, 6).join(' | ') : ''}; ${s.cards} cards, ${s.rows} rows; the tabs moved ${s.moved.toFixed(2)} px`);
+    if (WHOLE.includes(device.id)) {
+      const p = await P.evaluate((states) => window.__coupled.stays(states), PRESSED);
+      ok(p.tried >= 120 && p.far < 3, `${device.name}: a key for an offset or a step stays under the hand that presses it at each of the three tabs, also where a chip for what is no pair comes or goes with the press`, `${p.tried} presses, ${p.far.toFixed(1)} px at the most${p.at}`);
+    }
     await ctx.close();
   }
   ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));

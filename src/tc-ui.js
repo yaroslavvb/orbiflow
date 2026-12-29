@@ -28,8 +28,8 @@
 
 import { requestBeat } from './ahead.js';
 import { loop } from './loop.js';
-import { tcListen, tcInfo, tcUid } from './tc-store.js';
-import { permCycles, wordText } from './tc-group.js';
+import { tcImages, tcListen, tcInfo, tcUid } from './tc-store.js';
+import { permCycles, permShift, wordText } from './tc-group.js';
 import { outsideOf, watchBar } from './float-place.js';
 import { noopOn } from './key-note.js';
 import { arrowStep, focusQuiet } from './pop-card.js';
@@ -100,6 +100,8 @@ export function createTcDialog(deps) {
   let acting = false;                     // (what was pressed is being done, and the card is written after it)
   let view = null, lastPanelCtx = null;   // (what the card shows now, tc-look.js; and what was told with it when the card was last written, tc-panel.js)
   let whyNot = '', whyTimer = 0;          // (what the card's line says for a moment)
+  const NONE_HAD = { key: '', of: new Map() };
+  let had = NONE_HAD;                     // (what `hadOf` keeps)
   /** It stands still (the Scrolls): there is nothing for an offset in time to do, and the card offers none. */
   const still = () => typeof deps.still === 'function' && !!deps.still();
   const couples = () => !still() && !!deps.couples?.();
@@ -108,7 +110,7 @@ export function createTcDialog(deps) {
   const isOpen = () => open, viewNow = () => view;
   const { look, lookBy, countsOf } = createTcLook({ page, getBase: deps.getBase, couples });
   const { stand, lockSheetHeight, free } = createTcStand({
-    pop, isOpen, view: viewNow, tabs: tabsNow, front: () => tab, html: (which) => panelHtml(view, which, lastPanelCtx).html,
+    pop, isOpen, view: viewNow, tabs: tabsNow, front: () => tab, html: (which) => (which === 'coupled' ? panelHtml(...fullestOf(view)) : panelHtml(view, which, lastPanelCtx)).html,
   });
   const tellNoop = (control, reason) => noopOn(page, control, reason);
   const edit = createTcEdit({ page, view: viewNow, say: sayFor, render, dropRow: () => lit.drop(), tellNoop, onChange: deps.onChange });
@@ -123,6 +125,23 @@ export function createTcDialog(deps) {
     };
   }
 
+  /**
+   * What each generator of `v` has had that is no pair, { p, t, m }, since Coupled came to the front on this surface and in this count of colours: the chip for it goes with a press, and its place stays, with the row's
+   * lines. (Without that the key that is pressed goes up to 94 px from under the hand, and the one beside it stands there then.)
+   */
+  function hadOf(v) {
+    const key = tab === 'coupled' ? [v.sig, v.set, v.n, v.pat].join('|') : '';
+    if (had.key !== key) had = key ? { key, of: new Map() } : NONE_HAD;
+    if (key) tcImages(v.a, v.k).forEach((value, i) => { if (pairOf(v, i) < 0) had.of.set(i, { ...value, m: v.a.m }); });
+    return had.of;
+  }
+
+  /** Coupled as tall as it can be with the counts of the view `v`: each generator has the place for a chip more, whatever is on (panelHtml's arguments). */
+  function fullestOf(v) {
+    const odd = { p: permShift(v.n, 1), t: 5, m: 12 };   // (the widest of them)
+    return [{ ...v, a: { ...v.a, generic: false, col: [], perms: [], time: [] } }, 'coupled', { ...lastPanelCtx, had: { get: () => odd } }];
+  }
+
   /** The card is looked at again, and written again if what it shows has changed, or in any case (`force`). */
   function render(force = false) {
     if (!open || acting) return;
@@ -133,7 +152,7 @@ export function createTcDialog(deps) {
     const tabs = tabsNow();
     if (!tabs.includes(tab)) tab = 'color';
     view = look();
-    const v = view, ctx = told(v);
+    const v = view, ctx = { ...told(v), had: hadOf(v) };
     // (the generators by their names too: those are read off the picture as it stands, and a card written between a slide and the
     //  piece that goes with it said Mirror 1, Mirror 2, Mirror 3, and went on saying so)
     const gens = v.sets.map((s, j) => s.map((g, i) => [g.what.type, g.what.order, wordText(g.word), v.setNames[j][i].label]));
@@ -336,7 +355,7 @@ export function createTcDialog(deps) {
   function close(back = false) {
     if (!open) return;
     open = false; pop.hidden = true;
-    free(); lastPanelCtx = null;
+    free(); lastPanelCtx = null; had = NONE_HAD;
     document.removeEventListener('pointerdown', outside, true);
     lit.stop();
     pressing = false; owed = false;

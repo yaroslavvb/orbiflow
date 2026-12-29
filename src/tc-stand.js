@@ -2,11 +2,10 @@
 // sheet at its foot, as tall as the tallest of its tabs.
 
 import { placeUnderBar, putAt } from './float-place.js';
-import { pairOf } from './tc-look.js';
 import { noColoring, stepsOpen } from './tc-open.js';
 
-/** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? */
-const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight);
+/** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? Or, where it stands under the name (page.css, .tc-gen-stack), are the keys wider than what that leaves? */
+const cramped = (w) => w.scrollWidth > w.clientWidth || w.offsetHeight > 2.5 * parseFloat(getComputedStyle(w).lineHeight) || (w.parentElement.classList.contains('tc-gen-stack') && w.parentElement.scrollWidth > w.parentElement.clientWidth);
 /**
  * Where a word is cramped, three offsets of a row or four take a line of their own under it, as more of them do; and two as
  * well, on a phone narrower than his, where a word is cramped still (page.css).
@@ -34,14 +33,14 @@ function heightsIn(panel, rows) {
   return heights;
 }
 
-/** What the height of a tab's rows goes by, on one surface and in one window: the counts, the ways that time runs, whether there are any where nothing can be set (tc-open.js, plainHalf), and under Coupled the rows that have one chip more, for what is no pair or no step that is offered. */
+/** What the height of a tab's rows goes by, on one surface and in one window: the counts, the ways that time runs, whether there are any where nothing can be set (tc-open.js, plainHalf), and whether Advance has one chip more, for a step that only an address says. */
 const GOES_BY = {
   color: (v) => [v.n, !!v.a.generic, !v.turn && noColoring(v.a)],
   time: (v) => [v.m, v.pat, !v.part && !v.a.time.some((x) => x % v.a.m)],
-  coupled: (v) => [v.n, v.pat, stepsOpen(v.n).includes(v.step), ...v.gens.map((_, i) => pairOf(v, i) < 0)],
+  coupled: (v) => [v.n, v.pat, stepsOpen(v.n).includes(v.step)],
 };
 
-/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); tabs(): the tabs it has, front(): the one in front, and html(tab): what one has in it. */
+/** pop: the card; isOpen(): it is up; view(): what it shows (tc-look.js); tabs(): the tabs it has, front(): the one in front, and html(tab): what one has in it, Coupled with a chip more in every row. */
 export function createTcStand({ pop, isOpen, view, tabs, front, html }) {
   let sheetKey = '', sheetSurfKey = '';   // (the bottom sheet's height, held so that the tabs never jump vertically)
   const heights = new Map();              // (and how tall each tab's rows are, by what that goes by: a press changes those of one tab or two, and what it changes back is known)
@@ -65,10 +64,11 @@ export function createTcStand({ pop, isOpen, view, tabs, front, html }) {
     if (surfKey !== sheetSurfKey) heights.clear();
     pop.style.minHeight = '';
     const panel = pop.querySelector('#tc-panel'), own = panel.getBoundingClientRect().height;
-    heights.set(keyOf(front()), own);
+    // (Coupled is never told from the card itself: a row gets a chip more there by a press under Color or Time, and the sheet went up under the finger for it, 21 px on 333)
+    if (front() !== 'coupled') heights.set(keyOf(front()), own);
     const unknown = tabs().filter((tab) => !heights.has(keyOf(tab)));
     heightsIn(panel, unknown.map(html)).forEach((h, i) => heights.set(keyOf(unknown[i]), h));
-    let tall = pop.getBoundingClientRect().height + Math.max(...keys.map((k) => heights.get(k))) - own;
+    let tall = pop.getBoundingClientRect().height + Math.max(own, ...keys.map((k) => heights.get(k))) - own;
     const maxH = parseFloat(getComputedStyle(pop).maxHeight);
     if (Number.isFinite(maxH) && maxH > 0) tall = Math.min(tall, maxH);
     if (prev > tall) tall = prev;

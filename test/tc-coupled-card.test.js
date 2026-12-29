@@ -89,10 +89,10 @@ test('n-1228-182757: Advance offers a part of the period for each step that divi
   }
   const it = cardOn(t, '*642', { text: 'g0.1_c4' });
   assert.deepEqual(it.keys('step').map((k) => [k.title, k.lit, k.stop]), [['Time moves no color', false, false], ['¼ of a period later: every color 1 on', true, true], ['½ of a period later: every color 2 on', false, false]]);
-  // (a step that only an address says is one chip more, lit)
-  for (const [text, last] of [['g0.2_c3', '⅓ ● +2'], ['g0.3_c4', '¼ ● +3'], ['g0.6_c8', '¼ ● +6']]) {
+  // (a step that only an address says is one chip more, lit, and the first: the others stay where they are as it goes)
+  for (const [text, first] of [['g0.2_c3', '⅓ ● +2'], ['g0.3_c4', '¼ ● +3'], ['g0.6_c8', '¼ ● +6']]) {
     const own = cardOn(t, '*642', { text }), keys = own.keys('step');
-    assert.deepEqual([keys.at(-1).says, keys.at(-1).lit, keys.length], [last, true, ADVANCE[tcGet().n].split('|').length + 2], text);
+    assert.deepEqual([keys[0].says, keys[0].lit, keys.length], [first, true, ADVANCE[tcGet().n].split('|').length + 2], text);
   }
 });
 
@@ -124,10 +124,10 @@ test('n-1228-182757: a generator has a chip for each part of both rounds that th
   assert.deepEqual(it.keys('pair', 2).map((k) => [k.title, k.name, k.lit]), [[`${name}: at the same time, every color stays`, `${name}: at the same time, every color stays`, false], [`${name}: ½ of a period later, every color 1 on`, `${name}: ½ of a period later, every color 1 on`, true]]);
 });
 
-test('n-1228-182757: what a generator has in the two other tabs that is no such pair is one chip more, the last, lit, as it is; one that turns time round says so behind its word', (t) => {
+test('n-1228-182757: what a generator has in the two other tabs that is no such pair is one chip more, the first, lit, as it is; one that turns time round says so behind its word', (t) => {
   for (const [sig, text, rows] of [
-    ['*642', 'c2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '● 0 | ½ ● +1 | 0 ● +1']], ['*642', 't2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '● 0 | ½ ● +1 | ½ ● 0']], ['442', 'c4.1.1_t4.2.2', ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3 | ½ ● +1', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3 | ½ ● +1']],
-    ['442', 'c4.2.2_t2.1.1', ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']], ['333', 'c3.1.0_t6.4.0', ['● 0 | ⅓ ● +1 | ⅔ ● +2 | ⅔ ● +1', '● 0 | ⅓ ● +1 | ⅔ ● +2']], ['*333', 'p3.102.021.210', ['● 0 | 0(●●)', '● 0 | 0(●●)', '● 0 | 0(●●)']],
+    ['*642', 'c2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '0 ● +1 | ● 0 | ½ ● +1']], ['*642', 't2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '½ ● 0 | ● 0 | ½ ● +1']], ['442', 'c4.1.1_t4.2.2', ['½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']],
+    ['442', 'c4.2.2_t2.1.1', ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']], ['333', 'c3.1.0_t6.4.0', ['⅔ ● +1 | ● 0 | ⅓ ● +1 | ⅔ ● +2', '● 0 | ⅓ ● +1 | ⅔ ● +2']], ['*333', 'p3.102.021.210', ['0(●●) | ● 0', '0(●●) | ● 0', '0(●●) | ● 0']],
   ]) {
     const it = cardOn(t, sig, { text }), state = it.card.state();
     assert.equal(tcText(), text);
@@ -144,6 +144,42 @@ test('n-1228-182757: what a generator has in the two other tabs that is no such 
   assert.equal(it.keys('dir').length, 0);
   // (∗642 turns that mirror by itself: the others go on)
   assert.equal((it.pop.innerHTML.match(/tc-dirmark/g) || []).length, 1);
+});
+
+test('n-1228-182757: no key goes from under the hand: where a press takes the chip for what was no pair away, its place stays in the row, and the row keeps its lines, until he goes to another tab, count or surface', (t) => {
+  /** Of each row its class, and its chips and their places in order: what stands on each, and "(…)" for a place that is kept. */
+  const rowsOf = (it) => it.pop.innerHTML.split('<div class="tc-gen ').slice(1).map((row) => ({
+    look: row.slice(0, row.indexOf('"')),
+    faces: [...row.matchAll(/<(span|button)[^>]*class="tc-chip( tc-gone)?"[^>]*>([\s\S]*?)<\/\1>(?=<button|<span class="tc-chip|<\/span><\/div>)/g)].map(([, , gone, face]) => (gone ? `(${face})` : face)),
+  }));
+  for (const [sig, text] of [['*642', 'c2.0.0.1'], ['*642', 't2.0.0.1'], ['333', 'c3.1.0'], ['442', 'c4.1.1_t4.2.2'], ['632', 't6.1.2'], ['2222', 'c4.1.1.1_t2.1.0.0'], ['*333', 'p3.102.021.210']]) {
+    const it = cardOn(t, sig, { text }), odd = it.card.state().gens.flatMap((g, i) => (g.pair < 0 ? [i] : [])), before = rowsOf(it);
+    assert.ok(odd.length, `${sig} ${text}: some generator has what is no pair`);
+    for (const gen of odd) for (const key of it.keys('pair', gen).filter((k) => k.val !== '-1' && !k.gray && !k.off)) {
+      const own = cardOn(t, sig, { text });
+      own.press('pair', key.val, gen);
+      const after = rowsOf(own), now = own.card.state().gens;
+      for (const [i, was] of before.entries()) {
+        if (!odd.includes(i) && now[i].pair < 0) continue;      // (a row that has got such a chip by this press, for its generator followed)
+        assert.equal(after[i].look, was.look, `${sig} ${text}, ${key.val} on ${gen}: row ${i} keeps its lines`);
+        const kept = odd.includes(i) && now[i].pair >= 0;
+        assert.deepEqual(after[i].faces, kept ? [`(${was.faces[0]})`, ...was.faces.slice(1)] : now[i].pair < 0 ? [after[i].faces[0], ...was.faces.slice(1)] : was.faces, `${sig} ${text}, ${key.val} on ${gen}: every other key of row ${i} has its place`);
+      }
+      assert.equal(own.keys('pair', gen).length, before[gen].faces.length - 1, 'and what is kept is no key');
+    }
+  }
+  const it = cardOn(t, '*642', { text: 'c2.0.0.1' }), kept = () => (it.pop.innerHTML.match(/tc-gone/g) || []).length;
+  it.press('pair', 1, 2);
+  assert.equal(kept(), 1);
+  it.press('none');
+  assert.equal(kept(), 1, 'Clear stays where it is, under the hand');
+  it.to('time'); it.to('coupled');
+  assert.equal(kept(), 0, 'another tab, and back');
+  const other = cardOn(t, '*642', { text: 'c2.0.0.1' });
+  other.press('pair', 0, 2); other.press('n', 4);
+  assert.doesNotMatch(other.pop.innerHTML, /tc-gone/, 'another count');
+  other.card.close(); tcSet({ ...tcParse('c2.0.0.1'), sig: tcSigOf(other.m) }); other.card.open('coupled'); other.press('pair', 0, 2); other.card.close(); other.card.open('coupled');
+  assert.doesNotMatch(other.pop.innerHTML, /tc-gone/, 'and the card opened again');
 });
 
 // ---------------------------------------------------------------------------------------------- the presses
