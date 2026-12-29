@@ -35657,3 +35657,25 @@ By principle: 0, the class; 2, one Play in both apps; 3, the ball's roll goes th
 **Not tried.** His devices, a pencil, real fingers. The iPad app keeps the Mini that it was built from.
 
 **Waiting for his look** · the phone or the laptop: [`∗442` in Mini under Play](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*442&print=jets&chart=riemann&play=1), a finger over the ball meanwhile, and M to the full app and back.
+
+## Tue 29 Dec 2026, about 09:00, typed · p-bc47a1d5-1229-0900 · The key of the models stays in sight under the scissors
+
+He was asked whether the key should stay in sight on the surfaces that open with the scissors on, where it was hidden until they were put away. *"sure, it should stay visible"*. The question had stood in `DESIGN_PRINCIPLES.md` since Mon 14 Dec 2026, and was asked again on Mon 28 Dec with the 207 models.
+
+**Class.** Every surface that opens with the scissors on, and the scissors taken up by hand on any other that has a model. In the catalogue sixteen open so, and all have one: `∗2222`, `2∗22`, `22×`, `××`, `2∗32`, `∗3333`, `∗22222`, `∗222222`, `∗2223`, `∗2225`, `∗2233`, `23×`, `×××`, `333×`, `∗22∗` and `∗∗××`. (He was told fourteen.)
+
+**Built** ([`src/page-surface-views.js`](src/page-surface-views.js), [`src/page.css`](src/page.css)).
+
+- *The key stays under the scissors*, at its place, and its board opens there. It shows the page's own shape, which is in front, for that is what the scissors cut.
+- *A model's tile puts the scissors away and brings the model.* Under them it would do nothing that one sees. The model chosen before the scissors were taken up is chosen still, and its tile brings it back.
+- *The tile of the page's own shape* closes the board and leaves the scissors, as the tile of what is in front does everywhere.
+- Under Unfold and Zip it up the key stands aside as before, and in the small pane beside the pattern, which has no room for its board.
+
+**Checks.** `test/surface-views.test.js`, a new test of the key, the board and the choice. A new section of the browser's checks: all sixteen at the laptop's size, by night and by day, and `××` and `∗2222` on the iPad's and the phone's by a finger. The key is there, nothing lies over it, and the tile brings the model twice. Stills at the three sizes were looked at.
+The unit suite and the 186 sections of the page's area ran on lab machines beside clean `main`: what fails there fails on `main` there as well, or passes when it is asked again. Of the 76 sections about the scissors, the surface and its models that the lab had not passed yet, 75 pass on the mini; the last ran out of time there at a load of 120 and passes on a lab machine.
+
+By principle: 0, the class; 6, no press does nothing; 7, the shape that is cut is the page's own.
+
+**Not tried.** His devices, Safari itself.
+
+**Waiting for his look** · any device: [`××`](https://yaroslavvb.github.io/orbiflow/#k=xx&tab=surface), then the key at the upper left and Klein bottle · [`∗2222`](https://yaroslavvb.github.io/orbiflow/#k=*2222&tab=surface).

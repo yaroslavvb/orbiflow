@@ -1325,9 +1325,6 @@ Met while the generators were made larger (`REQUESTS.md`, n-1228-121802), and ol
 - **The words his notes left open** (decision 5; `DESIGN_PRINCIPLES.md`, "His to decide"): the mouse wheel,
   zoom or turn; Play across a change of surface; whether a soft picture may show at all on a simple print; what
   a print over its frame budget does.
-- **The drawings' key under the scissors** (`DESIGN_PRINCIPLES.md`, "His to decide"): `××` and `∗∗×` open with the
-  scissors on, and the key of the other drawings stands aside there, so the Klein bottle is found only once the
-  scissors are put away.
 - **What Zip it up ends on** (`DESIGN_PRINCIPLES.md`, "His to decide"): on × it now ends on the Surface's own figure,
   by the unfolding's motion. Elsewhere it ends on a ball with its caps and handles, and Unfold starts from another
   figure, so item 31 can go on to those surfaces only if Zip it up ends on the Surface's figure there too.

@@ -420,10 +420,11 @@ test('the key and its board: on the Surface once, with no words of their own; a 
   assert.ok(/aria-controls="sv-board"/.test(key[0]) && /aria-expanded="false"/.test(key[0]) && /role="radiogroup"/.test(board[0]));
   // (no picture by a tag the build refuses, and none by a canvas, which the page would hold to fill the stage)
   assert.ok(!/<(img|canvas)\b/.test(key[0] + board[0]));
-  // it stands aside while the figure is worked on: the scissors, a sheet over the stage (Unfold, Zip it up), the full window
+  // it stands aside under a sheet over the stage (Unfold, Zip it up), in the full window and in the small pane beside the pattern. Under the scissors it stays (his yes of Tue 29 Dec 2026)
   const hide = /^\.btn-sv\[hidden\][^{]*\{ display: none; \}$/m.exec(css);
   assert.ok(hide, 'one rule puts it away');
-  for (const where of ['.work[data-dec="1"] .btn-sv', '.work[data-dec="1"] .sv-board', '#stage3[data-guest] > .btn-sv', '#stage3[data-guest] > .sv-board', 'html.full .slot-main .btn-sv', 'html.full .slot-main .sv-board']) assert.ok(hide[0].includes(where), where);
+  assert.ok(!hide[0].includes('data-dec'), 'the scissors do not');
+  for (const where of ['.slot-small .btn-sv', '.slot-small .sv-board', '#stage3[data-guest] > .btn-sv', '#stage3[data-guest] > .sv-board', 'html.full .slot-main .btn-sv', 'html.full .slot-main .sv-board']) assert.ok(hide[0].includes(where), where);
   // a finger's worth of key, and of tile
   assert.ok(/\.btn-sv \{[^}]*width: 36px; height: 36px;/.test(css) && /\.sv-tile \{[^}]*width: 88px; min-height: 44px;/.test(css));
   // names: one to three words, a capital first, no sentence
@@ -587,6 +588,58 @@ test('each orbifold keeps a pick of its own', (t) => {
   assert.equal(sv.now(), 'costa');
   assert.equal(sv.drawing().pose.model, 'costa');
   assert.equal(sv.addressId('pattern'), 'costa', 'non-figure selection stays addressable from pattern tab');
+});
+
+test('under the scissors the key stays and shows the figure, and the tile of a drawing puts them away and brings it', (t) => {
+  // his yes of Tue 29 Dec 2026, asked whether the models' key should stay in sight on the surfaces that open with the scissors on
+  class El {
+    constructor(hidden = false) { Object.assign(this, { hidden, children: [], dataset: {}, style: {}, on: {}, attrs: {}, face: { dataset: {}, style: {} } }); }
+    set textContent(v) { if (v === '') this.children = []; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return this.attrs[k] ?? null; }
+    addEventListener(k, fn) { this.on[k] = fn; }
+    append(...all) { this.children.push(...all); }
+    querySelector(q) { return q === '.sv-face' ? null : this.children.find((c) => c.attrs['aria-checked'] === 'true') ?? null; }
+    querySelectorAll() { return this.children; }
+    closest(q) { return q === '.sv-tile' ? this : null; }
+    contains() { return false; }
+    getClientRects() { return this.hidden ? [] : [{}]; }
+    focus() {}
+    getContext() { return null; }
+  }
+  const was = { document: globalThis.document, Element: globalThis.Element };
+  globalThis.Element = El; globalThis.document = { createElement: () => new El(), addEventListener() {}, removeEventListener() {}, activeElement: null };
+  t.after(() => { for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; });
+  const key = new El(true), board = new El(true), m = makeModel(parseSignature('xx')), said = [];
+  let dec = true, guest = false;
+  const sv = createSurfaceViews({
+    key, board, stage: { theme: {} }, getModel: () => m, figureOnly: () => dec || guest, worked: () => dec, scissors: () => dec, aside: () => guest,
+    putAway: () => { said.push('away'); dec = false; }, redraw: () => {}, changed: () => said.push('address'),
+  });
+  const press = (id) => { const b = board.children.find((c) => c.dataset.sv === id); board.on.click({ target: b, detail: 1 }); return said.splice(0).join(' '); };
+  const checked = () => board.children.filter((c) => c.attrs['aria-checked'] === 'true').map((c) => c.dataset.sv).join();
+  const open = () => { if (!sv.isOpen()) key.on.click({ stopPropagation() {} }); };
+  sv.load(null); sv.drawing();
+  assert.equal(key.hidden, false, '×× opens with the scissors on, and its key is there');
+  open(); sv.drawing();
+  assert.deepEqual([sv.isOpen(), checked()], [true, ''], 'the board stays through the pictures under the scissors, and the figure is marked');
+  assert.equal(press('bottle'), 'away address');
+  assert.deepEqual([dec, sv.now(), checked(), sv.isOpen()], [false, 'bottle', 'bottle', true]);
+  sv.drawing();
+  assert.equal(sv.front(), 'bottle');
+  // the scissors taken up again: the figure is in front and marked, the choice is kept, and its tile brings it back
+  dec = true; sv.drawing();
+  assert.deepEqual([sv.now(), checked()], ['bottle', '']);
+  assert.match(key.attrs['aria-label'], /In front: (?!Klein bottle)/);
+  assert.equal(press('bottle'), 'away');
+  assert.deepEqual([dec, checked(), sv.front()], [false, 'bottle', 'bottle']);
+  // the tile of the figure, which is in front there, closes the board and leaves the scissors
+  dec = true; open(); sv.drawing();
+  assert.equal(press(''), '');
+  assert.deepEqual([dec, sv.isOpen(), sv.now()], [true, false, 'bottle']);
+  // under Unfold and Zip it up the board goes
+  open(); guest = true; sv.drawing();
+  assert.equal(sv.isOpen(), false);
 });
 
 test('the little picture of the key is drawn in the page\'s own memory, so that reading it back does not wait for the card', (t) => {
