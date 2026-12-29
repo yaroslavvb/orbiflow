@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { precoded } from '../tools/jets-list.mjs';
+import { BY_LINK, precoded } from '../tools/jets-list.mjs';
 import { catalogAxis } from '../src/uhp-axis.js';
 import { uhpBorelMotion, defaultUhpAngle } from '../src/chart.js';
 import { decode, makeModel, viewToken, encode, shift, settle, placed,
   funnelDepth, FUNNEL_DEPTH_MAX, cuspDepth, CUSP_DEPTH_MAX_UHP } from '../src/model.js';
 
-test('every hyperbolic catalog and preset opening travels several periods each way and reopens on its line', t => {
+test('every hyperbolic catalog and preset opening, and what a link alone opens, travels several periods each way and reopens on its line', t => {
   let count = 0, steps = 0;
-  for (const sig of precoded()) {
+  // (∗238c too: with its place in the catalogue it lost its line, until the same evening, and a link to its half-plane was zoomed to an end)
+  for (const sig of [...precoded(), ...BY_LINK]) {
     const fresh = makeModel(sig);
     if (fresh.kind !== 'H') {
       assert.equal(catalogAxis(fresh, 0), null);

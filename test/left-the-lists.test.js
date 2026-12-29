@@ -14,18 +14,19 @@ import { keyOfSig } from '../src/describe.js';
 import { parseSignature, sigTextOf } from '../src/signature.js';
 import { decode, encode, sigText } from '../src/model.js';
 import { named } from '../src/page-address.js';
+import { catalogAxis } from '../src/uhp-axis.js';
+import { defaultUhpAngle } from '../src/chart.js';
 import { catalog } from '../mini/catalog.js';
 
 const OLD = '*238c', isOld = (sig) => !!parseSignature(String(sig)).colorSym;
 const read = (ascii) => { const r = parseSignature(ascii); return r.orders ? { text: sigTextOf(r) } : { error: r.error || '' }; };
 
-test('no list of the page has a surface that is another one with a coloring: the catalogue, its bags and trays, its three tabs, the cards and what they lead to, the paths that are made ahead', () => {
+test('no list of the page has a surface that is another one with a coloring: the catalogue, its bags and trays, its three tabs, the cards and what they lead to', () => {
   assert.ok(isOld(OLD) && isOld('∗238c') && !isOld('*238'), 'what is looked for');
   const lists = {
     'the catalogue': FAMOUS.entries.map((e) => e.ascii),
     'the bags': famousTree(read).cats.flatMap((c) => [...peekOf(c), ...traysOf(c).flatMap((t) => t.lines.flat())]).filter(Boolean).map((e) => e.ascii ?? e.sig),
     'the cards': Object.values(CARDS).filter((c) => c.ascii).map((c) => c.ascii),
-    'the paths of Play': Object.keys(PLAY_CACHE).map((words) => new URLSearchParams(words).get('k')),
   };
   for (const [name, list] of Object.entries(lists)) { assert.ok(list.length > 100, `${name}: ${list.length}`); assert.deepEqual(list.filter(isOld), [], name); }
   // (one surface, one key: none is there twice, with colours or without)
@@ -58,6 +59,14 @@ test('a link to it opens it as before, however it is written, and the page write
   const sig = parseSignature(OLD);
   assert.deepEqual(cardFor(sig), { id: 'star-238', own: true });
   assert.equal(readingOf(sig).at(-1).sym, 'c');
+});
+
+test('and it moves as before: its line for Play is made ahead, and its half-plane goes along that without end', () => {
+  // (what a build makes ahead is no list that anybody sees. For an evening it had left that too: a pinch in the half-plane of an old link then made the picture larger where it stood, and outward did nothing. That it goes on both ways
+  //  and opens again on its line is test/uhp-axis.test.js's)
+  const m = decode(named('#k=*238c&chart=uhp')), plain = decode(named('#k=*238&chart=uhp'));
+  assert.deepEqual(PLAY_CACHE[encode(m)], PLAY_CACHE[encode(plain)], 'the lines of the triangle, which its colours do not move');
+  assert.ok(catalogAxis(m, defaultUhpAngle(m))?.line.len > 0);
 });
 
 test('and Orbiflow Mini, whose list is its own, has none either', () => {

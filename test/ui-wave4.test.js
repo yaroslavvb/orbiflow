@@ -17,7 +17,7 @@ import { PATH, RATE_SLIDER, RATE_DETENTS, rateOfSlider, sliderOfRate } from '../
 import { makeModel } from '../src/model.js';
 import { baseFluidDomain, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear } from '../src/tc-store.js';
-import { precoded } from '../tools/jets-list.mjs';
+import { BY_LINK, precoded } from '../tools/jets-list.mjs';
 import { uiSrc, tcSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,8 +48,7 @@ test('n-1214-211751: tcKeyOff sweeps every catalogue surface + custom rigid/rose
   const disabledBoth = [];
   const ownColor = [];
   const enabled = [];
-  // (∗238c is in no list since Mon 28 Dec 2026, and a link still opens it)
-  for (const sig of [...precoded(), '*238c']) {
+  for (const sig of [...precoded(), ...BY_LINK]) {
     const m = makeModel(sig);
     if (m.kind === 'B') continue;
     const base = baseFluidDomain(m) || scrollLayoutDomain(m);

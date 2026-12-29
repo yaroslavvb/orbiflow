@@ -10,6 +10,7 @@ import { defaultUhpAngle } from '../src/chart.js';
 import { weave } from '../src/weave.js';
 import { ORIGIN, apply, mul, inv, tx } from '../src/hyp.js';
 import { computeGoLineFor, viewSignature } from '../tools/build-play-cache.mjs';
+import { BY_LINK } from '../tools/jets-list.mjs';
 
 function makeDeps(modelRef, { chartKind = 'disc', sphereChart = 'globe', uhpAngle = 0 } = {}) {
   return {
@@ -55,11 +56,10 @@ function makeDeps(modelRef, { chartKind = 'disc', sphereChart = 'globe', uhpAngl
   };
 }
 
-test('PLAY_CACHE covers all 122 famous orbifolds, matches live goLine() within 1e-7, and is handed out with no search', () => {
+test('PLAY_CACHE covers all 122 famous orbifolds and what a link alone opens, matches live goLine() within 1e-7, and is handed out with no search', () => {
   assert.ok(Object.keys(PLAY_CACHE).length >= 120, 'PLAY_CACHE must cover all geometric famous orbifolds');
 
-  for (const entry of FAMOUS.entries) {
-    const sig = entry.ascii || entry.id || entry.sig;
+  for (const sig of [...FAMOUS.entries.map((entry) => entry.ascii || entry.id || entry.sig), ...BY_LINK]) {
     const parsed = parseSignature(sig);
     if (!parsed || !parsed.orders) continue;
     const m = makeModel(parsed);
