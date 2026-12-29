@@ -389,6 +389,7 @@ export const FILES = [
   'pane/a-print-with-a-canvas-of-its-own-is-exposed-in-every-motion.mjs',
   'pane/what-is-laid-over-a-moving-picture-goes-through-its-shutter.mjs',
   'unfold/zip-landing.mjs',
+  'unfold/zip-cross.mjs',
   'unfold/zip-corners.mjs',
   'unfold/a-surface-with-a-single-zip-has-its-proof.mjs',
   'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
