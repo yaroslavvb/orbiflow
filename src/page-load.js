@@ -60,10 +60,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const m = page.view.m;
     if (m.kind === 'H') parts.charts.openIn(look, surfaceWas !== sigText(m));
     // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
-    //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
-    //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the
-    //  surface's.)
-    if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st), !!look);
+    //  large tiles open far out, small ones near. A link says what it means: its own number, or the surface's.)
+    if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st));
     if (look && m.kind === 'H' && isRadialChart(page.view.chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(page.view.chartKind, look.chartParam);
     if (look && m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
     if (m.kind === 'S') standSphere(m.st, activeChart());

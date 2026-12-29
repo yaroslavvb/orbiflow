@@ -2,8 +2,7 @@
 //
 //   openIn(look, another)       the view that a hyperbolic surface opens in
 //   setChart(kind)              another view of the same surface, with what goes by the old one let go: FAMILY has what
-//                               each geometry's charts do as one is taken; whyNotView says why the card has one gray
-//   setChartParam(v)            a radial view's own number (the view's card)
+//                               each geometry's charts do as one is taken; whyNotView says why the list has one gray
 //   stepView()                  the next view in the list
 //   the ring                    a frieze closed on itself: how many of its repeats stand on it, and its geometry
 //   the half-plane              the line that a catalogue's picture is zoomed along (openAxis)
@@ -14,7 +13,7 @@
 import { request } from './loop.js';
 import { fence, forgetCam, turnHeld } from './model.js';
 import { takesTc } from './print-kinds.js';
-import { chartOf, chartGeom, defaultHypChart, isHypChart, isRadialChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
+import { chartOf, chartGeom, defaultHypChart, isHypChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
 import { DEEP_ENTER_LOG_Z, deepInPane, deepMiddle, safeLinearZoom, stepDeepAside } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
@@ -24,7 +23,6 @@ import { apply, mul, rot, tidy, turnOf, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
-import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
 import { unfoldsOnto, straightRim } from './chart-kinds.js';
 import { placeUnit } from './place-hand.js';
@@ -168,24 +166,7 @@ export function createPageCharts({ page, ask, parts }) {
     });
   }
 
-  /**
-   * A radial view's own number is set (the view's card): how far its rim is, or how far the soft disc is pulled back. The
-   * picture is another from then on: the scene, the ink's place in it and the address follow.
-   */
-  function setChartParam(v) {
-    if (!isKind('H') || !isRadialChart(page.view.chartKind)) return;
-    const was = radialParam(page.view.chartKind), now = setRadialParam(page.view.chartKind, v);
-    if (now === was) return;
-    parts.meters.fidelity.suppress(450);
-    page.view.moves++;
-    page.pane.scStale = true; page.pane.dirty2 = true;
-    if (fluid) fluid.markDirty();
-    page.view.movedAt = performance.now();
-    request();
-    parts.url.address();
-  }
-
-  /** Why a view in the view's card is gray, in few words; '' for one that can be taken. */
+  /** Why a view of the list is gray, in few words; '' for one that can be taken. */
   const whyNotView = (chart) => (radialRefused(chart) ? 'Not with this print' : '');
 
   /**
@@ -321,7 +302,7 @@ export function createPageCharts({ page, ask, parts }) {
         : nextChart(page.view.chartKind));
 
   return {
-    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand, setChartParam,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

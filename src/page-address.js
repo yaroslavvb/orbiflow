@@ -93,7 +93,7 @@ export function ballOf(token) {
 }
 
 /**
- * The view that is shown, where the surface does not open in it, and a radial view's own number, where a hand has set it: its reach, or the soft disc's pull.
+ * The view that is shown, where the surface does not open in it, and a radial view's own number, where the address that it was opened with gave it another than the surface does: its reach, or the soft disc's pull.
  * A surface that opens on the band names its view always, the disc too: it opened in the disc until Sun 27 Dec 2026, and a link from before that names none means that one (chartIn).
  */
 function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {

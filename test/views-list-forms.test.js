@@ -188,3 +188,10 @@ test('in Unfold the key shows them all too: a hyperbolic surface opens in every 
   const [held, taken] = await walk('k=3333&print=quotient&tab=surface&unf=0.5', [rest(20), hold('#views-key'), READ, click('#views-rows .views-row[data-view="klein"]'), READ]);
   assert.deepEqual([held.open, held.whole, held.ids, held.on, taken.open, taken.chart], [true, true, FAMILIES.H_unf[0], ['disc'], false, 'klein']);
 });
+
+test('a radial view has the number that its surface gives it, or its address; and an address\'s goes with its surface, for no control of the page could put it back', async () => {
+  const NUMBER = ask((o) => ({ ...o.state().chartParam, address: o.state().address })), type = (sig) => [{ act: 'write', on: '#custom-in', text: sig, end: 'Enter' }, ...rest(30)];
+  const [own, next] = await walk('k=3333&print=quotient&chart=equi&reach=5', [NUMBER, type('*642'), NUMBER]);
+  assert.deepEqual([own.v, /(^|&)reach=5(&|$)/.test(own.address)], [5, true], 'the address\'s');
+  assert.ok(own.start !== 5 && next.v === next.start && next.start !== own.start && !/reach=/.test(next.address), `the next surface's own: ${JSON.stringify(next)}`);
+});
