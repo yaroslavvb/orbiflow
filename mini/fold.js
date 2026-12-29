@@ -21,6 +21,10 @@ export function fold({ G, walls }, tc, pose, point = ORIGIN) {
   return { ...pose, matrix: G.fix(matrix), copy };
 }
 export const homeOf = (cell, frame, point) => fold(cell, null, { matrix: frame }, point).matrix;
+// How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
+// the hyperbolic plane has these.
+export const depthOf = ({ G, center, reach }, matrix) =>
+  G.curvature < 0 ? G.dist(center, placeOf(matrix)) - reach : 0;
 
 // The other way round, the copies of a point, each with the hand of the motion that leads there. After the point
 // itself come the nearest first, by a measure and up to a limit of it, but no more than 250. Nobody sees what lies

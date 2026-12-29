@@ -1,14 +1,9 @@
 // Where the viewer stands, and the way that the view came since the last picture.
-import { courseOf, depthOf, fence, headingOf, lapse, leading, rollOf, speedOf } from './camera/course.js';
-import { pace, rise } from './camera/pace.js';
-import { dialOf, wayAt } from './camera/ways.js';
 import { lean } from './charts.js';
-import { exactRate } from './clock.js';
 import { identity } from './copies.js';
-import { fold } from './fold.js';
+import { depthOf, fold } from './fold.js';
 import { onScreen, through } from './lens.js';
-import { I3, ORIGIN, TAU, apply, bearingOf, clamp, compose, minus, mix, mul } from './math.js';
-import { placeOf, rotation, sum, times } from './math.js';
+import { I3, apply, clamp, minus, mix, mul, placeOf, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -51,23 +46,18 @@ function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, heig
 }
 
 // A pose after a motion M of the model, which takes the course along, or of the ball that it lies on.
-const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) });
+const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course, M), loose: true });
 const roll = (p, M) => ({ ...p, ball: mul(p.ball, M) });
 
 // The matrix of a pose leads from the chart into the cell, and its copy
 // is what the walls crossed on the way there do. Its ball leads from the picture to a ball
 // that the model lies on, in a chart with one. Zoom and pan belong to the lens.
-// The course is the view from the copy of the path that Play follows, and the way is −1
-// while Play goes back along it.
+// The course is the view from the copy of the path that Play follows, and loose says that a hand has moved it
+// since Play found that one.
 export function camera(canvas, state, changed) {
   const blur = shutter();
-  const play = pace();
   let pose; // that of the last picture
   let move; // how it goes on to the next one: at(t) for t from 0 to 1, its end, and the action that began it
-  let followed; // the path of its course, or null until there is one
-  let carried; // whether a hand has moved the view since, and not only the ball under it
-  let joined = Infinity; // the seconds since Play began to lead the view onto a way of the dial
-  let lead; // the seconds from the center where that begins to where it takes the view up
   let size;
   let beside = 0; // how much of the width the toolbar takes from a round picture
   const zoomFor = (z) => clamp(z, ...state.chart.zoom);
@@ -114,7 +104,6 @@ export function camera(canvas, state, changed) {
     if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
       const at = (dx) => last.toModel(through({ center: p.pan, radius: p.zoom }, [dx, 0]));
       p = fold(scene, tc, { ...carry(p, G.frame(at(0), at(1e-4))), pan: [0, 0] });
-      followed = null;
     }
     if (chart.level) p = { ...p, pan: [0, 0] }; // nothing would move it back
     stand(within(p, (p.zoom * startOf(chart)) / startOf(last)));
@@ -133,32 +122,30 @@ export function camera(canvas, state, changed) {
       zoom: zoom ?? startOf(chart),
       pan: pan ?? [0, 0],
       ball: ball ?? (scene.figure ? I3 : lean),
-      way: 1,
       course: seenFrom(G, path.frame ?? matrix, matrix),
       ...saved,
     };
     stand(within(p, p.zoom));
-    followed = null;
-    if (!saved?.course) joined = Infinity;
-    play.clear();
     resize();
     changed('reset');
   }
 
   // A move is how the pose goes from one picture to the next, as t runs from 0 to 1.
   // A pinch can pan, zoom and twist at once. Each edit adds its part at the same t, so
-  // that one exposure shows all three as one motion. Tell whether the view can go there.
+  // that one exposure shows all three as one motion. Give its end, or nothing if the view can not go there.
   // The hand has to stop six units up a cusp, before the numbers of a picture fail.
   function edit(step, what, furthest = 6) {
     const { scene, tc } = state;
     const { at: before, end: from, action = what } = move;
     const at = (t) => step(before(t), t);
     const end = fold(scene, tc, at(1));
-    if (![...end.matrix, ...end.pan].every((x) => Math.abs(x) <= 1e4)) return false; // too far to come back
-    if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, from.matrix))) return false;
+    if (![...end.matrix, ...end.pan].every((x) => Math.abs(x) <= 1e4)) return; // too far to come back
+    if (depthOf(scene, end.matrix) > Math.max(furthest, depthOf(scene, from.matrix))) return;
     move = { at, end, action };
-    return true;
+    return end;
   }
+  // The view stays where it is, and is on this course from now on.
+  const follow = (course) => Object.assign(pose, { course, loose: false });
   const transform = (motion, what) => edit((p, t) => (state.chart.ball ? roll : carry)(p, motion(t)), what);
   function turn(point, angle) {
     const { G } = state.chart.ball ?? state.scene;
@@ -180,52 +167,9 @@ export function camera(canvas, state, changed) {
     };
     edit(magnify, 'zoom');
   }
-  // Where the picture goes in the middle of the view, or null if it only turns there. After
-  // the hand the path may be that of another copy.
-  function bearing() {
-    const course = followed === state.path && !carried ? pose.course : courseOf(state, pose);
-    const [x, y] = placeOf(headingOf(state, course)(0.001 * pose.way));
-    return Math.hypot(x, y) < 1e-8 ? null : bearingOf([-x, -y]);
-  }
-
-  // On the ball that a plane lies on it is the ball that goes, and the view of the plane stays.
-  function rollOn(dt, course, turns) {
-    const { G } = state.chart.ball;
-    const along = rollOf(state, { ...move.end, course }, view().radius);
-    const [before, after] = play.step(G, dt, dt * exactRate(state.rate), along, turns);
-    joined = Infinity;
-    edit((p, t) => ({ ...p, course, ball: G.fix(compose(p.ball, before(t), after(t))) }), 'play');
-  }
-  // Take the step of Play. It goes on under the hand, which carries its line along. When the
-  // hand has gone, another copy of the path may lie nearer.
-  function playOn(dt, navigating) {
-    const { G } = state.scene;
-    const turns = followed !== state.path || (carried && !navigating);
-    const course = turns && joined ? courseOf(state, move.end) : move.end.course;
-    if (carried) joined = Infinity;
-    [followed, carried] = [state.path, navigating && carried];
-    if (state.chart.under) return rollOn(dt, course, turns);
-    const [then, now] = [joined, (joined += dt)].map((age) => rise(age / 3));
-    const onto = then < 1 ? leading(state, course, lead, (now - then) / (1 - then)) : () => I3;
-    const along = headingOf(state, course);
-    const seconds = (dt * exactRate(state.rate) * pose.way) / lapse(state, pose.way);
-    const [before, after] = play.step(G, dt, seconds, along, turns);
-    // What is left of another way moves the view off the line, as a hand does.
-    const go = (p, t) => {
-      const [M, N] = [before(t), onto(t)];
-      return { ...p, matrix: compose(p.matrix, M, after(t), N), course: G.fix(compose(course, M, N)) };
-    };
-    if (edit(go, 'play', fence)) return;
-    pose.way *= -1;
-    followed = null;
-    play.clear();
-  }
-
-  // Take the step to the next picture, by the hand or along the path, and expose it.
-  function expose(dt, navigating) {
+  // Go on to the next picture, and expose it on the way.
+  function expose() {
     const { scene, chart } = state;
-    if (state.playing) playOn(dt, navigating);
-    else play.clear();
     const { G } = scene;
     const { at, end, action } = move;
     const step = action ? travel(G, view(at(0)), view(at(1)), chart, size) : 0;
@@ -233,13 +177,10 @@ export function camera(canvas, state, changed) {
     let home = I3;
     if (action) {
       const { matrix, copy } = end;
-      const crossed = copy !== pose.copy;
-      if (crossed) {
+      if (copy !== pose.copy) {
         home = mul(matrix, G.inverse(at(1).matrix));
         blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
       }
-      if (action !== 'play' && !chart.ball) carried = true;
-      else if (crossed && joined > 1) end.course = courseOf(state, end, Infinity);
       changed(action);
       stand(end);
     }
@@ -275,24 +216,5 @@ export function camera(canvas, state, changed) {
       size,
     };
   }
-  // Follow one of the ways of the dial. Within a second Play leads the view to the center where that begins. But a
-  // view that was on a line through this center keeps its time, so that flowers go on to bloom in the middle.
-  function join(way) {
-    const { path, playing, scene } = state;
-    const { G } = scene;
-    const course = seenFrom(G, way.frame, pose.matrix);
-    const [x, y] = apply(rotation(((180 - bearing()) * TAU) / 360), placeOf(course));
-    const speed = speedOf(G, path);
-    const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
-    const lasts = (path) => lapse({ ...state, path }, pose.way);
-    lead = playing && speed && Math.abs(y) < 1e-2 ? (seconds * lasts(path)) / lasts(way) : 0;
-    [pose.course, joined, carried] = [course, 0, false];
-  }
-  // Take up the way of a link, the only choice that is made here. The view stands on it already.
-  function resume() {
-    const way = wayAt(state, pose);
-    if (way) [state.path, pose.course] = [way, seenFrom(state.scene.G, way.frame, pose.matrix)];
-  }
-  const paths = { bearing, ways: () => dialOf(state, pose), join, resume };
-  return { ...paths, transform, shift, turn, zoom, expose, view, reset, refit, resize, pose: () => pose };
+  return { edit, follow, transform, shift, turn, zoom, expose, view, reset, refit, resize, pose: () => pose };
 }

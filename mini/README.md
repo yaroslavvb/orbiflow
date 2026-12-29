@@ -64,7 +64,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | The fold into the cell | [fold.js](fold.js) for the camera and the shaders, [shader.js](surface/shader.js) for the rest of what a shader knows of a surface |
 | Generators, relations and names | [presentation.js](surface/presentation.js), [names.js](names.js) |
 | Time + Color | [time-color.js](time-color.js), and [its sheet](ui/time-color.js) |
-| Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), with [course.js](camera/course.js) for the way that Play goes and [ways.js](camera/ways.js) for the dots of its dial |
+| Where to look and what to follow | [places.js](surface/places.js), [paths.js](surface/paths.js), [camera.js](camera.js), with [course.js](play/course.js) for the way that Play goes and [ways.js](play/ways.js) for the dots of its dial |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | How fine a picture is on a slow graphics card | [fineness.js](render/fineness.js) |
@@ -207,7 +207,7 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **Play goes from center to center.** The dial in its card has a light dot for each way from the center in the middle of the view to the next ones of its kind. At pace 1 each takes one period, and so does a mirror, from its highest corner to the next one, or once round a rim without a corner. So a dot that is pressed as a flower opens leads from one open flower to another. Where the clock of the next copy is late, the way there takes just as long, or a period more where that is less than a half. When another dot is pressed on the way, Play leads the view over to the new line within a second and keeps the time. Behind a center of odd order, such as ∗7 in ∗237, a line does not go on in the same steps. There only the first of the next centers comes on time.
 
-**Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](camera/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture begin to fail some nine units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
+**Play keeps to one line.** A path repeats all over the tiling, and Play follows one copy of it. In the hyperbolic plane two lines that differ in the last digit are two ways after a hundred seconds. So at every wall [course.js](play/course.js) takes the line again from the group. Where all copies are far, as out in a funnel, Play slows down. Up a cusp the numbers of a picture begin to fail some nine units beyond the corners of the cell. The hand has to stop after six, and Play turns back after two.
 
 ## What the meter counts
 

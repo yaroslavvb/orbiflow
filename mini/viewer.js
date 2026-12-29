@@ -4,6 +4,7 @@ import { camera } from './camera.js';
 import { PERIOD } from './clock.js';
 import { input } from './input.js';
 import { angleBetween, degrees } from './math.js';
+import { player } from './play.js';
 import { decode, encode, fullApp, fullLink } from './viewer/link.js';
 import { pictureOf } from './viewer/picture.js';
 import { update } from './viewer/state.js';
@@ -13,6 +14,7 @@ export function viewer(canvas, display, changed) {
   const state = {};
   let action = 'ambient'; // the last thing that happened, for the next picture to tell
   const eye = camera(canvas, state, (what) => (action = what));
+  const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
   const link = () => encode(state, eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
@@ -34,6 +36,12 @@ export function viewer(canvas, display, changed) {
     }
   }
 
+  // Put the view down somewhere. Play begins anew from there.
+  function stand(where) {
+    eye.reset(where);
+    play.begin();
+  }
+
   // Replace the view only when its surface, constraints and shader all work.
   function adopt(patch) {
     const next = update(state, patch);
@@ -43,11 +51,11 @@ export function viewer(canvas, display, changed) {
     const assigned = tc !== next.tc;
     const refit = chart?.id !== next.chart.id;
     if (assigned || refit || patch.playing) hand.stop();
-    if (scene !== next.scene) eye.reset(patch.camera);
+    if (scene !== next.scene) stand(patch.camera);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { copy, way, ...rest } = eye.pose();
-      eye.reset({ pose: rest });
+      const { copy, ...rest } = eye.pose();
+      stand({ pose: rest });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
@@ -59,7 +67,8 @@ export function viewer(canvas, display, changed) {
     complaint = '';
     try {
       adopt(requested);
-      eye.resume();
+      const way = play.wayHere();
+      if (way) play.resume((state.path = way));
     } catch ({ message }) {
       try {
         adopt({ ...requested, tc: '', dir: null });
@@ -79,20 +88,20 @@ export function viewer(canvas, display, changed) {
   }
   function reset(zoom) {
     hand.stop();
-    eye.reset({ zoom });
+    stand({ zoom });
   }
   // An angle can be that of a way from a center to the next one of its kind. Play brings the view onto that. To a
   // motion with a name it goes at once.
   function follow(dir) {
-    const way = eye.ways().find(({ angle }) => String(angle) === dir);
-    if (way) eye.join(way);
+    const way = play.ways().find(({ angle }) => String(angle) === dir);
+    if (way) play.join(way);
     change({ dir, placeId: null, path: way });
     if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
   // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {
     if (state.chart.along) follow(Math.abs(angle) > 90 ? 'ccw' : 'cw');
-    else if (angleBetween(angle, eye.bearing() ?? angle) > 6)
+    else if (angleBetween(angle, play.bearing() ?? angle) > 6)
       change({ dir: String(degrees(angle)), placeId: null });
   }
   function preview(generator) {
@@ -108,7 +117,8 @@ export function viewer(canvas, display, changed) {
     time = (time + delta) % PERIOD; // every copy has come round by then
     const chosen = action !== 'ambient'; // since the last picture, and not by Play
     const navigating = hand.step(beat.at, beat.dt);
-    const shot = eye.expose(beat.dt, navigating);
+    play.step(beat.dt, navigating);
+    const shot = eye.expose();
     if (chosen || navigating) moved = now;
     else if (now - moved > 220) {
       moved = Infinity;
@@ -122,5 +132,5 @@ export function viewer(canvas, display, changed) {
     return picture;
   }
 
-  return { state, eye, hand, link, fullAddress, save, open, change, reset, follow, preview, step };
+  return { state, eye, play, hand, link, fullAddress, save, open, change, reset, follow, preview, step };
 }

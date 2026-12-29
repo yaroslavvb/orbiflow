@@ -10,6 +10,7 @@ import { TAU, apply, compose, dot, inv, mul, placeOf, range } from '../math.js';
 import { account } from '../meter/skips.js';
 import { telemetry } from '../meter/telemetry.js';
 import { COLORS } from '../palette.js';
+import { player } from '../play.js';
 import { inkGLSL } from '../prints/jets/ink.js';
 import { streamGLSL } from '../prints/jets/stream.js';
 import { walkGLSL } from '../prints/jets/walk.js';
@@ -125,6 +126,14 @@ export function stand(state, { width, height } = screens[0], { hz = 60, aim = ()
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
   });
   const eye = camera(canvas, state, () => {});
+  const { bearing, ways, step: go, begin } = player(state, eye);
+  const { expose, reset } = eye;
+  Object.assign(eye, {
+    bearing,
+    ways,
+    reset: (where) => (reset(where), begin()),
+    expose: (dt, navigating) => (go(dt, navigating), expose()),
+  });
   // Count how many radians counterclockwise the hand turns the view.
   const { turn } = eye;
   let turned = 0;

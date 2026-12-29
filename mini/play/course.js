@@ -5,7 +5,7 @@
 // does not.
 import { PERIOD } from '../clock.js';
 import { identity } from '../copies.js';
-import { fold, homeOf } from '../fold.js';
+import { depthOf, fold, homeOf } from '../fold.js';
 import { I3, ORIGIN, TAU, apply, compose, matDiff, minus, mod, mul, placeOf } from '../math.js';
 import { sum, times, transpose, unit } from '../math.js';
 
@@ -83,11 +83,7 @@ function settle({ G, walls }, view) {
   return mul(view, G.frame(G.norm(G.onto(line, ORIGIN)), G.onto(line, I3.slice(0, 3))));
 }
 
-// How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
-// the hyperbolic plane has these. Play turns back at the fence, where there is little left
-// to see.
-export const depthOf = ({ G, center, reach }, matrix) =>
-  G.curvature < 0 ? G.dist(center, placeOf(matrix)) - reach : 0;
+// Play turns back so far up a cusp or out in a funnel, where there is little left to see.
 export const fence = 2;
 
 // Go along a path from cell to cell, both ways, until it runs through one as it did

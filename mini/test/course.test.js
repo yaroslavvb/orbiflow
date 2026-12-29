@@ -1,10 +1,10 @@
-// camera/course.js, and the fence of camera.js. Play follows its path however long it
+// play/course.js, and the fence of camera.js. Play follows its path however long it
 // runs and wherever the hand has gone, and no picture is ever made of broken numbers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
-import { I3, ORIGIN, apply, dot, minus, mul, placeOf } from '../math.js';
-import { headingOf } from '../camera/course.js';
+import { I3, ORIGIN, apply, dot, minus, mul, placeOf, angleBetween } from '../math.js';
+import { headingOf } from '../play/course.js';
 import { close, load, same, stand } from './kit.js';
 
 function drag({ eye, step }, { G }, way, angle) {
@@ -104,9 +104,10 @@ test('Play turns back up a cusp, and the hand stops before the numbers fail', ()
   const state = load('#k=*iii&dir=mirror.1&play=1&rate=4');
   const hand = stand(state);
   const seen = new Set();
+  const first = hand.eye.bearing();
   for (let i = 0; i < 60; i++) {
     hand.step(30);
-    seen.add(hand.eye.pose().way);
+    seen.add(angleBetween(hand.eye.bearing(), first) > 90);
     assert.ok(depth(hand, state.scene) < 2.1);
   }
   assert.equal(seen.size, 2, 'to and fro');
@@ -118,9 +119,10 @@ test('Play turns back up a cusp, and the hand stops before the numbers fail', ()
   assert.ok(depth(hand, state.scene) < 2.1);
   // Nowhere else does it turn. A mirror goes all the way round a sphere.
   const round = stand(load('#k=*&play=1&rate=8'));
+  const bearing = round.eye.bearing();
   for (let i = 0; i < 100; i++) {
     round.step(5);
-    assert.equal(round.eye.pose().way, 1);
+    close(round.eye.bearing(), bearing);
   }
   for (const sig of ['*iii', '23i', 'ff', '222f', 'oi']) {
     const state = load('#k=' + sig);

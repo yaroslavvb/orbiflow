@@ -1,8 +1,8 @@
-// camera/ways.js, the laps of surface/paths.js and how long they take. Play goes from center to center.
+// play/ways.js, the laps of surface/paths.js and how long they take. Play goes from center to center.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lapse } from '../camera/course.js';
-import { waysOf } from '../camera/ways.js';
+import { lapse } from '../play/course.js';
+import { waysOf } from '../play/ways.js';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
 import { fold, homeOf } from '../fold.js';
@@ -114,7 +114,7 @@ function open(hash) {
 
 test('Play goes from flower to flower along a dot, whatever else changes, and a link takes it up again', () => {
   const { app, step } = open('#k=*642&print=clocks');
-  const { state, eye } = app;
+  const { state, eye, play } = app;
   const isAtSix = ({ state, eye }) => off(state.scene, eye.pose().matrix, state.scene.places[0]) < 0.02;
   app.follow('60');
   app.change({ playing: true });
@@ -136,25 +136,25 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
   step(180);
   other.step(180 + 10 - 5);
   assert.ok(isAtSix(app) && isAtSix(other.app));
-  assert.ok(same(other.app.eye.bearing(), eye.bearing(), 1e-3));
+  assert.ok(same(other.app.play.bearing(), play.bearing(), 1e-3));
   // Once Play has stopped, the dots are those of the center that is nearest.
   app.change({ playing: false });
   for (const place of state.scene.places) {
     app.change({ placeId: place.id });
     app.reset();
-    assert.equal(eye.ways()[0].place, place);
+    assert.equal(play.ways()[0].place, place);
   }
 });
 
 test('Play brings a view onto the line of a dot without a leap', () => {
   for (const sig of ['*642', '*442', '2223', '*532']) {
     const { app, step } = open(`#k=${sig}&print=clocks`);
-    const { state, eye } = app;
+    const { state, eye, play } = app;
     eye.turn([0, 0, 1], 0.2);
     eye.transform((t) => state.scene.G.slide(0.2 * t, 2), 'drag');
     step(1);
     for (const i of [0, 3, 1, 4]) {
-      const { angle } = eye.ways()[i];
+      const { angle } = play.ways()[i];
       const { matrix } = eye.pose();
       app.follow(String(angle));
       assert.deepEqual(eye.pose().matrix, matrix, 'a press moves nothing at once');
@@ -165,7 +165,7 @@ test('Play brings a view onto the line of a dot without a leap', () => {
         Math.min(...waysOf(state.scene, eye.pose(), state.path.place).map((way) => way.aside)) < 1e-3,
         sig,
       );
-      assert.ok(angleBetween(eye.bearing(), angle) < 12, `${sig} ${eye.bearing()} for ${angle}`);
+      assert.ok(angleBetween(play.bearing(), angle) < 12, `${sig} ${play.bearing()} for ${angle}`);
       step(50 * i);
     }
   }
@@ -178,11 +178,11 @@ test('centers go on to stand in the middle at every period, whichever dot is pre
     ['3333', 1],
   ]) {
     const { app, step } = open(`#k=${sig}&print=clocks&rate=${rate}`);
-    const { state, eye } = app;
+    const { state, eye, play } = app;
     app.change({ placeId: centersIn(state.scene)[0].id });
     app.reset();
-    const { place } = eye.ways()[0];
-    const press = (i) => app.follow(String(eye.ways()[i].angle));
+    const { place } = play.ways()[0];
+    const press = (i) => app.follow(String(play.ways()[i].angle));
     press(0);
     app.change({ playing: true });
     step(10); // Play has gathered its pace
@@ -210,7 +210,7 @@ test('at pace 1 a flower comes to the middle when it is as the last one was ther
   ];
   for (const [sig, tc, dir] of samples) {
     const { app, step } = open(`#k=${sig}&tc=${tc}&print=clocks`);
-    const { state, eye } = app;
+    const { state, eye, play } = app;
     const { G } = state.scene;
     app.follow(dir);
     app.change({ playing: true });

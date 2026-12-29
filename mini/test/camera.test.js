@@ -1,7 +1,7 @@
 // camera.js and shutter.js. Where the viewer stands, and over what a picture is exposed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lapse } from '../camera/course.js';
+import { lapse } from '../play/course.js';
 import { charts } from '../charts.js';
 import { homeOf } from '../fold.js';
 import { I3, ORIGIN, TAU, apply, compose, inv, minus, mul, placeOf, range, rotation } from '../math.js';

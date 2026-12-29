@@ -21,17 +21,17 @@ function compass({ angle, inherited, lit, ticks, ways }) {
 }
 
 // The dial shows the bearing of the selected path, and can set another.
-export function directionDial({ state, eye }, go) {
+export function directionDial({ state, play }, go) {
   let held, drawn;
   // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them.
   function read() {
-    const ways = eye.ways().map(({ angle }) => angle);
+    const ways = play.ways().map(({ angle }) => angle);
     const free = (tick) => ways.every((way) => angleBetween(way, tick) > 9);
     return { ways, ticks: [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)] };
   }
   function live() {
     const { ways, ticks } = read();
-    const angle = eye.bearing();
+    const angle = play.bearing();
     const inherited = state.dir == null;
     // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
     const off = (tick) => (angle == null ? Infinity : angleBetween(tick, angle));
@@ -75,7 +75,7 @@ export function directionDial({ state, eye }, go) {
       const way = arrows[e.key];
       if (!way) return;
       e.preventDefault();
-      const now = degrees(eye.bearing() ?? 0);
+      const now = degrees(play.bearing() ?? 0);
       pick((tick) => mod(way * (tick - now) - 0.5, 360));
     },
   });
