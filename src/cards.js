@@ -2,7 +2,7 @@
 
 import { CARDS, PEOPLE, MODELS } from './cards-data.js';
 import { copiesIn, drawingsOf, lines } from './surface-views.js';
-import { parseSignature, classifySignature, orderText } from './signature.js';
+import { parseSignature, classifySignature, orderText, sigTextOf } from './signature.js';
 import { keyOfSig, list, nameOf, turnText, word } from './describe.js';
 import { LOOKS } from './famous-signs.js';
 import { BOARDS } from './famous-trays.js';
@@ -257,7 +257,7 @@ export function standingOf(pid) {
     const told = new Set(), stand = (p, at) => { if (!standing.has(p)) standing.set(p, []); standing.get(p).push(at); };
     const tell = (m, id, of = '') => { if (told.has(m.id)) return; told.add(m.id); for (const p of m.who) stand(p, { id, at: 'models', k: m.id, y: Number.isInteger(m.y) ? m.y : null, m: 0, when: whenOf(m), head: m.name, ...(of ? { of } : {}) }); };
     for (const covers of [false, true]) for (const id of Object.keys(CARDS)) for (const m of modelsOf(sigOfCard(id))) if (!m.base || covers) tell(m, id);
-    for (const { typed } of lines()) for (const m of modelsOf(parseSignature(typed === '1' ? '' : typed))) tell(m, null, typed);
+    for (const { typed } of lines()) { const sig = parseSignature(typed === '1' ? '' : typed); for (const m of modelsOf(sig)) tell(m, null, sigTextOf(sig)); }
     for (const [id, c] of Object.entries(CARDS)) {
       for (const at of ['events', 'links']) {
         // (a line that names no month stands where its card puts it: after the line before it of the same year, so

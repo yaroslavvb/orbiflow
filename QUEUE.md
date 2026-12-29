@@ -568,7 +568,7 @@ that entry's check asks of the scrolls, and no copy comes or goes while the sphe
 
 His words, Sun 13 Dec 2026, 08:44: "the design request on the upper left is to have, additional surface views and then
 keep filling them out." And Mon 28 Dec: "add more choices of surfaces ... find other interesting choices for the surfaces in
-the catalog". Since that day all but six surfaces of the catalogue have at least one (`REQUESTS.md`, "More choices of
+the catalog". Since that day every surface of the catalogue has at least one (`REQUESTS.md`, "More choices of
 surfaces"). To go on:
 
 - **The print on a drawing.** A torus that is a coffee mug, or Klein's surface as Ferguson carved it, stands in the figure's
@@ -576,7 +576,10 @@ surfaces"). To go on:
   the pattern each of its points shows. For the charts of a round torus that is written down already (`torus-print.js`).
 - **Marks on a drawing** for what lies on the surface: a cone point, a corner on a rim. The paper cone of `4∗2` has both and
   shows neither.
-- **The six without one:** `2,3,30`, `2225`, `∗2225`, `22∗∞`, `o∗∞` and `333∗∞`.
+- **The famous plaster itself.** Clebsch's cubic as the institutes had it has another plane at infinity than the one drawn: it
+  is a surface with three handles and one end (`oooi`), with all 27 lines in sight.
+- **Close lines in a small picture.** A line on the sheet is never thinner than 1.5 px there, so a close pattern goes dark
+  (Macbeath's surface, the hyperboloid).
 - **Their physics.** The Gömböc could come back to its feet, and the kaleidocycle turn.
 
 To add one: its shape in the file of its family (`src/surface-shapes-*.js`), a line and a name in `src/surface-views.js`, its

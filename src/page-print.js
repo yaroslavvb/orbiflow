@@ -63,7 +63,7 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     // (a surface that is cut is shown on a shape of its own, or on the one it had with its pieces apart: page-body.js)
     if (parts.body.take()) force = true;
     // (another drawing was pressed and is still being made: the page's own shape keeps its print until that is there. Taken off at the press, it left the stage empty meanwhile)
-    if (/^(paint|coming)$/.test(print.torusMode) && page.layout.mainTab === 'surface' && parts.surfaceViews.coming()) { print.torusMode = 'coming'; return; }
+    if (/^(paint|plane|coming)$/.test(print.torusMode) && page.layout.mainTab === 'surface' && parts.surfaceViews.coming()) { print.torusMode = 'coming'; return; }
     const available = wears();
     // (its own print where the figure has none on it yet. One that is on it stays, though the scissors brought it: that stays for a look, and Unfold has what it opens in put on it at the press, forUnfold)
     if (allowDefault && available && !/^(paint|tiled)$/.test(print.torusMode) && !print.unpainted && !page.choice.printExplicit && !page.layout.decomposing && printedShape(page.view.m) && !noPrintOn(page.view.m, SURFACE_PRINT) && print.kind !== SURFACE_PRINT) {

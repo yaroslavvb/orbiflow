@@ -361,7 +361,7 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     const figure = figureOf(page.view.m), wasBare = () => print.unpainted && isPainted(figure.id) && !!figure.home && asItOpens(page.view.m, figure) && !parts.body.ownInPlain(page.view.m);
     const rests = () => figureOf(page.view.m) === figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && (figure.isLent || wasBare());
     // (another drawing is chosen: it comes back once the rims have closed, and nobody else asks for that picture)
-    if (figure && !page.layout.decomposing && !guests.unfNow() && !(figure.isLent || wasBare()) && parts.surfaceViews.now() !== (isPainted(figure.id) ? '' : figure.id)) {
+    if (figure && !page.layout.decomposing && !guests.unfNow() && !guests.zipNow()?.shows() && !(figure.isLent || wasBare()) && parts.surfaceViews.now() !== (isPainted(figure.id) ? '' : figure.id)) {
       if (figure.apart || figure.moving) { page.pane.dirty3 = true; request(); } else parts.print.syncTorus();
       return;
     }

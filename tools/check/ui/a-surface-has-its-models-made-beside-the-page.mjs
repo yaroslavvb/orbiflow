@@ -99,6 +99,12 @@ section('his ask of Mon 28 Dec 2026: a surface\'s models are made beside the pag
     await waitFrames(P, 3);
     const blank = await P.evaluate(() => window.__blank);
     ok(first && came && blank === 0, 'while a drawing is being made the Surface keeps its last picture: no turn of the page leaves it empty', JSON.stringify({ first, came, blank }));
+    // (and under Plain, where the page's own shape is bare: the emptied picture stayed there an evening longer)
+    await P.evaluate(() => { location.hash = '#k=ooo&tab=surface&coat=plane'; }); await P.waitForFunction(() => window.orbiflow.state().sig === 'ooo' && window.orbiflow.state().torus !== 'coming', null, { timeout: 15000 }); await rest(P);
+    const bare = await P.evaluate(() => { window.__blank = 0; const v = window.orbiflow.surfaceViews; v.set('rulpidon'); return v.state().coming; }), there = await front('rulpidon'); await waitFrames(P, 3);
+    const gone = await P.evaluate(() => window.__blank);
+    ok(bare && there && gone === 0, 'and so it does under Plain', JSON.stringify({ bare, there, gone }));
+    await P.evaluate(() => { location.hash = '#k=oo&tab=surface&coat=print&sv=knotted_wye'; }); await front('knotted_wye'); await rest(P);
     await P.click('#dec'); await P.waitForFunction(() => window.orbiflow.state().dec, null, { timeout: 5000 }); await rest(P);
     const cut = await P.evaluate(() => window.orbiflow.surfaceViews.state().front);
     await P.click('#dec'); await P.waitForFunction(() => !window.orbiflow.state().dec, null, { timeout: 5000 });

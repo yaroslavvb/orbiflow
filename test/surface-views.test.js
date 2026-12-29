@@ -150,7 +150,7 @@ test('a rim is a mirror on one surface and an end that runs on for ever on anoth
 });
 
 test('a long word on a tile breaks where its parts meet, and a name read out has nothing in it', () => {
-  for (const [name, broken] of [['Octahemioctahedron', 'Octahemi\u00adoctahedron'], ['Small cubicuboctahedron', 'Small cubicub\u00adoctahedron'], ['Dodecadodecahedron', 'Dodeca\u00addodecahedron'], ['Trihexaflexagon', 'Trihexa\u00adflexagon'], ['Pseudosphere', 'Pseudo\u00adsphere'], ['Perfect parallelepiped', 'Perfect parallel\u00adepiped']]) assert.equal(brokenName(name), broken);
+  for (const [name, broken] of [['Octahemioctahedron', 'Octahemi\u00adoctahedron'], ['Small cubicuboctahedron', 'Small cubicub\u00adoctahedron'], ['Dodecadodecahedron', 'Dodeca\u00addodeca\u00adhedron'], ['Trihexaflexagon', 'Trihexa\u00adflexagon'], ['Pseudosphere', 'Pseudo\u00adsphere'], ['Perfect parallelepiped', 'Perfect parallel\u00adepiped']]) assert.equal(brokenName(name), broken);
   assert.equal(brokenName('Boy’s surface'), 'Boy’s surface');
   assert.ok(Object.values(DRAWING_NAMES).every((n) => !n.includes('\u00ad')));
 });
