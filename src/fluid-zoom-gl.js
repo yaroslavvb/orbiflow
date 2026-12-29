@@ -313,7 +313,8 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       return didAny;
     },
 
-    syncWindow(domain, { camX, camY, wantSpan, zoom = 1, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, simTime = 0, forceFadeOut = false, suppress = false }) {
+    // (`inkPart`: what the piece's ink has of its side on a softer picture, plan-late.js, SOFTER. The window goes by how fine the whole one's is: over the coarser ink of the last step it opened where the whole picture has none, and the step that was to spare a late card cost it another fluid)
+    syncWindow(domain, { camX, camY, wantSpan, zoom = 1, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
       suppressedByMotion = false;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
       if (!rt.pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
@@ -323,7 +324,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         return true;
       }
       const snapped = snapZoomWindow(camX, camY, wantSpan, SIM_RES, sameDomain ? span : 0);
-      const gain = gainOf(domain, parentDyeRes, snapped.span);
+      const gain = gainOf(domain, parentDyeRes / inkPart, snapped.span);
       const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
 
