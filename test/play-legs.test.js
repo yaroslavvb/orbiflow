@@ -432,6 +432,20 @@ test('a swipe turns a ball into another way, and Play goes over to the pace of t
   for (const sig of ['442', '*632', '2222', '2*i']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); assert.ok(Math.abs(go(r, 0).v * r.paintView().originScale - PLAY.PX_PER_SEC) < 1e-6, `${sig} on Riemann's sphere: ${r.ctrl.getPlay().v * r.paintView().originScale} px a second`); }
 });
 
+test('a flick off a dot that lies on no line of the hyperbolic plane leaves Play at its pixels a second, whichever line it brings it on; off one that lies on a line Play goes on by the legs of the new one', () => {
+  // (the first form of the mend of 28 Dec told the legs anew there too: Play went on 1.8 times as fast on the middle of 191 dots, from 0.4 to 2.9 times, and in one of ten the picture that they were told in took 70 ms)
+  const seen = { plain: 0, legs: 0 };
+  for (const [sig, dirs] of [['ooo', [0, 45, 135, 180, 225, 315]], ['732', [135, 0]], ['23i', [0, 90, 180, 270]], ['3333', [0, 90]], ['*642', [300]]]) for (const dir of dirs) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), q = go(rig, dir), had = !!q.legs.list, was = q.v, paces = [];
+    rig.run(60); rig.ctrl.handOnPlay(); hand = true; swipe = { steering: true, dir: [0.6, -0.8], seq: 1, kind: 'flick' }; rig.run(12); hand = false; rig.run(150, () => paces.push(q.v));
+    assert.ok(q.len > 0 && q.handledSwipeSeq === 1, `${sig} ${dir}: the flick has brought it on a line, ${q.len} long`);
+    if (had) { assert.ok(q.legs.list, `${sig} ${dir}`); seen.legs++; continue; }
+    assert.ok(!q.legs.list && Math.max(...paces) < 1.001 * was && Math.abs(q.v / rig.ctrl.goSpeed(q) - 1) < 1e-6, `${sig} ${dir}: ${was} before the flick, ${Math.max(...paces)} at the most after it`); seen.plain++;
+  }
+  assert.ok(seen.plain > 8 && seen.legs > 2, JSON.stringify(seen));
+});
+
 test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
   // (and on a sheet of the ball it went on by the legs of the dot that it had left)
