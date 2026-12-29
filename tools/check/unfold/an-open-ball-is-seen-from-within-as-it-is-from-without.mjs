@@ -19,7 +19,7 @@ const opened = async (page, j) => page.evaluate(async (j) => {
 }, j);
 
 section('his note of Sun 27 Dec 2026, 20:31, of a half open ball: what is seen of it from within goes through the shutter along its own way, and a turn that comes to rest there is lit by what stands upright', async () => {
-  const err0 = errors.length, off = [];
+  const err0 = errors.length, off = []; let refused = 0;
   for (const [name, hash, j, hand, drag, at, what = 'within'] of BALLS) {
     const { ctx, page } = await steppedByHand(`${hash}&tab=surface&unf=${j}&hand=${hand}`, 'laptop'); await opened(page, j);
     const got = await page.evaluate(async ([drag, at]) => {
@@ -45,12 +45,14 @@ section('his note of Sun 27 Dec 2026, 20:31, of a half open ball: what is seen o
       const shows = (k, u, v) => { const z = Math.sqrt(1 - u * u - v * v), isOpen = (p) => backs[k].some((P) => { const q = apply(P, p); return q[2] > 0 && lines.every(([a, b, c]) => a * q[0] + b * q[1] <= c * q[2]); }); return isOpen([u, v, z]) ? 'front' : isOpen([u, v, -z]) ? 'within' : 'bare'; };
       const told3 = { front: [0, 0], within: [0, 0], bare: [0, 0], passes: [0, 0] }, px = W / s.width;
       for (let b = 1; b < H; b += 3) for (let a = 1; a < W; a += 3) { const u = ((a + 0.5) / px - of.x) / of.r, v = (of.y - (b + 0.5) / px) / of.r; if (u * u + v * v > 0.98) continue; const now = shows(1, u, v), k = shows(0, u, v) === now && shows(2, u, v) === now ? now : 'passes', p = b * W + a; let d = 0; for (let c = 0; c < 3; c++) { const g = sum[3 * p + c]; d += Math.abs(made[4 * p + c] - 255 * (g <= 0.0031308 ? 12.92 * g : 1.055 * g ** (1 / 2.4) - 0.055)); } told3[k][0] += d / 3; told3[k][1]++; }
-      return { steps, moments, angle: (angle * 180) / Math.PI, ...Object.fromEntries(Object.entries(told3).map(([k, [d, n]]) => [k, { off: n ? d / n : 0, n }])) };
+      return { steps, moments, refused: document.getElementById('c3').getContext('webgl2').getError(), angle: (angle * 180) / Math.PI, ...Object.fromEntries(Object.entries(told3).map(([k, [d, n]]) => [k, { off: n ? d / n : 0, n }])) };
     }, [drag, at]);
     off.push(`${name}: ${got.within.off.toFixed(1)} within (${got.within.n}), ${got.front.off.toFixed(1)} in front, ${got.bare.off.toFixed(1)} on bare ground, ${got.passes.off.toFixed(1)} where one passes over the other (${got.passes.n}); ${got.moments} moments`);
     ok(got.steps > 1 && got.angle > 1.5 && got[what].n > 1500 && got[what].off < 2 && got.bare.off < 1.5 && got.passes.off < 4 && (what === 'within' || got.moments > 1), `${name}, dragged at its rim: ${what === 'within' ? 'what is seen from within' : 'what goes by its edge'} is the light of the pictures along its own way`, off.at(-1));
-    await ctx.close();
+    refused ||= got.refused; await ctx.close();
   }
+  // (of the shutter's first draws two were refused, and what they were to have built ahead came under the first quick hand: the second reader, Mon 28 Dec 2026)
+  ok(!refused, 'and the card has refused nothing of it, from the first draws on', `error ${refused}`);
   // ---- and a turn with Shift that rests at a stop: a ring, or a line, in yellow, where the stage has what stands upright
   for (const [name, hash, j] of [['the tile of ∗642', 'k=*642&print=pebbles', 0.5], ['the tile of 442', 'k=442&print=pebbles', 0.5], ['∗332 among its copies', 'k=*332&print=scrolls', 0.72], ['532 among its copies', 'k=532&print=pebbles', 0.55]]) for (const theme of ['dark', 'light']) {
     const { ctx, page } = await steppedByHand(`${hash}&tab=surface&unf=${j}&theme=${theme}`, 'laptop'); await opened(page, j);

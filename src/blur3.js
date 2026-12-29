@@ -372,7 +372,8 @@ export function createBlur3(gl, compile, opts = {}) {
   B.first = (draw, sums = false) => {
     const had = [textures, buffers, frames];
     textures = []; buffers = []; frames = [];
-    if (sums ? fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false) : frame('ms', 4, 4, null, true, samples)) draw();
+    // (a card draws nothing into a picture that is read in the same draw, and says so as an error: the program reads what is bound, and that was the sum itself. Found Mon 28 Dec 2026)
+    if (sums ? fine && frame('sum', 4, 4, tex(4, 4, gl.NEAREST, gl.RGBA16F), false) : frame('ms', 4, 4, null, true, samples)) { gl.bindTexture(gl.TEXTURE_2D, null); draw(); }
     letGo(); unbind();
     [textures, buffers, frames] = had;
   };
