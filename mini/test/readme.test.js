@@ -55,7 +55,7 @@ test('its chart says its map four times', () => {
 test('its shutter gives more light near the present', () => {
   const [, curve] = readme.match(/`shutter\((\(x, soft\) => [^`]+)\)`/);
   const lens = shutter(Function('return ' + curve)());
-  lens.record({ at: (t) => ({ t }), pixels: 9, dt: 1 / 60 });
+  lens.record({ at: (t) => ({ t }), pixels: 9 });
   // Beside the light in the middle.
   const [{ share }] = lens.expose({}, 900).passes(2);
   close(

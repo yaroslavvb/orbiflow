@@ -101,6 +101,7 @@ export function renderer(canvas, run, rebuilt) {
   // colors or times changes the neighbors in the atlas and restarts the fluid.
   function configure({ scene, print, chart, tc }) {
     const restart = scene !== current.scene || print !== current.print || tc !== current.tc;
+    // A chart is told by its id, for every state has a chart object of its own.
     if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
     const looking = scene.glsl + chartGLSL(chart) + lensGLSL;
@@ -139,7 +140,7 @@ export function renderer(canvas, run, rebuilt) {
   }
   function paint(picture) {
     const { pose, size, time, smear } = picture;
-    const { matrix, copy, center, radius } = pose;
+    const { matrix, copy: tile, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
     const fineness = finenessAfter(current.before);
@@ -165,21 +166,11 @@ export function renderer(canvas, run, rebuilt) {
     // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.
     const passes = smear(close / dpr);
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
-    const show = (target) =>
-      current.pass(target, {
-        ...uniforms,
-        ...picture.uniforms,
-        size,
-        dpr,
-        fine: target ? fine : 1,
-        more: target ? 1 : 0,
-        ...halfway(scene, matrix),
-        lens,
-        tile: copy,
-        time,
-      });
+    // Both programs are offered all of this, and take by name what they read.
+    const all = { ...uniforms, ...picture.uniforms, ...halfway(scene, matrix), size, dpr, lens, tile, time };
+    const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
-      current.smear(target, { ...picture.uniforms, ...pass, size, light, more: target?.buffer ? 1 : 0 });
+      current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
     if (!current.before.length) warm(show, spread, lens);
     show(sheets[0]);
     passes.forEach((pass, i) => spread(sheets[i + 1], pass, sheets[i]));
@@ -189,7 +180,7 @@ export function renderer(canvas, run, rebuilt) {
   // a tenth of a second. Do that with the first picture and not under the first touch. One
   // pixel does. The smaller sheets, for a flick, are made here too.
   function warm(show, spread, lens) {
-    const still = { lens, lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
+    const still = { lenses: lens, turns: I3, places: 1, share: [0, 0, 0, 0] };
     const pixel = { width: 1, height: 1 }; // of a sheet, or of the canvas, which has no buffer
     const [[one, two]] = [1, coarse].map(offscreen);
     show({ ...one, ...pixel });

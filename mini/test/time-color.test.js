@@ -137,12 +137,12 @@ test('each entry that the sheet offers can be pressed, stays as it was pressed a
         assert.equal(press((e) => e.resize(start))[size], start, sig);
         for (const i of range(scene.generators.length)) {
           for (const value of editor().entries(i)) {
-            press((e) => e.put(i, value));
+            press((e) => e.put(value, i));
             assert.equal(tc[entry][i], value, `${sig} ${entry} ${i} ${value}`);
           }
           if (!editor().turns?.(i)) continue;
           const before = tc.rev[i];
-          press((e) => e.turn(i));
+          press((e) => e.turn(null, i));
           assert.equal(tc.rev[i], 1 - before, sig);
         }
         assert.equal(press((e) => e.clear())[size], 1, sig);

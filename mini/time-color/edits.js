@@ -30,7 +30,7 @@ function inks({ a, scene, size, tell }) {
     ...offers(scene, rows, size),
     clear: () => ({ ...a, n: 1, col: null }),
     resize: (n) => ({ ...a, n, col: redivide(a.col, a.n, n) ?? a.col }),
-    put: (i, value) => ({ ...a, n: size, col: relink('offsets', rows, a.col, size, tell, i, value) }),
+    put: (value, i) => ({ ...a, n: size, col: relink('offsets', rows, a.col, size, tell, i, value) }),
   };
 }
 
@@ -45,10 +45,10 @@ function clock({ a, scene, size, tell }) {
       if (!time) throw Error('No solution with these delays. Clear Time first.');
       return { ...a, m, time };
     },
-    put: (i, value) => ({ ...a, m: size, time: relink('offsets', rows, a.time, size, tell, i, value) }),
+    put: (value, i) => ({ ...a, m: size, time: relink('offsets', rows, a.time, size, tell, i, value) }),
     // Whether the group lets time turn round at a generator, and the turn itself.
     turns: (i) => openOffsets(unsigned, a.rev.length, 2, i).includes(1),
-    turn(i) {
+    turn(_, i) {
       const rev = relink('reversals', unsigned, a.rev, 2, tell, i, 1 - a.rev[i]);
       return { ...a, m: size, rev, time: relink('delays', rowsOf(scene, rev), a.time, size, tell) };
     },

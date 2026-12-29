@@ -119,8 +119,8 @@ export function camera(canvas, state, changed) {
     stand(within(p, (p.zoom * startOf(chart)) / startOf(last)));
     blur.clear();
   }
-  // Take up a saved pose. Else go to the place or to the start of the path that was chosen, or to
-  // the opening of the surface.
+  // Take up a saved pose. Else go to the place that was chosen, to the v of a link, to the start of a
+  // path, or to the opening of the surface.
   function reset({ pose: saved, v, zoom, pan } = {}) {
     const { scene, chart, place, path, dir } = state;
     const { G } = scene;
@@ -217,7 +217,7 @@ export function camera(canvas, state, changed) {
     const { G } = scene;
     const { at, end, action } = move;
     const step = action ? travel(G, view(at(0)), view(at(1)), chart, size) : 0;
-    blur.record({ at, pixels: step, dt });
+    blur.record({ at, pixels: step });
     if (action) {
       const { matrix, copy } = end;
       const crossed = copy !== pose.copy;
@@ -231,16 +231,16 @@ export function camera(canvas, state, changed) {
       stand(end);
     }
     const { middle, pixels, passes } = blur.expose(pose, Math.min(...size));
+    const shown = view(middle);
     // A pass takes light from other places of the way. There the model stood elsewhere behind
     // the lens. Where the lens itself was another, a lens as far off on the other side shows
     // what was seen there where it is now.
-    function pass({ to, from, share }) {
-      const { center, radius, matrix } = view(to);
+    function pass({ from, share }) {
+      const { center, radius, matrix } = shown;
       const others = from.map(view);
       return {
         share,
         places: from.length,
-        lens: [...center, radius],
         lenses: others.flatMap(({ center: c, radius: r }) => [
           ...center.map((x, i) => x + (x - c[i]) * (radius / r)),
           radius ** 2 / r,
@@ -252,7 +252,7 @@ export function camera(canvas, state, changed) {
     const [x, y] = chart.middle ?? [0, 0];
     const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
-      pose: view(middle),
+      pose: shown,
       step,
       smear: (close) => passes(close).map(pass),
       blur: pixels,

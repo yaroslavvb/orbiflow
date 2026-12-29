@@ -65,7 +65,7 @@ function entry({ a, half, size, editor }, name, i) {
   const fitting = editor.entries(i);
   const values = fitting.length === 1 && size <= 3 ? range(size) : fitting;
   const look = (v) => [...half.show(v, size), remark(!fitting.includes(v) && 'No solution for this offset')];
-  return chips(name + half.entryLabel, 'entry', values, a[half.entry][i], look, i);
+  return chips(name + half.entryLabel, 'put', values, a[half.entry][i], look, i);
 }
 // The way that time runs in the copy behind a generator, and the switch that
 // turns it round where the group allows that.
@@ -75,7 +75,7 @@ function direction({ a, editor }, name, i) {
   const turns = editor.turns(i);
   return el(
     `button#tc-dir-${i}.tc-dir`,
-    { role: 'switch', ariaChecked: back, ariaDisabled: !turns, 'data-act': 'dir', 'data-gen': i },
+    { role: 'switch', ariaChecked: back, ariaDisabled: !turns, 'data-act': 'turn', 'data-gen': i },
     { title: `${name}: time runs ${way}s`, ariaLabel: 'Time reversal of ' + name },
     remark(!turns && `No time reversal for ${name} on this surface`),
     icon(way, 14),
@@ -102,7 +102,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
   const tabs = el('div.tc-tabs.grow', { role: 'tablist', ariaLabel: 'Color or time' });
   const panel = el('div#tc-panel', { role: 'tabpanel' });
   const note = el('div#tc-note.muted.grow', { role: 'status' });
-  const clear = el('button', 'Clear', { 'data-act': 'none' });
+  const clear = el('button', 'Clear', { 'data-act': 'clear' });
   const root = el(
     'div#tc-sheet',
     { onclick: press },
@@ -119,7 +119,7 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     const offered = tab === 'time' ? [2, 3, 4, 5, 6, 8, 12, size, ...open] : [2, 3, 4, 5, 6, 7, 8];
     const values = range(13).filter((n) => offered.includes(n));
     const look = (n) => [n, remark(editor.closed(n) && half.none)];
-    const keys = chips(half.sizeLabel, 'size', values, size, look);
+    const keys = chips(half.sizeLabel, 'resize', values, size, look);
     return el('div.tc-row.line', el('span.muted', half.sizeLabel), keys);
   }
   // A generator lights up its wall and leads to its axis. Then come its
@@ -160,27 +160,17 @@ export function timeColorSheet({ state, change, preview, follow }, close) {
     clear.disabled = a[half.size] === 1;
   }
 
-  // What each kind of chip does with its value. All but the tabs give a new
-  // assignment.
-  const edits = {
-    tab(_, value) {
-      tab = value;
-    },
-    none: (editor) => editor.clear(),
-    size: (editor, value) => editor.resize(+value),
-    entry: (editor, value, i) => editor.put(i, +value),
-    dir: (editor, _, i) => editor.turn(i),
-  };
+  // What a chip does is an edit by that name, with its value and its generator, or another tab.
   function press(event) {
     const chip = event.target.closest('[data-act]');
     if (!chip) return;
-    const { act, gen, val, why } = chip.dataset;
+    const { act, gen, val, why = '' } = chip.dataset;
+    say(why);
     // The value in force, or a switch that nothing here can turn.
-    if (chip.role === 'switch' ? why : chip.ariaChecked === 'true') return say(why ?? '');
+    if (chip.role === 'switch' ? why : chip.ariaChecked === 'true') return;
     try {
-      say(why ?? '');
-      const tc = edits[act](read().editor, val, Number(gen)); // it tells what else had to move
-      if (tc) change({ tc });
+      if (act === 'tab') tab = val;
+      else change({ tc: read().editor[act](Number(val), Number(gen)) }); // it tells what else had to move
     } catch (error) {
       return say(error.message, true);
     }
