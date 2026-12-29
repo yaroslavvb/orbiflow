@@ -23,7 +23,7 @@ test('the key shows the guest he chose last, where the surface has it; else the 
   assert.equal(GUEST_DEFAULT, 'unf');
   assert.deepEqual(guestKeys({ kind: 'unf', can: both, why: none }).key, { hidden: false, kind: 'unf', why: '' });
   assert.deepEqual(guestKeys({ kind: 'zip', can: both, why: none }).key, { hidden: false, kind: 'zip', why: '' });
-  // a kaleidoscope has nothing to zip: the key brings Unfold, whichever he chose
+  // a surface with nothing to zip: the key brings Unfold, whichever he chose (none is known since Mon 28 Dec 2026)
   assert.deepEqual(guestKeys({ kind: 'zip', can: { unf: true, zip: false }, why: none }).key, { hidden: false, kind: 'unf', why: '' });
   // a surface whose unfolding is not made yet: the key brings Zip it up
   assert.deepEqual(guestKeys({ kind: 'unf', can: { unf: false, zip: true }, why: { unf: NOT_YET, zip: '' } }).key, { hidden: false, kind: 'zip', why: '' });
@@ -52,7 +52,7 @@ test('no dead press: with neither guest the key is gray with the reason, or it i
 test('the switch on a strip: there where the other guest is, gray where it is only not made yet, absent where it never can be', () => {
   const k = guestKeys({ kind: 'unf', open: 'unf', can: both, why: none });
   assert.deepEqual(k.swap, { unf: { hidden: false, why: '' }, zip: { hidden: false, why: '' } });
-  // Unfold's strip on a kaleidoscope: nothing to zip, so no key to Zip it up
+  // Unfold's strip on a surface with nothing to zip: no key to Zip it up
   assert.deepEqual(guestKeys({ kind: 'unf', open: 'unf', can: { unf: true, zip: false }, why: none }).swap.unf, { hidden: true, why: '' });
   // Zip's strip on a surface whose unfolding is not made yet: the key to Unfold is gray and says so
   assert.deepEqual(guestKeys({ kind: 'unf', open: 'zip', can: { unf: false, zip: true }, why: { unf: NOT_YET, zip: '' } }).swap.zip, { hidden: false, why: NOT_YET });
@@ -113,7 +113,7 @@ test('the switch changes the guest, and that is his choice from there on: throug
   assert.equal(key.dataset.says, 'Zip it up!', 'and says it in the same manner');
   kinds.press();
   assert.equal(st.up, 'zip', 'and brings it');
-  // another surface: a kaleidoscope, with nothing to zip. The key brings Unfold there, and his choice stays
+  // another surface, with nothing to zip. The key brings Unfold there, and his choice stays
   kinds.press(); st.can = { unf: true, zip: false }; kinds.sync();
   assert.equal(key.dataset.kind, 'unf'); assert.equal(kinds.kind(), 'zip'); assert.equal(key.dataset.says, 'Unfold!');
   // and the surface after it has both again
@@ -221,8 +221,8 @@ test('Zip\'s key plays what is left with a rest after each step; the flag keeps 
   assert.ok(view.includes("els.next.addEventListener('click', toggle);"), 'the one key is play and pause');
   for (const f of ['src/zipview.js', 'src/zipview-hand.js']) assert.ok(!/els\.back\b/.test(read(f)), `${f}: no key back`);
   assert.ok(view.includes("if (!stops()) { go(1); return; }"), 'with the flag off a press is a step');
-  // a surface with nothing to zip has no Zip it up, and so no switch to it: the count the page asks
+  // the count that the page asks for the key of Zip it up, and for the switch to it: a kaleidoscope has them, for its one zip (his note of Mon 28 Dec 2026, 14:43)
   const count = (text) => stepCountOf(patchOf(featuresOf(makeModel(parseSignature(text)))));
-  assert.equal(count('*237'), 0);
-  assert.ok(count('x') > 0 && count('2222') > 0);
+  assert.deepEqual(['*237', 'x', '1', '2222'].map(count), [1, 1, 1, 5]);
+  assert.ok(read('src/page-guests.js').includes("(k === 'zip' ? page.figure.zipSteps > 0 : !!unfoldKey())"));
 });

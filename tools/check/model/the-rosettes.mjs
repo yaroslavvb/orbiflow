@@ -174,7 +174,7 @@ section('the rosettes', async () => {
       'a rosette of the list (∗5•) has a card of its own, with its 10 symmetries; and no link to the showcase, which does not hold the rosettes', `(card ${c5.id}, "${c5.name}"; ${c5.pills.join(' | ')})`);
   }
 
-  // -- the surface in 3D: a cone, a wedge; nothing to cut, nothing to zip
+  // -- the surface in 3D: a cone, a wedge; nothing to cut
   {
     const figureOf = async (text, sig) => {
       await type(text, sig);
@@ -192,7 +192,7 @@ section('the rosettes', async () => {
     const a = await figureOf('5.', '5•'), b = await figureOf('*5.', '*5•'), c = await figureOf('.', '•'), d = await figureOf('*.', '*•');
     ok([a, b, c, d].every((g) => g.pieces === 1 && g.variant === 'rosette' && g.w > 100 && g.h > 100) && a.style === 'cone' && Math.abs(a.sinA - 0.2) < 1e-9 && a.cones === 1 && b.style === 'wedge' && c.style === 'plane' && d.style === 'half',
       'the Surface of a rosette: 5• is a cone (its half-angle the one whose sine is 1/5), ∗5• a wedge between two mirrors, • the plane, ∗• a half-plane', `(${[a, b, c, d].map((g) => g.style).join(', ')}; sin a = ${a.sinA})`);
-    ok([a, b, c, d].every((g) => g.cuts && !g.zip), 'a rosette has nothing to cut ("No cuts: a rosette is rigid.") and nothing to zip up: the key that carries Zip it up is not shown');
+    ok([a, b, c, d].every((g) => g.cuts && !g.zip), 'a rosette has nothing to cut ("No cuts: a rosette is rigid."), and with the scissors on the key of Unfold and Zip it up is not shown');
   }
   await ctx.close();
 

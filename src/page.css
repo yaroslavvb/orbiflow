@@ -689,8 +689,8 @@ html.toy .draw-bar { flex: none; }
 #stage3[data-guest="unf"] > #cut, #stage3[data-guest="unf"] > .hint,
 #stage3[data-guest="zip"] > #cut, #stage3[data-guest="zip"] > .hint,
 html.unf-open #cut, html.unf-open .bench, html.unf-open .cards { display: none; }
-/* (a surface with no unfolding yet and nothing to zip: the key is gray, and a press says why in a few words,
-   .key-note. So is the key to Unfold on Zip's strip, where the unfolding is not made yet) */
+/* (a key to what is not made yet, as the one to Unfold on Zip's strip where a surface has no unfolding: it is gray, and
+   a press says why in a few words, .key-note) */
 .guest-keys [data-none="1"] svg { opacity: 0.38; color: var(--ink); }
 .guest-keys [data-none="1"] { cursor: default; }
 .guest-keys > button[aria-pressed="true"] { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--ground); box-shadow: inset 0 0 0 1.5px var(--accent); }

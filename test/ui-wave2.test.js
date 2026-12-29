@@ -3,7 +3,7 @@
 // - n-1220-090028 / n-1220-115225: drop Time + Color reversal list & drag handle
 // - n-1220-112435: log radial disc replaces Klein disc in CHARTS_OFFERED; Klein moves to CHARTS_MORE
 // - n-1220-114121, n-1222-115648: hide less-used prints behind long press on #print-pick (keep Jets, Clocks, Weave, Quotient)
-// - n-1220-092739: pure-mirror kaleidoscopes (*642, *237, *532, etc.) have 0 zip steps so Zip switch is absent per Principle 6
+// - n-1220-092739, n-1228-144343: a kaleidoscope (*642, *237, *532, etc.) has a zip proof as every surface has
 // - n-1220-112554: a prominent key at the top of the Shape view, in the middle, that says "Unfold!"
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,10 +57,12 @@ test('n-1220-114121, n-1222-115648: print menu keeps Jets, Clocks, Weave, Quotie
   assert.match(js, /holdOpens\(key, \{ can: \(\) => !key\.disabled, open:/);
 });
 
-test('n-1220-092739: pure-mirror kaleidoscopes have 0 Conway zip steps (Zip switch absent per Principle 6)', () => {
+// ("I opened the Star 642 and I don't see the zip-proof button in the unfolding view, in the shape view", Sun 20 Dec 2026. The answer then was that a kaleidoscope has nothing to zip. On Mon 28 Dec he asked
+// for it again: "when I only have a single zip in the zip proof, I still want to include it")
+test('n-1220-092739, n-1228-144343: a kaleidoscope has one zip, the seam of its mirror, and so the key of the zip proof', () => {
   for (const sig of ['*642', '*237', '*2223', '*2222', '*333', '*442', '*632', '*532', '*23i']) {
     const steps = stepCountOf(patchOf(featuresOf(makeModel(parseSignature(sig)))));
-    assert.equal(steps, 0, `${sig} should have 0 zip steps`);
+    assert.equal(steps, 1, `${sig} should have one zip`);
   }
   for (const sig of ['642', '3333', '2222', 'oo', 'ooo', '532', '23i']) {
     const steps = stepCountOf(patchOf(featuresOf(makeModel(parseSignature(sig)))));

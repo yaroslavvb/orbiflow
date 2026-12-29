@@ -382,6 +382,7 @@ export const FILES = [
   'pane/what-is-laid-over-a-moving-picture-goes-through-its-shutter.mjs',
   'unfold/zip-landing.mjs',
   'unfold/zip-corners.mjs',
+  'unfold/a-surface-with-a-single-zip-has-its-proof.mjs',
   'unfold/past-the-waist-of-a-funnel-there-is-nothing.mjs',
   'unfold/what-stands-on-the-figure-is-what-opens.mjs',
   'unfold/unfold-opens-in-the-quotient.mjs',

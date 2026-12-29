@@ -113,7 +113,7 @@ export function createPageState() {
       guestFigure: null,                    // a figure of the guest's own, drawn in place of the page's: { view, layout }
       guestOpaque3: false,                  // the guest covers the figure, which is then not drawn
       cuffSet: false,                       // the handles' cuffs have been set once: from then on they come and go in time
-      zipSteps: 1,                          // the steps Zip it up has on this surface: with none it is not offered
+      zipSteps: 1,                          // the steps Zip it up has on this surface, one at the least (zipword.js): with none it would not be offered
       addrQuiet: 0,                         // above 0, what the guests do is not written in the address (page-guests.js, hushed)
     }),
 

@@ -9,7 +9,7 @@ const TYPES = ['point', 'handle', 'cross', 'rim'];
 const PIECE = { point: ['wedge', 'wedges'], handle: ['five-sided piece', 'five-sided pieces'], cross: ['crosscap wedge', 'crosscap wedges'], rim: ['band', 'bands'] };
 const KIND = {
   cone: ['cone point', 'cone points'], cusp: ['cusp', 'cusps'], handle: ['handle', 'handles'], cross: ['crosscap', 'crosscaps'],
-  mirror: ['mirror', 'mirrors'], funnel: ['open funnel', 'open funnels'], end: ['open end', 'open ends'], crown: ['crown', 'crowns'], plate: ['mirror disc', 'mirror discs'],
+  mirror: ['mirror', 'mirrors'], funnel: ['open funnel', 'open funnels'], end: ['open end', 'open ends'], crown: ['crown', 'crowns'],
   corner: ['mirror corner', 'mirror corners'], halfFunnel: ['half-funnel', 'half-funnels'], sphere: ['sphere', 'spheres'],
 };
 

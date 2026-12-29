@@ -109,14 +109,18 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
   const c0 = await keys(P);
   ok(!c0.z.open && !c0.u.open && c0.pressed === 'false' && c0.kind === 'zip' && c0.pics === 'zip' && c0.focus === 'unf-open' && c0.guest.kind === 'zip' && gkIn(c0.addr),
     'Escape puts Zip it up away with the keyboard back on the key, which shows the zipper now: a press there brings what he chose last', `(the key shows ${c0.pics}, the keyboard on "${c0.focus}"; ${c0.addr})`);
+  // (∗237 had nothing to zip, and there the key brought Unfold, until his note of Mon 28 Dec 2026, 14:43: "when I only have a single zip in the zip proof, I still want to include it")
   await type(P, '*237');
   const c1 = await keys(P);
   await P.click('#unf-open');
-  const up3 = await unfUp(P); await waitFrames(P, 3);
+  const up3 = await zipUp(P); await waitFrames(P, 3);
   const c2 = await keys(P);
-  ok(!c1.guest.can.zip && c1.guest.can.unf && c1.kind === 'unf' && c1.pics === 'unf' && c1.guest.kind === 'zip' && gkIn(c1.addr) && up3 && c2.u.open && !c2.z.open && !c2.usw && c2.guest.kind === 'zip',
-    '∗237 has nothing to zip: there the key shows Unfold and brings it, Unfold\'s strip has no switch, and his choice is kept',
-    `(the key shows ${c1.pics}; Unfold up ${c2.u.open}; a switch ${c2.usw ? 'at ' + at(c2.usw) : 'not there'}; his choice ${c2.guest.kind}; ${c1.addr})`);
+  await P.click('#zip-next');
+  const single = await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.done && !z.auto && !z.busy; }, null, { timeout: 40000 }).then(() => true, () => false);
+  const c21 = await keys(P);
+  ok(c1.guest.can.zip && c1.guest.can.unf && c1.kind === 'zip' && c1.pics === 'zip' && c1.guest.kind === 'zip' && gkIn(c1.addr) && up3 && c2.z.open && c2.z.pos === 0 && c2.z.steps === 1 && c2.z.label === 'Zip the seam to a crown' && !!c2.zsw && single && c21.z.pos === 1 && c21.z.next === 'again',
+    '∗237 has a single zip, the seam of its mirror: the key shows the zipper there as anywhere, a press brings it at its one piece with the switch to Unfold beside it, and one press of its key plays that zip to the end',
+    `(the key shows ${c1.pics}; Zip it up up ${c2.z.open}, at step ${c2.z.pos} of ${c2.z.steps}, its key "${c2.z.label}"; played to ${c21.z.pos}, the key "${c21.z.label}"; ${c1.addr})`);
   await P.click('#unf-open'); await waitFrames(P, 4);
   await type(P, 'oo');
   const c3 = await keys(P);
@@ -124,7 +128,7 @@ section('his notes of Mon 14 Dec 2026, 10:00 and 15:12 ("it should be merged int
   const up4 = await zipUp(P); await waitFrames(P, 3);
   const c4 = await keys(P);
   ok(c3.kind === 'zip' && c3.pics === 'zip' && c3.pressed === 'false' && up4 && c4.z.open && c4.z.pos === 0 && !c4.z.auto && !c4.u.open,
-    'on the next surface that can be zipped (two handles) the key shows the zipper again, and a press brings Zip it up at its pieces', `(the key shows ${c3.pics}; Zip it up up ${c4.z.open}, at step ${c4.z.pos})`);
+    'and on the surface after it (two handles) his choice is still the zipper, and a press brings Zip it up at its pieces', `(the key shows ${c3.pics}; Zip it up up ${c4.z.open}, at step ${c4.z.pos})`);
   await P.click('#zip-kind');
   const up5 = await unfUp(P); await waitFrames(P, 3);
   const c5 = await keys(P);

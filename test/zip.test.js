@@ -119,29 +119,52 @@ test('what is said: the patch, each zip, and the end', () => {
   assert.equal(sayDone(patchOf(featsOf('oo').feats), 'A closed surface of genus 2.'), 'Nothing is left to zip. A closed surface of genus 2.');
 });
 
-test('how many steps a patch has: none for a kaleidoscope, whose one tile has nothing to zip (his note, Fri 4 Dec 2026)', () => {
+// His notes: Fri 4 Dec 2026, 09:16, "when an orbifold only has a single tile, when zip it up has zero steps, I should just not show that button"; Sun 20 Dec, 09:27, "I opened the
+// Star 642 and I don't see the zip-proof button"; Mon 28 Dec, 14:43, on a table where 34 of 133 surfaces said "no zips": "when I only have a single zip in the zip proof, I still want to
+// include it." So none has zero steps any more.
+test('every surface has something to zip: the whole book, and a typed one of each kind that the page takes, with one feature or with many', () => {
+  const TYPED = ['*77', '*(13)(13)', '*2ii', '*2222222222222', '*2|*3', '*|*|*|*', '*23|*4', '(12).', '*(12).', '2', '7', 'i', '23', '*2', '*7', '*i', '*23', '*2i', 'xxxxxxxxx'], bad = [];
+  let one = 0, alone = 0;
+  for (const text of new Set([...FAMOUS.entries.map((e) => e.ascii), ...ALL, ...TYPED])) {
+    const p = patchOf(featsOf(text).feats), all = stepsOf(p), n = stepCountOf(p);
+    if (n < 1 || (all.done !== !all.tooBig)) bad.push(`${text}: ${n} steps, ${p.words[0]}`);
+    // (a feature alone is one piece, with nothing to be put together first: a pair for each thing but a handle, which has two)
+    if (p.parts.length === 1) { alone++; if (n !== (p.parts[0].type === 'handle' ? 2 : 1)) bad.push(`${text}, one feature: ${n} steps`); }
+    one += n === 1 ? 1 : 0;
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(one > 60 && alone === one + 1, `${one} surfaces with a single zip, ${alone} with one feature`);
+});
+
+test('a mirror alone is the piece that it is beside a cone point: ∗23 of 2∗23, corner for corner', () => {
+  for (const corners of ['', '2', '7', '22', '23', '237', '2222', '2i', 'iii', '222222']) {
+    const alone = patchOf(featsOf('*' + corners).feats), beside = patchOf(featsOf('9*' + corners).feats), [h, k] = [alone, beside].map((p) => p.zips.get('h'));
+    assert.equal('P P- ' + alone.words[0], beside.words[0], '∗' + corners);
+    assert.deepEqual([h.rim, h.stretches, h.corners, h.first, h.tips.map((t) => [t.at, t.order])], [k.rim, k.stretches, k.corners, k.first, k.tips.map((t) => [t.at, t.order])], '∗' + corners);
+  }
+});
+
+test('how many steps a patch has: its pieces\' and then its zips\', and one for a kaleidoscope, the seam of its mirror', () => {
   const count = (text) => stepCountOf(patchOf(featsOf(text).feats));
   // (every surface that was on the page's row, and the typed ones, has a step)
   for (const text of ALL) assert.ok(count(text) >= 1, text + ' has a step');
   // (the count is the pieces' steps and then the zips': what the view counts)
   for (const text of ['3333', 'oo', '333*', '22f', '234567']) { const p = patchOf(featsOf(text).feats), pcs = piecesOf(p); assert.equal(count(text), (pcs ? pcs.steps.length : 0) + stepsOf(p).steps.length, text); }
-  // (a kaleidoscope: every edge of its tile is a mirror)
-  // (and so is one whose corners are all at infinity: ∗∞∞∞ was read as a surface with no feature and zipped into a
+  // (a corner at infinity is a corner like any other: ∗∞∞∞ was read as a surface with no feature and zipped into a
   // sphere, until Sun 6 Dec 2026)
-  for (const text of ['*237', '*532', '*632', '*2222', '*3333', '*23∞', '*22222', '*∞∞∞', '*∞∞∞∞', '*2∞∞']) assert.equal(count(text), 0, text + ' has no step');
-  // (a cone point beside the mirror, or a bare mirror, and there is a step)
-  for (const text of ['*', '3*2', '2*22', '2*∞∞']) assert.ok(count(text) >= 1, text + ' has a step');
+  for (const text of ['*', '*22', '*237', '*532', '*632', '*2222', '*3333', '*23∞', '*22222', '*∞∞∞', '*∞∞∞∞', '*2∞∞']) assert.equal(count(text), 1, text + ' has one step');
+  for (const text of ['3*2', '2*22', '2*∞∞']) assert.equal(count(text), 3, text + ': two pieces, and a zip in each');
 });
 
-test('a mirror and its corners alone: a disc with as many mirror edges as it has corners, two on ∗22', () => {
+test('a mirror and its corners alone: a seam, and as many mirror edges as it has corners, two on ∗22 (which had three until Fri 25 Dec 2026)', () => {
   const alone = (s) => s.orders && !s.orders.length && s.mirrors.length === 1 && s.mirrors[0].length > 0 && ![s.handles, s.cross, s.funnels, s.halfFunnels].some((n) => n > 0);
   const names = [...new Set([...FAMOUS.entries.map((e) => e.ascii), '*22', '*33', '*77', '*(12)(12)', '*25', '*5', '*2ii'])].filter((t) => alone(parseSignature(t)));
   let two = 0;
   for (const t of names) {
     const { sig, feats } = featsOf(t), p = patchOf(feats), ends = feats.filter((x) => x.kind === 'end').length, corners = sig.mirrors[0].length;
     if (ends) continue;                                  // (a frieze's or a rosette's mirror is open in places too: below)
-    assert.deepEqual(p.tokens, Array.from({ length: corners }, (_, i) => `m${i + 1}!`), t);
-    assert.deepEqual([p.free, p.parts.map((q) => q.e), stepCountOf(p)], [corners, [corners], 0], t);
+    assert.deepEqual(p.tokens, ['h', ...Array.from({ length: corners }, (_, i) => `m${corners > 1 ? 'x' + (i + 1) : ''}!`), 'h-'], t);
+    assert.deepEqual([p.free, p.parts.map((q) => q.e), stepCountOf(p)], [corners, [corners + 2], 1], t);
     assert.equal(tidyOf(census(p.words)[0]).star, 1, t + ': one disc with one rim');
     two += corners === 2 ? 1 : 0;
   }
@@ -208,15 +231,18 @@ test('an open end that a mirror runs out to is a stretch of that mirror\'s rim: 
   assert.equal(wordOf('ii'), 'h1 m1! h1- h2 m2! h2-');        // a cylinder: two ends of its own
   assert.equal(wordOf('ix'), 'x x h m! h-');                  // a Möbius band: one
   assert.equal(wordOf('i*'), 'h1 m1! h1- h2 m2! h2-');        // a mirror and an end
-  assert.equal(wordOf('*ii'), 'e1! m1! e2! m2!');             // the strip between two mirrors: mirror, end, mirror, end
+  assert.equal(wordOf('*ii'), 'h e1! m1! e2! m2! h-');        // the strip between two mirrors: mirror, end, mirror, end
   assert.equal(wordOf('22i'), 'P P- Q Q- h m! h-');
   assert.equal(wordOf('2*i'), 'P P- h e! m! h-');             // one mirror, and it runs out to the one end
-  assert.equal(wordOf('*22i'), 'm1! m2! e! m3!');
+  assert.equal(wordOf('*22i'), 'h m1! m2! e! m3! h-');
   // the rosettes
   for (const t of ['5.', '2.', '(12).']) assert.equal(wordOf(t), 'P P- e!', t);
-  assert.equal(wordOf('.'), 'e!');
-  assert.equal(wordOf('*.'), 'e! m!');
-  for (const t of ['*5.', '*2.', '*(12).']) assert.equal(wordOf(t), 'm1! e! m2!', t);
+  assert.equal(wordOf('.'), 'h m! h-');                       // (the plane: its one rim is the open end, as each of the two of ∞∞ is)
+  assert.equal(wordOf('*.'), 'h e! m! h-');
+  for (const t of ['*5.', '*2.', '*(12).']) assert.equal(wordOf(t), 'h m1! e! m2! h-', t);
+  // and a mirror that runs out into half-funnels
+  assert.equal(wordOf('*|*|*'), 'h e1! m1! e2! m2! e3! m3! h-');
+  assert.equal(wordOf('*2|*3'), 'h m1! m2! e1! m3! e2! m4! h-');
   // how many rims each has, written out (a strip, a wedge, a half-plane and the plane are discs: one rim)
   const RIMS = { ii: 2, ix: 1, 'i*': 2, '*ii': 1, '22i': 1, '2*i': 1, '*22i': 1, '5.': 1, '2.': 1, '.': 1, '*.': 1, '*5.': 1, '*2.': 1 };
   for (const [t, rims] of Object.entries(RIMS)) {
@@ -229,13 +255,19 @@ test('an open end that a mirror runs out to is a stretch of that mirror\'s rim: 
   assert.deepEqual({ rim: z.rim, stretches: z.stretches, corners: z.corners, open: z.open, feat: z.feat }, { rim: 'mirror', stretches: 2, corners: 0, open: 1, feat: '∗∞' });
   assert.deepEqual([...patchOf(featsOf('ii').feats).zips.values()].map((q) => q.rim), ['end', 'end']);
   assert.deepEqual([...patchOf(featsOf('i*').feats).zips.values()].map((q) => q.rim), ['mirror', 'end']);
-  assert.deepEqual(patchOf(featsOf('*ii').feats).parts.map((q) => [q.type, q.kind, q.e]), [['rim', 'plate', 4]]);
+  assert.deepEqual(patchOf(featsOf('*ii').feats).parts.map((q) => [q.type, q.kind, q.e, q.sym]), [['rim', 'mirror', 6, '∗∞₁∞₂']]);
+  // a corner of such a mirror is where two of its stretches meet, and never where it runs out: the first where the word begins, at the end of the last stretch
+  for (const [t, at] of Object.entries({ '*5.': [2], '*22i': [3, 0], '*2|*3': [5, 0], '*234|*5': [7, 0, 1, 2], '*2|*|*': [6], '*|*|*': [], '*ii': [], '*.': [] })) {
+    const p = patchOf(featsOf(t).feats), { tips, stretches, open } = p.zips.get('h'), rim = p.tokens.slice(1, -1), orders = featsOf(t).feats.filter((x) => x.kind === 'corner').map((x) => x.order);
+    assert.deepEqual([rim.length, tips.map((c) => c.at), tips.map((c) => c.order)], [stretches, at, orders], t);
+    assert.ok(open >= 1 && tips.every((c) => /^m/.test(rim[c.at]) && /^m/.test(rim[(c.at + 1) % stretches])), t + ': ' + rim.join(' '));
+  }
   // a mark that is not there changes the patch: the end gets a rim of its own again (what the page drew before)
   const bare = featsOf('*ii').feats.map((x) => ({ ...x, onMirror: undefined }));
   assert.equal(tidyOf(census(patchOf(bare).words)[0]).star, 3, 'without the mark: a ball with three holes');
 });
 
-test('a rosette\'s turn is one wedge and one zip; where nothing is zipped there is no step', () => {
+test('a rosette\'s turn is one wedge and one zip; what has no turn of its own is one zip too, the seam out to its rim', () => {
   const count = (t) => stepCountOf(patchOf(featsOf(t).feats));
   for (const t of ['5.', '2.', '3.', '(12).']) {
     const p = patchOf(featsOf(t).feats);
@@ -245,11 +277,9 @@ test('a rosette\'s turn is one wedge and one zip; where nothing is zipped there 
     assert.deepEqual(p.parts.map((q) => [q.type, q.kind, q.e]), [['point', 'cone', 3]]);
     assert.equal(p.rosette.n, featsOf(t).sig.orders[0]);
   }
-  for (const t of ['.', '*.', '*5.', '*2.', '*(12).', '*ii', '*22i']) assert.equal(count(t), 0, t + ' has no step');
+  for (const t of ['.', '*.', '*5.', '*2.', '*(12).', '*ii', '*22i']) { const p = patchOf(featsOf(t).feats); assert.deepEqual([count(t), p.order, p.rosette], [1, ['h'], undefined], t); }
   assert.equal(count('2*i'), 3);
   assert.equal(count('ii'), 3);
-  assert.equal(patchOf(featsOf('.').feats).rosette.n, 1);
-  assert.equal(patchOf(featsOf('*5.').feats).rosette, undefined);
 });
 
 test('what is said of an open flat surface: an open end, never a funnel; a wedge that is a part of a turn wide', () => {
@@ -258,10 +288,13 @@ test('what is said of an open flat surface: an open end, never a funnel; a wedge
   assert.match(sayStart(P('2.')), /a wedge of the plane, half a turn wide/);
   assert.match(sayStart(P('(12).')), /a wedge of the plane, a twelfth of a turn wide/);
   assert.match(sayStart(P('(13).')), /a wedge of the plane, 1\/13 of a turn wide/);
-  assert.equal(sayStart(P('.')), 'The plane itself, one open disc: nothing to zip here.');
-  assert.equal(sayStart(P('*5.')), 'One flat disc: a mirror along its rim, and open where the mirror runs out. Nothing to zip here.');
-  assert.equal(sayStart(P('*ii')), 'One flat disc: a mirror along its rim, and open where the mirror runs out. Nothing to zip here.');
-  assert.equal(sayStart(P('*237')), 'One flat disc, its mirror edges open all round: nothing to zip here.');
+  assert.match(sayStart(P('.')), /^One patch: a polygon with three edges\. The edge without an arrow stays open\. The others go in one pair,/);
+  assert.match(sayStart(P('*5.')), /^One patch: a polygon with five edges\. The three edges without an arrow stay open\. The others go in one pair,/);
+  assert.match(sayZip(P('.').zips.get('h'), true), /^First the patch is blown up into a ball with a hole.*it is the open end, where the surface runs on for ever\.$/);
+  assert.match(sayZip(P('*237').zips.get('h')), /its rim is the crown, a mirror with three corners\.$/);
+  assert.match(sayZip(P('*5.').zips.get('h')), /its rim is the crown, a mirror with a corner, and where the mirror runs out the rim is open \(the open end\)\.$/);
+  // (a half-funnel is an end of a mirror, and no corner)
+  assert.match(sayZip(P('*|*|*').zips.get('h')), /its rim is the mirror, and where the mirror runs out the rim is open \(the three open ends\)\.$/);
   assert.equal(sayDone(P('5.'), 'A cone that runs out for ever.'), 'The rim that is left is the far side of the wedge: the open end. Nothing is left to zip. A cone that runs out for ever.');
   assert.equal(sayDone(P('.'), 'The whole plane.'), 'Nothing is left to zip. The whole plane.');
   assert.equal(sayDone(P('ii'), 'A cylinder.'), 'Nothing is left to zip. A cylinder.');
@@ -286,8 +319,8 @@ test('what is said of an open flat surface: an open end, never a funnel; a wedge
 test('a corner at infinity is a corner; a corner is of the mirror it lies on; the funnel of ∗f and of ×f is a rim', () => {
   const P = (t) => patchOf(featsOf(t).feats);
   // ∗∞∞∞ is a disc of mirrors as ∗237 is (it was zipped into a sphere), and 2∗∞∞ has its crown (it had none)
-  assert.equal(P('*∞∞∞').words[0], 'm1! m2! m3!');
-  assert.equal(P('*∞∞∞∞').words[0], 'm1! m2! m3! m4!');
+  assert.equal(P('*∞∞∞').words[0], 'h mx1! mx2! mx3! h-');
+  assert.equal(P('*∞∞∞∞').words[0], 'h mx1! mx2! mx3! mx4! h-');
   assert.equal(P('2*∞∞').words[0], 'P P- h mx1! mx2! h-');
   assert.equal(P('2*∞∞').zips.get('h').rim, 'crown');
   assert.equal(P('2*∞3').words[0], 'P P- h mx1! mx2! h-');

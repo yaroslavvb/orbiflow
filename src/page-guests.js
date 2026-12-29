@@ -109,9 +109,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
    *                         mirrors with a corner past 50, which have no Length: of ∗23n those of 66 to 71, 80, 82 to 90 and 92 to 99; none else that is known
    * The first three can never have one, and no key is there for it (UNFOLD_NEVER): his note of Fri 11 Dec 2026, 20:38,
    * on •, where the key was gray and said "No symmetry to unfold" at a press: "In such cases, you can just hide the
-   * folding button." Where an unfolding is only not made yet a key for it is gray, and a press says so (principle 6:
-   * no dead press): the Surface's key where the surface has nothing to zip either, else the key to Unfold on Zip's
-   * strip (page-guest-kinds.js, guestKeys).
+   * folding button." Where an unfolding is only not made yet the key to it is gray, and a press says so (principle 6:
+   * no dead press). That is the switch on Zip's strip, for the Surface's own key brings Zip it up there, which every
+   * surface has since Mon 28 Dec 2026 (page-guest-kinds.js, guestKeys; zipword.js, patchOf).
    */
   function unfoldWhy() {
     if (!page.view.m || unfoldKey()) return '';
