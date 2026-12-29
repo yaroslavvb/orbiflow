@@ -114,8 +114,23 @@ export const largeMarkSize = (k, kRef, unit, most, pen = 1) => markLocalRadius(k
 export const plainMarkSize = (k, kRef, unit, beside, most, pen = 1) => markLocalRadius(k, kRef, (beside ? 0.8 : 1) * unit, { pen, most, maxR: beside ? 0.8 * most : most });
 /** How far a mark that is drawn large reaches from its point at the most, with its line and the glow of a chosen one, as a part of the picture's largest: so far beside the picture a copy may stand and still come into it. */
 export const MARK_REACH = 2.7;
-/** How wide the glow round a chosen mark is, both sides together, as a part of the picture's largest. */
-export const MARK_GLOW = 0.92;
+/**
+ * How wide the glow round a chosen mark of radius r is, px, both sides together, to the next half: so much of the picture's largest mark at the most, and no more than so many times the mark's own radius. So it shrinks with the mark, and
+ * no glow lies over the next one's, for a mark has at most a quarter of the way to its neighbour (MARK_ROOM). (As wide everywhere, twice as wide as until Mon 28 Dec 2026, those of a chosen P2 of 237 were one yellow ring on a phone.)
+ */
+const GLOW_MOST = 0.92, GLOW_OF = 1.8;
+export const markGlow = (r, most) => Math.round(2 * Math.min(GLOW_MOST * most, GLOW_OF * r)) / 2;
+/** … and how small a chosen one is drawn at the least, as a part of the picture's largest, and from which size on at all. */
+export const CHOSEN_LEAST = 0.2, CHOSEN_FROM = 0.14;
+/**
+ * A chosen handle's or cusp's ring, at each place where its comma stands, where the unit has k px: { r, glow }, its radius and how wide it is, px, or null. As large as a share of a unit, a cusp's a smaller
+ * one, for about a point of 23∞ three of them stand 0.22 of a unit from one another; and 1.3 of the picture's largest mark at the most. A handle has one everywhere, and none is smaller than 0.3 of that mark, for
+ * there may be no larger one in the picture; a cusp has its dot too, and rings only as far out as one sees them. (Until Mon 28 Dec 2026 there was one as large as that however far out, and a cusp's too: twice as large they were a yellow band on the rim.)
+ */
+export function chosenRing(k, most, isCusp) {
+  const own = Math.min(1.3 * most, (isCusp ? 0.085 : 0.15) * k), r = isCusp ? own : Math.max(0.3 * most, own);
+  return r >= CHOSEN_FROM * most ? { r, glow: Math.max(0.5, Math.round(1.08 * r) / 2) } : null;
+}
 /** The line round a mark of radius r drawn large (px); and the one round a plain mark, dark by night and light by day, half of which is seen, outside of the mark: by it a mark stands out from a ground that is as light as its own ink. */
 export const markPen = (r) => Math.max(0.4, r * 0.22), markRim = (r, most) => Math.min(0.28 * most, Math.max(0.35, 0.38 * r));
 
