@@ -7,13 +7,16 @@
 // whichever way it is turned, the way back is the way there, and as far out as the whole ball reaches nothing goes farther by it in a picture than the hand itself. (By a clock that comes after the turn the tile was gone first, for a sixth of a
 // second in the strongest of his swipes, and came back then: two motions. Tried under all seventeen of his of that Sunday)
 //
-//   asTurned({ front, own, nearer, made, by, aside })   → { size, back, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1, and so much of its outline is shown;  own: 0 where it has no need to
+//   asTurned({ front, own, nearer, made, by, aside })   → { size, back, outline, own }: how large it is drawn, in the unit of front and own;  back: how far it has drawn back, 0 to 1;  outline: so much of its outline is shown;  own: 0 where it has no need to
 //        front      as large as it is where nobody has turned it, with his zoom;  own: as large as all of it has room for in the pane;  nearer: his zoom
 //        made       the share of the copies' way;  by: how the hand has turned it (open-hand.js);  aside(side): how far what is open lies from the pane's middle, an angle, 0 where that is on it (open-wall.js, asideOf). side: 1 in front, -1 on the far side
 //   heldAt(from, at, after, { r, own })   → { to, off, then }: where the place `from` of it has to turn to, for it to be at `at`, px from the ball's middle, once the ball has its new size;  off: how far beside that it is all the same, px;
 //        then: how the ball stands by that.  after(M): how it stands when it has turned by M more, { r, up }: its radius, and how far its middle is above where that is now;  r: the radius that it has now
+//   roundsOf([latest, mid, first], { soft, wide, high })   → [{ share, wide, f }], or null: there is none. Where the outline was while the shutter was open, with so much of a soft end (exposure.js), the latest first: how much of the light is of then, how many
+//        px it went over meanwhile (0: it stood), and the frame of then (printed-unfold.js, printFrame), told from those of the exposure's end, its middle and its beginning. wide, high: the pane, CSS px
 
 import { cross3, dot3, smoothstep } from './gl-math.js';
+import { exposureWeights } from './exposure.js';
 
 /** One that is so many times as large as all of it has room for shows its outline as it draws back, and all of that from so many on: one that is hardly larger is in the pane as it is. */
 const LARGER = Object.freeze([1.08, 1.2]);
@@ -23,10 +26,14 @@ const FILLED = Object.freeze([0.6, 0.7]);
 const FARTHER = 1.25;
 
 export function asTurned({ front, own, nearer, made, by, aside }) {
-  if (!(front > own) || made >= FILLED[1]) return { size: front, back: 0, own: 0 };
-  // (as a share of what there is between the two axes of the ellipse, squared and turned over)
-  const side = front * (own / front) ** (1 - smoothstep(...FILLED, made)), part = (deep) => 1 - (side / deep) ** 2;
   let ahead = Math.max(0, by[8]) ** 2, still = 0;
+  const left = 1 - smoothstep(...FILLED, made), larger = (deep) => smoothstep(...LARGER, front / deep);
+  // (by how much larger it is than all of it as he has not drawn it farther. A pinch that did so to a ball that was turned over left it as large as it was, and took its outline away; and with a zoom of his that was all there till 0.85 of the way,
+  // and gone in the next picture. Both found by the second reader, Mon 28 Dec 2026)
+  const outline = () => left * larger(own * Math.min(1, nearer)) * (1 - ahead);
+  if (!(front > own) || !left) return { size: front, back: 0, outline: outline(), own: 0 };
+  // (as a share of what there is between the two axes of the ellipse, squared and turned over)
+  const side = front * (own / front) ** left, part = (deep) => 1 - (side / deep) ** 2;
   if (nearer > 1) {
     // (what he has brought nearer goes back as far as it must: he looks at the corners of a large tile with next to no change, for the more of a zoom it is the more the turn is counted from where the pane's middle leaves what is open. And on
     // its far side, where some of that is in the pane again, the ball is as much larger as he has it. No turn is counted for more than it is, or the ball would get smaller as he brings it nearer)
@@ -34,7 +41,7 @@ export function asTurned({ front, own, nearer, made, by, aside }) {
     ahead = seen(aside(1), tilt);
     const most = part(Math.min(front, nearer * own)); if (ahead * part(front) < most) still = seen(aside(-1), Math.PI - tilt) * most;
   }
-  return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: smoothstep(...LARGER, front / own) * (1 - ahead), own };
+  return { size: side / Math.sqrt(1 - Math.max(still, ahead * part(front))), back: larger(own) * (1 - ahead), outline: outline(), own };
 }
 
 /** The turn of the globe that takes a to b by the shortest way. (Not for two that are opposite) */
@@ -71,4 +78,22 @@ export function heldAt(from, [x, y], after, { r, own }) {
   let to = on(size); if (apartBy(from, to) > most) to = onTheWay(from, to, most);
   const then = after(turnTo(from, to));
   return { to, then, off: Math.hypot(then.r * to[0] - x, then.r * to[1] + then.up - y) };
+}
+
+/** So wide the rings of a moving outline are at the least, px, and there are no more of them than that. */
+const RING = 1.5, ROUNDS = 24;
+/**
+ * The outline goes in and out with the ball, and so goes no place of that: each has its turn too, and beside the ball there is none. Smeared as the ball's places are it stood sharp in the middle of its way with a glow on its inner side, and went from
+ * size to size in steps. And where the ball turns at one size it stands, and was soft all the same. (Found by the second reader, Mon 28 Dec 2026)
+ */
+export function roundsOf(frames, { soft, wide, high }) {
+  const [latest, mid, first] = frames, gone = (a, b) => (Math.abs(a.x - b.x) * wide + Math.hypot((a.shift[0] - b.shift[0]) * wide, (a.shift[1] - b.shift[1]) * high)) / 2, n = Math.min(ROUNDS, Math.ceil((gone(latest, mid) + gone(mid, first)) / RING));
+  if (!(mid.outline > 0)) return null;
+  if (n < 2) return [{ share: 1, wide: 0, f: mid }];
+  /** Along the curve through the three, u of the way from the latest to the first. */
+  const at = (u, of) => (2 * u - 1) * (u - 1) * of(latest) + 4 * u * (1 - u) * of(mid) + u * (2 * u - 1) * of(first), size = (f) => f.x;
+  return Array.from(exposureWeights(n, soft), (share, i) => {
+    const u = (i + 0.5) / n, f = { ...mid, x: at(u, size), y: at(u, (f) => f.y), shift: [0, 1].map((c) => at(u, (f) => f.shift[c])), outline: Math.max(0, Math.min(1, at(u, (f) => f.outline))) };
+    return { share, wide: Math.max(1, (Math.abs(at(i / n, size) - at((i + 1) / n, size)) * wide) / 2), f };
+  });
 }

@@ -90,7 +90,7 @@ export const OVER = Object.freeze({
   },
   'gl3.js': {
     in: ['draw'],
-    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), exposeEdges: row('gl3.js', 'edge-shutter.js'),       // (a slide of a ball that one sees into: globe-shutter.js, by the same)
+    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), exposeEdges: row('gl3.js', 'edge-shutter.js'),       // (a slide of a ball that one sees into: globe-shutter.js, by the same; and its outline, which goes no way that a place of it goes, laid over that wherever it was: open-ball.js, roundsOf)
     paintSharp: stands('gl3-printed.js', 'the picture at rest, and one whose edges do not move'),
     layLast: stands('last-picture.js', 'the last picture, which goes as the pane takes another size'),
   },

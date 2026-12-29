@@ -645,12 +645,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     logZoom = Math.log(seen.zoom);
     // (where its middle is, less what it is shifted by already)
     elsewhere = { x: 0, y: 0, r: D.kind === 'E' ? 0 : seen.r / seen.zoom, own: (D.kind === 'S' && seen.own) || 0 };
+    elsewhere.draws = elsewhere.own > 0;
     syncCenter();
     Object.assign(elsewhere, { x: seen.x - cx, y: seen.y - cy });
     syncCenter();
     try { return act(); } finally {
       // (px: so far a hand has taken the ball aside in this call. That is told by the size that it has in front)
-      const { own } = elsewhere, px = [viewOffX, viewOffY].map((v, i) => v * RpxBase - (at.off[i] * seen.r) / seen.zoom), off = [viewOffX, viewOffY].map((v, i) => (!own ? v : Math.abs(px[i]) < 1e-6 ? at.off[i] : at.off[i] + (px[i] * seen.zoom) / seen.front)), nearer = D.zoom, put = byHand;
+      const { draws } = elsewhere, px = [viewOffX, viewOffY].map((v, i) => v * RpxBase - (at.off[i] * seen.r) / seen.zoom), off = [viewOffX, viewOffY].map((v, i) => (!draws ? v : Math.abs(px[i]) < 1e-6 ? at.off[i] : at.off[i] + (px[i] * seen.zoom) / seen.front)), nearer = D.zoom, put = byHand;
       ({ W, H, openW, cx, cy, RpxBase, Rpx, rectLeft, rectTop, rectDirty, viewOffX, viewOffY, byHand, deepState, aside, zoomed, logZoom, drawG, c2RimKey } = was);
       Object.assign(D, { chart, uhpAngle, sphereChart, euclidChart, lockY, zoom, scaleE });
       elsewhere = null;
@@ -668,7 +669,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (!elsewhere || !(r > 0)) return;
     const base = r / D.zoom;
     viewOffX *= RpxBase / base; viewOffY *= RpxBase / base;
-    Object.assign(elsewhere, { r: base, y: elsewhere.y - up, own });
+    Object.assign(elsewhere, { r: base, y: elsewhere.y - up, own, draws: true });
     syncCenter();
   };
   // (linked: the zoom of the address that has it so, 0 where none has. What stands farther aside there than so near a zoom leaves it was put there by a hand, and no zoom draws it in)

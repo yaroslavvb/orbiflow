@@ -539,6 +539,7 @@ export function attachPatternGestures(
         // Touch and pen track the grabbed point under the pointer through a smoothed screen coordinate (n-1214-152434).
         last = null; mouseSeenInside = false; mouseOutPt = null;
         initSoftPos(x, y);
+        softPos.close = ev.pointerType === 'mouse' && ownBall() > 0;
         trail = [{ x, y, t, s: stampOf(ev), z: at ? coordAt(at, x, y) : null, p: at ? at.p : null }];
       } else {
         last = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null;
@@ -672,11 +673,13 @@ export function attachPatternGestures(
     }
     return [NaN, NaN];
   };
+  /** Which hand that is, for the meters. (A mouse goes the fingers' way in a radial view and on a ball that draws back, and is no finger) */
+  const sourceOf = (p) => (p.pen ? 'pen' : p.touch ? 'touch' : 'mouse');
   /**
    * A pointer lets go while it moves: the picture runs on. True if it does. `up`: the letting go's own time.
    * All the times here are the events' own (`s`), not the times the page came to hear of them.
    */
-  const fling = (up, carry = null, isPen = false, softLag = null, isSoft = false) => {
+  const fling = (up, carry = null, isPen = false, softLag = null, isSoft = false, releaseSource = 'mouse') => {
     // (the speed it sets out with, by the 3D views' rule, with the peak of an accelerating whip so that a slower approach
     // does not dilute it: release.js)
     const fv = flingVelocity(trail, up, { isPen, min: RUN_MIN, lockY: D.lockY, tailPeak: true });
@@ -699,8 +702,7 @@ export function attachPatternGestures(
     // The first picture after a lift uses the same limit as a held stroke.
     const releaseStep = isSoft && !many && softPos.active ? softPos.prevMag : 0;
     const fresh = !!(isSoft && softPos.fresh);
-    run = { vx, vy, prev: 0, lastX, lastY, behind, leadMs, releaseStep, anew: fresh,
-      releaseSource: isPen ? 'pen' : isSoft ? 'touch' : 'mouse' };
+    run = { vx, vy, prev: 0, lastX, lastY, behind, leadMs, releaseStep, anew: fresh, releaseSource };
     recordFlingSwipe(vx, vy, Number.isFinite(up) ? up : performance.now(), Number.isFinite(lastX) ? lastX : getCx(), Number.isFinite(lastY) ? lastY : getCy());
     // (D.hand: the run is led from where the finger let go, whole; what was still to be played of the finger's own
     // way goes with it)
@@ -778,7 +780,7 @@ export function attachPatternGestures(
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
     if (lone && !pairRun) handWas = lone;
     if (D.kind === 'B') { if (many) onPanEnd(); return; }
-    const softFling = () => { if (fling(stampOf(ev), null, !!p.pen, softLag, true)) resetSoftDrag(); else if (!softPos.active) onPanEnd(); };
+    const softFling = () => { if (fling(stampOf(ev), null, !!p.pen, softLag, true, sourceOf(p))) resetSoftDrag(); else if (!softPos.active) onPanEnd(); };
     if (many) {                                                             // (two fingers that came down and went up again chose nothing)
       if (!(lifted && p.soft && moved > 5)) { resetSoftDrag(); onPanEnd(); return; }
       // (the two of a pair are up, one a moment after the other: the run is the pair's, or there is none. A finger
@@ -878,7 +880,7 @@ export function attachPatternGestures(
   // so touch and pen keep the exact grabbed point under the pointer on every chart, matching mouse with zero slip.
   const SOFT_EPS = 1e-3;
   const softPend = { dx: 0, dy: 0 }, softCarry = { dx: 0, dy: 0, left: 0 };
-  const softPos = { has: false, active: false, fresh: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, lastX: 0, lastY: 0, frames: 0 };
+  const softPos = { has: false, active: false, fresh: false, close: false, seenInside: false, x: 0, y: 0, rx: 0, ry: 0, lx: 0, ly: 0, prev: 0, prevMag: 0, lastX: 0, lastY: 0, frames: 0 };
   let softMoveAt = -1e9, softGapMs = 0, softStepPrev = 0;
   const restSoftPos = () => {
     softPos.active = false;
@@ -887,7 +889,7 @@ export function attachPatternGestures(
   };
   const initSoftPos = (x, y) => {
     restSoftPos();
-    softPos.has = true;
+    softPos.has = true; softPos.close = false;
     // (in a radial view every hand holds the middle, wherever it comes down)
     softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
     softPos.seenInside = !!D.toPoint(x, y);
@@ -903,7 +905,7 @@ export function attachPatternGestures(
     softMoveAt = -1e9; softGapMs = 0; softStepPrev = 0;
   };
   /** A finger goes from one place of the pane to another, and the picture with it; or two fingers, by the place between them. */
-  const applySoftScreenStep = (oldX, oldY, newX, newY, source) => {
+  const applySoftScreenStep = (oldX, oldY, newX, newY, source, on = null) => {
     if (D.kind === 'B') return;
     if (oldX === newX && oldY === newY) return;
     if (radialNow()) {
@@ -916,7 +918,12 @@ export function attachPatternGestures(
       for (let i = 0; i < parts; i++) onPan([0, 0], fingerAt([sx / parts, sy / parts]), i + 1 < parts, false, source);
       return;
     }
-    if (ownBall()) { const [x, y] = holdAt(oldX, oldY); newX += x - oldX; newY += y - oldY; oldX = x; oldY = y; }
+    if (ownBall()) {
+      // (on: is it on the ball there, and holds a place of it? Over the rim it goes in two parts, the one so and the other as beside the ball: a hand that comes back as it went finds the ball as it was)
+      const [was, is] = [D.toPoint(oldX, oldY), D.toPoint(newX, newY)].map(Boolean), edge = on === null && was !== is ? edgePoint(oldX, oldY, newX, newY, was) : null;
+      if (edge) { applySoftScreenStep(oldX, oldY, edge.x, edge.y, source, was); applySoftScreenStep(edge.x, edge.y, newX, newY, source, is); return; }
+      const [x, y] = holdAt(oldX, oldY, on ?? was); newX += x - oldX; newY += y - oldY; oldX = x; oldY = y;
+    }
     let a = D.toPoint(oldX, oldY), b = D.toPoint(newX, newY);
     let fx = oldX, fy = oldY, tx = newX, ty = newY;
     if (!a && !b) return;
@@ -989,13 +996,16 @@ export function attachPatternGestures(
     const dt = clock.step(now, softPos.prev, dtOverrideMs);
     softPos.prev = now;
     if (D.lockY) { softPos.ry = 0; softPos.ly = 0; }
-    const a = 1 - Math.exp(-dt / WHEEL_TAU);
+    // (a ball that draws back has to follow a mouse as closely as every other picture does: by the one filter of stepHardDrag, and with no bound on how it sets out. By the finger's two it was twice as far behind, on balls that hardly draw back too)
+    const { close } = softPos;
+    if (close) { softPos.lx += softPos.rx; softPos.ly += softPos.ry; softPos.rx = softPos.ry = 0; }
+    const a = 1 - Math.exp(-dt / (close ? DRAG_TAU : WHEEL_TAU));
     const mx = softPos.rx * a, my = softPos.ry * a;
     softPos.rx -= mx; softPos.ry -= my;
     softPos.lx += mx; softPos.ly += my;
     let sx = softPos.lx * a, sy = softPos.ly * a;
     softPos.lx -= sx; softPos.ly -= sy;
-    if (pts.size === 1 && !twin && now - softMoveAt < 36) {
+    if (pts.size === 1 && !twin && !close && now - softMoveAt < 36) {
       const change = Math.hypot(sx - softPos.lastX, sy - softPos.lastY);
       const last = Math.hypot(softPos.lastX, softPos.lastY);
       if (++softPos.frames > 8 && last > SOFT_EPS && change > 0 && change < 0.5 * last) {
@@ -1010,7 +1020,7 @@ export function attachPatternGestures(
     }
     // Bound abrupt per-frame acceleration during fast strokes so motion-blur shutters keep a full soft end,
     // returning any excess to softPos.lx/ly so zero displacement is lost and final pointer lock remains exact.
-    if (softPos.prevMag > 0 && pts.size === 1 && !twin) {
+    if (softPos.prevMag > 0 && pts.size === 1 && !twin && !close) {
       const mag = Math.hypot(sx, sy);
       const cap = maxSoftStep(softPos.prevMag);
       if (mag > cap) {
@@ -1719,7 +1729,7 @@ export function attachPatternGestures(
     if (pts.size) {
       const p = pts.values().next().value;
       if (p.painting) return null;
-      const source = pts.size === 2 ? 'pair' : p.pen ? 'pen' : p.soft ? 'touch' : 'mouse';
+      const source = pts.size === 2 ? 'pair' : sourceOf(p);
       return { source, seq: contactSeq, held: true };
     }
     if (run?.releaseSource) return { source: run.releaseSource, seq: contactSeq, held: false };

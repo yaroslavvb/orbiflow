@@ -60,6 +60,7 @@ import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheet
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
 import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
+import { roundsOf } from './open-ball.js';
 import { softEnd } from './exposure.js';
 import { createRailPass } from './open-rims.js';
 import { createEdgePass, EDGE_FRAGMENT, EDGE_VERTEX, WIDE as EDGE } from './open-edges.js';
@@ -1577,10 +1578,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const way = (x) => backTo(at(x + steps / (2 * (each ? K : 1))), at(x));
     blur.ground = S.theme.ink[0] > 0.5 ? GROUND.dark : GROUND.light;
     blur.shape(K, taps, soft);
+    // (the outline of a ball goes no way that any place of the ball goes: in and out as that draws back, or none. So it is laid over the picture at the end, wherever it was)
+    const rounds = mid.ball ? roundsOf([at(0), mid, at(steps)], { soft, wide: rectW, high: rectH }) : null;
     try {
       for (let k = 0; k < K; k++) {
         const x = steps * (1 - (k + 0.5) / K);
-        torusUnfold = lying(x);
+        torusUnfold = { ...lying(x), outlined: !!rounds };
         paint(cam, small, k === 0); if (globe) tellFar(); paintSigns(cam); paintUpright(small);
         if (!small) blur.take(); else if (!each) blur.end(k, K);
         else {
@@ -1590,12 +1593,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         }
       }
     } finally { torusUnfold = now; }
-    if (each) { blur.present(); return; }
-    // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
-    const come = way(steps / 2);
-    blur.flat(globe ? null : (x, y) => lastPicture.ways(come, 2 * x, 2 * y));
-    signWays(cam, cam, false, 1, lying(steps));
-    blur.gather(K, small, K, false, globe?.along(come, marks));
+    if (each) blur.present();
+    else {
+      // (each place of the picture in the middle of the exposure, and twice the way that it has come there from the start)
+      const come = way(steps / 2);
+      blur.flat(globe ? null : (x, y) => lastPicture.ways(come, 2 * x, 2 * y));
+      signWays(cam, cam, false, 1, lying(steps));
+      blur.gather(K, small, K, false, globe?.along(come, marks));
+    }
+    if (rounds) { gl.clear(gl.DEPTH_BUFFER_BIT); printPass.outline(rounds, { w: rectW, h: rectH, px: canvas.width / Math.max(1, rectW), theme: S.theme }, blur.ground); }
   }
   /** A step of the edges before this one counts for the soft end of this one for so long, ms, as in the pane that they lie over (chain-gl.js, stepBefore). */
   const RECENT_MS = 108;

@@ -5,7 +5,7 @@
 import { fromDisc, toDisc } from './hyp.js';
 import { isRadialChart } from './radial-chart.js';
 import { EUCLID_CHART_IDS } from './euclid-chart.js';
-import { combine3, wrapPi } from './gl-math.js';
+import { combine3, smoothstep, wrapPi } from './gl-math.js';
 import { SPHERE_CHART_IDS } from './sphere-chart.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { flatSphereDisc, isSheetChart } from './chart-kinds.js';
@@ -103,10 +103,15 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
 
   /**
    * Where a hand at (x, y) of the pane has hold of the picture: there. But of a ball that is drawn larger than all of it has room for, and that draws back as it turns (disc.js, ownBall), the rim comes in, and goes by under the hand. By the rim a px
-   * is many degrees, and beside it none: the ball whirled there, and then stood still. So a hand has hold of such a one no farther out than HOLDS of its radius
+   * is many degrees, and beside it none: the ball whirled there, and then stood still. So a hand has hold of such a one no farther out than HOLDS of its radius.
+   * on: a finger or a mouse is on it, and keeps its place. Then that is so only as far as the ball has still to draw back: from LEFT times its own size on, and one that has drawn back has its places held to the rim, as the Pattern's globe has.
+   * (Until the second reader looked, Mon 28 Dec 2026, a place slipped by up to 18 px there on 223 too, which draws back by a thirtieth, and on ∗332 half open)
    */
-  const HOLDS = 0.8;
-  const holdAt = (x, y) => { const dx = x - getCx(), dy = y - getCy(), far = Math.hypot(dx, dy), most = HOLDS * getRpx(); return ownBall() && far > most ? [getCx() + (dx * most) / far, getCy() + (dy * most) / far] : [x, y]; };
+  const HOLDS = 0.8, LEFT = [1, 1.25];
+  function holdAt(x, y, on = false) {
+    const own = ownBall(), r = getRpx(), dx = x - getCx(), dy = y - getCy(), far = Math.hypot(dx, dy), most = own && r * (on ? Math.min(0.999, 1 - (1 - HOLDS) * smoothstep(...LEFT, r / own)) : HOLDS);
+    return own && far > most ? [getCx() + (dx * most) / far, getCy() + (dy * most) / far] : [x, y];
+  }
   const ownBall = () => D.ownBall?.() ?? 0;
 
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };

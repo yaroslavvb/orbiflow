@@ -31,11 +31,22 @@ const ball = (page) => page.evaluate(() => {
   for (let i = 0; i < 180; i++) { const a = (i * Math.PI) / 90; let most = 0; for (let e = -2.5; e <= 2.5; e += 0.5) { const u = Math.round((s.x + (s.r + e) * Math.cos(a)) * k), v = Math.round((s.y + (s.r + e) * Math.sin(a)) * k); if (u >= 0 && v >= 0 && u < c.width && v < c.height) most = Math.max(most, d[4 * (v * c.width + u) + 3]); } if (most > 40) on++; }
   return { r: s.r, all: x - s.r > left && x + s.r < right && y - s.r > top - 1 && y + s.r < bottom + 1, rim: on / 180, address: location.hash.slice(1) };
 });
+/** Of a swipe that takes the tile up and away: how strong the ball's outline is on its lower half, where nothing else lies, at its strongest px, of 255, in each picture that has it one part in fifty smaller or larger, and where it rests: { goes, rests, n } */
+const outline = (page, path) => page.evaluate(async (path) => {
+  const D = window.__step, O = window.orbiflow, S = O.stage, H = window.__hand, { left, top, right, bottom } = H.clear(), [x, y] = [left + 0.52 * (right - left), top + 0.6 * (bottom - top)], el = document.elementFromPoint(x, y), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  const most = (reach) => { const s = S.sheetSeen(), c = S.canvas, k = c.width / s.width; Object.assign(cv, { width: c.width, height: c.height }); g.drawImage(c, 0, 0); const { data: d } = g.getImageData(0, 0, c.width, c.height); let on = 0; for (let i = 0; i < 40; i++) { const a = ((20 + 3.5 * i) * Math.PI) / 180; for (let r = s.r - reach; r <= s.r + reach; r += 0.5 / k) { const u = Math.round((s.x + r * Math.cos(a)) * k), v = Math.round((s.y + r * Math.sin(a)) * k); if (u >= 0 && v >= 0 && u < c.width && v < c.height) on = Math.max(on, d[4 * (v * c.width + u) + 3]); } } return on; };
+  let i = 0, was = S.sheetSeen().r, goes = 0, count = 0;
+  for (let n = 0; n < 220 && (i < path.length || O.disc.moving()); n++) {
+    await D.frame(() => { for (; i < path.length && 0.06 * (path[i][0] - path[0][0]) < n + 0.01; i++) { const [, dx, dy] = path[i]; el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, deltaX: dx, deltaY: dy, wheelDeltaX: -3 * dx, wheelDeltaY: -3 * dy })); } });
+    const { r } = S.sheetSeen(); if (Math.abs(r / was - 1) > 0.02) { goes = Math.max(goes, most(2.5 * Math.abs(r - was) + 4)); count++; } was = r;
+  }
+  await D.frames(40); return { goes, rests: most(3), n: count };
+}, path);
 /** What the page's meters have counted since they were asked last. (The events of a swipe come as unevenly here as they came to him, and the wheel's meter says that much: it is of the hand, and not of the picture) */
 const counted = (page) => page.evaluate(() => { const f = window.orbiflow.fidelity.get(); window.orbiflow.fidelity.reset(); return { faults: [...f.events.map((e) => e.channel || e.kind), ...f.anomalies.map((a) => a.kind).filter((k) => /pop|blank|vanish|drift|jump|ghost/.test(k))], ghosts: f.ghost.ghostFrames, moved: f.ghost.movingFrames }; });
 
 section('his answer of Mon 28 Dec 2026 ("ball shrink back so that it gets back in view"): a small tile that is swiped out of the pane takes its ball back into it, outline and all, and the ball comes near again with it', async () => {
-  const err0 = errors.length, bare = [], cut = [], told = [], said = [], away = [];
+  const err0 = errors.length, bare = [], cut = [], told = [], said = [], away = []; let round = null;
   for (const [name, hash, j, device, hands] of VIEWS) {
     const at = `${hash}&tab=surface&unf=${j}`, { ctx, page } = await steppedByHand(at, device), strokes = hands.map((h) => (SWIPES[h] ? [`his swipe ${h}`, SWIPES[h]] : [h, h]));
     const home = async () => { await page.keyboard.press('0'); await frames(page, 60); }, opens = async (address) => { await page.evaluate((a) => { location.hash = a; }, address); await frames(page, 30); await lies(page, j); };
@@ -48,6 +59,7 @@ section('his answer of Mon 28 Dec 2026 ("ball shrink back so that it gets back i
         await home(); const again = await ball(page); if (Math.abs(again.r - front.r) > 1e-6) away.push(`${says}: ${again.r} px at home, of ${front.r}`);
         await counted(page); await stroke(page, path, false); await home(); const m = await counted(page); if (m.faults.length || m.ghosts || m.moved < 20) told.push(`${says}: ${JSON.stringify(m)}`);
       }
+      if (!round) { round = await outline(page, SWIPES.up); await home(); }
       // (its link: the same turn, in the same size)
       await stroke(page, strokes[0][1], false); await frames(page, 90); const was = await ball(page); await opens('k=632'); await opens(was.address);
       const again = await ball(page); if (!(Math.abs(again.r / was.r - 1) < 1e-3)) away.push(`${name}: ${again.r.toFixed(1)} px by its link, and ${was.r.toFixed(1)} before`);
@@ -57,6 +69,8 @@ section('his answer of Mon 28 Dec 2026 ("ball shrink back so that it gets back i
   ok(bare.length === 0, 'at every picture of his swipes and of a finger’s flicks, and where they rest, some of what lies open is in the pane', (bare.length ? bare : said).join('; '));
   ok(cut.length === 0, 'turned over it has all of itself in the pane, by its outline, and what is open on its far side', cut.join('; '));
   ok(away.length === 0, '0 brings it home as large as it was, and its link opens it as it stands', away.join('; '));
+  // (smeared as the places of the ball are it stood sharp in the middle of its way, 107 of 255, with a glow on its inner side, and went from size to size in steps. 40 is what the mean of its way has)
+  ok(round.n > 5 && round.goes < 65 && round.rests > 200, 'its outline goes through the shutter as it gets smaller, and is sharp at rest', JSON.stringify(round));
   ok(told.length === 0, 'and the page counts no pop and no ghost as it gets smaller and larger', told.join('; '));
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 25);

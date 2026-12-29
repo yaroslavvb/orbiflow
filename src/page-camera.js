@@ -324,9 +324,9 @@ export function createPageCamera({ page, ask, parts }) {
     if (!p || !Number.isFinite(a) || Math.abs(a) < 1e-9 || !p.every(Number.isFinite) || kind === 'B') return;
     page.hand.probedSlideId = null;
     if (kind === 'S') {
-      const { st } = page.view.m, was = st.view.slice(), r = disc.Rpx(); stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove();
-      // (and where that is a ball that has another size by it, the place about which it was turned stays where it was)
-      if (!free && disc.ownBall?.()) slideSphere(p, p.map((v) => (v * r) / disc.Rpx()));
+      const { st } = page.view.m, was = st.view.slice(), stood = !free && disc.ownBall?.() ? [disc.Rpx(), disc.cx(), disc.cy()] : null; stepSphere(st, p[0] * a, p[1] * a, p[2] * a, rotation); tell(mul(st.view, transpose3(was))); noteMove();
+      // (and where that is a ball that has another size by it, and with that its middle a little higher or lower, the place about which it was turned stays where it was)
+      if (stood) { const [r, x, y] = stood, now = disc.Rpx(); slideSphere(p, [(p[0] * r + x - disc.cx()) / now, (p[1] * r + disc.cy() - y) / now]); }
       return;
     }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }

@@ -19,7 +19,7 @@
 
 import { LANDS } from './printed-unfold.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
-import { cross3, dot3 } from './gl-math.js';
+import { cross3, dot3, smoothstep } from './gl-math.js';
 
 /**
  * So far from the pane's middle the nearest of what is open may come to rest, of half the pane's shorter side: less in the disc, where a tile is the smaller the farther out it lies (with 0.6 what lay open of 3333 ended after
@@ -313,16 +313,23 @@ export function isInSight(shape, tile, { kappa, pole, camera, x, y, shift }) {
   }
   return seen >= ENOUGH;
 }
-/** (One that has not yet come to its place is so much farther off as it has still to go, and none is there at a stroke. And a tile that goes from pole to pole, as those of 33 and ∗44 do, ends some nine degrees short of them here: flatly) */
+/** From this share of its own way on a copy counts for that: there one that goes over a mirror stands on its edge, and from there on it comes down on its place. (With a third a pane was bare at eight times nearer) */
+const COUNTS = 0.5;
+/**
+ * (One that is on its way takes off as much of the way that the others leave as it has made of its own, softly, and the ball comes near again with it. Until the second reader looked, Mon 28 Dec 2026, it was farther off by what it had still to go, and
+ * told in the last tenth of that alone: with a zoom of his the ball leapt by itself as Unfold went on, at each copy that landed, from 1213 px to 1588 in two pictures on ∗532. And a tile that goes from pole to pole, as those of 33 and ∗44 do,
+ * ends some nine degrees short of them here: flatly)
+ */
 export function asideOf(shape, tile, camera, side = 1) {
   const plane = PLANES[-1], open = tileOf(shape, plane), { copies, lines, backs, mid, reach } = open, place = apply(plane.inv(camera), [0, 0, side]);
   let least = Math.PI;
   for (let i = 0; i < copies.count && least > 0; i++) {
-    const still = Math.PI * (1 - copies.came(i, tile)); if (still >= least) continue;
+    const counts = smoothstep(COUNTS, 1, copies.came(i, tile)); if (!counts) continue;
     const q = apply((backs[i] ??= plane.inv(copies.at(i, 1))), place);
     // (most are no nearer by where their middle lies, and are not asked by their sides)
-    if (still + plane.dist(q, mid) - reach >= least) continue;
-    least = Math.min(least, still + (lines.every((l) => past(l, q) <= 0) ? 0 : plane.dist(q, nearestOn(open, q))));
+    if (plane.dist(q, mid) - reach >= least) continue;
+    const away = lines.every((l) => past(l, q) <= 0) ? 0 : plane.dist(q, nearestOn(open, q));
+    if (away < least) least += counts * (away - least);
   }
   return least;
 }
