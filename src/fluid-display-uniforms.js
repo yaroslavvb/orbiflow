@@ -35,9 +35,11 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
   // Units 0–6 are the parent, four cusps, cached UVs and the window.
   // Reset the sampler when inactive so a previous window cannot leak.
   if (u.uHypSpark != null) {
-    const ink = active && ctx.sparks?.ink;
+    // (over: the piece's own ink has none of them either, for they have a grid of their own: fluid-sparks-gl.js, apart. A film's picture has them)
+    const over = !!ctx.sparks?.apart && !ctx.filmShown?.(), ink = (active || over) && ctx.sparks?.ink;
     gl.uniform1i(u.uHypSpark, ink ? ink.attach(7) : 0);
     gl.uniform1f(u.uHypSparkGain, ink ? ctx.sparks.inkGain : 0);
+    if (u.uHypSparkOver != null) gl.uniform1f(u.uHypSparkOver, over ? 1 : 0);
   }
   if (active) {
     const hr = hypZoomGL.halfR();

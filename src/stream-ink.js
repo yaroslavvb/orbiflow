@@ -292,5 +292,15 @@ vec4 zStreamInk(vec4 cur, inout vec2 rank, vec3 acc, vec3 dom, float b2, float c
 }
 `;
 
+/** One copy of the nozzle on the hyperbolic plane, for a texel at q whose fluid was `back` from there when ink was last laid: for a window of it, and for the piece's own ink where that is laid as ribbons (fluid-gl-ink.js, INK_H_RIBBON_FS). */
+export const H_STREAM_COPY_GLSL = `// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's.
+void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times) {
+  vec3 e = q - at;
+  float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2;
+  if (times > 1.0) zStreamBent(e2, eb, b2, mdot(e, bend), mdot(back, bend), mdot(bend, bend));
+  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) domAt = at;
+}
+`;
+
 /** What a window's ink asks of the step besides its spots: the flow that last carried its dye, and for how long; and how many times as fast the streams are laid (streamInkRate). */
 export const STREAM_INK_UNIFORMS = 'uniform sampler2D uInkFlow;\nuniform float uInkGap;\nuniform float uInkLate;\nuniform float uInkRate;\n';

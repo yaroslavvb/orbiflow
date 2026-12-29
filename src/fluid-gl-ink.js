@@ -24,6 +24,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { DEFAULT_E_SYMS } from './fluid-gl-programs.js';
 import { turnInk, inkCodes, inkOfCode } from './color-sym.js';
 import { packInkWas } from './fluid-zoom-core.js';
+import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, H_STREAM_COPY_GLSL } from './stream-ink.js';
 import { SHEET_RANGE_GLSL, sheetRange } from './fluid-sheets.js';
 
 defineFlag('fluid.inkTiles', true, {
@@ -152,7 +153,8 @@ out vec4 o;
 const H_NEAR_GLSL = SHEET_RANGE_GLSL + `
 float spread(vec2 a, vec2 b) { vec2 d = a - b; return 2.0 * dot(d, d) / max(1e-9, (1.0 - dot(a, a)) * (1.0 - dot(b, b))); }
 vec2 inDisc(vec2 z) { float r2 = dot(z, z); return r2 >= 0.996 ? z * (inversesqrt(r2) * sqrt(0.996)) : z; }
-void nameNearH(vec3 q, float circle, float minR, int sheet) {
+// late: how many times further a stream's copy is listed (a lay that comes late, STREAM_INK.late).
+void nameNearH(vec3 q, float circle, float minR, int sheet, float late) {
   float sinhC = sqrt(circle * (circle + 2.0));
   ivec2 mine = ofSheet(sheet, uInkCount);
   int ink = -1;
@@ -163,7 +165,7 @@ void nameNearH(vec3 q, float circle, float minR, int sheet) {
     int of = int(at.w + 0.5);
     if (of != ink) {
       ink = of;
-      float r = max(inkFar(of), minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : 7.0) * r * r;
+      float r = max(inkFar(of), minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : (uInkHow[of].z > 0.5 ? 7.0 * late * late : 7.0)) * r * r;
       reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
     }
     float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
@@ -172,8 +174,9 @@ void nameNearH(vec3 q, float circle, float minR, int sheet) {
 }
 `;
 
-/** The ink of the piece's own picture (the parent) on the hyperbolic plane. */
-export const INK_H_VS = GLSL_HDR + WALL_UBO_GLSL + INK_TILE_VS_GLSL + `
+/** The ink of the piece's own picture (the parent) on the hyperbolic plane. `late`: how many times further a stream's copy is listed. */
+const inkHVs = (late) => GLSL_HDR + WALL_UBO_GLSL + INK_TILE_VS_GLSL + `${late === '1.0' ? '' : `
+uniform float ${late};`}
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
 uniform vec2 uDomHalf;
@@ -201,9 +204,10 @@ void main() {
   bool overWall = inside <= sinhC * 1.02 + 1e-4;
   // (the grid's own cell is the least radius a spot has, and it is largest at the side of the circle away from the middle)
   float lam = 1.0 + q.z * (1.0 + circle) + sqrt(max(0.0, q.z * q.z - 1.0)) * sinhC;
-  if (!overWall) nameNearH(q, circle, 0.85 * ((uDomHalf.x + uDomHalf.y) / res) * min(lam, 133.4), sheetAt(home));
+  if (!overWall) nameNearH(q, circle, 0.85 * ((uDomHalf.x + uDomHalf.y) / res) * min(lam, 133.4), sheetAt(home), ${late});
   placeCorner(lo, hi, overWall);
 }`;
+export const INK_H_VS = inkHVs('1.0');
 
 export const INK_H_FS = INK_FS_HEAD + `
 uniform sampler2D uFoldDye;
@@ -222,6 +226,48 @@ void main() {
   hyperbolic: true, sheet: 'sheetAt(uvDom)',
   narrow: 'vec2 d = lineOnDisc(at.xyz, z); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv);',
   lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          ', 'times'),
+}) + `
+  if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
+  o = cur;
+}`;
+
+/**
+ * The same with the streams of the jets as ribbons that have a side (STREAM_INK, stream-ink.js), as a window of finer ink lays them: for the grid of a piece whose ink is worn by a figure, which has no such window (plan-surface.js, coatInk).
+ * A round soft spot is as soft as it is wide on a grid as fine as you like, and a jet left its nozzle on the figure with a glow of 40 px along its side, where the Pattern had an edge of three. The piece's texel is its own home, and the fluid
+ * was there, when ink was last laid, where the flow that carried it since had it: by the flow at the middle of that way, as the dye's own trace goes. (A pencil's ink and a well's is laid as ever.)
+ */
+export const INK_H_RIBBON_VS = inkHVs('uInkLate');
+export const INK_H_RIBBON_FS = INK_FS_HEAD + `
+uniform sampler2D uFoldDye;
+uniform vec2 uDomCenter;
+uniform vec2 uDomHalf;
+${STREAM_INK_UNIFORMS}` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + ZOOM_SPLAT_INK_GLSL + H_STREAM_COPY_GLSL + `
+float lamOf(vec2 z) { return 2.0 / (1.0 - min(dot(z, z), 0.985)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / float(uRes);
+  vec4 f = foldDye(texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0));
+  bool isHome = f.z > 0.5;
+  vec2 uvDom = isHome ? uv : f.xy, z = uvToZ(uvDom, uDomCenter, uDomHalf);
+  if (!(dot(z, z) < 0.996)) { o = vec4(0.0); return; }
+  int sheet = sheetAt(uvDom);
+  // (a texel's side in the disc, and on the surface; and where the piece's are the coarsest, of those that are no farther out than 0.6 of the disc: hStreamWide of the window's)
+  vec2 corner = abs(uDomCenter) + uDomHalf / float(sheetsAcross());
+  float texel = (uDomHalf.x + uDomHalf.y) / float(uRes), lam = lamOf(z), cell = texel * lam, minR = 0.85 * cell, wide = texel * 2.0 / (1.0 - min(0.36, dot(corner, corner)));
+  vec3 q = fromDisc(z);
+  vec2 zMid = z - (0.5 * uInkGap / lam) * zInkFlow(uInkFlow, uvDom), zWas = z - (uInkGap / lamOf(zMid)) * zInkFlow(uInkFlow, zToUv(zMid, uDomCenter, uDomHalf, sheet));
+  vec3 back = fromDisc(zWas) - q, bend = uInkRate > 1.0 ? back - 2.0 * (fromDisc(zMid) - q) : vec3(0.0);
+  float back2 = max(0.0, mdot(back, back));` + inkLoopGLSL({
+  hyperbolic: true, sheet: 'sheet',
+  stream: {
+    vars: 'vec2 rank = vec2(0.0);\n    vec3 acc = vec3(0.0), dom = vec3(0.0), domAt = vec3(0.0, 0.0, 1.0);\n    float cut = 1.0, coarse = 0.0;',
+    open: 'acc = vec3(0.0); dom = vec3(0.0); coarse = zStreamCoarse(r, wide); cut = zStreamCut(r, back2, uInkGap, uInkLate, times);',
+    copy: 'hStreamCopy(acc, dom, domAt, q, at.xyz, back, bend, back2, cut, r2Inv, times);',
+    late: 'uInkLate',
+  },
+  lay: `          if (uInkHow[ink].z > 0.5) cur = zStreamInk(cur, rank, acc, dom, cut * cut * back2, cut, r2Inv, cell, coarse, uInkFlow, zToUv(toDisc(domAt), uDomCenter, uDomHalf, sheet), 1.0, uInkCol[ink].rgb, uInkHow[ink].w, times);
+          else {
+${blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '            ', 'times')}
+          }`,
 }) + `
   if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
   o = cur;

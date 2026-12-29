@@ -102,6 +102,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     splatQueue: [],
     brushQueued: 0,                                      // (how many splats of the pencil's there have been)
     simTime: 0, awakeUntilSim: 0, energy: 0,
+    sinceInk: 0,                                         // (for how long the ink was carried since it was last laid: a stream that is laid as a ribbon asks, fluid-gl-splats.js, ribbonOf)
     inkFor: 1 / 60,                                      // (for how long the flow carries the ink from one lay of it to the next, seconds: a narrow nozzle's is laid along that way, fluid-gl-splats.js)
     stepCount: 0,
     lastStepDt: 1 / 60,
@@ -120,6 +121,8 @@ export function createFluidRecord(overlayCanvas, opts) {
     lastCanvasW: 0, lastCanvasH: 0,
     softer: SOFTER[0],                                      // (how much softer the page has made the picture for a card that is late: { size, ink }, plan-late.js)
     inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
+    slides: 0,                                              // (for so many frames more a slider is taken to go on: fluid-gl-domain.js, SLIDES)
+    worn: 0, wornRes: 0,                                    // (how many cells a side a closed figure of the hyperbolic plane that wears the picture asks of the piece's ink: plan-surface.js, coatInk. 0: none does. And how many the grid was given for that: fluid-gl-frame.js, fitGrids)
     lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, lastRenderTier: 0,
     renderCount: 0, shutCount: 0,
     curShutScale: 1.0, leastShutScale: 1.0,              // (the moving picture's size, and the least it may have)

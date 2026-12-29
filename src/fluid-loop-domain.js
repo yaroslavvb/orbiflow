@@ -120,6 +120,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         remapM: remap?.M ?? null,
         remapWays: remap?.ways ?? null,
         over: remap,
+        slides: !!remap && !cutFrom,                      // (the same surface, of another shape: a slider's doing)
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
       });

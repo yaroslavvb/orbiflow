@@ -138,6 +138,14 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = gridOfWhole(ctx, parentGridH);
   sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, wholeDpr), isUhpH) : 1;
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
+  // (a figure that wears the picture is read off several copies of the piece, and the window lies over one of them: where it went from that one to the next a stream's side had teeth, and beside the window the ink was smeared, for the
+  //  piece's own goes the cheap way under one, plan-fluid-step.js, parentStep. So there is none for it, and its own ink is finer: plan-surface.js, coatInk. Until Tue 29 Dec 2026 oo and 22f had one)
+  // (but there is one for as long as a slider goes. The piece is made anew once in nine pictures then, slider-pace.js, and its ink taken over breaks along its walls each time: where a stream went over one the figure had a comb of stripes,
+  //  one for each piece, and 27 of 255 were other in the picture where it changed, for 11 with the window, whose ink lies in the picture and not on the piece)
+  if (ctx.worn) {
+    hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = ctx.slides > 0 && hypFlagOn && !lowTierH;
+    hypChildEnterOut.syncEnterPptH = hypChildEnterOut.syncExitPptH = 0;
+  }
   return wantHalfR;
 }
 

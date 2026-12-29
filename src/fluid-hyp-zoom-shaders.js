@@ -7,7 +7,7 @@ import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
 import { GLSL_HDR, clampVelGLSL, WINDOW_FILM_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
-import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
+import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, H_STREAM_COPY_GLSL } from './stream-ink.js';
 import { SHEETS_GLSL, SHEET_RANGE_GLSL } from './fluid-sheets.js';
 import {
   ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
@@ -409,14 +409,7 @@ void main() {${TEXEL_ON_CHART_GLSL}
 // come home by the texel's own element, and the nozzle's copies are asked there, by differences: a product of two
 // places on the hyperboloid loses a rim of three texels where the window is small.
 const HYP_STREAM_GLSL = `
-// domAt: the copy that gives most of the level, where the texel's own element has it. bend: zStreamBent's.
-void hStreamCopy(inout vec3 acc, inout vec3 dom, inout vec3 domAt, vec3 q, vec3 at, vec3 back, vec3 bend, float back2, float cut, float inv, float times) {
-  vec3 e = q - at;
-  float e2 = max(0.0, mdot(e, e)), eb = mdot(e, back), b2 = back2;
-  if (times > 1.0) zStreamBent(e2, eb, b2, mdot(e, bend), mdot(back, bend), mdot(bend, bend));
-  if (zStreamCopy(acc, dom, e2, cut * eb, cut * cut * b2, inv, times)) domAt = at;
-}
-// Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
+${H_STREAM_COPY_GLSL}// Where a place that came home by \`home\` lies in the window's square: back by that element (the inverse of an
 // element of the group is its transpose between two turns of the time axis), and through the window's chart.
 vec2 hStreamUv(mat3 home, vec3 at) {
   vec3 p = vec3(at.xy, -at.z) * home;

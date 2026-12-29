@@ -27,6 +27,9 @@ export function domainBox(domain) {
 /** 0: a piece of the hyperbolic plane, 1: a flat one. */
 const modeOfDomain = (domain) => (domain && domain.kind === 'E' ? 1 : 0);
 
+/** Under a slider a piece is made anew once in nine or ten frames (slider-pace.js), and so long after the last the slider is over. */
+const SLIDES = 24;
+
 export function installDomain(ctx) {
   // ---- the grids it wants
 
@@ -77,7 +80,9 @@ export function installDomain(ctx) {
   const wantAdaptiveDyeRes = (domain, ...how) => shared(domain, 'ink', inkSide(wantDyeOf(domain, ...how), ctx.softer.ink));
   /** The same for a picture that is not softer. */
   const wholeDyeRes = (domain, ...how) => shared(domain, 'ink', wantDyeOf(domain, ...how));
-  const wantDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW / ctx.softer.size, lastCanvasH = ctx.lastCanvasH / ctx.softer.size) => {
+  // (and no fewer than the closed figure asks for that wears a hyperbolic piece: plan-surface.js, coatInk)
+  const wantDyeOf = (domain, ...how) => Math.max(shownDyeOf(domain, ...how), domain?.kind === 'H' ? ctx.worn : 0);
+  const shownDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW / ctx.softer.size, lastCanvasH = ctx.lastCanvasH / ctx.softer.size) => {
     const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
@@ -186,6 +191,7 @@ export function installDomain(ctx) {
    */
   function fitGrids(domain, preserve) {
     seedCanvasDimsFromOverlay();
+    if (domain.kind !== 'H') ctx.worn = 0;
     const was = { cx: ctx.domCx, cy: ctx.domCy, hx: ctx.domHx, hy: ctx.domHy };
     setBox(domainBox(domain));
     const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);
@@ -267,7 +273,7 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, slides = false, burst = true, chart: domainChart, jetGrid = null } = {}) {
     if (!domain) return;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
@@ -291,6 +297,7 @@ export function installDomain(ctx) {
     if (!keepsRow) ctx.sparks.kill(kept && kind === 'H');
     ctx.domainSeq++;
     ctx.rendersSinceDomain = 0;
+    ctx.slides = kept && slides ? SLIDES : 0;
     if (!kept) {
       ctx.resetPrevRenderInfo();
       ctx.gpuHot = false;
