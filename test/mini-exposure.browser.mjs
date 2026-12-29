@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { hz, probe, share } from './mini-probe.mjs';
 
-function measure([steps, hz]) {
+function measure([steps, hz, start]) {
   const canvas = document.querySelector('canvas'),
     gl = canvas.getContext('webgl2');
   draw(2 * hz);
@@ -39,9 +39,10 @@ function measure([steps, hz]) {
     canvas.dispatchEvent(event);
     return draw();
   }
-  // Scroll for so many pictures from the opening, dx in each.
+  // Scroll for so many pictures from the opening, or from another start, dx in each.
   function go(dx, pictures) {
-    canvas.dispatchEvent(new MouseEvent('dblclick'));
+    if (start) mini.change(start);
+    else canvas.dispatchEvent(new MouseEvent('dblclick'));
     draw(12);
     let frame;
     for (let left = pictures; left > 1e-9; left--) frame = pan(dx * Math.min(1, left));
@@ -101,9 +102,11 @@ const views = [
   ['k=332&print=quotient&chart=stereo', [10, 60]],
   ['k=532&print=pebbles&chart=globe', [100]],
   ['k=532&print=quotient&chart=peirce', [100]],
-  // Pebbles near this rim are smaller than a pixel, and flicker.
-  ['k=2222&print=quotient&chart=proj', [30, 100]],
+  ['k=2222&print=pebbles&chart=proj', [30, 100]],
   ['k=2222&print=pebbles&chart=riemann', [30, 100]],
+  // A ball that rolls with its farthest point in front, where stones are smaller than a pixel.
+  ['k=*442&print=pebbles&chart=riemann', [30, 100], 1, { sig: '*442', ball: [1, 0, 0, 0, -1, 0, 0, 0, -1] }],
+  ['k=5.&print=pebbles&chart=riemann', [100]],
   ['k=*532&print=quotient&chart=projdisc', [100]],
   ['k=332&print=pebbles&chart=mercator', [100]],
   ['k=2*i&print=pebbles', [10, 100]],
@@ -114,10 +117,10 @@ const views = [
 const density = Number(process.env.DPR ?? 1);
 await probe(async (open) => {
   const all = [];
-  for (const [hash, steps, deviceScaleFactor = density] of share(views)) {
+  for (const [hash, steps, deviceScaleFactor = density, start] of share(views)) {
     // With less motion asked for, a scroll goes its whole way at once and its steps are known.
     const page = await open('#' + hash, { deviceScaleFactor, reducedMotion: 'reduce' });
-    const results = await page.evaluate(measure, [steps, hz]);
+    const results = await page.evaluate(measure, [steps, hz, start]);
     console.log(hash);
     console.table(results);
     // In the plane every point goes as far as the hand.

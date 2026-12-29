@@ -1,6 +1,7 @@
 // The finite groups by Conway type. Each gives its generating motions, an
 // observer off every axis and the named points.
 import { I3, ORIGIN, TAU, apply, cross, inv, mul, rotation, spaces, times, unit } from '../math.js';
+import { quaternionOf, turnOf } from '../math.js';
 import { mirrored } from './tiles.js';
 import { featureIn, triangular } from './triangle.js';
 
@@ -119,19 +120,12 @@ const families = {
   '*nnn': (...orders) => polyhedral(orders, true),
 };
 
-// A saved view is a quaternion, with the opposite of the usual sign of w. That is the four numbers of
-// the turn in another order, and the same change of order leads back.
-const reorder = ([a, b, c, d]) => [-d, c, b, -a];
-const viewOf = (m) => ({ numbers: reorder(S.spinor(m)) });
-function savedView(numbers) {
-  const four = reorder(numbers);
-  const size = Math.hypot(...four);
-  if (size > 1e-8 && isFinite(size)) return S.matrixOf(unit(four, size), 1);
-}
+// A saved view is a turn.
+const viewOf = (m) => ({ numbers: quaternionOf(m) });
 
 export function sphere({ sig, type, orders, corners }) {
   const family = families[sig] ?? families[type];
-  const found = { opening: lateral, savedView, viewOf, ...family(...orders, ...corners) };
+  const found = { opening: lateral, savedView: turnOf, viewOf, ...family(...orders, ...corners) };
   // The full app never stands on a sphere behind a mirror, and both sides of one have
   // the same view.
   const mirror = found.steps.find((M) => S.hand(M) < 0);

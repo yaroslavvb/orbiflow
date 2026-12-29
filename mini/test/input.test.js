@@ -6,7 +6,7 @@ import { trail } from '../input/trail.js';
 import { ORIGIN, mul, near, placeOf, total } from '../math.js';
 import { pacing } from '../timing.js';
 import { decode, encode } from '../viewer/link.js';
-import { close, dice, load, sampleFor, screens, shaped, stand, tick } from './kit.js';
+import { close, dice, heldBy, load, sampleFor, screens, shaped, spaceOf, stand, tick } from './kit.js';
 
 // One notch of a mouse's wheel, away from the hand, as Chrome on a Mac tells of it.
 const notch = { deltaY: -4.000244140625, wheelDeltaY: 120 };
@@ -111,7 +111,7 @@ test('wheel and trackpad actions stay distinct across all projections', () => {
     step(45);
     close(eye.pose().zoom, zoomed.zoom);
     if (chart.level) assert.deepEqual(eye.pose(), zoomed);
-    else assert.notDeepEqual(eye.pose().matrix, zoomed.matrix, id);
+    else assert.notDeepEqual(heldBy(chart, eye.pose()), heldBy(chart, zoomed), id);
     // Two fingers on a trackpad part and turn, as Safari tells of them, and then rest.
     const before = turned();
     send('gesturestart', { scale: 1, rotation: 0 });
@@ -136,11 +136,12 @@ test('a scroll twice as long goes twice as far, in every chart', () => {
     function way(deltaX, deltaY) {
       const state = load(`#k=${sampleFor(chart)}&chart=${id}&paused=1`);
       const { eye, step, send } = stand(state);
-      const { G } = state.scene;
-      const before = eye.pose().course;
+      const G = spaceOf(state);
+      const seen = () => (chart.ball ? eye.pose().ball : eye.pose().course);
+      const before = seen();
       send('wheel', { deltaX, deltaY, at: middleOf(chart, eye) });
       step(8);
-      return G.dist(ORIGIN, placeOf(mul(G.inverse(before), eye.pose().course)));
+      return G.dist(ORIGIN, placeOf(mul(G.inverse(before), seen())));
     }
     close(way(162, 2) / way(40.5, 0.5), 4, id, 0.02);
     if (kind !== 'strip') close(way(2, 162) / way(0.5, 40.5), 4, id, 0.02);

@@ -1,6 +1,7 @@
 // The flat groups: seventeen that fill the plane, with cells of area 2, and seven friezes. Each
 // gives its generating motions, an observer off every axis so that no stabilizer hides a side,
-// the opening view and the named points.
+// the opening view, the named points and, for the plane, after how much across and up the
+// pattern repeats.
 import { I3, TAU, compose, flip, mul, rotation, spaces } from '../math.js';
 import { column, mirrored } from './tiles.js';
 import { featureIn, triangular } from './triangle.js';
@@ -30,6 +31,7 @@ function triangle(orders, area, [u, v], parts = (...abc) => triangular(E, abc, o
   return {
     center: at(u * w, v * y),
     opening: shift(w / 2, y / (orders[0] === 6 ? 3 : 2)),
+    repeat: [2 * w, 2 * slope * w],
     ...parts(at(0, 0), at(w, y), right ? at(w, 0) : at(0, 2 * y)),
   };
 }
@@ -45,6 +47,7 @@ const [cone, corner] = ['cone', 'corner'].map((kind) => (x, y) => feature(kind, 
 const around = (kind, x, y) => [kind(0, 0), kind(x, 0), kind(x, y), kind(0, y)];
 const between = { opening: shift(1, 0.5) };
 const squares = { tiles: square(0.5) };
+const oblong = [2 * wide, 2 * high];
 
 // A frieze fills a strip two units high, with a period of two. An infinite order is an end of it,
 // where it goes on for ever. We cut it there, at a rim. That is no motion of the group, but the
@@ -69,6 +72,7 @@ const groups = {
   o: row([0.137 * wide, 0.289 * high], [shift(wide, 0), shift(0, high)], [free(0, 0)], {
     opening: I3,
     tiles: half(wide / 2),
+    repeat: oblong,
   }),
   2222: row([0.542, 0.286], [shift(2, 0), shift(0, 2), turn(1, 0)], around(cone, 1, 1), squares),
   '**': row([0.274, 0.578], [level(0), level(1), shift(2, 0)], [mirror(0, 0), mirror(0, 1)], between),
@@ -86,7 +90,7 @@ const groups = {
     [0.542 * wide, 0.286 * high],
     [level(0), level(high), upright(0), upright(wide)],
     around(corner, wide, high),
-    { opening: shift(Math.SQRT1_2, Math.SQRT1_2), tiles: square(high / 2) },
+    { opening: shift(Math.SQRT1_2, Math.SQRT1_2), tiles: square(high / 2), repeat: oblong },
   ),
   '*632': triangle([6, 3, 2], 2, [0.563, 0.867]),
   632: triangle([6, 3, 2], 1, [0.563, 0.867]),
@@ -119,5 +123,6 @@ function viewOf(pose) {
 export function flat({ sig }) {
   // 236 and *263 are other spellings of 632 and *632.
   const key = sig.replace(/[\di]+/g, (run) => [...run].sort().reverse().join(''));
-  return { opening: shift(0.5, 0.5), tiles: half(0.5), ...groups[key], savedView, viewOf };
+  const usual = { opening: shift(0.5, 0.5), tiles: half(0.5), repeat: [4, 4] };
+  return { ...usual, ...groups[key], savedView, viewOf };
 }

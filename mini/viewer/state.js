@@ -37,7 +37,7 @@ function pathOf({ scene, dir }) {
 
 export function update(old, patch) {
   // Where the camera is to stand is no part of the state.
-  const { sig, tc, print, chart, pose, zoom, pan, v, ...settings } = {
+  const { sig, tc, print, chart, pose, zoom, pan, ball, v, ...settings } = {
     print: old.print?.id,
     chart: old.chart?.id,
     ...patch,

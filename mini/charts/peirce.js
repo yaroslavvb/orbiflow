@@ -95,6 +95,6 @@ export const backGLSL = `
       if (square.y < 0.) root.y = -root.y;
       w = dot(root,w) < 0. ? -root : root;
       z = fold+w;
-      q = toModel(z);
+      q = toModel(z,ball);
     }
     return z;`;

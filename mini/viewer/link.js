@@ -2,6 +2,7 @@
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
 import { landing } from '../landing.js';
+import { quaternionOf, turnOf } from '../math.js';
 
 const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.2 };
 
@@ -27,15 +28,18 @@ function readCamera(text) {
 }
 // The v of a link from the full app: some numbers, and f for a view from behind.
 const readView = (v) => v && { numbers: numbers(v.replace(/_f$/, '')), turned: v.endsWith('_f') };
+// How the ball of a chart is turned, for both apps.
+const ballOf = ({ chart }, pose) => chart.ball && words(quaternionOf(pose.ball));
 
 export function decode(hash) {
   const link = { ...usual, ...read(hash) };
-  // The full app can turn Riemann's ball. Its z and pan are about another place then than here.
-  const { k, tc, chart, dir, rate, nozzle, z, ball } = link;
+  const { k, tc, chart, dir, rate, nozzle, z } = link;
   const pan = numbers(link.pan);
   const pose = readCamera(link.camera);
   // How far the picture was panned says nothing without the chart that it was panned in.
   if (pose && chart && !charts.some((c) => c.id === chart)) pose.pan = [0, 0];
+  // We do not have every ball of the full app, and what is in the middle of another one is another place.
+  const seen = !link.ball || charts.some((c) => c.ball && c.id === chart);
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
@@ -48,8 +52,9 @@ export function decode(hash) {
     rate,
     nozzle,
     v: readView(link.v),
-    zoom: !ball && within(z, zoomRange) ? +z : undefined,
-    pan: !ball && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+    zoom: seen && within(z, zoomRange) ? +z : undefined,
+    pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+    ball: turnOf(numbers(link.ball)),
     pose,
   };
 }
@@ -68,6 +73,7 @@ export function encode(state, pose) {
     rate,
     nozzle,
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
+    ball: pose && ballOf(state, pose),
   };
   const said = new URLSearchParams(Object.entries(link).filter(([key, value]) => value !== usual[key]));
   // Spacesheep keeps a view in its own address bar, but not one with a star in it.
@@ -92,6 +98,7 @@ export function fullLink(state, pose, here) {
     link.set('v', words(v.numbers) + (v.turned ? '_f' : ''));
     if (Math.abs(pose.zoom - 1) > 5e-4) link.set('z', +pose.zoom.toFixed(3));
     if (pose.pan.some((x) => Math.abs(x) > 5e-4)) link.set('pan', words(pose.pan, 4));
+    if (state.chart.ball) link.set('ball', ballOf(state, pose));
   }
   return fullApp(here) + '#' + link;
 }

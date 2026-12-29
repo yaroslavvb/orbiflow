@@ -35,6 +35,11 @@ export const shaped = charts.map(({ on, ...chart }) => {
   return { ...chart, ...on?.(scene, tc) };
 });
 
+// What a hand moves in a chart, the matrix of the view or the turn of a ball that the model lies on, and the space
+// that this is a motion of.
+export const heldBy = ({ ball }, pose) => (ball ? pose.ball : pose.matrix);
+export const spaceOf = ({ chart, scene }) => (chart.ball ?? scene).G;
+
 // A rosette has the group and the cell of a ball that has a second pole.
 export const ballOf = (sig) => sig.replace(/^(\*?)(\d*)\.$/, (_, star, n) => star + n + n || '1');
 

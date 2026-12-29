@@ -10,9 +10,10 @@ function exercise({ sig, chart, pans, level, up }) {
   const check = (ok, label) => {
     if (!ok) throw Error([sig, chart, label].join(' '));
   };
-  const camera = () => new URLSearchParams(mini.link().slice(1)).get('camera').split('_');
-  const matrix = () => camera().slice(3, 12).join();
-  const position = pans ? () => camera().slice(1, 3).join() : matrix;
+  const said = (key) => new URLSearchParams(mini.link().slice(1)).get(key);
+  // A hand turns the ball of a chart that has one, and leaves the matrix.
+  const matrix = () => said('ball') ?? said('camera').split('_').slice(3, 12).join();
+  const position = pans ? () => said('camera').split('_').slice(1, 3).join() : matrix;
   function send(type, pointerId, x = 0, y = 0, pointerType = 'touch', above = up) {
     const event = new PointerEvent('pointer' + type, {
       pointerId,
