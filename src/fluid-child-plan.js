@@ -356,8 +356,14 @@ const STRIP_MOST = 1.54;
 const STRIP_PX = 1.1;
 /** The halves of that window where the line is in the pane's middle. */
 const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(STRIP_MOST, bandHeight(Math.min(W, H) / (2 * S)) / HYP_WIN_OPAQUE)];
+/**
+ * The farthest that the pane goes along the line with such a window in it. A window lays its ink by the whole way of a texel's place home, whose numbers grow as that place's own do, and at some seven units a card has no digits left of the two together: at half zoom on a window of 1717 px
+ * the last two units to either side were noise (Mon 28 Dec 2026). A pane that shows more has the piece's own ink from side to side, and zoomed out so far that is as fine as the screen.
+ */
+const STRIP_LONG = 6;
 // It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands.
 function stripWindow(g, W, H) {
+  if (Math.max(W, H) / (2 * g.S) > STRIP_LONG) return noWindow(0.92);
   const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room);
   return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [win.winHalf[0], (hi - lo) / 2] } : noWindow(win.wantHalfR);
 }

@@ -179,7 +179,10 @@ test('the fluid\'s shutter reads each moment where the picture stood, to the pix
 
 test('the fluid\'s fine window lies on the band, over what the pane shows of the strip, wherever its line stands; and how fine the ink is there is told by the strip\'s own scales', () => {
   eachLook((G, what) => {
-    const plan = computeHypChildPlan('geodesic', { W: G.W, H: G.H, zoom: G.zoom, G }), [cx, cy] = plan.winCenter, [hx, hy] = plan.winHalf;
+    const plan = computeHypChildPlan('geodesic', { W: G.W, H: G.H, zoom: G.zoom, G });
+    // (a pane that goes farther along the line than a card has digits for a window's ink has none: at half zoom its ends were noise)
+    if (Math.max(G.W, G.H) / (2 * G.S) > 6) { assert.equal(plan.visible, false, what); return; }
+    const [cx, cy] = plan.winCenter, [hx, hy] = plan.winHalf;
     assert.equal(plan.winMode, WIN_BAND, what);
     let out = 0;
     for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
