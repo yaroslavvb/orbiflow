@@ -34151,15 +34151,17 @@ By principle:
 5. **What shows when.** A view without reversed time needs some eight seconds until the older ink has gone. On a page that is paused the slider changes only the nozzles there.
 6. The size stands in the link (`nozzle=0.5`) where it is not the usual one. "Full" always takes it along, for the full app opens with large nozzles.
 
-`mini/prints/jets/stream.js` is the whole law, `nozzles.js` has the places and `film.js` begins again for another flow. Mini has 9,049 lines, 146 more.
+`mini/prints/jets/stream.js` is the whole law, `nozzles.js` has the places and `film.js` begins again for another flow. Mini has 9,054 lines, 149 more.
 
 **How it was checked.**
 
-- *In Chrome on the mini*: the key held by a mouse, the slider under it, the arrows on it and the link; no row under another print; on the opening view, which runs partly backwards, on `2223` and at the size of his phone. The light of small nozzles, of balls and of small ones again on three views, two of them on film: the last is the first to a part in fifteen. Then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter, as before each release of Mini, and the light at 120 pictures a second.
-- *The shader's own text* run as JavaScript: a small nozzle keeps its size, and at a thin jet too; a ball swells, is shut for 42 % of a round and has a point at both ends; what comes under a mouth that is shut loses its ink; from one end of the slider to the other a nozzle only grows. And the film: after a change every sheet is laid anew once, in even steps and while the pattern goes on, and no sheet is left over.
-- *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
-- *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
-- Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.
+- *Three readers* tried to find faults in the first releases, one with a hand on the slider, one with the code and one with the pictures. Theirs are the leaps, the two fingers, the low window, a picture that a slide could leave soft for good, the old view that was none, the balls that were cut flat, and the ink that ran through a dark ball. All of that is mended.
+- *The old view*: 121 surfaces of the catalog, without a symmetry of time or color, drawn at 1 beside the morning's version, on the lab machines' own chips, and nine views close up, four of them with time turned round. Where a flow comes to rest the two can hardly be told apart. Where it swirls the swirls differ. At 0.2 nine views are those of the version before.
+- *The flow of the large nozzles* on all 559 links of the list, with every kind of clock: none runs away.
+- *The shader's own text* run as JavaScript, and the page's fluid on a card that draws nothing: the size of a nozzle and its dark part over a round, the melting of two balls, the wiping and the swallowing; a film solved anew for other jets on five kinds of clock, there and back, in which every sheet and every wind belongs to its moment; never more than four jets near a place, at both ends of the slider and on the whole catalog.
+- *In Chrome on the mini*: the key held by a mouse and by the keyboard, the slider by a mouse, two fingers and the arrows, the link, a low window; the light of small nozzles, of balls and of small ones again on three views; the largest step of the opening view's picture under the slider, 1.4 levels of 255 in the mean below 0.75 and 3.5 where the flow changes; then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter.
+- *What it costs*: a picture 3 to 6 % more than before at any size. While the ink of a film is laid anew, about three times a picture at rest.
+- Mini's unit tests, 205 of 205, the Motion Blur Lab's 87 of 87, and 27 of 27 beside the full app and its links.
 
 ## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
 

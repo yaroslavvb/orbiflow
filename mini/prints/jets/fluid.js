@@ -97,7 +97,10 @@ export function fluid(gpu, scene, run, tc, source, image) {
   let owed;
   return function advance({ delta, step: way = 0, view: { paused }, nozzle, scale }) {
     const other = nozzle !== constants.nozzle;
-    if (other && turned && laid) due = Math.max(due, laid + soak);
+    if (other && turned && laid) {
+      due = Math.max(due, laid + soak);
+      march ??= solve(); // for its programs take a while to build, and the slider can lead to another flow
+    }
     constants.nozzle = nozzle;
     const next = source.jets(nozzle);
     if (next !== jets) blow(next);
