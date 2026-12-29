@@ -123,7 +123,7 @@ const evaluate = (expression) => `
   }`;
 
 // The sheets of a fluid, and the passes that fill them with expressions of p that call its functions.
-export function atlas(gpu, scene, { m, first, divisions, phases }, functions, constants) {
+export function atlas(gpu, scene, { m, first, divisions, phases }, functions, given) {
   // The pages in a row and the rows, as nearly square as they allow.
   function sideOf(planes) {
     const columns = Math.ceil(Math.sqrt(phases * planes));
@@ -133,7 +133,7 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
   const { world, low, span } = scene;
   const common = { world, low, span, divisions, phases, first: first / m, flowSide: sideOf(1) };
   const code = scene.glsl + atlasGLSL;
-  const bake = gpu.pass(code + seams, constants);
+  const bake = gpu.pass(code + seams, given);
 
   // What makes sheets with the pages for so many shifts. Their lookup has so many texels to a page,
   // across and up, and so has a sheet that is not told a size. An address rounded to half floats
@@ -151,7 +151,7 @@ export function atlas(gpu, scene, { m, first, divisions, phases }, functions, co
   }
   // A pass that fills a sheet with an expression of p.
   function pass(expression) {
-    const fill = gpu.pass(code + texels + functions + evaluate(expression), constants);
+    const fill = gpu.pass(code + texels + functions + evaluate(expression), given);
     return (target, inputs) => fill(target, { ...inputs, ...target.layout });
   }
   return { sideOf, sheetsOf, pass };

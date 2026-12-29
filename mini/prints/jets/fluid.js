@@ -31,10 +31,11 @@ export function fluid(gpu, surface, tc) {
   const source = sourceOf(scene, tc);
   const { planes } = source.uniforms; // of ink for each clock
   const pressure = pressureOf(scene.span);
-  const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
+  // What all passes are given. The size of the nozzles changes in it from picture to picture.
+  const given = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
   const moving = flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + imageGLSL;
   const code = moving + source.glsl + walkGLSL + inkGLSL;
-  const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
+  const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, given);
 
   const [side] = sideOf(1); // the pages of the flow in a row
   const shape = sideOf(planes); // those of the ink, and the rows
@@ -59,8 +60,8 @@ export function fluid(gpu, surface, tc) {
   let march;
   if (image) develop(film, pass, gpu.load(image));
   else march = solver({ scene, pass, sheetsOf, flowSheet, film, winds, dt: stretch / 4 });
-  constants.lists = flowSheet();
-  pass('nearby(uv)')(constants.lists);
+  given.lists = flowSheet();
+  pass('nearby(uv)')(given.lists);
 
   let quarters = 0; // of the stretches that are solved
   let steps = image ? long - soak : 0;
@@ -79,11 +80,11 @@ export function fluid(gpu, surface, tc) {
   let shown = -1; // and its step
   let owed;
   return function advance({ delta, step: way = 0, paused, nozzle, scale }) {
-    const other = nozzle !== constants.nozzle;
+    const other = nozzle !== given.nozzle;
     if (other && laid) due = laid + soak;
     if (!paused || turned) more = 0;
     else more = other && laid ? PERIOD * pictureHz : Math.max(0, more - 1);
-    constants.nozzle = nozzle;
+    given.nozzle = nozzle;
     // The pattern stands still during a solve. Its flow takes most of the time, and once that is
     // known the ink of the last periods follows at once.
     if (turned && steps < long) owed = film.known() ? long - steps : 20;

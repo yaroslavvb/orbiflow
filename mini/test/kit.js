@@ -187,7 +187,7 @@ export function fingers(ways, lifts, rate = 120) {
 }
 
 // The Jets of a link on a card that draws nothing. It tells of every pass by its
-// target and its inputs, and knows the constants of all and how many fields are in use.
+// target and its inputs, and knows what was given to all and how many fields are in use.
 // Nothing may use a field that was given back.
 export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   const { scene, print, tc } = load(hash);
@@ -204,8 +204,8 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
     },
     load: ({ width, height }) => gpu.field(width, height),
     mipmap: ({ mipmaps }) => assert.ok(mipmaps, 'only a field with mip levels can be shown'),
-    pass(code, constants) {
-      Object.assign(uniforms, constants);
+    pass(code, given) {
+      Object.assign(uniforms, given);
       const [, name = ''] = code.match(/pack\((.*),turn\)/) ?? [];
       made(name, code);
       return (target, inputs) => {
