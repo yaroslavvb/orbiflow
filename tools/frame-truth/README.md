@@ -46,6 +46,9 @@ motion lost before that was sure is told as soon as it is. Ground without a prin
 the page has moved for a second and a half and nothing is seen to move there, the page's line has its star again. It is silent too while another program's window lies over
 the page, or where the page stands in a frame, as on Spacesheep.
 
+The part of macOS that reads the screen (`replayd`) ends at times. Then the squares count and the star is back, until the
+reader has come up again: the counter tries after 1, 2, 5, 15 and then every 30 seconds, and ends one that hangs.
+
 `./picture-watch --selftest` runs its rule on made-up refreshes and on the ones of his recording of that day, where it
 finds all 65 that had no new picture.
 

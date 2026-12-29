@@ -34087,6 +34087,8 @@ By principle:
 
 **Built.** The helper keeps one square on the screen that the page is on, while the page listens ([`tools/frame-truth/README.md`](tools/frame-truth/README.md), "The square that stays"). Lost a second, without it and with it: Mini 21.4 and 1.1 by eight turns, the full app 14.3 and 2.1 by six.
 
+**And** at 17:15 the service of macOS that reads the screen ended, and his page in Mini stayed on the squares with its star back. The helper tries again now until it is there, and ends a reader that hangs.
+
 **His to decide.** Whether the full app should always take the three refreshes: with the square it then lost none in two starts, and the picture follows the hand 17 ms later than on the visits that have two now.
 
 **Not tried.** The Dell, his own Chrome, a panel at 120. **Known.** Only a Mac with the helper gains.
