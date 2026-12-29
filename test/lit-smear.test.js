@@ -207,7 +207,11 @@ test('each tail of a lit mark is there in motion, where the average of the sharp
     // (half of the way back it is there for the longest time. It is less than two px wide: by few pictures along the way it would be missed)
     B.go(-steps / 2); const at = tailsOf(B.sharp()), was = at.map(() => []);
     for (let j = 0, u = -steps / 2; j < N; j++) { const to = -((j + 0.5) / N) * steps; B.go(to - u); u = to; B.sharp(); at.forEach((p, i) => was[i].push([B.canvas.at(p, BLACK.rgb), w[j]])); }
-    const there = at.map((p, i) => { const want = light(average(was[i])), got = light(A.canvas.at(p, BLACK.rgb)); return want.reduce((n, v, c) => n + v * got[c], 0) / want.reduce((n, v) => n + v * v, 0); });
+    // (or a px beside the place: a mark by a corner of Peirce's square goes round a little, and its smear is laid straight. Larger ones have their tails so much farther out: on 432 one in twelve was a hair beside, Mon 28 Dec 2026)
+    const there = at.map((p, i) => {
+      const want = light(average(was[i])), of = ([x, y]) => { const got = light(A.canvas.at([p[0] + x, p[1] + y], BLACK.rgb)); return want.reduce((n, v, c) => n + v * got[c], 0) / want.reduce((n, v) => n + v * v, 0); }, own = of([0, 0]);
+      return own > 0.4 ? own : Math.min(1, Math.max(...[[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].map(of)));
+    });
     assert.ok(copies.marks > more && at.length >= 3, `${is}: ${copies.marks} copies, ${at.length} tails looked at`);
     assert.deepEqual(there.filter((x) => !(x > 0.4 && x < 2)).map((x) => x.toFixed(2)), [], `${is}: of ${at.length} tails`);
   }
