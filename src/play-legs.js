@@ -130,6 +130,8 @@ function legsBy(on, times, every, most, isTurned) {
 }
 
 export function createPlayLegs({ deps, state, onBall, getTcBase }) {
+  /** Is it a flat surface, on Riemann's sphere? (The page keeps the chart of the last flat one while another kind is up: until Mon 28 Dec 2026 one look at a wallpaper there took the legs from every ball and every hyperbolic surface after it, and their flowers were out of step.) */
+  const isFlatOnBall = (m) => m?.kind === 'E' && onBall();
   const inMiddle = (c) => Math.hypot(c.at, c.off) < MIDDLE;
   /** The point whose likes are the places of the way: the one that stands in the middle, or of those that it leads over the one of the highest order, the nearest. (His view of 27 Dec stood 0.10 from a 2-center: he speaks of the 6-centers.) */
   const markOf = (points) => least(points.filter(inMiddle), (c) => Math.hypot(c.at, c.off)) || least(points, (c) => Math.abs(c.off) + 1e-3 * Math.abs(c.at) - c.order);
@@ -201,7 +203,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
   /** The legs of a way from where the picture stands (paceOf's), or null where it has no next place. */
   function legsOf(line) {
     const m = deps.page.view.m, G = line.pan ? deps.getDisc()?.paintView?.()?.sphereGeom : null;
-    if (!m || m.kind === 'B' || onBall() || !(line.len > 0) || (line.pan && !G)) return null;
+    if (!m || m.kind === 'B' || isFlatOnBall(m) || !(line.len > 0) || (line.pan && !G)) return null;
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
     // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point.
     //  How fast a dot goes there: leastWay. The nearest may be behind: along a mirror of ∗332 a three has the next like it 110 degrees off on the one side and 250 on the other)
@@ -225,7 +227,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
    */
   function leastWay({ axis, pan, len }) {
     const m = deps.page.view.m;
-    if (onBall()) return axis && deps.isRosette(m) ? TURN : 0;               // (a rosette on Riemann's sphere has one axis, and its two ends are not alike)
+    if (isFlatOnBall(m)) return axis && deps.isRosette(m) ? TURN : 0;        // (a rosette on Riemann's sphere has one axis, and its two ends are not alike)
     if (m?.kind !== 'S' || !(len > 0)) return 0;                             // (a swipe over a sheet of the ball leads off every line)
     const points = pointsIn(m, len, deps.orderAt);
     if (pan) return points.length ? 0 : (len * TC_PERIOD) / legsBy([{ d: len }], [0, 0], TC_PERIOD, FAST, false)[0].time;
