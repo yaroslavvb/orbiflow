@@ -103,14 +103,16 @@ export function createGenOmit(kind, grp, M, wall = null) {
 
   const set = kind === 'S' ? null : walkOf(grp);
 
-  // (a point is carried over one wall after another, seven on the average of ∗237: Math.hypot took more of the time than all the rest)
+  // (every stretch of mirror in a moving picture is carried into the piece, 22,800 of ∗237 on a laptop, over one wall after another. So the walls and the motions back over them stand in two rows of numbers here, and there is no Math.hypot in it, which took more of the time than all the rest)
+  const ways = kind === 'H' ? set.walls.length : 0, wallAt = new Float64Array(3 * ways), backBy = new Float64Array(6 * ways);
+  for (let i = 0; i < ways; i++) { wallAt.set(set.walls[i].w, 3 * i); backBy.set(set.walls[i].gInv.slice(0, 6), 6 * i); }
   const foldHPoint = (x0, x1) => {
     let q0 = x0, q1 = x1, q2 = Math.sqrt(1 + x0 * x0 + x1 * x1);
     for (let s = 0; s < 400; s++) {
-      const best = backOverWall(set.walls, q0, q1, q2);
-      if (!best) break;
-      const nq0 = best[0] * q0 + best[1] * q1 + best[2] * q2;
-      const nq1 = best[3] * q0 + best[4] * q1 + best[5] * q2;
+      let best = -1, bd = q2 * (1 - 1e-9);
+      for (let i = 0, o = 0; i < ways; i++, o += 3) { const dd = q2 * wallAt[o + 2] - q0 * wallAt[o] - q1 * wallAt[o + 1]; if (dd < bd) { bd = dd; best = i; } }
+      if (best < 0) break;
+      const o = 6 * best, nq0 = backBy[o] * q0 + backBy[o + 1] * q1 + backBy[o + 2] * q2, nq1 = backBy[o + 3] * q0 + backBy[o + 4] * q1 + backBy[o + 5] * q2;
       q0 = nq0; q1 = nq1; q2 = Math.sqrt(1 + nq0 * nq0 + nq1 * nq1);
     }
     return [q0, q1, q2];
