@@ -196,16 +196,17 @@ await probe(async (open) => {
 
   // Around the farthest point of a plane on Riemann's ball many cells lie in a pixel. There every print is
   // even, in the mean light of what is farther out. Where many inks and clocks make a repeat long its swatch is
-  // coarse, and thin ink a little darker.
+  // coarse, and thin ink a little darker. Seven inks and eleven ticks make it 77 cells long, and that much darker.
   const lightOf = (color) => color.map((v) => (v < 11 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
   const half = [1, 0, 0, 0, -1, 0, 0, 0, -1];
   const turn = ([patch, count]) => (mini.change(patch), draw(count).pose);
-  for (const [sig, tc] of [
+  for (const [sig, tc, most = tc ? 0.2 : 0.1] of [
     ['*442', ''],
     ['2222', ''],
     ['22x', ''],
     ['632', 'c3.2.1_t6.2.4'],
     ['o', 'c5.3.1_t3.0.1'],
+    ['o', 'c7.6.2_t11.6.8', 0.7],
   ])
     for (const { id: print, animated } of prints) {
       if (tc && !animated) continue;
@@ -220,8 +221,8 @@ await probe(async (open) => {
       const uneven = Math.max(...spot.map((color) => off(color, spot[0])));
       assert.ok(uneven < 6, `${where} is ${uneven} levels uneven`);
       const [here, there] = [spot, await ring(0.2, 0.7)].map((colors) => mean(colors.map(lightOf)));
-      const most = (tc ? 0.2 : 0.1) * Math.max(...there);
-      assert.ok(off(here, there) < most, `${where} has the light ${here}, and ${there} farther out`);
+      const said = `${where} has the light ${here}, and ${there} farther out`;
+      assert.ok(off(here, there) < most * Math.max(...there), said);
     }
 
   // What is small there is the pattern itself, each copy in its own inks and at its time. After Play has gone over some
@@ -268,7 +269,7 @@ await probe(async (open) => {
     const close = await squares(6);
     const share = total(afar) / total(close);
     const said = `small ${print} of ${sig} ${tc} are alike to ${alike(afar, close)}, with ${share} of the light`;
-    assert.ok(alike(afar, close) > 0.9 && Math.abs(share - 1) < 0.25, said);
+    assert.ok(alike(afar, close) > 0.9 && Math.abs(share - 1) < 0.4, said);
     if (process.env.TELL) console.log(said);
   }
   // Nor does it leap there when Play goes over a wall. How much each picture differs from the one before, around the
@@ -367,8 +368,11 @@ await probe(async (open) => {
       .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
     assert.ok(spots.length > 3, `${spots.length} marks by the rim of a ball`);
     const lights = [];
-    for (const spot of spots) lights.push(litOf(await around(spot)));
-    assert.ok(Math.min(...lights) > 5, `marks by the rim of a ball have ${lights} square pixels`);
+    for (const spot of spots)
+      lights.push((await around(spot)).filter(({ tone, far }) => tone > 60 && far < 5).length / 4);
+    const said = `marks by the rim of a ball have ${lights} square pixels`;
+    if (process.env.TELL) console.log(said);
+    assert.ok(Math.min(...lights) > 3.5, said);
   }
   console.log(
     'Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.',

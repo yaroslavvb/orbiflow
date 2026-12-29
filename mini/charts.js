@@ -22,6 +22,7 @@
 //   opposite   surfaces only with a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
 //   largest    how large the largest copies in sight are for a turn of its ball, beside those of the whole ball
+//   far        points that are too many walls away to go home over them one by one
 //   swatch     for copies as small as you like, a flat chart and how much of that the pattern repeats
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 // A surface opens in the first chart of its kind.
@@ -108,9 +109,10 @@ function logarithmic({ cost }) {
 const oneWay = (along, go) => ({ along, go, slide: (a, b, r) => (t) => go(-t * along(a, b, r)) });
 const straight = ([x], [u]) => u - x;
 const round = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
-// After how many of these steps to a copy of the cell its ink and its clock are the same again.
+// What a step to a copy of the cell does to that, and after how many of them its ink and its clock are the same again.
+const taken = (scene, tc, step) => fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
 function meeting(scene, tc, step) {
-  const [shift, delay, way] = fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
+  const [shift, delay, way] = taken(scene, tc, step);
   const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
   return range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
 }
@@ -148,7 +150,11 @@ const laid = (units, maps) => (scene, tc) => {
   const cells = scene.walls.some((w) => w.what.flip) ? 2 * turns : turns;
   const setting = units * Math.sqrt(Math.max(1, cells / 2));
   const repeat = scene.repeat.map((d, i) => d * meeting(scene, tc, spaces.E.slide(d, i * quarter)));
-  return { ...maps(setting), uniforms: { setting }, swatch: { chart: plane, repeat } };
+  // Two steps at once never turn time round, so any number of them only adds to the shift and the delay.
+  const steps = times(2, scene.repeat);
+  const drift = steps.flatMap((d, i) => taken(scene, tc, spaces.E.slide(d, i * quarter)).slice(0, 2));
+  const uniforms = { setting, steps, drift };
+  return { ...maps(setting), uniforms, far: true, swatch: { chart: { ...plane, far: true }, repeat } };
 };
 
 // Translations of the hyperbolic plane across and up the picture.

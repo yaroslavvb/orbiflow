@@ -8,7 +8,7 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
-import { lay, layout, swatchGLSL } from './render/swatch.js';
+import { farGLSL, lay, layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -52,12 +52,12 @@ const sampleGLSL = `
 //
 // A float has seven digits, too few for a point far out. So what folds is the frame that
 // stands at the pixel.
-const pictureGLSL = ({ swatch }) => `
+const pictureGLSL = ({ far, swatch }) => `
   uniform mat3 base; // what the numbers of the walls and the camera are seen from
   uniform vec4 camera, tile;
   uniform float time;
   uniform float fine; // the size of this pass beside that of the canvas
-  ${swatch ? swatchGLSL : ''}
+  ${far ? farGLSL : ''} ${swatch ? swatchGLSL : ''}
   void main() {
     vec2 z = through();
     vec3 q = toModel(z,ball);
@@ -65,7 +65,7 @@ const pictureGLSL = ({ swatch }) => `
     float rim = chartEdge(z)*lens.z;
     if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
     vec4 frame = after(camera,tile.w,stand(q)), copy = tile;
-    ${swatch ? 'comeHome(frame);' : ''}
+    ${far ? 'comeHome(frame,copy);' : ''}
     Sample s;
     fold(frame,copy);
     mat3 there = base*matrixOf(frame,copy.w);

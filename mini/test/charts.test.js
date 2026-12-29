@@ -58,6 +58,12 @@ test('the swatch of a plane has one whole repeat of the pattern, with its inks a
   const { E } = spaces;
   const roll = dice(7);
   const some = (k, n) => range(k).map(() => Math.floor(n * roll()));
+  // The same copy, but for whole turns of its inks and of its clock.
+  function alike([shift, delay, ...signs], b, label) {
+    const [x, y] = [shift - b[0], delay - b[1]];
+    close([x, y], [x, y].map(Math.round), label, 1e-6);
+    assert.deepEqual(signs, b.slice(2), label);
+  }
   let told = 0;
   for (const sig of catalog.filter((sig) => load('#k=' + sig).chart.kind === 'E')) {
     const { scene, chart } = load(`#k=${sig}&chart=proj`);
@@ -73,18 +79,31 @@ test('the swatch of a plane has one whole repeat of the pattern, with its inks a
     }
     for (const input of all) {
       const tc = assign(scene, input);
-      const { repeat } = charts.find((c) => c.id === 'riemann').on(scene, tc).swatch;
+      // One fold ends after a hundred walls, and seven inks and eleven ticks need more.
+      const home = (pose) => range(5).reduce((p) => fold(scene, tc, p), pose);
+      const { uniforms, swatch } = charts.find((c) => c.id === 'riemann').on(scene, tc);
+      const { repeat } = swatch;
       told += repeat.some((d, i) => d > chart.swatch.repeat[i]);
       repeat.forEach((d, i) => {
         // The same place of the cell, in the same copy but for whole turns.
         const place = { matrix: E.lift([0.3, 1.1, 1]), copy: [0.1, 0.2, 1, 1] };
         const [here, there] = [place, { ...place, matrix: mul(E.slide(d, (i * TAU) / 4), place.matrix) }];
-        const [a, b] = [here, there].map((pose) => fold(scene, tc, pose));
+        const [a, b] = [here, there].map(home);
         close(b.matrix, a.matrix, sig, 1e-6);
-        const [shift, delay, ...signs] = b.copy.map((x, k) => (k < 2 ? x - a.copy[k] : x));
-        close([shift, delay], [shift, delay].map(Math.round), `${sig} ${tc.token}`, 1e-6);
-        assert.deepEqual(signs, a.copy.slice(2), sig);
+        alike(b.copy, a.copy, `${sig} ${tc.token}`);
       });
+      // A point that is far away goes home by whole steps, which only add to the shift and the delay.
+      const { steps, drift } = uniforms;
+      const [i, j] = some(2, 30).map((n) => n - 15);
+      const place = E.lift([0.3, 1.1, 1]);
+      const away = mul(E.lift([i * steps[0], j * steps[1], 1]), place);
+      const [shift, delay] = [0, 1].map((k) => i * drift[k] + j * drift[k + 2]);
+      const [over, by] = [
+        { matrix: away, copy: [0, 0, 1, 1] },
+        { matrix: place, copy: [shift, delay, 1, 1] },
+      ].map(home);
+      close(by.matrix, over.matrix, sig, 1e-6);
+      alike(by.copy, over.copy, `${sig} ${tc.token} by ${[i, j]} steps`);
     }
   }
   assert.ok(told > 40, 'inks and clocks make it longer');
