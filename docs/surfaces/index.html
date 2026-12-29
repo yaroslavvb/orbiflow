@@ -1,6 +1,5 @@
 <!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surfaces in Orbiflow</title>
 <meta name="description" content="207 famous models of surfaces, from the torus to the Gömböc. Each opens in Orbiflow, in 3D.">
@@ -13,19 +12,18 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-17%20-17%2034%2034%22%20fill%3D%22none%22%20stroke%3D%22%233cb8ab%22%20stroke-width%3D%222%22%3E%3Cellipse%20rx%3D%2215%22%20ry%3D%226%22%20transform%3D%22rotate(0)%22%2F%3E%3Cellipse%20rx%3D%2215%22%20ry%3D%226%22%20transform%3D%22rotate(60)%22%2F%3E%3Cellipse%20rx%3D%2215%22%20ry%3D%226%22%20transform%3D%22rotate(-60)%22%2F%3E%3C%2Fsvg%3E">
 <style>
 :root { --ground:#131317; --lift:#1e1e25; --ink:#ececf0; --soft:#b4b4bd; --faint:#8f8f9a; --teal:#5fc3b7; --pale:#86a5a1; color-scheme:dark;
-  --top:var(--ss-top,0px); --sans:"Helvetica Neue",Helvetica,Arial,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
-:root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; --pale:#587571; color-scheme:light }
+  --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
+:root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; --pale:#526e6a; color-scheme:light }
 * { box-sizing:border-box } [hidden], html:not(.js) .js-only { display:none !important }
-html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--top) + 66px) }
+html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--ss-top,0px) + 66px) }
 body { margin:0; color:var(--ink); font:15px/1.5 var(--sans) }
 h1,h2,h3,h4,p,ul { margin:0; padding:0; font-weight:400 } b,i { font-weight:400; font-style:normal }
 a,button { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation }
 button { padding:0; border:0; background:none; font:inherit; cursor:pointer }
 svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
 :focus-visible { outline:2px solid var(--teal); outline-offset:-1px; border-radius:8px }
-
 /* the bar (its shadow covers the hair's breadth that a phone's rounding leaves above it) */
-.bar { position:sticky; top:var(--top); z-index:2; display:flex; align-items:center; padding:5px 12px; background:var(--ground); box-shadow:0 -3px var(--ground); color:var(--soft) }
+.bar { position:sticky; top:var(--ss-top,0px); z-index:2; display:flex; align-items:center; padding:5px 12px; background:var(--ground); box-shadow:0 -3px var(--ground); color:var(--soft) }
 .bar::after { content:""; position:absolute; inset:100% 0 auto; height:12px; background:linear-gradient(var(--ground),transparent); pointer-events:none }
 .bar > a, .bar > button { display:grid; place-items:center; flex:none; min-width:44px; height:44px } .mark svg { width:28px; height:28px; color:var(--teal) }
 .find { position:relative; display:flex; align-items:center; width:min(300px,30vw) }
@@ -34,37 +32,32 @@ svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5;
 .find input:placeholder-shown { padding-right:4px; text-overflow:ellipsis } .find input::placeholder { color:var(--faint); font-size:15px; opacity:1 }
 .find input::-webkit-search-cancel-button { display:none }
 .clear, .shut { position:absolute; right:0; display:grid; place-items:center; width:44px; height:44px }
-
 /* The parts, and the legend of the symbols, are popovers with a key each. Where there is room they stand open in their places. */
 .panel { display:block; position:static; width:auto; margin:0; padding:0; border:0; background:none; color:inherit; overflow:visible }
 .parts-key, .ask { display:none !important } nav.panel { flex:1; display:flex }
 nav a { display:flex; align-items:center; justify-content:space-between; gap:28px; height:44px; padding:0 11px; white-space:nowrap }
 nav a[aria-current] { color:var(--ink) } nav i { display:none; color:var(--faint) }
-
 /* The wall. A tile lies on three rows of the grid (picture, name, symbols), so that these line up across the wall. */
 .wall { display:grid; grid-template-columns:repeat(auto-fill,minmax(127px,1fr)); padding:6px 10px 48px; overflow-x:clip }
 .card { grid-column:span 3; grid-row:span 3; padding:4px 14px 14px 10px; color:var(--soft); font-size:14px; line-height:1.45; text-wrap:pretty }
-h1 { display:inline-block; margin-bottom:8px; color:var(--ink); font:min(34px,10vw)/1.1 var(--serif); letter-spacing:-.02em }
-h1 a { display:inline-block; margin:-5px 0; padding:5px 0; color:var(--teal) } .card > small { margin-left:7px; color:var(--faint); font-size:13px }
+h1 { display:inline-block; margin-bottom:8px; color:var(--ink); font:min(34px,9.2vw)/1.1 var(--serif); letter-spacing:-.02em }
+h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .card > small { margin-left:7px; color:var(--faint); font-size:13px }
 .legend { display:flex; flex-wrap:wrap; gap:0 14px; margin-top:7px; color:var(--faint) } .answer:not(:empty) { font-size:16px } .card b { color:var(--ink) }
 .wall h2 { grid-row:span 3; display:grid; place-content:center; padding:0 6px 62px; font:23px/1.1 var(--serif); letter-spacing:-.01em; text-align:center; text-wrap:balance; outline-offset:-6px }
 .wall h2 small { margin-top:5px; color:var(--faint); font:13px/1 var(--sans); letter-spacing:0 }
-.model { grid-row:span 3; display:grid; grid-template-rows:subgrid; min-width:0; text-align:center }
+.model { grid-row:span 3; display:grid; grid-template:subgrid/100%; min-width:0; text-align:center }
 .go { grid-row:span 2; display:grid; grid-template-rows:subgrid; padding:0 4px; font-size:13.5px; line-height:17px; text-wrap:balance }
 .go img { display:block; width:100%; height:auto; padding:0 2px; transition:transform .12s } .go span { align-self:end } .go i { white-space:nowrap }
-.model p { display:flex; flex-wrap:wrap; justify-content:center; margin:0 -10px }
-.model p a, .year { display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px; color:var(--teal) }
-.model p .of, .card .of { color:var(--pale) } .model p .year { color:var(--faint) }
-/* (a short symbol that stands alone reaches out to the left for its 30 px, so that what one sees is centred) */
-.model a[style] { --reach:calc(28px - var(--glyphs)*7px); margin-left:calc(3px - var(--reach)); padding-left:var(--reach) }
-button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1px 0 4px; border:solid; border-width:0 1.3px 1.3px 0; opacity:.75; transform:rotate(45deg) }
-.open button.year::after { margin-top:8px; transform:rotate(225deg) }
-
+.model p { display:flex; justify-content:center; justify-content:safe center; margin:0 -10px }
+.model p a, .tell { flex:none; display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px; color:var(--teal) }
+.model p .of, .card .of { color:var(--pale) }
+/* Right of the symbols stands the arrow, and left of them as much room (or what there is), so that the symbols are in the middle. */
+.model p .tell { flex:0 1 40px; justify-content:start; padding-left:5px; color:var(--faint) } .js .model p::before { content:""; flex:0 99 40px }
+.tell::after { content:""; width:6px; height:6px; margin-top:4px; border:solid; border-width:0 1.4px 1.4px 0; transform:rotate(45deg) } .open .tell::after { margin-top:7px; transform:rotate(225deg) }
 /* the story: a band as wide as the window, and its model's tile a tab on it */
-.model.open { background:var(--lift); border-radius:14px 14px 0 0 }
+.model.open { background:var(--lift); border-radius:14px 14px 0 0 } .open p:has(a:nth-of-type(4)) { background:inherit; border-radius:10px }
 .story { position:relative; grid-column:1/-1; display:grid; grid-template-columns:240px minmax(0,1.25fr) minmax(0,1.1fr) minmax(0,.9fr); gap:0 48px;
-  margin:0 -10px 18px; padding:26px 64px 26px 32px; background:var(--lift) }
-.story:focus { outline:none; border-radius:0 }
+  margin:0 -10px 18px; padding:26px 64px 26px 32px; background:var(--lift) } .story:focus { outline:none; border-radius:0 }
 .see { grid-area:1/1; color:var(--teal); text-align:center } .see img { display:block; width:100%; height:auto }
 .see span { display:flex; align-items:center; justify-content:center; gap:7px; height:44px } .see svg { width:14px; height:14px }
 .tale { grid-area:1/2 } .story h3 { font:29px/1.15 var(--serif); letter-spacing:-.015em } .who { margin:6px 0 12px; color:var(--faint) }
@@ -75,7 +68,6 @@ button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1p
 .has .covers a { min-width:78px; color:var(--pale) } .has b { font-size:16px; line-height:20px } .has small { font-size:12px; line-height:15px }
 .read ul { list-style:none } .read a { display:flex; align-items:center; min-height:44px; padding:5px 0; font-size:14px; line-height:1.4 }
 .read a, .shut { color:var(--soft) } .shut { top:12px; right:12px }
-
 /* the answer to a hover and to a press */
 @media (hover:hover) {
   .bar a:hover, .bar button:hover, .model p :hover, .shut:hover, .read a:hover { color:var(--ink) }
@@ -84,26 +76,18 @@ button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1p
 }
 a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img { transform:scale(.96) }
 @media (prefers-reduced-motion:reduce) { .go img { transition:none; transform:none !important } }
-
-/* Three symbols and more leave no room for the year beside them: its arrow opens the story alone. */
-@media (min-width:641px) {
-  p[data-signs]:not(:has([hidden])) button { font-size:0 }
-  .model p[data-signs="4"] { margin-inline:-13px }
-  .model p[data-signs="4"] > * { padding-inline:1px; font-size:12.5px }
-  .open p[data-signs="4"] { background:inherit; border-radius:10px }
-}
 @media (max-width:1180px) {
   .parts-key { display:flex !important; align-items:center; gap:5px; padding:0 8px } .parts-key svg { width:12px; height:12px }
   nav.panel:not(:popover-open) { display:none } nav i { display:inline } .find { flex:1; width:auto }
-  .panel:popover-open { display:block; position:fixed; inset:calc(var(--top) + 56px) auto auto 8px; padding:6px; border-radius:14px; background:var(--lift); box-shadow:0 10px 40px rgba(0,0,0,.5) }
+  .panel:popover-open { display:block; position:fixed; inset:calc(var(--ss-top,0px) + 56px) auto auto 8px; padding:6px; border-radius:14px; background:var(--lift); box-shadow:0 10px 40px rgba(0,0,0,.5) }
   .story { grid-template-columns:200px minmax(0,1fr); gap:0 32px } .see { grid-row:1/4 } .has, .read { grid-column:2; margin-top:14px }
 }
 @media (max-width:640px) {
   .wall { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); padding-inline:4px } .card { grid-column:1/-1; padding-inline:12px }
   .ask { display:inline-flex !important; align-items:center; height:44px; margin:-14px 0; color:var(--teal) }
   #symbols:not(:popover-open) { display:none } #symbols:popover-open { right:8px; padding:14px 16px 16px }
-  .go { padding:0 2px; font-size:12.5px; line-height:16px } .go img { padding:0 }
-  .model p { margin:0 } .model p a, .year { padding-inline:2px; font-size:12.5px } a ~ a ~ button.year::after { content:none }
+  .wall h2 { padding:0 2px 62px; font-size:20px } .go { padding:0 2px; font-size:12.5px; line-height:16px } .go img { padding:0 }
+  .model p { margin:0 } .model p a { padding-inline:2px; font-size:12.5px } .model p:has(a:nth-of-type(4)) { flex-wrap:wrap }
   .story { display:block; margin-inline:-4px; padding:20px 16px 18px } .story h3 { padding-right:40px }
   .see img { display:none } .see span { justify-content:start }
 }
@@ -119,14 +103,12 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
     const [from, to] = light ? ['img/dark/', 'img/light/'] : ['img/light/', 'img/dark/'];
     for (const img of document.querySelectorAll(`img[src^="${from}"]`)) img.setAttribute('src', img.getAttribute('src').replace(from, to));
   };
-  root.classList.add('js');
-  if (theme !== 'light') return;
+  root.classList.add('js'); if (theme !== 'light') return;
   const watch = new MutationObserver(() => window.dress(true));
   window.dress(true); watch.observe(document, { childList: true, subtree: true });
   addEventListener('DOMContentLoaded', () => { window.dress(true); watch.disconnect(); });
 })()</script>
-</head>
-<body>
+</head><body>
 <header class="bar">
 <a class="mark" href="https://yaroslavvb.github.io/orbiflow/" aria-label="Orbiflow"><svg viewBox="-17 -17 34 34" aria-hidden="true"><ellipse rx="15" ry="6" transform="rotate(0)"/><ellipse rx="15" ry="6" transform="rotate(60)"/><ellipse rx="15" ry="6" transform="rotate(-60)"/></svg></a>
 <button class="parts-key" type="button" popovertarget="parts">Parts <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6l6 6 6-6"/></svg></button>
@@ -138,638 +120,638 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
 </header>
 <main class="wall">
 <div class="card"><h1>Surfaces <a href="https://yaroslavvb.github.io/orbiflow/"><em>in Orbiflow</em></a></h1><small>207</small>
-<div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, a year to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
+<div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, the arrow to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
 <div class="panel" id="symbols" popover><p>A symbol says which surface it is. A pale one says what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
-<p class="legend"><span><b>1</b> sphere</span> <span><b>•</b> plane</span> <span><b>o</b> handle</span> <span><b>×</b> cross-cap</span> <span><b>∗</b> rim</span> <span><b>∞</b> cusp</span> <span><b>f</b> funnel</span> <span><b>2 3 4</b> cone points</span></p></div></div>
+<p class="legend"><span><b>1</b> sphere</span> <span><b>•</b> plane</span> <span><b>o</b> handle</span> <span><b>×</b> cross-cap</span> <span><b>∗</b> rim</span> <span><b>∞</b> cusp</span> <span><b>f</b> funnel</span> <span><b>2 3 4</b> cone points, after ∗ corners</span></p></div></div>
 <p class="answer" role="status"></p></div>
 <h2 id="spheres" tabindex="-1">Spheres <small>13</small></h2>
 <div class="model" id="morin">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=morin"><img src="img/dark/morin.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Morin surface</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=morin">1</a><span class="year">1967</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=morin">1</a></p></div>
 <div class="model" id="horned_sphere">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=horned_sphere"><img src="img/dark/horned_sphere.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Alexander horned sphere</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=horned_sphere">1</a><span class="year">1924</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=horned_sphere">1</a></p></div>
 <div class="model" id="fox_artin">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=fox_artin"><img src="img/dark/fox_artin.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Fox–Artin</i> sphere</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=fox_artin">1</a><span class="year">1948</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=fox_artin">1</a></p></div>
 <div class="model" id="great_icosahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_icosahedron"><img src="img/dark/great_icosahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Great icosahedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_icosahedron">1</a><span class="year">1938</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_icosahedron">1</a></p></div>
 <div class="model" id="great_stellated">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_stellated"><img src="img/dark/great_stellated.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Great stellated dodecahedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_stellated">1</a><span class="year">1568</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=1&amp;tab=surface&amp;sv=great_stellated">1</a></p></div>
 <div class="model" id="tannery_pear">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3&amp;tab=surface&amp;sv=tannery_pear"><img src="img/dark/tannery_pear.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tannery’s pear</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=3&amp;tab=surface&amp;sv=tannery_pear">3</a><span class="year">1892</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=3&amp;tab=surface&amp;sv=tannery_pear">3</a></p></div>
 <div class="model" id="spindle_2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=spindle_2"><img src="img/dark/spindle_2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Spindle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=spindle_2">22</a><span class="year">1838</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=spindle_2">22</a></p></div>
 <div class="model" id="spindle_3">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=33&amp;tab=surface&amp;sv=spindle_3"><img src="img/dark/spindle_3.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Slender spindle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=33&amp;tab=surface&amp;sv=spindle_3">33</a><span class="year">2003</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=33&amp;tab=surface&amp;sv=spindle_3">33</a></p></div>
 <div class="model" id="tannery_lemon">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=23&amp;tab=surface&amp;sv=tannery_lemon"><img src="img/dark/tannery_lemon.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tannery surface</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=23&amp;tab=surface&amp;sv=tannery_lemon">23</a><span class="year">1975</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=23&amp;tab=surface&amp;sv=tannery_lemon">23</a></p></div>
 <div class="model" id="tetra_pak">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tetra_pak"><img src="img/dark/tetra_pak.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tetra Pak</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tetra_pak">2222</a><span class="year">1944</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tetra_pak">2222</a></p></div>
 <div class="model" id="tea_bag">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tea_bag"><img src="img/dark/tea_bag.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tea bag</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tea_bag">2222</a><span class="year">1997</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=tea_bag">2222</a></p></div>
 <div class="model" id="cayley_pillow">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=cayley_pillow"><img src="img/dark/cayley_pillow.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Cayley’s cubic</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=cayley_pillow">2222</a><span class="year">1863</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=cayley_pillow">2222</a></p></div>
 <div class="model" id="pillow_tetra">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=pillow_tetra"><img src="img/dark/pillow_tetra.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Pillow tetrahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=pillow_tetra">2222</a><span class="year">2007</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2222&amp;tab=surface&amp;sv=pillow_tetra">2222</a></p></div>
 <h2 id="one-sided" tabindex="-1">One-sided <small>17</small></h2>
 <div class="model" id="boy">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy"><img src="img/dark/boy.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Boy’s surface</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy">×</a><span class="year">1990</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy">×</a></p></div>
 <div class="model" id="roman">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=roman"><img src="img/dark/roman.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Roman surface</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=roman">×</a><span class="year">1863</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=roman">×</a></p></div>
 <div class="model" id="crosscap">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=crosscap"><img src="img/dark/crosscap.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Cross-cap</i></span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=crosscap">×</a><span class="year">1943</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=crosscap">×</a></p></div>
 <div class="model" id="kusner_five">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=kusner_five"><img src="img/dark/kusner_five.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Five-fold</i> Boy surface</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=kusner_five">×</a><span class="year">1972</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=kusner_five">×</a></p></div>
 <div class="model" id="heptahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=heptahedron"><img src="img/dark/heptahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Heptahedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=heptahedron">×</a><span class="year">1885</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=heptahedron">×</a></p></div>
 <div class="model" id="boy_cube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy_cube"><img src="img/dark/boy_cube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Boy-cube</i></span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy_cube">×</a><span class="year">1985</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy_cube">×</a></p></div>
 <div class="model" id="boy9">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy9"><img src="img/dark/boy9.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Nine-corner</i> Boy</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy9">×</a><span class="year">1986</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=boy9">×</a></p></div>
 <div class="model" id="bottle">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=bottle"><img src="img/dark/bottle.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Klein bottle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=bottle">××</a><span class="year">1890</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=bottle">××</a></p></div>
 <div class="model" id="fig8">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=fig8"><img src="img/dark/fig8.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Figure-8</i> bottle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=fig8">××</a><span class="year">1976</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=fig8">××</a></p></div>
 <div class="model" id="lawson_klein">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=lawson_klein"><img src="img/dark/lawson_klein.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lawson’s Klein bottle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=lawson_klein">××</a><span class="year">1970</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=lawson_klein">××</a></p></div>
 <div class="model" id="ida">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=ida"><img src="img/dark/ida.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Ida surface</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=ida">××</a><span class="year">1987</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=ida">××</a></p></div>
 <div class="model" id="klein_stein">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=klein_stein"><img src="img/dark/klein_stein.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Klein stein</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=klein_stein">××</a><span class="year"></span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=klein_stein">××</a></p></div>
 <div class="model" id="flat_klein">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=flat_klein"><img src="img/dark/flat_klein.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Flat Klein bottle</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=flat_klein">××</a><span class="year">2021</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xx&amp;tab=surface&amp;dec=0&amp;sv=flat_klein">××</a></p></div>
 <div class="model" id="lawson_dyck">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_dyck"><img src="img/dark/lawson_dyck.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lawson’s Dyck surface</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_dyck">×××</a><span class="year">1970</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_dyck">×××</a></p></div>
 <div class="model" id="cervone">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=cervone"><img src="img/dark/cervone.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Cervone’s polyhedron</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=cervone">×××</a><span class="year">1994</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxx&amp;tab=surface&amp;dec=0&amp;sv=cervone">×××</a></p></div>
 <div class="model" id="lawson_four">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_four"><img src="img/dark/lawson_four.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lawson’s <i>four-cap</i> surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_four">××××</a><span class="year">1966</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=lawson_four">××××</a></p></div>
 <div class="model" id="cubohemioctahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=cubohemioctahedron"><img src="img/dark/cubohemioctahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Cubohemi&shy;octahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=cubohemioctahedron">××××</a><span class="year">1971</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=xxxx&amp;tab=surface&amp;dec=0&amp;sv=cubohemioctahedron">××××</a></p></div>
 <h2 id="tori" tabindex="-1">Tori <small>22</small></h2>
 <div class="model" id="torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torus"><img src="img/dark/torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torus">o</a><span class="year">150 BC</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torus">o</a></p></div>
 <div class="model" id="coffee_mug">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=coffee_mug"><img src="img/dark/coffee_mug.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Coffee mug</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=coffee_mug">o</a><span class="year">1955</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=coffee_mug">o</a></p></div>
 <div class="model" id="clifford">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=clifford"><img src="img/dark/clifford.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Clifford torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=clifford">o</a><span class="year">1873</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=clifford">o</a></p></div>
 <div class="model" id="hopf_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=hopf_torus"><img src="img/dark/hopf_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hopf torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=hopf_torus">o</a><span class="year">1927</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=hopf_torus">o</a></p></div>
 <div class="model" id="flat_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=flat_torus"><img src="img/dark/flat_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Flat torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=flat_torus">o</a><span class="year">1954</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=flat_torus">o</a></p></div>
 <div class="model" id="umbilic_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=umbilic_torus"><img src="img/dark/umbilic_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Umbilic torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=umbilic_torus">o</a><span class="year">1949</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=umbilic_torus">o</a></p></div>
 <div class="model" id="wente_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=wente_torus"><img src="img/dark/wente_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Wente torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=wente_torus">o</a><span class="year">1984</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=wente_torus">o</a></p></div>
 <div class="model" id="bonnet_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_torus"><img src="img/dark/bonnet_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Bonnet torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_torus">o</a><span class="year">2018</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_torus">o</a></p></div>
 <div class="model" id="bonnet_mate">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_mate"><img src="img/dark/bonnet_mate.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Bonnet twin</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_mate">o</a><span class="year">1981</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bonnet_mate">o</a></p></div>
 <div class="model" id="knotted">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=knotted"><img src="img/dark/knotted.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Knotted torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=knotted">o</a><span class="year">1867</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=knotted">o</a></p></div>
 <div class="model" id="solenoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=solenoid"><img src="img/dark/solenoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Smale’s solenoid</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=solenoid">o</a><span class="year">1967</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=solenoid">o</a></p></div>
 <div class="model" id="stellarator">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=stellarator"><img src="img/dark/stellarator.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Wendelstein <i>7-X</i></span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=stellarator">o</a><span class="year">1951</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=stellarator">o</a></p></div>
 <div class="model" id="kaleidocycle">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=kaleidocycle"><img src="img/dark/kaleidocycle.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Kaleidocycle</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=kaleidocycle">o</a><span class="year">1929</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=kaleidocycle">o</a></p></div>
 <div class="model" id="szilassi">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=szilassi"><img src="img/dark/szilassi.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Szilassi polyhedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=szilassi">o</a><span class="year">1977</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=szilassi">o</a></p></div>
 <div class="model" id="csaszar">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=csaszar"><img src="img/dark/csaszar.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Császár polyhedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=csaszar">o</a><span class="year">1949</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=csaszar">o</a></p></div>
 <div class="model" id="diplotorus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=diplotorus"><img src="img/dark/diplotorus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Diplotorus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=diplotorus">o</a><span class="year">1978</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=diplotorus">o</a></p></div>
 <div class="model" id="torculo">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torculo"><img src="img/dark/torculo.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Mazzocchio</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torculo">o</a><span class="year">1448</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=torculo">o</a></p></div>
 <div class="model" id="octahemioctahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=octahemioctahedron"><img src="img/dark/octahemioctahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Octahemi&shy;octahedron</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=octahemioctahedron">o</a><span class="year">1954</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=octahemioctahedron">o</a></p></div>
 <div class="model" id="dodeca_ring">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=dodeca_ring"><img src="img/dark/dodeca_ring.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Dodecahedron ring</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=dodeca_ring">o</a><span class="year">1980</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=dodeca_ring">o</a></p></div>
 <div class="model" id="eight_torus">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=eight_torus"><img src="img/dark/eight_torus.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Figure-eight</i> torus</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=eight_torus">o</a><span class="year">1985</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=eight_torus">o</a></p></div>
 <div class="model" id="bagel_half">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bagel_half"><img src="img/dark/bagel_half.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Linked bagel half</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bagel_half">o</a><span class="year">1999</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=bagel_half">o</a></p></div>
 <div class="model" id="blum_cyclide">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=blum_cyclide"><img src="img/dark/blum_cyclide.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Blum’s cyclide</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=blum_cyclide">o</a><span class="year">1980</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o&amp;tab=surface&amp;sv=blum_cyclide">o</a></p></div>
 <h2 id="handles" tabindex="-1">More handles <small>37</small></h2>
 <div class="model" id="lawson">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=lawson"><img src="img/dark/lawson.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lawson’s surface</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=lawson">oo</a><span class="year">1970</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=lawson">oo</a></p></div>
 <div class="model" id="utah_teapot">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=utah_teapot"><img src="img/dark/utah_teapot.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Utah teapot</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=utah_teapot">oo</a><span class="year">1974</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=utah_teapot">oo</a></p></div>
 <div class="model" id="handcuffs">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=handcuffs"><img src="img/dark/handcuffs.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Linked handcuffs</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=handcuffs">oo</a><span class="year">2021</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=handcuffs">oo</a></p></div>
 <div class="model" id="knotted_wye">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=knotted_wye"><img src="img/dark/knotted_wye.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Knotted Y</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=knotted_wye">oo</a><span class="year">1972</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=knotted_wye">oo</a></p></div>
 <div class="model" id="stewart_g2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=stewart_g2"><img src="img/dark/stewart_g2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Stewart’s toroid</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=stewart_g2">oo</a><span class="year">1970</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=stewart_g2">oo</a></p></div>
 <div class="model" id="origami_genus2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=origami_genus2"><img src="img/dark/origami_genus2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hyperbolic origami</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=origami_genus2">oo</a><span class="year">2025</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=origami_genus2">oo</a></p></div>
 <div class="model" id="eightfold_way">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=eightfold_way"><img src="img/dark/eightfold_way.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>The Eightfold Way</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=eightfold_way">ooo</a><span class="year">1993</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=eightfold_way">ooo</a></p></div>
 <div class="model" id="pretzel">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=pretzel"><img src="img/dark/pretzel.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Pretzel</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=pretzel">ooo</a><span class="year">2016</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=pretzel">ooo</a></p></div>
 <div class="model" id="klein_tetra">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_tetra"><img src="img/dark/klein_tetra.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Schulte–Wills</i> polyhedron</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_tetra">ooo</a><span class="year">1985</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_tetra">ooo</a></p></div>
 <div class="model" id="klein_snub">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_snub"><img src="img/dark/klein_snub.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Klein snub cube</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_snub">ooo</a><span class="year">1879</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=klein_snub">ooo</a></p></div>
 <div class="model" id="dyck_octahedra">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=dyck_octahedra"><img src="img/dark/dyck_octahedra.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Dyck’s map</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=dyck_octahedra">ooo</a><span class="year">1986</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=dyck_octahedra">ooo</a></p></div>
 <div class="model" id="cubicuboctahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=cubicuboctahedron"><img src="img/dark/cubicuboctahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Small cubicub&shy;octahedron</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=cubicuboctahedron">ooo</a><span class="year">1495</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=cubicuboctahedron">ooo</a></p></div>
 <div class="model" id="rulpidon">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=rulpidon"><img src="img/dark/rulpidon.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Rulpidon</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=rulpidon">ooo</a><span class="year">2018</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=rulpidon">ooo</a></p></div>
 <div class="model" id="leonardo_tetra">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=leonardo_tetra"><img src="img/dark/leonardo_tetra.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Leonardo’s tetrahedron</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=leonardo_tetra">ooo</a><span class="year">1498</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=leonardo_tetra">ooo</a></p></div>
 <div class="model" id="mizhaev">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=mizhaev"><img src="img/dark/mizhaev.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Eight touching faces</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=mizhaev">ooo</a><span class="year">2020</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=mizhaev">ooo</a></p></div>
 <div class="model" id="petersen">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=petersen"><img src="img/dark/petersen.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Petersen’s <i>thirty-gon</i></span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=petersen">ooo</a><span class="year">1898</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooo&amp;tab=surface&amp;sv=petersen">ooo</a></p></div>
 <div class="model" id="great_dodecahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=great_dodecahedron"><img src="img/dark/great_dodecahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Great dodecahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=great_dodecahedron">oooo</a><span class="year">1809</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=great_dodecahedron">oooo</a></p></div>
 <div class="model" id="stellated_dodeca">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=stellated_dodeca"><img src="img/dark/stellated_dodeca.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Star dodecahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=stellated_dodeca">oooo</a><span class="year">1619</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=stellated_dodeca">oooo</a></p></div>
 <div class="model" id="dodecadodeca">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=dodecadodeca"><img src="img/dark/dodecadodeca.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Dodeca&shy;dodecahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=dodecadodeca">oooo</a><span class="year">1881</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=dodecadodeca">oooo</a></p></div>
 <div class="model" id="gordan_tunnels">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=gordan_tunnels"><img src="img/dark/gordan_tunnels.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Gordan’s map</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=gordan_tunnels">oooo</a><span class="year">1878</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=gordan_tunnels">oooo</a></p></div>
 <div class="model" id="shirt_button">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=shirt_button"><img src="img/dark/shirt_button.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Four-hole</i> button</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=shirt_button">oooo</a><span class="year">1908</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=shirt_button">oooo</a></p></div>
 <div class="model" id="leonardo_prism">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=leonardo_prism"><img src="img/dark/leonardo_prism.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Leonardo’s prism</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=leonardo_prism">oooo</a><span class="year">1498</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=leonardo_prism">oooo</a></p></div>
 <div class="model" id="lawson_k33">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=lawson_k33"><img src="img/dark/lawson_k33.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lawson’s <i>genus-four</i> surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=lawson_k33">oooo</a><span class="year">1944</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo&amp;tab=surface&amp;sv=lawson_k33">oooo</a></p></div>
 <div class="model" id="lawson_41">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2225&amp;tab=surface&amp;sv=lawson_41"><img src="img/dark/lawson_41.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Five-pillar</i> Lawson surface</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2225&amp;tab=surface&amp;sv=lawson_41">2225</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*2225&amp;tab=surface&amp;dec=0&amp;sv=lawson_41">∗2225</a><span class="year">2010</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2225&amp;tab=surface&amp;sv=lawson_41">2225</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*2225&amp;tab=surface&amp;dec=0&amp;sv=lawson_41">∗2225</a></p></div>
 <div class="model" id="lawson_51">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*3*&amp;tab=surface&amp;sv=lawson_51"><img src="img/dark/lawson_51.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Six-pillar</i> Lawson surface</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*3*&amp;tab=surface&amp;sv=lawson_51">∗3∗</a><span class="year">2021</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*3*&amp;tab=surface&amp;sv=lawson_51">∗3∗</a></p></div>
 <div class="model" id="tanglecube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=tanglecube"><img src="img/dark/tanglecube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tanglecube</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=tanglecube">ooooo</a><span class="year">1988</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=tanglecube">ooooo</a></p></div>
 <div class="model" id="menger">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=menger"><img src="img/dark/menger.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Menger’s sponge</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=menger">ooooo</a><span class="year">1926</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=menger">ooooo</a></p></div>
 <div class="model" id="leonardo_cube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=leonardo_cube"><img src="img/dark/leonardo_cube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Leonardo’s cube</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=leonardo_cube">ooooo</a><span class="year">1504</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=leonardo_cube">ooooo</a></p></div>
 <div class="model" id="grunbaum_g5">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=grunbaum_g5"><img src="img/dark/grunbaum_g5.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Grünbaum’s polyhedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=grunbaum_g5">ooooo</a><span class="year">1999</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=grunbaum_g5">ooooo</a></p></div>
 <div class="model" id="ditrigonal">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=ditrigonal"><img src="img/dark/ditrigonal.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Ditrigonal icosi&shy;dodecahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=ditrigonal">ooooo</a><span class="year">1939</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooo&amp;tab=surface&amp;sv=ditrigonal">ooooo</a></p></div>
 <div class="model" id="clebsch">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=clebsch"><img src="img/dark/clebsch.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Lifted Clebsch surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=clebsch">oooooo</a><span class="year">1872</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=clebsch">oooooo</a></p></div>
 <div class="model" id="boole_stott">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=boole_stott"><img src="img/dark/boole_stott.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Boole Stott’s polyhedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=boole_stott">oooooo</a><span class="year">1910</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooooo&amp;tab=surface&amp;sv=boole_stott">oooooo</a></p></div>
 <div class="model" id="seven_wheel">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=seven_wheel"><img src="img/dark/seven_wheel.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Macbeath’s surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=seven_wheel">ooooooo</a><span class="year">2005</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=seven_wheel">ooooooo</a></p></div>
 <div class="model" id="wiffle_ball">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=wiffle_ball"><img src="img/dark/wiffle_ball.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Wiffle ball</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=wiffle_ball">ooooooo</a><span class="year">1953</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=wiffle_ball">ooooooo</a></p></div>
 <div class="model" id="leonardo_octa">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=leonardo_octa"><img src="img/dark/leonardo_octa.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Leonardo’s octahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=leonardo_octa">ooooooo</a><span class="year">1509</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=leonardo_octa">ooooooo</a></p></div>
 <div class="model" id="stewart_g7">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=stewart_g7"><img src="img/dark/stewart_g7.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Stewart’s seven holes</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=stewart_g7">ooooooo</a><span class="year">1980</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=stewart_g7">ooooooo</a></p></div>
 <div class="model" id="hurwitz_g7">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=hurwitz_g7"><img src="img/dark/hurwitz_g7.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hurwitz polyhedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=hurwitz_g7">ooooooo</a><span class="year">2025</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooo&amp;tab=surface&amp;sv=hurwitz_g7">ooooooo</a></p></div>
 <h2 id="mirrors" tabindex="-1">With mirrors <small>34</small></h2>
 <div class="model" id="hyperbolic_disc">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=hyperbolic_disc"><img src="img/dark/hyperbolic_disc.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hyperbolic disc</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=hyperbolic_disc">∗</a><span class="year">1997</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=hyperbolic_disc">∗</a></p></div>
 <div class="model" id="saddle">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=saddle"><img src="img/dark/saddle.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Saddle</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=saddle">∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=saddle">•</a><span class="year">1956</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=saddle">∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=saddle">•</a></p></div>
 <div class="model" id="enneper">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=enneper"><img src="img/dark/enneper.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Enneper’s surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=enneper">∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=enneper">•</a><span class="year">1864</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=enneper">∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=enneper">•</a></p></div>
 <div class="model" id="hopf_band">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hopf_band"><img src="img/dark/hopf_band.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hopf band</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hopf_band">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=hopf_band">∞∞</a><span class="year">2000</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hopf_band">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=hopf_band">∞∞</a></p></div>
 <div class="model" id="schwarz_lantern">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=schwarz_lantern"><img src="img/dark/schwarz_lantern.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Schwarz lantern</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=schwarz_lantern">∗∗</a><span class="year">1880</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=schwarz_lantern">∗∗</a></p></div>
 <div class="model" id="catenoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=catenoid"><img src="img/dark/catenoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Catenoid</span></a>
-<p data-signs="3"><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=catenoid">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=catenoid">∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=catenoid">ff</a><span class="year">1744</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=catenoid">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=catenoid">∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=catenoid">ff</a></p></div>
 <div class="model" id="hyperboloid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hyperboloid"><img src="img/dark/hyperboloid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hyperboloid</span></a>
-<p data-signs="3"><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hyperboloid">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=hyperboloid">∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=hyperboloid">ff</a><span class="year">1669</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**&amp;tab=surface&amp;sv=hyperboloid">∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ii&amp;tab=surface&amp;sv=hyperboloid">∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=hyperboloid">ff</a></p></div>
 <div class="model" id="trousers">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=trousers"><img src="img/dark/trousers.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Pair of pants</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=trousers">∗∗∗</a><span class="year">1986</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=trousers">∗∗∗</a></p></div>
 <div class="model" id="ring_chain">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=ring_chain"><img src="img/dark/ring_chain.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Chain of rings</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=ring_chain">∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=iii&amp;tab=surface&amp;sv=ring_chain">∞∞∞</a><span class="year">1819</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=***&amp;tab=surface&amp;sv=ring_chain">∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=iii&amp;tab=surface&amp;sv=ring_chain">∞∞∞</a></p></div>
 <div class="model" id="t_shirt">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=****&amp;tab=surface&amp;sv=t_shirt"><img src="img/dark/t_shirt.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>T-shirt</i></span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=****&amp;tab=surface&amp;sv=t_shirt">∗∗∗∗</a><span class="year">2021</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=****&amp;tab=surface&amp;sv=t_shirt">∗∗∗∗</a></p></div>
 <div class="model" id="sudanese">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=sudanese"><img src="img/dark/sudanese.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Sudanese band</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=sudanese">∗×</a><span class="year">1984</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=sudanese">∗×</a></p></div>
 <div class="model" id="paper_triangle">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=paper_triangle"><img src="img/dark/paper_triangle.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Triangular paper band</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=paper_triangle">∗×</a><span class="year">2021</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=paper_triangle">∗×</a></p></div>
 <div class="model" id="elastic_band">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=elastic_band"><img src="img/dark/elastic_band.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Elastic paper band</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=elastic_band">∗×</a><span class="year">1930</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=elastic_band">∗×</a></p></div>
 <div class="model" id="recycling_symbol">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=recycling_symbol"><img src="img/dark/recycling_symbol.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Recycling symbol</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=recycling_symbol">∗×</a><span class="year">1996</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=recycling_symbol">∗×</a></p></div>
 <div class="model" id="hexaflexagon">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=hexaflexagon"><img src="img/dark/hexaflexagon.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Trihexaflexagon</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=hexaflexagon">∗×</a><span class="year">1939</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=hexaflexagon">∗×</a></p></div>
 <div class="model" id="trefoil_moebius">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=trefoil_moebius"><img src="img/dark/trefoil_moebius.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Trefoil band</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=trefoil_moebius">∗×</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=trefoil_moebius">∞×</a><span class="year">1880</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=trefoil_moebius">∗×</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=trefoil_moebius">∞×</a></p></div>
 <div class="model" id="boy_cap">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=boy_cap"><img src="img/dark/boy_cap.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Boy cap</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=boy_cap">∗×</a><span class="year">2013</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*x&amp;tab=surface&amp;sv=boy_cap">∗×</a></p></div>
 <div class="model" id="eight">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=**x&amp;tab=surface&amp;dec=0&amp;sv=eight"><img src="img/dark/eight.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Figure-eight</i> hole</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=**x&amp;tab=surface&amp;dec=0&amp;sv=eight">∗∗×</a><span class="year">2008</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=**x&amp;tab=surface&amp;dec=0&amp;sv=eight">∗∗×</a></p></div>
 <div class="model" id="mobius_shorts">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*xx&amp;tab=surface&amp;dec=0&amp;sv=mobius_shorts"><img src="img/dark/mobius_shorts.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Möbius shorts</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*xx&amp;tab=surface&amp;dec=0&amp;sv=mobius_shorts">∗××</a><span class="year">1951</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*xx&amp;tab=surface&amp;dec=0&amp;sv=mobius_shorts">∗××</a></p></div>
 <div class="model" id="trefoil_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=trefoil_page"><img src="img/dark/trefoil_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Trefoil page</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=trefoil_page">o∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=trefoil_page">o∞</a><span class="year">1968</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=trefoil_page">o∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=trefoil_page">o∞</a></p></div>
 <div class="model" id="figure_eight_film">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=figure_eight_film"><img src="img/dark/figure_eight_film.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Figure-eight</i> knot</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=figure_eight_film">o∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=figure_eight_film">o∞</a><span class="year">1974</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o*&amp;tab=surface&amp;sv=figure_eight_film">o∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=figure_eight_film">o∞</a></p></div>
 <div class="model" id="strange">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=strange"><img src="img/dark/strange.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>The strange surface</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=strange">o∗∗</a><span class="year">2008</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=strange">o∗∗</a></p></div>
 <div class="model" id="solomon_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=solomon_page"><img src="img/dark/solomon_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Solomon’s knot</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=solomon_page">o∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=solomon_page">o∞∞</a><span class="year">2006</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o**&amp;tab=surface&amp;sv=solomon_page">o∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=solomon_page">o∞∞</a></p></div>
 <div class="model" id="borromean_film">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=borromean_film"><img src="img/dark/borromean_film.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Borromean rings</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=borromean_film">o∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=borromean_film">o∞∞∞</a><span class="year">1987</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=borromean_film">o∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=borromean_film">o∞∞∞</a></p></div>
 <div class="model" id="triple_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=triple_page"><img src="img/dark/triple_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Three linked rings</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=triple_page">o∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=triple_page">o∞∞∞</a><span class="year">1913</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o***&amp;tab=surface&amp;sv=triple_page">o∗∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=triple_page">o∞∞∞</a></p></div>
 <div class="model" id="cinquefoil_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo*&amp;tab=surface&amp;sv=cinquefoil_page"><img src="img/dark/cinquefoil_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Cinquefoil page</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo*&amp;tab=surface&amp;sv=cinquefoil_page">oo∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ooi&amp;tab=surface&amp;sv=cinquefoil_page">oo∞</a><span class="year">1915</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo*&amp;tab=surface&amp;sv=cinquefoil_page">oo∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ooi&amp;tab=surface&amp;sv=cinquefoil_page">oo∞</a></p></div>
 <div class="model" id="hexafoil_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo**&amp;tab=surface&amp;sv=hexafoil_page"><img src="img/dark/hexafoil_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hexagram link</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo**&amp;tab=surface&amp;sv=hexafoil_page">oo∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ooii&amp;tab=surface&amp;sv=hexafoil_page">oo∞∞</a><span class="year">1965</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oo**&amp;tab=surface&amp;sv=hexafoil_page">oo∗∗</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ooii&amp;tab=surface&amp;sv=hexafoil_page">oo∞∞</a></p></div>
 <div class="model" id="sextic_page">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooo***&amp;tab=surface&amp;sv=sextic_page"><img src="img/dark/sextic_page.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Twice-linked</i> rings</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo***&amp;tab=surface&amp;sv=sextic_page">oooo∗∗∗</a><span class="year">1974</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooo***&amp;tab=surface&amp;sv=sextic_page">oooo∗∗∗</a></p></div>
 <div class="model" id="schwarz_film">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*3333&amp;tab=surface&amp;dec=0&amp;sv=schwarz_film"><img src="img/dark/schwarz_film.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Schwarz’s film</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*3333&amp;tab=surface&amp;dec=0&amp;sv=schwarz_film">∗3333</a><span class="year">1865</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*3333&amp;tab=surface&amp;dec=0&amp;sv=schwarz_film">∗3333</a></p></div>
 <div class="model" id="hexagon_film">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*222222&amp;tab=surface&amp;dec=0&amp;sv=hexagon_film"><img src="img/dark/hexagon_film.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Hexagon film</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*222222&amp;tab=surface&amp;dec=0&amp;sv=hexagon_film">∗222222</a><span class="year">2007</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*222222&amp;tab=surface&amp;dec=0&amp;sv=hexagon_film">∗222222</a></p></div>
 <div class="model" id="cone_333">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3*3&amp;tab=surface&amp;sv=cone_333"><img src="img/dark/cone_333.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Paper lily</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=3*3&amp;tab=surface&amp;sv=cone_333">3∗3</a><span class="year">1991</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=3*3&amp;tab=surface&amp;sv=cone_333">3∗3</a></p></div>
 <div class="model" id="cone_442">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=4*2&amp;tab=surface&amp;sv=cone_442"><img src="img/dark/cone_442.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Paper cone</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=4*2&amp;tab=surface&amp;sv=cone_442">4∗2</a><span class="year">1941</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=4*2&amp;tab=surface&amp;sv=cone_442">4∗2</a></p></div>
 <div class="model" id="cone_2222">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*22&amp;tab=surface&amp;dec=0&amp;sv=cone_2222"><img src="img/dark/cone_2222.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Paper filter</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2*22&amp;tab=surface&amp;dec=0&amp;sv=cone_2222">2∗22</a><span class="year">1868</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=2*22&amp;tab=surface&amp;dec=0&amp;sv=cone_2222">2∗22</a></p></div>
 <div class="model" id="open_carton">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=22*&amp;tab=surface&amp;sv=open_carton"><img src="img/dark/open_carton.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Open carton</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=22*&amp;tab=surface&amp;sv=open_carton">22∗</a><span class="year">1944</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=22*&amp;tab=surface&amp;sv=open_carton">22∗</a></p></div>
 <h2 id="infinity" tabindex="-1">Reaching infinity <small>45</small></h2>
 <div class="model" id="long_trefoil">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=o*i&amp;tab=surface&amp;sv=long_trefoil"><img src="img/dark/long_trefoil.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Long trefoil</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=o*i&amp;tab=surface&amp;sv=long_trefoil">o∗∞</a><span class="year">1958</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=o*i&amp;tab=surface&amp;sv=long_trefoil">o∗∞</a></p></div>
 <div class="model" id="helicoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=helicoid"><img src="img/dark/helicoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Helicoid</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=helicoid">•</a><span class="year">1776</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=helicoid">•</a></p></div>
 <div class="model" id="monkey_saddle">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=monkey_saddle"><img src="img/dark/monkey_saddle.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Monkey saddle</span></a>
-<p><a style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=monkey_saddle">•</a><span class="year">2011</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=.&amp;tab=surface&amp;sv=monkey_saddle">•</a></p></div>
 <div class="model" id="gabriels_horn">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=i*&amp;tab=surface&amp;sv=gabriels_horn"><img src="img/dark/gabriels_horn.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Gabriel’s horn</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=i*&amp;tab=surface&amp;sv=gabriels_horn">∞∗</a><span class="year">1641</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=i*&amp;tab=surface&amp;sv=gabriels_horn">∞∗</a></p></div>
 <div class="model" id="saint_gilles">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*ii&amp;tab=surface&amp;sv=saint_gilles"><img src="img/dark/saint_gilles.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Vis de <i>Saint-Gilles</i></span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*ii&amp;tab=surface&amp;sv=saint_gilles">∗∞∞</a><span class="year">1150</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=*ii&amp;tab=surface&amp;sv=saint_gilles">∗∞∞</a></p></div>
 <div class="model" id="meeks_band">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=meeks_band"><img src="img/dark/meeks_band.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Meeks’ Möbius band</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=meeks_band">∞×</a><span class="year">1981</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=meeks_band">∞×</a></p></div>
 <div class="model" id="cylindroid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=cylindroid"><img src="img/dark/cylindroid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Plücker’s conoid</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=cylindroid">∞×</a><span class="year">1830</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ix&amp;tab=surface&amp;sv=cylindroid">∞×</a></p></div>
 <div class="model" id="minding_neck">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=minding_neck"><img src="img/dark/minding_neck.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Minding’s hourglass</span></a>
-<p><a style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=minding_neck">ff</a><span class="year">1840</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ff&amp;tab=surface&amp;sv=minding_neck">ff</a></p></div>
 <div class="model" id="trinoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iii&amp;tab=surface&amp;sv=trinoid"><img src="img/dark/trinoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Trinoid</span></a>
-<p data-signs="4"><a href="https://yaroslavvb.github.io/orbiflow/#k=iii&amp;tab=surface&amp;sv=trinoid">∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fff&amp;tab=surface&amp;sv=trinoid">fff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffi&amp;tab=surface&amp;sv=trinoid">∞ff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fii&amp;tab=surface&amp;sv=trinoid">∞∞f</a><span class="year">1983</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iii&amp;tab=surface&amp;sv=trinoid">∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fff&amp;tab=surface&amp;sv=trinoid">fff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffi&amp;tab=surface&amp;sv=trinoid">∞ff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fii&amp;tab=surface&amp;sv=trinoid">∞∞f</a></p></div>
 <div class="model" id="bell_bottoms">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=fff&amp;tab=surface&amp;sv=bell_bottoms"><img src="img/dark/bell_bottoms.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Bell-bottoms</i></span></a>
-<p data-signs="3"><a href="https://yaroslavvb.github.io/orbiflow/#k=fff&amp;tab=surface&amp;sv=bell_bottoms">fff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffi&amp;tab=surface&amp;sv=bell_bottoms">∞ff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fii&amp;tab=surface&amp;sv=bell_bottoms">∞∞f</a><span class="year">1943</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=fff&amp;tab=surface&amp;sv=bell_bottoms">fff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffi&amp;tab=surface&amp;sv=bell_bottoms">∞ff</a><a href="https://yaroslavvb.github.io/orbiflow/#k=fii&amp;tab=surface&amp;sv=bell_bottoms">∞∞f</a></p></div>
 <div class="model" id="clebsch_cubic">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=clebsch_cubic"><img src="img/dark/clebsch_cubic.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Clebsch’s cubic</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=clebsch_cubic">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=clebsch_cubic">ffff</a><span class="year">1849</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=clebsch_cubic">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=clebsch_cubic">ffff</a></p></div>
 <div class="model" id="ideal_tetrahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=ideal_tetrahedron"><img src="img/dark/ideal_tetrahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Ideal tetrahedron</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=ideal_tetrahedron">∞∞∞∞</a><span class="year">1994</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=ideal_tetrahedron">∞∞∞∞</a></p></div>
 <div class="model" id="tetranoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=tetranoid"><img src="img/dark/tetranoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tetranoid</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=tetranoid">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=tetranoid">ffff</a><span class="year">1995</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=tetranoid">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=tetranoid">ffff</a></p></div>
 <div class="model" id="noid_4">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=noid_4"><img src="img/dark/noid_4.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Jorge–Meeks</i> <i>4-noid</i></span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=noid_4">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=noid_4">ffff</a><span class="year">1989</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=noid_4">∞∞∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=noid_4">ffff</a></p></div>
 <div class="model" id="noid_5">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=25i&amp;tab=surface&amp;sv=noid_5"><img src="img/dark/noid_5.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Jorge–Meeks</i> <i>5-noid</i></span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=25i&amp;tab=surface&amp;sv=noid_5">25∞</a><span class="year">1991</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=25i&amp;tab=surface&amp;sv=noid_5">25∞</a></p></div>
 <div class="model" id="noid_6">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=26i&amp;tab=surface&amp;sv=noid_6"><img src="img/dark/noid_6.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Jorge–Meeks</i> <i>6-noid</i></span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=26i&amp;tab=surface&amp;sv=noid_6">26∞</a><span class="year">2001</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=26i&amp;tab=surface&amp;sv=noid_6">26∞</a></p></div>
 <div class="model" id="monkey_pants">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=monkey_pants"><img src="img/dark/monkey_pants.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Monkey pants</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=monkey_pants">ffff</a><span class="year">2010</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ffff&amp;tab=surface&amp;sv=monkey_pants">ffff</a></p></div>
 <div class="model" id="chen_gackstatter">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=chen_gackstatter"><img src="img/dark/chen_gackstatter.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Chen–Gackstatter</i> surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=chen_gackstatter">o∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=of&amp;tab=surface&amp;sv=chen_gackstatter">of</a><span class="year">1981</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=chen_gackstatter">o∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=of&amp;tab=surface&amp;sv=chen_gackstatter">of</a></p></div>
 <div class="model" id="genus_one_helicoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=genus_one_helicoid"><img src="img/dark/genus_one_helicoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Genus-one</i> helicoid</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=genus_one_helicoid">o∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=of&amp;tab=surface&amp;sv=genus_one_helicoid">of</a><span class="year">1985</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oi&amp;tab=surface&amp;sv=genus_one_helicoid">o∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=of&amp;tab=surface&amp;sv=genus_one_helicoid">of</a></p></div>
 <div class="model" id="catenoid_enneper">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=catenoid_enneper"><img src="img/dark/catenoid_enneper.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Catenoid–Enneper</i> surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=catenoid_enneper">o∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=off&amp;tab=surface&amp;sv=catenoid_enneper">off</a><span class="year">1983</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=catenoid_enneper">o∞∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=off&amp;tab=surface&amp;sv=catenoid_enneper">off</a></p></div>
 <div class="model" id="costa">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=costa"><img src="img/dark/costa.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Costa’s surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=costa">o∞∞∞</a><span class="year">1982</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=costa">o∞∞∞</a></p></div>
 <div class="model" id="fermat_cubic">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=fermat_cubic"><img src="img/dark/fermat_cubic.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Fermat’s cubic</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=fermat_cubic">o∞∞∞</a><span class="year">1990</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oiii&amp;tab=surface&amp;sv=fermat_cubic">o∞∞∞</a></p></div>
 <div class="model" id="chen_gack_2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooi&amp;tab=surface&amp;sv=chen_gack_2"><img src="img/dark/chen_gack_2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Chen–Gackstatter</i> II</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooi&amp;tab=surface&amp;sv=chen_gack_2">oo∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oof&amp;tab=surface&amp;sv=chen_gack_2">oof</a><span class="year">1982</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooi&amp;tab=surface&amp;sv=chen_gack_2">oo∞</a><a href="https://yaroslavvb.github.io/orbiflow/#k=oof&amp;tab=surface&amp;sv=chen_gack_2">oof</a></p></div>
 <div class="model" id="hoffman_meeks">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooiii&amp;tab=surface&amp;sv=hoffman_meeks"><img src="img/dark/hoffman_meeks.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Hoffman–Meeks</i> surface</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooiii&amp;tab=surface&amp;sv=hoffman_meeks">oo∞∞∞</a><span class="year">1990</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooiii&amp;tab=surface&amp;sv=hoffman_meeks">oo∞∞∞</a></p></div>
 <div class="model" id="hoffman_meeks_3">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oooiii&amp;tab=surface&amp;sv=hoffman_meeks_3"><img src="img/dark/hoffman_meeks_3.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Hoffman–Meeks</i> II</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooiii&amp;tab=surface&amp;sv=hoffman_meeks_3">ooo∞∞∞</a><span class="year">1990</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=oooiii&amp;tab=surface&amp;sv=hoffman_meeks_3">ooo∞∞∞</a></p></div>
 <div class="model" id="calabi_yau">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=ooooooiiiii&amp;tab=surface&amp;sv=calabi_yau"><img src="img/dark/calabi_yau.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Calabi–Yau</i> slice</span></a>
-<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooiiiii&amp;tab=surface&amp;sv=calabi_yau">oooooo∞∞∞∞∞</a><span class="year">1973</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=ooooooiiiii&amp;tab=surface&amp;sv=calabi_yau">oooooo∞∞∞∞∞</a></p></div>
 <div class="model" id="pseudosphere">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=pseudosphere"><img src="img/dark/pseudosphere.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Pseudosphere</span></a>
-<p><a style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=pseudosphere">23∞</a><span class="year">1676</span></p></div>
+<p><a href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=pseudosphere">23∞</a></p></div>
 <div class="model" id="gyroid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=gyroid"><img src="img/dark/gyroid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Gyroid</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=gyroid">642</a><span class="year">1968</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=gyroid">642</a></p></div>
 <div class="model" id="schwarz_p">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_p"><img src="img/dark/schwarz_p.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Schwarz’s P surface</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_p">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=schwarz_p">∗642</a><span class="year">1966</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_p">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=schwarz_p">∗642</a></p></div>
 <div class="model" id="schwarz_d">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_d"><img src="img/dark/schwarz_d.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Schwarz’s D surface</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_d">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=schwarz_d">∗642</a><span class="year">1865</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=schwarz_d">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=schwarz_d">∗642</a></p></div>
 <div class="model" id="mucube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=mucube"><img src="img/dark/mucube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Petrie’s mucube</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=mucube">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=mucube">∗642</a><span class="year">1926</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=642&amp;tab=surface&amp;sv=mucube">642</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*642&amp;tab=surface&amp;sv=mucube">∗642</a></p></div>
 <div class="model" id="jacobs_ladder">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=jacobs_ladder"><img src="img/dark/jacobs_ladder.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Jacob’s ladder</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=jacobs_ladder">oo</a><span class="year">1981</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=oo&amp;tab=surface&amp;sv=jacobs_ladder">oo</a></p></div>
 <div class="model" id="ideal_octahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_octahedron"><img src="img/dark/ideal_octahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Ideal octahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_octahedron">23∞</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*23i&amp;tab=surface&amp;sv=ideal_octahedron">∗23∞</a><span class="year">1832</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_octahedron">23∞</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*23i&amp;tab=surface&amp;sv=ideal_octahedron">∗23∞</a></p></div>
 <div class="model" id="ideal_icosahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_icosahedron"><img src="img/dark/ideal_icosahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Ideal icosahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_icosahedron">23∞</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*23i&amp;tab=surface&amp;sv=ideal_icosahedron">∗23∞</a><span class="year"></span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=23i&amp;tab=surface&amp;sv=ideal_icosahedron">23∞</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*23i&amp;tab=surface&amp;sv=ideal_icosahedron">∗23∞</a></p></div>
 <div class="model" id="scherk_tower">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=scherk_tower"><img src="img/dark/scherk_tower.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Scherk’s tower</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=scherk_tower">∞∞∞∞</a><span class="year">1835</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=iiii&amp;tab=surface&amp;sv=scherk_tower">∞∞∞∞</a></p></div>
 <div class="model" id="riemann_stairs">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=riemann_stairs"><img src="img/dark/riemann_stairs.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Riemann’s staircase</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=riemann_stairs">o∞∞</a><span class="year">1866</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=oii&amp;tab=surface&amp;sv=riemann_stairs">o∞∞</a></p></div>
 <div class="model" id="enneper_3">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=enneper_3"><img src="img/dark/enneper_3.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Three-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=enneper_3">3•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*3.&amp;tab=surface&amp;sv=enneper_3">∗3•</a><span class="year">2000</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=enneper_3">3•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*3.&amp;tab=surface&amp;sv=enneper_3">∗3•</a></p></div>
 <div class="model" id="enneper_4">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=enneper_4"><img src="img/dark/enneper_4.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Four-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=enneper_4">4•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*4.&amp;tab=surface&amp;sv=enneper_4">∗4•</a><span class="year">2012</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=enneper_4">4•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*4.&amp;tab=surface&amp;sv=enneper_4">∗4•</a></p></div>
 <div class="model" id="enneper_5">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=5.&amp;tab=surface&amp;sv=enneper_5"><img src="img/dark/enneper_5.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Five-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=5.&amp;tab=surface&amp;sv=enneper_5">5•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*5.&amp;tab=surface&amp;sv=enneper_5">∗5•</a><span class="year"></span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=5.&amp;tab=surface&amp;sv=enneper_5">5•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*5.&amp;tab=surface&amp;sv=enneper_5">∗5•</a></p></div>
 <div class="model" id="enneper_6">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=6.&amp;tab=surface&amp;sv=enneper_6"><img src="img/dark/enneper_6.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Six-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=6.&amp;tab=surface&amp;sv=enneper_6">6•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*6.&amp;tab=surface&amp;sv=enneper_6">∗6•</a><span class="year">1987</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=6.&amp;tab=surface&amp;sv=enneper_6">6•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*6.&amp;tab=surface&amp;sv=enneper_6">∗6•</a></p></div>
 <div class="model" id="enneper_7">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=7.&amp;tab=surface&amp;sv=enneper_7"><img src="img/dark/enneper_7.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Seven-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=7.&amp;tab=surface&amp;sv=enneper_7">7•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*7.&amp;tab=surface&amp;sv=enneper_7">∗7•</a><span class="year">1964</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=7.&amp;tab=surface&amp;sv=enneper_7">7•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*7.&amp;tab=surface&amp;sv=enneper_7">∗7•</a></p></div>
 <div class="model" id="enneper_8">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=8.&amp;tab=surface&amp;sv=enneper_8"><img src="img/dark/enneper_8.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Eight-petalled</i> Enneper</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=8.&amp;tab=surface&amp;sv=enneper_8">8•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*8.&amp;tab=surface&amp;sv=enneper_8">∗8•</a><span class="year"></span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=8.&amp;tab=surface&amp;sv=enneper_8">8•</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*8.&amp;tab=surface&amp;sv=enneper_8">∗8•</a></p></div>
 <div class="model" id="root_2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2.&amp;tab=surface&amp;sv=root_2"><img src="img/dark/root_2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Square-root</i> surface</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=2.&amp;tab=surface&amp;sv=root_2">2•</a><span class="year">1851</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2.&amp;tab=surface&amp;sv=root_2">2•</a></p></div>
 <div class="model" id="root_3">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=root_3"><img src="img/dark/root_3.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Cube-root</i> surface</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=root_3">3•</a><span class="year">1557</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3.&amp;tab=surface&amp;sv=root_3">3•</a></p></div>
 <div class="model" id="root_4">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=root_4"><img src="img/dark/root_4.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Fourth-root</i> surface</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=root_4">4•</a><span class="year">1850</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=4.&amp;tab=surface&amp;sv=root_4">4•</a></p></div>
 <h2 id="solids" tabindex="-1">Solids and balls <small>39</small></h2>
 <div class="model" id="icosahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=icosahedron"><img src="img/dark/icosahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Icosahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=icosahedron">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=icosahedron">∗532</a><span class="year">1963</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=icosahedron">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=icosahedron">∗532</a></p></div>
 <div class="model" id="dodecahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=dodecahedron"><img src="img/dark/dodecahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Dodecahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=dodecahedron">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=dodecahedron">∗532</a><span class="year">1739</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=dodecahedron">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=dodecahedron">∗532</a></p></div>
 <div class="model" id="soccer_ball">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=soccer_ball"><img src="img/dark/soccer_ball.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Soccer ball</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=soccer_ball">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=soccer_ball">∗532</a><span class="year">1962</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=soccer_ball">532</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*532&amp;tab=surface&amp;sv=soccer_ball">∗532</a></p></div>
 <div class="model" id="snub_dodecahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=snub_dodecahedron"><img src="img/dark/snub_dodecahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Snub dodecahedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=snub_dodecahedron">532</a><span class="year">1538</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=532&amp;tab=surface&amp;sv=snub_dodecahedron">532</a></p></div>
 <div class="model" id="cube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=cube"><img src="img/dark/cube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Cube</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=cube">432</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=cube">∗432</a><span class="year">1693</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=cube">432</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=cube">∗432</a></p></div>
 <div class="model" id="octahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=octahedron"><img src="img/dark/octahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Octahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=octahedron">432</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=octahedron">∗432</a><span class="year">380 BC</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=octahedron">432</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=octahedron">∗432</a></p></div>
 <div class="model" id="kelvin_cell">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=kelvin_cell"><img src="img/dark/kelvin_cell.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Kelvin’s cell</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=kelvin_cell">∗432</a><span class="year">1887</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*432&amp;tab=surface&amp;sv=kelvin_cell">∗432</a></p></div>
 <div class="model" id="noperthedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=(15)x&amp;tab=surface&amp;sv=noperthedron"><img src="img/dark/noperthedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Noperthedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=(15)x&amp;tab=surface&amp;sv=noperthedron">(15)×</a><span class="year">2025</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=(15)x&amp;tab=surface&amp;sv=noperthedron">(15)×</a></p></div>
 <div class="model" id="tetrahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetrahedron"><img src="img/dark/tetrahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tetrahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetrahedron">332</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=tetrahedron">∗332</a><span class="year">350 BC</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetrahedron">332</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=tetrahedron">∗332</a></p></div>
 <div class="model" id="trunc_tetra">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trunc_tetra"><img src="img/dark/trunc_tetra.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Truncated tetrahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trunc_tetra">332</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=trunc_tetra">∗332</a><span class="year">AD 340</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trunc_tetra">332</a><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=trunc_tetra">∗332</a></p></div>
 <div class="model" id="snub_cube">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=snub_cube"><img src="img/dark/snub_cube.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Snub cube</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=snub_cube">432</a><span class="year">1525</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=snub_cube">432</a></p></div>
 <div class="model" id="brazuca">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=brazuca"><img src="img/dark/brazuca.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Brazuca</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=brazuca">432</a><span class="year">2012</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=432&amp;tab=surface&amp;sv=brazuca">432</a></p></div>
 <div class="model" id="tetrapod">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=tetrapod"><img src="img/dark/tetrapod.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tetrapod</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=tetrapod">∗332</a><span class="year">1950</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*332&amp;tab=surface&amp;sv=tetrapod">∗332</a></p></div>
 <div class="model" id="pyritohedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=pyritohedron"><img src="img/dark/pyritohedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Pyritohedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=pyritohedron">3∗2</a><span class="year">1801</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=pyritohedron">3∗2</a></p></div>
 <div class="model" id="volleyball">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=volleyball"><img src="img/dark/volleyball.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Volleyball</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=volleyball">3∗2</a><span class="year">1895</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=volleyball">3∗2</a></p></div>
 <div class="model" id="jessen">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=jessen"><img src="img/dark/jessen.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Jessen’s icosahedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=jessen">3∗2</a><span class="year">1967</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=3*2&amp;tab=surface&amp;sv=jessen">3∗2</a></p></div>
 <div class="model" id="snow_crystal">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*226&amp;tab=surface&amp;sv=snow_crystal"><img src="img/dark/snow_crystal.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Snow crystal</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*226&amp;tab=surface&amp;sv=snow_crystal">∗226</a><span class="year">1611</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*226&amp;tab=surface&amp;sv=snow_crystal">∗226</a></p></div>
 <div class="model" id="c70">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*225&amp;tab=surface&amp;sv=c70"><img src="img/dark/c70.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>C₇₀ fullerene</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*225&amp;tab=surface&amp;sv=c70">∗225</a><span class="year">1985</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*225&amp;tab=surface&amp;sv=c70">∗225</a></p></div>
 <div class="model" id="twisted_prism_5">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=225&amp;tab=surface&amp;sv=twisted_prism_5"><img src="img/dark/twisted_prism_5.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Twisted pentagonal prism</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=225&amp;tab=surface&amp;sv=twisted_prism_5">225</a><span class="year">2003</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=225&amp;tab=surface&amp;sv=twisted_prism_5">225</a></p></div>
 <div class="model" id="twisted_prism_6">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=226&amp;tab=surface&amp;sv=twisted_prism_6"><img src="img/dark/twisted_prism_6.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Twisted hexagonal prism</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=226&amp;tab=surface&amp;sv=twisted_prism_6">226</a><span class="year">1993</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=226&amp;tab=surface&amp;sv=twisted_prism_6">226</a></p></div>
 <div class="model" id="tetartoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetartoid"><img src="img/dark/tetartoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tetartoid</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetartoid">332</a><span class="year">1822</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=tetartoid">332</a></p></div>
 <div class="model" id="trionda">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trionda"><img src="img/dark/trionda.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Trionda</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trionda">332</a><span class="year">2015</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=332&amp;tab=surface&amp;sv=trionda">332</a></p></div>
 <div class="model" id="durer_solid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*3&amp;tab=surface&amp;sv=durer_solid"><img src="img/dark/durer_solid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Dürer’s solid</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=2*3&amp;tab=surface&amp;sv=durer_solid">2∗3</a><span class="year">1514</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*3&amp;tab=surface&amp;sv=durer_solid">2∗3</a></p></div>
 <div class="model" id="associahedron">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*223&amp;tab=surface&amp;sv=associahedron"><img src="img/dark/associahedron.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Associahedron</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*223&amp;tab=surface&amp;sv=associahedron">∗223</a><span class="year">1951</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*223&amp;tab=surface&amp;sv=associahedron">∗223</a></p></div>
 <div class="model" id="tennis_ball">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=tennis_ball"><img src="img/dark/tennis_ball.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Tennis ball</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=tennis_ball">2∗2</a><span class="year">2020</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=tennis_ball">2∗2</a></p></div>
 <div class="model" id="sphericon">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=sphericon"><img src="img/dark/sphericon.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Sphericon</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=sphericon">2∗2</a><span class="year">1969</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=sphericon">2∗2</a></p></div>
 <div class="model" id="oloid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=oloid"><img src="img/dark/oloid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Oloid</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=oloid">2∗2</a><span class="year">1970</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=oloid">2∗2</a></p></div>
 <div class="model" id="weaire_phelan">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=weaire_phelan"><img src="img/dark/weaire_phelan.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span><i>Weaire–Phelan</i> cell</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=weaire_phelan">2∗2</a><span class="year">1993</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*2&amp;tab=surface&amp;sv=weaire_phelan">2∗2</a></p></div>
 <div class="model" id="monge_ellipsoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*222&amp;tab=surface&amp;sv=monge_ellipsoid"><img src="img/dark/monge_ellipsoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Monge’s ellipsoid</span></a>
-<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*222&amp;tab=surface&amp;sv=monge_ellipsoid">∗222</a><span class="year">1796</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*222&amp;tab=surface&amp;sv=monge_ellipsoid">∗222</a></p></div>
 <div class="model" id="schoenhardt">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=223&amp;tab=surface&amp;sv=schoenhardt"><img src="img/dark/schoenhardt.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Schönhardt’s polyhedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=223&amp;tab=surface&amp;sv=schoenhardt">223</a><span class="year">1928</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=223&amp;tab=surface&amp;sv=schoenhardt">223</a></p></div>
 <div class="model" id="meissner">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*33&amp;tab=surface&amp;sv=meissner"><img src="img/dark/meissner.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Meissner tetrahedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*33&amp;tab=surface&amp;sv=meissner">∗33</a><span class="year">1911</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*33&amp;tab=surface&amp;sv=meissner">∗33</a></p></div>
 <div class="model" id="disphenoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=222&amp;tab=surface&amp;sv=disphenoid"><img src="img/dark/disphenoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Isosceles tetrahedron</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=222&amp;tab=surface&amp;sv=disphenoid">222</a><span class="year">1950</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=222&amp;tab=surface&amp;sv=disphenoid">222</a></p></div>
 <div class="model" id="gomboc">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=gomboc"><img src="img/dark/gomboc.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Gömböc</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=gomboc">∗22</a><span class="year">1995</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=gomboc">∗22</a></p></div>
 <div class="model" id="heart">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=heart"><img src="img/dark/heart.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Heart surface</span></a>
-<p><a class="of" style="--glyphs:3" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=heart">∗22</a><span class="year">1988</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*22&amp;tab=surface&amp;sv=heart">∗22</a></p></div>
 <div class="model" id="perfect_box_2">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=2*&amp;tab=surface&amp;sv=perfect_box_2"><img src="img/dark/perfect_box_2.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Second perfect parallelepiped</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=2*&amp;tab=surface&amp;sv=perfect_box_2">2∗</a><span class="year">2012</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=2*&amp;tab=surface&amp;sv=perfect_box_2">2∗</a></p></div>
 <div class="model" id="steffen">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=steffen"><img src="img/dark/steffen.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Steffen’s polyhedron</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=steffen">22</a><span class="year">1978</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=steffen">22</a></p></div>
 <div class="model" id="biprism">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=biprism"><img src="img/dark/biprism.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Conway’s biprism</span></a>
-<p><a class="of" style="--glyphs:2" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=biprism">22</a><span class="year">1993</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=22&amp;tab=surface&amp;sv=biprism">22</a></p></div>
 <div class="model" id="scutoid">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=scutoid"><img src="img/dark/scutoid.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Scutoid</span></a>
-<p><a class="of" style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=scutoid">∗</a><span class="year">2018</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=*&amp;tab=surface&amp;sv=scutoid">∗</a></p></div>
 <div class="model" id="perfect_box">
 <a class="go" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=perfect_box"><img src="img/dark/perfect_box.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>Perfect parallelepiped</span></a>
-<p><a class="of" style="--glyphs:1" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=perfect_box">×</a><span class="year">2009</span></p></div>
+<p><a class="of" href="https://yaroslavvb.github.io/orbiflow/#k=x&amp;tab=surface&amp;sv=perfect_box">×</a></p></div>
 <section class="story" id="story" tabindex="-1" aria-labelledby="story-name" hidden>
 <div class="tale"><h3 id="story-name"></h3><p class="who"></p><p class="text"></p></div>
 <a class="see"><img src="img/dark/morin.webp" alt="" width="448" height="448" loading="lazy"><span>Open in Orbiflow <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 14 14 4M5 4h9v9"/></svg></span></a>
@@ -809,16 +791,16 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
   const surface = ({ sign, href, copies }) => away(make('a', { href }, make('b', {}, sign), count(copies)));
   const shut = (giveBack) => {
     if (!open) return;
-    const key = open.querySelector('.year');
+    const key = open.querySelector('.tell');
     key.setAttribute('aria-expanded', 'false'); open.classList.remove('open'); band.hidden = true; open = null; show('story');
     if (giveBack) key.focus();
   };
   const tell = (id) => {
-    const tile = document.getElementById(id), key = tile.querySelector('.year'), d = told.get(id), stood = tile.getBoundingClientRect().top;
-    const people = d.people.length > 1 ? `${d.people.slice(0, -1).join(', ')} and ${d.people.at(-1)}` : d.people[0], part = (s) => band.querySelector(s);
-    shut(); open = tile; tile.classList.add('open'); key.setAttribute('aria-expanded', 'true');
-    part('h3').textContent = d.name; part('.text').textContent = d.text;
-    part('.who').textContent = [d.year === null ? '' : key.textContent, people].filter(Boolean).join('. ');
+    const tile = document.getElementById(id), { name, text, year, people, ...d } = told.get(id), stood = tile.getBoundingClientRect().top;
+    const part = (s) => band.querySelector(s), when = year === null ? '' : year < 0 ? `${-year} BC` : year < 1000 ? `AD ${year}` : year;
+    const who = people.length > 1 ? `${people.slice(0, -1).join(', ')} and ${people.at(-1)}` : people[0];
+    shut(); open = tile; tile.classList.add('open'); tile.querySelector('.tell').setAttribute('aria-expanded', 'true');
+    part('h3').textContent = name; part('.text').textContent = text; part('.who').textContent = [when, who].filter(Boolean).join('. ');
     part('.see').href = tile.querySelector('.go').href; part('img').setAttribute('src', tile.querySelector('img').getAttribute('src'));
     for (const row of [part('.is'), part('.covers')]) {
       const list = d[row.className]; row.replaceChildren(...list.map(surface)); row.hidden = row.previousElementSibling.hidden = !list.length;
@@ -831,11 +813,9 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
     if (below > 0) scrollBy(0, Math.min(below, top() - bar.getBoundingClientRect().bottom - 10));
     band.focus({ preventScroll: true });
   };
-  for (const year of all('.year')) {                                                       // (text, until there is a script to open the story)
-    const { id } = year.closest('.model'), words = year.textContent || 'story';
-    const key = make('button', { type: 'button', className: 'year', onclick: () => (open?.id === id ? shut() : tell(id)) }, words);
-    key.setAttribute('aria-expanded', 'false'); key.setAttribute('aria-label', `${words}, the story of ${told.get(id).name}`);
-    year.replaceWith(key);
+  for (const { id, lastElementChild } of tiles) {
+    const key = make('button', { type: 'button', className: 'tell', onclick: () => (open?.id === id ? shut() : tell(id)) });
+    key.setAttribute('aria-expanded', 'false'); key.setAttribute('aria-label', `The story of ${told.get(id).name}`); lastElementChild.append(key);
   }
   $('.shut').onclick = () => shut(true); addEventListener('resize', () => { if (open) place(); });
 
@@ -863,8 +843,9 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
   const empty = () => { field.value = ''; look(); };
   field.oninput = look; $('.clear').onclick = () => { empty(); field.focus(); };
   field.onkeydown = (e) => { if (e.key === 'Enter') field.blur(); };                       // (which puts a phone's keyboard away)
-  addEventListener('keydown', (e) => {                                                     // (a panel that stands open closes by itself)
-    if (e.key === 'Escape' && !$('.panel:popover-open')) if (e.target === field && field.value) empty(); else shut(true);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('.panel:popover-open')) return;                            // (a panel that stands open closes by itself)
+    if (e.target === field && field.value) empty(); else shut(true);
   });
 
   // The parts. A jump leaves nothing in the history, and the bar says in which part the window stands.
@@ -883,16 +864,14 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
   // What the address asks for. (Back and a reload find the window's place by themselves.)
   const story = shown.get('story');
   if (shown.get('find')) { field.value = shown.get('find'); look(); }
-  if (told.has(story)) {
-    if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') document.getElementById(story).scrollIntoView();
-    tell(story);
-  }
-  where();
+  const asked = tiles.find((tile) => tile.id === story && !tile.hidden);
+  if (asked && performance.getEntriesByType('navigation')[0]?.type === 'navigate') asked.scrollIntoView();
+  if (asked) tell(story); else where();
 })(function finder(drawings) {
   const KEYS = { '∗': '*', '×': 'x', '∞': 'i', '•': '.', '·': '.' }, LETTERS = { ł: 'l', ø: 'o', ß: 'ss' };
   const typing = (s) => s.toLowerCase().replace(/\s/g, '').replace(/[∗×∞•·]/g, (c) => KEYS[c]);
   const plain = (s) => s.toLowerCase().replace(/[łøß]/g, (c) => LETTERS[c]).normalize('NFKD')
-    .replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    .replace(/[\u0300-\u036f'’]/g, '').replace(/([aou])e(?=[a-z])/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();       // (Möbius, Mobius, Moebius)
 
   // One key for all the ways to write a surface: cone points in any order (246 is 642), a rim read from any corner and either
   // way round, and beside a cross-cap a handle is two cross-caps more (ox is xxx). null: this is no symbol.

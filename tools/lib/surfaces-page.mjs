@@ -1,11 +1,12 @@
-// page.mjs: "Surfaces in Orbiflow", one wall of the famous models. html({ parts, drawings }) gives the whole document.
+// surfaces-page.mjs: "Surfaces in Orbiflow", one wall of the famous models. html({ parts, drawings }) gives the whole document.
 //
 // The wall is one grid from end to end. The title is its first card, and the name of a part is a tile among the tiles, so that
-// no part leaves a hole behind it. Under a model stand its symbols and its year. The picture and the name open it in Orbiflow,
-// a symbol opens it there on that surface, and the year opens its story, in a band under the row that it stands in.
+// no part leaves a hole behind it. The picture and the name of a model open it in Orbiflow, a symbol under them opens it there
+// on that surface, and the small arrow beside the symbols opens its story, in a band under the row that it stands in. (A story
+// has a year; the wall shows none, for it is the story's: Boy's surface is of 1901, and its story here is of 1990.)
 //
-// early(), finder() and live() run in the reader's browser. They are written here as functions and sent as their own text
-// (html, at the end), so they may use nothing from outside themselves.
+// early(), finder() and live() run in the reader's browser. html() sends them as their own text, so they may use nothing from
+// outside themselves.
 
 const APP = 'https://yaroslavvb.github.io/orbiflow/';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -20,7 +21,7 @@ export function finder(drawings) {
   const KEYS = { '∗': '*', '×': 'x', '∞': 'i', '•': '.', '·': '.' }, LETTERS = { ł: 'l', ø: 'o', ß: 'ss' };
   const typing = (s) => s.toLowerCase().replace(/\s/g, '').replace(/[∗×∞•·]/g, (c) => KEYS[c]);
   const plain = (s) => s.toLowerCase().replace(/[łøß]/g, (c) => LETTERS[c]).normalize('NFKD')
-    .replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    .replace(/[\u0300-\u036f'’]/g, '').replace(/([aou])e(?=[a-z])/g, '$1').replace(/[^a-z0-9]+/g, ' ').trim();       // (Möbius, Mobius, Moebius)
 
   // One key for all the ways to write a surface: cone points in any order (246 is 642), a rim read from any corner and either
   // way round, and beside a cross-cap a handle is two cross-caps more (ox is xxx). null: this is no symbol.
@@ -71,8 +72,7 @@ function early() {
     const [from, to] = light ? ['img/dark/', 'img/light/'] : ['img/light/', 'img/dark/'];
     for (const img of document.querySelectorAll(`img[src^="${from}"]`)) img.setAttribute('src', img.getAttribute('src').replace(from, to));
   };
-  root.classList.add('js');
-  if (theme !== 'light') return;
+  root.classList.add('js'); if (theme !== 'light') return;
   const watch = new MutationObserver(() => window.dress(true));
   window.dress(true); watch.observe(document, { childList: true, subtree: true });
   addEventListener('DOMContentLoaded', () => { window.dress(true); watch.disconnect(); });
@@ -110,16 +110,16 @@ function live(finder) {
   const surface = ({ sign, href, copies }) => away(make('a', { href }, make('b', {}, sign), count(copies)));
   const shut = (giveBack) => {
     if (!open) return;
-    const key = open.querySelector('.year');
+    const key = open.querySelector('.tell');
     key.setAttribute('aria-expanded', 'false'); open.classList.remove('open'); band.hidden = true; open = null; show('story');
     if (giveBack) key.focus();
   };
   const tell = (id) => {
-    const tile = document.getElementById(id), key = tile.querySelector('.year'), d = told.get(id), stood = tile.getBoundingClientRect().top;
-    const people = d.people.length > 1 ? `${d.people.slice(0, -1).join(', ')} and ${d.people.at(-1)}` : d.people[0], part = (s) => band.querySelector(s);
-    shut(); open = tile; tile.classList.add('open'); key.setAttribute('aria-expanded', 'true');
-    part('h3').textContent = d.name; part('.text').textContent = d.text;
-    part('.who').textContent = [d.year === null ? '' : key.textContent, people].filter(Boolean).join('. ');
+    const tile = document.getElementById(id), { name, text, year, people, ...d } = told.get(id), stood = tile.getBoundingClientRect().top;
+    const part = (s) => band.querySelector(s), when = year === null ? '' : year < 0 ? `${-year} BC` : year < 1000 ? `AD ${year}` : year;
+    const who = people.length > 1 ? `${people.slice(0, -1).join(', ')} and ${people.at(-1)}` : people[0];
+    shut(); open = tile; tile.classList.add('open'); tile.querySelector('.tell').setAttribute('aria-expanded', 'true');
+    part('h3').textContent = name; part('.text').textContent = text; part('.who').textContent = [when, who].filter(Boolean).join('. ');
     part('.see').href = tile.querySelector('.go').href; part('img').setAttribute('src', tile.querySelector('img').getAttribute('src'));
     for (const row of [part('.is'), part('.covers')]) {
       const list = d[row.className]; row.replaceChildren(...list.map(surface)); row.hidden = row.previousElementSibling.hidden = !list.length;
@@ -132,11 +132,9 @@ function live(finder) {
     if (below > 0) scrollBy(0, Math.min(below, top() - bar.getBoundingClientRect().bottom - 10));
     band.focus({ preventScroll: true });
   };
-  for (const year of all('.year')) {                                                       // (text, until there is a script to open the story)
-    const { id } = year.closest('.model'), words = year.textContent || 'story';
-    const key = make('button', { type: 'button', className: 'year', onclick: () => (open?.id === id ? shut() : tell(id)) }, words);
-    key.setAttribute('aria-expanded', 'false'); key.setAttribute('aria-label', `${words}, the story of ${told.get(id).name}`);
-    year.replaceWith(key);
+  for (const { id, lastElementChild } of tiles) {
+    const key = make('button', { type: 'button', className: 'tell', onclick: () => (open?.id === id ? shut() : tell(id)) });
+    key.setAttribute('aria-expanded', 'false'); key.setAttribute('aria-label', `The story of ${told.get(id).name}`); lastElementChild.append(key);
   }
   $('.shut').onclick = () => shut(true); addEventListener('resize', () => { if (open) place(); });
 
@@ -164,8 +162,9 @@ function live(finder) {
   const empty = () => { field.value = ''; look(); };
   field.oninput = look; $('.clear').onclick = () => { empty(); field.focus(); };
   field.onkeydown = (e) => { if (e.key === 'Enter') field.blur(); };                       // (which puts a phone's keyboard away)
-  addEventListener('keydown', (e) => {                                                     // (a panel that stands open closes by itself)
-    if (e.key === 'Escape' && !$('.panel:popover-open')) if (e.target === field && field.value) empty(); else shut(true);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('.panel:popover-open')) return;                            // (a panel that stands open closes by itself)
+    if (e.target === field && field.value) empty(); else shut(true);
   });
 
   // The parts. A jump leaves nothing in the history, and the bar says in which part the window stands.
@@ -184,28 +183,25 @@ function live(finder) {
   // What the address asks for. (Back and a reload find the window's place by themselves.)
   const story = shown.get('story');
   if (shown.get('find')) { field.value = shown.get('find'); look(); }
-  if (told.has(story)) {
-    if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') document.getElementById(story).scrollIntoView();
-    tell(story);
-  }
-  where();
+  const asked = tiles.find((tile) => tile.id === story && !tile.hidden);
+  if (asked && performance.getEntriesByType('navigation')[0]?.type === 'navigate') asked.scrollIntoView();
+  if (asked) tell(story); else where();
 }
 
 const CSS = `
 :root { --ground:#131317; --lift:#1e1e25; --ink:#ececf0; --soft:#b4b4bd; --faint:#8f8f9a; --teal:#5fc3b7; --pale:#86a5a1; color-scheme:dark;
-  --top:var(--ss-top,0px); --sans:"Helvetica Neue",Helvetica,Arial,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
-:root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; --pale:#587571; color-scheme:light }
+  --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif }
+:root[data-theme=light] { --ground:#fff; --lift:#f1f4f4; --ink:#1a1a1f; --soft:#4d4d55; --faint:#6a6a74; --teal:#0f766e; --pale:#526e6a; color-scheme:light }
 * { box-sizing:border-box } [hidden], html:not(.js) .js-only { display:none !important }
-html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--top) + 66px) }
+html { background:var(--ground); -webkit-text-size-adjust:100%; scroll-padding-top:calc(var(--ss-top,0px) + 66px) }
 body { margin:0; color:var(--ink); font:15px/1.5 var(--sans) }
 h1,h2,h3,h4,p,ul { margin:0; padding:0; font-weight:400 } b,i { font-weight:400; font-style:normal }
 a,button { color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation }
 button { padding:0; border:0; background:none; font:inherit; cursor:pointer }
 svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
 :focus-visible { outline:2px solid var(--teal); outline-offset:-1px; border-radius:8px }
-
 /* the bar (its shadow covers the hair's breadth that a phone's rounding leaves above it) */
-.bar { position:sticky; top:var(--top); z-index:2; display:flex; align-items:center; padding:5px 12px; background:var(--ground); box-shadow:0 -3px var(--ground); color:var(--soft) }
+.bar { position:sticky; top:var(--ss-top,0px); z-index:2; display:flex; align-items:center; padding:5px 12px; background:var(--ground); box-shadow:0 -3px var(--ground); color:var(--soft) }
 .bar::after { content:""; position:absolute; inset:100% 0 auto; height:12px; background:linear-gradient(var(--ground),transparent); pointer-events:none }
 .bar > a, .bar > button { display:grid; place-items:center; flex:none; min-width:44px; height:44px } .mark svg { width:28px; height:28px; color:var(--teal) }
 .find { position:relative; display:flex; align-items:center; width:min(300px,30vw) }
@@ -214,37 +210,32 @@ svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5;
 .find input:placeholder-shown { padding-right:4px; text-overflow:ellipsis } .find input::placeholder { color:var(--faint); font-size:15px; opacity:1 }
 .find input::-webkit-search-cancel-button { display:none }
 .clear, .shut { position:absolute; right:0; display:grid; place-items:center; width:44px; height:44px }
-
 /* The parts, and the legend of the symbols, are popovers with a key each. Where there is room they stand open in their places. */
 .panel { display:block; position:static; width:auto; margin:0; padding:0; border:0; background:none; color:inherit; overflow:visible }
 .parts-key, .ask { display:none !important } nav.panel { flex:1; display:flex }
 nav a { display:flex; align-items:center; justify-content:space-between; gap:28px; height:44px; padding:0 11px; white-space:nowrap }
 nav a[aria-current] { color:var(--ink) } nav i { display:none; color:var(--faint) }
-
 /* The wall. A tile lies on three rows of the grid (picture, name, symbols), so that these line up across the wall. */
 .wall { display:grid; grid-template-columns:repeat(auto-fill,minmax(127px,1fr)); padding:6px 10px 48px; overflow-x:clip }
 .card { grid-column:span 3; grid-row:span 3; padding:4px 14px 14px 10px; color:var(--soft); font-size:14px; line-height:1.45; text-wrap:pretty }
-h1 { display:inline-block; margin-bottom:8px; color:var(--ink); font:min(34px,10vw)/1.1 var(--serif); letter-spacing:-.02em }
-h1 a { display:inline-block; margin:-5px 0; padding:5px 0; color:var(--teal) } .card > small { margin-left:7px; color:var(--faint); font-size:13px }
+h1 { display:inline-block; margin-bottom:8px; color:var(--ink); font:min(34px,9.2vw)/1.1 var(--serif); letter-spacing:-.02em }
+h1 a { display:inline-block; margin:-7px 0; padding:7px 0; color:var(--teal) } .card > small { margin-left:7px; color:var(--faint); font-size:13px }
 .legend { display:flex; flex-wrap:wrap; gap:0 14px; margin-top:7px; color:var(--faint) } .answer:not(:empty) { font-size:16px } .card b { color:var(--ink) }
 .wall h2 { grid-row:span 3; display:grid; place-content:center; padding:0 6px 62px; font:23px/1.1 var(--serif); letter-spacing:-.01em; text-align:center; text-wrap:balance; outline-offset:-6px }
 .wall h2 small { margin-top:5px; color:var(--faint); font:13px/1 var(--sans); letter-spacing:0 }
-.model { grid-row:span 3; display:grid; grid-template-rows:subgrid; min-width:0; text-align:center }
+.model { grid-row:span 3; display:grid; grid-template:subgrid/100%; min-width:0; text-align:center }
 .go { grid-row:span 2; display:grid; grid-template-rows:subgrid; padding:0 4px; font-size:13.5px; line-height:17px; text-wrap:balance }
 .go img { display:block; width:100%; height:auto; padding:0 2px; transition:transform .12s } .go span { align-self:end } .go i { white-space:nowrap }
-.model p { display:flex; flex-wrap:wrap; justify-content:center; margin:0 -10px }
-.model p a, .year { display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px; color:var(--teal) }
-.model p .of, .card .of { color:var(--pale) } .model p .year { color:var(--faint) }
-/* (a short symbol that stands alone reaches out to the left for its 30 px, so that what one sees is centred) */
-.model a[style] { --reach:calc(28px - var(--glyphs)*7px); margin-left:calc(3px - var(--reach)); padding-left:var(--reach) }
-button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1px 0 4px; border:solid; border-width:0 1.3px 1.3px 0; opacity:.75; transform:rotate(45deg) }
-.open button.year::after { margin-top:8px; transform:rotate(225deg) }
-
+.model p { display:flex; justify-content:center; justify-content:safe center; margin:0 -10px }
+.model p a, .tell { flex:none; display:flex; justify-content:center; min-width:30px; height:44px; padding:3px 3px 0; font-size:13.5px; line-height:17px; color:var(--teal) }
+.model p .of, .card .of { color:var(--pale) }
+/* Right of the symbols stands the arrow, and left of them as much room (or what there is), so that the symbols are in the middle. */
+.model p .tell { flex:0 1 40px; justify-content:start; padding-left:5px; color:var(--faint) } .js .model p::before { content:""; flex:0 99 40px }
+.tell::after { content:""; width:6px; height:6px; margin-top:4px; border:solid; border-width:0 1.4px 1.4px 0; transform:rotate(45deg) } .open .tell::after { margin-top:7px; transform:rotate(225deg) }
 /* the story: a band as wide as the window, and its model's tile a tab on it */
-.model.open { background:var(--lift); border-radius:14px 14px 0 0 }
+.model.open { background:var(--lift); border-radius:14px 14px 0 0 } .open p:has(a:nth-of-type(4)) { background:inherit; border-radius:10px }
 .story { position:relative; grid-column:1/-1; display:grid; grid-template-columns:240px minmax(0,1.25fr) minmax(0,1.1fr) minmax(0,.9fr); gap:0 48px;
-  margin:0 -10px 18px; padding:26px 64px 26px 32px; background:var(--lift) }
-.story:focus { outline:none; border-radius:0 }
+  margin:0 -10px 18px; padding:26px 64px 26px 32px; background:var(--lift) } .story:focus { outline:none; border-radius:0 }
 .see { grid-area:1/1; color:var(--teal); text-align:center } .see img { display:block; width:100%; height:auto }
 .see span { display:flex; align-items:center; justify-content:center; gap:7px; height:44px } .see svg { width:14px; height:14px }
 .tale { grid-area:1/2 } .story h3 { font:29px/1.15 var(--serif); letter-spacing:-.015em } .who { margin:6px 0 12px; color:var(--faint) }
@@ -255,7 +246,6 @@ button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1p
 .has .covers a { min-width:78px; color:var(--pale) } .has b { font-size:16px; line-height:20px } .has small { font-size:12px; line-height:15px }
 .read ul { list-style:none } .read a { display:flex; align-items:center; min-height:44px; padding:5px 0; font-size:14px; line-height:1.4 }
 .read a, .shut { color:var(--soft) } .shut { top:12px; right:12px }
-
 /* the answer to a hover and to a press */
 @media (hover:hover) {
   .bar a:hover, .bar button:hover, .model p :hover, .shut:hover, .read a:hover { color:var(--ink) }
@@ -264,26 +254,18 @@ button.year::after { content:""; flex:none; width:5px; height:5px; margin:5px 1p
 }
 a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img { transform:scale(.96) }
 @media (prefers-reduced-motion:reduce) { .go img { transition:none; transform:none !important } }
-
-/* Three symbols and more leave no room for the year beside them: its arrow opens the story alone. */
-@media (min-width:641px) {
-  p[data-signs]:not(:has([hidden])) button { font-size:0 }
-  .model p[data-signs="4"] { margin-inline:-13px }
-  .model p[data-signs="4"] > * { padding-inline:1px; font-size:12.5px }
-  .open p[data-signs="4"] { background:inherit; border-radius:10px }
-}
 @media (max-width:1180px) {
   .parts-key { display:flex !important; align-items:center; gap:5px; padding:0 8px } .parts-key svg { width:12px; height:12px }
   nav.panel:not(:popover-open) { display:none } nav i { display:inline } .find { flex:1; width:auto }
-  .panel:popover-open { display:block; position:fixed; inset:calc(var(--top) + 56px) auto auto 8px; padding:6px; border-radius:14px; background:var(--lift); box-shadow:0 10px 40px rgba(0,0,0,.5) }
+  .panel:popover-open { display:block; position:fixed; inset:calc(var(--ss-top,0px) + 56px) auto auto 8px; padding:6px; border-radius:14px; background:var(--lift); box-shadow:0 10px 40px rgba(0,0,0,.5) }
   .story { grid-template-columns:200px minmax(0,1fr); gap:0 32px } .see { grid-row:1/4 } .has, .read { grid-column:2; margin-top:14px }
 }
 @media (max-width:640px) {
   .wall { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); padding-inline:4px } .card { grid-column:1/-1; padding-inline:12px }
   .ask { display:inline-flex !important; align-items:center; height:44px; margin:-14px 0; color:var(--teal) }
   #symbols:not(:popover-open) { display:none } #symbols:popover-open { right:8px; padding:14px 16px 16px }
-  .go { padding:0 2px; font-size:12.5px; line-height:16px } .go img { padding:0 }
-  .model p { margin:0 } .model p a, .year { padding-inline:2px; font-size:12.5px } a ~ a ~ button.year::after { content:none }
+  .wall h2 { padding:0 2px 62px; font-size:20px } .go { padding:0 2px; font-size:12.5px; line-height:16px } .go img { padding:0 }
+  .model p { margin:0 } .model p a { padding-inline:2px; font-size:12.5px } .model p:has(a:nth-of-type(4)) { flex-wrap:wrap }
   .story { display:block; margin-inline:-4px; padding:20px 16px 18px } .story h3 { padding-right:40px }
   .see img { display:none } .see span { justify-content:start }
 }
@@ -292,27 +274,24 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
 
 const icon = (path, box = '0 0 18 18') => `<svg viewBox="${box}" aria-hidden="true">${path}</svg>`, CROSS = icon('<path d="M4 4l10 10M14 4L4 14"/>');
 const ORBITS = [0, 60, -60].map((turn) => `<ellipse rx="15" ry="6" transform="rotate(${turn})"/>`).join('');
-const LEGEND = [['1', 'sphere'], ['•', 'plane'], ['o', 'handle'], ['×', 'cross-cap'], ['∗', 'rim'], ['∞', 'cusp'], ['f', 'funnel'], ['2 3 4', 'cone points']];
-const yearOf = (year) => (year === null ? '' : year < 0 ? `${-year} BC` : year < 1000 ? `AD ${year}` : year);
+const LEGEND = [['1', 'sphere'], ['•', 'plane'], ['o', 'handle'], ['×', 'cross-cap'], ['∗', 'rim'], ['∞', 'cusp'], ['f', 'funnel'], ['2 3 4', 'cone points, after ∗ corners']];
 /** A name on its tile: a word with a hyphen stays whole, and only the longest words may part, before their second half. */
 const label = (name) => esc(name).replace(/\p{L}{16,}/gu, (w) => w.replace(/(?=(octa|dodeca)hedron)/, '&shy;')).replace(/\S+[-–]\S+/g, '<i>$&</i>');
 /** One model. It shows the surfaces that it is, else the first two whose copies make it up; its story has the rest. */
-function tile({ id, name, year, is, covers }) {
-  const signs = is.length ? is : covers.slice(0, 2), glyphs = signs.length === 1 && signs[0].sign.length;
-  const attributes = (is.length ? '' : ' class="of"') + (glyphs && glyphs < 4 ? ` style="--glyphs:${glyphs}"` : '');
+function tile({ id, name, is, covers }) {
+  const signs = is.length ? is : covers.slice(0, 2);
   return `<div class="model" id="${esc(id)}">
 <a class="go" href="${esc(signs[0].href)}"><img src="img/dark/${esc(id)}.webp" alt="" width="448" height="448" loading="lazy" decoding="async"><span>${label(name)}</span></a>
-<p${signs.length > 2 ? ` data-signs="${signs.length}"` : ''}>${signs.map((s) => `<a${attributes} href="${esc(s.href)}">${esc(s.sign)}</a>`).join('')}<span class="year">${yearOf(year)}</span></p></div>`;
+<p>${signs.map((s) => `<a${is.length ? '' : ' class="of"'} href="${esc(s.href)}">${esc(s.sign)}</a>`).join('')}</p></div>`;
 }
 
-/** The page. parts: [{ id, name }], in the order of the wall; drawings: [{ id, name, part, year, people, text, sources, is, covers }]. */
+/** The page. parts: [{ id, name }], in the order of the wall. drawings: [{ id, name, part, year, people, text, sources, is, covers }]. */
 export function html({ parts, drawings }) {
   const of = (part) => drawings.filter((d) => d.part === part.id);
   const about = `${drawings.length} famous models of surfaces, from the torus to the Gömböc. Each opens in Orbiflow, in 3D.`;
   const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-17 -17 34 34" fill="none" stroke="#3cb8ab" stroke-width="2">${ORBITS}</svg>`;
   return `<!doctype html>
-<html lang="en">
-<head>
+<html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surfaces in Orbiflow</title>
 <meta name="description" content="${about}">
@@ -325,8 +304,7 @@ export function html({ parts, drawings }) {
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(mark)}">
 <style>${CSS}</style>
 <script>(${early})()</script>
-</head>
-<body>
+</head><body>
 <header class="bar">
 <a class="mark" href="${APP}" aria-label="Orbiflow">${icon(ORBITS, '-17 -17 34 34')}</a>
 <button class="parts-key" type="button" popovertarget="parts">Parts ${icon('<path d="M3 6l6 6 6-6"/>')}</button>
@@ -338,7 +316,7 @@ export function html({ parts, drawings }) {
 </header>
 <main class="wall">
 <div class="card"><h1>Surfaces <a href="${APP}"><em>in Orbiflow</em></a></h1><small>${drawings.length}</small>
-<div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, a year to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
+<div class="intro"><p>Press a picture to open it in 3D<span class="js-only">, the arrow to read its story</span>. <button class="ask" type="button" popovertarget="symbols">What the symbols mean</button></p>
 <div class="panel" id="symbols" popover><p>A symbol says which surface it is. A pale one says what it is made of: a cube is 24 copies of <span class="of">432</span>.</p>
 <p class="legend">${LEGEND.map(([sign, word]) => `<span><b>${sign}</b> ${word}</span>`).join(' ')}</p></div></div>
 <p class="answer" role="status"></p></div>

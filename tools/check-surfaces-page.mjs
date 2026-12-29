@@ -49,12 +49,12 @@ async function visit(device, theme) {
   const pictures = await page.evaluate((theme) => { const l = [...document.querySelectorAll('.model img')]; return { n: l.length, blank: l.filter((i) => !i.naturalWidth).length, other: l.filter((i) => !i.currentSrc.includes(`/${theme}/`)).length }; }, theme);
   ok(pictures.n === all.length && !pictures.blank && !pictures.other, `${name}: every model has its picture, made for this theme`, JSON.stringify(pictures));
   // a story, opened and closed from a tile in the middle of the page
-  const some = all[Math.floor(all.length / 2)], key = page.locator(`[id="${some.id}"] button.year`);
+  const some = all[Math.floor(all.length / 2)], key = page.locator(`[id="${some.id}"] .tell`);
   await key.scrollIntoViewIfNeeded(); const stood = (await key.boundingBox()).y; await press(key);
   const told = await page.evaluate(() => { const s = document.getElementById('story'); return { seen: !s.hidden && s.offsetHeight > 0, text: s.querySelector('.text').textContent, links: [...s.querySelectorAll('a')].map((a) => a.href) }; }), after = await fits();
   ok(told.seen && told.text === some.text && [...some.is, ...some.covers].every((x) => told.links.includes(new URL(x.href).href)) && some.sources.every((x) => told.links.includes(new URL(x.u).href)) && after.wide <= 0 && !after.low.length, `${name}: ${some.name} tells its story, with its surfaces and its sources`, `${told.links.length} links; ${after.low.slice(0, 3)}`);
   await page.keyboard.press('Escape');
-  ok(await page.evaluate((id) => document.getElementById('story').hidden && document.activeElement === document.querySelector(`[id="${id}"] button.year`), some.id), `${name}: Escape closes it and gives the focus back`, `the tile stood at ${Math.round(stood)} px`);
+  ok(await page.evaluate((id) => document.getElementById('story').hidden && document.activeElement === document.querySelector(`[id="${id}"] .tell`), some.id), `${name}: Escape closes it and gives the focus back`, `the tile stood at ${Math.round(stood)} px`);
   // the field: a symbol, and a word that nothing has
   await page.fill('#find', 'oo'); const oo = all.filter((d) => [...d.is, ...d.covers].some((s) => s.typed === 'oo')).map((d) => d.id), shown = () => page.evaluate(() => [...document.querySelectorAll('.model')].filter((e) => e.offsetWidth).map((e) => e.id));
   ok(JSON.stringify(await shown()) === JSON.stringify(oo) && (await fits()).wide <= 0, `${name}: “oo” brings the ${oo.length} models of that surface`);
