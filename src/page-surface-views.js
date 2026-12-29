@@ -239,6 +239,8 @@ export function createSurfaceViews(deps) {
     if (now() === id) return true;
     chosen.set(k, id);
     selected = id;
+    // (where two taps have taken the one before aside, that was about a place of it: gl3.js)
+    stage.another?.();
     syncKey(); syncBoard();
     redraw();
     // Seal the old drawing and update the address before recording the

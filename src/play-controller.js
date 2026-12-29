@@ -60,7 +60,7 @@ export function createPlayController(deps) {
   const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
-  const { ownStep, ride, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
+  const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
@@ -245,17 +245,30 @@ export function createPlayController(deps) {
   function stepTurn(q, dt) {
     if (q.at !== encode(deps.page.view.m)) { stopPlay(); return false; }
     q.ms += dt;
-    const u = Math.min(1, q.ms / (q.back ? q.back.dur : q.dur));
+    const { back } = q, u = Math.min(1, q.ms / (back ?? q).dur);
     const e = smooth(u);
-    const want = q.back ? q.back.from * (1 - e) : q.total * e;
+    const want = back ? back.to + (back.from - back.to) * (1 - e) + back.speed * back.dur * u * (1 - u) ** 2 : q.total * e;
     const by = want - q.done;
     if (by !== 0) {
       if (playStep(q, by)) q.done = want;
-      else if (q.back) { stopPlay(); return false; }
-      else { q.back = { from: q.done, dur: Math.max(260, 0.6 * q.ms) }; q.ms = 0; return true; }
+      else if (back) { stopPlay(); return false; }
+      else { q.back = { from: q.done, to: 0, speed: 0, dur: Math.max(260, 0.6 * q.ms) }; q.ms = 0; return true; }
     }
     if (u >= 1) { stopPlay(); return false; }
     return true;
+  }
+  /**
+   * The turn q that a tap has begun is taken back, for that was the first of two on one place, and those are a zoom (two-taps.js): it slows down, and goes back to where it began, or on to where a turn before it about that mark was to end.
+   * (Gone on with, it turned the whole picture about for four times as long as that came nearer; and under the prints that show their marks a third of the picture on his phone lies on one, of ∗642 four fifths.) Of two slow clicks more
+   * than half of it may be made by the second: then its own end is the nearer one, where the pattern stands as it stood, and it goes on to that.
+   */
+  function takeBack(q) {
+    if (!q || q !== state.play || q.kind === 'go' || q.back) return;
+    const u = Math.min(1, q.ms / q.dur), to = q.left, far = Math.abs(q.done - to);
+    if (q.total - q.done < far) return;
+    q.back = { from: q.done, to, speed: (6 * q.total * u * (1 - u)) / q.dur, dur: Math.max(260, 0.6 * q.ms, (q.dur * far) / q.total) };
+    q.ms = 0;
+    deps.request();
   }
 
   return {
@@ -294,12 +307,14 @@ export function createPlayController(deps) {
     goOn,
     toggleByHand,
     playAt,
+    takeBack,
     lapFrom,
     relap,
     stepLead,
     playStep,
     handOnPlay,
     ride,
+    carryTurn,
     reframe,
     carryPlay,
     stopPlay,

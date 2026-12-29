@@ -106,6 +106,17 @@ test('separate pairs use separate pinch summaries and honor cancellation', t => 
   assert.equal(ep.trace.filter(s => s.cancelled === true).length, 1);
 });
 
+// (a zoom that is written down beside the taps would be made twice over by a replay: once of the taps, and once of itself)
+test('two taps that bring the picture nearer are the two taps in the record, and no pinch beside them; the zoom that they came to is there', t => {
+  const { send, draw, seal, logger } = rig(t);
+  send('down', 20, 1, 0.4, 0.5); send('up', 70, 1, 0.4, 0.5); send('down', 170, 1, 0.402, 0.5); send('up', 220, 1, 0.402, 0.5);
+  for (let i = 1; i <= 18; i++) { draw(220 + i * 16); logger.recordZoom(2 ** (i / 18), 0.402, 0.5, false, 'tap'); }
+  const ep = seal(), ops = ep.trace.map(s => s.op);
+  assert.equal(ep.trace.filter(s => s.op === 'zoom-pinch').length, 0, `${ops}`);
+  assert.deepEqual(ep.trace.map(s => [s.touchPair, s.x ?? s.x0 ?? s.u]), [[undefined, 0.4], [undefined, 0.402]], JSON.stringify(ep.trace));
+  assert.equal(ep.diagnostics.zoomRange.max, 2);
+});
+
 test('a lone drag and the first move with both fingers down keep separate camera clocks', t => {
   const { send, draw, seal } = rig(t);
   send('down', 1, 1, .2, .4);

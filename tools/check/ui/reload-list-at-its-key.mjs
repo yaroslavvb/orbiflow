@@ -11,7 +11,7 @@ import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs'
 //     shouldn't stop the animation";
 //   Thu 17 Dec, 13:51, on the Pixel 10 with Play about ∗6 on: "reload button … change the position shouldn't stop the
 //     rotation motion" (a press with no place to go to still stopped Play, and so did the keys 0 and Home and a
-//     double click on the picture, whatever Play's path);
+//     double click on the picture, which was a way home then, whatever Play's path);
 //   Thu 17 Dec, 11:48: "the icon at the top should represent movement, and also the reload icon maybe should
 //     represent centering".
 // The class of the first is every screen of his times every thing the page can have up when the key is held, not the
@@ -190,8 +190,8 @@ section('his note of Thu 17 Dec 2026, 11:05: Reload\'s list opens at its key on 
     await ctx.close();
   }
 
-  // 3b. No way home stops Play, by any hand (his note of 13:51). The hands: a press on Reload, the keys 0 and Home, a
-  //     double click on the picture; on a phone a finger's tap on Reload. The paths: none chosen, then each generator
+  // 3b. No way home stops Play, by any hand (his note of 13:51). The hands: a press on Reload, the keys 0 and Home (a
+  //     double click on the picture was one too, until his note of Mon 28 Dec 2026, 18:19); on a phone a finger's tap on Reload. The paths: none chosen, then each generator
   //     of Play's list chosen there (one that has a place of its own is brought to the middle, one that has none
   //     leaves the way home). The picture, made larger first, is at its own size again, Play is on with its key
   //     pressed, the address keeps play=1 and the view goes on changing.
@@ -199,7 +199,6 @@ section('his note of Thu 17 Dec 2026, 11:05: Reload\'s list opens at its key on 
     'a press on Reload': (P, touch) => (touch ? P.tap('#reset2') : P.click('#reset2')),
     'the key 0': (P) => P.keyboard.press('0'),
     'the key Home': (P) => P.keyboard.press('Home'),
-    'a double click on the picture': async (P) => { const c = await P.locator('#c2').boundingBox(); await P.mouse.dblclick(c.x + 0.62 * c.width, c.y + 0.6 * c.height); },
   };
   const homeBad = [], homeTold = [];
   let homeN = 0;
@@ -250,7 +249,7 @@ section('his note of Thu 17 Dec 2026, 11:05: Reload\'s list opens at its key on 
     await ctx.close();
   }
   ok(homeBad.length === 0 && homeN > 60,
-    'no way home stops Play: a press on Reload, the keys 0 and Home and a double click on the picture bring the picture to its own size and place (or its generator to the middle) and Play goes on, its key pressed and play=1 in the address, on a hyperbolic, a flat and a round surface, a frieze and a strip, with no path chosen and with each generator of Play\'s list',
+    'no way home stops Play: a press on Reload and the keys 0 and Home bring the picture to its own size and place (or its generator to the middle) and Play goes on, its key pressed and play=1 in the address, on a hyperbolic, a flat and a round surface, a frieze and a strip, with no path chosen and with each generator of Play\'s list',
     homeBad.length ? `${homeBad.length} of ${homeN}: ${homeBad.slice(0, 5).join('; ')}` : `(${homeN} cases: ${homeTold.join(', ')})`);
 
   // 4. A surface with no place to list has no list, and no dead press: held or right-clicked, Reload brings the view home.

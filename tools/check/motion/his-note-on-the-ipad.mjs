@@ -56,7 +56,7 @@ section('his note on the iPad', async () => {
     const at1 = window.orbiflow.place(), still = !window.orbiflow.state().moving;
     ev('pointerup'); await fr();
     const chose = window.orbiflow.state().sel.length;
-    await new Promise((f) => setTimeout(f, 300));
+    await new Promise((f) => setTimeout(f, 600));                            // (the touch at rest is a tap by itself: within half a second of the one before, on the same place, the two are a zoom: src/two-taps.js)
     const at2 = window.orbiflow.place();
     ev('pointerdown'); ev('pointerup'); await fr();
     return { going, at1, at2, still, chose, control: window.orbiflow.state().sel.length };
@@ -86,7 +86,7 @@ section('his note on the iPad', async () => {
     const at1 = window.orbiflow.place(), still = !window.orbiflow.state().moving;
     ev('pointerup'); await fr();
     const chose = window.orbiflow.state().sel.length;
-    await new Promise((f) => setTimeout(f, 300));
+    await new Promise((f) => setTimeout(f, 600));                            // (the touch at rest is a tap by itself: within half a second of the one before, on the same place, the two are a zoom: src/two-taps.js)
     const at2 = window.orbiflow.place();
     ev('pointerdown'); ev('pointerup'); await fr();
     return { going, at1, at2, still, chose, control: window.orbiflow.state().sel.length };
@@ -115,7 +115,7 @@ section('his note on the iPad', async () => {
     const az1 = window.orbiflow.stage.q.join(), still = !window.orbiflow.state().moving, under = !!window.orbiflow.stage.pick(at[0], at[1]);
     ev('pointerup'); await fr();
     const chose = window.orbiflow.state().sel.length;
-    await new Promise((f) => setTimeout(f, 300));
+    await new Promise((f) => setTimeout(f, 600));                            // (the touch at rest is a tap by itself: within half a second of the one before, on the same place, the two are a zoom: src/two-taps.js)
     const az2 = window.orbiflow.stage.q.join();
     ev('pointerdown'); ev('pointerup'); await fr();
     return { going, az1, az2, still, under, chose, control: window.orbiflow.state().sel.length };
@@ -150,7 +150,7 @@ section('his note on the iPad', async () => {
     const az1 = window.orbiflow.stage.q.join(), still = !window.orbiflow.state().moving, under = !!window.orbiflow.stage.pick(at[0], at[1]);
     ev('pointerup'); await fr();
     const chose = window.orbiflow.state().sel.length;
-    await new Promise((f) => setTimeout(f, 300));
+    await new Promise((f) => setTimeout(f, 600));                            // (the touch at rest is a tap by itself: within half a second of the one before, on the same place, the two are a zoom: src/two-taps.js)
     const az2 = window.orbiflow.stage.q.join();
     ev('pointerdown'); ev('pointerup'); await fr();
     return { going, az1, az2, still, under, chose, control: window.orbiflow.state().sel.length };

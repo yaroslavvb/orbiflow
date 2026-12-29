@@ -51,7 +51,6 @@ function handsOnPane({ page, parts, dom: { $, stage2, p2El } }) {
   stage2.addEventListener('wheel', (ev) => { page.hand.lastWheelAt = performance.now(); if (pane.on && disc.wheel(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) stage2.addEventListener(type, (ev) => { if (pane.on && disc.gesture(ev)) ev.stopPropagation(); }, { capture: true, passive: false });
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) stage2.addEventListener(type, (ev) => { if ((pane.on || type !== 'pointerdown') && ev.target === p2El && disc.pointer(ev)) ev.stopPropagation(); }, { capture: true });
-  p2El.addEventListener('dblclick', () => { if (pane.on) parts.places.wayHome(); });
   const noMenu = (ev) => { if (ev.target === $('c2') || ev.target === p2El || ev.target === stage2) ev.preventDefault(); };
   stage2.addEventListener('contextmenu', noMenu);
   stage2.addEventListener('selectstart', noMenu);

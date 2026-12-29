@@ -41,8 +41,8 @@ section('his answer of Thu 24 Dec 2026, 22:32 ("Slide it"): a hand that slides w
       O.motion.set({ shutter: 0 }); await go(24, round); out.shut = read();
       O.motion.set({ shutter: 2 }); await go(4, round); O.fidelity.reset();
       pointer('pointerup', 0); await go(90); out.run = read();
-      // (a double click brings the picture home. Not without one: under Plain it is torn from seven units of the plane on, in each picture elsewhere, and those are pops)
-      const home = async (n = 70) => { if (!open) return; send(new MouseEvent('dblclick', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y })); await go(n); };
+      // (the target brings the picture home. Not without one: under Plain it is torn from seven units of the plane on, in each picture elsewhere, and those are pops)
+      const home = async (n = 70) => { if (!open) return; document.getElementById('reset3').click(); await go(n); };
       await home(); out.home = read();
       // (a fast one that stops at once, there and back, at eight phases of the meter's looks: of 22 of them 8 to 10 were a step of colour to it)
       out.stops = {};

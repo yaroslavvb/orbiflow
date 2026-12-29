@@ -54,7 +54,9 @@ export function cameraBetween(a, b, f, out) {
   out.zl = a.zl + (b.zl - a.zl) * f;
   for (let i = 0; i < 3; i++) out.center[i] = a.center[i] + (b.center[i] - a.center[i]) * f;
   out.radius = a.radius > 0 && b.radius > 0 ? a.radius * Math.pow(b.radius / a.radius, f) : b.radius;
-  if (a.put && b.put) out.put = a.put.map((v, i) => v + (b.put[i] - v) * f);     // (and where a hand has put it in its pane)
+  // (and where a hand has put it in its pane, and two taps)
+  for (const at of ['put', 'lean']) if (a[at] && b[at]) out[at] = a[at].map((v, i) => v + (b[at][i] - v) * f);
+  if (b.stood) out.stood = b.stood;
   return out;
 }
 /**

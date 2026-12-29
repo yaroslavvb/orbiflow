@@ -775,6 +775,7 @@
     "src/turn-sign.js": "motion",
     "src/turn-stops.js": "motion",
     "src/turn.js": "motion",
+    "src/two-taps.js": "motion",
     "src/uhp-angle.js": "motion",
     "src/uhp-axis.js": "pane",
     "src/uhp-fold.js": "meters",

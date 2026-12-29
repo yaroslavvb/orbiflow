@@ -365,11 +365,12 @@ test('a swipe that began on the open copies is the Pattern’s at the end, where
   assert.ok(on.some((v, i) => Math.abs(v - off[i]) > 0.05), `${on}, and where it ended before ${off}`);
 });
 
-test('a double click on it, and the keys of Reload, take it back; a second button opens nothing there', () => {
+test('the keys of Reload take it back, and two taps do not: they bring it nearer (two-taps.test.js). A second button opens nothing there', () => {
   const S = openSheet('3333', { tile: 0.8 }), was = S.stands();
   drag(S, A, B)(); S.frames(90);
   assert.equal(S.say('contextmenu', 0, A).stopped, 1);
-  S.say('dblclick', 0, A);
+  S.say('dblclick', 0, A); S.frames(90); assert.ok(S.print.hand && far(S) > 0.1, 'the browser\'s own event does nothing');
+  S.parts.openHand.comeBack();
   assert.ok(home(S) > 10); assert.deepEqual(S.stands(), was);
   S.way(0.5, 0);
   assert.equal(S.say('contextmenu', 0, A).stopped, 0, 'and the figure’s own menu is not kept back');

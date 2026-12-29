@@ -47,6 +47,19 @@ async function visit({ address, kept }, ...steps) {
 /** The page loaded again in its tab, at the words that are in its bar. */
 const again = (s, ...steps) => visit({ address: s.bar, kept: { local: {}, session: s.session } }, SAYS, ...steps);
 
+test('two taps on the figure bring it nearer about the place that was tapped, and the page that its address opens has it so; the next surface of the book and another drawing of this one are as near, and stand where a hand had put it', async () => {
+  // (the zoom of two fingers is about the middle, and the next surface stood there. What the taps shift was about a place of the one that they were on: kept, it took the figure of 332's neighbours out of the pane)
+  const EYE = { act: 'run', js: `const { zoom, x, y } = o.stage.view, [px, py] = o.stage.place(); return JSON.stringify({ sig: o.state().sig, zoom, x, y, px, py, bar: decodeURIComponent(location.hash), front: o.surfaceViews.state().front })` };
+  const taps = (x, y) => [0, 1].flatMap(() => [{ act: 'down', x, y, type: 'mouse' }, { act: 'rest' }, { act: 'up', x, y, type: 'mouse' }, ...rest(4)]), near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const put of ['', '&put=0.2_-0.1']) {
+    const [was, one, next, drawn] = await walk(`#k=ooo&tab=surface&print=quotient${put}`, EYE, taps(0.6, 0.42), rest(40), EYE, run('o.famous.walk(1)'), rest(50), EYE, type('k=oo&tab=surface&print=quotient'), run(`o.stage.view = { ...o.stage.view, x: ${put ? 0.2 : 0}, y: ${put ? -0.1 : 0} }`), taps(0.6, 0.42), rest(40), run('o.surfaceViews.set(o.surfaceViews.list().at(-1))'), rest(50), EYE);
+    assert.ok(Math.abs(one.zoom - 2) < 1e-9 && near(one, was) > 0.05 && one.px === was.px && one.py === was.py, `${put}: ${JSON.stringify(one)}`); assert.match(one.bar, /&put=(?:-?[\d.]+_){4}[\d.]+(?:&|$)/);
+    const [back] = await walk(one.bar, EYE); assert.ok(Math.abs(back.zoom - 2) < 1e-9 && near(back, one) < 2e-3 && Math.hypot(back.px - one.px, back.py - one.py) < 2e-3, `${one.bar} opens ${JSON.stringify(back)}, for ${JSON.stringify(one)}`);
+    assert.ok(next.sig !== one.sig && Math.abs(next.zoom - 2) < 1e-9 && near(next, was) < 1e-9, `the next one: ${JSON.stringify(next)}`);
+    assert.ok(drawn.sig === 'oo' && drawn.front && Math.abs(drawn.zoom - 2) < 1e-9 && near(drawn, was) < 1e-9, `another drawing: ${JSON.stringify(drawn)}`);
+  }
+});
+
 test('what is chosen in the row of features is chosen after a reload, with the scissors on: a corner of a mirror, a mirror, the ends of a tube, whatever has no letter of its own', async () => {
   // (∗642 and its like open with the scissors off, and their key is off: a hand comes there from another surface, with them on)
   const ROWS = [['*2223', 0, 2], ['*642', 0], ['*532', 1], ['*2222', 3], ['3*4', 1], ['**', 1], ['ff', 0], ['*5.', 0], ['*33x', 1, 2], ['3333', 1, 3]];

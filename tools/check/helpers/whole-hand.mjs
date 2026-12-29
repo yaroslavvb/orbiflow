@@ -49,7 +49,7 @@ export function wholeHand() {
   };
   /** How many of the screen's pixels are not the ground's, which is what the picture shows in the corner of it that is nearest to the ground's own color. */
   W.inked = (name) => { const { w, h, d } = kept[name]; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(...[0, 1, 2].map((c) => Math.abs(d[i + c] - d[4 * (3 * w + 3) + c]))) > 14 && Math.max(...[0, 1, 2].map((c) => Math.abs(d[i + c] - d[4 * ((h - 4) * w + w - 4) + c]))) > 14) n++; return n; };
-  /** Two taps on the patch of Zip it up. */
-  W.twoTaps = async () => { const box = stage().getBoundingClientRect(), x = box.left + 0.5 * box.width, y = box.top + 0.5 * box.height, on = document.elementFromPoint(x, y); for (let i = 0; i < 2; i++) { await S.frame(() => say('pointerdown', 1, x, y, on, { pointerType: 'mouse' })); await S.frame(() => say('pointerup', 1, x, y, on, { pointerType: 'mouse' })); await S.frames(3); } await S.frames(60); };
+  /** The key 0, which takes home what is in front. */
+  W.zero = async () => { await S.frame(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }))); await S.frames(60); };
   W.words = (key) => (location.hash.match(new RegExp(`[#&]${key}=([^&]*)`)) || ['', ''])[1];
 }

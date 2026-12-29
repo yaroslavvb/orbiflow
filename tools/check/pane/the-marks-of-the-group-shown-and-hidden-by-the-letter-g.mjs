@@ -80,7 +80,8 @@ section('his notes of Fri 4 Dec and Tue 8 Dec 2026: the marks of the group, show
         const hand = await D.evaluate(() => document.getElementById('c2').style.cursor);
         await D.mouse.click(at.x, at.y); await waitFrames(D, 2);
         const turned = await D.evaluate(() => window.orbiflow.play()?.kind === 'turn');
-        await rest(D); await D.mouse.move(4, 4); await waitFrames(D, 2);
+        // (and the next press is one by itself: within half a second of this one, on the same place, the two are a zoom, src/two-taps.js, and the first turns nothing)
+        await rest(D); await D.mouse.move(4, 4); await waitFrames(D, 2); await D.waitForTimeout(600);
         return { hand: hand === 'pointer', turned };
       };
       const can0 = await can(), on0 = await pressed();

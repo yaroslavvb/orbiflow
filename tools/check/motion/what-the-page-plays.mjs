@@ -185,15 +185,15 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
     // animation; the animation should continue") and 13:51 ("reload button … change the position shouldn't stop the
     // rotation motion"). The picture, dragged aside and made larger while it slides, is home again at its own size,
     // and the slide goes on from there with its key pressed: what the picture has moved by since is the slide alone
-    // (a slide by `done` is a motion of trace 1 + 2 cosh(done)). Until then the arrow, the keys and the double click
-    // each stopped the slide.
+    // (a slide by `done` is a motion of trace 1 + 2 cosh(done)). Until then the arrow and the keys each stopped the
+    // slide, and so did a double click, which was a way home too until his note of Mon 28 Dec 2026, 18:19: it brings
+    // the picture nearer now (below).
     const lie = () => D.evaluate(() => { const p = window.orbiflow.play(), g = window.orbiflow.gone(), st = window.orbiflow.state(); return { on: !!p && p.kind === 'go', done: p ? p.done : 0, L: Math.acosh(Math.max(1, (g[0] + g[4] + g[8] - 1) / 2)), zoom: st.zoom, key: document.getElementById('go2').getAttribute('aria-pressed'), says: /(^|&)play=1(&|$)/.test(st.address) }; });
     const homes = [], homeTold = [];
     for (const [what, act] of [
       ['the round arrow', () => D.click('#reset2')],
       ['the key 0', () => D.keyboard.press('0')],
       ['the key Home', () => D.keyboard.press('Home')],
-      ['a double click on the picture', () => D.mouse.dblclick(g.cx + 170, g.cy + 120)],
     ]) {
       await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
       await D.mouse.move(g.cx, g.cy); await D.mouse.down(); await D.mouse.move(g.cx + 140, g.cy + 60, { steps: 6 }); await D.mouse.up(); await waitFrames(D, 6);
@@ -208,8 +208,16 @@ section('his notes of the evening of Thu 3 Dec 2026: what the page plays', async
       else homeTold.push(`${what} ${(far.L).toFixed(2)} → ${now.L.toFixed(3)}, ${Math.abs(now.L - now.done).toExponential(0)} off what the slide has gone`);
       await D.click('#reset2'); await rest(D);
     }
-    ok(!homes.length, 'the way home does not stop the slide, by the round arrow, the keys 0 and Home or a double click on the picture: the picture, dragged aside and twice as large, is home at its own size, the slide goes on from there, its key stays pressed and the address keeps play=1',
+    ok(!homes.length, 'the way home does not stop the slide, by the round arrow or the keys 0 and Home: the picture, dragged aside and twice as large, is home at its own size, the slide goes on from there, its key stays pressed and the address keeps play=1',
       homes.length ? `(${homes.join('; ').slice(0, 900)})` : `(how far the picture stood from home, before and after: ${homeTold.join('; ')})`);
+    // (about its middle, as a wheel does under Play)
+    {
+      await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
+      const far = await lie(); await D.mouse.dblclick(g.cx + 170, g.cy + 120);
+      await D.waitForFunction((z) => window.orbiflow.state().zoom > 1.999 * z, far.zoom, { timeout: 5000 }).catch(() => null); await waitFrames(D, 4); const now = await lie();
+      await D.evaluate(() => window.orbiflow.goOn(false)); await rest(D); await D.click('#reset2'); await rest(D);
+      ok(far.on && now.on && now.key === 'true' && now.says && now.done > far.done && Math.abs(now.zoom / far.zoom - 2) < 1e-6 && Math.abs(now.L - now.done) < 1e-3, 'two clicks on the picture make it twice as large while it slides, about its middle, and the slide goes on', `(before ${JSON.stringify(far)}, after ${JSON.stringify(now)})`);
+    }
     await D.click('#go2'); await D.waitForFunction(() => { const p = window.orbiflow.play(); return p && p.kind === 'go' && p.done > 0.02; }, null, { timeout: 3000 });
     await D.click('#tab-surface'); await waitFrames(D, 4);
     const behind = { at: await playing(D), key: await pressed(D), says: /(^|&)play=1(&|$)/.test((await state(D)).address) };

@@ -4,9 +4,9 @@ import { browser, errors, baseFor } from '../harness.mjs';
 
 // ---- The page read frame by frame (tools/lib/frames.mjs): its clock stands until the check turns it, 1/60 s a frame,
 // so a stroke or a pinch gives the same pictures on every run, whatever else the machine does.
-// (`first`: more to be given to the page before its own scripts)
+// (`first`: more to be given to the page before its own scripts;  device: its name, or the device itself, with another number of pixels to a CSS px)
 export const stepped = async (hash, device = 'pixel-10', first = []) => {
-  const ctx = await browser.newContext(contextOf(pickDevices(device)[0]));
+  const ctx = await browser.newContext(contextOf(typeof device === 'string' ? pickDevices(device)[0] : device));
   for (const f of [FRAMES.steppedClock, FRAMES.frameInk, FRAMES.cardLog, ...first]) await ctx.addInitScript(f);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text()); });

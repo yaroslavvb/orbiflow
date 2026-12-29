@@ -175,8 +175,9 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
   if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
-  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit)
-  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4)) words.push('put=' + [e.x, e.y].map(r3).join('_'));
+  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit. Behind that, where two taps have brought it nearer, what of it is theirs, and the zoom at which
+  //  nothing of that is left: gl3.js, S.view)
+  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4 || e.lean)) words.push('put=' + [e.x, e.y, ...(e.lean ?? [])].map(r3).join('_'));
   if (unpainted) words.push('coat=plane');
   if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
@@ -276,7 +277,7 @@ export function lookOf(hash, model, opts) {
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
   const zv = Number(q.get('z'));
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
-  const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
+  const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y, ...lean] = (put.length === 2 || put.length === 5) && put.every((v) => Math.abs(v) < 100) ? put : [0, 0], stands = { x, y, ...(lean.length ? { lean } : null) };
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
   const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
   const nozzle = Number(q.get('nozzle')?.trim() || NaN);
@@ -299,7 +300,7 @@ export function lookOf(hash, model, opts) {
     print,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
-    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, x, y } : { ...eye0, x, y },
+    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, ...stands } : { ...eye0, ...stands },
     // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
     unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
     sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',

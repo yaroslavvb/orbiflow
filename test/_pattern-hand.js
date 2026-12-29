@@ -15,7 +15,7 @@ import { lookOf } from '../src/page-address.js';
 import { createPagePlay } from '../src/page-play.js';
 import { createPaneBridge } from '../src/page-pane.js';
 import { createPageState } from '../src/page-state.js';
-import { euclidSubtype, isFrieze } from '../src/euclid-chart.js';
+import { defaultRiemannView, euclidSubtype, isFrieze } from '../src/euclid-chart.js';
 import { build } from '../src/figure-layout.js';
 import { apply, inv, mul, I3 } from '../src/hyp.js';
 import { transpose3 } from '../src/gl-math.js';
@@ -33,15 +33,18 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
 /** What takes a motion of the pattern back, by the geometry. */
 export const undoing = { H: inv, S: transpose3, E: ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; } };
 
-/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. slides: with the sliders of its cuts (page-cuts.js), S.slide. */
-export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, picks = false, slides = false, model = null } = {}) {
+/** The surface `sig` in a chart, in a pane so large (CSS px). plays: with the page's own Play (page-play.js), S.parts.play; playable(S): the mark that a tap is on, as page-pick.js tells it of the picture. picks: with what the page finds in the picture (page-pick.js), a turn's stops among it. slides: with the sliders of its cuts (page-cuts.js), S.slide. */
+export function patternUnder(sig, { chart = null, size: [width, height] = [1200, 800], plays = false, playable = no, picks = false, slides = false, model = null } = {}) {
   const m = model ?? makeModel(parseSignature(sig)), page = createPageState(), rect = () => ({ left: 0, top: 0, width, height });
   Object.assign(page.view, { m, chartKind: 'disc', sphereChart: 'globe', wallpaperChart: 'plane', friezeChart: 'plane', rosetteChart: 'plane' });
   if (chart) page.view[CHART_OF[m.kind](m)] = chart;
   page.layout.decomposing = false;
   // (a radial view opens by the size of the surface's tile, and a ball stands by its chart: page-load.js, standInChart)
   if (m.kind === 'H') startRadialParams(areaOfState(m.st), true);
-  const ask = createPageAsk(page, { fluidHasPiece: no }), flat2d = () => new Proxy({ measureText: () => ({ width: 14 }) }, { get: (o, k) => o[k] ?? noop, set: () => true });
+  const ask = createPageAsk(page, { fluidHasPiece: no });
+  // (the ball stands as the page opens it in its chart: page-charts.js)
+  if (m.kind === 'E') page.view.riemannView = defaultRiemannView(euclidSubtype(m), ask.activeEuclidChart());
+  const flat2d = () => new Proxy({ measureText: () => ({ width: 14 }) }, { get: (o, k) => o[k] ?? noop, set: () => true });
   const c2 = fakeCanvas({ ctx2d: flat2d, width: 2 * width, height: 2 * height, className: 'chain-gl', classList: { contains: no }, getBoundingClientRect: rect });
   // (what the picture has done in all: the camera tells every motion of it to what Unfold has laid open)
   let gone = I3.slice(), beat = clock.now;
@@ -64,7 +67,7 @@ export function patternUnder(sig, { chart = null, size: [width, height] = [1200,
   if (m.kind === 'H') page.view.uhpAngle = parts.aim.uhpAngleFor(m, page.view.chartKind);
   tellDisc(); disc.resize();
   if (plays) {
-    Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, bookOver: no }), pick: quiet({ orderAt: () => 0, playable: no }), scene: quiet({ wv: null }) });
+    Object.assign(parts, { layout: quiet({ both: no, shown2: () => true, bookOver: no }), pick: quiet({ orderAt: () => 0, playable: () => playable(S) }), scene: quiet({ wv: null }) });
     parts.play = createPagePlay({ page, ask, parts, dom: { $: () => null, still: false } });
   }
   if (picks) parts.pick = createPagePick({ page, ask, parts, dom: { still: false } });

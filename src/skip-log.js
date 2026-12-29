@@ -1438,6 +1438,8 @@ export function createSkipLogger(deps = {}) {
     // The raw wheel is already in the trace. Its eased frames update
     // the zoom range but must never create another, synthetic pinch.
     if (source === 'wheel') return;
+    // (nor a double tap's: its two contacts are there, and a replay makes the zoom of them)
+    if (source === 'tap') { hasUiEventInEpisode = true; recordAction('zoom'); onMotionEnd(); return; }
     const touchPair = fromTwin ? gestureCapture.lastTouchPair() : null;
     if (!touchPair && gestureCapture.isWheelRecentlyActive(tNow)) return;
     if (!zoomBatch || zoomBatch.touchPair !== touchPair || tNow - zoomBatch.lastAt > 280) {

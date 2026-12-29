@@ -34,9 +34,9 @@ section('Alt and a drag, or three fingers, take the whole picture along in its p
     await standAt(page, `${hash}&marks=0&dec=0&theme=dark`); await rested();
     for (const [dx, dy] of [[-3000, 0], [0, 3000]]) { const px = await page.evaluate(async (by) => { const W = window.__whole; await W.take(false, ...by); W.grab('far'); return W.inked('far'); }, [dx, dy]), line = `${hash} by ${dx}, ${dy}: ${px} px`; far.push(line); if (!(px > 1000)) lost.push(line); }
   }
-  const tapped = await page.evaluate(async () => { const W = window.__whole, was = W.words('put'); await W.twoTaps(); return { was, now: W.words('put'), at: [window.orbiflow.stage.view.x, window.orbiflow.stage.view.y] }; });
+  const pressed = await page.evaluate(async () => { const W = window.__whole, was = W.words('put'); await W.zero(); return { was, now: W.words('put'), at: [window.orbiflow.stage.view.x, window.orbiflow.stage.view.y] }; });
   ok(!lost.length, 'however far a hand takes it something of it is seen (the screen\'s own pixels)', `(${(lost.length ? lost : far).join('; ')})`);
-  ok(tapped.was && !tapped.now && !tapped.at.some(Boolean), 'and two taps bring the patch of Zip it up home, with the figure under it and the address', `(${JSON.stringify(tapped)})`);
+  ok(pressed.was && !pressed.now && !pressed.at.some(Boolean), 'and the key 0 brings the patch of Zip it up home, with the figure under it and the address', `(${JSON.stringify(pressed)})`);
   // (how long the Surface's shutter is, one step of its eye or two, is asked where that is turned: here it is that the figure's way is in it)
   for (const [hash, three, lengths = [1]] of [['k=2222&chart=riemann&print=pebbles&z=0.6', false], ['k=*642&chart=disc&print=quotient&z=0.8', true], ['k=*532&chart=globe&print=quotient&z=0.8', false], ['k=*532&chart=stereo&print=clocks&z=0.8', true], ['k=*22i&chart=ring&print=scrolls&z=0.8', false], ['k=5•&chart=plane&print=clocks&z=0.8', true], ['k=3333&tab=surface', false, [1, 2]], ['k=2223&tab=surface&zip=1', true]]) {
     await standAt(page, `${hash}&marks=0&dec=0&theme=dark`, { zoom: Number((hash.match(/&z=([\d.]+)/) || [])[1] || 1) }); await rested();

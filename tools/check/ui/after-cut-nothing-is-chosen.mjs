@@ -136,7 +136,7 @@ section('his note of Wed 16 Dec 2026, 14:14 ("after I select the two corners and
       await rest(P).catch(() => {});
       const a = await look(P), free = a.feats.filter((f) => f.seen && !f.inside && !f.off);
       const press = (sel) => (opts.hasTouch ? P.tap(sel) : P.click(sel));
-      let picked = null, after = null, used = 0;
+      let picked = null, after = null, used = 0, last = '';
       // (the first pair Cut takes, chosen by this hand)
       search: for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
         await P.evaluate(() => window.orbiflow.choose(null));
@@ -145,8 +145,10 @@ section('his note of Wed 16 Dec 2026, 14:14 ("after I select the two corners and
           else {
             const spot = await spotOf(P, f.key);
             if (!spot) continue search;
+            // (one that the pair before began with too, where nothing else was pressed since: within half a second the two are a zoom, src/two-taps.js)
+            if (last === f.key) await P.waitForTimeout(600);
             if (opts.hasTouch) await P.touchscreen.tap(spot.x, spot.y); else await P.mouse.click(spot.x, spot.y);
-            used++;
+            used++; last = f.key;
           }
           await waitFrames(P, 3);
         }

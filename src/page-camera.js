@@ -104,8 +104,8 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- what every move tells
 
-  /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js). */
-  const tell = (M) => parts.openHand.moved(M);
+  /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js), and the mark that a tapped turn is about (play-carry.js). */
+  const tell = (M) => { parts.openHand.moved(M); parts.play?.carryTurn?.(M); };
 
   /** Under a hand on the open tile the picture that this wears is another only once the copies fill it: until then it is not drawn for a step, but the stage is (torus-print.js, steady). */
   const stageAlone = () => { if (!parts.loop.torusPrint.steady) return false; page.pane.scStale = true; request(); return true; };
@@ -751,12 +751,13 @@ export function createPageCamera({ page, ask, parts }) {
 
   /**
    * Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is
-   * known better.
+   * known better; tapped: it is a double tap's (two-taps.js), and keeps the place that was tapped under the finger wherever
+   * that is: in the half-plane as a catalogue opens it as well, whose zoom goes along its line for a wheel and a pinch, so that it has no end, and takes every place but the line's foot away from the hand.
    */
-  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN) {
+  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, tapped = false) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
-    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet()) return zoomAlongAxis(factor);
+    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet() && !tapped) return zoomAlongAxis(factor);
     if (play && play.kind === 'go') x = y = NaN;                                // (Play has the picture by its middle)
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
     if (m && m.kind === 'H' && by !== 0) {

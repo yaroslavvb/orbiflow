@@ -4,6 +4,7 @@
 //   ownStep(step)   a step of the hyperbolic plane that Play makes itself. → whether the page has let the picture move
 //   ride(S)         page-camera.js tells of every step S here, whoever made it
 //   reframe(S)      and that the picture is told in another frame from now on, which no hand and no Play has moved
+//   carryTurn(M)    and of every motion M of any surface: a turn that was tapped goes on about its own mark
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
@@ -83,6 +84,22 @@ export function createPlayCarry({ deps, state, view }) {
   }
 
   /**
+   * The picture has gone by the motion M, whoever made it. A turn that a tap has begun goes on about its own mark, wherever that is now; its own steps leave the mark where it is. (A zoom about a place slides the plane, and turns the
+   * ball, so that this stays under the hand, and where a mark is tapped twice it comes in the middle of that turn: two-taps.js. Until Mon 28 Dec 2026 the turn went on about where the mark had been on the screen.)
+   */
+  function carryTurn(M) {
+    const q = state.play;
+    if (!q || q.kind === 'go') return;
+    if (q.kind === 'round') {
+      const x = apply(M, q.X), r = Math.hypot(x[0], x[1]);
+      if (r > 1e-12 && Number.isFinite(r)) q.X = [x[0], x[1], r];
+      return;
+    }
+    const { kind } = deps.page.view.m, p = kind === 'E' ? apply(M, [q.p[0], q.p[1], 1]).slice(0, 2) : kind === 'S' ? apply3(M, q.p) : unitPt(apply(M, q.p));
+    if (p.every(Number.isFinite)) q.p = p;
+  }
+
+  /**
    * The picture is told in another frame (page-camera.js, applyDeepShift: S from the old one to the new), as at each step of a zoom past 16 times and where its pane has changed. It is the same picture, and what Play goes along or about, and
    * where its lap set out, are told in the new frame like it. Until Sun 27 Dec 2026 they stood in the old one: Play left its line there, and no lap closed.
    */
@@ -141,5 +158,5 @@ export function createPlayCarry({ deps, state, view }) {
     if (q.axis || q.orbitAt || (q.t && !q.pan)) q.viewWas = m.st.view.slice();
   }
 
-  return { ownStep, ride, reframe, carryPlay, leaveView };
+  return { ownStep, ride, carryTurn, reframe, carryPlay, leaveView };
 }

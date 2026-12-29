@@ -16,7 +16,14 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
     onShadersReady: () => { parts.fluid?.setOverlayDirty(true); if (parts.loop) { parts.loop.draw2In.warmedKey = ''; parts.loop.torusPrint.painterCame(); } page.pane.dirty2 = true; request(); },
     onAway: () => { parts.fluid?.setOverlayDirty(true); page.pane.dirty2 = true; request(); },
     // (at the end of Unfold a tap starts no Play: the figure's tab has no key that would stop it)
-    onTap: (p, unit) => { if (parts.openHand.has()) return; if (!page.layout.decomposing) { if (!page.hand.goCaught) parts.play.playAt(p, unit); return; } const hit = parts.pick.hitAt(p, unit); parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); },
+    // (→ what takes back what the tap has done: two taps on one place are a zoom, and choose nothing and turn nothing)
+    onTap: (p, unit) => {
+      if (parts.openHand.has()) return null;
+      if (page.layout.decomposing) { const hit = parts.pick.hitAt(p, unit); return parts.cuts.choose(hit ? parts.cuts.promote(hit) : null); }
+      if (page.hand.goCaught || !parts.play.playAt(p, unit)) return null;
+      const turn = parts.play.getPlay();
+      return () => parts.play.takeBack(turn);
+    },
     onPan: (from, to, batch = false, anew = false, source = 'drag') => {
       parts.meters.getSkipLog()?.recordAction(source);
       page.hand.glide = null; parts.play.handOnPlay(); parts.cuts.unslide();
@@ -43,11 +50,10 @@ export function createPageDisc({ page, parts, dom: { $ } }) {
       parts.url.touch();
     },
     onMotion: () => request(),
-    onReset: () => parts.places.wayHome(),
     onZoom: (factor, x, y, fromTwin = false, source, dLogZ = NaN) => {
       if (print.torusMode === 'paint' && !parts.disc.isElsewhere()) return undefined;   // (the pattern is the painted surface's coat: it stands at the coat's own zoom)
       page.hand.glide = null; parts.cuts.unslide();
-      const res = parts.camera.zoomPattern(factor, x, y, dLogZ);
+      const res = parts.camera.zoomPattern(factor, x, y, dLogZ, source === 'tap');
       const sl = parts.meters.getSkipLog();
       if (sl) {
         if (typeof sl.recordZoom === 'function') {

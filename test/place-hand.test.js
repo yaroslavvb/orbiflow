@@ -332,10 +332,10 @@ test('and so has the patch of Zip it up, whose place is the figure\'s; its frame
     const half = cameraBetween({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.2, 0] }, { q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0.4, 0.1] }, 0.5, { q: [0, 0, 0, 1], center: [0, 0, 0] }); assert.ok(apart(half.put, [0.3, 0.05]) < 1e-12);
     // (nor is it taken out of the pane, as the figure is not)
     hand.firstView(true); for (const [dx, dy, i, end] of [[9000, 0, 0, 400], [-9000, 0, 0, -400], [0, -9000, 1, -300], [0, 9000, 1, 300]]) { takes(Z, 'a mouse', [400, 300], [400 + dx, 300 + dy], { frame })(); for (let k = 0; k < 60; k++) frame(); assert.ok(Math.abs(put[i] * unit - end) < 1e-6 && Math.abs(put[1 - i] * unit) <= 400, `by ${dx}, ${dy}: ${put.map((v) => v * unit)}`); }
-    // (two taps bring it home, which glides, and with it the figure's place and the address, which goes by that. A patch that had only been put aside, and neither turned nor zoomed, came home alone: closed, the figure stood where the patch had been)
+    // (the key 0 brings it home, which glides, and with it the figure's place and the address, which goes by that. A patch that had only been put aside, and neither turned nor zoomed, came home alone: closed, the figure stood where the patch had been)
     hand.firstView(true); takes(Z, 'a mouse', [400, 300], [460, 270], { frame })(); for (let i = 0; i < 60; i++) frame(); assert.ok(apart(put, [0, 0]) > 0.2);
-    for (let i = 0; i < 2; i++) { Z.say('pointerdown', 1, [430, 300], { pointerType: 'mouse' }); frame(); Z.say('pointerup', 1, [430, 300], { pointerType: 'mouse' }); frame(); frame(); }
-    for (let i = 0; i < 60; i++) { frame(); R.advance(now); } assert.ok([...put, ...R.getView().put].every((v) => v === 0), `two taps: the patch is at ${R.getView().put}, and the figure is told ${put}`);
+    Z.say('keydown', 0, [430, 300], { key: '0' }); frame();
+    for (let i = 0; i < 60; i++) { frame(); R.advance(now); } assert.ok([...put, ...R.getView().put].every((v) => v === 0), `the key 0: the patch is at ${R.getView().put}, and the figure is told ${put}`);
   } finally { performance.now = own; setFramesAhead(true); was.restore(); }
 });
 
