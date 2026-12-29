@@ -134,6 +134,8 @@ export function installFilm(ctx) {
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),
     // (a film may come to be shown on this piece: a zoom window begins the program by which its ink meets it)
     turnWanted: () => turnOn && !!turnFor(ctx.currentDomain),
+    /** Whether that film is there, or never comes. */
+    filmSettled() { const st = turnGL?.stats(); return !!st && (st.ready || st.stuck); },
     /** Another card's context: their programs and pictures are gone. */
     filmLost() {
       if (holdGL) holdGL.lost();

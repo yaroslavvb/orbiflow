@@ -144,7 +144,9 @@ The largest engine, some hundred and forty files, from the page down to the card
 - **A program of the fluid**: in the table of the engine that draws with it, with what it draws into beside it (`into`, by the
   names in `fluid-gl-warm.js`), so that no frame of a running picture is the first to draw with it
   (`test/fluid-first-draws.test.js`). A first draw takes as long as what the card has to build: what no picture of the page
-  ever asks of a program is written into its text (`withFacts`, `gl-utils.js`; `specFor`, `fluid-gl-compile.js`).
+  ever asks of a program is written into its text (`withFacts`, `gl-utils.js`; `specFor`, `fluid-gl-compile.js`). The first picture of a visit waits for those alone that it is
+  drawn with as it stands: a shutter, a sheet and what a cut needs are begun once a picture has moved, and until then
+  it moves sharp (`ofMotion`, `bringOwed`; `test/first-second.test.js`).
 - **A new file**: its line in `tools/test-areas.json`, so that a change to it runs its checks; and here, if it is a part.
 
 ## What proves that nothing changed
