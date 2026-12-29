@@ -5,7 +5,7 @@
 // list has the light that the print has on the whole, from the first picture on.
 //
 //   listEnd(p)                 how far from the middle of the plane the list of the picture p has all its copies; 0 where nothing is laid
-//   coverFar(ctx, G, R, css)   the picture past that way, in the colour css, over the last copies.  underFar: the same under the lines of a weave
+//   coverFar(ctx, G, R, css)   the picture past that way, in the colour css, over the last copies.  underFar: the same under the lines of a weave.  farFrom: with an edge
 //   lightOf(g, side)           the light that a small picture has on the average, as such a colour. (The painter makes it, of the plane round its middle: smallOf)
 //   smallOf(p, G, at)          what that one is told: { o, G }. at: round another place than the plane's middle, where the list is told round that
 
@@ -69,6 +69,8 @@ function layFar(ctx, G, css, steps) {
   }
   ctx.globalAlpha = 1;
 }
+/** All of it from that way on. */
+export const farFrom = (ctx, G, R, css) => layFar(ctx, G, css, [[R, 1]]);
 /** (it comes in over the last of the copies, by steps, so that no edge is seen) */
 export const coverFar = (ctx, G, R, css) => layFar(ctx, G, css, [[0.85, 0.25], [0.9, 0.5], [0.95, 0.75], [1, 1]].map(([far, k]) => [R * far, k]));
 /** (each line runs on to infinity, and of those that come by a place so many times as far out the list has the ones that pass the middle no farther than R: the angle whose sine that is, of a quarter turn. The light is for the rest) */

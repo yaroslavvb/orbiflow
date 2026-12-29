@@ -7,7 +7,7 @@
 //   it stands       once painted it is painted anew only after the page has had four times as long as it took; what a hand or Play did meanwhile is in the next
 //
 // paint(key, draw)  a picture is due: draw(isBrief) paints it, unless one stands that goes by the same key. True where it was painted.
-// leave()           the card has the picture.
+// leave()           the card has the picture, or the canvas is wiped for another.
 
 import { nowMs } from './browser.js';
 
@@ -18,9 +18,10 @@ const LOOK_MS = 50;
 
 /** comes(): is the card's painter on its way? ask(): the page is to draw. */
 export function createStandIn({ comes, ask, now = nowMs, wait = (fn, ms) => setTimeout(fn, ms) }) {
-  let stands = '', since = 0, at = 0, took = 0, isDue = false, timer = 0;
+  let stands = '', since = 0, at = 0, took = 0, isDue = false, isGivenUp = false, timer = 0;
   const isHeld = () => took > CHEAP_MS && now() - at < SHARE * took;
-  const isAwaited = () => comes() && !(stands && now() - since > LONGEST_MS);
+  // (one that was given up is not waited for again: under Play the picture would be whole for a frame, and thinned for as long once more)
+  const isAwaited = () => comes() ? !(isGivenUp ||= stands !== '' && now() - since > LONGEST_MS) : (isGivenUp = false);
   const watch = () => { timer ||= wait(look, LOOK_MS); };
   function look() {
     timer = 0;

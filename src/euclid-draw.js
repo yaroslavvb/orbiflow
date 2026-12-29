@@ -19,7 +19,7 @@ import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
-import { PROJ_MAX_R, apartOf, coverFar, lightOf, listEnd, smallOf, underFar } from './euclid-far.js';
+import { PROJ_MAX_R, apartOf, coverFar, farFrom, lightOf, listEnd, smallOf, underFar } from './euclid-far.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -1377,7 +1377,7 @@ export function createEuclidDrawer(labelTracker) {
 
   /**
    * A stand-in, of which no more is painted than its time allows (stand-in.js): the largest copies stay, up to so many points of their outlines, and what is smaller, round infinity,
-   * is the print's mean, as past the list's end. Its colour, or null where all of the picture is painted.
+   * is the print's mean, as past the list's end. That and from where on: { css, from, reach }, the place in the plane of the last copy that stays, and how far it goes; null where all of the picture is painted.
    */
   function thinned(p) {
     const { o, G, sc, byF, n } = p, found = [];
@@ -1393,7 +1393,7 @@ export function createEuclidDrawer(labelTracker) {
       const reach = Math.max((got && got.reach) || 0, (o.commas && o.commas.size && o.commas.size[f]) || 0, 0.5);
       for (const c of collarPlaces(sc, byF, f)) {
         if (offChart(p, c.p) || (p.chartId === RIEMANN_ID && !copyInSight(G, c.p, reach))) continue;
-        found.push([euclidScaleAt(G, c.p), points]);
+        found.push([euclidScaleAt(G, c.p), points, c.p, reach]);
         all += points;
       }
     }
@@ -1401,10 +1401,17 @@ export function createEuclidDrawer(labelTracker) {
     const css = farLight(p, listedRound(G));
     if (!css) return null;
     found.sort((a, b) => b[0] - a[0]);
-    let sum = 0;
-    p.least = found[0][0];
-    for (const [k, points] of found) { if ((sum += points) > most) break; p.least = k; }
-    return css;
+    let sum = 0, last = found[0];
+    for (const one of found) { if ((sum += one[1]) > most) break; last = one; }
+    p.least = last[0];
+    return { css, from: last[2], reach: last[3] };
+  }
+  /** The mean where the copies are left out, and under the last that stay: the ring of these has gaps. (Between those that stay the ground is what it will be: under all of the picture the mean stood between the Pebbles, which lie on black.) */
+  function layMean(ctx, G, { css, from, reach }) {
+    if (!isInverted(G)) { farFrom(ctx, G, Math.max(0, Math.hypot(from[0], from[1]) - reach), css); return; }
+    const { x, y } = invertedAt(G), [px, py, k] = projectEuclidInto(G, from, [0, 0, 0]), path = new Path2D();
+    path.arc(x, y, Math.hypot(px - x, py - y) + 1.5 * reach * k, 0, TAU);
+    ctx.fillStyle = css; ctx.fill(path);
   }
 
   return function drawEuclidProjected(ctx, opts) {
@@ -1415,7 +1422,8 @@ export function createEuclidDrawer(labelTracker) {
     if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
 
     const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID, mean = thinned(p);
-    openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? mean || p.ground : null);
+    openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
+    if (mean) layMean(ctx, G, mean);
     paintOpenTint(ctx, p);
     if (o.tint === 'only') { ctx.restore(); return { markStats, commaStats }; }
     const woven = !!(o.weave && o.weave.length);

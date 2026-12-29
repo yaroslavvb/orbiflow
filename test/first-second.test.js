@@ -76,6 +76,13 @@ test('the first picture waits for no program that only a picture that moves is d
   }
 });
 
+// (what brings the ink over to another grid is one of those that come later, and the quality steps down two seconds into this visit: asked for in that picture it held the page for 0.14 s)
+test('the ink goes over to another grid once the program for it is there, and no picture waits for that', async () => {
+  const [visit] = await opened('--seconds', '3', '--address', '#k=3333&chart=uhp&print=jets'), its = visit.told.filter((x) => x.on === 'fluid-gl' && x.at > 0 && x.size > 11000 && x.size < 12000);
+  assert.deepEqual([visit.errors, asked(visit)], [[], []]);
+  assert.deepEqual(its.map(({ what, isAhead }) => [what, !!isAhead]), [['link', false], ['draw', true], ['draw', true]]);
+});
+
 test('the next visit has all of it before its first picture, and that comes no later', async () => {
   const [first, next] = await opened('--seconds', '9', '--visits', '2', '--address', FOUND, '--drag', '700');
   assert.deepEqual([next.errors, asked(next), next.told.filter((x) => x.what === 'link' && x.on === 'fluid-gl' && x.at > 0 && x.size > 14000).map((x) => x.size)], [[], [], []]);
