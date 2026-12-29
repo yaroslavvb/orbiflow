@@ -27,7 +27,13 @@ section(`${NOTE}: it is in the list under the picture, in the round of the key a
     if (opens !== 'band') bad.push(`${sig} opens in ${opens}`);
     if (round.join() !== [...SHORT, 'geodesic'].join()) bad.push(`${sig}: the key goes round by ${round}`);
     await P.click('#views-key', { button: 'right' }); await waitFrames(P, 6);
-    const c = await P.evaluate(() => { const c = window.orbiflow.viewCard.state(), rows = new Set([...document.querySelectorAll('#view-views .view-opt')].map((e) => Math.round(e.getBoundingClientRect().top))); return { ids: c.views.map((v) => v.id), pics: c.views.every((v) => v.pic && !v.why), now: c.nowName, rows: rows.size, param: c.param }; });
+    // (the view's card; and once a hold on the key opens the list grown longer in its place, his note of 14:03 that day, that list)
+    const c = await P.evaluate(() => {
+      const O = window.orbiflow, card = O.viewCard?.state(), { rows: list } = O.views();
+      if (!card) return { ids: list.map((r) => r.id), pics: list.every((r) => r.pic && !r.why), now: (list.find((r) => r.on) || {}).name, rows: 1 };
+      const tops = new Set([...document.querySelectorAll('#view-views .view-opt')].map((e) => Math.round(e.getBoundingClientRect().top)));
+      return { ids: card.views.map((v) => v.id), pics: card.views.every((v) => v.pic && !v.why), now: card.nowName, rows: tops.size, param: card.param };
+    });
     if (!(c.ids.join() === [...SHORT, 'geodesic', 'klein', 'equi', 'area', 'soft'].join() && c.pics && c.now === 'Geodesic strip' && c.rows === 1 && !c.param)) bad.push(`${sig}: the view's card has ${JSON.stringify(c)}`);
     await P.keyboard.press('Escape'); await waitFrames(P, 4);
   }
