@@ -81,7 +81,8 @@ one of them for a visit. With two some pictures miss their refresh. From 416 sec
 A filter that changes nothing (`brightness(1)`) on the box of the canvases makes it three. With the square it lost none in
 two fresh starts of nine seconds, and without the square 17 and 14 a second. It costs a refresh of delay under the hand.
 Since the evening of 28 Dec 2026 the full app has it in Chrome on a Mac, to be tried at his word (`src/third-refresh.js`);
-`?opt=mac.third:0` in the address takes it away.
+`?opt=mac.third:0` in the address takes it away. (It has the pane's ground under it since Tue 29 Dec 2026: over a clear
+canvas a filter cuts the light of every soft edge.)
 
 ## What the squares count
 

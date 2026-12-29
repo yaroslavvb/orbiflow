@@ -35531,3 +35531,41 @@ Ten parts, each built by one and read by another who had built none of it, joine
 **Seen on the way, older than this release, and left**: as a surface is chosen the canvas draws the first pictures and the card takes its place some frames later. On `2222` in the Drops, with the scissors on, the thin lines between the cells are half as bright again in the canvas's (`QUEUE.md`, item 72).
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Tue 29 Dec 2026 · The first motion of a visit has its blur, and in Chrome on a Mac a soft edge has all its light · seen by the lead in the checks that `main` failed, no note of his · after Hub #623 and #624
+
+Since the evening of the 28th 33 checks in 18 sections failed on `main` and stood in the list of known failures (`QUEUE.md`, item 72). While they stand there a new fault of the motion blur goes unseen. Read one by one they said five things, and two of those were faults of the page.
+
+**Class.** Whatever moves and is exposed: the first motion of a visit, in every view that the fluid's engine draws; and every soft edge that lies over the pane's bare ground, in Chrome on a Mac.
+
+**Found.**
+
+1. *The first motion had no blur* (13 sections). Since the quick openings (Hub #623) what a motion is drawn with is made only once a picture has moved and come to rest, on a card that never met those shaders. So after each release that changes one the first drag went sharp to its end: ghosts, in Safari on his laptop 8 of 29 moving pictures at build `3c4bf4a`.
+2. *A soft edge lost light* (1 section). The filter by which Chrome on a Mac shows every picture three refreshes after its frame (Hub #624) changes nothing where a picture covers all of its place. The rim of a smear over the bare ground has more light than cover, and a filter cuts that off. So each such rim, round the Surface's figure and its names and round a disc of the Pattern, was thinner and greener than it should be, from 20:39 on the 28th.
+3. *Three were the checks' own* (4 sections). One page that is led frame by frame did not wait for what a motion is drawn with. Two limits were what the page had passed on purpose: a tablet's film of `∗642` has been 90 MB since the sharper ink of the 28th (85 were allowed), and the ball of `432` reads .68 to .72 from build to build where .70 was asked. And the check of `∗238c`, typed on an open page, gave its steps to the flow that stands while the new one's program is made.
+
+**Built.**
+
+- *Whoever was here before has what a motion is drawn with after sixty pictures, unasked* (`comeUnasked`, `src/fluid-gl-compile.js`), and so has everybody whose card links beside its picture, as a Mac's and an iPad's do. The first picture comes as early as it did. While a hand is at a key, an open list or the Surface's tab, that waits. A stranger on a phone has it after the first motion, as before.
+- *The pane's ground lies under the filter*, and where two stages stand in front the lower one alone has it (`src/page.css`).
+- *The checks open the page as somebody who was here before* (`{ stranger: true }` is the other), and wait until `orbiflow.fluid().owed` is 0 before they move anything. The list of known failures is empty again.
+
+| | before | now |
+| --- | ---: | ---: |
+| `∗642`, a stand-in card as slow as a phone's, a first visit after a release: pictures lost from the first drag on | 130 | 0 |
+| the same, in the seconds before that drag | 7 | 137 |
+| the same, from the address to the first picture | 2.15 s | 2.15 s |
+| Two lit names on the turning figure of `3333`, Chrome on the mini: how far off the light of twenty sharp pictures (of 255) | 7.9 | 4.4 |
+| Checks on the list of known failures | 33 | 0 |
+
+**The price.** What has to be made is the same, 2.3 s on that card and 4 on the inverted plane of `∗442`. It came right after the first drag, and now it comes in the second to fourth second of the first visit after a release, also for one who only looks. A mouse that is at the Surface's tab within those seconds waits for the program that is under way, a tenth of a second there.
+
+@CHECKS@
+
+By principle: 0, all prints and charts of the engine, and not the view that was counted; 3, one shutter, from the first motion on; 7, nothing on the page moves; 8, the table; 10, the ghosts were counted by the page itself; 11, below.
+
+**Known.** On a flow that is stopped nothing is drawn, so nothing is made ahead, and the first drag there is still sharp.
+
+**Not tried.** His laptop's own screens, his iPads, his phones, Safari itself.
+
+**Waiting for his look** · the laptop in Chrome: [`3333` in the Surface with two names lit](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&dec=1&s=f0,f1&tab=surface), turned fast · any device, some seconds after the page has opened: the first drag of [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
