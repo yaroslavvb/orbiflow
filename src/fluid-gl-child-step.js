@@ -140,7 +140,7 @@ export function stepFlatWindow(ctx, clock, S) {
   if (lvE && !lvE.synced) {
     syncPendingChild(zoomGL, lvE, ctx.currentDomain, {
       camX: lvE.camX, camY: lvE.camY, wantSpan: lvE.wantSpan, zoom: lvE.zoom,
-      parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES,
+      parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, inkPart: ctx.inkPart,
       simTime: ctx.simTime, dt: childDt, forceFadeOut: !!lvE.forceFadeOut,
     }, ctx.pendingTransitions);
   }

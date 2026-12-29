@@ -372,6 +372,7 @@
     "src/gl3.js": "sphere3d",
     "src/globe-shutter.js": "unfold",
     "src/governor-device.js": "quality",
+    "src/governor-softer.js": "quality",
     "src/governor-window.js": "quality",
     "src/governor.js": "quality",
     "src/gpu-monitor.js": "meters",

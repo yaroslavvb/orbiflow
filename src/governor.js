@@ -1,19 +1,21 @@
 // governor.js — adaptive reduced-quality tier governor for low-tier mobile GPUs and sustained GPU drops: which level of
-// quality the page draws at, 0 (`full`) to 3, and when it changes. The device it goes by is governor-device.js, the last
-// three seconds of the skip meter are governor-window.js, and what it decides by device and by level is its plan,
-// src/plan-governor.js, and for a card that stays late at the last level of its class src/plan-late.js. Zero per-frame
-// allocations in `sample()` (500 ms throttled sampling, preallocated 6-bucket ring).
+// quality the page draws at, 0 (`full`) to 3, how much softer its picture is beside that, and when they change. The device it
+// goes by is governor-device.js, the last three seconds of the skip meter are governor-window.js, when a late card's picture
+// gets softer and sharper again is governor-softer.js, and what is decided by device and by level is its plan,
+// src/plan-governor.js, and for a card that stays late src/plan-late.js. Zero per-frame allocations in `sample()` (500 ms
+// throttled sampling, preallocated 6-bucket ring).
 
 import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { readLocationPart } from './perf.js';
 import { setKnob, setKnobs, knobDefs } from './knobs.js';
 import { createGovernorDevice } from './governor-device.js';
 import { createSkipWindow } from './governor-window.js';
+import { createSofter } from './governor-softer.js';
 import {
   levelLevers, reasons, baseIters, learnedTier, releaseReason, skipEvidence, windowTrigger, stepDownRate, tierCeiling, motionCeiling,
   anticipatedTier,
 } from './plan-governor.js';
-import { arrears, hasRoom } from './plan-late.js';
+import { arrears, hasRoom, lateness, softerAt, SOFTER } from './plan-late.js';
 import { nowMs } from './browser.js';
 
 // (the detection, the classification and the preset keep the names this module gave them)
@@ -49,11 +51,19 @@ export const GOVERNOR_CONSTANTS = Object.freeze({
   LATE_WAIT_MS: 20000,
   TRIAL_LOOKS: 8,
   TRIAL_LEFT: 0.75,
+  // (a softer picture, governor-softer.js: what is left of the card's lateness after a step, so that the next needs two late times
+  // more. In looks, half a second each, how long all is on time before it is a step sharper: at first, at the most, and after a
+  // rest of RESTED_MS. And within SHARPER_STOOD_MS such a step has not been too much)
+  STEP_LEFT: 0.6,
+  SHARPER_LOOKS: 40,
+  SHARPER_MOST: 600,
+  SHARPER_RESTED: 4,
+  SHARPER_STOOD_MS: 20000,
+  RESTED_MS: 120000,
 });
 
 // (what a lever of the plan that reads nothing but the device is handed)
 const NO_FACTS = Object.freeze({});
-
 
 /** The level a word asks for, { mode, tier }, `auto` among them; null where it says none. */
 function levelOf(word) {
@@ -90,10 +100,11 @@ function createTierKnobs(opts, device) {
     return Number.isFinite(def) ? def : baseIters(device.view, NO_FACTS);
   }
 
-  return function setKnobsOf(tier) {
+  return function setKnobsOf(tier, softer) {
     const preset = levelLevers(device.view, { tier, baseIters: basePressureIters() });
-    const defs = defsNow();
-    if (defs && !Object.prototype.hasOwnProperty.call(defs, 'fluid.cuspCadence')) delete preset['fluid.cuspCadence'];
+    const defs = defsNow(), isThere = (name) => !defs || Object.prototype.hasOwnProperty.call(defs, name);
+    if (isThere('fluid.softer')) preset['fluid.softer'] = softer;
+    if (!isThere('fluid.cuspCadence')) delete preset['fluid.cuspCadence'];
     try {
       api.setKnobs(preset);
     } catch {
@@ -110,6 +121,7 @@ export function createGovernor(opts = {}) {
   const nowFn = typeof opts.now === 'function' ? opts.now : nowMs;
   const timeOf = (t) => (Number.isFinite(t) ? t : nowFn());
   const onTierChange = typeof opts.onTierChange === 'function' ? opts.onTierChange : null;
+  const onSofterChange = typeof opts.onSofterChange === 'function' ? opts.onSofterChange : null;
   const device = createGovernorDevice(opts);
   const setKnobsOf = createTierKnobs(opts, device);
   const win = createSkipWindow(C), { look } = win;
@@ -130,6 +142,11 @@ export function createGovernor(opts = {}) {
   // given it); how often it was, and until when it keeps it; and where the card does not tell its time, the trial of it: the looks to
   // go, what was lost for every picture drawn before, and from when on it is given again what a trial has taken back.
   let behind = 0, timesLate = 0, lateUntil = -Infinity, trialLooks = 0, trialLost = 0, againFrom = -Infinity;
+  // Any other card gives up its picture's fineness first, a step at a time, and has it back (governor-softer.js). `shown`: the step
+  // that the knobs were set to last; `lookedAt`: the look before.
+  // `elsewhere`: how far behind the card is with another pane's pictures, while the pattern is not in sight.
+  const ladder = createSofter(C);
+  let shown = 0, lookedAt = -Infinity, elsewhere = 0;
 
   /** The level stands where it is: somebody holds it, the card's class locks it, or the governor is off. */
   const isHeld = () => mode === 'manual' || mode === 'locked' || flag('perf.governor') !== true;
@@ -150,15 +167,26 @@ export function createGovernor(opts = {}) {
       tier, mode, gpuClass: gpuInfo.gpuClass, renderer: device.renderer, reason,
       floorTier: gpuInfo.floorTier, maxTier: gpuInfo.maxTier, recentGpuSkipPct: win.skipPct,
       transitions, latched, learnedMotionTier: learnedHere(), motionAnticipated: anticipatedDuringMotion,
-      touchActive: device.touchActive, isTouch: device.isTouch(),
+      touchActive: device.touchActive, isTouch: device.isTouch(), softer: softerHere(), size: SOFTER[softerHere()].size,
     };
   }
+  /** The step that the picture is softer by at this level. */
+  function softerHere() { return softerAt(device.view, tier, ladder.steps); }
+  function setLevelKnobs() { shown = softerHere(); setKnobsOf(tier, shown); }
 
   // The level is another one: its knobs are set, and the page is told.
   function showTier() {
-    setKnobsOf(tier);
+    setLevelKnobs();
     onTierChange?.(snapshot());
     return true;
+  }
+
+  /** The next picture is as soft as the ladder has it now, and the page is told where that is another size or another ink. */
+  function showSofter(why) {
+    const was = shown;
+    if (softerHere() === was) return;
+    setLevelKnobs();
+    onSofterChange?.(SOFTER[shown], SOFTER[was], why);
   }
 
   // The governor's own move of the level, by what it saw or learned: counted, timed, and with a window begun again.
@@ -183,12 +211,15 @@ export function createGovernor(opts = {}) {
     reason = reasons(device.view, { autoReason }).reason;
   }
 
-  // The level somebody asked for, or let go (`prevTier`: the one before): its knobs are set in any case.
+  // The level somebody asked for, or let go (`prevTier`: the one before), and a whole picture: its knobs are set in any case.
   function settleTier(prevTier) {
-    setKnobsOf(tier);
-    if (tier === prevTier) return;
-    transitions++;
-    onTierChange?.(snapshot());
+    const was = shown;
+    ladder.reset();
+    setLevelKnobs();
+    if (tier !== prevTier) {
+      transitions++;
+      onTierChange?.(snapshot());
+    } else if (was) onSofterChange?.(SOFTER[shown], SOFTER[was], reason);
   }
 
   // Asks a context for the card's name, until one answers. If nothing has moved the level yet, it starts where the class does.
@@ -229,6 +260,7 @@ export function createGovernor(opts = {}) {
   function resetWindow(t) {
     win.reset({ resetPct: true, unsync: true });
     behind = Math.min(behind, 0.5);
+    ladder.eased();
     graceUntil = Math.max(graceUntil, timeOf(t) + C.GRACE_MS);
   }
 
@@ -240,9 +272,10 @@ export function createGovernor(opts = {}) {
 
   /**
    * One look at the skip meter, at most every half second. Gives whether it moved the level. A level that the class locks is looked
-   * at too, where something lies past the class.
+   * at too, where something lies past the class. `isFluid`: the print is a flow; `inSight`: the pattern shows it, and the pictures
+   * looked at are its.
    */
-  function sample(t, syncMon, { isFluid = true } = {}) {
+  function sample(t, syncMon, { isFluid = true, inSight = true } = {}) {
     maybeProbeGl();
     const isWatched = mode === 'locked' && device.past !== '' && flag('perf.governor') === true;
     if ((isHeld() && !isWatched) || !syncMon) return false;
@@ -255,6 +288,7 @@ export function createGovernor(opts = {}) {
     win.add();
     look.gpuInfo = device.gpuInfo;
     look.isFluid = isFluid;
+    if (device.past === 'softer') return sampleSoft(ts, inSight);
     // (never by more than it takes to act: what was late while a trial had to wait is not held against a card that has caught up since)
     behind = Math.min(1, Math.max(0, behind + arrears(device.view, look)));
     const isLate = behind >= 1, isSmall = device.past === 'least';
@@ -267,6 +301,51 @@ export function createGovernor(opts = {}) {
     const hasMore = device.past === 'small' || (isSmall && tier === 2 && (isFluid || !device.isTouch()));
     if (isLate && hasMore && ts >= againFrom) return stepPast(ts);
     return why ? stepDown(why, ts) : stepUpIfCalm(ts);
+  }
+
+  /**
+   * The look on a card whose picture gets softer before its level is touched. The level goes by the runs of late frames as before,
+   * but it waits while it is the card that is late, for the picture to have been tried; and where the browser says that the card
+   * was in time with every picture (WebKit, by its fences) it stays: it has nothing for a script or a clock that is late. With the
+   * Surface alone in sight there is no picture to be made softer, and the level is all that a late card is given, as before.
+   */
+  function sampleSoft(ts, inSight) {
+    if (ts - lookedAt >= C.RESTED_MS) rested();
+    lookedAt = ts;
+    const { extremeMaxTier, nonFluidMaxTier } = device.gpuInfo;
+    const canSoften = inSight && softerAt(device.view, tier, 1) > 0 && ladder.steps < device.softest;
+    const canLower = inSight && !isHeld() && tier < (look.isFluid ? extremeMaxTier : nonFluidMaxTier);
+    const late = lateness(device.view, look, ladder.steps);
+    elsewhere = inSight ? 0 : Math.min(1, Math.max(0, elsewhere + late));
+    const word = ladder.look(ts, { late: inSight ? late : null, lost: look.winLost, drawn: look.winFrames, canSoften, canLower });
+    if (word) return climb(word, ts);
+    const why = isHeld() ? '' : reasonToStepDown();
+    const wasInTime = look.dCardSeen > 0 && look.dCardSeen >= look.dFrames / 2 && !ladder.isLate() && elsewhere === 0;
+    if (why && !wasInTime && !ladder.isTrying(canSoften)) return stepDown(why, ts);
+    return !ladder.levels && stepUpIfCalm(ts);
+  }
+
+  /** The ladder's word, done. */
+  function climb(word, ts) {
+    if (word === 'settling') { win.reset(); return false; }
+    if (word === 'lower' || word === 'higher') return moveTo(tier + (word === 'lower' ? 1 : -1), ladder.why, ts);
+    win.reset();
+    reason = ladder.why;
+    showSofter(reason);
+    return false;
+  }
+  /** Nobody has drawn for some minutes: what was too much then may do now, and a level that was latched is let go. */
+  function rested() {
+    ladder.rested();
+    dropCount = 0; latched = false; cooldownUntil = 0;
+  }
+  /** Another view is up: its picture is whole, where nobody can see it change. */
+  function newView() {
+    if (device.past !== 'softer') return;
+    ladder.newView();
+    if (softerHere() === shown) return;
+    reason = 'switch-reset';
+    showSofter(reason);
   }
 
   // Why the window's late frames step the level down: '' where they do not. (The share of them is told by the snapshot.)
@@ -388,18 +467,32 @@ export function createGovernor(opts = {}) {
     return moveTo(wantTier, learned >= predicted && learned > 0 ? 'motion-learned' : 'motion-anticipate', ts);
   }
 
-  /** Restore `floorTier` after `REST_RECOVER_MS` (4000 ms, or 12000 ms after repeated flips) of rest. */
-  function noteRest(t, { force = false } = {}) {
+  /**
+   * How long from `t` it is until a rest brings the level back, ms: REST_RECOVER_MS after the motion (4 s, or 12 s after repeated
+   * flips), and after late frames the level's own wait as well. Infinity where no rest does: it stands where it should, somebody
+   * holds it, two drops latched it; or it was late frames that lowered it, and the print goes on by itself (`runs`): its card has
+   * no rest then, and calm pictures bring the level back (stepUpIfCalm), or the card's time (governor-softer.js).
+   */
+  function restDueIn(t, { runs = false } = {}) {
+    if (isHeld() || latched || tier <= device.gpuInfo.floorTier || ladder.levels > 0 || (runs && !motionOnlyDrop)) return Infinity;
+    const ts = timeOf(t), rest = motionFlipCount >= 2 ? Math.max(C.REST_RECOVER_MS, 12000) : C.REST_RECOVER_MS;
+    let due = Math.max(ts, lastMotionAt + rest);
+    if (!motionOnlyDrop) due = Math.max(due, cooldownUntil);
+    if (pruneAutoTransitions(ts) >= 2) due = Math.max(due, recentAutoTransitions.at(-2) + C.THRASH_GUARD_WINDOW_MS + 1);
+    return due - ts;
+  }
+
+  /**
+   * The picture rests: the level goes back to where the class starts, once that is due (restDueIn; or at once: `force`). The view is
+   * not learned as a hard one by that. What was learned of it stands from its late frames (stepDown), and a level that a quick
+   * motion was given ahead of any is given again when the motion is as quick, not to every later one.
+   */
+  function noteRest(t, { force = false, runs = false } = {}) {
     maybeProbeGl();
     if (isHeld() || tier <= device.gpuInfo.floorTier) return false;
     const ts = timeOf(t);
-    if (!force) {
-      if (latched || (!motionOnlyDrop && ts < cooldownUntil)) return false;
-      if (pruneAutoTransitions(ts) >= 2) return false;
-      const reqRestMs = motionFlipCount >= 2 ? Math.max(C.REST_RECOVER_MS, 12000) : C.REST_RECOVER_MS;
-      if (lastMotionAt > -Infinity && ts - lastMotionAt < reqRestMs) return false;
-    }
-    learnTier(tier);
+    if (!force && restDueIn(ts, { runs }) > 0) return false;
+    ladder.levels = 0;
     anticipatedDuringMotion = false;
     motionOnlyDrop = false;
     noteFlipWindow(ts);
@@ -422,6 +515,7 @@ export function createGovernor(opts = {}) {
     forgetLateness();
     if (isTrial) return applyClass(device.showSmall(false), 'switch-reset').changedState;
     if (wasLeast) behind = 0.5;
+    newView();
     if ((isHeld() && !wasLeast) || tier <= next) return false;
     tier = next;
     transitions++;
@@ -437,6 +531,8 @@ export function createGovernor(opts = {}) {
     const changedClass = device.take(info);
     if (!changedClass || mode === 'manual' || flag('perf.governor') !== true) return { changedClass, changedState: false };
     startTier(why);
+    // (a finger on an iPad that had said it takes none makes it another class: what its card was late with it is late with still)
+    if (device.past === 'softer') ladder.levels = 0; else ladder.reset();
     anticipatedDuringMotion = false;
     motionOnlyDrop = false;
     recentAutoTransitions.length = 0;
@@ -444,8 +540,8 @@ export function createGovernor(opts = {}) {
     behind = 0;
     if (tier !== prevTier) {
       transitions++;
-      setKnobsOf(tier);
-    }
+      setLevelKnobs();
+    } else showSofter(why);
     const changedState = tier !== prevTier || mode !== prevMode;
     if (changedState) onTierChange?.(snapshot());
     return { changedClass, changedState };
@@ -477,7 +573,7 @@ export function createGovernor(opts = {}) {
   } else {
     startTier();
   }
-  if (tier !== 0 || asked.explicit) setKnobsOf(tier);
+  if (tier !== 0 || asked.explicit) setLevelKnobs();
 
   const unsubFlags = onFlagsChange((changed) => {
     if (!changed || !Object.prototype.hasOwnProperty.call(changed, 'perf.governor') || mode === 'manual') return;
@@ -489,8 +585,8 @@ export function createGovernor(opts = {}) {
   });
 
   return {
-    snapshot, reclassify, setTier, sample, noteMotion, noteRest, noteTouchActive,
-    resetWindow, resetForSwitch, suppressMotionAdaptation, dispose: () => unsubFlags(),
+    snapshot, reclassify, setTier, sample, noteMotion, noteRest, restDueIn, noteTouchActive,
+    resetWindow, resetForSwitch, newView, suppressMotionAdaptation, dispose: () => unsubFlags(),
     get tier() { return tier; },
     get mode() { return mode; },
   };

@@ -151,7 +151,7 @@ function roundBox({ W, H, cx, cy, shut, before }, r) {
 const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 
 export function renderHyperbolicBranch(ctx, frame, out) {
-  const { W, H, wPx, hPx, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
+  const { W, H, wPx, hPx, wholeDpr, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
   const { currentDomain, cuspGL } = ctx, F = hypFrame;
   F.hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
 
@@ -163,7 +163,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const { hypPlan, parentGridH, hypChildOn } = syncHyperbolicChild(ctx, frame, M, lowTierH);
   F.hypChildOn = hypChildOn;
   // (a film is shown on a picture with a texel to a pixel of the middle of the piece, where the view has that largest; and on a square one, for the display's programs are told one side)
-  const asked = ctx.turnWanted?.() ? inkPitchH(chart, wPx, hPx, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
+  const asked = ctx.turnWanted?.() ? inkPitchH(chart, W * wholeDpr, H * wholeDpr, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
   showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn, asked > 0 ? [asked, asked] : null);
 
   const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID;

@@ -25,6 +25,7 @@ import { defineKnob, knob, knobDefs, onKnobsChange } from './knobs.js';
 import { request as defaultRequest, soon as defaultSoon, cancelLater as defaultCancelLater } from './loop.js';
 import { deviceView } from './device-profile.js';
 import { motionTarget, motionAlphaNext, enterBurst } from './plan-fluid-loop.js';
+import { SOFTER } from './plan-late.js';
 import { createLoopState } from './fluid-loop-state.js';
 import { createFluidSettings } from './fluid-settings.js';
 import { createTurnSolve } from './fluid-turn-solve.js';
@@ -157,6 +158,7 @@ export function createFluidLoop(deps) {
   defineKnob('fluid.shutterTaps', [8, 6, 4, 2, 0], 8);
   defineKnob('fluid.stepRate', [1, 2], 1);
   defineKnob('fluid.drsScale', [1, 0.85, 0.75, 0.62, 0.5], 1);
+  defineKnob('fluid.softer', SOFTER.map((_, step) => step), 0);      // (how many steps softer the picture is: plan-late.js. `q=fluid.softer:4` in the address holds one)
   refreshDrsOverride();
   onKnobsChange((changed) => {
     if ('fluid.drsScale' in changed) refreshDrsOverride();
@@ -250,7 +252,7 @@ export function createFluidLoop(deps) {
   /** What the Ripples' renderer is handed for one frame of the picture as it stands (W, H: the picture's size). */
   function wavesFrame(W, H, dpr, shut = null, pic = null) {
     const m = deps.getModel(), disc = deps.getDisc();
-    return { W, H, dpr, dark: deps.isDark(), set: loop.jetSet, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, shut };
+    return { W, H, dpr, size: SOFTER[knob('fluid.softer')].size, dark: deps.isDark(), set: loop.jetSet, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, shut };
   }
 
   // The Ripples: the clock goes on by the frame's own step, and the frame is worked out whole.
@@ -263,7 +265,7 @@ export function createFluidLoop(deps) {
     if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
       if (!isPrintPaused()) feed.run(stepSec);
     }
-    // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest)
+    // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest. And as soft)
     const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
     if (!drawn) {
       if (loop.awaited && wavesGL.stats().failed) arrive();                  // (as below)

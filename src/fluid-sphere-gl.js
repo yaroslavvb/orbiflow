@@ -78,6 +78,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   const ball = {
     domain: null, lowTier: false, chart: 'globe',        // the sphere that is on, whether at the low quality, and the chart it was last shown in
     simRes: SIM_RES, dyeRes: BASE_DYE_RES,               // the side of a face, of the flow and of the ink
+    inkPart: 1,                                          // what the ink has of its side on a softer picture (plan-late.js, SOFTER)
     velCube: null, pressureCube: null, divCube: null, curlCube: null, dyeCube: null, dyeTmpCube: null,
     wind: null,                                          // (what carried the ink in the last step, where time runs backwards: fluid-sphere-turn.js)
     groupSize: 1, idIdx: 0,                              // the sphere's group: how many, and which of them does nothing
@@ -197,6 +198,7 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
   const api = {
     get simFaceRes() { return ball.simRes; },
     get dyeFaceRes() { return ball.dyeRes; },
+    get inkPart() { return ball.inkPart; },
     get dyeRes() { return 2 * ball.dyeRes; },
     pressureIters: PRESSURE_ITERS,
     format: formats.name,
@@ -267,11 +269,12 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     far,
     /** Time that runs backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
     film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, moveInk }),
-    /** The ink given the side that a picture in the chart `Gs`, of that width, at that level wants: ahead of render(), for a film is laid over it before the scene is opened. */
-    fitInk(Gs, wPx, tier) {
+    /** The ink given the side that a picture in the chart `Gs`, of that width, at that level and so much `softer` wants (plan-late.js, SOFTER): ahead of render(), for a film is laid over it before the scene is opened. */
+    fitInk(Gs, wPx, tier, softer) {
       if (!programs.isReady() || !ball.domain) return;
-      const res = picture.wantDyeRes(Gs, wPx, tier);
+      const res = picture.wantDyeRes(Gs, wPx, tier, softer);
       if (res !== ball.dyeRes) setDyeRes(res);
+      ball.inkPart = softer.ink;
     },
 
     step(options) {

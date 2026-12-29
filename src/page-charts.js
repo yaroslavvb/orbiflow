@@ -285,6 +285,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (page.view.m) { if (aimTilt() !== stood.tilt) { aim.top = aim.bot = false; } aimNow(true); }
     if (!changed && quiet) return;
     parts.meters.endStreak();
+    if (changed) parts.meters.governor.newView();      // (what a late card had made softer was the picture of another chart)
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     parts.loop.invalidateBareFluidRimKey();

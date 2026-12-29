@@ -7,7 +7,7 @@ import { SPHERE_CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import { computeSphereChildPlan } from './fluid-child-plan.js';
 import { computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
-import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm, gridOfWhole } from './fluid-display-child.js';
 import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
 import { I3, transpose3 } from './gl-math.js';
@@ -133,6 +133,7 @@ function paintSphere(ctx, frame, F) {
     simTime: ctx.simTime,
     targetFbo,
     tier: F.level,
+    softer: ctx.softer,
     overlay: !!frame.overlay,
     shown: F.shown,
     cover: F.cover,
@@ -259,7 +260,7 @@ export function renderSphericalBranch(ctx, frame) {
   const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
   const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);
-  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, parentGridS);
+  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, gridOfWhole({ softer: ctx.softer, inkPart: sg.inkPart || 1 }, parentGridS));
   const sWarm = warmAfterFramesS;
   sWarm.zooming = zooming; sWarm.shut = shut; sWarm.activePlayOrPaint = !!(frame.playing || frame.painting); sWarm.activeMovingTouch = activeMovingTouch; sWarm.renderCount = renderCount; sWarm.hasParallelCompile = ctx.hasParallelCompile;
   if (plan.warmAfterFrames(ctx.dev, sWarm) && typeof sg.warmStep === 'function') {
@@ -273,11 +274,11 @@ export function renderSphericalBranch(ctx, frame) {
 
   // (the film run backwards is laid over the ink before the scene is opened, on a cube as large as the ink that this picture wants)
   readLevel(ctx, frame, F, sphereBlendEff);
-  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level);
+  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level, ctx.softer);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
   // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of the chart)
-  const px = sphereChildOn ? Gs.originScale * curDpr : 0;
-  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI });
+  const px = sphereChildOn ? Gs.originScale * frame.wholeDpr : 0;
+  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / (Math.PI * ctx.softer.size) });
 
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);

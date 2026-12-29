@@ -168,6 +168,38 @@ test('a WebKit clock that goes from 60 to 120 Hz and back in mid motion: nearly 
   }
 });
 
+// Mon 28 Dec 2026, his 2222 on a warm iPad (test/late-card.test.js): its card needed 19.5 ms for a picture, then, with a softer one, 13.6. WebKit
+// begins a frame when the card is through, so the beats came 13.6 ms apart, and each was a picture's turn: 73 a second, and no moment to spare.
+test('a card without a moment to spare gives no more than sixty pictures a second, and a faster screen loses one picture to the question', () => {
+  /** A clock of 120 Hz in WebKit whose beat waits until the card is through with all but the last picture: `ms(second)` for each. The pictures a second in the last three of `seconds`, and the longest time from one to the next then. */
+  const full = (ms, seconds = 9) => {
+    const p = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: true }), { maxClockHz: 120 }), T = 1000 / 120, drawn = [];
+    for (let k = 0; k < 40; k++) p.observeTs(1000 + k * T);
+    let grid = 2000, through = 0, before = 0;
+    while (grid < 2000 + 1000 * seconds) {
+      grid += T;
+      const t = Math.max(grid, before);
+      if (t >= grid + T || !p.step(t).draw) continue;
+      drawn.push(t); before = through; through = Math.max(through, t + 4) + ms((t - 2000) / 1000);
+    }
+    const last = drawn.filter((t) => t > 2000 + 1000 * (seconds - 3));
+    return { rate: last.length / 3, longest: Math.max(...last.slice(1).map((t, i) => t - last[i])) };
+  };
+  // (at 17 ms the beats read as those of a screen of 60 Hz, and after them 13.6 as a screen of 75: three steps of a softer picture, and the fourth)
+  for (const then of [13.4, 13.6, 14.5, 15.5]) {
+    const { rate, longest } = full((s) => (s < 3 ? 19.5 : s < 6 ? 17 : then), 12);
+    assert.ok(rate > 59 && rate < 60.7 && longest < 17.5, `19.5 ms, 17 and then ${then}: ${rate.toFixed(1)} a second, ${longest.toFixed(1)} ms at the most`);
+  }
+  // (one that is slower than sixty has every beat that it can give)
+  assert.ok(Math.abs(full(() => 19.5).rate - 1000 / 19.5) < 0.6);
+  // a window of Safari that goes from a screen of 120 Hz to one of 75: every refresh of it is drawn, but for the one that is let go to see
+  const p = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: true }), { maxClockHz: Infinity });
+  for (let k = 0; k < 60; k++) p.step(1000 + (k * 1000) / 120);
+  let left = 0;
+  for (let k = 0; k < 900; k++) if (!p.step(1600 + (k * 1000) / 75).draw) left++;
+  assert.ok(left <= 3, `${left} of 900 refreshes left out`);
+});
+
 test('in the native rate every refresh is drawn, late or not', () => {
   for (const hz of [60, 72, 90, 120, 144, 165, 240]) {
     const r = run({ clock: steady(hz), native: true });

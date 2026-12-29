@@ -84,7 +84,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     stepFacts.dyeAdvect = ask.dyeAdvect;
     stepFacts.mAlpha = cadenceOut.mAlpha;
     stepFacts.SIM_RES = ball.simRes;
-    stepFacts.DYE_RES = ball.dyeRes;
+    stepFacts.DYE_RES = ball.dyeRes / ball.inkPart;      // (as fine as the whole picture's: the way of the ink of 768 cells and more is the cheap one)
     stepFacts.surrogateOn = cadenceFacts.surrogateOn;
     stepFacts.disableTier0Surrogate = cadenceOut.disableTier0Surrogate;
     now.semilag = dyeAdvection(devNow, stepFacts) === 'semilag';

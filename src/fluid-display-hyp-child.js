@@ -10,7 +10,7 @@ import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
 import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { hypZoomDyeRes } from './plan-fluid-parts.js';
-import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 
 // (what the levers read, filled before each call)
@@ -95,24 +95,24 @@ const gain = { of: '', times: 1 };
  * or the chart an eighth of the pane, and not as a hand drags the plane under it (`M`), so that a window neither comes nor goes by that. Past 16 times the piece's texels are many px each.
  */
 function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
-  const { W, H, chart, uhpAngle, zoom, G, curDpr } = frame, { currentDomain: domain, DYE_RES, dyeOnly } = ctx;
+  const { W, H, chart, uhpAngle, zoom, G, wholeDpr } = frame, { currentDomain: domain, dyeOnly } = ctx, dyeRes = ctx.DYE_RES / ctx.inkPart;
   if (G.deep || !domain) return Infinity;
-  const of = [domain.key, chart, W, H, curDpr, Math.round(24 * Math.log2(zoom)), Math.round((8 * G.cx) / W), Math.round((8 * G.cy) / H), DYE_RES, G.ra, !!dyeOnly].join();
+  const of = [domain.key, chart, W, H, wholeDpr, Math.round(24 * Math.log2(zoom)), Math.round((8 * G.cx) / W), Math.round((8 * G.cy) / H), dyeRes, G.ra, !!dyeOnly].join();
   if (of === gain.of) return gain.times;
   const base = ctx.hypWindowSizes(), mode = hypPlan.winMode || WIN_DISC, even = mode === WIN_BAND, highWall = domain.walls?.length >= 12, halves = halvesOf(hypPlan, reach);
   const texels = hypZoomDyeRes(ctx.devGl, { ...base, atRest: true, maxDyeRes: 0, highWall, isUhp, dyeOnly, zoom, wantRes, even });
   const win = freshWindow(mode, halves || [reach, reach], !!halves, texels, highWall && !even ? texels : 4096);
   gain.of = of;
-  return (gain.times = windowGain(domain, chart, { W, H, zoom, uhpAngle, G, M, dpr: curDpr, dyeRes: DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS },
+  return (gain.times = windowGain(domain, chart, { W, H, zoom, uhpAngle, G, M, dpr: wholeDpr, dyeRes, maxFoldSteps: ctx.MAX_FOLD_STEPS },
     { mode, invC: hypPlan.Cinv, center: hypPlan.winCenter || [0, 0], feather: hypPlan.feather || 0.085, ...win }));
 }
 
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
 // chart, device and surface (hypChildEnterPptOut). Gives the window's reach, the plan's or less where detail needs less.
 function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActive, hypFlagOn) {
-  const { W, H, chart, zoom, G, curDpr, tierR, shut } = frame;
+  const { W, H, chart, zoom, G, wholeDpr, tierR, shut } = frame;
   let { wantHalfR } = hypPlan;
-  const { currentDomain, DYE_RES } = ctx;
+  const { currentDomain } = ctx, DYE_RES = ctx.DYE_RES / ctx.inkPart;
   // (the thresholds' lever is asked after the two counts that stood between its two runs: what it moved past them
   //  does nothing but compute)
   const cuspCount = ctx.cuspGL ? ctx.cuspGL.count() : 0;
@@ -120,7 +120,7 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   const sPpt = hypChildEnterPptS;
   sPpt.chart = chart; sPpt.args = frame.args; sPpt.cuspCount = cuspCount; sPpt.zoom = zoom; sPpt.wallCountH = wallCountH; sPpt.DYE_RES = DYE_RES; sPpt.tierR = tierR;
   const { isUhpH, highCuspTabletUhp, enterPptH, stayPptH, centerDetail, fineDesk } = plan.hypChildEnterPpt(frame.devNow, sPpt, hypChildEnterPptOut);
-  if (centerDetail) wantHalfR = Math.min(wantHalfR, discDetailRadius(G, curDpr, 1280));
+  if (centerDetail) wantHalfR = Math.min(wantHalfR, discDetailRadius(G, wholeDpr, 1280));
   // At modest zoom on a dense screen the 1536² dye window can spend
   // more than a pixel per sample (narrow jets), or more than the page calls
   // sharp, in a chart that shows its middle large. Leave the compressed rim
@@ -128,13 +128,13 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   // deep-zoom framing.
   if (fineDesk && zoom < 1.6) {
     // Match the 1.45–1.60 changeover in hypZoomDyeRes without a jump.
-    const reach = Math.min(wantHalfR, discDetailRadius(G, curDpr, 1536 * (ctx.jetRadius > 0 ? 1 : WIN_PX * zoom)));
+    const reach = Math.min(wantHalfR, discDetailRadius(G, wholeDpr, 1536 * (ctx.jetRadius > 0 ? 1 : WIN_PX * zoom)));
     wantHalfR = reach + (wantHalfR - reach) * Math.max(0, (zoom - 1.45) / 0.15);
   }
   const sWant = hypChildEnterS;
   sWant.hypWasActive = hypWasActive; sWant.shut = shut; sWant.activePlayOrPaintH = !!(frame.playing || frame.painting); sWant.zoom = zoom; sWant.highCuspTabletUhp = highCuspTabletUhp;
-  sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = parentGridH;
-  sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, curDpr), isUhpH) : 1;
+  sWant.isUhpH = isUhpH; sWant.enterPptH = enterPptH; sWant.stayPptH = stayPptH; sWant.lowTierH = lowTierH; sWant.hypFlagOn = hypFlagOn; sWant.parentGridH = gridOfWhole(ctx, parentGridH);
+  sWant.winGain = hypFlagOn && !lowTierH ? gainOf(ctx, frame, M, hypPlan, wantHalfR, winResAtOne(G, W, H, wantHalfR, wholeDpr), isUhpH) : 1;
   plan.hypChildEnter(ctx.dev, sWant, hypChildEnterOut);
   return wantHalfR;
 }
@@ -190,10 +190,10 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       winHalf: halvesOf(hypPlan, wantHalfR),
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
-      wantRes: winResAtOne(G, W, H, wantHalfR, curDpr),
+      wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr),
       perm: frame.picToDom?.colorPerm || null,
     };
-    const parentPpt = isFade ? 0 : parentGridH.worstPpt;
+    const parentPpt = isFade ? 0 : gridOfWhole(ctx, parentGridH).worstPpt;
     hypChildOn = applyChildStep(
       ctx, 'lastViewH', existingHypZoom, hStep, currentDomain,
       { ...want, parentPhysPpt: parentPpt },

@@ -109,10 +109,10 @@ function readFrame(ctx, dt, stepOpts) {
   S.currentDomain = currentDomain;
   S.lastRenderChart = ctx.lastRenderChart;
   S.lastShut = ctx.lastShut;
-  S.lastCanvasW = ctx.lastCanvasW;
-  S.lastCanvasH = ctx.lastCanvasH;
+  S.lastCanvasW = ctx.lastCanvasW / ctx.softer.size;
+  S.lastCanvasH = ctx.lastCanvasH / ctx.softer.size;
   S.SIM_RES = ctx.SIM_RES;
-  S.DYE_RES = ctx.DYE_RES;
+  S.DYE_RES = ctx.DYE_RES / ctx.inkPart;      // (as fine as the whole picture's too: in motion the way of the ink of 1024 cells and more is the cheap one)
   S.BASE_SIM_RES = ctx.BASE_SIM_RES;
   S.multiscale = ctx.multiscale;
   S.stepRateKnob = ctx.readKnob('fluid.stepRate');

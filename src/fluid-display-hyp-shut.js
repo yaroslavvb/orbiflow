@@ -212,23 +212,23 @@ function measureHypFlow(frame, M, f) {
 
 // How large the moving picture is painted before the passes go over it.
 function sizeHypShutter(ctx, frame, f) {
-  const { wPx, hPx, curDpr, G, tierR, tapCap, shutOpen, baseShutScale } = frame;
+  const { wPx, hPx, wholePx, wholeDpr, G, tierR, tapCap, shutOpen, baseShutScale } = frame;
   // (the hot card and the two knobs are read at every call, in their order: each read does nothing else)
   const sBlur = hypFlowLowBlurS;
-  sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx; sBlur.hPx = hPx;
+  sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx / ctx.softer.size; sBlur.hPx = hPx / ctx.softer.size;
   sBlur.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sBlur.stepRateKnob = ctx.readKnob('fluid.stepRate');
-  f.lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wPx * hPx > 6e6 && frame.mAlphaR > 0.20);
+  f.lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wholePx > 6e6 && frame.mAlphaR > 0.20);
   // Allocate shutter FBOs at full device baseline (baseShutScale) once at rest and scale the active
   // viewport + uSrcScale during movingTouch (0.75x on tablet, 0.67x on phone) for zero FBO reallocation
   // and smooth restoration at rest without any pixel-intensity discontinuity.
   f.baseW = Math.max(64, Math.round(wPx * baseShutScale));
   f.baseH = Math.max(64, Math.round(hPx * baseShutScale));
   if ((frame.leastShutScale < 1 || frame.farShutScale < 1) && f.flowX) {
-    const hiResLeast = wPx * hPx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / (wPx * hPx))) : 1.0;
+    const hiResLeast = wholePx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / wholePx)) : 1.0;
     // The smear is that of the place that goes the furthest. On a disc and along a strip the picture's middle goes half as far or
     // more. Across a strip it goes a sixth as far, and in a turn about it not at all: what is seen sharp there keeps its size, so
     // a long smear counts for no more than twice the middle's.
-    const px = f.stepOpen / Math.max(1e-6, shutOpen) * curDpr, smear = f.flowTravelPx * px;
+    const px = f.stepOpen / Math.max(1e-6, shutOpen) * wholeDpr, smear = f.flowTravelPx * px;
     const middle = 2 * Math.hypot(f.flowX.br, f.flowX.bi) * f.stepOpen * G.originScale * px;
     ctx.curShutScale = movingScale(smear, Math.min(frame.leastShutScale, hiResLeast), frame.farShutScale, Math.min(smear, 2 * middle));
   }

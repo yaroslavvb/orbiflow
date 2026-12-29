@@ -41,6 +41,15 @@ export function createPageGovernor({
       page.pane.knobsSnap = getKnobs();
       if (page.view.m && onTierInvalidate) onTierInvalidate();
     },
+    // The picture is a step softer, or has one of its steps back (plan-late.js, SOFTER). What runs draws its next picture so, and
+    // nothing that stands is drawn again for it: what lies over a flow has the screen's own pixels.
+    onSofterChange: (now, was, why) => {
+      const snap = governor.snapshot(), sizes = { fromDrs: was.size, toDrs: now.size };
+      setQualityNow(snap);
+      fidelity.noteTransition('render-res', { fromScale: was.size, toScale: now.size, reason: why, abrupt: false });
+      getSkipLog()?.recordTierChange({ kind: 'size', fromTier: snap.tier, toTier: snap.tier, ...sizes, reason: why, mode: snap.mode });
+      markMetaDirty();
+    },
   });
   page.pane.knobsSnap = getKnobs();
   setQualityNow(governor.snapshot());
@@ -79,6 +88,6 @@ export function createPageGovernor({
 
   return {
     governor, holdTier, syncLateGlDevice, getLastGlRendererSeen: () => lastGlRendererSeen,
-    sampleGovernor: (t, isFluid) => governor.sample(t, skipRuns, { isFluid }),
+    sampleGovernor: (t, print) => governor.sample(t, skipRuns, print),
   };
 }

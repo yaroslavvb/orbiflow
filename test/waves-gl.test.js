@@ -223,6 +223,13 @@ test('waves-gl keeps canvas dimensions constant across tier switches, slices UBO
     }
     assert.equal(env.fboCreates.length, createsAfterWarm, 'FBO pool reuses all 3 tier blur sizes without re-creating');
     assert.equal(env.fboDeletes.length, 0);
+
+    // Nor does a picture that is softer for a card that is late (src/plan-late.js, SOFTER): its moving picture is smaller, and one at rest is whole
+    const seen = [], real = env.gl.viewport;
+    env.gl.viewport = (x, y, w, h) => { seen.push(w); real?.call(env.gl, x, y, w, h); };
+    const softer = (size, s = shut) => { seen.length = 0; assert.equal(wgl.render({ W: 443, H: 771, dpr: 2, size, dark: true, set, domain, picToDom, view, shut: s, tier: 0 }), true); return Math.min(...seen); };
+    assert.deepEqual([softer(1), softer(0.9), softer(0.7), softer(0.7, null)], [886, 797, 620, 886]);
+    assert.equal(env.resizes.length, 0);
   } finally {
     env.restore();
   }

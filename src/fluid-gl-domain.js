@@ -4,6 +4,7 @@
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { inkPitchH } from './fluid-ppt.js';
+import { inkSide } from './plan-late.js';
 import { jetVelocityRes } from './jet-velocity-grid.js';
 import { cutRemap, unimodularLatticeRemap, tcLatticeRemap, shapeOfKey } from './fluid-domain.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
@@ -57,7 +58,7 @@ export function installDomain(ctx) {
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     simS.domain = domain; simS.chart = chart; simS.domHx = ctx.domHx; simS.domHy = ctx.domHy;
     simS.displayFilter = displayFilter; simS.stepRate = stepRate; simS.tier = ctx.lastRenderTier;
-    simS.lastCanvasW = ctx.lastCanvasW; simS.lastCanvasH = ctx.lastCanvasH;
+    simS.lastCanvasW = ctx.lastCanvasW / ctx.softer.size; simS.lastCanvasH = ctx.lastCanvasH / ctx.softer.size;      // (as many pixels as the whole picture has: fluid-gl-frame.js, sizePicture)
     const base = fluidPlan.simRes(ctx.dev, simS);
     const fine = displayFilter !== 'bilinear' && stepRate !== 2 && !ctx.dev.isPhone && ctx.lastRenderTier <= 1;
     const simTarget = fine && tcReach(domain) >= 0.44 ? Math.max(base, 224) : base;
@@ -73,13 +74,15 @@ export function installDomain(ctx) {
     domain: null, chart: 'disc', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: ctx.DYE_RES_FLAT, DYE_RES: 0, domHx: 0, domHy: 0,
     displayFilter: undefined, stepRate: undefined, lastCanvasW: 0, lastCanvasH: 0, powerVrD: false, inkPitch: 0,
   };
-  const wantAdaptiveDyeRes = (domain, ...how) => shared(domain, 'ink', wantDyeOf(domain, ...how));
-  const wantDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW, lastCanvasH = ctx.lastCanvasH) => {
+  const wantAdaptiveDyeRes = (domain, ...how) => shared(domain, 'ink', inkSide(wantDyeOf(domain, ...how), ctx.softer.ink));
+  /** The same for a picture that is not softer. */
+  const wholeDyeRes = (domain, ...how) => shared(domain, 'ink', wantDyeOf(domain, ...how));
+  const wantDyeOf = (domain, chart = 'disc', zoom = 1, tier = ctx.lastRenderTier, dyeOnlyNow = ctx.dyeOnly, lastCanvasW = ctx.lastCanvasW / ctx.softer.size, lastCanvasH = ctx.lastCanvasH / ctx.softer.size) => {
     const { isPhone, isTouch } = ctx.dev, { domHx, domHy } = ctx;
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     dyeS.domain = domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
-    dyeS.DYE_RES = ctx.DYE_RES; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
+    dyeS.DYE_RES = ctx.DYE_RES / ctx.inkPart; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
     dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
     dyeS.inkPitch = domain?.kind === 'H' ? inkPitchH(chart, lastCanvasW, lastCanvasH, zoom, Math.max(domHx, domHy), ctx.DYE_RES_FLAT) : 0;
     const res = fluidPlan.dyeRes(ctx.dev, dyeS);
@@ -187,6 +190,7 @@ export function installDomain(ctx) {
     setBox(domainBox(domain));
     const wantSimRes = wantAdaptiveSimRes(domain, ctx.lastRenderChart);
     const wantDyeRes = wantAdaptiveDyeRes(domain, ctx.lastRenderChart, ctx.lastRenderZoom);
+    ctx.inkPart = ctx.softer.ink;
     const sheets = sheetsOf(domain);
     if (!ctx.resources2DReady) {
       ctx.SIM_RES = wantSimRes;
@@ -256,7 +260,7 @@ export function installDomain(ctx) {
     // (src/plan-fluid.js, `sphereLowTier`: both knobs read and handed in, as reading a knob does nothing)
     const lowTier = fluidPlan.sphereLowTier(ctx.dev, { stepRateKnob: ctx.readKnob('fluid.stepRate'), displayFilterKnob: ctx.readKnob('fluid.displayFilter') });
     if (ctx.asyncCompile) seedCanvasDimsFromOverlay();
-    const seen = ctx.asyncCompile && ctx.lastCanvasW > 2 ? { chart: ctx.lastRenderChart, wPx: ctx.lastCanvasW, hPx: ctx.lastCanvasH, tier: ctx.lastRenderTier } : null;
+    const seen = ctx.asyncCompile && ctx.lastCanvasW > 2 ? { chart: ctx.lastRenderChart, wPx: ctx.lastCanvasW / ctx.softer.size, hPx: ctx.lastCanvasH / ctx.softer.size, tier: ctx.lastRenderTier } : null;
     if (sg) sg.setDomain(domain, { preserve: kept, lowTier, seen });
     ctx.setVp(0, 0);
     if (!kept) { resetSplatQueues(); if (burst) ctx.burst(); }
@@ -322,7 +326,7 @@ export function installDomain(ctx) {
   }
 
   Object.assign(ctx, {
-    domainBox, modeOfDomain, setDomainModeUniforms, wantAdaptiveSimRes, wantAdaptiveDyeRes,
+    domainBox, modeOfDomain, setDomainModeUniforms, wantAdaptiveSimRes, wantAdaptiveDyeRes, wholeDyeRes,
     resetSplatQueues, clearLastViews, setDomain, setPendingDomain,
   });
 }

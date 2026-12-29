@@ -50,6 +50,8 @@ export const turnsWithFinger = (nav = typeof navigator !== 'undefined' ? navigat
  * other the time given is the refresh's, whatever the rhythm has.
  * place.gone: how far the rhythm has gone on by that beat (ms): whole refreshes from beat to beat, and where a beat is
  * taken as it comes the time that went by. In Chrome it is the beat's own time.
+ * place.ownTime: the beats of a browser of that kind keep to a time of their own, no whole refreshes of a clock of `P`: a screen that is
+ * not known yet, or a card or a page that is full.
  */
 export function createRhythm({ late = begunLate() } = {}) {
   let at = 0, of = 0;      // the place of the newest beat, and its own time
@@ -66,9 +68,11 @@ export function createRhythm({ late = begunLate() } = {}) {
     const firstWasLate = beat && n < 1 && heard <= FIRST_BEATS && (slow ? d > FASTER * P : asItCame && d > EARLY * P);
     const caughtUp = own >= 3 || (beat && slow && n > 1 && step < 1.5 * P);
     place.gone = !late ? t : place.gone + (firstWasLate ? P : caughtUp ? step : at - before);
+    place.ownTime = late && own >= 3;
     of = t;
     return at;
   };
   place.gone = 0;
+  place.ownTime = false;
   return place;
 }
