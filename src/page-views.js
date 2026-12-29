@@ -1,6 +1,7 @@
 // page-views.js — the views' key and its list (#views-key, #views-note): which views the surface on the page has, and
 // which one is in front. (Where the list stands: views-stand.js.)
 
+import { asBall } from './chart-kinds.js';
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
 import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsListed, normSphereChart } from './sphere-chart.js';

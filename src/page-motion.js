@@ -7,6 +7,7 @@
 //   zoomFrameMotion(p)    that motion for what lies over a picture that was zoomed: how long the shutter is open, if nothing else moved
 //   planeMotion()         how the plane of the pattern itself went in the frame, as a motion of it (three-planes.js): for the edges that lie over it at the end of Unfold (torus-print.js)
 
+import { asBall } from './chart-kinds.js';
 import { isSheetChart, sheetStep } from './sphere-chart.js';
 import { genLog, genIsZero, buildPlaneLattice, eLog, eIsId } from './vendor/motion/motion-60hz.js';
 import { modelOf } from './flat.js';
@@ -33,7 +34,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     return {
       sphereView: m && m.kind === 'S' && m.st && m.st.view ? m.st.view : null,
       peircePan: m && m.kind === 'S' && isSheetChart(getSphereChart()) && m.st && m.st.peircePan ? m.st.peircePan : null,
-      riemannView: m && m.kind === 'E' && ec === 'riemann' ? page.view.riemannView : null,
+      riemannView: m && m.kind === 'E' && asBall(ec) ? page.view.riemannView : null,
     };
   }
 
@@ -80,7 +81,7 @@ export function createPageMotion({ page, activeEuclidChart, getSphereChart, moti
     if (m.kind === 'E') {
       // (on Riemann's sphere Play's slide and the hand turn the sphere's view and leave the plane where it was: that
       // turn is the frame's motion there, e-chart-motion.js; until Mon 14 Dec 2026 such a frame had none, n-1214-204840)
-      const omega = activeEuclidChart() === 'riemann' ? ballOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec, disc.euclidGeom().Rpx) : null;
+      const omega = asBall(activeEuclidChart()) ? ballOmega(fr.prevRiemannView, page.view.riemannView, p.stepSec, disc.euclidGeom().Rpx) : null;
       const still = eIsId(fr.E) || (Math.abs(fr.E[1]) < 1e-9 && Math.hypot(fr.E[2], fr.E[3]) < 1e-9);
       if (still && !omega) return null;
       const fm = m.euclid ? modelOfEuclid(m.st) : modelOf(m.st);

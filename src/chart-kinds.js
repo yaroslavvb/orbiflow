@@ -8,6 +8,8 @@ import { isRadialChart } from './radial-chart.js';
  *  Peirce's square, Lee's triangle, Mercator's strip? (By its name or its number; sphere-chart.js has what each is.) */
 export { isSheetChart } from './sphere-chart.js';
 
+/** Is a flat surface's plane shown as Riemann's sphere, by the ball's painters: the ball itself, and the inverted plane, which is the part round infinity of one so large that it is flat (euclid-chart.js, FLAT_BALL)? */
+export const asBall = (chart) => chart === 'riemann' || chart === 'inverted';
 /** Is the rim of this chart straight, and the picture full of the plane from side to side: the half-plane, the band? */
 export const straightRim = (chart) => chart === 'uhp' || chart === 'band';
 /** Does Unfold lay a surface out in this one: the two discs, the globe, the plane? A Pattern in any other comes up at the end round what lies there (torus-print.js, endOf). */
@@ -21,4 +23,4 @@ export const isSphereDiscChart = (chart) => chart === 'globe' || flatSphereDisc(
  * as a disc, and on the sphere's three. (A deep view of the hyperbolic plane has no rim: its caller asks for that.)
  */
 export const roundRim = (kind, chart) => (kind === 'H' ? chart === 'disc' || chart === 'klein' || isRadialChart(chart)
-  : kind === 'S' ? isSphereDiscChart(chart) : kind === 'E' && (chart === 'riemann' || chart === 'proj'));
+  : kind === 'S' ? isSphereDiscChart(chart) : kind === 'E' && (asBall(chart) || chart === 'proj'));

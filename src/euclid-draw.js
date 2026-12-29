@@ -66,8 +66,9 @@ function inSight({ cx, cy, Rpx, W, H }, a, b, more) {
 
 /** Is a copy in the picture that stands at the point q of the plane and reaches `reach` of its units? Far in on the ball most stand beside it: ∗632 has eight thousand of its Drops, 40 s of outlines. */
 function copyInSight(G, q, reach) {
-  const at = euclidToS2View(G, q[0], q[1]), k = (2 * G.Rpx) / G.stereoR / (1 + (q[0] * q[0] + q[1] * q[1]) / (G.stereoR * G.stereoR));
-  return inSight(G, at, at, reach * Math.exp(reach / G.stereoR) * k + SIGHT_PX);
+  const at = euclidToS2View(G, q[0], q[1]), at2 = (r2) => (2 * G.Rpx) / G.stereoR / (1 + r2 / (G.stereoR * G.stereoR)), far = Math.hypot(q[0], q[1]);
+  // (by how fast the scale can grow on its way in, or, on the inverted plane, whose ball is over far less of the plane than a copy, by what it is at its near end)
+  return inSight(G, at, at, reach * Math.min(Math.exp(reach / G.stereoR) * at2(far * far), at2(Math.max(0, far - reach) ** 2)) + SIGHT_PX);
 }
 
 /** Runs of points of the ball as lines, those stretches of them that the picture has. (At a thousand times a line goes on for three million px round the ball, and a dashed one is stroked dash by dash.) */

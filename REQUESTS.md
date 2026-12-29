@@ -33880,7 +33880,7 @@ By principle:
 
 **Known, and left.** Thin streams make a picture about a third as light as the balls and the ribbons did, and the landing a fifth. In a view whose time turns round old fine threads twinkle about half as much again as the ribbons' did. The outer sides of some streams in `632` are jagged for a moment after a start, as with the balls and the ribbons: that lies in the flow. The first picture of the landing lays 108 sheets of ink at once, twice as fine on a touch screen as before. On the mini nobody notices, but on a slow phone it could be a wait: look at the first visit from his phone in the telemetry, and if it stalls there, lay them over several pictures.
 
-**His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini.
+**His to say.** Whether the full app should get the very small nozzle too. It has the large soft balls that he complained of at 09:18, and he asked for Mini. *He said it at 16:54 that day: a setting, behind the long press (`p-7b38f420-1228-1654`, below).*
 
 **Waiting for his look** · the laptop in Chrome: [the landing](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/), [his view of 09:18](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*ii&print=jets&tc=t2.r0.r0), [`632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=632&print=jets), [`∗632`](https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=*632&print=jets).
 
@@ -33950,8 +33950,10 @@ About half of what he saw is that. The rest is the flow, which is another one in
 - *At the sizes of the iPad, the Pixel 9 and the Pixel 10*: his strip 6.4 and 4.2 px, 5.9 and 3.8, 7.1 and 3.4; the zoomed `432` 10.8 and 7.6, 15.9 and 7.3, 10.2 and 4.4; `442` 4.9 and 3.6, 4.5 and 3.1, 4.0 and 2.9.
 - *All 368 reversals* beside the build that was live at noon, on one card: every film whole, in his laptop's class too; the law 1.8 of 255 off in the middle and 7.6 at 95 in 100, where it was 5.8 and 12.8 (worse by over 1 on two views, both `off`); the same picture everywhere, blocks of 16 pixels 5.4 of 255 apart in the middle.
 - *Views without a reversal*: 246 of them, 984 pictures, all the same to the last digit.
-- *Evenness, 37 views at 600 pixels a side*: both inks .135 where it was .115, the forward ink alone .132 where it was .099. The forward ink was carried by the fluid step by step and is found by a walk now, as the backward one was. It shows most where a hyperbolic piece is small: there the film's rhythm is three times as strong as the other steps on a few views. At the real sizes of his laptop and his iPad it is not (1.1 and 1.6 on `642`, 1.5 on both before).
+- *Evenness of the motion at the real sizes*, before and now: on his laptop, 37 views, both inks .097 and .097, the worst step of the film's rhythm beyond the forward ink's own .046 and .018, the beat 1.42 and 1.18. On the iPad, 8 views, .085 and .101, but the worst step .058 and .022. On the Pixel 10, 8 views, .121 and .141, the worst step .101 and .063. What is left has no rhythm: an edge that is sharp on a grid of cells wavers a little as it goes over them. Followed at the same places, the ink of `442` on the iPad changes its step by .14 px from one picture to the next where it was .06, that of `∗•` by .19 for .10, and that of `2222` by .08 for .09. (His jittery `432` of Sunday had .30 and .36.)
+- *His `2222` with three half turns that turn time round* (his note of the same day, 15:13, from the iPad, Hub #610): a frame at the iPad's size costs the mini's card what it did, 6.3 ms for 6.0 at rest, 7.7 for 7.6 in a drag, 7.9 for 7.0 in a zoom.
 - *In Chrome*, the 34 browser sections with a reversal on a rented NVIDIA card: 194 of 195 pass, 195 of 195 on the base. The one is a sleeping page in the Voronoi print, which draws no film; on the mini it passes on this tree and on main, twice each. Two sections go by the new film: its rhythm is 24 pictures a period, and a ball's takes 64 MB on a tablet and 25 on a phone.
+- *The 53 other sections of the fluid and the Jets*, which have no reversal in them, on the same card after the release: 355 of 362 pass. The seven others pass on the mini, on main and on this tree alike: the rented card rounds otherwise (two pictures .3 of 255 apart where .2 may be), and it makes programs at other times.
 - *A tour* in Chrome on the mini through eight reversed views: zoomed, dragged, stopped, zoomed while stopped, drawn on, played, by day, in another window: no film lost, and nothing in the console that the page of this morning does not say as well.
 - *In the mini's own WebKit* at the iPad's size: nine reversed views solved and drawn, both inks there, no error.
 - *Unit tests*: the whole suite on the three lab machines, 8,401 tests. 25 fail, and each of them fails there on the base too (a browser, a `git` repository or a Mac's own command that those machines lack).
@@ -33960,7 +33962,7 @@ About half of what he saw is that. The rest is the flow, which is another one in
 
 **What it costs.** On an M4's card, by turns with the build before, a step and its frame at his laptop's size: his strip 19.9 ms for 25.4, `∗•` 37.5 for 36.2, `442` 24.7 for 12.0, his zoomed `432` 28.6 for 16.6. His laptop's card should need about a quarter of that. Memory there: `442` 719 MB for 299, `∗•` 1158 for 710. At the iPad's size a frame takes 1.04 to 1.22 of what it took, and the memory is within 16 MB; a phone has at most 25 MB more.
 
-**Not tried.** His devices: the M5's own card, the iPads, the phones, and Safari itself. A pencil or a finger in hand. A session of hours. The 51 browser sections without a reversal: their pictures are the same to the last digit.
+**Not tried.** His devices: the M5's own card, the iPads, the phones, and Safari itself. A pencil or a finger in hand. A session of hours.
 
 **Waiting for his look**, on the laptop, from which he spoke: https://yaroslavvb.github.io/orbiflow/#k=%2Aii&print=jets&tc=t2.r0.r0&v=0.5814556_0_0&z=1.548 . Then `∗•`: https://yaroslavvb.github.io/orbiflow/#k=%2A.&print=jets&tc=c2.1_t2.r0 , and his `432` of Sunday: https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625 . What to say of Mini's lower friction stands on the page.
 
@@ -34069,3 +34071,78 @@ By principle:
 **How it was checked.** Six recordings of his panel, read by the number of each frame: 1,827 refreshes without a new picture. Through the page's monitor and Mini's account all 1,827 are in the count, and through the page's logger all are in the reports that it saves, each in one of them ([`test/lost-pictures-saved.test.js`](test/lost-pictures-saved.test.js)).
 
 **On his screen**, his view under a scroll for 20 seconds, the page and the helper as built: the recorder found 68 refreshes with no new picture, the helper told of the same 68, and the page counted each that it was told of.
+
+## Mon 28 Dec 2026, typed: why Chrome drops the pictures, and the first half of a mend · Hub #609
+
+> ok you can do it now
+
+(Asked whether to find out why Chrome drops pictures.)
+
+**Class.** Every picture that the laptop's panel loses, in both apps.
+
+**Found**, by recordings of the panel that read the number of each frame, 416 seconds of them by state:
+
+- *In spells macOS leaves out the pictures of a browser where nothing else on that screen has a new one at each refresh*: up to 27 a second, with the page's timings the same as in a good spell. One see-through square of 16 points on that screen ends it, on the other screen it does nothing. The helper had kept four of them until this afternoon, when `--picture` took them away: that may have made it worse for some hours.
+- *Chrome brings a picture to the screen two refreshes after its frame or three*, and keeps to one for a visit. With two the full app loses some 3 a second in spite of the square, with three .6. Mini has always three.
+
+**Built.** The helper keeps one square on the screen that the page is on, while the page listens ([`tools/frame-truth/README.md`](tools/frame-truth/README.md), "The square that stays"). Lost a second, without it and with it: Mini 21.4 and 1.1 by eight turns, the full app 14.3 and 2.1 by six.
+
+**And** at 17:15 the service of macOS that reads the screen ended, and his page in Mini stayed on the squares with its star back. The helper tries again now until it is there, and ends a reader that hangs.
+
+**His to decide.** Whether the full app should always take the three refreshes: with the square it then lost none in two starts, and the picture follows the hand 17 ms later than on the visits that have two now.
+
+**Not tried.** The Dell, his own Chrome, a panel at 120. **Known.** Only a Mac with the helper gains.
+
+**Waiting for his look** · the laptop in Chrome, both apps, a scroll.
+
+## Mon 28 Dec 2026, typed: an inverted plane among the views of the wallpaper groups · Hub #619
+
+> is there a symmetry + projection view that may look similar to this one?
+
+(With Simone Conradi's picture of the map behind Engel expansions, F(z) = z(1 + ⌊1/z⌋) − 1. Offered a flat 1/z chart, about 17:35:)
+
+> yes, add it
+
+> Can you first do a release before testing, and then continue with the testing for second release
+
+**Class.** A view that every wallpaper group and every print has.
+
+**Built.** *Inverted plane*, the fourth view of a wallpaper group (`chart=inverted`): w = 1/z, the plane's infinity in the middle and every straight line of the pattern a circle through it. It is Riemann's sphere seen from over infinity, 128 times as large over a plane as many times smaller, which is flat to a tenth of a px in the pane; so the ball's painters draw it, and none has a line of its own for it (`src/euclid-chart.js`, `FLAT_BALL`; `asBall`, `src/chart-kinds.js`). A drag slides it, a zoom goes in by infinity without end, and the ball and it keep each its own turn.
+
+**The first release** went out at his word before the tests: stills of 15 prints on `o` and `∗442`, the chart's own five tests.
+
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not.
+
+**Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.
+
+## Mon 28 Dec 2026, about 16:54, typed · p-7b38f420-1228-1654 · The Jets' nozzle is a setting behind the long press, from the large ball to the very small one · Hub #616
+
+*"Can you make this a parameter to Jets, which appears on long press? I want to experiment with it. Identify the relevant parameter which lets me get the old view and the new view, and expose it under Control Panel on the long press in the menu."*
+
+**Class.** A setting of the Jets, in every app that draws them: the slider, the key and the finger that reach it, the address that keeps it, the link from one app to the other, and every way in which ink is laid (a flat piece, a disc, a ball, a cusp, a window of the zoom, time that runs backwards).
+
+**Telemetry**, 16:50 to 16:59 (5 episodes). On the laptop in Chrome he had Orbiflow Mini at build `990c1a60` in front, its landing (`∗642` with `tc=c2.0.0.1_t2.0.0.r1`) in the disc, zoomed in 1.52 times, 1,805 frames, no skips (episode 44616, ended 16:54:35), and the full app open beside it (`3333` at build `f550c9e`, and `∗∞∞` with its mirrors turning time on Spacesheep). The iPad had Mini's app.
+
+**Read as.** "This" is the very small nozzle that Mini had got two hours before in place of the large soft balls. He names a long press in the menu, which the full app has for its Jets and Mini had not. So both have it now, by the same name, on the same scale and with the same word in the address.
+
+**The parameter** is how wide a nozzle is. At 1 a jet is a large ball of ink, the old view, and at 0.2 it comes from a very small nozzle, the new one. The slider goes from 0.1 to 1. The flow does not know of it: only the ink changes.
+
+**Where.** Hold the key of the prints (Layers). The list opens with **Nozzle** under it. A right click and the arrow down do the same, as for every key with something behind it.
+
+### Orbiflow Mini
+
+1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did.
+2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second. So the picture follows the hand on the slider there too.
+3. **It opens as it did**, at 0.2. At that size it is the picture of before: of five views, drawn by both versions on one graphics chip, 113 of 8.9 million numbers differ, by one level of 255.
+4. **At 1 it is the old view where nothing has moved since**: about cones and on plain lines (`2223`, `2222`, `3333`) the pictures of this morning and of now can hardly be told apart. About the corners of a mirror surface (`∗642`, `∗632`) the jets stood in pairs on either side of the mirror this morning and stand on it since noon, one with its image. So the ball there is half as large again as elsewhere, and its stream still runs narrower than the pair's did.
+5. The size stands in the link (`nozzle=0.5`) where it is not the usual one, and "Full" takes it along.
+
+`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,967 lines, 64 more.
+
+**How it was checked.**
+
+- *In Chrome on the mini*: the key held by a mouse, the slider under it, the arrows on it and the link; no row under another print; on the opening view, which runs partly backwards, on `2223` and at the size of his phone. The light of small nozzles, of balls and of small ones again on three views, two of them on film: the last is the first to a part in fifteen. Then the exposure, the hand on all charts, the prints, reversed time on 15 views and the shutter, as before each release of Mini, and the light at 120 pictures a second.
+- *The shader's own text* run as JavaScript: a small nozzle keeps its size, and at a thin jet too; a ball swells, is shut for 42 % of a round and has a point at both ends; what comes under a mouth that is shut loses its ink; from one end of the slider to the other a nozzle only grows. And the film: after a change every sheet is laid anew once, in even steps and while the pattern goes on, and no sheet is left over.
+- *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
+- *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
+- Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.

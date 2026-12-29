@@ -63,7 +63,7 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     if (page.view.m.kind === 'H') { page.view.uhpAngle = uhpAngleFor(page.view.m, page.view.chartKind); parts.charts.openAxis(); disc.setChart(page.view.chartKind, page.view.uhpAngle); }
     if (page.view.m.kind === 'E') {
       const sub = euclidSubtype(page.view.m) || 'wallpaper';
-      page.view.riemannView = defaultRiemannView(sub); page.view.riemannSubtype = sub;
+      page.view.riemannView = defaultRiemannView(sub, activeEuclidChart()); page.view.turnedBalls = {}; page.view.riemannSubtype = sub;
       disc.setEuclidSubtype(sub);
       disc.setRiemannView(page.view.riemannView);
       parts.charts.syncRingCopies();
