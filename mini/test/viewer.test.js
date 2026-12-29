@@ -26,26 +26,26 @@ test('every surface of the catalog can be linked, revisited and seen in every pr
       const next = update(state, { print: print.id });
       assert.equal(next.print.id, print.id, sig);
       assert.equal(next.scene, scene);
-      const uniforms = Object.values(print.uniforms(scene, next.tc)).flat(Infinity);
+      const uniforms = Object.values(print.uniforms?.(scene, next.tc) ?? {}).flat(Infinity);
       assert.ok(uniforms.every(Number.isFinite), sig + ' ' + print.id);
     }
   }
 });
 
 test('every setting of a view survives its link', () => {
-  const unusual = { print: 'clocks', chart: 'log', chartParam: 6.55, tc: 'c2.0.0.1', dir: 'mirror.1' };
-  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: -4, shutter: 35 });
+  const unusual = { print: 'clocks', chart: 'log', tc: 'c2.0.0.1', dir: 'mirror.1' };
+  Object.assign(unusual, { playing: true, paused: true, marks: true, rate: 4 });
   const words = encode(update(load('#k=*642'), unusual));
   assert.match(words, plain);
   const link = decode(words);
   for (const key in unusual) assert.equal(String(link[key]), String(unusual[key]), key);
   // The camera keeps its place in the pose, and a link of the full app has its own words for it.
-  const others = ['sig', 'tuned', 'pose', 'v', 'zoom', 'pan'];
+  const others = ['sig', 'pose', 'v', 'zoom', 'pan'];
   assert.deepEqual(Object.keys(link).sort(), [...Object.keys(unusual), ...others].sort());
 });
 
 test('a camera and an assignment go round through the same link, and a usual value takes no room', () => {
-  const state = load('#k=**&tc=t6.0.0.1&shutter=35&marks=1');
+  const state = load('#k=**&tc=t6.0.0.1&marks=1');
   const { eye } = stand(state);
   eye.turn([0.3, 0.2, 1], 1);
   eye.expose(1 / 60);
@@ -54,97 +54,72 @@ test('a camera and an assignment go round through the same link, and a usual val
   close(decode(link).pose.matrix, matrix, link);
   assert.equal(encode(load(link), decode(link).pose), link);
   assert.equal(load(link).tc.token, 't6.0.0.1');
-  assert.equal(encode(load('#k=o&rate=1&shutter=100&play=0')), '#k=o&print=jets&chart=plane');
+  assert.equal(encode(load('#k=o&rate=1&play=0')), '#k=o&print=jets&chart=plane');
   // Three thirds can be a hair less than one.
   const copy = decode(encode(state, { ...eye.pose(), copy: [1 - 2e-16, 0, 1, 1] })).pose.copy;
   assert.deepEqual(copy, [1, 0, 1, 1]);
   // What is out of range is not taken.
   const { zoom, pan, pose } = decode('#k=o&z=1e9&pan=1_x&camera=1_2');
   assert.deepEqual([zoom, pan, pose], [undefined, undefined, undefined]);
-  const { rate, shutter } = load('#k=o&rate=99&shutter=101');
-  assert.deepEqual([rate, shutter], [16, 100]);
+  assert.equal(load('#k=o&rate=99').rate, 16);
   // Nor is a place on a ball that the full app has turned, however deep it lies.
   const turned = decode('#k=442&chart=riemann&ball=0.983_0_-0.1526_0.1017&z=300&pan=-106.5_74.4');
   assert.deepEqual([turned.zoom, turned.pan], [undefined, undefined]);
-  const patched = update(load(''), { rate: -99, shutter: 101 });
-  assert.deepEqual([patched.rate, patched.shutter], [-16, 100]);
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {
-  const state = update(load('#k=*642&dir=mirror.1&chart=log&print=clocks&tc=c2.0.0.1'), { placeId: 'k1' });
+  const state = update(load('#k=*642&dir=mirror.1&chart=log&print=clocks&tc=c2.0.0.1'), { placeId: 1 });
   const sphere = update(state, { sig: '532' });
   assert.deepEqual([sphere.dir, sphere.placeId, sphere.place, sphere.tc.token], [null, null, undefined, '']);
   assert.deepEqual([sphere.chart.id, sphere.print.id], ['globe', 'clocks']);
   assert.equal(update(state, { sig: '*732' }).chart.id, 'log');
-  // What a link asks for has to be there.
-  assert.throws(() => load('#k=o&chart=band'), /View unavailable/);
+  // A chart that the surface does not have gives way to the first one. Anything else that a link asks for has
+  // to be there.
+  for (const id of ['band', 'klein', 'none']) assert.equal(load('#k=o&chart=' + id).chart.id, 'plane');
   assert.throws(() => load('#k=o&dir=orbit.2'), /No such trajectory/);
 });
 
 test('the full app gets the same view, in its own words, wherever this page stands', () => {
-  const state = load('#k=*642&shutter=35');
+  const state = load('#k=*642');
   const pose = { ...stand(state).eye.pose(), zoom: 2, pan: [0.1, 0] };
   const at = (href) => fullLink(state, pose, new URL(href));
   const github = at('https://yaroslavvb.github.io/orbiflow/orbiflow-mini/');
   assert.match(github, /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#k=.*&v=.*&z=2&pan=0\.1_0$/);
-  assert.doesNotMatch(github, /camera|shutter/);
+  assert.doesNotMatch(github, /camera/);
   assert.match(at('https://some.spacesheep.app/'), /^https:\/\/spacesheep\.dev\/@yaroslavvb\/orbiflow#/);
   assert.match(at('http://localhost:8000/dist/'), /^https:\/\/yaroslavvb\.github\.io\/orbiflow\/#/);
 });
 
-test('a reach follows the surface, until the user sets one', () => {
-  const reach = (state) => state.chart.setting.value;
-  const start = load('#k=*642&chart=log');
-  close(reach(start), 2);
-  close(reach(update(start, { sig: 'oo' })), 4.4);
-  close(reach(update(start, { sig: 'oooooo' })), 7.7);
-  const picked = update(start, { chartParam: 6.55 });
-  const away = update(picked, { chart: 'area' });
-  assert.doesNotMatch(encode(away), /reach=/);
-  const back = update(away, { sig: 'oo', chart: 'log' });
-  close(reach(back), 6.55);
-  close(reach(start), 2);
-  const reset = update(back, { chartParam: back.chart.setting.own });
-  assert.doesNotMatch(encode(reset), /reach=/);
-  close(reach(update(reset, { sig: '*642' })), 2);
-  close(reach(update(picked, decode('#k=*642&chart=log'))), 2);
-});
-
-// A viewer without a page. It notes what it tells the page.
-function open(hash, { configure = () => {} } = {}) {
-  const told = [];
-  globalThis.location = { hash, search: '' };
+// A viewer without a page. It counts how often the controls have to catch up.
+function open(hash, { configure = () => {}, draw = () => {} } = {}) {
+  const page = { synced: 0 };
+  globalThis.location = { hash };
   globalThis.history = { replaceState: (_, title, link) => (location.hash = link) };
   const canvas = { clientWidth: 900, clientHeight: 600, addEventListener() {} };
-  const app = viewer(canvas, { configure }, (complaint) => told.push(complaint));
-  app.open();
-  app.show();
+  const app = viewer(canvas, { configure, draw }, () => page.synced++);
+  const complaint = app.open();
   let now = 1000;
-  function step(ms) {
-    const picture = app.step((now += ms), { at: now, dt: 1 / 60 });
-    app.told();
-    return picture;
-  }
-  return { app, complaint: told[0], told, step };
+  const step = (ms) => app.step((now += ms), { at: now, dt: 1 / 60 });
+  return { app, complaint, page, step };
 }
 
 test('a change moves the link and the address, and one that fails moves nothing', () => {
-  const { app, told, step } = open('#k=*442&print=pebbles');
+  const { app, page, step } = open('#k=*442&print=pebbles');
   assert.match(location.hash, /k=\*442.*print=pebbles/);
   app.change({ sig: '3333', chart: 'log' });
   const link = app.link();
-  // Once the picture rests, for a slider makes a change for every picture.
+  // Once the picture rests, for a hand on the dial can make a change for every picture.
   step(10);
   assert.notEqual(location.hash, link);
   step(300);
   assert.equal(location.hash, link);
   assert.match(link, /k=3333.*chart=log/);
-  const bad = [{ sig: '23' }, { print: 'none' }, { chart: 'plane' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
+  const bad = [{ sig: '23' }, { print: 'none' }, { dir: 'orbit.9' }, { tc: 'garbled' }];
   for (const patch of bad) {
     assert.throws(() => app.change(patch));
     assert.equal(app.link(), link);
   }
-  assert.deepEqual(told, ['', '']);
+  assert.equal(page.synced, 1);
 });
 
 test('a graphics card that refuses a shader leaves the picture that it has', () => {
@@ -176,6 +151,20 @@ test('an address that cannot be opened stays until something else is chosen', ()
   assert.match(open('#k=23').complaint, /constant-curvature.*Showing \*642/);
 });
 
+test('a link that only the full app can open keeps the rest of its view here, and Full leads to it', () => {
+  // Lee's map went, and what was panned in it says nothing of the globe.
+  const lee = open('#k=332&chart=lee&camera=1_5.2_1.5_1_0_0_0_1_0_0_0_1_0_0_1_1');
+  assert.equal(lee.complaint, '');
+  assert.deepEqual([lee.app.state.chart.id, lee.app.eye.pose().pan], ['globe', [0, 0]]);
+  const { app, complaint } = open('#k=*632&chart=proj&print=clocks&play=1&tc=g1_t2.r0.0');
+  assert.match(complaint, /only in the full Orbiflow.*Showing \*632/);
+  const { chart, print, playing, tc } = app.state;
+  assert.deepEqual([chart.id, print.id, playing, tc.token], ['proj', 'clocks', true, '']);
+  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&chart=proj&print=clocks&play=1&tc=g1_t2\.r0\.0$/);
+  app.change({ marks: true });
+  assert.match(app.fullAddress(), /orbiflow\/#k=\*632&print=clocks&chart=proj&play=1&marks=1&v=/);
+});
+
 test('the clock of the pattern goes round without a jump, and the globe finds the middle of Peirce', () => {
   const { app, step } = open('#k=*532&print=clocks&chart=peirce');
   let { time } = step(10);
@@ -197,12 +186,20 @@ test('the address follows a hand once the view is at rest', () => {
   const before = location.hash;
   app.eye.shift(40, 0, 'drag');
   assert.equal(step(10).action, 'drag');
-  app.told();
   step(100);
   assert.equal(location.hash, before);
   step(300);
   assert.notEqual(location.hash, before);
   assert.equal(location.hash, app.link());
+});
+
+test('a choice is told by the next picture, or by the first one that counts after a solve', () => {
+  const solved = [undefined, 0.2, 0.7, 1];
+  const { app, step } = open('#k=*442', { draw: (picture) => (picture.solved = solved.shift()) });
+  const actions = (count) => Array.from({ length: count }, () => step(10).action);
+  assert.deepEqual(actions(1), ['sig']);
+  app.change({ print: 'jets' });
+  assert.deepEqual(actions(4), ['print', 'print', 'print', 'ambient']);
 });
 
 test('the address follows a choice while Play runs, and then rests', () => {

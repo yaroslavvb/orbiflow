@@ -42,13 +42,8 @@ const bodies = {
   // The charts, each by its horizon and a triangle or a line in it.
   disc:
     rim + line('M10 2.4A13.16 13.16 0 0 1 3.42 13.8A13.16 13.16 0 0 1 16.58 13.8A13.16 13.16 0 0 1 10 2.4'),
-  klein: rim + line('M10 2.4 3.42 13.8h13.16z'),
   band: 'M2.4 3.2h15.2M2.4 16.8h15.2M3.94 16.8C3.94 10.52 16.06 10.52 16.06 16.8M3.94 16.8C3.94 11.19 10 8.81 10 3.2M16.06 16.8C16.06 11.19 10 8.81 10 3.2',
-  equi: rim + circle(5.07) + circle(2.53),
   log: rim + circle(6.3) + circle(4.3),
-  area: rim + circle(4.4) + circle(1.9),
-  soft: rim + line('M10 5.29A8.16 8.16 0 0 1 5.92 12.36A8.16 8.16 0 0 1 14.08 12.36A8.16 8.16 0 0 1 10 5.29'),
-  uhp: 'M2.5 16.5h15M6 3.5v13M14 3.5v13M6 16.5a4 4 0 0 1 8 0',
   plane: 'M10 3.5 3.07 15.5h13.86z',
   strip: 'M2.4 7.6h15.2M2.4 12.4h15.2M5.2 7.6v4.8M10 7.6v4.8M14.8 7.6v4.8',
   ring:
@@ -66,8 +61,6 @@ const bodies = {
     line('M10 2.8 17.2 10 10 17.2 2.8 10zM10 2.8v14.4M2.8 10h14.4'),
   mercator: 'M2.8 2.8h14.4v14.4h-14.4zM2.8 6.98h14.4M2.8 10h14.4M2.8 13.02h14.4M10 2.8v14.4',
   projdisc: rim + line('M8.6 2 10.8 3.2 8.6 4.4M11.4 15.6 9.2 16.8 11.4 18M2.4 10A11.71 11.71 0 0 1 17.6 10'),
-  lambert: rim + circle(5.37) + line('M10 2.4v15.2M2.4 10h15.2'),
-  lee: 'M10 3.2 17.6 16.36h-15.2zM6.2 9.78h7.6L10 16.36z',
   stereo: circle(5.6, 9.8) + line('M2 15.4h16M10 4.2 2.6 15.4M10 4.2 17.4 15.4'),
 };
 export const icon = (name, size) => draw(bodies[name], size);

@@ -5,41 +5,39 @@ import { catalog } from '../catalog.js';
 import { mod, range, total } from '../math.js';
 import { surface } from '../surface.js';
 import { parseSignature } from '../surface/signature.js';
-import { assign, editors, inBasis, openSizes } from '../time-color.js';
+import { assign, editors, openSizes } from '../time-color.js';
 import { canShift, fill, nearest, openOffsets, redivide, rowsOf } from '../time-color/offsets.js';
-import { update } from '../viewer/state.js';
-import { ballOf, load } from './kit.js';
+import { ballOf } from './kit.js';
 
 // Compute the number of free shifts directly from Conway notation, independently of
 // the polygon, side pairings and elimination order. Mod p, a cone contributes one
 // variable exactly if p divides its order. Mirrors contribute one translation per
 // boundary. The global relation sums those, the cone shifts and twice every crosscap
 // shift. At p=2 there is also one flip per chain of mirrors linked by odd corners.
-function dimension({ orders, segments, mirrors, handles, cross, funnels, halfFunnels }, p) {
+function dimension({ orders, mirrors, handles, cross, funnels }, p) {
   const count = (list) => list.filter((n) => n === Infinity || n % p === 0).length;
-  const free = count(orders) + funnels + mirrors;
+  const free = count(orders) + funnels + mirrors.length;
   const relation = free || (cross && p !== 2) ? 1 : 0;
-  const chains = segments.map((m) => (halfFunnels ? 1 + count(m) : Math.max(1, count(m))));
+  const chains = mirrors.map((m) => Math.max(1, count(m)));
   return 2 * handles + cross + free - relation + (p === 2 ? total(chains) : 0);
 }
 
 test('all catalog presentations have the shift counts predicted by the signature', () => {
   for (const sig of catalog) {
     const signature = parseSignature(ballOf(sig));
-    for (const basis of surface(sig).group.sets) {
-      const rows = rowsOf(basis);
-      for (const p of [2, 3, 5, 7]) {
-        const pins = Array(basis.gens.length).fill(null);
-        // Fix coordinates in turn. A remaining linear functional over a field has
-        // either a single value (zero) or all p values.
-        let rank = 0;
-        for (let i = 0; i < pins.length; i++) {
-          pins[i] = 1;
-          if (fill(rows, pins, p)) rank++;
-          pins[i] = 0;
-        }
-        assert.equal(rank, dimension(signature, p), sig + ' mod ' + p);
+    const scene = surface(sig);
+    const rows = rowsOf(scene);
+    for (const p of [2, 3, 5, 7]) {
+      const pins = Array(scene.generators.length).fill(null);
+      // Fix coordinates in turn. A remaining linear functional over a field has
+      // either a single value (zero) or all p values.
+      let rank = 0;
+      for (let i = 0; i < pins.length; i++) {
+        pins[i] = 1;
+        if (fill(rows, pins, p)) rank++;
+        pins[i] = 0;
       }
+      assert.equal(rank, dimension(signature, p), sig + ' mod ' + p);
     }
   }
 });
@@ -105,41 +103,18 @@ test('what a link or a patch cannot say is refused, with a reason', () => {
   for (const [request, reason] of [
     ['t2.1', /different generator list/],
     ['c2.0.3', /Invalid color at generator 2/],
-    ['p3.021.102', /full Orbiflow viewer/],
+    ['p3.021.102', /full Orbiflow/],
+    ['g1_c2.1', /full Orbiflow/],
     ['c2.0.x', /Invalid Time \+ Color link/],
     [{ n: 9 }, /1–8 colors/],
     [{ m: 2, time: [0, 2] }, /Invalid time/],
-    [{ n: 2, set: 7 }, /generator set is unavailable/],
   ])
     assert.throws(() => assign(torus, request), reason);
-  assert.throws(() => assign(surface('1'), { n: 2 }), /unavailable/);
-});
-
-test('an assignment reads the same in every generating set', () => {
-  for (const [sig, token] of [
-    ['*632', 'g1_c2.1.0_t2.1.0'],
-    ['*632', 'g1_c4.2.0_t6.r3.1'],
-    ['*2223', 'g1_c2.0.1.1_t2.1.1.0'],
-    ['*532', 'g1_t2.r1.0'],
-  ]) {
-    const scene = surface(sig);
-    const small = assign(scene, token);
-    assert.equal(small.token, token);
-    const standard = assign(scene, inBasis(small, scene.generators, 0));
-    assert.deepEqual(standard.shifts, small.shifts, sig);
-    assert.equal(assign(scene, inBasis(standard, scene.group.sets[1].gens, 1)).token, token);
-  }
-  // The camera and the fluid start again with a new list of shifts, and only then.
-  const state = load('#k=*2223&tc=g1_c2.0.1.1_t2.1.1.0');
-  const standard = assign(state.scene, inBasis(state.tc, state.scene.generators, 0));
-  const switched = update(state, { tc: standard.token });
-  assert.equal(switched.tc.shifts, state.tc.shifts);
-  assert.equal(switched.tc.set, 0);
-  assert.notEqual(update(switched, { tc: '' }).tc.shifts, state.tc.shifts);
+  assert.throws(() => assign(surface('1'), { n: 2 }), /no motion/);
 });
 
 test('the key of Time + Color has something to offer wherever it shows', () => {
-  const bare = catalog.filter((sig) => !openSizes(surface(sig).group.basis).length);
+  const bare = catalog.filter((sig) => !openSizes(surface(sig)).length);
   assert.deepEqual(bare, ['532', '1', '.', '237']);
 });
 
@@ -147,35 +122,31 @@ test('each entry that the sheet offers can be pressed, stays as it was pressed a
   let pressed = 0;
   for (const sig of catalog) {
     const scene = surface(sig);
-    for (const [set, basis] of scene.group.sets.entries()) {
-      const generators = basis.gens.keys().toArray();
-      for (const [half, size, entry] of [
-        ['color', 'n', 'col'],
-        ['time', 'm', 'time'],
-      ])
-        for (const start of openSizes(basis)
-          .filter((size) => half === 'time' || size <= 8)
-          .slice(0, 2)) {
-          let tc = assign(scene);
-          // The assignment and its editor as the sheet makes them for every press.
-          const read = () => inBasis(tc, basis.gens, set);
-          const editor = (a = read()) =>
-            editors[half]({ a, basis, size: a[size] > 1 ? a[size] : start, tell() {} });
-          const press = (edit) => (pressed++, (tc = assign(scene, edit(editor()))));
-          assert.equal(press((e) => e.resize(start))[size], start, sig);
-          for (const i of generators) {
-            for (const value of editor().entries(i)) {
-              press((e) => e.put(i, value));
-              assert.equal(read()[entry][i], value, `${sig} ${entry} ${i} ${value}`);
-            }
-            if (!editor().turns?.(i)) continue;
-            const before = read().rev[i];
-            press((e) => e.turn(i));
-            assert.equal(read().rev[i], 1 - before, sig);
+    for (const [half, size, entry] of [
+      ['color', 'n', 'col'],
+      ['time', 'm', 'time'],
+    ])
+      for (const start of openSizes(scene)
+        .filter((size) => half === 'time' || size <= 8)
+        .slice(0, 2)) {
+        let tc = assign(scene);
+        // The editor as the sheet makes it for every press.
+        const editor = () =>
+          editors[half]({ a: tc, scene, size: tc[size] > 1 ? tc[size] : start, tell() {} });
+        const press = (edit) => (pressed++, (tc = assign(scene, edit(editor()))));
+        assert.equal(press((e) => e.resize(start))[size], start, sig);
+        for (const i of range(scene.generators.length)) {
+          for (const value of editor().entries(i)) {
+            press((e) => e.put(value, i));
+            assert.equal(tc[entry][i], value, `${sig} ${entry} ${i} ${value}`);
           }
-          assert.equal(press((e) => e.clear())[size], 1, sig);
+          if (!editor().turns?.(i)) continue;
+          const before = tc.rev[i];
+          press((e) => e.turn(null, i));
+          assert.equal(tc.rev[i], 1 - before, sig);
         }
-    }
+        assert.equal(press((e) => e.clear())[size], 1, sig);
+      }
   }
-  assert.ok(pressed > 5000, pressed + ' presses');
+  assert.ok(pressed > 3000, pressed + ' presses');
 });

@@ -91,8 +91,8 @@ export default {
         if (show == 0 && lit == 0.) continue;
         // The covector of the cusp as the model of the chart has it, and its place on the rim.
         vec3 tip = vec3(cusps[i].xy,-1.)*s.view;
-        vec2 rim = fromModel(vec3(tip.xy/-tip.z,1.)*1e18,s.spot.xy,s.p);
-        float wide = min(4.5+3.*lit,9./-tip.z), d = distance(rim,s.spot.xy)*s.spot.z-wide;
+        vec2 z = through(), rim = fromModel(vec3(tip.xy/-tip.z,1.)*1e18,z,s.p);
+        float wide = min(4.5+3.*lit,9./-tip.z), d = distance(rim,z)*lens.z-wide;
         if (d < near.x) near = vec4(d,wide,smoothstep(0.,3.,wide),lit);
       }
       const vec4 light = vec4(${light}), dark = vec4(${dark});

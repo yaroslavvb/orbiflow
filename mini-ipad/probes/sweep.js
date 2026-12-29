@@ -13,8 +13,8 @@ addEventListener('load', async () => {
       ['sphere', { sig: '*532', tc: '' }],
     ],
     [
-      ['half plane', { sig: '*642', tc: '', chart: 'uhp' }],
-      ['klein', { chart: 'klein' }],
+      ['log-radial', { sig: '*642', tc: '', chart: 'log' }],
+      ['band', { chart: 'band' }],
       ['many walls', { sig: '*22222', tc: '', chart: 'disc' }],
       ['handles', { sig: 'oo', tc: '' }],
       ['pebbles', { sig: '*642', print: 'pebbles' }],

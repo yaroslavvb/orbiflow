@@ -14,6 +14,7 @@ export function hold(key, open) {
     answered = true;
   }
   Object.assign(key, {
+    ariaHasPopup: 'dialog',
     onpointerdown(e) {
       if (!e.isPrimary) return;
       cancel();
@@ -32,22 +33,21 @@ export function hold(key, open) {
       answer();
     },
     onkeydown(e) {
-      const down = e.key === 'ArrowDown' && !key.closest('.keys'); // in a group it leads to the next key
-      if (!down && e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+      const asks = ['ArrowDown', 'ContextMenu'].includes(e.key) || (e.shiftKey && e.key === 'F10');
+      if (!asks) return;
       e.preventDefault();
       if (!e.repeat) open(true);
     },
   });
   const swallow = (e) => answered && e.detail && e.stopImmediatePropagation();
   key.addEventListener('click', swallow, true);
-  return key;
 }
 
-// One panel is open at a time, in the sheet under the toolbar. A panel is { key, title,
-// fill }. It is filled when it opens and emptied when it shuts.
+// One panel is open at a time, in the sheet under the toolbar. It is filled when it opens and
+// emptied when it shuts.
 export function panels({ state, preview }, clearNotice) {
   const sheet = el('section#sheet', { hidden: true, live: expire });
-  let open, scene, press;
+  let open, scene, press; // the key of what is open, its surface, and a press beside it
 
   // Put away whatever is open, and the notice with it.
   function dismiss() {
@@ -55,52 +55,50 @@ export function panels({ state, preview }, clearNotice) {
     if (!open) return;
     sheet.hidden = true;
     sheet.replaceChildren();
-    open.key.ariaExpanded = false;
+    open.ariaExpanded = false;
     open = null;
     preview(-1);
   }
-  function show(panel, keyboard) {
+  function toggle(key, title, fill, keyboard) {
+    const isOpen = key === open;
     dismiss();
+    if (isOpen) return;
     press = null;
-    open = panel;
+    open = key;
     scene = state.scene;
-    const { key, title, fill } = panel;
     sheet.replaceChildren(...fill(el('button#close', icon('close', 16), { label: 'Close', onclick: leave })));
     Object.assign(sheet, { ariaLabel: title, hidden: false, scrollTop: 0 });
     key.ariaExpanded = true;
     refresh(sheet);
     if (keyboard) (sheet.querySelector('[aria-pressed=true]') ?? sheet.querySelector('button')).focus();
   }
-  const toggle = (panel, keyboard) => (open === panel ? dismiss() : show(panel, keyboard));
   // Leaving from the inside hands the focus back to the key.
   function leave() {
-    const { key } = open;
+    const key = open;
     const inside = sheet.contains(document.activeElement);
     dismiss();
     if (inside) key.focus({ preventScroll: true });
   }
 
-  // A key that opens a panel when it is pressed.
+  // A key that opens a panel when it is pressed, or held.
   function menu(id, content, title, fill, props = {}) {
-    const onclick = (event) => toggle(panel, !event.detail);
-    const key = el('button#' + id, content, { label: title, ariaExpanded: false, onclick }, props);
-    const panel = { key, title, fill };
+    const onclick = ({ detail }) => toggle(key, title, fill, !detail);
+    const key = el('button#' + id, content, { label: title, onclick }, props);
+    behind(key, title, fill);
     return key;
   }
   // The panel that a key keeps for when it is held. If that has nothing to offer, holding
   // the key is pressing it.
   function behind(key, title, fill, ready = () => true) {
-    const panel = { key, title, fill };
-    Object.assign(key, { ariaHasPopup: 'dialog', ariaExpanded: false });
-    hold(key, (keyboard) => (ready() ? toggle(panel, keyboard) : key.click()));
-    return panel;
+    key.ariaExpanded = false;
+    hold(key, (keyboard) => (ready() ? toggle(key, title, fill, keyboard) : key.click()));
   }
 
   // A tap elsewhere shuts it. A drag of the picture does not, and the panel shows what
   // that did.
   function down(event) {
     const { target } = event;
-    press = open && !sheet.contains(target) && !open.key.contains(target) ? event : null;
+    press = open && !sheet.contains(target) && !open.contains(target) ? event : null;
   }
   function up({ pointerId, clientX: x, clientY: y }) {
     if (pointerId === press?.pointerId && Math.hypot(x - press.clientX, y - press.clientY) < 8) dismiss();
@@ -119,7 +117,7 @@ export function panels({ state, preview }, clearNotice) {
   });
   // A panel is about one surface. It shuts when another comes or its key is hidden.
   function expire() {
-    if (open && (scene !== state.scene || open.key.hidden)) dismiss();
+    if (open && (scene !== state.scene || open.hidden)) dismiss();
   }
-  return { sheet, show, dismiss, menu, behind };
+  return { sheet, dismiss, menu, behind };
 }
