@@ -38,7 +38,7 @@ import {
   unprojectEuclid,
 } from '../src/euclid-chart.js';
 import { cellScaleOf } from '../src/euclid-model.js';
-import { ballOf, ballToken } from '../src/page-address.js';
+import { ballOf, ballToken, decByDefault, lookOf } from '../src/page-address.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcLocate, tcPlan } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcClear, tcFresh, tcImages, tcParse, tcSet } from '../src/tc-store.js';
@@ -299,6 +299,24 @@ test('a ball that a hand has turned in the one app stands so in the other', () =
     assert.deepEqual([there.get('z'), there.get('pan')], ['1.5', '0.2_-0.1'], sig);
     if (!sig.endsWith('.')) close(standing('#' + there), matrix, sig, 1e-6);
   }
+});
+
+// Many surfaces open there with the scissors on, and Play does not go with those.
+test('a view that plays goes on in the full app, on every surface of the catalog', () => {
+  const opts = { prints: ['quotient'], eye0: {}, flatChartOf: () => 'plane', defaultTabOf: () => 'pattern' };
+  const withScissors = [];
+  for (const sig of catalog) {
+    const state = load(`#k=${sig}&print=quotient&play=1`);
+    const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+    const model = readModel(hash);
+    const { go, dec } = lookOf(hash, model, opts);
+    assert.deepEqual([go, dec], [true, false], hash);
+    assert.equal(lookOf(hash.replace('&play=1', ''), model, opts).dec, decByDefault(model, false), hash);
+    if (decByDefault(model, false)) withScissors.push(sig);
+  }
+  assert.ok(withScissors.length > 9 && withScissors.includes('22x'), withScissors.join(' '));
+  // Who has chosen a feature has the scissors on all the same.
+  assert.ok(lookOf('#k=22x&s=f0&play=1', readModel('#k=22x'), opts).dec);
 });
 
 test('the two charts of a strip are those of the full app, whatever the colors make of the ring', () => {
