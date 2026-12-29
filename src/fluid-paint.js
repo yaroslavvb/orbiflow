@@ -4,6 +4,7 @@
 
 import { picToDomMatrix, strokeSplats, strokeEchoes } from './fluid-domain.js';
 import { strokePeriod } from './stroke-round.js';
+import { inkLater } from './tc-inks.js';
 import { tcRecolour } from './jets.js';
 import { readRealNow } from './perf.js';
 import { flag } from './flags.js';
@@ -204,12 +205,13 @@ export function createFluidPaint({ deps, loop, ask, settings, strokeRound, fluid
   };
   function echoBrushSplats(splats, stroke) {
     if (!(isJetsOn() || isClocksOverlay()) || !loop.fluidDomain || !loop.fluidDomain.tc) return;
-    const tc = loop.fluidDomain.tc;
+    const { fluidDomain } = loop, { tc } = fluidDomain;
     let plan;
     try { plan = strokeEchoes(loop.fluidDomain, splats, echoNow()); } catch { plan = null; }
     if (!plan) return;
     const was = strokeRound.cycle;
-    strokeRound.add(splats, plan, loop.jetClock, strokePeriod(tc), stroke, (rgb, perm) => tcRecolour(tc.n, rgb, perm));
+    // (where time moves the colours each return is of the next one: "Coupled", his ask of Mon 28 Dec 2026, 18:27)
+    strokeRound.add(splats, plan, loop.jetClock, strokePeriod(tc), stroke, (rgb, perm) => tcRecolour(tc.n, rgb, perm), tc.step ? (rgb, k, perm) => inkLater(fluidDomain, rgb, k, perm) : null);
     if (strokeRound.cycle !== was) settings.tuneForRound();
   }
 

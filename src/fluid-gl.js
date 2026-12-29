@@ -135,7 +135,7 @@ function queueSplat(ctx, packet) {
     const tc = currentDomain?.tc;
     const packets = Math.max(currentDomain?.jetPacketsPerStep || 0, tc?.jetPacketsPerStep || 0);
     const limit = packets ? 2 * (packets + 64)
-      : splatQueue[0].isBrush && tc?.m > 1 ? 160 : 64;
+      : splatQueue[0].isBrush && (tc?.m > 1 || tc?.step) ? 160 : 64;
     if (splatQueue.length >= limit) splatQueue.shift();
   }
   splatQueue.push(packet);
