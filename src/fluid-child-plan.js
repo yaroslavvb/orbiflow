@@ -371,13 +371,14 @@ const stripHalves = (S, W, H) => [bandHalves(S, W, H)[0], Math.min(STRIP_MOST, b
  * the last two units to either side were noise (Mon 28 Dec 2026). A pane that shows more has the piece's own ink from side to side, and zoomed out so far that is as fine as the screen.
  */
 const STRIP_LONG = 6;
-// It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands; and along the line over one round of the picture, `round` (fluid-ring-round.js, windowRound), which the strip shows again and again, or over as much of it
-// as the pane shows. (None of its places is far then, however long the pane is.)
+// It lies about what of the strip the pane shows, from its foot to its head, wherever its line stands; and along the line over one round of the picture, `round` (fluid-ring-round.js, windowRound), which the strip shows again and again (`once`), or over as
+// much of it as the pane shows. (None of its places is far then, however long the pane is. It is never the longer of the two, for it begins where the pane shows a whole round: from nine tenths of one on, as the ring's does, its texels were up to a tenth larger. A
+// round that is too long for that, three colors at a Length of 4, has the window that the strip had before, where the pane shows no more than STRIP_LONG.)
 function stripWindow(g, W, H, round) {
-  const half = Math.max(W, H) / (2 * g.S), once = goesRound(half, round);
+  const half = Math.max(W, H) / (2 * g.S), whole = round / 2 / HYP_WIN_OPAQUE, once = round > 0 && half >= round / 2 && whole < STRIP_LONG;
   if (!once && half > STRIP_LONG) return noWindow(0.92);
-  const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room), hx = once ? round / 2 / HYP_WIN_OPAQUE : win.winHalf[0];
-  return hi - lo > 0.05 && hx < STRIP_LONG ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [hx, (hi - lo) / 2], round } : noWindow(win.wantHalfR);
+  const win = bandWindow(g, W, H), [foot, head] = stripSides(g).map(bandHeight), room = ((head - foot) / 2) * (1 / HYP_WIN_OPAQUE - 1), lo = Math.max(-STRIP_MOST, foot - room), hi = Math.min(STRIP_MOST, head + room);
+  return hi - lo > 0.05 ? { ...win, winCenter: [0, (lo + hi) / 2], winHalf: [once ? whole : win.winHalf[0], (hi - lo) / 2], round, once } : noWindow(win.wantHalfR);
 }
 
 // A tube's ring is the band wound round (ring-chart.js), and so its window lies on the band: over one round of its picture along the waist, `round` (fluid-ring-round.js, windowRound), which the ring shows again and again, or over as much of it as the

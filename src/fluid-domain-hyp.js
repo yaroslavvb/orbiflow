@@ -75,6 +75,8 @@ export function hyperbolicDomain(model, key, frame) {
     area: areaFinal,
     bend,
     ...(inradius > 0 ? { _inradius: inradius } : null),
+    // (22f is all funnel: the repeat along its one closed line, as this piece has it. A tube's piece has it as `len`: fluid-ring-round.js, isBehind)
+    ...(bend < 1e-9 ? { waist: Object.values(st.cuts)[0].len } : null),
   };
 
   if (cusped(st)) {

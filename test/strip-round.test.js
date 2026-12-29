@@ -8,7 +8,7 @@ import { chartGeom, unproject } from '../src/chart.js';
 import { bindRadialUniform } from '../src/radial-chart.js';
 import { setRingRound } from '../src/ring-chart.js';
 import { bandHeight, stripAt } from '../src/strip-chart.js';
-import { windowRound } from '../src/fluid-ring-round.js';
+import { isBehind, windowRound } from '../src/fluid-ring-round.js';
 import { repeatsUnder } from '../src/ring-copies.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
@@ -30,7 +30,7 @@ import { shader } from './_glsl-card.js';
 tcSetRetryMs(0);
 const TUBES = ['ff', 'fx', 'f*', '22f'], LAPTOP = [1717, 908], TABLET = [1194, 760], PHONE = [412, 730];
 /** A pane, a zoom, how far the middle of the pane is from the line, in the plane's unit, and the Length. */
-const LOOKS = [[LAPTOP, 1, 0, 2.4], [LAPTOP, 1, -1.9, 2.4], [LAPTOP, 0.5, 0, 2.4], [LAPTOP, 1, 0.4, 0.8], [LAPTOP, 1, 0, 5], [LAPTOP, 1, 0, 7], [LAPTOP, 3, 1.2, 2.4], [LAPTOP, 8, 0, 5], [TABLET, 1, 0, 2.4], [PHONE, 1, 0, 2.4], [PHONE, 1, 1, 0.8], [PHONE, 2.5, 0, 5]];
+const LOOKS = [[LAPTOP, 1, 0, 2.4], [LAPTOP, 1, -1.9, 2.4], [LAPTOP, 0.5, 0, 2.4], [LAPTOP, 1, 0.4, 0.8], [LAPTOP, 1, 0, 5], [LAPTOP, 1, 0, 7], [LAPTOP, 3, 1.2, 2.4], [LAPTOP, 8, 0, 5], [TABLET, 1, 0, 2.4], [PHONE, 1, 0, 2.4], [PHONE, 1, 1, 0.8], [PHONE, 2.5, 0, 5], [LAPTOP, 0.8, 0, 3.6], [PHONE, 0.8, 0, 5.4]];
 /** Colors, times, both, and time that turns back, as an address has them. */
 const LAWS = { ff: ['c2.1', 'c3.1', 't3.1', 'c2.1_t2.1'], fx: ['c2.1', 'c3.1', 't2.1'], 'f*': ['c2.1.0', 't2.1.0', 'c2.1.1_t2.1.0'], '22f': ['c2.1.0', 'c2.1.1', 't2.1.1', 'c2.0.1_t2.1.1'] };
 const tosses = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -52,21 +52,34 @@ function pieceOf(sig, len, law) {
 const eachCase = (go) => { for (const sig of TUBES) for (const [size, zoom, off, len] of LOOKS) for (const law of [null, ...LAWS[sig]]) { const is = pieceOf(sig, len, law); if (is) go({ ...is, len, G: strip(size, zoom, off), what: `${sig}${law ? ` ${law}` : ''} at a Length of ${len}, ${size.join(' by ')} at ${zoom}, ${off} off the line` }); } };
 const planOf = (G, round = 0) => computeHypChildPlan('geodesic', { W: G.W, H: G.H, zoom: G.zoom, G, round });
 
-test('the window lies over one round of the picture where the pane shows that much of it, and over what the pane shows where that is less, as it did', () => {
-  let once = 0, part = 0;
+// (a round of three repeats of 3.6, or of two of 5.4, is too long for a window, whose places would stand more than six units from its middle: for some hours of Tue 29 Dec 2026 there was none then, where the pane showed five of them and the strip had always had one)
+test('the window lies over one round of the picture where the pane shows that much of it, and over what the pane shows where that is less, as it did, and where a round is too long', () => {
+  let once = 0, part = 0, long = 0;
   eachCase(({ d, P, len, G, what }) => {
     const round = windowRound(d, P.M, G), plan = planOf(G, round), old = planOf(G), half = Math.max(G.W, G.H) / (2 * G.S);
     // (a whole number of the surface's own repeats)
     assert.ok(round > 0 && Math.abs(round / len - Math.round(round / len)) < 1e-9, `${what}: ${round}`);
-    if (half > 0.45 * round) {
+    if (half >= round / 2 && round / 2 / 0.88 < 6) {
       assert.ok(plan.winMode === WIN_BAND && plan.round === round && plan.winHalf[0] > round / 2 && plan.winHalf[0] < 0.6 * round, `${what}: ${plan.winHalf}, for a round of ${round}`);
       // (its picture is whole to .912 of the way out, and so all of the round is)
       assert.ok(0.912 * plan.winHalf[0] > round / 2, what);
-      if (old.visible !== false) assert.deepEqual([plan.winCenter, plan.winHalf[1]], [old.winCenter, old.winHalf[1]], `${what}: across the line it is what it was`);
+      if (old.visible !== false) { assert.deepEqual([plan.winCenter, plan.winHalf[1]], [old.winCenter, old.winHalf[1]], `${what}: across the line it is what it was`); assert.ok(plan.winHalf[0] <= old.winHalf[0] * (1 + 1e-9), `${what}: and along it no longer`); }
       once++;
-    } else { assert.deepEqual([plan.winCenter, plan.winHalf, plan.C], [old.winCenter, old.winHalf, old.C], what); part++; }
+    } else {
+      assert.deepEqual([plan.winCenter, plan.winHalf, plan.C, plan.visible, !!plan.once], [old.winCenter, old.winHalf, old.C, old.visible, false], what); part++;
+      if (half >= round / 2 && half < 6) { long++; assert.notEqual(plan.visible, false, what); }
+    }
   });
-  assert.ok(once > 90 && part > 15, `${once} over a round, ${part} over less`);
+  assert.ok(once > 90 && part > 15 && long > 3, `${once} over a round, ${part} over less, ${long} of a round too long`);
+});
+
+test('a piece of another Length than the surface has by now, as under a slider, is known by it, and comes again after its own', () => {
+  for (const sig of TUBES) for (const law of [null, LAWS[sig][0]]) {
+    const { d, P } = pieceOf(sig, 2.4, law), G = strip(LAPTOP, 1, 0), round = windowRound(d, P.M, G); assert.ok(round > 0 && !isBehind(d, G), `${sig} ${law}: ${round}`);
+    // (2.39 for 2.4: four repeats of the one were taken for four of the other, and a window lay over them)
+    for (const len of [2.39, 2.3, 1.2, 2.41, 4.8]) { setRingRound(len); assert.ok(isBehind(d, G) && windowRound(d, P.M, G) === round, `${sig} ${law}: the piece has a Length of 2.4, and the surface ${len}: ${windowRound(d, P.M, G)}`); }
+    setRingRound(2.4); assert.ok(!isBehind(d, chartGeom('band', G.W, G.H, 0, 1)), 'and on the band nobody asks');
+  }
 });
 
 test('a window that takes a round out of a wider one has two ends that meet: no cut goes through the ink there, and in the middle it is what it was', () => {

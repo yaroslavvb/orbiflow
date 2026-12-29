@@ -60,13 +60,18 @@ export function bindRingStep(gl, u, round) {
   if (u.uRingStep != null) gl.uniform4f(u.uRingStep, turn, from, there, back);
 }
 
+/** The repeat of the surface along its waist as the piece has it. (Under an assignment the surface's own piece says it, of which that one was made: fluid-domain-hyp.js.) */
+const waistOf = (domain) => { const own = domain.tc ? domain.tc.base : domain; return own.waist ?? own.len; };
+/** Is a slider at the Length, on the geodesic strip? The piece is of a moment ago then, for up to ten pictures (slider-pace.js), and has another repeat than the surface by now. */
+export const isBehind = (domain, G) => !!domain && isStripGeom(G) && !(Math.abs(waistOf(domain) - ringRound().len) < 1e-6);
+
 /**
  * After how much of the waist the fine window's picture comes again (fluid-child-plan.js, ringWindow and stripWindow), in the plane's unit, or 0: the piece in the same inks and at the same time. So of three colors it is three repeats. (What a repeat does is
- * done as often as it takes for nothing to be done: a turn, a flip or a step from sheet to sheet, fifty times at the most.) The geodesic strip has the same waist, and shows it straight (strip-chart.js).
+ * done as often as it takes for nothing to be done: a turn, a flip or a step from sheet to sheet, fifty times at the most.) The geodesic strip has the same waist, and shows it straight (strip-chart.js); while a slider pulls it is the piece's own that counts there.
  */
 export function windowRound(domain, M, G) {
   if (!domain || !M || !(isRingGeom(G) || isStripGeom(G))) return 0;
-  const { len, there } = comesAgain(domain, M, isRingGeom(G) ? G : ringRound()), sym = domain.colorSym;
+  const { len, there } = comesAgain(domain, M, isRingGeom(G) ? G : { ...ringRound(), len: waistOf(domain) }), sym = domain.colorSym;
   if (!there) return len;
   const home = inkHome(sym).join();
   for (let j = 1, on = inkHome(sym); j <= 50; j++) { on = crossInk(sym, on, there); if (on.join() === home) return j * len; }
