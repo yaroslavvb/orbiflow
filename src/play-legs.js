@@ -259,7 +259,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
    */
   function keepStep(q, dt, free, rate, share, byPixels) {
     // (a hand is at the picture, or the slide goes over to another line: the legs are told from where that ends. On a ball the least pace is, too: a swipe turns that about another axis. Elsewhere a way that had none goes on by the pixels, off a dot on no line of the hyperbolic
-    //  plane too, whichever line a flick brings it on: to tell its legs there took up to 80 ms of one picture, and Play went on 1.8 times as fast)
+    //  plane too, whichever line a flick brings it on: to tell its legs there took one picture in ten 70 ms, and Play went on 1.8 times as fast)
     if (!free) { if (q.legs && (q.legs.list || deps.page.view.m?.kind === 'S')) q.legs.isOld = true; if (!q.legs || q.legs.list) return q.v; }
     else if (q.legs && (q.legs.isOld || q.legs.mark !== (deps.tactMark?.() ?? null))) forget(q);
     const L = kept(q);

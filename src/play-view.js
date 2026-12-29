@@ -190,7 +190,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
       if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }
     const pxPer = playPxPerUnit(m, ref), byPixels = pxPer > 0 ? (rateNow() * PLAY.PX_PER_SEC) / pxPer : rateNow() * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
-    return dir !== null && ref ? Math.max(byPixels, (rateNow() * legs.leastOf(ref)) / Math.max(1, deps.getDisc()?.paintView?.()?.zoom || 1)) : byPixels;
+    const least = dir !== null && ref ? legs.leastOf(ref) : 0;
+    return least > 0 ? Math.max(byPixels, (rateNow() * least) / Math.max(1, deps.getDisc()?.paintView?.()?.zoom || 1)) : byPixels;
   };
 
   /** The pace of the slide q in a frame of `dt` ms. free: no hand is at the picture, and the slide is on its line. */
