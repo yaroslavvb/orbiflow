@@ -335,6 +335,8 @@ export function attachPatternGestures(
   let handWas = null;
   const handOf = (q) => { const r = getRect(); return { x: q.x - r.left, y: q.y - r.top, r: 0, soft: !!q.soft }; };
   const place = createPlaceHand(), round = createTurnHand();
+  // (is it on another stage that shows the picture, that hand? What stands upright is shown there then: page-open-hand.js)
+  let roundElsewhere = false;
   const handNow = () => {
     if (place.held()) { const [x, y] = place.at(); return handOf({ x, y }); }
     if (twin) {
@@ -528,7 +530,7 @@ export function attachPatternGestures(
       // (a strip and the band lie level, whoever turns them. A frieze's ring goes round under any drag, and by this hand it has the stops)
       if (asksForTurn(ev) && !D.lockY && !onBand()) {
         const mid = turnMiddle();
-        round.take(ev, [x, y], mid, () => turnStops(...mid));
+        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, () => turnStops(...mid));
         last = null; mouseSeenInside = false; mouseOutPt = null; trail = [];
         heldAt = t; onMotion();
         return;
@@ -1905,7 +1907,7 @@ export function attachPatternGestures(
   /** For the checks: what the hand that turns the picture about its middle has done (turn-hand.js, state), or null. */
   D.turnHand = () => round.state();
   /** What stands upright where that hand has the picture come to rest, and the middle of the turn, px: { of, by, glow, middle } (turn-hand.js, sign), or null. */
-  D.turnSign = () => { const sign = round.sign(); return sign && { ...sign, middle: round.middle() }; };
+  D.turnSign = () => { const sign = round.sign(); return sign && { ...sign, middle: round.middle(), elsewhere: roundElsewhere }; };
   canvas.addEventListener('wheel', D.wheel, { passive: false });
   for (const type of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(type, D.gesture, { passive: false });
   // (a run whose end never came here is not waited for: the pointer gone from the picture, or the window from the front, ends it)

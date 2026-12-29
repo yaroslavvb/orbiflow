@@ -22,7 +22,7 @@ import { WHOLE } from './open-shape.js';
 import { fadeCol, mirrorCol } from './gl3-mesh.js';
 import { TINT, TINTS, tintsOf, tintTable } from './body-tints.js';
 import { featuresOf } from './model.js';
-import { GLOBE_DEPTH_GLSL, depthOf, layerOf } from './open-edges.js';
+import { GLOBE_DEPTH_GLSL, SHADE_GLSL, depthOf, layerOf } from './open-edges.js';
 import { COMMA_GLSL } from './open-comma.js';
 import { createStand, meshOff } from './open-landed.js';
 import { FINER, PARTS, SMALL, WORN, inkOf } from './open-picture.js';
@@ -271,10 +271,11 @@ uniform vec4 uGlobe;
 uniform float uGlobePx;                                   // the globe's radius, px
 uniform vec3 uGlobeShine, uGlobeRim;
 ${GLOBE_LIGHT_GLSL}
+${SHADE_GLSL}
 /** A colour of the globe in its light, at q of its radius from the middle; seen from within, through where a copy is still to come, it lies in the shade. */
 vec3 globeLit(vec3 c, vec3 q) {
   vec3 lit = mix(c, linToSrgb(applyGlobeLighting(srgbToLin(c), q.xy, vec2(0.), 1., uGlobeShine, uGlobe.y)), uGlobe.x);
-  return lit*mix(.42, 1., smoothstep(-.12, .06, q.z));
+  return lit*shadeAt(q.z);
 }
 // The page's own figure, painted (skin-sheet.js), has two sides, and the other one has each piece in its other tone, as the pattern has a
 // mirror image: 0, all is seen as the pattern is; 2, all as its mirror image; 1 and 3, the front of a triangle so and its back the other way.

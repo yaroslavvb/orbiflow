@@ -135,7 +135,13 @@ export function createPagePick({ page, ask, parts, dom: { still } }) {
   }
   /** Where what stands upright at a stop is in the picture, once that has turned by `a` about (x, y) since the stops were asked for: { rings, rows }, px (turn-stops.js, signOf). */
   function turnSign(of, a, x, y) {
-    const pic = turnable(page.view.m, x, y);
+    const { disc } = parts, m = page.view.m, pic = turnable(m, x, y);
+    if (pic && disc.isElsewhere()) {
+      // (what Unfold has laid open is not yet as large as its pattern on the plane, nor where that is: each place is shown where the tile has it there)
+      const seen = parts.stage.lyingAt(), { onTile } = parts.loop.torusPrint; pic.on = (p) => { const at = onTile(p); return at && seen(at); };
+      // (and on a ball the rest of the eye's own way comes before the hand (torus-print.js, leftOver), and so before the turn: what is seen in the middle is what that goes about)
+      if (m.kind === 'S') pic.c = disc.toPoint(x, y).p;
+    }
     return pic && signOf({ ...pic, sees: (s) => inPane(s, 40) }, of, a);
   }
 

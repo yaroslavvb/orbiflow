@@ -1,5 +1,6 @@
 // turn-sign.js — what stands upright where a turn of the picture comes to rest (turn-hand.js, turn-stops.js), shown for as long as the hand is down: a ring round the point, or one round each of the two that stand level, and a mirror or another
-// line lit from end to end. It is in the yellow of what is lit over the pattern, on the same canvas and through the same shutter (tc-over.js, lit-exposure.js). Where a generator is lit there, that has the canvas to itself.
+// line lit from end to end. It is in the yellow of what is lit over the pattern, on the same canvas and through the same shutter (tc-over.js, lit-exposure.js). Where a generator is lit there, that has the canvas to itself. Under a hand on what
+// Unfold has laid open the stage shows it, in its own picture (open-upright.js), and none is drawn here: where the Pattern stands beside that, it was turned about another place of its pane.
 
 import { density } from './browser.js';
 import { openShutter } from './lit-exposure.js';
@@ -23,7 +24,7 @@ export function createTurnSign({ page, parts, dom: { $ } }) {
   /** The page has drawn a picture of the pattern, of the time t, that came by `motion` (page-motion.js; null: it stood, or has no shutter). → did anything of the sign go through the shutter? Then a sharp picture has to follow. */
   function frame(t, motion = null) {
     const { disc } = parts, m = page.view.m, sign = ctx && m && disc.turnSign?.(), isLit = !!parts.timeColor?.tcOverlay?.isOn();
-    if (!sign || isLit) { put(!isLit); return false; }
+    if (!sign || sign.elsewhere || isLit) { put(!isLit); return false; }
     on = true; canvas.hidden = false;
     const W = canvas.clientWidth, H = canvas.clientHeight, dpr = density(), G = disc[GEOM[m.kind]](), key = [sign.by, sign.glow, W, H, dpr].join(' ');
     if (key === drawn && !last.laid) return false;

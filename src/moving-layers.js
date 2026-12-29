@@ -29,7 +29,7 @@ export const LAYERS = Object.freeze({
   '.clocks-ball': row('clocks-ball-gl.js', 'exposure.js'),
   '.chain-gl': row('chain-gl.js', 'chain-gl-geom.js'),
   '#c2': row('disc.js', 'chain-gl.js'),                                      // (and over the picture that the card has, OVER)
-  '#tc-over': row('tc-over.js', 'lit-exposure.js'),                          // (and what stands upright under a hand that turns the picture: turn-sign.js, by the same shutter)
+  '#tc-over': row('tc-over.js', 'lit-exposure.js'),                          // (and what stands upright under a hand that turns the picture: turn-sign.js, by the same shutter. On what lies open the stage has that in its own picture: open-upright.js)
   // the Surface, and its two guests
   '#c3': row('gl3.js', 'blur3.js'),                                          // (and at the end of Unfold the edges of the tiles, OVER)
   '#labels3': row('gl3-names.js', 'signs-gl.js'),                             // (page elements at rest; in motion the stage lays them into the exposed picture, and these are put away)
@@ -90,7 +90,7 @@ export const OVER = Object.freeze({
   },
   'gl3.js': {
     in: ['draw'],
-    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), exposeEdges: row('gl3.js', 'edge-shutter.js'),
+    expose: row('gl3.js', 'blur3.js'), exposeSlide: row('gl3.js', 'blur3.js'), exposeEdges: row('gl3.js', 'edge-shutter.js'),       // (a slide of a ball that one sees into: globe-shutter.js, by the same)
     paintSharp: stands('gl3-printed.js', 'the picture at rest, and one whose edges do not move'),
     layLast: stands('last-picture.js', 'the last picture, which goes as the pane takes another size'),
   },

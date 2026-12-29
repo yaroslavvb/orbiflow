@@ -58,6 +58,8 @@ function inksOf(theme) {
  * its way under the other, came through each other in specks (until Thu 24 Dec 2026).
  */
 export const GLOBE_DEPTH_GLSL = 'float globeDepth(float layer, float z) { return .4*layer - .5*clamp(20.*z, -1., 1.); }';
+/** So much of its light has what is so high on a ball: seen from within it lies in the shade. */
+export const SHADE_GLSL = 'float shadeAt(float z) { return mix(.42, 1., smoothstep(-.12, .06, z)); }';
 
 export const EDGE_VERTEX = `
 layout(location=0) in vec4 aFrom;    // the two ends, as the mesh has them (in a copy: of the flat picture), and how much of the line there is left there (-1: it lies past a funnel's waist, uBells)
@@ -65,7 +67,7 @@ layout(location=1) in vec4 aTo;
 layout(location=2) in vec4 aInk;     // the colour, and how wide, CSS px
 layout(location=3) in vec4 aRow0;    // where the copy stands, row by row; and how deep,
 layout(location=4) in vec4 aRow1;    // how much of its edges there is left (-1: they come with the end of the way),
-layout(location=5) in vec4 aRow2;    // and whether it is on its way over a mirror
+layout(location=5) in vec4 aRow2;    // and whether it is on its way over a mirror (of a ball: through the inside of it)
 uniform mat4 uVP;
 uniform mat3 uAxes, uPlace;
 uniform vec3 uCentre, uEye;
@@ -78,7 +80,9 @@ uniform float uPole;                 // uPole: the disc that the hyperbolic plan
 uniform float uBells;                // how much there is still of what lies past the waists of the funnels: as much as of the bells that the copies have there
 uniform int uBall;                   // on a round surface: 1, the ends are places of the globe, each as deep as it lies there; 2, and only its near half has edges
 out vec4 vInk; out vec4 vLine;
-${POLE_GLSL}${GLOBE_DEPTH_GLSL}
+${POLE_GLSL}
+${GLOBE_DEPTH_GLSL}
+${SHADE_GLSL}
 vec2 project(vec2 p, mat3 M) {
   if (uFrame.z == 0.) return (vec3(p, 1.)*M).xy;
   float r = uFrame.z*dot(p, p);
@@ -109,11 +113,12 @@ void main() {
   bool far = (gl_VertexID & 2) == 2;
   float side = (gl_VertexID & 1) == 1 ? 1. : -1., w = aInk.w*uPen.w, wide = .5*max(1., w) + 1.;
   vec3 at = far ? b : a;
-  // (on the globe's own rim a line has its sheet rise beside it: it is as near the eye as that is by the half of its width further in)
+  // (on the globe's own rim a line has its sheet rise beside it: it is as near the eye as that is by the half of its width further in. Not that of a copy that goes through the inside of a ball to its place: where it came as high as the rim
+  // its tip stood before all there is, a small ^ with nothing to it. Until Mon 28 Dec 2026)
   float up = uBall > 0 ? at.z : 0.;
   if (uBall > 0) {
     float inner = max(0., sqrt(max(0., 1. - up*up)) - wide*uPen.x/uFrame.x);
-    at.z = globeDepth(aRow0.w, mix(up, max(up, sqrt(1. - inner*inner)), smoothstep(-.06, -.01, up)));
+    at.z = globeDepth(aRow0.w, mix(up, max(up, sqrt(1. - inner*inner)), aRow2.w > 0. ? 0. : smoothstep(-.06, -.01, up)));
   }
   gl_Position = vec4(at.xy + ((far ? wide : -wide)*way + side*wide*vec2(-way.y, way.x))*uPen.xy, at.z, 1.);
   vLine = vec4(far ? l + wide : -wide, side*wide, l, max(1., w));
@@ -129,7 +134,8 @@ void main() {
   }
   if (uBall == 2) w *= smoothstep(-.12, -.02, up);
   float left = far ? aTo.w : aFrom.w;
-  vInk = vec4(aInk.rgb, min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(left < 0. ? uBells : left)*pale);
+  // (what is seen of a ball from within lies in the shade, its borders too: gl3-printed.js, globeLit. Until Mon 28 Dec 2026 they were as bright there as in front)
+  vInk = vec4(aInk.rgb*(uBall == 1 ? shadeAt(up) : 1.), min(1., w)*(aRow1.w < 0. ? uCopy.z : aRow1.w)*(left < 0. ? uBells : left)*pale);
 }`;
 export const EDGE_FRAGMENT = `
 in vec4 vInk; in vec4 vLine;
@@ -176,8 +182,8 @@ export function createEdgePass(gl, { p, u }) {
   let ends = new Float32Array(0);
 
   const inkOf = (look, kind, copy) => (kind === RIM ? [...look.rim, WIDE.rim] : kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
-  /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; late: so much there is of those that come with the end. */
-  function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, over = false, late = 1 }) {
+  /** What does not change from the one draw to the other, and what is of the frame. left: how much of their width these lines have; place: the figure in the world; copies, reach: they are the copies'; full: and none of them lets through what is under it; late: so much there is of those that come with the end. */
+  function begin({ f, w, h, px, bells = 1 }, camera, { left = 1, place = null, copies = false, reach = 0, full = false, over = false, late = 1 }) {
     gl.useProgram(p);
     gl.uniform4f(u.uFrame, f.x, f.y, f.kappa, f.face);
     gl.uniform1i(u.uBall, f.ball && !place ? (over ? 2 : 1) : 0);
@@ -189,11 +195,16 @@ export function createEdgePass(gl, { p, u }) {
     gl.uniformMatrix3fv(u.uPlace, false, camera);
     if (place) { gl.uniformMatrix4fv(u.uVP, false, place.VP); gl.uniform3fv(u.uEye, place.eye); gl.uniform3fv(u.uCentre, place.at); gl.uniformMatrix3fv(u.uAxes, false, place.axes); }
     // (the copies' lay their depth as well: an edge is drawn by the two that have it, and only the first is to be seen. Where the pieces of one line meet, that made beads
-    //  of the tile's own)
-    gl.depthMask(!place && copies);
+    //  of the tile's own. On a ball those lay it too: by the picture's depth the shutter is told which half of the ball a px shows (gl3.js, tellFar), and half of a border's width lies beside its sheet. Without it that half went through the
+    //  shutter as what is seen within does, and stood as a second line beside the first)
+    const own = !place && !copies && f.ball;
+    gl.depthMask(own || (!place && copies));
+    // (and so did it of theirs: a piece ends in a px that it covers by half, and the next one, no nearer to the eye, was not drawn over that. Every line had a pale px at each of its joints, and in motion a dark thread from each. Since
+    // Mon 28 Dec 2026 it is drawn over it, but for lines that are pale themselves, of which no px may be drawn twice: those of the disc, of a strip that runs out, and what comes with the end of the way)
+    if (full || own) gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null); };
+  const end = () => { gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.bindVertexArray(null); };
 
   /**
    * Round the sheet: `mesh`, as it stands now, t shut, with place, the figure in the world, and left, how much there is of the line yet; or (no mesh) as it lies in the picture of its places, so deep.
@@ -261,11 +272,11 @@ export function createEdgePass(gl, { p, u }) {
         const size = i < shape.copies.count && !by ? Math.abs(det(at)) : 1;
         if (size < 0.01 && !frame.f.ball) continue;                            // (seen from the side)
         // (each before its own sheet and behind those that lie before that)
-        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(frame.f.kappa > 0 && size < 1 - 1e-6)], 12 * held.count++);
+        out.set([M[0], M[1], M[2], depthOf(i, plan.count, over), M[3], M[4], M[5], left, M[6], M[7], M[8], +(!!frame.f.kappa && size < 1 - 1e-6)], 12 * held.count++);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, copies); gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, 12 * held.count), gl.DYNAMIC_DRAW);
     }
-    if (held.count || lines) begin(frame, by || off ? mul(camera, by ?? off.by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, over, late });
+    if (held.count || lines) begin(frame, by || off ? mul(camera, by ?? off.by) : camera, { copies: true, reach: frame.f.kappa > 0 && !shape.runsOut ? shape.broad : 0, full: !(frame.f.kappa > 0) && !shape.runsOut && late >= 1, over, late });
     if (held.count) gl.drawElementsInstanced(gl.TRIANGLES, 6 * n, gl.UNSIGNED_INT, 0, held.count);
     if (lines) lay(lines, look, depthOf(shape.landed.worn.indexOf(2), plan.count, over), (k) => rested(made - k * STEP), over ? late : 0);
     end();
@@ -292,7 +303,7 @@ export function createEdgePass(gl, { p, u }) {
   return {
     onSheet, onCopies,
     /** The globe's outline, `much` of it (0 to 1), behind what is open on its near half and before what is on the far one. */
-    outline: (frame, much) => onSheet(frame, OUTLINE, STILL, { left: much, depth: 1 }),
+    outline: (frame, much) => onSheet(frame, OUTLINE, STILL, { left: much, depth: 1, over: true }),
     /** How much of the cut's line there is, when the figure is t shut. */
     comes: (t) => Math.min(1, (1 - t) / COMES),
     /** The first draw of the one layout, and of the other (gl3.js, "what the stage is made of, and when"): nothing, in one place. */
