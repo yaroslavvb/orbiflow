@@ -647,12 +647,16 @@ export function createFluidLoop(deps) {
     getTcDye: () => glCall('getTcDye'),
     getGlContext: () => glCall('getGlContext'),
     consumeTransitions: () => glCall('consumeTransitions', []),
-    jetsState: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn, turnSolveProgress: solve.progress, fluidShutter: readShutLog, painted: paint.state,
+    jetsState: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn, turnSolveProgress: solve.progress,
+    /** The flow of a time reversal's period, once it is solved, and one that is known for the solve that is to come; `onFilm(fn)` hears where each is asked for (fluid-turn-solve.js; what a film is: fluid-turn-film.js). */
+    readFilm: solve.readFilm, giveFilm: solve.giveFilm, onFilm: solve.onFilm,
+    fluidShutter: readShutLog, painted: paint.state,
     getWaveTime: () => loop.jetSet?.waves ? loop.jetSet.t : null,
     // (what the jets, or the Ripples' pebbles, are laid as just now, and the clock that they go by: page-tact.js)
     getJetSet: () => loop.jetSet, getJetClock: () => loop.jetClock,
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn,
+      jetsFilm: { read: solve.readFilm, give: solve.giveFilm },
       waves: told.wavesState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,
     }),
   };
