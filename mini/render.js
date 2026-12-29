@@ -160,7 +160,7 @@ export function renderer(canvas, rebuilt) {
     small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { grid, solved, anew, wet, ...uniforms } = simulation?.({ ...picture, scale }) ?? {};
+    const { uniforms, grid, solved, anew, wet } = simulation?.({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;

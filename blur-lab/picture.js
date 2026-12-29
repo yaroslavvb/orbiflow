@@ -257,14 +257,13 @@ export function painter(canvas) {
 
   /** Let the ink go on for so many seconds. */
   function flow(delta, { lens, dpr }) {
-    ink = shown.fluid({ delta, view: { paused: false }, nozzle: 0.2, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
+    ink = shown.fluid({ delta, nozzle: 0.2, scale: (lens[2] * dpr) / (shown.scene.G.curvature ? 2 : 1) });
   }
   const looking = ({ size, dpr, lens, pose }) => ({ size, dpr, lens, camera: shown.scene.G.spinor(pose.matrix), copy: pose.copy });
   const inPixels = (size) => [(bleed[0] * size[0]) / canvas.width, (bleed[1] * size[1]) / canvas.height];
 
   /** Draw the sharp picture of a view, and as much around it as these shutters will read. */
   function sharp(look, lines, shutters) {
-    const { grid, solved, ...held } = ink;
     const full = [canvas.width, canvas.height];
     const wants = shutters.map((how) => bleedOf(how, look));
     let need = full.map((n, i) => (n / look.size[i]) * Math.max(...wants.map((want) => want[i])));
@@ -283,7 +282,7 @@ export function painter(canvas) {
     // Only what is needed is drawn, unless it is too little.
     need = cut ? bleed : need.map(Math.ceil);
     gl.scissor(bleed[0] - need[0], bleed[1] - need[1], full[0] + 2 * need[0], full[1] + 2 * need[1]);
-    within(() => shown.sharp(wide('sharp'), { ...held, ...looking(look), bleed: inPixels(look.size), lines: +lines }));
+    within(() => shown.sharp(wide('sharp'), { ...ink.uniforms, ...looking(look), bleed: inPixels(look.size), lines: +lines }));
   }
   function within(draw) {
     gl.enable(gl.SCISSOR_TEST);

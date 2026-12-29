@@ -5,8 +5,8 @@
 //               shifted(i,s.shift) in a copy
 //   uniforms    (scene, tc) => what the shader reads of the two
 //   animated    true if it moves by itself. Only then Time + Color has a key
-//   create      (gpu, scene, tc) => a simulation, a function that goes on to a picture and
-//               gives more uniforms, its grid, how far a solve is and if it looks anew
+//   create      (gpu, scene, tc) => a simulation. That is a function that goes on to a picture, and
+//               gives uniforms for it, its grid, how far a solve is and whether it looks anew
 import jets from './prints/jets.js';
 import clocks from './prints/clocks.js';
 import pebbles from './prints/pebbles.js';

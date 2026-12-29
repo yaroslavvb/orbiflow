@@ -39,7 +39,7 @@ function exercise({ sig, chart, pans, level, up }) {
     send('up', 3);
     const frame = draw(6);
     check(!frame.step && mini.link() === stopped, label + ' did not settle on contact');
-    check(frame.view.paused && frame.time === start.time, label + ' changed the paused clock');
+    check(frame.paused && frame.time === start.time, label + ' changed the paused clock');
   }
   for (const kind of ['touch', 'pen']) {
     send('down', 1, -30, 0, kind);
@@ -92,7 +92,7 @@ function exercise({ sig, chart, pans, level, up }) {
   check(draw(40).view.zoom === fixed && position() !== caught, 'finger inherited the pinch or stalled');
   const rested = position();
   send('up', 4, 46);
-  check(!draw(20).step && position() === rested && mini.frame().view.paused, 'stationary lift kept moving');
+  check(!draw(20).step && position() === rested && mini.frame().paused, 'stationary lift kept moving');
 }
 
 await probe(async (open) => {

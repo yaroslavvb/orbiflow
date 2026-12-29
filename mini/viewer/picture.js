@@ -5,8 +5,8 @@
 //                radius of its lens on the screen, home, the motion over the walls that it has just
 //                crossed, smear, scale and size, for the shader, step, how many pixels it went, and
 //                blur, over how many it is spread
-//   here         uniforms, what the shader reads of the state, the nozzle of the Jets, view, and
-//                whether it is active, with something that moves
+//   here         nozzle, how large those of the Jets are, paused, uniforms, what the shader reads of
+//                the state, whether it is active, with something that moves, and view, for a report
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
 //                wet, whether ink on film was laid anew beside it, and work, with its start and
 //                behind, whether the graphics card was still at the one before. The stopwatch adds busy,
@@ -28,8 +28,9 @@ export function pictureOf(state, shot, { hash, zoom, ...tick }) {
     ...tick,
     ...shot,
     nozzle,
+    paused,
     uniforms: { show: +marks, highlight: state.preview + 1, unit, open },
     active: !!((tick.delta && print.animated) || shot.step),
-    view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
+    view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, playing },
   };
 }

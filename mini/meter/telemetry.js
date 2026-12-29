@@ -29,7 +29,7 @@ function spread(values, parts) {
 function summary(pictures) {
   const [first, last] = [pictures[0], pictures.at(-1)];
   const { beat } = last;
-  const { hash, paused, ...view } = last.view; // the collector has no place for that one
+  const { hash, ...view } = last.view;
   const count = (test) => pictures.filter(test).length;
   const of = (read, parts) => spread(pictures.map(read), parts);
   const lost = pictures.filter((p) => p.lost);

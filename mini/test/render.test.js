@@ -159,7 +159,7 @@ test('a picture that is on the screen already is not drawn again', () => {
   assert.deepEqual(count(quotient, { now: 6000 }), [1, 0, 0]);
   assert.deepEqual(count(update(quotient, { chart: 'log' })), [4, 0, 0]);
   // A paused launch of the jets takes all of its steps in one picture, and then nothing is new.
-  const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { view: { paused: true } });
+  const [launch, ...rest] = count(load('#k=*642&tc=&print=jets'), { paused: true });
   assert.ok(launch > 100);
   assert.deepEqual(rest, [0, 0]);
 });

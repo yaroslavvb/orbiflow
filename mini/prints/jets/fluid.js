@@ -78,7 +78,7 @@ export function fluid(gpu, surface, tc) {
   let dye; // the sheet on show
   let shown = -1; // and its step
   let owed;
-  return function advance({ delta, step: way = 0, view: { paused }, nozzle, scale }) {
+  return function advance({ delta, step: way = 0, paused, nozzle, scale }) {
     const other = nozzle !== constants.nozzle;
     if (other && laid) due = laid + soak;
     if (!paused || turned) more = 0;
@@ -108,6 +108,7 @@ export function fluid(gpu, surface, tc) {
       shown = steps;
     }
     const solved = turned ? Math.min(1, steps / long) : 1;
-    return { ...dye.layout, dye, grid: { simRes, dyeRes: dye.width }, solved, anew, wet };
+    const uniforms = { ...dye.layout, dye };
+    return { uniforms, grid: { simRes, dyeRes: dye.width }, solved, anew, wet };
   };
 }

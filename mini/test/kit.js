@@ -219,9 +219,10 @@ export function jets(hash, { seen = () => {}, made = () => {} } = {}) {
   // One picture, with the cell so many pixels long.
   const draw = ({ delta = 1 / 60, paused = false, nozzle = 0.8, pixels = 300, step } = {}) => {
     const scale = pixels / Math.max(...span);
-    const shot = advance({ delta, step, view: { paused }, nozzle, scale });
-    assert.ok(shot.dye.texture.live, 'the picture is gone');
-    return shot;
+    const shot = advance({ delta, step, paused, nozzle, scale });
+    const { dye } = shot.uniforms;
+    assert.ok(dye.texture.live, 'the picture is gone');
+    return { ...shot, dye };
   };
   return { draw, scene, tc, uniforms, live: () => live };
 }
@@ -257,7 +258,7 @@ export function record(id, now, hz = 60) {
     blur: 8,
     view: {
       ...{ sig: '*642', kind: 'H', print: 'jets', chart: 'disc', zoom: 1, hash: 'k=*642&print=jets' },
-      ...{ paused: false, playing: false },
+      playing: false,
     },
   };
 }

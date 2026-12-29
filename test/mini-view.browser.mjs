@@ -151,7 +151,7 @@ await probe(async (open) => {
   assert.ok((await page.isHidden('#sheet')) && (await plays()));
   await page.waitForFunction(() => mini.frame().blur > 1);
   const frame = await page.evaluate(() => mini.frame());
-  assert.ok(frame.view.paused && frame.view.playing);
+  assert.ok(frame.paused && frame.view.playing);
   assert.equal(frame.uniforms.show, 1);
   assert.ok(frame.blur >= frame.step && frame.blur <= 2 * frame.step + 1e-9);
   // The address follows a choice, and then waits for the view to come to rest.
@@ -403,14 +403,14 @@ await probe(async (open) => {
   await desk.keyboard.press('g');
   await has(() => /marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');
-  await has(() => mini.frame().view.paused);
+  await has(() => mini.frame().paused);
   await desk.keyboard.press('Space');
   // With the keyboard on a key a letter is still a shortcut, and Space presses the key.
   await desk.focus('#play');
   await desk.keyboard.press('g');
   await has(() => !/marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');
-  await has(() => mini.frame().view.playing && !mini.frame().view.paused);
+  await has(() => mini.frame().view.playing && !mini.frame().paused);
   await desk.keyboard.press('Space');
   await has(() => !mini.frame().view.playing);
   await desk.keyboard.press('g');
