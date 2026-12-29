@@ -6,7 +6,7 @@ import { AGE, PERIOD, young } from '../clock.js';
 import { apply, dot, mod, placeOf, range, total } from '../math.js';
 import { clocksOf } from '../prints/jets/atlas.js';
 import { stretchesOf } from '../prints/jets/film.js';
-import { flowGLSL } from '../prints/jets/flow.js';
+import {} from '../prints/jets/flow.js';
 import { copiesOf, nozzles } from '../prints/jets/nozzles.js';
 import { walkGLSL } from '../prints/jets/walk.js';
 import { surface } from '../surface.js';

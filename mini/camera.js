@@ -1,9 +1,10 @@
 // Where the viewer stands, and the way that the view came since the last picture.
+import { scaleOf, travel } from './camera/travel.js';
 import { lean } from './charts.js';
 import { identity } from './copies.js';
 import { depthOf, fold } from './fold.js';
-import { onScreen, through } from './lens.js';
-import { I3, apply, clamp, minus, mix, mul, placeOf, sum, times } from './math.js';
+import { through } from './lens.js';
+import { I3, clamp, mul, sum, times } from './math.js';
 import { shutter } from './shutter.js';
 
 // Only the surface knows what the numbers of a saved view mean, the v of a link. One
@@ -11,38 +12,6 @@ import { shutter } from './shutter.js';
 function openingOf(scene, v) {
   const frame = (v && scene.savedView(v.numbers, v.turned)) || scene.opening;
   return frame.every((x) => Math.abs(x) <= 1e4) ? frame : scene.world;
-}
-
-// A view as seen from a frame, or from another view. It takes a point of the one to where the other has it.
-const seenFrom = (G, frame, matrix) => mul(G.inverse(frame), matrix);
-// How many pixels the picture went from one view to the next, at one of the fastest points
-// of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
-// go over all of the map.
-function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, height]) {
-  const back = seenFrom(G, old.matrix, view.matrix);
-  // A chart ends as far on one side of its middle as on the other, or nowhere.
-  function across(c, size, beyond) {
-    const far = edge(beyond) < 0 ? view.radius : Infinity;
-    const [start, end] = [Math.max(0, c - far), Math.min(size, c + far)];
-    return [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => mix(start, end, u));
-  }
-  function way(spot) {
-    const z = through(view, spot);
-    if (edge(z) * view.radius < 2) return [];
-    // Peirce repeats its square, and fromModel only gives points of the middle one.
-    const point = toModel(z, view.ball);
-    const [now, then] = [fromModel(point, view.ball), fromModel(apply(back, point), old.ball)];
-    if (edge(then) < 0) return []; // it comes in again on the other side of a ball
-    return Math.hypot(...minus(onScreen(old, sum(z, minus(then, now))), spot));
-  }
-  const ys = across(view.center[1], height, [0, 2]);
-  const spots = across(view.center[0], width, [2, 0]).flatMap((x) => ys.map((y) => [x, y]));
-  // A thin ring can lie between them all.
-  if (middle) spots.push(onScreen(view, middle));
-  const all = spots.flatMap(way).sort((a, b) => a - b);
-  const usual = all[all.length >> 1];
-  const ways = all.filter((far) => far <= 10 * usual);
-  return ways[Math.floor(0.88 * ways.length)] ?? 0;
 }
 
 // A pose after a motion M of the model, which takes the course along, or of the ball that it lies on.
@@ -98,9 +67,6 @@ export function camera(canvas, state, changed) {
     const { scene, chart, tc } = state;
     const { G } = scene;
     let p = pose;
-    // A link from before a ball had a turn of its own can have the point of a rosette elsewhere, and no hand
-    // could bring that back to the middle of its plane.
-    if (scene.figure === 'rosette') p = carry(p, G.lift(placeOf(G.inverse(p.matrix))));
     if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
       const at = (dx) => last.toModel(through({ center: p.pan, radius: p.zoom }, [dx, 0]));
       p = fold(scene, tc, { ...carry(p, G.frame(at(0), at(1e-4))), pan: [0, 0] });
@@ -122,7 +88,7 @@ export function camera(canvas, state, changed) {
       zoom: zoom ?? startOf(chart),
       pan: pan ?? [0, 0],
       ball: ball ?? (scene.figure ? I3 : lean),
-      course: seenFrom(G, path.frame ?? matrix, matrix),
+      course: mul(G.inverse(path.frame ?? matrix), matrix),
       ...saved,
     };
     stand(within(p, p.zoom));
@@ -173,46 +139,22 @@ export function camera(canvas, state, changed) {
     const { G } = scene;
     const { at, end, action } = move;
     const step = action ? travel(G, view(at(0)), view(at(1)), chart, size) : 0;
-    blur.record({ at, pixels: step });
-    let home = I3;
+    const { matrix, copy } = end;
+    const crossed = copy !== pose.copy;
+    const home = crossed ? mul(matrix, G.inverse(at(1).matrix)) : I3;
+    blur.record({ at, pixels: step }, crossed && ((p) => ({ ...p, matrix: mul(home, p.matrix), copy })));
     if (action) {
-      const { matrix, copy } = end;
-      if (copy !== pose.copy) {
-        home = mul(matrix, G.inverse(at(1).matrix));
-        blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
-      }
       changed(action);
       stand(end);
     }
     const { middle, pixels, passes } = blur.expose(pose, Math.min(...size));
-    const shown = view(middle);
-    // A pass takes light from other places of the way. There the model stood elsewhere behind
-    // the lens. Where the lens itself was another, a lens as far off on the other side shows
-    // what was seen there where it is now.
-    function pass({ from, share }) {
-      const { center, radius, matrix } = shown;
-      const others = from.map(view);
-      return {
-        share,
-        places: from.length,
-        lenses: others.flatMap(({ center: c, radius: r }) => [
-          ...center.map((x, i) => x + (x - c[i]) * (radius / r)),
-          radius ** 2 / r,
-        ]),
-        turns: others.map((other) => seenFrom(G, matrix, other.matrix)),
-        balls: others.map((other) => other.ball),
-      };
-    }
-    // How long a thousandth of the radius is in the middle of the chart.
-    const [x, y] = chart.middle ?? [0, 0];
-    const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
-      pose: shown,
+      pose: view(middle),
       home,
       step,
-      smear: (close) => passes(close).map(pass),
+      smear: (close) => passes(close).map(({ from, share }) => ({ from: from.map(view), share })),
       blur: pixels,
-      scale: (1e-3 * view().radius) / near, // the pixels to a unit of length there
+      scale: scaleOf(G, chart, view().radius),
       size,
     };
   }

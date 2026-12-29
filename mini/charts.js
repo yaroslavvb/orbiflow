@@ -158,10 +158,6 @@ const laid = (units, maps) => (scene, tc) => {
   return { ...maps(setting), uniforms, far: true, swatch: { chart: { ...plane, far: true }, repeat } };
 };
 
-// Translations of the hyperbolic plane across and up the picture.
-const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
-const up = (d) => [1, 0, 0, 0, Math.cosh(d), Math.sinh(d), 0, Math.sinh(d), Math.cosh(d)];
-
 function banded([x, y], most) {
   const u = quarter * x;
   const v = quarter * clamp(y, -most, most);
@@ -192,6 +188,7 @@ export const charts = [
     // the middle. Then how it stands depends on where it is, not on the way there. Go along
     // the line, and up or down from it. By the edge a small step would be a very long way.
     slide(a, b, _, stand) {
+      const up = (d) => spaces.H.slide(d, quarter);
       const from = stand.depth;
       const p = apply(up(from), banded(a, 0.955));
       const q = banded(b, 0.955);
@@ -200,7 +197,7 @@ export const charts = [
       stand.depth = clamp(to, -8, 8); // further off numbers fail, so another line has to do
       const foot = ([x, , t]) => Math.atanh(x / t);
       const run = foot(p) - foot(apply(up(to), q));
-      return (t) => compose(up(-from), across(t * run), up(mix(from, to, t)));
+      return (t) => compose(up(-from), spaces.H.slide(t * run), up(mix(from, to, t)));
     },
   },
   plane,

@@ -7,7 +7,7 @@ import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
 import { finenessAfter } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
-import smearGLSL from './render/smear.js';
+import smearGLSL, { seenElsewhere } from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
 import { farGLSL, lay, layout, swatchGLSL } from './render/swatch.js';
 
@@ -170,7 +170,7 @@ export function renderer(canvas, rebuilt) {
     if (still && still === current.still && !anew) return false;
     current.still = still;
     // More passes spread the light over the way, from short steps to long ones. The last fills the canvas.
-    const passes = smear(close / dpr);
+    const passes = smear(close / dpr).map((pass) => seenElsewhere(scene.G, pose, pass));
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     // Both programs are offered all of this, and take by name what they read.
     const values = { ...uniforms, ...picture.uniforms, ball, tile, time };

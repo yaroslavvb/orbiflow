@@ -10,9 +10,11 @@ import { I3, ORIGIN, TAU, apply, compose, matDiff, minus, mod, mul, placeOf } fr
 import { sum, times, transpose, unit } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
-// Rounding stays as small as the change.
-const change = (G, path, course, seconds = 1e-3) =>
-  compose(G.inverse(course), minus(path.motion(seconds), I3), course);
+// Rounding stays as small as the change. A bearing is fixed to the view, whatever its course.
+function change(G, { bearing, motion }, course, seconds = 1e-3) {
+  const by = minus(motion(seconds), I3);
+  return bearing == null ? compose(G.inverse(course), by, course) : by;
+}
 const size = (M) => Math.hypot(...M);
 // Two ways to go are the same when they differ by less than this part of them. In a
 // large cell the walls are no more exact than that, and round a corner of order 99 the
@@ -27,9 +29,8 @@ const limit = 2;
 const strayOf = (G, path, course) => size(change(G, path, course)) / size(change(G, path, I3));
 
 // The motion along the path for some seconds, for a viewer on this course. Slow down
-// where every copy is far, as in a funnel. A bearing is fixed to the view.
+// where every copy is far, as in a funnel.
 export function headingOf({ path, scene: { G } }, course) {
-  if (path.bearing != null) course = I3;
   const slow = Math.max(1, strayOf(G, path, course) / limit);
   return (seconds) => sum(I3, change(G, path, course, seconds / slow));
 }
@@ -58,7 +59,7 @@ export function lapse({ scene, tc, path }, way) {
 // One that was chosen by its name is round in a period. On any other the middle goes 100 pixels a second. Tell the motion
 // for some seconds as the picture has it.
 export function rollOf({ path, dir, chart, scene: { G } }, { course, ball }, radius) {
-  const [, , x, turn, , y] = times(1e3, change(G, path, path.bearing == null ? course : I3));
+  const [, , x, turn, , y] = times(1e3, change(G, path, course));
   const spins = Math.abs(turn) > 1e-6;
   const axis = spins ? chart.under([-y / turn, x / turn]) : unit([-y, x, 0]);
   const speed = spins ? turn : dir && path.id ? TAU / PERIOD : 100 / radius;

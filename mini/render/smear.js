@@ -4,9 +4,28 @@
 //
 // One pass takes the light of five places on the way, this one and two to either side. The
 // next takes that of five such means, further apart, and so on. See shutter.js.
+import { mul } from '../math.js';
+
+// What the shader has to know of the other places of a pass, for a view that shows the one in the middle. There the
+// model stood elsewhere behind the lens. Where the lens itself was another, a lens as far off on the other side
+// shows what was seen there where it is now.
+export function seenElsewhere(G, { center, radius, matrix }, { from, share }) {
+  const back = G.inverse(matrix);
+  return {
+    share,
+    places: from.length,
+    lenses: from.flatMap(({ center: c, radius: r }) => [
+      ...center.map((x, i) => x + (x - c[i]) * (radius / r)),
+      radius ** 2 / r,
+    ]),
+    turns: from.map((other) => mul(back, other.matrix)),
+    balls: from.map((other) => other.ball),
+  };
+}
+
 export default `
   uniform sampler2D light;
-  uniform vec3 lenses[4];       // the lens of each other place, mirrored, see camera.js
+  uniform vec3 lenses[4];       // the lens of each other place, mirrored
   uniform mat3 turns[4];        // from the model as it was seen there to the model here
   uniform mat3 balls[4];        // how the ball under it was turned there
   uniform int places;           // how many of the four are given
