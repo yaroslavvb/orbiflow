@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { here, section, errors, ok, waitFrames, open, rest } from '../harness.mjs';
+import { here, section, errors, ok, waitFrames, open, pictured, rest } from '../harness.mjs';
 
 section('his notes of Wed 9 Dec 2026, 15:05 and 16:35 ("pick a subgroup of star two three eight, which is not normal, and um the generators of the group also permute the colors ... a perfect transitive coloring"; then "need to think of it at the level of jets ... a copy of it, it has a color determined by applying the generators of the spatial group ... I have a jet that\'s split between uh pink and yellow"): at ∗238c every jet is whole in one of three inks, a copy of a jet is in the ink the mirrors\' permutations give, and the Geodesics and the chainmail are coloured by the same rule', async () => {
   // (the page's own modules, in node: the same fold and the same permutations the page works with. The picture is
@@ -250,6 +250,8 @@ section('his notes of Wed 9 Dec 2026, 15:05 and 16:35 ("pick a subgroup of star 
   const sig0 = await P.evaluate(() => window.orbiflow.state().sig);
   await P.fill('#custom-in', '*238c').catch(() => null);
   const turned = await P.waitForFunction(() => { const j = window.orbiflow.jets(); return /c$/.test(window.orbiflow.state().sig) && !!j && j.jets.length === 3 && j.jets.every((x) => x.slot !== undefined); }, null, { timeout: 10000 }).then(() => true).catch(() => false);
+  // (until its own flow is on: the old one stands while the program for its colours is made, and it had the steps below, so that three runs in four found the new one's first ink, on main too, until Tue 29 Dec 2026)
+  if (turned) await pictured(P);
   await P.evaluate(() => window.orbiflow.jetsTune({ jets: { darkPlume: 0, hot: 0 } }));
   for (let i = 0; i < 9; i++) { await P.evaluate(() => window.orbiflow.jetsStep(100)); await P.waitForTimeout(30); }
   const T = turned ? await agreement(P) : { agree: 0, places: 0, inks: 0 };
