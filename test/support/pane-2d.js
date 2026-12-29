@@ -1,6 +1,6 @@
 // pane-2d.js — the page's pane as a browser with no graphics card has it, and as every visit has it until the card has made its programs: the pictures that the 2D canvas paints, in plain Node. Nothing is drawn: what is filled and stroked is kept, with its ink, its width and its places.
 //
-//   pane(t, W, H)          { D, got, end }: the pane (disc.js), W by H px, and what its last picture has: got.fills, got.strokes = [{ row (places), ink, alpha, width }…]; and got.made, the same of the canvases that a painter has made for itself
+//   pane(t, W, H)          { D, got, end }: the pane (disc.js), W by H px, and what its last picture has: got.fills, got.strokes = [{ row (places), ink, alpha, width, n (when it was laid, among all of both) }…]; and got.made, the same of the canvases that a painter has made for itself
 //   surface(sig, far)      { m, sc, n, feats, orders, unit, frames }: a surface with its scene, as the page hands it to a painter
 //   draw(P, S, chart, more, zoom)  a picture of it in the chart, at rest: `more` of what the painters are told
 //   strands(S, G, W, H, { sel, cones, zoom })  { lines, marks }: what the card's strands are handed for the same picture, G the chart's geometry: the lines, each a row of LINE_FLOATS numbers (its half width the fourth, its ink the ninth to the twelfth); and of the points `cones` the marks,
@@ -32,8 +32,8 @@ export class Path {
 /** An ink that goes from one color to another: `stops`, these. */
 const fade = () => ({ stops: [], addColorStop(at, ink) { this.stops.push(ink); } });
 function recorder() {
-  const fills = [], strokes = [], st = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', by: ONE }, stack = []; let path = new Path();
-  const lay = (into, ink) => (p) => { for (const row of (p instanceof Path ? p : path).rows) into.push({ row, ink: st[ink], alpha: st.globalAlpha, width: st.lineWidth }); };
+  const fills = [], strokes = [], st = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', by: ONE }, stack = []; let path = new Path(), n = 0;
+  const lay = (into, ink) => (p) => { for (const row of (p instanceof Path ? p : path).rows) into.push({ row, ink: st[ink], alpha: st.globalAlpha, width: st.lineWidth, n: n++ }); };
   const own = {
     beginPath() { path = new Path(); path.by = st.by; }, save() { stack.push({ ...st }); }, restore() { Object.assign(st, stack.pop()); path.by = st.by; }, transform(...m) { st.by = times(st.by, m); path.by = st.by; }, setTransform() { st.by = ONE; path.by = ONE; },
     fill: lay(fills, 'fillStyle'), stroke: lay(strokes, 'strokeStyle'), clearRect() { fills.length = strokes.length = 0; }, measureText: (s) => ({ width: 7 * s.length }), createRadialGradient: () => fade(), createLinearGradient: () => fade(), getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
