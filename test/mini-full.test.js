@@ -30,10 +30,12 @@ import {
 import {
   EUCLID_FRIEZE_CHARTS,
   EUCLID_WALLPAPER_CHARTS,
+  defaultRiemannView,
   euclidChartGeom,
   projectEuclid,
   unprojectEuclid,
 } from '../src/euclid-chart.js';
+import { cellScaleOf } from '../src/euclid-model.js';
 import { ballOf, ballToken } from '../src/page-address.js';
 import { gapOf, invIso, valDir, valMul, valTime } from '../src/tc-group.js';
 import { tcGens, tcLocate, tcPlan } from '../src/tc-kernel.js';
@@ -45,7 +47,7 @@ import { charts } from '../mini/charts.js';
 import { PERIOD } from '../mini/clock.js';
 import { identity } from '../mini/copies.js';
 import { fold, homeOf } from '../mini/fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total, transpose } from '../mini/math.js';
+import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, rotation, spaces, sum, total, transpose } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
 import pebbles from '../mini/prints/pebbles.js';
@@ -240,25 +242,38 @@ test('the perspectives and their order are those of the menu of the full app', (
   assert.equal(load('#k=332&chart=lambert').chart.id, 'globe');
 });
 
-test('the maps of a ball and the two balls of a plane are those of the full app', () => {
-  const places = [-0.6, -0.2, 0, 0.3, 0.7].flatMap((x) => [-0.55, -0.1, 0.25, 0.6].map((y) => [x, y]));
-  for (const id of ['mercator', 'projdisc', 'proj', 'riemann']) {
+const places = [-0.6, -0.2, 0, 0.3, 0.7].flatMap((x) => [-0.55, -0.1, 0.25, 0.6].map((y) => [x, y]));
+test('the maps of a ball are those of the full app', () => {
+  for (const id of ['mercator', 'projdisc']) {
     const chart = charts.find((c) => c.id === id);
-    const flat = chart.kind === 'E';
-    // Both apps choose how large a unit looks. Find that from a place near the middle.
-    const G = flat ? euclidChartGeom(id, 1000, 1000) : sphereChartGeom(id, 1000, 1000);
-    const [read, write] = flat ? [unprojectEuclid, projectEuclid] : [unprojectSphere, projectSphere];
+    const G = sphereChartGeom(id, 1000, 1000);
     const unit = id === 'mercator' ? G.S * 2.35 : G.Rpx;
-    const size = flat ? chart.toModel([0.1, 0])[0] / read(G, G.cx + 0.1 * unit, G.cy).p[0] : 1;
     for (const [x, y] of places) {
       const p = chart.toModel([x, y]);
-      const full = read(G, G.cx + x * unit, G.cy - y * unit).p;
-      close(p, flat ? [size * full[0], size * full[1], 1] : full, id, 1e-6);
-      const [u, v] = write(G, full);
+      const full = unprojectSphere(G, G.cx + x * unit, G.cy - y * unit).p;
+      close(p, full, id, 1e-6);
+      const [u, v] = projectSphere(G, full);
       close(chart.toModel([(u - G.cx) / unit, (G.cy - v) / unit]), p, id, 1e-6);
       close(chart.toModel(chart.fromModel(p)), p, id, 1e-6);
     }
   }
+});
+
+test('the two balls of a plane show as much of it as in the full app, however Riemann’s is turned', () => {
+  // As it opens, with its far points in front, and some other way.
+  const balls = [defaultRiemannView(), [1, 0, 0, 0, -1, 0, 0, 0, -1], spaces.S.matrixOf([0.3, -0.5, 0.7, 0.41], 1)];
+  for (const sig of Object.keys(WALLPAPER_INFO))
+    for (const [id, view] of [['proj'], ...balls.map((view) => ['riemann', view])]) {
+      const { chart } = load(`#k=${sig}&chart=${id}`);
+      const G = euclidChartGeom(id, 1000, 1000, { cellScale: cellScaleOf(reference(sig)), riemannView: view });
+      const ball = view && transpose(G.riemannView);
+      for (const [x, y] of places) {
+        const p = chart.toModel([x, y], ball);
+        close(p, unprojectEuclid(G, G.cx + x * G.Rpx, G.cy - y * G.Rpx).p, `${sig} ${id}`, 1e-6);
+        const [u, v] = projectEuclid(G, p);
+        close(chart.fromModel(p, ball), [(u - G.cx) / G.Rpx, (G.cy - v) / G.Rpx], `${sig} ${id}`, 1e-6);
+      }
+    }
 });
 
 test('a ball that a hand has turned in the one app stands so in the other', () => {

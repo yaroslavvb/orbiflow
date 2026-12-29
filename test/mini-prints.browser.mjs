@@ -194,10 +194,37 @@ await probe(async (open) => {
   ])
     await compare({ ...view, print: 'pebbles', around: 4 }, pebblesOf);
 
+  // Around the farthest point of a plane on Riemann's ball many cells lie in a pixel. There every print is
+  // even, in the mean light of what is farther out.
+  const lightOf = (color) => color.map((v) => (v < 11 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const half = [1, 0, 0, 0, -1, 0, 0, 0, -1];
+  const turn = ([patch, count]) => (mini.change(patch), draw(count).pose);
+  for (const [sig, tc] of [
+    ['*442', ''],
+    ['2222', ''],
+    ['22x', ''],
+    ['632', 'c3.2.1_t6.2.4'],
+    ['o', 'c5.3.1_t3.0.1'],
+  ])
+    for (const { id: print, animated } of prints) {
+      if (tc && !animated) continue;
+      const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false };
+      const { center, radius } = await page.evaluate(turn, [patch, print === 'jets' ? 240 : 3]);
+      const ring = async (low, high) => {
+        const at = (i) => from(center, radius * Math.sqrt(mix(low * low, high * high, i / 2e4)), 2.4 * i);
+        return page.evaluate(read, range(2e4).map(at));
+      };
+      const where = `${print} of ${sig} ${tc} around the farthest point`;
+      const spot = await ring(0, 0.03);
+      const uneven = Math.max(...spot.map((color) => off(color, spot[0])));
+      assert.ok(uneven < 6, `${where} is ${uneven} levels uneven`);
+      const [here, there] = [spot, await ring(0.2, 0.7)].map((colors) => mean(colors.map(lightOf)));
+      assert.ok(off(here, there) < 0.1 * Math.max(...there), `${where} has the light ${here}, and ${there} farther out`);
+    }
+
   // The mark of a point is light with a dark line around it over every print, on a phone too.
   const lightness = (color) => {
-    const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    const [r, g, b] = color.map((v) => linear(v / 255));
+    const [r, g, b] = lightOf(color);
     return 116 * Math.cbrt(Math.max(0.0089, 0.2126 * r + 0.7152 * g + 0.0722 * b)) - 16;
   };
   const phone = await open('#k=*642&marks=1', { device: 'pixel-10', deviceScaleFactor: 2 });
@@ -210,7 +237,7 @@ await probe(async (open) => {
     );
     return pixels.map((color, i) => ({ tone: lightness(color), far: Math.hypot(...steps[i]) }));
   }
-  const lightOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
+  const litOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
   for (const sig of ['*642', '*237', '3333', '442', '*532', '22i', '*5.'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
@@ -230,7 +257,7 @@ await probe(async (open) => {
         const pixels = await around(spot);
         const within = (r) => pixels.filter(({ far }) => far < r).map(({ tone }) => tone);
         const step = Math.max(...within(3)) - Math.min(...within(8));
-        const light = lightOf(pixels);
+        const light = litOf(pixels);
         assert.ok(step > 50, `a mark on ${print} of ${sig} is only ${step} lighter than its line`);
         assert.ok(light > 16, `a mark on ${print} of ${sig} has ${light} square pixels`);
       }
@@ -242,7 +269,7 @@ await probe(async (open) => {
     const matrix = mul(G.lift(marks.points[0].at), G.slide(2 * Math.atanh(r)));
     const view = { sig: '*642', print: 'clocks', pose: { matrix } };
     const { center, radius } = await phone.evaluate(show, view);
-    sizes.push(lightOf(await around([center[0] - r * radius, center[1]])));
+    sizes.push(litOf(await around([center[0] - r * radius, center[1]])));
   }
   assert.ok(sizes[1] > 9 && sizes[1] < sizes[0] / 2, `marks of ${sizes} square pixels`);
   console.log(

@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { catalog } from '../catalog.js';
 import { charts } from '../charts.js';
 import { compute } from '../compute.js';
-import { total } from '../math.js';
+import { times, total } from '../math.js';
 import { prints } from '../prints.js';
 import { renderer } from '../render.js';
+import { layout } from '../render/swatch.js';
 import { update } from '../viewer/state.js';
-import { load, sampleFor } from './kit.js';
+import { close, load, sampleFor } from './kit.js';
 import { picture, screen } from './webgl.js';
 
 test('every shader has a value for each uniform that it reads, and none that is too long', () => {
@@ -66,6 +67,32 @@ test('the passes of an exposure follow the first one, down to two pixels of the 
     const smear = (close) => (assert.equal(close, 1), Array(count).fill(pass));
     display.draw({ ...moving, smear });
     assert.equal(drawn() - before, 1 + count);
+  }
+});
+
+test('where copies get as small as you like a picture has a swatch, which keeps the mean of all', () => {
+  const { canvas, drawn } = screen();
+  const display = renderer(canvas, compute(), () => {});
+  for (const chart of charts) {
+    const state = load(`#k=${sampleFor(chart)}&chart=${chart.id}&print=clocks`);
+    display.configure(state);
+    display.draw(picture(state));
+    const before = drawn();
+    display.draw({ ...picture(state), smear: () => [] });
+    assert.equal(drawn() - before, state.chart.swatch ? 2 : 1, chart.id);
+    assert.equal(!!state.chart.swatch, chart.kind === 'E' && chart.id !== 'plane', chart.id);
+  }
+  for (const [repeat, inradius] of [
+    [[4, 4], 0.586],
+    [[5.264, 9.118], 0.556],
+    [[48, 4], 0.5],
+  ]) {
+    const { width, height, size, lens } = layout(repeat, inradius);
+    // Its sides halve to one, and a picture of it shows one repeat of the plane from corner to corner.
+    for (const side of [width, height]) assert.equal(2 ** Math.round(Math.log2(side)), side);
+    const fine = [width, height].every((n, i) => n === 2048 || n * inradius >= 24 * repeat[i]);
+    assert.ok(fine && Math.max(width, height) <= 2048, `${width} ${height}`);
+    close(times(1 / lens[2], size), repeat);
   }
 });
 

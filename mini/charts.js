@@ -21,6 +21,7 @@
 //   inset      how far inside its edge the pivot of a drag has to stay
 //   opposite   surfaces only with a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
+//   swatch     for copies as small as you like, a flat chart and how much of that the pattern repeats
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 // A surface opens in the first chart of its kind.
 import * as peirce from './charts/peirce.js';
@@ -106,13 +107,16 @@ function logarithmic({ cost }) {
 const oneWay = (along, go) => ({ along, go, slide: (a, b, r) => (t) => go(-t * along(a, b, r)) });
 const straight = ([x], [u]) => u - x;
 const round = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
+// After how many of these steps to a copy of the cell its ink and its clock are the same again.
+function meeting(scene, tc, step) {
+  const [shift, delay, way] = fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
+  const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
+  return range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
+}
 // A strip closed to a ring, whose middle line has a radius of 0.54. It holds about eight periods, so many that
 // the inks and the clock meet too.
 function ring(scene, tc) {
-  const next = { matrix: mul(scene.G.slide(2), scene.world), copy: identity };
-  const [shift, delay, way] = fold(scene, tc, next).copy;
-  const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
-  const n = range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
+  const n = meeting(scene, tc, spaces.E.slide(2));
   const k = (n * Math.max(1, Math.round(8 / n))) / Math.PI; // units of the strip to a radian
   const [outer, inner] = [1, -1].map((y) => 0.54 * Math.exp(y / k));
   return {
@@ -123,6 +127,28 @@ function ring(scene, tc) {
     ...oneWay(round, (angle) => spaces.E.slide(k * angle)),
   };
 }
+
+const plane = {
+  id: 'plane',
+  name: 'Flat plane',
+  kind: 'E',
+  ...infinite,
+  fits: true,
+  toModel: (z) => [...z, 1],
+  fromModel: (p) => p.slice(0, 2),
+  glsl: 'return vec3(z,1.);',
+  backGLSL: 'return p.xy;',
+};
+// A plane that lies on a ball. For 2222 a radius of that is so many `units`, and more where the lattice is larger, so
+// that a cell of it looks as large on every surface, as in the full app. It holds a cell of the surface for each turn
+// about the highest center, and twice as many with a mirror or a glide.
+const laid = (units, maps) => (scene, tc) => {
+  const turns = Math.max(1, ...scene.features.map((f) => f.order ?? 1));
+  const cells = scene.walls.some((w) => w.what.flip) ? 2 * turns : turns;
+  const setting = units * Math.sqrt(Math.max(1, cells / 2));
+  const repeat = scene.repeat.map((d, i) => d * meeting(scene, tc, spaces.E.slide(d, i * quarter)));
+  return { ...maps(setting), uniforms: { setting }, swatch: { chart: plane, repeat } };
+};
 
 // Translations of the hyperbolic plane across and up the picture.
 const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
@@ -169,39 +195,33 @@ export const charts = [
       return (t) => compose(up(-from), across(t * run), up(mix(from, to, t)));
     },
   },
-  {
-    id: 'plane',
-    name: 'Flat plane',
-    kind: 'E',
-    ...infinite,
-    fits: true,
-    toModel: (z) => [...z, 1],
-    fromModel: (p) => p.slice(0, 2),
-    glsl: 'return vec3(z,1.);',
-    backGLSL: 'return p.xy;',
-  },
+  plane,
   // The plane seen from a ball that lies on it, straight through its middle. Leave out the
-  // last thousandth, where cells are too far away for the fold and too small to see.
+  // last thousandth, where all is infinitely far.
   {
     id: 'proj',
     name: 'Projective disc',
     kind: 'E',
     ...discEdge,
     inset: 0.02,
-    toModel: ([x, y]) => [...times(5.2 / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
-    fromModel: ([x, y]) => times(1 / Math.hypot(5.2, x, y), [x, y]),
-    glsl: 'return vec3(5.2*z/sqrt(1.-min(.998,dot(z,z))),1.);',
-    backGLSL: 'return p.xy/length(vec3(p.xy,5.2));',
+    on: laid(2.6, (k) => ({
+      toModel: ([x, y]) => [...times(k / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
+      fromModel: ([x, y]) => times(1 / Math.hypot(k, x, y), [x, y]),
+    })),
+    glsl: 'return vec3(setting*z/sqrt(1.-min(.998,dot(z,z))),1.);',
+    backGLSL: 'return p.xy/length(vec3(p.xy,setting));',
   },
   // The plane on a ball, by stereographic projection. All its far points are one pole.
   {
     kind: 'E',
     ...turning,
-    toModel: (z, ball = lean) => [...times(4.2, stereographic.fromModel(turning.toModel(z, ball))), 1],
-    fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / 4.2, y / 4.2]), ball),
+    on: laid(2.1, (k) => ({
+      toModel: (z, ball = lean) => [...times(k, stereographic.fromModel(turning.toModel(z, ball))), 1],
+      fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / k, y / k]), ball),
+    })),
     glsl: `vec3 p = ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));
-      return vec3(4.2*p.xy/above(p),1.);`,
-    backGLSL: `vec2 u = p.xy/4.2;
+      return vec3(setting*p.xy/above(p),1.);`,
+    backGLSL: `vec2 u = p.xy/setting;
       float k = 2./(1.+dot(u,u));
       vec3 seen = vec3(k*u,k-1.)*ball;
       return seen.z > 0. ? seen.xy : vec2(2.);`,

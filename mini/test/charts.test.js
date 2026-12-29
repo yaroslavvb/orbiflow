@@ -1,9 +1,12 @@
 // charts.js. The map of each chart, and back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { catalog } from '../catalog.js';
 import { charts, chartGLSL } from '../charts.js';
-import { spaces } from '../math.js';
-import { close, shaped } from './kit.js';
+import { fold } from '../fold.js';
+import { TAU, mul, range, spaces } from '../math.js';
+import { assign } from '../time-color.js';
+import { close, dice, load, shaped } from './kit.js';
 
 test('a chart is invertible on its visible interior and defines both shader functions', () => {
   assert.equal(new Set(charts.map((c) => c.id + (c.kind === 'rosette'))).size, charts.length);
@@ -37,6 +40,42 @@ test('a ball can stand any way under its model, also with the farthest point in 
       // That point itself is infinitely far, but no number.
       assert.ok(chart.toModel([0, 0], half).every(Number.isFinite), chart.kind);
     }
+});
+
+test('the swatch of a plane has one whole repeat of the pattern, with its inks and its clocks', () => {
+  const { E } = spaces;
+  const roll = dice(7);
+  const some = (k, n) => range(k).map(() => Math.floor(n * roll()));
+  let told = 0;
+  for (const sig of catalog.filter((sig) => load('#k=' + sig).chart.kind === 'E')) {
+    const { scene, chart } = load(`#k=${sig}&chart=proj`);
+    const { length } = scene.generators;
+    const all = [{}];
+    for (let i = 0; i < 300 && all.length < 8; i++) {
+      const [n, m] = [1 + Math.floor(8 * roll()), 1 + Math.floor(12 * roll())];
+      try {
+        all.push(assign(scene, { n, m, col: some(length, n), time: some(length, m), rev: some(length, 2) }));
+      } catch {
+        // The group does not allow that one.
+      }
+    }
+    for (const input of all) {
+      const tc = assign(scene, input);
+      const { repeat } = charts.find((c) => c.id === 'riemann').on(scene, tc).swatch;
+      told += repeat.some((d, i) => d > chart.swatch.repeat[i]);
+      repeat.forEach((d, i) => {
+        // The same place of the cell, in the same copy but for whole turns.
+        const place = { matrix: E.lift([0.3, 1.1, 1]), copy: [0.1, 0.2, 1, 1] };
+        const [here, there] = [place, { ...place, matrix: mul(E.slide(d, (i * TAU) / 4), place.matrix) }];
+        const [a, b] = [here, there].map((pose) => fold(scene, tc, pose));
+        close(b.matrix, a.matrix, sig, 1e-6);
+        const [shift, delay, ...signs] = b.copy.map((x, k) => (k < 2 ? x - a.copy[k] : x));
+        close([shift, delay], [shift, delay].map(Math.round), `${sig} ${tc.token}`, 1e-6);
+        assert.deepEqual(signs, a.copy.slice(2), sig);
+      });
+    }
+  }
+  assert.ok(told > 40, 'inks and clocks make it longer');
 });
 
 test('the log-radial disc shows as much as suits the surface', () => {

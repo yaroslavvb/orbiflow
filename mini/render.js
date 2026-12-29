@@ -8,6 +8,7 @@ import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL from './render/smear.js';
 import { stopwatch } from './render/stopwatch.js';
+import { layout, swatchGLSL } from './render/swatch.js';
 
 // From 3000 pixels a second on, on a dense screen, the passes before the last one draw half as
 // many pixels, or a flick would take longer than there is time. The blur is then far longer than
@@ -51,11 +52,12 @@ const sampleGLSL = `
 //
 // A float has seven digits, too few for a point far out. So what folds is the frame that
 // stands at the pixel.
-const pictureGLSL = `
+const pictureGLSL = ({ swatch }) => `
   uniform mat3 base; // what the numbers of the walls and the camera are seen from
   uniform vec4 camera, tile;
   uniform float time;
   uniform float fine; // the size of this pass beside that of the canvas
+  ${swatch ? swatchGLSL : ''}
   void main() {
     vec2 z = through();
     vec3 q = toModel(z,ball);
@@ -63,6 +65,7 @@ const pictureGLSL = `
     float rim = chartEdge(z)*lens.z;
     if (rim < 0.) { result = vec4(0.,0.,0.,1.); return; }
     vec4 frame = after(camera,tile.w,stand(q)), copy = tile;
+    ${swatch ? 'vec2 at = comeHome(frame);' : ''}
     Sample s;
     fold(frame,copy);
     mat3 there = base*matrixOf(frame,copy.w);
@@ -74,7 +77,8 @@ const pictureGLSL = `
     s.uv = toPage(project(s.p));
     s.shift = copy.x; s.clock = copy.yz; s.hand = copy.w;
     s.phase = fract(s.clock.x + s.clock.y*time/PERIOD);
-    vec3 color = min(1.,rim*dpr)*mix(border,mark(s,paint(s)),smoothstep(.25,1.45,rim));
+    vec3 color = mark(s,${swatch ? 'paintSmall(s,at)' : 'paint(s)'});
+    color = min(1.,rim*dpr)*mix(border,color,smoothstep(.25,1.45,rim));
     result = vec4(more == 1 ? lightOf(color) : color,1.);
   }`;
 
@@ -93,10 +97,11 @@ function halfway({ G, sides, center }, matrix) {
 
 export function renderer(canvas, run, rebuilt) {
   const programs = {}; // all that the page has had built, by their text
-  const { gl, offscreen } = gpu(canvas); // the sheets between two passes, which serve every view
+  const { gl, offscreen, field, mipmap } = gpu(canvas); // of the sheets that serve every view
   const watch = stopwatch(gl);
   let current = {};
   let small; // whether the passes before the last one draw fewer pixels
+  let sheet; // the swatch
   // Another chart replaces only the shaders of the display. Another assignment of
   // colors or times changes the neighbors in the atlas and restarts the fluid.
   function configure({ scene, print, chart, tc }) {
@@ -104,16 +109,19 @@ export function renderer(canvas, run, rebuilt) {
     // A chart is told by its id, for every state has a chart object of its own.
     if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
-    const looking = scene.glsl + chartGLSL(chart) + lensGLSL;
+    const looking = (chart) => scene.glsl + chartGLSL(chart) + lensGLSL;
     const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
+    const painting = sampleGLSL + print.glsl + marks.glsl(scene);
+    const pass = (chart) => owner.pass(looking(chart) + painting + pictureGLSL(chart), values);
     try {
       const next = {
         scene,
         print,
         tc,
         chart: chart.id,
-        pass: owner.pass(looking + sampleGLSL + print.glsl + marks.glsl(scene) + pictureGLSL, values),
-        smear: owner.pass(looking + smearGLSL),
+        pass: pass(chart),
+        swatch: chart.swatch && { ...chart.swatch, pass: pass(chart.swatch.chart) },
+        smear: owner.pass(looking(chart) + smearGLSL),
         simulation: restart ? print.create?.(owner, scene, run, tc) : current.simulation,
         memory: restart ? owner : current.memory, // which has the fields of the simulation
         before: [], // the last pictures of this view, of which more is known later
@@ -167,7 +175,8 @@ export function renderer(canvas, run, rebuilt) {
     const passes = smear(close / dpr);
     const sheets = passes.map((_, i) => offscreen(fine)[i % 2]); // what each of them reads
     // Both programs are offered all of this, and take by name what they read.
-    const all = { ...uniforms, ...picture.uniforms, ...halfway(scene, matrix), size, dpr, lens, ball, tile, time };
+    const values = { ...uniforms, ...picture.uniforms, ball, tile, time };
+    const all = { ...values, ...halfway(scene, matrix), ...cutSwatch(values), size, dpr, lens };
     const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
       current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
@@ -175,6 +184,17 @@ export function renderer(canvas, run, rebuilt) {
     show(sheets[0]);
     passes.forEach((pass, i) => spread(sheets[i + 1], pass, sheets[i]));
     return true;
+  }
+  // The swatch of this moment, for a chart that needs one. The same shader draws it as in the flat chart.
+  function cutSwatch(values) {
+    if (!current.swatch) return;
+    const { repeat, pass } = current.swatch;
+    const { width, height, ...view } = layout(repeat, current.scene.inradius);
+    sheet = field(width, height, { mipmaps: true, repeats: true }, sheet);
+    const plain = { show: 0, highlight: 0, dpr: 1, fine: 1, more: 1 };
+    pass(sheet, { ...values, ...halfway(current.scene, I3), ...plain, ...view });
+    mipmap(sheet);
+    return { swatch: sheet, repeat };
   }
   // A card builds a pass for each kind of target when it first draws there, which can take
   // a tenth of a second. Do that with the first picture and not under the first touch. One
