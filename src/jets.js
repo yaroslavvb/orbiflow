@@ -11,7 +11,7 @@ import { torusUv } from './fluid-domain-flat.js';
 import { slotsFor } from './color-sym.js';
 import { copiesOn, isAlone, onPiece, inksRound } from './tc-inks.js';
 import { shapeOfKey } from './fluid-domain-key.js';
-import { TC_MAX_JETS } from './tc-kernel.js';
+import { TC_MAX_JETS, tcLocate } from './tc-kernel.js';
 import { JET_INKS } from './ink-palette.js';
 import { MAX_BETWEEN, isBetween } from './jet-between.js';
 import { cellAt, gridCarries, jetRadius, jetNozzles } from './jet-nozzles.js';
@@ -122,6 +122,17 @@ function pushesAt(z, t, l) {
 /** What a jet or a well has of the copy that its nozzle `nz` was laid in (tcNozzles). `beatBy`: the number that a jet has its beat by (jet-packets.js): which nozzle it is of, or the number that is a place's own, whatever others there are (jet-between.js). */
 const copyOf = (nz) => ({ tcv: nz.tcv, src: nz.src, beatBy: nz.index ?? nz.src, tcc: nz.tcc, tct: nz.tct || 0, tcr: nz.tcr || 0 });
 
+/**
+ * Where on the piece the jet J is laid (foldPoint). One that stands on a wall over which the colors or the times change is in two copies at once, and which of them it was laid in was a matter of rounding: each side of the wall had its half of the ball, and of its
+ * stream, in an ink of its own, one ball in each funnel of ff in three colors (seen Tue 29 Dec 2026). It is of the copy that it blows into, `tcv`, a hair ahead of there, or to its left where it blows along the wall.
+ */
+const HAIR = 2e-4;
+function foldJet(domain, J) {
+  const at = [J[2], J[5], J[8]], f = foldPoint(domain, at), { tc, times, midInv, walls } = domain, [x, y, z] = f.q;
+  if (!times || !walls.some(({ w, colorSwap }) => colorSwap && Math.abs(z * w[2] - x * w[0] - y * w[1] - z) < 1e-6 * z)) return f;
+  const ahead = at.map((v, i) => v + HAIR * (J[3 * i] + 0.3 * J[3 * i + 1]));
+  return { ...foldPoint(domain, ahead), tcv: tcLocate(tc, midInv ? apply(midInv, ahead) : ahead).vi };
+}
 /** The nozzles laid on the fluid's piece, but for those that stand where its grid cannot carry a stream. */
 function layJets(domain, nozzles, maxJets) {
   const K = domain.kind, tc = domain.tc, jets = [];
@@ -131,11 +142,11 @@ function layJets(domain, nozzles, maxJets) {
     const base = { index: copiesOn(domain) === 1 ? nz.index ?? jets.length : jets.length, kind: nz.kind, fi: nz.fi, order: nz.order, part: nz.part || 0, sway: nz.sway, gain: nz.gain, turn: nz.turn || 0, radius: r, base: nz.base || r, sub: nz.sub || 0, up: nz.up || 0, ...(tc ? copyOf(nz) : null) };
     if (nz.ink !== undefined) Object.assign(base, { ink: nz.ink, id: nz.id });
     if (K === 'H') {
-      const f = foldPoint(domain, [J[2], J[5], J[8]]), q = f.q, z = toDisc(q);
+      const f = foldJet(domain, J), q = f.q, z = toDisc(q);
       // (among copies one out where the grid is coarse stays too: its jet is blurred there, and it is there)
       if (!(z[0] * z[0] + z[1] * z[1] < 0.985) || (isAlone(domain) && !gridCarries(domain, z))) continue;
       const { ahead, left } = pushesAt(z, apply(f.M, [J[0], J[3], J[6]]), apply(f.M, [J[1], J[4], J[7]]));
-      jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q), f.colorPerm?.[2]) });
+      jets.push({ ...base, q, ahead, left, ...(domain.times ? { inkAt: f.colorPerm, tcv: f.tcv ?? nz.tcv } : null), copies: codeCopies(domain, distinctH(nearbySplatCopies2(domain, q, ahead, left, r, MAX_SPLAT_COPIES), r, q), f.colorPerm?.[2]) });
     } else if (K === 'E') {
       const na = Math.hypot(J[0], J[3]) || 1, nl = Math.hypot(J[1], J[4]) || 1;
       jets.push({ ...base, uv: torusUv(domain, J[2], J[5], 0.14), ahead: [J[0] / na, J[3] / na], left: [J[1] / nl, J[4] / nl] });

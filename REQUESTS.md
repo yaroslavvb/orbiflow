@@ -35613,3 +35613,45 @@ Two parts, the lit marks (n-1228-121802, above) and the first motion (above), jo
 - *Every shader's text on a real card*: 249 texts of 42 files, all build but the one that is known and that nothing draws with.
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
+
+## Tue 29 Dec 2026 · The Jets on the geodesic strip are as crisp out in the funnels as in the middle, and each of their balls has one color · found in the page's own measure of his visit of 08:59, no note of his
+
+He played `ff` on the geodesic strip in the Jets that morning, eight minutes on the laptop, at build `02bdba4`. The page itself called the picture blurry: 4.8 px of the screen to a texel of ink, where one is crisp. No note came. It was taken up under his ask of Sat 26 Dec 2026, *"go through requests and keep improving the main orbiflow app"*.
+
+**Class.** The Jets and the Fluid on the geodesic strip, for `ff`, `f×`, `f∗` and `22f`, at every Length and zoom, on every screen; and every jet that stands on a wall of the fluid's piece over which the colors or the times change, on every surface and in every view.
+
+**Found.**
+
+1. *The ink was spread over the wrong part of the strip.* The finer window lay over all that the pane shows, nine and a half units of the line, though the picture comes again after 2.4. So it had too few texels for the funnels, where the strip is stretched two and a half times and more. On a short tube (Length .8), on `f×`, on `22f` and in a picture zoomed out it did not open at all.
+2. *Some balls had two colors.* In three colors one ball in each of `ff`'s funnels was half green and half blue, cut by a straight line, and so was its stream. It stood just where one repeat of the surface ends and the next begins, and each side told it by its own color. `f∗` had one too.
+
+**Built.**
+
+- *The window lies over one round of the picture*, and is read again and again as far as the pane goes, as the ring's is (`stripWindow` in `src/fluid-child-plan.js`, `windowRound` in `src/fluid-ring-round.js`). What flows out of it on one side comes in on the other. With three colors or three times a round is three repeats.
+- *A jet on such a wall is of the copy that it blows into*, in color and in time (`foldJet`, `src/jets.js`). No other jet moved.
+
+| | before | now |
+| --- | ---: | ---: |
+| His view, his laptop's window: px to a texel, at the worst | 4.77 | 2.67 |
+| the same in the middle | 1.91 | 1.07 |
+| `ff` at Length .3; `22f`; `ff` on a phone, at the worst | 2.49; 3.12; 5.15 | 1.25; 2.23; 3.63 |
+| How steep an edge is, his view, in the funnels | 1 | 1.3 to 1.5 |
+| The time of a picture on the mini, `ff` | 12.2 ms | 10.9 ms |
+| the same where no window opened before: `f×`; `22f`; Length .8 | 8.2; 7.9; 7.6 | 13.8; 11.4; 11.3 |
+
+**The price** is that last row: such a view costs what `ff` always did. On a phone's window they cost what they did.
+
+**Seen on the way, and mended before it went out.**
+
+- Zoomed out, the first build of this was noise from seven units out to the left. A card works out `asinh(x)` as the logarithm of x + √(x² + 1), which has no digit left where x is a large number below nothing. The strip's own places were told right for that reason, and the window's were not.
+- With three times on `ff`, two of the three jets on one wall came to the same time and none to the third: which side of the wall a jet came to was a matter of rounding.
+
+**Checks.** `test/strip-round.test.js` holds the window, and every pixel's place in it, on the four surfaces, at 12 looks and under their laws; `test/jet-on-a-wall.test.js` holds the jets of 80 pieces, all that carry colors or times on their walls. The stand-in card of the tests (`test/_glsl-card.js`) now has the real card's `asinh`: with the first build's words the noise fails a test that stood already. A new section of the browser's checks sets each repeat of the strip, zoomed out, beside the next. In the noise 527 cells were off by more than 5% of white, and now none is. 21 views were looked at beside the page before, standing, and nine under the same hand: no pop, no seam.
+
+By principle: 0, the class; 2, nine views under the same hand; 7, a ball's color is all that changed; 8, the table; 10, the page had counted the blur itself; 11, below.
+
+**Known.** Zoomed out, what lies more than two and a half units out in a funnel is as coarse as it was: the window ends there.
+
+**Not tried.** His laptop's own screens, his iPads, his phones, Safari.
+
+**Waiting for his look** · the laptop: [`ff` on the geodesic strip, in the Jets](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets), out in the funnels · [the same in three colors](https://yaroslavvb.github.io/orbiflow/#k=ff&c=2.4_0_1&chart=geodesic&print=jets&tc=c3.1).
