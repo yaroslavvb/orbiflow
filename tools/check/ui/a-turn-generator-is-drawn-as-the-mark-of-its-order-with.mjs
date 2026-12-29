@@ -112,5 +112,19 @@ section('his notes of Fri 11 Dec 2026, 15:37 and 18:26 ("use the crystallographi
   }
   const read = said.filter((r) => !r.none), unlike = read.filter((r) => !(r.asked >= 3 && r.steps.length === 1 && r.steps[0] * r.order === r.m * r.of));
   ok(read.length >= 9 && read.some((r) => r.m > r.order / 2) && unlike.length === 0, 'in the Clocks each scroll round a lit mark, taken a step round it counter-clockwise, comes on one that is as many colors on as the mark says', `(${read.length} marks; ${(unlike.length ? unlike : read).slice(0, 6).map((r) => JSON.stringify(r)).join(' ')})`);
+
+  // (an assignment waits while a print is up that shows none of it, and the Scrolls show its colors alone. The card has no rows for a print then: the turn is lit from Play's list)
+  const under = [];
+  for (const [text, prints] of [['c4.1.1', { jets: 1, chain: 0, draw: 1 }], ['t4.1.1', { clocks: 1, scrolls: 0 }]]) {
+    const { ctx, page } = await openBare(ipad, `k=442&print=jets&tc=${text}`);
+    for (const [print, m] of Object.entries(prints)) {
+      await page.evaluate((p) => { window.orbiflow.setPrint(p); window.orbiflow.path.open(); }, print); await waitFrames(page, 8);
+      await page.hover('#path-ways [data-way^="orbit.4"]'); await page.waitForFunction(() => window.orbiflow.tc().over.mark, null, { timeout: 5000 }).catch(() => null); await waitFrames(page, 4);
+      under.push({ is: `${text} under ${print}`, m, says: await page.evaluate(() => window.orbiflow.tc().over.mark?.m ?? null) });
+      await page.mouse.move(5, 5); await page.evaluate(() => window.orbiflow.path.close());
+    }
+    await ctx.close();
+  }
+  ok(under.every((r) => r.says === r.m), 'lit from Play\'s list it is the same screw, and plain under a print that shows nothing of what is on', `(${under.map((r) => `${r.is}: 4 over ${r.says}`).join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 5, { id: 'sec:53d05ea759e0' });
