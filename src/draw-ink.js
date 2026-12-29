@@ -116,10 +116,10 @@ export function createDrawInk() {
     // one longer than half the picture: a wheel lost its spokes on the way in, a large one at 8 to 14 times and any from about 100 times on)
     if (depth >= (wholeNow ? 24 : 4)) return;
     const i1 = nRun - 1, i0 = i1 - 1;
-    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1], bAlong = A[i1], bAcross = B[i1], bOk = OK[i1];
     // (and the line is broken there: its chord might go across the picture)
-    if (C.inverted && pastPicture(i0, i1)) { nRun--; push(0, 0, 0, 0); push(bx, by, bs, bOk, bAlong, bAcross); return; }
+    if (C.inverted && pastPicture(i0, i1)) { const x = X[i1], y = Y[i1], k = S[i1], ok = OK[i1], a1 = A[i1], b1 = B[i1]; nRun--; push(0, 0, 0, 0); push(x, y, k, ok, a1, b1); return; }
     if (!OK[i0] || !OK[i1]) { if (!wholeNow && !(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
+    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1], bAlong = A[i1], bAcross = B[i1], bOk = OK[i1];
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
