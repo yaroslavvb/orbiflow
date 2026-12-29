@@ -45,7 +45,7 @@ section('two taps on one place bring the picture nearer there, twice as large, b
         return page.evaluate(async ([says, zip]) => {
           const O = window.orbiflow, T = window.__taps, zooms = [T.zoom()];
           await T.go(40, (i) => { zooms.push(T.zoom()); if (says === 'moving' ? i === 8 : i >= 6 && i <= 8) T.take(says === 'moving' ? 'moving' : `sharp${8 - i}`); return i > 25 && !zip ? zooms.at(-1) !== zooms.at(-2) : undefined; });
-          // (on a clock that is stepped the card's word on a picture at rest comes late, and the first of any zoom, by a pinch and a wheel too, may be held against one of seconds before, whose light is the same to half a percent)
+          // (on a clock that is stepped the card's word on a picture at rest comes late, and the first of a zoom, by a pinch too, may be held against one of seconds before, whose light is the same to half a percent)
           return { zooms, pops: O.fidelity.get().events.filter((e) => !(e.dtMs > 1000)).map((e) => e.channel || e.kind), scale: window.visualViewport.scale, chosen: String(window.getSelection()).length, down: window.scrollY };
         }, [says, /zip=/.test(hash)]);
       };
