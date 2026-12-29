@@ -16,7 +16,7 @@ export const EUCLID_WALLPAPER_CHARTS = ['plane', 'proj', 'riemann', 'inverted'];
 // ring was the first: "make this original circular one the default, and the strip should be the second view".)
 export const EUCLID_FRIEZE_CHARTS = ['plane', 'ring'];
 export const EUCLID_ROSETTE_CHARTS = ['plane', 'riemann'];
-export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'inverted', 'ring'];
+export const EUCLID_CHARTS = ['plane', 'proj', 'riemann', 'ring', 'inverted'];   // (the first four in the order of their numbers, EUCLID_CHART_IDS)
 
 export const EUCLID_CHART_IDS = {
   plane: PLANE_ID,
@@ -305,6 +305,15 @@ export function euclidChartGeom(chart, W, H, opts = {}) {
 /** The radius (px) at which the conformal ring draws the height y of a frieze's strip. */
 export const ringRadius = (G, y) => G.ringMid * Math.exp(Math.max(-6, Math.min(6, y / G.ringKappa)));
 
+export const isInverted = (G) => !!G && G.chart === 'inverted';
+/** How far infinity is from the picture's farthest corner on the inverted plane, and where it stands: { x, y, past: that way, px, k: the px that the place at |w| = 1 is from it, unit: how many px a unit of the plane has at the ring a cell from its origin }. */
+export function invertedAt(G) {
+  const { cx, cy, Rpx, stereoR, riemannView: M, W, H } = G, x = cx - Rpx * M[2], y = cy + Rpx * M[5];
+  return { x, y, k: 2 * Rpx * stereoR, unit: 2 * Rpx * stereoR * (G.cellScale || 1) ** 2, past: Math.hypot(Math.max(Math.abs(x), Math.abs(W - x)), Math.max(Math.abs(y), Math.abs(H - y))) };
+}
+/** The inverted plane shows a disc of the plane, r about a place `far` from the plane's origin, as a disc too: by how much its middle stands farther from infinity than the place itself does, and its radius, px. With the origin in it, it is all that lies outside of a circle (both less than 0). */
+export function invertedDisc(k, far, r) { const l = far * far - r * r || 1e-12; return { out: (far * far) / l, r: (k * r) / l }; }
+
 const _from = [0, 0], _seen = { x: 0, y: 0, up: 0, px: 0 };
 /**
  * Project a world point p = [x, y, 1] (or [x, y]) into existing [sx, sy, k] array `out`. (Riemann's sphere is asked by a place of its own picture, here and below, so
@@ -470,6 +479,28 @@ export function euclidMarkAngle(G, p, dir) {
   const dx = vx * c + vy * s;
   const dy = vx * s - vy * c;
   return Math.atan2(dy, dx);
+}
+
+/**
+ * How far the inverted plane may run on by itself (a throw, or two fingers' slide on a trackpad): so far that infinity, round which all of the pattern lies, stays as near to the pane's middle as leaves that more than one
+ * piece. For r px from infinity a piece is some r² / (Rpx's own size at that zoom) px wide, and the picture was one color after a few strong throws. (His word of Mon 28 Dec 2026, about 20:00: "yes, feel free to limit the
+ * flings in this way". What a hand has hold of goes with it wherever it likes.)  → { room(x, y): so many px of that way, down the screen y, as open-wall.js has it; most: that far in all; at: where infinity is, px from the
+ * pane's middle }; null on every other chart
+ */
+export function throwWall(G) {
+  if (!isInverted(G)) return null;
+  const { cx, cy, Rpx, RpxBase, zoom, W, H, riemannView: M } = G, side = Math.min(W, H), most = Math.sqrt(RpxBase * zoom * side), x0 = cx - Rpx * M[2] - W / 2, y0 = cy + Rpx * M[5] - H / 2;
+  return {
+    most, at: [x0, y0],
+    room(x, y) {
+      const far = Math.hypot(x, y);
+      if (!(far > 0)) return Infinity;
+      // (along that way to where it leaves the circle; from outside of it, only what comes nearer)
+      const along = (x0 * x + y0 * y) / far, aside = most * most - x0 * x0 - y0 * y0, d = along * along + aside;
+      if (aside < 0 && along >= 0) return 0;
+      return d > 0 ? Math.max(0, Math.sqrt(d) - along) : -along;
+    },
+  };
 }
 
 /**

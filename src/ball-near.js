@@ -215,10 +215,12 @@ float ballRim(float room) { return -room / (1.0 + sqrt(max(0.0, 1.0 - uBall1.x *
 vec2 ballOut(vec2 d) { return normalize(uBall0.zw + uBall1.x * d); }   // (and the way out to it from there)
 // That place of the ball on its tangent at the anchor, px, by the angles that things have there; m: how much smaller things are on the ball than there.
 vec2 ballFlat(vec3 e, out float m) { m = 1.0 - 0.25 * uBall1.x * uBall1.x * dot(e, e); return (e.xy - uBall0.zw * (uBall1.y * dot(e.xy, uBall0.zw) + e.z)) / m; }
+// 1 - b s of that place. (A pixel at infinity itself, as the middle one of the inverted plane is where the pane is an odd number of px wide and high: a place far out beside it, or it had the anchor's own, and a step of nothing)
+vec2 ballDen(vec2 s) { vec2 den = vec2(1.0, 0.0) - ballMul(uBall2.zw, s); return dot(den, den) < 1e-12 ? vec2(1e-6, 0.0) : den; }
 // And on the plane, told from the anchor's place. px: how many px of the ball the plane's unit has there.
 vec2 ballPlane(vec3 e, out float px) {
   float m;
-  vec2 s = ballFlat(e, m), den = vec2(1.0, 0.0) - ballMul(uBall2.zw, s);
+  vec2 s = ballFlat(e, m), den = ballDen(s);
   float l = max(1e-12, dot(den, den));
   px = max(1e-9, m * l * uBallPx);
   return ballMul(uBall2.xy, vec2(dot(s, den), s.y * den.x - s.x * den.y) / l);
@@ -228,7 +230,7 @@ vec2 ballPlane(vec3 e, out float px) {
 export const BALL_STEPS_GLSL = `
 vec2 ballStep(vec3 e, vec3 de) {
   float m;
-  vec2 p = uBall0.zw, s = ballFlat(e, m), den = vec2(1.0, 0.0) - ballMul(uBall2.zw, s);
+  vec2 p = uBall0.zw, s = ballFlat(e, m), den = ballDen(s);
   float l = max(1e-12, dot(den, den));
   vec2 g = ballMul(uBall2.xy, vec2(den.x * den.x - den.y * den.y, -2.0 * den.x * den.y)) / (l * max(l, 1e-9 / uBallPx) * m);
   return ballMul(g, de.xy - p * (uBall1.y * dot(de.xy, p) + de.z) + (0.5 * uBall1.x * uBall1.x * dot(e, de)) * s);

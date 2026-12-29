@@ -313,6 +313,12 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.steps(), 0, 'rest phase sweep keeps spatial camera shutter steps === 0');
   assert.equal(P.stats().scale, 1, 'rest phase sweep keeps full 1:1 resolution');
 
+  // 6b) and on the inverted plane, whose ball is 128 times larger, the fronts go by the scale that the picture has, and not by that at the far side of the ball: they took all seven moments there at rest
+  const Ginv = euclidChartGeom('inverted', 443, 771, { subtype: 'wallpaper', zoom: 1 }), rest = { set, W: 443, H: 771, dpr: 2, G: Ginv, V: V0, still: false, dark: true, ground: [19, 19, 23], shutter: 2, period: 6 };
+  P.forget(); P.draw({ ...rest, kinds: kRest1, open: 0, at: 200 }); P.draw({ ...rest, kinds: kRest2, open: 0.0167, at: 216.7 });
+  assert.ok(uniforms.get('uTaps') >= 1 && uniforms.get('uTaps') < 7, `${uniforms.get('uTaps')} moments`);
+  P.forget(); P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: V0, kinds: kRest2, still: false, dark: true, ground: [19, 19, 23], shutter: 2, open: 0, period: 6, at: 217 });
+
   // 7) Coupled camera pan + phase sweep populates trailing uBack array and uDPhi alongside P.taps() > 0
   uniforms.clear();
   const kRest3 = [{ ink: [0.95, 0.55, 0.2], ph: 0.306 }, { ink: [0.25, 0.7, 0.95], ph: 0.806 }];
@@ -336,6 +342,13 @@ test('createBallPainter supports proj and riemann, caches cell draws when unchan
   assert.equal(P.draw({ set, W: 443, H: 771, dpr: 2, G: Griem, V: [1, 0, 0.24, 0, 1, 0, 0, 0, 1], kinds: kRest3, still: false, dark: true, ground: [19, 19, 23], shutter: 0, open: 0.0167, period: 6, at: 250 }), true);
   assert.equal(uniforms.get('uTaps'), 0);
   assert.equal(uniforms.get('uDPhi'), 0);
+
+  // 10) on the inverted plane Play goes on the plane, and far out it brings that back by whole cells (play-laps.js): a step has its exposure, and the leap back has none
+  const far = { set, W: 443, H: 771, dpr: 2, G: euclidChartGeom('inverted', 443, 771, { zoom: 1 }), kinds: kRest3, still: true, dark: true, ground: [19, 19, 23], shutter: 2 }, stood = (x) => [1, 0, x, 0, 1, 0, 0, 0, 1];
+  P.forget(); P.draw({ ...far, V: stood(31.99), at: 400 }); P.draw({ ...far, V: stood(32.01), at: 416.7 });
+  assert.ok(P.taps() > 0, 'a step of Play');
+  P.draw({ ...far, V: stood(0.01), at: 433.4 });
+  assert.equal(P.taps(), 0, 'a leap is no motion');
 });
 
 // (an iPad takes the contexts of a page that was put away. This one is there before its first picture, so it can be taken before it too:

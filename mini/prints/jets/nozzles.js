@@ -8,7 +8,7 @@ import { TAU, clamp, compose, dot, flip, horo, minus, placeOf, rotation, sum, un
 // Whether a wall moves the inks or the clock.
 const moves = ([shift, delay, way]) => shift || delay || way < 0;
 
-function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
+function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius, large) {
   const left = TAU / 4;
   const right = -left;
   const back = TAU / 2;
@@ -32,10 +32,10 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     const turn = (i % 2 ? 0.75 : 0.25) * wedge;
     return [jet(home, turn, apart(radius, wedge), 3.6 / order ** 2, { sway: 0.4, wander: 0.25 })];
   }
-  // Run on a mirror, where a jet is its own image and cannot sway. A mirror that moves the clock or
-  // the inks would split it. Between two of those keep to the middle. On a sphere the four petals of
-  // a right angle would close into two, so spread them. The streams about a corner of high order are
-  // thinner.
+  // Run on a mirror, where a jet is its own image and cannot sway. A large nozzle stands beside it, and
+  // makes one plume with its image. A mirror that moves the clock or the inks would split them. Between
+  // two of those keep to the middle. On a sphere the four petals of a right angle would close into two,
+  // so spread them. The streams about a corner of high order are thinner.
   function corner({ home, order }) {
     const point = placeOf(home);
     const wedge = TAU / 2 / order;
@@ -47,11 +47,11 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
     // second. Look along one from its normal, for it may never end.
     const look = ({ normal }, turn) => G.frame(point, sum(point, G.dual(normal)), turn);
     const mirror = beside === b ? compose(look(walls[b], right), flip(1, -1)) : look(walls[a], left);
-    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : 0;
+    const share = alone ? 0.5 : kind === 'S' && order === 2 ? 0.44 : large ? 0.25 : 0;
     const r = radius * clamp(3.2 / order, 0.45, 1);
     const sway = share && Math.min(0.55, 0.42 * wedge + 0.12);
     const out = apart(r, (1 - share) * wedge);
-    return [jet(mirror, share * wedge, out, 0, { radius: r, sway })];
+    return [jet(mirror, share * wedge, out, large && !alone ? 0.2 : 0, { radius: r, sway })];
   }
   const cusp = ({ home }) => [jet(home, right, 0.25, 0.6), jet(compose(home, horo(0.5)), left, 0.12, 0.35)];
   function idealCorner({ home }) {
@@ -92,8 +92,8 @@ function jetsOf({ G, kind, cost, walls, vertices, features }, tc, radius) {
   });
 }
 
-export function nozzles(scene, tc) {
-  const { G, kind, cost, features, span, project } = scene;
+export function nozzles(scene, tc, large) {
+  const { G, kind, cost, walls, features, span, project } = scene;
   // The jets of a hyperbolic surface share its area, and the flares of its
   // funnels. A tube has no area of its own. Streams look about equally fast on
   // small and large surfaces.
@@ -107,16 +107,25 @@ export function nozzles(scene, tc) {
   const speed = 28 * radius * pace;
   // A push narrower than a hundredth of the cell or so would fall between the
   // texels of the flow, so widen the jet. The usual radius is that of a jet with room.
-  return jetsOf(scene, tc, radius).map((jet) => {
+  const jets = jetsOf(scene, tc, radius, large).map((jet, rhythm) => {
     const [x, y] = project(placeOf(homeOf(scene, jet.frame)));
     const fine = (span[0] + span[1]) / 240 / (1 + (G.curvature * (x * x + y * y)) / 4);
     const wide = clamp(fine, jet.radius, 2.2 * jet.radius);
-    return { ...jet, radius: wide, usual: radius, push: speed ** 2 / (2 * jet.radius) };
+    return { ...jet, rhythm, radius: wide, usual: radius, push: speed ** 2 / (2 * jet.radius) };
   });
+  if (!large) return jets;
+  // The streams about a cone or a corner leave its point still. Large nozzles have a light there in
+  // their rhythm, without a push, unless a wall there moves the clock or an ink.
+  const still = jets.filter(({ feature: { order, home } }) => {
+    const here = tc.shifts.filter((_, i) => Math.abs(dot(walls[i].normal, placeOf(home))) < 1e-6);
+    return isFinite(order) && !here.some(moves);
+  });
+  const lights = still.map((jet) => ({ ...jet, frame: jet.feature.home, radius: 1.1 * radius, push: 0 }));
+  return [...jets, ...lights];
 }
 
 // Every copy of a jet within reach of the cell, with a place and a direction in the
-// disc. No two stand in one place.
+// disc. No two stand in one place, for of those of a light one is enough.
 export function copiesOf(scene, tc, { frame, radius }) {
   const { G, walls, project } = scene;
   const reach = G.sine(4.5 * radius); // as far as a texel or a walk over the wall looks

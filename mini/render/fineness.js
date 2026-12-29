@@ -6,9 +6,9 @@ import { range } from '../math.js';
 
 // Whether the card was too slow for these pictures. For most of them it was behind, still busy with
 // the one before, and some came late for that. Safari calls us only when the card is through, so
-// there it never is behind.
+// there it never is behind. A picture beside which a film is laid anew says nothing of the others.
 function tooSlow(pictures) {
-  const behind = pictures.filter((p) => p.work.behind);
+  const behind = pictures.filter((p) => p.work.behind && !p.wet);
   return behind.length > pictures.length / 2 && behind.filter((p) => p.lost).length > 2;
 }
 

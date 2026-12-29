@@ -128,7 +128,8 @@ test('over the finer window of a flat surface every star stands where it stands 
     try {
       const area = Math.abs(J.piece.e1[0] * J.piece.e2[1] - J.piece.e1[1] * J.piece.e2[0]), S = euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, cellScale: model.cellScale || 1 }).stereoR;
       // (a ring at six times stands out of the picture, and has no window. Far in on the ball: a cell of 1500 px beside infinity)
-      const views = [2.4, chart === 'ring' ? 1.5 : 6, ...(chart === 'riemann' && J.subtype === 'wallpaper' ? [1e3, 1e6] : [])].map((Z) => {
+      // (on the inverted plane a zoom goes to smaller pieces, and it is by the picture's corners that the ink is stretched)
+      const inverted = chart === 'inverted', views = [...(inverted ? [1, 0.6] : [2.4, chart === 'ring' ? 1.5 : 6]), ...(chart === 'riemann' && J.subtype === 'wallpaper' ? [1e3, 1e6] : [])].map((Z) => {
         const v = Z > 100 ? standing({ W: J.W, H: J.H, Z, d: angleFor(area, S, Z, 1500, 0.47 * J.H), stereoR: S }) : null;
         return { Z, G: v || euclidChartGeom(chart, J.W, J.H, { subtype: J.subtype, zoom: Z, cellScale: model.cellScale || 1 }), more: v ? { cx: v.cx, cy: v.cy, Rpx: v.Rpx, riemannView: v.riemannView } : {} };
       });
@@ -139,14 +140,14 @@ test('over the finer window of a flat surface every star stands where it stands 
         assert.equal(d.u.uChildStarGain, 1, `${name}: with the stars`);
         assert.equal(read(d, 'uChildStars').w, last.grid, name); assert.notEqual(read(d, 'uChildStars'), last.lit, `${name}: their layer, and not the ink that has them on it`);
         // (a star a little beside the middle: by the picture's own program, whole)
-        const mid = chart === 'ring' ? [J.W / 2 + 0.95 * G.ringMid, J.H / 2 + 6.25] : [J.W / 2 + 31.25, J.H / 2 - 22.25];
+        const mid = chart === 'ring' ? [J.W / 2 + 0.95 * G.ringMid, J.H / 2 + 6.25] : inverted ? [0.87 * J.W, 0.14 * J.H] : [J.W / 2 + 31.25, J.H / 2 - 22.25];
         const seen = besideStar(J, G, d, mid, (sh, at) => { const [kx, ky] = d.u.uInvPxScale, o = sh.run({ gl_FragCoord: [at[0] / kx, (J.H - at[1]) / ky, 0, 1] })?.o; return o ? o[0] : 0; });
         assert.ok(seen.length >= 6, `${name}: ${seen.length} places`);
         for (const { got, want } of seen) { looked++; assert.ok(Math.abs(got - want) < 0.04, `${name}: ${got.toFixed(3)} of the star's light for ${want.toFixed(3)}`); }
       }
       if (chart === firstOf(sig) && sig !== '632') continue;
       // and with no window there is none of it: the piece's own ink has them on it
-      let bare; for (let i = 0; i < 150; i++) bare = J.frame(0.6, chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : {});
+      let bare; for (let i = 0; i < 150; i++) bare = J.frame(inverted ? 20 : 0.6, chart === 'riemann' ? { riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : {});
       for (const d of paints(bare.draws)) if (!(d.u.uChildRect[3] > 0)) assert.equal(d.u.uChildStarGain, 0, `${sig}, ${chart}: no window`);
       // nor while the console has put them out
       for (let i = 0; i < 60; i++) J.frame(2.4);
@@ -154,6 +155,22 @@ test('over the finer window of a flat surface every star stands where it stands 
     } finally { J.end(); }
   }
   assert.ok(looked > 350, `${looked} places`);
+});
+
+test('on the inverted plane a window of finer ink opens where the picture stretches the ink, and none where it does not, however far it is zoomed: there the pieces are ever smaller, and the middle of the picture is the plane\'s infinity', () => {
+  for (const [sig, device] of [['632', 'desktop'], ['632', 'phone'], ['o', 'desktop'], ['442', 'tablet']]) {
+    const J = inkOf(sig, 'inverted', device), was = {};
+    try {
+      for (const zoom of [0.5, 60, 0.5]) {
+        let last; for (let i = 0; i < 90; i++) last = J.frame(zoom);
+        const { u } = paints(last.draws).at(-1), soft = J.f.getFidelityMetrics().parentWorstPpt, name = `${sig} on a ${device} at ${zoom}: ${soft} px to a texel of the ink`;
+        assert.equal(u.uChildRect[3] > 0.2, zoom < 1, `${name}, and the window ${u.uChildRect}`);
+        // (and the meter goes by the ball that is drawn, whether or not its size is told beside the zoom)
+        was[zoom] = soft; assert.ok(zoom < 1 ? soft > 4 : soft < 0.3, name);
+      }
+      assert.ok(Math.abs(was[0.5] / was[60] / 120 - 1) < 0.02, `${sig}: as many times finer as it is zoomed in, ${JSON.stringify(was)}`);
+    } finally { J.end(); }
+  }
 });
 
 test('and in a moving picture: every program that paints it, at each of its moments, has the stars over the window\'s ink where they stand', () => {

@@ -18,11 +18,12 @@ export function flowSize({ scene: { kind, cost }, side }) {
   return side * Math.floor(Math.min(texels, 480 / side));
 }
 
-export const flowGLSL = `
+export const flowGLSL = (turned) => `
   uniform sampler2D velocity;
   uniform float dt, seconds; // a step and the time
-  // What the flow loses by the second, and how far it spreads, in areas of a texel.
-  const float DRAG = .846, SPREAD = 15.;
+  // What the flow loses by the second, and how far it spreads, in areas of a texel. It loses more where
+  // time turns round, or the streams of the two directions would wind each other into small swirls.
+  const float DRAG = ${turned ? 1.49 : 0.846}, SPREAD = 15.;
   vec2 flux(vec2 p) { return read(velocity,p).xy; }
   vec2 flow(vec2 p) { return flux(p)/scale(p); }
   float pressure(vec2 p) { return read(velocity,p).z; }

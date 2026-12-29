@@ -81,6 +81,29 @@ function lit({ seconds, hz }) {
   return gl.getError() ? 'error' : count / (width * height);
 }
 
+// How much the pictures after a change of the nozzles differ each from the one before: the mean over
+// the picture, of 255, for the largest step.
+function largestStep({ nozzle, pictures }) {
+  const gl = document.querySelector('canvas').getContext('webgl2');
+  function picture() {
+    draw(1);
+    const size = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const rgb = new Uint8Array(4 * size[0] * size[1]);
+    gl.readPixels(0, 0, ...size, gl.RGBA, gl.UNSIGNED_BYTE, rgb);
+    return rgb;
+  }
+  let last = picture();
+  let most = 0;
+  mini.change({ nozzle });
+  while (pictures--) {
+    const next = picture();
+    const sum = next.reduce((sum, level, i) => sum + Math.abs(level - last[i]), 0);
+    most = Math.max(most, (4 * sum) / 3 / next.length);
+    last = next;
+  }
+  return gl.getError() ? 'error' : most;
+}
+
 await probe(async (open) => {
   const { scene, tc } = load(hash),
     { G, walls, low, span } = scene;
@@ -114,6 +137,15 @@ await probe(async (open) => {
     await page.close();
     console.log(view, 'lit by small nozzles, balls and small ones again', shares);
     const [small, ball, again] = shares;
-    assert.ok(ball > 1.25 * small && again < 1.2 * small && again > 0.8 * small, view);
+    assert.ok(ball > 1.25 * small && ball < 0.6 && again < 1.2 * small && again > 0.8 * small, view);
+  }
+  // Under a hand on the slider the ink of a film comes up by degrees, and does not leap. Nor does that of
+  // large nozzles, whose flow is solved first while the picture stands.
+  const landing = await open('');
+  await landing.evaluate(() => draw(1200));
+  for (const nozzle of [0.7, 1, 0.2]) {
+    const step = await landing.evaluate(largestStep, { nozzle, pictures: 120 });
+    console.log('the first view, to a nozzle of', nozzle, 'in steps up to', step);
+    assert.ok(step < 4, 'the ink on film leaps');
   }
 });

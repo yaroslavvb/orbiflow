@@ -7,10 +7,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { DEVICES } from '../tools/lib/devices.mjs';
 import { CHARTS_OFFERED, chartGeom, project, unproject } from '../src/chart.js';
 import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain, tcSigOf } from '../src/fluid-domain.js';
+import { resolveViscosityTuning } from '../src/fluid-quality.js';
 import { CATALOG_TABS, famousTree, quickTrays } from '../src/famous.js';
 import { LOOKS } from '../src/famous-signs.js';
 import { peekOf, traysOf } from '../src/famous-trays.js';
 import { JET_INKS, clockInk, tcInk } from '../src/ink-palette.js';
+import { JET_LOOKS, turnedVelFade } from '../src/jet-look.js';
 import { decode as readModel, featuresOf } from '../src/model.js';
 import { scene as patternOf } from '../src/pattern.js';
 import { printOf } from '../src/prints.js';
@@ -47,6 +49,7 @@ import { fold, homeOf } from '../mini/fold.js';
 import { I3, ORIGIN, TAU, apply, compose, dot, inv, matDiff, mod, mul, placeOf, range, sum, total } from '../mini/math.js';
 import { own } from '../mini/meter/screen.js';
 import clocks from '../mini/prints/clocks.js';
+import { flowGLSL } from '../mini/prints/jets/flow.js';
 import pebbles from '../mini/prints/pebbles.js';
 import quotient from '../mini/prints/quotient.js';
 import { surface } from '../mini/surface.js';
@@ -223,7 +226,9 @@ test('Peirce covers neighbouring squares, the poles and their shared edges', () 
 test('the perspectives and their order are those of the menu of the full app', () => {
   const ids = (sig) => load('#k=' + sig).charts.map((c) => c.id);
   assert.deepEqual(ids('*642'), CHARTS_OFFERED);
-  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS);
+  // Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini").
+  assert.deepEqual(ids('*442'), EUCLID_WALLPAPER_CHARTS.filter((id) => id !== 'inverted'));
+  assert.equal(load('#k=*442&chart=inverted').chart.id, 'plane');
   // It calls the strip of a frieze a plane, and so may a link.
   assert.deepEqual(ids('*ii'), EUCLID_FRIEZE_CHARTS.map((id) => (id === 'plane' ? 'strip' : id)));
   assert.equal(load('#k=*ii&chart=plane').chart.id, 'strip');
@@ -511,6 +516,20 @@ test('Jets and Clocks use Orbiflow’s inks, in its order for every color count'
       assert.deepEqual(uniforms.tones.slice(6 * i, 6 * i + 6), [...a, ...b]);
       close(clockInks.slice(3 * i, 3 * i + 3), clockInk(n, i));
     }
+  }
+});
+
+test('the flow of the Jets loses by the second what it loses in the full app, more of it where time turns round', () => {
+  // His word of 28 December 2026: Mini "has not enough friction, which adds too many swirls".
+  const { viscosity, curl, velFade: usual } = JET_LOOKS.glow;
+  for (const [turned, fade] of [
+    [false, usual],
+    [true, turnedVelFade({})],
+  ]) {
+    const { velFade } = resolveViscosityTuning({ velFade: fade, curl, viscosity });
+    const drag = Number(flowGLSL(turned).match(/DRAG = ([\d.]+),/)[1]);
+    const lost = -60 * Math.log(velFade);
+    assert.ok(Math.abs(drag - lost) < 0.005, `${turned}: ${drag}, ${lost}`);
   }
 });
 

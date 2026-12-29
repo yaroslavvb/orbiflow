@@ -20,13 +20,17 @@
 
 /* What the Jets have to set, under the list of the prints. */
 #nozzle {
-  min-height: var(--row);
+  position: sticky; /* or a low window would hide it */
+  bottom: -5px;
+  background: var(--ground);
   margin-top: 5px;
   padding: 4px 10px 0;
   border-top: 1px solid var(--line);
   font-size: 13.5px;
   input {
     width: 100%;
+    height: var(--row);
+    margin: 0;
     accent-color: var(--accent);
   }
 }
