@@ -428,6 +428,16 @@ page's console API is `window.orbiflow`; the old record calls it `window.fn`, wh
   page twin has no copies.
 - **A bound of our own on a hand is felt as a hand that is stuck** (his note of Sun 27 Dec 2026, 20:31). Ask first what is lost without it. On the plane a picture that is slid away is gone; a ball comes round again, and needs none. And
   hold the two panes against each other under one hand before a gesture ships: the globe of the Pattern beside the open ball, twenty orientations each, showed in a minute what the wall's own tests had taken for right.
+- **A card that asks nothing hides what a browser refuses.** On Mon 28 Dec 2026 half of the reversed Jets' ink was
+  black in every browser on a print that stood, and right in the engine's lab, on its stills of all 368 reversals and
+  in 8,304 unit tests. The sampler of a table that hyperbolic pieces alone read had been left on the unit of the very
+  picture that was written. WebGL makes no such draw, throws nothing, and tells the console alone ("Feedback loop
+  formed between Framebuffer and active Texture"). Both cards ask now (`readTheirTarget` in `test/_fluid-card.js`,
+  `test/fluid-reads-no-target.test.js`). So before a sweep of stills: the built page in a browser, a view of each
+  kind, running and stopped, each layer by itself, and a warning in the console counts as a failure.
+- **A machine can draw wrongly.** Of 92 rented machines that drew in software two tore every picture that they made,
+  the live page's as well as the change's, and a small graphics card shared by several jobs gave empty ones (the same
+  day). Lay the reference beside every still, and draw an outlier again on another machine before you believe it.
 - **A test of one pass is no test of the shutter** (Mon 28 Dec 2026). The first pass laid the disc's edge as it should, the second cut it off again, and every test was green. Read the picture that comes out at the end.
 - **A stand-in card counts by the length of a program's text, and a real one does not** (Mon 28 Dec 2026). The time offsets made the fluid's texts an eighth longer, and on the tape the first picture came 0.3 s later. An M4 that never saw them builds the 27 programs that differ in 2.6 and 1.3 s, where it was 3.0 and 1.4. Give the texts to a real card before a mend is built for the tape.
 - **A clean merge can make a program that no card builds, and nothing says so** (Mon 28 Dec 2026). One lane gave a shared part of the strands' shaders a call of `proj`, another had taken that part into a program without it. Git saw no clash, no error was logged,
@@ -1216,7 +1226,13 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   Ask such a law of the picture itself, and in time as well as in place: the moment at which the two sides fit best, step by step, tells a side that is late from one that is off, and its coming and going is the jitter
   (`tools/check/helpers/turn-mirror.mjs`).
 - **Two ways to reckon one thing drift apart, each of them right.** The fluid moves its ink from cell to cell, the film by one walk. Neither is wrong, and after some seconds a plume stood elsewhere in each. A small part of the one in the other at every
-  picture holds them together; how small is read off both sides, for a large part brings its own beat (a tenth, `TOWARD`, `src/fluid-turn-shaders.js`).
+  picture holds them together; how small is read off both sides, for a large part brings its own beat. (It was a tenth. Since Mon 28 Dec 2026 both inks on show are the film's, and there is nothing to hold together.)
+- **What a texel stands for is a place with a size** (Mon 28 Dec 2026). A place of the reversed Jets was read once in a picture that was finer than its own, or that the flow had pressed together. On the balls that gave teeth, dots and spray, and each time
+  something else was blamed first: the relief, the steps of the walk, the wind. The mean over all that the place stands for took them away, along the squeeze and across it, in the layer, the cube and the window alike (`between`, `src/fluid-walk-shaders.js`).
+- **A picture is as fine as the coarsest one that it goes through** (Mon 28 Dec 2026). On his ball at 4.6 times the film's layers could have had a texel to 1.7 pixels, and every edge would have kept its steps: the window's own picture had one to 2.8. Follow a picture to the screen, and ask each
+  one on the way how many pixels its texel takes.
+- **Two dear things in one frame: move one of them before you cut it in pieces** (Mon 28 Dec 2026). The frame that made a picture of the film was also the one with the longest walk, for a frame at a picture's own moment was sent back to the picture before. Pictures that stand half a step earlier
+  made that frame the shortest walk of all: no strips, no queue, no new state (`EARLIER`, `src/fluid-turn-gl.js`).
 - **Look at the partner at the mirrored moment before a flaw of the film is looked for in the film.** At 4.6 times zoomed a curl of the backward ink on `432` ended in teeth. Another reading of the ink, two smoother readings of the wind and four times as many
   steps of the walk all gave the same teeth, for the ink that is blown has them too, softer, at the mirrored moment: they are the flow's (Sun 27 Dec 2026). The law says where to look, and it is one still.
 - **A stand-in for the page has the page's own numbers, all of them.** The engine without a browser had the ink seep under the look `fill`, where the page takes the seeping off as soon as time turns round. The film

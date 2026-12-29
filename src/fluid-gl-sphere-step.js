@@ -161,6 +161,8 @@ export function stepSphereFrame(ctx, dt, stepOpts, S) {
   readSphereKnobs(ctx, sg, stepOpts, S);
   // ("Time + Color" with a time reversal: a film of the ball is kept, fluid-turn-gl.js, and it is of all that the fluid is given)
   S.filmed = !!ctx.ballFilmed?.();
+  // (a step for a hand on a print that stands is not put off to the next, for there may be none: a tap would not be seen until the print goes on)
+  if (S.filmed && ctx.turnStands?.()) S.forceStep = true;
   S.waitedS = ctx.skippedSphereDt;
   const suppressed = readCover(ctx, S);
   plan.sphereStep(devS, S, S);

@@ -172,21 +172,18 @@ export function createCoarseSplat(gl, dyeFmt) {
   };
 }
 
-/**
- * The ink that is going to be caught, where time runs backwards: the film's layer, brought into the window's frame before every frame. It is of the piece's own fineness at most: the
- * film is no finer.
- */
+/** The two inks of a film, where time runs backwards, each brought into the window's frame before every frame. */
 export function createFilmFrame(gl, dyeFmt) {
-  let fbo = null, res = 0;
-  function dispose() { if (fbo) deleteFbo(gl, fbo); fbo = null; res = 0; }
+  let fbos = [], res = 0;
+  function dispose() { for (const f of fbos) deleteFbo(gl, f); fbos = []; res = 0; }
   return {
-    layer: () => fbo,
+    layers: () => fbos,
     side: () => res,
-    /** The picture, `side` by `side`: whether it stands. */
+    /** The two pictures, `side` by `side`: whether they stand. */
     make(side) {
-      if (fbo && res === side) return true;
+      if (fbos.length === 2 && res === side) return true;
       dispose();
-      try { fbo = createSquareFbo(gl, side, dyeFmt); res = side; } catch { return false; }
+      try { for (let k = 0; k < 2; k++) fbos.push(createSquareFbo(gl, side, dyeFmt)); res = side; } catch { dispose(); return false; }
       return true;
     },
     dispose,
