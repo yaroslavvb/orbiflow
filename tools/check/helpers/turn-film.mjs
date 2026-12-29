@@ -35,5 +35,8 @@ export async function solvedFilm(page, patience = 120000) {
 export async function solvedAtOnce(page) {
   if (!(await jetsUp(page))) return false;
   await page.evaluate(() => { const f = window.orbiflow; if (f.jetsTurn().wanted) { f.jetsTurn({ solve: true }); f.shot(); } });
-  return solvedFilm(page);
+  if (!(await solvedFilm(page))) return false;
+  // (and until what a motion is drawn with is there, the flow standing meanwhile: the page brings it by itself after sixty pictures, src/fluid-gl-compile.js, bringOwed, and in the middle of a measure the picture would be drawn another way from there on)
+  await page.evaluate(async () => { const f = window.orbiflow; for (let i = 0; i < 600 && f.fluid().owed > 0; i++) { f.shot(); if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0)); } });
+  return true;
 }
