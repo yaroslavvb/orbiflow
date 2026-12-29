@@ -66,7 +66,7 @@ export function createPlayController(deps) {
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
   const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase });
   const { lookAhead, stepAround } = createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom });
-  const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters });
+  const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters, view });
   const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay });
   /** Play is on: it goes, or it waits for the pattern to be in sight. */
   const isOn = () => !!state.held || !!goingSlide(state);

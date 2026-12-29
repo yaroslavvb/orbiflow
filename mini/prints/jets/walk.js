@@ -43,7 +43,7 @@ const walk = (name, way, sheet, lengths) => `
         vec2 middle = p-drift(v,p,.5*way*part);
         v = ${name}Wind(i,middle);
         vec2 from = p-drift(v,middle,way*part);
-        faded *= exp(-FADE*part);
+        faded *= exp(-mix(.18,.27,ball())*part); // the ink of balls is gone sooner
         trip += length((from-p)*vec2(textureSize(${sheet},0)));
         if (list.x > 0.) ink = over(ink,lay(list,p,from,way,time,part,faded));
         p = from;
@@ -57,7 +57,6 @@ const walk = (name, way, sheet, lengths) => `
 
 export const walkGLSL = `
   uniform sampler2D ${names};
-  const float FADE = .18; // what the ink loses by the second
   // The cubic of Catmull and Rom leaves an edge as steep as it was. The corners of its
   // sixteen texels weigh next to nothing, so five looks do.
   vec4 sharp(sampler2D sheet, vec2 p) {

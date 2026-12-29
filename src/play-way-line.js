@@ -25,7 +25,7 @@ function normVec3(v) {
 }
 
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
-  const { riemannViewOf, onBall } = view;
+  const { riemannViewOf, onBall, onInverted } = view;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
   const { lineAtAngle } = createWayAngle({ deps, view, weaves, picks });
   const onHalfPlane = (m) => m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
@@ -127,7 +127,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     if (m.kind !== 'E') return null;
     if (deps.isFrieze(m)) return { t: [kind === 'ccw' ? -1 : 1, 0], len: baseLine?.len || 0 };
     if (deps.isRosette(m)) return { spin: true, sense, len: onBall() ? TURN : rosetteLap(m) };
-    return onBall() ? { spin: true, sense, len: TURN } : null;
+    return onBall() || onInverted() ? { spin: true, sense, len: TURN } : null;
   }
 
   /** What the surface and its chart let a path do (play-path.js, pathCan and applyPath). */
@@ -142,9 +142,12 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     return ctx;
   };
 
-  /** Convert a flat Play line into a sphere-fixed 3D rotation axis in view space on Riemann's sphere (n-1214-213820). */
+  /**
+   * Convert a flat Play line into a sphere-fixed 3D rotation axis in view space on Riemann's sphere (n-1214-213820). The inverted plane has it of the turn about infinity alone: along any other line the ball, which is 128 times larger than the
+   * picture there, would take infinity out of the pane in seconds, and bring it back in an hour.
+   */
   function riemannizeLine(line, m) {
-    if (!line || !m || m.kind !== 'E') return line;
+    if (!line || !m || m.kind !== 'E' || (onInverted() && !line.spin)) return line;
     const R = riemannViewOf();
     if (!R) return line;
     if (line.spin) {

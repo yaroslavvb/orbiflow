@@ -19,8 +19,9 @@ export function inkSize({ side, pixels, present }) {
 export const inkGLSL = `
   uniform vec2 clocks; // for the two walks
   uniform float dawn; // how much of the ink to come shows yet
-  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth.
-  float visible(vec4 ink) { return smoothstep(.12,.4,ink.a); }
+  // How much of an ink a picture shows. Thin ink ends, or old threads would lie about like a cloth. That
+  // of large nozzles fades away.
+  float visible(vec4 ink) { return mix(smoothstep(.12,.4,ink.a),1.,ball()); }
   float strength(vec4 ink) { return visible(ink)*ink.a; }
   // Two inks never share a place. Ink fades with its age, so the stronger one is nearer in
   // time to its own jet, and has the place. The one that is stronger round about has a start,

@@ -40,9 +40,12 @@ test('overlayClipOf returns exact clip region across all hyperbolic, spherical, 
   for (const chart of EUCLID_CHARTS) {
     const G = euclidChartGeom(chart, W, H, { scaleE: 120, subtype: chart === 'ring' ? 'frieze' : 'wallpaper' });
     const clip = overlayClipOf('E', { euclidGeom: () => G });
-    if (chart === 'proj' || chart === 'riemann') {
+    if (chart === 'proj' || chart === 'riemann' || chart === 'inverted') {
       assert.equal(clip.type, 'circle', `E/${chart} should clip to disc circle`);
       assert.equal(clip.r, G.Rpx, `E/${chart} radius`);
+    } else if (chart === 'inverted') {
+      // (the edge of the ball that it is drawn from, which is far outside the pane: it cuts nothing off)
+      assert.ok(clip.type === 'circle' && clip.r - Math.hypot(clip.cx - W / 2, clip.cy - H / 2) > 10 * Math.hypot(W, H), 'E/inverted clips nothing in the pane');
     } else {
       assert.equal(clip.type, 'none', `E/${chart} is unbounded`);
     }

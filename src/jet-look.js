@@ -82,8 +82,8 @@ export const JET_LOOKS = {
 };
 /**
  * What the flow keeps in a sixtieth of a second where time runs backwards (tc-turn.js; at the page's viscosity 1.75 times as much is lost, fluid-quality.js:
- * 1.5 of itself a second). What the jets that catch do is a film of the last period, so the flow has to come round. With the .992 of the looks, which is
- * Orbiflow Mini's friction, .85 a second, it does so on `*442`, `*642`, `*` and `*∞∞∞`, and on `2222`, `o`, `××` and the rosettes never: there the picture went by
+ * 1.5 of itself a second). What the jets that catch do is a film of the last period, so the flow has to come round. With the .992 of the looks, .85 a second, which
+ * Orbiflow Mini had here too until Mon 28 Dec 2026, it does so on `*442`, `*642`, `*` and `*∞∞∞`, and on `2222`, `o`, `××` and the rosettes never: there the picture went by
  * 25 to 41 of 255 from one period to the next. With this it settles on each of sixteen (an M5's card, Fri 25 Dec 2026). A rosette's plane has no wall that would
  * calm it: 2.1 a second there.
  */
