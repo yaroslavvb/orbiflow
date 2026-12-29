@@ -19,8 +19,8 @@ section('his note of Mon 14 Dec 2026, 22:45 ("around the infinity point there ar
     return aboutTheCusp(page);
   };
   {
-    // (its dot is 7 px across, some 38 px of white, and 15 of them beyond a round rim. On the band the rim is the pane's own edge, and it stands on that)
-    const bad = [], sizes = [], ask = async (sig, deep, chart, print) => { const { mark: [inside, beyond], path: by } = await look(sig, deep, `chart=${chart}&print=${print}&marks=1`), all = inside + beyond; sizes.push(all); if (!(all >= 32 && all <= 52 && (chart === 'band' || beyond >= 11 && beyond <= 19))) bad.push(`${print} on ${sig}, ${chart} (${by}): ${inside} px of it inside the rim and ${beyond} beyond`); };
+    // (its dot is 15 px across on the laptop, some 180 px of white, and 83 of them beyond a round rim. On the band the rim is the pane's own edge, and it stands on that. It was 7 px, 38 and 15 until the marks were twice as large, Mon 28 Dec 2026)
+    const bad = [], sizes = [], ask = async (sig, deep, chart, print) => { const { mark: [inside, beyond], path: by } = await look(sig, deep, `chart=${chart}&print=${print}&marks=1`), all = inside + beyond; sizes.push(all); if (!(all >= 130 && all <= 235 && (chart === 'band' || beyond >= 65 && beyond <= 100))) bad.push(`${print} on ${sig}, ${chart} (${by}): ${inside} px of it inside the rim and ${beyond} beyond`); };
     for (const print of PRINTS) await ask('23∞', 1.5, 'disc', print);
     for (const print of ['chain', 'weave', 'quotient', 'jets']) { await ask('*23∞', 1.2, 'log', print); await ask('222∞', 1.2, 'band', print); }
     ok(bad.length === 0 && sizes.length === PRINTS.length + 8, 'the mark is as large in each and whole, on the band too, whose rim is the pane\'s own edge', bad.length ? bad.join('; ') : `(${Math.min(...sizes)} to ${Math.max(...sizes)} css px of white in ${sizes.length} pictures)`);

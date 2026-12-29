@@ -11,6 +11,7 @@ import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
 import { planPainter, settle } from '../src/plan-pattern.js';
 import { planFlat } from '../src/plan-pane.js';
 import { CARDS } from '../src/cards-data.js';
+import { MARK_MAX, mirrorPen } from '../src/marks.js';
 import { rims, scene } from '../src/pattern.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { rimsMapToCollar } from '../src/page-scene.js';
@@ -938,6 +939,8 @@ function listening(more = {}) {
   const chain = { isReady: () => true, setVisible() {}, noteSharpFrame() {}, ...more, renderToFbo: (fbo, w, h, o) => { if (o.clear === false) laid.push(o); else { made.push(o); if (more.fails && more.fails(o)) return false; } return true; } };
   return { gl, chain, laid, made, told, pass: createDomainGLPass(gl, { id: 4 }, chain) };
 }
+/** How wide a mirror is in those pictures, css px (their shorter side is under 1000). */
+const PEN = mirrorPen(false, MARK_MAX);
 const thick = (told) => told.uMirrorPen[0], strong = (told) => told.uMirrorInk[3];
 
 test('where the disc\'s and Klein\'s marks lie over the folded picture the shader has the mirrors, and the painter over it is handed none; but for one that is left out', () => {
@@ -945,13 +948,13 @@ test('where the disc\'s and Klein\'s marks lie over the folded picture the shade
   const m = makeModel(parseSignature('*2345')), { gl, chain, laid, told, pass } = listening();
   const draw = (o) => { laid.length = 0; const got = pass.render({ kind: 'H', chart: 'disc', model: m, W: 900, H: 700, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [{}, {}], lines: [{}, { mirror: true }], segs: [[], [], []], ideal: [], ...o }); return [laid.flatMap((o) => [o.cones.length, o.lines.length, o.segs ? o.segs.length : 0]), strong(told) > 0, thick(told), got.drewSegs]; };
   assert.deepEqual(draw({}), [[], false, 0, true], 'at zoom 1 the disc\'s atlas has them all'); assert.equal(told.uMarked, 0);
-  for (const more of [{ zoom: 3 }, { chart: 'klein' }]) assert.deepEqual(draw(more), [[2, 1, 0], true, 1.3, true], `${JSON.stringify(more)}: the points and the cut lines are laid over it`);
+  for (const more of [{ zoom: 3 }, { chart: 'klein' }]) assert.deepEqual(draw(more), [[2, 1, 0], true, PEN, true], `${JSON.stringify(more)}: the points and the cut lines are laid over it`);
   const ink = strong(told); assert.deepEqual([laid[0].laid, told.uMarked, told.uMirrorPen[3]], [1, 0, 1], 'as strong as the other painter has them, and as wide: the atlas that has them is not read');
   // (and they end where the page's list does, as the other painter's: chain-gl-insts.js, setFadeZUniform)
   assert.deepEqual(told.uFadeZ, [0, 0]); draw({ zoom: 3, sceneR: 6 }); assert.ok(told.uFadeZ.every((v, i) => Math.abs(v / Math.cosh([5.35, 5.97][i]) - 1) < 1e-6), String(told.uFadeZ));
   // (on the way there the picture with them is seen for the rest, and the mirrors come in as the others do)
   let was = 0; for (const zoom of [1.06, 1.12, 1.2, 1.28]) { draw({ zoom }); const { laid: by } = laid[0]; assert.ok(by > was && by < 1 && Math.abs(strong(told) / ink - by) < 1e-9 && told.uMarked > 0 && told.uMarked < 1 && told.uMarkedTex > 0 && told.uMirrorPen[3] === 1, `${zoom} times: laid ${by}, the mirrors ${strong(told)}, ${told.uMarked} of the atlas with them`); was = by; }
-  assert.deepEqual(draw({ zoom: 3, cones: [], lines: [{ mirror: true }] }), [[], true, 1.3, true], 'and nothing where there is nothing but mirrors: the canvas over it has none to draw either');
+  assert.deepEqual(draw({ zoom: 3, cones: [], lines: [{ mirror: true }] }), [[], true, PEN, true], 'and nothing where there is nothing but mirrors: the canvas over it has none to draw either');
   assert.deepEqual(draw({ zoom: 3, omitGen: { omit: { key: 'a mirror that is lit' } } }), [[2, 2, 3], false, 0, true], 'with one of them left out, for it is lit, they are laid by the list, which knows which');
   assert.deepEqual(draw({ chart: 'uhp' }), [[2, 2, 3], true, 0, true], 'the half-plane\'s are laid, and the shader has the foot of its edge alone');
   assert.deepEqual(draw({ zoom: 3, marks: false }), [[], false, 0, false], 'with the marks off there are none');
@@ -979,7 +982,7 @@ test('on a surface with a mirror up a cusp the shader has the mirrors at every z
   for (const sig of ['*23∞', '*∞∞∞', '22*∞', '*2∞∞']) {
     resetFlags(); const { made, laid, told, pass } = listening(), seen = new Set(), base = { kind: 'H', chart: 'disc', W: 1376, H: 894, dpr: 2, dark: true, colors: ['#40a0e0'], collar: [], commas: {}, marks: true, cones: [{}], lines: [], segs: [[], []], ideal: [{}] };
     for (const depth of [0.05, 0.17, 0.2, 0.6, 1.2, 1.9]) { const m = inCusp(sig, depth), got = pass.render({ ...base, model: m }); assert.equal(got.rendered, true); seen.add(JSON.stringify([laid.length, told.uMirrorPen, told.uMirrorInk, told.uMarked, got.drewSegs])); }
-    assert.equal(seen.size, 1, `${sig}: ${[...seen].join(' then ')}`); assert.ok(laid.length === 0 && thick(told) === 1.3 && told.uMirrorPen[3] === 0 && told.uMarked === 0, `${sig}: as the atlas has them, and the shader draws them`);
+    assert.equal(seen.size, 1, `${sig}: ${[...seen].join(' then ')}`); assert.ok(laid.length === 0 && thick(told) === PEN && told.uMirrorPen[3] === 0 && told.uMarked === 0, `${sig}: as the atlas has them, and the shader draws them`);
     assert.ok(made.length === 1 && made[0].segs.length === 0 && !made[0].lines.some((l) => l.mirror) && made[0].drawLines === true, `${sig}: one atlas, with all its marks but those`);
     // (zoomed in the points and the cusps' dots go over as everywhere; the mirrors are there throughout, and come to their pen by the same way)
     const ink = strong(told), ways = [1.05, 1.1, 1.2].map((zoom) => { laid.length = 0; pass.render({ ...base, model: inCusp(sig, 0.6), zoom }); assert.ok(laid.length === 1 && laid[0].segs === null && Math.abs(strong(told) - ink) < 1e-9, `${sig} at ${zoom} times`); return told.uMirrorPen[3]; }); assert.ok(ways[0] > 0 && ways[2] > ways[1] && ways[1] > ways[0], `${sig}: ${ways}`);

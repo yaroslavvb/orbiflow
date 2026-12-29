@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { createTcOverlay } from '../../src/tc-over.js';
 import { tcGroup, tcGenSets } from '../../src/tc-kernel.js';
-import { baseFluidDomain, picToDomMatrix } from '../../src/fluid-domain.js';
+import { tcClear, tcParse, tcSet } from '../../src/tc-store.js';
+import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../../src/fluid-domain.js';
 import { makeModel, shift } from '../../src/model.js';
 import { mul3, onH, describeIso } from '../../src/tc-group.js';
 import { slide } from '../../src/hyp.js';
@@ -25,13 +26,24 @@ function motionOf(sig, chart, type, order, base) {
   const gen = tcGenSets(base).flat().find((g) => g.what.type === type && (!order || g.what.order === order));
   if (gen) return gen.M;
   const { m, ctrl } = createPlayRig(sig, { chart }), own = baseFluidDomain(m);
-  return ctrl.pathWays().map((w) => { try { return ctrl.wayMatrix(w.id, own); } catch { return null; } }).find((M) => M && describeIso(m.kind, M).type === type);
+  return ctrl.pathWays().map((w) => { try { return ctrl.wayMatrix(w.id, own); } catch { return null; } }).find((M) => { const what = M && describeIso(m.kind, M); return what?.type === type && (!order || what.order === order); });
+}
+/** The plan that a print draws the surface m by, on its piece `base`, under the colors and the times `tc`, as an address says them (tc-store.js, tcText); null where there are none. */
+export function planOf(m, base, tc) {
+  if (!tc) return null;
+  tcSet({ ...tcParse(tc), sig: tcSigOf(m) });
+  const plan = tcPlanOn(m, base)?.tc;
+  tcClear();
+  assert.ok(plan, `${tcSigOf(m)} has ${tc}`);
+  return plan;
 }
 /**
  * A generator of the surface `sig` lit over a picture in `chart` (a turn of the `order`, or the first there is): go(s) moves the picture by the part s of `move`, moved() makes a picture that came so, sharp() one that stands. `canvas`: another than litCanvas(); `deps`: what else the overlay is handed; `size`: how large the picture is.
+ * `tc`: the colors and the times that the picture has (planOf).
  */
-export function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1, order = 0, canvas = litCanvas(), deps = {}, size: [w, h] = [W, H] } = {}) {
+export function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1, order = 0, canvas = litCanvas(), deps = {}, size: [w, h] = [W, H], tc = '' } = {}) {
   const m = makeModel(sig), pane = chartPane(m, chart, { W: w, H: h, zoom }), base = baseFluidDomain(m), grp = tcGroup(base), { kind } = m, acc = createCameraAccumulator();
+  const plan = planOf(m, base, tc);
   const { snapshotCamera, buildFrameMotion } = createPageMotion({
     page: { view: { m }, print: { kind: 'quotient' } }, activeEuclidChart: () => pane.euclidChart, getSphereChart: () => pane.sphereChart, motionPacer: { getConfig: () => ({ shutter: 2, gate: 0 }) },
     disc: { euclidGeom: pane.euclidGeom, get scaleE() { return pane.euclidGeom().scaleE; } }, camAcc: acc,
@@ -43,7 +55,7 @@ export function lit(sig, chart, type, { move = {}, ground = BLUE, zoom = 1, orde
     if (d) { if (kind === 'H') byH(slide([0, 0, 1], onH([Math.sinh(d) * 0.8, Math.sinh(d) * 0.6, 1]))); else if (kind === 'E') byE(1, 0, 0.8 * d, 0.6 * d); else stepSphere(m.st, -0.6 * d, 0.8 * d, 0); }
   };
   globalThis.window = { devicePixelRatio: 2 };
-  const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: w, clientHeight: h, width: 2 * w, height: 2 * h, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ground: () => ground.light, ...deps });
+  const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: w, clientHeight: h, width: 2 * w, height: 2 * h, hidden: true }, getModel: () => m, getDomain: () => base, getGroup: () => grp, getDisc: () => pane, picToDom: picToDomMatrix, ground: () => ground.light, planNow: () => plan, ...deps });
   const M = motionOf(sig, chart, type, order, base);
   assert.ok(M, `${sig} has a ${type}`);
   let t = 1000;

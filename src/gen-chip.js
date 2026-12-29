@@ -8,19 +8,23 @@
 //
 // As a string, since Time + Color writes its rows as one; `genChipEl` makes the element for the lists.
 
-import { markPath } from './marks.js';
+import { markPath, tailsPath } from './marks.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const okColor = (c) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$|^rgba?\([\d.,\s%]+\)$|^hsla?\([\d.,\s%deg]+\)$|^var\(--[\w-]+\)$/i.test(c) ? c : null);
 
-/** The mark beside a name: a 16 px drawing of the icon gen-names.js gives ({ shape, order, colors }). */
+/**
+ * The mark beside a name: a 16 px drawing of the icon gen-names.js gives ({ shape, order, colors }). `m`: of a turn that takes
+ * the colors on, or the time, the screw order over m that it is then (tc-panel.js, iconOf): the mark has its tails, as the lit
+ * one over the picture has. They reach a little out of the square.
+ */
 export function genIconHtml(icon, cls = 'gen-ico') {
   const colors = ((icon && icon.colors) || []).map(okColor).filter(Boolean);
   const c0 = colors[0] || null, c1 = colors[1] || c0;
   const head = `<svg class="${esc(cls)}" viewBox="-8 -8 16 16" width="16" height="16" aria-hidden="true" focusable="false"${c0 ? ` style="color:${c0}"` : ''}>`;
   const shape = icon ? icon.shape : 'spot';
   if (shape === 'mark' && Number.isFinite(icon.order) && icon.order >= 2) {
-    return head + `<path d="${markPath(icon.order, 5.2)}" fill="currentColor"${icon.order >= 10 ? ' fill-rule="evenodd"' : ''}/></svg>`;
+    return head + `<path d="${markPath(icon.order, 5.2)}" fill="currentColor"${icon.order >= 10 ? ' fill-rule="evenodd"' : ''}/>${icon.m ? `<path d="${tailsPath(icon.order, icon.m, 5.2)}" fill="currentColor"/>` : ''}</svg>`;
   }
   if (shape === 'ideal') {
     return head + '<circle cx="0" cy="0" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 1.8"/><circle cx="0" cy="0" r="1.4" fill="currentColor"/></svg>';
