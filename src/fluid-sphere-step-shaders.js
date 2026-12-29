@@ -35,12 +35,12 @@ function foldVelSetupGLSL(guardUniform) {
   }`;
 }
 
-// … and for the ink, the place alone.
-function foldDyeSetupGLSL(guardUniform) {
+// … and for the ink, the place alone. (`away`: what comes first at a place that the element k has to bring home)
+function foldDyeSetupGLSL(guardUniform, away = '') {
   return `  vec3 q = p;
   if (${guardUniform} != 0) {
     int k = int(floor(FETCH_FOLD(face, ij).x + 0.5));
-    if (k >= 0 && k != uIdIdx) {
+    if (k >= 0 && k != uIdIdx) {${away}
       vec3 r0, r1, r2;
       loadGroupMat(uGrpTex, k, r0, r1, r2);
       q = normalize(applyGT(r0, r1, r2, p));
@@ -217,6 +217,8 @@ uniform vec4 uPktRange[8];`,
 };
 
 // The spots of ink of a batch of splats. uInkFlow, uInkWay: the flow that carries the ink, and for how long it does from one lay to the next (seconds), which only a nozzle narrower than the page's own asks (NARROW_INK_GLSL).
+// uBeside: how far beside the piece the pass that carries this ink reads it, as the sine of it (readBeside of fluid-sphere-step.js); 2, where all of it is read. Farther beyond the wall between the piece and the copy that a texel is of none is laid, for the
+// texel's own ink comes from home in that pass. (The last texel of the group's texture in a row is where its element takes the middle of the piece, so the line between two of them stands on their wall.)
 export const SPLAT_DYE_SPEC = {
   usesFold: true,
   uniforms: `uniform samplerCube uTarget;
@@ -229,12 +231,15 @@ uniform int uRes;
 uniform vec3 uSplatQ[64];
 uniform int uPktCount;
 uniform vec4 uPktRange[8];
-uniform vec3 uPktColor[8];`,
+uniform vec3 uPktColor[8];
+uniform float uBeside;`,
   helpers: GROUP_GLSL + SPLAT_W_GLSL + NARROW_INK_GLSL,
   evalBody: `  vec3 p = cubeUnitPre(face, st, invLen);
   vec4 cur = textureLod(uTarget, p, 0.0);
   float minR = 0.85 * (2.0 / float(uRes)) * invLen;
-` + foldDyeSetupGLSL('uUseFold') + `
+` + foldDyeSetupGLSL('uUseFold', `
+      vec3 over = texelFetch(uGrpTex, ivec2(3, k), 0).xyz - texelFetch(uGrpTex, ivec2(3, uIdIdx), 0).xyz;
+      if (dot(p, over) > uBeside * length(over)) return cur;`) + `
   vec3 way = uInkWay > 0.0 ? uInkWay * textureLod(uInkFlow, q, 0.0).xyz : vec3(0.0);
 
   for (int m = 0; m < 8; m++) {

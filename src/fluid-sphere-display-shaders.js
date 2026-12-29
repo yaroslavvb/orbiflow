@@ -219,10 +219,17 @@ uniform float uTurn;
 uniform float uDyeFaceRes;
 uniform int uFilter;
 uniform float uNoJit;
+uniform mat3 uWinInv;
+uniform float uWinHalf;       // half the side of the window of finer ink that is laid over this picture next, at its full weight; or 0
 out vec4 o;
 ${PEIRCE_GLSL}
 ${PEIRCE_LUT_GLSL}
 ${SHEET_AT_GLSL}
+/** Whether that window hides the place wholly. (Its border is the outer 0.089 of its side, SPHERE_ZOOM_COMPOSITE_FS; the outer 0.1 is painted here still) */
+bool underWindow(vec3 pWorld) {
+  vec3 q = uWinInv * pWorld;
+  return uWinHalf > 0.0 && q.z > -0.5 && max(abs(q.x), abs(q.y)) < 0.8 * uWinHalf * (1.0 + q.z);
+}
 ${TAP_PHASE_GLSL}
 ${SOFT_LIGHT_GLSL}
 ${CUBE_FACE_DIR_GLSL}
@@ -270,7 +277,9 @@ ${MOMENTS_BY_ZOOM_GLSL}
     } else if (taps > 1) {
 ${MOMENTS_BY_ARC_GLSL}
     } else {
-      dye = sampleCubeCrisp(pWorld, spherePpt(pWorld));
+      float ppt = spherePpt(pWorld);
+      if (rimCov >= 1.0 && underWindow(pWorld)) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      dye = sampleCubeCrisp(pWorld, ppt);
     }
   } else {
     vec2 baseZ = vec2((pos.x - uCenter.x) / uSphereScale, -(pos.y - uCenter.y) / uSphereScale);
@@ -278,7 +287,9 @@ ${MOMENTS_BY_ARC_GLSL}
 ${MOMENTS_IN_PEIRCE_GLSL}
     } else {
       vec3 pWorld = normalize(uPicToDom * sheetAt(uSphereChart, baseZ - uPeircePan, uPeirceLut, uUsePeirceLut));
-      dye = sampleCubeCrisp(pWorld, spherePpt(pWorld));
+      float ppt = spherePpt(pWorld);
+      if (underWindow(pWorld)) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      dye = sampleCubeCrisp(pWorld, ppt);
     }
   }
   dye = clamp(dye, vec4(0.0), vec4(1.0));

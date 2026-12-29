@@ -20,7 +20,7 @@ import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
  *   sphereChildOn   the zoom window is shown                    targetFbo                 what is painted into (null: the canvas)
  *   level, filter   of the ball under its window                shown                     the ink with a film in it, or null
  */
-const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null };
+const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null, cover: null };
 // (its two filters: fluid-display-scene.js, beginScene)
 const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, bloomPassRef: null, bloomActive: false };
 
@@ -135,6 +135,7 @@ function paintSphere(ctx, frame, F) {
     tier: F.level,
     overlay: !!frame.overlay,
     shown: F.shown,
+    cover: F.cover,
   });
   ctx.lastFlowTaps = (ok && shut && typeof sg.lastBlurStats === 'function') ? sg.lastBlurStats() : null;
   ctx.stepNowPx = ctx.lastFlowTaps && ctx.lastFlowTaps.stepPx > 0 ? ctx.lastFlowTaps.stepPx : 0;
@@ -281,6 +282,8 @@ export function renderSphericalBranch(ctx, frame) {
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
   F.targetFbo = sceneOf(sphereOut);
+  // (at rest the window hides a part of the ball's own picture wholly, a quarter of a flat map and nearly all of a globe that is near: that part is not painted)
+  F.cover = !shut && sphereChildOn && sphereZoomGL?.isActive() ? sphereZoomGL.covers({ motionAlpha: frame.mAlphaR, nTaps: frame.nTaps, activePlay: !!frame.playing, open: frame.shutOpen }) : null;
   const ok = paintSphere(ctx, frame, F);
   const laid = ok && layWindow(ctx, frame, F);
   if (ok) {

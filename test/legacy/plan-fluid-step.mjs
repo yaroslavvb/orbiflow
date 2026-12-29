@@ -6,24 +6,18 @@
 // makes it a function of the names its lines left free: one parameter, destructured; a `let` for a name the lines
 // assign; the return. Loading this file does nothing.
 
-/** The sphere's step under a covering zoom window: its cadence, its pressure turns, its time step, its advection. */
-export function sphereStep({ isPhone, gpuClassS, isTouch, childCoveredS, sphereChildDeep, ctx, forceStep, kItersS, dt, stepOpts, kAdvS }) {
+/** The sphere's step under a covering zoom window: its advection. (Its cadence, its pressure turns and its time step went on Fri 25 and Mon 28 Dec 2026.) */
+export function sphereStep({ isPhone, gpuClassS, isTouch, childCoveredS, ctx, stepOpts, kAdvS }) {
   //<<< src/fluid-gl-step.js:593
   const tabletTouchS = !isPhone && (gpuClassS === 'tablet_high' || isTouch);
   //>>>
-  //<<< src/fluid-gl-step.js:614-623
+  //<<< src/fluid-gl-step.js:614
   const tabletSphereCadence = tabletTouchS && childCoveredS;
-  const parentStepPeriod = tabletSphereCadence
-    ? ((sphereChildDeep || ctx.gpuHot) ? 6 : 4)
-    : (sphereChildDeep ? 4 : (childCoveredS ? 2 : 1));
-  const runParentSphereStep = !childCoveredS || (ctx.stepCount % parentStepPeriod) === 0 || forceStep;
-  const parentSphereIters = (sphereChildDeep || tabletSphereCadence)
-    ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 4)
-    : (childCoveredS ? Math.min(Number.isFinite(kItersS) ? kItersS : 10, 6) : kItersS);
-  const parentSphereDt = childCoveredS ? Math.min(1 / 15, dt * parentStepPeriod) : dt;
+  //>>>
+  //<<< src/fluid-gl-step.js:623
   const parentAdvS = (tabletSphereCadence || (childCoveredS && ctx.gpuHot)) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
   //>>>
-  return { tabletTouchS, tabletSphereCadence, runParentSphereStep, parentSphereIters, parentSphereDt, parentAdvS };
+  return { tabletTouchS, parentAdvS };
 }
 
 /** The sphere's pressure turns from the knob, where the call names none and the knob holds a number. */
@@ -45,14 +39,6 @@ export function sphereAdvect({ stepOpts, kdAdvS, sg, ctx }) {
     : ((advUnforcedS && (sg.dyeFaceRes || 512) >= 768) ? 'semilag' : ctx.readKnob('fluid.dyeAdvect'));
   //>>>
   return kAdvS;
-}
-
-/** Whether the sphere's zoom window sits out the frame in which the whole grid steps. */
-export function sphereChildStagger({ sphereChildDeep, runParentSphereStep, ctx, forceStep, playOrPaint, sphereMustStep }) {
-  //<<< src/fluid-gl-step.js:693
-    const staggerSkipChild = sphereChildDeep && runParentSphereStep && ctx.stepCount > 0 && !forceStep && !(playOrPaint && !ctx.gpuHot) && !sphereMustStep;
-  //>>>
-  return staggerSkipChild;
 }
 
 /** The sphere's zoom window, in a frame it steps: its pressure turns and its advection. */

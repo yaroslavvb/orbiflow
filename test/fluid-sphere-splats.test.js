@@ -14,6 +14,8 @@ import { tcSet, tcClear, tcParse } from '../src/tc-store.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { MAX_SPHERE_SPLAT_COPIES, MAX_SPHERE_SPLAT_BATCH, MAX_SPHERE_BATCH_COPIES, MAX_SPHERE_GROUP } from '../src/fluid-sphere-shaders.js';
 import { SPLAT_VEL_SPEC, SPLAT_DYE_SPEC } from '../src/fluid-sphere-step-shaders.js';
+import { SPLAT_DYE_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS } from '../src/fluid-sphere-shaders.js';
+import { shader } from './_glsl-card.js';
 import { createSphereFolds } from '../src/fluid-sphere-folds.js';
 import { createSphereSplats } from '../src/fluid-sphere-splats.js';
 
@@ -225,4 +227,67 @@ test('a piece with no other copies of itself has no walls, and takes every spot'
 test('a card that draws in bytes brings no texel home, and there every copy is laid', () => {
   const m = makeModel(parseSignature('432')), d = buildFluidDomain(m), splats = jetPackets(buildJets(m, d), 0.4, 1 / 60);
   assert.deepEqual(laidOf(d, splats, false), allOf(d, splats));
+});
+
+// ---- where the ink of a step is worked out: since Mon 28 Dec 2026 under its window of finer ink too a ball takes a step in every picture, and the six faces were asked for the spots of the jets at every texel, of every copy of the piece.
+// The pass that carries the ink brings each place home first. So what is laid in the other copies is read nowhere, but in a rim about the piece.
+
+/** What the ink's programs are told of a ball, a picture of the fold and one of the group by the same rule as fluid-sphere-folds.js; `home(p)`: a place brought home; `texel(p, res)`: the texel of a face that it lies in. */
+function foldOf(domain) {
+  const group = domain.group.slice(0, MAX_SPHERE_GROUP), l = Math.hypot(...domain.p0), p0 = domain.p0.map((x) => x / l), images = group.map((g) => apply(g, p0)), id = images.findIndex((q) => dot(q, p0) > 1 - 1e-9);
+  const copyOf = (p) => { let best = 0; for (let k = 1; k < images.length; k++) if (dot(p, images[k]) > dot(p, images[best])) best = k; return best; };
+  const dir = (face, res, [i, j]) => { const x = (2 * (i + 0.5)) / res - 1, y = (2 * (j + 0.5)) / res - 1, n = Math.hypot(1, x, y); return [[1, -y, -x], [-1, -y, x], [x, 1, y], [x, -1, -y], [x, -y, 1], [-x, -y, -1]][face].map((v) => v / n); };
+  const texel = (p, res) => {
+    const a = p.map(Math.abs), k = a.indexOf(Math.max(...a)), face = 2 * k + (p[k] < 0), s = [[-p[2], -p[1]], [p[2], -p[1]], [p[0], p[2]], [p[0], -p[2]], [p[0], -p[1]], [-p[0], -p[1]]][face];
+    return { face, at: s.map((v) => Math.min(res - 1, Math.floor((v / a[k] * 0.5 + 0.5) * res))) };
+  };
+  return { id, dir, texel, copyOf, home: (p) => back(group[copyOf(p)], p), uGroup: ([x, k]) => (x < 3 ? [...group[k].slice(3 * x, 3 * x + 3), 0] : [...images[k], 1]), uFold: (face, res) => (ij) => [copyOf(dir(face, res, ij)), 0, 0, 0] };
+}
+const BESIDE = (dt) => { const far = 28 * dt + 0.05; return far < Math.PI / 2 ? Math.sin(far) : 2; };   // (readBeside of fluid-sphere-step.js, which test/fluid-sphere-gl.test.js holds to this)
+const RES = 256, BALLS = ['432', '*532', '2*2', '3*2', '22', 'x', '*33'];
+/** A program of one face, its fold's fetch written out. */
+const ofFace = (fs) => shader(fs.replace(/#define FETCH_FOLD.*\n/, '').replaceAll('FETCH_FOLD(face, ij)', 'texelFetch(uFoldFace, ij, 0)'));
+
+test('the pass that carries the ink of the ball reads it in the piece and in a rim about it, as wide as the spots are laid there, however fast the flow is', () => {
+  let most = 0;
+  for (const sig of BALLS) for (const dt of [1 / 60, 1.85 / 60, 1 / 30]) {
+    const F = foldOf(buildFluidDomain(makeModel(parseSignature(sig)))), rim = Math.asin(BESIDE(dt)), asked = [];
+    for (const [fs, name] of [[ADVECT_DYE_FS, 'the first pass'], [MACCORMACK_DYE_FS, 'the second']]) for (const sharp of [0, 1]) {
+      const sh = ofFace(fs), size = [RES * 3, RES * 3], ink = Object.assign((d) => { asked.push(d); return [0.2, 0.1, 0.3, 0.5]; }, { size });
+      for (let n = 0; n < 24; n++) {
+        const face = n % 6, at = [(37 * n + 11) % RES, (91 * n + 5) % RES], axis = [Math.sin(n), Math.cos(2.3 * n), Math.sin(1.7 * n + 1)], q = F.home(F.dir(face, RES, at));
+        // (a flow as fast as any may be, 28 a second, this way at one texel and that way at another)
+        const wind = (d) => { const l = Math.hypot(...d), p = d.map((x) => x / l), v = [axis[1] * p[2] - axis[2] * p[1], axis[2] * p[0] - axis[0] * p[2], axis[0] * p[1] - axis[1] * p[0]], s = Math.hypot(...v) || 1; return [...v.map((x) => (28 * x) / s), 1]; };
+        asked.length = 0;
+        sh.set({ uFace: face, uRes: RES, uFuseFold: 1, uIdIdx: F.id, uGrpTex: F.uGroup, uFoldFace: F.uFold(face, RES), uVelocity: wind, uDye: ink, uDyeHat: () => [0, 0, 0, 0], uDt: dt, uDissip: 1, uSharp: sharp, uSeepRate: 0.5, uSeepCap: 0.9, uReachCS: [Math.cos(Math.PI / 256), Math.sin(Math.PI / 256)] });
+        sh.run({ gl_FragCoord: [at[0] + 0.5, at[1] + 0.5, 0, 1] });
+        assert.ok(asked.length >= 5, `${sig}: ${name} reads the ink`);
+        for (const d of asked) { const off = Math.acos(Math.min(1, dot(d, q) / Math.hypot(...d))); most = Math.max(most, off / rim); assert.ok(off <= rim, `${sig}, ${name}, steps of ${dt.toFixed(4)} s: it reads ${off.toFixed(3)} from home, and the rim is ${rim.toFixed(3)}`); }
+      }
+    }
+  }
+  assert.ok(most > 0.9, `it reads as far as ${most.toFixed(2)} of the rim`);
+});
+
+test('the spots of ink are laid in the piece and in that rim as they were laid everywhere, and beyond it a texel keeps what it had', () => {
+  const share = {};
+  for (const sig of BALLS) for (const dt of [1 / 60, 1.85 / 60]) {
+    const m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), F = foldOf(d), sh = ofFace(SPLAT_DYE_FS), n = { of: 0, laid: 0 }, was = [0.3, 0.2, 0.1, 0.4], rim = Math.asin(BESIDE(dt));
+    const [pass] = laidOf(d, jetPackets(buildJets(m, d), 1.3, 1 / 60)).filter((p) => p.of === 'ink'), spots = pass.packets.flatMap((k) => k.copies.map((c) => [...c.p])); let from = 0;
+    sh.set({ uRes: RES, uUseFold: 1, uIdIdx: F.id, uGrpTex: F.uGroup, uTarget: () => was, uInkWay: 0, uSplatQ: Array.from({ length: 64 }, (_, i) => spots[i] || [0, 0, 0]), uPktCount: pass.packets.length, uPktRange: Array.from({ length: 8 }, (_, i) => { const k = pass.packets[i]; return k ? [from, from += k.copies.length, k.r, k.hard ? 1 : 0] : [0, 0, 0, 0]; }), uPktColor: Array.from({ length: 8 }, (_, i) => [1, i / 8, 0]) });
+    const inkAt = (face, at, beside) => { sh.set({ uFace: face, uFoldFace: F.uFold(face, RES), uBeside: beside }); return sh.run({ gl_FragCoord: [at[0] + 0.5, at[1] + 0.5, 0, 1] }).o; };
+    // (from places of the piece as far as the ink is read, every way: the texel there has all of its ink)
+    for (const q of placesOf(d, 40).slice(0, 90)) for (let a = 0; a < 5; a++) {
+      const u = [Math.sin(3 * a + 1), Math.cos(5 * a), Math.sin(a)], t = u.map((x, i) => x - dot(u, q) * q[i]), l = Math.hypot(...t), far = (rim - 0.012) * [1, 0.6, 1, 0.3, 1][a], { face, at } = F.texel(q.map((x, i) => Math.cos(far) * x + (Math.sin(far) * t[i]) / l), RES);
+      assert.deepEqual(inkAt(face, at, BESIDE(dt)), inkAt(face, at, 2), `${sig}: the ink ${far.toFixed(2)} from a place of the piece`);
+    }
+    for (let face = 0; face < 6; face++) for (let i = 5; i < RES; i += 23) for (let j = 9; j < RES; j += 23) {
+      const full = inkAt(face, [i, j], 2), now = inkAt(face, [i, j], BESIDE(dt)), isLaid = full.some((x, k) => Math.abs(x - was[k]) > 1e-6);
+      if (!isLaid) continue;
+      n.of++; if (now.every((x, k) => x === full[k])) n.laid++; else assert.deepEqual(now, was.map(Math.fround), `${sig}: beyond the rim a texel keeps its ink`);
+    }
+    share[`${sig} ${dt > 1 / 50 ? 'stereographic' : 'globe'}`] = n.laid / n.of;
+  }
+  // (of the texels that a spot reaches, so many are worked out)
+  assert.ok(share['432 globe'] < 0.4 && share['432 stereographic'] < 0.75 && share['*532 globe'] < 0.35 && share['2*2 globe'] < 0.45, JSON.stringify(share));
 });

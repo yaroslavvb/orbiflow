@@ -204,6 +204,7 @@ export const FILES = [
   'ui/the-first-view-of-each-chart-on-a-wide-window-a-round.mjs',
   'fluid/the-jets-have-the-same-light-and-an-ink-as-fine-on-the-whole.mjs',
   'fluid/the-jets-of-a-zoomed-ball-are-as-bright-under-its-window-as-without.mjs',
+  'fluid/beside-its-window-of-finer-ink-the-jets-go-on-in-every-picture.mjs',
   'ui/the-full-screen-key-stands-at-one-place-in-every-view-the.mjs',
   'ui/the-few-words-a-gray-key-says-the-scissors-of-a-rigid.mjs',
   'ui/the-scissors-keep-their-place-while-a-surface-unfolds.mjs',

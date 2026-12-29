@@ -170,11 +170,7 @@ export function installDomain(ctx) {
     ctx.currentDomain = domain;
     setBox(domainBox(domain));
   }
-  function resetSplatQueues() {
-    ctx.splatQueue.length = 0;
-    ctx.pendingParentSphereSplats.length = 0;
-    ctx.skippedSphereDt = ctx.skippedSphereChildDt = 0;
-  }
+  function resetSplatQueues() { ctx.splatQueue.length = 0; }
   function clearLastViews() {
     ctx.lastViewH = null;
     ctx.lastViewS = null;

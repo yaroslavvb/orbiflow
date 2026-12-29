@@ -3,7 +3,7 @@
 
 import {
   clampVal, CADENCE_STALE_DIFF, CADENCE_DROP_RATIO, decodeCadenceBurstBytes, summarizeCadenceSamples, sampleStopped, sampleMs,
-  childShows, sampleMoves, freshFps, subRateOf,
+  childShows, stepsOf, sampleMoves, freshFps, subRateOf,
 } from './fidelity-math.js';
 
 const CADENCE_WIN = 16;
@@ -156,7 +156,7 @@ export function createPictureCadence({ nowFn, recordAnomaly, getSource }) {
       let fresh = null;
       if (typeof norm.changed === 'boolean') fresh = norm.changed;
       else if (hasChildSteps || hasSteps) {
-        fresh = (hasChildSteps ? norm.childSteps : norm.steps) > 0;
+        fresh = stepsOf(norm) > 0;
         if (Number.isFinite(norm.wholeDiff) && norm.wholeDiff < CADENCE_STALE_DIFF && !sampleMoves(norm)) fresh = false;
       } else if (Number.isFinite(norm.wholeDiff)) {
         const rollingPeek = summarizeCadenceSamples(picCadenceBuf, { displayHz: cadDisplayHz });

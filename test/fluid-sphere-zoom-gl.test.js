@@ -24,6 +24,9 @@ import { buildJets, jetPackets, JET_ENGINE } from '../src/jets.js';
 import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
 import { mul3 } from '../src/gl-math.js';
+import { sphereChartGeom } from '../src/sphere-chart.js';
+import { computeSphereChildPlan } from '../src/fluid-child-plan.js';
+import { shader } from './_glsl-card.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
 
 test('SPHERE_ZOOM_SHADERS and splat shaders are valid GLSL ES 3.00 and balanced', () => {
@@ -555,6 +558,62 @@ test('sphereZoomGL uses continuous uGroupTex curl cascade, crisp parent init, cl
   resetFlags();
 });
 
+// ---- a window that lies over a picture at rest: what it hides wholly the ball does not paint (since Mon 28 Dec 2026: the card's time for the step that the ball takes in every picture)
+
+/** The two pictures of a frame at a pixel, by the shaders' own texts: the ball's, and the window's over it. null where one has nothing there. */
+function underAndOver(chart, zoom, view, W = 1717, H = 908) {
+  const ball = shader(SPHERE_FLUID_SHADERS.DISPLAY_FS), over = shader(SPHERE_ZOOM_SHADERS.SPHERE_ZOOM_COMPOSITE_FS);
+  const G = sphereChartGeom(chart, W, H, null, zoom, W), { B, wantHalfR } = computeSphereChildPlan(chart, { W, H, zoom, peircePan: null, view, Gs: G });
+  const back = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], ink = () => [0.2, 0.3, 0.1, 0.6];      // (the way back, a matrix by its columns)
+  const both = { uSphereChart: G.chartId, uSphereScale: G.S, uPeircePan: [G.ox || 0, G.oy || 0], uCenter: [G.cx, G.cy], uRpx: G.Rpx, uDpr: 1, uSize: [W, H], uInvPxScale: [1, 1], uPicToDom: back(view), uDark: 2 };
+  ball.set({ ...both, uDyeCube: ink, uDyeFaceRes: 768, uWinInv: back(B) }); over.set({ ...both, uChildDye: ink, uChildDyeRes: 1280, uBInv: back(B), uHalfR: wantHalfR, uBlendWeight: 1 });
+  const at = (sh, [x, y], more) => { sh.set({ ...more, gl_FragCoord: [x, y, 0, 1] }); return sh.run()?.o ?? null; };
+  return { ball: (p, covered = true) => at(ball, p, { uWinHalf: covered ? wantHalfR : 0 }), over: (p) => at(over, p) };
+}
+test('what the ball leaves out of a still picture its window covers wholly, on every chart; and of what the window covers wholly the ball paints little', () => {
+  const c = Math.cos(0.7), s = Math.sin(0.7), view = mul3([c, 0, s, 0, 1, 0, -s, 0, c], [1, 0, 0, 0, c, -s, 0, s, c]), said = [];
+  for (const [chart, zoom] of [['globe', 1.6], ['globe', 4], ['stereo', 1.522], ['projdisc', 1.6], ['lambert', 1.6], ['peirce', 1.8], ['mercator', 1.6], ['lee', 1.6]]) {
+    const { ball, over } = underAndOver(chart, zoom, view);
+    let out = 0, hidden = 0, seen = 0;
+    for (let x = 8.5; x < 1717; x += 34) for (let y = 7.5; y < 908; y += 30) {
+      const under = ball([x, y]), whole = ball([x, y], false), top = over([x, y]), left = !!under && under.every((v, i) => v === [0, 0, 0, 1][i]);
+      if (left) { out++; assert.ok(top && top[3] === 1 && whole[0] > 0.02, `${chart} at ${zoom}: the ball leaves out ${x}, ${y}, where the window has ${top?.[3]}`); } else assert.deepEqual(under, whole, `${chart} at ${zoom}: ${x}, ${y} is painted as without the window`);
+      if (top && top[3] === 1) hidden++; if (whole) seen++;
+    }
+    said.push(`${chart} at ${zoom}: ${out} of ${hidden} hidden places are left out, of ${seen} of the ball`);
+    assert.ok(hidden > 100 && out > 0.88 * hidden && out <= hidden, said.at(-1));
+  }
+});
+
+test('the window says that it will hide the ball only when it is going to be laid at its full weight in that frame', () => {
+  resetFlags();
+  const env = createMockWebGL2(), fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
+  // (two alike, of which one is never asked: to ask changes nothing of how the window goes on)
+  const [sz, twin] = [0, 1].map(() => createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 1280 })), d = buildFluidDomain(makeModel(parseSignature('*532')));
+  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1], cube = { tex: { id: 401 } }, vel = { tex: { id: 402 } }, sync = () => [sz, twin].forEach((w) => w.syncWindow(d, { B: id, wantHalfR: 0.4, zoom: 3, parentPpt: 3, parentVelTex: vel, parentDyeTex: cube, dt: 1 / 60 }));
+  /** A frame: what the window says before it, and with what weight it is laid then. */
+  const frame = (how) => {
+    const says = sz.covers(how), again = sz.covers(how);
+    assert.deepEqual(says, again);
+    for (const w of [sz, twin]) w.composite({ wPx: 1200, hPx: 800, W: 1200, H: 800, cx: 600, cy: 400, Rpx: 380, chart: 'globe', zoom: 3, picToDom: { view: id }, ...how });
+    const weight = sz.effectiveBlendWeight();
+    assert.equal(weight, twin.effectiveBlendWeight(), 'it is laid with the weight of the one that nobody asks');
+    return { says, weight };
+  };
+  assert.equal(sz.covers(), null, 'there is no window yet');
+  const REST = { motionAlpha: 0, nTaps: 0 }, came = [];
+  for (let i = 0; i < 400; i++) { sync(); const { says, weight } = frame(REST); came.push(weight); assert.equal(!!says, weight > 0.9995, `frame ${i} of its coming, ${weight}`); if (says) assert.deepEqual(says, { B: sz.basis(), halfR: sz.halfR() }); }
+  assert.ok(came[0] < 0.5 && came.at(-1) > 0.9995 && came.findIndex((w) => w > 0.9995) < 120, `it comes in ${came.findIndex((w) => w > 0.9995)} frames`);
+  // (a fast turn fades it, and it is not back at once; a slow drag leaves it; a fast Play takes it off)
+  for (const how of [{ motionAlpha: 0.7, nTaps: 7 }, { motionAlpha: 1, nTaps: 10 }, { motionAlpha: 0.3, nTaps: 0 }, { motionAlpha: 1, nTaps: 4, activePlay: true, travelPx: 30 }]) {
+    let both = 0;
+    for (let i = 0; i < 12; i++) { sync(); const { says, weight } = frame(how); assert.ok(!says || weight > 0.9995 || how.travelPx, `${JSON.stringify(how)}: it says so with a weight of ${weight}`); both += !!says; }
+    assert.equal(both > 0, how.motionAlpha === 0.3, JSON.stringify(how));
+    for (let i = 0; i < 40; i++) { sync(); const { says, weight } = frame(REST); assert.equal(!!says, weight > 0.9995); }
+  }
+  sz.dispose(); twin.dispose(); assert.equal(sz.covers(REST), null);
+});
+
 // ---- "Time + Color" with a time reversal: the film run backwards, laid over the window's own ink
 
 /**
@@ -719,7 +778,7 @@ test('432 on the stereographic view, at home and under its window: the jets and 
     solveOnPaper(p);
     const pace = sphereChartPace('stereo');
     // (at home the ball's own picture is as fine as the screen, and it has no window: plan-fluid-render.js, sphereWindow)
-    for (const [zoom, most, how] of [[1, 120, 'in every frame'], [2, 60, 'in every second frame']]) {
+    for (const zoom of [1, 2]) {
       p.at.zoom = zoom;
       for (let i = 0; i < 30; i++) { p.step(); p.draw(); }                     // (until the window has come)
       const before = p.at.given;
@@ -734,7 +793,7 @@ test('432 on the stereographic view, at home and under its window: the jets and 
       }
       assert.equal(laid, p.at.given - before, `zoom ${zoom}: every packet of two seconds is laid on the ball`);
       assert.ok(Math.abs(carried - 2) < 1e-9, `zoom ${zoom}: and its flow is carried for ${carried.toFixed(3)} s`);
-      assert.equal(steps, most, `zoom ${zoom}: ${how}`);
+      assert.equal(steps, 120, `zoom ${zoom}: in every frame`);
       assert.equal(layers, 240, `zoom ${zoom}: and both the film's inks move in every one`);
     }
     // (a slow screen, and one whose pictures stand for a sixtieth of a second to a fifth: over a whole period, in which the film's time comes twice

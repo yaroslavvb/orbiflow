@@ -10,6 +10,8 @@ import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 const PRESSURE_OMEGA = 0.85;
 /** The flow is carried this many seconds in one step at the most, before the chart's pace. */
 const STEP_MOST_S = 1 / 12;
+/** No flow is faster, in radians a second (clampVel3GLSL); and so far about the place that it comes from the ink is read in the pass that carries it, for its sharp picture and its seep: radians, 6 texels of the smallest faces. */
+const FLOW_MOST = 28, READ_ABOUT = 0.05;
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseIters`: the pressure's iterations at rest; `hand`: fluid-sphere-hand.js. */
 export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, programs, folds, laySplats, hand, setPassState }) {
@@ -21,20 +23,19 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     pressureIters: undefined, PRESSURE_ITERS: baseIters, surrogateActive: false, tierNow: 0, playOrPaint: false,
     dyeAdvect: undefined, mAlpha: 0, SIM_RES: 0, DYE_RES: 0, surrogateOn: false, disableTier0Surrogate: false,
   };
-  // The steps that a fast motion holds back, every other one: its time and its splats go to the next, and so does the ink's time where it has one of its own.
-  const held = { tick: 0, dt: 0, inkDt: 0, splats: [] };
+  // The steps that a fast motion holds back, every other one: its time and its splats go to the next.
+  const held = { tick: 0, dt: 0, splats: [] };
   let simTime = 0;
   // What the caller asks of one step, and what its passes share: written anew at each.
   const ask = {
     dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
     pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false,
     zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, far: null, film: null, flowOnly: false,
-    inkDt: undefined,                                                // (under its window the ball's ink goes on by itself: for so many seconds in this step, or not at all)
   };
   const now = {
     mrtW: 1, dyeMrtW: 1, sim: null, dye: null,                       // the faces of a pass and the programs, of the flow and of the ink
     fuse: false, fuseFold: 0, semilag: false, skipSyncVel: false, calm: false,
-    dt: 0, inkDt: 0, iters: 0, curl: 0, velDissip: 0, dyeDissip: 0,  // `dt`, `inkDt`: how long the flow is carried in one part of the step, and the ink
+    dt: 0, iters: 0, curl: 0, velDissip: 0, dyeDissip: 0,            // `dt`: how long the flow carries in one part of the step
     seep: 0, seepCap: 0, reachRad: 0, reachCos: 0, reachSin: 0,
     far: null,                                                       // what gives the far part of the pressure (fluid-gl-far.js), or null
     film: null,                                                      // time that runs backwards ("Time + Color", fluid-turn-gl.js), or null
@@ -55,7 +56,6 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   function holdBack(dt, splats) {
     const most = ask.film ? Infinity : 32;
     held.dt = Math.min(1 / 20, held.dt + dt);
-    held.inkDt += ask.inkDt || 0;
     if (splats && splats.length) {
       for (let i = 0; i < splats.length && held.splats.length < most; i++) held.splats.push(splats[i]);
     }
@@ -91,17 +91,23 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     now.skipSyncVel = velSyncSkip(devNow, stepFacts);   // (its three facts are filled above, for dyeAdvection)
   }
 
-  /** In how many parts so long a step (the chart's pace counted) is taken: where the ink is carried in one pass, a twelfth of a second at the most, so that a coarse stereo or peirce stays matched. */
-  const partsOf = (advDt) => (now.semilag && advDt > 1 / 12 + 1e-6 ? Math.ceil(advDt * 12) : 1);
+  /**
+   * How far beside the piece the ink is read that this step lays, as the sine of it: the pass that carries the ink brings every place home first, and goes from there as far back as the flow came. So the spots are worked out in the piece and in a rim about it, and
+   * not in all the copies, 24 of them on 432. 2, everywhere: where a place is not brought home there, where no such pass follows, and where a film blows a wind beside the flow, which nothing holds to that speed.
+   */
+  function readBeside() {
+    const far = FLOW_MOST * now.dt + READ_ABOUT;
+    return ask.flowOnly || ask.film || !now.fuse || ball.groupSize <= 1 || far >= Math.PI / 2 ? 2 : Math.sin(far);
+  }
 
-  /** What fades of the flow in `flowS` seconds, and what fades of the ink and seeps in `inkS`. */
-  function readFades(flowS, inkS) {
+  /** What fades of the flow and of the ink in `s` seconds, and what seeps. */
+  function readFades(s) {
     const { seepRate, seepCap } = ask;
     const vt = resolveViscosityTuning({ velFade: ask.velFade, curl: ask.curlStrength, viscosity: ask.viscosity, simRes: ball.simRes });
     now.curl = vt.curl;
-    now.velDissip = Math.pow(vt.velFade, flowS * 60.0);
-    now.dyeDissip = Math.pow(ask.dyeFade, inkS * 60.0);
-    now.seep = seepRate > 0 && seepCap > 0 ? 1.0 - Math.pow(1.0 - seepRate, inkS * 60.0) : 0.0;
+    now.velDissip = Math.pow(vt.velFade, s * 60.0);
+    now.dyeDissip = Math.pow(ask.dyeFade, s * 60.0);
+    now.seep = seepRate > 0 && seepCap > 0 ? 1.0 - Math.pow(1.0 - seepRate, s * 60.0) : 0.0;
     now.seepCap = seepCap;
     now.reachRad = ask.seepReach * (Math.PI / 512.0);
     now.reachCos = Math.cos(now.reachRad);
@@ -186,7 +192,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   function carryInk() {
     const { dyeCube, dyeTmpCube } = ball, w = now.dyeMrtW, { advectDyeP } = now.dye;
     const table = now.fuseFold ? folds.dyeTable(w) : null;
-    bindAdvectDye(advectDyeP, dyeCube, now.inkDt, now.semilag ? now.dyeDissip : 1.0, now.fuseFold, now.semilag && now.fuse ? now.seep : 0.0, now.seepCap, now.reachCos, now.reachSin);
+    bindAdvectDye(advectDyeP, dyeCube, now.dt, now.semilag ? now.dyeDissip : 1.0, now.fuseFold, now.semilag && now.fuse ? now.seep : 0.0, now.seepCap, now.reachCos, now.reachSin);
     if (now.semilag) {
       targets.blitCube(dyeCube.write, advectDyeP, w, table, 2);
       dyeCube.swap();
@@ -212,7 +218,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     gl.uniform1i(u.uDyeHat, dyeTmpCube.attach(2));
     folds.bindState(u, 3, 4, ball.dyeRes, !!now.fuseFold);
     gl.uniform1i(u.uFuseFold, now.fuseFold);
-    gl.uniform1f(u.uDt, now.inkDt);
+    gl.uniform1f(u.uDt, now.dt);
     gl.uniform1f(u.uDissip, now.dyeDissip);
     gl.uniform1f(u.uSeepRate, now.fuse ? now.seep : 0.0);
     gl.uniform1f(u.uSeepCap, now.seepCap);
@@ -279,7 +285,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
       tier: ask.tier = 0, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
       painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, far: ask.far = null, film: ask.film = null,
-      flowOnly: ask.flowOnly = false, inkDt: ask.inkDt,
+      flowOnly: ask.flowOnly = false,
     } = options);
     const { dt, stepClock, splats, chart } = ask;
     if (chart && SPHERE_CHART_PACE[chart]) ball.chart = chart;
@@ -292,8 +298,6 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     }
     if (!surrogateActive) held.tick = 0;
     const effDt = takeTime(dt), effSplats = takeSplats(splats);
-    const apart = ask.inkDt !== undefined && !ask.flowOnly, inkS = apart ? Math.min(STEP_MOST_S, ask.inkDt + held.inkDt) : effDt;
-    held.inkDt = 0;
 
     const mrtW = now.mrtW = formats.mrtWidth(), dyeMrtW = now.dyeMrtW = formats.dyeMrtWidth(mrtW);
     now.fuse = ask.useFuse !== undefined ? !!ask.useFuse : flag('fluid.fusePasses') !== false;
@@ -305,22 +309,22 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     }
 
     const pace = sphereChartPace(ball.chart);
-    // (held to a twelfth of a second before the pace, and then taken in parts where the pace makes it longer)
-    const advDt = Math.min(STEP_MOST_S, effDt) * pace, nSub = partsOf(advDt), nInk = !apart ? nSub : inkS > 0 ? partsOf(inkS * pace) : 0;
+    // (held to a twelfth of a second before the pace, and then taken in parts where the pace makes it longer and the ink is carried in one
+    //  pass, so that a coarse stereo or peirce stays matched)
+    const advDt = Math.min(STEP_MOST_S, effDt) * pace, nSub = now.semilag && advDt > 1 / 12 + 1e-6 ? Math.ceil(advDt * 12) : 1;
     now.dt = advDt / nSub;
-    now.inkDt = apart ? (inkS * pace) / Math.max(1, nInk) : now.dt;
     now.sim = programs.sim(mrtW);
     now.dye = programs.dye(dyeMrtW);
     const { film } = ask;
     now.far = ask.far;
     now.film = film;
     setPassState();
-    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly || nInk === 0, apart ? inkS * pace : advDt);
+    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly, advDt, readBeside());
     if (film && effSplats?.some((pkt) => pkt?.isBrush)) onStrokes(true, () => laySplats.strokes(effSplats, dyeMrtW));
     // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
     //  are left out: stirFlow)
     now.calm = hand.pull(effDt, mrtW, ask.holdClock, ask.holdRate) || !!film;
-    readFades(effDt / nSub, inkS / Math.max(1, nInk));
+    readFades(effDt / nSub);
     now.fuseFold = ball.groupSize > 1 && now.fuse ? 1 : 0;
 
     ball.inkTurn++;
@@ -328,15 +332,14 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
       if (now.curl > 0) stirFlow();
       projectFlow();
       carryFlow();
-      if (!ask.flowOnly && !apart) carryInks();
+      if (!ask.flowOnly) carryInks();
     }
-    for (let sub = 0; apart && sub < nInk; sub++) carryInks();
     film?.keep(!ask.flowOnly);
 
-    // A cadence hold above also returns true. Count only the pass that carried
-    // the ink, for as long as it did, its capped catch-up on resumption included.
-    if (stepClock && inkS > 0) {
-      stepClock.ms += inkS * 1000;
+    // A cadence hold above also returns true. Count only the pass
+    // that used effDt, including its capped catch-up on resumption.
+    if (stepClock && effDt > 0) {
+      stepClock.ms += effDt * 1000;
       stepClock.steps++;
     }
     targets.leave(mrtW);
@@ -346,6 +349,6 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   return {
     step, bindAdvectDye,
     /** Nothing is put off any more (the fluid was made empty). */
-    forgetHeld() { held.tick = 0; held.dt = 0; held.inkDt = 0; held.splats.length = 0; },
+    forgetHeld() { held.tick = 0; held.dt = 0; held.splats.length = 0; },
   };
 }

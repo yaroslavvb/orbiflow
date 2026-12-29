@@ -86,7 +86,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     lastViewE: null, lastViewH: null, lastViewS: null,
     // (whether a flat piece is so near, in whatever chart, that it would have a window of finer ink, film or no film: fluid-display-flat-child.js)
     flatNear: false,
-    skippedSphereDt: 0, skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
+    skippedHypChildDt: 0, skippedFlatChildDt: 0,
 
     // ---- what the fluid runs on (setTuning)
     velFade: TUNING.velFade, dyeFade: TUNING.dyeFade, curlStrength: TUNING.curl, viscosity: TUNING.viscosity,
@@ -99,7 +99,6 @@ export function createFluidRecord(overlayCanvas, opts) {
 
     // ---- the splats that wait, and the step (fluid-gl-step.js)
     splatQueue: [],
-    pendingParentSphereSplats: [],
     brushQueued: 0,                                      // (how many splats of the pencil's there have been)
     simTime: 0, awakeUntilSim: 0, energy: 0,
     inkFor: 1 / 60,                                      // (for how long the flow carries the ink from one lay of it to the next, seconds: a narrow nozzle's is laid along that way, fluid-gl-splats.js)
