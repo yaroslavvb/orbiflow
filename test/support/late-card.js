@@ -40,7 +40,7 @@ export function visit({ device = IPAD, seconds = 60, hz = 120, waitsFor = 'last'
   const mon = createSyncMonitor({ targetHz: 60, late: isWebKit, trust: false, maxClockHz: isIos ? 120 : Infinity, slowScreens: false });
   const pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', late: isWebKit }), { maxClockHz: isIos ? 120 : Infinity });
   const START = 5000, steps = [], levels = [], pictures = [], lostBy = [];      // (lostBy: what was lost by the beginning of each second)
-  let now = START, grid = START, free = 0, busy = 0, heldTill = 0, looks = [];
+  let now = START, grid = START, free = 0, busy = 0, heldTill = 0, looks = 0, watches = 0;
   for (let k = 0; k < 40; k++) pacer.observeTs(1000 + (k * 1000) / hz);
   pacer.resetCadence();
   const second = () => Math.round((now - START) / 100) / 10;
@@ -48,16 +48,23 @@ export function visit({ device = IPAD, seconds = 60, hz = 120, waitsFor = 'last'
   begin?.(gov);
   const meter = { stats: () => Object.assign(mon.runStats(), { cardMs: 0, canTell: false }) };
   const done = (at) => { let k = pictures.length; while (k && pictures[k - 1].through > at) k--; return k; };
-  // (WebKit: the page looks at its fences in every frame, and between them while that says too little: page-meter.js, lookAtCard)
-  const look = (at) => { if (isWebKit && mon.cardWaits()) { mon.cardThrough(PAINTER, done(at), at); if (mon.cardWaits() > 1) looks.push(at + 2.3); } };
+  // (WebKit: the page looks at its fences in every frame, and between them while that says too little, and while pictures are being lost it
+  // watches the card besides: page-meter.js, lookAtCard and watchCard. `looks` and `watches`: when its two timers go off, 0 where one is not set)
+  const look = (at) => { if (!isWebKit || !mon.cardWaits()) return; mon.cardThrough(PAINTER, done(at), at); if (mon.cardWaits() > 1 && !looks) looks = at + 2.3; };
+  const watch = (at) => { watches = mon.cardWatched(PAINTER, done(at), at) ? at + 2.3 : 0; };
+  const timersTill = (t) => {
+    for (let at; (at = Math.min(looks || Infinity, watches || Infinity)) < t;) {
+      if (at === looks) { looks = 0; look(Math.max(at, heldTill)); } else watch(Math.max(at, heldTill));
+    }
+  };
   while (now - START < 1000 * seconds) {
     const at = (now - START) / 1000, T = 1000 / (at < later[0] ? hz : later[1]), last = pictures.at(-1), rest = rests.find(([from, to]) => at >= from && at < to);
-    if (rest) { now = START + 1000 * rest[1] + 1; grid = now; mon.rest('pattern'); mon.away(now); looks = []; continue; }
+    if (rest) { now = START + 1000 * rest[1] + 1; grid = now; mon.rest('pattern'); mon.away(now); looks = watches = 0; continue; }
     grid += T;
     // (WebKit: the beat in between comes while the card is at work with the picture before, and the next picture's own waits for it. Chrome: a frame waits for a refresh at which the card has one picture to do at the most)
     const waited = waitsFor === 'last' && last && grid - last.grid > 12.5 ? last : pictures.at(-2), t = isWebKit ? Math.max(grid, waited?.through ?? 0, heldTill, busy) : grid;
     if (isWebKit ? t >= grid + T : grid < Math.max(heldTill, busy) || (pictures.at(-2)?.through ?? 0) > grid) continue;                                                  // (a beat that never came: the next one took its place)
-    for (looks.sort((a, b) => a - b); looks.length && looks[0] < t;) look(Math.max(looks.shift(), heldTill));
+    timersTill(t);
     now = t;
     if (lostBy[Math.floor(at)] === undefined) lostBy[Math.floor(at)] = mon.stats().lostPictures;
     look(t + 0.2);
@@ -70,7 +77,7 @@ export function visit({ device = IPAD, seconds = 60, hz = 120, waitsFor = 'last'
       Math.max(free, sent) + card(i, step, (t - START) / 1000);
     free = through; busy = sent; heldTill = sent + stall(i);
     pictures.push({ grid, begun: t, sent, through, step });
-    if (isWebKit) { mon.cardGiven(PAINTER, pictures.length, sent); if (mon.cardWaits() > 1) looks.push(sent + 2.3); }
+    if (isWebKit) { mon.cardGiven(PAINTER, pictures.length, sent); if (!watches && t - mon.lostAt() < 4000) watches = sent + 2.3; }
     mon.ended(s, sent);
     gov.noteMotion(t, { workloadKey: 'a', hardMotion: false, isFluid });
     gov.sample(t, meter, { isFluid, inSight: !isWhole });

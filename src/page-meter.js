@@ -69,6 +69,7 @@ const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
 const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
+const WATCHED_MS = 4000;      // so long after a lost picture the card is watched (watchCard). One that is late more seldom gets no softer picture (plan-late.js, lateness)
 const SCREEN_KEY = 'orbiflow-sync-screen';
 const SYNC_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
 
@@ -350,20 +351,27 @@ export function createPageMeter(deps) {
   // WebKit tells neither the card's time nor when a picture was shown: there the painter's fences are looked at in every
   // frame while the card is not through with a picture, and between the frames while that says too little
   // (card-pace.js: "it's still showing up as 60 fps, which is obviously false", Sat 19 Dec 2026).
-  let lookAtFences = null, cardTimer = 0;
+  let lookAtFences = null, cardTimer = 0, watchTimer = 0;
   function giveToCard(gm, now) {
     if (gm.timerSupported !== false || !gm._lookAtFences || !(gm.gpuFenceSeq > 0) || syncSerialT !== now) return;
     lookAtFences = gm._lookAtFences;
     syncMon.cardGiven(lookAtFences, gm.gpuFenceSeq, performance.now());
-    lookSoon();      // (on a clock of 60 Hz the next frame may come when the card is through with this one, and nobody would have seen it at work)
+    if (!watchTimer && now - syncMon.lostAt() < WATCHED_MS) watchTimer = setTimeout(watchCard, 2);
   }
   function lookAtCard() {
     if (!syncMon.cardWaits()) return;
     const at = performance.now();
     if (syncMon.cardThrough(lookAtFences, lookAtFences(at), at)) syncChanged();
-    lookSoon();
+    if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2);
   }
-  function lookSoon() { if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2); }
+  /**
+   * While pictures are being lost the card is watched from the moment that it has one: a frame that waited for it begins when it is
+   * through, and nobody would have seen it at work until then (vsync.js, waitedForCard). These looks count no time as lost.
+   */
+  function watchCard() {
+    const at = performance.now();
+    watchTimer = syncMon.cardWatched(lookAtFences, lookAtFences(at), at) ? setTimeout(watchCard, 2) : 0;
+  }
 
   const pollGapMs = (idle) => (idle ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS);
 

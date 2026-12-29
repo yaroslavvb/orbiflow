@@ -1448,7 +1448,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWatched: card.watched, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),

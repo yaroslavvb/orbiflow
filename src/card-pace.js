@@ -42,6 +42,8 @@ const EPS = 1e-3;
  *                   `seq`th: the lost time it tells, [{ s, ms, lag, before, isCards }]. step: the screen's refresh, ms; lostAt(s):
  *                   what is counted at picture s by now; isCards: the card took that much longer itself, and the picture had not
  *                   only been begun so late (a stop of the page, or a frame that WebKit began late with the card idle)
+ * watched(source, seq, now)  a look that counts nothing: by `now` the card is through with the pictures up to the `seq`th. Says
+ *                   whether it is still at work
  * waits()           0 no picture is waited for; 1 one is; 2 one is, and the looks should come closer than the frames
  * known()           for how many pictures anybody knows by now how soon the card was through with them
  * lagOf(s)          how long after its frame the card was still seen at work with picture `s`, the last one or the one before,
@@ -60,7 +62,7 @@ export function createCardPace() {
     if (!(seq > lastSeq)) return;
     lastSeq = seq;
     const since = Math.max(place, sent);
-    open.push({ s, seq, place, sent: since, since, lost });
+    open.push({ s, seq, place, sent: since, since, busy: since, lost });      // (busy: since by any look, `since` by those that count)
     if (open.length > MOST) open.shift();
   }
 
@@ -68,7 +70,7 @@ export function createCardPace() {
     const told = [];
     if (source !== from) return told;
     while (open.length && open[0].seq <= seq) {
-      const { s, place, sent, since, lost } = open.shift(), least = since - place, most = Math.max(least, now - place);
+      const { s, place, sent, since, busy, lost } = open.shift(), least = since - place, most = Math.max(least, now - place);
       const fine = most - least + high - low <= FINE, grown = fine ? (least + most - low - high) / 2 : least - high;
       if (closer > 0) closer--;
       if (most - least > BLIND) { lastS = -2; continue; }
@@ -83,18 +85,27 @@ export function createCardPace() {
         if (!fine && most - low >= MISSED * step) closer = CLOSER;
         if (most < high) { paid += Math.min((low + high - least - most) / 2, lost); low = least; high = most; begun = sent - place; }
       }
-      lastS = s; seen = since > sent ? least : 0;
+      lastS = s; seen = busy > sent ? busy - place : 0;
     }
-    for (const p of open) p.since = Math.max(p.since, now);
+    for (const p of open) p.since = p.busy = Math.max(p.since, now);
     return told;
   }
 
+  // The account stands on the looks of `through` alone. If these had a say in it, a frame that WebKit began 7 ms late would be a lost
+  // refresh of a screen of 120 Hz, for they come as close as that every time (they had, for some hours of Mon 28 Dec 2026: 58 fps where
+  // every picture had stood a sixtieth of a second).
+  function watched(source, seq, now) {
+    const left = source === from ? open.filter((p) => p.seq > seq) : [];
+    for (const p of left) p.busy = Math.max(p.busy, now);
+    return left.length > 0;
+  }
+
   // (a card that takes as long with each picture is looked at closely for half a second, and then its lag is known: it stands until
-  // a picture is through sooner. On a clock of 60 Hz nobody looks between two frames otherwise)
+  // a picture is through sooner)
   function lagOf(s) {
-    for (const p of open) if (p.s === s) return p.since > p.sent ? p.since - p.place : 0;
+    for (const p of open) if (p.s === s) return p.busy > p.sent ? p.busy - p.place : 0;
     return s === lastS ? Math.max(seen, low) : 0;
   }
 
-  return { given, through, reset, lagOf, waits: () => (open.length ? (closer > 0 ? 2 : 1) : 0), known: () => known };
+  return { given, through, watched, reset, lagOf, waits: () => (open.length ? (closer > 0 ? 2 : 1) : 0), known: () => known };
 }
