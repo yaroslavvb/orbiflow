@@ -46,7 +46,7 @@ const P = WebGL2RenderingContext.prototype;
 /** What a context is told or asked goes to `then(its own way, the arguments)` while a timed card is in. */
 function over(name, then) { const own = P[name]; P[name] = function (...args) { return card ? then.call(this, (...a) => own.apply(this, a), args) : own.apply(this, args); }; }
 const states = new WeakMap();
-const stateOf = (context) => { if (!states.has(context)) states.set(context, { tex: null, buffer: null, isLaid: false, how: '', seen: new Set(), kinds: new WeakMap(), hangs: new WeakMap() }); return states.get(context); };
+const stateOf = (context) => { if (!states.has(context)) states.set(context, { tex: null, buffer: null, isLaid: false, how: '', hows: ['', GL.FUNC_ADD], seen: new Set(), kinds: new WeakMap(), hangs: new WeakMap() }); return states.get(context); };
 const hear = (name, note) => over(name, function (own, args) { const answer = own(...args); note(stateOf(this), args, this); return answer; });
 
 over('linkProgram', function (own, [program]) {
@@ -65,8 +65,12 @@ over('getProgramParameter', function (own, [program, what]) {
 });
 over('fenceSync', (own, args) => Object.assign(own(...args), { throughAt_: card.until }));
 over('clientWaitSync', (own, [sync]) => (world.now >= (sync?.throughAt_ ?? 0) ? GL.CONDITION_SATISFIED : GL.TIMEOUT_EXPIRED));
-for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus', 'getBufferSubData']) over(name, (own, args) => { stand(name); return own(...args); });
-over('readPixels', (own, args) => { if (args[6] && typeof args[6] === 'object') stand('readPixels'); return own(...args); });
+for (const name of ['getUniformBlockIndex', 'getError', 'checkFramebufferStatus']) over(name, (own, args) => { stand(name); return own(...args); });
+// (what is read into a buffer of the card is there once the card has come to it, whatever it has been given since: who asks for it after its fence waits for nothing)
+const packOf = new WeakMap(), PACK = 0x88EB;
+over('bindBuffer', function (own, args) { if (args[0] === PACK) packOf.set(this, args[1]); return own(...args); });
+over('readPixels', function (own, args) { if (args[6] && typeof args[6] === 'object') stand('readPixels'); else if (packOf.get(this)) packOf.get(this).readAt_ = card.until; return own(...args); });
+over('getBufferSubData', function (own, args) { if (args[0] !== PACK || !packOf.get(this) || world.now < (packOf.get(this).readAt_ ?? Infinity)) stand('getBufferSubData'); return own(...args); });
 over('sized_', () => stand('the size of the canvas'));
 
 hear('bindTexture', (s, [, texture]) => { s.tex = texture; });
@@ -80,7 +84,8 @@ hear('framebufferTextureLayer', (s, [, where, thing], context) => hang(s, contex
 hear('framebufferRenderbuffer', (s, [, where, , thing], context) => hang(s, context, where, thing));
 hear('enable', (s, [what]) => { if (what === GL.BLEND) s.isLaid = true; });
 hear('disable', (s, [what]) => { if (what === GL.BLEND) s.isLaid = false; });
-for (const name of ['blendFunc', 'blendFuncSeparate', 'blendEquation']) hear(name, (s, args) => { s.how = args.join(); });
+// (in whichever order the two are told: until Mon 28 Dec 2026 the last counted alone, and the sparks were taken for a first draw in the first picture, 65 ms)
+for (const [name, part] of [['blendFunc', 0], ['blendFuncSeparate', 0], ['blendEquation', 1]]) hear(name, (s, args) => { s.hows[part] = args.join(); s.how = s.hows.join(' '); });
 for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
   over(name, function (own, args) {
     own(...args);

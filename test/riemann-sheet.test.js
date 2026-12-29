@@ -404,7 +404,7 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   //  a list of its own; and the sheets are made one in a frame, the card asked for them in the next)
   assert.ok(src.includes('bake && read && span && sum ? { bake, read, span, sum, fbo: null, fbo2: null, whole: false,'), 'and handed over together');
   assert.ok(src.includes('planeStood(Vi, before.Vi)'), 'the plane stood');
-  assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes('const sheetP = has && sheetOn ? ensureRiemannSheetP(ctx) : null;'), 'Riemann\'s sphere alone, and only with its flag on');
+  assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes("const sheetP = sheetOn && now('chart.bake') ? ensureRiemannSheetP(ctx) : null;"), 'Riemann\'s sphere alone, and only with its flag on');
   assert.ok(src.includes('sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut)'), 'its count is set beside the one pass\'s for the frame');
   assert.ok(src.includes('releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }') && src.includes('if (item.noW === needW && item.noH === needH) return null;'), 'a picture no sheet can be made for is not asked again at every frame');
   assert.ok(src.includes('const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;') && src.includes('const whole = (radial || th) * (two ? part * sN1 * (sNodes + 1) : openAll);'), 'a moment\'s turn: by the step in two passes, by the whole exposure in one');

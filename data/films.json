@@ -1,0 +1,585 @@
+{
+  "about": "The views whose flow is solved beforehand (tools/films.mjs): those with a time reversal that people open most, by the page's own reports of 17 to 28 December 2026, those that the page's reports and REQUESTS.md link to, and one of each kind of surface. A chart, a zoom or a place is nothing to the flow, so none is told. No ball is here: its film cannot be given back yet (src/fluid-turn-film.js).",
+  "views": [
+    "k=*442&tc=c2.1.0.0_t2.r0.0.0",
+    "k=*442&tc=c2.0.0.1_t2.0.0.r0",
+    "k=*442&tc=c2.1.0.0_t2.r1.0.0",
+    "k=*642&tc=c2.0.0.1_t2.0.0.r1",
+    "k=*642&tc=c2.0.0.1_t2.0.0.r0",
+    "k=*642&tc=c2.0.0.1_t2.r0.0.1",
+    "k=*642&tc=t4.r1.0.r2",
+    "k=2*i&tc=t2.r0.0",
+    "k=442&tc=t2.r0.0",
+    "k=442&tc=t2.0.r0",
+    "k=*x&tc=c2.0.1_t2.0.r0",
+    "k=o&tc=t2.0.r0",
+    "k=4*3&tc=c2.1.1_t2.0.r0",
+    "k=3*4&tc=c2.1.0_t2.r0.0",
+    "k=4*2&tc=c2.1.0_t2.r0.0",
+    "k=*2222&tc=c2.1.0.0.0_t2.r0.0.0.0",
+    "k=*632&tc=g1_c2.0.1_t2.0.r0",
+    "k=*632&tc=g1_c2.1.0_t2.r0.0",
+    "k=*2223&tc=c2.0.0.0.1_t2.0.r0.0.1",
+    "k=*2223&tc=c2.0.0.0.1_t2.0.0.0.r1",
+    "k=3*3&tc=t2.r0.0",
+    "k=ii&tc=t2.r0",
+    "k=*ii&tc=t2.r0.r0",
+    "k=*22i&tc=c2.0.0.1_t2.0.0.r0",
+    "k=444&tc=c2.1.0_t2.r0.0",
+    "k=*333&tc=c2.1.1.1_t2.r0.r0.r0",
+    "k=*.&tc=c2.1_t2.r0",
+    "k=2222&tc=t2.1.r0.0",
+    "k=2222&tc=c2.0.0.1_t2.0.0.r0",
+    "k=2*22&tc=t2.0.0.r0",
+    "k=4*22&tc=c2.1.0.0_t2.r0.0.0",
+    "k=22222&tc=c2.1.0.1.0_t2.r0.0.r0.0",
+    "k=*2233&tc=t2.0.r1.0.0",
+    "k=632&tc=t2.r0.0",
+    "k=o&tc=c2.1.1_t2.r0.r1",
+    "k=xx&tc=t2.r0.0"
+  ],
+  "made": {
+    "flow": 1,
+    "solver": {
+      "src/fluid-shaders-sim.js": "5d97d1dfe9",
+      "src/fluid-shaders-common.js": "e8f0cf0a15",
+      "src/fluid-shaders-fold.js": "1f90cb57e4",
+      "src/fluid-shaders-parts-h.js": "330076188b",
+      "src/fluid-shaders-flow-h.js": "a41a5ca6f7",
+      "src/fluid-shaders-splat.js": "fa04a4ff97",
+      "src/fluid-far-gl.js": "b8d949bbdd",
+      "src/fluid-far-shaders.js": "3e0977df33",
+      "src/fluid-gl-far.js": "1c49ffd3a6",
+      "src/fluid-gl-step.js": "557be84736",
+      "src/fluid-substeps.js": "ecee8d4ed8",
+      "src/fluid-quality.js": "7a9e86e845",
+      "src/fluid-cusp-gl.js": "89815ce19a",
+      "src/fluid-cusp-shaders.js": "26f7fcbefe",
+      "src/fluid-cusp-splats.js": "cffa425cda",
+      "src/fluid-cusp-step.js": "93721e9a22",
+      "src/fluid-gl-splats.js": "8565558ca2",
+      "src/fluid-hold-gl.js": "9cb6da0c24",
+      "src/fluid-hold-shaders.js": "8d08f68d36",
+      "src/plan-fluid-step.js": "286ec0ed11",
+      "src/fluid-turn-film.js": "c995d78077",
+      "src/fluid-turn-gl.js": "fc10df98a5",
+      "src/fluid-turn-shaders.js": "170d650851",
+      "src/fluid-feed.js": "c938fb854e",
+      "src/fluid-domain-copies.js": "5b084c5036",
+      "src/jet-packets.js": "683bfe51ce",
+      "src/jet-look.js": "d0a297907a",
+      "src/tc-turn.js": "22916375b8"
+    },
+    "films": {
+      "k=*442&tc=c2.1.0.0_t2.r0.0.0": {
+        "word": "e11zzbbs6jx62",
+        "kB": 56.4,
+        "off": 0.02,
+        "solves": 4,
+        "change": 0.0492
+      },
+      "k=*442&tc=c2.1.0.0_t2.r0.0.0 on a phone": {
+        "word": "ec11zzbbs6jx62",
+        "kB": 20.7,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0274
+      },
+      "k=*442&tc=c2.0.0.1_t2.0.0.r0": {
+        "word": "e107jal4x4hx0",
+        "kB": 84.4,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0124
+      },
+      "k=*442&tc=c2.0.0.1_t2.0.0.r0 on a phone": {
+        "word": "ec107jal4x4hx0",
+        "kB": 47.5,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0065
+      },
+      "k=*442&tc=c2.1.0.0_t2.r1.0.0": {
+        "word": "e11zzpowr4ykt",
+        "kB": 49.3,
+        "off": 0.02,
+        "solves": 4,
+        "change": 0.0337
+      },
+      "k=*442&tc=c2.1.0.0_t2.r1.0.0 on a phone": {
+        "word": "ec11zzpowr4ykt",
+        "kB": 20.9,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0144
+      },
+      "k=*642&tc=c2.0.0.1_t2.0.0.r1": {
+        "word": "h11s7ccb7uogf",
+        "kB": 69.3,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0131
+      },
+      "k=*642&tc=c2.0.0.1_t2.0.0.r1 on a phone": {
+        "word": "hc11s7ccb7uogf",
+        "kB": 72.1,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0091
+      },
+      "k=*642&tc=c2.0.0.1_t2.0.0.r0": {
+        "word": "h127lkjtwc7ps",
+        "kB": 68.5,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0118
+      },
+      "k=*642&tc=c2.0.0.1_t2.0.0.r0 on a phone": {
+        "word": "hc127lkjtwc7ps",
+        "kB": 70.2,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0147
+      },
+      "k=*642&tc=c2.0.0.1_t2.r0.0.1": {
+        "word": "h100clwjcuzke",
+        "kB": 126.2,
+        "off": 0.0249,
+        "solves": 3,
+        "change": 0.019
+      },
+      "k=*642&tc=c2.0.0.1_t2.r0.0.1 on a phone": {
+        "word": "hc100clwjcuzke",
+        "kB": 103.1,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0092
+      },
+      "k=*642&tc=t4.r1.0.r2": {
+        "word": "h10uuyc67ezzw",
+        "kB": 124.8,
+        "off": 0.0298,
+        "solves": 3,
+        "change": 0.0286
+      },
+      "k=*642&tc=t4.r1.0.r2 on a phone": {
+        "word": "hc10uuyc67ezzw",
+        "kB": 127.5,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0091
+      },
+      "k=2*i&tc=t2.r0.0": {
+        "word": "e114jocd2papu",
+        "kB": 94.9,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.129
+      },
+      "k=2*i&tc=t2.r0.0 on a phone": {
+        "word": "ec114jocd2papu",
+        "kB": 28.5,
+        "off": 0.02,
+        "solves": 4,
+        "change": 0.0207
+      },
+      "k=442&tc=t2.r0.0": {
+        "word": "e10rvxc0rhl3q",
+        "kB": 100.6,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0075
+      },
+      "k=442&tc=t2.r0.0 on a phone": {
+        "word": "ec10rvxc0rhl3q",
+        "kB": 49.1,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0178
+      },
+      "k=442&tc=t2.0.r0": {
+        "word": "e1163sftzh4cn",
+        "kB": 101.2,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0209
+      },
+      "k=442&tc=t2.0.r0 on a phone": {
+        "word": "ec1163sftzh4cn",
+        "kB": 47.4,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0042
+      },
+      "k=*x&tc=c2.0.1_t2.0.r0": {
+        "word": "e11m54vtnq92m",
+        "kB": 62.3,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0277
+      },
+      "k=*x&tc=c2.0.1_t2.0.r0 on a phone": {
+        "word": "ec11m54vtnq92m",
+        "kB": 29.2,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.018
+      },
+      "k=o&tc=t2.0.r0": {
+        "word": "e101secixnzxz",
+        "kB": 59,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0212
+      },
+      "k=o&tc=t2.0.r0 on a phone": {
+        "word": "ec101secixnzxz",
+        "kB": 26,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0203
+      },
+      "k=4*3&tc=c2.1.1_t2.0.r0": {
+        "word": "h11z460uj7k6o",
+        "kB": 124,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0059
+      },
+      "k=4*3&tc=c2.1.1_t2.0.r0 on a phone": {
+        "word": "hc11z460uj7k6o",
+        "kB": 89,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0217
+      },
+      "k=3*4&tc=c2.1.0_t2.r0.0": {
+        "word": "h10jvvgweh6k2",
+        "kB": 111.1,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.149
+      },
+      "k=3*4&tc=c2.1.0_t2.r0.0 on a phone": {
+        "word": "hc10jvvgweh6k2",
+        "kB": 97.2,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.0704
+      },
+      "k=4*2&tc=c2.1.0_t2.r0.0": {
+        "word": "e12ah4536eua4",
+        "kB": 104.1,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.0493
+      },
+      "k=4*2&tc=c2.1.0_t2.r0.0 on a phone": {
+        "word": "ec12ah4536eua4",
+        "kB": 49.7,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0173
+      },
+      "k=*2222&tc=c2.1.0.0.0_t2.r0.0.0.0": {
+        "word": "e10hvj4rm1xz5",
+        "kB": 42.9,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0155
+      },
+      "k=*2222&tc=c2.1.0.0.0_t2.r0.0.0.0 on a phone": {
+        "word": "ec10hvj4rm1xz5",
+        "kB": 26.5,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0092
+      },
+      "k=*632&tc=g1_c2.0.1_t2.0.r0": {
+        "word": "e11jx7yus2qlv",
+        "kB": 120.1,
+        "off": 0.0349,
+        "solves": 4,
+        "change": 0.1294
+      },
+      "k=*632&tc=g1_c2.0.1_t2.0.r0 on a phone": {
+        "word": "ec11jx7yus2qlv",
+        "kB": 81.7,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0161
+      },
+      "k=*632&tc=g1_c2.1.0_t2.r0.0": {
+        "word": "e11r0w09cvfno",
+        "kB": 118,
+        "off": 0.0299,
+        "solves": 4,
+        "change": 0.1622
+      },
+      "k=*632&tc=g1_c2.1.0_t2.r0.0 on a phone": {
+        "word": "ec11r0w09cvfno",
+        "kB": 60.4,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0179
+      },
+      "k=*2223&tc=c2.0.0.0.1_t2.0.r0.0.1": {
+        "word": "h105x1a7osewi",
+        "kB": 113,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0213
+      },
+      "k=*2223&tc=c2.0.0.0.1_t2.0.r0.0.1 on a phone": {
+        "word": "hc105x1a7osewi",
+        "kB": 101.3,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0082
+      },
+      "k=*2223&tc=c2.0.0.0.1_t2.0.0.0.r1": {
+        "word": "h10ukxd7ao2lv",
+        "kB": 90.6,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0127
+      },
+      "k=*2223&tc=c2.0.0.0.1_t2.0.0.0.r1 on a phone": {
+        "word": "hc10ukxd7ao2lv",
+        "kB": 81,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0186
+      },
+      "k=3*3&tc=t2.r0.0": {
+        "word": "e1207v8nevo63",
+        "kB": 123.3,
+        "off": 0.0299,
+        "solves": 4,
+        "change": 0.0412
+      },
+      "k=3*3&tc=t2.r0.0 on a phone": {
+        "word": "ec1207v8nevo63",
+        "kB": 64.2,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0193
+      },
+      "k=ii&tc=t2.r0": {
+        "word": "e12ae5wk9gcws",
+        "kB": 110.2,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0058
+      },
+      "k=ii&tc=t2.r0 on a phone": {
+        "word": "ec12ae5wk9gcws",
+        "kB": 43.3,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0096
+      },
+      "k=*ii&tc=t2.r0.r0": {
+        "word": "e11kat8e9hu46",
+        "kB": 79.1,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0237
+      },
+      "k=*ii&tc=t2.r0.r0 on a phone": {
+        "word": "ec11kat8e9hu46",
+        "kB": 27.6,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0114
+      },
+      "k=*22i&tc=c2.0.0.1_t2.0.0.r0": {
+        "word": "e113bskzqt8ba",
+        "kB": 45.8,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0253
+      },
+      "k=*22i&tc=c2.0.0.1_t2.0.0.r0 on a phone": {
+        "word": "ec113bskzqt8ba",
+        "kB": 17.9,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0097
+      },
+      "k=444&tc=c2.1.0_t2.r0.0": {
+        "word": "h10awscouthrp",
+        "kB": 119.9,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0246
+      },
+      "k=444&tc=c2.1.0_t2.r0.0 on a phone": {
+        "word": "hc10awscouthrp",
+        "kB": 77.7,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.018
+      },
+      "k=*333&tc=c2.1.1.1_t2.r0.r0.r0": {
+        "word": "e11pu3v4aqic9",
+        "kB": 111.6,
+        "off": 0.0249,
+        "solves": 4,
+        "change": 0.0805
+      },
+      "k=*333&tc=c2.1.1.1_t2.r0.r0.r0 on a phone": {
+        "word": "ec11pu3v4aqic9",
+        "kB": 66.5,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0185
+      },
+      "k=*.&tc=c2.1_t2.r0": {
+        "word": "e1234sk81a5wy",
+        "kB": 60.8,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.0245
+      },
+      "k=*.&tc=c2.1_t2.r0 on a phone": {
+        "word": "ec1234sk81a5wy",
+        "kB": 39.8,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0246
+      },
+      "k=2222&tc=t2.1.r0.0": {
+        "word": "e10wo75crl1vr",
+        "kB": 83.8,
+        "off": 0.0199,
+        "solves": 4,
+        "change": 0.0114
+      },
+      "k=2222&tc=t2.1.r0.0 on a phone": {
+        "word": "ec10wo75crl1vr",
+        "kB": 39.1,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0257
+      },
+      "k=2222&tc=c2.0.0.1_t2.0.0.r0": {
+        "word": "e11bd7tps6ift",
+        "kB": 62.3,
+        "off": 0.02,
+        "solves": 3,
+        "change": 0.0181
+      },
+      "k=2222&tc=c2.0.0.1_t2.0.0.r0 on a phone": {
+        "word": "ec11bd7tps6ift",
+        "kB": 28.9,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0191
+      },
+      "k=2*22&tc=t2.0.0.r0": {
+        "word": "e10kndb00erw0",
+        "kB": 38.4,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0125
+      },
+      "k=2*22&tc=t2.0.0.r0 on a phone": {
+        "word": "ec10kndb00erw0",
+        "kB": 20.3,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0145
+      },
+      "k=4*22&tc=c2.1.0.0_t2.r0.0.0": {
+        "word": "h12d506y4nsa1",
+        "here": "h10nq5wvqn6ur",
+        "kB": 112.6,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0068
+      },
+      "k=4*22&tc=c2.1.0.0_t2.r0.0.0 on a phone": {
+        "word": "hc12d506y4nsa1",
+        "here": "hc10nq5wvqn6ur",
+        "kB": 77.7,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.019
+      },
+      "k=22222&tc=c2.1.0.1.0_t2.r0.0.r0.0": {
+        "word": "h126jls241u5n",
+        "here": "h129cgk6ymh4m",
+        "kB": 117.8,
+        "off": 0.0349,
+        "solves": 2,
+        "change": 0.0104
+      },
+      "k=22222&tc=c2.1.0.1.0_t2.r0.0.r0.0 on a phone": {
+        "word": "hc126jls241u5n",
+        "here": "hc129cgk6ymh4m",
+        "kB": 123.2,
+        "off": 0.0349,
+        "solves": 2,
+        "change": 0.0091
+      },
+      "k=*2233&tc=t2.0.r1.0.0": {
+        "word": "h11e7r06o7rfq",
+        "kB": 85.1,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0183
+      },
+      "k=*2233&tc=t2.0.r1.0.0 on a phone": {
+        "word": "hc11e7r06o7rfq",
+        "kB": 88.2,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0119
+      },
+      "k=632&tc=t2.r0.0": {
+        "word": "e11iok279zc1f",
+        "kB": 123.1,
+        "off": 0.0249,
+        "solves": 2,
+        "change": 0.0115
+      },
+      "k=632&tc=t2.r0.0 on a phone": {
+        "word": "ec11iok279zc1f",
+        "kB": 76.8,
+        "off": 0.02,
+        "solves": 2,
+        "change": 0.0134
+      },
+      "k=o&tc=c2.1.1_t2.r0.r1": {
+        "word": "e10srbs086r8a",
+        "kB": 92.2,
+        "off": 0.02,
+        "solves": 4,
+        "change": 0.0343
+      },
+      "k=o&tc=c2.1.1_t2.r0.r1 on a phone": {
+        "word": "ec10srbs086r8a",
+        "kB": 36.8,
+        "off": 0.0199,
+        "solves": 3,
+        "change": 0.0197
+      },
+      "k=xx&tc=t2.r0.0": {
+        "word": "e11vtehuxkesm",
+        "kB": 86.8,
+        "off": 0.02,
+        "solves": 4,
+        "change": 0.0301
+      },
+      "k=xx&tc=t2.r0.0 on a phone": {
+        "word": "ec11vtehuxkesm",
+        "kB": 36.5,
+        "off": 0.0199,
+        "solves": 2,
+        "change": 0.0177
+      }
+    },
+    "same": "the size of the nozzles is new (#616): at the size that the page opens with a jet pushes the fluid as before, and only its ink is laid otherwise, before the push of the same step"
+  }
+}

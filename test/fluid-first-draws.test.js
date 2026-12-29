@@ -9,6 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { FLUID_SHADERS } from '../src/fluid-gl.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
@@ -29,6 +30,9 @@ import { cancelFrame, onClock, requestFrame } from '../src/ahead.js';
 import { tierPreset } from '../src/plan-governor.js';
 import { createMockGl, mountCanvas, wholeText } from './_gl-mock.js';
 import './_links-beside.js';
+import { wordOf, COARSE } from '../tools/films.mjs';
+import { SHIPPED } from '../src/film-list.js';
+import { TURN_WALKS, TURN_WARM } from '../src/tc-turn.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 
 const W = 1180, H = 860;
@@ -212,6 +216,7 @@ for (const khr of [true, false]) {
         holds(name + ' at rest again', v.frames(3), { ...how, still: true });
         // (Firefox links in the thread that shows the picture. Until Wed 23 Dec 2026 the programs of a zoom window were linked in one
         //  frame a tenth of a second after the first picture, 0.7 to 2.6 s on a desk, for a zoom that might never come)
+        if (chart === 'riemann') v.frames(20);              // (the sheet of a sphere, for it has turned)
         if (!khr && !(how.window && chart === 'uhp')) assert.equal(v.frames(30).reduce((n, { begun }) => n + begun, 0), 0, name + ': nothing is made for later');
       } finally { v.restore(); }
     }
@@ -318,6 +323,7 @@ test('the first drag makes no target, and a step of the quality, down or up, dra
       v.frames(8);
       const drag = v.frames(4, { move: true }).reduce((n, { made }) => n + made, 0);
       if (!how.window) assert.equal(drag, 0, `${sig} in ${chart}: the first drag makes ${drag} targets`);
+      v.frames(20);                                        // (the sheet of a sphere that has turned comes as it rests: ofMotion, fluid-gl-compile.js)
       for (const tier of [1, 2, 0]) {
         setKnobs(tierPreset(tier));
         const name = `${sig} in ${chart} at level ${tier}`;
@@ -652,6 +658,47 @@ test('a solve begins when the card has made what the film is drawn with, and at 
         assert.deepEqual([ready, misses], [true, 0], name + ': the film is whole at the end of the bar');
       } finally { v.restore(); }
     }
+  }
+});
+
+// (his ask of Mon 28 Dec 2026: "is it possible to add some caching so that commonly opened examples take less time?" The page's parts put together: the solve of this loop, the word that the piece goes by, and the film beside the page)
+test('the loop looks for the film of the piece that is up, a film that comes cuts its solve short, and one that comes when the view is another is not taken', async () => {
+  const was = globalThis.fetch, view = 'k=*442&tc=c2.1.0.0_t2.r0.0.0', word = wordOf(view), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  assert.ok(SHIPPED.has(word));
+  try {
+    for (const leaves of [false, true]) {
+      const asked = [], v = visit();
+      let send;
+      v.gl.blitFramebuffer = () => {};
+      (globalThis.document ||= {}).baseURI = 'https://films.test/page/';
+      globalThis.fetch = (at) => { asked.push(at); return new Promise((done) => { send = () => done({ ok: true, arrayBuffer: async () => new Uint8Array(fs.readFileSync(new URL(`../docs/films/${word}.bin`, import.meta.url))).buffer }); }); };
+      try {
+        await v.open('*442', 'plane', { tc: 'c2.1.0.0_t2.r0.0.0', load: true });
+        assert.equal(v.loop.apiSlice().jetsFilm.key(), word, 'the word is the one that the tool gives it');
+        await pause(50);
+        assert.deepEqual(asked, [`https://films.test/page/films/${word}.bin`]);
+        const begin = async () => { v.frames(1); await pause(400); for (let i = 0; i < 40 && !v.loop.jetsTurn().solve.left; i++) v.frames(1); v.frames(4); };
+        await begin();
+        if (leaves) { await v.open('*442', 'plane', { tc: 'c2.0.1.0_t2.0.r0.0' }); await begin(); }
+        const { left, total } = v.loop.jetsTurn().solve, short = TURN_WALKS + TURN_WARM;
+        assert.ok(left > short && left < total, `the solve is under way: ${left} of ${total}`);
+        send();
+        for (let i = 0; i < 100; i++) { await pause(20); if (i % 20 === 19) v.frames(1); if (v.loop.jetsTurn().solve.left <= short) break; }
+        assert.equal(v.loop.jetsTurn().solve.left <= short, !leaves, leaves ? 'the other view goes on by itself' : 'what is known is left out');
+        assert.equal(asked.length, 1);
+        if (!leaves) { await solveOut(v); const { ready, misses } = v.loop.jetsTurn(); assert.deepEqual([ready, misses], [true, 0]); }
+      } finally { v.restore(); }
+    }
+  } finally { globalThis.fetch = was; }
+});
+
+test('a phone looks for the film of its own coarser grid, in the plane and in the inverted chart', async () => {
+  // (its flow is another than a laptop's: src/film-key.js, COARSE. With the laptop's film his link opened 16 of 255 from the picture that it went over to; Mon 28 Dec 2026)
+  const word = wordOf(`k=*442&tc=c2.1.0.0_t2.r0.0.0${COARSE}`);
+  assert.ok(SHIPPED.has(word) && word !== wordOf('k=*442&tc=c2.1.0.0_t2.r0.0.0'));
+  for (const chart of ['plane', 'inverted']) {
+    const v = visit({ phone: true });
+    try { await v.open('*442', chart, { tc: 'c2.1.0.0_t2.r0.0.0', load: true }); assert.equal(v.loop.apiSlice().jetsFilm.key(), word, chart); } finally { v.restore(); }
   }
 });
 
