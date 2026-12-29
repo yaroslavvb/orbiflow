@@ -7,6 +7,7 @@
 //   motion     (seconds) => how far it goes in its frame, and unasked, the same when nobody chose it
 //   place      the one that it goes round
 //   generator  the number of the one that it follows
+//   toLeft     for the line of a plane that nobody chose. It takes the picture to the left, whichever way that is
 import { PERIOD } from '../clock.js';
 import { ORIGIN, TAU, apply, compose, horo, leastBy, placeOf, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
@@ -99,10 +100,12 @@ function bearing(scene, degrees) {
   return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
 }
 // The path that a direction tells, by its name or by an angle. Without one a plane slides along the shortest slide of
-// its lattice, as in the full app, and the ball over it rolls so. The other surfaces go along their first path.
+// its lattice, as in the full app, and the ball over it rolls so. That line turns with the plane. The other surfaces go
+// along their first path.
 export function pathFor(scene, dir) {
-  const { paths, figure, shortest } = scene;
-  if (dir == null) return shortest == null || figure ? first(scene) : bearing(scene, shortest);
+  const { paths, figure, shortest, opening } = scene;
+  if (dir == null && (shortest == null || figure)) return first(scene);
+  if (dir == null) return { frame: opening, motion: bearing(scene, shortest).motion, toLeft: true };
   // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
   if (figure) return named(scene, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
   return named(scene, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);

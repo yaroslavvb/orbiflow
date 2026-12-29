@@ -364,13 +364,16 @@ test('by its name a way of Play takes the picture there where it takes it here',
   assert.ok(all > 400 && same.length > 0.9 * all, `${same.length} of ${all}`);
 });
 
-// His “yes” of that day to the shortest line of a plane. From a mirrored tile the full app may take another one, of
-// several as short.
+// His “yes” of that day to the shortest line of a plane. It turns with the view, and either way of it takes the picture to
+// the left when Play begins.
 test('when nobody picked a way a plane slides along its shortest line, as in the full app, and so does the ball over it', () => {
   for (const sig of Object.keys(WALLPAPER_INFO))
-    for (const view of ['', '&v=.31_-.22_.4']) {
-      const state = load(`#k=${sig}&play=1${view}`);
-      const { hash } = new URL(fullLink(state, stand(state).eye.pose(), new URL(github)));
+    for (const view of ['', '&v=.31_-.22_.4', '&v=.1_.2_-1.3', '&v=.1_.2_2.9']) {
+      const link = `#k=${sig}&play=1${view}`;
+      const [state, ball] = [link, link + '&chart=riemann'].map(load);
+      const [on, over] = [state, ball].map((state) => stand(state));
+      for (const { eye } of [on, over]) eye.reset(decode(link).camera);
+      const { hash } = new URL(fullLink(state, on.eye.pose(), new URL(github)));
       const { m, ctrl, run } = createPlayRig(sig);
       Object.assign(m.st, { view: readModel(hash).st.view.slice() });
       refreshView(m);
@@ -380,10 +383,10 @@ test('when nobody picked a way a plane slides along its shortest line, as in the
       const before = m.st.view.slice();
       run(4);
       const [, x, y] = moved(before, m.st.view, 0);
-      const angle = (state.path.bearing * TAU) / 360;
+      const angle = (on.eye.bearing() * TAU) / 360;
       close([x, y], [Math.cos(angle), Math.sin(angle)], sig + view, 1e-3);
-      const ball = load(`#k=${sig}&play=1&chart=riemann`);
-      assert.equal(ball.path.bearing, state.path.bearing, sig);
+      assert.ok(x < 1e-6, sig + view);
+      assert.equal(over.eye.bearing(), on.eye.bearing(), sig + view);
     }
 });
 

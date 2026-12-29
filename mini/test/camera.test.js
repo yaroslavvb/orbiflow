@@ -276,13 +276,22 @@ test('on a way without a name the middle of the ball goes 100 pixels a second, a
       const way = (Number(dir.slice(5) || 90) * TAU) / 360;
       close(axis, [Math.sin(way), -Math.cos(way), 0], dir, 1e-6);
     }
-  // Another chart has its own way again, and the ball its own.
-  let state = load('#k=442&chart=plane&play=1');
-  const { path } = state;
-  state = update(state, { chart: 'riemann' });
-  assert.equal(state.path.bearing, 90);
-  assert.equal(update(state, { nozzle: 0.5 }).path, state.path);
-  assert.equal(update(state, { chart: 'plane' }).path.id, path.id);
+  // Another chart and a setting leave the path as it is.
+  const state = load('#k=442&chart=plane&play=1');
+  for (const patch of [{ chart: 'riemann' }, { nozzle: 0.5 }]) assert.equal(update(state, patch).path, state.path);
+});
+
+test('Play turns back at the end of a funnel, and goes forward on the next way that is chosen', () => {
+  const state = load('#k=fff&play=1&rate=16&dir=30');
+  const { eye, step } = stand(state);
+  let pictures = 0;
+  while (Math.abs(eye.bearing() - 30) < 1 && pictures++ < 100) step();
+  close(eye.bearing(), -150);
+  step(30);
+  Object.assign(state, update(state, { rate: 1, dir: '100' }));
+  close(eye.bearing(), 100);
+  step(30);
+  close(eye.bearing(), 100);
 });
 
 test('a hand that rolls the ball under Play takes its axis along', () => {

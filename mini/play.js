@@ -9,22 +9,30 @@ import { dialOf, wayAt } from './play/ways.js';
 
 export function player(state, eye) {
   const gait = pace();
-  let way; // −1 while it goes back along the path
-  let followed; // the path that the course is on, or null until there is one
+  let path; // the one that Play is on
+  let way; // −1 while it goes back along that
+  let lost; // until the view is on the course of a copy of it
   let onto; // how it leads the view onto a way of the dial: that `path`, its `age` and where on it `from`, in seconds
   // Begin anew where the view stands.
   function begin() {
-    way = 1;
-    followed = null;
+    path = null;
     gait.clear();
   }
-  begin();
+  // A path is taken up forward. Only the line that nobody chose goes the way that takes the picture to the left.
+  function take() {
+    if (path === state.path) return;
+    path = state.path;
+    lost = true;
+    const [x] = placeOf(headingOf(state, eye.pose().course)(0.001));
+    way = path.toLeft && x < -1e-9 ? -1 : 1;
+  }
 
   // Where the picture goes in the middle of the view, or null if it only turns there. After
   // the hand the path may be that of another copy.
   function bearing() {
+    take();
     const pose = eye.pose();
-    const course = followed === state.path && !pose.loose ? pose.course : courseOf(state, pose);
+    const course = lost || pose.loose ? courseOf(state, pose) : pose.course;
     const [x, y] = placeOf(headingOf(state, course)(0.001 * way));
     return Math.hypot(x, y) < 1e-8 ? null : bearingOf([-x, -y]);
   }
@@ -34,7 +42,7 @@ export function player(state, eye) {
     const { G } = state.chart.ball;
     onto = null;
     const along = rollOf(state, { ...view, course }, view.radius);
-    const [before, after] = gait.step(G, dt, dt * exactRate(state.rate), along, turns);
+    const [before, after] = gait.step(G, dt, dt * exactRate(state.rate) * way, along, turns);
     return (p, t) => ({ ...p, course, ball: G.fix(compose(p.ball, before(t), after(t))) });
   }
   function slide(course, dt, turns) {
@@ -54,13 +62,14 @@ export function player(state, eye) {
   // path may lie nearer.
   function step(dt, navigating) {
     if (!state.playing) return gait.clear();
+    take();
     const [last, view] = [eye.pose(), eye.view()];
-    const lost = followed !== state.path || (last.loose && !navigating);
-    if (last.loose || onto?.path !== state.path) onto = null;
-    const course = lost && !onto ? courseOf(state, view) : view.course;
-    const go = state.chart.under ? roll(view, course, dt, lost) : slide(course, dt, lost);
-    const end = eye.edit((p, t) => ({ ...go(p, t), loose: p.loose && !lost }), 'play', fence);
-    followed = end && state.path;
+    const anew = lost || (last.loose && !navigating);
+    if (last.loose || onto?.path !== path) onto = null;
+    const course = anew && !onto ? courseOf(state, view) : view.course;
+    const go = state.chart.under ? roll(view, course, dt, anew) : slide(course, dt, anew);
+    const end = eye.edit((p, t) => ({ ...go(p, t), loose: p.loose && !anew }), 'play', fence);
+    lost = !end;
     if (!end) {
       way = -way;
       return gait.clear();
@@ -73,14 +82,13 @@ export function player(state, eye) {
   // Follow one of the ways of the dial. Within a second Play leads the view to the center where that begins. But a
   // view that was on a line through this center keeps its time, so that flowers go on to bloom in the middle.
   function join(next) {
-    const { path, playing, scene } = state;
-    const { G } = scene;
+    const { G } = state.scene;
     const course = courseOn(next);
     const [x, y] = apply(rotation(((180 - bearing()) * TAU) / 360), placeOf(course));
-    const speed = speedOf(G, path);
+    const speed = speedOf(G, state.path);
     const seconds = (Math.sign(x) * G.dist(ORIGIN, placeOf(course))) / speed;
-    const lasts = (path) => lapse({ ...state, path }, way);
-    const from = playing && speed && Math.abs(y) < 1e-2 ? (seconds * lasts(path)) / lasts(next) : 0;
+    const longer = lapse(state, way) / lapse({ ...state, path: next }, 1);
+    const from = state.playing && speed && Math.abs(y) < 1e-2 ? seconds * longer : 0;
     onto = { path: next, age: 0, from };
     eye.follow(course);
   }

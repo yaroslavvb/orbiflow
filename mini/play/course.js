@@ -43,7 +43,7 @@ export const speedOf = (G, path) => G.dist(ORIGIN, placeOf(path.motion(1)));
 // blooms in the middle hands over to one that blooms there too. Nothing is in step with a time that runs back.
 export function lapse({ scene, tc, path }, way) {
   const { G } = scene;
-  if (!path.frame || !speedOf(G, path)) return 1;
+  if (path.toLeft || !path.frame || !speedOf(G, path)) return 1;
   const beside = G.slide(0.01, 1); // off the walls
   const start = homeOf(scene, mul(path.frame, beside));
   const lap = compose(start, G.inverse(beside), path.motion(way * PERIOD), beside);
