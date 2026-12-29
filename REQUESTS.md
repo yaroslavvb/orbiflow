@@ -34131,13 +34131,13 @@ By principle:
 
 ### Orbiflow Mini
 
-1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did.
+1. **The size alone did not bring the old view back.** With large nozzles that never pause the whole picture filled up with ink. The balls of before had laid black ink for half of each round. So a nozzle shuts now, the longer the larger it is, not at all at 0.2 and for almost half of a round from 0.7 on, and wipes away what comes under it. It shuts and opens slowly, and a stream ends in a point. A ball also swells with the flash, as it did. (The first release of this, at 18:03, still judged a bit of fluid anew at each step that it spent under a nozzle. Close up the ends had a rib for each step then. It is judged once now, when it is nearest to the middle, and keeps what it got.)
 2. **Where time turns round the ink is on film**, and a change would have shown only in a view that is opened anew. All of that ink is laid anew now, two sheets at each picture, while the pattern goes on: 54 pictures, nine tenths of a second. So the picture follows the hand on the slider there too.
-3. **It opens as it did**, at 0.2. At that size it is the picture of before: of five views, drawn by both versions on one graphics chip, 113 of 8.9 million numbers differ, by one level of 255.
+3. **It opens as it did**, at 0.2. At that size nobody can tell the picture from that of before: over five views, drawn by both versions on one graphics chip, a number differs by .02 of 255 in the mean and by 9 at the most.
 4. **At 1 it is the old view where nothing has moved since**: about cones and on plain lines (`2223`, `2222`, `3333`) the pictures of this morning and of now can hardly be told apart. About the corners of a mirror surface (`∗642`, `∗632`) the jets stood in pairs on either side of the mirror this morning and stand on it since noon, one with its image. So the ball there is half as large again as elsewhere, and its stream still runs narrower than the pair's did.
 5. The size stands in the link (`nozzle=0.5`) where it is not the usual one, and "Full" takes it along.
 
-`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,967 lines, 64 more.
+`mini/prints/jets/stream.js`, `mouth()`, is the whole rule in four lines. Mini has 8,968 lines, 65 more.
 
 **How it was checked.**
 
@@ -34146,3 +34146,15 @@ By principle:
 - *The cost while the slider moves* on the opening view: about three times a picture at rest, 13 ms for 5 on the mini's card among other work. Elsewhere nothing.
 - *Looked at*: 36 surfaces of every kind at sizes 0.35 to 1, and the old balls beside them on ten.
 - Mini's unit tests, 203 of 203, the Motion Blur Lab's 87 of 87, and 45 of 46 beside the full app and the collector, where one skips itself.
+
+## Mon 28 Dec 2026, typed: links that open full screen · Hub #619
+
+> Make it possible to share full-screen links, maybe like a URL parameter I can add.
+
+**Class.** Every view, of the Pattern and of the Surface.
+
+**Built.** `full=1` in an address opens the picture over the whole window, with none of the page's keys: `#k=442&chart=inverted&full=1`, or `?full=1` before the `#`. The full screen key writes it, so an address copied there is such a link. Escape, or the key in the corner that a touch or the mouse brings up, gives the page back, and the address loses the word. A browser gives its own full screen to a press alone, so the browser's bar stays.
+
+**How it was checked.** In Chromium on the mini: opened from the hash, the search, alone, on the Surface and at a phone's size; Escape, the key both ways, and an address typed over another. `test/full-address.test.js`.
+
+**Waiting for his look** · [`442`, Pebbles, full](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles&full=1) · the laptop, and a phone.

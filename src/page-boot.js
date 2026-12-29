@@ -92,9 +92,11 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
   const bootPageView = () => {
     if (pageBooted) return;
     pageBooted = true;
+    const { hash } = location;                                                  // (the surface that opens writes an address of its own)
     openFirst();
     if (isJetLab()) mountJetLab();
     parts.meters.sizeLatencyCanvas(); parts.layout.fitMain(); parts.theme.theme();
+    parts.chrome.fullAsAsked(hash, search);
     if (!stage.ok) { $('hint3').hidden = false; $('hint3').textContent = 'This browser has no WebGL2: the surface cannot be drawn here.'; }
     if (typeof window !== 'undefined' && stage.warm) warmStageLater();
   };
