@@ -588,14 +588,17 @@ test('what the ball leaves out of a still picture its window covers wholly, on e
 test('the window says that it will hide the ball only when it is going to be laid at its full weight in that frame', () => {
   resetFlags();
   const env = createMockWebGL2(), fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR };
-  const sz = createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 1280 }), d = buildFluidDomain(makeModel(parseSignature('*532')));
-  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1], cube = { tex: { id: 401 } }, vel = { tex: { id: 402 } }, sync = () => sz.syncWindow(d, { B: id, wantHalfR: 0.4, zoom: 3, parentPpt: 3, parentVelTex: vel, parentDyeTex: cube, dt: 1 / 60 });
+  // (two alike, of which one is never asked: to ask changes nothing of how the window goes on)
+  const [sz, twin] = [0, 1].map(() => createFluidSphereZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt, dyeRes: 1280 })), d = buildFluidDomain(makeModel(parseSignature('*532')));
+  const id = [1, 0, 0, 0, 1, 0, 0, 0, 1], cube = { tex: { id: 401 } }, vel = { tex: { id: 402 } }, sync = () => [sz, twin].forEach((w) => w.syncWindow(d, { B: id, wantHalfR: 0.4, zoom: 3, parentPpt: 3, parentVelTex: vel, parentDyeTex: cube, dt: 1 / 60 }));
   /** A frame: what the window says before it, and with what weight it is laid then. */
   const frame = (how) => {
     const says = sz.covers(how), again = sz.covers(how);
-    assert.deepEqual(says, again, 'to ask changes nothing');
-    sz.composite({ wPx: 1200, hPx: 800, W: 1200, H: 800, cx: 600, cy: 400, Rpx: 380, chart: 'globe', zoom: 3, picToDom: { view: id }, ...how });
-    return { says, weight: sz.effectiveBlendWeight() };
+    assert.deepEqual(says, again);
+    for (const w of [sz, twin]) w.composite({ wPx: 1200, hPx: 800, W: 1200, H: 800, cx: 600, cy: 400, Rpx: 380, chart: 'globe', zoom: 3, picToDom: { view: id }, ...how });
+    const weight = sz.effectiveBlendWeight();
+    assert.equal(weight, twin.effectiveBlendWeight(), 'it is laid with the weight of the one that nobody asks');
+    return { says, weight };
   };
   assert.equal(sz.covers(), null, 'there is no window yet');
   const REST = { motionAlpha: 0, nTaps: 0 }, came = [];
@@ -608,7 +611,7 @@ test('the window says that it will hide the ball only when it is going to be lai
     assert.equal(both > 0, how.motionAlpha === 0.3, JSON.stringify(how));
     for (let i = 0; i < 40; i++) { sync(); const { says, weight } = frame(REST); assert.equal(!!says, weight > 0.9995); }
   }
-  sz.dispose(); assert.equal(sz.covers(REST), null);
+  sz.dispose(); twin.dispose(); assert.equal(sz.covers(REST), null);
 });
 
 // ---- "Time + Color" with a time reversal: the film run backwards, laid over the window's own ink

@@ -4189,7 +4189,7 @@ test('a zoomed ball takes, pass for pass, the step that it takes without the fin
   }
 });
 
-test('at rest a zoomed ball leaves out of its picture what the window of the same frame is laid over at its full weight; and nothing where there is no window, while it comes in, and in motion', () => {
+test('at rest a zoomed ball leaves out of its picture what the window of the same frame is laid over at its full weight; and nothing where there is no window, while it comes in, in motion, and from its going on', () => {
   const run = (on, chart) => {
     const env = createMockWebGL2Env({ fboFloatComplete: true });
     try {
@@ -4210,15 +4210,19 @@ test('at rest a zoomed ball leaves out of its picture what the window of the sam
       const frame = (more) => { drawn = []; f.step(1 / 60, { tier: 0 }); f.render({ ...view, ...more }); return drawn; }, came = [];
       for (let i = 0; i < 200; i++) came.push(frame());
       const moves = [0.03, 0.06, 0.09].map((a) => frame({ picToDom: at(0.4 + a), before: at(0.37 + a), nTaps: 8, open: 1, motionAlpha: 1 }));
-      return { came, moves };
+      // (it rests again, is zoomed out of and in once more: the window comes back, fades and is gone, and comes. And then it is taken away from one frame to the next)
+      const after = [];
+      for (let i = 0; i < 290; i++) { if (i === 288) setFlags({ 'fluid.sphereZoom': false }); after.push(frame({ picToDom: at(0.49), zoom: i < 60 || i >= 150 ? 2.5 : 1 })); }
+      return { came, moves, after };
     } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
   };
   for (const chart of ['stereo', 'globe']) {
-    const { came, moves } = run(true, chart), [ball, over] = came.at(-1), whole = came.filter(([b]) => b.half > 0).length;
+    const { came, moves, after } = run(true, chart), [ball, over] = came.at(-1), whole = came.filter(([b]) => b.half > 0).length;
     assert.deepEqual([came.at(-1).length, ball.who, over.who], [2, 'the ball', 'the window'], `${chart}: the ball first, and the window over it`);
     assert.ok(ball.half > 0 && ball.half === over.half && over.weight > 0.9995, `${chart}: the ball is told of ${ball.half}, the window is of ${over.half} at ${over.weight}`);
     assert.deepEqual(ball.back, over.back, `${chart}: and stands where it is told`);
-    for (const [b, o] of came) assert.equal(b.half > 0, !!o && o.weight > 0.9995, `${chart}: left out only under a window at its full weight`);
+    for (const [b, o] of [...came, ...after]) assert.equal(b.half > 0, !!o && o.weight > 0.9995, `${chart}: left out only under a window at its full weight`);
+    assert.deepEqual([59, 149, 287, 288].map((i) => [after[i].length, after[i][0].half > 0]), [[2, true], [1, false], [2, true], [1, false]], `${chart}: at rest again, zoomed out of, zoomed in on, and with the window taken away`);
     assert.ok(whole > 100 && whole < 200, `${chart}: from its coming in on (${whole} of 200)`);
     assert.ok(moves.flat().every((x) => x.who !== 'the ball' || !x.half), `${chart}: a moving picture is painted whole`);
     assert.ok(run(false, chart).came.every((l) => l.length === 1 && !l[0].half), `${chart}: with no window all of it is`);
