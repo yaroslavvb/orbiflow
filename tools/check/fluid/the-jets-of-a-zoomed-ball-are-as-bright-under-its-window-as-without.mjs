@@ -13,7 +13,7 @@ section('The Jets of a zoomed ball are as bright under its window of finer ink a
   ok(rows.every((r) => Math.abs(r.light / r.without - 1) < 0.1), 'the light is the same within a tenth on 432, 532 and ∗532', rows.map(say).join(' | '));
   ok(rows.every((r) => r.fine > 0.8), 'and the picture is as fine, or finer', rows.map(say).join(' | '));
 
-  // (on the page itself, with a film for the copies that run backwards: under the window the filmed ball steps in every second frame, whole)
+  // (on the page itself, with a film for the copies that run backwards)
   const [bare, under] = await Promise.all(['&opt=fluid.sphereZoom:0', ''].map(async (off) => {
     const { ctx, page } = await stepped('k=432&print=jets&tc=t2.r0.0&z=2&marks=0&theme=dark' + off);
     const r = await page.evaluate(async () => {

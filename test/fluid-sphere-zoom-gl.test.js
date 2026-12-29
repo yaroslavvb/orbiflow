@@ -719,7 +719,7 @@ test('432 on the stereographic view, at home and under its window: the jets and 
     solveOnPaper(p);
     const pace = sphereChartPace('stereo');
     // (at home the ball's own picture is as fine as the screen, and it has no window: plan-fluid-render.js, sphereWindow)
-    for (const [zoom, most, how] of [[1, 120, 'in every frame'], [2, 60, 'in every second frame']]) {
+    for (const zoom of [1, 2]) {
       p.at.zoom = zoom;
       for (let i = 0; i < 30; i++) { p.step(); p.draw(); }                     // (until the window has come)
       const before = p.at.given;
@@ -734,7 +734,7 @@ test('432 on the stereographic view, at home and under its window: the jets and 
       }
       assert.equal(laid, p.at.given - before, `zoom ${zoom}: every packet of two seconds is laid on the ball`);
       assert.ok(Math.abs(carried - 2) < 1e-9, `zoom ${zoom}: and its flow is carried for ${carried.toFixed(3)} s`);
-      assert.equal(steps, most, `zoom ${zoom}: ${how}`);
+      assert.equal(steps, 120, `zoom ${zoom}: in every frame`);
       assert.equal(layers, 240, `zoom ${zoom}: and both the film's inks move in every one`);
     }
     // (a slow screen, and one whose pictures stand for a sixtieth of a second to a fifth: over a whole period, in which the film's time comes twice

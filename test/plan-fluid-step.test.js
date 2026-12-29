@@ -42,17 +42,6 @@ proveLevers(test, {
   plan,
   legacy: {
     ...legacy,
-    sphereStep(cell) {
-      // Under its window a ball's flow goes on in every frame since Fri 25 Dec 2026, and its ink in every second one: the old lines say only how that is carried.
-      const { childCoveredS, forceStep, waitedS, dt, kItersS, ctx } = cell, old = legacy.sphereStep(cell);
-      if (!childCoveredS) return { ...old, parentSphereDt: dt + waitedS };
-      const waits = ctx.gpuHot ? waitedS + 2 * dt <= 1 / 12 + 1e-9 : waitedS === 0 && dt <= 1 / 24;
-      return { ...old, runParentSphereStep: forceStep || !waits, parentSphereIters: kItersS, parentSphereDt: dt + waitedS };
-    },
-    sphereChildStagger(cell) {
-      // Play and Paint keep the zoomed sphere child stepping at display cadence even when gpuHot is true.
-      return legacy.sphereChildStagger({ ...cell, ctx: { ...cell, gpuHot: false } });
-    },
     hypChildHalfCadence() {
       // Visible hyperbolic zoom child steps at display cadence without hot/swipe half-cadence skips.
       return false;
@@ -66,7 +55,6 @@ proveLevers(test, {
     // ... and the sphere's (`sg.simFaceRes`) likewise.
     sphereKnobIters: (dev, s) => ({ ...freeOf(dev, s), ctx: s, sg: s }),
     sphereAdvect: (dev, s) => ({ ...freeOf(dev, s), ctx: { ...s, readKnob: readKnobOf(s) }, sg: s }),
-    sphereChildStagger: (dev, s) => ({ ...freeOf(dev, s), ctx: s }),
     // (the zoom window's `sphereZoomGL.dyeRes` likewise)
     sphereChild: (dev, s) => ({ ...freeOf(dev, s), ctx: s, sphereZoomGL: s }),
     // The latch lives on the engine's record: a record of its own for each cell, holding the cell's last answer. The
@@ -84,29 +72,7 @@ proveLevers(test, {
   },
 });
 
-// A ball under its zoom window. "Time + Color" with a time reversal keeps a film of the whole ball (his note of Tue 22 Dec 2026, 20:23, on 432: "it
-// says only the sources follow the tab reversal, so it failed to solve it"), and until Fri 25 Dec 2026 a ball without one took one step in 2, 4 or 6
-// there, and laid that one frame's jets alone: 150 packets of 600 a second on a laptop. The window's ink goes by that flow, and it was dim.
-const CELLS = [undefined, 3, 6, 14].flatMap((kItersS) => [null, { dyeAdvect: 'maccormack' }].flatMap((stepOpts) => [false, true].flatMap((gpuHot) => [false, true].flatMap((forceStep) => [1 / 240, 1 / 60, 1 / 30, 1 / 24, 1 / 20].flatMap((dt) => [0, 1 / 60, 3 / 60, 4 / 60, 1 / 24].map((waitedS) => (
-  { kItersS, stepOpts, gpuHot, forceStep, dt, waitedS, kAdvS: 'maccormack' })))))));
-test('sphereStep under a window: the ink sits out one short frame at most, and has the time of both in the next; on a late card, unless it is on film, as many as a step can carry', () => {
-  for (const { id, view } of DEVICE_ROWS) for (const cell of CELLS) for (const childCoveredS of [false, true]) for (const filmed of [false, true]) {
-    const at = `${id}, ${JSON.stringify(cell)}, ${childCoveredS ? 'under' : 'without'} a window, ${filmed ? 'on film' : 'on no film'}`, out = plan.sphereStep(view, { ...cell, childCoveredS, filmed }, {});
-    const { dt, waitedS, kItersS } = cell, late = cell.gpuHot && childCoveredS && !filmed, tablet = !view.isPhone && (view.isTouch || view.gpuClass === 'tablet_high');
-    // (one more frame of waiting would be longer than a step carries: a twelfth of a second)
-    const full = waitedS + 2 * dt > 1 / 12 + 1e-9;
-    assert.equal(out.runParentSphereStep, !childCoveredS || cell.forceStep || full || (!late && waitedS > 0), at);
-    assert.equal(out.parentSphereDt, dt + waitedS, at);
-    assert.equal(out.parentSphereIters, kItersS, `${at}: home's pressure`);
-    assert.equal(out.parentAdvS, childCoveredS && (tablet || cell.gpuHot) && !cell.stepOpts ? 'semilag' : 'maccormack', at);
-    assert.deepEqual([out.tabletTouchS, out.tabletSphereCadence], [tablet, tablet && childCoveredS], at);
-  }
-});
-
 test('zoom cadence levers keep visible zoomed children stepping during gpuHot Play/Paint and swipe surrogates', () => {
-  assert.equal(plan.sphereChildStagger(null, {
-    sphereChildDeep: true, runParentSphereStep: true, forceStep: false, playOrPaint: true, sphereMustStep: false, stepCount: 6, gpuHot: true,
-  }), false, 'sphereChildStagger never skips during Play/Paint even when gpuHot');
   for (const s of [
     { gpuHot: true, playOrPaint: false, mAlpha: 0.8, hypMustStep: false, swipeSurrogateActive: false, lastShut: { taps: 4, open: 1 }, stepCount: 1 },
     { gpuHot: false, playOrPaint: false, mAlpha: 0.8, hypMustStep: false, swipeSurrogateActive: true, lastShut: null, stepCount: 2 },
@@ -130,9 +96,9 @@ const sphereCtx = (sg, sphereZoomGL, over = {}) => ({
   dev: { gpuClass: 'desktop_high', isPhone: false, isTouch: false },
   readKnob: () => undefined,
   readCuspCadence: () => 'full',
-  splatQueue: [], pendingParentSphereSplats: [], pendingTransitions: [],
+  splatQueue: [], pendingTransitions: [],
   setVp() {}, setLastWritten() {}, wake() {}, decayEnergy() {},
-  stepCount: 1, skippedSphereDt: 0, skippedSphereChildDt: 0, simTime: 0, multiscale: false,
+  stepCount: 1, simTime: 0, multiscale: false,
   gpuHot: false, PRESSURE_ITERS: 12,
   velFade: 0.985, dyeFade: 0.9975, curlStrength: 28, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
   ...over,
@@ -183,69 +149,45 @@ test('stepSphereFrame avoids stale lastViewS.suppress lock and tracks effectiveB
   assert.equal(parentCalls, 4);
 });
 
-// What the jets give a ball under its window in two seconds, and what comes to its cube: `frames`, how long each picture stands, in
-// sixtieths of a second, round and round; `comes`, for how many frames the window stands, is gone, and stands again.
-function twoSecondsUnderWindow(frames, { filmed, dev, cover = 1, hot = false, comes = 0 }) {
-  const steps = [];
-  let old = 0, oldest = 0, given = 0, time = 0;               // (how old the cube is as a picture is drawn, and at the most)
-  const sg = { isReady: () => true, simFaceRes: 160, dyeFaceRes: 768, step: (o) => { steps.push({ dt: o.dt, ink: o.inkDt, laid: (o.splats || []).map((x) => x.n), forced: o.forceStep, film: o.film, iters: o.pressureIters }); return true; } };
-  const sphereZoomGL = { isActive: () => cover > 0, blendWeight: () => cover, effectiveBlendWeight: () => cover, dyeRes: 1280, step: () => true, applySplatBatch: () => true };
-  const film = { flow() {}, keep() {} }, ctx = sphereCtx(sg, sphereZoomGL, { lastShut: null, lastViewS: null, dev, devGl: dev, gpuHot: hot, ballFilmed: () => filmed, ballFilm: film });
+/**
+ * What the ball's cube and its window are asked for in two seconds: `frames`, how long each picture stands, in sixtieths of a second, round and round; `cover`, how much of the window is seen (0: there is none); `comes`, for how
+ * many frames it stands, is gone, and stands again.
+ */
+const film = { flow() {}, keep() {} };
+function twoSecondsOf(frames, { filmed, dev, cover = 1, hot = false, comes = 0, multiscale = false }) {
+  const steps = [], windows = [];
+  let time = 0;
+  const sg = { isReady: () => true, simFaceRes: 160, dyeFaceRes: 768, velTex: () => ({}), dyeTex: () => ({}), step: (o) => { steps.push({ ...o, dyeAdvect: undefined, stepClock: undefined, splats: (o.splats || []).map((x) => x.n) }); return true; } };
+  const sphereZoomGL = { isActive: () => cover > 0, blendWeight: () => cover, effectiveBlendWeight: () => cover, dyeRes: 1280, step: (o) => { windows.push(o); return true; }, applySplatBatch: () => true };
+  const ctx = sphereCtx(sg, sphereZoomGL, { lastShut: null, lastViewS: null, dev, devGl: dev, gpuHot: hot, multiscale, ballFilmed: () => filmed, ballFilm: film });
   for (let i = 0; time < 2 - 1e-9; i++) {
     const dt = frames[i % frames.length] / 60;
     if (comes) cover = Math.floor(i / comes) % 2 ? 0 : 1;
-    for (let k = 0; k < 6; k++) ctx.splatQueue.push({ kind: 'S', n: given++ });
-    const before = steps.length;
+    for (let k = 0; k < 6; k++) ctx.splatQueue.push({ kind: 'S', n: 6 * i + k });
     stepFluidFrame(ctx, dt, { tier: 1 });
-    time += dt; old = steps.length > before ? 0 : old + dt; oldest = Math.max(oldest, old);
+    time += dt;
   }
-  return { steps, given, time, oldest, laid: steps.flatMap((x) => x.laid), carried: steps.reduce((a, x) => a + x.dt, 0), film };
+  return { steps, windows, frames: Math.round(time * 60), time };
 }
-test('while a film of the ball is kept its cube has all of the jets and all of the time under a window too, however long the pictures stand', () => {
-  const DEVICES = [['a laptop', { gpuClass: 'desktop_high', isPhone: false, isTouch: false }], ['an iPad', { gpuClass: 'tablet_high', isPhone: false, isTouch: true }], ['a phone', { gpuClass: 'mobile_mid', isPhone: true, isTouch: true }]];
-  // (a picture a refresh at 60 a second; 30 and 20 a second; a card that is late in every picture whose step it takes; a late one now and then)
-  for (const frames of [[1], [2], [3], [2, 1], [1, 1, 2, 1, 1]]) for (const [who, dev] of DEVICES) {
-    const at = `${who}, pictures of ${frames.join(', ')} sixtieths`, r = twoSecondsUnderWindow(frames, { filmed: true, dev });
-    // (the last frame may be one that waits for the next)
-    const missing = r.given - r.laid.length, late = r.time - r.carried;
-    assert.deepEqual(r.laid, Array.from({ length: r.given - missing }, (_, i) => i), `${at}: each packet is laid, once and in its order`);
-    assert.ok(missing <= 6 && late <= Math.max(...frames) / 60 + 1e-9, `${at}: ${missing} packets and ${late.toFixed(3)} s left`);
-    assert.ok(r.oldest <= 1 / 24 + 1e-9, `${at}: the film's newest picture is ${r.oldest.toFixed(3)} s old at most, and the ring may be read 0.06 s past it`);
-    assert.ok(r.steps.every((x) => x.dt <= 1 / 12 + 1e-9), `${at}: no step is longer than a step carries`);
-    assert.ok(r.steps.every((x) => x.forced && x.film === r.film), `${at}: no step is put off again, and each is told of the film`);
-    if (frames.length === 1 && frames[0] < 3) assert.equal(r.steps.length, 60 / frames[0], `${at}: every second frame`);
+// (Telemetry of Mon 28 Dec 2026, 15:25 to 15:41: 2∗2, stereographic at 1.52, on his laptop. The window of finer ink has a quarter of that picture whole, and beside it the ball's own ink stood still in every second picture, or in four of five while the card was late)
+test('under its window of finer ink a ball takes in every frame the very step that it takes without one, on every device, with a film and without, on a late card too, and so does the window', () => {
+  const DEVICES = [['a laptop', { gpuClass: 'desktop_high', isPhone: false, isTouch: false }], ['an iPad', { gpuClass: 'tablet_high', isPhone: false, isTouch: true }], ['a phone', { gpuClass: 'mobile_mid', isPhone: true, isTouch: true }], ['a small computer', { gpuClass: 'desktop_igpu', isPhone: false, isTouch: false }]];
+  // (a picture a refresh at 60 a second; 30 and 20 a second; a card that is late in every second picture; a late one now and then)
+  for (const frames of [[1], [2], [3], [2, 1], [1, 1, 2, 1, 1]]) for (const [who, dev] of DEVICES) for (const filmed of [false, true]) for (const hot of [false, true]) {
+    const at = `${who}, pictures of ${frames.join(', ')} sixtieths${filmed ? ', on film' : ''}${hot ? ', a late card' : ''}`, bare = twoSecondsOf(frames, { filmed, dev, hot, cover: 0 });
+    assert.ok(bare.steps.every((x, i) => Math.abs(x.dt - frames[i % frames.length] / 60) < 1e-9), `${at}: a step to each picture, as long as that stands`);
+    for (const how of [{ cover: 0.3 }, { cover: 1 }, { cover: 1, multiscale: true }, { comes: 1 }, { comes: 5 }]) {
+      const under = twoSecondsOf(frames, { filmed, dev, hot, ...how });
+      assert.deepEqual(under.steps, bare.steps, `${at}, ${JSON.stringify(how)}: the ball`);
+      if (!how.comes) assert.deepEqual(under.windows.map((x) => x.dt), bare.steps.map((x) => x.dt), `${at}, ${JSON.stringify(how)}: the window`);
+    }
   }
-  // (where no window covers the ball, every frame is a step of its own, film or none)
-  for (const filmed of [false, true]) { const r = twoSecondsUnderWindow([1], { filmed, dev: DEVICES[0][1], cover: 0 }); assert.equal(r.steps.length, 120); assert.equal(r.laid.length, r.given); }
 });
-
-test('without a film the flow of a ball goes on under its window as it does without one, frame by frame, and its ink in every second frame', () => {
-  const DEVICES = [['a laptop', { gpuClass: 'desktop_high', isPhone: false, isTouch: false }], ['an iPad', { gpuClass: 'tablet_high', isPhone: false, isTouch: true }], ['a phone', { gpuClass: 'mobile_mid', isPhone: true, isTouch: true }]];
-  const flowOf = (r) => r.steps.map(({ dt, laid, iters, forced, film }) => ({ dt, laid, iters, forced, film }));
-  for (const frames of [[1], [2], [3], [2, 1], [1, 1, 2, 1, 1]]) for (const [who, dev] of DEVICES) {
-    const at = `${who}, pictures of ${frames.join(', ')} sixtieths`, under = twoSecondsUnderWindow(frames, { filmed: false, dev }), home = twoSecondsUnderWindow(frames, { filmed: false, dev, cover: 0 });
-    assert.deepEqual(flowOf(under), flowOf(home), `${at}: every step of the flow has the time, the pushes and the pressure turns that it has without a window`);
-    assert.ok(home.steps.every((x) => x.ink === undefined), `${at}: without a window the ink goes with the flow`);
-    const ink = under.steps.map((x) => x.ink), left = under.time - ink.reduce((a, b) => a + b, 0);
-    assert.ok(left <= Math.max(...frames) / 60 + 1e-9 && ink.every((x) => x <= 1 / 12 + 1e-9), `${at}: the ink has all of the time, in steps that it can take (${left.toFixed(3)} s left)`);
-    assert.ok(ink.every((x, i) => x > 0 || i === 0 || ink[i - 1] > 0), `${at}: it never stands still for two frames`);
-    if (frames.length === 1 && frames[0] < 3) assert.equal(ink.filter((x) => x > 0).length, 60 / frames[0], `${at}: every second frame`);
-  }
-  // (a card that is late: the flow goes on in every frame as it does, and the ink in a fifth of them)
-  const late = twoSecondsUnderWindow([1], { filmed: false, dev: DEVICES[1][1], hot: true });
-  assert.deepEqual(flowOf(late), flowOf(twoSecondsUnderWindow([1], { filmed: false, dev: DEVICES[1][1], hot: true, cover: 0 })));
-  assert.equal(late.steps.filter((x) => x.ink > 0).length, 24);
-});
-
-// (a fast hand fades the window out and in. The frames that the ball has sat out as it goes were lost to it each time: with a film to both, else to its ink)
-test('a ball whose window comes and goes loses nothing: what it has waited for is in the first step without the window, with a film and without', () => {
-  for (const [filmed, hot] of [[true, false], [false, false], [false, true]]) for (const comes of [1, 2, 3, 5, 9]) for (const dev of [{ gpuClass: 'desktop_high', isPhone: false, isTouch: false }, { gpuClass: 'mobile_mid', isPhone: true, isTouch: true }]) {
-    const r = twoSecondsUnderWindow([1], { filmed, dev, hot, comes }), ink = r.steps.reduce((a, x) => a + (x.ink ?? x.dt), 0), at = `${filmed ? 'on film' : 'on no film'}${hot ? ', a late card' : ''}, the window for ${comes} frames and none for ${comes}`;
-    // (the run may end in a frame that waits for the next, and on a late card in four)
-    const most = (hot ? 4 : 1) / 60 + 1e-9;
-    assert.ok(r.time - r.carried <= (filmed ? most : 1e-9) && r.time - ink <= most, `${at}: the flow has ${r.carried.toFixed(3)} s and the ink ${ink.toFixed(3)} of ${r.time.toFixed(3)}`);
-    assert.deepEqual(r.laid, Array.from({ length: r.laid.length }, (_, i) => i), `${at}: each packet once, in its order`);
-    assert.ok(r.given - r.laid.length <= (filmed ? 6 : 0), `${at}: ${r.laid.length} packets of ${r.given}`);
+// (how that ink is carried is not among the above: under a window an iPad does it in the one pass, and so does a card that is late)
+test('sphereStep: under a window the ball\'s ink is carried in one pass on a tablet and on a late card, unless the call says how', () => {
+  for (const { id, view } of DEVICE_ROWS) for (const childCoveredS of [false, true]) for (const gpuHot of [false, true]) for (const stepOpts of [null, { dyeAdvect: 'maccormack' }]) {
+    const tablet = !view.isPhone && (view.isTouch || view.gpuClass === 'tablet_high'), out = plan.sphereStep(view, { childCoveredS, gpuHot, stepOpts, kAdvS: 'maccormack' }, {});
+    assert.deepEqual(out, { tabletTouchS: tablet, parentAdvS: childCoveredS && (tablet || gpuHot) && !stepOpts ? 'semilag' : 'maccormack' }, `${id}, ${childCoveredS}, ${gpuHot}, ${JSON.stringify(stepOpts)}`);
   }
 });
 

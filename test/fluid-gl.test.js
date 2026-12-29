@@ -4146,9 +4146,10 @@ test('a fast Play over a zoomed ball: the finer window, faded out, is filled no 
   } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
 });
 
-test('the flow of a zoomed ball is, pass for pass, what it is without the finer window over it, and its own ink goes on in every second frame', () => {
+test('a zoomed ball takes, pass for pass, the step that it takes without the finer window over it: its flow and its own ink, in every frame', () => {
   // (his typed ask of Thu 24 Dec 2026, 20:11, a pass over the full app for faults, Hub #570: under the window the ball took one step in 2 to 6 frames, with the push of one and
-  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window)
+  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window. And until Mon 28 Dec 2026 its own
+  // ink went on in every second frame, though it is seen beside the window: over 62 % of his picture of 2∗2, stereographic at 1.52)
   const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarGain: 'evened', uWind: 'carried', uSharp: 'ink' };
   const run = (gpuClass, chart, on) => {
     const env = createMockWebGL2Env({ fboFloatComplete: true });
@@ -4177,8 +4178,8 @@ test('the flow of a zoomed ball is, pass for pass, what it is without the finer 
     assert.ok(home.flow.every((l) => l.length > 8 && ['push', 'eddies', 'pressure', 'evened', 'carried'].every((k) => l.some((x) => x.startsWith(k)))), `${at}: every frame has a whole step of the flow`);
     assert.deepEqual(under.flow, home.flow, `${at}: the same passes over the same time, with what fades in it`);
     assert.ok(home.ink.every((n) => n > 0 && n === home.ink[0]), `${at}: without the window the ink goes on in every frame`);
-    assert.deepEqual(under.ink, home.ink.map((n, i) => ((i & 1) === (under.ink[0] ? 0 : 1) ? n : 0)), `${at}: under it in every second one`);
-    assert.ok(Math.abs(under.dt[0] - 2 * home.dt[0]) < 2e-5, `${at}: and over the time of two`);
+    assert.deepEqual(under.ink, home.ink, `${at}: and so it does under it`);
+    assert.deepEqual(under.dt, home.dt, `${at}: for as long`);
   }
 });
 
@@ -5141,13 +5142,11 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     }
     assert.equal(stepClock.childSteps, 6);
     assert.equal(Math.round(stepClock.childMs), 100);
-    assert.ok(stepClock.steps > 0 && stepClock.steps < stepClock.childSteps);
+    assert.equal(stepClock.steps, 6);
     const perPlayStep = (env.events.drawArraysCalls - draws0) / 6;
     assert.ok(perPlayStep >= 18, `sphere zoom Play steps both parent & child at 60 Hz (got ${perPlayStep} draws/step)`);
 
-    // With the default single flow field, colour still travels on the
-    // frame when the parent refreshes the velocity. Multiscale keeps
-    // its independent pressure solve staggered under the same budget.
+    // Without Play as well, and with a window that makes eddies of its own.
     for (const gpuClass of ['desktop_high', 'tablet_high']) {
       for (const multiscale of [false, true]) {
         fSph.setTuning({ multiscale });
@@ -5159,9 +5158,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
         }
         const c = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
         for (let i = 0; i < 12; i++) fSph.step(1 / 60, { tier: 0, gpuClass, stepClock: c });
-        assert.ok(c.steps > 0 && c.steps < 12, 'no extra full-sphere steps');
-        assert.equal(c.childSteps, multiscale ? 12 - c.steps : 12, gpuClass + ' multiscale=' + multiscale);
-        if (!multiscale) assert.equal(Math.round(c.childMs), 200, gpuClass);
+        assert.deepEqual([c.steps, c.childSteps, Math.round(c.ms), Math.round(c.childMs)], [12, 12, 200, 200], gpuClass + ' multiscale=' + multiscale);
       }
     }
 

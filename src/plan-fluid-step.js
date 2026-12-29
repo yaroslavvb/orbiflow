@@ -50,32 +50,19 @@ function rowOf(dev, row) {
 export const PAIRED_FRAME_MOST = 1 / 24;
 
 /**
- * The sphere's step, under a zoom window that covers it too: whether its ink goes on in this frame, over what time and with which advection, and
- * with how many pressure turns its flow. `waitedS`: how long the ink has stood still.
+ * The sphere's step: with which advection its ink goes on, and whether its zoom window is a tablet's (tabletTouchS, which sphereChild asks too).
  *
- * Not of BASE, where the whole grid stepped once in 2 to 6 frames there, with 4 to 6 pressure turns and the jets of that one frame: a window's ink
- * goes by the ball's flow, and so the jets of every zoomed ball had a half to a sixth of their push. The light of the globe of 432 at a zoom of 4 was
- * 41 % of what it is without a window, and 71 % with the push made up for: a jet goes two of its own widths in so long a step. Since Fri 25 Dec 2026
- * the flow goes on in every frame as it does without a window, with as many pressure turns, and the ink, which the window hides, in every second one.
- * While the card is late (`gpuHot`) the ink waits for as long as a step can carry it, and no more is left out: with 4 turns the light of 432 fell to 82 %.
- * The next step has the time that was waited, also where the window has gone by then.
- * (`filmed`: a film of the whole ball is kept, "Time + Color" with a time reversal. It wants ink and flow of one moment, so there both sit
- * out one short frame at most.)
+ * Not of BASE, nor its rule: there the whole grid stepped once in 2 to 6 frames under a window that lies over it, and from Fri 25 to Mon 28 Dec 2026 its
+ * ink in every second one, or in a fifth of them while the card was late, for the window was taken to hide it. It hides it nowhere but far in. In his view
+ * of 2∗2, stereographic at 1.52, the window has a quarter of the picture whole and an eighth in part, and over the other 62 % the ink stood still
+ * and leapt, 30 times a second or 12. So a ball takes in every frame, whole, the step that it takes without a window, as the planes do under theirs.
  */
 export function sphereStep(dev, s, out) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { childCoveredS, forceStep, kItersS, dt, stepOpts, kAdvS, filmed, waitedS } = s, ctx = s;
+  const { childCoveredS, stepOpts, kAdvS } = s, ctx = s;
   const tabletTouchS = !isPhone && (gpuClass === 'tablet_high' || isTouch);
-  const tabletSphereCadence = tabletTouchS && childCoveredS;
-  const late = childCoveredS && ctx.gpuHot && !filmed;
-  const runParentSphereStep = !childCoveredS || (waitedS > 0 && !late) || waitedS + 2 * dt > 2 * PAIRED_FRAME_MOST + 1e-9 || forceStep;
-  const parentSphereDt = dt + waitedS;
-  const parentAdvS = (tabletSphereCadence || (childCoveredS && ctx.gpuHot)) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
+  const parentAdvS = childCoveredS && (tabletTouchS || ctx.gpuHot) && !(stepOpts && stepOpts.dyeAdvect) ? 'semilag' : kAdvS;
   out.tabletTouchS = tabletTouchS;
-  out.tabletSphereCadence = tabletSphereCadence;
-  out.runParentSphereStep = runParentSphereStep;
-  out.parentSphereIters = kItersS;
-  out.parentSphereDt = parentSphereDt;
   out.parentAdvS = parentAdvS;
   return out;
 }
@@ -107,16 +94,6 @@ export function sphereAdvect(dev, s) {
     ? stepOpts.dyeAdvect
     : ((advUnforcedS && (sg.dyeFaceRes || 512) >= 768) ? 'semilag' : dyeAdvectKnob);
   return kAdvS;
-}
-
-/**
- * Whether the sphere's zoom window sits out the frame in which the whole grid steps: deep inside the window, and never
- * while playing or painting (even when the card is hot).
- */
-export function sphereChildStagger(dev, s) {
-  const { sphereChildDeep, runParentSphereStep, forceStep, playOrPaint, sphereMustStep } = s, ctx = s;
-    const staggerSkipChild = sphereChildDeep && runParentSphereStep && ctx.stepCount > 0 && !forceStep && !playOrPaint && !sphereMustStep;
-  return staggerSkipChild;
 }
 
 /**
@@ -358,19 +335,15 @@ export function flatChildAdvect(dev, s) {
 
 export const LEVERS = Object.freeze({
   sphereStep: {
-    from: 'src/fluid-gl-step.js:593,614-623',
+    from: 'src/fluid-gl-step.js:593,614,623',
     dev: 'devNow',
     when: 'frame',
-    reads: ['childCoveredS', 'forceStep', 'kItersS', 'dt', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot', 'filmed', 'waitedS'],
+    reads: ['childCoveredS', 'stepOpts', 'stepOpts.dyeAdvect', 'kAdvS', 'gpuHot'],
     edges: {
       childCoveredS: [false, true],
-      forceStep: [false, true],
-      kItersS: [undefined, 3, 4, 5, 6, 7, 14],
-      dt: [1 / 240, 1 / 60, 1 / 20],
       stepOpts: [null, {}, { dyeAdvect: 'semilag' }],
       kAdvS: ['maccormack', 'semilag', undefined],
       gpuHot: [false, true],
-      filmed: [false], waitedS: [0, 1 / 60],          // (not of BASE: the cells with a film have a test of their own, test/plan-fluid-step.test.js)
     },
     odd: '',
   },
@@ -400,21 +373,6 @@ export const LEVERS = Object.freeze({
       dyeAdvectKnob: ['maccormack', 'semilag', undefined],
     },
     odd: 'the 512 that stands for a face the sphere does not say (608) is under 768, as 511 and 513 are, and so is a face of 0: a sphere with no dye size is never the cheaper advection by its size, so neither the 512 nor `||` against `??` decides anything. The reader: by the grid\'s size, which the device class chose upstream; a device decision at one remove',
-  },
-  sphereChildStagger: {
-    from: 'src/fluid-gl-step.js:693',
-    dev: 'none',
-    when: 'frame',
-    reads: ['sphereChildDeep', 'runParentSphereStep', 'forceStep', 'playOrPaint', 'sphereMustStep', 'stepCount'],
-    edges: {
-      sphereChildDeep: [false, true],
-      runParentSphereStep: [false, true],
-      forceStep: [false, true],
-      playOrPaint: [false, true],
-      sphereMustStep: [false, true],
-      stepCount: [0, 1, 2],
-    },
-    odd: 'Play and Paint keep the zoomed sphere child stepping even when gpuHot is true (n-1211-203052)',
   },
   sphereChild: {
     from: 'src/fluid-gl-step.js:699-707',

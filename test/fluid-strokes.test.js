@@ -25,7 +25,7 @@ const LAPTOP = { W: 1717, H: 908, dpr: 2, name: 'ANGLE (Apple, ANGLE Metal Rende
 const PHONE = { W: 448, H: 875, dpr: 2.25, coarse: true, name: 'ANGLE (ARM, Mali-G715, OpenGL ES 3.2)' };
 /** A piece of each kind: his strip, a wallpaper, a piece of the hyperbolic plane, and a ball on the globe and in Peirce's map. */
 const PIECES = [['*∞∞', 't2.r0.r0', 'plane'], ['442', 't2.r0.0', 'plane'], ['*642', 't2.r0.0.0', 'disc'], ['432', 't2.r0.0', 'globe'], ['432', 't2.r0.0', 'peirce']];
-/** And that map as he had it: a zoom's window lies over the ball there, which then takes its steps by twos. */
+/** And that map as he had it: a zoom's window lies over the ball there. */
 const ZOOMED = ['432', 't2.r0.0', 'peirce', 4.625];
 const BALL = ['432', 't2.r0.0', 'globe'], nameOf = ([sig, text, chart, zoom = 1]) => `${sig} ${text}, ${chart}${zoom > 1 ? ` at ${zoom}` : ''}`;
 
@@ -83,7 +83,7 @@ function open(piece, device = LAPTOP, { refuses = null } = {}) {
   f.setVisible(true); f.setTuning({ ...JET_ENGINE, multiscale: false });
   const e = {
     f, gl, card, tier: 0, clock: 0, gain: 0, films: false, dabs: 0, laid: 0, paints: false, textures,
-    /** One dab of the hand, at the k-th place of a way over the piece. (`laid`: how many of them the steps have taken. Under its window a ball sits out every second frame) */
+    /** One dab of the hand, at the k-th place of a way over the piece. (`laid`: how many of them the steps have taken. On a phone at a lower level a ball sits out every second frame) */
     dab(k = e.dabs) {
       const { m, d, chart } = e, at = (x) => (d.kind === 'S' ? { p: [Math.sin(x), 0.3, Math.cos(x)] } : d.kind === 'E' ? { p: [x, 0.1, 1] } : { p: [x, 0.1, Math.hypot(1, x, 0.1)] }), x = 0.4 * Math.sin(0.13 * k);
       for (const p of strokeSplats(m, d, at(x), at(x + 0.02), colourOf(e.dabs), { chart, zoom: e.zoom, maxSteps: 1 })) f.queueSplat(p);
@@ -139,16 +139,15 @@ test('while the print runs every frame shows all that a hand has drawn: also the
   for (const piece of [...PIECES, ZOOMED]) {
     const e = open(piece).solve(), name = nameOf(piece);
     try {
-      let grew = 0, held = 0;
+      let grew = 0;
       // (two rounds of the film's rhythm with the hand on the print, and two more after it)
       for (let k = 0; k < 4 * EVERY; k++) {
         if (k < 2 * EVERY) e.dab();
         const step = e.step(), shown = shownIn(e, e.frame());
-        grew += step.some((x) => x.tag === 'film keep'); held += !carriesIn(step).length;
+        grew += step.some((x) => x.tag === 'film keep');
         assert.deepEqual(shown, upTo(e.laid), `${name}: the frame ${k} after the hand came down, ${step.some((x) => x.tag === 'film keep') ? 'whose step made' : 'whose step did not make'} a picture of the film`);
       }
       assert.ok(grew >= 3 && e.laid === e.dabs, `${name}: ${grew} pictures of the film, and ${e.laid} dabs of ${e.dabs}`);
-      if (piece === ZOOMED) assert.ok(held > EVERY / 2, `${name}: ${held} frames had no step`);
     } finally { e.end(); }
   }
 });
@@ -159,7 +158,7 @@ test('a hand that draws on a stopped print is seen in every frame, and so is a t
     try {
       for (let stop = 0; stop < EVERY + 1; stop++) {
         // (some of it is drawn while the print runs still, and some of that is in the film)
-        // (a tap is no hand that moves, for which a ball is stepped in every frame: under a window, or on a phone at a lower level, every second step of it is put off to the next. On a print that stands there may be none)
+        // (a tap is no hand that moves, for which a ball is stepped in every frame: on a phone at a lower level every second step of it is put off to the next. On a print that stands there may be none)
         for (let k = 0; k < 2; k++) {
           e.dab(); if (k) e.paints = false; const step = e.stand();
           assert.deepEqual(shownIn(e, e.frame()), upTo(e.dabs), `${name}: stopped at the step ${stop}, the dab ${k}`);
@@ -217,7 +216,7 @@ test('with steps of any length up to a twelfth of a second every picture of the 
           for (const { told, reads } of step.filter((x) => x.tag === 'film grow')) { grown++; late = Math.max(late, told.uDt); assert.ok(told.uDt > 0 && e.card.of(reads.uInk) !== null, `${name}, steps of ${dt.toFixed(4)} s: the picture ${grown} is the fluid's own ink`); }
         }
         assert.ok(grown >= 11 && late < 2 * turnEvery(6) + 1e-6, `${name}, steps of ${dt.toFixed(4)} s: ${grown} pictures in six seconds, ${late.toFixed(3)} s apart at the most`);
-        if (zoom > 1 && dt < 1 / 24) assert.ok(steps < 4 / dt, `${name}: under its window the ball takes its steps by twos (${steps} of ${Math.ceil(6 / dt)})`);
+        if (zoom > 1) assert.equal(steps, Math.ceil(6 / dt - 1e-9), `${name}, steps of ${dt.toFixed(4)} s: under its window the ball takes every one`);
       }
       assert.equal(e.f.turnStats().misses, 0);
     } finally { e.end(); }
