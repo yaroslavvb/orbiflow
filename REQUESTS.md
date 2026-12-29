@@ -35532,6 +35532,39 @@ Ten parts, each built by one and read by another who had built none of it, joine
 
 **Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
 
+## Tue 29 Dec 2026 · more of his note of Mon 28 Dec 2026, 12:18 · n-1228-121802 · No mark of a lit kind is missing, what is chosen shows on every surface, and Unfold's end is soft both ways
+
+*"I'm looking at 2-2-2, and, the generators are nearly invisible. Generators should be more prominent, so make them, make them at least two times larger."* They are since that evening, and five older faults are seen since (`QUEUE.md`, item 71).
+
+**Class.** Every mark of the group that is lit or chosen, on both planes, the strips and the ball, in every chart, near by and far off, at rest and in motion; and every surface that Unfold opens.
+
+**Built.**
+
+1. **Unfold's end.** On the way back all marks were gone from one picture to the next. Now the picture of the end goes out over the next ones in 420 ms, as on the way there since 24 Dec.
+2. **What is lit.** The pattern left out the marks of a lit kind, and only those copies were yellow that stand far enough apart. Now it lays each of them itself, in the yellow: *"highlight all the copies"* (12 Dec), *"it should replace the generator"* (13 Dec). Other mirrors on a line with a lit one are drawn again. What lies over a mark is no smaller, however near the plane is brought.
+3. **The first picture of a visit** has the glow round a chosen mark, and a chosen mirror or cross-cap as the same line as the card's.
+4. **What is chosen** has its glow on a ball in every chart and print. A chosen mirror or cross-cap, seen in the Chain alone before, has its line lit in all. With P4 of `442` chosen every side of every tile in the Quotient was yellow; none is now.
+5. **On the projective disc** a mark is pressed toward the rim with the plane that it lies in, as the card had it, in the first picture too.
+
+| | before | now |
+| --- | ---: | ---: |
+| `∗237`, ∗7 lit: points of that kind with no mark | 175 of 176 | 0 |
+| `∗532` on Peirce's square, ∗5 lit: yellow points | 1 of 12 | 12 |
+| First picture of the way back from Unfold's end, off the last one (mean of 255): `∗642` | 1.8 | 0.1 |
+| the same, `3333` with the Pattern in the half-plane | 80.3 | 0.0 |
+| "pops" as a mouse goes over 120 rows of Play's list; in 36 presses of G | 21; 18 | 0; 0 |
+| `∗237` with a mirror lit, moving: the scripts' time of a picture, a laptop's window; a phone's | 23.3 ms; 10.5 | 27.4; 12.0 |
+
+**Checks.** A second reader mended what had become worse: ∗2 of `∗237`, lit from Play's list, lit its own point alone; that moving picture took 41.5 ms; a strip showed no chosen mirror; their glows were a yellow ring at the edge of the projective disc; three times nearer a lit mark lay in a larger one; on the inverted plane the lit copies were specks. `test/lit-marks.test.js`, `test/chosen-shown.test.js` and tests in six more files hold it; the unit files that name a changed file fail only where clean main does. 27 of the browser's sections, on a lab machine: seven checks fail, on clean main too (the length of Play's list, a size on `333`). Some 190 views looked at beside the page before.
+
+By principle: 0, the class; 3, a lit mark goes through its painter's shutter; 6, a row lights its kind in the next picture; 7, item 1; 8, the last row; 10, what he lights is no pop; 11, below.
+
+**Known.** A lit glide has no line in the last 13 px by the rim. On Klein's disc marks are round at rest and pressed under a hand. A flow that plays as Unfold ends has its marks at a stroke. The picture in which the way back begins takes up to 40 ms longer, once.
+
+**Not tried.** Any device of his, Safari, a pencil, real fingers.
+
+**Waiting for his look** · the laptop: [`∗237`](https://yaroslavvb.github.io/orbiflow/#k=*237&print=quotient&marks=1), Play's list, the pointer on ∗7 and then on a mirror · [`∗532`, ∗5 chosen](https://yaroslavvb.github.io/orbiflow/#k=*532&print=quotient&marks=1&s=.0) · [`∗642` near the end of Unfold](https://yaroslavvb.github.io/orbiflow/#k=*642&print=quotient&marks=1&tab=surface&unf=0.9), to the Pattern and back.
+
 ## Tue 29 Dec 2026 · The first motion of a visit has its blur, and in Chrome on a Mac a soft edge has all its light · seen by the lead in the checks that `main` failed, no note of his · after Hub #623 and #624
 
 Since the evening of the 28th 33 checks in 18 sections failed on `main` and stood in the list of known failures (`QUEUE.md`, item 72). While they stand there a new fault of the motion blur goes unseen. Read one by one they said five things, and two of those were faults of the page.
@@ -35560,7 +35593,7 @@ Since the evening of the 28th 33 checks in 18 sections failed on `main` and stoo
 
 **The price.** What has to be made is the same, 2.3 s on that card and 4 on the inverted plane of `∗442`. It came right after the first drag, and now it comes in the second to fourth second of the first visit after a release, also for one who only looks. A mouse that is at the Surface's tab within those seconds waits for the program that is under way, a tenth of a second there.
 
-@CHECKS@
+**Checks.** `test/first-second.test.js` (13, in plain Node on a card with time in it) has the new rule in two views on each kind of card, `test/card-programs.test.js` and `test/third-refresh.test.js` the rest. The 18 sections that held the 33 failures: all 153 of their checks pass, each section by itself in Chrome on the mini. How the whole was checked with it: the next entry.
 
 By principle: 0, all prints and charts of the engine, and not the view that was counted; 3, one shutter, from the first motion on; 7, nothing on the page moves; 8, the table; 10, the ghosts were counted by the page itself; 11, below.
 
@@ -35569,3 +35602,14 @@ By principle: 0, all prints and charts of the engine, and not the view that was 
 **Not tried.** His laptop's own screens, his iPads, his phones, Safari itself.
 
 **Waiting for his look** · the laptop in Chrome: [`3333` in the Surface with two names lit](https://yaroslavvb.github.io/orbiflow/#k=3333&print=pebbles&dec=1&s=f0,f1&tab=surface), turned fast · any device, some seconds after the page has opened: the first drag of [`∗642`](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets).
+
+## Tue 29 Dec 2026 · The morning's release: how the whole was checked
+
+Two parts, the lit marks (n-1228-121802, above) and the first motion (above), joined on `main` as it stood at 04:35.
+
+- *Unit tests*: the whole suite on rented machines: 8,764 tests, 8,724 pass, 25 are left out by themselves. Of the 15 that fail there eleven fail on `main` there too. The other four want a browser or a quiet clock and pass on the mini.
+- *The browser's checks*: 477 of the 484 sections pass whole on the morning's trees, which differ in small mends, on the mini and in Chrome on three lab machines' own graphics chips. The last seven, long ones, were still to come as it went out. On the way five of them failed on a full machine and passed by themselves; two checks were mended, one that read a light three pictures after a focus, where it may take seven, and one whose limit the ball `2∗5` misses on clean `main` by the same number (.89 for .9 of the middle copy's light).
+- *Budgets*: 218 cells of the gate's 43 views, none over.
+- *Every shader's text on a real card*: 249 texts of 42 files, all build but the one that is known and that nothing draws with.
+
+**Not tried**, for all of it: his laptop's own card and its screens, his iPads and his phones, Safari itself, a pencil, real fingers.
