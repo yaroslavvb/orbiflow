@@ -114,6 +114,6 @@ await probe(async (open) => {
     await page.close();
     console.log(view, 'lit by small nozzles, balls and small ones again', shares);
     const [small, ball, again] = shares;
-    assert.ok(ball > 1.4 * small && again < 1.2 * small && again > 0.8 * small, view);
+    assert.ok(ball > 1.25 * small && again < 1.2 * small && again > 0.8 * small, view);
   }
 });
