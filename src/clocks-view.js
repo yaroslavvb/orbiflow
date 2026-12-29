@@ -97,6 +97,10 @@ export function createClocksView(deps) {
   const fold = createFoldStage(canvas, redrawn, false, deps.isForPress);
   let folded = false, mirrorsHere = false, told = null;  // (told: what a closed figure was last told, worn)
   const time = () => (held !== null ? held : (clock() - t0) / 1000);
+  /** Half a round, when every scroll at home is full: where the Scrolls stand, and a link that is stopped with no time of its own. */
+  const whenFull = () => (set ? set.period : CLOCK_PERIOD) / 2;
+  /** What `last` says of the scrolls' own piece. The period is that after which all is back, the colours too, and a beat the time in which a scroll fills and empties once: the same but where time moves the colours. */
+  const ofSet = () => ({ period: set.beats * set.period, beat: set.period, n: set.n, m: set.m, index: set.N, reach: set.r });
   const fronts = createFrontExposure();
   function holdAt(t) {
     if (t != null) { held = Number(t) || 0; fronts.reset(); }
@@ -195,7 +199,7 @@ export function createClocksView(deps) {
   function paint(g, pr, layers, target = null) {
     const { W, H, dark, laid } = pr, tLay = nowMs();
     // -- what each kind of copy shows now: its colour, and between which two places on its ladder it is full
-    const t = still ? CLOCK_PERIOD / 2 : time();
+    const t = still ? whenFull() : time();
     const expo = clocksExposure(W, H, laid.maxPx || 0);
     const cls = kindsAt(set, still, t, true, expo);
     if (target) {
@@ -217,7 +221,7 @@ export function createClocksView(deps) {
     const { kind, laid } = pr, { walked, pops, popLast, lost } = walk;
     lastCls = cls;
     last = {
-      ...last, mesh: laid.mesh, ball: false, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: nowMs() - pr.t1, kind, problem: '', t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r,
+      ...last, mesh: laid.mesh, ball: false, copies: pr.copies, drawn: laid.drawn, dots: laid.dotted, fitted: laid.fitted, ms: nowMs() - pr.t1, kind, problem: '', t, ...ofSet(),
       least: laid.leastPx, cut: walked ? walked.cut : 0, pops, popLast, lost, baked: baked > 0, kept,
       parts: [pr.tWalk - pr.t1, pr.tLay - pr.tWalk, nowMs() - tLay],
     };
@@ -265,13 +269,13 @@ export function createClocksView(deps) {
     if (!m || m.kind !== 'E' || !disc || (!asBall(disc.euclidChart) && disc.euclidChart !== 'proj') || typeof disc.euclidGeom !== 'function' || !ball.prepare(disc.zoom > 8)) return false;   // (farther in than that, with the plane's infinity in sight, the canvas's walk has no copy large enough to draw)
     const t1 = nowMs(), dark = isDark(), bg = groundRgb(dark), at = bg && scene(size);
     if (!at) return false;
-    const t = still ? CLOCK_PERIOD / 2 : time(), cls = kindsAt(set, still, t), tLay = nowMs();
+    const t = still ? whenFull() : time(), cls = kindsAt(set, still, t), tLay = nowMs();
     const expo = clocksExposure(size.W, size.H, 0);
     if (!ball.draw({ set, W: size.W, H: size.H, dpr: density(), G: disc.euclidGeom(), V: at.F.toPicM, kinds: cls, still, dark, ground: bg, shutter: deps.shutterFrames ? deps.shutterFrames() : 0, open: expo.open, period: set.period, at: t1, tier: deps.getTier ? deps.getTier() : 0 })) return false;
     const b = ball.stats();
     lastCls = cls;
     last = {
-      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: nowMs() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false,
+      ...last, mesh: true, ball: true, moments: b.moments, scale: b.scale, copies: b.copies, drawn: b.copies, fitted: 0, ms: nowMs() - t1, t, ...ofSet(), least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false,
       parts: [0, tLay - t1, nowMs() - tLay],
     };
     return true;
@@ -283,7 +287,7 @@ export function createClocksView(deps) {
     if (!on || !fold.takes(deps)) return null;
     const at = scene(size), G = at && typeof at.disc.hypGeom === 'function' ? at.disc.hypGeom() : null;
     if (!G || !canFold(set, G)) return null;
-    const t = still ? CLOCK_PERIOD / 2 : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
+    const t = still ? whenFull() : time(), dark = isDark(), most = set.r * (G.originScale || G.Rpx);
     const expo = clocksExposure(size.W, size.H, most), cls = kindsAt(set, still, t, false, expo);
     const pic = foldPicture({ set, G, T: at.F.toPieceM, W: size.W, H: size.H, dark, bg: groundRgb(dark), still, cls, expo, closed: at.closed, mirrors: mirrorsHere, finer: at.disc.finer });
     return pic && { pic, cls, t, t1 };
@@ -291,7 +295,7 @@ export function createClocksView(deps) {
   /** The frame that was drawn from it is the last one. `lent`: into the pane's own shutter. */
   function noteFold({ cls, t, t1 }, lent = false) {
     lastCls = cls; folded = true; walk.unseen();
-    last = { ...last, mesh: lent, ball: false, fold: true, ms: nowMs() - t1, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r, least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false, parts: [0, 0, nowMs() - t1] };
+    last = { ...last, mesh: lent, ball: false, fold: true, ms: nowMs() - t1, t, ...ofSet(), least: 0, cut: 0, popLast: walk.popLast, lost: walk.lost, kept: false, parts: [0, 0, nowMs() - t1] };
   }
   /** One frame of a hyperbolic surface on its own canvas. true if it was drawn there. */
   function drawOnFold(size) {
@@ -585,7 +589,7 @@ export function createClocksView(deps) {
       const shown = on && !still && (Number.isFinite(lastDrawAt) || baked > 0);
       // A paused link without a saved time opens on the full scrolls.
       if (at === undefined && shown) at = last.t;
-      holdAt(paused ? at ?? CLOCK_PERIOD / 2 : null);
+      holdAt(paused ? at ?? whenFull() : null);
     },
     pausedAt: () => held,
     /**
@@ -596,13 +600,13 @@ export function createClocksView(deps) {
     worn(px) {
       const m = deps.getModel(), base = deps.getBase(), dark = isDark(), ground = groundRgb(dark);
       if (!on || !m || !base || base.kind !== m.kind || !ground || isGeoStale(m) || standOn(m, base)) return null;
-      const t = still ? CLOCK_PERIOD / 2 : time(), runs = !still && held === null, { view } = m.st;
+      const t = still ? whenFull() : time(), runs = !still && held === null, { view } = m.st;
       // (the Scrolls stand at the moment where a stopped link without a time has the Clocks, and are full in every copy there, whatever its offset)
       if (told?.set === set && told.t === t && told.still === still && told.runs === runs && told.dark === dark && told.view === view) return told;
       const F = pieceFrames(deps, m, base, set.on ? set.tc : null), { W, H } = paneSize();
       if (!F) return null;
       const expo = clocksExposure(W, H, px);
-      last = { ...last, t, period: CLOCK_PERIOD, n: set.n, m: set.m, index: set.N, reach: set.r };
+      last = { ...last, t, ...ofSet() };
       lastDrawAt = clock();
       return (told = { set, t, view, runs, isMade: set.kind !== 'H' || fold.isShown(), still, dark, ground, expo, kinds: kindsAt(set, still, t, false, expo), toPiece: mul3(F.toPieceM, view) });
     },
@@ -621,7 +625,7 @@ export function createClocksView(deps) {
       const asked = on && folded ? askedWalk(paneSize()) : null, { laid } = layout, { copies, copyView } = walk;
       if (asked) last = { ...last, copies: asked.copies, drawn: asked.laid.drawn, dots: asked.laid.dotted };
       const laidAs = !last.ball && laid ? [laid.slid, laid.flats, [...laid.items, ...laid.faint.flat()]].map((lists) => lists.reduce((a, l) => a + (l ? l.length : 0), 0)) : [0, 0, 0];
-      const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ...(k.back ? { back: true } : null), ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
+      const classes = lastCls ? lastCls.map((k, v) => ({ vi: v, colour: k.colour, phase: k.ph, ...(k.back ? { back: true } : null), ...(k.emptyColour !== k.colour ? { empty: k.emptyColour } : null), ink: k.ink.map((x) => Math.round(255 * x)) })) : [];
       return {
         on, still, held: !still && held !== null, ...last, laidAs, classes, baked: baked > 0, shutter: baked > 0 ? (own ? 'own' : ownSharp ? '' : 'pane') : '', why,
         at: on && set ? copies.slice(0, most).map((c) => {
@@ -641,7 +645,7 @@ export function createClocksView(deps) {
       else if (!onBall && (!walk.copies.length || !walk.copyView)) prepare(size);
       const C = carrier(disc, set.kind);
       if (!C) return null;
-      const look = { set, C, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H) };
+      const look = { set, C, T: !onBall && walk.copyView ? walk.copyView : F.toPicM, side: Math.max(size.W, size.H), t: still ? null : time() };
       return onBall ? nearestOnBall(look, disc, F.toPieceM, lx, ly) : nearestScroll(look, walk.copies, lx, ly);
     },
     /** The Clocks as a row of the pane's painters, of this view's members (clocksPainter, at the end of this file). */

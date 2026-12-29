@@ -5,7 +5,7 @@ import { apply3 } from './tc-group.js';
 import { mulInto } from './hyp.js';
 import { tcLocate } from './tc-kernel.js';
 import { clockInk } from './ink-palette.js';
-import { clockCopies, clockColour, CLOCK_DOT } from './clocks.js';
+import { clockCopies, clockColour, clockColours, CLOCK_DOT } from './clocks.js';
 import { LEAST_PX } from './clocks-walk.js';
 import { capAt } from './chart-carrier.js';
 import { sheetCopies } from './sphere-chart.js';
@@ -16,7 +16,7 @@ const o4 = [0, 0, 0, 0], q3 = [0, 0, 0], zb = [0, 0], pm = new Float64Array(9);
 
 /**
  * Of the copies `list`, the one whose scroll is nearest to the place (lx, ly), css pixels, into `best`: { vi, dist, x, y (where
- * its middle is) }. `look`: the scrolls `set`, the chart's carrier `C`, the picture's matrix `T`, and its longer side `side`.
+ * its middle is) }. `look`: the scrolls `set`, the chart's carrier `C`, the picture's matrix `T`, its longer side `side`, and `t`, the scrolls' own time (null: they stand still).
  */
 function consider({ set, C, T, side }, list, lx, ly, best) {
   const src = set.bodies[3], vn = src.length, pts = new Float32Array(2 * vn), vis = new Uint8Array(vn);
@@ -98,10 +98,10 @@ function considerOnSquare({ set, C, T, side }, list, lx, ly, best) {
   }
 }
 const keep = (best, c, dist, x, y) => { best.vi = c.vi; best.dist = dist; best.x = x; best.y = y; };
-/** What the page is told of it: { vi, colour, rgb, dist, x, y }, or null where there is none. */
-function told(set, { vi, dist, x, y }) {
+/** What the page is told of it: { vi, colour, rgb, dist, x, y }, or null where there is none. (The colour is the one that it fills with now, which the pencil takes: where time moves the colours it is another with each round.) */
+function told({ set, t }, { vi, dist, x, y }) {
   if (vi < 0) return null;
-  const colour = clockColour(set, vi);
+  const [colour] = t == null ? [clockColour(set, vi)] : clockColours(set, vi, t);
   return { vi, colour, rgb: clockInk(set.n, colour), dist, x, y };
 }
 
@@ -109,7 +109,7 @@ function told(set, { vi, dist, x, y }) {
 export function nearestScroll(look, copies, lx, ly) {
   const best = { vi: -1, dist: Infinity, x: lx, y: ly };
   (look.C.peirce ? considerOnSquare : consider)(look, copies, lx, ly, best);
-  return told(look.set, best);
+  return told(look, best);
 }
 /** The nearest on Riemann's sphere and the projective disc, whose pictures the view keeps no list of copies for: those round the place are walked to. */
 export function nearestOnBall(look, disc, toPieceM, lx, ly) {
@@ -127,5 +127,5 @@ export function nearestOnBall(look, disc, toPieceM, lx, ly) {
     consider(look, near, lx, ly, best);
     if (best.vi < 0) { best.vi = loc.vi; best.dist = 0; }
   }
-  return told(set, best);
+  return told(look, best);
 }
