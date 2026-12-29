@@ -98,6 +98,9 @@ export function ringOfPx(G, px, py) {
 export const ringScaleAt = (G, y) => ringRadiusAt(G, y) * G.rn * Math.max(0, Math.cos(y));
 export const ringLargest = (G) => ringScaleAt(G, Math.atan(G.rn));
 
+/** A step along the waist, in the plane's unit, as near to `step` as goes a whole number of times into the round: what is laid at even steps, arrows and dashes, meets itself so where the ring closes. */
+export const evenlyRound = (G, step) => (2 * G.half) / Math.max(1, Math.round((2 * G.half) / step));
+
 /** How far along the line a point of the plane stands, by the foot of its perpendicular; and a line, by its place nearest the waist, or by where it crosses that. n: its unit normal. (By no difference of two large numbers: a place 28 units on has its digits too) */
 export const alongRing = (p) => Math.asinh(p[0] / Math.sqrt(1 + p[1] * p[1]));
 export function lineAlong(n) {
@@ -117,12 +120,13 @@ export function waysOf(p, v) {
  * The same line at the top of the ring, and the turn, radians, that brings the picture of it there to where it stands: what crosses the waist far round is told so to a card, whose seven digits do not say to a pixel how far from such a line that lies.
  */
 export function lineAtTop(G, n) {
-  if (isWaist(n)) return { n, turn: 0 };
+  if (isWaist(n)) return { n: onWaist(n), turn: 0 };
   const over = n[1] * n[1] - 1, l = Math.sqrt(Math.abs(over));
   return { n: over > 0 ? [0, n[1], Math.sign(n[2]) * l] : [Math.sign(n[0]) * l, n[1], 0], turn: G.rn * lineAlong(n) };
 }
-/** Is the line of the plane with the unit normal n the waist itself, but for the digits that a way along it has cost? */
+/** Is the line of the plane with the unit normal n the waist itself, but for the digits that a way along it has cost? And that line without them: twenty units on, a billionth of them is a tenth of a unit off the waist. */
 export const isWaist = (n) => Math.abs(n[0]) + Math.abs(n[2]) < 1e-5 * Math.abs(n[1]);
+export const onWaist = (n) => (isWaist(n) ? [0, Math.sign(n[1]), 0] : n);
 
 /**
  * Is what stands so far `along` the line the one of its kind that is listed for the ring? The places from half a round behind the one at the top to half a round before it are; and of the two that stand on the seam itself the one behind.

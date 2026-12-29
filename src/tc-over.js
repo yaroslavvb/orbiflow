@@ -37,6 +37,7 @@ import { layDisc } from './paint-2d.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
+import { evenlyRound, holeRadius, isRingGeom } from './ring-chart.js';
 import { roundRim, asBall } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
@@ -49,7 +50,7 @@ const peirceGeomOf = (kind, disc) => (kind === 'S' && isSheetChart(disc.sphereCh
 /**
  * Active chart clip region for the Time + Color generator overlay canvas, in CSS px.
  * Ensures highlighted generator lines, copies, arrows, and partial turn marks stay inside
- * every bounded chart (`disc`, `klein`, `equi`, `log`, `area`, `soft`, `uhp`, `band`,
+ * every bounded chart (`disc`, `klein`, `equi`, `log`, `area`, `soft`, `uhp`, `band`, a tube's `ring`,
  * `globe`, `projdisc`, `lambert`, `proj`, `riemann`).
  */
 export function overlayClipOf(kind, disc) {
@@ -65,7 +66,7 @@ export function overlayClipOf(kind, disc) {
         : { type: 'rect', x: 0, y: G.yTop, w: G.W, h: G.y0 - G.yTop };
     }
     if (isStripGeom(G)) return { type: 'none' };
-    return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
+    return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx, ...(isRingGeom(G) ? { hole: holeRadius(G) } : null) };
   }
   if (kind === 'S') {
     const G = geomOf(disc, 'sphereGeom');
@@ -87,6 +88,7 @@ function applyOverlayClip(ctx, clip) {
   ctx.beginPath();
   if (clip.type === 'circle') {
     if (clip.G) layDisc(ctx, clip.G); else ctx.arc(clip.cx, clip.cy, clip.r, 0, TAU);
+    if (clip.hole) { ctx.moveTo(clip.cx + clip.hole, clip.cy); ctx.arc(clip.cx, clip.cy, clip.hole, 0, TAU, true); }
   } else if (clip.type === 'rect') {
     ctx.rect(clip.x, clip.y, clip.w, clip.h);
   } else if (clip.type === 'deep') {
@@ -637,6 +639,8 @@ export function createTcOverlay(deps) {
       mid: hi ? apply3(hi, mid) : mid,
       reach,
       lineReach,
+      // (and how far a line of the hyperbolic plane is looked for. A tube's ring goes round by its one line, and that is laid once: over itself it was twice as strong by the seam)
+      lineFar: chart && kind === 'H' && isRingGeom(chart) ? chart.half : reach + 1.5,
       globe,
       // (the projective disc and Riemann's sphere show the plane to its end; the chart of a rosette's radii has none of its centre)
       long: kind === 'E' && (asBall(disc.euclidChart) || disc.euclidChart === 'proj'),
@@ -772,7 +776,7 @@ export function createTcOverlay(deps) {
 
   /** What the hundreds of copies `c` that a picture in motion has in the view v are laid by (lit-copies.js, layLines). */
   function manyOf({ grp: { kind }, grp, mp, disc, W, H, penAt }, c, ink = null) {
-    const { fig } = shown, arrows = goesAlong(fig), far = kind === 'H' ? mp.reach + 1.5 : mp.reach;
+    const { fig } = shown, arrows = goesAlong(fig), far = kind === 'H' ? mp.lineFar : mp.reach;
     // (as far as its arrowheads are looked for. On the soft disc, whose rim is the plane's infinity, those go farther out than the lines do at rest)
     const long = arrows && kind === 'H' ? 2 * far : far, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, long, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
     return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows, penAt, ink };
@@ -864,20 +868,20 @@ export function createTcOverlay(deps) {
         const pts = sampleSphereLinePts(l, 96).map(mp.toPic);
         return stampPeirceOverlayCurve(pts, true, peirceG, peirceTiles, W, H);
       }
-      return trace(lineCurve(kind, l, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long, dir));
+      return trace(lineCurve(kind, l, mp.mid, kind === 'H' ? mp.lineFar : reachE, mp.long, dir));
     };
     const wallOf = (w) => {
       if (peirceG) {
         const raw = sampleSphereWallPts(w);
         return raw ? stampPeirceOverlayCurve(raw.map(mp.toPic), false, peirceG, peirceTiles, W, H) : null;
       }
-      return trace(wallCurve(kind, w, mp.mid, kind === 'H' ? mp.reach + 1.5 : reachE, mp.long));
+      return trace(wallCurve(kind, w, mp.mid, kind === 'H' ? mp.lineFar : reachE, mp.long));
     };
     const anchoredLineArrows = (l, dir, spacingPx) => {
       if (!dir || (kind !== 'E' && kind !== 'H')) return null;
       // (the heads stand at whole periods from the point c0 of the line, whose direction there is u; sMid: where along it
       // the middle of the picture is; sgn: which way the generator goes)
-      const period = arrowPeriod(kind, geomOf(disc, GEOM[kind]), disc.zoom, spacingPx), { from: c0, u, sgn, mid: sMid } = anchorOf(kind, l, dir, mp.mid), span = kind === 'E' ? 1.4 * reachE : mp.reach + 1.5;
+      const period = arrowPeriod(kind, geomOf(disc, GEOM[kind]), disc.zoom, spacingPx), { from: c0, u, sgn, mid: sMid } = anchorOf(kind, l, dir, mp.mid), span = kind === 'E' ? 1.4 * reachE : mp.lineFar - 1e-6;
       const k0 = Math.ceil((sMid - span) / period), k1 = Math.floor((sMid + span) / period), out = [];
       const put = (k, p, q, part = 1) => {
         if (!p || p[0] < -2 * most || p[0] > W + 2 * most || p[1] < -2 * most || p[1] > H + 2 * most) return;
@@ -1117,6 +1121,8 @@ export function createTcOverlay(deps) {
     // cusp-rotation and glide generators carry directional arrows showing which way the generator moves the surface.
     let long = 0;
     const o = at(grp.p0), e = at(shapes.to);
+    /** So long a dash and so long a gap, px; and round a tube's ring as near to that as closes. */
+    const dashOf = (on, off) => { const G = kind === 'H' ? geomOf(disc, 'hypGeom') : null, k = G && isRingGeom(G) ? (evenlyRound(G, (on + off) / G.S) * G.S) / (on + off) : 1; return [k * on, k * off]; };
     const lay = (t, dash = null, width = own.line) => { if (t) { long += t.long; stroke([{ of: fig, rows: t.rows, alpha: 1 }], Math.max(width, PAST * penOf(t) * mirrorPen(false, most)), 3, dash); } };
     if (fig.way) {
       // (a slide of the plane has no line of its own: the step it takes is shown, from the piece's point to its copy)
@@ -1139,7 +1145,7 @@ export function createTcOverlay(deps) {
       lay(t, null, own.wall);
     } else if (fig.line) {
       const t = lineOf(fig.line, fig.lineDir);
-      lay(t, fig.dashed ? [1.8 * most, 1.4 * most] : null);
+      lay(t, fig.dashed ? dashOf(1.8 * most, 1.4 * most) : null);
       if (t && wantArrows && fig.lineDir) {
         if (kind === 'E' || kind === 'H') heads([{ list: anchoredLineArrows(fig.line, fig.lineDir, 85), alpha: 1 }], own.head, 2.8);
         else arrowheads([{ rows: t.rows, alpha: 1 }], own.head, 2.8, { spacing: 85, minLen: 16 });

@@ -14,6 +14,7 @@ import { onH, gapOf } from './tc-group.js';
 import { footH, traceCurve } from './tc-copies.js';
 import { hypBasePx, hypArrowSpec, euclidArrowSpec, markMost, mirrorPen, polylineArrowPlacements } from './marks.js';
 import { projectInto } from './chart.js';
+import { evenlyRound, isRingGeom } from './ring-chart.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { lerp, smoothstep } from './gl-math.js';
 import * as MANY from './smear-many.js';
@@ -46,9 +47,9 @@ const GROWS = 1.5, FAST_PX = 12;
 /** Half of how wide a row of arrowheads is on the average that stand `px` apart along a line and are of such a size (marks.js, arrowHeadPath): px. */
 const rowWidth = (px, size) => (px < 0.78 * size ? 0.44 * size * (1 - px / (1.56 * size)) : (0.1716 * size * size) / px);
 
-/** How far the arrowheads of a line stand from one another along it, in the model's measure. */
+/** How far the arrowheads of a line stand from one another along it, in the model's measure; on a tube's ring so that they meet where it closes. */
 export function arrowPeriod(kind, G, zoom, spacingPx) {
-  if (kind === 'H') return hypArrowSpec(hypBasePx(G), 0, spacingPx).periodH;
+  if (kind === 'H') { const { periodH } = hypArrowSpec(hypBasePx(G), 0, spacingPx); return G && isRingGeom(G) ? evenlyRound(G, periodH) : periodH; }
   return euclidArrowSpec((G && G.scaleE ? G.scaleE : 100) / Math.max(1e-6, zoom || 1), spacingPx).periodE;
 }
 /** The line l with its direction `dir` as its arrowheads are counted: { from, u, sgn, mid }: they stand at whole periods from its point `from`, whose direction there is u; the generator goes that way (sgn 1) or the other; and `mid` is where along it the point `mid` of the model is. */
