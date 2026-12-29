@@ -12,7 +12,7 @@ import {
 } from './marks.js';
 import { sphereMarkAxes, rotatedAxes, appendSphereMark, chartMarkSize, sphereMarkFade } from './sphere-marks.js';
 import { sphereDashBucket, sphereDashSpec, traceSphereProjectedDashes, sliceLiftedPeirceDashes, stampPeirceDashes } from './sphere-dashes.js';
-import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, outlinesFirst, recordMarkStat, openChart, strokeRim } from './paint-2d.js';
+import { edgeInk, fillBand, featureCount, conesByFeature, collarPlaces, outlinesFirst, recordMarkStat, openChart, shutAt, strokeRim } from './paint-2d.js';
 import { bandRadius, strandCoats, weaveCoats, patchReach, PATCH_EDGE, PATCH_BODY } from './sphere-bands.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { strokeWithChart } from './pane-shutter.js';
@@ -392,16 +392,16 @@ function ensureScratch(n) {
 function traceScratch(path, n) {
   path.moveTo(scX[0], scY[0]);
   for (let i = 1; i < n; i++) path.lineTo(scX[i], scY[i]);
-  path.closePath();
+  shutAt(path, scX[0], scY[0]);
 }
 
 /** The band between two lines, its sides, of nL and nR places, as they stand in the scratch (rbL, rbR). */
 function traceSides(path, nL, nR, closed) {
   path.moveTo(rbLx[0], rbLy[0]);
   for (let i = 1; i < nL; i++) path.lineTo(rbLx[i], rbLy[i]);
-  if (closed) { path.closePath(); path.moveTo(rbRx[nR - 1], rbRy[nR - 1]); }
+  if (closed) { shutAt(path, rbLx[0], rbLy[0]); path.moveTo(rbRx[nR - 1], rbRy[nR - 1]); }
   for (let i = nR - (closed ? 2 : 1); i >= 0; i--) path.lineTo(rbRx[i], rbRy[i]);
-  path.closePath();
+  if (closed) shutAt(path, rbRx[nR - 1], rbRy[nR - 1]); else shutAt(path, rbLx[0], rbLy[0]);
 }
 
 /** What of a strand is in sight on such a chart, by steps of 3.6 degrees and less: at twice as many the sides of a wide band lay up to 2 px inside their arc by the edge of the stereographic picture. */
@@ -504,12 +504,13 @@ function traceStereoFill(path, pts, M, flip, half, G, roundOutline, wantRound = 
   }
   if (prevExit && firstEntry) pushBoundaryArc(prevExit, firstEntry);
   if (clipped.length < 3) return false;
+  let x0 = 0, y0 = 0;
   for (let i = 0; i < clipped.length; i++) {
     projectSphereCompat(G, clipped[i], _projTmp);
     const px = _projTmp[0], py = _projTmp[1];
-    if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
+    if (i === 0) path.moveTo(x0 = px, y0 = py); else path.lineTo(px, py);
   }
-  path.closePath();
+  shutAt(path, x0, y0);
   if (stats) stats.plain++;
   return true;
 }

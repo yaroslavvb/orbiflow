@@ -14,7 +14,7 @@ import {
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, fadedRim, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, shutAt, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillFadedMarks, fadedRim, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
@@ -25,6 +25,7 @@ import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 const TAU = 2 * Math.PI;
 const RING_HALF = 8; // Math.PI * (8 / Math.PI)
 const SIGHT_PX = 40;        // what is this near to the picture is traced: half a line's width, an arrowhead
+const BRIEF_POINTS = 400000;  // a stand-in (stand-in.js) lays copies of so many points, 60 to 120 ms of script on the M4 mini, and the print's mean behind them; half as many on the inverted plane, where each side is laid round infinity (onBall)
 const NAME_LEAST = 40;      // a feature's name stands only where a unit of the plane is drawn this many css pixels long or longer
 
 // Reusable scratch buffers
@@ -124,7 +125,7 @@ function traceS2ProjSpan(path, pts, cx, cy, Rpx, minDim, commaStats) {
     if (i === 0) path.moveTo(px, py); else path.lineTo(px, py);
   }
   if (commaStats && maxX >= minX && maxY >= minY) noteSpan(commaStats, minX, maxX, minY, maxY, minDim);
-  path.closePath();
+  shutAt(path, cx + Rpx * pts[0][0], cy - Rpx * pts[0][1]);
 }
 
 /**
@@ -144,7 +145,7 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
   const { cx, cy, Rpx, W, H } = G;
   const minDim = Math.max(1, Math.min(W || (2 * cx), H || (2 * cy)));
   if (allIn) {
-    if (isInverted(G) && signedArea2D(wCCW) < 0) { const m = SIGHT_PX; path.moveTo(-m, H + m); path.lineTo(W + m, H + m); path.lineTo(W + m, -m); path.lineTo(-m, -m); path.closePath(); }
+    if (isInverted(G) && signedArea2D(wCCW) < 0) { const m = SIGHT_PX; path.moveTo(-m, H + m); path.lineTo(W + m, H + m); path.lineTo(W + m, -m); path.lineTo(-m, -m); shutAt(path, -m, H + m); }
     traceS2ProjSpan(path, wCCW, cx, cy, Rpx, minDim, commaStats);
     return true;
   }
@@ -440,6 +441,7 @@ function pictureOf(o, G) {
     linesShown: o.linesShown || (!marksOff || !linesAll.length ? linesAll : linesAll.filter((l) => selK.has(l.c))),
     segsShown: o.segsShown !== undefined ? o.segsShown : (marksOff ? NONE : sc.segs || NONE),
     glidesShown: o.glidesShown !== undefined ? o.glidesShown : (marksOff ? NONE : sc.glides || NONE),
+    least: 0,                             // (a copy where the plane's unit is smaller is left out: thinned)
     arrows: null, genStroked: false, genConeDrawn: false, generatorLine: null,
   };
 }
@@ -477,7 +479,7 @@ export function createEuclidDrawer(labelTracker) {
         if (i === 0) path.moveTo(xs[i], ys[i]); else path.lineTo(xs[i], ys[i]);
       }
     }
-    if (round) outline(path, xs, ys, n); else path.closePath();
+    if (round) outline(path, xs, ys, n); else shutAt(path, xs[0], ys[0]);
     const shape = { frame: frame.slice(0, 6), T: T.slice(0, 6), kappa, step, round, outline, keep, path, xs, ys };
     // Four orientations for the usual friezes, with room for a change of detail.
     if (shapes.length >= 8) shapes.shift();
@@ -557,11 +559,12 @@ export function createEuclidDrawer(labelTracker) {
     const m = ptsE2.length;
     if (m < 2) return false;
     if (chartId === PROJ_ID || chartId === RING_ID) {
+      let x0 = 0, y0 = 0;
       for (let i = 0; i < m; i++) {
         projectEuclidInto(G, ptsE2[i], _proj);
-        if (i === 0) path.moveTo(_proj[0], _proj[1]); else path.lineTo(_proj[0], _proj[1]);
+        if (i === 0) path.moveTo(x0 = _proj[0], y0 = _proj[1]); else path.lineTo(_proj[0], _proj[1]);
       }
-      path.closePath();
+      shutAt(path, x0, y0);
       return true;
     }
     const src = signedArea2D(ptsE2) < 0 ? ptsE2.slice().reverse() : ptsE2;
@@ -716,7 +719,7 @@ export function createEuclidDrawer(labelTracker) {
             if ((s2c[2] < -0.45 && size < 1.5 && !isInverted(G)) || !copyInSight(G, [cxW, cyW], reach)) continue;
             if (kScale <= 0) kScale = G.Rpx / G.stereoR;
           }
-          if (kScale * size < 1.35) continue;
+          if (kScale * size < 1.35 || kScale < p.least) continue;
           const large = kScale * size >= roundPx, wantRound = large && !isInverted(G);   // (whose copies go round about infinity: by all of their places)
           const step = large ? 1 : (kScale * size < 2.2 ? 2 : 1);
 
@@ -792,7 +795,7 @@ export function createEuclidDrawer(labelTracker) {
                 for (let j = 0; j < idx; j++) {
                   if (j === 0) path.moveTo(scX[0], scY[0]); else path.lineTo(scX[j], scY[j]);
                 }
-                path.closePath();
+                shutAt(path, scX[0], scY[0]);
                 if (layer) { trackSpan(scX, scY, idx); commaStats.plain++; }
               }
             }
@@ -842,6 +845,7 @@ export function createEuclidDrawer(labelTracker) {
           if (offChart(p, c.p)) continue;
 
           const kCenter = euclidScaleAt(G, c.p);
+          if (kCenter < p.least) continue;
           if (poly.level !== undefined && levelGap > 0) {
             const kUse = kCenter > 0 ? kCenter : (chartId === RIEMANN_ID ? G.Rpx / G.stereoR : G.originScale);
             if (poly.level % ringStep(levelGap * kUse)) continue;
@@ -1353,10 +1357,10 @@ export function createEuclidDrawer(labelTracker) {
   // ---- Past the last copies, toward the plane's infinity (euclid-far.js)
   // what the light was made of that the print has on the whole, and it: a surface that is moved is the same one
   let farIs = null;
-  function farLight(p) {
+  function farLight(p, at = null) {
     const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), ...(o.collar || NONE), ...polys];
     if (farIs && is.length === farIs.is.length && is.every((v, i) => v === farIs.is[i])) return farIs.css;
-    const { o: small, G, side } = smallOf(p, p.G), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
+    const { o: small, G, side } = smallOf(p, p.G, at), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
     if (!g || !g.getImageData) return null;
     cv.width = cv.height = side;
     g.fillStyle = q.ground; g.fillRect(0, 0, side, side);
@@ -1371,6 +1375,38 @@ export function createEuclidDrawer(labelTracker) {
     if (css) lay(ctx, G, end, css);
   }
 
+  /**
+   * A stand-in, of which no more is painted than its time allows (stand-in.js): the largest copies stay, up to so many points of their outlines, and what is smaller, round infinity,
+   * is the print's mean, as past the list's end. Its colour, or null where all of the picture is painted.
+   */
+  function thinned(p) {
+    const { o, G, sc, byF, n } = p, found = [];
+    if (!o.isBrief || p.isFluid || p.overlayOnly || p.over || G.subtype !== 'wallpaper') return null;
+    const most = isInverted(G) ? BRIEF_POINTS / 2 : BRIEF_POINTS;
+    let all = 0;
+    for (let f = 0; f < n; f++) {
+      const got = o.collar && o.collar[f], polys = (o.commas && o.commas.polys && o.commas.polys[f]) || NONE, strands = got ? (got.strands ? got : [got]) : NONE;
+      let points = 0;
+      for (const s of strands) points += s && s.length ? subE2.getPts(s).length : 0;
+      for (const s of polys) points += s.length;
+      if (!points) continue;
+      const reach = Math.max((got && got.reach) || 0, (o.commas && o.commas.size && o.commas.size[f]) || 0, 0.5);
+      for (const c of collarPlaces(sc, byF, f)) {
+        if (offChart(p, c.p) || (p.chartId === RIEMANN_ID && !copyInSight(G, c.p, reach))) continue;
+        found.push([euclidScaleAt(G, c.p), points]);
+        all += points;
+      }
+    }
+    if (all <= most) return null;
+    const css = farLight(p, listedRound(G));
+    if (!css) return null;
+    found.sort((a, b) => b[0] - a[0]);
+    let sum = 0;
+    p.least = found[0][0];
+    for (const [k, points] of found) { if ((sum += points) > most) break; p.least = k; }
+    return css;
+  }
+
   return function drawEuclidProjected(ctx, opts) {
     const o = opts || {};
     const G = o.euclidGeom;
@@ -1378,14 +1414,14 @@ export function createEuclidDrawer(labelTracker) {
     const p = pictureOf(o, G), { chartId, cx, cy, Rpx, dark, isFluid, overlayOnly, over, markStats, commaStats } = p;
     if (isFluid && o.fluidOverlaySkip) return { markStats, commaStats };
 
-    const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID;
-    openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? p.ground : null);
+    const isDiscChart = chartId === PROJ_ID || chartId === RIEMANN_ID, mean = thinned(p);
+    openChart(ctx, G, isDiscChart, !isFluid && !overlayOnly && !over ? mean || p.ground : null);
     paintOpenTint(ctx, p);
     if (o.tint === 'only') { ctx.restore(); return { markStats, commaStats }; }
     const woven = !!(o.weave && o.weave.length);
     if (woven) paintFar(ctx, p, underFar);
     paintPrint(ctx, p);
-    if (!woven) paintFar(ctx, p, coverFar);
+    if (!woven && !mean) paintFar(ctx, p, coverFar);
     // (the Riemann sphere's limb, where no fluid runs. It stands still while what is under it moves: of a picture that goes through a shutter it is laid on what comes out, disc.js, blurRound)
     if (chartId === RIEMANN_ID && (o.shade ?? (!isFluid && !overlayOnly && !o.skipShade)) && !over) shadeLimb(ctx, cx, cy, Rpx, dark, [p.W, p.H]);
     paintLines(ctx, p);

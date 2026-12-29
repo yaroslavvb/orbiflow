@@ -40,6 +40,7 @@ import { createPainters } from './pane-painters.js';
 import { ROWS, ask, planPane, planFlat, planPlane, planStrands, planShutter, planOverlay, firstOfPress, linkedForPress } from './plan-pane.js';
 import { flag } from './flags.js';
 import { setTexParams, sizeCanvas } from './gl-utils.js';
+import { createStandIn } from './stand-in.js';
 import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
@@ -150,12 +151,20 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     return euclidUploadTex;
   }
   let lastDrawFluidNoMarks = false;
+  /** The 2D canvas's picture until the card has its painter (stand-in.js). A part that the figure wears is none, nor what lies over another canvas. */
+  const standIn = createStandIn({ comes: () => !!glTask || !!chainGL?.isComing?.() || !!domainGLPass?.isComing?.(D.kind), ask: () => onShadersReady?.() });
+  const paintStandIn = (o, f, draw) => {
+    if (aside || f.isFluid || f.over) { draw(false); return; }
+    const chart = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : f.chart;
+    standIn.paint([o.kind, chart, o.st?.key, o.print, W, H, dpr, +f.dark, +f.marksOff].join('|'), draw);
+  };
   let marksOver = null;                                  // (what the group's marks were drawn by, where chain-gl's canvas has them alone, over a print's own canvas: foldingProjected. The page's meters do not take it for the picture, D.isGlActive)
   let marksOnly = false;                                 // (whether that canvas has a turning ball's marks and nothing else, the print being on one of its own: rowSphere2D, D.marksOnly)
   /** The folding pass did not draw this frame: its last options and answer are forgotten (redrawGL and blurInfo read them). */
   const forgetDomain = () => { drew.domainOpts = null; drew.domainInfo = null; marksOver = null; marksOnly = false; };
   /** ... or it did: they are kept, chain-gl's sharp anchor is dropped, and its canvas, which the pass draws on, is shown. */
   const keepDomain = (domOpts, domRes) => {
+    standIn.leave();
     drew.renderPath = ROWS.folding.path;
     drew.domainOpts = domOpts;
     drew.domainInfo = domRes;
@@ -1193,6 +1202,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
    * the picture's scene, or from the canon's, which the view still has to turn (f.useViewOnRef).
    */
   function countSphereGL(o, f) {
+    standIn.leave();
     const { marksOff, scS, viewS } = f;
     drew.renderPath = ROWS['sphere-gl'].path;
     drew.patScale = 1.0;
@@ -1679,9 +1689,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (chainGL) chainGL.setVisible(false);
     drew.patScale = 1.0;
     if (isRingChart) drewInFull();
-    openBase();
-    drawEuclidProjected(ctx, { ...euclidBaseOpts, ...(isRingChart ? { lod: 0 } : {}), isFluid, overlayOnly: false });
-    if (ringAnchorable) lastRingRest = { key: ringAnchorKey, tx: ringTx };
+    paintStandIn(o, f, (isBrief) => {
+      openBase();
+      drawEuclidProjected(ctx, { ...euclidBaseOpts, ...(isRingChart ? { lod: 0 } : {}), isFluid, overlayOnly: false, isBrief });
+      if (ringAnchorable) lastRingRest = { key: ringAnchorKey, tx: ringTx };
+    });
     return true;
   }
 
@@ -1779,8 +1791,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       if (info) setUhpCollarForTiles(sc.tiles, info);
     }
 
+    if (usedGL) standIn.leave();
     if (planeRimOnly(o, f)) return;
-    drawPlane2D(o, f);
+    if (usedGL) drawPlane2D(o, f); else paintStandIn(o, f, () => drawPlane2D(o, f));
   }
 
   /**
