@@ -7,7 +7,7 @@ import {
   CHARTS, CHARTS_OFFERED, CHART_NAMES, chartGeom, chartOf, chartZoomMax, chartZoomMin, chartsListed, chartsOffered, cornerRadius, defaultHypChart, hasHypChart, isAllFunnel, isHypChart, markAngleChart, project, radialCurve, scaleMax, scalesAt,
   unproject, viewRadius,
 } from '../src/chart.js';
-import { STRIP_HALF, STRIP_REACH, STRIP_ZOOM_MIN, bandHeight, isStripChart, isStripGeom, stripAt, stripPoint, stripSides } from '../src/strip-chart.js';
+import { STRIP_HALF, STRIP_REACH, STRIP_ZOOM_MIN, bandHeight, isStripChart, isStripGeom, stripAt, stripPoint, stripSeen, stripSides } from '../src/strip-chart.js';
 import { RADIAL_GLSL, RADIAL_PIXEL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL, bindRadialUniform, isRadialChart, radialPlaceAt } from '../src/radial-chart.js';
 import { liesLevel, straightRim } from '../src/chart-kinds.js';
 import { isOpenCenteredView } from '../src/open-space.js';
@@ -102,6 +102,14 @@ test('its name, its zoom and its room: one more chart of the hyperbolic plane, t
     const ends = (G.upright ? [[G.cx, 0], [G.cx, G.H]] : [[0, G.cy], [G.W, G.cy]]).map(([x, y]) => Math.abs(stripAt(unproject(G, x, y).p)[0]));
     assert.ok(viewRadius(G) >= Math.max(...ends) && viewRadius(G) <= Math.max(1.8, Math.max(...ends) + 0.5), `${what}: ${viewRadius(G)}, and the line goes ${ends}`);
   });
+});
+
+test('no pane shows more of the line than a card has digits for, however long it is; and on his screens, and on a phone on its side, it opens with all of the Jets in sight', () => {
+  for (const [W, H] of [...PANES.map(({ W, H }) => [W, H]), [930, 443], [448, 997], [930, 372], [1920, 700], [1920, 500], [2560, 420], [360, 1500]]) {
+    const G = chartGeom('geodesic', W, H, 0, 1), [along, off] = stripSeen(G), far = Math.max(W, H) > 2.3 * Math.min(W, H);
+    assert.ok(stripSeen(chartGeom('geodesic', W, H, 0, STRIP_ZOOM_MIN))[0] < 11.501, `${W} by ${H}: at half the size the picture goes ${stripSeen(chartGeom('geodesic', W, H, 0, STRIP_ZOOM_MIN))[0]} along the line`);
+    assert.ok(far ? off < STRIP_HALF && along > 5.749 : Math.abs(off - STRIP_HALF) < 1e-9, `${W} by ${H}: ${off} off the line, and ${along} along it`);
+  }
 });
 
 test('a line of the plane is drawn through its points: every place of it on the line, and out to beyond the pane', () => {

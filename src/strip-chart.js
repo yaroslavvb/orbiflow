@@ -28,6 +28,8 @@ export const isStripGeom = (G) => G.chartId === RADIAL_ID && G.rk === STRIP;
 
 /** So many units off the line the pane's nearer sides are at zoom 1: the whole of what a print lays on such a surface is in sight, the last of the Jets with it, which come to 2.45 whatever the Length is. */
 export const STRIP_HALF = 2.5;
+/** And so many along it at the most, to either side, where a pane is longer than 2.3 times its width: at half the size those are eleven and a half, and from twelve on a card has no digits left to tell two places of the line apart. (In a full screen of 1920 by 500, 19 units to either side at half the size, 22f's Jets were noise from the fourteenth on, and its Chain ended in loose ends there.) */
+export const STRIP_ALONG = 5.75;
 /** So far off the line the middle of the picture goes at the most, in the plane's unit: beyond there is nothing that a print has. */
 export const STRIP_REACH = 3;
 /** And so far the picture is made smaller: twice as much of the ends as holds what a print lays there, and twice as many repeats. */
@@ -44,7 +46,7 @@ export function stripAt(p, out = [0, 0]) {
 export const stripPoint = (s, d) => { const c = Math.cosh(d); return [Math.sinh(s) * c, Math.sinh(d), Math.cosh(s) * c]; };
 
 /** So many css px the plane's unit has at zoom 1 on a pane of W by H. */
-const unitPx = (W, H) => Math.max(10, Math.min(W, H) / (2 * STRIP_HALF));
+const unitPx = (W, H) => Math.max(10, Math.min(W, H) / (2 * STRIP_HALF), Math.max(W, H) / (2 * STRIP_ALONG));
 /** Where the line stands from the pane's middle, [right, down] css px, that a hand would have `off` px aside, down, or to the right where it stands upright: so that the middle of the picture is at the most STRIP_REACH off it. */
 export function lineAside(W, H, zoom, off) {
   const most = STRIP_REACH * unitPx(W, H) * zoom, at = Math.max(-most, Math.min(most, off));
