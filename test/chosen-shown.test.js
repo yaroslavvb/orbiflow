@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { subtilingOf } from '../src/subtiling.js';
 import { pantsOf } from '../src/pants-print.js';
 import { printOf } from '../src/prints.js';
-import { litEntries, linesOfChosen } from '../src/scene-by-feature.js';
+import { isChosenLine, litEntries, linesOfChosen } from '../src/scene-by-feature.js';
 import { litBandsOf } from '../src/domain-bake.js';
 import { drawFaceGlow, drawFaceMark, emitConeGlowTris, CUBE_FACES } from '../src/sphere-cube-faces.js';
 import { SPHERE_CHARTS, projectSphereInto } from '../src/sphere-chart.js';
@@ -63,19 +63,47 @@ test('a ball shows what is chosen on every chart, over a print and over a fluid,
 
 test('a chosen mirror and a chosen cross-cap have their lines lit on a flat surface and on a hyperbolic one, by the 2D canvas in every chart and by the card\'s strands, and no other line is', (t) => {
   const P = pane(t, W, H); let n = 0;
-  for (const [sigs, charts] of [[['**', '*x', '22*', 'xx', '22x', '*.'], ['plane', 'proj', 'riemann']], [['***', '2**', 'o*', '23x', 'xxx', '*i*'], ['disc', 'klein', 'uhp', 'band', 'log']]]) for (const sig of sigs) {
+  // (a strip has one mirror or one cross-cap, and its lines, glides and stretches have no numbers: until Tue 29 Dec 2026 nothing on it showed that one was chosen, but for its band in the Chain)
+  for (const [sigs, charts] of [[['**', '*x', '22*', 'xx', '22x', '*.'], ['plane', 'proj', 'riemann']], [['i*', 'ix', '*ii', '2*i'], ['plane', 'ring', 'riemann']], [['***', '2**', 'o*', '23x', 'xxx', '*i*'], ['disc', 'klein', 'uhp', 'band', 'log']]]) for (const sig of sigs) {
     const S = surface(sig, charts[0] === 'plane' ? 6 : 3.6);
     for (const chart of charts) { if (sig === '*.' && chart === 'proj') continue; for (const x of S.feats) {
       const cones = new Set([x.i]), cuts = new Set(linesOfChosen(S.feats, cones)), got = draw(P, S, chart, { collar: subtilingOf(S.m), print: 'quotient', sel: { cones, cuts } }), said = `${sig}, ${x.name}, ${chart}`;
       if (!cuts.size) { assert.equal(linesLit(got).length, 0, `${said}: a line is lit`); continue; }
-      assert.ok(linesLit(got).length > 0, `${said}: its lines are not lit`); n++;
-      if (chart === 'proj' || chart === 'riemann') continue;
+      const lit = linesLit(got); assert.ok(lit.length > 0, `${said}: its lines are not lit`); n++;
+      // (with the marks off that much of them shows as well, by the same strokes)
+      if (S.m.kind === 'E') assert.deepEqual(linesLit(draw(P, S, chart, { collar: subtilingOf(S.m), print: 'quotient', marks: false, sel: { cones, cuts } })).map((s) => s.row.length).sort(), lit.map((s) => s.row.length).sort(), `${said}: with the marks off`);
+      if (chart === 'proj' || chart === 'riemann' || chart === 'ring') continue;
       // (the strands: a wide line in the glow's ink, and the line itself over it, and no more of those than the one has)
-      const G = S.m.kind === 'E' ? { ...P.D.euclidGeom(), scaleE: P.D.scaleE } : P.D.hypGeom(), its = [...S.sc.lines, ...S.sc.glides || []].filter((l) => cuts.has(l.c)).length, wide = strands(S, G, W, H, { sel: { cones, cuts } }).lines.filter((l) => l[8] > 0.9 && l[9] > 0.7 && l[10] < 0.5 && 2 * l[3] > 6);
+      const G = S.m.kind === 'E' ? { ...P.D.euclidGeom(), scaleE: P.D.scaleE } : P.D.hypGeom(), its = [...S.sc.lines.filter((l) => isChosenLine(cuts, l)), ...(S.sc.glides || []).filter((g) => isChosenLine(cuts, g, 'cross')), ...[...(S.sc.segs || [])].filter((sg) => S.m.kind === 'E' && isChosenLine(cuts, sg, 'mirror'))].length, all = strands(S, G, W, H, { sel: { cones, cuts } }).lines, wide = all.filter((l) => l[8] > 0.9 && l[9] > 0.7 && l[10] < 0.5 && 2 * l[3] > 6);
       assert.ok(wide.length > 0 && wide.length <= its, `${said}: ${wide.length} of ${its} lines are lit by the strands`);
+      // (and over each glow a whole line, as the canvas has it in the first picture of a visit: the strands had a chosen glide of the plane in dashes until Tue 29 Dec 2026, and it changed as the card came)
+      const core = (g) => all.some((l) => l !== g && l[12] === 0 && 2 * l[3] < 6 && [4, 5, 6, 7].every((i) => Math.abs(l[i] - g[i]) < 1e-6));
+      if (S.m.kind === 'E') for (const g of wide) assert.ok(core(g), `${said}: a line that is lit has no whole line over its glow`);
     } }
   }
   assert.ok(n > 40, `${n} pictures`);
+});
+
+// (found by a reader, Tue 29 Dec 2026: with the × of 22× chosen the projective disc had a yellow ring 30 px wide at its edge, where all the plane's lines come together, each with a glow seven px wide)
+test('where chosen lines crowd, at the edge of the projective disc and round the infinity of Riemann\'s sphere, they go out, and are no yellow ring', (t) => {
+  const P = pane(t, W, H), strong = (ink) => +(/([\d.]+)\)$/.exec(ink)?.[1] ?? 1) / 0.9, isGlow = (s) => /^rgba\(255,\s*214,\s*64,/.test(String(s.ink)) && s.width > 5; let n = 0;
+  for (const sig of ['**', '22*', '*x', 'xx', '22x']) {
+    const S = surface(sig, 26);
+    for (const x of S.feats) {
+      const cones = new Set([x.i]), cuts = new Set(linesOfChosen(S.feats, cones)); if (!cuts.size) continue;
+      const got = draw(P, S, 'proj', { collar: subtilingOf(S.m), print: 'quotient', sel: { cones, cuts } }), G = P.D.euclidGeom(), rings = Array(20).fill(0);
+      // (how far out each line comes nearest the middle, in twentieths of the radius, and how much of a step there its glow covers)
+      for (const s of got.strokes.filter(isGlow)) { const r = Math.min(...s.row.map(([a, b]) => Math.hypot(a - G.cx, b - G.cy))) / G.Rpx; if (r < 1) rings[Math.floor(20 * r)] += (s.width * strong(s.ink)) / ((2 * G.Rpx) / 20); }
+      n++;
+      // (the ball turned round, so that infinity, where all lines of the plane meet, is in the middle of the picture: how much of a round place about it the glows cover, one over another)
+      P.D.setRiemannView([1, 0, 0, 0, -1, 0, 0, 0, -1]);
+      const round = draw(P, S, 'riemann', { collar: subtilingOf(S.m), print: 'quotient', sel: { cones, cuts } }), B = P.D.euclidGeom(), at = 0.1 * B.Rpx; P.D.setRiemannView([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+      let area = 0, all = 0; for (const s of round.strokes.filter(isGlow)) for (let i = 1; i < s.row.length; i++) { const [a, b] = s.row[i - 1], [c, d] = s.row[i], long = Math.hypot(c - a, d - b); all += long; if (Math.hypot((a + c) / 2 - B.cx, (b + d) / 2 - B.cy) < at) area += long * s.width * strong(s.ink); }
+      const spot = area / (Math.PI * at * at), seen = rings.slice(0, 12).some((v) => v > 0.05) && all > 1000;
+      assert.deepEqual([seen, Math.max(...rings) < 0.6, spot < 0.5], [true, true, true], `${sig}, ${x.name}: the glows cover ${rings.map((v) => v.toFixed(2))} of the steps from the middle to the edge, and ${spot.toFixed(2)} of the place about infinity, of ${all.toFixed(0)} px of them`);
+    }
+  }
+  assert.ok(n >= 7, `${n} mirrors and cross-caps`);
 });
 
 test('and the six faces that a turning ball is drawn from have that glow, and the patch of a zoomed one: as wide all round the mark', () => {

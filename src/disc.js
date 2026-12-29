@@ -49,6 +49,7 @@ import { nameAhead, hasNamesToCome } from './copy-labels.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
 import { isOutlineOnlyCollar } from './prints.js';
 import { filterMarksForOmit, sphereSceneWithout } from './gen-omit.js';
+import { isChosenLine } from './scene-by-feature.js';
 import { openCanvasBounds, isOpenCenteredView } from './open-space.js';
 import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
@@ -1096,9 +1097,11 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     // (the open edges of a frieze are no longer drawn as lines at all: his note of Mon 7 Dec 2026, 17:02, "I don't
     // understand what this dashed line means. Does it need to be there? It's not a generator". They stay in this
     // list for the tint beyond the band, which goes with the marks.)
-    let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => selK.has(l.c));
+    const its = (list, kind) => (!marksOff || !list ? list || null : (selK.size ? [...list].filter((l) => isChosenLine(selK, l, kind)) : null));
+    let linesShown = !marksOff || !sc.lines ? sc.lines || null : sc.lines.filter((l) => isChosenLine(selK, l));
     if (linesShown && sc.mirrorsUnder) linesShown = linesShown.filter((l) => !l.mirror);                 // (they are in the print's own picture: clocks-fold-gl.js)
-    let segsShown = marksOff ? null : sc.segs || null, glidesShown = marksOff ? null : sc.glides || null;
+    // (with the marks off a flat surface shows what is chosen of its stretches and its glides as well, as it does of its lines)
+    let segsShown = marksOff && o.kind !== 'E' ? null : its(sc.segs, 'mirror'), glidesShown = marksOff && o.kind !== 'E' ? null : its(sc.glides, 'cross');
     if (!marksOff && o.omitGen && o.omitGen.omit) {
       const filtered = filterMarksForOmit(o.omitGen.omit, o.omitGen.fromMat, {
         cones: conesShown, lines: linesShown, segs: segsShown, glides: glidesShown, selC, selK, lit,

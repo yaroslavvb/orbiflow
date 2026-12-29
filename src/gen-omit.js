@@ -10,6 +10,7 @@ import { walkOf, flatLine, headingAt, lineFamilies, flatCopies, mapWall } from '
 import { step as pointAlong } from './draw-geom.js';
 import { isPort } from './marks.js';
 import { mcross, mdot, unitLn } from './hyp.js';
+import { isChosenLine } from './scene-by-feature.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
   const s = tol * (1 + Math.abs(u[2]) + Math.abs(v[2]));
@@ -290,7 +291,7 @@ export const sphereSceneWithout = (sc, omit, fromMat) => ({ ...sc, ...sphereMark
 export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, segs = null, glides = null, mirrors = null, selC = null, selK = null, lit = null } = {}) {
   if (!omit) return { cones, lines, segs, glides, mirrors };
   if (omit.but) { const { cones: sel, cuts } = omit.but, all = (list) => (cuts.size ? list : list && []); return { cones: cones && cones.filter((c) => sel.has(c.f)), lines: all(lines), segs: all(segs), glides: all(glides), mirrors: all(mirrors) }; }
-  if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || !!selK?.has(l.c)), segs: segs && [], glides, mirrors: mirrors && [] };
+  if (omit.every) return { cones, lines: lines && lines.filter((l) => !l?.mirror || isChosenLine(selK, l)), segs: segs && (selK?.size ? [...segs].filter((sg) => isChosenLine(selK, sg, 'mirror')) : []), glides, mirrors: mirrors && [] };
   const M = fromMat;
   const kind = omit.kind;
   const xformPt = (p) => {
@@ -366,7 +367,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
 
     if (lines && lines.length) {
       const its = (l) => {
-        if (!l || (selK && selK.has(l.c))) return false;
+        if (!l || isChosenLine(selK, l)) return false;
         const isMir = !!l.mirror && omit.lineKind === 'mirror';
         const isGl = !!l.cross && omit.lineKind === 'glide';
         if ((!isMir && !isGl) || (isMir && omit.inParts)) return false;
@@ -378,7 +379,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
 
     if (omit.lineKind === 'mirror' && segs && segs.length) {
       const its = (sg) => {
-        if (!Array.isArray(sg) || sg.length < 2) return false;
+        if (!Array.isArray(sg) || sg.length < 2 || isChosenLine(selK, sg, 'mirror')) return false;
         const a = sg[0], b = sg[1];
         if (!a || !b) return false;
         // (a stretch goes from corner to corner, or less far: one place of it speaks for all)
@@ -396,7 +397,7 @@ export function filterMarksForOmit(omit, fromMat, { cones = null, lines = null, 
 
     if (omit.lineKind === 'glide' && glides && glides.length) {
       outGlides = glides.filter((g) => {
-        if (!g) return true;
+        if (!g || isChosenLine(selK, g, 'cross')) return true;
         if (kind === 'E' && g.p && g.t) return !matchFlatPT(g.p, g.t);
         if (kind === 'S' && g.n) return !matchSphereVec(g.n);
         return true;

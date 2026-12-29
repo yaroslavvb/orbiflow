@@ -15,10 +15,10 @@ import {
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
-import { apply3, clamp01, mix3, mod } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, NONE } from './paint-2d.js';
+import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
-import { litEntries } from './scene-by-feature.js';
+import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
@@ -309,6 +309,8 @@ function traceS2FadeRuns(buckets, runs, G, step) {
 /** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. by: how wide it is, { pen, room }, where it narrows with the copies (line-steps.js). */
 const fourPaths = (G, by = null) => Array.from({ length: 4 }, () => (by ? steppedPath(G, { ...by, flat: true }) : new Path2D()));
 const LINE_FADE_MULTS = [0.07, 0.22, 0.55, 1.0];
+/** A path that takes nothing. */
+const NO_PEN = { moveTo() {}, lineTo() {} };
 function strokeLineFades(ctx, paths, mask) {
   for (let bi = 0; bi < 4; bi++) {
     if (!(mask & (1 << bi))) continue;
@@ -1027,7 +1029,7 @@ export function createEuclidDrawer(labelTracker) {
     const { o, G, W, H, dark, isFluid, selK } = p;
     if (p.over || (p.glDrewLines && !(o.linesUnder && selK.size))) return;
     // (linesUnder: the card has laid the lines, and knows none that is chosen. Those alone are laid once more, over their glow. A cross-cap's are among the glides)
-    const isLit = (l) => !!l && selK.has(l.c), some = (list) => (p.glDrewLines ? (list || NONE).filter(isLit) : list), linesShown = some(p.linesShown), glidesShown = some(p.glidesShown), segsShown = p.glDrewLines ? NONE : p.segsShown;
+    const some = (list, kind) => (p.glDrewLines ? (list || NONE).filter((l) => isChosenLine(selK, l, kind)) : list), linesShown = some(p.linesShown), glidesShown = some(p.glidesShown, 'cross'), segsShown = some(p.segsShown, 'mirror');
     const mInkE = o.mirrorInk || mirrorInk(dark, isFluid);
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
@@ -1041,15 +1043,20 @@ export function createEuclidDrawer(labelTracker) {
     const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
     const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
     const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
-    const selMirrors = [];
+    /** What is chosen, by how strong it is: the glows of lines that crowd would be one yellow ring at the edge of the projective disc, and a yellow spot at the ball's infinity. So they go out there as the others do, by the room that they have for their glow. */
+    const chosen = new Map(), choose = (trace, much = 1) => { if (much > 0) { if (chosen.has(much)) chosen.get(much).push(trace); else chosen.set(much, [trace]); } };
+    const chooseLine = (l, heads) => {
+      // (its arrowheads are laid with the others of its kind)
+      if (heads) traceLineInto(new Path2D(), l.p, l.t, p, heads);
+      const wide = mW + GLOW_WIDE;
+      if (!(l.step > 0) || !round) choose((pen) => traceLineInto(pen, l.p, l.t, p));
+      else if (p.chartId === PROJ_ID) choose((pen) => traceLineInto(pen, l.p, l.t, p), Math.ceil(8 * smoothstep(1.2, 3.2, besideOnDisc(l, p) / wide)) / 8);
+      else LINE_FADE_MULTS.forEach((much, k) => choose((pen) => traceLineInto(LINE_FADE_MULTS.map((_, i) => (i === k ? pen : NO_PEN)), l.p, l.t, p, null, (mW / wide) * l.step), much));
+      return true;
+    };
     // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
     const lay = (l, kind) => {
-      if (selK.has(l.c)) {
-        // (its arrowheads are laid with the others of its kind)
-        traceLineInto(new Path2D(), l.p, l.t, p, kind.heads);
-        selMirrors.push((pen) => traceLineInto(pen, l.p, l.t, p));
-        return true;
-      }
+      if (isChosenLine(selK, l)) return chooseLine(l, kind.heads);
       const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
       kind.mask |= drawn;
       return drawn !== 0;
@@ -1074,12 +1081,13 @@ export function createEuclidDrawer(labelTracker) {
       else if (l.trans && lay(l, slides) && sampled && !p.generatorLine) sample('translation', tInk4, l);
     }
 
-    if (!p.glDrewSegs) {
+    if (!p.glDrewSegs || p.glDrewLines) {
       for (const seg of segsShown || NONE) {
-        if (Array.isArray(seg) && seg.length >= 2) {
-          traceSegInto(mirrors.paths[3], seg[0], seg[1], p);
-          mirrors.mask |= 8;
-        }
+        if (!Array.isArray(seg) || seg.length < 2) continue;
+        if (isChosenLine(selK, seg, 'mirror')) { choose((pen) => traceSegInto(pen, seg[0], seg[1], p)); continue; }
+        if (p.glDrewSegs) continue;
+        traceSegInto(mirrors.paths[3], seg[0], seg[1], p);
+        mirrors.mask |= 8;
       }
     }
 
@@ -1099,7 +1107,7 @@ export function createEuclidDrawer(labelTracker) {
       ctx.fill(slides.heads);
     }
     if (crosses.mask || glides.length) {
-      for (const g of glides) if (isLit(g)) selMirrors.push((pen) => traceLineInto(pen, g.p, g.t, p)); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
+      for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
       if (crosses.mask) {
         ctx.save();
         ctx.setLineDash([(7 / 12) * DASH_LAP * most, (5 / 12) * DASH_LAP * most]);
@@ -1107,12 +1115,20 @@ export function createEuclidDrawer(labelTracker) {
         ctx.strokeStyle = cInkE;
         strokeLineFades(ctx, crosses.paths, crosses.mask);
         ctx.restore();
-        ctx.fillStyle = cInkE;
-        ctx.fill(crosses.heads);
       }
+      ctx.fillStyle = cInkE;
+      ctx.fill(crosses.heads);
     }
-    if (mirrors.mask || slides.mask || crosses.mask || selMirrors.length) p.genStroked = true;
-    strokeBy(ctx, selMirrors, chosenLook(mW, mInkE, dark));
+    if (mirrors.mask || slides.mask || crosses.mask || chosen.size) p.genStroked = true;
+    const look = chosenLook(mW, mInkE, dark);
+    for (const [much, traces] of chosen) strokeBy(ctx, traces, much < 1 ? { ...look, core: inkAt(look.core, much), halo: inkAt(look.halo, much) } : look);
+  }
+  /** How far the next line of its family, one step farther out, stands from the line l on the projective disc, where that is nearest the middle: px. */
+  function besideOnDisc({ p: at, t, step }, { G }) {
+    const long = Math.hypot(t[0], t[1]) || 1, n = [-t[1] / long, t[0] / long], d = at[0] * n[0] + at[1] * n[1], out = d + (d < 0 ? -step : step);
+    projectEuclidInto(G, [d * n[0], d * n[1], 1], _proj); const [x, y] = _proj;
+    projectEuclidInto(G, [out * n[0], out * n[1], 1], _proj);
+    return Math.hypot(_proj[0] - x, _proj[1] - y);
   }
 
   // ---- Cone & Corner Marks

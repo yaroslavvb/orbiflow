@@ -22,8 +22,13 @@ const NO_ENTRY = new Set();
  * Until Mon 28 Dec 2026 a painter took such an entry for that of the feature with its number: with P4 of 442 chosen every side of every tile was yellow, and the first picture of 237 with its P2 chosen had a yellow rim.
  */
 export const litEntries = (collar, sel) => (collar && (collar.byTile || collar.ofNone) ? NO_ENTRY : sel);
-/** The lines of the group that the chosen mirrors and cross-caps are, by the numbers that a scene's lines have (l.c). */
-export const linesOfChosen = (feats, sel) => feats.filter((x) => (x.kind === 'mirror' || x.kind === 'cross') && sel.has(x.i)).map((x) => x.end.c);
+/**
+ * The lines of the group that the chosen mirrors and cross-caps are, by the numbers that a scene's lines have (l.c); and on a strip, whose lines and stretches have none, by what they are, 'mirror' or 'cross': it has one of either at the most.
+ * (Until a reader looked, Tue 29 Dec 2026, a strip's were by their numbers as well: with the ∗ of ∞∗, ∗∞∞ or 2∗∞ chosen, or the × of ∞×, nothing in the Quotient showed it.)
+ */
+export const linesOfChosen = (feats, sel) => { const strip = feats.some((x) => x.kind === 'end'); return feats.filter((x) => (x.kind === 'mirror' || x.kind === 'cross') && sel.has(x.i)).flatMap((x) => (strip ? [x.end.c, x.kind] : [x.end.c])); };
+/** Is the line, the glide or the stretch `l` of a scene one of those (`sel`)? kind: what it is, 'mirror' or 'cross'. */
+export const isChosenLine = (sel, l, kind = l?.mirror ? 'mirror' : l?.cross ? 'cross' : '') => !!l && !!sel && sel.size > 0 && (sel.has(l.c) || (l.c === undefined && sel.has(kind)));
 
 /** What cornerNo goes by: the features of the surface m, `feats`, and by name in `featAt`. */
 export const featuresBy = (m, feats, featAt) => ({ featAt, nF: feats.length, isMD: m.kind === 'H' && !!m.st.mirrorDouble });
