@@ -14,8 +14,8 @@ section('his note of Mon 28 Dec 2026, 14:43 ("when I only have a single zip in t
   const read = (P) => P.evaluate(() => {
     const s = window.orbiflow.state(), z = window.orbiflow.zip.state(), stops = [...document.querySelectorAll('#zip-ticks > i')], key = document.getElementById('unf-open'), css = (el) => getComputedStyle(el);
     const rail = document.getElementById('zip-ticks').getBoundingClientRect(), hex = (c) => '#' + [...c.matchAll(/\d+/g)].slice(0, 3).map(([v]) => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase();
-    return { can: s.guest.can.zip, kind: key.dataset.kind, up: key.getAttribute('aria-pressed') === 'true' && !key.hidden, open: z.open, pos: z.pos, steps: z.steps, word: z.word, count: z.count, max: z.rail.max, done: z.done, next: z.next, address: s.address,
-      label: document.getElementById('zip-next').getAttribute('aria-label'), off: document.getElementById('zip-next').disabled, edges: z.edges.map((e) => e.id), colour: z.nextDot && hex(css(document.getElementById('zip-next-dot')).backgroundColor),
+    return { can: s.guest.can.zip, kind: key.dataset.kind, up: key.getAttribute('aria-pressed') === 'true' && !key.hidden, open: z.open, pos: z.pos, steps: z.steps, word: z.word, count: z.count, max: z.rail?.max, done: z.done, next: z.next, address: s.address,
+      label: document.getElementById('zip-next').getAttribute('aria-label'), off: document.getElementById('zip-next').disabled, edges: (z.edges || []).map((e) => e.id), colour: z.nextDot && hex(css(document.getElementById('zip-next-dot')).backgroundColor),
       stops: stops.map((i) => ({ at: Math.round((100 * (i.getBoundingClientRect().left + i.getBoundingClientRect().width / 2 - rail.left)) / rail.width), colour: hex(css(i).backgroundColor), seen: css(i).display !== 'none' && i.getBoundingClientRect().width > 0 })) };
   });
 
@@ -53,7 +53,7 @@ section('his note of Mon 28 Dec 2026, 14:43 ("when I only have a single zip in t
     const a = await read(P);
     if (zips) await press('#zip-next');
     const played = zips && await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.done && !z.busy && !z.auto; }, null, { timeout: 40000 }).then(() => true, () => false);
-    const b = await read(P), marks = await P.evaluate(() => { const c = document.getElementById('zipc').getBoundingClientRect(), n = document.getElementById('zip-nav').getBoundingClientRect(); return window.orbiflow.zip.state().marks.filter((m) => m.x > 6 && m.x < c.width - 6 && m.y > 6 && m.y < n.top - c.top - 6).map((m) => m.order).sort().join(); });
+    const b = await read(P), marks = await P.evaluate(() => { const c = document.getElementById('zipc').getBoundingClientRect(), n = document.getElementById('zip-nav').getBoundingClientRect(); return (window.orbiflow.zip.state().marks || []).filter((m) => m.x > 6 && m.x < c.width - 6 && m.y > 6 && m.y < n.top - c.top - 6).map((m) => m.order).sort().join(); });
     said.push(`${id}: ${b.count}, corners ${marks}`);
     if (!(unfolds && there && zips && a.pos === 0 && a.steps === 1 && played && b.pos === 1 && b.next === 'again' && marks === '2,4,6')) hand.push(`${id}: Unfold ${unfolds ? 'up' : 'not up'}, the zipper on its strip ${there ? 'there' : 'missing'}, the proof ${zips ? `up at ${a.pos} of ${a.steps}` : 'not up'}, played ${played}, ${b.count}, the corners in sight ${marks || 'none'}`);
     await ctx.close();
