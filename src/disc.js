@@ -883,6 +883,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const r = drew.shownRef, count = (a, key) => { let k = 0; if (a) for (const l of a) if (l[key] && !l.lit) k++; return k; }, lit = (a) => (Array.isArray(a) ? a.filter((l) => l?.lit).length : 0), len = (a) => (a ? a.length - lit(a) : 0);
     return r ? { off: r.off, cones: len(r.cones), lit: lit(r.cones) + lit(r.lines) + lit(r.segs), lines: len(r.lines), mirrors: count(r.lines, 'mirror'), crosses: count(r.lines, 'cross'), arcs: count(r.lines, 'arc'), trans: count(r.lines, 'trans'), open: count(r.lines, 'open'), segs: len(r.segs), glides: len(r.glides), ideal: len(r.ideal) } : null;
   };
+  let markPen = 1;
+  /**
+   * How many times as large as at zoom 1 the pane's last picture has the marks of the group and its mirrors: the zoom of a wallpaper is a magnifying glass (chain-gl-layers.js, pen; domain-cell.js, packMarks), but over a print on a canvas of its own they keep their size, as on every other surface. 1 as well
+   * where none are shown. What is lit is laid over them, and is no smaller (tc-over.js)
+   */
+  D.markPen = () => markPen;
   /** How the last picture drew its commas (for the checks): { round: copies drawn as curves, plain: with straight sides, sizes: how large each feature's print is }. */
   D.commaStats = () => drew.commaStats;
   /** For the checks: the names as last drawn. */
@@ -1059,6 +1065,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     f.G = G; f.lod = lod; f.drsTier = drsTier; f.fastLod = fastLod; f.chart = chart; f.uhpAngle = uhpAngle;
     f.isUhp = isUhp; f.isBand = isBand; f.isKlein = isKlein; f.isRadial = isRadial; f.isDisc = isDisc; f.dark = dark; f.ground = ground; f.ink = ink;
     f.edge = edge; f.isFluid = isFluid; f.marksOff = marksOff; f.effMotion = effMotion; f.o = o;
+    if (!apart) markPen = o.kind === 'E' && D.euclidSubtype === 'wallpaper' && !isFluid && !o.over && !marksOff ? Math.max(1, D.zoom) : 1;
     // which world draws, and the bad orbifold's and the sphere's painters in turn (src/plan-pane.js planPane)
     view.kind = o.kind; view.euclidChart = D.euclidChart; view.isFluid = isFluid; view.sphereCanonScene = !!o.sphereCanonScene;
     if (o.kind === 'S') tellChain(o, f);

@@ -9,7 +9,7 @@ import { createGenOmit, filterMarksForOmit } from '../src/gen-omit.js';
 import { discCell, flatCell, packMarks } from '../src/domain-cell.js';
 import { MARK_FAMS, flatMarksOf } from '../src/flat-marks.js';
 import { baseFluidDomain, picToDomMatrix, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { LIT_INK, LIT_MIRROR, LIT_RIM, isBend, isPort, markRimInk, mirrorInk } from '../src/marks.js';
+import { LIT_INK, LIT_MIRROR, LIT_RIM, isBend, isPort, markMost, markRimInk, mirrorInk } from '../src/marks.js';
 import { apply3, fixOf, gapOf, invIso, mul3 } from '../src/tc-group.js';
 import { tcGenSets, tcGroup } from '../src/tc-kernel.js';
 import { createTcOverlay, tcGenShapes } from '../src/tc-over.js';
@@ -157,6 +157,40 @@ test('where the pattern has the marks of the copies the overlay lays those alone
 
 /** The mirrors of the surface S: { g, name, fig } of each generator that is one, `fig` its figure as the overlay has it. */
 const mirrorsOf = (S) => S.gens.filter((g) => g.what.type === 'mirror').map((g) => ({ g, name: g.name, fig: figureOf(S.m.kind, S.grp.p0, g.M, tcGenShapes(S.m.kind, S.grp.p0, S.grp.faces, g.M)) }));
+// (the zoom of a wallpaper is a magnifying glass, and what the overlay lays kept its size: with three times the zoom the 4 of 442 was a diamond with a smaller one in it, and a mirror of ∗442 five stripes, of ∗632 a pale band with a thin yellow line in it; as long as the pattern left out what is lit nothing
+//  lay under it. Found by a reader, Tue 29 Dec 2026)
+test('brought nearer on the plane what is lit still covers what the pattern has under it, the generator by more than its copies do; and over a print on a canvas of its own, whose marks keep their size, it keeps its own', (t) => {
+  globalThis.window = { devicePixelRatio: 1 };
+  const P = pane(t, W, H), most = markMost(W, H); let turns = 0, mirrors = 0;
+  /** What the overlay lays of the generator g over the pane's last picture: { r: how large its own mark is, or 0; own, copies: how wide the lines of a mirror are, its own and the copies'; n, strong: how many of those there are, and how strong all of them together }. */
+  const laid = (S, g, disc = P.D) => {
+    const canvas = litCanvas(); let slack = null;
+    const over = createTcOverlay({ canvas: { getContext: () => canvas.ctx, clientWidth: W, clientHeight: H, width: W, height: H, hidden: true }, getModel: () => S.m, getDomain: () => S.d, getGroup: () => S.grp, getDisc: () => disc, picToDom: picToDomMatrix, defer: (f) => { slack = f; }, hasMarks: () => true, planNow: () => null });
+    over.show(g.M); while (slack) { const f = slack; slack = null; if (f() === true) slack = f; } over.frame(1000, null, true);
+    const lines = canvas.ops.filter((o) => o.line && o.rgb[0] > 0.9 && o.rgb[2] < 0.5 && o.rows.length), wide = (own) => Math.min(...lines.filter((o) => (o.a > 0.99) === own).map((o) => o.line));
+    const others = lines.filter((o) => o.a < 0.99);
+    return { r: over.state().mark?.r ?? 0, own: wide(true), copies: wide(false), n: over.state().copies.lines, strong: others.reduce((sum, o) => sum + o.a * o.rows.length, 0) };
+  };
+  for (const sig of ['442', '*442', '632', '*632', '2222', '4*2', '3*3', '*333']) {
+    const S = lightable(sig, 4), first = new Map();
+    for (const zoom of [1, 1.4, 2, 3, 6]) {
+      draw(P, S, 'plane', {}, zoom);
+      const G = { ...P.D.euclidGeom(), scaleE: P.D.scaleE }, its = strands(S, G, W, H, { cones: S.sc.cones, zoom }), large = Math.max(...its.marks.filter((r) => r[12] > 1).map((r) => r[2])), line = 2 * Math.max(0, ...its.lines.map((r) => r[3]));
+      for (const g of [...turnsOf(S), ...mirrorsOf(S).map(({ g, name }) => ({ M: g.M, name, mirror: true }))]) {
+        const { r, own, copies, n, strong } = laid(S, g), as = laid(S, g, Object.create(P.D, { markPen: { value: () => 1 } })), said = `${sig}, ${g.name}, ${zoom} times`;
+        if (zoom === 1) first.set(g.name, { r, own, copies });
+        if (!g.mirror && r) { turns++; assert.ok(r > 1.2 * large && r >= 1.9 * most - 1e-6, `${said}: its mark is ${r.toFixed(1)} px, the pattern's under it ${large.toFixed(1)}`); }
+        if (g.mirror && own < Infinity) { mirrors++; assert.ok(line > 0 && own > 1.2 * line, `${said}: its line is ${own.toFixed(1)} px wide, the pattern's under it ${line.toFixed(1)}`); }
+        // (as many copies, and as strong, as if it had kept its size)
+        assert.deepEqual([n, strong], [as.n, as.strong], `${said}: ${n} copies, and ${as.n} at the size that they have at zoom 1`); if (g.mirror && zoom < 2) assert.ok(n > 2 && copies < Infinity, `${said}: ${n} copies`);
+        if (g.mirror && copies < Infinity) assert.ok(copies > line - 1e-6, `${said}: a copy is ${copies.toFixed(1)} px wide, the pattern's mirror under it ${line.toFixed(1)}`);
+        // (over the Jets, the Clocks, the Scrolls and Draw)
+        if (zoom === 3) { draw(P, S, 'plane', { fluid: true }, zoom); const over = laid(S, g), was = first.get(g.name); if (over.r) assert.equal(over.r, 1.9 * most, said); if (g.mirror && over.copies < Infinity) assert.equal(over.copies, was.copies, said); draw(P, S, 'plane', {}, zoom); }
+      }
+    }
+  }
+  assert.ok(turns > 40 && mirrors > 30, `${turns} turns and ${mirrors} mirrors`);
+});
 /** Every so many places along the line through a, the way u, as far as `far` on both sides. */
 const along = (kind, a, u, far, by) => { const out = []; for (let s = -far; s <= far; s += by) out.push(kind === 'E' ? [a[0] + s * u[0], a[1] + s * u[1], 1] : pointAlong(kind, a, u, s)); return out; };
 test('of a mirror that is lit those stretches of mirrors are yellow whose middles lie under its copies, and those whole lines that do all along; one that does in parts keeps its ink; and none is left out but the circles of a ball, whose copies are all drawn', () => {

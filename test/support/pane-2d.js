@@ -2,8 +2,8 @@
 //
 //   pane(t, W, H)          { D, got, end }: the pane (disc.js), W by H px, and what its last picture has: got.fills, got.strokes = [{ row (places), ink, alpha, width }…]; and got.made, the same of the canvases that a painter has made for itself
 //   surface(sig, far)      { m, sc, n, feats, orders, unit, frames }: a surface with its scene, as the page hands it to a painter
-//   draw(P, S, chart, more)  a picture of it in the chart, at rest: `more` of what the painters are told
-//   strands(S, G, W, H, { sel, cones })  { lines, marks }: what the card's strands are handed for the same picture, G the chart's geometry: the lines, each a row of LINE_FLOATS numbers (its half width the fourth, its ink the ninth to the twelfth); and of the points `cones` the marks,
+//   draw(P, S, chart, more, zoom)  a picture of it in the chart, at rest: `more` of what the painters are told
+//   strands(S, G, W, H, { sel, cones, zoom })  { lines, marks }: what the card's strands are handed for the same picture, G the chart's geometry: the lines, each a row of LINE_FLOATS numbers (its half width the fourth, its ink the ninth to the twelfth); and of the points `cones` the marks,
 //                          each two rows of CONE_FLOATS (its place, its radius, the width of the line round it, its ink, the line's, its order, its turn): the line round it, and itself
 import { CONE_FLOATS, LINE_FLOATS } from '../../src/chain-gl-insts.js';
 import { renderSceneContent } from '../../src/chain-gl-layers.js';
@@ -57,16 +57,16 @@ export function surface(sig, far = 5) {
 /** A ball that is turned a little every way, so that no point of a surface lies in the middle or on the edge. */
 export const VIEW = ((a, b) => { const [c, s, d, e] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]; return [d, 0, e, s * e, c, -s * d, -c * e, s, c * d]; })(0.7, 0.4);
 export const DARK = { theme: 'dark', dark: true, ink: '#e8e8ee', ground: '#000000' };
-export function draw({ D, got }, { m, sc, n, orders, unit, frames }, chart, more = {}) {
+export function draw({ D, got }, { m, sc, n, orders, unit, frames }, chart, more = {}, zoom = 1) {
   const o = { kind: m.kind, model: m, scene: sc, colors: Array(n).fill('#8899aa'), names: Array(n).fill(null), collar: [], commas: { polys: [], frames, size: [] }, orders, markUnit: unit, print: 'chain', fluid: false, marks: true, rest: true, chart, ...DARK };
-  D.kind = m.kind; D.setZoom(1);
+  D.kind = m.kind; D.setZoom(zoom);
   if (m.kind === 'S') D.draw({ ...o, sphereChart: chart, sphereCanonScene: sc, sphereView: VIEW, scene: sceneSphere({ ...m.st, view: VIEW }), commas: null, peircePan: [0, 0], ...more });
   else if (m.kind === 'E') { const sub = m.euclid && m.st.frieze ? 'frieze' : m.euclid && m.st.rosette ? 'rosette' : 'wallpaper'; D.setEuclidSubtype(sub); D.setChart(chart); D.draw({ ...o, euclidChart: chart, euclidSubtype: sub, ...more }); }
   else { D.setChart(chart, 0); D.draw({ ...o, ...more }); }
   return got;
 }
 const NOBODY = { cones: new Set(), cuts: new Set() };
-export function strands({ m, sc, n, orders, unit, frames }, G, W, H, { sel = NOBODY, cones = [] } = {}) {
+export function strands({ m, sc, n, orders, unit, frames }, G, W, H, { sel = NOBODY, cones = [], zoom = 1 } = {}) {
   const held = {}, got = { line: [], cone: [] }, floats = { line: LINE_FLOATS, cone: CONE_FLOATS }; let bound = null, prog = '';
   const own = {
     ARRAY_BUFFER: 1, bindBuffer: (_, b) => { bound = b; }, bufferSubData: (_, off, d) => { held[bound] = Float32Array.from(d); }, useProgram: (p) => { prog = p; },
@@ -74,6 +74,6 @@ export function strands({ m, sc, n, orders, unit, frames }, G, W, H, { sel = NOB
   };
   const gl = new Proxy(own, { get: (o, k) => (k in o ? o[k] : noop) }), program = (name) => ({ prog: name, u: {} }), room = (key, floats) => function ensure(k) { if (this[key].length < k * floats) { const b = new Float32Array(2 * k * floats); b.set(this[key]); this[key] = b; } };
   renderSceneContent({ gl, _frame: {}, _rimByF: [], _sceneRes: {}, lineP: program('line'), coneP: program('cone'), groundP: program('ground'), flatP: program('flat'), lineVbo: 'line', coneVbo: 'cone', flatVbo: 'flat', flatBuf: new Float32Array(0), lineBuf: new Float32Array(0), coneBuf: new Float32Array(0), _pA: [0, 0, 0], _pB: [0, 0, 0], _p3: [0, 0, 0], setChartUniforms: noop, sheets: { ground: () => null }, ensureLineCap: room('lineBuf', LINE_FLOATS), ensureConeCap: room('coneBuf', CONE_FLOATS), ensureFlatCap: room('flatBuf', 1) },
-    { W, H, targetW: W, targetH: H, fboDpr: 1, G, isEuclid: m.kind === 'E', sharpLinear: false, ...DARK, edge: '#0c1211', ribbon: 0.075, collar: [], byF: [], colors: Array(n).fill('#ffffff'), selC: sel.cones, selK: sel.cuts, n, cones, mark: null, mirrorInk: null, orders, frames, markUnit: unit, lines: sc.lines, segs: sc.segs, glides: sc.glides, scene: sc, model: m, view: m.st.view, zoom: 1, scaleE: G.scaleE || 1, drawLines: true, drawCones: cones.length > 0 });
+    { W, H, targetW: W, targetH: H, fboDpr: 1, G, isEuclid: m.kind === 'E', sharpLinear: false, ...DARK, edge: '#0c1211', ribbon: 0.075, collar: [], byF: [], colors: Array(n).fill('#ffffff'), selC: sel.cones, selK: sel.cuts, n, cones, mark: null, mirrorInk: null, orders, frames, markUnit: unit, lines: sc.lines, segs: sc.segs, glides: sc.glides, scene: sc, model: m, view: m.st.view, zoom, magnify: m.kind === 'E' && !m.st.frieze && !m.st.rosette, scaleE: G.scaleE || 1, drawLines: true, drawCones: cones.length > 0 });
   return { lines: got.line, marks: got.cone };
 }

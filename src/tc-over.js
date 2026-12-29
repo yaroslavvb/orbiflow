@@ -19,7 +19,7 @@ import { tcLocate } from './tc-kernel.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
 import { homeSteps, slideOf } from './gen-names.js';
-import { marked, otherSide, turnTails, tailPieces, arrowHeadPath, polylineArrowPlacements, markLocalRadius, markMost, arrowStep, MARK_FILL, LIT_INK, LIT_RIM } from './marks.js';
+import { marked, otherSide, turnTails, tailPieces, arrowHeadPath, polylineArrowPlacements, markLocalRadius, markMost, mirrorPen, arrowStep, MARK_FILL, LIT_INK, LIT_RIM } from './marks.js';
 import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { tcPlaceOf } from './fluid-domain.js';
@@ -173,6 +173,12 @@ function sampleSphereWallPts(w) {
  * its arrowheads, and those of a step or a slide; and the dots at the two ends of a step. Its copies are smaller (lit-copies.js, copyLook).
  */
 export const OWN = Object.freeze({ mark: 1.9, line: 0.6, wall: 0.7, head: 1.9, stepHead: 2, dot: 0.9 });
+/** … in px, where the pane's largest mark is `most` px, and `pen` times as much where the picture has been brought nearer (disc.js, markPen). The pane's mark of that point, or its mirror, lies under the generator in the same yellow (gen-omit.js): so its mark and its line are a quarter larger than those at the least. Until Tue 29 Dec 2026
+ * they kept their size, and at three times the zoom the 4 of 442 was a diamond with a smaller one in it, and a mirror a broad pale band with a thin line in it. */
+function ownLook(most, pen) {
+  const own = Object.fromEntries(Object.entries(OWN).map(([k, v]) => [k, v * most])), past = 1.25 * pen, line = past * mirrorPen(false, most);
+  return { ...own, mark: Math.max(own.mark, past * most), line: Math.max(own.line, line), wall: Math.max(own.wall, line) };
+}
 
 /** The point a part `t` of the shortest way from a to b. */
 function between(kind, a, b, t) {
@@ -753,11 +759,11 @@ export function createTcOverlay(deps) {
   }
 
   /** What the hundreds of copies `c` that a picture in motion has in the view v are laid by (lit-copies.js, layLines). */
-  function manyOf({ grp: { kind }, grp, mp, disc, W, H }, c, ink = null) {
+  function manyOf({ grp: { kind }, grp, mp, disc, W, H, pen }, c, ink = null) {
     const { fig } = shown, arrows = goesAlong(fig), far = kind === 'H' ? mp.reach + 1.5 : mp.reach;
     // (as far as its arrowheads are looked for. On the soft disc, whose rim is the plane's infinity, those go farther out than the lines do at rest)
     const long = arrows && kind === 'H' ? 2 * far : far, curveOf = { wall: (w) => wallCurve(kind, w, mp.mid, far, mp.long), line: (l, dir) => lineCurve(kind, l, mp.mid, long, mp.long, dir), horo: (h) => horoCurve(fig.horo, h.C), way: wayCurve };
-    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows, ink };
+    return { list: c, kind, G: geomOf(disc, GEOM[kind]), zoom: disc.zoom, W, H, to: mp.to, at: mp.at, curveOf, mid: mp.mid, reach: kind === 'H' ? far : 1.4 * far, step: walkOf(grp).step, stepPx: c.px, dashed: fig.dashed, arrows, pen, ink };
   }
   function lookAgain() {
     if (shown) shown.looking = false;
@@ -778,10 +784,10 @@ export function createTcOverlay(deps) {
 
   /** What the next picture asks of this one: keptFrame. */
   const tellOf = ({ grp, mp }) => { told = { grp, p: mp.toPic(grp.p0), home: mp.home }; };
-  /** The generator's figure made, if it is not yet, and the view it is seen in, that came by `motion`: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), under (underNow; null: no turn is lit), inPane (the pane has the marks of a turn's copies), key (viewKey) }. */
+  /** The generator's figure made, if it is not yet, and the view it is seen in, that came by `motion`: { grp, disc, W, H, dpr, mp (mapsOf; null: nothing to draw), under (underNow; null: no turn is lit), inPane (the pane has the marks of a turn's copies), pen (how much larger than at zoom 1 it has those of this kind: disc.js, markPen; 1: it lays none, of a glide or a slide), key (viewKey) }. */
   function viewNow(motion = null) {
     const m = deps.getModel(), d = deps.getDomain(shown?.row), grp = deps.getGroup(shown?.row), disc = deps.getDisc();
-    const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, under: null, inPane: !!deps.hasMarks?.(), key: '' };
+    const v = { grp, disc, W: canvas.clientWidth, H: canvas.clientHeight, dpr: density(), mp: null, under: null, inPane: !!deps.hasMarks?.(), pen: 1, key: '' };
     if (!shown || !disc || !fits(m, d, grp)) return v;
     if (!shown.shapes || shown.grp !== grp) {
       shown.shapes = tcGenShapes(grp.kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = shown.lies = null; drawnKey = '';
@@ -795,7 +801,8 @@ export function createTcOverlay(deps) {
       // (of its corners the uppermost, as it is lit: there the tails of a screw begin that has not one at each, as in the catalogue)
       shown.fig.near[2] = leastOf(cornersOf(grp.kind, shown.fig, shown.fig.order), (x) => v.mp.at(x)?.[1] ?? Infinity);
     }
-    if (v.mp) v.key = viewKey(v.mp, grp, disc, v.W, v.H, v.dpr);
+    if (shown.fig && !goesAlong(shown.fig)) v.pen = disc.markPen?.() ?? 1;
+    if (v.mp) v.key = `${viewKey(v.mp, grp, disc, v.W, v.H, v.dpr)}|${v.pen}`;
     if (v.mp && shown.fig.centre) { v.under = underNow(v); v.key += `${v.under.key}|${v.inPane}`; }
     return v;
   }
@@ -805,7 +812,7 @@ export function createTcOverlay(deps) {
    * has no shutter). `rest`: the pattern is drawn sharp again after a motion, and so is this, though the view is the same.
    */
   function draw(now, motion = null, rest = true) {
-    const v = viewNow(motion), { grp, disc, W, H, dpr, mp, key } = v; let again = false;
+    const v = viewNow(motion), { grp, disc, W, H, dpr, mp, pen, key } = v; let again = false;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); drawnKey = ''; }
     if (!mp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); last = null; held = null; told = null; stood = new Map(); drawnKey = ''; return; }
     tellOf(v);
@@ -822,7 +829,7 @@ export function createTcOverlay(deps) {
     if (shutter && !goes && drawnKey && last && !last.exposed && manyIn(shown.copies)) { last = { ...last, sharpPx: 0, stepPx: shutter.stepPx, steps: shutter.steps, t: now - t0 }; return; }
     drawnKey = key;
     // (what has just gone out of the window still has the end of its way in it)
-    const most = markMost(W, H), copy = copyLook(most), own = Object.fromEntries(Object.entries(OWN).map(([k, v]) => [k, v * most])), pad = 3 * most + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
+    const most = markMost(W, H), copy = copyLook(most, pen), own = ownLook(most, pen), pad = Math.max(3, 1.7 * pen) * most + (shutter ? Math.min(400, shutter.stepPx * shutter.steps) : 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const clip = overlayClipOf(kind, disc);
@@ -1002,7 +1009,7 @@ export function createTcOverlay(deps) {
       // (of a picture in motion hundreds of them are laid by a painter of their own; not of one that goes less than a hair, unless the one before went too)
       const flat = goes && kind !== 'S' && !mp.globe, many = shown.many = flat && manyIn(c);
       const add = (of, t, px, what, oriented = false) => {
-        const alpha = t && t.long > 0 ? copyAlpha(px, 4, 13) : 0;
+        const alpha = t && t.long > 0 ? copyAlpha(px / copy.wider, 4, 13) : 0;
         if (alpha > 0.02) {
           sets.push({ of, rows: t.rows, alpha });
           if (oriented) arrowSets.push({ rows: t.rows, alpha });
@@ -1012,7 +1019,7 @@ export function createTcOverlay(deps) {
       const addGlobeLine = (of, t, gap, oriented) => {
         if (!t || !(t.long > 0)) return;
         const bins = [[], [], [], []], mults = [0.07, 0.22, 0.55, 1.0], aRows = [];
-        cutByGap(t.rows, mp.globe, gap, bins, oriented ? aRows : null);
+        cutByGap(t.rows, mp.globe, gap / copy.wider, bins, oriented ? aRows : null);
         let any = false;
         for (let bi = 0; bi < 4; bi++) if (bins[bi].length) { sets.push({ of, rows: bins[bi], alpha: COPY.alpha * mults[bi] }); any = true; }
         if (aRows.length) arrowSets.push({ rows: aRows, alpha: COPY.alpha });
@@ -1026,7 +1033,8 @@ export function createTcOverlay(deps) {
       } else if (fig.wall) {
         for (const w of c.walls || []) {
           const t = wallOf(w);
-          if (t) add(w, t, t.size > 0 ? set.step * t.size : (t.long > 13 ? 13 : t.long), 'lines');
+          // (one that is told by its two ends has no size: it comes up by how much of it is in the window)
+          if (t) add(w, t, t.size > 0 ? set.step * t.size : copy.wider * Math.min(13, t.long), 'lines');
         }
       } else {
         for (let i = 0; i < c.lines.length; i++) {

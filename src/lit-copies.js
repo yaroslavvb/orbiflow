@@ -12,7 +12,7 @@ import { mdot as mink } from './hyp.js';
 import { step as pointAlong } from './draw-geom.js';
 import { onH, gapOf } from './tc-group.js';
 import { footH, traceCurve } from './tc-copies.js';
-import { hypBasePx, hypArrowSpec, euclidArrowSpec, markMost, polylineArrowPlacements } from './marks.js';
+import { hypBasePx, hypArrowSpec, euclidArrowSpec, markMost, mirrorPen, polylineArrowPlacements } from './marks.js';
 import { projectInto } from './chart.js';
 import { projectEuclidInto } from './euclid-chart.js';
 import { lerp, smoothstep } from './gl-math.js';
@@ -20,8 +20,13 @@ import * as MANY from './smear-many.js';
 
 /** A copy: how far its arrowheads stand from one another where the picture is at its first size, px; and how strong a copy is beside the generator itself. */
 export const COPY = Object.freeze({ spacing: 92, alpha: 0.62 });
-/** … and how it is drawn in a picture whose largest mark is `most` px (marks.js, markMost): how wide its line is and the line's dark edge, both sides together, its dashes, how large its arrowheads are, with theirs, and a turn's mark at the most. A little more of each than the group's own lines and marks have. */
-export const copyLook = (most) => ({ width: 0.3 * most, edge: 2, dash: [1.2 * most, most], head: 1.3 * most, headEdge: 2, mark: 1.12 * most });
+/** … and how it is drawn in a picture whose largest mark is `most` px (marks.js, markMost): how wide its line is and the line's dark edge, both sides together, its dashes, how large its arrowheads are, with theirs, and a turn's mark at the most. A little more of each than the group's own lines and marks have.
+ * pen: how many times as large as at zoom 1 the pane has those (disc.js, markPen). It lays the ones of this kind as well (gen-omit.js), and a copy lies on one of them: so it is no smaller. wider: by how much its line is wider for that; and so much farther apart they stand where they begin to go out.
+ */
+export function copyLook(most, pen = 1) {
+  const least = 0.3 * most, width = Math.max(least, pen * mirrorPen(false, most));
+  return { width, wider: width / least, edge: 2, dash: [1.2 * most, most], head: 1.3 * most, headEdge: 2, mark: Math.max(1.12, pen) * most };
+}
 /** How strong a copy `px` wide is drawn: not at all up to `a` px, as strong as copies are from `b` on. So copies too small to tell apart are not drawn, and none comes or goes at once. */
 export const copyAlpha = (px, a, b) => COPY.alpha * smoothstep(a, b, px);
 /** A copy's strength, to the next eighth above: the copies of one strength are stroked together. */
@@ -139,12 +144,12 @@ export function createLitCopies() {
   }
   /**
    * The copies of a picture that went through `shutter` (lit-exposure.js), painted on ctx, on which there is nothing yet. `how`: { `list`: them (tc-copies.js, figureCopies); `kind`, `G`, `W`, `H`: the picture; `to`: the matrix that takes a point of the generators' frame to the picture's, and `at` such a point to the canvas; `curveOf`: { wall, line, horo, way }, a copy as a curve;
-   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `ink`: { image, halo } }.
+   * `mid`, `reach`: the point of the model in the middle and how far from it lines go; `step`: how long a step of the surface is, `stepPx`: and on the canvas, px; `dashed`; `arrows`: they have arrowheads; `pen`: copyLook's; `ink`: { image, halo } }.
    * → how many there are: { lines, ways, horos, arrows }
    */
   function layLines(ctx, shutter, how) {
-    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, most, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo }, { width, edge, dash, head, headEdge } = copyLook(most);
-    const pad = 20 + Math.min(400, shutter.stepPx * shutter.steps);
+    const { kind, G, W, H, to, step, dashed, arrows, ink } = how, { lines, n, at: P, unit, period, most, crowd, p, x, y, dx, dy } = ready(how), tally = { lines: 0, ways: 0, horos: 0, arrows: 0 }, seen = [], look = { core: ink.image, halo: ink.halo }, { width, wider, edge, dash, head, headEdge } = copyLook(most, how.pen);
+    const pad = 20 + width / 2 + Math.min(400, shutter.stepPx * shutter.steps);
     /** How much of the way from the place before k to it is in the picture, px. (Both may be beside it: a straight line is told by its two ends.) */
     const lengthIn = (k) => {
       const a = x[k - 1], b = y[k - 1], u = x[k] - a, v = y[k] - b;
@@ -177,7 +182,7 @@ export function createLitCopies() {
       let size = 0, long = 0;
       for (let k = t.from + 1; k < t.to; k++) { const l = unit[k] > 0 ? lengthIn(k) : 0; if (l > 0) { long += l; size = Math.max(size, pxAt(k)); } }
       if (!(long > 0)) continue;
-      const px = t.sort === 'horo' ? long / 3 : t.sort === 'way' ? long : t.sort === 'wall' ? (size > 0 ? step * t.grows * size : Math.min(13, long)) : (kind === 'E' ? t.gap || 1e9 : step) * t.grows * size, alpha = copyAlpha(px, 4, 13);
+      const px = t.sort === 'horo' ? long / 3 : t.sort === 'way' ? long : t.sort === 'wall' ? (size > 0 ? step * t.grows * size : wider * Math.min(13, long)) : (kind === 'E' ? t.gap || 1e9 : step) * t.grows * size, alpha = copyAlpha(px / wider, 4, 13);
       if (!(alpha > 0.02)) continue;
       const strong = eighth(alpha);
       let open = false, skip = false;

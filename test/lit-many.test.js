@@ -159,6 +159,26 @@ test('where dashed lines cross as the picture begins to move they are no lighter
 });
 
 // (they are counted from where the line begins, or from where it passes the middle of the window: one that slides in itself has them where they were. The pen had them go with the surface, and at 4 px a picture they ran together)
+test('where the pattern has been brought nearer the copies of a mirror are as wide in a picture that moves as at rest: as wide as the mirror that they lie on', () => {
+  const pen = 3, A = lit('*442', 'plane', 'mirror', { move: { turn: 0.02 }, ground: BLACK, size }), moving = litCanvas(), rest = litCanvas(), shows = (canvas, p) => lightness(canvas.at(p, BLACK.rgb)), { width } = copyLook(markMost(W, H), pen);
+  A.pane.markPen = () => pen;
+  assert.ok(width > 1.5 * COPIES.width, `${width.toFixed(1)} px, and ${COPIES.width.toFixed(1)} at zoom 1`);
+  for (let i = 0; i < 9; i++) A.sharp();
+  for (let i = 0; i < 4; i++) A.moved();
+  assert.ok(A.over.drew().exposed && A.over.state().copies.lines > 12, `${A.over.state().copies.lines} copies in motion`);
+  moving.ops.push(...A.canvas.ops); rest.ops.push(...A.sharp());
+  const line = rest.ops.find((o) => Math.abs(o.line - width) < 1e-6 && o.rgb[0] > 0.5); assert.ok(line, `at rest they are ${width.toFixed(1)} px wide`);
+  // (beside the middle of each, by a part of its half: within it both ways, and past it none)
+  let seen = 0;
+  for (const r of line.rows) for (let k = 1; k < r.length; k++) {
+    const [a, b] = [r[k - 1], r[k]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], at = (part) => [m[0] - (part * width * (b[1] - a[1])) / (2 * l), m[1] + (part * width * (b[0] - a[0])) / (2 * l)];
+    if (!(l > 30 && m[0] > 20 && m[0] < W - 20 && m[1] > 20 && m[1] < H - 20)) continue;
+    seen++;
+    for (const part of [-0.7, 0.7]) assert.ok(shows(moving, at(part)) > 0.7 * shows(rest, at(part)), `${part} of its half beside a copy at ${m.map(Math.round)}: ${shows(moving, at(part)).toFixed(0)}, and ${shows(rest, at(part)).toFixed(0)} at rest`);
+  }
+  assert.ok(seen > 12, `${seen} places`);
+});
+
 test('the dashes of a line that slides along itself stay as far apart as they are at rest', () => {
   for (const [sig, chart, slide] of [['4*2', 'plane', 0.045], ['22x', 'plane', 0.045], ['*642', 'disc', 0.014]]) {
     const A = lit(sig, chart, 'glide', { move: { slide }, ground: BLACK, size }), B = lit(sig, chart, 'glide', { move: { slide }, ground: BLACK, size }), shows = (X, p) => lightness(X.canvas.at(p, BLACK.rgb)) - lightness(BLACK.rgb);
