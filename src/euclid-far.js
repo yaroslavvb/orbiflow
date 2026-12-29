@@ -7,7 +7,7 @@
 //   listEnd(p)                 how far from the middle of the plane the list of the picture p has all its copies; 0 where nothing is laid
 //   coverFar(ctx, G, R, css)   the picture past that way, in the colour css, over the last copies.  underFar: the same under the lines of a weave
 //   lightOf(g, side)           the light that a small picture has on the average, as such a colour. (The painter makes it, of the plane round its middle: smallOf)
-//   smallOf(p, G)              what that one is told: { o, G }
+//   smallOf(p, G, at)          what that one is told: { o, G }. at: round another place than the plane's middle, where the list is told round that
 
 import { PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 import { lightIn, lightOut } from './gl-math.js';
@@ -75,15 +75,16 @@ export const coverFar = (ctx, G, R, css) => layFar(ctx, G, css, [[0.85, 0.25], [
 export const underFar = (ctx, G, R, css) => layFar(ctx, G, css, [1.02, 1.08, 1.17, 1.3, 1.5, 1.8, 2.3, 3.2, 5, 9].map((far) => [R * far, 1 - (2 / Math.PI) * Math.asin(1 / (1.05 * far))]));
 
 /** The plane round its middle on a projective disc so large that it is flat there: with the print alone, and only the copies that come into it. */
-export function smallOf({ o, sc }, { cellScale = 1 }) {
+export function smallOf({ o, sc }, { cellScale = 1 }, at = null) {
   const k = UNIT_PX * cellScale, projR = 60 / cellScale, near = (0.75 * SIDE) / k, mid = SIDE / 2;
   const G = { chart: 'proj', chartId: PROJ_ID, subtype: 'wallpaper', W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: k * projR, RpxBase: k * projR, zoom: 1, cellScale, projR, originScale: k, scaleE: k };
   const reach = farther(o.collar, (got) => (got && got.reach) || 0), comes = (c) => Math.hypot(c.p[0], c.p[1]) < near + reach;
+  const here = (list) => (at ? list.map((c) => (c.p ? { ...c, p: [c.p[0] - at[0], c.p[1] - at[1], 1], ...(c.T && { T: c.T.map((v, i) => (i === 2 ? v - at[0] : i === 5 ? v - at[1] : v)) }) } : c)) : list);
   return {
     G, side: SIDE,
     o: {
-      ...o, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
-      scene: { ...sc, cones: (sc.cones || []).filter(comes), ...(sc.rims && { rims: sc.rims.filter((r) => !r.p || comes(r)) }) }, weave: o.weave && o.weave.map((g) => ({ ...g, on: false, lines: g.lines.filter((l) => lineOff(l) < near) })),
+      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
+      scene: { ...sc, cones: here(sc.cones || []).filter(comes), ...(sc.rims && { rims: here(sc.rims).filter((r) => !r.p || comes(r)) }) }, weave: o.weave && o.weave.map((g) => ({ ...g, on: false, lines: g.lines.filter((l) => lineOff(l) < near) })),
     },
   };
 }
