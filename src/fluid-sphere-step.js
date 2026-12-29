@@ -10,6 +10,8 @@ import { SPHERE_CHART_PACE, sphereChartPace } from './fluid-sphere-shaders.js';
 const PRESSURE_OMEGA = 0.85;
 /** The flow is carried this many seconds in one step at the most, before the chart's pace. */
 const STEP_MOST_S = 1 / 12;
+/** No flow is faster, in radians a second (clampVel3GLSL); and so far about the place that it comes from the ink is read in the pass that carries it, for its sharp picture and its seep: radians, 6 texels of the smallest faces. */
+const FLOW_MOST = 28, READ_ABOUT = 0.05;
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js); `baseIters`: the pressure's iterations at rest; `hand`: fluid-sphere-hand.js. */
 export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, programs, folds, laySplats, hand, setPassState }) {
@@ -87,6 +89,15 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     stepFacts.disableTier0Surrogate = cadenceOut.disableTier0Surrogate;
     now.semilag = dyeAdvection(devNow, stepFacts) === 'semilag';
     now.skipSyncVel = velSyncSkip(devNow, stepFacts);   // (its three facts are filled above, for dyeAdvection)
+  }
+
+  /**
+   * How far beside the piece the ink is read that this step lays, as the sine of it: the pass that carries the ink brings every place home first, and goes from there as far back as the flow came. So the spots are worked out in the piece and in a rim about it, and
+   * not in all the copies, 24 of them on 432. 2, everywhere: where a place is not brought home there, where no such pass follows, and where a film blows a wind beside the flow, which nothing holds to that speed.
+   */
+  function readBeside() {
+    const far = FLOW_MOST * now.dt + READ_ABOUT;
+    return ask.flowOnly || ask.film || !now.fuse || ball.groupSize <= 1 || far >= Math.PI / 2 ? 2 : Math.sin(far);
   }
 
   /** What fades of the flow and of the ink in `s` seconds, and what seeps. */
@@ -308,7 +319,7 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     now.far = ask.far;
     now.film = film;
     setPassState();
-    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly, advDt);
+    if (effSplats && effSplats.length > 0) laySplats(effSplats, mrtW, dyeMrtW, pace, ask.flowOnly, advDt, readBeside());
     if (film && effSplats?.some((pkt) => pkt?.isBrush)) onStrokes(true, () => laySplats.strokes(effSplats, dyeMrtW));
     // (what "Time + Color" asks of the flow, before the pressure: the hand's pull. Under it, and where time runs backwards, the eddies of noise
     //  are left out: stirFlow)

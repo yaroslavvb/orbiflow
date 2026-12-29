@@ -1648,3 +1648,16 @@ test('the picture of the ball reads the cube it is handed, at rest and under bot
   assert.notEqual(solver.dyeTex(), film, 'and what the engine gives out as its ink is never the picture');
   solver.destroy();
 });
+
+test('the spots of ink of a step are worked out as far beside the piece as the step carries ink, by the fastest flow there is; and everywhere where no pass brings the ink home', () => {
+  const { gl } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), solver = createSphereFluidGL(gl, { gpuClass: 'desktop_high' }), { numbers, film } = watchDraws(gl);
+  const d = buildFluidDomain(makeModel(parseSignature('432'))), bare = buildFluidDomain(makeModel(parseSignature('1')));
+  solver.setDomain(d, { preserve: false });
+  const told = (more, piece = d) => { delete numbers.SPLAT_DYE_FS; solver.step({ dt: 1 / 60, splats: starterSplats(piece, 2), chart: 'globe', ...more }); return numbers.SPLAT_DYE_FS.uBeside; };
+  for (const [more, s] of [[{}, 1 / 60], [{ chart: 'stereo' }, 1.85 / 60], [{ dt: 1 / 30 }, 1 / 30], [{ dyeAdvect: 'maccormack' }, 1 / 60]]) assert.ok(Math.abs(told(more) - Math.sin(28 * s + 0.05)) < 1e-9, `${JSON.stringify(more)}: ${numbers.SPLAT_DYE_FS.uBeside}`);
+  // (a step that carries it a quarter of the way round and more; the ink stands still, and a pencil's is laid; the passes are not one; a film's wind blows beside the flow)
+  for (const more of [{ dt: 1 / 12, chart: 'stereo' }, { flowOnly: true, splats: [{ ...starterSplats(d, 1)[0], isBrush: true }] }, { useFuse: false }, { film }]) assert.equal(told(more), 2, Object.keys(more).join());
+  solver.setDomain(bare, { preserve: false });
+  assert.equal(told({}, bare), 2, 'a ball that is all one piece');
+  solver.destroy();
+});
