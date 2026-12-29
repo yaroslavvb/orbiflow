@@ -25,7 +25,7 @@ function page(t) {
     hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing]));
-  Object.assign(parts, { stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' }, viewCard: { viewPop: { isOpen: () => is.list === 'card' } } });
+  Object.assign(parts, { stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' } });
   const copies = createPageCopies({
     page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
@@ -118,11 +118,11 @@ test('under a picture that moves it is begun when a press is near: a mouse rests
 });
 
 test('the views\' list has it begun for a print of the pane\'s, and not for a fluid, which makes its own; and a card that would hold each picture for it, in its line, is left alone', (t) => {
-  for (const [list, more, made] of [['views', {}, 'pane globe'], ['card', {}, 'pane globe'], ['views', { fluid: true }, ''], ['prints', { quick: false }, ''], ['', {}, '']]) {
+  for (const [list, more, made] of [['views', {}, 'pane globe'], ['views', { fluid: true }, ''], ['prints', { quick: false }, ''], ['', {}, '']]) {
     const p = page(t);
     Object.assign(p.is, { moves: true, list }, more);
     assert.equal(p.runTo(3000), made, JSON.stringify({ list, ...more }));
-    assert.deepEqual([p.copies.isNear('prints'), p.copies.isNear('views')], [list === 'prints', list === 'views' || list === 'card']);
+    assert.deepEqual([p.copies.isNear('prints'), p.copies.isNear('views')], [list === 'prints', list === 'views']);
     t.mock.restoreAll();
   }
 });

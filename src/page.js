@@ -67,7 +67,7 @@ import { createPageUrl } from './page-url.js';
 import { createPageLoad } from './page-load.js';
 import { createPageTheme } from './page-theme.js';
 import { createPageAbout } from './page-about.js';
-import { installViewCard } from './page-view-card.js';
+import { showKeyNote } from './key-note.js';
 import { createPageBoot, restOutOfSight, drawWhenBackInSight } from './page-boot.js';
 import { installPageApi } from './page-api.js';
 
@@ -167,9 +167,9 @@ parts.views = createViewsUI({
   isUnfoldOpen: () => !!parts.guests.unfNow(),
   setChart: (kind) => parts.charts.setChart(kind), closePrintMenu: (r) => parts.printMenu.closePrintMenu(r), hostFoot: () => parts.chrome.hostFoot(),
   whyNot: (id) => parts.charts.whyNotView(id),
-  onWhy: (el, text) => { if (el) el.title = text; },
+  onWhy: showKeyNote,
   // (only one floating dialog/list stays up at a time)
-  onViewsNoteChange: (open) => { if (open) closePopups('views'); parts.meters.getSkipLog()?.recordEvent('views-note', { to: open ? 'open' : 'close' }); },
+  onViewsNoteChange: (open, all) => { if (open) closePopups('views'); parts.meters.getSkipLog()?.recordEvent('views-note', { to: open ? 'open' : 'close', ...(all && { kind: 'all' }) }); },
   page,
 });
 parts.aim = createFunnelAim({
@@ -268,7 +268,6 @@ parts.sigField = createPageSigField(all);
   parts.paths = installPathPop({ $, still, playCtrl: parts.play, fullAddress: parts.url.fullAddress, framed: dom.framed, FULL, overlay: parts.timeColor.tcOverlay, getBase: parts.timeColor.tcCardBase, onWayChosen: wayChosen, onWayRight: centreOnWayId, onOpen: () => closePopups('path') });
   parts.centre = installCentrePop({ $, page, figureAlone, resetFigure, centre, centreOn: placeChosen, wayHome, lightPlace, kept: () => keptPlace()?.id ?? null, closeOthers: () => closePopups('centre') });
 }
-parts.viewCard = installViewCard(all);
 parts.pen = installPenHover({ $, rootEl, stage2, p2El });
 parts.boot = createPageBoot(all);
 parts.input = installPageInputListeners(all);

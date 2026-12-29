@@ -1,7 +1,15 @@
-// view-list.js — the views of a surface as a list of choices, which stands in two places: under the bar (page-views.js)
-// and in the view's card (view-pop.js). Which one is in front, which cannot be had now and why, and what a press takes.
+// view-list.js — the views of a surface as the list under their key has them (page-views.js): which of them its long form
+// has, which one is in front, which cannot be had now and why, and what a press takes.
 
+import { CHARTS_MORE } from './chart.js';
+import { SPHERE_CHARTS_MORE, sphereChartsFor } from './sphere-chart.js';
 import { focusQuiet } from './pop-card.js';
+
+const ofBall = (subtype) => sphereChartsFor(subtype).filter((c) => SPHERE_CHARTS_MORE.includes(c));
+/** What the long list has beside the short one, by the family of a surface's views (views-note.js, viewFamily). A flat surface has no more than the short one shows. */
+const MORE = { H: CHARTS_MORE, H_unf: CHARTS_MORE, S_centro: ofBall('centro'), S_noncentro: ofBall('noncentro') };
+/** The views of the long list: the short one's, `ids`, and the others after them. (One of the others that is in front, which the short list has for as long as it is, keeps its place among them.) */
+export const longList = (family, ids) => { const more = MORE[family] || []; return [...ids.filter((id) => !more.includes(id)), ...more]; };
 
 /** The line of the choice that holds, or the first: where the keyboard goes when a list of choices opens. */
 export const chosenIn = (box) => box.querySelector('[aria-checked="true"]') || box.firstElementChild;

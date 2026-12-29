@@ -1,8 +1,8 @@
 // plan-views.js — the plan of a view: which prints a radial view of the hyperbolic plane draws, and by which painter.
 //
 // His ask, Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with the
-// central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The view's card
-// offers four radial views (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
+// central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The list of views
+// has four radial ones (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
 // the view's own projection, and six painters do:
 //   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;

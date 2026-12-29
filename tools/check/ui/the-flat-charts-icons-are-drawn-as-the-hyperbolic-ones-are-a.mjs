@@ -74,7 +74,7 @@ section('his ask of Sun 6 Dec 2026, 17:09, and his notes of 19:38 that day and o
       const back = await keyOf(P);
       ok(got.join(' ') === cycle.join(' ') && `${back.chart}:${back.icon}` === cycle[0], `${sig}: the views go round through ${cycle.map((c) => c.split(':')[0]).join(', ')} and back, and each has its own drawing`, `(${got.join(' -> ')} -> ${back.chart}:${back.icon})`);
     }
-    // (and the views that no press reaches: the view's card or a link puts one up, and while it is in front the list has it)
+    // (and the views that no press reaches: the long list or a link puts one up, and while it is in front the short one has it)
     const more = [];
     for (const [sig, ids] of [['3333', ['uhp', ...CHART.CHARTS_MORE]], ['532', SPHERE_CHART.SPHERE_CHARTS_MORE]]) {
       await pick(P, sig); await rest(P);

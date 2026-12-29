@@ -1,5 +1,11 @@
 // page-views.js — the views' key and its list (#views-key, #views-note): which views the surface on the page has, and
 // which one is in front. (Where the list stands: views-stand.js.)
+//
+// The list has two forms, as the list of prints has (page-print-menu.js). A press on the key opens the short one; a hold,
+// the right button or an arrow key the long one, with every view of the surface, and nothing else in it. His note of Mon
+// 28 Dec 2026, 14:03: "the long press on the projection view has too many controls. The zoom, turn, and center, those need
+// to be gone. Instead, just have it as an expanded list." (From Sat 19 Dec a hold had opened a card with those three.) A
+// view that is chosen in the long list puts it away, as a print puts away the long list of the prints.
 
 import { viewFamily, viewRows, viewsHead } from './views-note.js';
 import { CHARTS_OFFERED, CHART_NAMES, chartsListed } from './chart.js';
@@ -7,7 +13,8 @@ import { SPHERE_CHART_NAMES, sphereSubtype, sphereChartsListed, normSphereChart 
 import { euclidSubtype, euclidChartsFor, euclidChartName, euclidChartNext } from './euclid-chart.js';
 import { afterTap, dismissOutside, onKey } from './float-place.js';
 import { focusQuiet, walkList } from './pop-card.js';
-import { chosenIn, fillViews, markViews, takeView, viewLineOf } from './view-list.js';
+import { chosenIn, fillViews, longList, markViews, takeView, viewLineOf } from './view-list.js';
+import { holdOpens } from './page-pops.js';
 import { createViewsStand } from './views-stand.js';
 import { PLACE_SAYS } from './place-hand.js';
 
@@ -29,7 +36,7 @@ export const nextChart = (kind) => {
   const at = CHARTS_OFFERED.indexOf(kind);
   return CHARTS_OFFERED[(at + 1) % CHARTS_OFFERED.length];
 };
-/** The chart the key steps to on a ball: the next one of its short list (from one that the card alone offers, the globe). */
+/** The chart the key steps to on a ball: the next one of its short list (from one that the long list alone has, the globe). */
 export const nextSphereChart = (kind, subtype = 'noncentro') => {
   const list = sphereChartsListed(subtype);
   const cur = normSphereChart(kind, subtype);
@@ -46,9 +53,9 @@ const patternLabel = (now, flat) => (flat
 export function createViewsUI(deps) {
   const { stage2, barEl, chartBtn, viewsKey, viewsNote, viewsHeadEl, viewsRowsEl, viewsNowName, still, page } = deps;
 
-  let viewsOpen = false, viewsFor = '';
+  let viewsOpen = false, whole = false, viewsFor = '';
   const stand = createViewsStand({ note: viewsNote, key: viewsKey, still, isOpen: () => viewsOpen, measureFoot: deps.hostFoot });
-  const told = (open) => { if (typeof deps.onViewsNoteChange === 'function') deps.onViewsNoteChange(open); };
+  const told = (open) => { if (typeof deps.onViewsNoteChange === 'function') deps.onViewsNoteChange(open, whole); };
 
   /** The views of the surface on the page, in the order the key goes through them, and the one in front. */
   function viewsNow() {
@@ -62,6 +69,9 @@ export function createViewsUI(deps) {
     if (deps.isUnfoldOpen()) return { family: 'H_unf', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
     return { family: 'H', ids: chartsListed(page.view.chartKind), now: page.view.chartKind, nameOf: (id) => CHART_NAMES[id] };
   }
+
+  /** The views that the list has, in the form that it is in. */
+  const listed = () => { const v = viewsNow(); return whole ? { ...v, ids: longList(v.family, v.ids) } : v; };
 
   /** The key's own drawing of a view: a copy of it, for the note. (A frieze's flat view is drawn as a strip.) */
   function viewPic(family, id) {
@@ -95,7 +105,7 @@ export function createViewsUI(deps) {
   }
 
   function syncViewsNote() {
-    const v = viewsNow();
+    const v = listed();
     viewsKey.disabled = !v.family;
     if (!v.family) { closeViewsNote(false); return; }
     if (!viewsOpen) return;
@@ -113,13 +123,14 @@ export function createViewsUI(deps) {
     stand.place();
   }
 
-  function openViewsNote() {
-    if (viewsOpen || viewsKey.disabled) return;
+  /** Opens the list, the long one where `all`; one that is open takes that form. */
+  function openViewsNote(all = false) {
+    if (viewsKey.disabled) return;
     deps.closePrintMenu(false);
     deps.hostFoot();
-    const begun = stand.onWay(), fresh = viewsNote.hidden;
-    viewsOpen = true;
-    told(true);
+    const begun = viewsOpen ? viewsNote.getBoundingClientRect().height : stand.onWay(), fresh = viewsNote.hidden;
+    whole = all;
+    if (!viewsOpen) { viewsOpen = true; told(true); }
     viewsNote.hidden = false;
     viewsKey.setAttribute('aria-expanded', 'true');
     if (fresh) stand.formAnew();
@@ -130,9 +141,17 @@ export function createViewsUI(deps) {
 
   if (viewsKey && viewsNote) {
     viewsKey.addEventListener('click', (ev) => { ev.stopPropagation(); if (viewsOpen) closeViewsNote(false); else openViewsNote(); });
+    viewsKey.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+      ev.preventDefault();
+      if (!viewsOpen) openViewsNote(true);
+    });
+    holdOpens(viewsKey, { can: () => !viewsKey.disabled, open: () => openViewsNote(true) });
     viewsRowsEl.addEventListener('click', (ev) => {
       const b = viewLineOf(ev, '.views-row');
-      if (b) takeView(b, { now: () => viewsNow().now, onWhy: deps.onWhy, setView: deps.setChart });   // (syncChartUI moves the tick)
+      if (!b) return;
+      if (whole && !b.dataset.why) closeViewsNote(true);
+      takeView(b, { now: () => viewsNow().now, onWhy: deps.onWhy, setView: deps.setChart });          // (the short list stays, and syncChartUI moves its tick)
     });
     // (the keys, as in any group of choices of which one holds: an arrow goes to the next row and puts its view in
     //  front, Home and End go to the first and the last; Escape puts the note away and hands the keyboard back to the
@@ -151,6 +170,8 @@ export function createViewsUI(deps) {
     dismissOutside((ev) => {
       if (!viewsOpen || !(ev.target instanceof Element)) return null;
       if (ev.target.closest('#views-note') || ev.target.closest('#views-key')) return null;
+      // (the long one, where it floats, goes as the press comes down, whatever that is the beginning of: as the prints' does)
+      if (whole && stand.flip() !== 'flow') { closeViewsNote(false); return null; }
       return {};
     }, (ev) => {
       if (!viewsOpen) return;
@@ -198,6 +219,7 @@ export function createViewsUI(deps) {
     const v = viewsNow();
     return {
       open: viewsOpen,
+      whole: viewsOpen && whole,
       family: v.family,
       now: v.now,
       head: viewsHeadEl.textContent,
@@ -206,6 +228,7 @@ export function createViewsUI(deps) {
         name: (b.querySelector('.views-name') || {}).textContent || '',
         on: b.getAttribute('aria-checked') === 'true',
         pic: !!b.querySelector('.views-ic svg'),
+        ...(b.dataset.why && { why: b.dataset.why }),
       })),
       ...stand.state(),
       nowName: viewsNowName.textContent,
@@ -217,9 +240,7 @@ export function createViewsUI(deps) {
     closeViewsNote,
     syncChartUI,
     viewsApiState,
-    // (for the view's card, view-pop.js: the same views, and the same drawing of each)
     viewsNow,
-    viewPic,
     isNoteOpen: () => viewsOpen,
   };
 }

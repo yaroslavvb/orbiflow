@@ -156,7 +156,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
-  const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() || parts.viewCard.viewPop.isOpen() };
+  const hand = { prints: false, views: false, figure: false }, LISTS = { prints: () => parts.printMenu.isPrintMenuOpen(), views: () => parts.views.isNoteOpen() };
   /** May a press be about to choose another of these, the 'prints' or the 'views', or to bring the 'figure'? */
   const isNear = (what) => hand[what] || !!LISTS[what]?.();
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */

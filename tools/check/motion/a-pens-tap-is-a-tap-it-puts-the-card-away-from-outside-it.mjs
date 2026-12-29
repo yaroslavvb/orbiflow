@@ -81,7 +81,8 @@ section('his note of Sat 5 Dec 2026, 23:25: a pen\'s tap is a tap: it puts the c
     ok(!open1 || (!!row && rowNow !== row.on && !(await info())), 'in the card a pen opens a row, and on the cross puts the card away', row ? `(the row was ${row.on}, then ${rowNow})` : '(no row in the card)');
     // (a key of the bar that one press turns on and the next turns off: the views' key, whose note is up or away.
     // Until Wed 9 Dec 2026 this was asked of the marks' key, which the letter G has replaced)
-    const noteUp = () => P.evaluate(() => window.orbiflow.views().open);
+    // (held, the key has shown every view since Mon 28 Dec 2026, and from the 19th until then a card: a hold is no press, and is told apart here)
+    const noteUp = () => P.evaluate(() => { const v = window.orbiflow.views(); return v.whole ? 'long' : v.open; });
     const mk = await mid('#views-key'), on0 = await noteUp();
     await pen(mk[0], mk[1], { way: [[3, 2], [6, 5]] }); await waitFrames(P, 3);
     const on1 = await noteUp();
@@ -93,7 +94,9 @@ section('his note of Sat 5 Dec 2026, 23:25: a pen\'s tap is a tap: it puts the c
     const on3 = await noteUp();
     await pen(mk[0], mk[1], { ms: 900 }); await waitFrames(P, 3);
     const on4 = await noteUp();
-    ok(on3 === on2 && on4 === on2, 'a pen that slid 30 px across the key, or was held on it for most of a second, has not pressed it', `(its note ${on3 ? 'up' : 'away'}, ${on4 ? 'up' : 'away'})`);
+    await pen(mk[0], mk[1]); await waitFrames(P, 3);
+    const on5 = await noteUp();
+    ok(on3 === on2 && on4 === 'long' && !on5, 'a pen that slid 30 px across the key has not pressed it; one that was held on it for most of a second has not either: that is a hold, which lists every view, and the next tap puts the list away', `(its note ${on3 ? 'up' : 'away'}, ${on4 || 'away'}, ${on5 ? 'up' : 'away'})`);
   }
 
   // -- the pictures: a tip that trembles has tapped
