@@ -31,7 +31,8 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const { planes } = source.uniforms;
   const pressure = pressureOf(scene.span);
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...pressure.uniforms };
-  const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
+  const code =
+    flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   const [side] = sideOf(1); // the pages of the flow in a row

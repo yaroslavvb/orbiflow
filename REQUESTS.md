@@ -33966,6 +33966,8 @@ About half of what he saw is that. The rest is the flow, which is another one in
 
 **Waiting for his look**, on the laptop, from which he spoke: https://yaroslavvb.github.io/orbiflow/#k=%2Aii&print=jets&tc=t2.r0.r0&v=0.5814556_0_0&z=1.548 . Then `∗•`: https://yaroslavvb.github.io/orbiflow/#k=%2A.&print=jets&tc=c2.1_t2.r0 , and his `432` of Sunday: https://yaroslavvb.github.io/orbiflow/#k=432&chart=peirce&print=jets&tc=t2.r0.0&v=-0.1675271_0.1375316_-0.0236082_0.9759418_-0.0354141_-0.1591706&z=4.625 . What to say of Mini's lower friction stands on the page.
 
+**His word on Mini's friction** · Mon 28 Dec 2026, about 18:25, typed, on the page: *"Actually, I don't like mini's friction […] I can see Mini has not enough friction, which adds too many swirls."* So the full app keeps its own, and Mini gets it: the entry `p-efaab38c-1228-1825`.
+
 ## Mon 28 Dec 2026, about 14:02, typed · p-f5461f1a-1228-1402 · Orbiflow Mini: simpler and shorter, with features dropped · Hub #606
 
 *"Do an in-depth analysis of orbiflow Mini and see if complexity can be reduced. It's possible that some features may need to be dropped, do an in-depth investigation and try to reduce the complexity and number of lines, possibly by dropping some features if necessary, let me know what was dropped. I want to be focused on simplicity/maintainability."*
@@ -34158,3 +34160,24 @@ By principle:
 **How it was checked.** In Chromium on the mini: opened from the hash, the search, alone, on the Surface and at a phone's size; Escape, the key both ways, and an address typed over another. `test/full-address.test.js`.
 
 **Waiting for his look** · [`442`, Pebbles, full](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles&full=1) · the laptop, and a phone.
+
+## Mon 28 Dec 2026, about 18:25, typed · p-efaab38c-1228-1825 · Orbiflow Mini: the friction of the full app where time turns round · Hub #621
+
+*"Actually, I don't like mini's friction, from the report in https://yaroslavvb.github.io/orbiflow/reports/sharper-jets/, I can see Mini has not enough friction, which adds too many swirls. Go back to use less friction, like was done in the original full Orbiflow."*
+
+**How it was read.** Too many swirls come of too little friction, so "like the original full Orbiflow" is more of it and not less. The full app was never changed: with a time reversal its flow loses 1.49 of itself a second (2.14 on a rosette), without one .85, on the build of that morning as now. So it stays as it is. Mini had .85 everywhere, and that is what changed. If he meant the full app alone, Mini's number is one line (`DRAG`, `mini/prints/jets/flow.js`).
+
+**Class.** The 224 links of Mini's catalog in which time turns round, and the opening view, which is one of them. Without a reversal the two apps had the same friction all along, and nothing changes there.
+
+**Built.** Mini's flow loses 1.49 a second where time turns round. Rosettes too: the full app needs more on them, for they lie on a plane without a wall there, and in Mini they are balls. The flow of the opening view is solved beforehand and comes with the page as a picture, so that was made anew; the tool that makes it (`tools/mini-landing.mjs`) had stopped working when the nozzles got their slider, and works again. `test/mini-full.test.js` holds the two apps' friction together.
+
+**Checked.**
+
+- *All 224 links with a reversal*, before and now, at 1 and 3 s, on a rented NVIDIA card; Mini itself refuses three of them. In the other 221 no picture has been emptied: as light as before (17.3 of 255 for 16.7 in the middle), 87 to 108 % of the lit ground at 5 and 95 in 100, .79 of it at the least (`442`). The change from one picture to the next that no motion explains is a third less in the middle, and nowhere more. Two readers looked through all of them and found no view that he would refuse, most calmer and clearer, and 14 in which something is lost: the streams do not go as far, so where they used to meet they stop with black between them. Seven are mirror patterns with one kind of jet reversed, whose streams run straight along the mirrors (`∗442`, `∗632`, `∗226`, `∗642`, `∗222222`, `∗288`, `2∗22`), the others `2×`, `3×`, `23×` and `o2`. The full app has the same reach and hides it, for its nozzles are large.
+- *The opening view in Chrome*, whole and 3.5 times zoomed, beside the page that was live: no knots in its streams, which are a little shorter.
+- *In Chrome on the mini*: Mini's checks of the Jets and of the viewer, and that of time that runs backwards on its fifteen views (.1 to 5.1 of 255 off the film played backwards, 11 to 40 off the film played forwards).
+- *Unit tests*: Mini's own, those that set it beside the full app, and the Motion Blur Lab's, which takes its fluid from Mini. Two fail, on main too: the new inverted plane of the full app is not in Mini's list yet. The new test tells of the old number.
+
+**Not tried.** His devices and Safari. The iPad app: it has the friction of before until it is installed again (`mini-ipad/ipad.mjs`).
+
+**Waiting for his look**: his strip in Mini, https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2Aii&print=jets&chart=strip&tc=t2.r0.r0 , and the opening view, https://yaroslavvb.github.io/orbiflow/orbiflow-mini/ .
