@@ -220,6 +220,25 @@ test('every picture gets one step of the fluid, and a paused launch runs for a w
   }
 });
 
+test('after a change of the nozzles a page that is paused flows on until its older ink has gone', () => {
+  let steps = 0;
+  const { draw } = jets('#k=*442', { seen: (_, __, name) => (steps += name === 'press(p)') });
+  // How many steps of the flow so many pictures take. There are four quarters to a stretch, and two steps.
+  const taken = (pictures, options) => {
+    const before = steps;
+    range(pictures).forEach(() => draw(options));
+    return (steps - before) / 2;
+  };
+  assert.equal(taken(60), 60);
+  const paused = { delta: 0, paused: true };
+  assert.equal(taken(20, paused), 0);
+  assert.equal(taken(500, { ...paused, nozzle: 0.5 }), 6 * 60);
+  // It stops where the page goes on by itself.
+  taken(30, { ...paused, nozzle: 0.7 });
+  assert.equal(taken(10, { nozzle: 0.7 }), 10);
+  assert.equal(taken(20, { ...paused, nozzle: 0.7 }), 0);
+});
+
 test('the rhythms of the jets go on unbroken for days, in the digits of a shader', () => {
   for (const day of [0, 1, 30]) {
     const long = day * 86400 + 4321.5;
