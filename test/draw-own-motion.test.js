@@ -130,7 +130,7 @@ test('and one that it makes while the Clocks go on by themselves is told to the 
         timeColor: { scrollBase: () => base, clocksPlan: () => null }, loop: { asSeen: (draw) => draw(), noteOwnFrame() {} },
         meters: {
           recordFrame: (pane, at) => { assert.equal(pane, 'pattern'); told.frames.push(at); }, endStreak: () => { told.idles++; }, getLastActiveAt: () => told.counted,
-          governor: { tier: 0 }, meter: { noteGpuMetrics() {} }, fidelity: nothing, getSkipLog: () => null,
+          governor: { tier: 0 }, meter: { noteGpuMetrics() {} }, sampleGovernor() {}, fidelity: nothing, getSkipLog: () => null,
         },
       }, dom: { $: (id) => (id === 'clocks' ? canvas : null), stage2: null },
     });

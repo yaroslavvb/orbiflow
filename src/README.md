@@ -111,7 +111,7 @@ The largest engine, some hundred and forty files, from the page down to the card
 | The shaders | `fluid-shaders-*.js`, a subject a file; the tables by name are `fluid-shaders-display.js`, `fluid-shaders-sim.js` and `fluid-sphere-shaders.js` |
 | The piece of surface | `fluid-domain.js`, and `fluid-domain-*.js`; how finely it is kept, `fluid-quality.js`, `fluid-ppt.js`, `fluid-child-plan.js` |
 | The jets | `jets.js` lays them on a piece: `jet-look.js`, `jet-anchors.js`, `jet-nozzles.js`, `jet-between.js` (where a surface has room for more than those at its features; what its places are called, and have by that through a cut and in a link, `jet-place-names.js`), `jet-packets.js`; what each has under "Time + Color", `jet-copies.js`; their inks `ink-palette.js`, `stream-ink.js` |
-| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, by the levers of `plan-fluid.js` and its family and `plan-governor.js`; what a card that stays late is given past its class, `plan-late.js` |
+| How much a device gets | `governor.js`, `governor-device.js`, `governor-window.js`, `governor-softer.js` (when a late card's picture gets a step softer, and sharper again), by the levers of `plan-fluid.js` and its family and `plan-governor.js`; what a card that stays late is given past its class, and the steps of a softer picture, `plan-late.js` |
 
 ## Where a change goes
 

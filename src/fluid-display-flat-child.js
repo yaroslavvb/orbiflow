@@ -4,7 +4,7 @@
 import { unprojectEuclid, euclidScaleAt } from './euclid-chart.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
-import { stepChildLifecycle, applyChildStep } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
 import { PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 // (where the window should stand, in the piece's own measure: its middle and its side. Written again at each frame)
@@ -13,10 +13,10 @@ const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
 // On Riemann's sphere: about the places of the picture where the parent's grid is stretched past a pixel, or, where it
 // is stretched nowhere, about the picture's middle.
 function placeRiemannWindow(ctx, frame, Vi, eMax, at) {
-  const { W, H, cx, cy, Rpx, curDpr, Ge } = frame;
+  const { W, H, cx, cy, Rpx, wholeDpr, Ge } = frame;
   // (no farther out than the ball's nearer side goes, unless the picture stands farther out itself: far in by the plane's infinity)
   const mid = unprojectEuclid(Ge, W / 2, H / 2), wMax = 1.5 * Math.max(Ge.stereoR || 2.1, frame.zoom > 8 && mid ? Math.hypot(mid.p[0], mid.p[1]) : 0);
-  const parentDx = eMax / Math.max(64, ctx.DYE_RES);
+  const parentDx = eMax / Math.max(64, ctx.DYE_RES / ctx.inkPart);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, maxSc = 0, cnt = 0;
   for (let iy = 0; iy < 5; iy++) {
     const sy = ((iy + 0.5) / 5) * H;
@@ -25,7 +25,7 @@ function placeRiemannWindow(ctx, frame, Vi, eMax, at) {
       const unp = unprojectEuclid(Ge, sx, sy);
       if (!unp || !unp.p) continue;
       const sc = euclidScaleAt(Ge, unp.p);
-      if (parentDx * sc * curDpr <= 1.15) continue;
+      if (parentDx * sc * wholeDpr <= 1.15) continue;
       let px = unp.p[0], py = unp.p[1];
       const pl = Math.hypot(px, py);
       if (pl > wMax && pl > 1e-6) { px *= wMax / pl; py *= wMax / pl; }
@@ -100,7 +100,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, neve
   //  follow it)
   const sEnterE = euclidChildEnterS;
   sEnterE.euclidChartId = euclidChartId; sEnterE.ringOffscreen = ringOffscreen; sEnterE.zoom = zoom; sEnterE.currentDomain = currentDomain;
-  sEnterE.wantSpan = wantSpan; sEnterE.eMax = eMax; sEnterE.parentGridE = parentGridE; sEnterE.lowTierE = lowTierE;
+  sEnterE.wantSpan = wantSpan; sEnterE.eMax = eMax; sEnterE.parentGridE = gridOfWhole(ctx, parentGridE); sEnterE.lowTierE = lowTierE;
   // (the plan asks it to know whether a window can be made while the picture moves: without asyncCompile none is)
   sEnterE.hasParallelCompile = ctx.hasParallelCompile || !ctx.asyncCompile;
   const { canChildE, canStayChildE, wantChildE: wants } = plan.euclidChildEnter(ctx.dev, sEnterE, euclidChildEnterOut), wantChildE = wants && !never;
@@ -112,7 +112,8 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, neve
   //  and but on a strong desk the window's is no finer than that until the zoom is five or so. Where the card does not say when a
   //  program is linked a window is made at rest alone, and is measured by that)
   const toMake = wantChildE && ctx.asyncCompile ? existingZoomGL || ctx.ensureZoomGL() : null;
-  const inkRes = toMake && !ctx.hasParallelCompile ? Math.max(ctx.DYE_RES, ctx.wantAdaptiveDyeRes(currentDomain, frame.chart, zoom, frame.tierR)) : ctx.DYE_RES;
+  // (nor is it asked for because the ink under it is coarser on a softer picture: plan-late.js, SOFTER)
+  const own = ctx.DYE_RES / ctx.inkPart, inkRes = toMake && !ctx.hasParallelCompile ? Math.max(own, ctx.wholeDyeRes(currentDomain, frame.chart, zoom, frame.tierR)) : own;
   const asked = wantChildE && (!toMake || toMake.isReady() || toMake.wouldOpen(currentDomain, wantSpan, inkRes));
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(

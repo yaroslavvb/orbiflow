@@ -37,10 +37,13 @@ export const CHANGES_NOTHING = {
 // says who is ever given it). The old lines knew three and gave 3 what they give 0; it is level 2 now, with a smaller
 // picture of the fluid. Levels 0 to 2 stay under the old lines, which are untouched.
 const levelLeversUpdated = (cell) => (cell.tier === 3 ? { ...legacy.levelLevers({ ...cell, tier: 2 }), 'fluid.drsScale': 0.62 } : legacy.levelLevers(cell));
+// An iPad gets no level on speed alone since Mon 28 Dec 2026 (src/plan-governor.js, anticipatedTier, says why): there the old lines are
+// asked as if the page had called no motion hard. Every other class stays under them.
+const anticipatedTierUpdated = (cell) => legacy.anticipatedTier(cell.gpuInfo.gpuClass === 'tablet_high' ? { ...cell, hardHint: false } : cell);
 
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, levelLevers: levelLeversUpdated },
+  legacy: { ...legacy, levelLevers: levelLeversUpdated, anticipatedTier: anticipatedTierUpdated },
   planFile: new URL('../src/plan-governor.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-governor.mjs', import.meta.url),
   free: {
@@ -71,6 +74,18 @@ proveLevers(test, {
 const ENGINE_BASE = '7f98e7a';
 const TWIN_SEED = 20261213, TWIN_STEPS = 700;
 
+/**
+ * What was changed on purpose since, made in the old text too, so that all the rest is still held to it: [the old lines, the new].
+ * Mon 28 Dec 2026: an iPad gets no level on speed alone, and a rest does not make a view a hard one (docs/reports/fixes-that-wait/
+ * quality-controllers.md, qc-2 and qc-9; test/governor.test.js holds both).
+ */
+const CHANGED_SINCE = [
+  ['const predicted = (hardHint && (isPhone', "const predicted = (hardHint && gpuInfo.gpuClass !== 'tablet_high' && (isPhone"],
+  ['\n    recordWorkloadTier();\n    tier = gpuInfo.floorTier;\n', '\n    tier = gpuInfo.floorTier;\n'],
+];
+/** What a snapshot says that it did not then: how soft the picture of a late card is (src/governor-softer.js), which is not at all here, where the meter has no word of the card's. */
+const asThen = ({ softer, size, ...snap }) => { assert.ok(!softer && !(size < 1)); return snap; };
+
 /** The governor of ENGINE_BASE, loaded beside today's modules: { module } or { why } where it cannot be. */
 async function governorOfEngineBase() {
   if (process.env.PLAN_PROOF_NO_GIT) return { why: 'PLAN_PROOF_NO_GIT is set' };
@@ -81,7 +96,8 @@ async function governorOfEngineBase() {
   const r = spawnSync('git', ['-C', repo, 'show', `${ENGINE_BASE}:src/governor.js`], { encoding: 'utf8', env, maxBuffer: 1 << 24 });
   if (r.status !== 0) return { why: `git show ${ENGINE_BASE}:src/governor.js failed` };
   // (its imports made absolute: the two share today's flags, knobs and device profile, so one flag rules both)
-  const text = r.stdout.replace(/from '\.\/([\w.-]+\.js)'/g, (_, name) => `from '${new URL(`../src/${name}`, import.meta.url).href}'`);
+  let text = r.stdout.replace(/from '\.\/([\w.-]+\.js)'/g, (_, name) => `from '${new URL(`../src/${name}`, import.meta.url).href}'`);
+  for (const [was, now] of CHANGED_SINCE) { assert.equal(text.split(was).length, 2, `the old governor has it once: ${was}`); text = text.replace(was, () => now); }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-governor-engine-base-'));
   try {
     const file = path.join(dir, 'governor.mjs');
@@ -126,8 +142,9 @@ const TWIN_DEVICES = [
   { id: 'phone, PowerVR D that answers late', opts: { isPhone: true, isTouch: true }, late: TWIN_CARDS.powerVrD, lateAt: 2 },
   { id: 'phone, a level held in the address', opts: { renderer: TWIN_CARDS.maliMid, isPhone: true, isTouch: true, search: '?tier=2' } },
   // His own (`his`): the laptop in Chrome and in Safari, the iPads, the two Pixels. A card that stays late is given something past its
-  // class since Wed 23 Dec 2026 (src/plan-late.js), and theirs never is: here their meter says that most of their pictures are lost
-  // and that the card takes long, and they get what the governor gave them before that day
+  // class since Wed 23 Dec 2026 (src/plan-late.js), and theirs a softer picture since Mon 28 Dec, by the card's own word alone: here their
+  // meter has none of it. It says that most of their pictures are lost and that the card takes long, and they get what the governor gave
+  // them before
   { id: 'his laptop, Chrome', his: true, opts: { renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)', isPhone: false, isTouch: false } },
   { id: 'his laptop, Safari', his: true, opts: { renderer: TWIN_CARDS.appleGpu, isPhone: false, isTouch: false } },
   { id: 'his iPads', his: true, opts: { renderer: TWIN_CARDS.appleGpu, isPhone: false, isTouch: true, highResTablet: true } },
@@ -157,12 +174,12 @@ function twinOf(create, device, clock, cardReady) {
   const gov = create({
     search: '', hash: '', ...device.opts, knobs, now: () => clock.t,
     ...(device.late ? { getGl: () => (cardReady() ? glNaming(device.late) : null) } : null),
-    onTierChange: (snap) => { log.push(['tierChange', snap]); },
+    onTierChange: (snap) => { log.push(['tierChange', asThen(snap)]); },
   });
   return { gov, log };
 }
 
-const outcomeOf = (fn) => { try { return { value: fn() }; } catch (e) { return { error: `${e.constructor.name}: ${e.message}` }; } };
+const outcomeOf = (fn) => { try { const value = fn(); return { value: value?.gpuClass ? asThen(value) : value }; } catch (e) { return { error: `${e.constructor.name}: ${e.message}` }; } };
 
 test('the engine\'s twin: src/governor.js answers as it did before the levers left it, over a seeded walk of the page\'s calls', async (t) => {
   const engineBase = await governorOfEngineBase();
@@ -184,7 +201,7 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
         assert.deepEqual(b.log, a.log, `${device.id}, as made: the knobs patched`);
         logged = a.log.length;
         const made = a.gov.snapshot();
-        assert.deepEqual(b.gov.snapshot(), made, `${device.id}, as made: the snapshot`);
+        assert.deepEqual(asThen(b.gov.snapshot()), made, `${device.id}, as made: the snapshot`);
         reasons.add(made.reason);
         for (let step = 0; step < TWIN_STEPS; step++) {
           // (every other stretch of 150 steps is calm, so that the calm step up is reached: the level let go, then one
@@ -209,9 +226,9 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
             name = `sample ${said.by} ${isFluid ? 'fluid' : 'no fluid'}`;
             if (device.his) Object.assign(said, { lost: lost += Math.floor(rnd() * 60), cardMs: pick([0, 0, 9, 30, 90]) });
             // (a level that the class locks was never looked at. Since Wed 23 Dec 2026 it is, where something lies past the class for a
-            // card that stays late, src/plan-late.js: so a locked governor is handed no meter here, except on his own devices, and
-            // test/governor.test.js has what it makes of one)
-            call = (g) => g.sample(ts, g.mode === 'locked' && !device.his ? null : said, { isFluid });
+            // card that stays late, src/plan-late.js, and on his own devices since Mon 28 Dec: so a locked governor is handed no meter
+            // here, and test/governor.test.js and test/governor-softer.test.js have what it makes of one)
+            call = (g) => g.sample(ts, g.mode === 'locked' ? null : said, { isFluid });
           } else if (r < 0.7) {
             const ctx = rnd() < 0.03 ? null : {
               workloadKey: pick(['a', 'b', 'c']), hardMotion: rnd() < 0.5, isFluid: pick([true, false, false, undefined]), playing: rnd() < 0.3,
@@ -260,14 +277,14 @@ test('the engine\'s twin: src/governor.js answers as it did before the levers le
           logged = a.log.length;
           if (step % 7 === 6) {
             const snap = a.gov.snapshot();
-            assert.deepEqual(b.gov.snapshot(), snap, `${where}: the snapshot`);
+            assert.deepEqual(asThen(b.gov.snapshot()), snap, `${where}: the snapshot`);
             reasons.add(snap.reason);
           }
           seen.set(name.split(' ')[0], (seen.get(name.split(' ')[0]) || 0) + 1);
           steps++;
         }
         const last = a.gov.snapshot();
-        assert.deepEqual(b.gov.snapshot(), last, `${device.id}: the last snapshot`);
+        assert.deepEqual(asThen(b.gov.snapshot()), last, `${device.id}: the last snapshot`);
         reasons.add(last.reason);
         for (const [, snap] of a.log.filter(([what]) => what === 'tierChange')) reasons.add(snap.reason);
       } finally {

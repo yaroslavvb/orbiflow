@@ -81,7 +81,7 @@ test('past eight times the window of finer ink stands where the picture is, up t
     const one = euclidChartGeom('riemann', W, H, { riemannView: BALL }), end = euclidZoomEnd(one, one.cx + p[0] * one.Rpx, one.cy - p[1] * one.Rpx);
     for (const zoom of [end / 4, end / 1.5, end].filter((z) => z > 8)) {
       const G = standing(LAPTOP, zoom, BALL, p);
-      const at = placeFlatWindow({ DYE_RES: 1024, currentDomain: dom }, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, curDpr: 2, Ge: G, zoom, euclidChartId: RIEMANN_ID, scaleE: G.scaleE }, I, eMax);
+      const at = placeFlatWindow({ DYE_RES: 1024, inkPart: 1, currentDomain: dom }, { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, wholeDpr: 2, Ge: G, zoom, euclidChartId: RIEMANN_ID, scaleE: G.scaleE }, I, eMax);
       const w = snapZoomWindow(at.camX, at.camY, at.wantSpan, 160);
       let coarse = 0, held = 0;
       for (let i = 0; i <= 20; i++) for (let j = 0; j <= 20; j++) {

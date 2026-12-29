@@ -39,7 +39,7 @@ function slide({ deep, taps, mAlphaR, frames = 20, flow = false, px = 0, shut = 
   };
   ctx.gl.uniformMatrix3fv = (at, _, m) => { if (at === 'pose') poses.push([...m]); };
   const devNow = ctx.dev, G = { deep: deep ? { mode: 2, nx: 1, ny: 0, h0Px: 17000, kap: 4e-5, vRefPx: 376, logScalePx: 9.3, scalePx: 10800, ...(beyond && { mode: 1, chartId: 0, kap: 5e-7, logZ: 9.6 }) } : null, chartId: 0, Rpx: 400, cx: 600, cy: 400, S: 400, y0: 800, cosA: 1, sinA: 0, originScale: 200 };
-  const frame = { devNow, G, W: 1200, H: 800, wPx: 1200, hPx: 800, cx: 600, cy: 400, Rpx: 400, curDpr: 1, args: {}, dark: true, chart: 'disc', uhpAngle: 0, before: { M: tx(px / 10800), travel: 0.001 }, shut, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: taps, tierR: 0, mAlphaR, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
+  const frame = { devNow, G, W: 1200, H: 800, wPx: 1200, hPx: 800, wholePx: 960000, wholeDpr: 1, cx: 600, cy: 400, Rpx: 400, curDpr: 1, args: {}, dark: true, chart: 'disc', uhpAngle: 0, before: { M: tx(px / 10800), travel: 0.001 }, shut, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: taps, tierR: 0, mAlphaR, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
   const F = { M: I3, hypChildOn: true, shownDyeFbo: attach, linMipObjH: null, didMip: false, showCusps: false, wallCount: 0, drawVerts: 3, meshMode: 0, meshR: 0, meshYMax: 800, mainOutFbo: null };
   const shown = [];
   for (let i = 0; i < frames; i++) {
@@ -129,7 +129,7 @@ function askedOf(chart, G, z, mode, W, H) {
   let asked = null;
   const window = { isReady: () => true, pollReady: () => true, isActive: () => true, winInfo: () => ({ mode }), syncWindow: (_, opts) => { asked = opts; return true; } };
   const ctx = { dev: deviceView(), hypZoomGL: window, ensureHypZoomGL: () => window, currentDomain: { kind: 'H', key: '3333', walls: [] }, DYE_RES: 1024, ...ONE_SQUARE, MAX_FOLD_STEPS: 8, simTime: 0, lastStepDt: 1 / 60, renderCount: 9, jetRadius: 0.02, pendingTransitions: [], setVp() {}, carrier: () => null, dyeFbo: { read: null } };
-  syncHyperbolicChild(ctx, { devNow: ctx.dev, W, H, chart, uhpAngle: 0, zoom: z, G, curDpr: 1, tierR: 0, zooming: false, shut: false, args: {} }, I3, false);
+  syncHyperbolicChild(ctx, { devNow: ctx.dev, W, H, chart, uhpAngle: 0, zoom: z, G, curDpr: 1, wholeDpr: 1, tierR: 0, zooming: false, shut: false, args: {} }, I3, false);
   return asked;
 }
 
@@ -220,7 +220,7 @@ test('past 16 times a slide beside a zoom is exposed along the way of both, as t
     d = stepDeepZoom(d, W, H, Math.log(z) - d.logZ, W / 2 + (byRim ? d.nx * d.h0Px : 0), H / 2 + (byRim ? d.ny * d.h0Px : 0), G.RpxBase, G.SBase).deep; modes.add(d.mode);
     // (the plane slides by 20 px, and the zoom is about a place beside the middle)
     const from = [W / 2 - (byRim ? 100 * d.nx : 0), H / 2 - (byRim ? 100 * d.ny : 0)], a = deepUnproject(d, W, H, ...from), b = deepUnproject(d, W, H, from[0] + 19, from[1] - 7), S = mul(fromOrigin(b.p), inv(fromOrigin(a.p))), P = [from[0] + 90, from[1] + 50], at = `${chart}, ${byRim ? 'by the rim' : `${away} of the way out`}, ${z} times (camera ${d.mode}), a zoom by ${zoom}`;
-    const frame = { devNow: { gpuClass: 'desktop_high' }, G: { ...G, deep: d }, W, H, wPx: W, hPx: H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, curDpr: 1, args: {}, dark: true, chart, uhpAngle: 0, before: { M: S, travel: 0.001, zoomLogDelta: zoom, zoomOffsetX: W / 2 - P[0], zoomOffsetY: H / 2 - P[1] }, shut: true, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: 8, tierR: 0, mAlphaR: 0.5, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
+    const frame = { devNow: { gpuClass: 'desktop_high' }, G: { ...G, deep: d }, W, H, wPx: W, hPx: H, wholePx: W * H, wholeDpr: 1, cx: G.cx, cy: G.cy, Rpx: G.Rpx, curDpr: 1, args: {}, dark: true, chart, uhpAngle: 0, before: { M: S, travel: 0.001, zoomLogDelta: zoom, zoomOffsetX: W / 2 - P[0], zoomOffsetY: H / 2 - P[1] }, shut: true, shutOpen: 2, shutStep: 1, shutFrames: 2, stepBeforePx: 0, useFastShutter: true, fastTouchShut: false, tapCap: 8, nTaps: 8, tierR: 0, mAlphaR: 0.5, baseShutScale: 1, leastShutScale: 1, farShutScale: 1, turnVal: 0, playing: false, shutFilter: 0, picToDom: { M: I3 } };
     for (const k of Object.keys(told)) delete told[k];
     const passes = run(frame, I3), X = genLog(so21StepToPSU(S), 1); ways.add(passes.passes);
     if (passes.jitter) { assert.ok(z === 1000 && byRim, `${at}: ${JSON.stringify(passes)}`); continue; }   // (its chart is too large for the card's numbers: each moment is folded by itself)

@@ -45,6 +45,7 @@ import './_links-beside.js';
 import { ONE_SQUARE } from './_fluid-card.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
+import { inkSide, SOFTER } from '../src/plan-late.js';
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -6222,6 +6223,74 @@ test('a tablet at a lowered level draws a long smear from a smaller picture, and
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
     env.restore();
+  }
+});
+
+// Mon 28 Dec 2026: the picture of a card that is late gets softer a step at a time (plan-late.js, SOFTER), and every step is to spare the card
+// something and to be the same picture. By the rules that go by so many pixels a moving picture of the half-plane had 1.9 times as many on an
+// iPad at .8 of its size as at .85, and on a laptop's screen one had as many at .7 as whole.
+test('a picture that is softer has fewer pixels in every motion, then a coarser ink, and the flow, the exposures and the passes of the whole one', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'perf.governor': true, 'fluid.fastShutter': true });
+    /** An engine of a class with a view up: `at(step, tier, by, moving)` is what it draws with the picture so many steps softer and `by` further at every frame (0: at rest): how wide it is painted, its two grids, and all that is not to change. */
+    const looksOf = (gpuClass, { isPhone, isTouch }, sig, chart, { W, H, dpr }) => {
+      const env = createMockWebGL2Env({ fboFloatComplete: true });
+      globalThis.screen = { width: W, height: H };
+      globalThis.window = { innerWidth: W, innerHeight: H, matchMedia: () => ({ matches: isTouch }) };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass, isTouch, isPhone });
+      f.setVisible(true);
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { kind } = dom, E = kind === 'E' ? { subtype: euclidSubtype(m), scaleE: 240 } : null;
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      const picToDom = kind === 'S' ? { kind, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : picToDomMatrix(m, dom);
+      const back = {
+        H: (d) => ({ ...picToDom, M: [0, 1, 2].flatMap((i) => [picToDom.M[3 * i] * Math.cosh(d) + picToDom.M[3 * i + 2] * Math.sinh(d), picToDom.M[3 * i + 1], picToDom.M[3 * i] * Math.sinh(d) + picToDom.M[3 * i + 2] * Math.cosh(d)]) }),
+        E: (d) => ({ ...picToDom, Vi: picToDom.Vi.map((x, i) => x + (i === 2 ? d : 0)) }), S: (d) => ({ ...picToDom, view: [Math.cos(d), 0, Math.sin(d), 0, 1, 0, -Math.sin(d), 0, Math.cos(d)] }),
+      }[kind];
+      const frame = (softer, tier, by, moving) => {
+        const args = { tier, gpuClass, isPhone, isTouch, ...moving };
+        f.step(1 / 60, args);
+        f.render({ W, H, dpr, chart, zoom: 1, picToDom, softer, ...E, before: by ? back(by) : null, open: by ? 2 : 0, taps: by ? 8 : 0, ...args });
+      };
+      const at = (...how) => {
+        for (let k = 0; k < 2; k++) frame(how[0], how[1], 0, { movingTouch: false, motionAlpha: 0 });         // (at rest, where the grids are given)
+        for (let k = 0; k < 2; k++) frame(...how);
+        const drawn = env.events.drawArraysCalls;
+        for (let k = 0; k < 2; k++) frame(...how);                    // (two: at level 1 the flow takes a step in every other one)
+        const s = f.stats();
+        return { width: env.createdCanvas.width * s.shutScale, ink: s.dyeRes, flow: s.simRes, taps: Math.max(s.shut?.taps || 0, s.flowTaps?.total || 0), draws: env.events.drawArraysCalls - drawn };
+      };
+      for (let k = 0; k < 12; k++) frame(0, 0, 0);                    // (an engine's first pictures have fewer passes)
+      return { at, done: () => env.restore() };
+    };
+    const hand = (motionAlpha) => ({ movingTouch: true, motionAlpha });
+    const motions = [['at rest', 0], ['under a slow hand', 0.02, hand(0.1)], ['under a quick one', 0.12, hand(0.5)], ['in a flick', 0.6, hand(1)], ['in Play', 0.12, { playing: true }]];
+    const EVERY = [['*642', 'uhp'], ['3333', 'disc'], ['*642', 'band'], ['3333', 'klein'], ['2222', 'plane'], ['*332', 'globe']];
+    for (const [gpuClass, flags, screen, tiers, views] of [
+      ['tablet_high', { isPhone: false, isTouch: true }, { W: 1376, H: 894, dpr: 2 }, [0, 1], EVERY], ['tablet_high', { isPhone: false, isTouch: true }, { W: 747, H: 485.5, dpr: 2 }, [0], EVERY.slice(0, 2)],
+      ['desktop_high', { isPhone: false, isTouch: false }, { W: 1512, H: 860, dpr: 2 }, [0], EVERY], ['mobile_mid', { isPhone: true, isTouch: true }, { W: 448, H: 780, dpr: 2.8 }, [0, 1], EVERY],
+    ]) for (const [sig, chart] of views) {
+      const engine = looksOf(gpuClass, flags, sig, chart, screen);
+      try {
+        for (const tier of tiers) for (const [how, by, moving] of motions) {
+          const seen = SOFTER.map((_, step) => engine.at(step, tier, by, moving)), who = `${gpuClass}, ${sig} (${chart}, ${screen.W} by ${screen.H}) at level ${tier}, ${how}`;
+          SOFTER.forEach(({ size, ink }, step) => {
+            const now = seen[step], whole = seen[0];
+            assert.ok(Math.abs(now.width / whole.width - size) < 0.02, `${who}: ${seen.map((x) => Math.round(x.width)).join(' ')} px wide`);
+            assert.equal(now.ink, inkSide(whole.ink, ink), `${who}: the ink's side`);
+            // (a shorter way in pixels may be laid in one pass, or in fewer moments: never in more)
+            assert.ok(now.flow === whole.flow && now.taps <= whole.taps && now.draws <= whole.draws, `${who}, step ${step}: ${JSON.stringify([whole, now])}`);
+          });
+        }
+      } finally { engine.done(); }
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
   }
 });
 

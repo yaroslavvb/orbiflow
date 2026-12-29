@@ -376,7 +376,7 @@ export function createPageFidelity(deps) {
     if (isAsleep()) return { isFluidNow: false, lastActiveAt, idleTicks };
     const f = frameOf(ctx, blurNow, activeDraw, camAcc.fid);
     noteStreak(f);
-    sampleGovernor(f.t, fluidy());
+    sampleGovernor(f.t, { isFluid: fluidy(), inSight: f.shown2Now });
     readPicture(f);
     sceneMeters.watchRelease(f);
     travel.measureCamera(f);
@@ -431,6 +431,6 @@ export function createPageFidelity(deps) {
     resetFidelityZoom: travel.setZoom,
     getFrameResChanged: () => frameResChanged, getLastGlRendererSeen, isMobileFidelityDevice,
     latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, sizeLatencyCanvas, meterFace, paintLatency,
-    recordFrame, inspectUnfoldSeams: sceneMeters.inspectUnfoldSeams, endStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
+    recordFrame, sampleGovernor, inspectUnfoldSeams: sceneMeters.inspectUnfoldSeams, endStreak, setTopline, syncStats, setScreenWatch, initScreenWatch, paintAfterProbe,
   };
 }

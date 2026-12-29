@@ -520,9 +520,9 @@ test('this tree\'s page: against itself the same; with one number changed, told,
   const build = run('build.mjs', '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet');
   assert.equal(build.status, 0, build.stderr);
   // (the governor's rest, 680 ms after the last frame that moved: src/page-lod.js, scheduleGovRest)
-  const html = fs.readFileSync(at('index.html'), 'utf8'), text = '}, 680);';
+  const html = fs.readFileSync(at('index.html'), 'utf8'), text = 'setTimeout(askForRest, 680);';
   assert.equal(html.split(text).length - 1, 1, `the text to change stands once in the page: ${text} (choose another that a drag comes to)`);
-  fs.writeFileSync(at('changed.html'), html.replace(text, '}, 681);'));
+  fs.writeFileSync(at('changed.html'), html.replace(text, 'setTimeout(askForRest, 681);'));
   const place = { x: 0.52, y: 0.5, type: 'mouse' }, walk = { id: 'a short one', device: 'laptop', address: '#k=2222&print=chain', theme: 'dark', steps: [
     { act: 'down', ...place, x: 0.5 }, { act: 'move', ...place }, { act: 'up', ...place }, { act: 'run', js: 'o.setMain("surface")' }, REST, { act: 'rest', ms: 40 }, ...rest(2),
   ] };

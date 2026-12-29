@@ -80,6 +80,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     parts.meters.recordFrame('pattern', t);
     const gm = view().getGpuMetrics?.() || null;                                // (Draw measures none)
     if (gm) parts.meters.meter.noteGpuMetrics(gm, t);
+    parts.meters.sampleGovernor(t, { isFluid: false });      // (at rest these are the only pictures: a card that is late with them is late too)
     parts.meters.getSkipLog()?.noteFrameRendered?.(gm, { pane: 'pattern', drawPerfT: performance.now() });
   };
   /**

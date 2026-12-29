@@ -1,8 +1,8 @@
 // governor-device.js — the device the quality governor (governor.js) goes by: the flags it was told or found, a touch that
 // lasts, and the card's class, told again as soon as a context names the card. What a class is: device-profile.js.
 
-import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, deviceView, integratedDesk } from './device-profile.js';
-import { pastClass } from './plan-late.js';
+import { detectGovernorDevice, readGlRenderer, readMaxTexSize, classifyGpu, deviceView, integratedDesk, POWERVR_D_RE } from './device-profile.js';
+import { pastClass, softest } from './plan-late.js';
 
 /**
  * The device of one governor, from what createGovernor was given (`opts`): one record, whose fields the governor only reads.
@@ -11,6 +11,7 @@ import { pastClass } from './plan-late.js';
  *                 lasts included, under the class it goes by now. Made again wherever one of those is set, so that no
  *                 lever's call makes one
  *   past          what lies past the class for a card that stays late (src/plan-late.js, pastClass). Made with the view
+ *   softest       how many steps softer its picture can get then (softest, there)
  *   small         a desk's card has shown itself to be an integrated one, whatever its name says: that is its class then
  *   renderer      the card's name, '' until one is known
  *   touchActive   a finger is on the picture
@@ -25,13 +26,17 @@ export function createGovernorDevice(opts) {
   let probed = typeof opts.renderer === 'string' || !getGl;
 
   const device = {
-    gpuInfo: null, view: null, past: '', small: false, touchActive: false,
+    gpuInfo: null, view: null, past: '', softest: 0, small: false, touchActive: false,
     renderer: typeof opts.renderer === 'string' ? opts.renderer.trim() : '',
     isTouch: () => takesTouch || device.touchActive,
     probe, nameCard, touch, showSmall, classify, take,
   };
   const facts = () => ({ isPhone, isTouch: device.isTouch(), maxTextureSize, highResTablet });
-  const makeView = () => { device.view = deviceView(facts(), device.gpuInfo.gpuClass); device.past = pastClass(device.view, device.renderer); };
+  const makeView = () => {
+    device.view = deviceView(facts(), device.gpuInfo.gpuClass);
+    device.past = pastClass(device.view, device.renderer);
+    device.softest = softest(device.view, POWERVR_D_RE.test(device.renderer));
+  };
 
   /** Asks the context for the card's name, until one has answered. Gives whether one did so now. */
   function probe() {

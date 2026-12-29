@@ -3,8 +3,8 @@
 //   lodGov                  the level of detail in hand: how fast the picture goes, which way, what a frame costs the
 //                           script, and the tier and the level that come of it
 //   noteMotion(…)           a frame in which the picture moved: its speed and heading, the tier of the pane's resolution
-//                           (up at once and down with a dwell), the part of its pixels that a small card at the lowest level
-//                           moves it with, and the governor's share of it
+//                           (up at once and down with a dwell), the part of its pixels that a card which is late moves it
+//                           with, and the governor's share of it
 //   noteOwnFrame()          a frame that a print goes on in by itself while the picture stands (the Clocks, Draw): with that part too
 //   noteStill(t)            a frame in which nothing did: back to rest, when no motion has come for a while
 //   resetLodGov()           all of it back to rest
@@ -38,6 +38,8 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
   let restTimer = 0;
   let govRestTimer = 0;
   let shareTimer = 0;
+  let strokeShare = 0, sharedAt = 0;         // the share that a finger's stroke began with, 0 where there is no finger; and when a frame last asked for one
+  let ownFrameAt = -Infinity;                // when a print went on by itself while the picture stood
 
   const lodGov = {
     jsEma: 0,
@@ -74,13 +76,25 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     else if (!restNow) scheduleRestRedraw(untilRest(tNow, page.view.movedAt), fluidOn);
   }
 
+  // The governor is asked for the level's way back until it is due. (It was asked once, 0.7 s after a motion, and a rest counts for it
+  // after four seconds, after late frames twenty: so it never said yes, and what one quick drag had cost stayed until another print or
+  // surface was taken: docs/reports/fixes-that-wait/quality-controllers.md, qc-1.) A motion sets the timer anew.
   function scheduleGovRest() {
     clearTimeout(govRestTimer);
-    govRestTimer = setTimeout(() => {
-      govRestTimer = 0;
-      if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
-      governor.noteRest(performance.now());
-    }, 680);
+    govRestTimer = setTimeout(askForRest, 680);
+  }
+  function askForRest() {
+    govRestTimer = 0;
+    tellRest();
+    // (a hand stands still on the picture: again, for no motion may come after it)
+    if (!govRestTimer && !playCtrl.getPlay() && disc.holding()) scheduleGovRest();
+  }
+  function tellRest() {
+    if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;
+    const now = performance.now(), runs = fluidy() || now - ownFrameAt < 500;
+    if (governor.noteRest(now, { runs })) return;
+    const due = governor.restDueIn(now, { runs });
+    if (due < Infinity) govRestTimer = setTimeout(askForRest, due + 20);
   }
 
   // The part of the screen's pixels that the pane's canvases have while a print moves (plan-late.js, paneShare). A change of it makes them
@@ -92,13 +106,17 @@ export function createPageLod({ page, fluid, disc, playCtrl, governor, fluidy, a
     disc.invalidateSize();
     page.pane.dirty2 = true;
   }
-  function moveWithShare({ tier, isTouch }) {
-    const k = paneShare(tier, { isTouch, isFluid: fluidy() });
+  function moveWithShare({ tier, isTouch, size }) {
+    // (what comes under a finger waits for its next stroke: plan-late.js, paneShare)
+    const now = performance.now(), want = paneShare(tier, { isTouch, isFluid: fluidy(), size }), goesOn = strokeShare > 0 && now - sharedAt < SHARE_REST_MS / 3;
+    sharedAt = now;
+    const k = isTouch && disc.holding() && goesOn ? strokeShare : want;
+    strokeShare = isTouch && disc.holding() ? k : 0;
     setShare(k);
     clearTimeout(shareTimer);
     if (k < 1) shareTimer = setTimeout(() => { setShare(1); lodGov.justRestored = true; drawAgain(false); }, SHARE_REST_MS);
   }
-  const noteOwnFrame = () => moveWithShare(governor.snapshot());
+  const noteOwnFrame = () => { ownFrameAt = performance.now(); moveWithShare(governor.snapshot()); };
 
   function resetLodGov({ redraw = false } = {}) {
     const needRedraw = lodGov.drsTier > 0 || lodGov.lod > 0;
