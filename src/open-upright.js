@@ -13,7 +13,7 @@
 import { PLANES, apply } from './three-planes.js';
 import { seenAt } from './disc-pole.js';
 
-/** How large a ring is, half of how wide a lit line is and of that with the dark round it, px; how strong the two are at the most; and by how many places a ring goes round. (turn-sign.js has the same) */
+/** How large a ring is, half of how wide a lit line is and of that with the dark round it, px; how strong the two are at the most; and by how many places a ring goes round. (On the Pattern both go by the size of its marks, turn-sign.js. The signs that stand here are as large on every screen) */
 const RING_R = 13, CORE = 0.9, EDGE = 1.9, STRENGTH = 0.85, SHADE = 0.6, ROUND = 48;
 /** By the rim of a disc or a globe a place is told no nearer to it than that, of its radius: a cusp is at infinity. */
 const RIM = 1 - 1e-7;
