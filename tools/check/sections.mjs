@@ -397,5 +397,6 @@ export const FILES = [
   'motion/a-turn-with-shift-or-cmd-comes-to-rest-where-the-pattern-stands-upright.mjs',
   'motion/play-keeps-step-with-the-print.mjs',
   'meters/what-a-frame-asks-for-is-counted-to-the-last-call.mjs',
+  'ui/the-inverted-plane-has-infinity-in-the-middle.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

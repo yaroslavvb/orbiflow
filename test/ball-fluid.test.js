@@ -9,6 +9,7 @@ import { placeBig, spotBig, offBy, standing, angleFor } from './_ball-truth.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { axisTurn, mul3 } from '../src/gl-math.js';
+import { euclidChartGeom, FLAT_BALL } from '../src/euclid-chart.js';
 import { nearOf, placeAt, screenAt, turnWay } from '../src/ball-near.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { DISPLAY_E_FS } from '../src/fluid-shaders-display-e.js';
@@ -102,6 +103,36 @@ test('a turning ball, and a zoom: the sheet holds the picture, and its readers t
     }
     assert.ok(was.one > 6 && was.two > 6, `${was.one} read in one pass, ${was.two} in two`);
   } finally { e.end(); }
+});
+
+// (the inverted plane is such a ball, 128 times as large as the page's zoom says and over a plane as many times smaller: euclid-chart.js, FLAT_BALL. Its middle is the plane's infinity itself, where a place has no numbers)
+test('the inverted plane: at rest, and slid and zoomed by a hand, every pixel has the place that is there, by the sheet and by the one pass, and infinity in the middle of the picture is no hole', () => {
+  let looked = 0;
+  for (const sheet of [true, false]) {
+    const e = engine({ 'fluid.riemannSheet': sheet });
+    try {
+      for (const zoom of [0.5, 1, 3, 40]) {
+        const G = euclidChartGeom('inverted', W, H, { subtype: 'wallpaper', zoom, cellScale: Math.SQRT1_2 }), w = standing({ W, H, Z: zoom * FLAT_BALL, d: 0, tilt: 0, about: 0, spin: 0, stereoR: G.stereoR }), v = { ...w, zoom, cellScale: G.cellScale };
+        assert.ok(Math.abs(v.Rpx / G.Rpx - 1) < 1e-12 && Math.hypot(v.cx - G.cx, v.cy - G.cy) < 1e-6 && v.riemannView[8] < -1 + 1e-12, `the picture of the page at ${zoom}`);
+        for (const how of [null, { px: 9 }, { px: 130 }, { log: 0.03 }, { px: 30, log: -0.06 }]) {
+          const step = how && stepOf(v, how), draws = e.draw(v, how && step.before, { chart: 'inverted' }), label = `${JSON.stringify(how)} at ${zoom}, ${sheet ? 'by the sheet' : 'in one pass'}`, off = [], reads = [];
+          const name = !how ? 'shown' : ['bake', 'shut'].find((n) => draws.some((d) => d.src.endsWith(TEXTS[n]))), p = program(draws, name, { uDye: (uv) => { reads.push(uv); return grey; } }), from = name === 'bake' ? p.u.uSheetOff : [0, 0];
+          for (const q of pixels(p.u)) {
+            reads.length = 0; const out = p.sh.run({ gl_FragCoord: [q.frag[0] + from[0], q.frag[1] + from[1], 0, 1] }); assert.ok(out, `${label}: a picture`);
+            if (name === 'shut') reads.forEach((uv, i) => { const at = step.stood(q, (p.u.uOpen * (i + 0.5)) / p.u.uTaps), o = at && inside(at) ? uvOff(v, at, uv) : null; if (o !== null) off.push(o); });
+            else { const o = uvOff(v, q, out.dbg.slice(0, 2)); if (o !== null) off.push(o); }
+          }
+          assert.ok(off.length > 5 && worst(off) < 0.03, `${label}: ${worst(off)} device px off over ${off.length}`); looked += off.length;
+          // (at the point itself the programs have the anchor's own place, over which the finer window may lie: a number, and no more is asked)
+          for (const [dx, dy] of [[0, 0], [0.25, 0.25], [1, 0], [-3, 2]]) {
+            const [kx, ky] = p.u.uInvPxScale, { o } = p.sh.run({ gl_FragCoord: [(W / 2 + dx) / kx + from[0], (H / 2 + dy) / ky + from[1], 0, 1] });
+            assert.ok(o.every(Number.isFinite) && (dx === 0 || (o[3] > (name === 'bake' ? 0.45 : 0.99) && o[0] > 0.05)), `${label}: ${dx}, ${dy} px from infinity ${o}`);
+          }
+        }
+      }
+    } finally { e.end(); }
+  }
+  assert.ok(looked > 500, `${looked} places`);
 });
 
 test('the one pass, where there is no sheet: a turn, a zoom, both at once, and Play that turns the plane about a place of the picture', () => {
