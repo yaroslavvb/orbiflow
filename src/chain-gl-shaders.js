@@ -1303,8 +1303,8 @@ void main() {
     }
   }
 
-  // (a chosen line, vDash.y 1, keeps its width: it is there to be found)
-  float cov, wide = uChart == 3 || (vDash.x <= 0.0 && vDash.y > 0.5) ? vP0.w : min(vP0.w, 0.5 * uLineRoom * unitHere());
+  // (a chosen line, vDash.y 1, keeps its width: it is there to be found. And one of a surface that is all funnel has no copy to be measured by, and no end to its room: chain-gl-insts.js, bindChartProgram)
+  float cov, wide = uChart == 3 || uLineRoom > 1e5 || (vDash.x <= 0.0 && vDash.y > 0.5) ? vP0.w : min(vP0.w, 0.5 * uLineRoom * unitHere());
   if (surfDash) {
     float per = vTip0.x, dash = vTip0.y;
     float sShifted = uChart == 3 ? sSurf : (sSurf + vTip0.z);
