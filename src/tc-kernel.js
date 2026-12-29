@@ -16,6 +16,12 @@
 // way: the jets of the copies that turn time round catch what those of the others blow, by a film of the last period
 // (tcTurnOf, fluid-turn-gl.js).
 //
+// And time by itself may move the colours, without anything moving in space (tc-store.js, `step`):
+//     ink(x, t + a beat) = ρˢ · ink(x, t),        ρ: every colour one on.
+// His ask of Mon 28 Dec 2026, 18:27: "advancing by half a period, also rotates the colors". It needs no copy of the surface, for the flow has no
+// colours: it comes round with every beat, and each blow of a jet is of the next colour. The period T of the law above is as many beats as it takes until the
+// colours are back too, and what a copy does within a beat is told apart from what its offsets say (`flow` and `vals`: tc-group.js, flowValue).
+//
 // This module finds the generators (from the walls of the surface's own piece), checks an assignment, and gives
 // fluid-domain.js what it needs to build the kernel's piece, and jets.js what it needs to lay the copies.
 // Pure: no DOM, no WebGL.
@@ -26,9 +32,9 @@ import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, dirichletFaces, dirichletCell,
-  standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
+  standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
-import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, TC_PERIOD } from './tc-store.js';
+import { tcGet, tcImages, tcInfo, tcIsPlain, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
 import { inksCanCross } from './color-sym.js';
 import { nowMs } from './browser.js';
@@ -767,8 +773,8 @@ let asked = { uid: -1, word: '' };
 export const tcEachAsked = (word) => { asked = { uid: tcUid(), word }; };
 /** And as it stands now: { each, on }, on: the last plan (null: none was made of the assignment yet, and it is what the address has said). */
 export const tcEachNow = () => (last?.uid === tcUid() ? { each: last.tc.each, on: last.tc } : { each: eachAnew(asked.uid === tcUid() ? asked.word : ''), on: null });
-/** What of an assignment's text (tcText) is of the colours, and what of the time, with the generators that they are said in. */
-const halvesOf = (text) => { const parts = text.split('_'), of = (kinds) => parts.filter((x) => kinds.includes(x[0])).join('_'); return { color: of('gcp'), time: of('gt') }; };
+/** What of an assignment's text (tcText) is of the colours, and what of the time, with the generators that they are said in. (The step is of neither, for the offsets stay what they are as it comes and goes) */
+const halvesOf = (text) => { const parts = text.split('_').map((x) => (x[0] === 'g' ? x.split('.')[0] : x)).filter((x) => x !== 'g0'), of = (kinds) => parts.filter((x) => kinds.includes(x[0])).join('_'); return { color: of('gcp'), time: of('gt') }; };
 /** The assignment `tc` is another one than the last, on the same piece: a half of it that is the same, word for word, leaves the jets what they had of it. (After a cut the colours of 9 of 12 jets went with an offset in time that was put on beside them) */
 function sharedWith(tc, before) {
   if (!before || before.uid === tc.uid || before.sig !== tc.sig || before.kind !== tc.kind || before.pantsKey !== tc.pantsKey || !before.each.of.size) return null;
@@ -943,9 +949,12 @@ function expressIn(base, a, stdVals) {
  * assignment, another surface's, one that fits no map, or one too large), and tcInfo says which. Else
  *   { kind, index, tc, domain (E, S: the kernel's domain, ready; H: fluid-domain.js builds it from tc.walls) }
  * `tc` is what the kernel's domain carries for the jets and the view:
- *   n, m, period   how many colours, how many parts of the period, the period (seconds). 1 where no symmetry moves a
+ *   n, m           how many colours, and how many parts of the period. 1 where no symmetry moves a
  *                  colour, or costs time, whatever count the card shows: `m > 1` is "there is a timing"
+ *   step, beats    by how many colours all of the picture is on a beat later, and how many beats the period has (0 and 1: time moves none)
+ *   period         a beat (seconds), after which the flow is back. The colours are too after `beats` of them, and that is the period that `m` cuts
  *   vals, N, mul, inv   the values φ takes ({ p, t } each), how many, and their table of products and inverses
+ *   flow           what the copy of each value does within a beat, { p, t } with t in m-th parts of that (tc-group.js, flowValue); `vals` itself where time moves no colour
  *   reps[v]        one symmetry of the surface with the value v (a near one)
  *   walls          the walls of the surface's own piece: { g, gInv, w (where g carries p0), vi (g's value) }
  *   mirrors        those of them that are mirrors: { M, vi }
@@ -1182,18 +1191,19 @@ function planOf(base, sig, link, clocks) {
   const limit = clocks ? CLOCK_MAX_INDEX : tcFluidLimit(base);
   // Count only up to the existing Clocks bound even on an untrusted link.
   // This lets the card distinguish the requested count from the renderer limit.
-  const Q = imageOf(images, m, CLOCK_MAX_INDEX);
+  // (a surface with no generator has its colours too where time moves them)
+  const Q = imageOf(images, m, CLOCK_MAX_INDEX, n), step = tcStep(a), beats = tcBeats(a), flow = Q && step ? Q.list.map((v) => flowValue(v, m, beats, step)) : Q?.list;
   if (!Q && clocks) return fail('More than ' + CLOCK_MAX_INDEX + ' different copies for the Clocks.');
   // (the fluid needs a copy for each time alone where its walls can carry the colours: tc-inks.js)
-  const count = !Q ? 'over ' + CLOCK_MAX_INDEX : !clocks && inksCanCross({ kind: grp.kind, turns: Q.list.some((v) => v.r), vals: Q.list }) ? new Set(Q.list.map((v) => v.t)).size : Q.list.length;
+  const count = !Q ? 'over ' + CLOCK_MAX_INDEX : !clocks && inksCanCross({ kind: grp.kind, turns: Q.list.some((v) => v.r), vals: flow }) ? new Set(flow.map((v) => v.t)).size : Q.list.length;
   if (!Q || count > limit) {
     return fail('Too many different copies for Jets (' + count + ' needed). This surface allows no more than ' + limit + '. Try fewer colors or time steps.');
   }
   const N = Q.list.length, { mul: mulTab, inv: invTab } = tablesOf(Q, m);
   const kind = grp.kind, p0 = grp.p0;
   const tc = {
-    kind, sig, text, uid, clocks, n, m, period: TC_PERIOD, generic: !!a.generic, set: a.set,
-    vals: Q.list, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
+    kind, sig, text, uid, clocks, n, m, step, beats, period: TC_PERIOD, generic: !!a.generic, set: a.set,
+    vals: Q.list, flow, index: Q.index, N, mul: mulTab, inv: invTab, reps: null, base, p0: Array.from(p0), scale: grp.scale,
     turns: Q.list.some((v) => v.r),   // (some copy runs its round backwards)
     gens: gens.map((g) => ({ M: g.M, what: g.what, name: g.name })), std: ok.std,
     pantsKey: link && link.pantsKey ? link.pantsKey : '', shape: (link && link.shape) || null, told: link?.told || null, prev: null, laid: null, each: null,
@@ -1219,7 +1229,7 @@ function planOf(base, sig, link, clocks) {
 
   if (kind === 'H') {
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
+    tc.hold = heldRound(tcHoldCurved(kind, gens, images, tc.period / m, uid, m, tc), tc);
     // (and what the jets of the copies that turn time round catch by: fluid-turn-gl.js)
     tc.turn = tcTurnOf(tc);
     // (the view stays on the copy it stood on, tcViewInto; also where the piece could not be laid over the last one: the
@@ -1234,7 +1244,7 @@ function planOf(base, sig, link, clocks) {
     const group = grp.els.filter((M) => valOf(M) === 0);
     if (group.length * N !== grp.els.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
     // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-    tc.hold = tcHoldCurved(kind, gens, images, tc.period / m, uid, m);
+    tc.hold = heldRound(tcHoldCurved(kind, gens, images, tc.period / m, uid, m, tc), tc);
     tc.turn = tcTurnOf(tc);
     return { kind, index: N, tc, domain: { ...base, group, tc } };
   }
@@ -1245,7 +1255,7 @@ function planOf(base, sig, link, clocks) {
     const syms = base.syms.filter((s) => valOf(symPlane(base, s)) === 0);
     if (syms.length * N !== base.syms.length) return fail('The symmetries that cost nothing are not one in ' + N + ' of all.');
     // (a turn about the square's middle is a map of the square whatever its angle: no shuffle in whole numbers, as on a torus)
-    tc.hold = tcHoldOf(gens, images, tc.period / m, base.inv, base.e1, base.e2, uid, m, onCell);
+    tc.hold = heldRound(tcHoldOf(gens, images, tc.period / m, base.inv, base.e1, base.e2, uid, m, onCell, tc), tc);
     tc.turn = tcTurnOf(tc, { inv: base.inv, E1: base.e1, E2: base.e2 });
     const turns = syms.filter((s) => s.det > 0).length;
     return { kind, index: N, tc, domain: { ...base, syms, rosette: { ...base.rosette, n: turns, mirror: syms.length > turns }, tc } };
@@ -1278,15 +1288,15 @@ function planOf(base, sig, link, clocks) {
   // (`area`: the area of the surface that the symmetries that cost nothing make, N of the surface's own; `tcCells`:
   // how many of the old torus the new one holds)
   // (what the fluid may be held to, fluid-hold-gl.js: the generators that cost time or move a colour)
-  tc.hold = tcHoldOf(gens, images, tc.period / m, inv, E1, E2, uid, m);
+  tc.hold = tcHoldOf(gens, images, tc.period / m, inv, E1, E2, uid, m, onTorus, tc);
   // A map that does not preserve the simulation lattice cannot be enforced.
   // Keep the source schedule, but never present a partial hold as the full law.
   // (what is asked of the hold: heldSet's symmetries that cost time or move a colour; the generators themselves,
   // where none turns time round)
-  if (!clocks && (tc.hold?.list.length || 0) !== heldSet('E', gens, images, m).filter(heldCosts).length) {
+  if (!clocks && (tc.hold?.list.length || 0) !== heldIn('E', gens, images, m, tc).length) {
     tc.hold = null;
     tc.holdProblem = 'No loop found. A generator does not preserve this grid.';
-  }
+  } else tc.hold = heldRound(tc.hold, tc);
   // (and what the jets of the copies that turn time round catch by: fluid-turn-gl.js)
   tc.turn = tcTurnOf(tc, { inv, E1, E2 });
   // (the two keep what has flowed, and know their piece by a key. After a Cut of 2222 that lies turned against the piece, or a slide aside, and is of no use, also where all the numbers of the new one are the old one's)
@@ -1335,6 +1345,12 @@ export function heldSet(kind, gens, images, m) {
 }
 
 /**
+ * Those of them that cost something, each with what it is to the flow. (Their products are made of what the offsets say, and only what comes of that is told so: tc-group.js, flowValue. The other way round a product under a
+ * reversal lost its colours.) `rule`: a plan's { beats, step }, or nothing where time moves no colour.
+ */
+const heldIn = (kind, gens, images, m, { beats = 1, step = 0 } = {}) => heldSet(kind, gens, images, m).filter(({ v }) => v).map((g) => ({ ...g, v: flowValue(g.v, m, beats, step) })).filter(heldCosts);
+
+/**
  * The law of an assignment as the fluid's torus can be held to it (flat surfaces; fluid-hold-gl.js): for each
  * generator g that costs time or moves a colour, the flow now at x is the flow of τ(g) parts of the period ago at
  * g⁻¹ x, carried by g. Each entry is g⁻¹ in the torus's own coordinates, u ↦ M u + t (M whole numbers, by rows),
@@ -1342,14 +1358,13 @@ export function heldSet(kind, gens, images, m) {
  * (`p`, which the engine does not use: the flow has no colour; the checks of the law read it):
  *   { part (seconds), key, list: [{ M, t, A, parts, p }…] }   (all active generators, or null)
  * `gens`: the generators as motions of the plane; `images`: their values; `inv`, `E1`, `E2`: the torus's cell. `on`:
- * how a motion lies in it. A rosette's square takes a turn about its middle in any numbers, whole or not (onCell).
+ * how a motion lies in it. A rosette's square takes a turn about its middle in any numbers, whole or not (onCell). `rule`: heldIn's.
  */
-export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0, on = onTorus) {
+export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0, on = onTorus, rule = undefined) {
   const list = [];
-  heldSet('E', gens, images, m).forEach((g) => {
-    const v = g.v;
-    if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
-    const laid = on(invIso('E', g.M), inv, E1, E2);
+  // (one that costs nothing is not among them: the fluid's piece has it already)
+  heldIn('E', gens, images, m, rule).forEach(({ M, v }) => {
+    const laid = on(invIso('E', M), inv, E1, E2);
     if (laid) list.push({ ...laid, parts: v.t, p: v.p.slice() });        // (one that does not keep the torus is not held)
   });
   if (!list.length) return null;
@@ -1365,24 +1380,30 @@ export function tcHoldOf(gens, images, part, inv, E1, E2, uid = 0, m = 0, on = o
  * costs nothing brings that back into the fluid's piece; on the sphere, whose fluid holds the whole sphere, g⁻¹ is
  * used as it is.
  */
-export function tcHoldCurved(kind, gens, images, part, uid = 0, m = 0) {
-  const list = [];
-  heldSet(kind, gens, images, m).forEach((g) => {
-    const v = g.v;
-    if (!heldCosts(g)) return;                                           // (costs nothing: the fluid's piece has it already)
-    list.push({ G: invIso(kind, g.M), parts: v.t, p: v.p.slice() });
-  });
-  if (!list.length) return null;
-  return heldTo(kind, part, list, uid);
+export function tcHoldCurved(kind, gens, images, part, uid = 0, m = 0, rule = undefined) {
+  const list = heldIn(kind, gens, images, m, rule).map(({ M, v }) => ({ G: invIso(kind, M), parts: v.t, p: v.p.slice() }));
+  return list.length ? heldTo(kind, part, list, uid) : null;
 }
 const heldTo = (kind, part, list, uid) => ({ kind, part, list, uid, key: uid + '|' + kind + '|' + list.map((g) => g.G.map((x) => x.toFixed(7)).join(',') + '/' + g.parts).join(';') });
 
 /**
+ * Where time moves the colours, one thing more, after the generators': the flow is what it was a beat ago. The next blow is then the same one in the next colours, and it is what the ink of now is measured by, too (tc-probes.js: `p`).
+ * (Read off the running Jets of 442 with two colours, Mon 28 Dec 2026: a beat ago with its colours turned was 9.2 of 255 from now with this, and 11.6 without.) It costs what any offset in time does.
+ */
+function heldRound(hold, { kind, uid, period, m, n, step }) {
+  if (!step) return hold;
+  const flat = kind === 'E', beat = { ...(flat ? { M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] } : { G: I3.slice() }), parts: m, p: permShift(n, step) };
+  const { list, key, ...h } = hold || { ...(flat ? null : { kind, uid }), part: period / m, list: [], key: `${uid}|${flat ? '' : kind}` };
+  return { ...h, list: [...list, beat], key: `${key}|beat` };
+}
+
+/**
  * The same where the fluid keeps each time on a sheet of its own (fluid-sheets.js). There a place has the same spot on every sheet, so what all the generators ask is one thing: that a sheet has what the one before it had one step of the times ago.
- * `on`: so many sheets on is that one, counted round.
+ * `on`: so many sheets on is that one, counted round. (The times are parts of the whole period, and where that has several beats the flow of one step ago is that of a part of a beat ago: tc-inks.js, withSheets. Once round the sheets it may be some beats, and
+ * so the one ago is asked for besides.)
  */
 export const tcHoldSheets = (tc, sheets) => {
-  const h = heldTo('H', tc.period / tc.m, [{ G: I3.slice(), parts: tc.m / sheets, on: sheets - 1, p: permId(tc.n) }], tc.uid);
+  const { beats = 1, m } = tc, h = heldRound(heldTo('H', tc.period / m, [{ G: I3.slice(), parts: (beats * (m / sheets)) % m, on: sheets - 1, p: permId(tc.n) }], tc.uid), tc);
   return { ...h, key: `${h.key}|${sheets} sheets` };
 };
 
@@ -1401,6 +1422,7 @@ export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) =
  *   at      the parts of the period in ρ's value, each `part` seconds: a place y of a copy that runs backwards has at
  *           the time s what the place ρ⁻¹ y had at the time  at · part − s  (tc-group.js: a value's part in time)
  *   p       how ρ moves the colours (null: not at all), of `n`
+ *   step    where time by itself moves them, by how many a beat (`at` and `p` are then the flow's own, `period` is a beat, and so is the film: tc-turn.js, turnOdd)
  *   walls   the walls of the surface's own piece: { w, gInv, r }, r = 1 where the symmetry across turns time round
  *   p0      the point they are the walls about
  *   lat     a flat surface's own lattice: { e1, e2, inv, ra, rb }, ra and rb = 1 where its slide turns time round. A strip
@@ -1414,17 +1436,17 @@ export const tcHoldMoved = (h, S, Si) => heldTo(h.kind, h.part, h.list.map((g) =
  */
 export function tcTurnOf(tc, cell = null) {
   if (!tc || !tc.turns || !tc.reps || tc.walls.length > TURN_MAX_WALLS) return null;
-  const { kind, vals, reps, N, m } = tc, still = (v) => v.p.every((x, c) => x === c);
+  const { kind, vals, reps, N, m } = tc, flow = flowOf(tc), still = (v) => v.p.every((x, c) => x === c);
   let vi = -1, least = Infinity;
   for (let v = 0; v < N; v++) {
     if (!vals[v].r) continue;
-    const score = (still(vals[v]) ? 0 : 1e6) + moveOf(kind, reps[v], tc.p0);
+    const score = (still(flow[v]) ? 0 : 1e6) + moveOf(kind, reps[v], tc.p0);
     if (score < least) { least = score; vi = v; }
   }
   if (vi < 0) return null;
-  const v = vals[vi], G = invIso(kind, reps[vi]);
+  const v = flow[vi], G = invIso(kind, reps[vi]);
   const turn = {
-    kind, vi, G, at: v.t, part: tc.period / m, period: tc.period, p: still(v) ? null : v.p.slice(), n: tc.n,
+    kind, vi, G, at: v.t, part: tc.period / m, period: tc.period, p: still(v) ? null : v.p.slice(), n: tc.n, ...(tc.step ? { step: tc.step } : null),
     walls: tc.walls.map((wl) => ({ w: Array.from(wl.w), gInv: Array.from(wl.gInv), r: vals[wl.vi].r ? 1 : 0 })),
     p0: Array.from(tc.p0), lat: null, flat: null, pre: null, uid: tc.uid, key: '',
   };

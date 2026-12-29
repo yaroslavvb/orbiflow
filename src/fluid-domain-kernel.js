@@ -39,10 +39,13 @@ let lastWay = { id: '', way: '' };
  *
  * Where the grid does not hold it: the piece of the times alone, with the colours carried over its walls (tc-inks.js), which without any times is the surface's own; or, where there are no colours, or such that cannot be carried, the piece round another
  * point. And where that is too large as well: the surface's own piece, with a sheet of the fluid's pictures for each time (fluid-sheets.js), which it always has room for. What cannot have sheets (tc-inks.js, canHaveSheets) is not shown.
+ *
+ * Where time alone moves the colours, and no symmetry does, there is one copy, and a closed surface's piece is its own as it stands. (Walked for anew it was refused as too large on seven handles, and there it is what the Jets without colours run on.)
  */
 export function kernelDomainH(base, plan) {
   const { tc } = plan, id = tc.sig + '|' + tc.uid, canInk = inksCanCross(tc), way = lastWay.id === id ? lastWay.way : '';
   if (!tc.walls.length) return 'This surface has no piece to copy.';
+  if (tc.N === 1 && !isOpen(base)) return { ...base, tc };
   const took = (by, d) => { lastWay = { id, way: by }; return d; }, onSheets = () => (canHaveSheets(tc) ? sheetedDomainH(base, tc) : '');
   // (under a slider what is on sheets stays there, and no piece of copies is looked for at each of its steps)
   const kept = way === 'sheets' ? onSheets() : '';

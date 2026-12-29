@@ -15,12 +15,16 @@
 // The maps are those of a wheel of inks. An offset turns it, and so does what flips it: every permutation of two colours or three, and of more those that keep who stands beside
 // whom. For another one, and where time turns round (the film of the last period holds its ink as it is: fluid-turn-gl.js), there are the copies alone.
 //
+// Where time by itself moves the colours (tc-store.js, `step`) the times are those within a beat, for with each beat the flow comes round: an offset of a whole beat is another colour and no other time, and is carried over the walls as one (tc-group.js, flowValue).
+//
 // And where the copies for the times do not fit either, each time has a sheet of its own in the fluid's pictures (fluid-sheets.js): the piece is the surface's own again, and its walls lead from sheet to sheet as they lead from colour to colour.
 
 import { ORIGIN, mul, apply, inv, toOrigin } from './hyp.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { tcLocate, tcHoldSheets } from './tc-kernel.js';
-import { wheelOf, wheelOnSheets, wheelCode, wallCode, crossInk, inksCanCross, turnInk, turnInkBack } from './color-sym.js';
+import { flowOf, mod, permMul, permShift } from './tc-group.js';
+import { wheelOf, wheelOnSheets, wheelCode, wallCode, crossInk, inkOfCode, turnInk, turnInkBack } from './color-sym.js';
+import { tcRecolour } from './ink-palette.js';
 import { MOST_SHEETS } from './fluid-sheets.js';
 
 /** How many copies of the surface's own piece the fluid keeps on the piece `d`: one for each value of its assignment, or where the colours are carried over its walls one for each time. */
@@ -34,24 +38,28 @@ export const copiesOnGrid = (d) => (sheetsOf(d) ? 1 : copiesOn(d));
 export const isAlone = (d) => !d.tc || copiesOnGrid(d) === 1;
 
 /**
- * The part of the assignment `tc` that is in time, told as a plan of its own: { …tc, N, vals, mul, inv, reps, walls, hold }, one value to each time, with the least of its values in `tc` as `first`.
- * (A colour and a time are two factors, so times multiply by themselves.) Of what the fluid is held to (tc-kernel.js, tcHoldCurved) that is left which costs time.
+ * The part of the assignment `tc` that is in time, told as a plan of its own: { …tc, N, vals, flow, mul, inv, reps, walls, hold }, one value to each time, with the least of its values in `tc` as `first`.
+ * (A colour and a time are two factors, so times multiply by themselves; and the times within a beat do too.) Of what the fluid is held to (tc-kernel.js, tcHoldCurved) that is left which costs time.
+ * `by`: the values whose times are meant, those within a beat, or the offsets' own (tc.vals).
  */
-export function timesOf(tc) {
-  const { N, vals, mul: table } = tc, first = [], of = vals.map(({ t }, v) => { const at = first.findIndex((x) => vals[x].t === t); return at < 0 ? first.push(v) - 1 : at; }), n = first.length;
-  const list = tc.hold ? tc.hold.list.filter((g) => g.parts) : [];
+export function timesOf(tc, by = flowOf(tc)) {
+  const { N, vals, mul: table } = tc, first = [], of = by.map(({ t }, v) => { const at = first.findIndex((x) => by[x].t === t); return at < 0 ? first.push(v) - 1 : at; }), n = first.length;
+  const list = tc.hold ? tc.hold.list.filter((g) => g.parts) : [], inTime = (from) => first.map((v) => ({ p: from[v].p.map((_, c) => c), t: from[v].t }));
   return {
-    ...tc, N: n, first, vals: first.map((v) => ({ p: vals[v].p.map((_, c) => c), t: vals[v].t })),
+    ...tc, N: n, first, vals: inTime(vals), flow: inTime(flowOf(tc)),
     mul: Int16Array.from({ length: n * n }, (_, i) => of[table[first[Math.floor(i / n)] * N + first[i % n]]]), inv: Int16Array.from(first, (v) => of[tc.inv[v]]),
     reps: first.map((v) => tc.reps[v]), walls: tc.walls.map((wl) => ({ ...wl, vi: of[wl.vi] })), hold: list.length ? { ...tc.hold, list, key: tc.hold.key + '|times' } : null,
   };
 }
 
-/** Whether each time of the assignment `tc` can have a sheet of its own, with its colours over the walls. (Not where time turns round: a copy that runs backwards catches what another blows, by a film of one grid.) */
-export const canHaveSheets = (tc) => tc.kind === 'H' && !tc.turns && timesOf(tc).N > 1 && timesOf(tc).N <= MOST_SHEETS && (inksCanCross(tc) || tc.vals.every(({ p }) => p.every((x, c) => x === c)));
+/**
+ * Whether each time of the assignment `tc` can have a sheet of its own, with its colours over the walls. (Not where time turns round: a copy that runs backwards catches what another blows, by a film of one grid.)
+ * The sheets are for the times of the whole period, the offsets' own, also where that has several beats: they are counted round, and once round a beat alone every colour would have moved. So there are as many as the same offsets have without a step.
+ */
+export const canHaveSheets = (tc) => { const { N } = timesOf(tc, tc.vals); return tc.kind === 'H' && !tc.turns && N > 1 && N <= MOST_SHEETS && tc.vals.every(({ p }) => wheelCode(p) >= 0); };
 
 /** And told so, no time at all: one copy, as the piece itself is that has a sheet for each. */
-export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals[0].p, t: 0 }], mul: Int16Array.of(0), inv: Int16Array.of(0), reps: [tc.reps[0]], walls: tc.walls.map((wl) => ({ ...wl, vi: 0 })), hold: null });
+export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals[0].p, t: 0 }], flow: [{ p: tc.vals[0].p, t: 0 }], mul: Int16Array.of(0), inv: Int16Array.of(0), reps: [tc.reps[0]], walls: tc.walls.map((wl) => ({ ...wl, vi: 0 })), hold: null });
 
 /**
  * The fluid's piece `d` of the times of `tc` alone (timesOf), with the colours of `tc` carried over its walls: each wall with the number of what the copy behind it has (`colorSwap`), and
@@ -60,15 +68,15 @@ export const noTimesOf = (tc) => ({ ...tc, N: 1, first: [0], vals: [{ p: tc.vals
 export function withInks(d, tc, times) {
   tc.hold = times.hold;
   tc.turn = null;
-  return carried(d, tc, { N: times.N, first: times.first }, wheelOf(tc.n), 0);
+  return carried(d, tc, { N: times.N, first: times.first }, wheelOf(tc.n), 0, flowOf(tc));
 }
 /** The surface's own piece `d` with the colours of `tc` over its walls, and a sheet for each of its times: the k-th has what the first shows k steps later. The least of the values at that time is its `first`. */
 export function withSheets(own, tc) {
   const d = { ...own, ...clearOfSides(own) };
-  const { N, vals, first } = timesOf(tc), step = tc.m / N;
+  const { N, vals, first } = timesOf(tc, tc.vals), step = tc.m / N;
   tc.hold = tcHoldSheets(tc, N);
   tc.turn = null;
-  return carried(d, tc, { N, first: first.slice().sort((a, b) => vals[first.indexOf(a)].t - vals[first.indexOf(b)].t) }, wheelOnSheets(tc.n, N), step);
+  return carried(d, tc, { N, first: first.slice().sort((a, b) => vals[first.indexOf(a)].t - vals[first.indexOf(b)].t) }, wheelOnSheets(tc.n, N), step, tc.vals);
 }
 /**
  * The box of the disc that the pictures of the piece show, where each square has one. It ends by the rim of the disc, at RIM (polyBoundingBox), and where the piece comes as near to that as the box does a place by its side was read with what lies across it:
@@ -79,10 +87,10 @@ function clearOfSides({ domCenter: c, domHalf: h }) {
   const side = (i, to) => { const x = to * (c[i] + to * h[i]); return x > RIM - 1e-6 ? BEYOND : x; }, ends = [0, 1].map((i) => [side(i, -1), side(i, 1)]);
   return { domCenter: ends.map(([a, b]) => (b - a) / 2), domHalf: ends.map(([a, b]) => (a + b) / 2), ownHalf: h };
 }
-/** (`step`: so many parts of the period from one sheet to the next) */
-function carried(d, tc, times, sym, step) {
+/** (`step`: so many parts of the period from one sheet to the next; `by`: the values of the symmetries across the walls as this piece has them) */
+function carried(d, tc, times, sym, step, by) {
   const own = d.mid ? (g) => mul(mul(d.midInv, g), d.mid) : (g) => g;   // (a wall in the frame of the surface's own piece, in which `tc` knows its symmetries)
-  const over = (g) => { const { p, t } = tc.vals[tcLocate(tc, apply(own(g), ORIGIN)).vi]; return wallCode(sym, wheelCode(p), step ? t / step : 0); };
+  const over = (g) => { const { p, t } = by[tcLocate(tc, apply(own(g), ORIGIN)).vi]; return wallCode(sym, wheelCode(p), step ? t / step : 0); };
   return { ...d, tc, cusps: [], times, colorSym: sym, walls: d.walls.map((wall) => ({ ...wall, colorSwap: over(wall.g) })), _nearbyGroup: null };   // (what is kept of the walls' products says nothing of sheets: fluid-domain-copies.js)
 }
 
@@ -121,6 +129,16 @@ export function wayToSheet({ tc, times: { N }, mid, midInv }, pic, s) {
 export function specksBetween(a, b, { M, from = 0 }) {
   const back = M ? inv(M) : [1, 0, 0, 0, 1, 0, 0, 0, 1], stood = { colorPerm: [0, 0, from] };
   return { ways: sheetsOf(a) ? Array.from({ length: sheetsOf(a) }, (_, s) => mul(back, wayToSheet(a, stood, s).g)) : [back], spread: !!sheetsOf(b) && a.tc?.uid !== b.tc.uid };
+}
+
+/**
+ * An ink that is laid on the piece `d`, as it is laid there again `beats` beats later (or, below 0, so many before): so many steps of its assignment on. Where the walls carry the colours the ink is as the piece has it at home, and that is a turn of their
+ * wheel, which a wall's own turn does not mind. Elsewhere the hue is turned as a copy's is, `perm` first where it is a copy's (null: it is where it was laid).
+ */
+export function inkLater({ tc: { n, step = 0 }, times, colorSym: sym }, rgb, beats, perm = null) {
+  const on = mod(step * beats, n), by = on ? permShift(n, on) : null;
+  if (times) return by ? turnInk(sym, rgb, inkOfCode(sym, wheelCode(by))) : rgb;
+  return tcRecolour(n, rgb, by && perm ? permMul(by, perm) : by || perm);
 }
 
 /** Of the nozzles laid in every copy of the surface (jet-copies.js, tcNozzles) those that stand on the piece `d`. */
