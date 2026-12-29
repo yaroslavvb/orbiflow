@@ -17,8 +17,8 @@ async function evenOn(views, what) {
     const { ctx, page } = await pageOn(id, hash, { ms }), r = await evenPace(page, { lead: hash === HIS ? 100 : 0 }).finally(() => ctx.close());
     const line = `${name}, ${id}, a card ${ms === LATE ? 'that is late' : 'in time'}, level ${r.level}: ${(100 * r.stands).toFixed(2)} % of what changes stands and leaps, ${r.pops} pops; ${r.moves.toFixed(1)} of 255 a frame over ${(100 * r.part).toFixed(0)} % of the picture`;
     said.push(line);
-    // (on the build before 58 % in his view on a late card and 60 on one in time, 41 in Peirce's square, 33 on Lambert's disc, 6 on the hemisphere, 5 on the globe four times nearer, and 0.7 on the globe at 1.6, where the window
-    //  leaves but a rim. Now 0.12 at the most, and on the two planes 0.03, as it was. And the page counted 5 pops in the 121 pictures of his view on a late card)
+    // (on the build before 63 % in his view on a late card, with 6 pops in 121 pictures, and 67 on one in time; 42 in Peirce's square, 38 on Mercator's strip, 34 on Lambert's disc, 31 on Lee's triangle, 7 on the hemisphere, 5 on the globe
+    //  four times nearer, and 0.7 on the globe at 1.6, where the window leaves but a rim. 58 at the iPad's size, 46 and 39 on the two phones, 51 with an offset. Now 0.05 at the most, and on the two planes 0.02, as it was)
     if (!(r.window && r.part > 0.05 && r.stands < 0.003 && r.pops === 0 && r.level === level && (id !== 'laptop' || r.hot === (ms === LATE)))) bad.push(`${line}${r.window ? '' : '; it has no window'}${r.level !== level || (id === 'laptop' && r.hot !== (ms === LATE)) ? '; the page takes the card for another' : ''}`);
   }
   ok(bad.length === 0, what, bad.length ? bad.join(' | ') : said.join(' | '));
