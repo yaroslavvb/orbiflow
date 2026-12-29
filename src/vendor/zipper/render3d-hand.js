@@ -1,13 +1,14 @@
 // render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view and lets it spin on, two fingers, a wheel
-// or a trackpad zoom and roll it, the keys do either, a double tap glides home.
+// or a trackpad zoom and roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js).
 
+import { createTaps } from '../../two-taps.js';
 import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 
-const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, + or − to zoom; double-tap, 0 or Home to reset.';
+const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, double-tap, + or − to zoom; 0 or Home to reset.';
 
 /** The canvas of one pane (createRenderer's record) made ready for a hand, and listened to. */
-export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, resetView, schedule, invalidate }) {
-  const { canvas, labelLayer, cam, expo, input } = pane;
+export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, resetView, schedule, invalidate }) {
+  const { canvas, labelLayer, cam, expo, input } = pane, taps = createTaps();
 
   function sensitivity() {
     const s = Math.PI / (0.85 * Math.max(1, Math.min(pane.cssW, pane.cssH)));
@@ -39,7 +40,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
   function zoomBy(dl, now) {               // add dl to the log zoom target; elastic beyond the limits
     cam.wheelAt = now; cam.glide = null;
     if (pane.still) {                      // reduced motion: the zoom is set at once, and stops at its limits
-      cam.zl = cam.zlRaw = Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw + dl)); cam.zlVel = 0;
+      cam.zlRaw = Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw + dl)); zoomIs(cam.zlRaw); cam.zlVel = 0;
       expo.cut = true;                     // (a jump: drawn sharp)
       touchCamera(); invalidate();
       return;
@@ -70,7 +71,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       input.tap = { t: now, x: e.clientX, y: e.clientY, moved: false, type: e.pointerType };
       canvas.style.cursor = 'grabbing';
     } else {
-      input.tap = null; input.lastTap = null; input.hist.length = 0;
+      input.tap = null; taps.forget(); input.hist.length = 0;
       input.pinching = true; input.pinch = pinchState();
     }
   }
@@ -99,7 +100,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       input.pinch = cur;
       zoomBy(dl, now);
       if (da) { rotateBy(0, 0, -da); pushHist(now, 0, 0, -da); }   // twist turns the picture about the line of sight
-      cam.zl = zoomTarget(); cam.zlVel = 0; touchCamera();
+      zoomIs(zoomTarget()); cam.zlVel = 0; touchCamera();
     }
     e.preventDefault();
   }
@@ -119,11 +120,9 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       canvas.style.cursor = 'grab';
       const tap = input.tap;
       input.tap = null;
-      if (e.type === 'pointerup' && tap && !tap.moved && now - tap.t < 320) {
-        const last = input.lastTap;
-        if (last && now - last.t < 380 && Math.hypot(tap.x - last.x, tap.y - last.y) < 36) { input.lastTap = null; resetView(); return; }
-        input.lastTap = { t: now, x: tap.x, y: tap.y };
-      } else if (wasDrag && e.type === 'pointerup') releaseSpin(now);
+      if (e.type === 'pointerup' && tap && !tap.moved) {
+        if (taps.isSecond({ type: tap.type, x: tap.x, y: tap.y, at: now, held: now - tap.t })) comeNearer(e.clientX, e.clientY);
+      } else { taps.forget(); if (wasDrag && e.type === 'pointerup') releaseSpin(now); }
       pane.lastAdvance = performance.now(); schedule();
     }
   }

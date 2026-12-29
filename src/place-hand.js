@@ -39,12 +39,13 @@ export const asksForPlace = (ev) => holdsAlt(ev) && !(ev.pointerType === 'mouse'
 export const placeUnit = (wide, high) => 0.47 * Math.min(wide, high);
 /**
  * The same in px, for a figure whose middle would stand at `mid` in what is clear of the pane, `wide` by `high`. The pane itself goes on to `ends`, beneath the panel, and the middle stays in it: how far a figure
- * reaches within the round frame that it is fitted into is not known here, and with some of that frame in the pane most of them can be wholly out of it.
+ * reaches within the round frame that it is fitted into is not known here, and with some of that frame in the pane most of them can be wholly out of it. (out: but it may stand so far beside it, where a zoom about a place of the figure
+ * itself has taken it there, for that place is in sight: two-taps.js)
  */
-export const placePx = (place, share, mid, [wide, high], ends = [wide, high]) => {
+export const placePx = (place, share, mid, [wide, high], ends = [wide, high], out = 0) => {
   if (!(share > 0) || !(place[0] || place[1])) return [0, 0];
   const unit = placeUnit(wide, high) * share;
-  return keptInSight(mid.map((v, i) => v + place[i] * unit), 0, ends).map((v, i) => v - mid[i]);
+  return keptInSight(mid.map((v, i) => v + place[i] * unit), out, ends).map((v, i) => v - mid[i]);
 };
 
 /** The hand of one pane. Its places are px of the window. */

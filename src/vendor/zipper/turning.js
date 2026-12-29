@@ -13,7 +13,7 @@
 //
 // How it sits on the renderer without changing it: the renderer's listeners are on the canvas and run first; this
 // module listens on the canvas's parent, so each event reaches it afterwards and it simply sets the view it wants
-// (R.setView), which also stops the renderer's momentum. Taps, double-tap to reset and a pinch's zoom stay the
+// (R.setView), which also stops the renderer's momentum. Taps, two of them for a zoom, and a pinch's zoom stay the
 // renderer's; a wheel without ctrl (a trackpad's two-finger swipe, a mouse wheel) turns, as a drag does (Sat 21 Nov
 // 2026). The twist of a two-finger pinch (and of Safari's trackpad rotate) is taken out again, and the arrow keys turn
 // and tilt instead of rolling the ball.

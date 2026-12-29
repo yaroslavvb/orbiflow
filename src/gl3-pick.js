@@ -1,4 +1,4 @@
-// gl3-pick.js — which feature of the figure a tap means.
+// gl3-pick.js — which feature of the figure a tap means, and what of its mesh is there.
 
 import { add3 as add, scale3 as scale, dot3 as dot, cross3 as cross, norm3 as norm } from './gl-math.js';
 import { conesOf, funnelSpots } from './rim.js';
@@ -8,6 +8,31 @@ export function rayAt(x, y, cam, rectW, rectH, fov) {
   const shift = cam.shiftX || 0, aspect = rectW / Math.max(1, rectH);
   const nx = (x / Math.max(1, rectW)) * 2 - 1 - shift, ny = 1 - (y / Math.max(1, rectH)) * 2, tanH = Math.tan(fov / 2);
   return norm(add(add(cam.f, scale(cam.r, nx * tanH * aspect)), scale(cam.u, ny * tanH)));
+}
+
+/** So far beside a triangle, in parts of its side, a line of sight meets it yet: one that goes along the seam of two met neither, and what stood behind them was taken for what is seen. */
+const SEAM = 1e-6;
+/** How far along the way `way` from the eye, in lengths of that, it first meets one of the triangles `corners[0 … n)` (three corners each) of the points `at` (`stride` numbers each, the first three the place), or one of the balls { c, R }. Infinity: none of them */
+export function meetsFirst(eye, way, { at, stride, corners, n, balls = [] }) {
+  const [ex, ey, ez] = eye, [x, y, z] = way, ww = x * x + y * y + z * z;
+  let first = Infinity;
+  for (const { c, R } of balls) {
+    const ox = ex - c[0], oy = ey - c[1], oz = ez - c[2], b = ox * x + oy * y + oz * z, left = b * b - ww * (ox * ox + oy * oy + oz * oz - R * R), t = (-b - Math.sqrt(Math.max(0, left))) / ww;
+    if (left > 0 && t > 0 && t < first) first = t;
+  }
+  for (let k = 0; k + 2 < n; k += 3) {
+    const a = stride * corners[k], b = stride * corners[k + 1], c = stride * corners[k + 2];
+    const px = at[a], py = at[a + 1], pz = at[a + 2], ux = at[b] - px, uy = at[b + 1] - py, uz = at[b + 2] - pz, vx = at[c] - px, vy = at[c + 1] - py, vz = at[c + 2] - pz;
+    const hx = y * vz - z * vy, hy = z * vx - x * vz, hz = x * vy - y * vx, det = ux * hx + uy * hy + uz * hz;
+    if (det === 0) continue;
+    const sx = ex - px, sy = ey - py, sz = ez - pz, s = (sx * hx + sy * hy + sz * hz) / det;
+    if (!(s >= -SEAM && s <= 1 + SEAM)) continue;
+    const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, r = (x * qx + y * qy + z * qz) / det;
+    if (!(r >= -SEAM && s + r <= 1 + SEAM)) continue;
+    const t = (vx * qx + vy * qy + vz * qz) / det;
+    if (t > 0 && t < first) first = t;
+  }
+  return first;
 }
 
 /**
