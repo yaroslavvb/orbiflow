@@ -67,7 +67,7 @@ export function installFigures(ctx) {
     const readyNow = ctx.ready && !ctx.lost && (!ctx.asyncCompile || ctx.isKindShadersReady());
     const hypOn = !!(hypZoomGL && hypZoomGL.isActive()), zoomOn = !!(zoomGL && zoomGL.isActive());
     return {
-      ready: readyNow, active: ctx.active, lost: ctx.lost, compiling: ctx.isCompilingNow(),
+      ready: readyNow, active: ctx.active, lost: ctx.lost, compiling: ctx.isCompilingNow(), owed: ctx.owedNow?.() ?? 0,
       awake: !!(readyNow && ctx.isAwake()),
       mode: currentDomain ? currentDomain.kind : null,
       ...gridsOf(ctx),

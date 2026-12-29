@@ -85,8 +85,10 @@ async function launchBrowser() {
   // (The section of that note makes its own events, as a Mac gives them.)
   const newContext = b.newContext.bind(b);
   b.newContext = async (ctxOpts, ...rest) => {
-    const mergedOpts = { ...(ctxOpts && typeof ctxOpts === 'object' ? ctxOpts : {}), serviceWorkers: 'block' };
-    const cx = await newContext(mergedOpts, ...rest);
+    const { stranger = false, ...own } = ctxOpts && typeof ctxOpts === 'object' ? ctxOpts : {};
+    const cx = await newContext({ ...own, serviceWorkers: 'block' }, ...rest);
+    // (a browser that was here before, with another build: every text is new to its card, and what a motion is drawn with comes by itself, a second after the first picture. A `stranger` has it only once a picture has moved: src/fluid-gl-compile.js, bringOwed)
+    if (!stranger) await cx.addInitScript(() => { try { if (!localStorage.getItem('orbiflow.card')) localStorage.setItem('orbiflow.card', JSON.stringify({ browser: navigator.userAgent, met: ['of another build'] })); } catch { /* a frame that may keep nothing */ } });
     const origNewPage = cx.newPage.bind(cx);
     cx.newPage = async (...pa) => {
       const pg = await origNewPage(...pa);

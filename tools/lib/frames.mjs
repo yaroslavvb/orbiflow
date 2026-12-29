@@ -88,8 +88,10 @@ export function steppedClock() {
   // after another, each once nothing has been drawn for a second, src/page-copies.js. In Play nothing is, and it goes no further than it must)
   S.made = async () => {
     const f = () => window.orbiflow;
-    for (let i = 0, still = 0; i < 1200 && still < 75; i++) {
-      if (f()?.shaders?.().active) still = 0; else if (f()?.state?.().moving) return; else still++;
+    // (what a motion is drawn with comes a second after the first picture, one after another: as long as fewer of them are left it goes on. On a flow that is stopped none comes)
+    for (let i = 0, still = 0, left = -1; i < 1200 && still < 75; i++) {
+      const owed = f()?.fluid?.()?.owed ?? 0;
+      if (f()?.shaders?.().active || owed !== left) { still = 0; left = owed; } else if (!owed && f()?.state?.().moving) return; else still++;
       await S.frame();
     }
   };

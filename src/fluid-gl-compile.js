@@ -238,6 +238,9 @@ export function installPrograms(ctx) {
 
   /** One that somebody would draw with, for the picture moves: what there is of it. It comes from now on, and what a cut or a slider needs after it. */
   function askOwed(key) { for (const one of [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
+  const comeUnasked = () => theLinks.isBeside() || metBefore.isReturning();
+  /** How many of them are on their way: asked for since, or to come unasked. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
+  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
@@ -249,7 +252,7 @@ export function installPrograms(ctx) {
     const kind = ctx.currentDomain?.kind;
     if (args?.seeding || (ctx.renderCount < 90 && ctx.turnWanted?.() && !ctx.filmSettled())) return true;
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
-    const unasked = ctx.renderCount >= UNASKED_AFTER && (theLinks.isBeside() || metBefore.isReturning());
+    const unasked = ctx.renderCount >= UNASKED_AFTER && comeUnasked();
     const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => unasked || wanted.has(key) || (BY_HAND.includes(key) && ctx.handNear('sliders')));
     const next = ctx.hasParallelCompile && theLinks.isBeside() ? own.find((key) => !programs[key] && !lazyPending.some((it) => it.key === key)) : null;
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
@@ -659,7 +662,7 @@ export function installPrograms(ctx) {
     lateProgram: (key) => (owed.has(key) ? askOwed(key) : waitedProgram(key)),
     /** Whether it is one that the first picture did not wait for, and is not there yet. */
     isOwed: (key) => owed.has(key) && !programs[key],
-    bringOwed, askOwed,
+    bringOwed, askOwed, owedNow,
     /**
      * The display of a kind of plane that takes several moments in its one pass, for a step that no other program exposes. `by`: the one that has such a step as a rule.
      * null while either is on its way: the step is then drawn sharp.
