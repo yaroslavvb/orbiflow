@@ -2,14 +2,14 @@
 // invisible. Generators should be more prominent, so make them, make them at least two times larger". The painters: the 2D canvas's, for the plane, the hyperbolic plane, the ball and Riemann's sphere; the card's strands (chain-gl-layers.js),
 // the folding painter's atlas, what the flat charts' shader is told (domain-cell.js, packMarks), and the size that a ball's faces are painted for (sphere-gl.js).
 //
-// What a mark was until that note stands here in numbers of its own, and nothing that these tests ask of the page is newer than the note: on the page before it each of them fails but one, that no two marks lie over one another, which the larger ones had to keep. (How the 2D canvas narrows a line:
+// What a mark was until that note stands here in numbers of its own, and nothing that these tests ask of the page is newer than the note: on the page before it each of the ten fails but one, that no two marks lie over one another, which the larger ones had to keep. (How the 2D canvas narrows a line:
 // test/line-steps.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDisc } from '../src/disc.js';
 import { renderSceneContent } from '../src/chain-gl-layers.js';
 import { CONE_FLOATS, LINE_FLOATS } from '../src/chain-gl-insts.js';
-import { chartGeom, chartGeomAt, projectInto } from '../src/chart.js';
+import { chartGeom, chartGeomAt, projectInto, unproject } from '../src/chart.js';
 import { euclidChartGeom, projectEuclidInto } from '../src/euclid-chart.js';
 import { framesOf } from '../src/commas.js';
 import { buildFluidDomain } from '../src/fluid-domain.js';
@@ -19,7 +19,7 @@ import { computeHypBakeZoom } from '../src/domain-bake.js';
 import { LINE_FS } from '../src/chain-gl-shaders.js';
 import { CARDS } from '../src/cards-data.js';
 import { I3 } from '../src/hyp.js';
-import { cornerRadius, markRefScale, markShape, markUnits, marked, screenScaleAt } from '../src/marks.js';
+import { cornerRadius, getHypLineAnchors, hypArrowSpec, hypBasePx, hypLineArrowPlacements, hypLinePhase, markRefScale, markShape, markUnits, marked, screenScaleAt } from '../src/marks.js';
 import { featuresOf, makeModel, parseSignature } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { mirrorCorners, ordersWith, sceneByFeature } from '../src/scene-by-feature.js';
@@ -313,6 +313,26 @@ test('the lines are twice as wide as they were where a copy has the room for it,
       assert.ok(rim > 0.08 && rim < 0.3, `${said}: ${rim.toFixed(2)} of the plane by the rim is under them`);
     }
     end();
+  }
+});
+
+// (at 6 px nobody could tell that two arrows lay on one another there, one each way; at 12 each pair was a star)
+test('the waist of a surface that is all funnel is run both ways, and the arrows of the one way stand halfway between those of the other', () => {
+  const [W, H] = [1705, 1082]; let n = 0;
+  for (const sig of ['ff', 'f*', 'f×', '22f']) for (const chart of ['disc', 'band', 'klein']) {
+    const { m, sc } = surface(sig), G = chartGeom(chart, W, H), flags = { W, H, cx: G.cx, cy: G.cy, Rpx: G.Rpx, isKlein: chart === 'klein', isBand: chart === 'band' }, anchors = getHypLineAnchors(sc, m);
+    // (asked of those in the middle of the picture: farther out the next one may be out of it)
+    const all = sc.funnels.flatMap((l) => { const from = anchors.get(l), { periodH } = hypArrowSpec(hypBasePx(G), from.stepL, 85); return hypLineArrowPlacements(G, flags, l.n, l.orient, { periodH }, hypLinePhase(l.n, from.q, periodH).s0, { size: 12.4 }).map((a) => ({ ...a, periodH, p: unproject(G, a.x, a.y)?.p })); }).filter((a) => a.p);
+    assert.ok(all.some((a) => a.ux > 0) && all.some((a) => a.ux < 0), `${sig}, ${chart}: arrows go both ways`);
+    for (const a of all) { if (a.p[2] > 2.5) continue; const far = Math.min(...all.filter((b) => a.ux * b.ux < 0).map((b) => WAYS.H(a.p, b.p))); n++; assert.ok(Math.abs(far / a.periodH - 0.5) < 0.02, `${sig}, ${chart}: an arrow stands ${(far / a.periodH).toFixed(2)} of the way between two others from one that goes the other way`); }
+  }
+  assert.ok(n > 60, `${n} arrows`);
+  // (and in the folding painter's atlas, whose cell told the strands no model until Mon 28 Dec 2026: without one they count a line's arrows from the atlas's edge, for either way alike)
+  for (const sig of ['f*', '22f']) {
+    const S = surface(sig), dom = buildFluidDomain(S.m), G = chartGeom('disc', W, H), cell = discCell({ kind: 'H', model: S.m, W, H, dpr: 2, chart: 'disc', marks: true, collar: [], zoom: 1, Rpx: G.Rpx, markUnit: S.unit, orders: S.orders, ...DARK }, dom, 2048, true, computeHypBakeZoom(dom));
+    const { dots } = byStrands({ ...S, sc: { ...cell.scene, cones: [], lines: [], segs: [], glides: [] }, orders: cell.orders, frames: cell.frames, unit: cell.markUnit, n: cell.n }, chartGeomAt('disc', cell.W, cell.H, 0, cell.cx, cell.cy, cell.Rpx, 1, null), cell.W, cell.H, { ...cell, model: cell.model, scene: cell.scene, cones: [], lines: [] }), arrows = dots.filter((d) => d[12] < 0 && d[2] > 5).map((d) => ({ x: d[0], y: d[1], ux: Math.cos(d[13]), uy: Math.sin(d[13]), r: d[2] }));
+    assert.ok(arrows.length > 3, `${sig}: ${arrows.length} arrows in the atlas`);
+    for (const a of arrows) for (const b of arrows) if (a.ux * b.ux + a.uy * b.uy < -0.9) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.8 * a.r, `${sig}: in the atlas an arrow of ${a.r.toFixed(1)} px stands ${Math.hypot(a.x - b.x, a.y - b.y).toFixed(1)} px from one that goes the other way`);
   }
 });
 

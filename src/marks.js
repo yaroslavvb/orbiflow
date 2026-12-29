@@ -1240,7 +1240,8 @@ function lineReachOver(G, p0, v0, least) {
 /**
  * Surface-anchored directional arrowhead placements `[{ x, y, ux, uy, ang, size }]` along hyperbolic geodesic `rawN`
  * across all hyperbolic charts (`disc`, `uhp`, `klein`, `band`, `equi`, `log`, `area`, `soft`).
- * Arrow positions are pinned to hyperbolic arc-length `s = s0 + k * arrowSpec.periodH` and never drift under pan/zoom.
+ * Arrow positions are pinned to hyperbolic arc-length: a quarter of `arrowSpec.periodH` ahead of `s0 + k * periodH`, the way that the arrow goes, and never drift under pan/zoom.
+ * (Ahead, for the waist of a surface that is all funnel, ff, f∗, f× and 22f, is run both ways: so the arrows of the one way stand halfway between those of the other. Until Mon 28 Dec 2026 each lay on one of the other way, which nobody could tell at 6 px, and at twice that every pair was a star.)
  */
 export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0, opts = null) {
   const seen = hypLineSeen(G, flags, rawN);
@@ -1249,11 +1250,11 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
   const { periodH } = arrowSpec;
   if (!(periodH > 0)) return [];
   const { W, H } = flags;
-  const sgn = orient < 0 ? -1 : 1;
+  const sgn = orient < 0 ? -1 : 1, first = s0 + 0.25 * sgn * periodH;
   // Note: v0 = (n1/w, -n0/w, 0) equals mcross(n, p0) = -mcross(p0, n), matching hypLineScreenRuns's `orient` sign.
   // Verify on disc: at p0 with n = (0, 1, 0), v0 = (1, 0, 0) (rightward).
-  const kMin = Math.ceil((sMin - s0) / periodH);
-  const kMax = Math.floor((sMax - s0) / periodH);
+  const kMin = Math.ceil((sMin - first) / periodH);
+  const kMax = Math.floor((sMax - first) / periodH);
   if (kMax < kMin) return [];
   const stepK = arrowStep(kMax - kMin + 1, 128);
   const out = [];
@@ -1261,9 +1262,9 @@ export function hypLineArrowPlacements(G, flags, rawN, orient, arrowSpec, s0 = 0
   // (most of a line runs where an arrow would be a speck, and all of it was tried until 24 Dec 2026: 2 ms of every picture of oo in the band)
   const large = lineReachOver(G, p0, v0, opts?.leastScale);
   if (!large) return out;
-  const kFrom = Math.max(kMin, Math.floor((large[0] - s0) / periodH)), kTo = Math.min(kMax, Math.ceil((large[1] - s0) / periodH));
+  const kFrom = Math.max(kMin, Math.floor((large[0] - first) / periodH)), kTo = Math.min(kMax, Math.ceil((large[1] - first) / periodH));
   for (let k = Math.ceil(kFrom / stepK) * stepK; k <= kTo; k += stepK) {
-    const s = s0 + k * periodH;
+    const s = first + k * periodH;
     const p = geodesicPoint(p0, v0, s);
     const pt = project(G, p);
     if (!pt || !Number.isFinite(pt[0] + pt[1])) continue;
