@@ -56,7 +56,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
       dirDeg: liveDir !== null ? liveDir : (q.dirDeg ?? null),
       hadDrag: !!q.hadDrag,
     };
-    // (where the ball is still led over another way may be nearer to the path's angle by now. One that a hand has turned aside is off its way, and is led back by the next press: play-ball.js)
+    // (where the ball is still led over another way may be nearer to the path's angle by now. One that a hand has turned aside goes by that angle from there, as in a link: play-way-angle.js)
     const { dir, rate } = state.path;
     if (q.kin && !q.resync && (q.over || Math.abs(q.axis[2]) < 1e-3)) state.stoppedWay = { dir, at: `${viewKey}|${playPoseSig(m)}`, line: { ...rideLine(q), axis: scale3(q.axis, Math.sign(rate)), legs: null } };
     if (m.kind !== 'H' || !q.F || q.hadDrag) return;
