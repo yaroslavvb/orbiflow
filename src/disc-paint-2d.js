@@ -1520,11 +1520,15 @@ export function createDiscPaint2D() {
     const { o, G, W, H, cx, cy, Rpx, scaleE, baseS, baseR, isUhp, isBand, isKlein, isRadial, isDisc, ink, over, fastLod, marksOff, sc, n, byF, selC, tags } = p;
     if (!o.names) return;
     const ords = o.orders || null, big = o.mark || null, most = markMost(W, H), kRef = markRefScale(o.kind === 'H' ? 'H' : 'E', G, scaleE);
-    /** How far above its point the name of the feature f stands, where the picture has k px to the unit: over the mark that is drawn there. */
-    const above = (f, k) => {
+    /**
+     * How high the name of the feature f stands whose point is at the height y, where the picture has k px to the unit: over the mark that is drawn there, and with it inside of the picture, over the mark at the last, until the point itself goes out
+     * of it. With no mark drawn it goes as its point does (or it would stand still by the pane's top while all under it is zoomed: found Mon 28 Dec 2026 by the check of his note of 11 Dec, 22:04).
+     */
+    const heightOf = (f, y, k) => {
       const unit = (o.markUnit && o.markUnit[f]) || MARK_UNIT, isBig = !!(big && big.has(f));
       const r = marksOff && !isBig && !selC.has(f) ? 0 : (isBig ? largeMarkSize(k, kRef, unit, most) : plainMarkSize(k, kRef, unit, big, most)).r;
-      return Math.max(over ? 19 : 0, nameAbove(ords ? ords[f] : 0, r));
+      const up = Math.max(over ? 19 : 0, nameAbove(ords ? ords[f] : 0, r));
+      return r > 0 ? Math.max(11 + Math.min(0, y), y - up) : y - up;
     };
     const nowT = performance.now(), dt = tags.at ? Math.min(64, Math.max(0, nowT - tags.at)) : 0, hyp = o.kind === 'H';
     tags.at = nowT;
@@ -1607,9 +1611,10 @@ export function createDiscPaint2D() {
         if (!vp) continue;
         projectPt2D(G, vp, hyp, isDisc, cx, cy, Rpx, scaleE, _proj);
         const px = _proj[0], py = _proj[1], k = _proj[2];
-        if (G.deep ? px < -20 || px > W + 20 || py < 8 || py > H + 20 : (isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || py < (isBand && !G.upright ? G.yTop + 8 : 8) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
-        // (and inside of the picture, over its mark at the last, until the point itself goes out of it)
-        put(t, px, Math.max(11 + Math.min(0, py), py - above(t.f, k)), clamp01((k - k0) / (0.3 * k0)), [px, py, vp]);
+        const y = heightOf(t.f, py, k);
+        // (over the top it goes when all of it is out, its pill 18 px high. By where its point was it went at once, whole, since it stands inside of the picture there with its mark)
+        if (G.deep ? px < -20 || px > W + 20 || y < -9 || py > H + 20 : (isUhp || isBand) && (px < (isBand && G.upright ? G.xLeft + 8 : -20) || px > (isBand && G.upright ? G.xRight - 8 : W + 20) || (isBand && !G.upright ? py < G.yTop + 8 : y < -9) || py > (isBand && G.upright ? H - 8 : G.y0 - 4))) continue;
+        put(t, px, y, clamp01((k - k0) / (0.3 * k0)), [px, py, vp]);
       } else if (t.kind === 'x') {
         const vx = freezeTags ? t.v : (c ? (t.v = [c.X[0], c.X[1], c.X[2]]) : t.v);
         if (!vx) continue;
