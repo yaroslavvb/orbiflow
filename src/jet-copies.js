@@ -13,7 +13,7 @@
 
 import { det, mul } from './hyp.js';
 import { tcColorOf, tcMoves, tcLocate, tcEachNow, tcMirrorBeside } from './tc-kernel.js';
-import { apply3, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js';
+import { apply3, flowOf, gapOf, invIso, mod, mul3, valInv, valMul } from './tc-group.js';
 import { tcInk } from './ink-palette.js';
 import { euclidSymDist } from './jet-nozzles.js';
 import { shapeOfKey } from './fluid-domain-key.js';
@@ -96,7 +96,7 @@ function homeward(tc, nz, vi) {
 function firstOf(tc, nz, J0) {
   const mr = tc.n > 1 ? tcMirrorBeside(tc, [J0[2], J0[5], J0[8]]) : null;
   if (!mr || !(nz.kind === 'corner' || nz.kind === 'mirror' || mr.dist < 2 * nz.radius)) return { c: 0, t: 0, r: 0 };
-  const p = tc.vals[mr.vi].p, kept = p[0] === 0 ? 0 : p.findIndex((x, c) => x === c);
+  const { p } = flowOf(tc)[mr.vi], kept = p[0] === 0 ? 0 : p.findIndex((x, c) => x === c);
   return { c: Math.max(0, kept), t: 0, r: 0 };
 }
 const alike = (a, b) => a.c === b.c && a.t === b.t && !a.r === !b.r;
@@ -176,23 +176,29 @@ export function tcNozzles(tc, nozzles, mid, budget) {
  * the paper has it of a driven crystal's potential). The Clocks show it whole.
  * (The nozzle's own time at home, `tct` and `tcr`, is a motion of the period's circle too, taken over from the last
  *  piece under a slider: the copy's time is the value's motion after the nozzle's.)
+ * Where time by itself moves the colours (tc-store.js, `step`) that period has several beats, and a nozzle comes round with each. So `tph` is a part of a beat, and the whole
+ * ones that the copy is behind besides are as many steps of its colour.
  */
 function timeCopies(domain, list, colored) {
-  const { tc } = domain;
+  const { tc } = domain, { m, beats = 1 } = tc;
   for (const o of list) {
-    const v = tc.vals[o.tcv], sv = v.r ? -1 : 1;
-    o.tph = ((((v.t + sv * (o.tct || 0)) % tc.m) + tc.m) % tc.m) / tc.m;
+    const v = tc.vals[o.tcv], sv = v.r ? -1 : 1, late = beats * mod(v.t + sv * (o.tct || 0), m), part = mod(late, m);
+    o.tph = part / m;
     o.tback = !!v.r !== !!o.tcr;
     o.tfwd = !v.r;       // (its copy's own time runs forwards: where the others' jets catch, only such a copy's lay anything)
-    if (colored) inkCopy(domain, o);
+    if (colored) inkCopy(domain, o, (late - part) / m);
   }
 }
 
-/** The colour number of the copy `o` and its ink. Where the colours are carried over the walls (tc-inks.js) both are what the piece has at home; and a well round which the copies have different ones (`round`: a cone point, a corner) is of none of them. */
-function inkCopy(domain, o) {
-  const { tc, times, colorSym } = domain, c = tcColorOf(tc, o.tcv, o.tcc);
-  o.tccNow = times ? colorAtHome(domain, o.inkAt, c) : c;
-  o.hue = times ? colorSym.inks[o.tccNow] : tcInk(tc.n, c);
+/**
+ * The colour number of the copy `o` and its ink. Where the colours are carried over the walls (tc-inks.js) both are what the piece has at home; and a well round which the copies have different ones (`round`: a cone point, a corner) is of none of them.
+ * Where time moves the colours they are those of its first round, `late` whole beats behind, and `hues` has the inks of all of them in turn, one for each beat of the period (jet-packets.js says which round it is in).
+ */
+function inkCopy(domain, o, late) {
+  const { tc, times, colorSym } = domain, { n, step = 0, beats = 1 } = tc, at = (c) => (times ? colorAtHome(domain, o.inkAt, c) : c), inkOf = (c) => (times ? colorSym.inks[at(c)] : tcInk(n, c)), c = mod(tcColorOf(tc, o.tcv, o.tcc) - step * late, n);
+  o.tccNow = at(c);
+  o.hue = inkOf(c);
+  if (step) o.hues = Array.from({ length: beats }, (_, k) => inkOf(mod(c + k * step, n)));
   if (o.round?.some((perm) => colorAtHome(domain, perm, o.tccNow) !== o.tccNow)) o.mixedTc = true;
 }
 
@@ -211,8 +217,8 @@ function wellSamePlace(domain, a, b) {
   return !!(pa && pb && gapOf(K, pa, pb) < tol);
 }
 
-const pulseOf = ({ tph, tback, tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc }) =>
-  ({ tph, tback: !!tback, tfwd: !!tfwd, tcv, tccNow, hue, ink, fi, tone, mixedTc });
+const pulseOf = ({ tph, tback, tfwd, tcv, tccNow, hue, hues, ink, fi, tone, mixedTc }) =>
+  ({ tph, tback: !!tback, tfwd: !!tfwd, tcv, tccNow, hue, ...(hues ? { hues } : null), ink, fi, tone, mixedTc });
 
 /**
  * A cone or mirror corner can be fixed in space but shifted in time.
@@ -268,12 +274,12 @@ function forwardSites(sites) {
 /** The jets and wells of buildJets under the assignment on the fluid's piece: each copy at its time and in its colour, and the wells that share a place one site. `sources`: how many nozzles the surface's own piece has. */
 export function timedJets(domain, { kind, key, radius, jets, wells }, sources) {
   const tc = domain.tc;
-  // (colours that no generator moves are no colouring: the jets keep their features' own inks, as under a timing alone)
-  const colored = tc.n > 1 && tc.vals.some((v) => v.p.some((x, c) => x !== c));
+  // (colours that no generator moves, nor time, are no colouring: the jets keep their features' own inks, as under a timing alone)
+  const colored = tc.n > 1 && (!!tc.step || tc.vals.some((v) => v.p.some((x, c) => x !== c)));
   timeCopies(domain, [...jets, ...wells], colored);
   const sites = sharedSites(domain, wells, colored);
   if (tc.vals.some((v) => v.r)) forwardSites(sites);
   tc.jetPacketsPerStep = jets.length + sites.length;
   const copies = copiesOn(domain), coverage = { sources, copies, expected: sources * copies, placed: jets.length };
-  return { kind, key, radius, jets, wells: sites, tc: { period: tc.period, n: tc.n, m: tc.m, N: tc.N, text: tc.text, coverage } };
+  return { kind, key, radius, jets, wells: sites, tc: { period: tc.period, n: tc.n, m: tc.m, step: tc.step || 0, beats: tc.beats || 1, N: tc.N, text: tc.text, coverage } };
 }

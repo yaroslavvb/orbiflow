@@ -10,6 +10,9 @@ import { toldOf } from './fluid-domain-copies.js';
 /** The ink a jet or a well is drawn in: its own of JET_INKS, or under a colour symmetry the ink of its slot (buildJets). */
 export const inkOfJet = (jet) => jet.hue || JET_INKS[jet.ink % JET_INKS.length];
 
+/** And the one it has in its round `k`: where time by itself moves the colours ("Time + Color") each blow is of the next one (`hues`, one for each beat of the period: jet-copies.js, inkCopy). */
+const inkIn = (o, k) => (o.hues ? o.hues[((k % o.hues.length) + o.hues.length) % o.hues.length] : inkOfJet(o));
+
 /** How long the waves of a jet's push and of its sway are (seconds). */
 const WAVE_SEC = 5.3, SWAY_SEC = 7.9;
 
@@ -22,11 +25,11 @@ export const WELL_SEC = 11;
 // permutation. Keep the two tone levels of the palette for Fill and daylight.
 const grayTone = key => Array(3).fill(JET_INKS.reduce((s, ink) => s + ink[key][0] + ink[key][1] + ink[key][2], 0) / (3 * JET_INKS.length));
 const neutralWellInk = { a: grayTone('a'), b: grayTone('b') };
-const wellInk = w => w.mixedTc ? neutralWellInk : inkOfJet(w);
+const wellInk = (w, k) => w.mixedTc ? neutralWellInk : inkIn(w, k);
 
-/** The colour of a well at the time t: its feature's ink, drifting slowly between its two tones (a well that changed tone with the bands would blink). `period`: under a timing, the one period everything keeps (seconds). */
-export function wellColor(jet, t, period = 0) {
-  const ink = wellInk(jet);
+/** The colour of a well at the time t: its feature's ink, drifting slowly between its two tones (a well that changed tone with the bands would blink). `period`: under a timing, the one period everything keeps (seconds); `k`: the round that it is in. */
+export function wellColor(jet, t, period = 0, k = 0) {
+  const ink = wellInk(jet, k);
   return mix3(ink.a, ink.b, 0.5 + (jet.tone ? -0.5 : 0.5) * Math.sin((TAU * t) / (period > 0 ? period : WELL_SEC + 0.7 * (jet.fi || 0)) + 1.3 * (jet.fi || 0)));
 }
 
@@ -82,14 +85,25 @@ export function tcClock(period, tph, t, back = false) {
 /** How far through its round a jet is when the flower that it makes is full: the flash has opened it, and the dark of the round has not come yet. */
 const FULL = 0.2;
 /**
+ * From here on in its round a jet, or a well, has the next round's ink, where time moves the colours: in the middle of its dark part, in which nobody sees it change. Where there is no dark part (Fill; and by day, when no ink is black) the one ink goes over
+ * into the next in OVER of the round. What has left the nozzle keeps the colour that it had, so nothing leaps anywhere.
+ */
+const NEXT = 0.7, OVER = 0.1;
+/** Which round's ink that is, and how much of it there is yet, into `out`: { round, over }, for what is `x` rounds on in its own time and so `ph` through one of them. (Told from the part that is gone, for the two to agree at the turn itself.) */
+function readRound(out, x, ph) {
+  const isNext = ph >= NEXT;
+  out.round = Math.round(x - ph) + (isNext ? 1 : 0);
+  out.over = isNext ? smooth(clamp((ph - NEXT) / OVER, 0, 1)) : 1;
+}
+/**
  * How often the flower that the jet `j` belongs to is full, and one time when it is, seconds of the jets' clock: { every, at }. Play brings
  * the flowers to the middle of the picture by it (play-legs.js). Each jet has a round of its own; under "Time + Color" all have the one
  * period, and `v` is the value of the copy that the flower is seen in: the jet's time is that value's after its own at home (jet-copies.js,
- * timeCopies). Null where the streams are even, and nothing opens.
+ * timeCopies). It opens once in a beat, whatever colour it has then. Null where the streams are even, and nothing opens.
  */
 export function jetBloom(set, j, v = null) {
   if (set.tc && set.tc.period > 0) {
-    const { period, m } = set.tc, full = FULL - GOLD * (j.beatBy || 0), part = ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0)) / m;
+    const { period, m, beats = 1 } = set.tc, full = FULL - GOLD * (j.beatBy || 0), part = (beats * ((v ? v.t : 0) + (v?.r ? -1 : 1) * (j.tct || 0))) / m;
     return { every: period, at: period * (!!v?.r !== !!j.tcr ? part - full : part + full) };
   }
   const every = FLASH_SEC + 0.43 * (j.index % 5);
@@ -117,8 +131,12 @@ export const wellPhase = (i, t) => frac(t / (WELL_FLASH_SEC + 0.37 * (i % 7)) + 
 // between it and the arrival before. Where a site has both, the round that is
 // nearer its own beginning has the site, and the other one comes back as
 // `other`: at the moment a mirror of time stands on, the two are as far in.
+//
+// `round`: which of its rounds the arrival is in, counted in its own time from
+// where it began, and `nextRound` which one the next arrival will begin with:
+// where time moves the colours each has the ink of its own.
 function sharedWellClock(w, period, t) {
-  const lead = GOLD * (w.src || 0) + 0.31;
+  const lead = GOLD * (w.src || 0) + 0.31, x = t / period, from = frac(GOLD * (w.src || 0)) + 0.31;
   let fwd = null, back = null;
   if (w.phases) {
     const a = w.phases;
@@ -128,9 +146,9 @@ function sharedWellClock(w, period, t) {
     let i = a.length - 1;
     while (i > 0 && a[i].tph > now) i--;
     if (now < a[i].tph) i = a.length - 1;
-    const pulse = a[i], next = a[(i + 1) % a.length];
-    const ph = frac(now - pulse.tph) / (frac(next.tph - pulse.tph) || 1);
-    fwd = { pulse, next, ph, tl: (ph - lead) * period, other: null };
+    const pulse = a[i], next = a[(i + 1) % a.length], gone = frac(now - pulse.tph), whole = frac(next.tph - pulse.tph) || 1;
+    const ph = gone / whole;
+    fwd = { pulse, next, ph, tl: (ph - lead) * period, other: null, round: Math.round(x + from - pulse.tph - gone), nextRound: Math.round(x + from - next.tph - gone + whole) };
   }
   if (w.phasesBack) {
     const a = w.phasesBack, n = a.length;
@@ -139,9 +157,9 @@ function sharedWellClock(w, period, t) {
     let i = 0;
     while (i < n - 1 && a[i].tph < now) i++;
     if (a[i].tph < now) i = 0;
-    const pulse = a[i], next = a[(i + n - 1) % n];
-    const ph = frac(pulse.tph - now) / (frac(pulse.tph - next.tph) || 1);
-    back = { pulse, next, ph, tl: (ph - lead) * period, other: null };
+    const pulse = a[i], next = a[(i + n - 1) % n], gone = frac(pulse.tph - now), whole = frac(pulse.tph - next.tph) || 1;
+    const ph = gone / whole;
+    back = { pulse, next, ph, tl: (ph - lead) * period, other: null, round: Math.round(pulse.tph - x + from - gone), nextRound: Math.round(next.tph - x + from - gone + whole) };
   }
   if (!fwd || !back) return fwd || back;
   const first = fwd.ph <= back.ph ? fwd : back;
@@ -157,7 +175,7 @@ const DARK_PLUME_INK = [0, 0, 0];
 const now = {
   t: 0, step: 0, speed: 0, turned: false, kind: '',
   tick: 0, every: 1,                         // a well gives its ink once in `every` steps
-  period: 0, bands: 0,                       // "Time + Color": the one period of everything (0: none), and a jet's bands in it
+  period: 0, bands: 0,                       // "Time + Color": the one period of everything (0: none; where time moves the colours, a beat), and a jet's bands in it
   flashing: false, hot: 0, dark: 0,          // the look: in flashes, how white at their peak, how black between them
   sparkRate: 0, sparkWell: 0, jetSparkSlots: 0, wellSlot0: 0,
 };
@@ -189,9 +207,9 @@ function openStep(set, t, dt, speed, turned) {
   now.tick = set.tick = ((set.tick || 0) + 1) % 1048576;
 }
 
-// Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part; and the angles of its slow
-// waves, of its push, its sway and its turn.
-const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0 };
+// Where a jet is in its round: `ph` through its bands (0 to 2), `fl` its flash, `dark` its dark part; the angles of its slow
+// waves, of its push, its sway and its turn; and which round it is by its ink (readRound).
+const beat = { ph: 0, fl: 0, dark: 0, push: 0, sway: 0, turn: 0, round: 0, over: 1 };
 /** That, for the jet j at the time t. `back`: its round runs backwards ("Time + Color"). */
 function readBeat(j, t, back) {
   if (now.period > 0) {
@@ -200,6 +218,8 @@ function readBeat(j, t, back) {
     beat.fl = now.flashing ? flashAt(fph) : 0;
     beat.dark = now.flashing ? darkAt(fph) : 0;
     beat.push = ck.a + 1.7 * s; beat.sway = ck.a + 2.4 * s; beat.turn = 2 * ck.a + s;
+    // (counted from its own place in the round, and not from all that its number comes to: so all of the picture is in one round, or in two that follow each other)
+    if (j.hues) readRound(beat, ck.tl / now.period + frac(GOLD * s), fph);
     return;
   }
   const k = j.index, tauT = TAU * t;
@@ -218,6 +238,13 @@ function shade(ink) {
   const tri = ph < 1 ? ph : 2 - ph, color = mix3(ink.a, ink.b, smooth(clamp((tri - 0.3) / 0.4, 0, 1)));
   if (darkMix > 0) mixTo(color, DARK_PLUME_INK, darkMix);
   else if (now.hot > 0 && fl > 0) mixWhite(color, now.hot * fl * fl);
+  return color;
+}
+
+/** The same of the jet j, in the ink of the round that it is in, or between two. */
+function shadeOf(j) {
+  const color = shade(inkIn(j, beat.round));
+  if (j.hues && beat.over < 1) mixTo(color, shade(inkIn(j, beat.round - 1)), 1 - beat.over);
   return color;
 }
 
@@ -240,14 +267,13 @@ function jetPacket(j, ji) {
   const r = j.wide === undefined ? j.radius : j.wide, live = liveOf(j);
   const u0 = now.speed * (j.base || r);
   const u = (j.up && TUNE.up > u0 ? TUNE.up : u0) * j.gain;
-  const ink = inkOfJet(j);
   // The colour it had a step before. A window lays a stream's ink in the colour of the moment the fluid left the
   // nozzle, between the two (zStreamInk of stream-ink.js): a ramp of colour laid whole at every step is a stair.
   // (Not asked on the sphere, whose window lays the soft spot.)
   let colorWas = null;
-  if (kind !== 'S') { readBeat(j, now.t - step, j.tback); colorWas = shade(ink); }
+  if (kind !== 'S') { readBeat(j, now.t - step, j.tback); colorWas = shadeOf(j); }
   readBeat(j, now.t, j.tback);
-  const color = shade(ink), { fl } = beat;
+  const color = shadeOf(j), { fl } = beat;
   const wave = now.flashing ? 0.58 + 1.05 * fl + 0.18 * beat.dark : 0.78 + 0.22 * Math.sin(beat.push);
   const ang = TUNE.sway * j.sway * Math.sin(beat.sway) + (j.turn ? 0.25 * j.turn * Math.sin(beat.turn) : 0);
   const push = ((u * u) / (2 * r)) * step * wave * live;
@@ -267,13 +293,13 @@ function jetPacket(j, ji) {
   }
   if (now.sparkRate > 0 && kind !== 'S' && fl > 0.15 && live > 0.5 && ji < now.jetSparkSlots) {
     const n = sparksDue(j, now.sparkRate * fl * fl * step);
-    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: ji, sparkKick: TUNE.sparkKick * u, sparkSpread: TUNE.sparkSpread, sparkRho: 0.9 * r, sparkSize: TUNE.sparkSize * (j.base || r), sparkTint: sparkTint(ink) });
+    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: ji, sparkKick: TUNE.sparkKick * u, sparkSpread: TUNE.sparkSpread, sparkRho: 0.9 * r, sparkSize: TUNE.sparkSize * (j.base || r), sparkTint: sparkTint(inkIn(j, beat.round)) });
   }
   return pkt;
 }
 
-// What a well gives: its colour and how wide it is, whether that is of its dark part, how far it is through its round, and the arrival it is of.
-const spring = { color: null, R: 0, live: 0, dark: false, wph: 0, pulse: null };
+// What a well gives: its colour and how wide it is, whether that is of its dark part, how far it is through its round, the arrival it is of, and which round that is by its ink.
+const spring = { color: null, R: 0, live: 0, dark: false, wph: 0, pulse: null, round: 0, over: 1 };
 /** Reads that, for the well wl at this moment. Gives whether it lays anything. */
 function readWell(wl) {
   const { t, period, flashing, hot } = now;
@@ -284,12 +310,17 @@ function readWell(wl) {
   const live = liveOf(wl);
   const shared = period > 0 && (site.phases || site.phasesBack) ? sharedWellClock(site, period, t) : null;
   const pulse = shared ? shared.pulse : wl;
-  const wck = shared || (period > 0 ? tcClock(period, wl.tph, t, wl.tback) : null);
-  const wph = !flashing ? 0 : shared ? shared.ph : wck ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : wellPhase(wl.index, t);
+  const wck = shared || (period > 0 ? tcClock(period, wl.tph, t, wl.tback) : null), own = wck && !shared ? frac(wck.ph + GOLD * (wl.src || 0) + 0.31) : 0;
+  const wph = !flashing ? 0 : shared ? shared.ph : wck ? own : wellPhase(wl.index, t);
   const darkWell = flashing && hot > 0 && TUNE.darkPlume > 0 && !wl.deep && wph >= 0.46 && wph < 0.88;
   const brightWell = !flashing || (wph < WELL_ON && !(hot > 0 && pulse.mixedTc));
   if (!(live > 0) || !(brightWell || darkWell)) return false;
-  const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, period) : wellColor(wl, t));
+  // (which round it is in: a well's begins a little before the flash of its feature's jet, and has the ink of that one)
+  spring.round = shared ? shared.round : 0; spring.over = 1;
+  if (wl.hues && !shared) readRound(spring, wck.tl / period + frac(GOLD * (wl.src || 0)) + 0.31, own);
+  const { round, over } = spring;
+  const color = darkWell ? DARK_PLUME_INK.slice() : (wck ? wellColor(pulse, wck.tl, period, round) : wellColor(wl, t));
+  if (over < 1 && !darkWell) mixTo(color, wellColor(pulse, wck.tl, period, round - 1), 1 - over);
   if (!flashing && shared) mixArrivals(color, shared, period);
   if (!darkWell && hot > 0) mixWhite(color, hot * (wl.deep > 0 ? 0.25 : 1) * 0.9 * (1 - wph / WELL_ON));
   spring.color = color; spring.R = wl.radius * (0.2 + 0.8 * live); spring.live = live; spring.dark = darkWell; spring.wph = wph; spring.pulse = pulse;
@@ -299,7 +330,7 @@ function readWell(wl) {
 /** The packet of the well wl, or null where it gives nothing in this step. */
 function wellPacket(wl) {
   if ((now.tick + 3 * wl.index) % now.every || !readWell(wl)) return null;
-  const { kind } = now, { color, R, live, dark, wph, pulse } = spring;
+  const { kind } = now, { color, R, live, dark, wph, pulse, round } = spring;
   const pkt = kind === 'E'
     ? { kind: 'E', uv: wl.uv, v: [0, 0], color, radius: R, dyeRadius: R, inkOnly: true }
     : kind === 'H'
@@ -307,14 +338,14 @@ function wellPacket(wl) {
       : { kind: 'S', splats: wl.copies, copies: wl.copies, color, radius: R, dyeRadius: R, inkOnly: true };
   if (!dark && now.sparkWell > 0 && kind !== 'S' && !wl.deep && live > 0.5 && wph < SPARK_WELL_ON * WELL_ON && now.wellSlot0 + wl.index < SPARK_SLOTS) {
     const n = sparksDue(wl, now.sparkWell * now.step * now.every);
-    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: now.wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse)) });
+    if (n > 0) Object.assign(pkt, { sparks: n, sparkFrom: now.wellSlot0 + wl.index, sparkRadial: 1, sparkKick: TUNE.sparkWellKick * wl.radius, sparkRho: 0.5 * wl.radius, sparkSize: (TUNE.sparkSize * wl.radius) / Math.max(0.5, TUNE.well), sparkTint: sparkTint(wellInk(pulse, round)) });
   }
   return pkt;
 }
 
-/** The colour of the arrival `c` carried on to the next one's. */
+/** The colour of the arrival `c` carried on to the next one's, each in its own round. */
 function towardsNext(color, c, period) {
-  if (wellInk(c.pulse) !== wellInk(c.next)) mixTo(color, wellColor(c.next, c.tl, period), smooth(c.ph));
+  if (wellInk(c.pulse, c.round) !== wellInk(c.next, c.nextRound)) mixTo(color, wellColor(c.next, c.tl, period, c.nextRound), smooth(c.ph));
 }
 
 /** In Fill a well gives ink all the time: at a shared site `color`, that of the round that has it, goes over into the others'. */
@@ -324,7 +355,7 @@ function mixArrivals(color, shared, period) {
   // (a site that rounds reach from both ways of time: in Fill it has the two rounds' colours in equal parts, which
   // is the one colour that is the same read either way, and that does not jump where one round hands over to the other)
   if (!shared.other) return;
-  const o = shared.other, c2 = wellColor(o.pulse, o.tl, period);
+  const o = shared.other, c2 = wellColor(o.pulse, o.tl, period, o.round);
   towardsNext(c2, o, period);
   mixTo(color, c2, 0.5);
 }
@@ -362,7 +393,7 @@ export function inkAt(set, mouths, t, out, at = 0, stride = 4) {
   for (let i = 0; i < mouths.length; i++) {
     const { o, well } = mouths[i], k = at + i * stride;
     let color = null, wide = 0;
-    if (!well) { readBeat(o, t, o.tback); color = shade(inkOfJet(o)); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
+    if (!well) { readBeat(o, t, o.tback); color = shadeOf(o); wide = inkRadius(o.wide === undefined ? o.radius : o.wide, liveOf(o)); } else if (readWell(o)) { color = spring.color; wide = -spring.R; }
     out[k] = color ? color[0] : 0; out[k + 1] = color ? color[1] : 0; out[k + 2] = color ? color[2] : 0; out[k + 3] = wide;
   }
   return out;
