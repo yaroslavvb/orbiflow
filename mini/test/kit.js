@@ -270,7 +270,6 @@ export function record(id, now, hz = 60) {
     active: true,
     action: 'pan',
     beat: { nominalMs: 1000 / hz, hz, div: hz / 60, drawHz: 60, refresh: Math.round((now * hz) / 1000) },
-    fineness: 1,
     gpu: { simRes: 160, dyeRes: 640, renderW: 800, renderH: 600 },
     cpuMs: 4,
     work: { ms: 9, done: now + 9 },

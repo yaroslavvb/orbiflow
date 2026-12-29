@@ -4,7 +4,6 @@ import { chartGLSL, plane } from './charts.js';
 import { pictureHz } from './clock.js';
 import { lensGLSL } from './lens.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
-import { finenessAfter } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
 import marks from './render/marks.js';
 import smearGLSL, { seenElsewhere } from './render/smear.js';
@@ -123,8 +122,7 @@ export function renderer(canvas, rebuilt) {
         smear: owner.pass(looking(chart) + smearGLSL, known),
         simulation: restart ? print.create?.(owner, scene, tc) : current.simulation,
         memory: restart ? owner : current.memory, // which has the fields of the simulation
-        before: [], // the last pictures of this view, of which more is known later
-        fineness: 1, // that it has come to
+        work: null, // of the card, for the picture on the screen
         ground: I3, // where the swatch lies
       };
       // A shader that fails leaves the last view alone.
@@ -143,28 +141,24 @@ export function renderer(canvas, rebuilt) {
   function draw(picture) {
     let drawn;
     const work = watch.time(() => (drawn = paint(picture)));
-    picture.work = drawn ? work : current.before.at(-1).work;
-    if (drawn) current.before = [...current.before, picture].slice(-3 * pictureHz);
+    if (drawn) current.work = work;
+    picture.work = current.work;
   }
   function paint(picture) {
     const { pose, size, time, smear } = picture;
     const { matrix, copy: tile, ball, center, radius } = pose;
     const lens = [...center, radius];
     const { scene, simulation } = current;
-    const fineness = finenessAfter(current.before);
-    // Go there by a little at every picture, for the eye sees a leap.
-    current.fineness = Math.max(fineness, current.fineness - 0.02);
-    const ratio = Math.min(devicePixelRatio, 2.5);
-    const dpr = current.fineness * ratio;
+    const dpr = Math.min(devicePixelRatio, 2.5);
     // Not to and fro at every other picture of a hand that goes at about that speed.
-    small = ratio > 1 && picture.step > (small ? 0.7 : 1) * swift;
+    small = dpr > 1 && picture.step > (small ? 0.7 : 1) * swift;
     const fine = small ? coarse : 1;
     const scale = dpr * picture.scale;
-    const { uniforms, grid, solved, anew, wet } = simulation?.({ ...picture, scale }) ?? {};
+    const { uniforms, grid, solved, anew } = simulation?.({ ...picture, scale }) ?? {};
     const [width, height] = size.map((n) => Math.round(n * dpr));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const { drawingBufferWidth: renderW, drawingBufferHeight: renderH } = gl;
-    Object.assign(picture, { solved, wet, fineness, gpu: { ...grid, renderW, renderH } });
+    Object.assign(picture, { solved, gpu: { ...grid, renderW, renderH } });
     // At rest the picture that is on the screen stays there, and the card can rest too. But draw
     // it once a second, for a browser may lose it while the page is out of sight.
     const second = Math.floor(picture.now / 1000);
@@ -180,7 +174,7 @@ export function renderer(canvas, rebuilt) {
     const show = (target) => current.pass(target, { ...all, fine: target ? fine : 1, more: target ? 1 : 0 });
     const spread = (target, pass, light) =>
       current.smear(target, { ...all, ...pass, light, more: target?.buffer ? 1 : 0 });
-    if (!current.before.length) warm(show, spread, lens);
+    if (!current.work) warm(show, spread, lens);
     show(sheets[0]);
     passes.forEach((pass, i) => spread(sheets[i + 1], pass, sheets[i]));
     return true;

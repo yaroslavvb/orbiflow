@@ -122,6 +122,6 @@ export function fluid(gpu, surface, tc) {
     }
     const uniforms = { ...dye.layout, dye };
     const solved = film ? Math.min(1, steps / whole) : 1;
-    return { uniforms, grid: { simRes, dyeRes: dye.width }, solved, anew, wet };
+    return { uniforms, grid: { simRes, dyeRes: dye.width }, solved, anew };
   };
 }

@@ -406,10 +406,9 @@ test('where time turns round, two moments of the ink and of the flow add up to a
     const pause = reel.at(-1) - reel.at(-2);
     const sheets = Math.round((3 * PERIOD) / pause);
     const takes = Math.ceil((sheets * clocksOf(tc).divisions) / 2);
-    range(takes).forEach(() => assert.ok(draw({ nozzle: 1 }).wet, hash));
-    range(60).forEach(() => assert.ok(!draw({ nozzle: 1 }).wet, hash));
+    range(takes + 60).forEach(() => draw({ nozzle: 1 }));
     const laid = [...range(takes).fill(0.2), ...range(60).fill(1)];
-    assert.deepEqual(weights.slice(-takes - 61), [1, ...laid]);
+    assert.deepEqual(weights.slice(-takes - 61), [1, ...laid], hash);
     const anew = reel.slice(old.sheets - 1);
     anew.slice(1).forEach((time, i) => close(time - anew[i], pause, hash));
     close(anew.at(-1) - anew[0], 3 * PERIOD, hash);
@@ -430,16 +429,17 @@ test('where time turns round, two moments of the ink and of the flow add up to a
 
 test('the flow does not know of the size of the nozzles, and a change of it lays the ink alone anew', () => {
   for (const token of ['t2.0.0.r0', 't4.r1.0.r2']) {
-    const { draw, count, live } = clockwork('#k=*642&tc=' + token);
+    const { draw, count, weights, live } = clockwork('#k=*642&tc=' + token);
     while (draw().solved < 1);
     const [solved, fields] = [count['freed(p)'], live()];
-    for (const nozzle of [0.1, 0.75, 1]) assert.ok(draw({ nozzle }).solved === 1 && draw({ nozzle }).wet);
+    for (const nozzle of [0.1, 0.75, 1]) assert.ok(draw({ nozzle }).solved === 1 && weights.at(-1) < 1);
     assert.deepEqual([count['freed(p)'], live()], [solved, fields]);
   }
   // A view that opens with small ones has all its ink from them.
-  const { draw } = clockwork('#k=*642&tc=t2.0.0.r0');
+  const { draw, weights } = clockwork('#k=*642&tc=t2.0.0.r0');
   while (draw({ nozzle: 0.2 }).solved < 1);
-  assert.ok(range(400).every(() => !draw({ nozzle: 0.2 }).wet));
+  range(400).forEach(() => draw({ nozzle: 0.2 }));
+  assert.ok(weights.every((weight) => weight === 1));
 });
 
 test('with delays alone the fluid flows on, with a pass for each picture and each sheet that is kept', () => {

@@ -111,7 +111,7 @@ test('a report says each thing once', () => {
   assert.equal(said.length, 2, 'the address at the start and at the end');
 });
 
-test('another grid or fineness seals the old episode, and each reports its sizes', () => {
+test('another grid seals the old episode, and each reports its sizes', () => {
   const log = visit(github);
   log.record(record(1, 0));
   const slow = record(2, tick);
@@ -122,22 +122,12 @@ test('another grid or fineness seals the old episode, and each reports its sizes
   delete next.work.ms;
   next.gpu = { ...next.gpu, simRes: 226, dyeRes: 904 };
   log.record(next);
-  log.record({ ...record(4, 3 * tick), gpu: next.gpu, fineness: 0.7 });
   log.close();
   assert.deepEqual(
-    log
-      .episodes()
-      .map(({ frames, drsScale, gpuMetrics: g }) => [
-        frames,
-        drsScale,
-        g.simRes,
-        g.dyeRes,
-        g.gpuTimerSamples,
-      ]),
+    log.episodes().map(({ frames, gpuMetrics: g }) => [frames, g.simRes, g.dyeRes, g.gpuTimerSamples]),
     [
-      [2, 1, 160, 640, 1],
-      [1, 1, 226, 904, 0],
-      [1, 0.7, 226, 904, 1],
+      [2, 160, 640, 1],
+      [1, 226, 904, 0],
     ],
   );
 });

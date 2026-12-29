@@ -75,7 +75,6 @@ A folder holds the private parts of the module that it is named after: only `sur
 | Play | [paths.js](surface/paths.js) for the ways of a surface, [play.js](play.js) for the steps, [course.js](play/course.js) for the copy of a path that the view is on, [pace.js](play/pace.js) for how softly it sets out and bends, [ways.js](play/ways.js) for the dots of the dial |
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read, how a [drag](input/drag.js) takes the model along and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [travel.js](camera/travel.js) for how far the picture goes, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
-| How fine a picture is on a slow graphics card | [fineness.js](render/fineness.js) |
 | What is small in a flat pattern on a ball | [swatch.js](render/swatch.js) |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
