@@ -44,13 +44,15 @@
 //       {"t":"skip","how":"held"|"lost","display":ID,"atMs":..,"n":K,"seen":S,"of":N}
 //           at the refresh at atMs the display did not show the frame that was due, by S of the N counters:
 //           "held", its old picture stayed (for K refreshes); "lost", a frame was left out with no refresh held
+//       {"t":"mac","compositor":S}    every two seconds: the share of a core that this Mac's own compositor had since the last
+//           such word, 0.86 say (compositor.mjs). Where it has most of one, what is left out is the Mac's doing and not the page's
 //     x, y, w, h are points from the main display's top left (what a page reads as screenX, screenY). The times are
 //     mach host time in ms; a page finds its own clock's offset from nowMs of the beats (the smallest of
 //     performance.now() - nowMs over some seconds). A page counts a "skip" when seen equals of.
 //   GET /status   the same state as JSON
 //
 // Only loopback is listened on, only a request addressed to it is answered, and only pages from the listed origins
-// may read the stream. What goes out: the displays' names, sizes and places, and when a frame was not shown.
+// may read the stream. What goes out: the displays' names, sizes and places, when a frame was not shown, and that share.
 //
 // It was built on 4 Dec 2026 for the page's predecessor (animated-groups-fable, tools/frame-truth) and came here on
 // 22 Dec 2026. src/screen.js and mini/meter/screen.js are the pages' ends of it.
@@ -59,6 +61,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { createCompositorWatch } from './compositor.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const args = process.argv.slice(2);
@@ -132,6 +135,8 @@ let running = false, stopping = false, lingerTimer = null, respawnTimer = null, 
 const send = (res, obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
 const bySquares = () => [...clients].filter(([, reader]) => !reader).map(([res]) => res);
 const broadcast = (obj) => { logLine('out', obj); for (const res of bySquares()) send(res, obj); };
+// (to every page that listens, whoever looks at its picture)
+const compositor = createCompositorWatch((share) => { const m = { t: 'mac', compositor: share }; logLine('out', m); for (const res of clients.keys()) send(res, m); });
 const ofOf = (d) => [...d.wit.values()].filter((w) => w.ready).length;
 const pub = (d) => ({ ...d.info, of: ofOf(d), watching: ofOf(d) > 0, refreshMs: d.refreshMs || 1000 / (d.info.hz || 60), witnesses: d.wit.size });
 const listing = () => [...displays.values()].map(pub);
@@ -252,6 +257,7 @@ function stopAll() {
   broadcast({ t: 'displays', displays: [] });
 }
 function clientsChanged() {
+  compositor.listen(clients.size > 0);
   if (bySquares().length > 0 || always) { clearTimeout(lingerTimer); lingerTimer = null; startAll(); } else if (running && !lingerTimer) lingerTimer = setTimeout(() => { lingerTimer = null; if (bySquares().length === 0 && !always) stopAll(); }, LINGER_MS);
 }
 

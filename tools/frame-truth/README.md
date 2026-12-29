@@ -84,6 +84,55 @@ Since the evening of 28 Dec 2026 the full app has it in Chrome on a Mac, to be t
 `?opt=mac.third:0` in the address takes it away. (It has the pane's ground under it since Tue 29 Dec 2026: over a clear
 canvas a filter cuts the light of every soft edge.)
 
+## How busy the Mac itself is
+
+A Mac whose own compositor has too much to do leaves out pictures of every window, and nothing that a page does mends it. So
+while a page listens the helper reads every two seconds how much processor time WindowServer has had (`ps`, one number of
+one process, in [`compositor.mjs`](compositor.mjs)), and tells the page what share of a core that comes to:
+
+```
+{"t":"mac","compositor":0.86}
+```
+
+Nothing else about the Mac goes out, and no program is named. It costs one core about 10 ms every two seconds, and nothing
+while no page listens. Where it cannot be read nothing is said. To see it:
+`curl -sN http://127.0.0.1:8949/events | grep mac`
+
+- The page's line, held under the pointer, says behind the skips that are the screen's own whether this Mac was busy as they
+  were lost.
+- A visit's report has the mean and the highest of its own time (`compositor` and `compositorMax` in `loadContext`), and the
+  collector's reports count the skips that fell under a busy compositor.
+
+Busy is .6 of a core and more (`COMPOSITOR_BUSY`, [`collector/src/load-context.js`](../../collector/src/load-context.js)).
+The M5 has .3 on an ordinary day, which is 5 of the 16.7 ms of a refresh, and had .85, which is 14, on the day below. A page
+that does not know the word goes on as before, and so does one that hears an older helper.
+
+## When hitches are the Mac's
+
+On 29 Dec 2026 Play lost 15 to 19 pictures of every 300 on the M5, in both apps. The page took no more than 1.5 ms of script
+and 2.4 ms of the card for each, and handed it over within .6 ms. Another program on that Mac had gone into a loop as a
+display was attached, and asked for the screen 41 times a second. The compositor had 85 % of a core. The browser called the
+load of the machine "nominal", for one busy core of 18 is little.
+
+macOS keeps a record of that for about three days, in pieces of half an hour and less:
+
+```bash
+sqlite3 "file:/var/db/powerlog/Library/BatteryLife/CurrentPowerlog.PLSQL?mode=ro" "SELECT strftime('%d %H:%M', timestamp, 'unixepoch', 'localtime'), LaunchdName, round(cpu_time), round(gpu_time), round(cpu_time / (timestampEnd - timestamp), 2) FROM PLCoalitionAgent_EventInterval_CoalitionInterval WHERE LaunchdName LIKE '%WindowServer%' ORDER BY timestamp"
+```
+
+It prints when a piece began, the seconds of a core and the time of the graphics card that the compositor had in it, and its
+share of a core, the number that the helper tells. Set it beside the skips that the collector has for the same time. By half
+hours at 60 refreshes a second it was so on the M5:
+
+| | The card's time for the compositor | Pictures left out of a thousand |
+| --- | ---: | ---: |
+| 28 Dec | some 4,000 | 1 to 2 |
+| 28 Dec | 7,000 | 7 |
+| 29 Dec | 12,000 to 19,000 | 48 to 61 |
+| 29 Dec | 46,000 | 146 |
+
+Without its `WHERE` the same question names every program of the Mac, and the one that keeps the screen busy is among them.
+
 ## What the squares count
 
 `present-times.swift` is a small Metal window that draws one frame at each refresh and asks the system when each was
