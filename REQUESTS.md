@@ -34122,9 +34122,9 @@ By principle:
 
 **How the second was checked.** 92 browser checks in nine sections, the new one of this view among them; the whole unit suite on three lab boxes, where what fails fails on main too, or for want of git, a newer Node or the reports on the box; the four that the first release had broken pass. Not tried: WebKit, his devices, the rest of the browser suite.
 
-**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. A few flings can take infinity out of the pane, and Home brings it back.
+**Known.** His picture's colors turn once round the middle, which no print has. A frieze and a rosette have no such view. Orbiflow Mini has it not. On a tablet or a phone the largest Jets, at the pane's edge, are soft (up to 4.7 px to a texel). A stroke of Draw across infinity is dear. 
 
-**His to decide.** Whether something should hold infinity near the pane under a fling.
+**Flings have an end** (his word, about 20:00: *"yes, feel free to limit the flings in this way"*). A throw slows down before infinity is so far aside that one piece would fill the pane, 0.69 of the pane's shorter side from its middle at zoom 1 and farther the nearer the picture is; one that has gone past by its own stroke comes back there, or to where the hand had put it before. A trackpad's slide ends there as well, for its own run cannot be told from the fingers. What a finger or a mouse drags and holds goes as far as it likes (`throwWall`, `src/euclid-chart.js`; `test/inverted-throw.test.js`).
 
 **Waiting for his look** · [`442`, Pebbles](https://yaroslavvb.github.io/orbiflow/#k=442&chart=inverted&print=pebbles) · the laptop in Chrome.
 
@@ -34195,3 +34195,21 @@ By principle:
 **Not tried.** His devices and Safari. The iPad app: it has the friction of before until it is installed again (`mini-ipad/ipad.mjs`).
 
 **Waiting for his look**: his strip in Mini, https://yaroslavvb.github.io/orbiflow/orbiflow-mini/#k=%2Aii&print=jets&chart=strip&tc=t2.r0.r0 , and the opening view, https://yaroslavvb.github.io/orbiflow/orbiflow-mini/ .
+
+## Mon 28 Dec 2026, about 20:00, typed · The full app shows every picture three refreshes after its frame, in Chrome on a Mac · Hub #624
+
+> yes, try yes on -- To decide: should the full app always show pictures one refresh later? In two test starts it then lost none, but the picture follows your hand 17 ms later than on its faster visits.
+
+It answers what stood under "His to decide" in the entry on why Chrome drops the pictures (Hub #609).
+
+**Class.** Every picture that the full app shows in Chrome on a Mac: all prints, charts and hands, with the Pattern or the Surface in front. Mini has the three refreshes already. Nobody has measured another browser or system, so nothing changes there.
+
+**Built.** A filter that changes nothing (`brightness(1)`) on the stage in the main slot, from the first picture on ([`src/third-refresh.js`](src/third-refresh.js), `page.css`). It is the way that was measured that afternoon, on the Pattern: with the helper's square it lost none in two fresh starts. `?opt=mac.third:0` in the address leaves the choice to Chrome again, as before.
+
+**Checked.** In Chrome on the mini: eight stills at his laptop's size, the filter on and off in one page (the Pattern, the Surface in front, the scissors, a ball, full screen), part by one level of 255 at most; each key that stands in the window is met by a press as before, in four views. 91 of 95 checks in ten sections of the browser suite pass (the wide window, the full screen, the scissors, the sync mark); of the four that failed, three about the helper fail on clean main beside it by the same words, and the fourth, a count of skips on a machine at 99 % of its load, passed when it was run again. The unit suite in three parts on the lab boxes: one failure was this change's, a missing line of the areas map, and is mended; the others fail on clean main too, or want git or a build tool that the box has not, and pass where these are. Five long files on geometry and the fluid, which load nothing of this, had not ended when the box's time was up.
+
+**Not tried.** The laptop's screen: he was at work on it, and no test window opened there. So neither the lost pictures nor the delay were measured on this build, and with the Surface in front the filter was never measured at all.
+
+**His to say:** whether the picture now hangs behind his hand.
+
+**Waiting for his look** · the laptop in Chrome, a scroll and a drag: [with it](https://yaroslavvb.github.io/orbiflow/#k=2*2&chart=stereo&print=jets), and [without](https://yaroslavvb.github.io/orbiflow/?opt=mac.third:0#k=2*2&chart=stereo&print=jets).
