@@ -5,7 +5,8 @@
 // opens like that anyhow, is said here: the chart, the place, the zoom, the marks and the print. The other way is mini's own fullLink.
 
 import { ballFrom } from './ball-words.js';
-import { defaultRiemannView } from './euclid-chart.js';
+import { asBall } from './chart-kinds.js';
+import { defaultRiemannView, isRosette } from './euclid-chart.js';
 import { decode } from './model.js';
 import { turnToken } from './sphere.js';
 
@@ -20,7 +21,7 @@ function lensOf(said, words, chart) {
   const far = said.has('bz') && ballFrom(said, decode(words)), part = far && Math.min(1, NEAREST / far.zoom);
   if (far) return { z: far.zoom * part, pan: far.off.map((v) => v * part).join('_'), ball: turnToken(far.ball) };
   const lens = Object.fromEntries(LENS.filter((key) => said.has(key)).map((key) => [key, said.get(key)]));
-  return chart === 'riemann' && /\.$/.test(said.get('k')) ? { ball: turnToken(defaultRiemannView('rosette')), ...lens } : lens;
+  return asBall(chart) && isRosette(decode(words)) ? { ball: turnToken(defaultRiemannView('rosette')), ...lens } : lens;
 }
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
