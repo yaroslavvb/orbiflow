@@ -258,6 +258,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     queueSplat: (packet) => queueSplat(ctx, packet),
     /** How many splats of the pencil's a step has laid: the strokes, a tap's splash, and what comes of them later under "Time + Color". */
     inkLaid: () => ctx.brushQueued - ctx.splatQueue.filter((s) => s.isBrush).length,
+    /** How many cells a side the flow of the piece that is up is to have in its chart, also while its programs are still being made. */
+    flowGrid: () => (ctx.currentDomain ? ctx.wantAdaptiveSimRes(ctx.currentDomain, ctx.lastRenderChart) : 0),
     burst: ctx.burst,
     clear: () => clear(ctx),
 

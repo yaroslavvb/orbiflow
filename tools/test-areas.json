@@ -198,6 +198,11 @@
     "src/fine-coat.js": "sphere3d",
     "src/fine-pictures.js": "sphere3d",
     "src/flags.js": "ui",
+    "src/film-key.js": "fluid",
+    "src/film-list.js": "fluid",
+    "src/film-pack.js": "fluid",
+    "src/film-store.js": "fluid",
+    "src/film-wire.js": "fluid",
     "src/first-draw.js": "fluid",
     "src/flat-law.js": "pane",
     "src/flat-marks.js": "pane",
@@ -330,6 +335,7 @@
     "src/fluid-step.js": "fluid",
     "src/fluid-substeps.js": "fluid",
     "src/fluid-told.js": "fluid",
+    "src/fluid-turn-film.js": "fluid",
     "src/fluid-turn-gl.js": "fluid",
     "src/fluid-turn-shaders.js": "fluid",
     "src/fluid-turn-solve.js": "fluid",
@@ -694,6 +700,7 @@
     "src/sphere-sheet.js": "sphere3d",
     "src/sphere-shutter.js": "sphere3d",
     "src/sphere.js": "sphere3d",
+    "src/stand-in.js": "pane",
     "src/stars-kept.js": "pane",
     "src/stream-ink.js": "fluid",
     "src/stroke-round.js": "pane",
@@ -856,7 +863,9 @@
     ".github/**",
     ".gitignore",
     "tools/check-split.mjs",
-    "data/budgets.json"
+    "data/budgets.json",
+    "data/films.json",
+    "tools/films.mjs"
   ],
   "also": {
     "sec:f4ed38e7d389": ["motion"],

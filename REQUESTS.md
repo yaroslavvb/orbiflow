@@ -34562,6 +34562,30 @@ Four parts, each built by one and read by another who had built none of it, join
 
 **Waiting for his look** · the laptop: [his view at 0.2](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets&tc=t4.r1.0.r2&v=-0.9779736_-3.19163_0&z=3&nozzle=0.2).
 
+## Mon 28 Dec 2026, typed: a link that he shares is slow to open · Hub #623
+
+> I found a good view, but found that it's slow to open. . also this one is kind of taking long time on the phone first time I boot it up (compiling kernels, and then solving for equations), is it possible to add some caching so that commonly opened examples take less time? `#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&…`
+
+**Class.** Every opening: what a page does before its first whole picture, on a first visit and on a later one.
+
+**Found.** With a time reversal the flow of a period is solved, at every visit, and was kept nowhere: 6 to 24 s of the opening on the mini, by its load. Then the programs that the card links in its line, as a phone's does. And some links far in froze for over a minute, on the picture that the 2D canvas paints until the card's painter is there.
+
+**Built.**
+
+- *The flows of 36 views come with the page* (`docs/films/`, 72 files of 40 to 130 kB, one for a phone's grid and one for a finer; a visit asks for one). They are the views with a reversal that were opened most, this one among them. A flow goes by the surface, the assignment and the jets, and not by chart, zoom or place, so a file serves all of these.
+- *What a browser has solved it keeps*, the last 24 (`src/film-store.js`).
+- *Every other solve takes a third to a half of the time*: once the flow is known the ink is found by 48 walks, where it took 720 steps of the whole fluid.
+- *The first picture waits for the programs that it is drawn with*, and for none that only a motion needs.
+- *The stand-in picture is bounded*, on every chart.
+
+**Numbers**, a phone-sized page in Chromium on the busy mini, from the address to the whole picture: this link 15.6 s before and 1.3 to 1.7 s now, on a first visit and on later ones; a view with no film 6 s before, 3.3 on a first visit and 1.3 to 1.7 after that. On a stand-in card that links in its line, as his phone's, the first picture of this link comes after 2.0 s (4.3) and the page's own opening after 2.3 (3.9). The Quotient of `22*` far in: over 100 s before, 1 s now.
+
+**Known.** Balls still solve at each visit. As a solve ends the whole picture is there at once, where it came in over .6 s. The very first drag of a first visit can stutter for a second or two, for its programs are made after the picture now. A solve of one's own is kept some 4 s after it ends.
+
+**Not tried.** His phone, any iPad, Safari.
+
+**Waiting for his look** · [the link](https://yaroslavvb.github.io/orbiflow/#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2) · his phone, a first visit.
+
 ## Mon 28 Dec 2026, about 22:15, typed · p-920d8254-1228-2215 · "Surfaces in Orbiflow": the 207 models on a page of their own, each a way into the app · Hub #626
 
 *"make the 207 surfaces grid a standalone page which is clickable, something like "Surfaces in Orbiflow""*
