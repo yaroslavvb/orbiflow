@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PERIOD } from '../clock.js';
-import { I3, ORIGIN, apply, dot, minus, mul, placeOf, angleBetween } from '../math.js';
-import { headingOf } from '../play/course.js';
+import { I3, ORIGIN, apply, dot, minus, mul, placeOf, angleBetween, times } from '../math.js';
+import { headingOf, speedOf } from '../play/course.js';
 import { close, same, stand } from './kit.js';
 
 function drag({ eye, step }, { G }, way, angle) {
@@ -99,6 +99,69 @@ test('a short drag leaves Play on its line, and at its pace', () => {
   }
 });
 
+// How the view goes on in the next picture, across, up and round in a second.
+function next({ state, eye, step }) {
+  const { G } = state.scene;
+  const { matrix } = eye.pose();
+  const M = mul(G.inverse(mul(step().home, matrix)), eye.pose().matrix);
+  return times(60, [M[2], M[5], M[3]]);
+}
+const speed = (v) => Math.hypot(...v);
+
+test('on another way the picture bends and never leaps, after a turn at the end and to a clock that is late too', () => {
+  for (const [hash, ways] of [
+    ['k=fff&rate=16&dir=30', () => ['100', '250']],
+    ['k=iii&rate=16&dir=30', () => ['100', 'horo.0']],
+    ['k=*442&tc=t2.0.0.1', ({ play }) => play.ways().map(({ angle }) => String(angle))],
+    ['k=2222&tc=t4.2.2.0', ({ play }) => play.ways().map(({ angle }) => String(angle))],
+    ['k=2222&chart=riemann', () => ['30', '200']],
+  ]) {
+    const page = stand(`#${hash}&print=clocks&play=1`);
+    const { state, play, step, change } = page;
+    const start = play.bearing();
+    if (state.rate > 1) for (let i = 0; i < 200 && angleBetween(play.bearing(), start) < 90; i++) step();
+    change({ rate: 1 });
+    for (const dir of ways(page)) {
+      step(80);
+      const before = next(page);
+      page.follow(dir);
+      const after = next(page);
+      const off = speed(minus(after, before));
+      if (state.path.id == null)
+        assert.ok(off < 0.03 * speed(before) + 1e-6, `${hash} ${dir}: ${before} → ${after}`);
+    }
+  }
+});
+
+test('the view that goes home ends what a press on a dot had begun', () => {
+  const page = stand('#k=*442&print=clocks&play=1');
+  const { state, play, step, follow, reset } = page;
+  for (const i of [0, 1]) {
+    step(200);
+    follow(String(play.ways()[i].angle));
+  }
+  step(6);
+  reset();
+  const most = 1.001 * speedOf(state.scene.G, state.path);
+  for (let i = 0; i < 90; i++) assert.ok(speed(next(page)) < most, `picture ${i}`);
+});
+
+test('another coloring leaves Play on its way, as a hand or the end of a funnel has turned it', () => {
+  for (const [hash, tc, turn] of [
+    ['k=2222', 't2.1.1.0', 3],
+    ['k=2f*&rate=16&dir=30', 't2.1.1.0', 0],
+  ]) {
+    const { play, eye, step, change } = stand(`#${hash}&print=clocks&play=1`);
+    if (turn) eye.turn([0, 0, 1], turn);
+    else for (let i = 0; i < 200 && angleBetween(play.bearing(), 30) < 90; i++) step();
+    step(10);
+    const before = play.bearing();
+    change({ tc });
+    step(10);
+    close(play.bearing(), before, hash, 1e-6);
+  }
+});
+
 test('Play turns back up a cusp, and the hand stops before the numbers fail', () => {
   const hand = stand('#k=*iii&dir=mirror.1&play=1&rate=4');
   const { state } = hand;
@@ -116,6 +179,14 @@ test('Play turns back up a cusp, and the hand stops before the numbers fail', ()
   assert.ok(depth(hand, state.scene) > 3);
   hand.step(600);
   assert.ok(depth(hand, state.scene) < 2.1);
+  // Round a cusp it goes at any height, where the depth goes up and down by a hair.
+  const about = stand('#k=iii&dir=horo.0&play=1');
+  drag(about, about.state.scene, 2.5, -Math.PI / 2);
+  const way = about.play.bearing();
+  for (let i = 0; i < 60; i++) {
+    about.step(3);
+    assert.ok(angleBetween(about.play.bearing(), way) < 90);
+  }
   // Nowhere else does it turn. A mirror goes all the way round a sphere.
   const round = stand('#k=*&play=1&rate=8');
   const bearing = round.play.bearing();

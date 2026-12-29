@@ -15,18 +15,21 @@ export function pace() {
   clear();
   return {
     clear,
-    // The next picture comes after dt, and so many seconds further on. Its motion has two
-    // parts, what is left of other ways and the present one. In both t runs from 0 to 1.
-    step(G, dt, seconds, motion, turns) {
-      const speed = [2, 5, 3].map((i) => 1e3 * motion(1e-3)[i]); // across, up and round
+    // The next picture comes after dt. So many seconds of the way go by in one of the clock. The motion has two
+    // parts, the present way and then what is left of others. In both t runs from 0 to 1.
+    step(G, dt, rate, motion, turns) {
+      const speed = [2, 5, 3].map((i) => 1e3 * rate * motion(1e-3)[i]); // across, up and round
       if (turns && last) fading.push({ age: 0, more: minus(last, speed) });
       last = speed;
       age += dt;
       fading = fading.map((f) => ({ ...f, age: f.age + dt })).filter((f) => f.age < 0.32);
-      const far = seconds * rise(age);
-      const [x, y, turn] = fading.reduce((a, f) => sum(a, times(far * (1 - rise(f.age)), f.more)), [0, 0, 0]);
-      const leave = (t) => mul(G.slide(t * Math.hypot(x, y), azimuth([x, y])), rotation(t * turn));
-      return [leave, (t) => motion(t * far)];
+      const time = dt * rise(age);
+      const [x, y, turn] = fading.reduce(
+        (a, f) => sum(a, times(time * (1 - rise(f.age)), f.more)),
+        [0, 0, 0],
+      );
+      const left = (t) => mul(G.slide(t * Math.hypot(x, y), azimuth([x, y])), rotation(t * turn));
+      return [(t) => motion(t * time * rate), left];
     },
   };
 }

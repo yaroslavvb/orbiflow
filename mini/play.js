@@ -15,7 +15,7 @@ export function player(state, eye) {
   let onto; // how it leads the view onto a way of the dial: that `path`, its `age` and where on it `from`, in seconds
   // Begin anew where the view stands.
   function begin() {
-    path = null;
+    path = onto = null;
     gait.clear();
   }
   // A path is taken up forward. Only the line that nobody chose goes the way that takes the picture to the left.
@@ -42,20 +42,20 @@ export function player(state, eye) {
     const { G } = state.chart.ball;
     onto = null;
     const along = rollOf(state, { ...view, course }, view.radius);
-    const [before, after] = gait.step(G, dt, dt * exactRate(state.rate) * way, along, turns);
-    return (p, t) => ({ ...p, course, ball: G.fix(compose(p.ball, before(t), after(t))) });
+    const [go, left] = gait.step(G, dt, exactRate(state.rate) * way, along, turns);
+    return (p, t) => ({ ...p, course, ball: G.fix(compose(p.ball, go(t), left(t))) });
   }
   function slide(course, dt, turns) {
     const { G } = state.scene;
-    // What is left of another way moves the view off the line, as a hand does.
+    // What is left of another way moves the view off the line, as a hand does, once the step along that is made.
     const [then, now] = onto ? [onto.age, (onto.age += dt)].map((age) => rise(age / 3)) : [1];
     if (then === 1) onto = null;
     const lead = onto ? leading(state, course, onto.from, (now - then) / (1 - then)) : () => I3;
-    const seconds = (dt * exactRate(state.rate) * way) / lapse(state, way);
-    const [before, after] = gait.step(G, dt, seconds, headingOf(state, course), turns);
+    const rate = (exactRate(state.rate) * way) / lapse(state, way);
+    const [go, left] = gait.step(G, dt, rate, headingOf(state, course), turns);
     return (p, t) => {
-      const [M, N] = [before(t), lead(t)];
-      return { ...p, matrix: compose(p.matrix, M, after(t), N), course: G.fix(compose(course, M, N)) };
+      const off = mul(left(t), lead(t));
+      return { ...p, matrix: compose(p.matrix, go(t), off), course: G.fix(mul(course, off)) };
     };
   }
   // Take the step to the next picture. The hand carries the line along, and when it has gone another copy of the
@@ -68,7 +68,9 @@ export function player(state, eye) {
     if (last.loose || onto?.path !== path) onto = null;
     const course = anew && !onto ? courseOf(state, view) : view.course;
     const go = state.chart.under ? roll(view, course, dt, anew) : slide(course, dt, anew);
-    const end = eye.edit((p, t) => ({ ...go(p, t), loose: p.loose && !anew }), 'play', fence);
+    // Round a cusp it goes at any height.
+    const furthest = path.what?.type === 'limit' ? undefined : fence;
+    const end = eye.edit((p, t) => ({ ...go(p, t), loose: p.loose && !anew }), 'play', furthest);
     lost = !end;
     if (!end) {
       way = -way;

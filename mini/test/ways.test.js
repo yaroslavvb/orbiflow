@@ -111,7 +111,6 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
     app.change(patch);
     assert.equal(state.path, way);
   }
-  step(10); // a new assignment starts the picture anew
   // Half way to the next one a link has the same way.
   step(180);
   app.save();
@@ -145,7 +144,7 @@ test('Play brings a view onto the line of a dot without a leap', () => {
       const steps = range(80).map(() => step().step);
       assert.ok(Math.max(...steps) < 60, `${sig} goes ${Math.max(...steps)} px in a picture`);
       assert.ok(
-        Math.min(...waysOf(state.scene, eye.pose(), state.path.place).map((way) => way.aside)) < 1e-3,
+        Math.min(...waysOf(state.scene, eye.pose(), state.path.place).map((way) => way.aside)) < 1e-9,
         sig,
       );
       assert.ok(angleBetween(play.bearing(), angle) < 12, `${sig} ${play.bearing()} for ${angle}`);

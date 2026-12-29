@@ -53,9 +53,9 @@ export function viewer(canvas, display, changed) {
     if (assigned || refit || patch.playing) hand.stop();
     if (scene !== next.scene) stand(patch.camera);
     else if (assigned) {
-      // The camera stays where it is, now in the copy that has no shift and no delay.
+      // The camera stays where it is, now in the copy that has no shift and no delay, and Play goes on.
       const { copy, ...rest } = eye.pose();
-      stand({ pose: rest });
+      eye.reset({ pose: rest });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
