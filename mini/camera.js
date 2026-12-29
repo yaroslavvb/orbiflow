@@ -191,6 +191,7 @@ export function camera(canvas, state, changed) {
     return Math.hypot(x, y) < 1e-8 ? null : bearingOf([-x, -y]);
   }
 
+  // On the ball that a plane lies on it is the ball that goes, and the view of the plane stays.
   function rollOn(dt, course, turns) {
     const { G } = state.chart.ball;
     const along = rollOf(state, { ...move.end, course }, view().radius);
