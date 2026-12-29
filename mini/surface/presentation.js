@@ -52,8 +52,8 @@ function sidesOf(walls) {
   return { sides, named };
 }
 
-// A motion of finite order gives a relation by itself, and so does a walk round each corner of the cell.
 const repeat = (word, n) => Array(n).fill(word).flat();
+// A motion of finite order gives a relation by itself, and so does a walk round each corner of the cell.
 function relationsOf(sides, named) {
   const relations = named.flatMap(({ letter, what: { order } }) => (order ? [repeat([letter], order)] : []));
 
