@@ -49,7 +49,7 @@ export const motionTitle = ({ type, order }) =>
     : (/turn|roto/.test(type) ? order + '-fold ' : '') + kinds[type];
 
 // Name the generators after the places they keep.
-export function namesOf({ generators, places, figure }) {
+export function namesOf({ generators, places }) {
   const [corners, mirrors] = ['corner', 'mirror'].map((kind) => places.filter((p) => p.kind === kind));
   function nameOf(generator) {
     const { type } = generator.what;
@@ -59,11 +59,11 @@ export function namesOf({ generators, places, figure }) {
     if (!hits.length) return motionName(type);
     const [place] = hits;
     if (type !== 'mirror') return place.name;
-    // A mirror is named after the corners at its ends. The cell can cut it short, and
-    // then only one is found. If there are just two the other is known. Else it is ∗, as for one that
-    // runs to the rim of a strip.
+    // A mirror is named after the corners at its ends. The cell can cut it short, and then only one is
+    // found. If there are just two, and a copy of the other is on the mirror too, that is known. Else it is ∗.
+    const meets = (corner) => corner.copies().some((point) => keeps(generator, { ...corner, point }));
     if (hits.length === 1 && place.kind === 'corner')
-      hits = corners.length === 2 && !figure ? corners : [{ ...place, label: '∗' }];
+      hits = corners.length === 2 && corners.every(meets) ? corners : [{ ...place, label: '∗' }];
     const [a, b] = hits;
     const icon = { shape: type, colors: hits.slice(0, 2).map((p) => p.color) };
     return named(b ? [word(a), { text: '–' }, word(b)] : [word(a)], icon);

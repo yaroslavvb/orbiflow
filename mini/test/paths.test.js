@@ -54,6 +54,11 @@ test('no two motions and no two places have one name', () => {
     surface('632').paths.map((p) => (p.what ? motionTitle(p.what) : p.name.label)),
     ['6-fold rotation', '3-fold rotation', '2-fold rotation', 'Spin'],
   );
+  // No mirror of this one goes from one corner to the other.
+  assert.deepEqual(
+    surface('*2*3').generators.map(({ name }) => name.label),
+    ['∗', '∗′', 'Translation'],
+  );
   for (const sig of catalog) {
     const scene = surface(sig);
     const names = scene.generators.map(({ name }) => name);

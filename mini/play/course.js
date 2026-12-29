@@ -130,7 +130,11 @@ export function courseOf(state, { matrix, course }, most = limit) {
   if (path.bearing != null) return I3;
   const { G, walls } = scene;
   const tiles = [matrix];
-  for (const tile of tiles) if (tiles.length < 40) tiles.push(...walls.map((w) => mul(w.inward, tile)));
+  for (const tile of tiles)
+    for (const { inward } of walls) {
+      const next = mul(inward, tile);
+      if (tiles.length < 40 && !tiles.some((other) => same(other, next))) tiles.push(next);
+    }
   const stray = strayOf(G, path, course);
   const lost = !(stray <= most);
   const goal = times(lost ? 1 / stray : 1, change(G, path, course));

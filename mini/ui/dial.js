@@ -23,35 +23,37 @@ function compass({ angle, inherited, lit, ticks, ways }) {
 // The dial shows the bearing of the selected path, and can set another.
 export function directionDial({ state, play }, go) {
   let held, drawn;
-  // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them.
+  // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them. The one
+  // by which Play goes is lit, and that of a way also while the view is still led over to it.
   function read() {
     const ways = play.ways().map(({ angle }) => angle);
     const free = (tick) => ways.every((way) => angleBetween(way, tick) > 9);
-    return { ways, ticks: [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)] };
-  }
-  function live() {
-    const { ways, ticks } = read();
+    const ticks = [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)];
     const angle = play.bearing();
     const inherited = state.dir == null;
-    // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
     const off = (tick) => (angle == null ? Infinity : angleBetween(tick, angle));
     const next = leastBy(ticks, off);
     const lit = !inherited && off(next) < (state.path.angle == null ? 1 : 20) ? next : null;
+    return { angle, inherited, lit, ticks, ways };
+  }
+  function live() {
+    const look = read();
+    const { angle } = look;
     ring.ariaValueNow = degrees(angle ?? 0);
     ring.ariaValueText = angle == null ? 'None' : degrees(angle) + '°';
-    const body = compass({ angle, inherited, lit, ticks, ways });
+    const body = compass(look);
     if (body !== drawn) ring.replaceChildren(draw((drawn = body), 112, 112));
   }
   // Go by the tick with the least of some number, unless Play does so already. A flick can have left a plain
   // way with the angle of a dot.
   function pick(of) {
-    const { ways, ticks } = read();
-    const angle = leastBy(ticks, of);
+    const { lit, ticks, ways } = read();
+    const tick = leastBy(ticks, of);
     const { path, playing } = state;
-    const isOn = angle === (ways.includes(angle) ? path.angle : path.bearing);
-    if (!isOn || !playing) go(String(angle));
+    const isOn = tick === lit && (ways.includes(tick) ? path.angle : path.bearing) != null;
+    if (!isOn || !playing) go(String(tick));
   }
-  function follow(e) {
+  function aimAt(e) {
     const r = ring.getBoundingClientRect();
     const at = [e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY];
     if (Math.hypot(...at) > 6) pick((tick) => angleBetween(bearingOf(at), tick));
@@ -64,9 +66,9 @@ export function directionDial({ state, play }, go) {
       if (held != null || e.button !== 0) return;
       held = e.pointerId;
       ring.setPointerCapture(held);
-      follow(e);
+      aimAt(e);
     },
-    onpointermove: (e) => e.pointerId === held && follow(e),
+    onpointermove: (e) => e.pointerId === held && aimAt(e),
     onlostpointercapture(e) {
       if (e.pointerId === held) held = null;
     },

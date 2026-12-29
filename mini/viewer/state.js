@@ -21,11 +21,7 @@ function offers(scene) {
 
 export function update(old, patch) {
   // Where the camera is to stand is no part of the state.
-  const { sig, tc, print, chart, camera, ...settings } = {
-    print: old.print?.id,
-    chart: old.asked,
-    ...patch,
-  };
+  const { sig, tc, print, chart, camera, ...settings } = { print: old.print?.id, ...patch };
   const stray = Object.keys(settings).find((word) => old.scene && !(word in old));
   if (stray) throw Error(`Nothing in a view is called ${stray}.`);
   const fresh = sig != null && offers(surface(sig));
@@ -35,11 +31,12 @@ export function update(old, patch) {
   next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || usual.nozzle;
   next.place = find(next.scene.places, next.placeId);
   if (fresh || tc != null) next.tc = assign(next.scene, tc ?? '');
-  // A print, a chart or a way that is not there gives way to the first. The chart that somebody asked for comes back
-  // with the next surface that has it, for a name that is typed leads over other ones.
+  // A print, a chart or a way that is not there gives way to the first. Each kind of surface keeps its chart, also
+  // while a name is typed that begins like that of another kind.
   next.print = find(prints, print) ?? prints[0];
-  next.asked = chart;
-  const shown = find(next.charts, chart) ?? next.charts[0];
+  const [{ kind }] = next.charts;
+  const shown = find(next.charts, 'chart' in patch ? chart : old.kept?.[kind]) ?? next.charts[0];
+  next.kept = { ...old.kept, [kind]: shown.id };
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
   if (fresh || 'dir' in patch) {
     const { pathOf } = next.scene;

@@ -1,6 +1,6 @@
 // How far a picture goes from one view to the next, and how large it shows what is in the middle.
 import { onScreen, through } from '../lens.js';
-import { apply, minus, mix, mul, sum } from '../math.js';
+import { apply, minus, mix, mul, quantile, sum } from '../math.js';
 
 // How many pixels it goes, at one of the fastest points of the part of the screen that the chart covers. One that
 // crosses a seam of the chart seems to go over all of the map.
@@ -25,10 +25,10 @@ export function travel(G, old, view, { edge, toModel, fromModel, middle }, [widt
   const spots = across(view.center[0], width, [2, 0]).flatMap((x) => ys.map((y) => [x, y]));
   // A thin ring can lie between them all.
   if (middle) spots.push(onScreen(view, middle));
-  const all = spots.flatMap(way).sort((a, b) => a - b);
-  const usual = all[all.length >> 1];
+  const all = spots.flatMap(way);
+  const usual = quantile(all, 0.5);
   const ways = all.filter((far) => far <= 10 * usual);
-  return ways[Math.floor(0.88 * ways.length)] ?? 0;
+  return quantile(ways, 0.88) ?? 0;
 }
 
 // How many pixels a unit of length has in the middle of the chart, by a thousandth of its radius there.

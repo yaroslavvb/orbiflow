@@ -2,7 +2,7 @@
 // way into the cell.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, homeOf } from '../fold.js';
+import { fold, homeOf, unshifted } from '../fold.js';
 import {
   I3,
   ORIGIN,
@@ -92,6 +92,29 @@ test('a point comes home from all round a corner of the highest order', () => {
   for (let i = 0; i < 720; i++) {
     const p = placeOf(homeOf(scene, mul(frame, G.slide(0.1, (i * TAU) / 720))));
     assert.ok(Math.max(...walls.map((w) => dot(w.normal, p))) < 1e-6, i / 2 + '°');
+  }
+});
+
+// So the full app, which has every link on the first copy, opens the inks and the clock that are here.
+test('a view told from a tile of the first copy comes home with the copy that it has', () => {
+  for (const [sig, token] of [
+    ['*642', 'c2.0.0.1_t2.0.0.r1'],
+    ['o', 'c5.3.1_t3.0.1'],
+    ['*532', 't2.1.1.1'],
+    ['3333', 'c3.1.1.1'],
+    ['ii', 't3.1'],
+  ]) {
+    const scene = surface(sig);
+    const { G, figure, radius, opening } = scene;
+    const tc = assign(scene, token);
+    let pose = fold(scene, tc, { matrix: opening });
+    for (let i = 0; i < 12; i++) {
+      pose = fold(scene, tc, { ...pose, matrix: mul(pose.matrix, G.slide(0.9 * radius, figure ? 0 : i)) });
+      const home = fold(scene, tc, { matrix: unshifted(scene, tc, pose) });
+      close(home.matrix, pose.matrix, `${sig} ${i}`, 1e-6);
+      const [ink, delay, ...signs] = minus(home.copy, pose.copy);
+      close([ink - Math.round(ink), delay - Math.round(delay), ...signs], [0, 0, 0, 0], `${sig} ${i}`, 1e-6);
+    }
   }
 });
 

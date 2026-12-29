@@ -11,14 +11,14 @@
 // The list, viewer/state.js:
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 //   opposite   only for surfaces with a symmetry to the opposite point
-// The lens, camera.js:
+// The lens, camera.js and camera/travel.js:
 //   round      an end at a circle. It stands beside the toolbar and not under it
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
 //   middle     a place to tell its scale by, where that is not its center
 // The hand, input.js:
 //   slide      (a, b, { depth }) => { motion, depth }, its own way to move the model for a drag from a to b, and how
 //              deep the picture stands then
-//   turns      the motion of the model for an angle, of a picture that only goes round
+//   turns      the motion of the model for so far round clockwise, of a picture that goes no other way
 //   ball       the space and the map of a ball that the model lies on. A hand turns that ball, and the model
 //              stays where it is on it. The maps above get the turn as well, or else take that of the start
 //   pans       a drag moves the picture and not the model, up and down at most so far
@@ -27,7 +27,7 @@
 //   inset      how far inside its edge the pivot of a drag has to stay
 // Play, play/course.js:
 //   under      the point of its ball where a point of a plane lies. Play rolls such a ball
-// The shaders, render.js:
+// The shaders, render.js and viewer/picture.js:
 //   far        copies as small as you like, and points too many walls away to go home over them one by one
 //   largest    how large the largest copies in sight are for a turn of its ball, beside those of the whole ball
 import flat from './charts/flat.js';

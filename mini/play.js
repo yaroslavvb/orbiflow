@@ -2,7 +2,7 @@
 // and comes onto another way without a leap. The course of a pose is the view from the copy of the path that
 // it follows, see play/course.js. A pose is loose when a hand has moved the view since.
 import { exactRate } from './clock.js';
-import { I3, ORIGIN, TAU, apply, bearingOf, compose, mul, placeOf, rotation } from './math.js';
+import { ORIGIN, TAU, apply, bearingOf, compose, degrees, mul, placeOf, rotation } from './math.js';
 import { times, velocityOf } from './math.js';
 import { courseOf, fence, headingOf, lapse, leading, rollOf, speedOf } from './play/course.js';
 import { pace, rise } from './play/pace.js';
@@ -15,15 +15,23 @@ export function player(state, eye) {
   let onto; // how it leads the view onto a way of the dial: that `path`, its `age` and where on it `from`, in seconds
   // The view from a path, on its first copy.
   const courseOn = ({ frame }) => mul(state.scene.G.inverse(frame), eye.pose().matrix);
-  // Take up the path that was just chosen, forward. Only the line that nobody chose goes the way that takes the
-  // picture to the left.
+  // The course of the view as it stands. After the hand the path may be that of another copy.
+  function courseNow() {
+    const pose = eye.pose();
+    return lost || pose.loose ? courseOf(state, pose) : pose.course;
+  }
+  // Set out forward, but on the line that nobody chose the way that takes the picture to the left.
+  function setOut() {
+    const [x] = velocityOf(headingOf(state, courseNow()));
+    sense = state.path.toLeft && x < -1e-6 ? -1 : 1;
+  }
+  // Take up the path that was just chosen.
   function take() {
     const { path } = state;
     if (onto?.path !== path) onto = null;
-    if (path.frame) eye.follow(courseOn(path));
+    if (path.frame) eye.onCourse(courseOn(path));
     lost = true;
-    const [x] = velocityOf(headingOf(state, eye.pose().course));
-    sense = path.toLeft && x < -1e-6 ? -1 : 1;
+    setOut();
   }
   // Begin anew where the view was put.
   function begin() {
@@ -32,12 +40,9 @@ export function player(state, eye) {
     take();
   }
 
-  // Where the picture goes in the middle of the view, or null if it only turns there. After
-  // the hand the path may be that of another copy.
+  // Where the picture goes in the middle of the view, or null if it only turns there.
   function bearing() {
-    const pose = eye.pose();
-    const course = lost || pose.loose ? courseOf(state, pose) : pose.course;
-    const [x, y] = times(-sense, velocityOf(headingOf(state, course)));
+    const [x, y] = times(-sense, velocityOf(headingOf(state, courseNow())));
     return Math.hypot(x, y) < 1e-5 ? null : bearingOf([x, y]);
   }
 
@@ -54,11 +59,11 @@ export function player(state, eye) {
     // What is left of another way moves the view off the line, as a hand does, once the step along that is made.
     const [then, now] = onto ? [onto.age, (onto.age += dt)].map((age) => rise(age / 3)) : [1];
     if (then === 1) onto = null;
-    const lead = onto ? leading(state, course, onto.from, (now - then) / (1 - then)) : () => I3;
+    const lead = onto ? leading(state, course, onto.from, (now - then) / (1 - then)) : undefined;
     const rate = (exactRate(state.rate) * sense) / lapse(state, sense);
-    const [go, left] = gait.step(G, dt, rate, headingOf(state, course), turns);
+    const [go, beside] = gait.step(G, dt, rate, headingOf(state, course), turns, lead);
     return (p, t) => {
-      const off = mul(left(t), lead(t));
+      const off = beside(t);
       return { ...p, matrix: compose(p.matrix, go(t), off), course: G.fix(mul(course, off)) };
     };
   }
@@ -95,8 +100,10 @@ export function player(state, eye) {
     const from = state.playing && speed && Math.abs(y) < 1e-2 ? seconds * longer : 0;
     onto = { path: next, age: 0, from };
   }
+  // The direction for a link. A hand that turns the view turns the ways of the dial with it.
+  const dirNow = () => (state.path.angle == null ? state.dir : String(degrees(bearing() + 1e-6)));
   // A link tells such a way by its angle alone. It is the one on whose line the view stands.
   const wayHere = () => wayAt(state, eye.pose());
   const ways = () => dialOf(state, eye.pose());
-  return { begin, take, step, bearing, ways, join, wayHere };
+  return { begin, take, setOut, step, bearing, ways, join, dirNow, wayHere };
 }

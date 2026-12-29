@@ -23,19 +23,33 @@ export function input(canvas, state, eye, { reset, aim }) {
     run = [0, 0];
   }
 
+  // How far a hand turns a picture that only goes round, in so many steps. Two fingers do so by their twist, and by
+  // their slide the more the farther they are from its middle. Both together are the turn of a hand that holds it. A
+  // flick goes round from where the finger was at the `end`, for the picture came after it some way behind.
+  function roundBy({ at, end, half, way: [dx, dy, angle], runs }, view, steps) {
+    const place = through(view, runs ? end : at);
+    const lever = view.radius * Math.hypot(...place); // px to a radian
+    const share = half ? 1 / (1 + (lever / half) ** 2) : 0;
+    const by = times((1 - share) / view.radius / steps, [dx, -dy]);
+    const arc = steps * sweep(place, sum(place, by), 28 / view.radius);
+    if (runs && state.playing) steer(lever * arc, 0);
+    return arc + angle * (share || 1);
+  }
+
   // The hand goes some `way`: across, down, by an angle and in log scale. A finger holds the
   // point of the picture that is under it. When it lets go the picture `runs` on past that
   // place as fast as it was, and a scroll does the same at the pointer. Two fingers hold no
   // point. They move the middle as far as they go, and so does everything where the chart
   // is too narrow far out. A turn and a zoom are about a place on the screen.
   let over; // whether the hand has been over the picture since it came down
-  function gesture({ source, at, end, half, about, way, runs }) {
+  function gesture(deed) {
+    const { source, at, half, about, runs } = deed;
     const { scene, chart } = state;
     const { slide, turns, pans, centered, level, ball } = chart;
     const view = eye.view();
     const { center, radius } = view;
     const onChart = (spot) => through(view, spot);
-    let [dx, dy, angle, zoom] = way;
+    let [dx, dy, angle, zoom] = deed.way;
     const now = runs ? at : sum(at, [dx, dy]);
     const place = onChart(at);
     // On such a ball two fingers hold their point after all, and deep in a picture, for its middle is far away.
@@ -44,19 +58,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     // goes in 32 small steps, so that a way twice as long goes twice as far, where a single step would
     // leap at a rim.
     const doublings = level || (held && !runs) ? 0 : 5;
-    if (turns) {
-      // A drag turns this one too. Two fingers do so by their twist, and by their slide the more the farther they
-      // are from its middle. Both together are the turn of a hand that holds it. A flick goes round from where the
-      // finger was at the `end`, for the picture came after it some way behind.
-      const from = onChart(runs ? end : at);
-      const lever = radius * Math.hypot(...from); // px to a radian
-      const share = half ? 1 / (1 + (lever / half) ** 2) : 0;
-      const steps = 2 ** doublings;
-      const by = times((1 - share) / radius / steps, [dx, -dy]);
-      const arc = steps * sweep(from, sum(from, by), 28 / radius);
-      if (runs && state.playing) steer(lever * sweep(from, sum(from, times(steps, by)), 28 / radius), 0);
-      [dx, dy, angle] = [0, 0, arc + angle * (share || 1)];
-    }
+    if (turns) [dx, dy, angle] = [0, 0, roundBy(deed, view, 2 ** doublings)];
     const by = times(1 / radius, [dx, -dy]);
     if (!held || state.playing) forget();
     if (source === 'wheel') over = allowed(chart, place);
@@ -83,7 +85,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     const still = about && allowed(chart, onChart(about)) ? about : now;
     const there = onChart(still);
     const pivot = pans ? minus(there, by) : there;
-    if (angle && !level && (turns || allowed(chart, pivot) || source === 'wheel')) {
+    if (angle && !level && (allowed(chart, pivot) || source === 'wheel')) {
       const middle = centered || !allowed(chart, pivot);
       eye.turn(heldIn(state).toModel(middle ? [0, 0] : pivot), angle);
       forget();

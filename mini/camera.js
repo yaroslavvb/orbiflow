@@ -110,11 +110,11 @@ export function camera(canvas, state, tell) {
     return end;
   }
   // The view stays where it is, and is on this course from now on.
-  const follow = (course) => Object.assign(pose, { course, loose: false });
+  const onCourse = (course) => Object.assign(pose, { course, loose: false });
   const transform = (motion, what) => edit((p, t) => (state.chart.ball ? roll : carry)(p, motion(t)), what);
   function turn(point, angle) {
     const { G } = heldIn(state);
-    transform((t) => state.chart.turns?.(-t * angle) ?? G.rotate(point, t * angle), 'turn');
+    transform((t) => state.chart.turns?.(t * angle) ?? G.rotate(point, t * angle), 'turn');
   }
   function shift(dx, dy, what) {
     edit((p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) }), what);
@@ -151,5 +151,18 @@ export function camera(canvas, state, tell) {
       size,
     };
   }
-  return { edit, follow, transform, shift, turn, zoom, expose, view, reset, refit, resize, pose: () => pose };
+  return {
+    edit,
+    onCourse,
+    transform,
+    shift,
+    turn,
+    zoom,
+    expose,
+    view,
+    reset,
+    refit,
+    resize,
+    pose: () => pose,
+  };
 }

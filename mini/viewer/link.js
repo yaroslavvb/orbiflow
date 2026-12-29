@@ -1,6 +1,7 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
+import { unshifted } from '../fold.js';
 import { landing } from '../landing.js';
 import { inReach, quaternionOf, turnOf } from '../math.js';
 
@@ -91,10 +92,10 @@ export const fullApp = ({ href, hostname, pathname }) =>
     : /spacesheep\./.test(hostname)
       ? 'https://spacesheep.dev/@yaroslavvb/orbiflow'
       : 'https://yaroslavvb.github.io/orbiflow/';
-// The same view there. It keeps the place as a saved view.
+// The same view there. It keeps the place as a saved view, and has no word for the inks and the clock of its tile.
 export function fullLink(state, pose, here) {
   const link = new URLSearchParams(encode(state).slice(1));
-  const v = state.scene.viewOf(pose.matrix);
+  const v = state.scene.viewOf(unshifted(state.scene, state.tc, pose));
   // What is usual there may change before it does here.
   if (state.print.id === 'jets') link.set('nozzle', state.nozzle);
   if (v) {

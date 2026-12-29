@@ -17,7 +17,7 @@ function ring(scene, tc) {
     edge: (z) => Math.min(outer - length(z), length(z) - inner),
     toModel: ([x, y]) => [k * Math.atan2(x, y), k * Math.log(Math.hypot(x, y) / 0.54), 1],
     fromModel: ([x, y]) => times(0.54 * Math.exp(y / k), [Math.sin(x / k), Math.cos(x / k)]),
-    turns: (angle) => spaces.E.slide(k * angle),
+    turns: (angle) => spaces.E.slide(-k * angle),
   };
 }
 
@@ -58,7 +58,7 @@ export default [
     ...stereographic,
     ...infinite,
     kind: 'rosette',
-    turns: (angle) => rotation(-angle),
+    turns: rotation,
   },
   { ...turning, kind: 'rosette' },
 ];

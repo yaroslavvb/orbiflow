@@ -1,6 +1,6 @@
 // Play gathers its pace in a third of a second. When it goes another way, what the two differ
 // by fades away in the same time, so that the picture bends and never turns a corner.
-import { azimuth, minus, mul, rotation, sum, times, velocityOf } from '../math.js';
+import { I3, azimuth, minus, mul, rotation, sum, times, velocityOf } from '../math.js';
 
 export const rise = (age) => {
   const u = Math.min(1, age / 0.32);
@@ -8,19 +8,20 @@ export const rise = (age) => {
 };
 
 export function pace() {
-  let age, last, fading; // in seconds, the last velocity, and what is left of other ones
+  let age, last, space, fading; // in seconds, the last velocity and where that was, and what is left of other ones
   function clear() {
-    [age, last, fading] = [0, null, []];
+    [age, last, space, fading] = [0, null, null, []];
   }
   clear();
   return {
     clear,
-    // The next picture comes after dt. So many seconds of the way go by in one of the clock. The motion has two
-    // parts, the present way and then what is left of others. In both t runs from 0 to 1.
-    step(G, dt, rate, motion, turns) {
+    // The next picture comes after dt. So many seconds of the way go by in one of the clock, and `lead` is what else
+    // moves the view meanwhile. The step has two parts, along the present way and then beside it, by the lead and what
+    // is left of other ways. In all of them t runs from 0 to 1.
+    step(G, dt, rate, motion, turns, lead = () => I3) {
       const velocity = times(rate, velocityOf(motion));
-      if (turns && last) fading.push({ age: 0, more: minus(last, velocity) });
-      last = velocity;
+      if (turns && space === G) fading.push({ age: 0, more: minus(last, velocity) });
+      [last, space] = [sum(velocity, times(1 / dt, velocityOf(lead))), G];
       age += dt;
       fading = fading.map((f) => ({ ...f, age: f.age + dt })).filter((f) => f.age < 0.32);
       const time = dt * rise(age);
@@ -29,7 +30,7 @@ export function pace() {
         [0, 0, 0],
       );
       const left = (t) => mul(G.slide(t * Math.hypot(x, y), azimuth([x, y])), rotation(t * turn));
-      return [(t) => motion(t * time * rate), left];
+      return [(t) => motion(t * time * rate), (t) => mul(left(t), lead(t))];
     },
   };
 }

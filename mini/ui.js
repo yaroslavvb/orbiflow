@@ -66,8 +66,9 @@ export function ui(viewer, recount) {
     dismiss();
     reset();
   }
+  const some = () => state.scene.places.length;
   const centre = el('button#centre', icon('center'), {
-    label: 'Centre (R) · Hold to choose a place',
+    label: () => 'Centre (R)' + (some() ? ' · Hold to choose a place' : ''),
     onclick: recenter,
   });
   const bare = el('button#bare', icon('bare'), {
@@ -103,7 +104,6 @@ export function ui(viewer, recount) {
   behind(play, 'Pace and direction', (close) => [close, playCard(viewer, go)]);
   // A press on the place that is chosen lets it go.
   const visit = (placeId, isOn) => choose({ placeId: isOn ? null : placeId }, recenter);
-  const some = () => state.scene.places.length;
   behind(centre, 'Centre', () => [placeList(viewer, visit)], some);
 
   const toolbar = el(

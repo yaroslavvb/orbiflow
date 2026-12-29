@@ -21,10 +21,11 @@ export function viewer(canvas, display, changed) {
   );
   const play = player(state, eye);
   const hand = input(canvas, state, eye, { reset, aim });
-  const link = () => encode(state, eye.pose());
+  const said = () => ({ ...state, dir: play.dirNow() });
+  const link = () => encode(said(), eye.pose());
   // The full app may have what is missing here, so it gets a link that was refused as it is.
   const fullAddress = () =>
-    complaint ? fullApp(location) + location.hash : fullLink(state, eye.pose(), location);
+    complaint ? fullApp(location) + location.hash : fullLink(said(), eye.pose(), location);
 
   // The address follows once the view has come to rest, after a hand as after a choice. The
   // browser redraws its own bar for each new address, which would show in a moving picture. An
@@ -63,8 +64,9 @@ export function viewer(canvas, display, changed) {
       const { copy, ...rest } = eye.pose();
       if (assigned) eye.reset({ pose: rest });
     }
+    if (path !== next.path) play.take();
     // The line that nobody chose takes the picture to the left whenever Play starts, however a hand has turned it.
-    if (path !== next.path || (patch.playing && next.path.toLeft)) play.take();
+    else if (patch.playing && next.path.toLeft) play.setOut();
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
   }

@@ -1,7 +1,7 @@
 // Fold a point into the cell, wall by wall. The camera does it in doubles and every
 // pixel in the floats of a shader.
 import { act, identity } from './copies.js';
-import { ORIGIN, apply, dot, isWhole, mul, near, placeOf, range } from './math.js';
+import { I3, ORIGIN, apply, dot, isWhole, mul, near, placeOf, range } from './math.js';
 
 // Each fold crosses the most violated wall, breaking ties by index. Round a corner of
 // order 99 that can take 99 of them.
@@ -28,6 +28,21 @@ export const copyAfter = (scene, tc, step) => fold(scene, tc, { matrix: mul(step
 export function meeting(scene, tc, step) {
   const [shift, delay, forth] = copyAfter(scene, tc, step);
   return range(100).find((n) => n && isWhole(n * shift) && isWhole(forth > 0 ? n * delay : n / 2));
+}
+// The same view from a tile of the first copy. Go out over the walls, one tile for each copy, until folding the view
+// home from there would give the copy that it has.
+export function unshifted({ walls }, tc, { matrix, copy }) {
+  const alike = (a, b) => isWhole(a[0] - b[0]) && isWhole(a[1] - b[1]) && a[2] === b[2] && a[3] === b[3];
+  const tiles = [{ out: I3, copy: identity }];
+  for (const tile of tiles) {
+    if (alike(tile.copy, copy)) return mul(tile.out, matrix);
+    walls.forEach(({ outward, what }, i) => {
+      const next = act(tile.copy, tc.shifts[i]);
+      if (what.type !== 'rim' && !tiles.some((t) => alike(t.copy, next)))
+        tiles.push({ out: mul(tile.out, outward), copy: next });
+    });
+  }
+  return matrix;
 }
 // How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only
 // the hyperbolic plane has these.

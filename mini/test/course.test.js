@@ -160,6 +160,29 @@ test('Play that nobody aimed takes a plane to the left when it starts, however a
   }
 });
 
+test('Play that was stopped goes on the same way', () => {
+  for (const sig of ['*442', '333', '4*2', '*632', 'xx', '*642']) {
+    const page = stand(`#k=${sig}&print=clocks&play=1`);
+    for (const count of [70, 160, 250]) {
+      page.step(count);
+      const before = next(page);
+      page.change({ playing: false });
+      page.step(20);
+      page.change({ playing: true });
+      page.step(25);
+      close(next(page), before, `${sig} ${count}`, 0.02);
+    }
+  }
+});
+
+test('on another chart Play has its pace at once', () => {
+  const page = stand('#k=2222&print=clocks&play=1');
+  page.step(60);
+  page.change({ chart: 'riemann' });
+  const steps = Array.from({ length: 40 }, () => page.step().step);
+  assert.ok(Math.max(...steps) < 1.1 * steps.at(-1), `${steps[0]} and ${steps.at(-1)} px`);
+});
+
 test('another coloring leaves Play on its way, as a hand or the end of a funnel has turned it', () => {
   for (const [hash, tc, turn] of [
     ['k=2222', 't2.1.1.0', 3],

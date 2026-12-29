@@ -34,12 +34,18 @@ await probe(async (open) => {
     );
   assert.ok((await pixels()) > 0.005, 'cusped tile must emit dye');
   const field = page.locator('#symbol');
+  // A press in the field goes on with the symbol that stands there, so a new one takes its place by hand.
+  async function name(text) {
+    await field.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(text);
+  }
   const before = await page.evaluate(() => mini.link());
   for (const [text, words] of [
     ['*238c', /full Orbiflow/],
     ['22•', /end in a dot/],
   ]) {
-    await field.fill(text);
+    await name(text);
     await field.press('Enter');
     assert.match(await page.innerText('#notice'), words);
     assert.equal(await page.evaluate(() => mini.link()), before);
@@ -48,17 +54,19 @@ await probe(async (open) => {
   // stands there, and what is wrong with it is told after a rest.
   const notice = page.locator('#notice');
   await field.press('Escape');
-  await field.click();
-  await page.keyboard.type('632');
+  await name('63');
+  await field.press('Enter');
+  await field.focus();
+  await page.keyboard.type('2');
   await page.waitForFunction(() => mini.frame().view.sig === '632');
   await field.press('Enter');
-  await field.click();
+  await field.focus();
   await field.press('Backspace');
   assert.deepEqual([await field.inputValue(), await notice.isHidden()], ['63', true]);
   await notice.waitFor();
   await field.blur();
   assert.deepEqual([await field.inputValue(), await notice.isHidden()], ['632', true]);
-  await field.fill('s642');
+  await name('s642');
   await page.waitForFunction(() => mini.frame().view.sig === '*642');
   assert.equal(await field.inputValue(), 's642');
   await field.press('Enter');

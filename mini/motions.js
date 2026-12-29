@@ -45,6 +45,7 @@ export function describeIso(G, M) {
 // A motion keeps a place that it fixes, or one on its axis. An axis is named
 // only by the kinds of place that belong to one.
 const hosts = {
+  turn: ['cone', 'corner'],
   mirror: ['corner', 'mirror'],
   roto: ['cross'],
   glide: ['cross'],

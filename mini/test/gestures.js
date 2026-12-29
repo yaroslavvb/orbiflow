@@ -37,7 +37,7 @@ export const gestures = {
   },
   'one that stops': { ways: line(way(1, { slow: 200, down: 80 })), lifts: 400, full: [228, -37, 1, 0] },
   'one that whips': { ways: line(way(2, { up: 250 })), lifts: 190, full: [979, -37, 1, 0] },
-  'two fingers slide': { ways: pair({ middle: line(usual)[0] }), lifts: [250, 259], full: [725, -37, 1, 0] },
+  'two fingers slide': { ways: pair({ middle: line(usual)[0] }), lifts: [250, 259], full: [738, -37, 1, 0] },
   'two part': { ways: pair({ half: (t) => 80 + usual(t) }), lifts: [200, 209], full: [0, 0, 6.1, 0] },
   'two close': { ways: pair({ half: (t) => 250 - slow(t) }), lifts: [300, 300], full: [0, 0, 0.46, 0] },
   'two that stop': {
@@ -58,7 +58,7 @@ export const gestures = {
   'one lifts late': {
     ways: pair({ middle: line(usual)[0], half: (t) => 150 - slow(t) }),
     lifts: [240, 300],
-    full: [1185, -37, 0.58, 0],
+    full: [1214, -37, 0.58, 0],
   },
   'a slow pinch about a thumb': {
     ways: [() => [-60, 40], line(way(0.12), [80, 40], [1, 0])[0]],

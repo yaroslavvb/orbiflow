@@ -90,7 +90,8 @@ export function pathsOf(scene) {
   return numbered(list, 'id', (path, i) => ({ ...path, id: path.id + '.' + i }));
 }
 
-const named = ({ paths }, id) => paths.find((path) => path.id === id);
+// The full app says `mirror` where there are some, and means the first.
+const named = ({ paths }, id) => paths.find((path) => path.id === id || path.id === id + '.0');
 // The first path of a surface is its glide, if it has one. In a mirror triangle any other would just turn about the center.
 function first(scene) {
   const path = named(scene, 'glide') ?? scene.paths[0];

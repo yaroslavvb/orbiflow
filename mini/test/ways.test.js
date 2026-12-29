@@ -9,7 +9,7 @@ import { fold, homeOf } from '../fold.js';
 import { ORIGIN, TAU, angleBetween, apply, mod, mul, placeOf, range } from '../math.js';
 import { keeps } from '../motions.js';
 import { surface } from '../surface.js';
-import { close, same, stand } from './kit.js';
+import { close, fingers, same, stand } from './kit.js';
 
 // How far a frame is from the nearest center of a kind.
 function off(scene, frame, place) {
@@ -126,6 +126,26 @@ test('Play goes from flower to flower along a dot, whatever else changes, and a 
     app.change({ placeId: place.id });
     app.reset();
     assert.equal(play.ways()[0].place, place);
+  }
+});
+
+test('a hand that turns the view turns the way of a dot with it, and a link says where that goes now', () => {
+  const round = (side) => (ms) => {
+    const angle = 1.4 * Math.min(1, ms / 400);
+    return [150 * side * Math.cos(angle), 150 * side * Math.sin(angle)];
+  };
+  for (const sig of ['*442', '*642', '3333']) {
+    const page = stand(`#k=${sig}&print=clocks&play=1`);
+    const { angle } = page.play.ways()[1];
+    page.follow(String(angle));
+    page.step(80);
+    page.touch(fingers([round(1), round(-1)], 500), 600);
+    const bearing = page.play.bearing();
+    assert.ok(
+      Math.abs(angleBetween(bearing, angle) - 80) < 5,
+      `${sig} is turned by ${angleBetween(bearing, angle)}`,
+    );
+    assert.ok(angleBetween(stand(page.link()).play.bearing(), bearing) < 1, sig);
   }
 });
 
