@@ -71,6 +71,20 @@ export function createDrawInk() {
     push(o4[0], o4[1], o4[2], st === 1 ? 1 : 0, o4[4], o4[5]);
     return st === 1;
   }
+  /**
+   * On the inverted plane a round dot of the plane, half as wide as `h`, is a round dot too, and by the plane's origin a far larger one that stands farther out than its middle does: so are the places i of a run, in
+   * which a line is that wide. (Where the origin is in it, it is all that lies outside of a circle, far beside the picture: a large dot out there stands for it. By the scale at its middle alone it lay over the whole picture)
+   */
+  function swell(h, i, end) {
+    const { x, y, k } = C.inverted;
+    for (; i < end; i++) {
+      if (OK[i] !== 1) continue;
+      const far = Math.hypot(A[i], B[i]), q = Math.min(0.8, h / far), out = 1 / (1 - q * q);
+      X[i] = x + (X[i] - x) * out; Y[i] = y + (Y[i] - y) * out; S[i] = (k * q * out) / far / h;
+    }
+  }
+  /** Is a line between these two places of a run farther out on the inverted plane than all of the picture? */
+  const pastPicture = (i0, i1) => C.inverted.k / (Math.max(Math.hypot(A[i0], B[i0]), Math.hypot(A[i1], B[i1])) + 0.5 * wideNow) > C.inverted.past;
   /** The stretch from the point a (already in the run, its last) to b: b, and where the chart bends the stretch, points between. */
   function stretch(PM, kind, a, b, depth) {
     place(PM, b);
@@ -102,14 +116,17 @@ export function createDrawInk() {
     // one longer than half the picture: a wheel lost its spokes on the way in, a large one at 8 to 14 times and any from about 100 times on)
     if (depth >= (wholeNow ? 24 : 4)) return;
     const i1 = nRun - 1, i0 = i1 - 1;
+    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1], bAlong = A[i1], bAcross = B[i1], bOk = OK[i1];
+    // (and the line is broken there: its chord might go across the picture)
+    if (C.inverted && pastPicture(i0, i1)) { nRun--; push(0, 0, 0, 0); push(bx, by, bs, bOk, bAlong, bAcross); return; }
     if (!OK[i0] || !OK[i1]) { if (!wholeNow && !(peirceG && sheet.end && (OK[i0] || OK[i1]))) return; }
-    const ax = X[i0], ay = Y[i0], as = S[i0], bx = X[i1], by = Y[i1], bs = S[i1], bAlong = A[i1], bAcross = B[i1];
     // (how long the stretch is on the screen; on a sheet the run holds places of the sheet's own plane, where nothing is
     // torn. A stretch another chart tears is long too, and is left as it is: emitLine leaves it out)
     const k = peirceG ? peirceG.S : 1, d = k * (Math.abs(bx - ax) + Math.abs(by - ay));
     const swings = !!C.both && lengthSq(a, b) > LONG_RADIAL * LONG_RADIAL;
     if (!((d > subPx || swings) && (peirceG || wholeNow || d < 4000))) return;
-    if (offW > 0 && !swings) {
+    // (and on the inverted plane a stretch that goes round by the plane's origin bulges by more than half a circle)
+    if (offW > 0 && !swings && !(C.inverted && A[i0] * A[i1] + B[i0] * B[i1] < 0)) {
       const room = d + wideNow * Math.max(as, bs) + 2;
       if ((ax < -room && bx < -room) || (ax > offW + room && bx > offW + room) || (ay < -room && by < -room) || (ay > offH + room && by > offH + room)) return;
     }
@@ -123,7 +140,7 @@ export function createDrawInk() {
     }
     refine(PM, kind, a, mid, depth + 1);
     // (on a sheet b is told anew from the point it now follows: round a knot the two halves may bring it to another place)
-    if (peirceG) place(PM, b); else push(bx, by, bs, 1, bAlong, bAcross);
+    if (peirceG) place(PM, b); else push(bx, by, bs, C.inverted ? bOk : 1, bAlong, bAcross);
     refine(PM, kind, mid, b, depth + 1);
   }
   /** How far the point a of the hyperbolic plane is from b, near enough for what is short: twice the sinh of half of it, squared. */
@@ -390,7 +407,7 @@ export function createDrawInk() {
 
   function begin(pr, wide, far, into) {
     P = pr; C = pr.C; bend = !C.rigid; subPx = C.both ? SUB_RADIAL_PX : SUB_PX; peirceG = pr.peirce || null; sheet = peirceG ? sheetHand(peirceG.chartId) : null; wLn = pr.fine ? W_STEP_FINE : W_STEP;
-    offW = pr.arcs && !peirceG ? pr.W : 0; offH = pr.H;
+    offW = (pr.arcs || C.inverted) && !peirceG ? pr.W : 0; offH = pr.H;
     wideNow = wide; reach = far; sink = into; prims = 0; balls = 0;
   }
   const strideFor = (pts, px, reachHere) => {
@@ -423,6 +440,7 @@ export function createDrawInk() {
     wholeNow = offW > 0 && !!C.whole && !(fixedPx > 0);
     layRun(PM, P.kind, pts, stride || strideFor(pts, px, reach), closed);
     if (C.both) lean();
+    if (C.inverted && w > 0) swell(0.5 * w, 0, nRun);
     everywhere(P, (ax, bx, ay, by, far) => emitLine(col, w, alpha, fade, ax, bx, ay, by, far, fixedPx));
     wholeNow = false;
     prims++;
@@ -431,8 +449,9 @@ export function createDrawInk() {
   const dot = (PM, x, xPrev, r, col, alpha) => { spot(PM, x, xPrev, r, col, alpha); balls++; };
   const spot = (PM, x, xPrev, r, col, alpha) => {
     nRun = 0; place(PM, x);
+    if (C.inverted) swell(r, 0, 1);
     const rp = beforeEdge(Math.max(DOT_LEAST_PX, r * S[0]));
-    if (xPrev) place(PM, xPrev);
+    if (xPrev) { place(PM, xPrev); if (C.inverted) swell(r, 1, 2); }
     everywhere(P, (ax, bx, ay, by, far) => { emitDot(col, rp, alpha, ax, bx, ay, by, far); });
   };
   /**
@@ -440,7 +459,7 @@ export function createDrawInk() {
    * (`even`: one scale holds at a place whichever way, on the plane as it lies, in Poincaré's disc and in the half-plane. A copy where the ball flew too little to be smeared is told by that, and is not asked where it was)
    */
   function dots(copies, x, xPrev, way, r, col, alpha, weights) {
-    if (!sink || peirceG) { for (let i = 0; i < copies.length; i++) if (weights[i] > 0) dot(copies[i].PM, x, xPrev, r, col, alpha * weights[i]); return; }
+    if (!sink || peirceG || C.inverted) { for (let i = 0; i < copies.length; i++) if (weights[i] > 0) dot(copies[i].PM, x, xPrev, r, col, alpha * weights[i]); return; }
     const far = tornAt(P), even = C.rigid || C.uhp || (C.rim && !C.rim.klein && !C.both);
     let G = null, step = 0;
     for (let i = 0; i < copies.length; i++) {
