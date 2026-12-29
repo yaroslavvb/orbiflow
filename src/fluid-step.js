@@ -57,10 +57,13 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     const opts = seedOptsOf(stepOpts);
     let ran = 0;
     while (solving ? solve.left() > 0 : loop.seedRemaining > 0) {
-      feed.run(seedDt);
-      if (!stepEngine(seedDt, ofSolve(opts))) renderedClock = null;
-      settings.checkFeedback();
-      if (solving) solve.took(); else loop.seedRemaining--;
+      if (solving && solve.isWalking()) solve.walk(); else {
+        const n = solving ? solve.stepOf() : 1;
+        feed.run(n * seedDt);
+        if (!stepEngine(n * seedDt, ofSolve(opts))) renderedClock = null;
+        settings.checkFeedback();
+        if (solving) solve.took(n); else loop.seedRemaining--;
+      }
       ran++;
       if (!syncSeed && (solving ? ran >= solveSteps : (ran >= SEED_MAX_STEPS_PER_FRAME || (readRealNow() - t0) >= SEED_BUDGET_MS))) break;
     }
@@ -74,11 +77,19 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     const opts = seedOptsOf(stepOpts);
     solve.took();
     for (let ran = 1; ran < solveSteps && solve.left() > 0; ran++) {
-      feed.run(1 / SEED_RATE);
-      stepEngine(1 / SEED_RATE, ofSolve(opts));
+      const n = solve.stepOf();
+      feed.run(n / SEED_RATE);
+      stepEngine(n / SEED_RATE, ofSolve(opts));
       settings.checkFeedback();
-      solve.took();
+      solve.took(n);
     }
+    renderedClock = null;
+    solve.told();
+  }
+
+  /** A frame of its last part: walks over the film, while the clock stands. What a hand draws meanwhile waits for the next step. */
+  function walkOn(n) {
+    for (; n > 0 && solve.isWalking(); n--) solve.walk();
     renderedClock = null;
     solve.told();
   }
@@ -96,15 +107,19 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     // (a picture that is grown to stand has the far part of the pressure from its first step on, and waits some frames for the programs where they are not made yet.
     //  One that runs begins without it, and it comes in by degrees; so does the picture of a shot, which nobody can wait for)
     if (paused && !atOnce && loop.seedRemaining > 0 && isJetsOn() && fluidGL.isFarAwaited?.()) return;
+    // (with a known film the picture need not be grown first)
+    if (paused && loop.seedRemaining > 0 && solve.hasFilm() && solve.canBegin(atOnce)) { goBack(-loop.seedRemaining); loop.seedRemaining = 0; }
     if (paused && loop.seedRemaining <= 0 && solve.canBegin(atOnce)) goBack(solve.begin());
     const solving = solve.left() > 0 && isJetsOn();
+    if (solving) solve.takeFilm();
     // (a shot waits for all of the solve's steps)
     const solveSteps = solving ? solve.frameSteps() : 0;
     if (paused && (loop.seedRemaining > 0 || solving) && isJetsOn()) {
       growStopped(solving, solveSteps, stepOpts);
-      if (atOnce && solve.canBegin(true)) { goBack(solve.begin()); growStopped(true, 0, stepOpts); }
+      if (atOnce && solve.canBegin(true)) { goBack(solve.begin()); solve.takeFilm(); growStopped(true, 0, stepOpts); }
       return;
     }
+    if (solving && solve.isWalking()) { walkOn(solveSteps); return; }
     if (paused && !loop.needsSeed && !loop.brushPending) return;
     if (!paused || loop.needsSeed) feed.run(dt);
     else if (isClocksOverlay() && loop.fluidDomain && loop.fluidDomain.tc) feed.echoes(0);
@@ -144,12 +159,15 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     if (o && o.solve && turnWanted() && engineLive()) {
       ensureFluidDomain(true, null, { force: true });
       if (solve.left() <= 0) solve.begin();
+      solve.takeFilm();
       while (solve.left() > 0 && isJetsOn()) {
-        feed.run(1 / SEED_RATE);
-        stepEngine(1 / SEED_RATE, ofSolve(seedStepOpts));
-        solve.took();
+        if (solve.isWalking()) { solve.walk(); continue; }
+        const n = solve.stepOf();
+        feed.run(n / SEED_RATE);
+        stepEngine(n / SEED_RATE, ofSolve(seedStepOpts));
+        solve.took(n);
       }
-      solve.end(); solve.say(true);
+      solve.end(); solve.told();
       loop.fluidNeedsRender = true;
       reqFrame('jets-turn');
     }

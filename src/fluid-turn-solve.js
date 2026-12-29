@@ -1,9 +1,11 @@
 // fluid-turn-solve.js — "Time + Color" with a time reversal, the Jets: the jets of the copies whose value turns time round
 // catch what the others blow (fluid-turn-gl.js), and the flow and its film are found together by the solve
 // (tc-turn.js, TURN_SOLVE): the fluid run on at several steps to a frame, with a bar that says how far it has come. In three parts: where there is no ink
-// yet the jets of all copies blow some; it stands still while the flow is found; and it follows then.
+// yet the jets of all copies blow some; it stands still while the flow is found; and it follows then, by walks over the film while the clock stands
+// (on a piece with a cusp by steps of the fluid). Where the flow is known from an earlier solve (giveFilm) the first two are left out.
 
-import { turnSolveSteps, turnInkSteps, turnFirstSteps, createTurnPace, TURN_SOLVE } from './tc-turn.js';
+import { turnSolveSteps, turnInkSteps, turnFirstSteps, createTurnPace, TURN_SOLVE, TURN_WALKS, TURN_WARM } from './tc-turn.js';
+import { isFilm } from './fluid-turn-film.js';
 import { readRealNow } from './perf.js';
 
 /**
@@ -20,7 +22,11 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
   let owed = 0;                                       // (the steps that the clock of a stopped print was set back by for a solve that another piece cut short, and that it never took)
   let waits = false;                                  // (the solve is to begin, and the card is still making what the film is drawn with: the bar is there, and stands at nothing)
   let flowed = Infinity;                              // (the steps that the ink has flowed since the field was empty; it was not emptied for this piece: more than any)
-  const solveSubs = new Set();
+  let walks = 0;                                      // (the last so many of them are walks over the film, and no steps: the clock stands)
+  let known = null, again = null;                     // (a film that was given for this piece, until the solve has taken it; and until it has laid it once more, takeFilm)
+  let handBy = 0;                                     // (how much a hand had drawn when the solve began: what it blows is on no other film)
+  const solveSubs = new Set(), filmSubs = new Set();
+  const tell = (what) => { for (const fn of filmSubs) { try { fn(what); } catch { /* a listener's own */ } } };
   let restedAt = 0;                                   // (since when its print is out of sight for a while, with its ink: the solve stands as it is, and nobody is to see its bar stand. 0: it does not rest)
 
   const solveState = () => ({
@@ -50,20 +56,24 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
 
   /** The solve of the piece that is up begins. Gives how many steps the clock of a stopped print is to be set back by, to be at the end of it where it stopped. */
   function begin() {
-    const { period } = loop.fluidDomain.tc.turn, steps = turnSolveSteps(period) + Math.max(0, turnFirstSteps(period) - flowed);
-    solveLeft = solveTotal = Math.max(1, steps | 0);
+    const { period } = loop.fluidDomain.tc.turn;
+    walks = fluidGL.canWalkTurn?.() ? TURN_WALKS : 0;
     // (with so many steps left the second part begins, and the third)
-    solveFlow = turnSolveSteps(period); solveInk = turnInkSteps(period);
+    solveInk = walks || turnInkSteps(period); solveFlow = turnSolveSteps(period) - turnInkSteps(period) + solveInk;
+    solveLeft = solveTotal = solveFlow + Math.max(0, turnFirstSteps(period) - flowed);
+    const steps = solveLeft - walks;
     flowed = Infinity;
     loop.turnCatches = solveLeft <= solveFlow;
     solveDropped = due = waits = false;
     solveArmedAt = -1; solveFrameAt = 0; solveBeganAt = solveToldAt = readRealNow();
     // (a device under a finger takes fewer steps a frame: the film's own word for it, by which it is sized too)
     solvePace = createTurnPace(!!fluidGL.turnStats().touch);
+    handBy = fluidGL.inkLaid?.() ?? 0;
     // (the page is told, now, twice a second while the solve runs and at its end: its frames are no measure of the
     // device, and a picture that runs on several steps a frame is no fault of the picture's)
     deps.onTurnSolve?.();
     say(true);
+    tell('begins');
     const back = steps - owed;
     owed = 0;
     return back;
@@ -89,8 +99,35 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     return !awaited;
   }
 
-  /** The piece has stood a while (not under a slider, which makes another at every step). */
-  const hasStood = () => solveArmedAt < 0 || readRealNow() - solveArmedAt >= TURN_SOLVE.standMs;
+  /**
+   * Of a film that was given: the solve takes it, and goes on from where its flow is found, but for a little. Its clock is then where the steps would have brought it that it leaves out.
+   * The pressure is not on the film, and a fluid without it goes wrong for a while: a fresh jet of 2222 bent the other way, and its film showed it for a period. So the flow runs on for a few steps (TURN_WARM), by which the pressure comes, and then the film is laid once more (took).
+   */
+  function takeFilm() {
+    const rest = solveInk + TURN_WARM, out = solveLeft - rest;
+    if (!known || !(out > 0)) return;
+    const film = known, on = (steps) => { loop.jetClock += steps / TURN_SOLVE.rate; drive(); };
+    known = null;
+    loop.turnCatches = true;
+    on(out);
+    solveLeft = rest;
+    if (!fluidGL.giveTurnFilm(film)) { solveLeft = Math.max(rest + out, solveFlow); on(rest - solveLeft); loop.turnCatches = solveLeft <= solveFlow; }
+    else again = film;
+    say(true);
+  }
+  /** A walk of the last part; the last one ends the solve, with all of the film on show. */
+  function walk() {
+    if (!fluidGL.walkTurn(walks - solveLeft, walks)) {
+      // (its film has a hole. The ink follows by steps then, or not at all where the card had no room)
+      walks = 0;
+      if (fluidGL.turnStats().stuck) solveLeft = 0; else solveLeft = solveTotal = solveInk = turnInkSteps(loop.fluidDomain.tc.turn.period);
+      return;
+    }
+    if (--solveLeft <= 0) { loop.turnGain = 1; fluidGL.setTurn({ gain: 1 }); }
+  }
+
+  /** The piece has stood a while (not under a slider, which makes another at every step), or its film is there. */
+  const hasStood = () => solveArmedAt < 0 || !!known || readRealNow() - solveArmedAt >= TURN_SOLVE.standMs;
   /** Whether the step that comes is of the flow alone. */
   const flowOnly = () => solveLeft > solveInk && solveLeft <= solveFlow;
 
@@ -113,23 +150,39 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
 
   return {
     progress, begin, end, drive, say,
-    left: () => solveLeft,
+    left: () => solveLeft, takeFilm, walk,
+    /** What comes is no step, but a walk. */
+    isWalking: () => walks > 0 && solveLeft > 0 && solveLeft <= walks,
+    /** `fn(what)` hears where a piece comes that wants a film (`comes`), and where its solve `begins` and `ends`. Gives what takes it off again. */
+    onFilm(fn) { filmSubs.add(fn); return () => filmSubs.delete(fn); },
+    /** The flow of a period (fluid-turn-film.js) of the piece that is up, for a solve that is to come or has not found it yet. Gives whether it is taken. (`is it of this very piece?` is asked of nobody but the one who gives it.) */
+    giveFilm(film) {
+      const d = loop.fluidDomain, comes = solveArmedAt >= 0 || due || waits || solveLeft > solveInk + TURN_WARM;
+      if (!turnWanted() || !comes || d.kind === 'S' || !isFilm(film, d.tc.turn.period)) return false;
+      known = film;
+      return true;
+    },
+    /** The same of the solve that has ended; null while there is none, on a ball, and where a hand has drawn since it began. */
+    readFilm: (asked) => (turnWanted() && loop.turnCatches && solveLeft <= 0 && solveArmedAt < 0 && !due && !waits && !solveDropped && (fluidGL.inkLaid?.() ?? 0) === handBy ? fluidGL.readTurnFilm(asked) : null),
+    hasFilm: () => !!known,
     /** A step of it is taken (which may have found that the card has no room for a film: the solve is over then, drive). */
-    took() { if (solveLeft > 0 && --solveLeft <= solveFlow) loop.turnCatches = true; },
+    took(steps = 1) { if (solveLeft > 0 && (solveLeft -= steps) <= solveFlow) loop.turnCatches = true; if (again && solveLeft <= solveInk) { fluidGL.giveTurnFilm(again); again = null; } },
+    /** How many sixtieths of a second the step that comes takes: two while the flow is far from what it will be, and one in its last periods and wherever the ink moves. */
+    stepOf: () => (flowOnly() && solveLeft - solveInk > TURN_SOLVE.fine * TURN_SOLVE.rate * loop.fluidDomain.tc.turn.period + 1 ? 2 : 1),
     flowOnly,
     /** A frame's steps are taken: said, and at the solve's end the page is told once more (the film then comes into the copies that run backwards over a little while). */
-    told() { say(solveLeft <= 0); if (solveLeft <= 0) deps.onTurnSolve?.(); },
+    told() { say(solveLeft <= 0); if (solveLeft <= 0) { deps.onTurnSolve?.(); tell('ends'); } },
     /**
      * A piece has come (`empty`: with no ink on it): if it wants a solve, that begins once the piece has stood a while, and till then all of its jets blow. A print that is `stopped` keeps the picture that it has, and where that was still being made
      * the rest of it is made on this piece.
      */
     arm(empty, stopped = false) {
       const goesOn = stopped && !empty && (due || solveLeft > 0) && turnWanted();
-      owed = goesOn ? owed + solveLeft : 0;
+      owed = goesOn ? owed + Math.max(0, solveLeft - walks) : 0;
       if (!goesOn) flowed = empty ? 0 : Infinity;
       end();
-      loop.turnCatches = false; due = goesOn;
-      if (turnWanted()) solveArmedAt = readRealNow();
+      loop.turnCatches = false; due = goesOn; known = again = null;
+      if (turnWanted()) { solveArmedAt = readRealNow(); tell('comes'); }
     },
     /** The piece has stood that while (`still`: nothing changes it, and the print runs), and there can be a film. */
     ripe(still) {
@@ -162,6 +215,7 @@ export function createTurnSolve({ deps, loop, turnWanted, fluidGL }) {
     /** The film's pictures are let go with the piece they were of, and its solve with them. */
     forget() {
       end();
+      known = again = null;
       restedAt = 0;
       loop.turnBack = null;
       loop.turnCatches = false;

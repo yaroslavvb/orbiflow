@@ -46,6 +46,8 @@ export function installFar(ctx) {
       out.gain *= share;
       return out;
     },
+    /** The flow is of a fluid that had all of it (a film's: fluid-gl-film.js, giveTurnFilm): the next step has it whole. */
+    farWhole() { of = ctx.currentDomain; share = 1; },
     /** Whether the card is still making its programs, all of which are asked for by this; and whether there is none to be had here. */
     farAwaited() { const on = names(); return !on || (!made(on) && !programs.failed(Object.values(on))); },
     farRefused: () => refused.has(ctx.currentDomain?.kind),

@@ -328,6 +328,7 @@
     "src/fluid-step.js": "fluid",
     "src/fluid-substeps.js": "fluid",
     "src/fluid-told.js": "fluid",
+    "src/fluid-turn-film.js": "fluid",
     "src/fluid-turn-gl.js": "fluid",
     "src/fluid-turn-shaders.js": "fluid",
     "src/fluid-turn-solve.js": "fluid",
