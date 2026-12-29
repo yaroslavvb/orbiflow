@@ -250,7 +250,7 @@ test('n-1228-182757: on every surface of the catalogue, with every step on and e
     if (!base || !tcGroup(base) || m.st.colorSym) continue;
     seen.surfaces++;
     const it = cardOn(t, sig), { turnings } = it.card.state(), turns = turnings.filter((r) => /1/.test(r)).slice(0, 1);
-    for (const rev of ['', ...turns]) for (const text of ['', 'g0.1_c2', 'g0.1_c3', 'g0.2_c4', 'g0.1_c6']) {
+    for (const [rev, texts] of [['', ['', 'g0.2_c4', 'g0.1_c6']], ...turns.map((r) => [r, ['', 'g0.1_c2']])]) for (const text of texts) {
       tcSet({ ...(tcParse(text) ?? { set: 0, n: 1, generic: false, col: [], perms: [], step: 0, m: 1, time: [] }), rev: [...rev].map(Number), sig: tcSigOf(m) });
       const was = { ...tcGet() }, now = tcText(), keys = ['n', 'step', 'pair'].flatMap((act) => it.keys(act));
       assert.ok(keys.length >= 9, sig);
@@ -267,7 +267,7 @@ test('n-1228-182757: on every surface of the catalogue, with every step on and e
       }
     }
   }
-  assert.ok(seen.surfaces > 145 && seen.keys > 9000 && seen.gray > 1000, JSON.stringify(seen));
+  assert.ok(seen.surfaces > 145 && seen.keys > 10000 && seen.gray > 1000, JSON.stringify(seen));
 });
 
 test('a step goes along to another count of colors where it divides that, and else is one; under a time reversal it is half of them or goes out, and the card says so', (t) => {

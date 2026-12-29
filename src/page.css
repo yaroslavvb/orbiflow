@@ -1455,13 +1455,13 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
    and a number. What a generator is gives way under them as it does under Time: a word that would be cut has a line of its own) */
 .tc-adv { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: 8px; min-height: 38px; margin: 6px -6px 2px; padding: 3px 6px; }
 .tc-adv + .tc-gens { margin-top: 0; }
-.tc-adv .tc-name { gap: 8px; } .tc-adv .tc-name b { font-weight: 600; }
+.tc-adv .tc-name { gap: 5px; } .tc-adv .tc-name b { font-weight: 600; }
 .tc-adv .tc-chips { justify-content: flex-end; }
 .tc-gen-pair .tc-chips { max-width: none; }
 .tc-gen-pair > .tc-what { overflow: hidden; }
 .tc-adv .tc-chip, .tc-gen-pair .tc-chip { gap: 5px; }
 .tc-part { font-size: 1.12em; line-height: 1; }
-.tc-wheel { flex: none; display: block; }
+.tc-wheel { flex: none; display: block; margin: 0 -2px; }   /* (in the column of the generators' marks, which are 16 px wide) */
 .tc-what .tc-dirmark { display: inline-block; width: 13px; height: 13px; margin-left: 5px; vertical-align: -2px; }
 @media (pointer: coarse) { .tc-adv { min-height: 46px; } }
 .tc-perm-strip { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: thin; padding: 2px 1px 4px; }

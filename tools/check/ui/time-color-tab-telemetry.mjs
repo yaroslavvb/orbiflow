@@ -8,7 +8,7 @@ import { base, errors, ok, openBare, section, waitFrames } from '../harness.mjs'
 function tabs(page) {
   return page.evaluate(() => ({
     selected: document.querySelector('.tc-tab[aria-selected="true"]').dataset.tab,
-    top: ['color', 'time'].map(name => document.getElementById('tc-tab-' + name).getBoundingClientRect().top),
+    top: ['color', 'time', 'coupled'].map(name => document.getElementById('tc-tab-' + name).getBoundingClientRect().top),
   }));
 }
 
@@ -65,9 +65,15 @@ section('Time + Color tab telemetry measures the vertical displacement of each b
           device.id + ' ' + label, JSON.stringify({ before, after, moved, evidence }));
       };
       await shot('color');
-      await press('time', 0, 'normal switch to Time reports a stable pair of tabs');
+      await press('time', 0, 'normal switch to Time reports stable tabs');
       await shot('time');
       await press('color', 0, 'normal switch back to Color stays still');
+      // The third tab (his ask of Mon 28 Dec 2026, 18:27), from each of the two others.
+      await press('coupled', 0, 'and so does a switch from Color to Coupled');
+      await shot('coupled');
+      await press('time', 0, 'from Coupled to Time');
+      await press('coupled', 0, 'from Time to Coupled');
+      await press('color', 0, 'and from Coupled to Color');
 
       // The constant offset catches comparisons of different tabs. Only
       // the second rule moves either button when the selection changes.

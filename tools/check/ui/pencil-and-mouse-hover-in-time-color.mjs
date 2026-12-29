@@ -27,7 +27,8 @@ section('his note of Sat 12 Dec 2026, 18:15: Pencil and mouse hover in Time + Co
       });
     };
     const name = '.tc-gen[data-gen="0"] .tc-name';
-    for (const [mode, control] of [['Time', '.tc-chip'], ['Color', '.tc-chip'], ['permutation', '.tc-pchip']]) {
+    for (const [mode, control] of [['Coupled', '.tc-chip'], ['Time', '.tc-chip'], ['Color', '.tc-chip'], ['permutation', '.tc-pchip']]) {
+      if (mode === 'Coupled') await press('#tc-tab-coupled');
       if (mode === 'Time') await press('#tc-tab-time');
       if (mode === 'Color') await press('#tc-tab-color');
       if (mode === 'permutation') await press('#tc-generic');
