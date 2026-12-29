@@ -110,7 +110,7 @@ test('viewFamily: by the surface\'s kind, by whether a sphere\'s group turns it 
   assert.equal(nextSphereChart('lee', 'centro'), 'globe');
   assert.equal(nextSphereChart('mercator', 'centro'), 'projdisc');
   assert.equal(nextSphereChart('projdisc', 'centro'), 'globe');
-  // (the equal-area disc is the card's alone since his note of Wed 23 Dec 2026, 17:31: the steps go past it, and on from it)
+  // (the equal-area disc is the long list's alone since his note of Wed 23 Dec 2026, 17:31: the steps go past it, and on from it)
   assert.equal(nextSphereChart('mercator', 'noncentro'), 'globe');
   assert.equal(nextSphereChart('lambert', 'noncentro'), 'globe');
   assert.equal(nextSphereChart('projdisc', 'noncentro'), 'stereo');
@@ -414,5 +414,5 @@ test('the half-plane is not offered and log radial replaces Klein: three hyperbo
   assert.equal(nextChart('nothing'), 'disc', 'from no chart of these, the first: as it was');
   // (the page's list is asked of chartsListed, and its step of nextChart: no second list)
   const src = fs.readFileSync(new URL('../src/page-views.js', import.meta.url), 'utf8');
-  assert.match(src, /family: 'H', ids: chartsListed\(page\.view\.chartKind\)/);
+  assert.match(src, /family: 'H', ids: chartsListed\(page\.view\.chartKind, m\)/);
 });

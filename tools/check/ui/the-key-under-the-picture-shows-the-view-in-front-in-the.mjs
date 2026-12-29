@@ -28,7 +28,7 @@ section('his note of Mon 7 Dec 2026, 16:54: the key under the picture shows the 
   // (the key's name was a sentence, "The views of the pattern: … is in front; choose one …", until his note of Thu 10 Dec
   //  2026, 12:44: "I just need the, labels, like Poincaré disk. Drop the description")
   // (which views there are, and which is in front as the page opens, is the page's own list to say. Klein's disc went out of
-  //  it, to the view's card, on Sun 20 Dec 2026: his note of 11:24, "the log radial disc should replace the Klein disc". This
+  //  it, to the long one, on Sun 20 Dec 2026: his note of 11:24, "the log radial disc should replace the Klein disc". This
   //  section went on looking for its line, and stopped there)
   for (const [name, view, sig, least] of [
     ['a desk', { viewport: { width: 1280, height: 860 } }, '333', 3],

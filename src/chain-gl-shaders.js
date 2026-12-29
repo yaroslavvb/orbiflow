@@ -2,7 +2,7 @@
 
 import { SRGB_LINEAR_GLSL } from './vendor/motion/flow-blur.js';
 import { GLSL_HEAD, QUAD_VS, LAB_FLOW_GLSL, HYP_EDGE_FADE_GLSL, LAW_INK_GLSL, LISTED_GLSL, GLOBE_SHADE_GLSL, SHUTTER_LIGHT_GLSL, tapNoiseGlsl } from './gl-utils.js';
-import { RADIAL_GLSL } from './radial-chart.js';
+import { RADIAL_GLSL, RADIAL_UNITS_GLSL, STRIP_SLIDE_GLSL } from './radial-chart.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, LINES_FADE, LINES_FADE_KLEIN } from './hyp-deep-zoom.js';
 import { WAY_PARTS, WAY_FIT } from './e-chart-motion.js';
 import { BALL_GLSL, BALL_BACK_GLSL } from './ball-near.js';
@@ -110,7 +110,7 @@ vec4 toNdc(vec2 pos, vec2 size) {
   return vec4((2.0 * pos.x) / size.x - 1.0, 1.0 - (2.0 * pos.y) / size.y, 0.0, 1.0);
 }`;
 
-export const PROJ_GLSL = RADIAL_GLSL + `
+export const PROJ_GLSL = RADIAL_GLSL + `${RADIAL_UNITS_GLSL}
 vec2 proj(vec3 p, out float k) {
   if (uChart == 3) {
     k = uRpx;
@@ -136,6 +136,11 @@ vec2 proj(vec3 p, out float k) {
     return vec2(uCenter.x + uRpx * p.x * invZ, uCenter.y - uRpx * p.y * invZ);
   }
   if (uChart == 5) {
+    if (isStrip()) {
+      vec2 at = radialFromQ(p), two = radialUnits(p).xy;
+      k = uRpx * sqrt(two.x * two.y);
+      return vec2(uCenter.x + uRpx * at.x, uCenter.y - uRpx * at.y);
+    }
     // (a radial view: the point's own direction, at the radius f(rho); k is what an area takes, as Klein's is)
     float sh = length(p.xy);
     if (sh < 1e-6) {
@@ -232,7 +237,7 @@ float outAt(vec3 p) {
 
 /**
  * How many px the plane's unit has across a ribbon or a line at a corner of its strip: p the place of the plane, P where it stands on the screen, bn the way across there, k the scale that proj tells. In Klein's disc and in a
- * radial view a unit has one scale along the radius and another across it, and a line the one that its normal makes of the two. (Both the ribbons and the lines of the sheets, chain-gl-sheets.js, go by it. Each had it for itself
+ * radial view a unit has one scale along the radius and another across it, as it has two in the geodesic strip, and a line the one that its normal makes of the two. (Both the ribbons and the lines of the sheets, chain-gl-sheets.js, go by it. Each had it for itself
  * until Fri 25 Dec 2026, and in both every line of Klein's disc was gone past 16 times: in the deep camera's window uRpx is 1)
  */
 export const ACROSS_PX_GLSL = `
@@ -244,19 +249,24 @@ float acrossPx(vec3 p, vec2 P, vec2 bn, float k) {
     float qt = q.x * bn.y + q.y * bn.x;
     return (uRpx * invZ) * sqrt(invZ * invZ + qt * qt);
   }
-  float sh = length(p.xy);
-  if (uChart == 5 && sh > 1e-6) {
-    float rho = asinh(sh), along = uRpx * radialDr(rho), across = uRpx * radialR(rho) / sh, bnr = dot(bn, vec2(p.x, -p.y) / sh);
-    return sqrt(along * along * bnr * bnr + across * across * (1.0 - bnr * bnr));
+  if (uChart == 5) {
+    vec4 at = radialUnits(p);
+    float bnr = dot(bn, vec2(at.z, -at.w));
+    return uRpx * sqrt(at.x * at.x * bnr * bnr + at.y * at.y * (1.0 - bnr * bnr));
   }
   return k;
 }`;
 
 // (in a radial view a unit has one scale along the radius and another across it. radialWay: at the place q the two, in the
 //  rim's radii, and the unit way straight off the line with the normal n, told by its part along the radius and across it.
-//  So many units off the line are so many px as the two scales make of that way.)
-const RADIAL_WAY_GLSL = `
+//  So many units off the line are so many px as the two scales make of that way. The geodesic strip's two are off its own line and along that.)
+const RADIAL_WAY_GLSL = RADIAL_UNITS_GLSL + `
 vec4 radialWay(vec3 q, vec3 n) {
+  if (isStrip()) {
+    float c = sqrt(1.0 + q.y * q.y);
+    vec2 w = vec2(n.y * c + (n.x * q.x - n.z * q.z) * q.y / c, (n.x * q.z - n.z * q.x) / c);
+    return vec4(radialUnits(q).xy, w / max(1e-9, length(w)));
+  }
   float sh = length(q.xy), rho = asinh(sh), ka = radialDr(rho), kb = sh > 1e-5 ? radialR(rho) / sh : ka;
   vec2 e = sh > 1e-5 ? q.xy / sh : vec2(1.0, 0.0), w = vec2(dot(n.xy, e) * q.z - n.z * sh, n.y * e.x - n.x * e.y);
   return vec4(ka, kb, w / max(1e-9, length(w)));
@@ -659,7 +669,18 @@ void main() {
     //  to either side of that way: in between it comes no nearer than the lesser of the two, but for a few hundredths)
     float pad = (3.5 + 1.0 / uDpr) / uRpx, h = length(aNorm.xy);
     vec2 c = aCorner * (1.0 + pad);
-    if (aNorm.z < 0.0) {
+    // (the strip has no round. Its line lies level, and the end has all of the picture on its own side of it; while Play turns the surface about a point of the line, all of it)
+    if (isStrip()) {
+      vec2 lo = vec2(0.0), hi = uSize;
+      if (abs(aNorm.x) + abs(aNorm.z) < 1e-5 * abs(aNorm.y)) {
+        float px = pad * uRpx;
+        if (uRadial.w > 0.5) { if (aNorm.y < 0.0) hi.x = clamp(uCenter.x + px, 0.0, uSize.x); else lo.x = clamp(uCenter.x - px, 0.0, uSize.x); }
+        else if (aNorm.y < 0.0) hi.y = clamp(uCenter.y + px, 0.0, uSize.y);
+        else lo.y = clamp(uCenter.y - px, 0.0, uSize.y);
+      }
+      c = (mix(lo, hi, 0.5 * aCorner + 0.5) - uCenter) * vec2(1.0, -1.0) / uRpx;
+    }
+    else if (aNorm.z < 0.0) {
       float out0 = min(radialR(asinh(-aNorm.z)), -aNorm.z / h) - 0.05 - pad, wide = aNorm.z > -0.05 ? 1.0 : sqrt(max(0.0, 1.0 - aNorm.z * aNorm.z / (h * h))) + 0.05;
       vec2 u = -aNorm.xy / h, b = vec2(mix(min(1.0, out0), 1.0 + pad, 0.5 * aCorner.x + 0.5), aCorner.y * min(1.0, wide) + aCorner.y * pad);
       c = u * b.x + vec2(-u.y, u.x) * b.y;
@@ -1508,7 +1529,7 @@ void main() { vAlpha = aAlpha; vCssPos = aPos; gl_Position = toNdc(aPos, uSize);
 
 export const KAGOME_POLY_FS = COMMA_FS;
 
-// Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2) and the band (uChart == 4).
+// Chart-aware 2-pass exact Lie-group flow blur for UHP (uChart == 1), Klein disc (uChart == 2), the band (uChart == 4), and the radial views and the geodesic strip (uChart == 5).
 export const FLOW_CHART_VS = QUAD_VS;
 
 /** What every pass of the shutter is told: the picture it reads, its size, and its moments. */
@@ -1561,7 +1582,7 @@ uniform vec4 uLabGate;
 uniform int uFast;
 uniform float uTapPhase;
 out vec4 o;
-${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${RIM_GOES_GLSL}
+${SRGB_LINEAR_GLSL}${LAB_FLOW_GLSL}${RADIAL_GLSL}${STRIP_SLIDE_GLSL}${RIM_GOES_GLSL}
 // (a round chart that is not Poincare's disc, to it and back: Klein's disc, and a radial view, chart 5; q and what is
 //  returned are in the rim's radii)
 vec2 roundToW(vec2 q, float r2) {
@@ -1580,6 +1601,8 @@ vec2 roundFromW(vec2 w) {
   }
   return (2.0 * w) / (1.0 + dot(w, w));
 }
+// (where a move of the camera takes the place q of the picture, whose place in Poincare's disc is w)
+vec2 roundGone(vec4 g, vec2 q, vec2 w) { return uChart == 5 && slidesStrip(g) ? slidOnStrip(g, q) : roundFromW(labApply(g, w)); }
 vec2 uhpMobApply(vec4 m, vec2 z) {
   float dr = m.z * z.x + m.w, di = m.z * z.y;
   float invD = 1.0 / max(1e-20, dr * dr + di * di);
@@ -1709,15 +1732,14 @@ void main() {
     }
     vec2 w = zooms ? q : roundToW(q, r2);
     vec4 own = uJit.x > 0.5 ? labExp((uLabSpan.y - uLabSpan.x) * ph * invN) : vec4(1.0, 0.0, 0.0, 0.0);
-    if (uJit.x > 0.5) w = labApply(own, w);
+    if (uJit.x > 0.5) { q = !zooms && uChart == 5 && slidesStrip(own) ? slidOnStrip(own, q) : q; w = labApply(own, w); }
     vec2 srcCenter = uSrcRect.z > 0.0 ? uSrcRect.xy : uRect.xy;
     float srcR = uSrcRect.z > 0.0 ? uSrcRect.z : uRect.z;
     vec4 acc = vec4(0.0);
     if (!zooms) {
       for (int j = 0; j < ${FLOW_MAX_TAPS}; j++) {
         if (j >= uTaps) break;
-        vec2 wj = labApply(uTapsMat[j], w);
-        vec2 posj = srcCenter + roundFromW(wj) * srcR;
+        vec2 posj = srcCenter + roundGone(uTapsMat[j], q, w) * srcR;
         acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
       }
       vec4 outCol = encodeOut(acc * invN);
@@ -1732,8 +1754,8 @@ void main() {
       zScale *= zStep;
       if (went < 0.5 && !onPlane(qj, uRect.z, past)) continue;
       vec2 wj = roundToW(qj, dot(qj, qj));
-      if (uJit.x > 0.5) wj = labApply(own, wj);
-      vec2 posj = srcCenter + (roundFromW(labApply(uTapsMat[j], wj)) + past) * srcR;
+      if (uJit.x > 0.5) { qj = uChart == 5 && slidesStrip(own) ? slidOnStrip(own, qj) : qj; wj = labApply(own, wj); }
+      vec2 posj = srcCenter + (roundGone(uTapsMat[j], qj, wj) + past) * srcR;
       acc += sampleLin(clamp(posj * invCss, vec2(0.0), vec2(1.0)));
     }
     o = encodeOut(acc * invN);

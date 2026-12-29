@@ -55,10 +55,10 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await press(D, '#print-tc', 6);
   const b = await look(D);
   const gensOf = (L) => (L.card.gens || []).map((g) => g.name + ':' + g.what).join(' ');
-  ok(!b.open && b.card.open && b.pop.seen && b.role === 'dialog' && b.label === 'Time + Color' && b.tabs.length === 2 && b.tabs[0].t === 'Color' && b.tabs[0].on && b.tabs[1].t === 'Time' && !b.tabs[1].on
+  ok(!b.open && b.card.open && b.pop.seen && b.role === 'dialog' && b.label === 'Time + Color' && b.tabs.length === 3 && b.tabs[0].t === 'Color' && b.tabs[0].on && b.tabs[1].t === 'Time' && !b.tabs[1].on && b.tabs[2].t === 'Coupled' && !b.tabs[2].on
       && gensOf(b) === 'a:mirror b:mirror c:mirror' && b.card.sets.join(' | ') === '3 mirrors | mirror + 6-fold rotation' && b.card.set === 0
       && b.pop.x >= 0 && b.pop.r <= b.vw + 0.5 && b.pop.y >= 0 && b.pop.b <= b.vh + 0.5 && b.text === '' && noTc(b) && b.note === '',
-    'a press on the key closes the list and opens a card, a dialog named Time + Color, with two tabs, Color (in front) and Time (his note of Mon 14 Dec, 14:25), and no explanation sentence below (Sun 13 Dec, 12:56); it lists the generators of ∗632, the mirrors a, b and c, and offers two sets of them, "3 mirrors" and "mirror + 6-fold rotation"; the card is whole in the window, and nothing is on yet',
+    'a press on the key closes the list and opens a card, a dialog named Time + Color, with its tabs, Color (in front), Time (his note of Mon 14 Dec, 14:25) and Coupled (his of Mon 28 Dec, 18:27, "a third tab"), and no explanation sentence below (Sun 13 Dec, 12:56); it lists the generators of ∗632, the mirrors a, b and c, and offers two sets of them, "3 mirrors" and "mirror + 6-fold rotation"; the card is whole in the window, and nothing is on yet',
     `(list open ${b.open}; the card ${R(b.pop.w)} by ${R(b.pop.h)} px at ${R(b.pop.x)}, ${R(b.pop.y)}; tabs ${b.tabs.map((t) => t.t + (t.on ? '*' : '')).join(' ')}; generators ${gensOf(b)}; sets ${b.card.sets.join(' | ')}; "${b.note}")`);
 
   // -- Time: an offset for a generator, and the others follow where the group asks it

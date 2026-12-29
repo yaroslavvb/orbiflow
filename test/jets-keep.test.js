@@ -22,7 +22,9 @@ import { rng } from './support.js';
 /** The surfaces that can be cut, or slid from shape to shape, each with an assignment. */
 const LAWS = [['3333', 'c3.0.1.2'], ['22222', 'c2.0.1.1.0_t2.1.0.0.1'], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0'], ['222∞', 'c2.1.0.1'], ['222f', 'c2.1.0.1'], ['o22', 'c2.1.0.0'], ['o3', 'c3.1.0'], ['*3232', 'c2.1.1.0.0'], ['22*3', 'c2.1.0.0'], ['2222', 'c2.0.1.1'], ['2222', 'c2.1.0.0_t2.0.0.1'], ['o', 'c3.1.0'], ['xx', 'c2.1.0'], ['2*22', 'c2.1.0.0'],
   // (and where each time has a sheet of the fluid's pictures, src/fluid-sheets.js)
-  ['oo', 't3.1.0.0.0'], ['ooo', 't2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oof', 'c2.0.1.0.0_t3.1.0.0.0']];
+  ['oo', 't3.1.0.0.0'], ['ooo', 't2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oof', 'c2.0.1.0.0_t3.1.0.0.0'],
+  // (and where time by itself moves the colours: the third tab, Coupled)
+  ['3333', 'g0.1_c3.0.1.2_t3.0.2.1'], ['22222', 'g0.1_c2_t2.r0.0.r0.0'], ['2222', 'g0.1_c2.1.0.0_t2.0.0.1'], ['oo', 'g0.1_c2_t3.1.0.0.0']];
 const FLAT = new Set(['2222', 'o', 'xx', '2*22']), kindOf = (sig) => (FLAT.has(sig) ? 'E' : 'H'), cuttable = (m) => piecesOf(m).filter((p) => (p.ends || []).length > 3).flatMap(({ ends }) => ends.flatMap((x, i) => ends.slice(i + 1).map((y) => [x, y])));
 /** What a link says of the colours and the times. (A view that is turned by half a turn may be said as either) */
 const wordsOf = (link) => link.replace(/&v=[^&]*/, '');

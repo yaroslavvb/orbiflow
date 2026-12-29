@@ -44,6 +44,7 @@ const ACTION_WINDOW_MS = 12_000;
 const SKIP_CONTEXTS = 256;       // (as many as the meter's log keeps: vsync.js, `log`)
 const EXTRA_ANOMALIES_MAX = 16;
 const LAST_HIDDEN_KEY = 'orbiflow.lastHidden';
+const TC_TABS = ['color', 'time', 'coupled'];   // (those of the card "Time + Color": tc-ui.js)
 // What the page's tabs show: by the step that records a change, and its name in the snapshot. The first two open and close.
 const OPENED = [['unfold', 'unfoldOpen'], ['zip', 'zipOpen']], CHANGED = [['tc', 'tc'], ['play-rate', 'rate'], ['play-dir', 'dir']];
 
@@ -1399,7 +1400,7 @@ export function createSkipLogger(deps = {}) {
     // The tabs are DOM controls. A jump can occur without a single
     // canvas draw. Preserve measured coverage even if the trace is full.
     if (op === 'tc-tab' && Number.isFinite(detail?.offsetPx) && Math.abs(detail.offsetPx) <= 100000 &&
-        ((step.from === 'time' && step.to === 'color') || (step.from === 'color' && step.to === 'time'))) {
+        step.from !== step.to && TC_TABS.includes(step.from) && TC_TABS.includes(step.to)) {
       const offsetPx = round2(detail.offsetPx), px = Math.abs(offsetPx);
       tcTabs ??= { checked: 0, jumps: 0, maxPx: 0 };
       tcTabs.checked++;
@@ -1438,6 +1439,8 @@ export function createSkipLogger(deps = {}) {
     // The raw wheel is already in the trace. Its eased frames update
     // the zoom range but must never create another, synthetic pinch.
     if (source === 'wheel') return;
+    // (nor a double tap's: its two contacts are there, and a replay makes the zoom of them)
+    if (source === 'tap') { hasUiEventInEpisode = true; recordAction('zoom'); onMotionEnd(); return; }
     const touchPair = fromTwin ? gestureCapture.lastTouchPair() : null;
     if (!touchPair && gestureCapture.isWheelRecentlyActive(tNow)) return;
     if (!zoomBatch || zoomBatch.touchPair !== touchPair || tNow - zoomBatch.lastAt > 280) {

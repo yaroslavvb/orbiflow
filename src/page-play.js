@@ -20,6 +20,17 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
   const { moveStep, movePattern, movePlane, turnPattern, fenceFlat } = parts.camera;
   const { settleAll, panePush } = parts.pane;
   const { refreshPreview, unslide, finishMoves } = parts.cuts;
+  /**
+   * What stands stopped is whole. A flow that a late card had made softer (governor-softer.js) stayed as soft as it was for as long as it was stopped, with nothing left for the card to do; and that is how he looks at a print, stopped and near.
+   * When it goes on, a card that is late still shows it in half the time.
+   */
+  function standWhole() {
+    const { governor } = parts.meters;
+    if (!parts.play.isPrintPaused() || !(governor.snapshot().softer > 0)) return;      // (a page that falls asleep keeps its picture)
+    governor.newView();
+    if (!fluidy()) return;                                                              // (any other print is whole at rest)
+    parts.fluid.setNeedsRender(true); request('print-stopped');
+  }
   return createPlayController({
     getCatalogLine: () => page.view.zoomAxis?.line,
     deferPlay: (fn) => later('play.steps', fn, 0.35),
@@ -38,8 +49,10 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     onPrintPause: (on, time) => {
       parts.copies.clocksView.pause(on, time);
       parts.copies.drawView.pause(on, time);
-      if (on) parts.loop.torusPrint.rest();
-      else {
+      if (on) {
+        parts.loop.torusPrint.rest();
+        standWhole();
+      } else {
         if (parts.fluid && (fluidy() || parts.fluid.isOverlayActive?.())) parts.fluid.setNeedsRender(true);
         request('print-resume');
       }

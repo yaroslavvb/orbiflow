@@ -13,9 +13,10 @@ import { CATALOGUE, cross, dot, len, sub } from './_unfold-start-helpers.js';
 import { makeModel, parseSignature } from '../src/model.js';
 import { printedShape } from '../src/printed-shapes.js';
 import { printedUnfold } from '../src/printed-unfold.js';
+import { BY_LINK } from '../tools/jets-list.mjs';
 
-/** Every surface of the catalogue, but for iiii (its four ends are alike to a last digit); and of the kinds that it has none of: cone points beside handles, funnels, cross-caps with cone points, and what else was typed. */
-export const SURFACES = [...new Set([...CATALOGUE.filter((sig) => sig !== 'iiii'), 'o2', 'o2223', 'o*333', 'oo2', 'oi2', 'o2222', 'ooooo', '2222f', '22f*', 'fff', '22222', '3333', '4444', '222222', '223*', '*2*2', '2*44', '*4444', '***', '4*', '55', '*55', '3xx'])];
+/** Every surface of the catalogue, but for iiii (its four ends are alike to a last digit), and what a link alone opens; and of the kinds that it has none of: cone points beside handles, funnels, cross-caps with cone points, and what else was typed. */
+export const SURFACES = [...new Set([...CATALOGUE.filter((sig) => sig !== 'iiii'), ...BY_LINK, 'o2', 'o2223', 'o*333', 'oo2', 'oi2', 'o2222', 'ooooo', '2222f', '22f*', 'fff', '22222', '3333', '4444', '222222', '223*', '*2*2', '2*44', '*4444', '***', '4*', '55', '*55', '3xx'])];
 
 /** How much of the pattern a triangle holds whose corners i lie at uv in its flat picture: exact on the hyperbolic plane (k: -1) and on the ball (1), however the sheet is cut. */
 function patternIn(uv, i, k) {

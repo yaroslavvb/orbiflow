@@ -2,8 +2,8 @@
 //
 //   filmSides(dev, long, slots, ink, shown)   the two sides of a picture of the film's ink, in texels, for a piece `long` = [along, up] on the surface, where the film has so many `slots` and the fluid's own ink `ink` cells a side; `shown`: the sides
 //                                             of the picture that is shown (null: the film is as fine as it may be)
-//   filmDev(ctx)                              the `dev` of all of these, from the engine's record: the device's view (device-profile.js), `level`, that of the quality at which the last frame was drawn (0: the best), and
-//                                             `vast`, whether its card is one of the few that have much more room and time than what is strong already
+//   filmDev(ctx)                              the `dev` of all of these, from the engine's record: the device's view (device-profile.js), `level`, that of the quality at which the last frame was drawn (0: the best),
+//                                             `vast`, whether its card is one of the few that have much more room and time than what is strong already, and, where the page has made the picture softer for a card that is late, `part`, the part of a side that its inks have left (plan-late.js, SOFTER)
 //   filmAlways(dev, long, slots, ink, kind)   the same on a card that has the room for a film that is as fine as it can ever be shown, whatever the view
 //   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
 //   shownSides(dev, { need, ink, film, near, was, ball })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
@@ -16,7 +16,7 @@
 import { DEVICE_PREDICATES, APPLE_MAX_RE } from './device-profile.js';
 
 const strong = DEVICE_PREDICATES.desktopHighNoTouch;
-export const filmDev = (ctx) => ({ ...ctx.dev, level: ctx.lastRenderTier || 0, vast: strong(ctx.dev || {}) && APPLE_MAX_RE.test(ctx.glRenderer || '') });
+export const filmDev = (ctx) => ({ ...ctx.dev, level: ctx.lastRenderTier || 0, vast: strong(ctx.dev || {}) && APPLE_MAX_RE.test(ctx.glRenderer || ''), ...(ctx.softer?.ink < 1 && { part: ctx.softer.ink }) });
 
 /** The film's pictures of the ink together may take this much of the card's memory (bytes; four to a texel). One of Apple's largest shares 36 GB at the least: there his strip has a texel to a pixel at one and a half times, and an edge of it is 3.9 px wide for 4.3 with half as much. */
 const roomOf = (dev) => (dev.vast ? 420e6 : strong(dev) ? 210e6 : dev.isTouch ? 48e6 : 120e6);
@@ -69,7 +69,8 @@ const least = (texels, most) => STEPS.findLast((n, i) => n <= most && (i === 0 |
 const FRAME = { vast: 2.6e6, vastBall: 1.5e6, strong: 0.7e6, other: 0.43e6 };
 /**
  * And less of it at a lower level of the quality: a card that comes late has no other way down here, for all of this is the film's (the cost of a frame of 442 on an iPad was the same at every level for some hours of Mon 28 Dec 2026, and until then the caught ink had a quarter of its texels at
- * level 2). A tablet and a phone keep all of it at level 1, which every drag brings: a picture that is seen to be another when the hand lifts is what he did not want (plan-fluid.js, fullGrids).
+ * level 2). A tablet and a phone keep all of it at level 1, which every drag brings: a picture that is seen to be another when the hand lifts is what he did not want (plan-fluid.js, fullGrids). What a card that stays late gives up of it before its level is touched
+ * is a part of the sides chosen by all of this (`part`, shownSides): on his iPad the 2222 of Mon 28 Dec, 15:13, had two walks to 640 by 640 places in each picture, a quarter of the card's time.
  */
 const LOWER = [1, 0.6, 0.35, 0.2];
 const levelsDown = ({ level = 0, gpuClass }) => Math.max(0, Math.min(3, gpuClass === 'desktop_high' ? level : level - 1));
@@ -85,10 +86,11 @@ const OF_FILM = 1.35;
  * and the one that comes both have all that the screen shows.
  */
 export function shownSides(dev, { need = null, ink, film, near = false, was = null, ball = false }) {
-  const [along, up] = need || [ink, ink], long = Math.max(along, up), part = Math.min(along, up) / long;
+  // (what the inks have left of a side, `left`, is of the sides that the whole picture has: the fluid's own ink has given it up already)
+  const { part: left = 1 } = dev, [along, up] = need || [ink / left, ink / left], long = Math.max(along, up), part = Math.min(along, up) / long;
   const texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev, ball), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
-  if (!need && ink <= most) return [ink, ink];
-  const side = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) : 0));
+  if (!need && long <= most) return [ink, ink];
+  const whole = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) / left : 0)), side = left < 1 ? even(left * whole) : whole;
   return [along, up].map((x) => Math.max(LEAST, x === long ? side : even((side * x) / long)));
 }
 const even = (x) => 2 * Math.round(x / 2);

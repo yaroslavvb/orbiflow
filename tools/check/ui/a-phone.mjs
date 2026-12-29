@@ -89,6 +89,7 @@ section('a phone', async () => {
       await T.touchscreen.tap(spot.x, spot.y); await waitFrames(T, 2);
       const got = (await state(T)).sel.join();
       await T.evaluate(() => { window.orbiflow.choose(null); window.dispatchEvent(new Event('scroll')); });
+      await T.waitForTimeout(500);                                          // (two taps on one place within a third of a second are a zoom: src/two-taps.js)
       await T.touchscreen.tap(spot.x, spot.y); await waitFrames(T, 2);
       const want = (await state(T)).sel.join();
       ok(want !== '' && got === want, 'a phone: a tap on the figure then chooses what is under the finger', `(${got || 'nothing'}; under the finger ${want || 'nothing'})`);

@@ -19,6 +19,7 @@
 import { request } from './loop.js';
 import { pan, shift, fence, forgetCam, refreshView, cuspDepth, CUSP_DEPTH_MAX, CUSP_DEPTH_MAX_UHP, funnelDepth, FUNNEL_DEPTH_MAX, placed, rootAt, ROOT_NEAR } from './model.js';
 import { uhpBorelMotion, uhpAnchorZoom, bandMotion, toBand } from './chart.js';
+import { slideLevel } from './band-line.js';
 import { DEEP_ENTER_LOG_Z, DEEP_EXIT_LOG_Z, safeLinearZoom, enterDeepFromChart, exitDeepToChart, stepDeepAside, stepDeepZoom, deepUnproject } from './hyp-deep-zoom.js';
 import { euclidZoomEnd, isFrieze, isRosette, stepRiemannView, spinRiemannView } from './euclid-chart.js';
 import { zoomToward, ZOOM_MAX } from './chart-common.js';
@@ -31,7 +32,9 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
-import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
+import { isFlow } from './print-kinds.js';
+import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
+import { isStripChart, stripOfPx } from './strip-chart.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { IN_SIGHT } from './place-hand.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -104,8 +107,8 @@ export function createPageCamera({ page, ask, parts }) {
 
   // ---- what every move tells
 
-  /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js). */
-  const tell = (M) => parts.openHand.moved(M);
+  /** The picture has made the motion M. An open tile of Unfold and its copies go with it (page-open-hand.js), and the mark that a tapped turn is about (play-carry.js). */
+  const tell = (M) => { parts.openHand.moved(M); parts.play?.carryTurn?.(M); };
 
   /** Under a hand on the open tile the picture that this wears is another only once the copies fill it: until then it is not drawn for a step, but the stage is (torus-print.js, steady). */
   const stageAlone = () => { if (!parts.loop.torusPrint.steady) return false; page.pane.scStale = true; request(); return true; };
@@ -262,6 +265,17 @@ export function createPageCamera({ page, ask, parts }) {
     }
     return step ? moveStep(step, 0, batch, false, sample) : false;
   }
+  /**
+   * On the geodesic strip (strip-chart.js) a hand has the surface go along its own line, and up and down its ends the picture in its pane, for that line stands level where the chart has it. Both take every place of the picture as far,
+   * so what a hand holds stays under it.
+   */
+  function slideStrip([along, off], [toAlong, toOff], batch, sample) {
+    const { S, upright } = disc.hypGeom(), up = (toOff - off) * S;
+    if (sample) sample.aside = disc.lineAside();
+    const went = up ? movePlace(...(upright ? [-up, 0] : [0, -up])) : [0, 0];
+    if (sample && Math.abs(went[upright ? 0 : 1] + up) > 1e-6) sample.excluded = true;      // (where it goes no farther, strip-chart.js, handReach, the hand slips on purpose)
+    return along === toAlong ? !!(went[0] || went[1]) : moveStep({ S: slideLevel(page.view.m, toAlong - along) }, 0, batch, false, sample);
+  }
   /** A straight slide is about where the hand took hold (home). One that is a move of its own (anew) takes hold at its own start, and lets go after it; or, 'kept', the hand goes on from what that took hold of. */
   const takeHold = (a, anew) => { if (anew) page.view.home = a.slice(); };
   const letGo = (anew) => { if (anew && anew !== 'kept') page.view.home = ORIGIN.slice(); };
@@ -318,6 +332,7 @@ export function createPageCamera({ page, ask, parts }) {
     if (disc.deep()) return slideDisc(from, to, batch, anew, sample, anchor);     // (whichever chart it is: slideDeep)
     if (chartKind() === 'uhp') return slideHalfPlane(from, to, batch, sample, anchor);
     if (chartKind() === 'band') return slideBand(from, to, batch, sample);
+    if (isStripChart(chartKind())) return slideStrip(from, to, batch, sample);
     return slideDisc(from, to, batch, anew, sample, anchor);
   }
 
@@ -334,7 +349,7 @@ export function createPageCamera({ page, ask, parts }) {
     }
     if (kind === 'E') { turnFlat(p, a, free, own, rotation); return; }
     if (!(p[2] >= 1)) return;
-    if (chartKind() === 'band' && !free) return;                        // (the strip lies level, as a frieze does: a hand slides it and turns nothing)
+    if (liesLevel(chartKind()) && !free) return;                        // (it lies level, as a frieze does: a hand slides it and turns nothing)
     const S = turnAbout(inPattern(p), a), made = moveStep({ S }, 0, true);
     // (no two fingers keep the line between them still, and with home let go of at each turn, however small, three small rounds of them left the disc turned by 66 degrees. So it stays where it stands in the pane: then
     // all their turns are about the one place that they hold, and once their line is back nothing is left of them. A radial view is turned about its middle, wherever they are, and home goes round with it)
@@ -383,7 +398,7 @@ export function createPageCamera({ page, ask, parts }) {
   /** On the band: how far its line lies under the middle now, or that it has to be looked up again. */
   function followBand(step, S) {
     if (step.depthAt) page.view.bandDepth = step.depthAt(step.frac || 1);
-    else if (!page.view.bandLost && page.view.chartKind === 'band') {                      // (Play's own slide along the band's line leaves it where it is)
+    else if (!page.view.bandLost && liesLevel(page.view.chartKind)) {                      // (Play's own slide along the band's line leaves it where it is)
       const c = Math.cosh(page.view.bandDepth), s = Math.sinh(page.view.bandDepth), n = apply(S, [0, c, -s]);
       page.view.bandLost = !(Math.abs(n[0]) + Math.abs(n[1] - c) + Math.abs(n[2] + s) < 1e-7 * c);
     }
@@ -640,17 +655,16 @@ export function createPageCamera({ page, ask, parts }) {
   }
   // (what the hand that zooms a flat picture has had: how far in, where it left it, and when)
   const pull = { far: 1, left: 0, at: -Infinity }, PULL_MS = 250;
-  /** The zoom of a flat picture a step on from `was`: softly to the end that its place has (chart-common.js, zoomToward), or, to a number that was asked for, straight there. */
-  function zoomOfFlat(was, factor, x, y, asked) {
+  /** The zoom of a flat picture a step on from `was`: softly to the end that its place has (chart-common.js, zoomToward). */
+  function zoomOfFlat(was, factor, x, y) {
     const end = zoomEnd(x, y), now = performance.now();
-    if (asked) return Math.min(was * factor, Math.max(was, end));
     if (was !== pull.left || now - pull.at > PULL_MS) pull.far = was;
     const next = zoomToward(was, factor, end, pull.far);
     Object.assign(pull, { far: Math.max(pull.far, next), left: next, at: now });
     return next;
   }
 
-  /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? */
+  /** Is a zoom about a point a zoom of the screen: the chart's middle and radius are scaled about it, with no motion of the plane or the sphere? (In the geodesic strip up and down its ends alone: along its line the surface is brought back under the point, as on the band) */
   function zoomsOnScreen() {
     const kind = page.view.m.kind, chart = chartKind();
     if (kind === 'H') return !straightRim(chart);
@@ -668,21 +682,22 @@ export function createPageCamera({ page, ask, parts }) {
     if (!p) return null;
     if (kind === 'E') return p.z;
     if (kind === 'S') return isSheetChart(activeSphereChart()) ? p.pq : p.p;
+    if (isStripChart(chartKind())) return [stripOfPx(disc.hypGeom(), x, y)[0], 0];
     const b = toBand(p.p);
     return b && Math.abs(b[1]) < 1.5 ? b : null;
   }
-  function zoomPlain(factor, x, y, asked) {
+  function zoomPlain(factor, x, y) {
     const m = page.view.m, was = page.view.patZoom, flat = m?.kind === 'E';
     // (about the middle of the picture, which a ball or a disc that was zoomed in about a pointer has its own far away from: under Play the hyperbolic ones still went by their own until Sat 26 Dec 2026, and out of the pane)
     if (!Number.isFinite(x + y) && zoomsOnScreen()) [x, y] = disc.middle(factor > 1);
     // (a rosette is zoomed about its point, wherever the hand is: that stands in the middle of the picture for good. His notes of Sat 5 Dec 2026, 17:19, and Sun 6 Dec, 16:00)
     const pointed = !!m && m.kind !== 'B' && !(flat && lockedRosette()) && Number.isFinite(x) && Number.isFinite(y), onScreen = pointed && zoomsOnScreen();
-    const held = pointed && !onScreen, G = held ? halfPlane() : null;
+    const held = pointed && (!onScreen || (m.kind === 'H' && isStripChart(chartKind()))), G = held ? halfPlane() : null;
     // (the point is held above the half-plane's foot; and on a frieze, which goes along its strip alone, at the strip's height)
     if (G) y = Math.min(y, G.y0 - 0.5);
     else if (held && isFrieze(m)) y = disc.cy();
     const before = held ? pointUnder(x, y, G) : null;
-    const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y, asked) : was * factor);
+    const next = clampPatZoom(before && G ? uhpAnchorZoom(G, was, factor, y) : flat ? zoomOfFlat(was, factor, x, y) : was * factor);
     if (Math.abs(next - was) < 1e-9) return false;
     // A final two-finger sample can arrive on release, before the next
     // animation tick. Include its pivot correction even for a fixed midpoint.
@@ -703,7 +718,7 @@ export function createPageCamera({ page, ask, parts }) {
     pane.setZoom(next, { sync: false });
     if (before) {
       const after = pointUnder(x, y, halfPlane());
-      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && chartKind() === 'band'));
+      if (after) movePattern(before, after, true, true, null, !(m.kind === 'H' && liesLevel(chartKind())));
       if (isFrieze(m)) m.st.view[5] = 0;
     }
     noteZoom(Math.log(next / Math.max(1e-6, was)), dx, dy);
@@ -730,7 +745,7 @@ export function createPageCamera({ page, ask, parts }) {
    */
   function movePlace(dx, dy) {
     holdPose();
-    const went = disc.deep() ? slideDeepScreen(dx, dy) : disc.shiftBy(dx, dy);
+    const went = disc.deep() ? slideDeepScreen(dx, dy) : disc.shiftBy(dx, dy, isFlow(page.print.kind) || page.print.kind === 'draw');
     if (!went[0] && !went[1]) return went;
     page.pane.sharpAnchor = null;
     disc.invalidateSharpAnchor();
@@ -752,12 +767,13 @@ export function createPageCamera({ page, ask, parts }) {
 
   /**
    * Zoom by a factor about the point (x, y) of the screen, or about the middle; dLogZ: the factor's logarithm, where that is
-   * known better; asked: the zoom it comes to is a number that was asked for (the slider of the view's card), and has no soft end.
+   * known better; tapped: it is a double tap's (two-taps.js), and keeps the place that was tapped under the finger wherever
+   * that is: in the half-plane as a catalogue opens it as well, whose zoom goes along its line for a wheel and a pinch, so that it has no end, and takes every place but the line's foot away from the hand.
    */
-  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, asked = false) {
+  function zoomPattern(factor, x = NaN, y = NaN, dLogZ = NaN, tapped = false) {
     if (!Number.isFinite(factor) || !(factor > 0)) return false;
     const m = page.view.m, play = parts.play.getPlay(), deep = disc.deep();
-    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet()) return zoomAlongAxis(factor);
+    if (page.view.zoomAxis && page.view.patZoom === 1 && !deep && !play && !onSheet() && !tapped) return zoomAlongAxis(factor);
     if (play && play.kind === 'go') x = y = NaN;                                // (Play has the picture by its middle)
     const by = Number.isFinite(dLogZ) ? dLogZ : Math.log(factor);
     if (m && m.kind === 'H' && by !== 0) {
@@ -765,7 +781,7 @@ export function createPageCamera({ page, ask, parts }) {
       const logZ = Math.min(Math.log(patZoomMax()), Math.max(Math.log(patZoomMin()), page.view.patLogZoom + by));
       if (deep || logZ > DEEP_ENTER_LOG_Z) return zoomDeep(logZ, x, y);
     }
-    return zoomPlain(Number.isFinite(dLogZ) ? Math.exp(dLogZ) : factor, x, y, asked);
+    return zoomPlain(Number.isFinite(dLogZ) ? Math.exp(dLogZ) : factor, x, y);
   }
 
   /** Zoom to z about the middle; `quiet`: the address is not written for it. → the zoom that it came to */

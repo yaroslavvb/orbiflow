@@ -15,26 +15,30 @@
 // from before. None of these four keeps angles: along the radius the picture's scale is R f'(rho), across it
 // R f(rho)/sinh(rho), R the rim's radius in px. A line of the plane is neither a circle nor straight in them: it is
 // drawn through its points (chart.js, radialCurve). Pure: no DOM.
-
+//
+// The geodesic strip (strip-chart.js) is no radial view, but to a painter it is one more of its kind: it has two scales at a
+// place as well, and its way out, along which the first of them goes, is straight off the surface's own line.
 
 import { RADIAL_ID } from './chart-ids.js';
 
-/** The radial charts, in the order the view's card shows them. */
+/** The radial charts, in the order the long list of views has them. */
 export const RADIAL_CHARTS = Object.freeze(['equi', 'log', 'area', 'soft']);
 const INDEX = { equi: 0, log: 1, area: 2, soft: 3 };
 /** A chart's number among the radial ones (what the shaders are told), or -1. */
 export const radialIndex = (chart) => (INDEX[chart] === undefined ? -1 : INDEX[chart]);
 export const isRadialChart = (chart) => INDEX[chart] !== undefined;
+/** The geodesic strip's number beside those four, for the painters: strip-chart.js has its places and its scales. */
+export const STRIP = 4;
 
 /**
  * Each chart's one number: its least, its most, and what it is where the surface's tile is not known. For the three
  * that end at a rim it is the reach, how far from the middle the rim is; for the soft one, k.
  */
 export const RADIAL_RANGE = Object.freeze({
-  equi: Object.freeze({ min: 2, max: 9, start: 6, name: 'Reach' }),
-  log: Object.freeze({ min: 2, max: 12, start: 8, name: 'Reach' }),
-  area: Object.freeze({ min: 2, max: 8, start: 5, name: 'Reach' }),
-  soft: Object.freeze({ min: 1, max: 4, start: 2.5, name: 'Pull' }),
+  equi: Object.freeze({ min: 2, max: 9, start: 6 }),
+  log: Object.freeze({ min: 2, max: 12, start: 8 }),
+  area: Object.freeze({ min: 2, max: 8, start: 5 }),
+  soft: Object.freeze({ min: 1, max: 4, start: 2.5 }),
 });
 /** Does the picture end at a rim that is a circle of the plane (a reach), and not at the plane's own infinity? */
 export const radialEnds = (kind) => kind !== 3;
@@ -49,11 +53,11 @@ const TILE_AT = Object.freeze({ equi: 0.4, soft: 0.55 });
 const TILES_SEEN = 12;
 /** The soft disc opens pulled back at least this far: at 1 it is Poincaré's disc, and choosing it would change nothing. */
 const SOFT_LEAST = 1.5;
-/** The slider's step: a view's opening number is one of the slider's own. */
+/** A view's opening number is a round one: one of these steps. */
 export const RADIAL_STEP = 0.05;
 
 /**
- * What a chart's number is until a hand sets it, by the surface: `area` is the area of its tile (the orbifold's own).
+ * What a chart's number is, by the surface: `area` is the area of its tile (the orbifold's own).
  * The tile is taken for a disc of that area, of radius rho: the equidistant and the soft disc open with that disc's
  * edge at TILE_AT of the radius; the log-radial disc opens with the equidistant's reach, the same piece of the plane
  * with its far part pressed together (a reach that put the tile at 0.4 there would leave a wide ring past the last
@@ -61,7 +65,7 @@ export const RADIAL_STEP = 0.05;
  * large tiles (oooooo: rho 3.09) opens far out, with its middle tile small and its neighbours round it, and one of
  * small tiles (∗642: rho 0.29) opens near, at the chart's least, filled with tiles that can be told apart: the
  * numbers that suit the one leave the other a speck in an empty disc, or one tile and no neighbour.
- * Held to the chart's range and to the slider's step. With no area (or none that is a number) it is the chart's `start`.
+ * Held to the chart's range and to RADIAL_STEP. With no area (or none that is a number) it is the chart's `start`.
  */
 export function radialStart(chart, area) {
   const R = RADIAL_RANGE[chart];
@@ -77,11 +81,11 @@ export function radialStart(chart, area) {
 
 const fixedStarts = () => ({ equi: RADIAL_RANGE.equi.start, log: RADIAL_RANGE.log.start, area: RADIAL_RANGE.area.start, soft: RADIAL_RANGE.soft.start });
 const starts = fixedStarts(), state = fixedStarts();
-/** A radial chart's number as it stands (the page keeps it in the address); undefined for any other chart. */
+/** A radial chart's number as it stands; undefined for any other chart. */
 export const radialParam = (chart) => state[chart];
-/** What it is on this surface until a hand sets it (the address names the number only where it is another). */
+/** What this surface gives it (an address names the number only where it is another). */
 export const radialStartNow = (chart) => starts[chart];
-/** Set it, held to the chart's range. Returns what it now is. */
+/** Set it to an address's, held to the chart's range. Returns what it now is. */
 export function setRadialParam(chart, v) {
   const R = RADIAL_RANGE[chart];
   if (!R) return undefined;
@@ -89,20 +93,13 @@ export function setRadialParam(chart, v) {
   state[chart] = Number.isFinite(x) ? Math.max(R.min, Math.min(R.max, x)) : starts[chart];
   return state[chart];
 }
-/** How near the surface's own number a hand's is taken for it: the slider comes to rest there (view-pop.js). */
-export const RADIAL_SNAP = 0.1;
 /**
- * A surface is opened. A view whose number no hand has set gets the one this surface's tile gives it (radialStart). A
- * hand's number stays, through a change of surface too (a choice of his is his to change: principle 5; and two
- * surfaces are compared at one reach), until the hand puts it back on the surface's own. `forget`: a link is opened,
- * and a number the link does not name is the surface's own.
+ * A surface is opened: each view gets the number that this surface's tile gives it (radialStart). Another one stands in an
+ * address alone, and for the surface of that address. (From Sat 19 to Mon 28 Dec 2026 the view's card had a slider for it,
+ * and a hand's number went on to the next surface. He had moved it once, the evening it came.)
  */
-export function startRadialParams(area, forget = false) {
-  for (const c of RADIAL_CHARTS) {
-    const hand = !forget && Math.abs(state[c] - starts[c]) > 1e-9;
-    starts[c] = radialStart(c, area);
-    if (!hand) state[c] = starts[c];
-  }
+export function startRadialParams(area) {
+  for (const c of RADIAL_CHARTS) state[c] = starts[c] = radialStart(c, area);
 }
 /** Back to what each is where no surface is known (the tests). */
 export function resetRadialParams() { Object.assign(starts, fixedStarts()); Object.assign(state, fixedStarts()); }
@@ -170,6 +167,12 @@ export function radialScales(kind, n, sh, out) {
 export const radialLeast = (kind, a, rho) => Math.min(radialDr(kind, a, rho), radialAcross(kind, a, rho));
 /** The most of either within `by` of there. (Both fall on the way out but for one: along its radius the equal-area disc grows.) */
 export const radialMost = (kind, a, rho, by = 0) => Math.max(radialDr(kind, a, Math.max(0, rho - by)), radialDr(kind, a, rho + by), radialAcross(kind, a, Math.max(0, rho - by)));
+/** What the view does at a place, by the one number s that its scales go by there: radialPlace of the shaders, below, which says what the four are. */
+export function radialPlaceAt({ rk, ra, rn }, s) {
+  if (rk === STRIP) { const far = Math.asinh(s); return [rn, rn / Math.sqrt(1 + s * s), rn * far, far]; }
+  const rho = Math.acosh(Math.max(1, -s));
+  return [radialDr(rk, ra, rho), radialAcross(rk, ra, rho), radialR(rk, ra, rho), rho];
+}
 /** How far out radialLeast is still `least`: 0 where it is less in the middle, and Infinity where it is more at the rim of a view that ends there. */
 export function radialLeastTo(kind, a, least) {
   let lo = 0, hi = radialEnds(kind) ? a : 40;
@@ -193,10 +196,15 @@ export function radialRoom(kind, n, rpx, T, c, u) {
 
 /**
  * The same three functions for the shaders. `uRadial` is (the chart's number among the radial ones, its number a,
- * radialNorm of the two, unused). Each program that includes this declares the uniform through it.
+ * radialNorm of the two, and for the strip 1 where it stands upright). Each program that includes this declares the uniform through it.
+ * The strip has its places here too (strip-chart.js: how far along its line, and how far off it). arsinh: a card whose asinh takes the logarithm of
+ * x + sqrt(x x + 1) has no digit left where x is a large number below nothing.
+ * (What few programs need stands in texts of its own below. A phone's card takes the time of all of them before the first picture, which every sign makes longer.)
  */
 export const RADIAL_GLSL = `
 uniform vec4 uRadial;
+bool isStrip() { return uRadial.x > ${STRIP - 0.5}; }
+float arsinh(float x) { float a = abs(x); return sign(x) * log(a + sqrt(a * a + 1.0)); }
 float radialRho(float r) {
   int kind = int(uRadial.x + 0.5);
   if (kind == 0) return r * uRadial.y;
@@ -221,6 +229,11 @@ float radialDr(float rho) {
 }
 // (the point of the plane, on the hyperboloid, that the picture shows at k: k in the rim's radii from the middle, y up)
 vec3 radialToQ(vec2 k) {
+  if (isStrip()) {
+    vec2 at = uRadial.y * (uRadial.w > 0.5 ? vec2(k.y, -k.x) : k);
+    float c = cosh(at.y);
+    return vec3(sinh(at.x) * c, sinh(at.y), cosh(at.x) * c);
+  }
   float r = length(k);
   if (r < 1e-6) return vec3(k / max(radialDr(0.0), 1e-9), 1.0);
   float rho = radialRho(min(r, 0.99995));
@@ -228,9 +241,37 @@ vec3 radialToQ(vec2 k) {
 }
 // (and where the picture shows a point q of the hyperboloid: in the rim's radii from the middle, y up)
 vec2 radialFromQ(vec3 q) {
+  if (isStrip()) {
+    vec2 at = uRadial.z * vec2(arsinh(q.x * inversesqrt(1.0 + q.y * q.y)), arsinh(q.y));
+    return uRadial.w > 0.5 ? vec2(-at.y, at.x) : at;
+  }
   float sh = length(q.xy);
   if (sh < 1e-6) return q.xy * radialDr(0.0);
   return (q.xy / sh) * radialR(asinh(sh));
+}
+`;
+/**
+ * After it, for whoever asks after a unit: the two scales that any of the five has at the place q, in the rim's radii to a unit, the first one's, that of a step out from the middle, or straight off the strip's line, and the other's, across that; and the
+ * way on the screen, y up, that the first of them goes.
+ */
+export const RADIAL_UNITS_GLSL = `
+vec4 radialUnits(vec3 q) {
+  if (isStrip()) return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + q.y * q.y), uRadial.w > 0.5 ? vec2(-1.0, 0.0) : vec2(0.0, 1.0));
+  float sh = length(q.xy);
+  if (sh < 1e-6) return vec4(vec2(radialDr(0.0)), 1.0, 0.0);
+  float rho = asinh(sh);
+  return vec4(radialDr(rho), radialR(rho) / sh, q.xy / sh);
+}
+`;
+/**
+ * And for a shutter: where a move g of the plane, a pair of complex numbers as Poincaré's disc has it, takes the place k of the strip where it slides the plane along the strip's line (slidesStrip). Every place goes as far, and the digits that the disc
+ * has not for a place far along are not asked for.
+ */
+export const STRIP_SLIDE_GLSL = `
+bool slidesStrip(vec4 g) { return isStrip() && abs(g.y) + abs(g.w) < 1e-6 * g.x; }
+vec2 slidOnStrip(vec4 g, vec2 k) {
+  float by = uRadial.z * log((g.x + g.z) / (g.x - g.z));
+  return k + (uRadial.w > 0.5 ? vec2(0.0, by) : vec2(by, 0.0));
 }
 `;
 
@@ -238,19 +279,28 @@ vec2 radialFromQ(vec3 q) {
  * And for a painter that works out each pixel by its own point (clocks-fold-gl.js), after RADIAL_GLSL:
  *   radialPixel(k, rpx, q, dqDx, dqDy)   that point, and how far it goes for a css px to the right and for one down, where the rim's
  *                 radius has rpx of them. What lies more than 12 out, in the soft disc's last thousandth, is taken there: a card's numbers end soon after.
- *   radialPlace(z)   what the view does at a place, z the cosh of its way from the middle: (a unit along the radius and one across it, in the
- *                 rim's radii; the radius that the place is drawn at; and that way itself)
+ *   radialPlace(s)   what the view does at a place, by the one number that its scales go by there (clocks-fold-gl.js, sizeVector: less the cosh of its way from the middle, or the sinh of its way off the
+ *                 strip's line): (a unit along the first of the two and one across it, in the rim's radii; how far out the place is drawn; and that way itself)
  */
 export const RADIAL_PIXEL_GLSL = `
 void radialPixel(vec2 k, float rpx, out vec3 q, out vec3 dqDx, out vec3 dqDy) {
+  if (isStrip()) {
+    q = radialToQ(clamp(k, -12.0 * uRadial.z, 12.0 * uRadial.z));
+    // (a step along the line is as much longer on the surface as the place is far off it)
+    float c = sqrt(1.0 + q.y * q.y), px = uRadial.y / rpx;
+    vec3 on = px * vec3(q.z, 0.0, q.x), off = px * vec3(q.x * q.y / c, c, q.z * q.y / c);
+    dqDx = uRadial.w > 0.5 ? -off : on; dqDy = uRadial.w > 0.5 ? -on : -off;
+    return;
+  }
   float r = length(k), rho = min(radialRho(min(r, 0.99995)), 12.0), sh = sinh(rho), ch = cosh(rho);
   vec2 e = r > 1e-12 ? k / r : vec2(1.0, 0.0);
   q = vec3(e * sh, ch);
   vec3 along = vec3(e * ch, sh) / (rpx * radialDr(rho)), across = vec3(-e.y, e.x, 0.0) * ((r > 1e-5 ? sh / r : 1.0 / radialDr(0.0)) / rpx);
   dqDx = e.x * along - e.y * across; dqDy = -e.y * along - e.x * across;
 }
-vec4 radialPlace(float z) {
-  float sh = sqrt(max(0.0, z * z - 1.0)), rho = asinh(sh), r = radialR(rho);
+vec4 radialPlace(float s) {
+  if (isStrip()) { float far = arsinh(s); return vec4(uRadial.z, uRadial.z * inversesqrt(1.0 + s * s), uRadial.z * far, far); }
+  float z = max(1.0, -s), sh = sqrt(z * z - 1.0), rho = asinh(sh), r = radialR(rho);
   return vec4(radialDr(rho), sh > 1e-3 ? r / sh : radialDr(0.0), r, rho);
 }
 `;
@@ -261,6 +311,6 @@ vec4 radialPlace(float z) {
  */
 export function bindRadialUniform(gl, u, G) {
   if (!u || u.uRadial == null) return;
-  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, 0);
+  if (G && G.chartId === RADIAL_ID && G.rk >= 0) gl.uniform4f(u.uRadial, G.rk, G.ra, G.rn, G.rk === STRIP && G.upright ? 1 : 0);
   else gl.uniform4f(u.uRadial, 0, 1, 1, 0);
 }

@@ -9,6 +9,7 @@ import { ringStep } from './paint-2d.js';
 import { FINE_PX } from './smooth.js';
 import { radialDr } from './radial-chart.js';
 import { DISC_ID, UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { isStripGeom } from './strip-chart.js';
 import { toColor3, setFadeZUniform, bindChartProgram, uploadSubBuf, writeInstMat3, cullHypBall } from './chain-gl-insts.js';
 import { drawStoneDiscs } from './chain-gl-cusps.js';
 
@@ -16,7 +17,7 @@ const DEFAULT_CENTER_PT = [0, 0, 1], deepAt = [0, 0, 0], NO_BAND = Object.freeze
 
 /**
  * How many px the plane's unit has where a copy is drawn largest: at its nearest place to the middle of a round picture, and at the farthest too of a radial one, the equal-area view of which grows outward; at
- * its highest in the half-plane and in the band, but no larger than the picture has any.
+ * its highest in the half-plane and in the band, but no larger than the picture has any; and straight off its line, everywhere, in the geodesic strip.
  */
 export function largestPx(G, p, { maxR, maxScaleMul }) {
   if (G.deep) {
@@ -26,6 +27,7 @@ export function largestPx(G, p, { maxR, maxScaleMul }) {
   }
   if (G.chartId === UHP_ID) return Math.min(Math.max(1, G.y0), scaleMax(G, p) * maxScaleMul);
   if (G.chartId === BAND_ID) return Math.min(G.S, scaleMax(G, p) * maxScaleMul);
+  if (isStripGeom(G)) return G.S;
   const way = Math.acosh(Math.max(1, p[2])), at = (d) => scaleMax(G, [Math.sinh(d), 0, Math.cosh(d)]), near = at(Math.max(0, way - maxR));
   return G.chartId === RADIAL_ID ? Math.max(near, at(way + maxR)) : near;
 }
@@ -252,8 +254,8 @@ function runRibbonPassList(ctx, frame, batches, look, minAdd, mulAdd, r, g, b, a
   }
 }
 
-/** How many px the plane's unit has in the middle of a round picture; 0 of any other. */
-export const middleScale = ({ chartId, Rpx, rk, ra }) => (chartId === DISC_ID ? Rpx / 2 : chartId === RADIAL_ID ? Rpx * radialDr(rk, ra, 0) : 0);
+/** How many px the plane's unit has in the middle of a round picture, and on the geodesic strip's line; 0 of any other. */
+export const middleScale = (G) => (G.chartId === DISC_ID ? G.Rpx / 2 : isStripGeom(G) ? G.S : G.chartId === RADIAL_ID ? G.Rpx * radialDr(G.rk, G.ra, 0) : 0);
 /** The light about the bands of a chosen end is so wide at the least, px. */
 const LIT_LEAST = 0.8;
 /**

@@ -24,9 +24,12 @@
 // Where g turns time round (a space-time crystal's symmetry, tc-store.js `rev`), the copy does at the time t what the
 // home copy does at −(t − τ(g) T / m): its round runs backwards, the colour coming out of the eye towards the foot
 // and then drawing back into the foot. This too the picture has exactly: a film of the home copy, run backwards.
+//
+// Where time by itself moves the colours (tc-store.js, `step`; his ask of Mon 28 Dec 2026, 18:27) a scroll still fills and empties once a beat, at the pace it has, and
+// each round is of the next colour. As it empties, the band behind the front is the next one's already, thin; then it fills in that one. So no part of it ever changes its colour but where a front goes over it.
 
 import { mdot as mink } from './hyp.js';
-import { I3, dot3, apply3, mul3, invIso } from './tc-group.js';
+import { I3, dot3, apply3, mul3, invIso, flowOf, mod } from './tc-group.js';
 import { fixPoint, step } from './draw-geom.js';
 import { TC_PERIOD } from './tc-store.js';
 import { shortestLatticePair } from './euclid-chart.js';
@@ -269,6 +272,15 @@ const TINT_DARK = [1, 1, 1], TINT_LIGHT = [20 / 255, 30 / 255, 45 / 255];
 export const CLOCK_FAINT = 0.55;
 /** How strong a scroll is in the mean that is full for the part `part` of its band: the strength of a dot, and of the rim. */
 export const clockStrength = (part) => CLOCK_FAINT + (1 - CLOCK_FAINT) * part;
+/**
+ * And in which ink, of a kind of copy as clocks-paint.js, kindsAt, has it: its own, or where its empty part is of another colour the two by how much there is of each. (In its own alone all the dots, and the rim with them, would change their colour at a stroke
+ * as the round turns.)
+ */
+export function clockMeanInk({ ink, empty = ink, part }) {
+  if (empty === ink) return ink;
+  const much = part / clockStrength(part);
+  return [0, 1, 2].map((c) => much * ink[c] + (1 - much) * empty[c]);
+}
 
 /**
  * Target sRGB [r, g, b] (0..255) for the merged hyperbolic rim continuum at full merge weight w = 1: optical
@@ -279,7 +291,7 @@ export function clockRimColor(cls, dark, bg, cover, least = RIM_LEAST) {
   if (!cls || !cls.length) return null;
   const g = groundOf(bg, dark), tint = dark ? TINT_DARK : TINT_LIGHT, outline = dark ? 0.18 : 0.27, out = [0, 0, 0];
   for (let v = 0; v < cls.length; v++) {
-    const { ink, part } = cls[v];
+    const { part } = cls[v], ink = clockMeanInk(cls[v]);
     const wInk = clockStrength(part);
     const wTint = outline * (1 - part);
     const wBg = Math.max(0, 1 - wInk - wTint);
@@ -765,7 +777,7 @@ export function clocksOn(base, grp, tc) {
  *   open: the piece goes on for ever (a rosette's wedge; a surface with a funnel or a half-funnel: the fluid's own
  *         piece says so, `rosette` and `hasFunnel`). Its scroll stands on the piece's own point (roomiest).
  *   middle: the middle of a rosette's square, on which its picture opens: where the one scroll of the bare plane stands.
- * Gives { kind, p0, walls: [{ g, gInv, w, vi }], N, n, m, period, vals, mul, q, r, fr, bodies: the scroll's outline
+ * Gives { kind, p0, walls: [{ g, gInv, w, vi }], N, n, m, period, vals, mul, flow, step, beats (the plan's: what each copy does within a beat, which `period` is), q, r, fr, bodies: the scroll's outline
  * as points of the model at the home copy, one for each of SCROLLS (fine to coarse), nodes: CLOCK_NODES there, tc
  * (what tcLocate reads a point's copy from) }, or null.
  */
@@ -825,24 +837,32 @@ export function buildClocks(grp, tc = null, flat = null, open = false, middle = 
   for (const wl of walls) span = Math.max(span, clockDist(kind, q, fixPoint(kind, apply3(wl.g, q))));
   const cover = kind === 'H' && !open ? clockRimCover(kind, p0, q, walls, r, fr) : 0;
   return {
-    kind, p0, walls, N, vals, mul: mulTab, n: on ? tc.n : 1, m: on ? tc.m : 1, period: CLOCK_PERIOD, on,
+    kind, p0, walls, N, vals, mul: mulTab, n: on ? tc.n : 1, m: on ? tc.m : 1, flow: on ? flowOf(tc) : vals, step: (on && tc.step) || 0, beats: (on && tc.beats) || 1, period: (on && tc.period) || CLOCK_PERIOD, on,
     q, r, room, cover, fr, turn, bodies: SCROLLS.map((M) => lay(M.poly)), nodes: lay(CLOCK_NODES), lay, tc: on ? tc : plain,
     scale: grp.scale || 1, span,
   };
 }
 
 /**
- * The part of the period the copy of the value `vi` is at, at the time t (seconds): the home copy's, τ(vi) parts
- * earlier; and of a copy that turns time round, that part counted backwards (tc-group.js, valTime).
+ * How many rounds the copy of the value `vi` has gone, and what of one, at the time t (seconds): the home copy's, τ(vi) parts
+ * earlier; and of a copy that turns time round, that counted backwards (tc-group.js, valTime).
  */
-export const clockPhase = (set, vi, t) => {
-  const v = set.vals[vi], x = t / set.period - (set.m > 0 ? v.t / set.m : 0);
-  return frac(v.r ? -x : x);
-};
+function roundsOf(set, vi, t) {
+  const v = flowOf(set)[vi], x = t / set.period - (set.m > 0 ? v.t / set.m : 0);
+  return v.r ? -x : x;
+}
+/** The part of its round that it is at. */
+export const clockPhase = (set, vi, t) => frac(roundsOf(set, vi, t));
 /** Whether the copy of the value `vi` runs its round backwards. */
 export const clockBack = (set, vi) => !!set.vals[vi].r;
-/** The number of the colour of the copy of the value `vi` (the home copy's is 0). */
+/** The number of the colour of the copy of the value `vi` (the home copy's is 0), by its offsets: a scroll's that stands still. */
 export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[0] : 0);
+/** And of one that runs, at the time t: [its full part's, its empty part's]. Where time moves the colours that goes by its round, and as it empties the empty part has the next one's. */
+export function clockColours(set, vi, t) {
+  if (!set.step) return Array(2).fill(clockColour(set, vi));
+  const x = roundsOf(set, vi, t), k = Math.floor(x), of = (round) => mod(flowOf(set)[vi].p[0] + set.step * round, set.n);
+  return [of(k), of(x - k < 0.5 ? k : k + 1)];
+}
 
 /**
  * Walk the same group in a new camera. Retain the neighbourhood of each visited tile across H, E, and S,
@@ -1178,7 +1198,7 @@ function tidyH(M) {
 
 /**
  * What the print shows at the point x (of the model, in the piece's frame) at the time t: which copy x lies in
- * ({ vi, colour, phase }), whether x is on that copy's scroll (`inside`), and whether the scroll is full there
+ * ({ vi, colour, empty, phase }, the numbers of the colours of its full part and of its empty one), whether x is on that copy's scroll (`inside`), and whether the scroll is full there
  * (`full`). `locate(tc, x)`: tc-kernel.js's tcLocate. For the checks of the law.
  */
 export function clockAt(set, locate, x, t) {
@@ -1189,6 +1209,7 @@ export function clockAt(set, locate, x, t) {
   const inside = cx * cx + cy * cy <= 1 && inScroll(cx, cy), ph = clockPhase(set, vi, t);
   let full = false;
   if (inside) { const [f0, f1] = fillSpan(ph), f = alongScroll(cx, cy); full = f1 - f0 > 1e-6 && f >= f0 && f <= f1; }
-  return { vi, colour: clockColour(set, vi), phase: ph, inside, full, at: [cx, cy] };
+  const [colour, empty] = clockColours(set, vi, t);
+  return { vi, colour, empty, phase: ph, inside, full, at: [cx, cy] };
 }
 

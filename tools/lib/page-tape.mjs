@@ -941,7 +941,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
   self.parts = (part) => {
     const governor = part('governor', {
       snapshot: () => ({ tier: 0, gpuClass: cfg.gpuClass || 'desktop_high', mode: 'auto' }),
-      noteMotion: () => {}, noteRest: () => {},
+      noteMotion: () => {}, noteRest: () => {}, restDueIn: () => Infinity,
     });
     const meter = part('meter', { noteFrameLag: () => {}, syncPlayPacing: () => {}, fillEndSkipInfo: () => {}, getQualityNow: () => ({ tier: 0 }) });
     // (the sync monitor, src/vsync.js's, as the page hands it to the loop on pageFidelity: since 2c8e1f0 the loop tells

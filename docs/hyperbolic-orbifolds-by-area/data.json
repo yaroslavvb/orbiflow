@@ -2,17 +2,17 @@
   "meta": {
     "curvature": -1,
     "formula": "A = −2πχ = 2π(cost − 2)",
-    "total": 100,
-    "finiteCount": 87,
+    "total": 99,
+    "finiteCount": 86,
     "infiniteCount": 13,
-    "inCatalogCount": 81,
+    "inCatalogCount": 80,
     "notInCatalogCount": 19,
-    "localCatalogCount": 26,
+    "localCatalogCount": 25,
     "sharedCatalogCount": 55,
     "print": "pebbles",
     "marks": 1,
     "kindCounts": {
-      "triangles": 36,
+      "triangles": 35,
       "cusped": 23,
       "pillows": 12,
       "closed": 16,
@@ -140,68 +140,12 @@
       },
       "cat": "hyperbolic-triangles",
       "sub": "hurwitz-extremal",
-      "tieCount": 2,
-      "tieGroup": "π/24",
+      "tieCount": 1,
+      "tieGroup": null,
       "logPos": 0.0809
     },
     {
       "rank": 3,
-      "section": "finite",
-      "id": "star-238c",
-      "sig": "∗238c",
-      "ascii": "*238c",
-      "token": "*238c",
-      "canonicalKey": "*238:star238c",
-      "name": "Octagon kaleidoscope in three colours",
-      "aka": [
-        "3-colour *238",
-        "*238 over *248"
-      ],
-      "imageName": "Three-colour octagon kaleidoscope tiling (∗238c)",
-      "orbifoldKind": {
-        "kindGroup": "triangles",
-        "kindLabel": "Compact reflection triangle",
-        "kindNote": "Geometric tile is ∗238 (π/24); index-3 color-preserving subgroup ∗248 has area π/8."
-      },
-      "history": "The ∗238 octagon kaleidoscope equipped with a symmetric 3-colouring of its octagons so no touching pair shares a colour. Following Bartel van der Waerden and Johann Jakob Burckhardt’s 1961 theory of polychromatic symmetry, its mirrors generate all six permutations of the three colours, with the index-3 colour-preserving subgroup ∗248 fixing one colour.",
-      "sources": [
-        {
-          "t": "Polychromatic symmetry (Wikipedia)",
-          "u": "https://en.wikipedia.org/wiki/Polychromatic_symmetry"
-        },
-        {
-          "t": "Circle Limit III (Wikipedia)",
-          "u": "https://en.wikipedia.org/wiki/Circle_Limit_III"
-        }
-      ],
-      "orbiflowUrl": "https://yaroslavvb.github.io/orbiflow/#k=*238c&print=pebbles&marks=1",
-      "inCatalog": true,
-      "local": true,
-      "tile": "tiles/star-238c.webp",
-      "area": {
-        "num": 1,
-        "den": 24,
-        "piText": "π/24",
-        "decimal": 0.1308996938995747,
-        "isInfinite": false,
-        "coreNum": 1,
-        "coreDen": 24,
-        "corePiText": "π/24",
-        "coreDecimal": 0.1308996938995747,
-        "chiText": "−1/48",
-        "costText": "$2.02",
-        "dimT": 0,
-        "note": "Geometric tile is ∗238 (area π/24); the index-3 color-preserving subgroup ∗248 has area π/8."
-      },
-      "cat": "hyperbolic-triangles",
-      "sub": "escher-coxeter",
-      "note": "Geometric tile is ∗238 (area π/24); the index-3 color-preserving subgroup ∗248 has area π/8.",
-      "tieCount": 2,
-      "tieGroup": "π/24",
-      "logPos": 0.0809
-    },
-    {
-      "rank": 4,
       "section": "finite",
       "id": "237",
       "sig": "237",
@@ -256,7 +200,7 @@
       "logPos": 0.1002
     },
     {
-      "rank": 5,
+      "rank": 4,
       "section": "finite",
       "id": "star-245",
       "sig": "∗245",
@@ -310,7 +254,7 @@
       "logPos": 0.1073
     },
     {
-      "rank": 6,
+      "rank": 5,
       "section": "finite",
       "id": "nc-star-239",
       "sig": "∗239",
@@ -363,7 +307,7 @@
       "logPos": 0.1225
     },
     {
-      "rank": 7,
+      "rank": 6,
       "section": "finite",
       "id": "nc-star-2-3-10",
       "sig": "∗2,3,10",
@@ -416,7 +360,7 @@
       "logPos": 0.1489
     },
     {
-      "rank": 8,
+      "rank": 7,
       "section": "finite",
       "id": "nc-star-2-3-12",
       "sig": "∗2,3,12",
@@ -469,7 +413,7 @@
       "logPos": 0.1811
     },
     {
-      "rank": 9,
+      "rank": 8,
       "section": "finite",
       "id": "star-433",
       "sig": "∗433",
@@ -523,7 +467,7 @@
       "logPos": 0.1811
     },
     {
-      "rank": 10,
+      "rank": 9,
       "section": "finite",
       "id": "star-642",
       "sig": "∗642",
@@ -577,7 +521,7 @@
       "logPos": 0.1811
     },
     {
-      "rank": 11,
+      "rank": 10,
       "section": "finite",
       "id": "3-star-4",
       "sig": "3∗4",
@@ -632,7 +576,7 @@
       "logPos": 0.1811
     },
     {
-      "rank": 12,
+      "rank": 11,
       "section": "finite",
       "id": "238",
       "sig": "238",
@@ -686,7 +630,7 @@
       "logPos": 0.1811
     },
     {
-      "rank": 13,
+      "rank": 12,
       "section": "finite",
       "id": "star-552",
       "sig": "∗552",
@@ -740,7 +684,7 @@
       "logPos": 0.2075
     },
     {
-      "rank": 14,
+      "rank": 13,
       "section": "finite",
       "id": "245",
       "sig": "245",
@@ -794,7 +738,7 @@
       "logPos": 0.2075
     },
     {
-      "rank": 15,
+      "rank": 14,
       "section": "finite",
       "id": "nc-star-247",
       "sig": "∗247",
@@ -847,7 +791,7 @@
       "logPos": 0.2175
     },
     {
-      "rank": 16,
+      "rank": 15,
       "section": "finite",
       "id": "nc-239",
       "sig": "239",
@@ -899,7 +843,7 @@
       "logPos": 0.2227
     },
     {
-      "rank": 17,
+      "rank": 16,
       "section": "finite",
       "id": "star-248",
       "sig": "∗248",
@@ -953,7 +897,7 @@
       "logPos": 0.2398
     },
     {
-      "rank": 18,
+      "rank": 17,
       "section": "finite",
       "id": "star-335",
       "sig": "∗335",
@@ -1007,7 +951,7 @@
       "logPos": 0.2491
     },
     {
-      "rank": 19,
+      "rank": 18,
       "section": "finite",
       "id": "star-2223",
       "sig": "∗2223",
@@ -1061,7 +1005,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 20,
+      "rank": 19,
       "section": "finite",
       "id": "star-23i",
       "sig": "∗23∞",
@@ -1115,7 +1059,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 21,
+      "rank": 20,
       "section": "finite",
       "id": "nc-star-344",
       "sig": "∗344",
@@ -1168,7 +1112,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 22,
+      "rank": 21,
       "section": "finite",
       "id": "2-star-32",
       "sig": "2∗32",
@@ -1222,7 +1166,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 23,
+      "rank": 22,
       "section": "finite",
       "id": "4-star-3",
       "sig": "4∗3",
@@ -1277,7 +1221,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 24,
+      "rank": 23,
       "section": "finite",
       "id": "nc-2-3-12",
       "sig": "2,3,12",
@@ -1329,7 +1273,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 25,
+      "rank": 24,
       "section": "finite",
       "id": "433",
       "sig": "433",
@@ -1384,7 +1328,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 26,
+      "rank": 25,
       "section": "finite",
       "id": "642",
       "sig": "642",
@@ -1439,7 +1383,7 @@
       "logPos": 0.2814
     },
     {
-      "rank": 27,
+      "rank": 26,
       "section": "finite",
       "id": "nc-2-3-13",
       "sig": "2,3,13",
@@ -1491,7 +1435,7 @@
       "logPos": 0.2921
     },
     {
-      "rank": 28,
+      "rank": 27,
       "section": "finite",
       "id": "552",
       "sig": "552",
@@ -1545,7 +1489,7 @@
       "logPos": 0.3077
     },
     {
-      "rank": 29,
+      "rank": 28,
       "section": "finite",
       "id": "nc-star-2224",
       "sig": "∗2224",
@@ -1596,7 +1540,7 @@
       "logPos": 0.34
     },
     {
-      "rank": 30,
+      "rank": 29,
       "section": "finite",
       "id": "nc-star-24i",
       "sig": "∗24∞",
@@ -1649,7 +1593,7 @@
       "logPos": 0.34
     },
     {
-      "rank": 31,
+      "rank": 30,
       "section": "finite",
       "id": "star-288",
       "sig": "∗288",
@@ -1703,7 +1647,7 @@
       "logPos": 0.34
     },
     {
-      "rank": 32,
+      "rank": 31,
       "section": "finite",
       "id": "nc-star-444",
       "sig": "∗444",
@@ -1756,7 +1700,7 @@
       "logPos": 0.34
     },
     {
-      "rank": 33,
+      "rank": 32,
       "section": "finite",
       "id": "248",
       "sig": "248",
@@ -1810,7 +1754,7 @@
       "logPos": 0.34
     },
     {
-      "rank": 34,
+      "rank": 33,
       "section": "finite",
       "id": "2-3-30",
       "sig": "2,3,30",
@@ -1864,7 +1808,7 @@
       "logPos": 0.3493
     },
     {
-      "rank": 35,
+      "rank": 34,
       "section": "finite",
       "id": "335",
       "sig": "335",
@@ -1918,7 +1862,7 @@
       "logPos": 0.3493
     },
     {
-      "rank": 36,
+      "rank": 35,
       "section": "finite",
       "id": "star-2225",
       "sig": "∗2225",
@@ -1972,7 +1916,7 @@
       "logPos": 0.3664
     },
     {
-      "rank": 37,
+      "rank": 36,
       "section": "finite",
       "id": "star-2233",
       "sig": "∗2233",
@@ -2026,7 +1970,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 38,
+      "rank": 37,
       "section": "finite",
       "id": "nc-star-26i",
       "sig": "∗26∞",
@@ -2079,7 +2023,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 39,
+      "rank": 38,
       "section": "finite",
       "id": "23-star",
       "sig": "23∗",
@@ -2133,7 +2077,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 40,
+      "rank": 39,
       "section": "finite",
       "id": "2223",
       "sig": "2223",
@@ -2187,7 +2131,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 41,
+      "rank": 40,
       "section": "finite",
       "id": "23i",
       "sig": "23∞",
@@ -2244,7 +2188,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 42,
+      "rank": 41,
       "section": "finite",
       "id": "23x",
       "sig": "23×",
@@ -2290,7 +2234,7 @@
       "logPos": 0.3816
     },
     {
-      "rank": 43,
+      "rank": 42,
       "section": "finite",
       "id": "337",
       "sig": "337",
@@ -2344,7 +2288,7 @@
       "logPos": 0.4009
     },
     {
-      "rank": 44,
+      "rank": 43,
       "section": "finite",
       "id": "nc-star-555",
       "sig": "∗555",
@@ -2397,7 +2341,7 @@
       "logPos": 0.408
     },
     {
-      "rank": 45,
+      "rank": 44,
       "section": "finite",
       "id": "nc-2-5-10",
       "sig": "2,5,10",
@@ -2449,7 +2393,7 @@
       "logPos": 0.408
     },
     {
-      "rank": 46,
+      "rank": 45,
       "section": "finite",
       "id": "star-22222",
       "sig": "∗22222",
@@ -2503,7 +2447,7 @@
       "logPos": 0.4402
     },
     {
-      "rank": 47,
+      "rank": 46,
       "section": "finite",
       "id": "nc-star-222i",
       "sig": "∗222∞",
@@ -2554,7 +2498,7 @@
       "logPos": 0.4402
     },
     {
-      "rank": 48,
+      "rank": 47,
       "section": "finite",
       "id": "24i",
       "sig": "24∞",
@@ -2609,7 +2553,7 @@
       "logPos": 0.4402
     },
     {
-      "rank": 49,
+      "rank": 48,
       "section": "finite",
       "id": "288",
       "sig": "288",
@@ -2663,7 +2607,7 @@
       "logPos": 0.4402
     },
     {
-      "rank": 50,
+      "rank": 49,
       "section": "finite",
       "id": "2225",
       "sig": "2225",
@@ -2717,7 +2661,7 @@
       "logPos": 0.4666
     },
     {
-      "rank": 51,
+      "rank": 50,
       "section": "finite",
       "id": "25i",
       "sig": "25∞",
@@ -2772,7 +2716,7 @@
       "logPos": 0.4666
     },
     {
-      "rank": 52,
+      "rank": 51,
       "section": "finite",
       "id": "star-3333",
       "sig": "∗3333",
@@ -2826,7 +2770,7 @@
       "logPos": 0.4818
     },
     {
-      "rank": 53,
+      "rank": 52,
       "section": "finite",
       "id": "nc-star-3-star",
       "sig": "∗3∗",
@@ -2877,7 +2821,7 @@
       "logPos": 0.4818
     },
     {
-      "rank": 54,
+      "rank": 53,
       "section": "finite",
       "id": "2233",
       "sig": "2233",
@@ -2931,7 +2875,7 @@
       "logPos": 0.4818
     },
     {
-      "rank": 55,
+      "rank": 54,
       "section": "finite",
       "id": "26i",
       "sig": "26∞",
@@ -2986,7 +2930,7 @@
       "logPos": 0.4818
     },
     {
-      "rank": 56,
+      "rank": 55,
       "section": "finite",
       "id": "33i",
       "sig": "33∞",
@@ -3041,7 +2985,7 @@
       "logPos": 0.4818
     },
     {
-      "rank": 57,
+      "rank": 56,
       "section": "finite",
       "id": "star-222222",
       "sig": "∗222222",
@@ -3096,7 +3040,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 58,
+      "rank": 57,
       "section": "finite",
       "id": "star-22-star",
       "sig": "∗22∗",
@@ -3150,7 +3094,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 59,
+      "rank": 58,
       "section": "finite",
       "id": "star-iii",
       "sig": "∗∞∞∞",
@@ -3204,7 +3148,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 60,
+      "rank": 59,
       "section": "finite",
       "id": "22stari",
       "sig": "22∗∞",
@@ -3249,7 +3193,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 61,
+      "rank": 60,
       "section": "finite",
       "id": "22222",
       "sig": "22222",
@@ -3304,7 +3248,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 62,
+      "rank": 61,
       "section": "finite",
       "id": "222i",
       "sig": "222∞",
@@ -3355,7 +3299,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 63,
+      "rank": 62,
       "section": "finite",
       "id": "2ii",
       "sig": "2∞∞",
@@ -3409,7 +3353,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 64,
+      "rank": 63,
       "section": "finite",
       "id": "o2",
       "sig": "o2",
@@ -3454,7 +3398,7 @@
       "logPos": 0.5405
     },
     {
-      "rank": 65,
+      "rank": 64,
       "section": "finite",
       "id": "3333",
       "sig": "3333",
@@ -3499,7 +3443,7 @@
       "logPos": 0.5821
     },
     {
-      "rank": 66,
+      "rank": 65,
       "section": "finite",
       "id": "3ii",
       "sig": "3∞∞",
@@ -3553,7 +3497,7 @@
       "logPos": 0.5821
     },
     {
-      "rank": 67,
+      "rank": 66,
       "section": "finite",
       "id": "nc-o3",
       "sig": "o3",
@@ -3604,7 +3548,7 @@
       "logPos": 0.5821
     },
     {
-      "rank": 68,
+      "rank": 67,
       "section": "finite",
       "id": "star-star-star",
       "sig": "∗∗∗",
@@ -3659,7 +3603,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 69,
+      "rank": 68,
       "section": "finite",
       "id": "222222",
       "sig": "222222",
@@ -3714,7 +3658,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 70,
+      "rank": 69,
       "section": "finite",
       "id": "22ii",
       "sig": "22∞∞",
@@ -3769,7 +3713,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 71,
+      "rank": 70,
       "section": "finite",
       "id": "iii",
       "sig": "∞∞∞",
@@ -3824,7 +3768,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 72,
+      "rank": 71,
       "section": "finite",
       "id": "o22",
       "sig": "o22",
@@ -3878,7 +3822,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 73,
+      "rank": 72,
       "section": "finite",
       "id": "oi",
       "sig": "o∞",
@@ -3933,7 +3877,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 74,
+      "rank": 73,
       "section": "finite",
       "id": "xxx",
       "sig": "×××",
@@ -3988,7 +3932,7 @@
       "logPos": 0.6407
     },
     {
-      "rank": 75,
+      "rank": 74,
       "section": "finite",
       "id": "o33",
       "sig": "o33",
@@ -4033,7 +3977,7 @@
       "logPos": 0.6823
     },
     {
-      "rank": 76,
+      "rank": 75,
       "section": "finite",
       "id": "333stari",
       "sig": "333∗∞",
@@ -4078,7 +4022,7 @@
       "logPos": 0.6993
     },
     {
-      "rank": 77,
+      "rank": 76,
       "section": "finite",
       "id": "ostari",
       "sig": "o∗∞",
@@ -4123,7 +4067,7 @@
       "logPos": 0.6993
     },
     {
-      "rank": 78,
+      "rank": 77,
       "section": "finite",
       "id": "iiii",
       "sig": "∞∞∞∞",
@@ -4178,7 +4122,7 @@
       "logPos": 0.7409
     },
     {
-      "rank": 79,
+      "rank": 78,
       "section": "finite",
       "id": "oo",
       "sig": "oo",
@@ -4233,7 +4177,7 @@
       "logPos": 0.7409
     },
     {
-      "rank": 80,
+      "rank": 79,
       "section": "finite",
       "id": "o-star-star",
       "sig": "o∗∗",
@@ -4287,7 +4231,7 @@
       "logPos": 0.7409
     },
     {
-      "rank": 81,
+      "rank": 80,
       "section": "finite",
       "id": "oii",
       "sig": "o∞∞",
@@ -4342,7 +4286,7 @@
       "logPos": 0.7409
     },
     {
-      "rank": 82,
+      "rank": 81,
       "section": "finite",
       "id": "nc-xxxx",
       "sig": "××××",
@@ -4395,7 +4339,7 @@
       "logPos": 0.7409
     },
     {
-      "rank": 83,
+      "rank": 82,
       "section": "finite",
       "id": "nc-ooi",
       "sig": "oo∞",
@@ -4447,7 +4391,7 @@
       "logPos": 0.7995
     },
     {
-      "rank": 84,
+      "rank": 83,
       "section": "finite",
       "id": "oiii",
       "sig": "o∞∞∞",
@@ -4502,7 +4446,7 @@
       "logPos": 0.7995
     },
     {
-      "rank": 85,
+      "rank": 84,
       "section": "finite",
       "id": "ooo",
       "sig": "ooo",
@@ -4557,7 +4501,7 @@
       "logPos": 0.8411
     },
     {
-      "rank": 86,
+      "rank": 85,
       "section": "finite",
       "id": "oooo",
       "sig": "oooo",
@@ -4612,7 +4556,7 @@
       "logPos": 0.8998
     },
     {
-      "rank": 87,
+      "rank": 86,
       "section": "finite",
       "id": "ooooooo",
       "sig": "ooooooo",
@@ -4667,7 +4611,7 @@
       "logPos": 1
     },
     {
-      "rank": 88,
+      "rank": 87,
       "section": "infinite",
       "id": "22f",
       "sig": "22f",
@@ -4713,7 +4657,7 @@
       "logPos": 0
     },
     {
-      "rank": 89,
+      "rank": 88,
       "section": "infinite",
       "id": "ff",
       "sig": "ff",
@@ -4768,7 +4712,7 @@
       "logPos": 0
     },
     {
-      "rank": 90,
+      "rank": 89,
       "section": "infinite",
       "id": "23f",
       "sig": "23f",
@@ -4814,7 +4758,7 @@
       "logPos": 0.0556
     },
     {
-      "rank": 91,
+      "rank": 90,
       "section": "infinite",
       "id": "star-bar-3",
       "sig": "∗|∗|∗",
@@ -4869,7 +4813,7 @@
       "logPos": 0.1667
     },
     {
-      "rank": 92,
+      "rank": 91,
       "section": "infinite",
       "id": "2fstar",
       "sig": "2f∗",
@@ -4914,7 +4858,7 @@
       "logPos": 0.1667
     },
     {
-      "rank": 93,
+      "rank": 92,
       "section": "infinite",
       "id": "222f",
       "sig": "222f",
@@ -4969,7 +4913,7 @@
       "logPos": 0.1667
     },
     {
-      "rank": 94,
+      "rank": 93,
       "section": "infinite",
       "id": "fff",
       "sig": "fff",
@@ -5024,7 +4968,7 @@
       "logPos": 0.3333
     },
     {
-      "rank": 95,
+      "rank": 94,
       "section": "infinite",
       "id": "ffi",
       "sig": "ff∞",
@@ -5078,7 +5022,7 @@
       "logPos": 0.3333
     },
     {
-      "rank": 96,
+      "rank": 95,
       "section": "infinite",
       "id": "fii",
       "sig": "f∞∞",
@@ -5132,7 +5076,7 @@
       "logPos": 0.3333
     },
     {
-      "rank": 97,
+      "rank": 96,
       "section": "infinite",
       "id": "of",
       "sig": "of",
@@ -5187,7 +5131,7 @@
       "logPos": 0.3333
     },
     {
-      "rank": 98,
+      "rank": 97,
       "section": "infinite",
       "id": "ffff",
       "sig": "ffff",
@@ -5242,7 +5186,7 @@
       "logPos": 0.6667
     },
     {
-      "rank": 99,
+      "rank": 98,
       "section": "infinite",
       "id": "off",
       "sig": "off",
@@ -5297,7 +5241,7 @@
       "logPos": 0.6667
     },
     {
-      "rank": 100,
+      "rank": 99,
       "section": "infinite",
       "id": "oof",
       "sig": "oof",

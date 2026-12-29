@@ -26,7 +26,7 @@ const S = {
   dyeOnly: false,
   flowOnly: false,                                       // (the solve of a time reversal, while it finds the flow: the ink stands still, fluid-turn-solve.js)
   surrogateSkipped: false,                               // (told back: the whole grid sat this step out)
-  dt: 0, gpuHot: false, stepCount: 0, lastShut: null, dyeRes: 0,
+  dt: 0, gpuHot: false, lastShut: null, dyeRes: 0,
   // ---- a flat or a hyperbolic piece: the step's view of the device, and the gates of motion
   devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false,
   // ... the whole grid's pressure turns and advection, and the window's
@@ -43,9 +43,8 @@ const S = {
   cuspsOn: false, cuspPacing: null, anyCuspZoomed: false, cuspDeferUnderHyp: false, multiCuspIters: 0, cuspAdvect: undefined,
   // ---- the sphere (fluid-gl-sphere-step.js)
   kd: undefined, rawK: 0, simFaceRes: 0, kItersS: undefined, kdAdvS: undefined, dyeFaceRes: 0, kAdvS: undefined,
-  childCoveredS: false, sphereChildDeep: false, sphereMustStep: false,
-  filmed: false, waitedS: 0,                               // (a film of the ball is kept; the time of the frame its cube sat out)
-  tabletTouchS: false, tabletSphereCadence: false, runParentSphereStep: false, parentSphereIters: undefined, parentSphereDt: 0, parentAdvS: undefined,
+  childCoveredS: false, filmed: false,                     // (the window of finer ink lies over the ball; a film of the ball is kept)
+  tabletTouchS: false, parentAdvS: undefined,
   childItersS: 0, childAdvectS: undefined,
 };
 
@@ -110,13 +109,12 @@ function readFrame(ctx, dt, stepOpts) {
   S.currentDomain = currentDomain;
   S.lastRenderChart = ctx.lastRenderChart;
   S.lastShut = ctx.lastShut;
-  S.lastCanvasW = ctx.lastCanvasW;
-  S.lastCanvasH = ctx.lastCanvasH;
+  S.lastCanvasW = ctx.lastCanvasW / ctx.softer.size;
+  S.lastCanvasH = ctx.lastCanvasH / ctx.softer.size;
   S.SIM_RES = ctx.SIM_RES;
-  S.DYE_RES = ctx.DYE_RES;
+  S.DYE_RES = ctx.DYE_RES / ctx.inkPart;      // (as fine as the whole picture's too: in motion the way of the ink of 1024 cells and more is the cheap one)
   S.BASE_SIM_RES = ctx.BASE_SIM_RES;
   S.multiscale = ctx.multiscale;
-  S.stepCount = ctx.stepCount;
   S.stepRateKnob = ctx.readKnob('fluid.stepRate');
   S.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
   plan.parentStep(S.devNow, S, S);

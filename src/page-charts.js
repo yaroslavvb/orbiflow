@@ -2,8 +2,7 @@
 //
 //   openIn(look, another)       the view that a hyperbolic surface opens in
 //   setChart(kind)              another view of the same surface, with what goes by the old one let go: FAMILY has what
-//                               each geometry's charts do as one is taken; whyNotView says why the card has one gray
-//   setChartParam(v)            a radial view's own number (the view's card)
+//                               each geometry's charts do as one is taken; whyNotView says why the list has one gray
 //   stepView()                  the next view in the list
 //   the ring                    a frieze closed on itself: how many of its repeats stand on it, and its geometry
 //   the half-plane              the line that a catalogue's picture is zoomed along (openAxis)
@@ -14,7 +13,8 @@
 import { request } from './loop.js';
 import { fence, forgetCam, turnHeld } from './model.js';
 import { takesTc } from './print-kinds.js';
-import { chartOf, chartGeom, defaultHypChart, isHypChart, isRadialChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
+import { chartOf, chartGeom, defaultHypChart, hasHypChart, isHypChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
+import { isStripChart } from './strip-chart.js';
 import { DEEP_ENTER_LOG_Z, deepInPane, deepMiddle, safeLinearZoom, stepDeepAside } from './hyp-deep-zoom.js';
 import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
@@ -24,9 +24,8 @@ import { apply, mul, rot, tidy, turnOf, ORIGIN } from './hyp.js';
 import { cusped } from './tree.js';
 import { catalogAxis } from './uhp-axis.js';
 import { isAimedModel, nextChart, nextSphereChart } from './page-views.js';
-import { radialParam, setRadialParam } from './radial-chart.js';
 import { isHalfPlane } from './plan-pattern.js';
-import { unfoldsOnto, straightRim, asBall } from './chart-kinds.js';
+import { unfoldsOnto, straightRim, liesLevel, asBall } from './chart-kinds.js';
 import { placeUnit } from './place-hand.js';
 
 /** So many CSS px has a unit of the plane where something of the pattern can be seen. */
@@ -46,10 +45,12 @@ export function createPageCharts({ page, ask, parts }) {
 
   /**
    * The view that a hyperbolic surface opens in: its address's; else the one that he chose, and with none chosen the surface's own (chart.js, defaultHypChart). `another`: than the one that was up; the same one opened anew stays in its view.
+   * The one that he chose stays his where a surface has it not, and is there again on the next that has it: the geodesic strip.
    */
   function openIn(look, another) {
     const { view, choice } = page;
     if (look) { view.chartKind = look.chart; choice.chartHis = look.whose?.chart === undefined ? look.chartHis : look.whose.chart; } else if (another) view.chartKind = choice.chartHis ?? defaultHypChart(view.m);
+    if (!hasHypChart(view.chartKind, view.m)) view.chartKind = defaultHypChart(view.m);
   }
   function openAxis(saved = false) {
     page.view.zoomAxis = page.view.chartKind === 'uhp' && isKind('H') ? catalogAxis(page.view.m, page.view.uhpAngle, saved) : null;
@@ -87,6 +88,8 @@ export function createPageCharts({ page, ask, parts }) {
    * is too small to be seen, as by a rim and far out on Riemann's sphere, it is the nearest place that can be: over the screen towards the chart's own middle, and then through the plane towards the picture's.
    */
   function placeInMiddle() {
+    // (the geodesic strip's own line stays where it is, and the picture has been shifted along the ends by a hand: strip-chart.js)
+    if (isKind('H') && isStripChart(page.view.chartKind)) return ORIGIN.slice();
     // (with the Surface in front it has the small pane, and in one of another shape the half-plane's middle is another place: a slider that was taken back there left the picture .06 of the plane's unit aside. Found Sun 27 Dec 2026)
     const { width: W, height: H } = (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || disc.rect();
     const flat = isKind('E'), { off, deep } = disc.placed(), zoom = page.view.patZoom, fitW = W + 2 * disc.freeMid(), aside = off.map((v) => v * placeUnit(fitW, H));
@@ -105,8 +108,9 @@ export function createPageCharts({ page, ask, parts }) {
 
   // THE BAND (chart.js; his note of Sat 12 Dec 2026, 22:03). The picture stands on it by a line of the surface
   // (band-line.js): level, and bandDepth under the middle of the picture, 0 as it opens. bandLost: something else than a
-  // hand has moved the picture, and where the line lies is looked up when it is next wanted.
-  const bandNow = () => { if (page.view.bandLost) { page.view.bandLost = false; const go = parts.play.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
+  // hand has moved the picture, and where the line lies is looked up when it is next wanted. (On the geodesic strip that
+  // line is always the strip's own: there a hand moves the picture off it in its pane, and bandDepth stays 0.)
+  const bandNow = () => { if (isStripChart(page.view.chartKind)) return 0; if (page.view.bandLost) { page.view.bandLost = false; const go = parts.play.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
   /** For the checks: which line it is, the repeat along it, how far the middle is above it, and how far the nearest line of its kind lies off the place that says (0: it is there). */
   function bandState() {
     if (!onBand()) return null;
@@ -151,6 +155,7 @@ export function createPageCharts({ page, ask, parts }) {
       turnHeld(m, to.S);
     }
     page.view.bandDepth = depth;
+    if (isStripChart(page.view.chartKind)) openBand();
   }
   /**
    * Leaving the band for another chart. On the band the picture is turned so that its line lies level; every other chart has
@@ -168,24 +173,7 @@ export function createPageCharts({ page, ask, parts }) {
     });
   }
 
-  /**
-   * A radial view's own number is set (the view's card): how far its rim is, or how far the soft disc is pulled back. The
-   * picture is another from then on: the scene, the ink's place in it and the address follow.
-   */
-  function setChartParam(v) {
-    if (!isKind('H') || !isRadialChart(page.view.chartKind)) return;
-    const was = radialParam(page.view.chartKind), now = setRadialParam(page.view.chartKind, v);
-    if (now === was) return;
-    parts.meters.fidelity.suppress(450);
-    page.view.moves++;
-    page.pane.scStale = true; page.pane.dirty2 = true;
-    if (fluid) fluid.markDirty();
-    page.view.movedAt = performance.now();
-    request();
-    parts.url.address();
-  }
-
-  /** Why a view in the view's card is gray, in few words; '' for one that can be taken. */
+  /** Why a view of the list is gray, in few words; '' for one that can be taken. */
   const whyNotView = (chart) => (radialRefused(chart) ? 'Not with this print' : '');
 
   /**
@@ -246,7 +234,7 @@ export function createPageCharts({ page, ask, parts }) {
   }
   function takeHypChart(chart, changed, stood) {
     if (changed) leaveDeep(chart);
-    if (changed && page.view.chartKind === 'band') leaveBand(chart);
+    if (changed && liesLevel(page.view.chartKind)) leaveBand(chart);
     page.view.chartKind = chart;
     if (isKind('H')) keepZoomWithin();
     if (chart !== 'uhp' && isKind('H')) fenceIn();
@@ -277,14 +265,15 @@ export function createPageCharts({ page, ask, parts }) {
     if (slid && kind === 'E') { const { zoom, off } = parts.openHand.placedBefore(); disc.setViewOffset(...off.map((v) => (v * page.view.patZoom) / zoom)); }
     if (!slid || kind !== 'H') return;
     // (the band and the half-plane have their middle in the pane's always. Where a wheel had brought the open tile nearer about a place, they stood aside by as much, and a link had them in the middle)
-    if (straightRim(chart)) disc.setViewOffset(0, 0);
-    if (chart === 'band') openBand();
+    if (straightRim(chart) || liesLevel(chart)) disc.setViewOffset(0, 0);
+    if (liesLevel(chart)) openBand();
     if (isHalfPlane(chart)) disc.setChart(chart, page.view.uhpAngle = uhpAngleFor(page.view.m, chart));
   }
 
   function setChart(kind, quiet = false) {
     const geometry = Object.keys(FAMILY).find((k) => FAMILY[k].has(kind)), hyp = geometry === 'H';
     if (!geometry || radialRefused(kind)) return;
+    if (hyp && isKind('H') && !hasHypChart(kind, page.view.m)) return;
     const { named, now, take } = FAMILY[geometry];
     parts.meters.fidelity.suppress(450);
     parts.meters.resetFidelityZoom(page.view.patZoom || 1);
@@ -304,6 +293,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (page.view.m) { if (aimTilt() !== stood.tilt) { aim.top = aim.bot = false; } aimNow(true); }
     if (!changed && quiet) return;
     parts.meters.endStreak();
+    if (changed) parts.meters.governor.newView();      // (what a late card had made softer was the picture of another chart)
     parts.meters.governor.resetWindow();
     parts.meters.governor.suppressMotionAdaptation(1500);
     parts.loop.invalidateBareFluidRimKey();
@@ -321,10 +311,10 @@ export function createPageCharts({ page, ask, parts }) {
   const stepView = () => setChart(isKind('S') ? nextSphereChart(activeSphereChart(), sphereSubtype(page.view.m))
     : isKind('E') ? nextEuclidChart(activeEuclidChart(), euclidSubtype(page.view.m))
       : isKind('H') && parts.guests.unfNow() ? (page.view.chartKind === 'klein' ? 'disc' : 'klein')
-        : nextChart(page.view.chartKind));
+        : nextChart(page.view.chartKind, page.view.m));
 
   return {
-    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand, setChartParam,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
   };
 }

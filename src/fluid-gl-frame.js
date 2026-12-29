@@ -2,6 +2,7 @@
 // shutter and its light, worked out in that order into one record, which fluid-gl-render.js draws from.
 
 import { chartGeom } from './chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { euclidChartGeom, ringPeriodOf } from './euclid-chart.js';
 import { radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
@@ -9,17 +10,18 @@ import { knobDefs } from './knobs.js';
 import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
 import * as fluidPlan from './plan-fluid.js';
+import { SOFTER } from './plan-late.js';
 import { renderSphericalBranch, renderEuclideanBranch, renderHyperbolicBranch, finishTwoDRender, shutterStepOf } from './fluid-gl-render.js';
 import { UHP_ID, PLANE_ID } from './chart-ids.js';
 import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
 import { copiesOnGrid } from './tc-inks.js';
 
-/** A caller that has placed the picture itself says where: its centre and its radius. */
+/** A caller that has placed the picture itself says where: its centre and its radius (the geodesic strip has none, and what it tells the shaders for one is its own). */
 function placeAsAsked(G, args) {
   if (args.cx !== undefined) G.cx = args.cx;
   if (args.cy !== undefined) G.cy = args.cy;
-  if (args.Rpx !== undefined) G.Rpx = args.Rpx;
+  if (args.Rpx !== undefined && !isStripGeom(G)) G.Rpx = args.Rpx;
 }
 
 /** The card's pixels to a CSS pixel, for a picture of W x H that may have `most` of them. */
@@ -37,7 +39,7 @@ export function installFrame(ctx) {
   // display's own, kept from one frame to the next.)
   const frame = {
     uhpPeriod: null, foldDomain: -1, foldDue: 0, directDue: 0,
-    args: null, W: 0, H: 0, wPx: 0, hPx: 0, fullW: 0, lightDye: 1024, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
+    args: null, W: 0, H: 0, wPx: 0, hPx: 0, wholePx: 0, wholeDpr: 1, fullW: 0, lightDye: 1024, cx: 0, cy: 0, Rpx: 0, curDpr: 1, scaleE: 1,
     chart: 'disc', uhpAngle: 0, zoom: 1, G: null, Ge: null, euclidChartId: 0, subtypeE: null,
     picToDom: null, dark: false, before: null, useBilinear: 0, tierR: 0, activeDrs: 1,
     zooming: false, playing: false, painting: false, movingTouch: false, overlay: false,
@@ -90,7 +92,8 @@ export function installFrame(ctx) {
     S.rawFilterKnob = knobNow('fluid.displayFilter');
     S.useBilinear = fluidPlan.keepSharp(devNow, S);
     const kDrs = Number.isFinite(args.drsScale) ? args.drsScale : knobNow('fluid.drsScaleOverride');
-    const activeDrs = Number.isFinite(kDrs) && kDrs > 0 ? kDrs : ctx.drsScale;
+    const softer = ctx.softer = SOFTER[Number.isFinite(args.softer) ? args.softer : knobNow('fluid.softer') || 0];
+    const activeDrs = (Number.isFinite(kDrs) && kDrs > 0 ? kDrs : ctx.drsScale) * softer.size;
     // (the picture's budget: src/plan-fluid.js, `maxRenderArea`; and first how wide the picture would be at level 0, by whose pixels
     // the average of the ink's light is weighed at every level: fluid-display-uniforms.js, uCoarser)
     S.renderer = args.renderer || ctx.glRenderer;
@@ -106,7 +109,11 @@ export function installFrame(ctx) {
       ctx.lastCanvasW = wPx;
       ctx.lastCanvasH = hPx;
     }
-    S.wPx = wPx; S.hPx = hPx;
+    // A picture that is softer because its card was late (plan-late.js, SOFTER) is the same picture with fewer pixels. So the rules
+    // that go by how many it has (the grids, the shutter's exposures and its filter, how small it may be drawn while it moves) are told
+    // how many the whole one has: in the half-plane an iPad's moving picture had up to 1.9 times the pixels at .8 of its size that it
+    // had at .85, and on a laptop's screen a moving one had as many at .7 as whole.
+    S.wPx = wPx / softer.size; S.hPx = hPx / softer.size; frame.wholePx = S.wPx * S.hPx; frame.wholeDpr = S.wPx / W;
     frame.args = args; frame.devNow = devNow; frame.tierR = tierR;
     frame.useBilinear = S.useBilinear; frame.activeDrs = activeDrs;
     frame.W = W; frame.H = H; frame.wPx = wPx; frame.hPx = hPx; frame.fullW = fullW; frame.curDpr = wPx / W;
@@ -164,11 +171,11 @@ export function installFrame(ctx) {
   // The average is the brighter of the two where the ink is thin. So where the ink goes to another grid, as a zoom ends, its share goes over in LIGHT_S of the print's own time, and not in the one picture: on 3333,
   // ∗237 and ∗642 that was 6 to 13 % darker than the one before it until Sun 27 Dec 2026. (For some hours of that day it went by the finest grid of the card, whatever grid the ink was on. In a window under 2,500 by 1,900
   // pixels a pattern of small tiles rests on the coarser one, sharp, and had a halo of the average round each shape: the strongest edges of ∗642 a third and more weaker than before)
-  // A lower level of the quality, whose ink is on a coarser grid, keeps the share that level 0 has in this window.
+  // A lower level of the quality, whose ink is on a coarser grid, keeps the share that level 0 has in this window, and so does a softer picture's.
   const LIGHT_S = 1;
   const light = { domain: -1, chart: '', lod: 0, at: 0 };
   function weighLight() {
-    const dye = frame.tierR > 0 ? Math.max(ctx.DYE_RES, ctx.wantAdaptiveDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
+    const dye = frame.tierR > 0 || ctx.inkPart < 1 ? Math.max(ctx.DYE_RES, ctx.wholeDyeRes(ctx.currentDomain, frame.chart, frame.zoom, 0, ctx.dyeOnly, frame.fullW, frame.fullW * frame.H / frame.W)) : ctx.DYE_RES;
     const lod = Math.log2(dye), isOther = light.domain !== ctx.domainSeq || light.chart !== frame.chart, may = Math.max(0, ctx.simTime - light.at) / LIGHT_S;
     light.lod = isOther ? lod : light.lod + Math.max(-may, Math.min(may, lod - light.lod));
     light.domain = ctx.domainSeq; light.chart = frame.chart; light.at = ctx.simTime;
@@ -191,10 +198,13 @@ export function installFrame(ctx) {
     S.childActiveNow = !!(child && child.isActive() && child.blendWeight() > 0.15);
     // (the ink grid while a zoom window is shown: src/plan-fluid.js, `dyeResUnderChild`)
     S.wantDyeRes = wantDyeRes; S.DYE_RES = prevDye;
-    if (!(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
+    // (a softer picture gives up its part of the ink's grid, and has it back, under a zoom's window too)
+    const turns = ctx.softer.ink !== ctx.inkPart;
+    if (!turns && !(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
     // (in the first moments of a visit the program that brings the ink over to another grid may be still to come. The picture stays on the grid it has until then: asked for here it held that of a phone for 0.14 s on the tests' card, two seconds in)
     if ((simAnew || dyeAnew) && ctx.renderCount > 0 && ctx.isOwed?.('remapP')) { ctx.askOwed('remapP'); return true; }
+    ctx.inkPart = ctx.softer.ink;
     if (simAnew) ctx.setSimGrid(wantSimRes, true);
     if (dyeAnew) {
       ctx.setDyeGrid(wantDyeRes, true);
@@ -314,7 +324,7 @@ export function installFrame(ctx) {
     drawn.bloomActive = false; drawn.bloomPassRef = null;
     drawn.shockActive = false; drawn.shockPassRef = null;
     drawn.shockPlan = null; drawn.shockVelFn = null; drawn.box = null;
-    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.dyeRes > 768) !== (frame.chart === 'uhp')) {
+    if (!args.paused && frame.kindNow === 'H' && ctx.hypZoomGL && ctx.devGl.isPhone && (ctx.hypZoomGL.madeWith > 768) !== (frame.chart === 'uhp')) {
       ctx.ensureHypZoomGL();
     }
     if (frame.kindNow === 'E') renderEuclideanBranch(ctx, frame, drawn);

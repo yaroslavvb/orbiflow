@@ -5,8 +5,8 @@
 import { createFluidGL } from '../src/fluid-gl.js';
 import { factsOf, wholeText } from './_gl-mock.js';
 
-/** What the engine's record says of the pictures of a piece that has no sheets (src/fluid-gl-grids.js), for a test that hands one part of the engine a record of its own making. */
-export const ONE_SQUARE = Object.freeze({ across: 1, down: 1, texSide: (res) => res, usedRows: (res) => res, blitPiece(fbo, res) { this.blit(fbo, res, res); } });
+/** What the engine's record says of the pictures of a piece that has no sheets (src/fluid-gl-grids.js) and of a picture that is not softer (src/plan-late.js, SOFTER), for a test that hands one part of the engine a record of its own making. */
+export const ONE_SQUARE = Object.freeze({ softer: Object.freeze({ size: 1, ink: 1 }), inkPart: 1, across: 1, down: 1, texSide: (res) => res, usedRows: (res) => res, blitPiece(fbo, res) { this.blit(fbo, res, res); } });
 
 /** A unit has a picture of each kind of its own, and a sampler reads the one of its kind. */
 const KINDS = { TEXTURE_2D: 0x0de1, TEXTURE_CUBE_MAP: 0x8513, TEXTURE_2D_ARRAY: 0x8c1a }, READS = { sampler2D: KINDS.TEXTURE_2D, samplerCube: KINDS.TEXTURE_CUBE_MAP, sampler2DArray: KINDS.TEXTURE_2D_ARRAY };

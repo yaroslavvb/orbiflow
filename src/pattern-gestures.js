@@ -4,6 +4,7 @@
 import { calmMotion } from './browser.js';
 import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
+import { createApproach, createTaps, GIVES, NEARER } from './two-taps.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
 import { apply, fromDisc, toDisc } from './hyp.js';
 import { asksForTurn, createTurnHand } from './turn-hand.js';
@@ -15,7 +16,7 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
+import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { throwWall } from './euclid-chart.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
@@ -285,7 +286,6 @@ export function attachPatternGestures(
     onTap = () => {},
     onPan = () => {},
     onPanEnd = () => {},
-    onReset = () => {},
     onMotion = () => {},
     onTurn = () => {},
     onZoom = () => {},
@@ -302,7 +302,7 @@ export function attachPatternGestures(
   // Hyperbolic mouse drags send frame-coalesced (from, to) through straightStep so closed loops avoid rotation drift;
   // touch/mouse release decays via RUN_TAU = 500 ms with a soft landing on every chart.
   const {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
+    onBand, onStrip, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
@@ -315,6 +315,9 @@ export function attachPatternGestures(
   let moved = 0, last = null, pend = null, trail = [], run = null, caught = false;
   let mouseSeenInside = false, mouseOutPt = null;
   let twin = null, many = false;
+  // (two taps on one place: takesBack undoes what the first of them has done, and tapFrom is how near the picture was as the second came)
+  const taps = createTaps();
+  let takesBack = null, tapFrom = 0;
   const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50;
   const twinPend = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x0: 0, y0: 0, mx: 0, my: 0, has: false };
   const twinCarry = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x: 0, y: 0, left: 0 };
@@ -405,19 +408,20 @@ export function attachPatternGestures(
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
   const dragBy = (step) => { pend = step; dragFresh = true; dragMissed = 0; onMotion(); };
   const flush = () => { if (!pend) { resetHardDrag(); return false; } const p = pend; pend = null; resetHardDrag(); wayEnds(); onPan(p.from, p.to); return true; };
-  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come. So what the mouse has still to go is kept there in px of the pane, `px`,
-  // and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  // On another stage (disc.js, seenAs) the picture grows, or goes, by itself while a mouse holds it, as the copies of an open tile come; and so it does anywhere for as long as two taps bring it nearer. So what the mouse has still to go is
+  // kept there in px of the pane, `px`, and told in the picture as it is now: told in the one before, a mouse that hardly moved took the plane along with it, up to 10 px a picture.
+  const growsAlone = () => isElsewhere() || zTap.isOn();
   const placeNow = ([x, y]) => { const at = D.toPoint(x, y); return at && coordAt(at, x, y); };
   const retell = (way = pend) => {
-    if (!way?.px || !isElsewhere()) return;
+    if (!way?.px || !growsAlone()) return;
     const from = placeNow(way.px[0]), to = placeNow(way.px[1]);
     if (from && to) Object.assign(way, { from, to: D.lockY ? [to[0], from[1]] : to });
   };
   /** The picture goes a part f of the way that a mouse has it go (pend, or what was left of that as it let go). */
   const makePart = (way, f) => {
     const { from } = way, mid = way.from = lerpCoord(from, way.to, f);
-    // (in Klein's disc a part of the way is not that part of its px)
-    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
+    // (in Klein's disc a part of the way is not that part of its px. A half-plane and the band are told by px of their own)
+    if (way.px) { const [a, b] = way.px; way.px = [(D.kind === 'H' && !straightRim(D.chart) && D.toScreen(fromDisc(...mid))) || a.map((v, i) => v + f * (b[i] - v)), b]; }
     wayEnds();
     onPan(from, mid, false, false, 'drag');
   };
@@ -528,7 +532,7 @@ export function attachPatternGestures(
     if (turning) clearTurn();
     capture(ev);
     contactSeq++;
-    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, touch: ev.pointerType === 'touch', pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY });
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, touch: ev.pointerType === 'touch', pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY, since: stampOf(ev) });
     if (pts.size === 1) {
       moved = 0; pend = null; resetHardDrag(); resetSoftDrag(); resetTwinCadence(); invalidateRect(); caught = busy && fast; many = false; twin = null; twinGo = null; round.drop();
       clearSwipeTrack();
@@ -615,8 +619,8 @@ export function attachPatternGestures(
       return;
     }
     const [x, y] = local(ev), at = D.toPoint(x, y), now = at ? { z: coordAt(at, x, y), p: at.p, x, y } : null, t = performance.now();
-    // (the picture is another stage's, and grows there, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
-    const here = !!last && isElsewhere();
+    // (the picture grows, or goes, by itself: the pointer's last px is another place of it by now, and what a mouse held slips under it as under a finger, and does not leap back)
+    const here = !!last && growsAlone();
     if (here) { last.z = placeNow([last.x, last.y]) ?? last.z; retell(); }
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
@@ -724,12 +728,20 @@ export function attachPatternGestures(
     const w = ringTangentW((first.x + end.x) / 2 - left, (first.y + end.y) / 2 - top, q.sx, q.sy, Ge, (first.d + end.d) / 4, q.da) / dt, v = Math.abs(w) * R;
     return v < RUN_MIN || v * dt < TWIN_MIX * q.parted ? null : { w: atMost(w, RUN_MAX / R), cx: getCx() + R, cy: getCy(), r: R, reach: R };
   };
+  /**
+   * The pointer p has come up where it went down. The second time on one place is no tap of its own: the picture comes nearer there, what the first tap has chosen, or let go of, is as it was, and a turn that it has begun goes back (two-taps.js). The first may have caught a
+   * picture that ran on, which is all that it did.
+   */
   // (only the main button's: a right click asks for what stands under it, page-places.js, installRightClick; on a Mac the
   // main button with Control is one)
-  const tap = (ev) => {
+  const tap = (ev, p) => {
     if (ev.pointerType === 'mouse' && (ev.button > 0 || ev.ctrlKey)) return;
-    const [x, y] = local(ev), at = D.toPoint(x, y) || (D.toRimPoint && D.toRimPoint(x, y));
-    if (at) onTap(at.p, 1 / scaleAt(at.p));
+    const [x, y] = local(ev), again = taps.isSecond({ type: ev.pointerType, x: ev.clientX, y: ev.clientY, at: stampOf(ev), held: stampOf(ev) - p.since }), back = takesBack;
+    takesBack = null;
+    if (again) { back?.(); tapFrom = D.zoom; queueZoom(NEARER, x, y, 0, 'tap'); return; }
+    if (caught) return;
+    const at = D.toPoint(x, y) || (D.toRimPoint && D.toRimPoint(x, y));
+    if (at) takesBack = onTap(at.p, 1 / scaleAt(at.p)) ?? null;
   };
   const up = (ev) => {
     if (place.has(ev)) { place.lifts(ev); if (place.moving()) onMotion(); else if (!place.held()) onPanEnd(); return; }
@@ -749,6 +761,7 @@ export function attachPatternGestures(
       onPaintEnd(ev.pointerId, tapped, at, at ? 1 / scaleAt(at.p) : 0, [x, y], ev);
       return;
     }
+    if (many || moved > 5 || !lifted) taps.forget();
     // (what a mouse alone has still to go is made at the end, once the hand is known that it is told of: D.hand)
     if (many || pts.size) flush();
     flushSoftDrag();
@@ -778,7 +791,7 @@ export function attachPatternGestures(
     if (round.has(ev)) {
       round.lifts();
       // (what is left of a glide, and the sign as it goes, take pictures that a page at rest does not make)
-      if (moved <= 5 && lifted) { if (!caught) tap(ev); } else if (round.moving()) onMotion(); else onPanEnd();
+      if (moved <= 5 && lifted) tap(ev, p); else if (round.moving()) onMotion(); else onPanEnd();
       return;
     }
     const softLag = softPos.active ? { x: softPos.rx + softPos.lx, y: softPos.ry + softPos.ly } : null;
@@ -819,7 +832,7 @@ export function attachPatternGestures(
       } else softFling();
       return;
     }
-    if (moved <= 5 && lifted) { resetSoftDrag(); if (!caught) tap(ev); }
+    if (moved <= 5 && lifted) { resetSoftDrag(); tap(ev, p); }
     else if (p.soft) {
       if (lifted) softFling();
       else { resetSoftDrag(); onPanEnd(); }
@@ -854,7 +867,7 @@ export function attachPatternGestures(
   const MOUSE_ZOOM_TAU = 52, MOUSE_ZOOM_EPS = 5e-5;
   const MOUSE_PAN_TAU = 52, MOUSE_PAN_EPS = 1e-5;
   const MOUSE_TURN_TAU = 52, MOUSE_TURN_EPS = 1e-4;
-  const zNotch = createNotchGlide(MOUSE_ZOOM_TAU, MOUSE_ZOOM_EPS), tNotch = createNotchGlide(MOUSE_TURN_TAU, MOUSE_TURN_EPS);
+  const zNotch = createNotchGlide(MOUSE_ZOOM_TAU, MOUSE_ZOOM_EPS), tNotch = createNotchGlide(MOUSE_TURN_TAU, MOUSE_TURN_EPS), zTap = createApproach(calm);
   let rem = [0, 0], lead = [0, 0], wPrev = 0, wAnchor = null, wm0x = 0, wm1x = 0, wm2x = 0, wm0y = 0, wm1y = 0, wm2y = 0, wheeling = false, wheelKind = 'H', wheelChart = 'disc';
   let wPxPerUnit = 0, wPrevPx = 0;
   let zRem = 0, zLead = 0, zPrev = 0, zPrevLog = 0, zooming = false, zAnchor = null, zoomWall = 0;
@@ -871,7 +884,7 @@ export function attachPatternGestures(
   /** Something else than a slide is asked of the wheel: what the slide had still to go is let go. */
   const dropSwipe = () => { if (!wheeling) return; wheeling = false; clearPan(); wPrev = 0; clearSwipeTrack(); };
   const endZoom = () => { zooming = false; zPrev = 0; zPrevLog = 0; zAnchor = null; zBurst.reset(); };
-  const dropZoom = () => { zRem = zLead = 0; zNotch.clear(); endZoom(); };
+  const dropZoom = () => { zRem = zLead = 0; zNotch.clear(); zTap.clear(); endZoom(); };
   const clearTurn = () => {
     turning = false;
     tNotch.clear();
@@ -897,7 +910,7 @@ export function attachPatternGestures(
     restSoftPos();
     softPos.has = true; softPos.close = false;
     // (in a radial view every hand holds the middle, wherever it comes down)
-    softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
+    softPos.fresh = radialNow() || (D.kind === 'H' && !straightRim(D.chart) && !onBand() && Math.hypot(x - getCx(), y - getCy()) <= 0.25 * getRpx());
     softPos.seenInside = !!D.toPoint(x, y);
     softPos.x = x; softPos.y = y;
   };
@@ -1109,6 +1122,8 @@ export function attachPatternGestures(
       const tW = Number.isFinite(when) ? when : performance.now();
       const tR = Number.isFinite(recvNow) ? recvNow : performance.now();
       zBurst.push(dLogZ * bridge, 0, dLogZ * (1 - bridge), 0, tW, tR);
+    } else if (source === 'tap') {
+      zTap.add(dLogZ);
     } else {
       zNotch.add(dLogZ * bridge);
       zRem += dLogZ * (1 - bridge);
@@ -1143,11 +1158,11 @@ export function attachPatternGestures(
     const near = [Math.min(width, Math.max(0, own[0])), Math.min(height, Math.max(0, own[1]))], isIn = near[0] === own[0] && near[1] === own[1];
     return isIn || (nearer && D.placed?.().byHand) ? near : mid;
   };
-  /** A zoom asked for by a control, about the picture's middle: the + and − keys', or, `source` 'asked', to a number that was asked for (the slider of the view's card). */
-  D.zoomBy = (dLogZ, x = D.middle(dLogZ > 0)[0], y = D.middle(dLogZ > 0)[1], source) => queueZoom(dLogZ, x, y, 0, source);
+  /** A zoom by the + and − keys, about the picture's middle. */
+  D.zoomBy = (dLogZ, x = D.middle(dLogZ > 0)[0], y = D.middle(dLogZ > 0)[1]) => queueZoom(dLogZ, x, y);
   /**
-   * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift, the wheel of the
-   * view's card): the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
+   * What the picture is turned about where the hand points at no place of it (a mouse's drag with Shift):
+   * the chart's own middle, so that a ball or a disc turns where it stands; or the picture's, where that is
    * out of sight, as a ball's is that was zoomed in about a pointer. (One that has another size once it is turned aside, open-ball.js, always by its own: that leaves it as large as it is. About the pane's it drew back, and from under that)
    */
   const turnMiddle = () => {
@@ -1168,8 +1183,6 @@ export function attachPatternGestures(
     if (!more && !round.held()) onPanEnd();
     return more;
   };
-  /** A turn asked for by a control (the view's card): played out as the wheel's turn is. A positive one takes the picture anticlockwise on the screen. */
-  D.turnBy = (dTurn) => queueTurn(dTurn, ...turnMiddle());
   /** A swipe goes on by (dx, dy), as a wheel tells of it (css pixels; the picture goes the other way), at the time `when`. */
   const swipe = (dx, dy, when, bridge, ax, ay, recvNow) => {
     if (D.kind === 'B') return;
@@ -1206,7 +1219,7 @@ export function attachPatternGestures(
       wayGoes(dx, dy, when);
       const { deep } = G;
       px = deep ? deepPx(deep)
-        : straightRim(D.chart) ? G.S
+        : straightRim(D.chart) || liesLevel(D.chart) ? G.S
         : D.chart === 'klein' ? G.Rpx
         : isRadialChart(D.chart) ? G.originScale
         : G.Rpx / 2;
@@ -1264,7 +1277,7 @@ export function attachPatternGestures(
         if (!dTurn) return true;
         clearTimeout(shiftRest);
         dropSwipe();
-        const atPtr = D.toPoint(x, y);
+        const atPtr = turnsAt(x, y);
         const atCtr = atPtr ? null : D.toPoint(getCx(), getCy());
         if (!atPtr && !atCtr) return true;
         const [ax, ay] = atPtr ? [x, y] : [getCx(), getCy()];
@@ -1296,11 +1309,11 @@ export function attachPatternGestures(
       const notched = asked.mouse || (!isPinch && asked.ctrl && wheelLooks(ev) === 'mouse');
       const dLogZ = notched ? wheelZoom(ev) : isPinch ? -dy * 0.01 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
       // Mouse-wheel zoom anchors at the pointer anywhere in the canvas for Euclidean and Hyperbolic charts (including
-      // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band,
-      // and center-only on curved spheres.
+      // on/outside the Poincaré or Klein disc boundary for pure Euclidean zoom), along the strip centerline on band
+      // (the geodesic strip, whose ends go on, is zoomed about the pointer itself), and center-only on curved spheres.
       const rolls = notched && (D.kind === 'S' && !isSheetChart(D.sphereChart));
       const freeAnchor = !rolls && (D.kind === 'E' || D.kind === 'H');
-      const [ax, ay] = notched && onBand()
+      const [ax, ay] = notched && onBand() && !onStrip()
         ? (geom().upright ? [getCx(), by] : [bx, getCy()])
         : (freeAnchor || (!rolls && D.toPoint(bx, by))) ? [bx, D.lockY ? getCy() : by] : [getCx(), getCy()];
       if (notched) {
@@ -1788,8 +1801,11 @@ export function attachPatternGestures(
       const m = zRem * a; zRem -= m; zLead += m;
       const s = zLead * a; zLead -= s; step += s;
     }
-    step = zNotch.play(dt, step);
-    const moreMouse = zNotch.on();
+    // (a hand that comes down on the way nearer after two taps holds its own place, and the rest of the way is about that, wherever the picture has brought it by now. It was about the tapped one: what a finger took hold of a tenth of a second
+    // after them went 110 px from it)
+    if (zTap.isOn() && handNow()) { const { x, y } = D.hand(); zAnchor = pend?.px?.[0] ?? [x, y]; }
+    step = zNotch.play(dt, step) + zTap.step(dt);
+    const moreMouse = zNotch.on() || zTap.isOn();
     if (!moreMouse && zPrevLog > 0) {
       const cap = Math.max(0.025, zPrevLog * 2.0);
       if (Math.abs(step) > cap) {
@@ -1810,11 +1826,16 @@ export function attachPatternGestures(
         zoomWall = 0;
       } else {
         zoomWall = step > 0 ? 1 : -1;
+        // (a double tap in a picture that is as near as it comes, or all but: it says so by giving way a little and coming back. tapFrom: once)
+        if (zoomSource === 'tap' && step > 0 && D.zoom < (1 + GIVES) * tapFrom) {
+          tapFrom = zRem = zLead = 0; zNotch.clear(); zTap.give();
+          return true;
+        }
         // At a zoom ceiling or floor (e.g. z=8 on sphere/plane, z=32 on H, z=0.35 min), drop any remaining
         // queued zoom pushing into the same wall so zooming does not hold D.moving()/paneAnimating() true
         // across frames that draw nothing and freeze Clocks/Draw animation (n-1212-195919).
         const restZ = zBurst.active() ? zBurst.drainAll() : null;
-        const rest = zNotch.plus(zRem + zLead) + (restZ ? restZ.b0 + restZ.r0 : 0);
+        const rest = zNotch.plus(zRem + zLead) + zTap.left() + (restZ ? restZ.b0 + restZ.r0 : 0);
         if (step * rest >= 0) {
           dropZoom(); onPanEnd();
           return false;
@@ -1924,12 +1945,12 @@ export function attachPatternGestures(
     if (g || w || z || tr) round.anew();
     return g || w || z || tr || tw || gs || hd || sp || pl || rd || waiting() || D.holding();
   };
-  /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). */
-  D.stop = () => {
+  /** Drop every move still on its way (the page shows another pattern, or the same one from its opening place). but: 'zoom', that one goes on. */
+  D.stop = (but = null) => {
     pend = null; resetHardDrag(); last = null; mouseSeenInside = false; mouseOutPt = null;
     run = null; twinGo = null; round.drop(); place.drop();
     wheeling = false; resetWheelCadence(); clearPan(); wBurst.hardReset(); wPrev = 0;
-    dropZoom(); zBurst.hardReset(); zoomWall = 0;
+    if (but !== 'zoom') { dropZoom(); zBurst.hardReset(); zoomWall = 0; }
     clearTurn(); clearTimeout(shiftRest);
     resetSoftDrag(); resetTwinCadence(); clearSwipeTrack();
     if (twin) { twin.mask = 0; twin.solo = 0; }
@@ -1955,7 +1976,6 @@ export function attachPatternGestures(
   // (a run whose end never came here is not waited for: the pointer gone from the picture, or the window from the front, ends it)
   canvas.addEventListener('pointerleave', gForget);
   if (typeof window !== 'undefined') window.addEventListener('blur', gForget);
-  canvas.addEventListener('dblclick', () => onReset());
   // Suppress iPadOS long-press Look Up / Copy callout and text selection on the pattern canvas.
   canvas.addEventListener('contextmenu', (ev) => { ev.preventDefault(); });
   canvas.addEventListener('selectstart', (ev) => { ev.preventDefault(); });

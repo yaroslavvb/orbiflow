@@ -7,7 +7,7 @@ import { stepped } from '../helpers/stepped.mjs';
 // a very small nozzle inks far less of the picture than a ball, in streams that are as bright as the ball's, and a page that is told of another size while it runs has the picture of that size.
 section('The Jets\' nozzle goes from a large ball of ink to a very small one: thin streams as bright as the ball\'s, on the plane, a disc, a ball, up a cusp, in a window of the zoom and where time runs backwards', async () => {
   const err0 = errors.length, pct = (x) => `${(100 * x).toFixed(0)} %`;
-  const VIEWS = [['2222', 'k=2222'], ['2223', 'k=2223'], ['∗23∞', 'k=*23i'], ['432', 'k=432'], ['∗238 at 9.2×', 'k=*238&z=9.2'], ['442 with a time reversal', 'k=442&tc=t2.r0.0']];
+  const VIEWS = [['2222', 'k=2222'], ['2223', 'k=2223'], ['∗23∞', 'k=*23i'], ['432', 'k=432'], ['∗238 at 9.2×', 'k=*238&z=9.2'], ['ff on the geodesic strip', 'k=ff&chart=geodesic'], ['442 with a time reversal', 'k=442&tc=t2.r0.0']];
   /** How much of the picture is inked, and how bright the brightest twentieth of that is, the mean of ten looks over five seconds. */
   const look = (page) => page.evaluate(async () => {
     const S = window.__step; let lit = 0, peak = 0;

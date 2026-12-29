@@ -9,6 +9,7 @@ import { filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } 
 import { inkPitchH } from '../src/fluid-ppt.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
+import { SOFTER } from '../src/plan-late.js';
 
 /**
  * His devices, a laptop with another card than his, a desk with a weak one and a tablet with one: the picture's pixels, and how many a unit of the plane has there at a zoom of 1; how many cells a side the fluid's own ink has on a wallpaper, on a hyperbolic piece and on a face of the ball's cube (plan-fluid.js, dyeRes;
@@ -128,6 +129,21 @@ test('at a lower level of the quality there is less to walk in a frame, and less
       else assert.deepEqual([film, shown], [all[0].film, all[0].shown], what);
       assert.ok(area(shown) <= area(was.shown) && area(film) <= area(was.film), `${what}: more at level ${level}`);
     });
+  }
+});
+
+// Mon 28 Dec 2026, 15:13: his 2222 on a warm iPad, every generator turning time round, walked to 640 by 640 places twice in each picture, and level 1 took nothing off. The last step of a softer picture (src/plan-late.js, SOFTER) is ink on a coarser grid, and this one's.
+test('where a card that is late has a softer picture the one that is shown has the same part of its sides, on every device and piece, and is chosen as the whole one is', () => {
+  const part = SOFTER.at(-1).ink;
+  assert.deepEqual([filmDev({ dev: {}, softer: SOFTER.at(-1) }).part, 'part' in filmDev({ dev: {}, softer: SOFTER[1] }), 'part' in filmDev({ dev: {} })], [part, false, false]);
+  for (const [device, piece] of ALL) for (const zoom of [1, 1.5, 3]) for (const level of [0, 1]) {
+    const { most, need, shown, ink } = plan(device, piece, { zoom, level }), dev = { ...DEVICES[device].dev, level }, near = PIECES[piece][0] === 'E' && zoom > 1.25, ball = piece === 'ball', who = `${device}, ${piece} at ${zoom}, level ${level}`;
+    // (the fluid's own ink has given up its part already, where nobody asks for more than it has)
+    const of = (more) => shownSides({ ...dev, part }, { need, ink: ink * part, film: most, near, ball, ...more }), softer = of({}), least = Math.min(...shown) * part < 128;
+    softer.forEach((side, i) => assert.ok(Math.abs(side - part * shown[i]) <= 2 || least, `${who}: ${softer} of ${shown}`));
+    // it stays as it is while it is up, and has the whole one back
+    assert.deepEqual([of({ was: softer }), shownSides(dev, { need, ink, film: most, near, ball })], [softer, shown], who);
+    assert.deepEqual(of({ need: null }), shownSides(dev, { need: null, ink, film: most, near, ball }).map((x) => 2 * Math.round((x * part) / 2)), `${who}, with no more asked for than the ink has`);
   }
 });
 

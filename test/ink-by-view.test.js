@@ -4,7 +4,7 @@
 // times as large at a wide picture's sides as in its middle, and larger there than those of the grid under it (Sun 27 Dec 2026).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeModel, parseSignature } from '../src/model.js';
+import { decode, makeModel, parseSignature } from '../src/model.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { createFluidGL } from '../src/fluid-gl.js';
 import { jetVelocityGrid } from '../src/jet-velocity-grid.js';
@@ -13,6 +13,7 @@ import { startRadialParams, resetRadialParams } from '../src/radial-chart.js';
 import { areaOfState } from '../src/tree.js';
 import { standOnBand } from '../src/band-line.js';
 import { chartGeom, scaleMax, unproject } from '../src/chart.js';
+import { liesLevel } from '../src/chart-kinds.js';
 import { computeHypChildPlan, discDetailRadius, winResAtOne, WIN_PX } from '../src/fluid-child-plan.js';
 import { computeViewportPptGrid, inkPitchH } from '../src/fluid-ppt.js';
 import { WIN_BAND, WIN_DISC, WIN_UHP, fromWin, maxWinTravel, poincareToHyp, shrinkAt, toWin } from '../src/fluid-hyp-window.js';
@@ -103,9 +104,9 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
   f.setVisible(true);
   return {
     f, W, H, dpr,
-    /** The surface as the page opens it in that chart. */
+    /** The surface as the page opens it in that chart; or as an address has it (k=…). */
     open(sig, chart) {
-      const m = makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (chart === 'band') standOnBand(m);
+      const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); if (liesLevel(chart)) standOnBand(m);
       // (with what the page's jets ask of the flow's grid: a piece with a narrow wedge has a window of its own reach)
       const d = buildFluidDomain(m), picToDom = picToDomMatrix(m, d);
       f.setDomain(d, { preserve: false, burst: false, chart, jetGrid: jetVelocityGrid(d, buildJets(m, d)) });
@@ -177,6 +178,32 @@ test('a zoom opens the window of finer ink where it is the finer of the two, and
     } finally { on.close(); }
   }
   assert.ok(shut > 60 && open > 60, `${open} views with a window, ${shut} without`);
+});
+
+// (The geodesic strip, Mon 28 Dec 2026. What the Jets lay farthest out is as tall there as it is, and where the piece's own ink shows it a nozzle has no side: told by the coarsest place alone, straight off the line, the window was worth nothing at zoom 1)
+test('on a desk the geodesic strip has its window of finer ink where the band has it, at a short Length and at a long one', () => {
+  const on = desk(1717, 908);
+  try {
+    for (const sig of ['k=ff&c=0.8_0_1', 'k=ff&c=2.4_0_1', 'k=ff&c=5_0_1', 'fx', 'f*', '22f']) for (const chart of ['band', 'geodesic']) {
+      const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 40; i++) got = frame();
+      // (straight off the line, at the last of the Jets, a texel of the strip's window may be the taller: 4.2 px for 3.1 at a Length of .8)
+      assert.ok(got.childActive && got.worstPpt < Math.max(1.66, 1.45 * got.parentWorstPpt), `${sig} in ${chart}: ${got.worstPpt.toFixed(2)} px to a texel at the worst, the piece's own ink has ${got.parentWorstPpt.toFixed(2)}, and the window is ${got.childActive ? 'open' : 'shut'}`);
+    }
+  } finally { on.close(); }
+});
+
+// (a phone's half-plane has a larger window than its other views have, and which of the two stands was told by the window's longer side: one of 832 texels by 320 was taken for the half-plane's, thrown away and made anew in every frame, and never
+//  seen. That was the band's on a phone in full screen, and the geodesic strip's on any. Mon 28 Dec 2026)
+test('on a phone the window of finer ink stays from frame to frame however long the screen is', () => {
+  for (const [id, height] of [['pixel-10', 771], ['pixel-10', 960], ['pixel-9', 875], ['pixel-9', 997]]) {
+    const { viewport: { width }, dpr, touch } = pick(id)[0], on = desk(width, height, dpr, { touch, gpuClass: 'mobile_mid' });
+    try {
+      for (const sig of ['ff', 'of', '3333']) for (const chart of ['disc', 'log', 'band', ...(sig === 'ff' ? ['geodesic'] : [])]) {
+        const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 40; i++) got = frame();
+        if (on.f.stats().hypZoomActive) assert.ok(got.childActive, `${sig} in ${chart} on a ${id} of ${width} by ${height}: a window is made, and not seen`);
+      }
+    } finally { on.close(); }
+  }
 });
 
 // (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture. Peirce's square, of which his note n-1207-142805

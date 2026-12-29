@@ -1,7 +1,6 @@
-// pop-card.js — what the cards and lists that open at a key of the bar have in common: Play's paths (path-pop.js), the
-// view (view-pop.js) and Reload's places (centre-pop.js) are one card with three contents. Here are its frame (up or
-// away, its key, Escape, the bar it stands under), the line of a list that a hand is on, the arrow keys in a list, and
-// the few things that more than one of them draws.
+// pop-card.js — what the cards and lists that open at a key of the bar have in common: Play's paths (path-pop.js) and
+// Reload's places (centre-pop.js) are one card with two contents. Here are its frame (up or away, its key, Escape, the bar
+// it stands under), the line of a list that a hand is on, the arrow keys in a list, and the few things that they draw.
 
 import { watchBar } from './float-place.js';
 import { genChipEl } from './gen-chip.js';

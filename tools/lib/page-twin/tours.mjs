@@ -64,9 +64,7 @@ const charts = (names) => [
   mark('charts'),
   ...names.flatMap((name) => [...run(`o.setChart(${quoted(name)})`, 4), ...drag(0.06, 0.05, 4), ...zoom(0.35, 3)]),
   ...run('o.nextView()', 6), ...run('o.nextView()', 6), ...run('return o.views()'), ...key('v', 4),
-  ...click('#views-rows button', 1, 6), ...run('o.viewCard.open()', 6), ...range('#view-zoom', [0.3, 0.5, 0.62]),
-  ...range('#view-param', [0.2, 0.4, 0.7]), ...click('#view-views button', 0, 5),
-  ...click('#view-pop .view-place', 1, 8), ...click('#view-pop .view-home', 0, 8), ...click('#view-close', 0, 4),
+  ...click('#views-key', 0, 5), ...click('#views-rows button', 1, 6), ...hold('#views-key'), ...click('#views-rows button', 4, 6),
 ];
 const prints = (names) => [
   mark('prints'), ...names.flatMap((name) => [...run(`o.setPrint(${quoted(name)})`, 6), ...drag(0.05, -0.04, 3)]),
@@ -184,6 +182,7 @@ const timeAndColour = () => [
   ...click('#tc-tab-color', 0, 4), ...click('#tc-pop [data-act="tab"]', 1, 4), ...click('#tc-pop .tc-chip', 1, 10),
   ...click('#tc-pop .tc-chip', 3, 10), ...over('#tc-pop .tc-name', 0), ...over('#tc-pop .tc-name', 1), ...away(),
   ...click('#tc-pop .tc-dir[data-val="1"]', 0, 6), ...click('#tc-generic', 0, 6), ...click('#tc-pop [data-act="none"]', 0, 6),
+  ...click('#tc-tab-coupled', 0, 4), ...click('#tc-pop [data-act="step"]', 1, 10), ...click('#tc-pop [data-act="pair"]', 1, 6), ...click('#tc-pop [data-act="none"]', 0, 6),
   ...run('return o.tc("c2.0.0.1_t2.0.0.1")', 14), ...run('return o.tcCard("color")', 4),
   ...run('o.setPrint("clocks")', 12), ...run('return o.clocks(1.25)', 4), ...run('return o.clocks(null)', 6),
   ...run('return o.tcCard("time")', 6), ...run('o.setPrint("scrolls")', 8), ...run('o.setPrint("chain")', 6),
@@ -263,8 +262,7 @@ const CALLS = `perf.summary(3)|perf.config()|perf.stages()|perf.tier()|perf.tier
   |about.close()|famous.where()|famous.step(1)|famous.go("wallpaper")|famous.back()|famous.tree()|famous.close()|zip.open(1)
   |zip.settle()|zip.close()|unfold.open(0.5)|unfold.probe([0.1, 0.2])|unfold.close()|motion.set({ shutter: 0.4 })
   |motion.blurInfo()|motion.lod()|topline()|setTopline(true)|setTopline(false, false)|setTopline(true)|pantsCut("own")
-  |pantsCut("nope")|describe()|marksShown()|commaStats()|setPrintPaused(true, 1.5)|setPrintPaused(false)|viewCard.open()
-  |viewCard.close()|path.can()|path.ticks()|place()|shaders()|coi()|choose(0)|choose(null)|setZoom(1.8)|setZoom(0.4)
+  |pantsCut("nope")|describe()|marksShown()|commaStats()|setPrintPaused(true, 1.5)|setPrintPaused(false)|path.can()|path.ticks()|place()|shaders()|coi()|choose(0)|choose(null)|setZoom(1.8)|setZoom(0.4)
   |setZoom(1)|repro.state()|drawDo("nope")|setInfo(true)|setInfo(false)|theme()|setPrint("nope")|setPrint("weave", true)
   |setChart("nope")|setMain("nope")`.split(/\s*\|/);
 const ownObject = () => [mark('the page\'s own object'), ...run(NAMES, 1), ...CALLS.flatMap((call) => run(`return o.${call}`, 4))];

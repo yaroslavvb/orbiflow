@@ -69,6 +69,7 @@ const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
 const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
+const WATCHED_MS = 4000;      // so long after a lost picture the card is watched (watchCard). One that is late more seldom gets no softer picture (plan-late.js, lateness)
 const SCREEN_KEY = 'orbiflow-sync-screen';
 const SYNC_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
 
@@ -339,6 +340,8 @@ export function createPageMeter(deps) {
       const pending = Number.isSafeInteger(seq) && seq > 0 ? cur.wait : null;
       if (pending && pending.seq !== seq) { pending.seq = seq; pending.counted = false; }
       if (syncMon.noteGpuQueue(now, gm.gpuInFlight, gm.gpuQueueMs, Math.max(16.67, budgetMs), pending)) added = true;
+      // (as the painter began this picture the card was not through with its last one)
+      if (gm.gpuInFlight > 0 && syncSerialT === now) syncMon.cardBehind();
     }
     giveToCard(gm, now);
     if (added) syncChanged();
@@ -348,17 +351,26 @@ export function createPageMeter(deps) {
   // WebKit tells neither the card's time nor when a picture was shown: there the painter's fences are looked at in every
   // frame while the card is not through with a picture, and between the frames while that says too little
   // (card-pace.js: "it's still showing up as 60 fps, which is obviously false", Sat 19 Dec 2026).
-  let lookAtFences = null, cardTimer = 0;
+  let lookAtFences = null, cardTimer = 0, watchTimer = 0;
   function giveToCard(gm, now) {
     if (gm.timerSupported !== false || !gm._lookAtFences || !(gm.gpuFenceSeq > 0) || syncSerialT !== now) return;
     lookAtFences = gm._lookAtFences;
     syncMon.cardGiven(lookAtFences, gm.gpuFenceSeq, performance.now());
+    if (!watchTimer && now - syncMon.lostAt() < WATCHED_MS) watchTimer = setTimeout(watchCard, 2);
   }
   function lookAtCard() {
     if (!syncMon.cardWaits()) return;
     const at = performance.now();
     if (syncMon.cardThrough(lookAtFences, lookAtFences(at), at)) syncChanged();
     if (syncMon.cardWaits() > 1 && !cardTimer) cardTimer = setTimeout(() => { cardTimer = 0; lookAtCard(); }, 2);
+  }
+  /**
+   * While pictures are being lost the card is watched from the moment that it has one: a frame that waited for it begins when it is
+   * through, and nobody would have seen it at work until then (vsync.js, waitedForCard). These looks count no time as lost.
+   */
+  function watchCard() {
+    const at = performance.now();
+    watchTimer = syncMon.cardWatched(lookAtFences, lookAtFences(at), at) ? setTimeout(watchCard, 2) : 0;
   }
 
   const pollGapMs = (idle) => (idle ? FIDELITY_IDLE_POLL_MIN_MS : FIDELITY_POLL_MIN_MS);
@@ -785,8 +797,9 @@ export function createPageMeter(deps) {
       try { q = governor.snapshot(); } catch { /* (the governor is made further down: not yet) */ }
     }
     if (!q || !qualityName(q)) return '';
-    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
-    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).`;
+    const isSofter = q.size < 1, softer = isSofter ? ` The graphics card was late, so a picture has ${Math.round(100 * q.size)} % of its width for now.` : '';      // (plan-late.js, SOFTER)
+    const who = q.mode === 'manual' ? 'held there by the address (tier=)' : q.mode === 'locked' && q.tier === 0 && !isSofter ? 'this device draws everything in full' : 'the page lowers the detail by itself while frames come late, and raises it again';
+    return ` Quality: ${qualityName(q)} (level ${q.tier + 1} of ${Math.max(3, q.tier + 1)}; ${who}).${softer}`;
   }
 
   function syncLatencyMeta() {

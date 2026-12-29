@@ -17,6 +17,9 @@
 // hand on the flow (fluid-hold-gl.js) is the page's solver, which holds the flow to the film that has it. Where the
 // assignment has colours alone its copies are laid at once and the film has no period to keep: nothing comes round.
 //
+// Where time by itself moves the colours (tc-store.js, `step`; his ask of Mon 28 Dec 2026, 18:27) the film has a beat, and what was
+// drawn comes again with each, in the next colour, whether any copy is offset or not: as each blow of a jet does.
+//
 // A copy throws its sparks as the stroke did, in its own colour. His note of 23:15: "the painting looks nice
 // because it gets sparkles, but when the time delayed copy appears, it's without sparkles, which makes it look
 // weird". A spark takes its colour from its emitter for as long as it lives (fluid-sparks-gl.js keeps one tint for
@@ -42,9 +45,10 @@ export const BRUSH_SLOTS = 4;
 
 /**
  * The period a stroke comes round by under the assignment `tc` of the fluid's piece (seconds of the Jets' clock):
- * the film's, where some symmetry costs a part of it; 0 where none does (no assignment, or colours alone).
+ * the film's, where some symmetry costs a part of it, or time by itself moves the colours (a beat, then); 0 where neither
+ * does (no assignment, or colours alone).
  */
-export const strokePeriod = (tc) => (tc && tc.m > 1 && tc.period > 0 ? tc.period : 0);
+export const strokePeriod = (tc) => (tc && (tc.m > 1 || tc.step) && tc.period > 0 ? tc.period : 0);
 
 const sameTint = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 0.03;
 
@@ -56,7 +60,10 @@ const sameTint = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) + Math.abs(a[1] -
 export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, step = ECHO_STEP, slot0 = 0 } = {}) {
   /**
    * What waits, soonest first: { due (the Jets' clock), s (the splat), id (its stroke), round (its period; 0: laid
-   * once), turn (how often it has been laid there already: its next laying is a return where this is 1 or more) }.
+   * once), turn (how often it has been laid there already: its next laying is a return where this is 1 or more), of }.
+   * `of`: where each return is of another colour, { ink, tint, perm, onward }: the hand's own ink and that of its sparks, how the
+   * colours go in this copy, and add's `onward`. (Each is told from the hand's ink, and not from the return before it: a
+   * hue is turned by the colour that it is nearest to, and an ink between two of them went over to the other after some turns.)
    */
   const q = [];
   let head = 0, laid = 0, lost = 0, rounds = 0, letGo = 0, going = 0, sparked = 0;
@@ -68,6 +75,8 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
   const dyeFade = base => cycle > 0 ? Math.max(base, Math.pow(0.5, 1 / (60 * cycle))) : base;
   const slotTint = new Array(BRUSH_SLOTS).fill(null), slotAt = new Array(BRUSH_SLOTS).fill(-Infinity);
   const again = [];
+  /** The splat `s` in the ink that it has when it is laid there for the `turn`-th time after the first. */
+  const inked = (s, of, turn) => (of ? { ...s, color: of.onward(of.ink, turn, of.perm), ...(of.tint ? { sparkTint: of.onward(of.tint, turn, of.perm) } : null) } : { ...s });
 
   const compact = () => { if (head > 0) { q.splice(0, head); head = 0; } };
   // (kept in the order they fall due via binary search: a stroke's copies of one kind come in order; another kind's go in by their time)
@@ -108,27 +117,29 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
    *   period     the film's period where the assignment has offsets in time; 0 where it has none
    *   stroke     the number of the hand's stroke this is a piece of (the oldest are let go first, whole)
    *   recolour   (rgb, perm) → the ink as the copy's colours show it
+   *   onward     (rgb, k, perm) → that ink as it is laid there k periods later; null: it is the same with each
    * Returns how many splats were set waiting.
    */
-  function add(splats, plan, now, period, stroke, recolour) {
-    const round = period > 0 ? period : 0;
+  function add(splats, plan, now, period, stroke, recolour, onward = null) {
+    const round = period > 0 ? period : 0, ofHand = (s, perm = null) => (onward && s.color ? { ink: s.color, tint: s.sparks > 0 && s.sparkTint ? s.sparkTint : null, perm, onward } : null);
     let n = 0;
     if (round) {
       for (const s of splats || []) {
         if (!s) continue;
         if (q.length - head >= most) { lost++; continue; }
-        put({ due: now + round, s: { ...s }, id: stroke, round, turn: 1 });      // (the hand laid it once)
+        const of = ofHand(s);
+        put({ due: now + round, s: inked(s, of, 1), id: stroke, round, turn: 1, of });      // (the hand laid it once)
         n++;
       }
     }
     for (const e of plan || []) {
       if (q.length - head >= most) { lost++; continue; }
-      const echo = e.s;
+      const echo = e.s, of = round ? ofHand(echo, e.perm) : null;
       if (e.perm && recolour) {
         if (echo.color) echo.color = recolour(echo.color, e.perm);
         if (echo.sparks > 0 && echo.sparkTint) echo.sparkTint = recolour(echo.sparkTint, e.perm);
       }
-      put({ due: now + e.wait, s: echo, id: stroke, round, turn: 0 });
+      put({ due: now + e.wait, s: echo, id: stroke, round, turn: 0, of });
       n++;
     }
     // (more going round than the fluid can lay in a period: the oldest strokes go, whole; never the one under the hand)
@@ -168,7 +179,7 @@ export function createStrokeRound({ most = ECHO_MOST, roundMost = ROUND_MOST, st
       if (s.sparks > 0) sparked += s.sparks | 0;
       lay(s);
       if (e.turn > 0) rounds++;
-      if (e.round) again.push({ due: e.due + e.round, s: { ...s }, id: e.id, round: e.round, turn: e.turn + 1 });
+      if (e.round) again.push({ due: e.due + e.round, s: inked(s, e.of, e.turn + 1), id: e.id, round: e.round, turn: e.turn + 1, of: e.of });
     }
     if (!n) return 0;
     if (head > 128 && head * 2 >= q.length) compact();

@@ -41,8 +41,8 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   const pktRangeBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 4);
   const pktColorBuf = new Float32Array(MAX_SPHERE_SPLAT_BATCH * 3);
 
-  /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. `way`: for how long the flow carries the ink from this lay to the next, where a nozzle is narrower than the page's own (NARROW_INK_GLSL), else 0. */
-  function layBatch(pktCount, isVel, mrtW, way) {
+  /** The splats in the buffers laid on a cube: `isVel`, on the flow, else on the ink. `way`: for how long the flow carries the ink from this lay to the next, where a nozzle is narrower than the page's own (NARROW_INK_GLSL), else 0. `beside`: how far beside the piece the ink is read then (SPLAT_DYE_SPEC). */
+  function layBatch(pktCount, isVel, mrtW, way, beside) {
     const p = isVel ? programs.sim(mrtW).splatVelP : programs.dye(mrtW).splatDyeP;
     const cube = isVel ? ball.velCube : ball.dyeCube, table = isVel ? folds.simTable(mrtW) : folds.dyeTable(mrtW);
     gl.useProgram(p.prog);
@@ -57,6 +57,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       gl.uniform3fv(p.u.uPktColor, pktColorBuf);
       gl.uniform1i(p.u.uInkFlow, (ball.wind || ball.velCube.read).attach(3));
       gl.uniform1f(p.u.uInkWay, way);
+      gl.uniform1f(p.u.uBeside, beside);
     }
     targets.blitCube(cube.write, p, mrtW, table, 1);
     cube.swap();
@@ -65,9 +66,9 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   /**
    * The list laid, batch after batch, and of a packet the copies that come into the piece: every texel of the six faces asks each
    * copy that is laid how far off it is, of 432's fifty ten are near, and the ink of the other forty cost more than the rest of
-   * the step. `velPace`: how much faster than time the flow carries (sphereChartPace); `inkFor`: for how long it carries the ink from this lay to the next.
+   * the step. `velPace`: how much faster than time the flow carries (sphereChartPace); `inkFor`: for how long it carries the ink from this lay to the next; `beside`: layBatch's.
    */
-  function layQueue(pkts, isVel, mrtW, velPace, inkFor = 0) {
+  function layQueue(pkts, isVel, mrtW, velPace, inkFor = 0, beside = 2) {
     const least = isVel ? LEAST_PUSH / ball.simRes : LEAST_INK / ball.dyeRes;
     const walls = folds.bringsHome ? wallsOf(ball.domain) : [];   // (else a texel feels the copy it lies under)
     const way = !isVel && pkts.some((pkt) => inkKind(pkt) < 0) ? inkFor : 0;
@@ -78,7 +79,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       const cnt = Math.min(MAX_SPHERE_SPLAT_COPIES, copies.length);
       // (the far ones count here too, so that a step keeps its passes: each pass of pushes also damps the flow at a mirror and a pole)
       if (nPkts >= MAX_SPHERE_SPLAT_BATCH || nListed + cnt > MAX_SPHERE_BATCH_COPIES) {
-        if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way);
+        if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way, beside);
         nPkts = 0;
         nCopies = 0;
         nListed = 0;
@@ -116,12 +117,12 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       }
       nPkts++;
     }
-    if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way);
+    if (nPkts > 0) layBatch(nPkts, isVel, mrtW, way, beside);
   }
 
   const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;
-  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. */
-  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0) {
+  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. `beside`: how far beside the piece the ink is read then. */
+  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0, beside = 2) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
@@ -131,7 +132,7 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)
-    layQueue(dyePkts, false, dyeMrtW, velPace, inkFor);
+    layQueue(dyePkts, false, dyeMrtW, velPace, inkFor, beside);
     layQueue(velPkts, true, simMrtW, velPace);
   }
   /** The ink of what a hand draws in it, and nothing else. */

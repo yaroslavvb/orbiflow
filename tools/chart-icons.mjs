@@ -16,6 +16,9 @@
 //   band       the hyperbolic plane on a strip (src/chart.js; his note of Sat 12 Dec 2026, 22:03): its two edges, and the
 //              triangle with its three corners on them, as the disc's, the half-plane's and Klein's disc's icons have it.
 //              Two corners stand on the lower edge and one on the upper; every side meets the edges upright.
+//   geodesic   the geodesic strip (src/strip-chart.js; his comment of Mon 28 Dec 2026, 12:38): its own line level across the
+//              middle, and a line of the plane on either side of it as that view draws one, bending away up and down the
+//              strip without end. So the tube that it is made for is seen from the side: a waist, and two ends that flare.
 //   plane      the triangle with straight sides and no rim: the flat plane has none.
 //   proj       the rim, and the triangle as the projective disc draws it. (x, y) goes to (x, y) / sqrt(1 + x^2 + y^2),
 //              so a line at the distance d from the middle is half of an ellipse about the middle, the rim's radius
@@ -42,6 +45,7 @@ export const ICON = {
   ringInner: 3.6, ringCells: 8,    // EUCLID_RING_COPIES
   stripTop: 7.6, stripBottom: 12.4, stripRungs: [5.2, 10, 14.8],
   bandTop: 3.2, bandFoot: 16.8, bandHalf: 1.4,   // the strip's edges, and half of how far its lower two corners are apart, in its own unit
+  openUnit: 4.33, openNear: 0.62,                // the geodesic strip's unit, the band's; and how near its own line the others come
   leeTop: 3.2, leeSide: 15.2,
   mercHalf: 7.2, mercParallel: 3.02,
 };
@@ -107,6 +111,18 @@ export function bandTriangle(half = ICON.bandHalf) {
   return { scale: s, w, arch, pull, d: `M${f(mid - w)} ${f(b)}C${f(mid - w)} ${f(b - lift)} ${f(mid + w)} ${f(b - lift)} ${f(mid + w)} ${f(b)}${side(-1)}${side(1)}` };
 }
 
+/**
+ * The geodesic strip's: a line of the plane that comes as near as `near` to the strip's own is tanh d = tanh(near) cosh s there, d off
+ * that line and s along it, and goes up or down without end over the places a. One cubic from the edge of the box and back to it, which
+ * leaves that edge as the line does.
+ */
+export function openLines(near = ICON.openNear) {
+  const { mid, rim, openUnit: u } = ICON, D = rim / u, t = Math.tanh(near), a = Math.acosh(Math.tanh(D) / t);
+  const lift = (D - near) / 0.75, lean = (1 - Math.tanh(D) ** 2) / (t * Math.sinh(a)), P = (s, d) => `${f(mid + u * s)} ${f(mid - u * d)}`;
+  const side = (up) => `M${P(-a, up * D)}C${P(lean * lift - a, up * (D - lift))} ${P(a - lean * lift, up * (D - lift))} ${P(a, up * D)}`;
+  return { D, a, d: side(1) + side(-1) };
+}
+
 /** The same cells in a row. */
 export function strip() {
   const { stripTop: t, stripBottom: b, stripRungs } = ICON, lo = ICON.mid - ICON.rim, w = 2 * ICON.rim;
@@ -130,6 +146,7 @@ export function chartIcons() {
   const lo = ICON.mid - ICON.rim, wide = 2 * ICON.rim;
   return {
     band: path(`M${f(lo)} ${f(ICON.bandTop)}h${f(wide)}M${f(lo)} ${f(ICON.bandFoot)}h${f(wide)}${bandTriangle().d}`),
+    geodesic: path(`M${f(lo)} ${f(ICON.mid)}h${f(wide)}${openLines().d}`),
     plane: planeTriangle(),
     strip: strip(),
     proj: circle(ICON.rim) + path(projTriangle().d),

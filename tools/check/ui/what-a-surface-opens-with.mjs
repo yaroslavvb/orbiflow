@@ -144,7 +144,8 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     ok(bad.length === 0 && told.length === 12, 'a surface whose pattern goes round one closed line opens on the band: ×f by its bare address, and f∗, ff and 22f after it; that line lies level across the middle, the picture is drawn from side to side, the key of the views shows the band, and the address names it; oo and 23f, between them, open in the disc', bad.length ? bad.join('; ') : `(${told.join('; ')})`);
   }
 
-  // -- Zip it up has a button only where it has a step
+  // -- Zip it up has a button on every surface: on a kaleidoscope too since his note of Mon 28 Dec 2026, 14:43, "when I only have a single zip in the zip proof, I still want to include it"
+  //    (until then it had none, for its one tile had nothing to zip: test/zip.test.js has the whole book)
   {
     const { ctx, page: Z } = await open(desk, 'k=3333&tab=surface', true, true);
     await rest(Z);
@@ -152,25 +153,25 @@ section('his notes of Fri 4 Dec 2026: what a surface opens with', async () => {
     // (one key carries Unfold and Zip it up since his note of Mon 14 Dec 2026, 10:00: Zip it up stands on a surface
     //  where that key is on the figure and the page's predicate says the zipper can be had from it)
     const zipOn = async (pg) => (await shown(pg, '#unf-open')) && (await pg.evaluate(() => { const g = window.orbiflow.state().guest; return !g.key.hidden && g.can.zip; }));
-    const on0 = [s.zipSteps > 0, await zipOn(Z)];
+    const on0 = [s.zipSteps, await zipOn(Z)];
     await pick(Z, '*237'); await rest(Z);
     s = await state(Z);
-    const off = [s.sig, s.zipSteps, await zipOn(Z), await c3Painted(Z)];
+    const one = [s.sig, s.zipSteps, await zipOn(Z), await c3Painted(Z)];
     await pick(Z, '237'); await rest(Z);
     s = await state(Z);
-    ok(on0.join() === 'true,true' && off.join() === '*237,0,false,true' && s.zipSteps > 0 && (await zipOn(Z)), 'Zip it up stands on the surface of 3333 and of 237; on the kaleidoscope ∗237, whose patch is its one tile with nothing to zip, the key carries no Zip it up', `(steps: 3333 some, ∗237 ${off[1]}, 237 ${s.zipSteps})`);
+    ok(on0.join() === '5,true' && one.join() === '*237,1,true,true' && s.zipSteps === 4 && (await zipOn(Z)), 'Zip it up stands on the surface of 3333 and of 237, and on the kaleidoscope ∗237, whose mirror is its single zip', `(steps: 3333 ${on0[0]}, ∗237 ${one[1]}, 237 ${s.zipSteps})`);
     const bad = [];
-    for (const [sig, want] of [['*532', 0], ['*632', 0], ['*2222', 0], ['*23∞', 0], ['*', 1], ['3*2', 1], ['oo', 1], ['22∞', 1]]) {
+    for (const [sig, want] of [['*22', 1], ['*532', 1], ['*632', 1], ['*2222', 1], ['*23∞', 1], ['*∞∞', 1], ['*', 1], ['x', 1], ['1', 1], ['5.', 1], ['*5.', 1], ['.', 1], ['3*2', 3], ['oo', 5], ['22∞', 5]]) {
       await pick(Z, sig); await rest(Z);
       const z = await state(Z), up = await zipOn(Z);
-      if ((z.zipSteps > 0) !== (want > 0) || up !== (want > 0)) bad.push(`${sig}: ${z.zipSteps} steps, the button ${up ? 'shown' : 'not shown'}`);
+      if (z.zipSteps !== want || !up) bad.push(`${sig}: ${z.zipSteps} steps, the button ${up ? 'shown' : 'not shown'}`);
     }
-    ok(bad.length === 0, 'and so for the other kaleidoscopes, on the sphere and the plane too (∗532, ∗632, ∗2222, ∗23∞); a surface with a step keeps its button (∗, 3∗2, oo, 22∞)', bad.join('; '));
+    ok(bad.length === 0, 'and so for the other kaleidoscopes, on the sphere and the plane too (∗22, ∗532, ∗632, ∗2222, ∗23∞), for whatever has a single zip (∗, ×, 1, 5•, ∗5•, •), and for those with more (3∗2, oo, 22∞)', bad.join('; '));
     await ctx.close();
     const { ctx: oc, page: O } = await open(desk, 'k=*237&tab=surface&zip=0', true, true);
     await O.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && !z.busy; }); await waitFrames(O, 2);
     const z = await O.evaluate(() => window.orbiflow.zip.state());
-    ok(z.open && z.steps === 0 && z.drawn, 'an address written before, that opens the view on such a surface, still opens it: its one patch, with no step', `(${z.steps} steps)`);
+    ok(z.open && z.steps === 1 && z.pos === 0 && z.drawn && z.word === 'h mx1! mx2! mx3! h-', 'an address written before, that opens the view on such a surface, still opens it: its one patch, with its one zip to come', `(${z.word}; ${z.steps} step)`);
     await oc.close();
   }
 

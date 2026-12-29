@@ -156,8 +156,9 @@ uniform float uW2;
 uniform int uRow2;                       // (where in uLaid the rows of the film a period before begin)
 uniform sampler2D uIB;                   // (where a hand has drawn since the first: 1: the next picture, which has it; 2: its strokes alone, for there is no next one yet)
 uniform int uDrawn;
-uniform int uHueN;
-uniform vec2 uHue[8];                    // (a colour's hue and how far the turn turns it, in turns of the wheel)
+uniform int uHueN, uHueN2;
+uniform vec2 uHue[16];                   // (a colour's hue and how far the turn turns it, in turns of the wheel; and from the eighth on the same for the film a period before, where that is recoloured by itself)
+uniform int uApart;                      // (1: it is: time by itself moves the colours, and the two films are in others)
 out vec4 o;` + WALK_GLSL + TURN_PLACE_GLSL + CUBIC_GLSL + DEC_GLSL + DRAWN_GLSL + `
 // A picture of the film has been read once more than the one before it, and is a little softer: a frame right behind a picture was less sharp than the one before it, whose walk is from the picture before that, four times a second. So the card's own reading,
 // which is softer than the cubic, has a part in it that grows with the way. (And no frame is a plain copy of a picture, which would be sharper than either: fluid-turn-gl.js, EARLIER.) How large that is at the end of the way goes by how large a texel of the
@@ -191,18 +192,18 @@ vec4 stroked(vec4 c, vec2 x) {
   return mix(c, next, clamp(uT1.y / uT1.x, 0.0, 1.0) * smoothstep(0.02, 0.06, length(next - c)));
 }
 // (jets.js, tcRecolour: the ink takes the turn of the colour it is nearest to in hue; how light and how strong it is stay)
-vec3 recolour(vec3 c) {
-  if (uHueN <= 0) return c;
+vec3 recolour(vec3 c, int n, int from) {
+  if (n <= 0) return c;
   float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
   if (mx < 1e-5 || d < 0.04 * mx) return c;
   float h = mx == c.r ? (c.g - c.b) / d : (mx == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0);
   h = fract(h / 6.0);
   float best = 9.0, shift = 0.0;
   for (int k = 0; k < 8; k++) {
-    if (k >= uHueN) break;
-    float e = abs(h - uHue[k].x);
+    if (k >= n) break;
+    float e = abs(h - uHue[from + k].x);
     e = min(e, 1.0 - e);
-    if (e < best) { best = e; shift = uHue[k].y; }
+    if (e < best) { best = e; shift = uHue[from + k].y; }
   }
   if (shift == 0.0) return c;
   float x = fract(h + shift) * 6.0, i = floor(x), fr = x - i;
@@ -220,9 +221,14 @@ void main() {
   vec4 c = film(uIA, src, uT1, 0);
   if (uDrawn == 1) c = stroked(c, src);
   if (uDrawn == 2) c = drawnOver(c, textureLod(uIB, uv, 0.0));
-  if (uW2 > 0.0) c = mix(c, film(uIA2, src, uT2, uRow2), uW2);
+  if (uApart == 1) c.rgb = recolour(clamp(c.rgb, vec3(0.0), vec3(1.0)), uHueN, 0);
+  if (uW2 > 0.0) {
+    vec4 b = film(uIA2, src, uT2, uRow2);
+    if (uApart == 1) b.rgb = recolour(clamp(b.rgb, vec3(0.0), vec3(1.0)), uHueN2, 8);
+    c = mix(c, b, uW2);
+  }
   c = clamp(c, vec4(0.0), vec4(1.0));
-  c.rgb = recolour(c.rgb);
+  if (uApart != 1) c.rgb = recolour(c.rgb, uHueN, 0);
   o = c;
 }`;
 

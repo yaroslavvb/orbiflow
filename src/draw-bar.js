@@ -1,7 +1,7 @@
 // draw-bar.js — the bar of Draw (draw-ui.js says what is in it, and why it stands as it does on a phone): its keys, its inks
 // and its counts, brought up to what is chosen, and what it says of the things that move.
 
-import { inkCss } from './draw-paint.js';
+import { inkCount, inkCss } from './draw-paint.js';
 import { canUndo, canRedo } from './draw-model.js';
 import { DRAW_PERIOD, CANNON, gapsOf } from './draw-motion.js';
 import { wheelSlide } from './wheel-slide.js';
@@ -198,7 +198,7 @@ export function createDrawBar({ ui, parts, doc, win, bar, stage, isOn, isDark, l
   const tcUp = () => (ui.set && ui.set.on ? ui.set.tc : null);
   function inkRow() {
     rowInks.textContent = '';
-    const tc = tcUp(), n = tc && tc.n > 1 ? tc.n : 0, dark = isDark();
+    const tc = tcUp(), n = inkCount(tc), dark = isDark();
     const add = (ink, label) => {
       const b = el(doc, 'button', { class: 'draw-ink', type: 'button', role: 'radio', 'data-ink': ink, 'aria-checked': String(chosen.ink === ink), 'aria-label': label, title: label });
       b.style.setProperty('--draw-ink', inkCss(ink, tc, 0, dark));

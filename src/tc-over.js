@@ -35,6 +35,7 @@ import { project } from './chart.js';
 import { layDisc } from './paint-2d.js';
 import { isSheetChart, sheetOf, sheetLift, sheetCopies, onKnot, PEIRCE_TILE } from './sphere-chart.js';
 import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { isStripGeom } from './strip-chart.js';
 import { roundRim, asBall } from './chart-kinds.js';
 
 const TAU = 2 * Math.PI;
@@ -62,6 +63,7 @@ export function overlayClipOf(kind, disc) {
         ? { type: 'rect', x: G.xLeft, y: 0, w: G.xRight - G.xLeft, h: G.H }
         : { type: 'rect', x: 0, y: G.yTop, w: G.W, h: G.y0 - G.yTop };
     }
+    if (isStripGeom(G)) return { type: 'none' };
     return { type: 'circle', cx: G.cx, cy: G.cy, r: G.Rpx };
   }
   if (kind === 'S') {

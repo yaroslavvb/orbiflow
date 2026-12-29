@@ -45,6 +45,7 @@ import './_links-beside.js';
 import { ONE_SQUARE } from './_fluid-card.js';
 import { watchFirstDraws } from '../tools/lib/first-draws.mjs';
 import { deviceView } from '../src/device-profile.js';
+import { inkSide, SOFTER } from '../src/plan-late.js';
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -4155,11 +4156,12 @@ test('a fast Play over a zoomed ball: the finer window, faded out, is filled no 
   } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
 });
 
-test('the flow of a zoomed ball is, pass for pass, what it is without the finer window over it, and its own ink goes on in every second frame', () => {
+test('a zoomed ball takes, pass for pass, the step that it takes without the finer window over it: its flow and its own ink, in every frame', () => {
   // (his typed ask of Thu 24 Dec 2026, 20:11, a pass over the full app for faults, Hub #570: under the window the ball took one step in 2 to 6 frames, with the push of one and
-  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window)
+  // with 4 to 6 pressure turns, and the window's ink goes by that flow: the light of 432 at a zoom of 4 was 41 % of what it is without the window. And until Mon 28 Dec 2026 its own
+  // ink went on in every second frame, though it is seen beside the window: over 62 % of his picture of 2∗2, stereographic at 1.52)
   const KIND = { uSplatV3: 'push', uCurlStrength: 'eddies', uOmega: 'pressure', uFarGain: 'evened', uWind: 'carried', uSharp: 'ink' };
-  const run = (gpuClass, chart, on) => {
+  const run = (gpuClass, chart, on, tier = 0) => {
     const env = createMockWebGL2Env({ fboFloatComplete: true });
     try {
       resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
@@ -4167,13 +4169,13 @@ test('the flow of a zoomed ball is, pass for pass, what it is without the finer 
       gl.useProgram = (p) => { prog = p; useProgram(p); };
       gl.uniform1f = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
       gl.drawArrays = (...args) => { const kind = Object.keys(KIND).find((u) => prog?.uniforms.includes(u)); if (kind && !prog.uniforms.includes('uHalfR')) { const { uDt = 0, uDissip = 0 } = told.get(prog) || {}; passes.push(`${KIND[kind]} ${uDt.toFixed(5)} ${uDissip.toFixed(5)}`); } drawArrays(...args); };
-      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier, picToDom: { kind: 'S', view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }, frames = [];
       f.setVisible(true);
       f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
       for (let i = 0; i < 76; i++) {
         passes = [];
         f.queueSplat({ kind: 'S', splats: [{ p: [0, 0, 1], v: [1, 0, 0] }], color: [0.3, 0.9, 0.8], radius: 0.04 });
-        f.step(1 / 60, { tier: 0 });
+        f.step(1 / 60, { tier, gpuClass });
         if (i >= 60) frames.push(passes);
         f.render(view);
       }
@@ -4186,8 +4188,54 @@ test('the flow of a zoomed ball is, pass for pass, what it is without the finer 
     assert.ok(home.flow.every((l) => l.length > 8 && ['push', 'eddies', 'pressure', 'evened', 'carried'].every((k) => l.some((x) => x.startsWith(k)))), `${at}: every frame has a whole step of the flow`);
     assert.deepEqual(under.flow, home.flow, `${at}: the same passes over the same time, with what fades in it`);
     assert.ok(home.ink.every((n) => n > 0 && n === home.ink[0]), `${at}: without the window the ink goes on in every frame`);
-    assert.deepEqual(under.ink, home.ink.map((n, i) => ((i & 1) === (under.ink[0] ? 0 : 1) ? n : 0)), `${at}: under it in every second one`);
-    assert.ok(Math.abs(under.dt[0] - 2 * home.dt[0]) < 2e-5, `${at}: and over the time of two`);
+    assert.deepEqual(under.ink, home.ink, `${at}: and so it does under it`);
+    assert.deepEqual(under.dt, home.dt, `${at}: for as long`);
+  }
+  // (at a lower level a card puts off every second step of a ball: a phone from level 1 on, where his Pixel 10 begins. The window goes on in every frame there too, and now the ball beside it does)
+  for (const [gpuClass, tier] of [['mobile_mid', 1], ['desktop_igpu', 1], ['mobile_low', 2], ['tablet_high', 2]]) {
+    const under = run(gpuClass, 'stereo', true, tier), home = run(gpuClass, 'stereo', false, tier), at = `${gpuClass} at level ${tier}`;
+    assert.ok(home.ink.every((n, i) => n === home.ink[i & 1]) && home.ink[0] * home.ink[1] === 0 && home.dt[0] > 1 / 31, `${at}: without the window it takes the time of two frames in every second one (${home.ink}, of ${home.dt[0]} s)`);
+    assert.ok(under.ink.every((n) => n > 0 && n === under.ink[0]) && under.dt.every((dt) => Math.abs(2 * dt - home.dt[0]) < 2e-5), `${at}: under it a step in every frame (${under.ink}, of ${under.dt[0]} s)`);
+  }
+});
+
+test('at rest a zoomed ball leaves out of its picture what the window of the same frame is laid over at its full weight; and nothing where there is no window, while it comes in, in motion, and from its going on', () => {
+  const run = (on, chart) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true });
+    try {
+      resetFlags(); clearForcedKnobs(); setFlags({ 'fluid.sphereZoom': on });
+      const { gl } = env, told = new Map(), { useProgram, drawArrays } = gl; let prog = null, drawn = [];
+      const keep = (loc, v) => { if (loc?.p) { if (!told.has(loc.p)) told.set(loc.p, {}); told.get(loc.p)[loc.name] = v; } };
+      gl.useProgram = (p) => { prog = p; useProgram(p); };
+      gl.uniform1f = keep; gl.uniformMatrix3fv = (loc, _, v) => keep(loc, Array.from(v));
+      gl.drawArrays = (...a) => {
+        const u = told.get(prog) || {};
+        if (prog?.uniforms.includes('uWinHalf')) drawn.push({ who: 'the ball', half: u.uWinHalf, back: u.uWinInv });
+        else if (prog?.uniforms.includes('uBlendWeight') && prog.uniforms.includes('uChildDye')) drawn.push({ who: 'the window', half: u.uHalfR, back: u.uBInv, weight: u.uBlendWeight });
+        drawArrays(...a);
+      };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass: 'desktop_high' }), at = (a) => ({ kind: 'S', view: [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)] }), view = { W: 1280, H: 960, dpr: 2, chart, zoom: 2.5, tier: 0, picToDom: at(0.4) };
+      f.setVisible(true);
+      f.setDomain(buildFluidDomain(makeModel(parseSignature('*532'))), { preserve: false, burst: false, chart });
+      const frame = (more) => { drawn = []; f.step(1 / 60, { tier: 0 }); f.render({ ...view, ...more }); return drawn; }, came = [];
+      for (let i = 0; i < 200; i++) came.push(frame());
+      const moves = [0.03, 0.06, 0.09].map((a) => frame({ picToDom: at(0.4 + a), before: at(0.37 + a), nTaps: 8, open: 1, motionAlpha: 1 }));
+      // (it rests again, is zoomed out of and in once more: the window comes back, fades and is gone, and comes. And then it is taken away from one frame to the next)
+      const after = [];
+      for (let i = 0; i < 290; i++) { if (i === 288) setFlags({ 'fluid.sphereZoom': false }); after.push(frame({ picToDom: at(0.49), zoom: i < 60 || i >= 150 ? 2.5 : 1 })); }
+      return { came, moves, after };
+    } finally { resetFlags(); clearForcedKnobs(); env.restore(); }
+  };
+  for (const chart of ['stereo', 'globe']) {
+    const { came, moves, after } = run(true, chart), [ball, over] = came.at(-1), whole = came.filter(([b]) => b.half > 0).length;
+    assert.deepEqual([came.at(-1).length, ball.who, over.who], [2, 'the ball', 'the window'], `${chart}: the ball first, and the window over it`);
+    assert.ok(ball.half > 0 && ball.half === over.half && over.weight > 0.9995, `${chart}: the ball is told of ${ball.half}, the window is of ${over.half} at ${over.weight}`);
+    assert.deepEqual(ball.back, over.back, `${chart}: and stands where it is told`);
+    for (const [b, o] of [...came, ...after]) assert.equal(b.half > 0, !!o && o.weight > 0.9995, `${chart}: left out only under a window at its full weight`);
+    assert.deepEqual([59, 149, 287, 288].map((i) => [after[i].length, after[i][0].half > 0]), [[2, true], [1, false], [2, true], [1, false]], `${chart}: at rest again, zoomed out of, zoomed in on, and with the window taken away`);
+    assert.ok(whole > 100 && whole < 200, `${chart}: from its coming in on (${whole} of 200)`);
+    assert.ok(moves.flat().every((x) => x.who !== 'the ball' || !x.half), `${chart}: a moving picture is painted whole`);
+    assert.ok(run(false, chart).came.every((l) => l.length === 1 && !l[0].half), `${chart}: with no window all of it is`);
   }
 });
 
@@ -5150,13 +5198,11 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
     }
     assert.equal(stepClock.childSteps, 6);
     assert.equal(Math.round(stepClock.childMs), 100);
-    assert.ok(stepClock.steps > 0 && stepClock.steps < stepClock.childSteps);
+    assert.equal(stepClock.steps, 6);
     const perPlayStep = (env.events.drawArraysCalls - draws0) / 6;
     assert.ok(perPlayStep >= 18, `sphere zoom Play steps both parent & child at 60 Hz (got ${perPlayStep} draws/step)`);
 
-    // With the default single flow field, colour still travels on the
-    // frame when the parent refreshes the velocity. Multiscale keeps
-    // its independent pressure solve staggered under the same budget.
+    // Without Play as well, and with a window that makes eddies of its own.
     for (const gpuClass of ['desktop_high', 'tablet_high']) {
       for (const multiscale of [false, true]) {
         fSph.setTuning({ multiscale });
@@ -5168,9 +5214,7 @@ test('Round 2 Jets core: PowerVR D-Series area/features, 60 Hz sphere zoom play,
         }
         const c = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
         for (let i = 0; i < 12; i++) fSph.step(1 / 60, { tier: 0, gpuClass, stepClock: c });
-        assert.ok(c.steps > 0 && c.steps < 12, 'no extra full-sphere steps');
-        assert.equal(c.childSteps, multiscale ? 12 - c.steps : 12, gpuClass + ' multiscale=' + multiscale);
-        if (!multiscale) assert.equal(Math.round(c.childMs), 200, gpuClass);
+        assert.deepEqual([c.steps, c.childSteps, Math.round(c.ms), Math.round(c.childMs)], [12, 12, 200, 200], gpuClass + ' multiscale=' + multiscale);
       }
     }
 
@@ -6231,6 +6275,74 @@ test('a tablet at a lowered level draws a long smear from a smaller picture, and
     if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
     if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
     env.restore();
+  }
+});
+
+// Mon 28 Dec 2026: the picture of a card that is late gets softer a step at a time (plan-late.js, SOFTER), and every step is to spare the card
+// something and to be the same picture. By the rules that go by so many pixels a moving picture of the half-plane had 1.9 times as many on an
+// iPad at .8 of its size as at .85, and on a laptop's screen one had as many at .7 as whole.
+test('a picture that is softer has fewer pixels in every motion, then a coarser ink, and the flow, the exposures and the passes of the whole one', () => {
+  const prevWin = globalThis.window, prevScreen = globalThis.screen;
+  try {
+    resetFlags();
+    clearForcedKnobs();
+    setFlags({ 'perf.governor': true, 'fluid.fastShutter': true });
+    /** An engine of a class with a view up: `at(step, tier, by, moving)` is what it draws with the picture so many steps softer and `by` further at every frame (0: at rest): how wide it is painted, its two grids, and all that is not to change. */
+    const looksOf = (gpuClass, { isPhone, isTouch }, sig, chart, { W, H, dpr }) => {
+      const env = createMockWebGL2Env({ fboFloatComplete: true });
+      globalThis.screen = { width: W, height: H };
+      globalThis.window = { innerWidth: W, innerHeight: H, matchMedia: () => ({ matches: isTouch }) };
+      const f = createFluidGL(env.overlayCanvas, { gpuClass, isTouch, isPhone });
+      f.setVisible(true);
+      const m = makeModel(parseSignature(sig)), dom = buildFluidDomain(m), { kind } = dom, E = kind === 'E' ? { subtype: euclidSubtype(m), scaleE: 240 } : null;
+      f.setDomain(dom, { preserve: false, burst: false, chart });
+      const picToDom = kind === 'S' ? { kind, view: [1, 0, 0, 0, 1, 0, 0, 0, 1] } : picToDomMatrix(m, dom);
+      const back = {
+        H: (d) => ({ ...picToDom, M: [0, 1, 2].flatMap((i) => [picToDom.M[3 * i] * Math.cosh(d) + picToDom.M[3 * i + 2] * Math.sinh(d), picToDom.M[3 * i + 1], picToDom.M[3 * i] * Math.sinh(d) + picToDom.M[3 * i + 2] * Math.cosh(d)]) }),
+        E: (d) => ({ ...picToDom, Vi: picToDom.Vi.map((x, i) => x + (i === 2 ? d : 0)) }), S: (d) => ({ ...picToDom, view: [Math.cos(d), 0, Math.sin(d), 0, 1, 0, -Math.sin(d), 0, Math.cos(d)] }),
+      }[kind];
+      const frame = (softer, tier, by, moving) => {
+        const args = { tier, gpuClass, isPhone, isTouch, ...moving };
+        f.step(1 / 60, args);
+        f.render({ W, H, dpr, chart, zoom: 1, picToDom, softer, ...E, before: by ? back(by) : null, open: by ? 2 : 0, taps: by ? 8 : 0, ...args });
+      };
+      const at = (...how) => {
+        for (let k = 0; k < 2; k++) frame(how[0], how[1], 0, { movingTouch: false, motionAlpha: 0 });         // (at rest, where the grids are given)
+        for (let k = 0; k < 2; k++) frame(...how);
+        const drawn = env.events.drawArraysCalls;
+        for (let k = 0; k < 2; k++) frame(...how);                    // (two: at level 1 the flow takes a step in every other one)
+        const s = f.stats();
+        return { width: env.createdCanvas.width * s.shutScale, ink: s.dyeRes, flow: s.simRes, taps: Math.max(s.shut?.taps || 0, s.flowTaps?.total || 0), draws: env.events.drawArraysCalls - drawn };
+      };
+      for (let k = 0; k < 12; k++) frame(0, 0, 0);                    // (an engine's first pictures have fewer passes)
+      return { at, done: () => env.restore() };
+    };
+    const hand = (motionAlpha) => ({ movingTouch: true, motionAlpha });
+    const motions = [['at rest', 0], ['under a slow hand', 0.02, hand(0.1)], ['under a quick one', 0.12, hand(0.5)], ['in a flick', 0.6, hand(1)], ['in Play', 0.12, { playing: true }]];
+    const EVERY = [['*642', 'uhp'], ['3333', 'disc'], ['*642', 'band'], ['3333', 'klein'], ['2222', 'plane'], ['*332', 'globe']];
+    for (const [gpuClass, flags, screen, tiers, views] of [
+      ['tablet_high', { isPhone: false, isTouch: true }, { W: 1376, H: 894, dpr: 2 }, [0, 1], EVERY], ['tablet_high', { isPhone: false, isTouch: true }, { W: 747, H: 485.5, dpr: 2 }, [0], EVERY.slice(0, 2)],
+      ['desktop_high', { isPhone: false, isTouch: false }, { W: 1512, H: 860, dpr: 2 }, [0], EVERY], ['mobile_mid', { isPhone: true, isTouch: true }, { W: 448, H: 780, dpr: 2.8 }, [0, 1], EVERY],
+    ]) for (const [sig, chart] of views) {
+      const engine = looksOf(gpuClass, flags, sig, chart, screen);
+      try {
+        for (const tier of tiers) for (const [how, by, moving] of motions) {
+          const seen = SOFTER.map((_, step) => engine.at(step, tier, by, moving)), who = `${gpuClass}, ${sig} (${chart}, ${screen.W} by ${screen.H}) at level ${tier}, ${how}`;
+          SOFTER.forEach(({ size, ink }, step) => {
+            const now = seen[step], whole = seen[0];
+            assert.ok(Math.abs(now.width / whole.width - size) < 0.02, `${who}: ${seen.map((x) => Math.round(x.width)).join(' ')} px wide`);
+            assert.equal(now.ink, inkSide(whole.ink, ink), `${who}: the ink's side`);
+            // (a shorter way in pixels may be laid in one pass, or in fewer moments: never in more)
+            assert.ok(now.flow === whole.flow && now.taps <= whole.taps && now.draws <= whole.draws, `${who}, step ${step}: ${JSON.stringify([whole, now])}`);
+          });
+        }
+      } finally { engine.done(); }
+    }
+  } finally {
+    resetFlags();
+    clearForcedKnobs();
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevScreen === undefined) delete globalThis.screen; else globalThis.screen = prevScreen;
   }
 });
 

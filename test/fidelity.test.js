@@ -4909,7 +4909,7 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
   assert.ok(!/\bgl_FragColor\b/.test(CADENCE_FS));
   assert.equal(Object.keys(FIDELITY_SHADERS).length, 4);
 
-  // 1) Healthy 60 Hz full-rate stream and zoomed iPad child-covered stream (parent throttled to 10 Hz, child at 60 Hz)
+  // 1) Healthy 60 Hz full-rate stream: a plane under a child that lies over all of the picture (a phone's fast swipe holds the parent, here at 10 Hz, with the child at 60 Hz)
   let nowT = 1000;
   const tracker = createFidelityTracker({ now: () => nowT });
   for (let i = 0; i < 24; i++) {
@@ -4922,7 +4922,7 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
       childBlend: 1,
       moving: i >= 12,
       speedPx: i >= 12 ? 4 : 0,
-      source: 'fluid-s',
+      source: 'fluid-h',
     });
   }
   const healthy = tracker.get();
@@ -4933,6 +4933,17 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
   assert.equal(healthy.anomalies.filter(a => a.kind === 'sampled-scene-repeat').length, 0);
   // fidelityMark omits cadence badge fields when cadence is healthy
   assert.equal('cadenceText' in fidelityMark(healthy, nowT), false);
+
+  // 1b) A ball's child leaves much of the picture to the ball's own ink. On his laptop, Mon 28 Dec 2026, 15:36, that went on in every fifth picture beside a child that went on in each, and this said "full"
+  for (const [every, says, fps] of [[1, 'full', 60], [2, 'half', 30], [5, 'quarter', 12]]) {
+    tracker.reset();
+    for (let i = 0; i < 40; i++) { nowT += 16.67; tracker.samplePictureCadence({ t: nowT, dtMs: 16.67, steps: i % every ? 0 : 1, childSteps: 1, childActive: true, childBlend: 1, source: 'fluid-s' }); }
+    const ball = tracker.get({ episode: true });
+    assert.equal(ball.cadence.subRate, says, `the ball in every ${every}`);
+    assert.ok(Math.abs(ball.cadence.effectiveFps - fps) < 1, `${ball.cadence.effectiveFps} pictures a second for ${fps}`);
+    assert.equal(ball.anomalies.some((a) => a.kind === 'sampled-scene-repeat'), every > 1);
+  }
+  tracker.reset();
 
   // 2) Still / unmoving and paused baselines must never false-alarm
   const stillSamples = Array.from({ length: 12 }, (_, i) => ({ t: i * 16.67, dtMs: 16.67, wholeDiff: 0, centerDiff: 0 }));
@@ -4955,7 +4966,7 @@ test('CADENCE_FS and zoom cadence meter distinguish 60 Hz baselines from 30/15 H
       moving: i >= 6,
       zooming: i >= 6,
       speedPx: i >= 6 ? 6 : 0,
-      source: 'fluid-s',
+      source: 'fluid-h',
     });
   }
   const half = tracker.get({ episode: true });

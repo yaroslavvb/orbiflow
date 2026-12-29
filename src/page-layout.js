@@ -115,6 +115,7 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     if (skipLog && !quiet) { skipLog.onViewChange('tab'); skipLog.recordEvent('tab', { from: prevTab, to: tab }); }
     parts.meters.endStreak();
     parts.meters.fidelity.suppress(450, { keepBlankWatch: true });
+    parts.meters.governor.newView();      // (the Jets that the figure wears are another picture. And with the Surface alone in sight nobody would give it its steps back: governor-softer.js, look)
     parts.meters.governor.suppressMotionAdaptation(1200);
     parts.meters.governor.resetWindow();
     if (!shown3()) stage.stop();

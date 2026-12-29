@@ -28,11 +28,11 @@ test('Jets survey covers each preset once per chart and names unavailable rosett
   }
   assert.deepEqual(new Set(summary.map(r => r.chart)), new Set(rows.map(r => r.chart)));
   // (the report "The State of Sharpness" keeps the survey of its day, which its words count: a chart that came later is not in it,
-  // and every view it names is one the survey still gives)
+  // and every view it names is one the survey still gives, or one of ∗238c, which left the lists on Mon 28 Dec 2026)
   const saved = readFileSync(new URL('../docs/reports/sharpness/profiles.js', import.meta.url), 'utf8');
   const keys = list => list.map(r => r.sig + '/' + r.chart).sort();
   for (const profile of Object.values(JSON.parse(saved.slice(saved.indexOf('{'), saved.lastIndexOf('}') + 1)))) {
-    const now = new Set(keys(rows)), gone = keys(profile.rows).filter(k => !now.has(k));
+    const now = new Set(keys(rows)), gone = keys(profile.rows).filter(k => !now.has(k) && !k.startsWith('*238c/'));
     assert.deepEqual(gone, [], 'the report names a view that is no more: rerun node tools/jets-sharpness.mjs --write, and mend its words');
   }
   const uhp = summary.find(r => r.chart === 'uhp');

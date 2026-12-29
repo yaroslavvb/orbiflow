@@ -9,6 +9,7 @@ import { subdivideH2 } from './smooth.js';
 import { PROBE_DISC_PTS } from './vendor/motion/motion-60hz.js';
 import { cornerFrom } from './chart-common.js';
 import { radialR, radialRho } from './radial-chart.js';
+import { isStripGeom, stripAt, stripOfPx, stripPoint, stripToPx } from './strip-chart.js';
 import { KLEIN_ID, RADIAL_ID } from './chart-ids.js';
 
 // ---- the exposure of a moving frame
@@ -451,11 +452,14 @@ export function uhpMaxTravelPx(G, gW, gH, X, open) {
   return best;
 }
 
-/** How far the motion g (genExp4) takes the place (qx, qy) of the disc, of Klein's chart or of a radial view, in its radii, y up: CSS px. */
+/** How far the motion g (genExp4) takes the place (qx, qy) of the disc, of Klein's chart, of a radial view or of the geodesic strip, in its radii, y up: CSS px. */
 export function discTravelAt(G, g, qx, qy) {
-  const isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID, r2 = qx * qx + qy * qy;
+  const isStrip = isStripGeom(G), isKlein = G.chartId === KLEIN_ID, isRadial = G.chartId === RADIAL_ID && !isStrip, r2 = qx * qx + qy * qy;
   let u = qx, v = qy;
-  if (isKlein && r2 > 0) {
+  if (isStrip) {
+    const p = stripPoint(...stripOfPx(G, G.cx + qx * G.Rpx, G.cy - qy * G.Rpx));
+    u = p[0] / (1 + p[2]); v = p[1] / (1 + p[2]);
+  } else if (isKlein && r2 > 0) {
     const s = 1 / (1 + Math.sqrt(Math.max(1e-6, 1 - r2)));
     u *= s; v *= s;
   } else if (isRadial && r2 > 0) {
@@ -468,7 +472,10 @@ export function discTravelAt(G, g, qx, qy) {
   if (!(d2 > 1e-12)) return 0;
   const u2 = (nr * dr + ni * di) / d2, v2 = (ni * dr - nr * di) / d2;
   let x2 = u2, y2 = v2;
-  if (isKlein) {
+  if (isStrip) {
+    const k = 1 / Math.max(1e-14, 1 - u2 * u2 - v2 * v2), [x, y] = stripToPx(G, ...stripAt([2 * u2 * k, 2 * v2 * k]), [0, 0]);
+    x2 = (x - G.cx) / G.Rpx; y2 = (G.cy - y) / G.Rpx;
+  } else if (isKlein) {
     const k2 = 2 / (1 + u2 * u2 + v2 * v2);
     x2 *= k2; y2 *= k2;
   } else if (isRadial) {

@@ -102,3 +102,13 @@ test("on a ball the tile's own border lays its depth, as those of its copies do,
     assert.deepEqual([log.filter(([k]) => k === 'depthMask').at(-1)[1], log.filter(([k]) => k === 'depthFunc').at(-1)?.[1] ?? 'LESS'], [true, 'LESS'], `${name}: what is drawn next is as before`);
   }
 });
+
+test("a ball that has drawn back has its outline and the tile's border in one picture, and neither is handed to the card again while it stands as it was", () => {
+  // (from Mon 28 Dec 2026, 21:17, until that night they had one pair of buffers, and each put the other out: 13 kB of lines and inks to the card with every picture under a hand, sharp or exposed)
+  const S = openSheet('532', { tile: 0.7, size: [1200, 800] }), log = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? String(k) : (...v) => { log.push([k, ...v]); return {}; }) }), { f } = pictureOn(S.told, 'S', S.pane);
+  const pass = createEdgePass(gl, { p: {}, u: new Proxy({}, { get: (_, k) => String(k) }) }), frame = { f, w: 1200, h: 800, px: 2, bells: 1, theme: { front: [0.5, 0.79, 0.75], back: [0.93, 0.85, 0.63], ink: [0.13, 0.13, 0.16] } };
+  const picture = (swept) => { log.length = 0; pass.onSheet(frame, S.told.shape, f.camera, { depth: -0.1 }); if (swept) pass.swept(frame, [{ f: { ...f, outline: 0.6 }, share: 1 }, { f: { ...f, outline: 0.7 }, share: 0.5, wide: 3 }], [0, 0, 0]); else pass.outline(frame, 0.6); return { handed: log.filter(([k]) => k === 'bufferData').length, drawn: log.filter(([k]) => /^draw/.test(k)).length }; };
+  assert.deepEqual(picture(false), { handed: 4, drawn: 2 }, 'the lines and the inks of each, once');
+  for (const swept of [false, true, false]) assert.deepEqual(picture(swept), { handed: 0, drawn: swept ? 3 : 2 });
+  pass.first(false); assert.deepEqual(picture(false), { handed: 2, drawn: 2 }, 'and what the first draw of the layout has put out is there again');
+});

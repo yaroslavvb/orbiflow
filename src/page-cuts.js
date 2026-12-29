@@ -1,6 +1,6 @@
 // page-cuts.js — the surface is chosen from, cut and joined, and a cut's sliders move it.
 //
-//   choose(item)            a tap on a feature or a cut: two of them chosen are what the Cut key cuts round
+//   choose(item)            a tap on a feature or a cut: two of them chosen are what the Cut key cuts round. → what takes that back
 //   cutNow(), joinNow(id)   the cut round the two chosen ends, and one cut healed, with the figure's animation
 //   slide(change, id)       a slider moves: the change is made at once, and what the picture needs is made up by the next
 //   flushSlide(moving)      frame, or by whoever needs the picture before it
@@ -124,24 +124,34 @@ export function createPageCuts({ page, ask, parts }) {
   /** The figure wears its print under the scissors, or has a cut to show: page-surface-views.js, figureKeeps. */
   const wear = () => parts.print.syncTorus(false, false);
   function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
-  function choose(item) {
-    flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
-    if (item && !page.layout.decomposing) parts.layout.setDecompose(true, true);
-    if (!item) page.choice.sel = [];
-    else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
-    else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
+  /** What is chosen is another: the words, the cards and the address say so, and it is lit. by: what a hand chose, null for none, for the record of what was done; undefined: it is as it was again, and no hand has chosen. */
+  function showChosen(by) {
     refreshPreview(); parts.words.say(); parts.cards.syncCards(); parts.url.address();
     // End tokens follow the address alphabet. A tap on the same end
     // deselects it. Keep the resulting pair too, to check replay.
-    const sl = parts.meters.getSkipLog();
+    const sl = by === undefined ? null : parts.meters.getSkipLog();
     if (sl) {
       const tok = endTokens(page.view.m);
-      sl.recordEvent('cut-select', { cutId: item ? tok.of(item) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
+      sl.recordEvent('cut-select', { cutId: by ? tok.of(by) : 'clear', to: 's=' + page.choice.sel.map(tok.of).join('') });
     }
     wear();
     // (what is chosen is lit at once, and that is no pop: until Sun 27 Dec 2026 the page counted one for an end of 2222, whose rim is long, and so it would for the donut's)
     parts.meters.fidelity?.suppress(450, { keepBlankWatch: true });
     fluid.setOverlayDirty(true); redraw();
+  }
+  /** → what takes it back: the first of two taps on one place has chosen nothing, for the two of them are a zoom (two-taps.js). */
+  function choose(item) {
+    const m = page.view.m, was = page.choice.sel.slice();
+    flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
+    if (item && !page.layout.decomposing) parts.layout.setDecompose(true, true);
+    if (!item) page.choice.sel = [];
+    else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
+    else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
+    showChosen(item || null);
+    const its = page.choice.sel;
+    if (!was.length && !its.length) return null;
+    // (nothing where another surface, or a cut, has come meanwhile)
+    return () => { if (page.view.m === m && page.choice.sel === its) { page.choice.sel = was; showChosen(); } };
   }
 
   /** What the slide of the cut `id` began from, for the probe that asks afterwards whether anything in sight moved. */

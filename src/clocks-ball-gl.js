@@ -185,22 +185,25 @@ export function fillScrollTextures(g, scroll, spine) {
   g.bindTexture(g.TEXTURE_2D, spine); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA16F, SPINE_N, 1, 0, g.RGBA, g.FLOAT, spinePx);
 }
 
+/** So many fours are a kind's row in that texture. */
+export const KIND_WIDE = 6;
 /**
- * What each kind of copy shows now, for the card: five fours to a kind, a row of the texture uKind. Its ink and the part of the band
+ * What each kind of copy shows now, for the card: KIND_WIDE fours to a kind, a row of the texture uKind. Its ink and the part of the band
  * it is full from; the part it is full to and its ink as light; the front at either end (frontAt); its part of the period and
- * whether its round runs backwards. `kinds`: kindsAt (clocks-paint.js); `still`: the Scrolls, full from end to end; `into`: the array to fill, or none.
+ * whether its round runs backwards; and the ink of its empty part. `kinds`: kindsAt (clocks-paint.js); `still`: the Scrolls, full from end to end; `into`: the array to fill, or none.
  */
 export function packKinds(kinds, still, into = null) {
-  const N = kinds.length, k = into && into.length === 20 * N ? into : new Float32Array(20 * N);
+  const N = kinds.length, wide = 4 * KIND_WIDE, k = into && into.length === wide * N ? into : new Float32Array(wide * N);
   for (let v = 0; v < N; v++) {
-    const c = kinds[v], [f0, f1] = still ? [0, 1] : fillSpan(c.ph), none = !(f1 - f0 > 1e-6);
-    const q0 = frontAt(f0), q1 = frontAt(f1), b = 20 * v;
+    const c = kinds[v], [f0, f1] = still ? [0, 1] : fillSpan(c.ph), none = !(f1 - f0 > 1e-6), bare = c.empty || c.ink;
+    const q0 = frontAt(f0), q1 = frontAt(f1), b = wide * v;
     k[b] = c.ink[0]; k[b + 1] = c.ink[1]; k[b + 2] = c.ink[2]; k[b + 3] = f0 > 0 ? f0 : -1;
     k[b + 4] = none ? -2 : f1 < 1 ? f1 : 2;
     k[b + 5] = lightIn(c.ink[0]); k[b + 6] = lightIn(c.ink[1]); k[b + 7] = lightIn(c.ink[2]);
     k[b + 8] = q0[0]; k[b + 9] = q0[1]; k[b + 10] = q0[2]; k[b + 11] = q0[3];
     k[b + 12] = q1[0]; k[b + 13] = q1[1]; k[b + 14] = q1[2]; k[b + 15] = q1[3];
     k[b + 16] = still ? 0.5 : c.ph; k[b + 17] = !still && c.back ? 1 : 0; k[b + 18] = c.part || 0; k[b + 19] = 0;
+    k[b + 20] = bare[0]; k[b + 21] = bare[1]; k[b + 22] = bare[2]; k[b + 23] = 0;
   }
   return k;
 }
@@ -350,10 +353,10 @@ void layScroll(inout vec4 c, vec3 ground, float faint, vec4 tint, vec2 p, vec2 u
   float in_ = clamp(0.5 - t.x / one, 0.0, 1.0) - clamp(0.5 - far / one, 0.0, 1.0);
   if (in_ > 0.0) {
     float full = scrollFull(p, ux, uy, vec2(0.0), t.y, kind, back.x, back.y);
-    vec3 ink = texelFetch(uKind, ivec2(0, kind), 0).rgb;
+    vec3 ink = texelFetch(uKind, ivec2(0, kind), 0).rgb, bare = texelFetch(uKind, ivec2(5, kind), 0).rgb;
     // (what a front goes by in the exposure is averaged as light, as everything that moves is)
-    if (full <= 0.0) lay(c, ink, faint * in_ * body);
-    else lay(c, full >= 1.0 ? ink : lightOut(mix(lightIn(mix(ground, ink, faint)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
+    if (full <= 0.0) lay(c, bare, faint * in_ * body);
+    else lay(c, full >= 1.0 ? ink : lightOut(mix(lightIn(mix(ground, bare, faint)), texelFetch(uKind, ivec2(1, kind), 0).yzw, full)), in_ * body);
   }
   float most = min(1.0, wide), line = clamp((half_ + 0.5 * one - abs(t.x)) / one, 0.0, most) + clamp((half_ + 0.5 * one - far) / one, 0.0, most);
   lay(c, tint.rgb, tint.a * edge * min(1.0, line));
@@ -408,7 +411,7 @@ vec3 scrollsAt(vec2 f, vec2 gx, vec2 gy, vec2 slid, float edge, float wide, floa
   vec4 k0 = texelFetch(uKind, ivec2(0, v), 0);
   vec4 k1 = texelFetch(uKind, ivec2(1, v), 0);
   float full = scrollFull(p, ux, uy, us, t.y, v, uA_step, uB_step);
-  vec3 empty = mix(uGround, k0.rgb, uEmpty), c = mix(uGround, mix(empty, k0.rgb, full), body);
+  vec3 empty = mix(uGround, texelFetch(uKind, ivec2(5, v), 0).rgb, uEmpty), c = mix(uGround, mix(empty, k0.rgb, full), body);
   light = mix(light, mix(lightIn(empty), k1.yzw, full), body);
   // (a line narrower than it is blurred is as much fainter)
   float most = min(1.0, 2.0 * half_ / px), line = wide > 0.0 ? clamp((half_ + 0.5 * px - abs(t.x)) / px, 0.0, most) + clamp((half_ + 0.5 * px - far) / px, 0.0, most) : 0.0;
@@ -543,7 +546,7 @@ const LEAP = 16;
  * the surface that is up, { set, kinds }, or null, for the rehearsal; `ready()`: the ball can be drawn now, and could not before.
  *   prepare()   the ball's context, its programs and its first picture are made ahead, in the turns between pictures
  *   draw({ set, W, H, dpr, G (the chart: euclidGeom), V (the plane's place: the piece's frame to the picture), kinds:
- *          [{ ink, ph }], still, dark, ground: [r, g, b], shutter (the motion setting, in frames: exposure.js), at (the time, ms), tier (the page's quality, 0 the best) })
+ *          [{ ink, empty, ph }], still, dark, ground: [r, g, b], shutter (the motion setting, in frames: exposure.js), at (the time, ms), tier (the page's quality, 0 the best) })
  *          true if the ball was drawn; false too while what it needs is being made, and the first draw has it made
  *   hide(), isShown(), stats(), forget() (the next picture has none before it)
  *   taps(), steps()   of the last picture's exposure: how many sharp pictures would give the same smear, and its length in
@@ -704,7 +707,7 @@ export function createBallPainter(under, { scrolls = () => null, ready = null } 
     let sameCell = !!cellStamp && cellStamp.dark === o.dark && cellStamp.r === o.ground[0] && cellStamp.g === o.ground[1] && cellStamp.b === o.ground[2] && cellStamp.dPhi === dPhi && cellStamp.backA === backA && cellKindLen === k.length;
     if (sameCell) for (let i = 0; i < k.length; i++) if (cellKindBuf[i] !== k[i]) { sameCell = false; break; }
     if (sameCell) { bindTex2D(gl, T.cell, 4); return false; }
-    gl.bindTexture(gl.TEXTURE_2D, T.kind); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 5, o.kinds.length, 0, gl.RGBA, gl.FLOAT, k);
+    gl.bindTexture(gl.TEXTURE_2D, T.kind); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, KIND_WIDE, o.kinds.length, 0, gl.RGBA, gl.FLOAT, k);
     tell(P.cell, o); gl.uniform1f(P.cell.at.uSide, side);
     if (P.cell.at.uDPhi !== undefined) gl.uniform1f(P.cell.at.uDPhi, dPhi);
     if (P.cell.at.uBackA !== undefined) gl.uniform1f(P.cell.at.uBackA, backA);

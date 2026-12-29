@@ -1,7 +1,7 @@
 // What the shaders of a print show, pixel by pixel, beside the same rule in numbers.
 //   node test/mini-prints.browser.mjs [page.html]
 import assert from 'node:assert/strict';
-import { homeOf } from '../mini/fold.js';
+import { copiesOf, homeOf } from '../mini/fold.js';
 import { apply, clamp, mix, mul, near, range, total } from '../mini/math.js';
 import { COLORS } from '../mini/palette.js';
 import { prints } from '../mini/prints.js';
@@ -194,10 +194,119 @@ await probe(async (open) => {
   ])
     await compare({ ...view, print: 'pebbles', around: 4 }, pebblesOf);
 
+  // Around the farthest point of a plane on Riemann's ball many cells lie in a pixel. There every print is
+  // even, in the mean light of what is farther out. Where many inks and clocks make a repeat long its swatch is
+  // coarse, and thin ink a little darker. Seven inks and eleven ticks make it 77 cells long, and that much darker.
+  const lightOf = (color) => color.map((v) => (v < 11 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const half = [1, 0, 0, 0, -1, 0, 0, 0, -1];
+  const turn = ([patch, count]) => (mini.change(patch), draw(count).pose);
+  for (const [sig, tc, most = tc ? 0.2 : 0.1] of [
+    ['*442', ''],
+    ['2222', ''],
+    ['22x', ''],
+    ['632', 'c3.2.1_t6.2.4'],
+    ['o', 'c5.3.1_t3.0.1'],
+    ['o', 'c7.6.2_t11.6.8', 0.7],
+  ])
+    for (const { id: print, animated } of prints) {
+      if (tc && !animated) continue;
+      const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false };
+      const { center, radius } = await page.evaluate(turn, [patch, print === 'jets' ? 240 : 3]);
+      const ring = async (low, high) => {
+        const at = (i) => from(center, radius * Math.sqrt(mix(low * low, high * high, i / 2e4)), 2.4 * i);
+        return page.evaluate(read, range(2e4).map(at));
+      };
+      const where = `${print} of ${sig} ${tc} around the farthest point`;
+      const spot = await ring(0, 0.03);
+      const uneven = Math.max(...spot.map((color) => off(color, spot[0])));
+      assert.ok(uneven < 6, `${where} is ${uneven} levels uneven`);
+      const [here, there] = [spot, await ring(0.2, 0.7)].map((colors) => mean(colors.map(lightOf)));
+      const said = `${where} has the light ${here}, and ${there} farther out`;
+      assert.ok(off(here, there) < most * Math.max(...there), said);
+    }
+
+  // What is small there is the pattern itself, each copy in its own inks and at its time. After Play has gone over some
+  // walls, the light around a place is the same from afar and from six times as near, where each copy is painted. (The
+  // white rim of a clock is a pixel wide, and lighter in small ones.)
+  function zoomIn([x, y]) {
+    for (let i = 0; i < 4; i++) {
+      const hand = { clientX: x, clientY: y, ctrlKey: true, deltaY: -25 * Math.log(6) };
+      const event = new WheelEvent('wheel', hand);
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      document.querySelector('canvas').dispatchEvent(event);
+      draw(30);
+    }
+    return mini.frame().view.zoom;
+  }
+  const alike = (a, b) => {
+    const [p, q] = [a, b].map((list) => list.map((v) => v - total(list) / list.length));
+    const sum = (u, v) => total(u.map((x, i) => x * v[i]));
+    return sum(p, q) / Math.sqrt(sum(p, p) * sum(q, q));
+  };
+  for (const [sig, print, tc] of [
+    ['632', 'clocks', 'c3.2.1_t6.2.4'],
+    ['o', 'clocks', 'c5.3.1_t3.0.1'],
+    ['3*3', 'clocks', 'c2.1.0_t2.1.0'],
+    ['*442', 'clocks', 'c2.1.1.0_t2.0.r1.1'],
+    ['22x', 'pebbles', ''],
+  ]) {
+    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: false, playing: true, rate: 4 };
+    const { center, radius } = await page.evaluate(turn, [patch, 200]);
+    await page.evaluate(() => mini.change({ playing: false, paused: true }));
+    const place = from(center, 0.45 * radius, 1);
+    // Squares of three pixels, and of six times as many from near by.
+    async function squares(fine) {
+      const at = (i, u) => (3 * ((i % 24) - 12) + ((u % 6) + 0.5) / 2) * fine;
+      const spots = range(576 * 36).map((n) => {
+        const [i, u] = [Math.floor(n / 36), n % 36];
+        return [place[0] + at(i, u), place[1] + at(Math.floor(i / 24), Math.floor(u / 6))];
+      });
+      const colors = (await page.evaluate(read, spots)).map(lightOf);
+      return range(576).flatMap((i) => mean(colors.slice(36 * i, 36 * i + 36)));
+    }
+    const afar = await squares(1);
+    assert.ok(Math.abs((await page.evaluate(zoomIn, place)) - 6) < 0.01, 'six times as near');
+    const close = await squares(6);
+    const share = total(afar) / total(close);
+    const said = `small ${print} of ${sig} ${tc} are alike to ${alike(afar, close)}, with ${share} of the light`;
+    assert.ok(alike(afar, close) > 0.9 && Math.abs(share - 1) < 0.4, said);
+    if (process.env.TELL) console.log(said);
+  }
+  // Nor does it leap there when Play goes over a wall. How much each picture differs from the one before, around the
+  // farthest point, until two of them have gone over one.
+  function changes(patch) {
+    const { center, radius } = (mini.change(patch), draw(60).pose);
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    const fine = gl.drawingBufferWidth / innerWidth;
+    const side = Math.round(0.6 * radius * fine);
+    const [x, y] = [center[0] * fine - side / 2, gl.drawingBufferHeight - center[1] * fine - side / 2];
+    const [steps, walls] = [[], []];
+    let last;
+    while (walls.length < 2 && steps.length < 1200) {
+      const { home } = draw();
+      const rgba = new Uint8Array(4 * side * side);
+      gl.readPixels(x, y, side, side, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+      const change = last?.reduce((sum, v, i) => sum + Math.abs(v - rgba[i]), 0) / rgba.length;
+      last = rgba;
+      if (change >= 0) (home.join() === '1,0,0,0,1,0,0,0,1' ? steps : walls).push(change);
+    }
+    return { usual: Math.max(...steps), walls };
+  }
+  for (const [sig, print, tc] of [
+    ['632', 'pebbles', ''],
+    ['*632', 'quotient', ''],
+    ['o', 'clocks', 'c5.3.1_t3.0.1'],
+  ]) {
+    const patch = { sig, tc, print, chart: 'riemann', ball: half, paused: true, playing: true, rate: 1 };
+    const { usual, walls } = await page.evaluate(changes, patch);
+    const said = `small ${print} of ${sig} change by ${walls} at walls, and by ${usual} at most elsewhere`;
+    assert.ok(walls.length === 2 && Math.max(...walls) < 1.3 * usual, said);
+    if (process.env.TELL) console.log(said);
+  }
+
   // The mark of a point is light with a dark line around it over every print, on a phone too.
   const lightness = (color) => {
-    const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    const [r, g, b] = color.map((v) => linear(v / 255));
+    const [r, g, b] = lightOf(color);
     return 116 * Math.cbrt(Math.max(0.0089, 0.2126 * r + 0.7152 * g + 0.0722 * b)) - 16;
   };
   const phone = await open('#k=*642&marks=1', { device: 'pixel-10', deviceScaleFactor: 2 });
@@ -210,7 +319,7 @@ await probe(async (open) => {
     );
     return pixels.map((color, i) => ({ tone: lightness(color), far: Math.hypot(...steps[i]) }));
   }
-  const lightOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
+  const litOf = (pixels) => pixels.filter(({ tone }) => tone > 85).length / 4;
   for (const sig of ['*642', '*237', '3333', '442', '*532', '22i', '*5.'])
     for (const { id: print } of prints) {
       // The jets need a while before they reach the marks.
@@ -230,7 +339,7 @@ await probe(async (open) => {
         const pixels = await around(spot);
         const within = (r) => pixels.filter(({ far }) => far < r).map(({ tone }) => tone);
         const step = Math.max(...within(3)) - Math.min(...within(8));
-        const light = lightOf(pixels);
+        const light = litOf(pixels);
         assert.ok(step > 50, `a mark on ${print} of ${sig} is only ${step} lighter than its line`);
         assert.ok(light > 16, `a mark on ${print} of ${sig} has ${light} square pixels`);
       }
@@ -242,9 +351,29 @@ await probe(async (open) => {
     const matrix = mul(G.lift(marks.points[0].at), G.slide(2 * Math.atanh(r)));
     const view = { sig: '*642', print: 'clocks', pose: { matrix } };
     const { center, radius } = await phone.evaluate(show, view);
-    sizes.push(lightOf(await around([center[0] - r * radius, center[1]])));
+    sizes.push(litOf(await around([center[0] - r * radius, center[1]])));
   }
   assert.ok(sizes[1] > 9 && sizes[1] < sizes[0] / 2, `marks of ${sizes} square pixels`);
+  // On a ball they go by the largest copies in sight. With the farthest point in front those are at its rim.
+  {
+    const { scene, chart } = load('#k=*442&chart=riemann');
+    const view = { sig: '*442', print: 'clocks', chart: 'riemann', ball: half };
+    const { matrix, center, radius } = await phone.evaluate(show, view);
+    const far = ([x, y]) => Math.hypot(x, y);
+    const spots = copiesOf(scene, scene.marks.points[0].at, far, 9)
+      .map(({ p }) => apply(scene.G.inverse(matrix), p))
+      .filter((p) => far(p) > 5)
+      .map((p) => chart.fromModel(p, half))
+      .filter((z) => far(z) < 0.95)
+      .map(([x, y]) => [center[0] + radius * x, center[1] - radius * y]);
+    assert.ok(spots.length > 3, `${spots.length} marks by the rim of a ball`);
+    const lights = [];
+    for (const spot of spots)
+      lights.push((await around(spot)).filter(({ tone, far }) => tone > 60 && far < 5).length / 4);
+    const said = `marks by the rim of a ball have ${lights} square pixels`;
+    if (process.env.TELL) console.log(said);
+    assert.ok(Math.min(...lights) > 3.5, said);
+  }
   console.log(
     'Mini prints OK. Quotient paints the pieces of the surface, Pebbles its stones, and all show the marks.',
   );

@@ -1211,6 +1211,11 @@ export const sampleStopped = (s) => !s || s.paused || s.running === false;
 export const sampleMs = (s, other) => clampVal(Number.isFinite(s.dtMs) && s.dtMs > 0 ? s.dtMs : other, 4, 250);
 /** Is the finer child of the picture the one that shows (faded in by half or more)? */
 export const childShows = (s) => Boolean(s.childActive) && (s.childBlend === undefined || s.childBlend >= 0.5);
+/**
+ * How many steps of a fluid the picture is on: those of the finer child where that shows. But a ball's child leaves much of the picture to the ball's own ink, and so
+ * the picture is as new as the older of the two. (Until Mon 28 Dec 2026 the child's went for both: with the ball at 12 pictures a second about a child at 60 this said "full")
+ */
+export const stepsOf = (s) => (!(childShows(s) && Number.isFinite(s.childSteps)) ? s.steps : s.source === 'fluid-s' && Number.isFinite(s.steps) ? Math.min(s.steps, s.childSteps) : s.childSteps);
 export const sampleMoves = (s) => Boolean(s.moving || s.zooming || (Number.isFinite(s.speedPx) && s.speedPx >= 0.15));
 const hasPixels = (s, minValidFrac) => Number.isFinite(s.wholeDiff) && (s.validFrac === undefined || s.validFrac >= minValidFrac);
 
@@ -1289,7 +1294,7 @@ export function summarizeCadenceSamples(samples, opts = {}) {
     if (typeof s.changed === 'boolean') {
       fresh = s.changed;
     } else if (hasChildSteps || hasSteps) {
-      fresh = (hasChildSteps ? s.childSteps : s.steps) > 0;
+      fresh = stepsOf(s) > 0;
       if (!fresh) hasExplicitStepDrop = true;
       if (pixelFresh === false && !isMoving) fresh = false;
     } else if (pixelFresh !== null) {

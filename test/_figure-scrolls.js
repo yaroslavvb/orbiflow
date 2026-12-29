@@ -13,7 +13,7 @@ import { scrollToPiece } from '../src/scroll-frame.js';
 import { pieceFrames } from '../src/print-canvas.js';
 import { kindsAt } from '../src/clocks-paint.js';
 import { CLOCK_FAINT, SCROLL, alongScroll, clockAt, clocksOn, fillSpan, frameAt } from '../src/clocks.js';
-import { bakeScroll, edgeAt, frontAt, packKinds } from '../src/clocks-ball-gl.js';
+import { KIND_WIDE, bakeScroll, edgeAt, frontAt, packKinds } from '../src/clocks-ball-gl.js';
 import { createBodyFigure, printedNow } from '../src/body-figure.js';
 import { giveFigure } from '../src/printed-shapes.js';
 import { liftOf, onSheet, skinPrint } from '../src/skin-print.js';
@@ -61,7 +61,7 @@ export function cardOf(told) {
     const M = now.uScFrom;
     sh.set({
       ...uniforms, uScFrom: [0, 3, 6].map((i) => Array.from(M).slice(i, i + 3)), uScOn: now.uScOn,
-      uScPiece: texture(piece.table, 4, piece.rows), uScTimes: texture(piece.times, set.N, set.N, 1, 255), uKind: texture(packKinds(kinds, still), 5, set.N), uScroll: texture(B.px, B.n, B.n), uSpine: texture(SPINE, 256, 1),
+      uScPiece: texture(piece.table, 4, piece.rows), uScTimes: texture(piece.times, set.N, set.N, 1, 255), uKind: texture(packKinds(kinds, still), KIND_WIDE, set.N), uScroll: texture(B.px, B.n, B.n), uSpine: texture(SPINE, 256, 1),
     });
     return sh.call('scrollInk', sh.call('scrollSheet', q), dx, dy);
   };

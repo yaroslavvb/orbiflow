@@ -60,9 +60,10 @@ test('the ink is walked round and round the ring: each walk is of the moment aft
   for (const T of [6, 4, 3.2]) for (const first of [0, 1, 2, 3, 4, 5]) for (const all of [TURN_WALKS, 3 * TURN_SHOTS]) {
     const count = TURN_FLOWS * turnSlots(T), last = new Map(); let was = null;
     for (let d = all - 1; d >= 0; d--) {
-      const { back, as } = inkBack(d, first, count);
+      const { back, as, backBy, asBy } = inkBack(d, first, count), whole = TURN_FLOWS * TURN_SHOTS;
       assert.ok(as + TURN_FLOWS < count && back < count && as >= 0, 'the picture and the winds before it are in the ring');
       assert.equal(mod(as - back, TURN_FLOWS * TURN_SHOTS), 0, 'both are the same moment of a period');
+      assert.deepEqual([back + whole * backBy, as + whole * asBy], [first + TURN_FLOWS * d, first + TURN_FLOWS * d], 'and so many periods later than the picture itself: the mouths are asked for its own moment');
       if (was !== null) assert.equal(mod(was - as - TURN_FLOWS, TURN_FLOWS * TURN_SHOTS), 0, 'which is the one after the last');
       was = as; last.set(back, d);
     }

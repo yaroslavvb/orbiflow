@@ -11,7 +11,8 @@ import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
 import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
-import { chartOf, defaultHypChart } from './chart.js';
+import { chartOf, defaultHypChart, hasHypChart } from './chart.js';
+import { liesLevel } from './chart-kinds.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { standOnBand } from './band-line.js';
 import { sphereChartOf, sphereSubtype } from './sphere-chart.js';
@@ -24,7 +25,7 @@ import { clamp } from './gl-math.js';
 import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { readScrollFrame } from './scroll-frame.js';
-import { takesTc } from './print-kinds.js';
+import { printIn, takesTc } from './print-kinds.js';
 import { tcParse } from './tc-store.js';
 import { deepMotionTold, deepUnit, encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
@@ -96,7 +97,7 @@ export function ballOf(token) {
 }
 
 /**
- * The view that is shown, where the surface does not open in it, and a radial view's own number, where a hand has set it: its reach, or the soft disc's pull.
+ * The view that is shown, where the surface does not open in it, and a radial view's own number, where the address that it was opened with gave it another than the surface does: its reach, or the soft disc's pull.
  * A surface that opens on the band names its view always, the disc too: it opened in the disc until Sun 27 Dec 2026, and a link from before that names none means that one (chartIn).
  */
 function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
@@ -113,7 +114,8 @@ function chartWords({ m, chartKind, sphereChart, activeEuclidChart, opensIn }) {
  * picture, by this page (its addresses all have the Lengths, `c`) or by hand, and where it names no chart that picture was the disc's.
  */
 function chartIn(hash, q, model) {
-  const opens = defaultHypChart(model), named = chartOf(hash, null), bare = [...q.keys()].every((k) => k === 'k' || k === 'full');
+  // (a view that this surface has not, as the geodesic strip where there is a body, is as good as none)
+  const opens = defaultHypChart(model), said = chartOf(hash, null), named = hasHypChart(said, model) ? said : null, bare = [...q.keys()].every((k) => k === 'k' || k === 'full');
   return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
@@ -175,8 +177,9 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
   if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
-  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit)
-  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4)) words.push('put=' + [e.x, e.y].map(r3).join('_'));
+  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit. Behind that, where two taps have brought it nearer, what of it is theirs, and the zoom at which
+  //  nothing of that is left: gl3.js, S.view)
+  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4 || e.lean)) words.push('put=' + [e.x, e.y, ...(e.lean ?? [])].map(r3).join('_'));
   if (unpainted) words.push('coat=plane');
   if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
@@ -256,7 +259,7 @@ export function fullAddress(state) {
   const { m, viewOf, fresh, chartKind, hand, print, tc } = state, slid = handToken(hand && { ...hand, by: deepMotionTold((hand.own ?? hand).deep, hand.by) }, KAPPA[m.kind]);
   // (to the last digit with "Time + Color" too: the offsets are said in the generators of the surface's piece, and those go by such digits. With five decimals 30 of 510 surfaces that had been cut had others in the page of their link, `ooo` among them, and that took no assignment)
   const base = encode(m, !!slid || (takesTc(print.kind) && !!tc)), tok = endTokens(m), home = freshOf(fresh, base, tok, viewOf);
-  const placeHome = m.kind === 'H' && chartKind === 'band' ? bandHomeOf(home, base) : home.v;
+  const placeHome = m.kind === 'H' && liesLevel(chartKind) ? bandHomeOf(home, base) : home.v;
   return [
     base, ...chartWords(state), ...printWords(state), ...placeWords(asBefore(state), placeHome, !!slid),
     ...figureWords(state, tok, home.g), ...panelWords(state, slid), ...playWords(state), ...drawnWords(state),
@@ -276,12 +279,12 @@ export function lookOf(hash, model, opts) {
   const a = (q.get('a') || '').split(/[,_]/).map(Number), eye = (q.get('eye') || '').split('_').map(Number);
   const zv = Number(q.get('z'));
   const pan = (q.get('pan') || '').split('_').map(v => Number(v.trim() || NaN));
-  const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y] = put.length === 2 && put.every((v) => Math.abs(v) < 100) ? put : [0, 0];
+  const put = (q.get('put') || '').split('_').map(v => Number(v.trim() || NaN)), [x, y, ...lean] = (put.length === 2 || put.length === 5) && put.every((v) => Math.abs(v) < 100) ? put : [0, 0], stands = { x, y, ...(lean.length ? { lean } : null) };
   const deep = model.kind === 'H' ? parseDeepUrlParams(q) : null;
   const eSub = euclidSubtype(model), flatChart = eSub ? flatChartOf(hash, eSub) : null, far = eSub === 'wallpaper' && asBall(flatChart) ? ballFrom(q, model, flatChart) : null;
   const nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
-  const printPaused = q.get('paused') === '1';
+  const printPaused = q.get('paused') === '1', print = printIn(q.get('print'), prints);
   const time = Number(q.get('time')?.trim() || NaN);
   return {
     ...chartIn(hash, q, model),
@@ -295,11 +298,11 @@ export function lookOf(hash, model, opts) {
     colorPerm: model.st?.colorPerm && /^(?:012|021|102|120|201|210)$/.test(q.get('dp') || '') ? [...q.get('dp')].map(Number) : null,
     sphereChart: sphereChartOf(hash, sphereSubtype(model)),
     ball: far?.ball ?? (model.kind === 'E' ? ballOf(q.get('ball')) : null),
-    named: prints.includes(q.get('print')),
-    print: prints.includes(q.get('print')) ? q.get('print') : null,
+    named: !!print,
+    print,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
-    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, x, y } : { ...eye0, x, y },
+    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, ...stands } : { ...eye0, ...stands },
     // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
     unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
     sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',

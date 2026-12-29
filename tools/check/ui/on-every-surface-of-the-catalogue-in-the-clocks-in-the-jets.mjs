@@ -52,7 +52,7 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
   const ipad = pickDevices('ipad-chrome')[0], has = new Map(precoded().map((sig) => [sig, solved(sig)]));
   const hasStill = new Map(precoded().map((sig) => [sig, has.get(sig) || solved(sig, 'scrolls')]));
   for (const print of ['clocks', 'jets', 'scrolls']) {
-    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = print === 'scrolls' ? 'Color' : 'ColorTime';
+    const halves = print === 'scrolls' ? ['color'] : ['color', 'time'], tabs = print === 'scrolls' ? 'Color' : 'ColorTimeCoupled';
     const { ctx: xc, page: P } = await openBare(contextOf(ipad), 'k=632&marks=0&print=' + print);
     await rest(P);
     const up = await openCard(P, ipad), rows = [], told = { none: [], own: [], cusp: 0, away: [], set: 0 };
@@ -88,8 +88,14 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
       const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=532&marks=0&print=' + print);
       await rest(P);
       const bad = (what) => rows.push(`${device.id}, ${print}: ${what}`);
-      // On 532 with no offsets available, #print-tc is greyed out (his note of Mon 14 Dec, 21:17) and pressing it says why without opening an empty card
-      await P.evaluate(() => { window.__noops = []; window.addEventListener('orbiflow:ui-noop', (e) => window.__noops.push(e.detail.control + ':' + e.detail.reason)); });
+      // On 532 no offset is there to take. Where time by itself can move the colors on (his ask of Mon 28 Dec, 18:27) the key opens the card at the tab for that, with no generator in it
+      await openCard(P, device);
+      const own = await read(P);
+      if (!(own.open && own.tab === 'coupled' && own.counts.length === 7 && !own.gray.length && !own.gens && own.note === '')) bad(`532, the key pressed with nothing on: ${JSON.stringify(own)}`);
+      await tap(P, device, '#tc-tab-color'); await tap(P, device, '#tc-close');
+      // In the Scrolls, which stand still, #print-tc is greyed out (his note of Mon 14 Dec, 21:17) and pressing it says why without opening an empty card
+      await P.evaluate(() => { window.orbiflow.setPrint('scrolls'); window.__noops = []; window.addEventListener('orbiflow:ui-noop', (e) => window.__noops.push(e.detail.control + ':' + e.detail.reason)); });
+      await waitFrames(P, 4);
       const btnOff = await P.evaluate(() => { const b = document.getElementById('print-tc'), r = b.getBoundingClientRect(); return { none: b.dataset.none, dis: b.getAttribute('aria-disabled'), op: Number(getComputedStyle(b).opacity), x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       if (device.touch) await P.touchscreen.tap(btnOff.x, btnOff.y); else await P.mouse.click(btnOff.x, btnOff.y);
       await waitFrames(P, 6);
@@ -97,6 +103,7 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
       if (!(btnOff.none === '1' && btnOff.dis === 'true' && btnOff.op < 0.6 && !afterOff.open && afterOff.note === 'No offsets here' && afterOff.noops.includes('print-tc:none'))) {
         bad(`532 grey #print-tc: ${JSON.stringify({ btnOff, afterOff })}`);
       }
+      await P.evaluate((print) => window.orbiflow.setPrint(print), print); await waitFrames(P, 4);
       // (five colors by permutations, as an address can say them, unlock #print-tc so the user can view or Clear; in Jets the card says why they are not on the picture, in Clocks no Index footer text)
       await P.evaluate(() => window.orbiflow.tc('p5.12340.30214'));
       await waitFrames(P, 4);
@@ -136,7 +143,7 @@ section('Time + Color where there is nothing to set, found on 532 on Sat 12 Dec 
       said.push(`${device.id} ${print} ${t.h} px`);
       await xc.close();
     }
-    ok(rows.length === 0 && said.length === 6, `by hand, on the phone, the iPad and the laptop, in both prints: on 532 both halves are the two tabs, the cross and "${NONE}", and a coloring that an address puts on can be read and cleared; 7• has its sevenths, and one pressed is on the picture; on 333 the gray 2 of the colors says why when it is pressed`,
+    ok(rows.length === 0 && said.length === 6, `by hand, on the phone, the iPad and the laptop, in both prints: on 532 the key opens the tab Coupled, and in the Scrolls it is gray and says why; both halves are the tabs, the cross and "${NONE}", and a coloring that an address puts on can be read and cleared; 7• has its sevenths, and one pressed is on the picture; on 333 the gray 2 of the colors says why when it is pressed`,
       rows.length ? rows.slice(0, 6).join(' | ') : `(the card on 532: ${said.join('; ')})`);
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

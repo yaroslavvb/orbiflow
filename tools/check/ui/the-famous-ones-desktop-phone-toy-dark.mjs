@@ -301,7 +301,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
   await sheetAt(F, 'funnels-schottky');
   await F.click('.famous-tile[data-id="ffi"]'); await rest(F);
   fst = await state(F);
-  ok(tri.join('|') === '25|gon6x gon7 gon8 gon30 gon5x gon43|3/2 3/2|top,top,top,bottom,top,top|true' && f237.join() === '237,237,pattern' && fst.sig === '∞ff' && (await F.inputValue('#custom-in')) === 'ff∞' && /^k=iff&/.test(fst.address) && (await inked(F, 'c2')) > 12, 'the triangle groups\' twenty-five keys (∗238c and Bulatov triangle groups among them) stand on six trays, a polygon of their tiling over each; a tray of one line beside a taller one keeps its own height, level with the upper line where its groups have mirrors and with the lower where they have none. A key there writes its symbol into the field: 237; and ff∞, which the page writes ∞ff, stands in the field as the list has it', `(${tri.slice(1, 4).join(' | ')}; ${fst.address.slice(0, 30)})`);
+  ok(tri.join('|') === '24|gon6x gon7 gon8 gon30 gon5x gon43|3/2 3/2|top,top,top,bottom,top,top|true' && f237.join() === '237,237,pattern' && fst.sig === '∞ff' && (await F.inputValue('#custom-in')) === 'ff∞' && /^k=iff&/.test(fst.address) && (await inked(F, 'c2')) > 12, 'the triangle groups\' twenty-four keys (Bulatov\'s triangle groups among them) stand on six trays, a polygon of their tiling over each; a tray of one line beside a taller one keeps its own height, level with the upper line where its groups have mirrors and with the lower where they have none. A key there writes its symbol into the field: 237; and ff∞, which the page writes ∞ff, stands in the field as the list has it', `(${tri.slice(1, 4).join(' | ')}; ${fst.address.slice(0, 30)})`);
   await F.evaluate(() => window.orbiflow.famous.open()); await F.waitForFunction(() => window.orbiflow.famous.state().open); await famousStill(F);
   s = await famousSheet(F); keys = await keysOf(F);
   {
@@ -468,7 +468,7 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
     await Wd.mouse.wheel(0, 400); await Wd.waitForTimeout(250);
     const lt2 = await famousSheet(Wd);
     const lastKey = await Wd.evaluate(() => { const b = document.querySelector('.famous-tile[data-id="245"]').getBoundingClientRect(), body = document.getElementById('famous-body').getBoundingClientRect(); return b.bottom <= body.bottom + 0.5 && b.top >= body.top - 0.5; });
-    ok(lb.join() === '4,4,4,true,true,true' && lt.n === 25 && q.wide <= 0 && q.overlap === 0 && q.inside && q.tight >= 0 && q.trayOk && lt.key === 44 && !lt.fits && lt.more > 8 && lt2.at > 8 && lastKey && lt2.scrollY === 0, 'a phone held on its side (740 by 360): the bags in two rows of four, all in sight; an open bag\'s twenty-five keys keep their least size, 44 px, on trays in two rows, and that board scrolls inside the sheet down to its last key', `(keys of ${lt.key} px, rows of trays/lines ${lt.cut}; ${Math.round(lt.more)} px more than fit)`);
+    ok(lb.join() === '4,4,4,true,true,true' && lt.n === 24 && q.wide <= 0 && q.overlap === 0 && q.inside && q.tight >= 0 && q.trayOk && lt.key === 44 && !lt.fits && lt.more > 8 && lt2.at > 8 && lastKey && lt2.scrollY === 0, 'a phone held on its side (740 by 360): the bags in two rows of four, all in sight; an open bag\'s twenty-four keys keep their least size, 44 px, on trays in two rows, and that board scrolls inside the sheet down to its last key', `(keys of ${lt.key} px, rows of trays/lines ${lt.cut}; ${Math.round(lt.more)} px more than fit)`);
     await wc.close();
   }
   {

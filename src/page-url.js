@@ -17,7 +17,7 @@ import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcCopyWord, tcSaidOn, tcStanding, tcStandardText } from './tc-kernel.js';
-import { tcGet } from './tc-store.js';
+import { tcGet, tcText } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
@@ -153,10 +153,10 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (look.go && !parts.play.takeUp({})) address();
   }
 
-  /** This view in Orbiflow Mini. */
+  /** This view in Orbiflow Mini. (It has no beats: what time does to the colours by itself is left out, and Mini shows the colours and the times. With it Mini would show neither) */
   function miniAddress() {
-    const a = tcGet(), base = a.set ? tcSaidOn(a.sig) : null;
-    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: base ? tcStandardText(base, a) : '' }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+    const { step } = tcGet(), a = { ...tcGet(), step: 0 }, base = a.set ? tcSaidOn(a.sig) : null, tc = base ? tcStandardText(base, a) : step ? tcText(a) : '';
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: step ? tc || null : tc }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
   }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

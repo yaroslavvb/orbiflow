@@ -10,7 +10,7 @@
 //                     noteTouchActive(false), a mouse down noteTouchActive(false)                             hand(was, now)
 //   a moving frame    page-lod.js, told by the camera's stage before the draw: the lod governor's velEma, the rule of
 //                     a hard motion, noteMotion(t, { workloadKey, hardMotion, isFluid }), then scheduleGovRest:
-//                     680 ms later, if nothing moves, noteRest(now)                                         moved(t, …)
+//                     680 ms later, if nothing moves, noteRest(now), and again when that is due (restDueIn)    moved(t, …)
 //
 // The rule of a hard motion here is a COPY of page-lod.js's (hardMotionOf, below): the tape does not run page-lod.js,
 // so a lane that changes the page's rule is seen by no cell, and changes this copy with it. test/gl-tape.test.js sets
@@ -127,10 +127,14 @@ export function pageGovernor({ governor, page, isFluid, by, workloadKey, genLog 
       said(`is told of a${hardMotion ? ' hard' : ''} motion`, governor.noteMotion(t, { workloadKey, hardMotion, isFluid }));
       // (scheduleGovRest: the page's timer, on the page's clock)
       globalThis.clearTimeout(restTimer);
-      restTimer = globalThis.setTimeout(() => {
+      restTimer = globalThis.setTimeout(function ask() {
         restTimer = 0;
         if (moving()) return;
-        said('is told of a rest', governor.noteRest(globalThis.performance.now()));
+        const now = globalThis.performance.now(), went = governor.noteRest(now, { runs: isFluid });
+        said('is told of a rest', went);
+        // (a governor of before Mon 28 Dec 2026 does not say when)
+        const due = went ? Infinity : governor.restDueIn?.(now, { runs: isFluid }) ?? Infinity;
+        if (due < Infinity) restTimer = globalThis.setTimeout(ask, due + 20);
       }, 680);
     },
     /** The first still picture after a moving one: the lod governor starts again from rest. */

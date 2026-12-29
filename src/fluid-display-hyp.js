@@ -17,6 +17,7 @@ import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { bindCommonDisplayHUniforms, drawHypPicture, prepareDeepSlide } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { isStripGeom } from './strip-chart.js';
 import { sheetsOf } from './tc-inks.js';
 
 /**
@@ -151,7 +152,7 @@ function roundBox({ W, H, cx, cy, shut, before }, r) {
 const hypLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
 
 export function renderHyperbolicBranch(ctx, frame, out) {
-  const { W, H, wPx, hPx, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
+  const { W, H, wPx, hPx, wholeDpr, Rpx, curDpr, G, chart, zoom, picToDom } = frame;
   const { currentDomain, cuspGL } = ctx, F = hypFrame;
   F.hasCusps = !!(cuspGL && cuspGL.count() > 0 && (!cuspGL.isReady || cuspGL.isReady(true)));
 
@@ -163,14 +164,15 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const { hypPlan, parentGridH, hypChildOn } = syncHyperbolicChild(ctx, frame, M, lowTierH);
   F.hypChildOn = hypChildOn;
   // (a film is shown on a picture with a texel to a pixel of the middle of the piece, where the view has that largest; and on a square one, for the display's programs are told one side)
-  const asked = ctx.turnWanted?.() ? inkPitchH(chart, wPx, hPx, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
+  const asked = ctx.turnWanted?.() ? inkPitchH(chart, W * wholeDpr, H * wholeDpr, zoom, Math.max(ctx.domHx, ctx.domHy), 1) : 0;
   showTurnFilm(ctx, ctx.hypZoomGL, hypChildOn, asked > 0 ? [asked, asked] : null);
 
-  const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID;
-  F.meshMode = G.deep ? 0 : (isUhp ? 2 : 1);
-  F.meshR = (G.deep || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
-  F.meshYMax = G.deep ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);
-  F.drawVerts = G.deep ? 3 : (isUhp ? 6 : 30);
+  // (the whole pane, where the picture has no rim: past 16 times, and in the geodesic strip)
+  const isUhp = F.isUhp = G.chartId === UHP_ID || G.chartId === BAND_ID, whole = !!G.deep || isStripGeom(G);
+  F.meshMode = whole ? 0 : (isUhp ? 2 : 1);
+  F.meshR = (whole || isUhp) ? 0 : (Rpx + 3.0 / curDpr) / COS_PI_12;
+  F.meshYMax = whole ? H : (isUhp ? Math.max(0, Math.min(H, G.y0 + 3.0 / curDpr)) : H);
+  F.drawVerts = whole ? 3 : (isUhp ? 6 : 30);
   if (F.meshMode === 1) out.box = roundBox(frame, Rpx + 3.0 / curDpr);
 
   keepStaticUv(ctx, frame, F);

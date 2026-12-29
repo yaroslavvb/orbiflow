@@ -5,7 +5,7 @@
 //   at(x, y)                                            the colour at a place of the picture, css px: [r, g, b, a]
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
 import { FOLD_FS, createFoldPainter, foldOf } from '../src/clocks-fold-gl.js';
-import { bakeScroll, frontAt, packKinds } from '../src/clocks-ball-gl.js';
+import { KIND_WIDE, bakeScroll, frontAt, packKinds } from '../src/clocks-ball-gl.js';
 import { listener } from './_glsl-lines.js';
 import { shader } from './_glsl-card.js';
 
@@ -27,7 +27,7 @@ export function foldCard(pic, { dpr = 1, backed = true, more = {} } = {}) {
   const sh = shader(FOLD_FS);
   sh.set({
     ...told, uSeedN: [seeds.nx, seeds.ny], uWallW: row(0), uWallInv0: row(1), uWallInv1: row(2), uWallInv2: row(3), uSeeds: texture(seeds.at, 3 * seeds.nx, seeds.ny), uTips: texture(F.tips, 2, Math.max(1, F.wallCount)), uTimes: ([i, j]) => [F.times[j * set.N + i], 0, 0, 0],
-    uKind: texture(packKinds(pic.cls, pic.still), 5, pic.cls.length), uScroll: texture(B.px, B.n, B.n), uSpine: texture(spine, S, 1), ...more,
+    uKind: texture(packKinds(pic.cls, pic.still), KIND_WIDE, pic.cls.length), uScroll: texture(B.px, B.n, B.n), uSpine: texture(spine, S, 1), ...more,
   });
   return Object.assign((x, y) => sh.run({ gl_FragCoord: [x * dpr, h - y * dpr, 0, 1] }).o, { told, call: sh.call });
 }

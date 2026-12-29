@@ -7,7 +7,7 @@ import { SPHERE_CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import { computeSphereChildPlan } from './fluid-child-plan.js';
 import { computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
-import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm, gridOfWhole } from './fluid-display-child.js';
 import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
 import { I3, transpose3 } from './gl-math.js';
@@ -20,7 +20,7 @@ import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
  *   sphereChildOn   the zoom window is shown                    targetFbo                 what is painted into (null: the canvas)
  *   level, filter   of the ball under its window                shown                     the ink with a film in it, or null
  */
-const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null };
+const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null, cover: null };
 // (its two filters: fluid-display-scene.js, beginScene)
 const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, bloomPassRef: null, bloomActive: false };
 
@@ -133,8 +133,10 @@ function paintSphere(ctx, frame, F) {
     simTime: ctx.simTime,
     targetFbo,
     tier: F.level,
+    softer: ctx.softer,
     overlay: !!frame.overlay,
     shown: F.shown,
+    cover: F.cover,
   });
   ctx.lastFlowTaps = (ok && shut && typeof sg.lastBlurStats === 'function') ? sg.lastBlurStats() : null;
   ctx.stepNowPx = ctx.lastFlowTaps && ctx.lastFlowTaps.stepPx > 0 ? ctx.lastFlowTaps.stepPx : 0;
@@ -258,7 +260,7 @@ export function renderSphericalBranch(ctx, frame) {
   const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
   const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);
-  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, parentGridS);
+  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, gridOfWhole({ softer: ctx.softer, inkPart: sg.inkPart || 1 }, parentGridS));
   const sWarm = warmAfterFramesS;
   sWarm.zooming = zooming; sWarm.shut = shut; sWarm.activePlayOrPaint = !!(frame.playing || frame.painting); sWarm.activeMovingTouch = activeMovingTouch; sWarm.renderCount = renderCount; sWarm.hasParallelCompile = ctx.hasParallelCompile;
   if (plan.warmAfterFrames(ctx.dev, sWarm) && typeof sg.warmStep === 'function') {
@@ -272,15 +274,17 @@ export function renderSphericalBranch(ctx, frame) {
 
   // (the film run backwards is laid over the ink before the scene is opened, on a cube as large as the ink that this picture wants)
   readLevel(ctx, frame, F, sphereBlendEff);
-  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level);
+  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level, ctx.softer);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
   // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of the chart)
-  const px = sphereChildOn ? Gs.originScale * curDpr : 0;
-  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / Math.PI });
+  const px = sphereChildOn ? Gs.originScale * frame.wholeDpr : 0;
+  F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / (Math.PI * ctx.softer.size) });
 
   // the picture
   beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
   F.targetFbo = sceneOf(sphereOut);
+  // (at rest the window hides a part of the ball's own picture wholly, a quarter of a flat map and nearly all of a globe that is near: that part is not painted)
+  F.cover = !shut && sphereChildOn && sphereZoomGL?.isActive() ? sphereZoomGL.covers({ motionAlpha: frame.mAlphaR, nTaps: frame.nTaps, activePlay: !!frame.playing, open: frame.shutOpen }) : null;
   const ok = paintSphere(ctx, frame, F);
   const laid = ok && layWindow(ctx, frame, F);
   if (ok) {

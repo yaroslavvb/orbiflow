@@ -110,8 +110,8 @@
 //   viewFromAzEl(azDeg, elDeg, zoom = 1) -> view;  R.setView also takes { az, el, zoom? } in degrees.
 //     az = 0, el = 55 is the default view; el = 90 looks straight down the z axis with +y up-screen;
 //     the camera sits at azimuth az, measured from the -y direction, counter-clockwise seen from +z.
-//   Keys on the focused canvas: arrows turn, + / - zoom, Home or 0 (or a double tap) glides back to the default view in
-//     0.35 s. Two fingers: pinch zooms, twist rolls about the line of sight.
+//   Keys on the focused canvas: arrows turn, + / - zoom, Home or 0 glides back to the default view in
+//     0.35 s. Two fingers: pinch zooms, twist rolls about the line of sight. Two taps on one place: nearer there.
 //   A dashed line's dashes are painted on the surface: their length is a world length (period = 0.055 x the frame radius
 //     given by the first or the last immediate setFrame, i.e. about 2.5 % of the smaller canvas side at zoom 1); it does
 //     not crawl while the camera or the frame moves, and it grows with the zoom.
@@ -132,7 +132,7 @@
 //
 // Handled by the renderer itself (SPEC 8, contract C4):
 //   Reduced motion. While the page asks for it (prefers-reduced-motion: reduce, followed live), nothing moves by
-//     itself: no momentum after a drag or a key, the reset (button, double-tap, 0 / Home) and the eased camera frame
+//     itself: no momentum after a drag or a key, the reset (button, 0 / Home) and the eased camera frame
 //     jump straight to their end, the zoom takes its value at once (no spring, no elastic overshoot at its limits),
 //     an arrow key turns the view by its whole step at once, and a label moving to another spot jumps there. What the
 //     caller animates (the fold's playback) is the caller's. R.reducedMotion says which applies.
@@ -286,7 +286,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   });
   const shot = noShot(), expo = newExposure(shutter);     // the frame on the canvas; the shutter
   // the hand on the canvas (render3d-hand.js)
-  const input = { dragging: false, pinching: false, pointers: new Map(), hist: [], tap: null, lastTap: null, pinch: null, gesture: null };
+  const input = { dragging: false, pinching: false, pointers: new Map(), hist: [], tap: null, pinch: null, gesture: null };
 
   // What the parts of this renderer share, each a file beside this one: the records above, and what more than one of
   // them reads or changes. Made once.
@@ -311,7 +311,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
@@ -450,7 +450,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     drawNow();
   }
 
-  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, resetView, schedule, invalidate });
+  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, resetView, schedule, invalidate });
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', resize);
     // (a wheel over the canvas that a listener of the page's takes before it gets here turns the view by setView: a motion)

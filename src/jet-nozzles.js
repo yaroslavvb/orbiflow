@@ -10,7 +10,7 @@ import { chiOf } from './signature.js';
 import { foldPoint, foldSpherePoint } from './fluid-domain-fold.js';
 import { wrap01 } from './fluid-domain-flat.js';
 import { tcLocate } from './tc-kernel.js';
-import { invIso } from './tc-group.js';
+import { flowOf, invIso } from './tc-group.js';
 import { TUNE } from './jet-look.js';
 import { anchorsIn, homesOf } from './jet-anchors.js';
 
@@ -338,7 +338,8 @@ function wedgeCosts({ tc, D, at }, lo, w, near) {
   // (what the mirror between this wedge and the next one costs a plume along it: the next copy's value, as
   // this copy sees it. A colour that the mirror keeps costs nothing: such a plume is given it, tcNozzles.)
   // (and a mirror that turns time round costs too: the plume's two halves would run opposite ways in time)
-  const costs = (ang) => { const v = tc.vals[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
+  // (what it costs is what the copies do within a beat: half of the period may be another colour and no other time, and with one colour on besides nothing at all. So one law that is said in two ways has its jets in the same places)
+  const costs = (ang) => { const v = flowOf(tc)[tc.mul[tc.inv[own] * tc.N + tcLocate(tc, at(D, near, ang)).vi]]; return !!v.r || v.t !== 0 || !v.p.some((x, c) => x === c); };
   return { lo: costs(lo - w / 2), hi: costs(lo + 1.5 * w) };
 }
 

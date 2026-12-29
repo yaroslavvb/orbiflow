@@ -3,6 +3,7 @@
 
 import { sphereChartGeom, createSheetLut, LUT_SPECS, isSheetChart, sheetStep } from './sphere-chart.js';
 import { dyeFaceRes, shutterMoments, shutterMapSide, directMoments, peirceTaps } from './plan-fluid-sphere.js';
+import { inkSide, SOFTER } from './plan-late.js';
 import { toColMajor3, mul3, transpose3 } from './gl-math.js';
 import { softEnd, exposureWeights, radialTravelPx } from './exposure.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
@@ -88,20 +89,21 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   /** Those that this card has made on an earlier visit, which cost next to nothing now; and where a press may be about to bring one of these charts both, as far as the card can (card-programs.js). */
   const prepareTables = (isPressNear) => { for (const it of tables.values()) if (it.mayComeAhead(isPressNear)) it.ask(); };
 
-  /** The side of the ink's faces that a frame wants, in the chart `Gs`, on a picture `wPx` wide, at the level `tier`. */
-  function wantDyeRes(Gs, wPx, tier) {
+  /** The side of the ink's faces that a frame wants, in the chart `Gs`, on a picture `wPx` wide, at the level `tier`, and so much `softer` as the page has made it (plan-late.js). */
+  function wantDyeRes(Gs, wPx, tier, softer = SOFTER[0]) {
     renderFacts.curLowTier = ball.lowTier;
     renderFacts.tier = tier;
     renderFacts.G = Array.isArray(ball.domain.group) ? ball.domain.group.length : 1;
     renderFacts.Gs = Gs;
-    renderFacts.wPx = wPx;
-    return dyeFaceRes(dev, renderFacts);
+    renderFacts.wPx = wPx / softer.size;
+    return inkSide(dyeFaceRes(dev, renderFacts), softer.ink);
   }
 
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
     wPx: 0, hPx: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
-    nTaps: 0, open: 0, exposed: 0, shutter: 0, stepBeforePx: 0, turn: 0, filter: 0, targetFbo: null, tier: 0, overlay: false, shown: null,
+    nTaps: 0, open: 0, exposed: 0, shutter: 0, stepBeforePx: 0, turn: 0, filter: 0, targetFbo: null, tier: 0, softer: SOFTER[0], overlay: false, shown: null,
+    cover: null,                                  // where a window of finer ink will hide the picture ({ B, halfR }, fluid-sphere-zoom-gl.js, covers), or null
     Gs: null, lut: null, outFbo: null, dpr: 1, meshR: 1, V: null, Vt: null, Vcol: null, darkMode: 0,
     tentT: 0,                                     // the part of the way back to the frame before that it is exposed over
   };
@@ -120,8 +122,9 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     f.tentT = Math.min(1, exposed > 0 ? exposed : (open > 1.25 ? 0.5 * open : open));
     const Gs = f.Gs = sphereChartGeom(f.chart, W, H, picToDom && picToDom.peircePan, f.zoom, f.fitW || W);
     ball.chart = Gs.chart || 'globe';
-    const dyeRes = wantDyeRes(Gs, wPx, f.tier);
+    const dyeRes = wantDyeRes(Gs, wPx, f.tier, f.softer);
     if (dyeRes !== ball.dyeRes) setDyeRes(dyeRes);
+    ball.inkPart = f.softer.ink;
     f.lut = tables.get(Gs.chartId)?.ask() ?? null;
     f.outFbo = targetFbo && targetFbo.fbo ? targetFbo.fbo : null;
     f.dpr = wPx / W;
@@ -329,6 +332,8 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     if (u.uNoJit != null) gl.uniform1f(u.uNoJit, one.noJit ? 1.0 : 0.0);
     if (u.uDyeFaceRes != null) gl.uniform1f(u.uDyeFaceRes, ball.dyeRes);
     if (u.uFilter != null) gl.uniform1i(u.uFilter, f.filter ? 1 : 0);
+    if (u.uWinHalf != null) gl.uniform1f(u.uWinHalf, f.cover ? f.cover.halfR : 0);
+    if (f.cover && u.uWinInv != null) gl.uniformMatrix3fv(u.uWinInv, false, toColMajor3(transpose3(f.cover.B), mat3Scratch));
     gl.uniform1i(u.uDirect, directTaps ? 1 : 0);
     if (directTaps) {
       const dt = way.th * f.tentT / directTaps;
@@ -357,7 +362,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
       wPx: f.wPx, hPx: f.hPx, W: f.W, H: f.H, fitW: f.fitW = 0, cx: f.cx, cy: f.cy, Rpx: f.Rpx, chart: f.chart = 'globe', zoom: f.zoom = 1,
       dark: f.dark = false, jets: f.jets = false, picToDom: f.picToDom = null, before: f.before = null, nTaps: f.nTaps = 0, open: f.open = 0,
       exposed: f.exposed = 0, shutter: f.shutter = 0, stepBeforePx: f.stepBeforePx = 0, turn: f.turn = 0, filter: f.filter = 0,
-      targetFbo: f.targetFbo = null, tier: f.tier = 0, overlay: f.overlay = false, shown: f.shown = null,
+      targetFbo: f.targetFbo = null, tier: f.tier = 0, softer: f.softer = SOFTER[0], overlay: f.overlay = false, shown: f.shown = null, cover: f.cover = null,
     } = options);
     openFrame();
     lastBlurStats = null;

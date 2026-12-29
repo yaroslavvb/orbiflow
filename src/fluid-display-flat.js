@@ -10,7 +10,7 @@ import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { planeStood } from './riemann-sheet.js';
 import { I3 } from './gl-math.js';
-import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
+import { showTurnFilm, isChildActiveNow, gridOfWhole } from './fluid-display-child.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
 import { frameShutStep, softEndOf } from './fluid-display-exposure.js';
@@ -96,7 +96,7 @@ const chartShutterTapsOut = { cTaps: 0, cNoJit: false };
 
 // The exposure itself: from the sheet where the sphere turned over a plane that stood, and else in the one pass.
 function drawChartShut(ctx, frame, F, S, sheetP, fbSweep) {
-  const { wPx, hPx, Ge, euclidChartId, nTaps, before } = frame, { Vi } = F, gl = ctx.gl;
+  const { wPx, hPx, wholePx, Ge, euclidChartId, nTaps, before } = frame, { Vi } = F, gl = ctx.gl;
   const { shutChartP, fbOpenE, chartTravelPx } = S;
   // (the soft end of a fast frame, as on the plane; its moments go on along the same map beyond the step before.
   //  The plan's taps are handed the way over the whole exposure, cReachPx, where they were handed chartTravelPx,
@@ -109,7 +109,7 @@ function drawChartShut(ctx, frame, F, S, sheetP, fbSweep) {
   const { cTaps, cNoJit } = plan.chartShutterTaps(ctx.dev, sChart, chartShutterTapsOut);
   const openAll = fbOpenE * (1 + cSoft);
   S.cSoft = cSoft; S.cReachPx = cReachPx; S.cTaps = cTaps; S.cNoJit = cNoJit; S.openAll = openAll;
-  S.fastRiem = euclidChartId === RIEMANN_ID && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wPx * hPx > 4.5e6)) && !!S.up;
+  S.fastRiem = euclidChartId === RIEMANN_ID && (chartTravelPx >= 100 || (cTaps >= 8 && chartTravelPx >= 18 && wholePx > 4.5e6)) && !!S.up;
   S.outW = wPx; S.outH = hPx; S.shutOutFbo = F.mainOutFbo; S.fastTarget = null;
   const bindShut = (P, taps, open, soft, noJit) => bindChartShut(ctx, frame, F, S, P, taps, open, soft, noJit);
   const Rnow = Ge && Ge.riemannView, Rwas = before && before.riemannView;
@@ -208,9 +208,10 @@ export function renderEuclideanBranch(ctx, frame, out) {
     subtype: subtypeE, cellScale: args.cellScale || 1, riemannView: args.riemannView, Vi,
   };
   const parentGridE = computeViewportPptGrid(currentDomain, chart, pptGridOptsE);
-  const isPlane = euclidChartId === PLANE_ID, px = scaleE * curDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
+  // (`px`: a unit of the plane in the pixels of the whole picture, also where the page has made it softer: gridOfWhole)
+  const isPlane = euclidChartId === PLANE_ID, px = scaleE * frame.wholeDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
   // (on the inverted plane a zoom goes to where the pieces are ever smaller, so it is no sign that the ink is too coarse: by the ink's own texels alone, as many of them to a pixel as open a window on the ball and as let one stay)
-  const isFine = frame.Ge?.chart === 'inverted' && parentGridE.worstPpt < (ctx.zoomGL?.isActive() ? 1.08 : 1.25);
+  const isFine = frame.Ge?.chart === 'inverted' && gridOfWhole(ctx, parentGridE).worstPpt < (ctx.zoomGL?.isActive() ? 1.08 : 1.25);
   const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, isFine || (grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain));
   const zoomGL = ctx.zoomGL;
   // (in the plane a film asks for a picture with a texel to a pixel of the screen; in the other charts for one with as many as the ink has. What the card has the time for is plan-film.js's)

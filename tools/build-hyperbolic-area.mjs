@@ -5,9 +5,10 @@
 // Reads catalog and non-catalog hyperbolic orbifold JSONs (or falls back to
 // existing data.json when rebuilding in-repo without scratch inputs),
 // recomputes exact BigInt hyperbolic areas (K = -1), canonical keys, and
-// kind classifications via tools/lib/hyperbolic-area-math.mjs, validates all
-// 100 entries and WebP tiles, sorts strictly ascending by tile area, and
+// kind classifications via tools/lib/hyperbolic-area-math.mjs, validates every
+// entry and WebP tile, sorts strictly ascending by tile area, and
 // emits a self-contained, JS-optional editorial HTML page + data.json.
+// An entry of the app's catalog that has left that is left out here too.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
   exactAreaOf,
   orbifoldKindOf,
 } from './lib/hyperbolic-area-math.mjs';
+import { FAMOUS } from '../src/famous-data.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
@@ -133,7 +135,8 @@ function buildDataset(rawEntries) {
   const seenKeys = new Map();
   const seenIds = new Map();
 
-  const normalized = rawEntries.map((raw) => {
+  const listed = new Set(FAMOUS.entries.map((e) => e.id));
+  const normalized = rawEntries.filter((raw) => !raw.inCatalog || listed.has(raw.id)).map((raw) => {
     const parseInput = raw.ascii || raw.sig;
     const areaBig = exactAreaOf(parseInput);
     const key = canonicalKey(parseInput);
@@ -216,10 +219,6 @@ function buildDataset(rawEntries) {
     return entry;
   });
 
-  if (normalized.length !== 100) {
-    throw new Error(`Expected 100 orbifolds, got ${normalized.length}`);
-  }
-
   normalized.sort((a, b) => compareByTileArea(
     { ...a, area: { ...a.area, num: a.area.num === null ? null : BigInt(a.area.num), den: a.area.den === null ? null : BigInt(a.area.den), coreNum: BigInt(a.area.coreNum), coreDen: BigInt(a.area.coreDen) } },
     { ...b, area: { ...b.area, num: b.area.num === null ? null : BigInt(b.area.num), den: b.area.den === null ? null : BigInt(b.area.den), coreNum: BigInt(b.area.coreNum), coreDen: BigInt(b.area.coreDen) } },
@@ -299,7 +298,7 @@ function buildDataset(rawEntries) {
   return { meta, entries };
 }
 
-/** Deterministic bee-swarm strip plot SVG for the 87 finite-area orbifolds. */
+/** Deterministic bee-swarm strip plot SVG for the finite-area orbifolds. */
 function buildStripPlotSvg(finiteEntries) {
   const W = 1040;
   const H = 224;
@@ -506,7 +505,7 @@ function renderHtml(data) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hyperbolic orbifolds sorted by tile area · Orbiflow</title>
-<meta name="description" content="100 hyperbolic orbifolds ordered by exact Gauss–Bonnet tile area (K = −1), with Poincaré disc pebbles renders, Conway signatures, catalog status, and live Orbiflow links.">
+<meta name="description" content="${meta.total} hyperbolic orbifolds ordered by exact Gauss–Bonnet tile area (K = −1), with Poincaré disc pebbles renders, Conway signatures, catalog status, and live Orbiflow links.">
 <link rel="canonical" href="https://yaroslavvb.github.io/orbiflow/hyperbolic-orbifolds-by-area/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Cg fill='none' stroke='%231b49c2' stroke-width='1.8'%3E%3Cellipse rx='14' ry='6'/%3E%3Cellipse rx='14' ry='6' transform='rotate(60)'/%3E%3Cellipse rx='14' ry='6' transform='rotate(-60)'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -866,7 +865,6 @@ footer p { max-width:68ch }
       <div><dt>∞</dt><dd>cusp (cost 1, or ½ on ∗)</dd></div>
       <div><dt>f</dt><dd>open funnel (area ∞)</dd></div>
       <div><dt>|</dt><dd>half-funnel (cost ½)</dd></div>
-      <div><dt>c</dt><dd>colour symmetry</dd></div>
     </dl>
     <div class="key-formula">
       <div class="eq">A = −2πχ = 2π(cost − 2)</div>

@@ -8,14 +8,17 @@ export default `
   uniform sampler2D light;
   uniform vec3 lenses[4];       // the lens of each other place, mirrored, see camera.js
   uniform mat3 turns[4];        // from the model as it was seen there to the model here
+  uniform mat3 balls[4];        // how the ball under it was turned there
   uniform int places;           // how many of the four are given
   uniform float share[4];       // the light of each, beside that of this one
   // Light for another pass, or colors for the screen.
   vec4 develop(vec3 light) { return vec4(more == 1 ? light : colorOf(light),1.); }
   // Where the picture has what a pixel showed at another place, and how far that is from the
   // edge of the chart.
-  vec3 spotAt(vec2 here, vec3 point, mat3 turn, vec3 there) {
-    vec2 z = fromModel(turn*point,here,point), spot = (there.xy+z*vec2(1.,-1.)*there.z)/size;
+  vec3 spotAt(vec2 here, vec3 point, int i) {
+    if (onBall) point = toModel(here,balls[i]);
+    vec2 z = fromModel(turns[i]*point,here,point);
+    vec2 spot = (lenses[i].xy+z*vec2(1.,-1.)*lenses[i].z)/size;
     return vec3(spot.x,1.-spot.y,chartEdge(z));
   }
   void main() {
@@ -26,11 +29,11 @@ export default `
     vec3 still = textureLod(light,uv,0.).rgb;
     // The rim itself stands still, and beyond it there is nothing to spread.
     if (rim*lens.z <= .5) { result = develop(still); return; }
-    vec3 point = toModel(here), spot = vec3(uv,rim), way;
+    vec3 point = toModel(here,ball), spot = vec3(uv,rim), way;
     vec4 sum = vec4(still,1.);
     for (int i = 0; i < 4; i++) {
       // On a short way the first place gives the others, halfway there and as far behind.
-      if (i < places) way = spotAt(here,point,turns[i],lenses[i])-spot;
+      if (i < places) way = spotAt(here,point,i)-spot;
       else way *= i == 1 ? .5 : i == 2 ? -1. : 2.;
       // There is no light from out of sight, and no way on from there. (To leave the loop
       // instead costs an iPad a tenth of its time.) Past the edge of the screen the light is

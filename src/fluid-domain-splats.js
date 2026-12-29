@@ -11,7 +11,8 @@ import { computeBrushNormalization } from './fluid-quality.js';
 import { euclidScaleAt, ringCopies, ringPeriodOf } from './euclid-chart.js';
 import { invE } from './euclid-model.js';
 import { tcMoves, tcLocate } from './tc-kernel.js';
-import { sheetsOf } from './tc-inks.js';
+import { flowOf, permMul, permShift } from './tc-group.js';
+import { inkLater, sheetsOf } from './tc-inks.js';
 import { dot3, norm3, transpose3, apply3 } from './gl-math.js';
 import { safeFromDisc, nearbySplatCopiesS, pushforwardVel, nearbySplatCopies, codeCopies } from './fluid-domain-copies.js';
 import { picToDomMatrix } from './fluid-domain-frame.js';
@@ -321,12 +322,15 @@ export function strokeEcho(domain, s, M, back = false) {
  * carries what is laid at the time t into the time −t + its offset, so its wait is not one number: it is that time
  * less now, counted round the period, and what was laid later comes sooner. The copy of a whole stroke is then the
  * stroke drawn backwards. Such a splat says so (`back`): where the fluid has jets that catch, the film brings that copy (fluid-feed.js, echoes).
+ *
+ * Where time by itself moves the colours everything comes again with each beat, in the next colours. So a copy waits a part of a beat at the most, and has the colours that it
+ * has then (tc-group.js, flowOf): of one whose time runs backwards, as many steps on as there are beats between its first time of all and the one that comes.
  */
 export function strokeEchoes(domain, splats, now = 0) {
   const tc = domain && domain.tc, out = [];
   if (!tc || !(tc.N > 1) || !splats) return out;
   if (sheetsOf(domain)) return echoesOnSheets(domain, splats);
-  const N = tc.N, T = tc.period, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
+  const N = tc.N, T = tc.period, flow = flowOf(tc), since = Number.isFinite(now) ? now : 0, round = (x) => (T > 0 ? ((x % T) + T) % T : 0);
   // (where the colours are carried over the walls, tc-inks.js, the piece holds a copy for each time, and the others show the stroke by themselves: `at`, the times that have been laid)
   const { times, colorSym: sym } = domain;
   for (const s of splats) {
@@ -334,12 +338,12 @@ export function strokeEchoes(domain, splats, now = 0) {
     // (the copies are told in the frame of the surface's own piece: fluid-domain-kernel.js, openDomainH)
     const mid = s.kind === 'H' && domain.mid ? domain.mid : null;
     const x = s.kind === 'E' ? [s.src.p[0], s.src.p[1], 1] : s.kind === 'H' ? (mid ? apply(domain.midInv, s.src.q) : s.src.q) : s.src.p;
-    const here = tcLocate(tc, x).vi, at = [tc.vals[here].t];
+    const here = tcLocate(tc, x).vi, at = [flow[here].t];
     for (const mv of tcMoves(tc, x)) {
       if (mv.vi === here) continue;
-      if (times) { const { t } = tc.vals[mv.vi]; if (times.N === 1 || at.includes(t)) continue; at.push(t); }
+      if (times) { const { t } = flow[mv.vi]; if (times.N === 1 || at.includes(t)) continue; at.push(t); }
       // (the symmetry that carries the stroke's copy onto this one: the value of this copy after the inverse of that one's)
-      const rel = tc.vals[tc.mul[mv.vi * N + tc.inv[here]]];
+      const rel = flow[tc.mul[mv.vi * N + tc.inv[here]]];
       const echo = strokeEcho(domain, s, mid ? mul(mul(mid, mv.M), domain.midInv) : mv.M, !!rel.r);
       const lag = tc.m > 1 ? (rel.t / tc.m) * T : 0;
       if (echo && rel.r) echo.back = true;
@@ -348,18 +352,25 @@ export function strokeEchoes(domain, splats, now = 0) {
         echo.color = there(echo.color);
         if (echo.sparkTint) echo.sparkTint = there(echo.sparkTint);
       }
-      if (echo) out.push({ wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 && !times ? rel.p.slice() : null, s: echo });
+      const one = echo && { wait: rel.r ? round(lag - 2 * (Number.isFinite(now) ? now : 0)) : lag, kind: mv.vi, perm: tc.n > 1 && !times ? rel.p.slice() : null, s: echo };
+      // (where that is so many beats after its first time of all, its colours are as many steps on)
+      if (one && rel.r && tc.step) one.perm = permMul(permShift(tc.n, tc.step * Math.round((one.wait - lag + 2 * since) / T)), rel.p);
+      if (one) out.push(one);
     }
   }
   return out.sort((a, b) => a.wait - b.wait);
 }
 
-/** The same where each time has a sheet (fluid-sheets.js): the stroke's splat at its own place, on each of the other sheets, so many steps later as that is on. Its ink is kept as the piece has it at home, and so it is the same on all of them. */
+/**
+ * The same where each time has a sheet (fluid-sheets.js): the stroke's splat at its own place, on each of the other sheets, so many steps later as that is on. Its ink is kept as the piece has it at home, and so it is the same on all of them. (Of a period of several
+ * beats, in each of which it comes: it comes there first in the part of a beat that is over the whole ones, in the ink of so many beats before.)
+ */
 function echoesOnSheets(domain, splats) {
-  const { times: { N, first }, tc: { period } } = domain, out = [];
+  const { times: { N, first }, tc: { period, beats = 1 } } = domain, out = [];
   for (const s of splats) if (s?.src) for (let k = 1; k < N; k++) {
-    const on = (x) => (x + k) % N, copies = s.copies.map((c) => ({ ...c, s: on(c.s) }));
-    out.push({ wait: (k / N) * period, kind: first[on(s.symPerm[2])], perm: null, s: { ...s, copies, symPerm: [s.symPerm[0], s.symPerm[1], on(s.symPerm[2])] } });
+    const on = (x) => (x + k) % N, copies = s.copies.map((c) => ({ ...c, s: on(c.s) })), whole = Math.floor((k * beats) / N), ink = (rgb) => inkLater(domain, rgb, -whole);
+    const inks = whole ? { color: ink(s.color), ...(s.sparkTint ? { sparkTint: ink(s.sparkTint) } : null) } : null;
+    out.push({ wait: ((k * beats) / N - whole) * period, kind: first[on(s.symPerm[2])], perm: null, s: { ...s, copies, symPerm: [s.symPerm[0], s.symPerm[1], on(s.symPerm[2])], ...inks } });
   }
   return out.sort((a, b) => a.wait - b.wait);
 }

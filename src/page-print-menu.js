@@ -19,12 +19,12 @@ import { createTcKey } from './tc-key.js';
 
 export { computePrintMenuLayout } from './print-menu-place.js';
 
-/** Display label for a print or surface-coat entry in the Layers menu. */
-const LINK_PRINT_LABELS = new Map([['drops', 'Commas'], ['waves', 'Ripples']]);
-export function nameOfPrint(k) {
-  if (!k) return '';
-  return LINK_PRINT_LABELS.get(k) ?? (k === 'plane' || k === 'plain' ? 'Plain' : k === 'ripples' ? 'Still ripples' : k[0].toUpperCase() + k.slice(1));
-}
+/** The prints that are a line of the list only while a link has them in front. */
+const FROM_LINKS = ['drops', 'waves'];
+/** The names that are not a print's id with a capital. */
+const NAMES = new Map([['clocks', 'Swirls'], ['drops', 'Commas'], ['waves', 'Ripples'], ['ripples', 'Still ripples'], ['plane', 'Plain'], ['plain', 'Plain']]);
+/** What the page calls a print, or the coat of the Surface that is none. */
+export const nameOfPrint = (k) => (k ? NAMES.get(k) ?? k[0].toUpperCase() + k.slice(1) : '');
 
 /** The lines of the list, one to a print. menu: the list; foot: the settings under them, over which a new line goes. */
 function createPrintLines({ menu, foot }) {
@@ -49,7 +49,7 @@ function createPrintLines({ menu, foot }) {
       const kind = b.dataset.print;
       // A saved link still identifies its current print. Leave no extra choice
       // behind once the visitor switches away (13 Dec 10:08, 15 Dec 14:29).
-      if ((kind === 'plane' && !layer) || (kind !== selected && LINK_PRINT_LABELS.has(kind))) {
+      if ((kind === 'plane' && !layer) || (kind !== selected && FROM_LINKS.includes(kind))) {
         b.remove();
         continue;
       }
@@ -208,13 +208,15 @@ export function createPrintMenuUI(deps) {
         if (!printMenuOpen) openPrintMenu(true, true);
       }
     });
-    printMenuEl.addEventListener('click', (ev) => {
-      const b = ev.target instanceof Element ? ev.target.closest('.print-opt') : null;
+    const lineAt = (ev) => (ev.target instanceof Element ? ev.target.closest('.print-opt') : null), takeLine = (ev) => {
+      const b = lineAt(ev);
       if (!b) return;
       const k = b.dataset.print;
       closePrintMenu(true);
       if (k) onSetPrint(k);
-    });
+    };
+    printMenuEl.addEventListener('click', takeLine);
+    holdOpens(printMenuEl, { byFinger: true, can: lineAt, open: takeLine });
     printMenuEl.addEventListener('keydown', onListKey);
   }
   // (a press anywhere else puts the list away. Where the list floats it goes as the press comes down. Where it is a

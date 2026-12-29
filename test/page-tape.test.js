@@ -86,8 +86,8 @@ const SPOILINGS = {
   // (outside a frame: the governor's rest timer, 680 ms after the last frame that moved, which read-loop edits. It goes
   //  off with Play on and no step in `globe` and `fluid`, where the short cut leaves the pane unasked)
   'a || short cut lost in a timer (the governor\'s rest)': [['page-lod.js',
-    'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || disc.holding()) return;',
-    'if ([!page.view.m, page.figure.phases.length > 0, !!page.hand.glide, !!playCtrl.getPlay(), disc.moving(), disc.holding()].some(Boolean)) return;']],
+    'if (!page.view.m || page.figure.phases.length > 0 || !!page.hand.glide || !!playCtrl.getPlay() || disc.moving() || isHandDown()) return;',
+    'if ([!page.view.m, page.figure.phases.length > 0, !!page.hand.glide, !!playCtrl.getPlay(), disc.moving(), isHandDown()].some(Boolean)) return;']],
 };
 /** The run each spoiling is taped in (`plane` where none is named). */
 const RUN_OF = { 'a || short cut lost in a timer (the governor\'s rest)': 'globe' };

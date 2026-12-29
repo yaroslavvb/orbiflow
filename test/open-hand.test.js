@@ -141,7 +141,7 @@ test('where no hand has moved it since there is nothing to expose', () => {
     const before = stood(kappa), hand = moved(null, M, before), at = { zoom: 1.7, off: before.off };
     assert.equal(between({ hand: null, ...at }, { hand: null, ...at }, kappa), null, says);
     assert.equal(between({ hand, ...at }, { hand: moved(hand, I3, before), ...at }, kappa), null, says);
-    // (the slider of the view's card, or an address, brings it nearer with no hand on the picture: until Fri 25 Dec 2026 the stage threw there, and drew no picture)
+    // (an address brings it nearer with no hand on the picture: until Fri 25 Dec 2026 the stage threw there, and drew no picture)
     assert.equal(between({ hand: null, ...at }, { hand: null, ...at, zoom: 2.2 }, kappa), null, says);
   });
 });

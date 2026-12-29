@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest } from '../harness.mjs';
+import { listNow, shut } from '../helpers/views-list.mjs';
 
 // The radial views of the hyperbolic plane (src/radial-chart.js). His typed ask of Sat 19 Dec 2026:
 //   "I want to experiment with views which make it easier to visualize orbifolds, with the central tile taking excessive
@@ -17,7 +18,7 @@ const profile = { equi: (rho, a) => rho / a, log: (rho, a) => Math.log1p(rho) / 
  * from his figure for the equidistant disc: "a tile of radius ρ=3.3 occupies ~40% of the disc instead of 93%". The tile
  * is the disc of its area, of radius rho: its edge at 0.4 of the radius in the equidistant disc, the same reach in the
  * log-radial one, the edge at 0.55 in the soft one (which opens at 1.5 at least: at 1 it is Poincaré's), a dozen
- * tiles' area in the equal-area disc; held to the slider's range and step.
+ * tiles' area in the equal-area disc; held to the view's range, on a round number.
  */
 const TILE = { '*642': Math.PI / 12, 3333: (4 * Math.PI) / 3, oooooo: 20 * Math.PI };
 const RANGE = { equi: [2, 9], log: [2, 12], area: [2, 8], soft: [1, 4] };
@@ -27,7 +28,8 @@ const startOf = (id, sig) => {
   return Math.max(RANGE[id][0], Math.min(RANGE[id][1], Math.round(a / 0.05) * 0.05));
 };
 const state = (P) => P.evaluate(() => { const s = window.orbiflow.state(); return { chart: s.chart, zoom: s.zoom, print: s.print, address: s.address, kind: s.kind, param: s.chartParam }; });
-const card = (P) => P.evaluate(() => window.orbiflow.viewCard.state());
+/** The long list of views, as the right button opens it. */
+const held = async (P) => { await P.click('#views-key', { button: 'right' }); await waitFrames(P, 6); return listNow(P); };
 /** The pattern's own points (cone points, mirrors' corners): [name, rho from the picture's middle, x, y from the middle in px]. */
 const pointsNow = (P) => P.evaluate(() => {
   const D = window.orbiflow.disc, sc = window.orbiflow.scene() || {};
@@ -56,37 +58,30 @@ const inkAt = (P, qs) => P.evaluate((qs) => {
 }, qs);
 const at = (rho, th) => [Math.sinh(rho) * Math.cos(th), Math.sinh(rho) * Math.sin(th), Math.cosh(rho)];
 
-section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-radial, equal-area, soft) are in the view\'s card, draw the Jets and the marks where their profiles say, and are held by the hand, the address and the list', async () => {
+section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-radial, equal-area, soft) are in the long list of views, draw the Jets and the marks where their profiles say, and are held by the hand, the address and the list', async () => {
   const err0 = errors.length;
   const desk = contextOf(pickDevices('laptop')[0]);
 
-  // 1. Chosen from the card: the view, its name, its drawing on the key, the list's fourth line, the address, a reload.
+  // 1. Chosen from the long list: the view, its name, its drawing on the key, the short list's fourth line, the address.
   {
-    const { ctx, page: P } = await openBare(desk, 'k=*642&print=jets');
+    const { ctx, page: P } = await openBare(desk, 'k=*642&print=jets'), ALL = ['disc', 'log', 'band', 'klein', 'equi', 'area', 'soft'];
     await rest(P).catch(() => {});
     const bad = [];
-    await P.click('#views-key', { button: 'right' });
-    await waitFrames(P, 6);
-    const c0 = await card(P);
-    if (JSON.stringify(c0.views.map((v) => v.id)) !== JSON.stringify(['disc', 'log', 'band', 'klein', 'equi', 'area', 'soft']) || !c0.views.every((v) => v.pic && !v.why) || c0.param) bad.push('the card: ' + JSON.stringify({ views: c0.views, param: c0.param }));
-    const oneRow = await P.evaluate(() => { const b = [...document.querySelectorAll('#view-views .view-opt')].map((e) => Math.round(e.getBoundingClientRect().top)); return new Set(b).size; });
-    if (oneRow !== 1) bad.push('the seven views stand in ' + oneRow + ' rows');
     for (const id of RADIAL) {
-      await P.click('#view-views .view-opt[data-view="' + id + '"]');
+      // (each view keeps its place in the list, whichever is in front: a hand that goes through them finds each where it was)
+      const l = await held(P);
+      if (l.ids.join() !== ALL.join() || !l.pics || l.gray.length || l.names[ALL.indexOf(id)] !== NAMES[id]) bad.push(`with ${l.on} in front the list is ${JSON.stringify([l.ids, l.names, l.gray])}`);
+      await P.click('#views-rows .views-row[data-view="' + id + '"]');
       await rest(P).catch(() => {});
       await P.waitForTimeout(200);
-      const s = await state(P), c = await card(P);
+      const s = await state(P);
       const key = await P.evaluate(() => { const k = document.getElementById('chart-btn'); return k ? k.dataset.chart : ''; });
-      const keyPic = await P.evaluate((id) => { const pic = document.querySelector('#views-key .views-keyic svg, #views-key svg.views-pic'); return pic ? pic.outerHTML.length : 0; }, id);
-      if (s.chart !== id || c.now !== id || c.nowName !== NAMES[id] || key !== id || !keyPic) bad.push(id + ': ' + JSON.stringify({ chart: s.chart, now: c.now, name: c.nowName, key, keyPic }));
-      // (each view keeps its place in the card, whichever is in front: a hand that goes through them finds each where it was)
-      if (JSON.stringify(c.views.map((v) => v.id)) !== JSON.stringify(['disc', 'log', 'band', 'klein', 'equi', 'area', 'soft'])) bad.push(id + ' in front: the card\'s views stand as ' + c.views.map((v) => v.id).join(' '));
+      const keyPic = await P.evaluate(() => { const pic = document.querySelector('#views-key .views-keyic svg'); return pic ? pic.outerHTML.length : 0; });
+      if (s.chart !== id || key !== id || !keyPic) bad.push(id + ': ' + JSON.stringify({ chart: s.chart, key, keyPic }));
       if (!new RegExp('(?:^|&)chart=' + id + '(?:&|$)').test(s.address) || /reach=|pull=/.test(s.address)) bad.push(id + ': the address ' + s.address.slice(0, 120));
-      const want = { name: id === 'soft' ? 'Pull' : 'Reach', v: startOf(id, '*642') };
-      if (!c.param || c.param.name !== want.name || Math.abs(c.param.v - want.v) > 1e-9 || !(c.param.min <= want.v && want.v < c.param.max) || c.param.min !== RANGE[id][0] || c.param.max !== RANGE[id][1] || !c.turnShown) bad.push(id + ': its own number ' + JSON.stringify(c.param));
-      if (!/Zoom/.test(c.words) || !new RegExp(want.name).test(c.words) || /[.!?](\s|$)/.test(c.words)) bad.push(id + ': the card\'s words: ' + c.words);
+      if (!s.param || Math.abs(s.param.v - startOf(id, '*642')) > 1e-9 || s.param.v !== s.param.start) bad.push(id + ': its own number ' + JSON.stringify(s.param));
     }
-    // (the list, by a press: its three and the one in front, ticked)
+    // (the short list, by a press: its three and the one in front, ticked)
     await P.click('#views-key');
     await waitFrames(P, 8);
     const l = await P.evaluate(() => { const v = window.orbiflow.views(); return { open: v.open, rows: v.rows.map((r) => [r.id, r.on, r.pic, r.name]) }; });
@@ -96,7 +91,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     const l2 = await P.evaluate(() => window.orbiflow.views().rows.map((r) => r.id));
     if ((await state(P)).chart !== 'disc' || JSON.stringify(l2) !== JSON.stringify(['disc', 'log', 'band'])) bad.push('chosen away from, the list is ' + JSON.stringify(l2));
     await ctx.close();
-    ok(bad.length === 0, 'under the Jets the card has the list\'s three views and the four radial ones in one row, each with its drawing and each in its place whichever is in front; each chosen comes in front with its name, its drawing on the key, chart= in the address and its own number (Reach, or the soft disc\'s Pull); the list has the one in front as a fourth line while it is there', bad.join('; '));
+    ok(bad.length === 0, 'under the Jets the long list has the short one\'s three views, Klein\'s disc and the other radial ones, each with its drawing and each in its place whichever is in front; each chosen comes in front with its drawing on the key, chart= in the address and the number that its surface gives it, which the address does not name; the short list has the one in front as a fourth line while it is there', bad.join('; '));
   }
 
   // 2. Where things are drawn. The marks: a point rho from the middle stands at the radius R f(rho). The print: the
@@ -222,42 +217,26 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     'a drag that begins far from the middle slides the picture by what the hand went at the middle\'s scale: the middle\'s own point stands where the view draws a point that far off (a mouse, a finger on the phone and on the iPad); and a zoom ends at 8',
     handBad.length ? handBad.join(' | ') : '(' + handTold.join(', ') + ')');
 
-  // 4. The view's own number: the card's slider moves the rim's reach, the address keeps it, and a link opens with it.
+  // 4. The view's own number, where an address gives it another than the surface does: the picture goes by it, and the page's address keeps it.
   {
-    const { ctx, page: P } = await openBare(desk, 'k=*642&print=jets&marks=1&chart=equi');
-    await rest(P).catch(() => {});
-    await P.click('#views-key', { button: 'right' });
-    await waitFrames(P, 6);
-    const before = await pointsNow(P);
-    await P.evaluate(() => { const el = document.getElementById('view-param'); el.value = '4'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-    await rest(P).catch(() => {});
-    await P.waitForTimeout(350);
-    const after = await pointsNow(P), s = await state(P), c = await card(P);
-    let worst = 0, n = 0;
-    for (const [, rho, x, y] of after.pts) { if (rho > 3.8) continue; worst = Math.max(worst, Math.abs(Math.hypot(x, y) - after.R * (rho / 4))); n++; }
-    const link = s.address;
-    await ctx.close();
-    const B = await openBare(desk, link);
+    const B = await openBare(desk, 'k=*642&print=jets&marks=1&chart=equi&reach=4');
     await rest(B.page).catch(() => {});
-    const s2 = await state(B.page), p2 = await pointsNow(B.page);
-    let worst2 = 0;
-    for (const [, rho, x, y] of p2.pts) { if (rho > 3.8) continue; worst2 = Math.max(worst2, Math.abs(Math.hypot(x, y) - p2.R * (rho / 4))); }
-    // (and a link whose number is out of the view's range is held to it: the soft disc's pull, 1 to 4)
+    const s = await state(B.page), p = await pointsNow(B.page);
+    let worst = 0, n = 0;
+    for (const [, rho, x, y] of p.pts) { if (rho > 3.8) continue; worst = Math.max(worst, Math.abs(Math.hypot(x, y) - p.R * (rho / 4))); n++; }
     await B.ctx.close();
+    // (and one that is out of the view's range is held to it: the soft disc's pull, 1 to 4)
     const C = await openBare(desk, 'k=*642&print=jets&chart=soft&pull=40');
     await rest(C.page).catch(() => {});
-    await C.page.click('#views-key', { button: 'right' });
-    await waitFrames(C.page, 6);
-    const c3 = await card(C.page);
+    const c3 = await state(C.page);
     await C.ctx.close();
-    ok(n >= 6 && worst < 0.01 && /(?:^|&)reach=4(?:&|$)/.test(s.address) && c.param && Math.abs(c.param.v - 4) < 1e-9 && c.param.text === '4' && before.pts.length > 0
-      && s2.chart === 'equi' && /(?:^|&)reach=4(?:&|$)/.test(s2.address) && worst2 < 0.01 && c3.param && c3.param.name === 'Pull' && c3.param.v === 4,
-      'the card\'s Reach at 4 draws the equidistant disc out to 4, the address says reach=4, and the link opens the same picture; a link\'s number out of range is held to the view\'s (pull=40 is 4)',
-      JSON.stringify({ worst, n, address: s.address.slice(-70), param: c.param, anew: [s2.chart, worst2], pull: c3.param }));
+    ok(n >= 6 && worst < 0.01 && s.chart === 'equi' && Math.abs(s.param.v - 4) < 1e-9 && /(?:^|&)reach=4(?:&|$)/.test(s.address) && c3.param.v === 4 && /(?:^|&)pull=4(?:&|$)/.test(c3.address),
+      'an address with reach=4 opens the equidistant disc out to 4, and the page\'s own says so; a number out of range is held to the view\'s (pull=40 is 4)',
+      JSON.stringify({ worst, n, address: s.address.slice(-70), param: s.param, pull: c3.param }));
   }
 
   // 5. Every print is drawn in them: a link opens one there, and one that is chosen in such a view keeps it. (Draw on 19 Dec 2026, the Clocks on the 20th and the Scrolls on the 22nd, each taken in the
-  //    log-radial disc, threw him back into Poincaré's, until Sun 27 Dec. A print that comes without them has the four gray, "Not with this print": page-charts.js, whyNotView, and test/plan-views.test.js.)
+  //    log-radial disc, threw him back into Poincaré's, until Sun 27 Dec. A print that comes without them has the four gray, "Not with this print": page-charts.js, whyNotView, and test/views-list-forms.test.js.)
   {
     const bad = [], KEEP = ['jets', 'clocks', 'weave', 'quotient', 'pebbles', 'draw', 'waves', 'kagome', 'scrolls'];
     const { ctx, page: P } = await openBare(desk, 'k=3333&print=scrolls&chart=log');
@@ -270,12 +249,10 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       if (s1.print !== print || s1.chart !== 'log' || !/chart=log/.test(s1.address)) bad.push('the ' + print + ' chosen in the log-radial disc: ' + JSON.stringify({ print: s1.print, chart: s1.chart }));
       if (!(lit > 0.004)) bad.push(`the ${print}: ${(100 * lit).toFixed(1)} % of the picture is lit`);
     }
-    await P.click('#views-key', { button: 'right' });
-    await waitFrames(P, 6);
-    const c = await card(P);
+    const l = await held(P);
     await ctx.close();
-    ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls' && c.views.every((v) => !v.why),
-      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw and the Ripples among them, and no view on the card is gray',
+    ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls' && l.whole && !l.gray.length,
+      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw and the Ripples among them, and no view of the list is gray',
       bad.length ? bad.join('; ') : `(${KEEP.join(', ')})`);
   }
 
@@ -312,10 +289,9 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     ok(good, 'oooooo, the surface he named: the nearest line of its tiling stands more than 0.85 of the way to the rim in Poincaré\'s disc, each radial view draws it at least a fifth of the radius nearer the middle, and the equidistant disc opens with it at about 0.4 of the radius, his figure', '(' + told.join(', ') + ')');
   }
 
-  // 7. The number a view opens with is the surface's: far out for large tiles, near for small ones; the address names
-  //    none until a hand sets one. A hand's number is his: it lasts through the surface's own sliders and through a
-  //    change of surface (principle 5; and two surfaces are compared at one reach), until the hand puts the slider
-  //    back on the surface's own, where it comes to rest. A link says what it means: its number, or the surface's.
+  // 7. The number a view opens with is the surface's: far out for large tiles, near for small ones, and the address names
+  //    none. An address's own lasts for as long as its surface does, through that one's sliders, and goes with it: nothing on
+  //    the page could put it back. (The view's card had a slider for it from Sat 19 to Mon 28 Dec 2026.)
   {
     const bad = [], told = [];
     const numberOf = async (P) => ((await state(P)).param || {}).v;
@@ -331,16 +307,8 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     }
     // (large tiles open farther out than small ones, in every view)
     for (const id of RADIAL) if (!(startOf(id, 'oooooo') > startOf(id, '3333') - 1e-9 && startOf(id, '3333') >= startOf(id, '*642') && startOf(id, 'oooooo') > startOf(id, '*642'))) bad.push(id + ': the rule does not open large tiles farther out');
-    const { ctx, page: P } = await openBare(desk, 'k=oooooo&print=pebbles&chart=equi');
+    const { ctx, page: P } = await openBare(desk, 'k=oooooo&print=pebbles&chart=equi&reach=5');
     await rest(P).catch(() => {});
-    const slide = async (v) => {
-      await P.click('#views-key', { button: 'right' });
-      await waitFrames(P, 6);
-      await P.evaluate((v) => { const el = document.getElementById('view-param'); el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
-      await rest(P).catch(() => {});
-      await P.waitForTimeout(350);
-      await P.evaluate(() => window.orbiflow.viewCard.close());
-    };
     /** Another surface, by its name typed into the signature's field: no link, so nothing is asked of the view. */
     const typeSig = async (sig) => {
       await P.fill('#custom-in', sig);
@@ -348,10 +316,8 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
       await rest(P).catch(() => {});
       await P.waitForTimeout(350);
     };
-    // (a hand's 5 on oooooo: the address names it)
-    await slide(5);
-    const sHand = await state(P), vHand = await numberOf(P);
-    if (!(Math.abs(vHand - 5) < 1e-9) || !/(?:^|&)reach=5(?:&|$)/.test(sHand.address)) bad.push(`a hand's 5 on oooooo: ${vHand}, ${sHand.address.slice(-50)}`);
+    const sLent = await state(P), vLent = await numberOf(P);
+    if (!(Math.abs(vLent - 5) < 1e-9) || !/(?:^|&)reach=5(?:&|$)/.test(sLent.address)) bad.push(`an address's 5 on oooooo: ${vLent}, ${sLent.address.slice(-50)}`);
     // (one of the surface's own sliders moved leaves it)
     const slid = await P.evaluate(() => {
       const el = document.querySelector('#cards input[type="range"]');
@@ -365,28 +331,23 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     await P.waitForTimeout(300);
     const vSlid = await numberOf(P), sSlid = await state(P);
     if (!slid || !(Math.abs(slid[1] - slid[0]) > 1e-6) || !(Math.abs(vSlid - 5) < 1e-9) || sSlid.chart !== 'equi') bad.push(`one of oooooo's sliders moved (${JSON.stringify(slid)}): the reach is ${vSlid}, the view ${sSlid.chart}`);
-    // (another surface chosen: the hand's 5 is kept there, and named in its address)
-    await typeSig('*642');
-    const vKept = await numberOf(P), sKept = await state(P);
-    if (sKept.chart !== 'equi' || !/642/.test(sKept.address) || !(Math.abs(vKept - 5) < 1e-9) || !/(?:^|&)reach=5(?:&|$)/.test(sKept.address) || !(Math.abs(sKept.param.start - startOf('equi', '*642')) < 1e-9)) bad.push(`∗642 typed after it: the reach is ${vKept} (its own would be ${sKept.param && sKept.param.start}), ${sKept.address.slice(-60)}`);
-    // (the slider put back near ∗642's own comes to rest on it: the number is the surface's again, the address names none)
-    await slide(startOf('equi', '*642') + 0.05);
-    const vBack = await numberOf(P), sBack = await state(P);
-    if (!(Math.abs(vBack - startOf('equi', '*642')) < 1e-9) || /reach=/.test(sBack.address)) bad.push(`the slider put back by ∗642's own: ${vBack}, ${sBack.address.slice(-60)}`);
-    // (and so the next surface opens by its own tile)
-    await typeSig('oooooo');
-    const vNext = await numberOf(P), sNext = await state(P);
-    if (!/oooooo/.test(sNext.address) || !(Math.abs(vNext - startOf('equi', 'oooooo')) < 1e-9) || /reach=/.test(sNext.address)) bad.push(`oooooo typed after that: ${vNext}, ${sNext.address.slice(-60)}`);
-    // (a hand's number again, then a link that names none: the link's surface opens by its own tile)
-    await slide(4);
-    await P.evaluate(() => { window.location.hash = '#k=3333&print=pebbles&chart=equi'; });
-    await rest(P).catch(() => {});
-    await P.waitForTimeout(300);
-    const vLink = await numberOf(P), sLink = await state(P);
-    if (sLink.chart !== 'equi' || !(Math.abs(vLink - startOf('equi', '3333')) < 1e-9) || /reach=/.test(sLink.address)) bad.push(`a link to 3333 with no number, after a hand's 4: ${vLink}, ${sLink.address.slice(-60)}`);
+    // (another surface typed, and the first one again: each opens by its own tile, and stays in the view)
+    for (const sig of ['*642', 'oooooo']) {
+      await typeSig(sig);
+      const v = await numberOf(P), s = await state(P);
+      if (s.chart !== 'equi' || !s.address.replace('∗', '*').includes(sig) || !(Math.abs(v - startOf('equi', sig)) < 1e-9) || /reach=/.test(s.address)) bad.push(`${sig} typed after it: ${v} (its own is ${startOf('equi', sig)}), ${s.address.slice(-60)}`);
+    }
+    // (a link with a number, and the same without one)
+    for (const [more, want] of [['&reach=4', 4], ['', startOf('equi', '3333')]]) {
+      await P.evaluate((m) => { window.location.hash = '#k=3333&print=pebbles&chart=equi' + m; }, more);
+      await rest(P).catch(() => {});
+      await P.waitForTimeout(300);
+      const v = await numberOf(P), s = await state(P);
+      if (s.chart !== 'equi' || !(Math.abs(v - want) < 1e-9) || /reach=/.test(s.address) !== !!more) bad.push(`a link to 3333${more || ' with no number'}: ${v}, ${s.address.slice(-60)}`);
+    }
     await ctx.close();
     ok(bad.length === 0,
-      'each view opens with the number its surface\'s tile gives it, in the four views on ∗642, 3333 and oooooo (the equidistant disc at 2, 2.75 and 7.7: large tiles far out, small ones near), and the address names no number; a hand\'s 5 is in the address, lasts through one of the surface\'s own sliders and through another surface typed in; the slider put back by that surface\'s own number rests on it, and the next surface then opens by its own tile; a link that names no number opens by the surface\'s',
+      'each view opens with the number its surface\'s tile gives it, in the four views on ∗642, 3333 and oooooo (the equidistant disc at 2, 2.75 and 7.7: large tiles far out, small ones near), and the address names no number; one that an address gives lasts through the surface\'s own sliders, and the next surface typed in opens by its own tile, as does a link that names none',
       bad.length ? bad.join(' | ') : '(the equidistant disc opens at: ' + told.join(', ') + ')');
   }
   ok(errors.length === err0, 'no error on the page', errors.slice(err0, err0 + 3).join(' | '));

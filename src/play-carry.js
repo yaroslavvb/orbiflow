@@ -4,10 +4,13 @@
 //   ownStep(step)   a step of the hyperbolic plane that Play makes itself. → whether the page has let the picture move
 //   ride(S)         page-camera.js tells of every step S here, whoever made it
 //   reframe(S)      and that the picture is told in another frame from now on, which no hand and no Play has moved
+//   carryTurn(M)    and of every motion M of any surface: a turn that was tapped goes on about its own mark
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
 //   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next
 
 import { isHalfPlane } from './plan-pattern.js';
+import { isStripChart } from './strip-chart.js';
+import { stripPlayLine } from './band-line.js';
 import { apply3, transpose3 } from './gl-math.js';
 import { refoot, tooFar } from './play-keep.js';
 import { rideAlong } from './play-blend.js';
@@ -74,12 +77,28 @@ export function createPlayCarry({ deps, state, view }) {
     if (!q.F || !(q.len > 0) || q.slipped || isHalfPlane(deps.page.view.chartKind)) return;
     // (named from the foot of the middle at each step: a long slide along the line, two fingers going on and on,
     // would otherwise take the frame's own point far off, where a step along the line loses its digits)
-    const r = refoot(mul(S, q.F));
+    const r = isStripChart(deps.page.view.chartKind) ? stripPlayLine(q.F) : refoot(mul(S, q.F));
     if (!r) return;
     if (tooFar(r.d, q.farWas)) { q.slipped = true; return; }
     q.F = r.F;
     q.Fi = r.Fi;
     q.rode = (q.rode || 0) + 1;
+  }
+
+  /**
+   * The picture has gone by the motion M, whoever made it. A turn that a tap has begun goes on about its own mark, wherever that is now; its own steps leave the mark where it is. (A zoom about a place slides the plane, and turns the
+   * ball, so that this stays under the hand, and where a mark is tapped twice it comes in the middle of that turn: two-taps.js. Until Mon 28 Dec 2026 the turn went on about where the mark had been on the screen.)
+   */
+  function carryTurn(M) {
+    const q = state.play;
+    if (!q || q.kind === 'go') return;
+    if (q.kind === 'round') {
+      const x = apply(M, q.X), r = Math.hypot(x[0], x[1]);
+      if (r > 1e-12 && Number.isFinite(r)) q.X = [x[0], x[1], r];
+      return;
+    }
+    const { kind } = deps.page.view.m, p = kind === 'E' ? apply(M, [q.p[0], q.p[1], 1]).slice(0, 2) : kind === 'S' ? apply3(M, q.p) : unitPt(apply(M, q.p));
+    if (p.every(Number.isFinite)) q.p = p;
   }
 
   /**
@@ -141,5 +160,5 @@ export function createPlayCarry({ deps, state, view }) {
     if (q.axis || q.orbitAt || (q.t && !q.pan)) q.viewWas = m.st.view.slice();
   }
 
-  return { ownStep, ride, reframe, carryPlay, leaveView };
+  return { ownStep, ride, carryTurn, reframe, carryPlay, leaveView };
 }

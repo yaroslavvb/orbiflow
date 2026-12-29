@@ -4,7 +4,7 @@
 //
 // The table is short, and what it says must be true of the page: a print on it is drawn in a radial view by the
 // painter it names, and that painter has the radial projection in its shader; a print off it is one the page shows
-// gray in the view's card, takes from no link, and leaves a radial view for when it is chosen. So these tests hold
+// gray in the list of views, takes from no link, and leaves a radial view for when it is chosen. So these tests hold
 // (1) the table against every print the page offers, each on one side with its reason; (2) each painter the table
 // names against the code that gives it a radial pass; (3) the page against the plan: it asks radialViewDraws in one
 // place (page-ask.js, radialRefused), asks that wherever a radial view meets a print, and keeps no list of its own.
@@ -97,10 +97,10 @@ test('the page asks the plan in one place, each place a radial view meets a prin
   assert.equal((page.match(/radialViewDraws\(/g) || []).length, 1, 'one use of the plan: radialRefused (page-ask.js)');
   assert.match(page, /const radialRefused = \(chart\) => isKind\('H'\) && isRadialChart\(chart\) && !radialViewDraws\(page\.print\.kind\);/);
   assert.doesNotMatch(page, /RADIAL_PRINTS|radialDraws\b/, 'no list or rule of the page\'s own');
-  // a view that the print is not drawn in is not taken, and is gray in the lists of views; a print that the view does not draw leaves the view
+  // a view that the print is not drawn in is not taken, and is gray in the list of views; a print that the view does not draw leaves the view
   assert.match(page, /if \(!geometry \|\| radialRefused\(kind\)\) return;/, 'setChart refuses a radial view under a print it does not draw');
   assert.match(page, /const whyNotView = \(chart\) => \(radialRefused\(chart\) \? 'Not with this print' : ''\);/, 'the gray options say why');
-  assert.equal((page.match(/whyNot: (?:\(id\) => whyNotView\(id\)|whyNotView)/g) || []).length, 2, 'the views\' note and the view\'s card have them gray');
+  assert.equal((page.match(/whyNot: \(id\) => whyNotView\(id\)/g) || []).length, 1, 'the list of views has them gray, short or long (test/views-list-forms.test.js)');
   assert.match(page, /if \(radialRefused\(page\.view\.chartKind\)\) \{ setChart\('disc', true\);/, 'setPrint goes back to the disc');
   assert.match(page, /if \(radialRefused\(page\.view\.chartKind\)\) \{ page\.view\.chartKind = 'disc';/, 'and so does an address that names both');
 });

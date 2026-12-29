@@ -48,7 +48,7 @@ These objects go from module to module.
 | `tc` | An assignment of Time + Color, by generator for the link and by wall for the shaders | [time-color.js](time-color.js) |
 | copy | Four numbers of a tile: the shift of its inks, the delay and the direction of its clock, and its hand | [copies.js](copies.js) |
 | `state` | Every choice as the thing itself: a print, a chart, a path or a place | [state.js](viewer/state.js) |
-| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`. For Play the `course`, its place on the path, and the `way` along it | [camera.js](camera.js) |
+| pose | Where the viewer stands. The `matrix` into the tile, the `copy` there, `zoom` and `pan`, and the turn of a `ball` that the tile lies on. For Play the `course`, its place on the path, and the `way` along it | [camera.js](camera.js) |
 | picture | The record of one picture. The head of its module lists who writes which field, and `mini.frame()` in the console gives the last one | [picture.js](viewer/picture.js) |
 
 Points are columns, matrices are row-major, and a line is the covector that vanishes on it. This holds on the unit sphere, on the plane z = 1 and on the hyperboloid, so most code never asks which geometry it is in.
@@ -68,6 +68,7 @@ A folder holds the private parts of the module that it is named after: only `sur
 | How the hand moves the picture | [input.js](input.js), with the [contacts](input/contacts.js), the [wheel](input/wheel.js), the [trail](input/trail.js) that both read and how a hand [lets go](input/release.js). [gestures.js](test/gestures.js) says where the full app takes a view under seventeen gestures |
 | How a picture shows motion | [timing.js](timing.js) for its moment, [shutter.js](shutter.js) for its exposure, [smear.js](render/smear.js) for the passes after the first |
 | How fine a picture is on a slow graphics card | [fineness.js](render/fineness.js) |
+| What is small in a flat pattern on a ball | [swatch.js](render/swatch.js) |
 | What is painted | [prints/](prints/), [palette.js](palette.js), [render.js](render.js) |
 | The generators on the picture | [marks.js](surface/marks.js) for what stands for them, [marks.js](render/marks.js) for how it is drawn |
 | The pieces in Quotient | [tiles.js](surface/tiles.js), and [tiles.js](surface/hyperbolic/tiles.js) for pairs of pants |
@@ -155,7 +156,11 @@ mini.link();
 
 A pixel is a point of the screen, of the chart in view radii, of the model and at last of the cell. The fold crosses the most violated wall again and again, and each crossing acts on the inks, the clock and the hand of the copy. The camera folds itself home in the same order, in doubles. How much a pixel covers is measured before the fold, so a seam between two cells does not widen the blur. A shader has seven digits, and a matrix that leads far out spends them all. So what the shader folds is a frame that stands at the pixel, as four numbers that a matrix would hold products of. They are seen from halfway between the eye and the middle of the cell. That keeps rounding under a pixel in the widest cells and up a cusp.
 
-**The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So a line is as thin at any zoom. The mark of a point is light with a dark line around it, which shows on every ink. It is as large at any zoom in the middle of a chart, and shrinks with the pattern from there on.
+**The generators on the picture.** A mirror is a line. A slide or a glide shows its axis, a closed line on the surface that runs through the cell once, or a few times in a funnel. A turn and a corner wear the mark of their order, and a cusp is a dot on the rim. Each has a frame in the cell, and a pixel finds its distance to it there, in pixels of the screen. So a line is as thin at any zoom. The mark of a point is light with a dark line around it, which shows on every ink. It is as large at any zoom in the middle of a chart, or on Riemann’s sphere where copies are largest in sight, and shrinks with the pattern from there on.
+
+**A plane on a ball.** The projective disc shows a plane from the middle of a ball that lies on it, and Riemann’s sphere has all of it on the ball, with one pole for all that is infinitely far. A hand rolls that ball, any way round, and the plane stays where it is on it. Play moves the plane, and the ball stands. So a view has a `ball` beside its `matrix`, and the chart gets both.
+
+Toward that pole the copies get smaller than a pixel, and too many walls lie on the way there to cross them one by one. So a point first goes home by whole steps of the lattice, which only shift its ink and its clock. And a picture reads what is small from a swatch, a picture of the flat plane that is made just before it. That has one repeat of the pattern with all its inks and clocks, kept as light and in all sizes. So any print ends in an even tone around the pole, the mean light of its small copies. When Play takes the view over a wall the swatch stays where it was on the pattern, or its texels would lie another way and small copies would leap.
 
 **The strip of a frieze.** In a symbol that costs two an infinite order is an end, where the surface goes on for ever. We cut it there, at a rim one unit from the middle of its strip. The rims are walls of the cell, and the fluid, the stones and the fold take them for mirrors. But they are no motions of the group, so no generator, relation or color knows of them. The strip lies level at all times. So its two charts draw it up to its rims, as others draw a disc. The ring closes about eight periods of it, so many that the inks and the clock meet.
 
@@ -206,13 +211,13 @@ In Chrome and in the iPad app a picture is drawn right after the browser has tak
 
 **A card that cannot keep up gets fewer pixels.** It is behind when it is still busy with the last picture as the next one is due. When that goes on for three seconds and pictures come late for it, the picture goes down to half as many pixels, and to half of those if that is not enough. It does so by a little at a time, within a quarter of a second, and stays that soft until another view is opened. Safari does not tell that the card is behind, so there it keeps them all.
 
-**The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
+**The hand feels as in the full app.** A picture comes softly after a finger, through two stages of 24 ms, and through shorter ones after a mouse or two fingers. A finger holds the point of the picture under it. Two fingers move the middle as far as they go, and they turn and zoom about the place between them. On Riemann’s sphere a hand rolls the ball, and there two fingers hold a point as well. A scroll goes as far as it is long, however close the rim is. When the hand lets go, the picture runs on as fast as it was at the very end and rests a second or two later. In the hyperbolic plane it depends on where the picture stands how it is turned, and not on the way there, so a hand that goes round and round does not turn it. `node tools/mini-feel.mjs` in the repository sends the same fingers through the code of both apps.
 
 **A mouse drags the picture and its wheel zooms.** With Shift the wheel turns it. On a trackpad two fingers slide it and a pinch zooms. There a slide with Shift turns the picture, and one with Cmd, Ctrl or Alt zooms.
 
 **The keyboard has four keys.** Space pauses, R goes to the middle, G shows the generators on the picture, and Esc brings the toolbar back.
 
-**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. A motion that is chosen in its card starts it at once.
+**Play goes on under the hand.** It gathers its pace in a third of a second, and a flick gives it a new direction. On Riemann’s sphere a flick only rolls the ball, and Play keeps its line on it. A motion that is chosen in its card starts it at once.
 
 **Play goes from center to center.** The dial in its card has a light dot for each way from the center in the middle of the view to the next ones of its kind. At pace 1 each takes one period, and so does a mirror, from its highest corner to the next one. So a dot that is pressed as a flower opens leads from one open flower to another. Where the clock of the next copy is late, the way there takes just as long, or a period more where that is less than a half. When another dot is pressed on the way, Play leads the view over to the new line within a second and keeps the time. Behind a center of odd order, such as ∗7 in ∗237, a line does not go on in the same steps. There only the first of the next centers comes on time.
 
@@ -237,8 +242,9 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `play`, `paused`, `marks` | `1` for on | `0` |
 | `rate` | Pace | `1` |
 | `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.2` |
-| `camera` | The whole pose, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
-| `v`, `z`, `pan` | The place in a link of the full app, read and never written. With a `ball` of its own, `v` alone | |
+| `camera` | The whole pose but its ball, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
+| `ball` | The turn of Riemann’s sphere, a quaternion as in the full app | leaning back, for a rosette upright |
+| `v`, `z`, `pan` | The place in a link of the full app, read and never written | |
 
 ## What is left out
 
@@ -246,8 +252,8 @@ The full app has all of this.
 
 - **Surfaces.** Cuts, twists and flat metrics of one’s own, and mirrors that half a funnel interrupts, which it writes with a |. A surface with funnels opens like any other here, and not along a closed line.
 - **Time + Color.** A second set of generators, and permutations of the colors that are no shift.
-- **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
-- **Play.** On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
+- **Charts.** Klein’s disc, the equidistant, the equal-area and the soft one, the upper half-plane, the inverted plane, and for a ball Lee’s map and the equal-area disc. The log-radial disc reaches as far as suits the surface, and no slider changes that. No card has a slider for the zoom and a dial for the turn. The hand does both, a press on View has all charts, and Centre held down has the places.
+- **Play.** On Riemann’s sphere it rolls the ball itself, where here the plane goes over a ball that stands. On its dial the closed lines that pass near the middle, so that a surface without centers has the compass alone. The pace has seven keys and no slider, and a link takes any other.
 - **Prints.** Of its Jets the soft rims and the glow, the swirl that it adds to the fluid, the sparks, the fluid of its own inside a cusp, the second grid under a deep zoom and the brighter rim. In Pebbles the bands along a handle, a crosscap, a plain mirror or a funnel, where single stones lie here. In Quotient the ends of the strips on a tube, which run to the rim.
 - **Links.** The history of the fluid, the deep zoom and the extra Peirce offsets.
 

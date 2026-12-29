@@ -236,10 +236,6 @@ export function exactAreaOf(sigOrText) {
     dimT: cl.dimT,
   };
 
-  if (sig.colorSym === 'star238c') {
-    out.note = 'Geometric tile is ∗238 (area π/24); the index-3 color-preserving subgroup ∗248 has area π/8.';
-  }
-
   return out;
 }
 
@@ -442,9 +438,7 @@ export function orbifoldKindOf(sigOrText, cat = '', sub = '') {
     return {
       kindGroup: 'triangles',
       kindLabel: 'Compact reflection triangle',
-      kindNote: sig.colorSym === 'star238c'
-        ? 'Geometric tile is ∗238 (π/24); index-3 color-preserving subgroup ∗248 has area π/8.'
-        : 'Rigid hyperbolic triangle bounded by three mirrors.',
+      kindNote: 'Rigid hyperbolic triangle bounded by three mirrors.',
     };
   }
   if (!mirrors.length && !H && !X && orders.length === 3) {

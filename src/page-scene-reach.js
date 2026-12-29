@@ -9,10 +9,11 @@
 
 import { cuspDepth, cutsOf, funnelDepth } from './model.js';
 import { chartGeom, isRadialChart, radialSeen } from './chart.js';
+import { isStripChart } from './strip-chart.js';
 import { radialAcross } from './radial-chart.js';
 import { listedRound, riemannConeRadius, riemannLineRadius } from './euclid-chart.js';
 import { areaOfState, cusped, funnelled } from './tree.js';
-import { straightRim, asBall } from './chart-kinds.js';
+import { straightRim, liesLevel, asBall } from './chart-kinds.js';
 import { usesScrollLayout } from './print-kinds.js';
 import { marksSeenTo } from './marks.js';
 import { getSceneMeta, reachOf } from './pattern.js';
@@ -31,6 +32,8 @@ import { sheetOf } from './tile-sheet.js';
 const TILE_PX = 4, STRETCH_PX = 4.8;
 /** The most a radial view's scene goes out, whatever the screen: past it the numbers of a copy's frame wear thin. */
 const RADIAL_MOST = 9.6;
+/** And the most that the geodesic strip's does: his widest window at that view's least zoom, and so far more as a piece of a print reaches. */
+const STRIP_MOST = 14;
 /** How many tiles, about, are walked in a radial view for the cells that reach into it from past its rim. */
 const PAST_RIM = 2000;
 /**
@@ -112,6 +115,7 @@ export function createPageSceneReach({
     const print = page.print;
     if (m.kind === 'E') return Math.min(20 / (disc.cellScale || 1), disc.radius());
     if (m.kind === 'H' && isRadialChart(page.view.chartKind)) return radialReach().walk;
+    if (onStrip()) return stripReach();
     let reach = 0;
     const collar = page.pane.collar;
     if (strandy() && collar && m.kind === 'H') for (const p of collar) if (p && p.reach > reach) reach = p.reach;
@@ -135,10 +139,23 @@ export function createPageSceneReach({
     return Math.min(7.4, Math.max(whole, cuff, before, cut, disc.radius() + Math.max(glPad, strandy() ? reach - 0.65 : 0)));
   }
 
+  const onStrip = () => page.view.m.kind === 'H' && isStripChart(page.view.chartKind);
+  /**
+   * The geodesic strip goes on along its line, on which every copy stands, to the pane's two sides: so far the list goes, and as much farther as a piece of the print reaches from the place that it is listed by.
+   * (It is made for the surfaces whose copies stand in a row: there are few of them however far it goes.)
+   */
+  function stripReach() {
+    const { print, pane: { collar } } = page;
+    let reach = 0;
+    if (strandy() && collar) for (const p of collar) if (p && p.reach > reach) reach = p.reach;
+    if (figured(print.kind)) for (const size of [...print.size, ...print.cornerSize]) reach = Math.max(reach, 0.83 * size);
+    return Math.min(STRIP_MOST, getDisc().radius() + reach);
+  }
+
   /** (a small pane beside the figure needs no more than this; where it paints the surface, what it leaves out is black on a handle) */
   function sceneEnd() {
     const r = sceneRadius(), isSmall = both() && page.layout.mainTab === 'surface' && page.print.torusMode !== 'paint';
-    return isSmall && !(page.view.m.kind === 'H' && isRadialChart(page.view.chartKind)) ? Math.min(r, 3.6) : r;
+    return isSmall && !(page.view.m.kind === 'H' && isRadialChart(page.view.chartKind)) && !onStrip() ? Math.min(r, 3.6) : r;
   }
 
   /**
@@ -195,7 +212,7 @@ export function createPageSceneReach({
     if (slimFluid) {
       const hasArcs = m.kind === 'H' && cutsOf(m).some((c) => c.arc !== undefined);
       rBase = Math.min(rBase, hasArcs ? 3.8 : 3.4);
-    } else if (want.sliding && !radial && (!disc.chainGL() || lodGov.jsEma >= 6 || (governor && governor.tier >= 2))) {
+    } else if (want.sliding && !radial && !onStrip() && (!disc.chainGL() || lodGov.jsEma >= 6 || (governor && governor.tier >= 2))) {
       // Only trim scene radius during slider drag on slow/low-tier/2D paths using a smooth asymptotic cap
       // so fast WebGL2 Voronoi/chainmail never pops outer rings when grabbing a Twist or Length slider.
       // (in a radial view what lies past 4.6 is not a pixel at the rim: it is a part of the picture)
@@ -301,7 +318,7 @@ export function createPageSceneReach({
     // (the band reaches as far behind a slide as before it, at the size its middle has: no side of it is left out. Nor is one
     //  of a radial view, whose rim is no farther than its tiles are large)
     const chartKind = page.view.chartKind;
-    const wanted = m.kind === 'H' && chartKind !== 'band' && !isRadialChart(chartKind) && !m.st.elementary && !preRaw && !paneOn && lodGov.jsEma > 4.5 && lodGov.lod >= 0.25 && lodGov.hasDir;
+    const wanted = m.kind === 'H' && !liesLevel(chartKind) && !isRadialChart(chartKind) && !m.st.elementary && !preRaw && !paneOn && lodGov.jsEma > 4.5 && lodGov.lod >= 0.25 && lodGov.hasDir;
     if (!wanted) return null;
     const rBack = Math.max(Math.min(rFront, 4.4), rFront - 0.55 * Math.min(1, (lodGov.jsEma - 3.5) / 5.0));
     return { ux: lodGov.ux, uy: lodGov.uy, rFront, rBack, zFront: Math.cosh(rFront), zBack: Math.cosh(rBack), stats: getProtoStats() };
@@ -343,7 +360,8 @@ export function createPageSceneReach({
 
   /** In the other views the copies too small to see are left out, by the pixels a thing of size 1 has where they lie. */
   function scaleCullOf({ m, disc, preRaw, moving, paneOn, inLodStill, few, mirrorsUnder }, uhpCull, radial) {
-    const wanted = m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill;
+    // (none is on the geodesic strip: along its line they are as tall at the pane's sides as in its middle)
+    const wanted = m.kind === 'H' && !uhpCull && !preRaw && !paneOn && !inLodStill && !onStrip();
     const box = wanted ? disc.rect() : null;
     const Rpx = disc.Rpx ? disc.Rpx() : (box ? 0.5 * Math.min(box.width, box.height) : 0);
     if (!(wanted && Rpx > 0)) return null;

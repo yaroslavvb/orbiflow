@@ -171,12 +171,18 @@ export const depthOf = (i, count, over) => (over ? -0.9 + (0.8 * i) / count : la
 export function createEdgePass(gl, { p, u }) {
   const FLOAT = gl.FLOAT, row = 48;
   // Two layouts: a mesh on its way has a stretch to an instance; the copies have a copy to an instance, and the tile's stretches four corners each.
-  const lines = gl.createBuffer(), inks = gl.createBuffer(), corners = gl.createBuffer(), order = gl.createBuffer(), copies = gl.createBuffer();
+  const corners = gl.createBuffer(), order = gl.createBuffer(), copies = gl.createBuffer();
   const attr = (i, size, stride, from, per) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, FLOAT, false, stride, from); gl.vertexAttribDivisor(i, per); };
-  const onWay = gl.createVertexArray();
-  gl.bindVertexArray(onWay);
-  gl.bindBuffer(gl.ARRAY_BUFFER, lines); attr(0, 4, 32, 0, 1); attr(1, 4, 32, 16, 1);
-  gl.bindBuffer(gl.ARRAY_BUFFER, inks); attr(2, 4, 16, 0, 1);
+  const onWay = () => {
+    const on = { vao: gl.createVertexArray(), lines: gl.createBuffer(), inks: gl.createBuffer(), opening: null, look: null, ends: null, at: null };
+    gl.bindVertexArray(on.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, on.lines); attr(0, 4, 32, 0, 1); attr(1, 4, 32, 16, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, on.inks); attr(2, 4, 16, 0, 1);
+    return on;
+  };
+  // (the sheet's own border, and the globe's outline, which a ball that has drawn back has in the same picture. While they had the one pair of buffers each put the other out, and the card was handed both anew, 13 kB, with every picture
+  // under a hand: Mon 28 Dec 2026)
+  const border = onWay(), round = onWay();
   const flat = gl.createVertexArray();
   gl.bindVertexArray(flat);
   gl.bindBuffer(gl.ARRAY_BUFFER, corners); attr(0, 4, row, 0, 0); attr(1, 4, row, 16, 0); attr(2, 4, row, 32, 0);
@@ -186,7 +192,7 @@ export function createEdgePass(gl, { p, u }) {
   // (and a third: the borders that lie in the disc as they are, of the copies whose places the card's numbers cannot tell: open-landed.js, lines. Laid out as the first)
   const lying = gl.createVertexArray(), lain = gl.createBuffer(), lainInks = gl.createBuffer();
   const lyingFrom = (i) => { gl.bindBuffer(gl.ARRAY_BUFFER, lain); attr(0, 4, 32, 32 * i, 1); attr(1, 4, 32, 32 * i + 16, 1); gl.bindBuffer(gl.ARRAY_BUFFER, lainInks); attr(2, 4, 16, 16 * i, 1); };
-  const held = { opening: null, inks: null, ends: null, at: null, flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0, lines: null, lineInks: null };
+  const held = { flat: null, flatInks: null, plan: null, some: null, made: -1, over: false, count: 0, lines: null, lineInks: null };
   let ends = new Float32Array(0);
 
   const inkOf = (look, kind, copy) => (kind === RIM ? [...look.rim, WIDE.rim] : kind === MIRROR ? [...look.mirror, copy ? WIDE.copyMirror : WIDE.own] : copy ? [...look.copy, WIDE.copy] : [...look.seams[kind % look.seams.length], WIDE.own]);
@@ -224,21 +230,22 @@ export function createEdgePass(gl, { p, u }) {
     const opening = mesh ? edges.opening : edges.lying ?? edges.opening, uv = edges.uv ?? own, n = opening.kind.length, at = mesh ? t : `flat ${frame.f.ball}`;
     if (!n || !(left > 0)) return;
     const { pos, norm } = mesh || {}, look = inksOf(frame.theme);
-    gl.bindVertexArray(onWay);
+    const on = edges === OUTLINE.edges ? round : border;
+    gl.bindVertexArray(on.vao);
     // (where nothing has moved they are on the card already)
-    if (held.ends !== opening || held.at !== at) {
-      held.ends = opening; held.at = at;
+    if (on.ends !== opening || on.at !== at) {
+      on.ends = opening; on.at = at;
       if (ends.length < 8 * n) ends = new Float32Array(8 * n);
       for (let i = 0, k = 0; i < 2 * n; i++, k += 4) {
         const v = opening.ends[i];
         if (pos) { ends[k] = pos[3 * v]; ends[k + 1] = pos[3 * v + 1]; ends[k + 2] = pos[3 * v + 2]; ends[k + 3] = Math.min(1, Math.hypot(norm[3 * v], norm[3 * v + 1], norm[3 * v + 2])); }
         else { ends.set(placeAt(frame.f.ball, uv[2 * v], uv[2 * v + 1]), k); ends[k + 3] = opening.past?.[i >> 1] ? -1 : 1; }
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, on.lines); gl.bufferData(gl.ARRAY_BUFFER, ends.subarray(0, 8 * n), gl.DYNAMIC_DRAW);
     }
-    if (held.opening !== opening || held.inks !== look) {
-      held.opening = opening; held.inks = look;
-      gl.bindBuffer(gl.ARRAY_BUFFER, inks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...opening.kind].flatMap((k) => inkOf(look, k, false))), gl.STATIC_DRAW);
+    if (on.opening !== opening || on.look !== look) {
+      on.opening = opening; on.look = look;
+      gl.bindBuffer(gl.ARRAY_BUFFER, on.inks); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from([...opening.kind].flatMap((k) => inkOf(look, k, false))), gl.STATIC_DRAW);
     }
     begin(frame, camera, { left, place, over, pale });
     for (let i = 0; i < 3; i++) gl.vertexAttrib4f(3 + i, STILL[3 * i], STILL[3 * i + 1], STILL[3 * i + 2], [depth, much, 0][i]);
@@ -320,10 +327,10 @@ export function createEdgePass(gl, { p, u }) {
     /** The first draw of the one layout, and of the other (gl3.js, "what the stage is made of, and when"): nothing, in one place. */
     first(copied) {
       gl.useProgram(p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindVertexArray(copied ? flat : onWay);
-      for (const b of copied ? [corners, copies] : [lines, inks]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
+      gl.bindVertexArray(copied ? flat : border.vao);
+      for (const b of copied ? [corners, copies] : [border.lines, border.inks]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, 4 * row, gl.STATIC_DRAW); }
       if (copied) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, 24, gl.STATIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0, 1); } else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-      Object.assign(held, { opening: null, ends: null, flat: null, plan: null });
+      Object.assign(held, { flat: null, plan: null }); Object.assign(border, { opening: null, ends: null });
       end();
     },
   };

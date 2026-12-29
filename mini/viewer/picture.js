@@ -2,8 +2,9 @@
 //   viewer.js    id, now, beat, delta, time and action, its moment and what moved, and the
 //                zoom and hash that end up in its view
 //   camera.js    pose, where the view was in the middle of the exposure, with the center and the
-//                radius of its lens on the screen, smear, scale and size, for the shader, step,
-//                how many pixels it went, and blur, over how many it is spread
+//                radius of its lens on the screen, home, the motion over the walls that it has just
+//                crossed, smear, scale and size, for the shader, step, how many pixels it went, and
+//                blur, over how many it is spread
 //   here         uniforms, what the shader reads of the state, the nozzle of the Jets, view, and
 //                whether it is active, with something that moves
 //   render.js    gpu, its sizes, fineness, beside that of the screen, solved, how far a solve is,
@@ -19,11 +20,13 @@ export function pictureOf(state, shot, { hash, zoom, ...tick }) {
   const { print, scene, marks, chart, paused, playing, nozzle } = state;
   // How far the clock of the pattern goes in an exposure, in periods.
   const open = tick.delta / PERIOD;
+  // How many pixels a unit of length has where copies are largest, by which the marks go.
+  const unit = shot.scale * (chart.largest?.(shot.pose.ball) ?? 1);
   return {
     ...tick,
     ...shot,
     nozzle,
-    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit: shot.scale, open },
+    uniforms: { ...chart.uniforms, show: +marks, highlight: state.preview + 1, unit, open },
     active: !!((tick.delta && print.animated) || shot.step),
     view: { sig: scene.sig, kind: scene.kind, print: print.id, chart: chart.id, zoom, hash, paused, playing },
   };

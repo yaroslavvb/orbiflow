@@ -1,11 +1,16 @@
 // plan-late.js: the plan of a card that stays late. What it is given past the last level its class allows, and by what evidence.
 //
 //   pastClass(dev, renderer)    what lies past the class: 'least', level 3, for a small card; 'small', the levels of an integrated
-//                               card, for a desk that its card's name has locked at level 0; '' for nothing
-//   arrears(dev, look)          how far one look at the skip meter, half a second, leaves the card behind (under 0: catching up).
-//                               The governor (governor.js) sums them, and acts at 1
+//                               card, for a desk that its card's name has locked at level 0; 'softer', for every other: a softer
+//                               picture, a little at a time, before its level is touched; '' while nobody knows the card
+//   arrears(dev, look)          how far one look at the skip meter, half a second, leaves a small card or a locked desk's behind
+//                               (under 0: catching up). The governor (governor.js) sums them, and acts at 1
+//   lateness(dev, look, steps)  the same for a card that is given a softer picture, by how many steps it is softer already
+//   SOFTER, softest(dev, …)     how much softer a picture gets, step by step, and the last step that a device has
+//   softerAt(dev, tier, steps)  which of those steps a picture has at a level
+//   inkSide(res, part)          a grid of ink that has that part of its side left
+//   paneShare(tier, …)          the share of the screen's pixels, each way, that a print which is no fluid moves with
 //   hasRoom(tier, look)         whether the card could do with the level above again
-//   paneShare(tier, …)          at level 3 the share of the screen's pixels, each way, that a print which is no fluid moves with
 //
 // His ask, Wed 23 Dec 2026: "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most
 // impactful problems". On a small card levels 1 and 2 draw a picture of one size and cost the same: a UHD 600 took 55 ms for a
@@ -19,16 +24,25 @@
 // is mostly not its card's, and the level went up and down under his eyes ("I don't want to have these sharp transitions between
 // qualities while I'm looking at the picture", Mon 7 Dec 2026). So the lock holds until the card itself is plainly late.
 //
-// What his own devices draw stays as it is: an Apple card is never given anything here, whatever name the browser has for it ("Apple
-// M5", "Apple GPU"), nor is a phone's of the middle class (his Pixels). This file imports nothing, and touches no canvas, no GL, no
-// DOM and no clock.
+// A strong card is another case, and so are his own. An M4 in an iPad is through with a picture of the Jets over the whole screen in
+// less than the time that there is, until it is warm. "I'm looking at, 2222 on my iPad, and I see significant jitteriness" (Mon 28 Dec
+// 2026, 15:13): sixty pictures a second for a minute, and then forty-eight to fifty-one for four and a half more, with nothing touched.
+// The levels had no answer. Level 1 was given: at rest it takes a twelfth of the pixels off such a view, under a finger a fifth, under Play
+// and in a zoom none, and off a print that is no flow none but under a finger (`node tools/perf/budget.mjs --view '…&tier=1'`). Level 2 asks for less than half, but
+// the specks and the sparks go with it, and it was never given: it goes by runs of late frames, whose share hardly passes a sixth. He
+// was asked on Fri 25 Dec 2026, "May the iPad go softer when its graphics card can't keep up?", and answered "yes to all". Softer is
+// fewer pixels, then ink on a coarser grid, and no step that one sees ("drop gradually", Fri 11 Dec; "sharp transitions", above). And
+// when the card has had time to spare for a while the picture is a step sharper again. When: governor-softer.js.
+//
+// This file imports nothing, and touches no canvas, no GL, no DOM and no clock.
 
 const LOOK_MS = 500;                 // the governor looks at the meter twice a second (governor.js, SAMPLE_INTERVAL_MS)
 
 export function pastClass({ isPhone, gpuClass }, renderer) {
-  if (!renderer || /apple/i.test(renderer)) return '';
+  if (!renderer) return '';
+  if (/apple/i.test(renderer)) return 'softer';
   if (gpuClass === 'desktop_high') return 'small';
-  return gpuClass === 'desktop_igpu' || gpuClass === 'mobile_low' || (gpuClass === 'mobile_mid' && !isPhone) ? 'least' : '';
+  return gpuClass === 'desktop_igpu' || gpuClass === 'mobile_low' || (gpuClass === 'mobile_mid' && !isPhone) ? 'least' : 'softer';
 }
 
 /**
@@ -51,6 +65,46 @@ export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false 
 }
 
 /**
+ * The same for a card that is given a softer picture. Here it is not how much was lost that counts but how often the card was late
+ * (dCardLate; vsync.js, noteLateCard): one stop of 0.4 s, the script's or the system's, costs a dozen pictures and is no reason to
+ * draw fewer pixels.
+ *
+ * A tablet's may be late twice in five seconds, and what is more adds up: with one picture of a hundred lost it takes nineteen
+ * seconds, with two six, and with a sixth of them, as on his warm iPad, one and a half (test/late-card.test.js plays such cards). For
+ * every step that the picture is softer a little more is let go: one that loses little is not to end as soft as one that loses much.
+ *
+ * On a desk something else holds pictures up more often than its card. Where the browser can tell, the card has to have been at work
+ * with the picture before as most of the pictures of the look were begun (dAtWork): a strong one that something else held up is
+ * through with it by then. And one that tells its time (cardMs) has to take 6 ms for a picture: under that the pixels have no two ms to
+ * give, whatever else the card has to do. Where nobody can say (-1: WebKit, which begins no picture before the card is through), and
+ * on a phone, whose card may be at work for all of a picture's time and in time with each, one late time in each look is let go: what
+ * comes round twice a second is no card's doing (an extension of his browser stopped the page so until 23 Dec 2026).
+ */
+export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -1, cardMs = 0 }, softer = 0) {
+  const isTablet = isTouch && !isPhone, wasIdle = (cardMs > 0 && cardMs < 6) || (!isTablet && dAtWork >= 0 && dAtWork <= dFrames / 2);
+  const letGo = isPhone || (!isTablet && dAtWork < 0) ? 1 : 0, times = wasIdle ? 0 : Math.max(0, dCardLate - letGo);
+  return Math.min(0.5, times / 4) - (0.05 + 0.005 * softer);
+}
+
+/**
+ * How much softer a picture gets, a step at a time: the part of its width that it has left, and that of a side of its ink's grid.
+ * The pixels go first, for the ink of the Jets is coarser than they are and nobody sees them go. They are more than half of what a
+ * moving picture takes the card, and a quarter to a third of it at rest. There the ink's grids take the most (the ink itself, its
+ * sparks, and where time runs backwards the walks to the film), and that is the last step. (The Ripples have a picture of .9 to .7 of
+ * the size only while it moves, on a canvas that keeps its own.)
+ */
+export const SOFTER = Object.freeze([[1, 1], [0.9, 1], [0.8, 1], [0.7, 1], [0.7, 0.75]].map(([size, ink]) => Object.freeze({ size, ink })));
+/**
+ * The last step that a device has. A phone's ink is coarse as it is, and the Pixel 10's picture (`isLean`) has no more than 1.3
+ * pixels to a css px to begin with.
+ */
+export const softest = ({ isPhone }, isLean = false) => (isLean ? 2 : isPhone ? 3 : SOFTER.length - 1);
+/** What a picture has of that at a level: a tablet's level 2 has as few pixels as the smallest of these, and a coarser ink, by itself. */
+export const softerAt = ({ isPhone }, tier, softer) => (tier >= 2 && !isPhone ? 0 : softer);
+/** A grid of ink `res` cells a side that has `part` of its side left. */
+export const inkSide = (res, part) => (part < 1 ? 64 * Math.max(1, Math.round((res * part) / 64)) : res);
+
+/**
  * Level 2 has 2.6 times the pixels of level 3, so a card that takes under 4 ms there will take some 10 at the most. A desk's level 0
  * draws the whole window, up to eight times the pixels of its level 1, and can cost six times as much. A card that does not tell its
  * time can only be tried: it gets the level above again when it has lost no more than a card may (a twelfth, as in `arrears`) for as
@@ -61,9 +115,10 @@ export const hasRoom = (tier, { cardMs, winLost = 0, winFrames = 0 }) => (cardMs
   : winLost <= 0.08 * (winLost + winFrames));
 
 /**
- * The fluid prints have their picture's size from the level itself (fluid.drsScale, plan-governor.js); the others are drawn at the
- * screen's own pixels at every level, and on a small card a quarter to two thirds of their pictures were lost under Play. While such a
- * print moves its canvases have half the pixels; at rest it is whole again. Not under a finger: there a canvas that changes its
- * size in the middle of a drag comes up blank for a frame (WebKit, Android).
+ * The fluid prints have their picture's size from the level itself (fluid.drsScale, plan-governor.js) and from how soft it is
+ * (fluid.softer); the others are drawn at the screen's own pixels at every level, and on a small card a quarter to two thirds of
+ * their pictures were lost under Play. While such a print moves its canvases have half the pixels, or as many as its picture is soft
+ * by now (`size`); at rest it is whole again. The least of them not under a finger, and no change under one: there a canvas that
+ * changes its size in the middle of a drag comes up blank for a frame (WebKit, Android).
  */
-export const paneShare = (tier, { isTouch, isFluid }) => (tier >= 3 && !isTouch && !isFluid ? 0.7 : 1);
+export const paneShare = (tier, { isTouch, isFluid, size = 1 }) => (isFluid ? 1 : Math.min(size, tier >= 3 && !isTouch ? 0.7 : 1));

@@ -1,7 +1,8 @@
 // clocks-paint.js — the scrolls of a picture onto a canvas, from what was laid (clocks-layout.js): what each kind of copy
 // shows at a time, the empty bands, the full parts with what the fronts swept in the exposure, and the outlines.
 
-import { SCROLLS, clockPhase, clockBack, clockColour, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb, clockRimColor, clockBody, CLOCK_WHOLE } from './clocks.js';
+import { flowOf } from './tc-group.js';
+import { SCROLLS, clockPhase, clockBack, clockColour, clockColours, clockMeanInk, fillRungs, fillShare, fillSweep, fillSweepBack, sweepRungs, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb, clockRimColor, clockBody, CLOCK_WHOLE } from './clocks.js';
 import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, canonPoints } from './clocks-outline.js';
@@ -16,7 +17,8 @@ const strengthAt = (b) => (b < 0 ? 1 : clockBody(sizePx(b)));
 /**
  * What each kind of copy shows at the time t: its part of the period, its colour, and (`spans`) between which two
  * places on each ladder it is full. Halfway through its period a band is full, and every scroll of the still print
- * stands there, whatever offset in time its copy has.
+ * stands there, whatever offset in time its copy has. `empty`: the ink of its empty band, `ink` itself but where time by
+ * itself moves the colours and the band behind its front is the next round's already (`emptyColour`, the number: clocks.js, clockColours).
  */
 export function kindsAt(set, still, t, spans = false, expo = null) {
   const cls = [], phases = [], inks = [];
@@ -24,7 +26,7 @@ export function kindsAt(set, still, t, spans = false, expo = null) {
   for (let v = 0; v < set.N; v++) {
     // Several group elements can have the same offset or show the same colour.
     // Only the offset moves the fill front, and which way time runs. Keep the class order for painting.
-    const back = !still && clockBack(set, v), offset = (still || !set.m ? 0 : 2 * set.vals[v].t) + (back ? 1 : 0), colour = clockColour(set, v);
+    const back = !still && clockBack(set, v), offset = (still || !set.m ? 0 : 2 * flowOf(set)[v].t) + (back ? 1 : 0), [colour, emptyColour] = still ? Array(2).fill(clockColour(set, v)) : clockColours(set, v, t);
     if (!phases[offset]) {
       const ph = still ? 0.5 : clockPhase(set, v, t);
       if (useSweep) {
@@ -40,28 +42,31 @@ export function kindsAt(set, still, t, spans = false, expo = null) {
       }
     }
     const { ph, part, span, sweep } = phases[offset];
-    const ink = inks[colour] ??= clockInk(set.n, colour);
-    cls.push({ ph, ink, part, colour, span, sweep, back });
+    const inkOf = (c) => (inks[c] ??= clockInk(set.n, c));
+    cls.push({ ph, ink: inkOf(colour), empty: inkOf(emptyColour), part, colour, emptyColour, span, sweep, back });
   }
   return cls;
 }
 
 // ---- the empty bands and the outlines
-/** The paths a picture was laid into, colour by colour: those of the large scrolls, then those of each step of size below them. */
-function eachPaths(laid, each) {
-  laid.paths.forEach((at, colour) => { const ink = clockInk(laid.paths.length, colour); for (const s of [at, ...at.sizes]) if (s) each(s, ink); });
+/**
+ * The paths a picture was laid into, colour by colour: those of the large scrolls, then those of each step of size below them. Where time moves the colours they are laid by the kind of copy (clocks-layout.js, `byKind`), and
+ * have the ink that its empty band has now (`cls`: kindsAt): two kinds of one colour at home may be in different rounds.
+ */
+function eachPaths(laid, each, cls = null) {
+  laid.paths.forEach((at, i) => { const ink = laid.byKind ? cls?.[i].empty : clockInk(laid.paths.length, i); for (const s of [at, ...at.sizes]) if (s) each(s, ink); });
 }
 /**
  * Every scroll that is laid, empty: its own colour, thin (clocks.js, CLOCK_FAINT), a small one's as strong as the scroll is
  * there. (pole: a scroll that lies over a globe's far point, drawn inside out; see clocks-pieces.js, layLimb)
  */
-function fillEmpties(h, laid) {
+function fillEmpties(h, laid, cls) {
   eachPaths(laid, (s, ink) => {
     h.fillStyle = css(ink, CLOCK_FAINT * s.body);
     if (s.both) h.fill(s.both);
     if (s.fill) h.fill(s.fill);
     if (s.poled) h.fill(s.pole, 'evenodd');
-  });
+  }, cls);
 }
 /** And its outline. (finer: a part of a picture that the Surface wears has so many px to one of that picture's, disc.js, setPart) */
 function strokeEdges(h, laid, dark, finer = 1) {
@@ -79,6 +84,7 @@ function strokeEdges(h, laid, dark, finer = 1) {
 // come to the whole ink and no more. Laid over it instead, the full part's soft edge had the empty scroll's under it: a scroll
 // filled to the end was a little heavier at its rim than the same one of the Scrolls, and than itself in motion, where every
 // sample is the one part or the other (clocks-mesh-gl.js). `share`: how much of the ink is laid: all of it in the still print.
+// (And all of it where the empty scroll under it is of another colour, laid over that: two colours added up are neither.)
 // The small scrolls' full parts are filled by the scrolls' size: one path for those that are all there, the last, and
 // one for each step of size below them.
 const pathFor = (paths, px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
@@ -310,16 +316,17 @@ export function createClocksPaint(canvas, again = () => {}) {
    * While the picture stands, the empty scrolls and the outlines are the same at every frame: each is drawn once into a
    * picture of its own and laid down from there (a path of thousands of sides is filled and stroked once, not sixty times
    * a second: his note of Fri 11 Dec 2026, 11:48, the Clocks jerking on his phone). While it moves they are drawn
-   * straight, since the next frame has other places. false: there is nowhere to keep them.
+   * straight, since the next frame has other places. false: there is nowhere to keep them. (Where time moves the colours the
+   * empty ones are laid anew as one of them takes the next colour: once in a round of each.)
    */
-  function keepLayers(laid, W, dark) {
+  function keepLayers(laid, W, dark, cls) {
     if (!(under || (under = layer())) || !(over || (over = layer()))) return false;
-    const dpr = canvas.width / Math.max(1, W), keepKey = laid.stamp + '|' + (dark ? 1 : 0) + '|' + canvas.width + 'x' + canvas.height;
+    const dpr = canvas.width / Math.max(1, W), keepKey = laid.stamp + '|' + (dark ? 1 : 0) + '|' + canvas.width + 'x' + canvas.height + (laid.byKind ? '|' + cls.map((k) => k.emptyColour) : '');
     if (keptFor !== keepKey) {
-      for (const [cv, lay] of [[under, fillEmpties], [over, strokeEdges]]) {
+      for (const [cv, lay] of [[under, (h) => fillEmpties(h, laid, cls)], [over, (h) => strokeEdges(h, laid, dark)]]) {
         const h = sized(cv, canvas.width, canvas.height).getContext('2d');
         h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, cv.width, cv.height); h.setTransform(dpr, 0, 0, dpr, 0, 0);
-        lay(h, laid, dark);
+        lay(h);
       }
       keptFor = keepKey;
     }
@@ -329,7 +336,7 @@ export function createClocksPaint(canvas, again = () => {}) {
     const { W, H, dark, laid, still } = pr;
     // the empty scrolls, the full parts in each kind's colour, then every scroll's outline over both
     g.lineJoin = 'round'; g.lineCap = 'round';
-    const kept = !still && onScreen && laid.frames > 0 && !!laid.paths[0].both && keepLayers(laid, W, dark);
+    const kept = !still && onScreen && laid.frames > 0 && !!laid.paths[0].both && keepLayers(laid, W, dark, cls);
     const clipDisc = !!(pr.discClip && typeof g.save === 'function' && typeof g.clip === 'function' && typeof g.restore === 'function');
     if (clipDisc) {
       g.save();
@@ -342,20 +349,20 @@ export function createClocksPaint(canvas, again = () => {}) {
       if (rgb) paintRimRing2D(g, laid.rimRing, rgb);
     }
     // (SC7: a scroll of the still print is full from end to end, and has no empty part to lay under it)
-    if (kept) g.drawImage(under, 0, 0, W, H); else if (!still) fillEmpties(g, laid);
+    if (kept) g.drawImage(under, 0, 0, W, H); else if (!still) fillEmpties(g, laid, cls);
     const frontFactor = 2 * expo.dPhi * (1 + expo.soft) * SCROLLS[1].total, share = still ? 1 : 1 - CLOCK_FAINT;
     for (let v = 0; v < cls.length; v++) {
-      const k = cls[v], dotsV = laid.dots[v], emptyRgb = k.sweep ? emptyRgbOf(k.ink, ground, dark) : null;
+      const k = cls[v], { empty = k.ink } = k, dotsV = laid.dots[v], emptyRgb = k.sweep ? emptyRgbOf(empty, ground, dark) : null, isOver = empty !== k.ink, much = isOver ? 1 : share;
       const steps = [laid.items[v], ...laid.faint[v]].map((items, i) => [items, i - 1]).filter(([items]) => items && items.length);
-      if (!still) g.globalCompositeOperation = 'lighter';
-      smallFull(g, laid, v, k, share, frontFactor);
-      for (const [items, b] of steps) paintFull(g, items, b, k, share, frontFactor);
+      if (!still && !isOver) g.globalCompositeOperation = 'lighter';
+      smallFull(g, laid, v, k, much, frontFactor);
+      for (const [items, b] of steps) paintFull(g, items, b, k, much, frontFactor);
       if (!still) g.globalCompositeOperation = 'source-over';
       if (k.sweep) { smallSlices(g, laid, v, k, emptyRgb, frontFactor); for (const [items, b] of steps) paintSlices(g, items, b, k, emptyRgb, frontFactor); }
       // (a dot is as strong as its scroll is full, and fainter the smaller it is)
       if (laid.dotted) for (let b = 0; dotsV && b < FADES; b++) {
         if (!dotsV[b]) continue;
-        g.fillStyle = css(k.ink, clockStrength(k.part) * ((b + 1) / FADES));
+        g.fillStyle = css(clockMeanInk(k), clockStrength(k.part) * ((b + 1) / FADES));
         g.fill(dotsV[b]);
       }
     }

@@ -9,6 +9,7 @@ import { rgbaOverGroundToLin, parseCssColor } from './chain-gl-geom.js';
 import { rgbToLin } from './gl-math.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
+import { isStripGeom, stripToPx } from './strip-chart.js';
 
 export const DEFAULT_RING_HALF = 0.5 * EUCLID_RING_COPIES * FRIEZE_PERIOD;
 
@@ -68,7 +69,7 @@ export function fadeZ(G, sceneR) {
   // (in a radial view it ends inside the picture, where a tile is a few px wide, page-scene-reach.js, radialReach: a dark ring,
   //  and half as wide so. By a pixel's own place, not a copy's: nothing comes or goes at it as the picture moves)
   const radial = G.chartId === RADIAL_ID, end = sceneEnds(G, sceneR);
-  if (G.chartId === UHP_ID || G.chartId === BAND_ID || !(radial ? end > 1 : end > 2.5)) return null;
+  if (G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) || !(radial ? end > 1 : end > 2.5)) return null;
   return [Math.cosh(end - (radial ? 0.35 : FADE_FROM)), Math.cosh(end - FADE_TO)];
 }
 export function setFadeZUniform(gl, uFadeZ, isEuclid, G, sceneR, open = false) {
@@ -134,15 +135,21 @@ export function writeConeInst(buf, idx, px, py, r, sw, fill, stroke, nn = 0, ang
   buf[o + 12] = nn; buf[o + 13] = ang;
 }
 
+const _strip = [0, 0];
 /** Hyp Disc/UHP/Klein ball-bound frustum/scale cull; returns k0 (>= 0) or -1 if culled. */
 export function cullHypBall(frame, entry, T, minScale, pad = 0) {
   const { G, W, isDisc, isUhp, isBand, isKlein, useCull } = frame;
   if (!useCull || frame.isEuclid || G?.deep || T[8] < 1) return 0;
-  const chartId = isUhp ? UHP_ID : isKlein ? KLEIN_ID : isDisc ? DISC_ID : G?.chartId;
-  if (chartId !== DISC_ID && chartId !== UHP_ID && chartId !== KLEIN_ID && chartId !== BAND_ID) return 0;
+  const chartId = isUhp ? UHP_ID : isKlein ? KLEIN_ID : isDisc ? DISC_ID : G?.chartId, strip = !!G && chartId === RADIAL_ID && isStripGeom(G);
+  if (chartId !== DISC_ID && chartId !== UHP_ID && chartId !== KLEIN_ID && chartId !== BAND_ID && !strip) return 0;
   const p0x = T[2], p0y = T[5], p0z = T[8];
   const H = frame.H ?? G.H;
   const hasBox = Number.isFinite(W) && W > 0 && Number.isFinite(H) && H > 0;
+  if (strip) {
+    // (the ball reaches as far along the line as in the band, and off it as far as it is large; and a copy is as tall everywhere)
+    const c = 1 / Math.sqrt(1 + p0y * p0y), [x, y] = stripToPx(G, Math.asinh(p0x * c), Math.asinh(p0y), _strip), along = G.S * Math.asinh(entry.sinhMaxR * c) + pad, off = G.S * Math.asinh(entry.sinhMaxR) + pad, [rx, ry] = G.upright ? [off, along] : [along, off];
+    return hasBox && (x + rx < 0 || x - rx > W || y + ry < 0 || y - ry > H) ? -1 : G.S;
+  }
   const coshMaxR = entry.coshMaxR ?? 0.5 * (entry.maxScaleMul + entry.expNegMaxR);
   if (isBand || chartId === BAND_ID) {
     const c = 1 / Math.sqrt(1 + p0y * p0y), k0 = G.S * c;

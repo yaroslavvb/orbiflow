@@ -26,6 +26,7 @@ import { planeStood } from './riemann-sheet.js';
 import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, bindDeepUniforms, deepStepPx } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL, bindRadialUniform } from './radial-chart.js';
+import { isStripGeom } from './strip-chart.js';
 import { WAVE_ROOM, WAVE_TUNE, packWaves } from './waves.js';
 import { JET_INKS } from './jets.js';
 import { inv3, mul3, toColMajor3, turnAngle } from './gl-math.js';
@@ -242,7 +243,7 @@ void main() {
   float distRim = uDeepAxis.z > 0.5 ? deepDistRimAt(pos, uSize) : (uChart == 1 ? (pos.y - uUhp.x) : uChart == 4 ? (bandOff - 1.57079632679 * uUhp.y) : (length(pos - uCenter) - uRpx));
   float cov = clamp(0.5 - distRim * uDpr, 0.0, 1.0);
   if (cov <= 0.002) discard;
-  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out)
+  // (a radial view's rim is a circle too, but no light of far rings runs along it: the view ends there, or goes on far out. The geodesic strip, which goes with them, has none)
   bool isDiscRim = uChart == 0 || uChart == 2;
   bool isRound = isDiscRim || uChart == 5;
   float soft = isRound ? 1.0 : smoothstep(0.0, 2.0, -distRim * uDpr);
@@ -259,8 +260,9 @@ void main() {
     upp = 1.0 / (max(0.5, uUhp.y * cos(min(1.5707, bandOff / uUhp.y))) * uDpr);
   } else if (uChart == 5) {
     // (the shorter of its two scales too)
-    float r = min(length(pos - uCenter) / uRpx, 0.9995), rho = radialRho(r), along = radialDr(rho);
-    upp = 1.0 / (max(1e-5, min(along, r > 1e-4 ? r / sinh(rho) : along)) * uRpx * uDpr);
+    float r = min(length(pos - uCenter) / uRpx, 0.9995), rho = radialRho(r), along = radialDr(rho), least = min(along, r > 1e-4 ? r / sinh(rho) : along);
+    if (isStrip()) least = uRadial.z / cosh(uRadial.y * (uRadial.w > 0.5 ? pos.x - uCenter.x : pos.y - uCenter.y) / uRpx);
+    upp = 1.0 / (max(1e-5, least) * uRpx * uDpr);
   } else {
     vec2 z = (pos - uCenter) / uRpx;
     float left = max(5e-4, 1.0 - dot(z, z));
@@ -1102,7 +1104,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       if (G.deep) return deepStepPx(G.deep, W, H, scratchB).far;
       const d0 = Math.acosh(Math.max(1, scratchB[8]));
       const dRot = Math.abs(Math.atan2(scratchB[3] - scratchB[1], scratchB[0] + scratchB[4]));
-      return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID ? G.S : G.Rpx);
+      return (d0 + dRot) * (G.chartId === UHP_ID || G.chartId === BAND_ID || isStripGeom(G) ? G.S : G.Rpx);
     }
     if (domain.kind === 'E') {
       const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi;
@@ -1152,7 +1154,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
     render(args) {
       if (!active || !ready || lost || !args || !args.set || !args.domain || !args.view) return false;
       noteUse(gl);
-      const { W, H, dpr = 1, dark = true, set, domain, picToDom, view } = args;
+      const { W, H, dpr = 1, size = 1, dark = true, set, domain, picToDom, view } = args;
       if (!(W > 0) || !(H > 0) || !set.waves) return false;
       const K = domain.kind;
       // Validate geometry before resizing canvas or clearing targets so incomplete state never emits a blank frame.
@@ -1168,7 +1170,8 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       const raw = W * H * dpr * dpr, most = areaMost();
       // Keep the canvas swapchain size fixed across governor tier changes so WebKit/Android never reallocates or clears it mid-drag; scale the blur FBO when slow.
       const tier = Number.isFinite(args.tier) ? args.tier : 0;
-      const shutSlow = tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1;
+      // (and so where the page has made the picture softer for a card that is late, `size` of its width: plan-late.js, SOFTER. At rest the Ripples are one pass)
+      const shutSlow = (tier >= 2 ? 0.72 : tier >= 1 ? 0.84 : 1) * size;
       const eff = dpr * (raw > most ? Math.sqrt(most / raw) : 1) * clampScale(WAVE_TUNE.scale);
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
       // (as long as nothing stands on it the canvas has its size before the program is begun, and not in the first picture: the page stood there until the card was through with what the others had begun)

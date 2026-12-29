@@ -127,3 +127,16 @@ test('the pen leaves a line of its own width under the hand, wherever in a radia
   } finally { resetRadialParams(); }
   assert.deepEqual(said, []);
 });
+
+test('and on the geodesic strip, whose two scales go straight off its line and along it: a level way, an upright one and a loop, on the line and two units off it, wherever the strip lies', () => {
+  const pen = 9, said = [];
+  for (const sig of ['ff', '22f']) for (const [w, h] of [[W, H], [448, 875]]) for (const [s0, d] of [[0, 0], [2, 0.3], [0, 1], [-2, 1], [2, 2]]) for (const [name, step] of [['along', 14], ['off', 14], ['loop', 9]]) {
+    const on = lay(sig), G = chartGeom('geodesic', w, h, 0, 1), up = G.upright, n = name === 'off' ? 7 : 13, k = G.S / 200;
+    const way = Array.from({ length: name === 'loop' ? 29 : n }, (_, i) => { const a = (i * step) / 30, [s, t] = (name === 'along' ? [i * step - 80, 0] : name === 'off' ? [0, i * step - 42] : [30 * Math.cos(a), 30 * Math.sin(a)]).map((v) => k * v); return up ? [G.cx - d * G.S - t, G.cy - s0 * G.S - s] : [G.cx + s0 * G.S + s, G.cy - d * G.S - t]; });
+    const caps = drawn(on, G, pen, way), long = caps.map((c) => Math.hypot(c.x1 - c.x0, c.y1 - c.y0)), all = long.reduce((a, b) => a + b, 0), wide = caps.map((c) => 2 * c.r), mean = wide.reduce((s, x, i) => s + x * long[i], 0) / all, is = `${sig} on ${w} by ${h}, ${name}, ${s0} along the line and ${d} off it`;
+    // (straight along the line the strip has the pen as tall as anywhere; straight off it as wide in the mean as the hand had it, and narrower outward)
+    if (name === 'along' ? Math.max(...wide) > 1.05 * pen || Math.min(...wide) < 0.95 * pen : mean > 1.35 * pen || mean < 0.7 * pen) said.push(`${is}: ${Math.min(...wide).toFixed(1)} to ${Math.max(...wide).toFixed(1)} px, ${mean.toFixed(1)} in the mean`);
+    const off = Math.max(...caps.map((c) => beside([c.x1, c.y1], way))); if (off > 1.2) said.push(`${is}: ${off.toFixed(1)} px beside the hand's way`);
+  }
+  assert.deepEqual(said, []);
+});

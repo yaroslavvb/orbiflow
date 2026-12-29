@@ -52,7 +52,7 @@ const ALWAYS = {
 /** And at each mark of the walk, every so many frames and at the end: what is larger, or changes seldom. */
 const AT_MARKS = {
   fidelity: (o) => o.fidelity.get(), sync: (o) => o.sync.get(), latency: (o) => o.latency.get(), loop: (o) => o.loop.stats(),
-  views: (o) => o.views(), viewCard: (o) => o.viewCard.state(), centreCard: (o) => o.centre.state(), pathCard: (o) => o.path.state(),
+  views: (o) => o.views(), centreCard: (o) => o.centre.state(), pathCard: (o) => o.path.state(),
   famous: (o) => o.famous.state(), about: (o) => o.about.state(), zip: (o) => o.zip.state(), unfold: (o) => o.unfold.state(),
   clocks: (o) => o.clocks(), draw: (o) => o.draw(), tc: (o) => o.tc(), flags: (o) => o.flags.get(), knobs: (o) => o.knobs.get(),
   names: (o) => o.names(), marks: (o) => o.marks(), figures: (o) => o.figures(), layout: (o) => o.layout(), collar: (o) => o.collar(),

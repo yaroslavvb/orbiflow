@@ -428,8 +428,10 @@ test('desktop_high: locked at Tier 0 even under 50% GPU skips; manual tier(2) + 
       sync.add({ frames: 30, shown: 30, skips: 15, inTimeSkips: 15 });
       assert.equal(gov.sample(i * 500, sync), false);
     }
-    assert.equal(sync.statsCalls, 0, 'locked desktop governor must not even poll syncMon.stats()');
-    assert.equal(gov.snapshot().tier, 0);
+    // (until Mon 28 Dec 2026 a locked desk of Apple's did not even read its meter. Now it does, for a card that is late gets a softer
+    // picture there too, src/governor-softer.js: but late frames are no word of the card's, and the level stays whatever they say)
+    assert.equal(sync.statsCalls, 20);
+    assert.deepEqual([gov.snapshot().tier, gov.snapshot().softer, gov.snapshot().size], [0, 0, 1]);
     assert.equal(knob('fluid.pressureIters'), 14);
 
     // Explicit manual switch works even on desktop
@@ -823,15 +825,18 @@ test('mobile_mid adaptive governor: anticipates hard UHP motion, recovers to Hig
     assert.equal(gov.snapshot().tier, 0);
     assert.equal(gov.snapshot().reason, 'rest-recovery');
     assert.equal(knob('chain.blurTaps'), 12);
-    assert.equal(gov.snapshot().learnedMotionTier, 1);
+    // (the rest does not make the view a hard one: no frame of it was late. Until Mon 28 Dec 2026 it did, and every later gesture began
+    // at level 1, the slowest too: docs/reports/fixes-that-wait/quality-controllers.md, qc-9)
+    assert.equal(gov.snapshot().learnedMotionTier, 0);
 
-    // 4. Subsequent motion on the learned workload engages Tier 1 immediately even without hardMotion hint;
+    // 4. A slow motion of that view stays at Tier 0, and a hard one has Tier 1 again;
     //    Anti-thrash (motionFlipCount >= 2 after 1st cycle): holds Tier 1 across short rests until 12000 ms rest, then recovers cleanly.
     const tRec1 = 1000 + GOVERNOR_CONSTANTS.REST_RECOVER_MS + 50;
     const tMot2 = tRec1 + 500;
-    assert.equal(gov.noteMotion(tMot2, { workloadKey: '*552|uhp|chain', hardMotion: false }), true);
+    assert.equal(gov.noteMotion(tRec1 + 200, { workloadKey: '*552|uhp|chain', hardMotion: false }), false);
+    assert.equal(gov.noteMotion(tMot2, { workloadKey: '*552|uhp|chain', hardMotion: true }), true);
     assert.equal(gov.snapshot().tier, 1);
-    assert.equal(gov.snapshot().reason, 'motion-learned');
+    assert.equal(gov.snapshot().reason, 'motion-anticipate');
 
     // Short rest (< 12000 ms) holds Tier 1 to avoid tier-change flicker across swipes; >= 12000 ms recovers to Tier 0.
     assert.equal(gov.noteRest(tMot2 + GOVERNOR_CONSTANTS.REST_RECOVER_MS + 50), false);
@@ -843,6 +848,67 @@ test('mobile_mid adaptive governor: anticipates hard UHP motion, recovers to Hig
     assert.equal(gov.snapshot().tier, 0);
   } finally {
     gov.dispose();
+  }
+});
+
+test('a rest that is asked for until it is due brings the level back, and says when to ask', () => {
+  const PIXEL9 = 'ANGLE (ARM, Mali-G715, OpenGL ES 3.2)', on = (more = {}) => { resetFlags(); registerStandardKnobs(); return createGovernor({ renderer: PIXEL9, isPhone: true, isTouch: true, search: '', hash: '', ...more }); };
+  /** A rest from `from` on, asked for as the page asks (page-lod.js): 0.68 s after the motion, and then when it is due. The second at which the level is back, and how often it took to ask. */
+  const back = (gov, from, runs = false) => {
+    for (let t = from + 680, n = 1; n < 9; n++) {
+      if (gov.noteRest(t, { runs })) return [(t - from) / 1000, n];
+      const due = gov.restDueIn(t, { runs });
+      if (due === Infinity) return null;
+      t += due + 20;
+    }
+    return 'never';
+  };
+  const hard = on();
+  assert.equal(hard.restDueIn(0), Infinity, 'where it stands as it should there is nothing to ask for');
+  hard.noteMotion(1000, { workloadKey: 'a', hardMotion: true });
+  assert.deepEqual(back(hard, 1000), [4.02, 2]);
+  assert.equal(hard.restDueIn(9000), Infinity);
+  // (up and down twice within half a minute: twelve seconds)
+  hard.noteMotion(6000, { workloadKey: 'a', hardMotion: true });
+  assert.deepEqual(back(hard, 6000), [12.02, 2]);
+  hard.dispose();
+  // after late frames it has its own wait of 20 s as well; and a print that goes on by itself has no rest: its calm pictures bring it back
+  const late = on(), sync = makeMockSync({ by: 'shown' });
+  late.noteMotion(500, { workloadKey: 'a', hardMotion: false });
+  sync.add({ frames: 30, shown: 30, skips: 3, inTimeSkips: 3 });
+  assert.equal(late.sample(500, sync), true);
+  assert.equal(late.restDueIn(1180, { runs: true }), Infinity);
+  assert.equal(late.noteRest(30000, { runs: true }), false);
+  assert.deepEqual(back(late, 500), [20.02, 2]);
+  late.dispose();
+  // held by hand, or latched by two drops: never
+  const held = on({ search: '?tier=1' });
+  assert.equal(held.restDueIn(9e5), Infinity);
+  held.dispose();
+  const latched = on(), twice = makeMockSync({ by: 'shown' });
+  for (const t of [500, 1000]) { twice.add({ frames: 30, shown: 30, skips: 6, inTimeSkips: 6 }); latched.sample(t, twice); }
+  assert.deepEqual([latched.tier, latched.snapshot().latched, latched.restDueIn(9e5)], [2, true, Infinity]);
+  latched.dispose();
+});
+
+test('an iPad is given no level on speed alone, and one that it has from late frames is learned of the view', () => {
+  resetFlags();
+  registerStandardKnobs();
+  const ipad = createGovernor({ renderer: 'Apple GPU', isPhone: false, isTouch: true, highResTablet: true, search: '', hash: '' });
+  try {
+    for (const isFluid of [true, false]) for (const chart of ['uhp', 'band', 'klein']) {
+      assert.equal(ipad.noteMotion(1000, { workloadKey: `3333|${chart}`, hardMotion: true, hardTier: 2, isFluid }), false, `${chart}, fluid ${isFluid}`);
+    }
+    assert.equal(ipad.tier, 0);
+    const sync = makeMockSync({ by: 'handover' });
+    ipad.noteMotion(2000, { workloadKey: 'a', hardMotion: false });
+    for (let t = 2000; t <= 4000 && !ipad.tier; t += 500) { sync.add({ frames: 30, shown: 0, skips: 6, inTimeSkips: 0 }); ipad.sample(t, sync); }
+    assert.deepEqual([ipad.tier, ipad.snapshot().learnedMotionTier], [1, 1]);
+    ipad.noteRest(9000, { force: true });
+    assert.equal(ipad.noteMotion(19000, { workloadKey: 'a', hardMotion: false }), true);
+    assert.equal(ipad.snapshot().reason, 'motion-learned');
+  } finally {
+    ipad.dispose();
   }
 });
 
@@ -1679,12 +1745,14 @@ test('a strong desk keeps its lock in Chrome where the painter in sight does not
   m.gov.dispose();
 });
 
-test('his own devices are given nothing past their class, however late they are; and the laptop\'s meter is not even read', () => {
+test('his own devices get no other level past their class, however many pictures they lose; and the laptop none at all', () => {
+  // (what they get where the card itself is late: test/governor-softer.test.js. Lost pictures alone are no word of the card's)
   for (const name of ['m5Chrome', 'm5Safari', 'ipad', 'pixel9', 'pixel10']) for (const tells of [true, false]) {
     const m = moving(CARDS[name], () => 60, { tells, by: name === 'ipad' || name === 'm5Safari' ? 'handover' : 'shown' });
     const moves = m.run(600);
     assert.ok(moves.every(([, level, why]) => level <= 2 && why !== 'card-late'), `${name}: ${JSON.stringify(moves)}`);
-    if (/^m5/.test(name)) assert.deepEqual([moves.length, m.reads, m.gov.tier, m.gov.mode], [0, 0, 0, 'locked'], name);
+    assert.equal(m.gov.snapshot().softer, 0, name);
+    if (/^m5/.test(name)) assert.deepEqual([moves.length, m.gov.tier, m.gov.mode], [0, 0, 'locked'], name);
     m.gov.dispose();
   }
 });

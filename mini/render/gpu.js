@@ -35,8 +35,9 @@ export function gpu(canvas, programs = {}) {
   const F = gl.FRAMEBUFFER;
   const owned = new Set(); // what releases each field
   // A field has half floats unless it asks for something else. Not every device can filter full
-  // ones. It takes the place of an old one, and is that one if it has the same size.
-  function field(width, height, { format = 'RGBA16F', mipmaps } = {}, old) {
+  // ones. It ends at its sides or `repeats` beyond them. It takes the place of an old one, and is
+  // that one if it has the same size.
+  function field(width, height, { format = 'RGBA16F', mipmaps, repeats } = {}, old) {
     if (old?.width === width && old.height === height) return old;
     old?.release();
     const texture = gl.createTexture();
@@ -45,9 +46,14 @@ export function gpu(canvas, programs = {}) {
     gl.bindTexture(T, texture);
     gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, sampler);
     gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : sampler);
-    gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texStorage2D(T, mipmaps ? Math.floor(Math.log2(width)) + 1 : 1, gl[format], width, height);
+    const levels = mipmaps ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1;
+    for (const way of ['S', 'T'])
+      gl.texParameteri(T, gl['TEXTURE_WRAP_' + way], repeats ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    // What repeats is seen at a slant too. There the card takes two looks along the long side of a pixel. With more
+    // of them a rim is sharper at rest, and flickers when it moves.
+    const slant = repeats && gl.getExtension('EXT_texture_filter_anisotropic');
+    if (slant) gl.texParameterf(T, slant.TEXTURE_MAX_ANISOTROPY_EXT, 2);
+    gl.texStorage2D(T, levels, gl[format], width, height);
     gl.bindFramebuffer(F, buffer);
     gl.framebufferTexture2D(F, gl.COLOR_ATTACHMENT0, T, texture, 0);
     function release() {

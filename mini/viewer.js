@@ -46,8 +46,8 @@ export function viewer(canvas, display, changed) {
     if (scene !== next.scene) eye.reset(patch);
     else if (assigned) {
       // The camera stays where it is, now in the copy that has no shift and no delay.
-      const { matrix, zoom, pan, course } = eye.pose();
-      eye.reset({ pose: { matrix, zoom, pan, course } });
+      const { matrix, ball, zoom, pan, course } = eye.pose();
+      eye.reset({ pose: { matrix, ball, zoom, pan, course } });
     } else if (refit) eye.refit(chart);
     // The telemetry calls the action by the first key of the patch.
     action = Object.keys(patch)[0];
@@ -91,9 +91,8 @@ export function viewer(canvas, display, changed) {
   }
   // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
   function aim(angle) {
-    const { chart, scene } = state;
-    if (chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
-    else if (!scene.figure && Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
+    if (state.chart.along) follow(Math.abs(angle) > 90 ? 'cw' : 'ccw');
+    else if (Math.abs(shortest(angle - (eye.bearing() ?? angle))) > 6)
       change({ dir: String(degrees(angle)), placeId: null });
   }
   function preview(generator) {

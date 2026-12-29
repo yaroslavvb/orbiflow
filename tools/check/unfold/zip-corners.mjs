@@ -9,7 +9,9 @@ section('his note of Wed 23 Dec 2026, 12:38, on ∗22∗ ("if I do the zip it up
   const cases = [
     ['*22*', [2, 2]], ['*23*', [2, 3]], ['3*2', [2]], ['2*32', [2, 3]], ['2*22', [2, 2]], ['4*3', [3]], ['3*4', [4]], ['33*23', [2, 3]], ['o*23', [2, 3]], ['2*2*3', [2, 3]], ['*23*45', [2, 3, 4, 5]],
     ['o*i', [Infinity]], ['22*i', [Infinity]], ['333*i', [Infinity]], ['2*ii', [Infinity, Infinity]],
-    ['**', []], ['2*', []], ['o*', []], ['fff', []], ['xx', []], ['5.', []],
+    // (a mirror alone, which was not zipped until his note of Mon 28 Dec 2026, 14:43: with as many corners as the catalogue has, at infinity, and open in places)
+    ['*22', [2, 2]], ['*237', [2, 3, 7]], ['*288', [2, 8, 8]], ['*2222', [2, 2, 2, 2]], ['*222222', [2, 2, 2, 2, 2, 2]], ['*23i', [2, 3, Infinity]], ['*iii', [Infinity, Infinity, Infinity]], ['*22i', [2, 2]], ['*5.', [5]],
+    ['**', []], ['2*', []], ['o*', []], ['fff', []], ['xx', []], ['5.', []], ['*ii', []],
   ];
   const bad = [], beads = [], strip = [], crowds = [], late = [], said = [];
   /** How far the place p is outside a cone point's spike, px, on a ball of radius r: a wedge, as wide at its foot as the foot is. */

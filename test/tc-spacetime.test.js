@@ -547,7 +547,7 @@ test('a copy that runs backwards under an open shutter: what the band showed in 
   // the page draws by it: a class for each offset and each direction, and the painter is told which way
   const view = read('src/clocks-paint.js'), ball = read('src/clocks-ball-gl.js');
   assert.match(view, /\(back \? fillSweepBack : fillSweep\)\(ph, expo\.dPhi, expo\.soft, expo\.nSlices\)/);
-  assert.match(view, /2 \* set\.vals\[v\]\.t\) \+ \(back \? 1 : 0\)/, 'copies of one offset that run opposite ways are two classes');
+  assert.match(view, /2 \* flowOf\(set\)\[v\]\.t\) \+ \(back \? 1 : 0\)/, 'copies of one offset that run opposite ways are two classes');
   assert.match(ball, /k4\.y > 0\.5 \? -uDPhi : uDPhi/, 'the globe\'s painter is given the direction');
 });
 

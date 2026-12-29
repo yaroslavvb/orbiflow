@@ -13,7 +13,7 @@ export function createSkipWindow(C) {
   let head = 0, count = 0;
 
   // The meter's counters, as the look before found them and as this one does; `synced`: there was a look before to count from.
-  const counters = () => ({ frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, lost: 0, by: '' });
+  const counters = () => ({ frames: 0, shown: 0, skips: 0, gpuShownSkips: 0, clockSkips: 0, lost: 0, cardLate: 0, atWork: 0, cardSeen: 0, by: '' });
   let last = counters(), now = counters();
   let synced = true, lastAt = -Infinity;
 
@@ -21,8 +21,10 @@ export function createSkipWindow(C) {
     // what came since the look before, and the meter's word for who counts it
     curBy: '', dFrames: 0, dShown: 0, dSkips: 0, dGpuShownSkips: 0, dClockSkips: 0,
     // the pictures lost in it (a run of late frames is one skip above, however many pictures it cost), and what the card took for a
-    // picture, on the average: 0 where the browser does not tell, or the painter in sight does not ask it (`canTell`: it could)
-    dLost: 0, cardMs: 0, canTell: false,
+    // picture, on the average: 0 where the browser does not tell, or the painter in sight does not ask it (`canTell`: it could); and
+    // how often the card was late, however much was lost each time; how many pictures were begun while it was at work with the one
+    // before (-1: this browser cannot say, WebKit); and with how many it is known how soon it was through (0 but in WebKit)
+    dLost: 0, cardMs: 0, canTell: false, dCardLate: 0, dAtWork: -1, dCardSeen: 0,
     // which of it counts, and as what (skipEvidence)
     byShown: false, byHandover: false, touchNow: false, isDesktopIgpu: false, allowClock: false, bucketDenom: 0, bucketClockSkips: 0, bucketGpuSkips: 0,
     // the window's sums, this look included, and the share of its frames that came late by the card
@@ -62,6 +64,9 @@ export function createSkipWindow(C) {
       ? (st.clockSkips | 0)
       : (st.causes && Number.isFinite(st.causes.clock) ? (st.causes.clock | 0) : 0);
     now.lost = st.lost | 0;
+    now.cardLate = st.cardLate | 0;
+    now.atWork = Number.isFinite(st.atWork) ? st.atWork | 0 : -1;
+    now.cardSeen = st.cardSeen | 0;
     now.by = typeof st.by === 'string' ? st.by : '';
   }
 
@@ -94,6 +99,9 @@ export function createSkipWindow(C) {
     look.dClockSkips = now.clockSkips - last.clockSkips;
     // (and it takes losses back, where a screen's beat turns out to be another than the one they were counted by)
     look.dLost = Math.max(0, now.lost - last.lost);
+    look.dCardLate = Math.max(0, now.cardLate - last.cardLate);
+    look.dAtWork = now.atWork < 0 ? -1 : Math.max(0, now.atWork - Math.max(0, last.atWork));
+    look.dCardSeen = Math.max(0, now.cardSeen - last.cardSeen);
     look.cardMs = st.cardMs > 0 ? st.cardMs : 0;
     look.canTell = !!st.canTell;
     keepCounters(ts);

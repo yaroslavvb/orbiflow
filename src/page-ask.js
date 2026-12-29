@@ -10,6 +10,7 @@ import { sphereSubtype } from './sphere-chart.js';
 import { euclidSubtype, euclidZoomMax, isRosette } from './euclid-chart.js';
 import { ROSETTE_ZOOM_MIN, rosetteLocked } from './euclid-rosette.js';
 import { radialViewDraws } from './plan-views.js';
+import { liesLevel } from './chart-kinds.js';
 import { figureStyle, isStrands, isFlow, isWoven } from './print-kinds.js';
 
 /** A cut that came with the surface (a handle's waist, a mirror, a crown's neck): its card has no Join. */
@@ -44,7 +45,8 @@ export function createPageAsk(page, { fluidHasPiece }) {
   };
   const activeEuclidChart = () => { const sub = euclidSubtype(page.view.m); return sub === 'rosette' ? page.view.rosetteChart : sub === 'frieze' ? page.view.friezeChart : page.view.wallpaperChart; };
   const activeChart = () => (isKind('S') ? activeSphereChart() : isKind('E') ? activeEuclidChart() : page.view.chartKind);
-  const onBand = () => isKind('H') && page.view.chartKind === 'band';
+  /** On the band, or on the geodesic strip: the picture lies level by a line of the surface. */
+  const onBand = () => isKind('H') && liesLevel(page.view.chartKind);
   // (as the pattern is painted: while the Surface wears the print, on the plain round or flat chart and with no marks)
   const renderChart = () => paintingTorus() ? ({ H: 'disc', S: 'projdisc' }[page.view.m.kind] || 'plane') : activeChart();
   const renderSphereChart = () => paintingTorus() ? 'projdisc' : activeSphereChart();

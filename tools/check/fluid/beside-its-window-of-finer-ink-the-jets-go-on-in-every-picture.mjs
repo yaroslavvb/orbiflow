@@ -1,0 +1,38 @@
+import { section, errors, ok } from '../harness.mjs';
+import { evenPace, pageOn } from '../helpers/even-pace.mjs';
+
+// Seen by the lead in the telemetry of Mon 28 Dec 2026, 15:25 to 15:41, no note of his: he looked at the Jets of 2∗2, stereographic at 1.52, with no hand on them, and the page counted a jump in up to 50 of a thousand pictures. A
+// zoomed picture has a window of finer ink over its middle. On a ball it reaches as far as 85 degrees from there, and in that view it has a quarter of the picture whole and an eighth in part. The ball's own ink, which has all
+// the rest, was taken to be hidden by it, and went on in every second picture, or in every fifth while the card was late: the middle flowed at sixty pictures a second and all about it stood and leapt, at 30 or 12.
+//
+// The measure (even-pace.mjs): how much each small square of the picture changes from one frame to the next, and whether that is about the same in the frame after, or the square stands and leaps by turns. The list: every chart of the ball, and one far in, without colours, with
+// an offset in time and with a reversal, on a card that is late and one in time, on his laptop, an iPad and two phones, of which one begins at quality level 1; and the windows of the two planes beside them, where the piece has always gone on
+// with its window.
+const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', LATE = 14, IN_TIME = 5;
+const OF = (chart, z, sig, more = '') => `k=${sig}&chart=${chart}&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=${z}&marks=0${more}`;
+
+async function evenOn(views, what) {
+  const err0 = errors.length, bad = [], said = [];
+  for (const [name, id, hash, ms, level = 0] of views) {
+    const { ctx, page } = await pageOn(id, hash, { ms }), r = await evenPace(page, { lead: hash === HIS ? 100 : 0 }).finally(() => ctx.close());
+    const line = `${name}, ${id}, a card ${ms === LATE ? 'that is late' : 'in time'}, level ${r.level}: ${(100 * r.stands).toFixed(2)} % of what changes stands and leaps, ${r.pops} pops; ${r.moves.toFixed(1)} of 255 a frame over ${(100 * r.part).toFixed(0)} % of the picture`;
+    said.push(line);
+    // (on the build before 63 % in his view on a late card, with 6 pops in 121 pictures, and 67 on one in time; 42 in Peirce's square, 38 on Mercator's strip, 34 on Lambert's disc, 31 on Lee's triangle, 7 on the hemisphere, 5 on the globe
+    //  four times nearer, and 0.7 on the globe at 1.6, where the window leaves but a rim. 58 at the iPad's size, 46 and 39 on the two phones, 51 with an offset. Now 0.05 at the most, and on the two planes 0.02, as it was)
+    if (!(r.window && r.part > 0.05 && r.stands < 0.003 && r.pops === 0 && r.level === level && (id !== 'laptop' || r.hot === (ms === LATE)))) bad.push(`${line}${r.window ? '' : '; it has no window'}${r.level !== level || (id === 'laptop' && r.hot !== (ms === LATE)) ? '; the page takes the card for another' : ''}`);
+  }
+  ok(bad.length === 0, what, bad.length ? bad.join(' | ') : said.join(' | '));
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
+}
+
+section('The Jets of a zoomed ball go on in every picture beside its window of finer ink as they do in it, in his view of 2∗2 of Mon 28 Dec 2026 and on every chart', () => evenOn([
+  ['his view', 'laptop', HIS, LATE], ['his view', 'laptop', HIS, IN_TIME],
+  ['Peirce\'s square', 'laptop', OF('peirce', 1.8, '432'), LATE], ['Mercator\'s strip', 'laptop', OF('mercator', 1.6, '*532'), IN_TIME], ['Lee\'s triangle', 'laptop', OF('lee', 1.6, '332'), LATE],
+  ['the hemisphere', 'laptop', OF('projdisc', 1.6, '*222'), IN_TIME], ['Lambert\'s disc', 'laptop', OF('lambert', 1.6, '532'), LATE], ['the globe', 'laptop', OF('globe', 1.6, '432'), IN_TIME], ['the globe', 'laptop', OF('globe', 4, '432'), LATE],
+], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 60);
+
+section('The Jets go on in every picture beside a window of finer ink: a ball on a tablet and on a phone, with an offset in time and with a reversal, and the two planes', () => evenOn([
+  ['his view', 'ipad-chrome', HIS, LATE], ['his view', 'pixel-10', HIS, IN_TIME, 1], ['his view', 'pixel-9', HIS, IN_TIME],
+  ['432 with an offset', 'laptop', OF('stereo', 1.6, '432', '&tc=t4.1.0'), LATE], ['432 with a reversal', 'laptop', OF('stereo', 1.6, '432', '&tc=t2.r0.0'), LATE],
+  ['3333, its disc', 'laptop', 'k=3333&chart=disc&print=jets&z=2&marks=0', LATE], ['2222, the plane', 'laptop', 'k=2222&chart=plane&print=jets&z=2&marks=0', LATE],
+], 'every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 50);

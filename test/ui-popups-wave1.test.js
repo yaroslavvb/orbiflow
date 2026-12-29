@@ -76,14 +76,13 @@ test('n-1220-112505: closePopups covers every floating popup/menu and every open
   const at = js.indexOf('function closePopups(');
   assert.ok(at > 0, 'closePopups exists in page.js');
   const body = js.slice(at, js.indexOf('\n}', at));
-  for (const key of ['path', 'view', 'centre', 'tc', 'print', 'views', 'sv']) {
+  for (const key of ['path', 'centre', 'tc', 'print', 'views', 'sv']) {
     assert.match(body, new RegExp(`keep !== '${key}'`), `closePopups handles '${key}'`);
   }
   assert.match(js, /onBeforeOpen:\s*\(\)\s*=>\s*closePopups\('tc'\)/, 'tcDialog closes conflicting dialogs before opening');
   assert.match(js, /installPathPop\(\{[^}]*onOpen:\s*\(\)\s*=>\s*closePopups\('path'\)/, 'pathPop closes conflicting dialogs');
   assert.match(js, /installCentrePop\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('centre'\)/, 'centrePop closes conflicting dialogs');
-  assert.match(js, /installViewPop\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('view'\)/, 'viewPop closes conflicting dialogs');
-  assert.match(js, /onViewsNoteChange:\s*\(open\)\s*=>\s*\{\s*if \(open\) closePopups\('views'\)/, 'viewsNote closes conflicting dialogs');
+  assert.match(js, /onViewsNoteChange:\s*\(open, all\)\s*=>\s*\{\s*if \(open\) closePopups\('views'\)/, 'viewsNote closes conflicting dialogs');
   assert.match(js, /createSurfaceViews\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('sv'\)/, 'surfaceViews closes conflicting dialogs');
   assert.match(uiSrc(), /makeWay = \(\) => popups\.closePopups\('print'\);[\s\S]*?key\.addEventListener\('click', makeWay, true\);/, 'print-pick closes conflicting dialogs before opening');
 });

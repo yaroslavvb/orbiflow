@@ -14,7 +14,10 @@ import { fileURLToPath } from 'node:url';
 import { plainHalf } from '../src/tc-ui.js';
 import { barMoved, watchBar } from '../src/float-place.js';
 import { createPageMeter } from '../src/page-meter.js';
+import { makeModel } from '../src/model.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
 import { uiSrc, tcSrc } from './support/page-src.js';
+import { cardPage } from './support/card-page.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -31,12 +34,16 @@ test('n-1213-125649: plainHalf drops all instructional filler sentences across T
   assert.deepEqual(plainHalf('color', { parts: [], part: 0, turn: 0, empty: [], n: 2, here: false, generic: false }), { bare: true, note: 'No offsets here' });
 });
 
-test('n-1214-142530: Time + Color opens on Color and puts Color before Time in the tablist', () => {
-  const src = tcSrc();
-  assert.match(src, /let open = false, tab = 'color',/, 'opens on Color by default');
-  const iColor = src.indexOf('id="tc-tab-color"');
-  const iTime = src.indexOf('id="tc-tab-time"');
-  assert.ok(iColor > 0 && iTime > 0 && iColor < iTime, 'Color tab button is rendered before Time tab button');
+test('n-1214-142530: Time + Color opens on Color and puts Color before Time in the tablist', async (t) => {
+  const { createTcDialog } = await import('../src/tc-ui.js'), { pop } = cardPage(t), m = makeModel('*642'), base = baseFluidDomain(m);
+  // (Coupled is the third, where the print has it: his ask of Mon 28 Dec 2026, 18:27, "I want to have the third tab")
+  for (const [couples, tabs] of [[false, ['color', 'time']], [true, ['color', 'time', 'coupled']]]) {
+    const card = createTcDialog({ pop, page: { view: { m } }, getBase: () => base, overlay: null, still: () => false, couples: () => couples });
+    card.open();
+    assert.equal(card.state().tab, 'color', 'opens on Color by default');
+    assert.deepEqual([...pop.innerHTML.matchAll(/id="tc-tab-(\w+)"/g)].map(([, id]) => id), tabs, 'Color tab button is rendered before Time tab button');
+    card.close();
+  }
 });
 
 test('n-1214-161110: watchBar + barMoved notify all floating cards under the bar and clean up on unsubscribe', () => {

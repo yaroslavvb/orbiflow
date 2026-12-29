@@ -10,7 +10,7 @@ import { so21StepToPSU, genLog } from './vendor/motion/motion-60hz.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
 import { FLOW_H_MOST } from './fluid-shaders-flow-h.js';
 import { TAP_PITCH_PX } from './chain-gl-geom.js';
-import { radialTravelPx, zoomPivotHolds } from './exposure.js';
+import { afterZoom, besideZoom, radialTravelPx, zoomPivotHolds } from './exposure.js';
 import { flag } from './flags.js';
 import {
   toColMajor3,
@@ -30,6 +30,7 @@ import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure
 import { countPasses } from './fluid-display-metrics.js';
 import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
+import { isStripGeom } from './strip-chart.js';
 
 const ZERO_FLOW_X = Object.freeze({ k: 0, br: 0, bi: 0 });
 
@@ -206,29 +207,29 @@ function measureHypFlow(frame, M, f) {
     const Sstep = invO21Mul(M, before.M, invO21Scratch);
     f.flowX = genLog(so21StepToPSU(camera ? hypMul(hypInv(toCamera), hypMul(Sstep, toCamera)) : Sstep), 1.0);
     f.flowTravelPx = camera ? deepStepPx(camera, W, H, Sstep).far * stepOpen : hypFlowTravelPx(G, W, H, f.flowX, stepOpen, Rpx);
-    if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
+    if (radial) f.flowTravelPx += radialTravelPx(radial, G.chartId === BAND_ID || G.chartId === UHP_ID || isStripGeom(G) ? Infinity : Rpx, cx, cy, W, H, before.zoomOffsetX, before.zoomOffsetY) * stepOpen;
   }
 }
 
 // How large the moving picture is painted before the passes go over it.
 function sizeHypShutter(ctx, frame, f) {
-  const { wPx, hPx, curDpr, G, tierR, tapCap, shutOpen, baseShutScale } = frame;
+  const { wPx, hPx, wholePx, wholeDpr, G, tierR, tapCap, shutOpen, baseShutScale } = frame;
   // (the hot card and the two knobs are read at every call, in their order: each read does nothing else)
   const sBlur = hypFlowLowBlurS;
-  sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx; sBlur.hPx = hPx;
+  sBlur.tapCap = tapCap; sBlur.tierR = tierR; sBlur.gpuHot = ctx.gpuHot; sBlur.G = G; sBlur.wPx = wPx / ctx.softer.size; sBlur.hPx = hPx / ctx.softer.size;
   sBlur.displayFilterKnob = ctx.readKnob('fluid.displayFilter'); sBlur.stepRateKnob = ctx.readKnob('fluid.stepRate');
-  f.lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wPx * hPx > 6e6 && frame.mAlphaR > 0.20);
+  f.lowBlur = plan.hypFlowLowBlur(ctx.dev, sBlur) || (wholePx > 6e6 && frame.mAlphaR > 0.20);
   // Allocate shutter FBOs at full device baseline (baseShutScale) once at rest and scale the active
   // viewport + uSrcScale during movingTouch (0.75x on tablet, 0.67x on phone) for zero FBO reallocation
   // and smooth restoration at rest without any pixel-intensity discontinuity.
   f.baseW = Math.max(64, Math.round(wPx * baseShutScale));
   f.baseH = Math.max(64, Math.round(hPx * baseShutScale));
   if ((frame.leastShutScale < 1 || frame.farShutScale < 1) && f.flowX) {
-    const hiResLeast = wPx * hPx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / (wPx * hPx))) : 1.0;
+    const hiResLeast = wholePx > 4e6 ? Math.max(0.55, Math.sqrt(3.6e6 / wholePx)) : 1.0;
     // The smear is that of the place that goes the furthest. On a disc and along a strip the picture's middle goes half as far or
     // more. Across a strip it goes a sixth as far, and in a turn about it not at all: what is seen sharp there keeps its size, so
     // a long smear counts for no more than twice the middle's.
-    const px = f.stepOpen / Math.max(1e-6, shutOpen) * curDpr, smear = f.flowTravelPx * px;
+    const px = f.stepOpen / Math.max(1e-6, shutOpen) * wholeDpr, smear = f.flowTravelPx * px;
     const middle = 2 * Math.hypot(f.flowX.br, f.flowX.bi) * f.stepOpen * G.originScale * px;
     ctx.curShutScale = movingScale(smear, Math.min(frame.leastShutScale, hiResLeast), frame.farShutScale, Math.min(smear, 2 * middle));
   }
@@ -318,7 +319,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
   const { W, H, wPx, hPx, G, camera } = frame, { mainOutFbo } = F;
   const { gl, shutSharpFbo, shutTmpFbo, shutTmpSrgb } = ctx;
   const { radial, flowX, shutW, shutH } = f, { n0, n1, n2, reachT, soft } = p;
-  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, flowTapsBuf = ctx.flowTapsBuf;
+  const fp = ctx.flowFluidHP, fu = fp.u, isUhpF = G.chartId === UHP_ID || G.chartId === BAND_ID, onStrip = isStripGeom(G), flowTapsBuf = ctx.flowTapsBuf;
   gl.useProgram(fp.prog);
   const boundDisc = bindFlowProgram(ctx, frame, F, f, fu, source);
   let averaged = false;                    // (the sharp picture's own texture has the second of three passes later on)
@@ -351,7 +352,7 @@ function runHypPasses(ctx, frame, F, f, p, source) {
     gl.uniform1i(fu.uTaps, tapsCount);
     const dt = (tau1 - tau0) / tapsCount;
     gl.uniform1f(fu.uFirstSpan, Math.min(2, dt / Math.abs(tau0 + dt / 2)));
-    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, isUhpF && !camera ? radial : 0);
+    fillFlowTapMatsH(flowTapsBuf, flowX, tau0, tau1, tapsCount, isUhpF, G.cosA, G.sinA, (isUhpF || onStrip) && !camera ? radial : 0, onStrip ? afterZoom : besideZoom);
     if (rim && f.before) {
       // (beyond this step the picture is followed along the one before, as it really came)
       for (let j = Math.ceil(1 / dt - 0.5); j < tapsCount; j++) {

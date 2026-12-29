@@ -11,7 +11,7 @@ const lists = await listsOf(), views = viewsOf(lists), file = JSON.parse(fs.read
 
 test('every print that a surface has is in every chart of every kind of surface, and what lies over a picture has views of its own', () => {
   assert.equal(new Set(views.map((v) => v.name)).size, views.length);
-  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['*532', 'centro'], ['22i', 'frieze'], ['5.', 'rosette']]) for (const chart of lists.chartsOf(kind)) for (const print of lists.prints) assert.equal(views.some((v) => v.name === `pattern/${sig}/${chart}/${print}`), lists.has(sig, print), `${sig} ${chart} ${print}`);
+  for (const [sig, kind] of [['3333', 'H'], ['632', 'wallpaper'], ['*532', 'centro'], ['22i', 'frieze'], ['5.', 'rosette'], ['ff', 'tube']]) for (const chart of lists.chartsOf(kind)) for (const print of lists.prints) assert.equal(views.some((v) => v.name === `pattern/${sig}/${chart}/${print}`), lists.has(sig, print), `${sig} ${chart} ${print}`);
   for (const stage of ['page', 'scissors', 'lit', 'marks', 'ways', 'cards', 'tc', 'far', 'surface', 'surface-scissors', 'unfold-opens', 'unfold-tile', 'unfold-copies', 'unfold-end', 'zip']) assert.ok(named(new RegExp(`^${stage}(/|$)`)).length, stage);
   for (const sig of ['*642', '23i']) assert.deepEqual(views.filter((v) => v.name.startsWith(`more/${sig}/`)).map((v) => v.name.split('/')[2]), lists.prints.filter((p) => lists.has(sig, p)), `${sig}: what the page opens on, and a cusp`);
   assert.ok(views.every((v) => v.phases.length && (v.phases.length > 1 ? v.phases[0] === 'rest' : ['ways', 'cards'].includes(v.phases[0]))));

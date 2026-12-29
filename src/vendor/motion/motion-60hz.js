@@ -7,7 +7,7 @@
 //      Hand-driven motion (drag, wheel) catches up and stretches the shutter across any gap > 2 frames.
 
 import { so21ToPSU } from '../psu.js';
-import { createRhythm, turnsWithFinger } from '../../rhythm.js';
+import { begunLate, createRhythm, turnsWithFinger } from '../../rhythm.js';
 
 export const STANDARD_HZ = [24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
 export const PACER_LOCK_HZ = [60, 120, 144, 240];
@@ -214,6 +214,13 @@ const SOONEST = 0.78;
 // In a run of beats that no screen makes (under 3.6 ms apart: a browser that does not keep to one, or the steps of a
 // tool) the time itself is counted, and more of it has to have gone by.
 const SOONEST_IN_A_RUN = 0.9;
+// A CARD WITHOUT A MOMENT TO SPARE. In WebKit a frame begins when the card is through. One that takes 13.6 ms can have every beat for a
+// picture's turn so: 73 pictures a second, unevenly on the screen, and since it never catches up it goes on so for good. (It began when
+// an iPad's picture had got softer after a while at 51 a second: test/late-card.test.js plays it, Mon 28 Dec 2026.) A screen of 75 Hz
+// that nobody knows yet looks the same. So after a second of pictures that each came sooner than this part of a picture's time one beat
+// is let go. Where the next comes soon after it the card has caught up; where it comes as late as ever it is the screen, and that is
+// remembered.
+const SOONEST_OF_MANY = 0.97, MANY = 60;
 
 /**
  * Every how-manyth refresh of a screen of `hz` is drawn: the first that comes a picture's time after the picture before it,
@@ -293,8 +300,11 @@ export function createMotionPacer(initialCfg = {}) {
   let started = false;
   let lateRefreshes = 0;
   let probeRaf = 0;
-  const placeOf = createRhythm(typeof initialCfg.late === 'boolean' ? { late: initialCfg.late } : undefined);   // (`late`: the kind of browser, rhythm.js; a test says which)
+  const late = typeof initialCfg.late === 'boolean' ? initialCfg.late : begunLate(), placeOf = createRhythm({ late });   // (`late`: the kind of browser, rhythm.js; a test says which)
   let drawnAt = 0, drawnGone = 0;          // the last picture: the time of its frame, and how far the rhythm had gone on by then
+  // pictures on end that came sooner than a picture's time; how far the rhythm had gone on by the beat that was let go for them; the
+  // screen turned out to be as fast as they; and three beats on end were a fast clock's, so that the screen is a fast one
+  let sooner = 0, letGoAt = 0, isScreen = false, wasFast = false;
   let asked = null;                        // the beat last asked about, and what it was told
   const byFinger = initialCfg.byFinger ?? turnsWithFinger();      // (a test says which)
   let turned = '';                         // the page has heard of a finger since the last beat ('now'), or one is down on a key ('down')
@@ -364,7 +374,8 @@ export function createMotionPacer(initialCfg = {}) {
         let snapped = Math.abs(near - est) / near < 0.06;
         // (one of the other rates, if the intervals are that steady and it is the nearer; only upward from a known rate: PACER_OTHER_HZ)
         const other = PACER_OTHER_HZ.reduce((best, v) => (Math.abs(v - est) < Math.abs(best - est) ? v : best), PACER_OTHER_HZ[0]);
-        if (Math.abs(other - est) / other < 0.03 && Math.abs(other - est) < Math.abs(near - est) && iqr <= PACER_OTHER_IQR_MS && ring.length >= 12 && (!known || other > hz)) {
+        // (nor on a screen that has shown to be a fast one: there it is a card that takes so long)
+        if (Math.abs(other - est) / other < 0.03 && Math.abs(other - est) < Math.abs(near - est) && iqr <= PACER_OTHER_IQR_MS && ring.length >= 12 && (!known || other > hz) && !wasFast) {
           near = other;
           snapped = true;
         }
@@ -391,6 +402,16 @@ export function createMotionPacer(initialCfg = {}) {
     return ticks;
   }
 
+  /** In WebKit, where a picture's turn comes sooner than sixty a second: whether this one is let go, to see if the card catches up. */
+  function isLetGo(gone, since, div) {
+    if (letGoAt > 0) { isScreen = gone - letGoAt > 0.9 * (letGoAt - drawnGone); letGoAt = sooner = 0; return false; }
+    const isOdd = placeOf.ownTime || (wasFast && div === 1);
+    sooner = isOdd && !isScreen && !native() && since < SOONEST_OF_MANY * SIXTIETH ? sooner + 1 : 0;
+    if (sooner <= MANY) return false;
+    letGoAt = gone;
+    return true;
+  }
+
   /** The beat of time `ts`, judged once: is it a picture's turn, and how many refreshes after the last picture. */
   function judge(ts, beatHz) {
     const P = 1000 / beatHz, div = everyOf(beatHz), valid = Number.isFinite(ts) && ts > 0;
@@ -400,7 +421,7 @@ export function createMotionPacer(initialCfg = {}) {
     const gone = placeOf.gone, since = gone - drawnGone, least = (subFrameBurst ? SOONEST_IN_A_RUN : SOONEST) * Math.min(div * P, SIXTIETH);
     const first = !valid || !(drawnAt > 0) || ts < drawnAt;
     const soon = !!turned && !subFrameBurst && since > 0 && since < least && div * P < SIXTIETH + 1;      // (a finger's beat, and none on a screen of 90 Hz)
-    const due = first || (native() && !subFrameBurst && since > 0) || since >= least || soon;
+    const due = (first || (native() && !subFrameBurst && since > 0) || since >= least || soon) && (first || !isLetGo(gone, since, div));
     if (soon || turned === 'now') turned = '';
     let gap = 0, fresh = false;
     if (due) {
@@ -447,6 +468,7 @@ export function createMotionPacer(initialCfg = {}) {
       if (fastDtCount < 8) fastDtCount++;
       // (three beats say that the clock is fast, and how fast if they are alike; three that are not, for WebKit began them
       // late, are 120 Hz, as a screen that goes faster is. Eight on end say it again)
+      if (fastStreak >= FAST_LOCK_STREAK) wasFast = late;
       if (fastStreak >= FAST_LOCK_STREAK && !isNativeRate() && (!(fastHz > 0) || fastDtCount === 8)) {
         const alike = fastDtCount === 8 || Math.max(fastDts[0], fastDts[1], fastDts[2]) - Math.min(fastDts[0], fastDts[1], fastDts[2]) < 1.1;
         fastHz = Math.min(capHz, alike ? snapHighHz(1000 / meanFastDt(), capHz) : 120);
@@ -515,6 +537,7 @@ export function createMotionPacer(initialCfg = {}) {
   /** Reset display-rate samples (e.g. on visibilitychange when window may have moved monitors). */
   function resetDisplayRate() {
     if (heeded) { fastHz = 0; prev = 0; lastStepRejected = false; clearStreaks(); }
+    sooner = letGoAt = 0; isScreen = wasFast = false;
     ring.length = 0;
     known = false;
     sinceEst = 0;

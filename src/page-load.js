@@ -5,7 +5,7 @@ import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf
 import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
-import { isRadialChart } from './chart.js';
+import { chartZoomMax, isRadialChart } from './chart.js';
 import { DEEP_ENTER_LOG_Z, safeLinearZoom, enterDeepFromChart, deepMotionTold, deepOfLink, deepRise, deepStood } from './hyp-deep-zoom.js';
 import { standOnBand } from './band-line.js';
 import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid-chart.js';
@@ -18,7 +18,7 @@ import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './eucl
 import { patchOf } from './zipword.js';
 import { stepCountOf } from './zipview.js';
 import { tcSigOf } from './fluid-domain.js';
-import { tcGet, tcSet, tcClear, tcParse } from './tc-store.js';
+import { tcGet, tcSet, tcClear, tcFresh, tcParse, tcStep } from './tc-store.js';
 import { tcEachAsked, tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
@@ -60,10 +60,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const m = page.view.m;
     if (m.kind === 'H') parts.charts.openIn(look, surfaceWas !== sigText(m));
     // (a surface that is opened gives each radial view the number its own tile asks for, radial-chart.js, radialStart:
-    //  large tiles open far out, small ones near. A hand's number stays, through the surface's sliders and cuts and
-    //  through a change of surface, until the hand puts it back. A link says what it means: its own number, or the
-    //  surface's.)
-    if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st), !!look);
+    //  large tiles open far out, small ones near. A link says what it means: its own number, or the surface's.)
+    if (m.kind === 'H' && (look || surfaceWas !== sigText(m))) startRadialParams(areaOfState(m.st));
     if (look && m.kind === 'H' && isRadialChart(page.view.chartKind) && look.chartParam !== null && look.chartParam !== undefined) setRadialParam(page.view.chartKind, look.chartParam);
     if (look && m.kind === 'S' && look.sphereChart) page.view.sphereChart = look.sphereChart;
     if (m.kind === 'S') standSphere(m.st, activeChart());
@@ -131,7 +129,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     }
   }
 
-  /** The band opens on its line, unless an address says where the picture stands: its line is then where it lies. */
+  /** The band opens on its line, and so does the geodesic strip, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
     const m = page.view.m;
     page.view.bandDepth = 0; page.view.bandLost = false;
@@ -197,14 +195,22 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     else if (page.layout.tabForBad && m.kind !== 'B') parts.layout.setMain('pattern', true);
   }
 
+  /**
+   * "Time + Color" on another surface, opened with no address: the offsets were for the generators of the one before and are put down. What time does by itself asks nothing of a generator, so that stays, with its colours (principle 5: only he
+   * changes it). On a surface that cannot show it, a bad orbifold between two letters of a name or one with colours of its own, it waits and is no surface's.
+   */
+  function takeStepOn(m) {
+    const { sig, n } = tcGet(), step = tcStep();
+    if (step) tcSet({ ...tcFresh(), sig: m.st?.colorSym ? '' : tcSigOf(m), n, step }); else if (sig) tcClear();
+  }
   /** What the prints that move are set to: the Jets' nozzles, viscosity and look, the Ripples' inks, "Time + Color". */
   function takeFluid(look) {
     if (look) fluid.setNozzle(look.nozzle);                                    // (null, where the address does not say it, is the size that the page opens with)
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
     else if (fluid && typeof fluid.setViscosity === 'function') fluid.setViscosity(parts.printMenu.getViscosity());
-    // ("Time + Color": an address's assignment is this surface's; without an address, one made on another surface is put down)
-    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig) tcClear(); }
-    else if (tcGet().sig && tcGet().sig !== tcSigOf(page.view.m)) tcClear();
+    // ("Time + Color": an address's assignment is this surface's, and all there is; without an address, one made on another surface is put down)
+    if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig || tcStep()) tcClear(); }
+    else if (tcGet().sig !== tcSigOf(page.view.m)) takeStepOn(page.view.m);
     // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
     //  after a Cut opened in other colours)
@@ -266,7 +272,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.camera.standAnew();
     copyStands = false;
     // (the band is on its line before a zoom takes the far camera, which goes in from where the picture stands. Until Sat 26 Dec 2026 a link with a zoom past 16 and no place opened beside it, on bare ground)
-    if (page.view.m.kind === 'H' && look && look.deep && !isRadialChart(page.view.chartKind)) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
+    // (a view whose zoom has an end has no such camera: the radial ones, and the geodesic strip)
+    if (page.view.m.kind === 'H' && look && look.deep && chartZoomMax(page.view.chartKind) === Infinity) { openDeep(look); openBand(look); } else { openBand(look); openZoom(look); }
     parts.meters.resetFidelityZoom(page.view.patZoom);
     if (pane && pane.setZoom) pane.setZoom(page.view.patZoom, { sync: false });
     if (isRosette(page.view.m)) parts.camera.fenceFlat();
@@ -305,7 +312,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the figure, and the words and cards beside it
     page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
     if (!look) parts.url.noteFresh(tokOpen);
-    if (look) stage.view = { ...look.eye };
+    if (look) stage.view = { ...look.eye }; else stage.another();
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }

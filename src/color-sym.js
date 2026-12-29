@@ -5,6 +5,7 @@
 import { I3, det3, inv3 as glInv3 } from './gl-math.js';
 import { applyColorSwap } from './tree.js';
 import { tcInk } from './ink-palette.js';
+import { flowOf } from './tc-group.js';
 
 /** The six permutations of three slots, by their number: the identity first. */
 export const SYM_PERMS = [[0, 1, 2], [1, 0, 2], [0, 2, 1], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
@@ -243,8 +244,14 @@ export function wheelCode(perm) {
   if (n > 2 ? perm.every((x, c) => x === (c + k) % n) : k === 0) return k;
   return perm.every((x, c) => x === (k - c + n) % n) ? n + k : -1;
 }
-/** Whether the colours of the assignment `tc` ({ kind, turns, vals }) can be carried over walls (tc-inks.js): its kernel asks before there is one, and its piece after. */
-export const inksCanCross = (tc) => tc.kind === 'H' && !tc.turns && tc.vals.some((v) => v.p.some((x, c) => x !== c)) && tc.vals.every((v) => wheelCode(v.p) >= 0);
+/**
+ * Whether the colours of the assignment `tc` ({ kind, turns, vals, flow }) can be carried over walls (tc-inks.js): its kernel asks before there is one, and its piece after. It is asked of what the copies do within a beat: where time moves the colours by itself,
+ * half of the period may be nothing but another colour, or nothing at all, and there are fewer times than copies.
+ */
+export function inksCanCross(tc) {
+  const flow = flowOf(tc);
+  return tc.kind === 'H' && !tc.turns && (flow.some((v) => v.p.some((x, c) => x !== c)) || new Set(flow.map((v) => v.t)).size < flow.length) && flow.every((v) => wheelCode(v.p) >= 0);
+}
 
 /** The colours of the piece itself. */
 export const inkHome = (sym) => (isWheel(sym) ? [0, 0, 0] : [0, 1, 2]);

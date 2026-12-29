@@ -2,6 +2,7 @@
 import { courseOf, depthOf, fence, headingOf, lapse, leading, speedOf } from './camera/course.js';
 import { pace, rise } from './camera/pace.js';
 import { dialOf, wayAt } from './camera/ways.js';
+import { lean } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
@@ -35,8 +36,8 @@ function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, heig
     const z = [(x - cx) / radius, (cy - y) / radius];
     if (edge(z) * radius < 2) return [];
     // Peirce repeats its square, and fromModel only gives points of the middle one.
-    const point = toModel(z);
-    const [now, then] = [point, apply(back, point)].map(fromModel);
+    const point = toModel(z, view.ball);
+    const [now, then] = [fromModel(point, view.ball), fromModel(apply(back, point), old.ball)];
     if (edge(then) < 0) return []; // it comes in again on the other side of a ball
     const [u, v] = sum(z, minus(then, now));
     return Math.hypot(old.center[0] + old.radius * u - x, old.center[1] - old.radius * v - y);
@@ -51,11 +52,13 @@ function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, heig
   return ways[Math.floor(0.88 * ways.length)] ?? 0;
 }
 
-// A pose after a motion M of the model, which takes the course along.
+// A pose after a motion M of the model, which takes the course along, or of the ball that it lies on.
 const carry = (p, M) => ({ ...p, matrix: mul(p.matrix, M), course: mul(p.course, M) });
+const roll = (p, M) => ({ ...p, ball: mul(p.ball, M) });
 
 // The matrix of a pose leads from the chart into the cell, and its copy
-// is what the walls crossed on the way there do. Zoom and pan belong to the lens.
+// is what the walls crossed on the way there do. Its ball leads from the picture to a ball
+// that the model lies on, in a chart with one. Zoom and pan belong to the lens.
 // The course is the view from the copy of the path that Play follows, and the way is −1
 // while Play goes back along it.
 export function camera(canvas, state, changed) {
@@ -64,7 +67,7 @@ export function camera(canvas, state, changed) {
   let pose; // that of the last picture
   let move; // how it goes on to the next one: at(t) for t from 0 to 1, its end, and the action that began it
   let followed; // the path of its course, or null until there is one
-  let carried; // whether a hand has moved the view since
+  let carried; // whether a hand has moved the view since, and not only the ball under it
   let joined = Infinity; // the seconds since Play began to lead the view onto a way of the dial
   let lead; // the seconds from the center where that begins to where it takes the view up
   let size;
@@ -107,7 +110,8 @@ export function camera(canvas, state, changed) {
     const { scene, chart, tc } = state;
     const { G } = scene;
     let p = pose;
-    // No hand could bring the point of a rosette back to the middle of its plane.
+    // A link from before a ball had a turn of its own can have the point of a rosette elsewhere, and no hand
+    // could bring that back to the middle of its plane.
     if (scene.figure === 'rosette') p = carry(p, G.lift(placeOf(G.inverse(p.matrix))));
     if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
       const [x, y] = p.pan;
@@ -121,7 +125,7 @@ export function camera(canvas, state, changed) {
   }
   // Take up a saved pose. Else go to the place that was chosen, to the v of a link, to the start of a
   // path, or to the opening of the surface.
-  function reset({ pose: saved, v, zoom, pan } = {}) {
+  function reset({ pose: saved, v, zoom, pan, ball } = {}) {
     const { scene, chart, place, path, dir } = state;
     const { G } = scene;
     const chosen = place ?? (dir && !v && path);
@@ -131,6 +135,7 @@ export function camera(canvas, state, changed) {
       copy: identity.with(3, G.hand(matrix)),
       zoom: zoom ?? startOf(chart),
       pan: pan ?? [0, 0],
+      ball: ball ?? (scene.figure ? I3 : lean),
       way: 1,
       course: seenFrom(G, path.frame ?? matrix, matrix),
       ...saved,
@@ -157,9 +162,10 @@ export function camera(canvas, state, changed) {
     move = { at, end, action };
     return true;
   }
-  const transform = (motion, what) => edit((p, t) => carry(p, motion(t)), what);
+  const transform = (motion, what) => edit((p, t) => (state.chart.ball ? roll : carry)(p, motion(t)), what);
   function turn(point, angle) {
-    transform((t) => state.chart.go?.(-t * angle) ?? state.scene.G.rotate(point, t * angle), 'turn');
+    const { G } = state.chart.ball ?? state.scene;
+    transform((t) => state.chart.go?.(-t * angle) ?? G.rotate(point, t * angle), 'turn');
   }
   function shift(dx, dy, what) {
     edit((p, t) => ({ ...p, pan: panFor(sum(p.pan, times(t / unit(), [dx, dy])), p.zoom) }), what);
@@ -218,14 +224,15 @@ export function camera(canvas, state, changed) {
     const { at, end, action } = move;
     const step = action ? travel(G, view(at(0)), view(at(1)), chart, size) : 0;
     blur.record({ at, pixels: step });
+    let home = I3;
     if (action) {
       const { matrix, copy } = end;
       const crossed = copy !== pose.copy;
       if (crossed) {
-        const home = mul(matrix, G.inverse(at(1).matrix));
+        home = mul(matrix, G.inverse(at(1).matrix));
         blur.follow((p) => ({ ...p, matrix: mul(home, p.matrix), copy }));
       }
-      if (action !== 'play') carried = true;
+      if (action !== 'play' && !chart.ball) carried = true;
       else if (crossed && joined > 1) end.course = courseOf(state, end, Infinity);
       changed(action);
       stand(end);
@@ -246,6 +253,7 @@ export function camera(canvas, state, changed) {
           radius ** 2 / r,
         ]),
         turns: others.map((other) => seenFrom(G, matrix, other.matrix)),
+        balls: others.map((other) => other.ball),
       };
     }
     // How long a thousandth of the radius is in the middle of the chart.
@@ -253,6 +261,7 @@ export function camera(canvas, state, changed) {
     const near = G.dist(chart.toModel([x, y]), chart.toModel([x + 1e-3, y]));
     return {
       pose: shown,
+      home,
       step,
       smear: (close) => passes(close).map(pass),
       blur: pixels,

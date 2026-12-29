@@ -1,7 +1,7 @@
 // Dye sites around the existing nozzles. Work in the nozzle's own tangent
 // frame so a reflected or rotated nozzle carries its sites along with it.
 import { mdot, toDisc } from './hyp.js';
-import { dot3 } from './gl-math.js';
+import { dot3, mod } from './gl-math.js';
 import { foldPoint } from './fluid-domain-fold.js';
 import { codeCopies, nearbySplatCopies, nearbySplatCopiesS, tangentBasis } from './fluid-domain-copies.js';
 import { cellAt, TUNE } from './jets.js';
@@ -78,8 +78,8 @@ function site(d, jet, distance, angle, radius, taken) {
 /** The jet's colour as the piece has it at home where a new well of it comes to lie: over a wall that turns the inks (tc-inks.js) that is another one, and is seen there as the jet's. */
 function inkOver(domain, jet, { inkAt }) {
   if (!domain.times || !inkAt || jet.tccNow === undefined) return null;
-  const tccNow = colorAtHome(domain, inkAt, jet.tccNow);
-  return { tccNow, hue: domain.colorSym.inks[tccNow] };
+  const { n, step } = domain.tc, at = (k) => colorAtHome(domain, inkAt, mod(jet.tccNow + k * step, n)), { inks } = domain.colorSym;
+  return { tccNow: colorAtHome(domain, inkAt, jet.tccNow), hue: inks[colorAtHome(domain, inkAt, jet.tccNow)], ...(jet.hues ? { hues: jet.hues.map((_, k) => inks[at(k)]) } : null) };
 }
 
 /** The first count additional sites. Successive turns of a golden-angle
@@ -96,8 +96,8 @@ export function extraJetWells(set, domain, count) {
       const at = site(domain, jet, 2.8 * base * Math.sqrt(k + 1), k * turn, radius, taken);
       if (!at) continue;
       const key = 'extra:' + jet.name;
-      const { fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback } = jet;
-      const w = { ...at, fi, ink, hue, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback, ...inkOver(domain, jet, at), siteRound: k,
+      const { fi, ink, hue, hues, cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback } = jet;
+      const w = { ...at, fi, ink, hue, ...(hues ? { hues } : null), cslot, src, tcv, tcc, tccNow, tct, tcr, tph, tback, ...inkOver(domain, jet, at), siteRound: k,
         radius, index: taken.length, key, name: 'well:' + key + ':' + k };
       taken.push(w);
       extra.push(w);

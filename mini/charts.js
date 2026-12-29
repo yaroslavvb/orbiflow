@@ -14,17 +14,22 @@
 //   go         the motion of the model for so far along that way
 //   pans       a drag moves the picture and not the model, up and down at most so far
 //   fits       a zoom at the start that shows a few cells, where others show a whole ball
-//   centered   a turn about its middle, wherever the hand is, and in the hyperbolic plane a drag
+//   ball       the space and the map of a ball that the model lies on. A hand turns that ball, and the model
+//              stays where it is on it. The maps above get the turn as well, or else take that of the start
+//   centered   a drag and a turn by its middle, wherever the hand is
 //   level      no turning
 //   inset      how far inside its edge the pivot of a drag has to stay
 //   opposite   surfaces only with a symmetry to the opposite point
 //   middle     a place to tell its scale by, where that is not its center
+//   largest    how large the largest copies in sight are for a turn of its ball, beside those of the whole ball
+//   far        points that are too many walls away to go home over them one by one
+//   swatch     for copies as small as you like, a flat chart and how much of that the pattern repeats
 //   on         (scene, tc) => what of it depends on the surface, such as its map and its uniforms
 // A surface opens in the first chart of its kind.
 import * as peirce from './charts/peirce.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
-import { apply, clamp, compose, mix, mul, range, rotation, spaces, times, transpose } from './math.js';
+import { I3, apply, clamp, compose, mix, mul, range, rotation, spaces, times, transpose } from './math.js';
 
 // The zooms that a link can hold, and a chart without an end.
 export const zoomRange = [0.18, 128];
@@ -34,10 +39,6 @@ const along = (p, r) => times(r / (length(p) || 1), p);
 const discEdge = { round: true, zoom: [0.35, 128], edge: (p) => 1 - length(p), edgeGLSL: '1.-length(z)' };
 const infinite = { zoom: zoomRange, edge: () => 1, edgeGLSL: '1.' };
 
-// The ball of the Riemann sphere leans back by 32°, so that its pole of far points is behind.
-const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
-const tilt = [1, 0, 0, 0, c, s, 0, -s, c];
-const tiltGLSL = `mat3(${transpose(tilt)})`;
 const wide = 2.35; // radians of the ball in Mercator's map, or units of a strip, to a view radius
 const stereographic = {
   kind: 'S',
@@ -45,7 +46,7 @@ const stereographic = {
     const k = 2 / (1 + x * x + y * y);
     return [k * x, k * y, k - 1];
   },
-  fromModel: ([x, y, t]) => [x / (1 + t), y / (1 + t)],
+  fromModel: ([x, y, t]) => times(1 / Math.max(1e-12, 1 + t), [x, y]),
   glsl: 'float k = 2./(1.+dot(z,z)); return vec3(k*z,k-1.);',
   backGLSL: 'return p.xy/(1.+p.z);',
 };
@@ -58,6 +59,21 @@ const globe = {
   glsl: 'return vec3(z,sqrt(max(0.,1.-dot(z,z))));',
   backGLSL: 'return p.z > 0. ? p.xy : vec2(2.);',
 };
+
+// A ball that a hand turns. Like the matrix of a view its turn leads from the picture to the ball.
+const turning = {
+  id: 'riemann',
+  name: 'Riemann sphere',
+  ...discEdge,
+  ball: { G: spaces.S, toModel: globe.toModel },
+  toModel: (z, ball = I3) => apply(ball, globe.toModel(z)),
+  fromModel: (p, ball = I3) => globe.fromModel(apply(transpose(ball), p)),
+  glsl: 'return ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));',
+  backGLSL: 'p = p*ball; return p.z > 0. ? p.xy : vec2(2.);',
+};
+// That of a plane leans back by 32° at the start, so that its pole of far points is behind.
+const [c, s] = [Math.cos, Math.sin].map((f) => f((32 * Math.PI) / 180));
+export const lean = [1, 0, 0, 0, c, -s, 0, s, c];
 
 // A radial chart has a law for the distance d shown at radius r. Give d(r) and r(d), each here and in GLSL.
 const radial = ([distance, distanceGLSL], [radius, radiusGLSL]) => ({
@@ -93,13 +109,17 @@ function logarithmic({ cost }) {
 const oneWay = (along, go) => ({ along, go, slide: (a, b, r) => (t) => go(-t * along(a, b, r)) });
 const straight = ([x], [u]) => u - x;
 const round = ([x, y], [u, v], r) => Math.atan2(y * u - x * v, Math.max(x * u + y * v, r * r));
+// What a step to a copy of the cell does to that, and after how many of them its ink and its clock are the same again.
+const taken = (scene, tc, step) => fold(scene, tc, { matrix: mul(step, scene.world), copy: identity }).copy;
+function meeting(scene, tc, step) {
+  const [shift, delay, way] = taken(scene, tc, step);
+  const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
+  return range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
+}
 // A strip closed to a ring, whose middle line has a radius of 0.54. It holds about eight periods, so many that
 // the inks and the clock meet too.
 function ring(scene, tc) {
-  const next = { matrix: mul(scene.G.slide(2), scene.world), copy: identity };
-  const [shift, delay, way] = fold(scene, tc, next).copy;
-  const whole = (x) => Math.abs(x - Math.round(x)) < 1e-6;
-  const n = range(100).find((n) => n && whole(n * shift) && whole(way > 0 ? n * delay : n / 2));
+  const n = meeting(scene, tc, spaces.E.slide(2));
   const k = (n * Math.max(1, Math.round(8 / n))) / Math.PI; // units of the strip to a radian
   const [outer, inner] = [1, -1].map((y) => 0.54 * Math.exp(y / k));
   return {
@@ -110,6 +130,32 @@ function ring(scene, tc) {
     ...oneWay(round, (angle) => spaces.E.slide(k * angle)),
   };
 }
+
+const plane = {
+  id: 'plane',
+  name: 'Flat plane',
+  kind: 'E',
+  ...infinite,
+  fits: true,
+  toModel: (z) => [...z, 1],
+  fromModel: (p) => p.slice(0, 2),
+  glsl: 'return vec3(z,1.);',
+  backGLSL: 'return p.xy;',
+};
+// A plane that lies on a ball. For 2222 a radius of that is so many `units`, and more where the lattice is larger, so
+// that a cell of it looks as large on every surface, as in the full app. It holds a cell of the surface for each turn
+// about the highest center, and twice as many with a mirror or a glide.
+const laid = (units, maps) => (scene, tc) => {
+  const turns = Math.max(1, ...scene.features.map((f) => f.order ?? 1));
+  const cells = scene.walls.some((w) => w.what.flip) ? 2 * turns : turns;
+  const setting = units * Math.sqrt(Math.max(1, cells / 2));
+  const repeat = scene.repeat.map((d, i) => d * meeting(scene, tc, spaces.E.slide(d, i * quarter)));
+  // Two steps at once never turn time round, so any number of them only adds to the shift and the delay.
+  const steps = times(2, scene.repeat);
+  const drift = steps.flatMap((d, i) => taken(scene, tc, spaces.E.slide(d, i * quarter)).slice(0, 2));
+  const uniforms = { setting, steps, drift };
+  return { ...maps(setting), uniforms, far: true, swatch: { chart: { ...plane, far: true }, repeat } };
+};
 
 // Translations of the hyperbolic plane across and up the picture.
 const across = (d) => [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)];
@@ -156,45 +202,36 @@ export const charts = [
       return (t) => compose(up(-from), across(t * run), up(mix(from, to, t)));
     },
   },
-  {
-    id: 'plane',
-    name: 'Flat plane',
-    kind: 'E',
-    ...infinite,
-    fits: true,
-    toModel: (z) => [...z, 1],
-    fromModel: (p) => p.slice(0, 2),
-    glsl: 'return vec3(z,1.);',
-    backGLSL: 'return p.xy;',
-  },
+  plane,
   // The plane seen from a ball that lies on it, straight through its middle. Leave out the
-  // last thousandth, where cells are too far away for the fold and too small to see.
+  // last thousandth, where all is infinitely far.
   {
     id: 'proj',
     name: 'Projective disc',
     kind: 'E',
     ...discEdge,
     inset: 0.02,
-    toModel: ([x, y]) => [...times(5.2 / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
-    fromModel: ([x, y]) => times(1 / Math.hypot(5.2, x, y), [x, y]),
-    glsl: 'return vec3(5.2*z/sqrt(1.-min(.998,dot(z,z))),1.);',
-    backGLSL: 'return p.xy/length(vec3(p.xy,5.2));',
+    on: laid(2.6, (k) => ({
+      toModel: ([x, y]) => [...times(k / Math.sqrt(1 - Math.min(0.998, x * x + y * y)), [x, y]), 1],
+      fromModel: ([x, y]) => times(1 / Math.hypot(k, x, y), [x, y]),
+    })),
+    glsl: 'return vec3(setting*z/sqrt(1.-min(.998,dot(z,z))),1.);',
+    backGLSL: 'return p.xy/length(vec3(p.xy,setting));',
   },
-  // The plane on a ball, by stereographic projection from a pole that is tilted out of sight.
+  // The plane on a ball, by stereographic projection. All its far points are one pole.
   {
-    id: 'riemann',
-    name: 'Riemann sphere',
     kind: 'E',
-    ...discEdge,
-    centered: true,
-    inset: 0.02,
-    toModel: (z) => [...times(4.2, stereographic.fromModel(apply(transpose(tilt), globe.toModel(z)))), 1],
-    fromModel: ([x, y]) => globe.fromModel(apply(tilt, stereographic.toModel([x / 4.2, y / 4.2]))),
-    glsl: `vec3 p = vec3(z,sqrt(max(0.,1.-dot(z,z))))*${tiltGLSL};
-      return vec3(4.2*p.xy/(1.+p.z),1.);`,
-    backGLSL: `vec2 u = p.xy/4.2;
+    ...turning,
+    largest: ([, , , , , , x, y, z]) => (1 + (z > 0 ? 1 : Math.hypot(x, y))) / 2,
+    on: laid(2.1, (k) => ({
+      toModel: (z, ball = lean) => [...times(k, stereographic.fromModel(turning.toModel(z, ball))), 1],
+      fromModel: ([x, y], ball = lean) => turning.fromModel(stereographic.toModel([x / k, y / k]), ball),
+    })),
+    glsl: `vec3 p = ball*vec3(z,sqrt(max(0.,1.-dot(z,z))));
+      return vec3(setting*p.xy/above(p),1.);`,
+    backGLSL: `vec2 u = p.xy/setting;
       float k = 2./(1.+dot(u,u));
-      vec3 seen = ${tiltGLSL}*vec3(k*u,k-1.);
+      vec3 seen = vec3(k*u,k-1.)*ball;
       return seen.z > 0. ? seen.xy : vec2(2.);`,
   },
   {
@@ -235,7 +272,7 @@ export const charts = [
     kind: 'rosette',
     ...oneWay(round, (angle) => rotation(-angle)),
   },
-  { id: 'riemann', name: 'Riemann sphere', ...globe, kind: 'rosette' },
+  { ...turning, kind: 'rosette' },
   { id: 'globe', name: '3D globe', ...globe },
   { id: 'stereo', name: 'Stereographic', ...stereographic, ...infinite },
   { id: 'peirce', name: 'Peirce quincuncial', kind: 'S', pans: Infinity, ...infinite, ...peirce },
@@ -268,11 +305,13 @@ export const charts = [
   },
 ];
 
-export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL }) => `
+export const chartGLSL = ({ kind, edgeGLSL, glsl, backGLSL, ball }) => `
   const vec3 border = vec3(${kind === 'strip' ? '0.' : '.32,.38,.37'}); // a strip has no line at its rims
   uniform float setting; // a scale of the chart that depends on the surface
+  uniform mat3 ball; // how the ball under the model is turned
+  const bool onBall = ${!!ball};
   // A card can lose the asinh of a large negative number.
   float arsinh(float x) { return sign(x)*asinh(abs(x)); }
   float chartEdge(vec2 z) { return ${edgeGLSL}; }
-  vec3 toModel(vec2 z) { ${glsl} }
+  vec3 toModel(vec2 z, mat3 ball) { ${glsl} }
   vec2 fromModel(vec3 p, vec2 z, vec3 q) { ${backGLSL} }`;

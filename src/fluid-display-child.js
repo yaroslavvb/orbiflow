@@ -100,6 +100,17 @@ export function stepChildLifecycle(ctx, frame, viewKey, existing, ensureFn, want
 }
 
 /**
+ * How fine the piece's ink `grid` (computeViewportPptGrid) would be on a picture that the page has not made softer for a card that
+ * is late (plan-late.js, SOFTER): in more pixels, and on a finer grid of ink. By that a window comes and goes, for a softer picture
+ * is to be the same one. By its own pixels the window over 3333 went as the picture had .9 of its width, and the middle was twice as
+ * soft.
+ */
+export function gridOfWhole({ softer, inkPart }, grid) {
+  const k = inkPart / softer.size;
+  return k === 1 ? grid : { ...grid, worstPpt: k * grid.worstPpt, centerPpt: k * grid.centerPpt };
+}
+
+/**
  * "Time + Color" with a time reversal (fluid-turn-gl.js): before a frame of the piece is drawn, the picture of the
  * piece where its two inks meet, and the zoom window's own ink where it meets the same film's (its shownTex()).
  * Gives the first, or null: what draws a flat or a hyperbolic piece has it from ctx.displayDye() from here on, and the

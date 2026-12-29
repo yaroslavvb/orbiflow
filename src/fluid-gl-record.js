@@ -3,6 +3,7 @@
 
 import { deviceView } from './device-profile.js';
 import * as fluidPlan from './plan-fluid.js';
+import { SOFTER } from './plan-late.js';
 import { SPHERE_SIM_RES_DESKTOP, SPHERE_SIM_RES_PHONE, SPHERE_DYE_RES_DESKTOP, SPHERE_DYE_RES_PHONE } from './fluid-sphere-gl.js';
 import { MAX_FLUID_WALLS, MAX_SPLAT_COPIES, MAX_BATCH_COPIES, MAX_BATCH_JETS } from './fluid-shaders-sim.js';
 import { FLOW_MAX_TAPS } from './chain-gl-shaders.js';
@@ -86,7 +87,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     lastViewE: null, lastViewH: null, lastViewS: null,
     // (whether a flat piece is so near, in whatever chart, that it would have a window of finer ink, film or no film: fluid-display-flat-child.js)
     flatNear: false,
-    skippedSphereDt: 0, skippedSphereChildDt: 0, skippedHypChildDt: 0, skippedFlatChildDt: 0,
+    skippedHypChildDt: 0, skippedFlatChildDt: 0,
 
     // ---- what the fluid runs on (setTuning)
     velFade: TUNING.velFade, dyeFade: TUNING.dyeFade, curlStrength: TUNING.curl, viscosity: TUNING.viscosity,
@@ -99,7 +100,6 @@ export function createFluidRecord(overlayCanvas, opts) {
 
     // ---- the splats that wait, and the step (fluid-gl-step.js)
     splatQueue: [],
-    pendingParentSphereSplats: [],
     brushQueued: 0,                                      // (how many splats of the pencil's there have been)
     simTime: 0, awakeUntilSim: 0, energy: 0,
     inkFor: 1 / 60,                                      // (for how long the flow carries the ink from one lay of it to the next, seconds: a narrow nozzle's is laid along that way, fluid-gl-splats.js)
@@ -118,6 +118,8 @@ export function createFluidRecord(overlayCanvas, opts) {
 
     // ---- the frame (fluid-gl-frame.js, fluid-gl-render.js)
     lastCanvasW: 0, lastCanvasH: 0,
+    softer: SOFTER[0],                                      // (how much softer the page has made the picture for a card that is late: { size, ink }, plan-late.js)
+    inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
     lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, lastRenderTier: 0,
     renderCount: 0, shutCount: 0,
     curShutScale: 1.0, leastShutScale: 1.0,              // (the moving picture's size, and the least it may have)

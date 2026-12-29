@@ -13,6 +13,7 @@ import { precoded } from '../tools/jets-list.mjs';
 import { applyView } from '../src/model.js';
 import { ORIGIN, apply, slide } from '../src/hyp.js';
 import { norm3 } from '../src/gl-math.js';
+import { stepSphere } from '../src/sphere.js';
 import { baseFluidDomain, buildFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
 import { offsetsNear, offsetsWith } from '../src/tc-group.js';
@@ -21,6 +22,8 @@ import { buildJets, jetLook, setJetLook } from '../src/jets.js';
 import { jetBloom, jetFlash, jetPackets } from '../src/jet-packets.js';
 import { createPageTact } from '../src/page-tact.js';
 import { PLAY } from '../src/play-numbers.js';
+import { sphereChartsFor, sphereSubtype } from '../src/sphere-chart.js';
+import { DEVICES } from '../tools/lib/devices.mjs';
 
 /** Every so many of a list. */
 const some = (list, n) => list.filter((_, i) => i % n === 0);
@@ -33,7 +36,7 @@ const FULL = 0.2;
 /** A surface with the assignment `text` on, and a print beside it that is in bloom by it, on a clock that the test turns. */
 function withTime(sig, text = '', more = {}) {
   const now = { t: 0 }, print = { tc: null, mark: 0 };
-  const getTact = () => ({ tc: print.tc, now: now.t, bloomAt: (_, v) => ({ every: TC_PERIOD, at: TC_PERIOD * (v ? v.t / print.tc.m + (v.r ? -FULL : FULL) : FULL) }) });
+  const beats = () => print.tc?.beats ?? 1, getTact = () => ({ tc: print.tc, beats: beats(), now: now.t, bloomAt: (_, v) => ({ every: TC_PERIOD, at: TC_PERIOD * (v ? (beats() * v.t) / print.tc.m + (v.r ? -FULL : FULL) : FULL) }) });
   const rig = createPlayRig(sig, { ...more, deps: { getTact, tactMark: () => print.mark, getPageBase: () => baseFluidDomain(rig.m), ...more.deps } });
   const put = (next) => {
     tcClear();
@@ -192,7 +195,7 @@ function film(rig, dir, { secs = 40, rate = 1, id, within = 0.5 } = {}) {
       if (c && b.d < within && b.d <= a.d && b.d < c.d) {
         // (it goes straight through the middle, or past it: the squares of the distances on either side say when)
         const t = b.t + ((b.t - a.t) / 2) * ((a.d ** 2 - c.d ** 2) / (a.d ** 2 - 2 * b.d ** 2 + c.d ** 2)), tc = rig.plan(), y = [c.p[0] + 0.004, c.p[1] + 0.003], v = tc && tc.vals[tcLocate(tc, tcPlaceOf(m, tc, m.kind === 'H' ? [...y, Math.hypot(1, ...y)] : [...y, 1])).vi];
-        comes.push({ t, late: off(t - TC_PERIOD * (v ? v.t / tc.m + (v.r ? -FULL : FULL) : FULL)) });
+        comes.push({ t, late: off(t - TC_PERIOD * (v ? (tc.beats * v.t) / tc.m + (v.r ? -FULL : FULL) : FULL)) });
       }
     }
     now.t += 1 / 60; paces.push(q.v);
@@ -207,6 +210,10 @@ test('Sun 27 Dec 2026, 20:27, ∗642 at speed 1: each six-center comes to the mi
     ['632', 't3.1.2', 0, 'f0', { start: 5 }], ['333', 't3.1.0', 30, 'f0', { start: 1 }], ['*632', '', 30, 'f0', { every: 6 }], ['442', 't4.1.1', 45, 'f0', { start: 1 }], ['2*i', 't2.1.0', 0, 'f0', {}],
     // (as they open, where the way leads past the centers: each is in bloom as it passes the middle)
     ['*632', '', 0, 'f0', { every: 6, open: true, start: 3 }], ['442', '', 0, 'f0', { every: 6, open: true }], ['*632', 't2.1.0.1', 0, 'f0', { every: 6, open: true, start: 2 }], ['*642', '', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
+    // (time by itself moves the colours, n-1228-182757: a flower opens with each beat, in the next colour, and Play goes from one to the next in a beat. Half of the period and one of two colours on is then nothing: they open together. Of three colours half
+    // of the period is a beat and a half, and they open by halves again)
+    ['*642', 'g0.1_c2', 300, 'k0', { every: 6 }], ['*642', 'g0.1_c2.0.0.1_t2.0.0.1', 300, 'k0', { view: HIS, every: 6, start: 2 }], ['*642', 'g0.1_c3_t2.0.0.1', 300, 'k0', { every: 3, start: 1 }], ['632', 'g0.1_c2_t3.1.2', 0, 'f0', { start: 5 }],
+    ['333', 'g0.1_c3_t3.1.0', 30, 'f0', { every: 6, start: 1 }], ['442', 'g0.1_c2_t4.1.1', 45, 'f0', { start: 1 }], ['*642', 'g0.1_c4', 300, 'k0', { every: 12, rate: 0.5, secs: 100, start: 3 }],
   ]) {
     const rig = withTime(sig, text), what = `${sig} ${text} ${dir} at ${rate}`;
     if (view) applyView(rig.m, view); else if (!open) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p);
@@ -310,28 +317,147 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
 });
 
-test('on every sheet of every ball a dot goes: from center to center, and by the pixels where the way leads by none, as on the globe', () => {
-  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went)
-  let legs = 0, plain = 0;
+test('on every sheet of every ball a dot goes: from center to center; and a lap in as many periods as on the others where the ball has none, or the way leads by none', () => {
+  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went. And until Mon 28 Dec 2026 the bare sphere, ∗ and × went by the pixels on all three, and those with one axis on Mercator's strip: 100 a second where every other ball went 143 to 234)
+  let legs = 0, laps = 0, past = 0;
   for (const sig of [...precoded(), '1', '*', 'x', '33', '2x', '3x', '2*', '*33']) for (const chart of ['peirce', 'mercator', 'lee']) for (const text of ['', 'time']) {
     let rig = createPlayRig(sig, { chart }); if (rig.m.kind !== 'S') continue;
     if (text) { const time = timesOf(rig.m)[0]; if (!time) continue; rig = withTime(sig, time, { chart }); }
     for (const dir of rig.ctrl.pathTicks()) {
-      const q = go(rig, dir), what = `${sig} ${text} on ${chart}, ${dir}`;
-      if (q.legs.list) legs++; else { assert.ok(Math.abs(q.v * rig.paintView().sphereGeom.S - PLAY.PX_PER_SEC) < 1e-6, `${what}: ${q.v * rig.paintView().sphereGeom.S} px a second`); plain++; }
+      const q = go(rig, dir), what = `${sig} ${text} on ${chart}, ${dir}`, px = q.v * rig.paintView().sphereGeom.S;
+      if (q.legs.list) legs++; else {
+        const other = createPlayRig('432', { chart }), { way, time } = go(other, dir).legs.list[0];
+        assert.ok(Math.abs(q.v - way / time) < 1e-9 && px > 1.2 * PLAY.PX_PER_SEC, `${what}: ${q.v}, ${px} px a second, and 432 goes ${way / time}`); laps++; if (kindsOf(rig.m).length) past++;
+      }
       rig.run(3); rig.ctrl.stopPlay();
     }
   }
-  assert.ok(legs > 200 && plain > 40, `${legs} with legs, ${plain} by the pixels`);
+  assert.ok(legs > 200 && laps > 75 && past > 15, `${legs} with legs, ${laps} by laps, ${past} of them on a ball that has centers`);
+});
+
+/** The balls of the catalogue, and those with one axis or none that it leaves out. */
+const balls = () => [...new Set([...precoded(), '1', '*', 'x', '22', '33', '55', '*22', '*33', '*44', '2x', '3x', '2*', '3*', '4*', '224', '*224', '2*3', '2*4'])].filter((sig) => createPlayRig(sig).m.kind === 'S');
+const angle = (p, q) => Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])));
+/** By the ball's own group: how near a center of the highest order has another like it; once round where it is alone, or there is none; and × is like itself at its back. */
+function apartBy({ st, ...m }) {
+  const kinds = kindsOf({ st, ...m }), V = st.view;
+  if (!kinds.length) return st.key === 'x' ? Math.PI : 2 * Math.PI;
+  return Math.min(2 * Math.PI, ...kinds.filter(({ order }) => order === kinds[0].order).flatMap(({ p }) => {
+    const own = [0, 1, 2].map((i) => V[i] * p[0] + V[i + 3] * p[1] + V[i + 6] * p[2]);
+    return st.group.map(({ M }) => angle(own, [0, 3, 6].map((i) => M[i] * own[0] + M[i + 1] * own[1] + M[i + 2] * own[2])));
+  }).filter((x) => x > 1e-6));
+}
+/** So many centers of a ball stand at the end of the axis of the slide q, by whose turn the picture is itself. */
+const aboutOf = ({ m }, { axis }) => pointsOf(m).find(({ p }) => Math.min(angle(p, axis), Math.PI - angle(p, axis)) < 0.03)?.order ?? 1;
+
+test('Mon 28 Dec 2026, 13:42, one bare sphere at speed 4, "it\'s very slow": a dot turns it once round in the time that Spin does, and the page\'s own line goes as many pixels a second as everywhere', () => {
+  // (he had gone from Spin, 240 degrees a second, to the dot at 0, which went 54, five seconds before he spoke)
+  const rig = createPlayRig('1', { W: 1331, H: 900 }), turnOf = (dir, rate) => (2 * Math.PI) / go(rig, dir, rate).v;
+  for (const rate of [1, 4]) for (const dir of rig.ctrl.pathTicks()) assert.ok(Math.abs(turnOf(dir, rate) - turnOf('spin', rate)) < 1e-9 && Math.abs(turnOf(dir, rate) - TC_PERIOD / rate) < 1e-9, `${dir} at ${rate}: once round in ${turnOf(dir, rate)} s, and Spin in ${turnOf('spin', rate)}`);
+  assert.ok(Math.abs(go(rig, null).v * rig.paintView().originScale - PLAY.PX_PER_SEC) < 1e-9, 'Play with no way chosen');
+  // (and it does turn so: seen by where a place of the ball stands after a quarter of the way, once it has gathered its pace)
+  const q = go(rig, 0, 4); rig.run(60); const was = rig.m.st.view.slice(); rig.run(22, () => {}); const now = rig.m.st.view, turned = angle([was[0], was[3], was[6]].map((x) => x), [now[0], now[3], now[6]]);
+  assert.ok(q.done > 0 && Math.max(turned, angle([was[2], was[5], was[8]], [now[2], now[5], now[8]])) > 1.4, `${turned} in 22 pictures`);
+});
+
+test('a dot of a ball goes no slower than from a center to the next one like it in a period, or once round where nothing like it comes sooner; and never slower than by the pixels: every ball, in each of its round charts, on his devices', () => {
+  const seen = { slow: 0, fast: 0, legs: 0, about: 0 };
+  for (const sig of balls()) for (const { id, viewport } of DEVICES.filter(({ id }) => ['laptop', 'laptop-frame', 'ipad-chrome', 'pixel-10'].includes(id))) for (const chart of sphereChartsFor(sphereSubtype(createPlayRig(sig).m)).filter((c) => !['peirce', 'mercator', 'lee'].includes(c))) for (const mid of [false, true]) {
+    const rig = createPlayRig(sig, { chart, W: viewport.width, H: viewport.height - 56 }), { m } = rig, scale = rig.paintView().originScale, apart = apartBy(m);
+    if (mid) { if (!kindsOf(m).length) continue; bring(m, kindsOf(m)[0].p); }
+    for (const dir of rig.ctrl.pathTicks()) {
+      const q = go(rig, dir), what = `${sig} ${chart} on the ${id}, ${mid ? 'a center in the middle' : 'as it opens'}, ${dir}`, about = aboutOf(rig, q);
+      if (q.legs.list) { seen.legs++; continue; }
+      const asked = Math.min(apart, (2 * Math.PI) / about) / TC_PERIOD, byPixels = PLAY.PX_PER_SEC / scale;
+      assert.ok(Math.abs(q.v - Math.max(asked, byPixels)) < 1e-6, `${what}: ${q.v}, for ${asked} by the period and ${byPixels} by the pixels`);
+      if (asked > byPixels) seen.slow++; else seen.fast++; if (about > 1) seen.about++;
+      // (nearer it goes as many pixels a second as it did, and does not race; and farther off the ball turns as fast as it did, or faster by the pixels)
+      rig.setZoom(4); assert.ok(Math.abs(go(rig, dir).v * 4 - q.v) < 1e-6, `${what}, four times nearer: ${go(rig, dir).v}`);
+      rig.setZoom(0.5); assert.ok(Math.abs(go(rig, dir).v - Math.max(asked, 2 * byPixels)) < 1e-6, `${what}, half as large: ${go(rig, dir).v}`); rig.setZoom(1);
+    }
+    assert.ok(Math.abs(go(rig, null).v - PLAY.PX_PER_SEC / scale) < 1e-9, `${sig} ${chart} on the ${id}: Play with no way chosen`);
+  }
+  assert.ok(seen.slow > 2000 && seen.fast > 2000 && seen.about > 0, JSON.stringify(seen));
+});
+
+test('a look at a wallpaper on Riemann\'s sphere takes nothing from the ways of what comes after it in that tab: the page keeps that chart for the flat surfaces', () => {
+  // (∗642 along the dot of his note of 27 Dec went by the pixels from then on, 0.47 a second for 0.29, with each flower at some moment of its round)
+  let ways = 0;
+  for (const [sig, kind] of [['*642', 'k0'], ['3333', 'f0'], ['oo', ''], ['*532', 'f0'], ['432', 'f0'], ['1', ''], ['22', 'f0'], ['x', '']]) for (const chart of ['', ...(createPlayRig(sig).m.kind === 'S' ? ['peirce', 'mercator'] : ['band'])]) {
+    const make = (deps) => { const rig = createPlayRig(sig, { chart, deps }); if (kind) bring(rig.m, kindsOf(rig.m).find((x) => x.id === kind).p); return rig; }, plain = make({});
+    // (nor from what comes after one on the inverted plane, w = 1/z, where Play goes on the plane itself)
+    for (const flat of ['riemann', 'inverted']) {
+      const after = make({ activeEuclidChart: () => flat });
+      for (const dir of some(waysOf(plain).concat(plain.ctrl.pathTicks()), 3)) {
+        const a = go(plain, dir), b = go(after, dir);
+        assert.deepEqual([b.v, b.legs.list, b.legs.least], [a.v, a.legs.list, a.legs.least], `${sig} ${chart} ${dir}, after a wallpaper on the chart ${flat}`); ways++;
+      }
+    }
+  }
+  assert.ok(ways > 120, `${ways} ways`);
+});
+
+test('a dot along a mirror of a ball goes as fast as the list\'s own key for that mirror, whichever way round: one line has one pace', () => {
+  // (from the pole of ∗33 a dot went 13 degrees a second along the mirror, and the mirror's key 60. And from a three of ∗332 it went from center to center to the one side, and by the pixels to the other)
+  const seen = { alone: 0, legs: 0 };
+  for (const sig of ['*22', '*33', '*44', '*55', '*222', '*223', '*225', '*332', '*432', '*532']) for (const { id } of createPlayRig(sig).ctrl.pathWays().filter((w) => w.id.startsWith('mirror'))) for (const rate of [1, -1]) {
+    const rig = createPlayRig(sig, { W: 1331, H: 900 }), { m } = rig; bring(m, kindsOf(m)[0].p);
+    const { axis } = go(rig, id); if (Math.abs(axis[2]) > 1e-6) continue;
+    stepSphere(m.st, 0, 0, Math.atan2(axis[0], axis[1]));                    // (the mirror lies level now)
+    const { v, axis: [x, y], legs } = go(rig, id, rate), list = legs.list?.map((l) => ({ ...l })), what = `${sig}, ${id}, ${rate}`;
+    assert.ok(Math.abs(x) < 1e-6 && Math.abs(Math.abs(y) - 1) < 1e-6, `${what}: it is the same mirror, ${x} ${y}`);
+    // (the diagonal mirrors of ∗432 lead from a four to the one at its back alone. The key goes there in a period, and a dot by the nearest fours, half as fast)
+    if (list?.every(({ way }) => way > Math.PI - 1e-6) && apartBy(m) < Math.PI - 1e-6) continue;
+    const dot = go(rig, y > 0 ? 0 : 180);
+    assert.ok(Math.abs(dot.v / v - 1) < 1e-6, `${what}: ${v}, and the dot along it ${dot.v}`); seen[list ? 'legs' : 'alone']++;
+  }
+  assert.ok(seen.alone > 10 && seen.legs > 10, JSON.stringify(seen));
+});
+
+test('a swipe turns a ball into another way, and Play goes over to the pace of that one with no jump; and a rosette on Riemann\'s sphere, whose one axis has two unlike ends, goes once round in a period too', () => {
+  for (const [sig, dir, turned] of [['1', 0, 60], ['33', 90, 60], ['x', 45, 30], ['532', 0, 0]]) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), q = go(rig, dir), paces = [], secs = (n) => rig.run(Math.round(60 * n), () => paces.push(q.v));
+    const own = turned ? (turned * Math.PI) / 180 : PLAY.PX_PER_SEC / rig.paintView().originScale;
+    secs(1); hand = true; swipe = { steering: true, dir: [0.6, -0.8], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(2);
+    assert.ok(Math.abs(q.axis[0] - 0.8) < 1e-6 && Math.abs(q.axis[1] - 0.6) < 1e-6, `${sig}: it goes along the swipe, ${q.axis}`);
+    assert.ok(paces.every((v) => Math.abs(v / own - 1) < 1e-6), `${sig}: ${Math.min(...paces)} to ${Math.max(...paces)} for ${own}`);
+  }
+  // (with its pole at the top the ball of 33 is itself after a third of a turn. A swipe down the screen leads round it)
+  let hand = false, swipe = null;
+  const rig = createPlayRig('33', { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), { m } = rig, paces = [], secs = (n) => rig.run(Math.round(60 * n), () => paces.push(rig.ctrl.getPlay().v));
+  bring(m, kindsOf(m)[0].p); stepSphere(m.st, -Math.PI / 2, 0, 0);
+  assert.ok(Math.abs(go(rig, 0).v - (2 * Math.PI) / 3 / TC_PERIOD) < 1e-6, `${rig.ctrl.getPlay().v}`);
+  secs(1); hand = true; swipe = { steering: true, dir: [0, 1], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
+  assert.ok(Math.abs(paces.at(-1) - (2 * Math.PI) / TC_PERIOD) < 1e-3 && Math.max(...paces.slice(1).map((v, i) => Math.abs(v / paces[i] - 1))) < 0.06, `${paces.at(-1)} at the end`);
+  // (a pole that stands beside the axis is not what the ball turns about: six degrees off it takes the whole round)
+  for (const [off, part] of [[0, 1 / 3], [0.02, 1 / 3], [0.1, 1], [-0.25, 1]]) { const r = createPlayRig('33', { W: 1331, H: 900 }); bring(r.m, kindsOf(r.m)[0].p); stepSphere(r.m.st, -Math.PI / 2 + off, 0, 0); assert.ok(Math.abs(go(r, 0).v - (2 * Math.PI * part) / TC_PERIOD) < 1e-6, `33 with its pole ${off} beside the axis: ${r.ctrl.getPlay().v}`); }
+  for (const sig of ['.', '3.', '*5.']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); for (const dir of [0, 90]) assert.ok(Math.abs(go(r, dir).v - (2 * Math.PI) / TC_PERIOD) < 1e-9, `${sig} on Riemann's sphere, ${dir}: ${r.ctrl.getPlay().v}`); }
+  // (a wallpaper and a strip have many centers there, and go by the pixels as they did)
+  for (const sig of ['442', '*632', '2222', '2*i']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); assert.ok(Math.abs(go(r, 0).v * r.paintView().originScale - PLAY.PX_PER_SEC) < 1e-6, `${sig} on Riemann's sphere: ${r.ctrl.getPlay().v * r.paintView().originScale} px a second`); }
+});
+
+test('a flick off a dot that lies on no line of the hyperbolic plane leaves Play at its pixels a second, whichever line it brings it on; off one that lies on a line Play goes on by the legs of the new one', () => {
+  // (the first form of the mend of 28 Dec told the legs anew there too: Play went on 1.8 times as fast on the middle of 191 dots, from 0.4 to 2.9 times, and in one of ten the picture that they were told in took 70 ms)
+  const seen = { plain: 0, legs: 0 };
+  for (const [sig, dirs] of [['ooo', [0, 45, 135, 180, 225, 315]], ['732', [135, 0]], ['23i', [0, 90, 180, 270]], ['3333', [0, 90]], ['*642', [300]]]) for (const dir of dirs) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { W: 1331, H: 900, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), q = go(rig, dir), had = !!q.legs.list, was = q.v, paces = [];
+    rig.run(60); rig.ctrl.handOnPlay(); hand = true; swipe = { steering: true, dir: [0.6, -0.8], seq: 1, kind: 'flick' }; rig.run(12); hand = false; rig.run(150, () => paces.push(q.v));
+    assert.ok(q.len > 0 && q.handledSwipeSeq === 1, `${sig} ${dir}: the flick has brought it on a line, ${q.len} long`);
+    if (had) { assert.ok(q.legs.list, `${sig} ${dir}`); seen.legs++; continue; }
+    assert.ok(!q.legs.list && Math.max(...paces) < 1.001 * was && Math.abs(q.v / rig.ctrl.goSpeed(q) - 1) < 1e-6, `${sig} ${dir}: ${was} before the flick, ${Math.max(...paces)} at the most after it`); seen.plain++;
+  }
+  assert.ok(seen.plain > 8 && seen.legs > 2, JSON.stringify(seen));
 });
 
 test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
   // (and on a sheet of the ball it went on by the legs of the dot that it had left)
-  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee']]) {
+  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee'], ['1', 0, 'peirce'], ['x', 180, 'mercator'], ['33', 0, 'mercator'], ['*', 30, 'lee']]) {
     let hand = false, swipe = null;
     const scale = () => rig.paintView().sphereGeom?.S ?? rig.paintView().originScale, rig = withTime(sig, '', { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
-    bring(m, kindsOf(m)[0].p);
+    if (kindsOf(m).length) bring(m, kindsOf(m)[0].p);
     const q = go(rig, dir), px = [], secs = (n) => rig.run(Math.round(60 * n), () => { rig.now.t += 1 / 60; px.push(q.v * scale()); });
     secs(4); const was = q.v; px.length = 0;
     hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);

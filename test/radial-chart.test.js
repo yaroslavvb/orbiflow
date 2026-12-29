@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RADIAL_CHARTS, RADIAL_RANGE, RADIAL_STEP, RADIAL_SNAP, isRadialChart, radialIndex, radialParam, setRadialParam, resetRadialParams,
+  RADIAL_CHARTS, RADIAL_RANGE, RADIAL_STEP, isRadialChart, radialIndex, radialParam, setRadialParam, resetRadialParams,
   radialStart, radialStartNow, startRadialParams,
   radialR, radialRho, radialDr, radialAcross, radialNorm, radialEnds, radialLeast, radialMost, radialLeastTo, radialScales,
   RADIAL_GLSL, RADIAL_PIXEL_GLSL,
@@ -40,7 +40,7 @@ const at = (rho, th) => [Math.sinh(rho) * Math.cos(th), Math.sinh(rho) * Math.si
 const mdot = (a, b) => a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
 const each = (fn) => { for (const chart of RADIAL_CHARTS) { resetRadialParams(); fn(chart, radialIndex(chart), radialParam(chart)); } resetRadialParams(); };
 
-test('the four charts: their names, their numbers, and what a hand may set', () => {
+test('the four charts: their names, their numbers, and what an address may set', () => {
   assert.deepEqual([...RADIAL_CHARTS], ['equi', 'log', 'area', 'soft']);
   assert.deepEqual([...CHARTS_MORE], ['klein', 'equi', 'area', 'soft']);
   for (const c of RADIAL_CHARTS) {
@@ -49,7 +49,7 @@ test('the four charts: their names, their numbers, and what a hand may set', () 
     assert.equal(CHARTS_OFFERED.includes(c), c === 'log', c);
     assert.ok(CHART_NAMES[c] && /disc$/.test(CHART_NAMES[c]), c);
     const R = RADIAL_RANGE[c];
-    assert.ok(R.min < R.start && R.start < R.max && (R.name === 'Reach' || R.name === 'Pull'), c);
+    assert.ok(R.min < R.start && R.start < R.max, c);
     assert.equal(normChart(c), c);
     assert.equal(chartOf('#k=*642&chart=' + c + '&print=jets'), c);
     assert.equal(chartZoomMax(c), 8, 'a radial view is zoomed to 8 at most: the deep camera past 16 does not know it');
@@ -65,7 +65,7 @@ test('the four charts: their names, their numbers, and what a hand may set', () 
   assert.deepEqual(chartsListed('klein'), ['disc', 'log', 'band', 'klein']);
   assert.deepEqual(chartsListed('equi'), ['disc', 'log', 'band', 'equi']);
   assert.deepEqual(chartsListed('soft'), ['disc', 'log', 'band', 'soft']);
-  // (a hand's number is held to the chart's range, and a chart that has none has none)
+  // (an address's number is held to the chart's range, and a chart that has none has none)
   assert.equal(setRadialParam('equi', 100), RADIAL_RANGE.equi.max);
   assert.equal(setRadialParam('equi', -3), RADIAL_RANGE.equi.min);
   assert.equal(setRadialParam('soft', 2), 2);
@@ -108,7 +108,7 @@ test('a view opens by the surface\'s tile: large tiles far out, small ones near,
       const v = radialStart(c, AREAS[name]);
       assert.ok(v >= was, `${c}: ${name} opens at ${v}, a smaller tile at ${was}`);
       assert.ok(v >= R.min && v <= R.max, `${c} ${name}: ${v} is in its range`);
-      assert.ok(Math.abs(v / RADIAL_STEP - Math.round(v / RADIAL_STEP)) < 1e-6, `${c} ${name}: ${v} is a step of the slider`);
+      assert.ok(Math.abs(v / RADIAL_STEP - Math.round(v / RADIAL_STEP)) < 1e-6, `${c} ${name}: ${v} is a round number`);
       was = v;
     }
     assert.ok(radialStart(c, AREAS.oooooo) > radialStart(c, AREAS['*642']), `${c}: the large tile opens farther out than the small one`);
@@ -119,40 +119,24 @@ test('a view opens by the surface\'s tile: large tiles far out, small ones near,
   assert.equal(radialStart('disc', 5), undefined);
 });
 
-test('a surface that is opened sets each view\'s number where no hand has; a hand\'s stays through the next surface, and a link forgets it', () => {
-  const BIG = 20 * Math.PI, SMALL = Math.PI / 12, MID = (4 * Math.PI) / 3;
+test('a surface that is opened gives each view its number; another is an address\'s, and that surface\'s alone', () => {
+  const BIG = 20 * Math.PI, SMALL = Math.PI / 12;
   resetRadialParams();
   for (const c of RADIAL_CHARTS) { assert.equal(radialParam(c), RADIAL_RANGE[c].start); assert.equal(radialStartNow(c), RADIAL_RANGE[c].start); }
   startRadialParams(BIG);
   for (const c of RADIAL_CHARTS) { assert.equal(radialParam(c), radialStart(c, BIG), c); assert.equal(radialStartNow(c), radialParam(c), c); }
-  // a hand's number: the view's own start is left as it was, so the address can tell the two apart
+  // (an address's number: the surface's own is known beside it, so that the page's address can tell the two apart)
   assert.equal(setRadialParam('equi', 4), 4);
   assert.equal(radialParam('equi'), 4);
   assert.equal(radialStartNow('equi'), radialStart('equi', BIG));
   assert.equal(radialParam('log'), radialStart('log', BIG), 'the other views keep theirs');
-  // the next surface: the hand's number stays (a choice of his is his to change), the others go by the new tile
-  startRadialParams(SMALL);
-  assert.equal(radialParam('equi'), 4, 'the hand\'s reach is kept through a change of surface');
-  assert.equal(radialStartNow('equi'), 2, 'and this surface\'s own is known beside it');
-  assert.deepEqual(['log', 'area', 'soft'].map(radialParam), [2, 2, 1.5]);
-  // and the one after: still the hand's
-  startRadialParams(MID);
-  assert.equal(radialParam('equi'), 4);
-  assert.deepEqual(['log', 'area', 'soft'].map(radialParam), ['log', 'area', 'soft'].map((c) => radialStart(c, MID)));
-  // put back on the surface's own, it is the surface's again: the next surface opens by its tile
-  assert.equal(setRadialParam('equi', radialStartNow('equi')), radialStart('equi', MID));
-  startRadialParams(BIG);
-  assert.equal(radialParam('equi'), radialStart('equi', BIG));
-  // a number that is none goes back to this surface's own, not to the chart's fixed one
-  setRadialParam('area', 7);
+  // (one that is no number is the surface's own, not the chart's fixed one)
   assert.equal(setRadialParam('area', 'x'), radialStart('area', BIG));
-  // a link is opened: what it does not name is the surface's own, whatever a hand had set
-  setRadialParam('soft', 3.5); setRadialParam('equi', 5);
-  startRadialParams(SMALL, true);
+  // (the next surface: nothing on the page could put the number back, since the slider for it went with the view's card on Mon 28 Dec 2026)
+  setRadialParam('soft', 3.5);
+  startRadialParams(SMALL);
   assert.deepEqual(RADIAL_CHARTS.map(radialParam), [2, 2, 2, 1.5]);
   assert.deepEqual(RADIAL_CHARTS.map(radialStartNow), [2, 2, 2, 1.5]);
-  // (the slider rests on the surface's own within this much, in the same units)
-  assert.ok(RADIAL_SNAP > 0 && RADIAL_SNAP <= 0.15 && RADIAL_SNAP >= RADIAL_STEP);
   resetRadialParams();
   assert.equal(radialParam('equi'), RADIAL_RANGE.equi.start);
 });
@@ -503,7 +487,7 @@ test('for the card a pixel of a radial view is the point that the chart has ther
       n++;
       q.forEach((c, i) => assert.ok(Math.abs(c - p.p[i]) < 3e-6 * z * (1 + z / 40), `${chart} ${G.ra} at ${r}: ${q}, the chart has ${p.p}`));
       [dx, dy].forEach((d, k) => { const long = Math.hypot(...want[k]); d.forEach((c, i) => assert.ok(Math.abs(c - want[k][i]) < 2e-3 * long, `${chart} ${G.ra} at ${r}, ${k ? 'down' : 'to the right'}: ${d}, the chart goes ${want[k]}`)); });
-      const [along, across, at, rho] = sh.call('radialPlace', z), s = scalesAt(G, p.p);
+      const [along, across, at, rho] = sh.call('radialPlace', -z), s = scalesAt(G, p.p);
       assert.ok(Math.abs(along * G.Rpx - s[0]) < 2e-4 * s[0] && Math.abs(across * G.Rpx - s[1]) < 1e-3 * s[1] && Math.abs(at - r) < 2e-4 && Math.abs(rho - Math.acosh(z)) < 1e-3, `${chart} at ${r}: ${[along, across, at, rho]}`);
     }
   }

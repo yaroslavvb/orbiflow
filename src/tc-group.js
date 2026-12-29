@@ -936,6 +936,24 @@ export const valDir = (v) => (v && v.r ? -1 : 1);
  */
 export const valTime = (v, m, x) => (v && v.r ? -1 : 1) * (x - (m > 0 ? (v ? v.t : 0) / m : 0));
 
+// Where time by itself moves the colours on, by `step` a beat (tc-store.js), the period is so many `beats`, and the flow comes round with each of
+// them: it has no colours. So what a copy does within a beat is another thing than what its offsets say. An offset is some whole beats and a part of one, and
+//     ink(g x, t + τ(g) T) = σ(g) · ink(x, t)   and   ink(x, t + a beat) = ρˢ · ink(x, t)
+// make the copy of (σ, τ) the home one the part of a beat ago, in the colours of σ and as many steps back as there are whole beats in τ. Two offsets may say the same of
+// it: with two colours a step apart, half of the period and one colour on is no change at all. (The colours are shifts wherever there is a step, so a value that
+// turns time round has the same rule: such a step is its own way back.)
+/** The value v, in m-th parts of the period, as a copy of it has it within a beat: { p, t, r } with t in m-th parts of a beat. v itself where time moves no colour. */
+export function flowValue(v, m, beats, step) {
+  if (!step) return v;
+  const late = beats * v.t, t = mod(late, m), back = step * ((late - t) / m);
+  return { ...v, p: v.p.map((c) => mod(c - back, v.p.length)), t };
+}
+/**
+ * The values of a plan `tc` (tc-kernel.js) so: what asks what a copy shows, and when, reads these. What multiplies values, names copies or goes back into the store reads `vals`, for
+ * these are no map of the group: of two offsets the parts of a beat may come to another whole one.
+ */
+export const flowOf = (tc) => tc.flow || tc.vals;
+
 /**
  * How far round the permutation p takes the colours, as a share of their round: a shift by d of n colours, d / n. One
  * that is no shift has as many steps as it has to be made for every colour to be back, and it goes the way that the
@@ -960,9 +978,9 @@ export function riseOf(n, { p, t, r }, parts = 1, still = false) {
   return Math.abs(rise - whole) < 1e-9 * n ? whole % n : 0;
 }
 
-/** Every value the generators' values give by products (the image of the map), the identity first; null if more than `cap`. */
-export function imageOf(images, m = 1, cap = 96) {
-  const n = images.length ? images[0].p.length : 1, id = { p: permId(n), t: 0 };
+/** Every value the generators' values give by products (the image of the map), the identity first; null if more than `cap`. `colors`: how many there are, where no generator says it (a surface with none). */
+export function imageOf(images, m = 1, cap = 96, colors = 1) {
+  const n = images.length ? images[0].p.length : colors, id = { p: permId(n), t: 0 };
   const list = [id], seen = new Map([[valKey(id), 0]]);
   for (let h = 0; h < list.length; h++) {
     for (const g of images) {

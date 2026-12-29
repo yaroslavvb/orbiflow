@@ -18,12 +18,17 @@ const GREY = '#6b6b75';
  *              kind   'cone' | 'cusp' | 'seam' (out to a mirror, a funnel or a crown) | 'cross' (crosscap) | 'tube' (a handle's a) | 'waist' (its b) | 'sphere'
  *              label, feat   the name of the feature it makes (the picture shows no names: a pair is told by its colour)
  *              order         a cone point's order;   index, of   a point's number among the points, and how many there are
- *              tips, first   of a seam to a mirror with corners: [{ at, order, color }], at: the stretch of the mirror that ends there; and the id of its first stretch
- *   order    the ids in the order they are zipped: the points, then the seams, then crosscaps, then each handle's a and b
+ *              tips, first   of a seam to a mirror with corners: [{ at, order, color }], at: the stretch of its rim that ends there; and the id of its first stretch
+ *   order    the ids in the order they are zipped: the points, then the seams, then crosscaps, then each handle's a and b. There is one at the least
  *   edges    how many edges the polygon has; free: how many of them are zipped to nothing
  *   parts    the stretch of the polygon each feature has, in order round it (zippieces.js cuts the patch there):
  *              { type: 'point' | 'handle' | 'cross' | 'rim' | 'sphere', kind, t0, e, sym, color }: its e edges begin at token t0; sym is
  *              how the signature writes it (3, ∞, (13), o, ×, ∗, f, ∗23)
+ *
+ * Every feature has a pair of its own, whatever stands beside it (the far end of a rosette's wedge alone has none, for the pair of its point ends there), so
+ * every surface has something to zip. His note of Mon 28 Dec 2026, 14:43: "when I only have a single zip in the zip proof, I still want to include it." A
+ * mirror alone was its one flat tile until then, every edge of it a mirror and no pair in it, and Zip it up was not offered (his note of Fri 4 Dec 2026,
+ * 09:16). Now ∗237 has the seam that the mirror of 3∗2 has.
  */
 // The corners, mirror by mirror (model.js marks a corner with the mirror it lies on; unmarked ones are of one mirror)
 function cornerGroups(corners) {
@@ -39,19 +44,18 @@ export function patchOf(feats) {
   const cones = list.filter((x) => x && (x.kind === 'cone' || x.kind === 'cusp'));
   const ports = list.filter((x) => x && x.kind === 'port');
   const crosses = list.filter((x) => x && x.kind === 'cross');
-  // (an open end that a mirror runs out to is a stretch of that mirror's rim: euclidean.js marks it)
-  const farEnds = list.filter((x) => x && x.kind === 'end' && x.onMirror);
+  // (an open end that a mirror runs out to is a stretch of that mirror's rim: euclidean.js marks it. So is the mouth of a half-funnel)
+  const farEnds = list.filter((x) => x && (x.kind === 'halfFunnel' || (x.kind === 'end' && x.onMirror)));
   const rims = list.filter((x) => x && (x.kind === 'mirror' || x.kind === 'funnel' || x.kind === 'crown' || x.kind === 'open' || (x.kind === 'end' && !x.onMirror))).slice();
-  // (a corner at infinity is a corner: ∗∞∞∞ is a mirror disc as ∗237 is, and 2∗∞∞ has its crown)
-  const corners = list.filter((x) => x && (x.kind === 'corner' || x.kind === 'ideal-corner' || x.kind === 'halfFunnel'));
+  // (a corner at infinity is a corner: ∗∞∞∞ has a crown as ∗237 has)
+  const corners = list.filter((x) => x && (x.kind === 'corner' || x.kind === 'ideal-corner'));
   // (and a corner is of the mirror it lies on: ∗2∗3 is two mirrors with a corner each, a band and no disc)
   const crownsOf = cornerGroups(corners);
   // (∗f and ×f: the surface flares out from its one curve. That funnel has no curve of its own, and is a rim)
   if (list.some((x) => x && x.funnelToo)) rims.push({ kind: 'funnel', name: 'f', color: GREY });
-  const bare = !cones.length && !ports.length && !crosses.length;
   // Round a rim that open ends lie on: between any two of its corners and ends a stretch of mirror (m!), and at
-  // each end a stretch that is open (e!). One corner and one end (∗5•): m1! e1! m2!. No corner, two ends (∗∞∞):
-  // e1! m1! e2! m2!.
+  // each end a stretch that is open (e!). One corner and one end (∗5•): m1! e! m2!, from the corner on. No corner, two
+  // ends (∗∞∞): e1! m1! e2! m2!.
   const roundRim = (nCorners, nEnds, tag = '') => {
     const out = [];
     for (let k = 0; k < nCorners + nEnds; k++) {
@@ -60,48 +64,29 @@ export function patchOf(feats) {
     }
     return out;
   };
-  // Pure mirror plate (only corners/half-funnels, no cones/handles/crosscaps/other rims): already one open flat disc
-  if (corners.length && crownsOf.length === 1 && !rims.length && bare) {
-    const stretches = corners.length;   // (from each corner to the next round the rim: two on ∗22, which was a triangle until Fri 25 Dec 2026)
-    if (farEnds.length) for (const t of roundRim(corners.length, farEnds.length)) { tokens.push(t); free++; }
-    else for (let s = 0; s < stretches; s++) { tokens.push('m' + (s + 1) + '!'); free++; }
-    parts.push({ type: 'rim', kind: 'plate', t0: 0, e: tokens.length, sym: '∗' + corners.map((c) => (c.kind === 'halfFunnel' ? '|' : orderSym(c.order))).join('') + farEnds.map((x) => x.name || '∞').join(''), color: corners[0].color || GREY });
-    return { words: [tokens.join(' ')], tokens, zips, order: [], edges: tokens.length, free, parts };
-  }
-  // One mirror with open ends on it and nothing else (∗∞∞: the strip between two mirrors; ∗•: the half-plane beside
-  // one): one disc too, its rim a mirror where it is not open
-  if (bare && !corners.length && farEnds.length && rims.length === 1 && rims[0].kind === 'mirror') {
-    for (const t of roundRim(0, farEnds.length)) { tokens.push(t); free++; }
-    parts.push({ type: 'rim', kind: 'plate', t0: 0, e: tokens.length, sym: '∗' + farEnds.map((x) => x.name || '∞').join(''), color: rims[0].color || GREY });
-    return { words: [tokens.join(' ')], tokens, zips, order: [], edges: tokens.length, free, parts };
-  }
   // A rosette with no mirror: the plane rolled up about its point. n•: one wedge of the plane, a turn / n wide;
   // its two sides are zipped and its far side stays open (no seam is cut out to that side: it is the wedge's own).
-  // • alone: the plane itself, one open disc.
-  if (!ports.length && !crosses.length && !corners.length && !farEnds.length && cones.length <= 1 && rims.length === 1 && rims[0].kind === 'end' && rims[0].rosette) {
+  if (!ports.length && !crosses.length && !corners.length && !farEnds.length && cones.length === 1 && rims.length === 1 && rims[0].kind === 'end' && rims[0].rosette) {
     const end = rims[0], x = cones[0];
-    if (!x) {
-      tokens.push('e!'); free++;
-      parts.push({ type: 'rim', kind: 'end', t0: 0, e: 1, sym: end.name || '•', color: end.color || GREY });
-      return { words: [tokens.join(' ')], tokens, zips, order: [], edges: 1, free, parts, rosette: { n: 1 } };
-    }
     tokens.push('P', 'P-', 'e!'); free++;
     zips.set('P', { id: 'P', kind: x.kind, label: x.name || 'P', color: x.color || GREY, feat: x.name || 'P', order: x.order, index: 0, of: 1 });
     parts.push({ type: 'point', kind: x.kind, t0: 0, e: 3, sym: orderSym(x.order) + (end.name || '•'), color: x.color || GREY });
     return { words: [tokens.join(' ')], tokens, zips, order: ['P'], edges: 3, free, parts, rosette: { n: x.order } };
   }
-  // Plate with interior cone(s) / other features and individual corner entries (without an explicit crown feature)
+  // A mirror whose corners are listed one by one, without a crown of their own, has one here
   if (corners.length && !rims.some((r) => r.kind === 'crown')) {
     for (const g of crownsOf) {
       rims.push({
         kind: 'crown',
-        orders: g.map((c) => (c.kind === 'halfFunnel' ? Infinity : (c.order ?? 2))),
-        name: '∗' + g.map((c) => (c.kind === 'halfFunnel' ? '|' : orderSym(c.order))).join(''),
+        orders: g.map((c) => c.order ?? 2),
+        name: '∗' + g.map((c) => orderSym(c.order)).join(''),
         color: g[0].color || GREY,
-        tips: g.map((c, at) => ({ at, order: c.order ?? 2, color: c.color || GREY })).filter(({ at }) => g[at].kind !== 'halfFunnel'),      // (a half funnel is no corner)
+        tips: g.map((c, at) => ({ at, order: c.order ?? 2, color: c.color || GREY })),
       });
     }
   }
+  // (∗|∗|∗ lists the half-funnels that its mirror runs out into, and no corner: the mirror is there all the same)
+  if (farEnds.length && !rims.some((r) => r.kind === 'mirror' || r.kind === 'crown')) rims.push({ kind: 'mirror', name: '∗', color: farEnds[0].color || GREY });
   // (ids are plain letters and digits, so that the same word opens in Classification of Surfaces from an address)
   cones.forEach((x, i) => {
     const id = i < 26 ? 'PQRSTUVWXYZABCDEFGHIJKLMNO'[i] : 'p' + i;
@@ -133,13 +118,15 @@ export function patchOf(feats) {
     const open = k === host ? farEnds.length : 0, stretches = open ? nCorners + 2 * open : x.kind === 'crown' ? Math.max(1, nCorners) : 1;
     // (the far end of a flat surface is an open end: it is no funnel, which is an end of the hyperbolic plane)
     const rimKind = x.kind === 'open' ? 'funnel' : x.kind;
-    const sym = (x.name || (rimKind === 'funnel' ? 'f' : rimKind === 'end' ? '∞' : '∗')) + (open ? farEnds.map((e) => e.name || '∞').join('') : '');
+    const sym = (x.name || (rimKind === 'funnel' ? 'f' : rimKind === 'end' ? '∞' : '∗')) + (open ? farEnds.map((e) => (e.kind === 'halfFunnel' ? '|' : e.name || '∞')).join('') : '');
     parts.push({ type: 'rim', kind: rimKind, t0: tokens.length, e: 2 + stretches, sym, color: x.color || GREY });
     tokens.push(h);
     if (open) for (const t of roundRim(nCorners, open, n)) { tokens.push(t); free++; }
     else for (let s = 0; s < stretches; s++) { tokens.push('m' + n + (stretches > 1 ? 'x' + (s + 1) : '') + '!'); free++; }
     tokens.push(h + '-');
-    const tips = open ? [] : x.tips || (x.orders || []).map((order, at) => ({ at, order, color: x.color || GREY })), first = tokens[tokens.indexOf(h) + 1].slice(0, -1);
+    // (the first corner of a rim that is open in places is where its word begins, and so where its last stretch ends: roundRim)
+    const tips = (x.tips || (x.orders || []).map((order, at) => ({ at, order, color: x.color || GREY }))).map((t) => (open ? { ...t, at: (t.at + stretches - 1) % stretches } : t));
+    const first = tokens[tokens.indexOf(h) + 1].slice(0, -1);
     zips.set(h, { id: h, kind: 'seam', label: h, color: x.color || GREY, feat: sym, rim: rimKind, stretches, corners: nCorners, open, tips, first });
     seams.push(h);
   });
@@ -163,16 +150,14 @@ export function linkOf(patch, base = 'https://spacesheep.dev/@yaroslavvb/classif
  * (zippieces.js), and what was said of them stands before this: then it is short.
  */
 export function sayStart(patch, joined = false) {
-  if (!patch) return 'Nothing to zip here.';
+  if (!patch) return '';
   const n = patch.edges || 0, pairs = patch.order ? patch.order.length : 0;
-  // (a disc whose rim is a mirror in places and open in the others: the strip between two mirrors, a rosette's wedge)
-  const openToo = (patch.tokens || []).some((t) => /^e/.test(t));
-  if (!pairs) return patch.rosette ? 'The plane itself, one open disc: nothing to zip here.' : openToo ? 'One flat disc: a mirror along its rim, and open where the mirror runs out. Nothing to zip here.' : patch.free ? 'One flat disc, its mirror edges open all round: nothing to zip here.' : 'Nothing to zip here.';
   // (a rosette's turn: the patch is the wedge of the plane that one turn of the pattern carries onto the next)
   if (patch.rosette) return `One patch: a wedge of the plane, ${turnPart(patch.rosette.n)} wide, drawn as a triangle. Its far side, the edge without an arrow, stays open: the plane runs out there for ever. The two sides that meet at the point are the pair to zip, tail to tail and head to head.`;
   if (joined) return `Now it is one patch, a polygon with ${word(n)} edges, to zip pair by pair. The bold pair is next.`;
   const rest = patch.free ? (patch.free === 1 ? 'The edge without an arrow stays open. The others' : `The ${word(patch.free)} edges without an arrow stay open. The others`) : 'They';
-  return `One patch: a polygon with ${word(n)} edges. ${rest} go in ${pairs === 1 ? 'one pair' : word(pairs) + ' pairs'}, two of a colour, and each pair is zipped together, tail to tail and head to head. The bold pair is next.`;
+  if (pairs === 1) return `One patch: a polygon with ${word(n)} edges. ${rest} are a pair, of one colour, to be zipped together, tail to tail and head to head.`;
+  return `One patch: a polygon with ${word(n)} edges. ${rest} go in ${word(pairs)} pairs, two of a colour, and each pair is zipped together, tail to tail and head to head. The bold pair is next.`;
 }
 
 /** What a zip makes, in a few words (what its button says to a screen reader). */

@@ -5,10 +5,27 @@
 // opens like that anyhow, is said here: the chart, the place, the zoom, the marks, the print and how large the Jets' nozzles are (nozzle.js:
 // large ones here, where Mini opens with very small ones). The other way is mini's own fullLink, which says the size too.
 
+import { ballFrom } from './ball-words.js';
+import { asBall } from './chart-kinds.js';
+import { defaultRiemannView, isRosette } from './euclid-chart.js';
+import { decode } from './model.js';
 import { JETS_NOZZLE } from './nozzle.js';
+import { turnToken } from './sphere.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v'], LENS = ['z', 'pan', 'ball'];
+const NEAREST = 128;                                                         // (Mini's largest zoom)
+
+/** How near the picture is, how far aside, and how its ball stands. Past 8 times Riemann's ball has words of its own for that (ball-words.js), and a rosette opens here on a ball that leans back, which stands upright in Mini. The inverted
+ *  plane is a ball too, seen from over infinity: Mini has it not and opens the flat plane, where none of this says anything. */
+function lensOf(said, words, chart) {
+  if (chart === 'inverted') return {};
+  const far = said.has('bz') && ballFrom(said, decode(words)), part = far && Math.min(1, NEAREST / far.zoom);
+  if (far) return { z: far.zoom * part, pan: far.off.map((v) => v * part).join('_'), ball: turnToken(far.ball) };
+  const lens = Object.fromEntries(LENS.filter((key) => said.has(key)).map((key) => [key, said.get(key)]));
+  return asBall(chart) && isRosette(decode(words)) ? { ball: turnToken(defaultRiemannView('rosette')), ...lens } : lens;
+}
+const LIKE = { geodesic: 'band' };                                        // (a view that Mini has not, and the one of its own that is most like it; any other opens there in the first)
 
 /** Mini's address beside this page's own: a folder of it on GitHub Pages and at home, a space of its own on Spacesheep. */
 export function miniHome(href, elsewhere = false) {
@@ -16,14 +33,15 @@ export function miniHome(href, elsewhere = false) {
 }
 
 /** words: this page's address (page-address.js, fullAddress); chart, v, marks: how it stands, whether the address says so or not; tc: the assignment by the usual
- *  generators, where the address has others. */
+ *  generators, where the address has others or a step of Coupled, which Mini does not know; null: without that nothing is on. */
 export function miniLink(words, { chart = '', v = '', marks = false, tc = '' } = {}, home = 'orbiflow-mini/') {
   const said = new URLSearchParams(words), link = new URLSearchParams();
   for (const key of TAKES) if (said.has(key)) link.set(key, said.get(key));
   if (link.get('print') === 'jets' && !link.has('nozzle')) link.set('nozzle', String(JETS_NOZZLE));
   if (!PRINTS.includes(link.get('print'))) link.set('print', 'jets');
-  if (chart) link.set('chart', chart);
-  if (tc && link.has('tc')) link.set('tc', tc);
+  if (chart) link.set('chart', LIKE[chart] || chart);
+  for (const [key, value] of Object.entries(lensOf(said, words, chart))) link.set(key, value);
+  if (tc && link.has('tc')) link.set('tc', tc); else if (tc === null) link.delete('tc');
   if (v && !link.has('v')) link.set('v', v);
   if (!link.has('z')) link.set('z', '1');      // (Mini opens a wallpaper farther away, and this page says a zoom of one with no word)
   link.set('marks', marks ? '1' : '0');

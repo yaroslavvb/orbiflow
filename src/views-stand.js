@@ -14,6 +14,18 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
   const hasStrip = () => getComputedStyle(note).getPropertyValue('--views-strip').trim() === '1';
   const stopSlide = () => { clearTimeout(slideTimer); slideTimer = 0; };
 
+  const names = () => [...note.querySelectorAll('.views-name')];
+  /** The views stand in `n` columns, down the one and then down the next (page.css), by their names alone where beside its drawing one would be cut or more than one would break. → is every name whole there? */
+  function inColumns(n) {
+    const all = names(), isWhole = () => all.every((x) => x.scrollWidth <= x.clientWidth), breaks = (x) => x.offsetHeight > 1.5 * parseFloat(getComputedStyle(x).lineHeight);
+    if (n > 1) note.dataset.cols = String(n); else note.removeAttribute('data-cols');
+    note.style.setProperty('--rows', String(Math.ceil(all.length / n)));
+    note.removeAttribute('data-bare');
+    if (n < 2 || (isWhole() && all.filter(breaks).length < 2)) return true;                         // (one column is not measured: as many layouts as this has readings are made while the list opens)
+    note.dataset.bare = '1';
+    return isWhole();
+  }
+
   /** On which side of the bar the note opens, and how tall it may be: all the room that side has, and no more. On a
    *  desk it opens over the bar, where its styles do not place it. A phone's that is no drawer opens under it, where the
    *  picture stays whole, unless the screen ends there (less than 100 px under the bar): then over it. A touch screen on
@@ -32,12 +44,17 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
     }
     note.style.marginBottom = '';
     note.style.maxHeight = '';
-    if (side !== 'up' && side !== 'down') return;
-    const bar = note.parentElement.getBoundingClientRect();
-    const below = window.innerHeight - footOf(document) - bar.bottom - 10, above = bar.top - 10;
-    const up = side === 'up' || (below < 100 && above > below);
-    if (side === 'down' && up) note.dataset.drop = 'up';
-    note.style.maxHeight = Math.max(96, Math.round(up ? above : below)) + 'px';
+    if (side === 'up' || side === 'down') {
+      const bar = note.parentElement.getBoundingClientRect();
+      const below = window.innerHeight - footOf(document) - bar.bottom - 10, above = bar.top - 10;
+      const up = side === 'up' || (below < 100 && above > below);
+      if (side === 'down' && up) note.dataset.drop = 'up';
+      note.style.maxHeight = Math.max(96, Math.round(up ? above : below)) + 'px';
+    }
+    if (formCould) return;
+    // (a list that floats and has a view out of sight, as the long one has on a phone on its side, stands in two columns: so does the prints'. The 5 px of its own foot are no view)
+    inColumns(1);
+    if (note.scrollHeight > note.clientHeight + 6 && !inColumns(2)) inColumns(1);
   }
 
   /** The note's form on a phone held upright (anywhere else it is the list, and has no form to choose). The list, the
@@ -48,14 +65,14 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
    *  scissors on) it lies over what is under the bar, and is to end inside the screen. Where it does not fit it is the
    *  strip: the views' drawings in a row, and the name of the one in front. It is measured under the bar, whichever side
    *  it stood on the last time: measured over the bar it always fits, and the second press gave another form than the
-   *  first. A ball has four views or five since Tue 22 Dec 2026, and one more while a view of the card's own is in front:
-   *  where so many have no room one under another two columns have, each view with its name and a finger's height as
-   *  before, and the strip comes after that. Two columns too where the page would slide up by more than half the key for
-   *  one: the key goes up with it, "3D globe" came to stand under the finger, and a second tap, or a hold after a tap,
-   *  chose the globe (∗532 on his Pixel 10, by 57 px; four views in Spacesheep's frame, by 61). A phone of 320 px has no
-   *  room for two names side by side: there it stays one column. */
+   *  first. A ball has four views or five since Tue 22 Dec 2026, and the long list has up to eight: where so many have no
+   *  room one under another two columns have, each view with its name and a finger's height as before, or three where two
+   *  would still be more than the three rows of a list of three; and the strip comes after that. More columns too where
+   *  the page would slide up by more than half the key for fewer: the key goes up with it, "3D globe" came to stand under
+   *  the finger, and a second tap, or a hold after a tap, chose the globe (∗532 on his Pixel 10, by 57 px; four views in
+   *  Spacesheep's frame, by 61). */
   function chooseForm() {
-    note.removeAttribute('data-form'); note.removeAttribute('data-drop'); note.removeAttribute('data-cols');
+    note.removeAttribute('data-form'); note.removeAttribute('data-drop'); inColumns(1);
     formAt = flip(); formCould = hasStrip();
     if (!formCould) return;
     note.dataset.form = 'list';
@@ -67,9 +84,8 @@ export function createViewsStand({ note, key, still, isOpen, measureFoot }) {
     // (the prints' list is a drawer over this one in the page, and may be on its way out yet: its room is not counted)
     const prints = document.getElementById('print-menu'), room = getComputedStyle(prints).position === 'static' ? prints.getBoundingClientRect().height : 0;
     const over = (slid) => note.getBoundingClientRect().bottom - room - slid + 6 > window.innerHeight - footOf(document);
-    const names = [...note.querySelectorAll('.views-name')], cut = () => names.some((n) => n.scrollWidth > n.clientWidth);
-    if (names.length > 3 && over(Math.min(top, key.offsetHeight / 2))) { note.dataset.cols = '2'; if (cut()) note.removeAttribute('data-cols'); }
-    if (over(top)) { note.removeAttribute('data-form'); note.removeAttribute('data-cols'); }
+    for (let n = 2; n <= Math.ceil(names().length / 3) && over(Math.min(top, key.offsetHeight / 2)); n++) if (!inColumns(n)) { inColumns(n - 1); break; }
+    if (over(top)) { note.removeAttribute('data-form'); inColumns(1); }
   }
 
   /** The drawer goes from `from` pixels to all of its height, or shut. */
