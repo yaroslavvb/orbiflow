@@ -58,10 +58,10 @@ test('Riemann’s ball stands in Mini as it does here, however near it is, and a
   }
 });
 
-test('the geodesic strip, which Mini has not, opens there as the band: the same tube, with its waist across the picture', () => {
-  for (const sig of ['ff', 'fx', 'f*', '22f']) {
-    const said = read(miniLink(`k=${sig}&chart=geodesic&print=pebbles`, { chart: 'geodesic', v: viewToken(readModel('k=' + sig)) }));
-    assert.deepEqual([said.sig, said.chart, update({}, said).chart.id, said.print], [sig, 'band', 'band', 'pebbles']);
+test('the geodesic strip and the ring of a tube, which Mini has not, open there as the band: the same tube, with its waist across the picture', () => {
+  for (const sig of ['ff', 'fx', 'f*', '22f']) for (const chart of ['geodesic', 'ring']) {
+    const said = read(miniLink(`k=${sig}&chart=${chart}&print=pebbles`, { chart, v: viewToken(readModel('k=' + sig)) }));
+    assert.deepEqual([said.sig, said.chart, update({}, said).chart.id, said.print], [sig, 'band', 'band', 'pebbles'], chart);
   }
 });
 
