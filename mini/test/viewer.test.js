@@ -92,6 +92,14 @@ test('a link holds how a ball is turned, and one from before opens with the usua
   }
   for (const text of ['', '1_2_3', '0_0_0_0', '1_x_0_0'])
     assert.equal(decode('#k=632&ball=' + text).ball, undefined);
+  // The inverted plane of the full app is a ball too. We have it not, and its z and pan say nothing here.
+  for (const [chart, ...lens] of [
+    ['riemann', 3, [0.4, -1.2]],
+    ['inverted', undefined, undefined],
+  ]) {
+    const { zoom, pan } = decode(`#k=442&chart=${chart}&ball=${turned}&z=3&pan=.4_-1.2`);
+    assert.deepEqual([zoom, pan], lens, chart);
+  }
 });
 
 test('a new surface forgets the path and the place of the last one, and keeps what it can', () => {

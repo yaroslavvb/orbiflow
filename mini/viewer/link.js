@@ -38,6 +38,8 @@ export function decode(hash) {
   const pose = readCamera(link.camera);
   // How far the picture was panned says nothing without the chart that it was panned in.
   if (pose && chart && !charts.some((c) => c.id === chart)) pose.pan = [0, 0];
+  // We do not have every ball of the full app, and what is in the middle of another one is another place.
+  const seen = !link.ball || charts.some((c) => c.ball && c.id === chart);
   return {
     // A link names a surface, or opens the landing.
     ...(k == null ? { sig: landing.sig, tc: landing.tc } : { sig: k, tc }),
@@ -50,8 +52,8 @@ export function decode(hash) {
     rate,
     nozzle,
     v: readView(link.v),
-    zoom: within(z, zoomRange) ? +z : undefined,
-    pan: pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
+    zoom: seen && within(z, zoomRange) ? +z : undefined,
+    pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
     ball: turnOf(numbers(link.ball)),
     pose,
   };
