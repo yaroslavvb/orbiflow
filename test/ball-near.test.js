@@ -7,6 +7,7 @@ import { shader } from './_glsl-card.js';
 import { big, num, placeBig, stepsBig, spotBig, standing, angleFor } from './_ball-truth.js';
 import { ballOf, nearOf, placeAt, screenAt, angleAt, onTheBall, edgeAt, packNear, setBall, turnFrom, turnPx, turnWay, poseAt, BALL_GLSL, BALL_STEPS_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from '../src/ball-near.js';
 import { AREA } from '../src/flat.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 
 const ZOOMS = [0.35, 1, 3, 8, 100, 1e3, 1e4, 1e6, 1e8, 1e10], DPR = 2;
 /** Pictures of it: a cell as high as the picture down to one of 8 px, on either side of infinity and beside it, infinity in the ball's middle and by its edge, his laptop's size and a phone's. */
@@ -96,6 +97,14 @@ test('the text by which a shader knows of the ball: a pixel\'s place is right to
       return (DPR * Math.hypot(num(big(r.q[0]) + big(N.w0[0]) - t.w[0]), num(big(r.q[1]) + big(N.w0[1]) - t.w[1]))) / Math.sqrt(Math.abs(u));
     });
     assert.ok(off < (Z > 1e8 ? 0.01 : 0.003), `${off} device px at ${Z}`); assert.ok(step < 2e-5, `the steps ${step} of themselves at ${Z}`);
+  }
+});
+
+test('the pixel at infinity itself, the middle one of the inverted plane in a pane of an odd number of px, is told a place far out and a long step, as those beside it are, and not the anchor\'s own', () => {
+  for (const [W, H] of [[1101, 761], [771, 443]]) for (const chart of ['inverted', 'riemann']) for (const zoom of [0.5, 1, 40]) {
+    const G = euclidChartGeom(chart, W, H, { zoom, riemannView: [1, 0, 0, 0, -1, 0, 0, 0, -1] }), at = (x) => lay.run({ ...packNear(ballOf(G)), uInvPxScale: [1, 1], aAt: [x, H / 2] }), mid = at(W / 2), by = at(W / 2 + 1);
+    assert.ok([...mid.q, ...mid.o].every(Number.isFinite), `${chart} at ${zoom}: ${mid.q}, ${mid.o}`);
+    assert.ok(Math.hypot(mid.q[0], mid.q[1]) > 100 * Math.hypot(by.q[0], by.q[1]) && mid.q[2] < by.q[2] && Math.hypot(...mid.o) > 100 * Math.hypot(...by.o), `${chart} at ${zoom}: ${mid.q}, ${mid.o}, and beside it ${by.q}, ${by.o}`);
   }
 });
 

@@ -5,6 +5,7 @@
 // geometries has its own way to be moved; on the hyperbolic plane every move goes through moveStep.
 //
 //   movePattern(from, to, …)     the point under the hand goes where the hand went, in the chart's own coordinates
+//   movePlane(dx, dy)            a flat pattern goes on its plane, in whatever chart that is seen
 //   turnPattern(p, angle, …)     about the point p; a hand turns Riemann's sphere about a place of it, as it is seen
 //   carryBy(M)                   the whole picture goes by the motion M;  placeAt(zoom, off)  it stands so near, its middle there
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
@@ -170,6 +171,8 @@ export function createPageCamera({ page, ask, parts }) {
     disc.carryFlat(dx, dy); page.view.movedAt = performance.now();
     markPatternDirty();
   }
+  /** The plane itself goes, in whatever chart it is seen and whatever a hand does there: by Play, on the inverted plane. */
+  const movePlane = (dx, dy) => { page.hand.probedSlideId = null; page.view.moves++; slidePlane(dx, dy); };
   /** On the ring a turn of it is a slide of the strip that is laid round it. */
   function slideRing(turn, counts) {
     page.view.moves++;
@@ -785,5 +788,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, movePlane, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
 }

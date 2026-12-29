@@ -38,7 +38,7 @@ export function between(from, to, f = 0) {
   return { a: a0 + da * f, da };
 }
 
-export function createPlaySwipe({ deps, meters }) {
+export function createPlaySwipe({ deps, meters, view }) {
   const { recordDirFlip, swipeDirDegFor } = meters;
   const follow = (q, sw) => { q.steered = true; q.swipeSeq = sw.seq; q.swipeDir = sw.dir.slice(); q.plan = null; };
 
@@ -47,7 +47,8 @@ export function createPlaySwipe({ deps, meters }) {
   // tiny pre-pinch slides, held positioning drags, and turns.
   function takeSwipe(q, { m, disc, chartKind, isUhp }) {
     const was = disc && typeof disc.swipeInfo === 'function' ? disc.swipeInfo() : null;
-    if (!was || !was.steering || !was.dir) return;
+    // (on the inverted plane it has slid infinity aside: round it the pattern goes every way at once, and on as it went)
+    if (!was || !was.steering || !was.dir || (m.kind === 'E' && view.onInverted())) return;
     // (the hand's way over the screen, and the line's in the picture's frame)
     const sw = m.kind === 'H' ? { ...was, dir: turnedWay(was.dir, -turnOf(deps)) } : was;
     if (sw.seq !== q.measuredSwipeSeq) q.activeSwipe = { seq: sw.seq, dir: sw.dir.slice(), kind: sw.kind };

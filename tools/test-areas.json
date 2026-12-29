@@ -988,7 +988,8 @@
     "sec:cc6159672250": ["motion", "pane", "sphere3d", "ui"],
     "sec:02366ee6b8c6": ["motion", "pane", "sphere3d", "ui"],
     "sec:fcf1470c1258": ["unfold"],
-    "sec:d0dd3a7f8dbe": ["pane", "fluid"]
+    "sec:d0dd3a7f8dbe": ["pane", "fluid"],
+    "sec:7ecc26e23eee": ["pane", "motion"]
   },
   "retired": {},
   "smoke": {

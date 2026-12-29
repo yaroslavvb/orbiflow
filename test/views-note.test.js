@@ -71,8 +71,8 @@ test('a view\'s name has a capital for its first letter and for a person\'s name
     const inLine = f === 'H' ? CHART_NEXT[id] : f.startsWith('S_') ? SPHERE_CHART_NEXT[id] : euclidChartNext(id, f);
     assert.ok(words(inLine).every(low), `${f}/${id}, in a sentence: "${inLine}"`);
   }
-  // (19, and Mercator's strip and Lee's triangle in each of the ball's two families)
-  assert.equal(said.length, 23);
+  // (19, Mercator's strip and Lee's triangle in each of the ball's two families, and the inverted plane)
+  assert.equal(said.length, 24);
   assert.deepEqual(said.slice(0, 7), ['Poincaré disc', 'Upper half-plane', 'Klein disc', 'Band', '3D globe', 'Stereographic', 'Peirce quincuncial']);
 });
 
@@ -86,7 +86,7 @@ test('viewRows: the page\'s order and the charts\' names, with one row in front'
     }
   }
   const w = viewRows(FAMILIES.wallpaper.ids, FAMILIES.wallpaper.nameOf, 'proj');
-  assert.deepEqual(w.map((r) => r.name), ['Flat plane', 'Projective disc', 'Riemann sphere']);
+  assert.deepEqual(w.map((r) => r.name), ['Flat plane', 'Projective disc', 'Riemann sphere', 'Inverted plane']);
   // (the strip is a frieze's first view since his note of Fri 11 Dec 2026, 11:41; the ring was, from Sun 6 Dec)
   const fr = viewRows(FAMILIES.frieze.ids, FAMILIES.frieze.nameOf, 'ring');
   assert.deepEqual(fr.map((r) => r.name), ['Flat strip', 'Conformal ring']);

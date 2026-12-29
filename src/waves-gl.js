@@ -21,7 +21,7 @@
 //   render({ W, H, dpr, dark, set, t, domain, picToDom, view, tier })   view: disc.js's paintView()
 
 import { PEIRCE_GLSL, SHEET_GLSL, sheetStep } from './sphere-chart.js';
-import { riemannTurnPx } from './euclid-chart.js';
+import { riemannTurnPx, isInverted, seenScale } from './euclid-chart.js';
 import { planeStood } from './riemann-sheet.js';
 import { ballOf, poseAt, setBall, turnFrom, turnPx, BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './ball-near.js';
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL, bindDeepUniforms, deepStepPx } from './hyp-deep-zoom.js';
@@ -1116,7 +1116,7 @@ export function createWavesGL(overlayCanvas, opts = {}) {
       // (and of Riemann's sphere, as of the sphere below)
       const rvPrev = near && (bef.riemannView || Ge.riemannView);
       if (near) gl.uniform3f(bu.uBallTurn, ...turnPx(turnFrom(rvPrev, Ge.riemannView), 1, Ge.Rpx));
-      const scE = (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
+      const scE = isInverted(Ge) ? seenScale(Ge) : (Ge && Ge.chartId === RIEMANN_ID && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
       const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
       const dRot = Math.abs(Math.atan2(Vi[3], Vi[0]) - Math.atan2(Vb[3], Vb[0])) * 0.4 * Math.hypot(W, H);
       return Math.max(dPan + dRot, near ? riemannTurnPx(Ge, rvPrev, W, H) : 0);

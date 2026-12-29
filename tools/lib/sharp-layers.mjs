@@ -373,15 +373,15 @@ function marked(M, T, places) {
 
 /** One surface of each kind, by the charts it has. What a print, a chart and a kind are called is asked of the page's own lists (gridOf). */
 const KINDS = [
-  { sig: '3333', kind: 'H' }, { sig: '632', kind: 'wallpaper' }, { sig: '*532', kind: 'centro' }, { sig: '532', kind: 'noncentro', few: true }, { sig: '22i', kind: 'frieze' }, { sig: '5.', kind: 'rosette' },
+  { sig: '3333', kind: 'H' }, { sig: '632', kind: 'wallpaper' }, { sig: '*532', kind: 'centro' }, { sig: '532', kind: 'noncentro', few: true }, { sig: '22i', kind: 'frieze' }, { sig: '5.', kind: 'rosette' }, { sig: 'ff', kind: 'tube' },
 ];
-/** And one that is all funnel, for the views that it has alone. It comes last: the others' prints go by their turn, and their names are what the budgets know them by. */
-const TUBE = { sig: 'ff', kind: 'tube' };
 /** The surfaces whose figure is looked at: cone points, a handle and a cross-cap (his), mirrors, a cusp, funnels, a handle alone, a flat pillow, a torus, a ball, a frieze, a rosette. */
 const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', '22i', '5.'];
 /** The places on Unfold's way: the figure opening, the flat tile, among the copies, the end. */
 const STOPS = [['opens', 0.3], ['tile', 0.5], ['copies', 0.75], ['end', 1]];
 const HANDS = ['scroll', 'turn', 'zoom', 'place'];
+/** The charts that came once the views had their budgets (data/budgets.json): each stands at a turn of its own, for one more in the round would put every view after it in another print, whose budget nobody has. */
+const LATER = { inverted: 0, geodesic: 4 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.
@@ -393,20 +393,17 @@ const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 export function gridOf({ prints, chartsOf }) {
   const views = [], add = (name, hash, motions, act = '') => views.push({ name, hash, motions, act }), all = [...HANDS, 'play'], over = ['pebbles', 'jets', 'weave', 'clocks'];
   let turn = 0;
-  const inEach = ({ sig, kind, few }) => { for (const chart of few ? chartsOf(kind).filter((c) => !chartsOf('centro').includes(c)) : chartsOf(kind)) {
-    const at = `k=${sig}&chart=${chart}`, print = over[turn % over.length];
-    prints.forEach((p, i) => add(`pattern/${sig}/${chart}/${p}`, `${at}&print=${p}&dec=0`, p === 'pebbles' ? all : [all[(turn + i) % all.length]], p === 'draw' ? 'draw' : ''));
-    add(`scissors/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=1`, HANDS, turn % 3 ? 'choose:0,1' : '');
-    add(`lit/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=0`, [all[turn % all.length]], 'lit:');
-    turn++;
-  } };
-  KINDS.forEach(inEach);
+  for (const { sig, kind, few } of KINDS) for (const chart of few ? chartsOf(kind).filter((c) => !chartsOf('centro').includes(c)) : chartsOf(kind)) {
+    const at = `k=${sig}&chart=${chart}`, nth = LATER[chart] ?? turn++, print = over[nth % over.length];
+    prints.forEach((p, i) => add(`pattern/${sig}/${chart}/${p}`, `${at}&print=${p}&dec=0`, p === 'pebbles' ? all : [all[(nth + i) % all.length]], p === 'draw' ? 'draw' : ''));
+    add(`scissors/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=1`, HANDS, nth % 3 ? 'choose:0,1' : '');
+    add(`lit/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=0`, [all[nth % all.length]], 'lit:');
+  }
   const shown = prints.filter((p) => p !== 'draw');
   for (const sig of SHAPES) for (const [stage, words] of [['surface', 'dec=0'], ['surface-scissors', 'dec=1'], ['zip', 'dec=0&zip=1.5'], ...STOPS.map(([place, unf]) => [`unfold-${place}`, `dec=0&unf=${unf}`])]) {
     const print = shown[turn++ % shown.length];
     add(`${stage}/${sig}/${print}`, `k=${sig}&print=${print}&tab=surface&${words}`, stage === 'zip' ? HANDS.filter((h) => h !== 'turn') : HANDS);   // (Zip it up takes no twist)
   }
-  inEach(TUBE);
   return views;
 }
 /** Part k of n of a list, `3/12`: every n-th of it, so that each part is of every kind. */
