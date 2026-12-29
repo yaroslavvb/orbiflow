@@ -94,13 +94,13 @@ const jetsGLSL = (jets, copies) => `
 
   ${streamGLSL}`;
 
-// The jets as uniforms. The large ones of a corner stand elsewhere, and make another flow.
-function blowing(scene, tc, large) {
-  const jets = nozzles(scene, tc, large);
-  const flow = large && scene.features.some(({ kind }) => kind === 'corner');
+// All of it as GLSL and its uniforms.
+function sourceOf(scene, tc) {
+  const jets = nozzles(scene, tc);
   const copies = jets.flatMap((jet, owner) => imagesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
-  return {
-    flow,
+  const uniforms = {
+    ...tonesOf(tc),
+    planes: colored(tc) ? tc.n : 1,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
     rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
@@ -110,12 +110,7 @@ function blowing(scene, tc, large) {
     owners: copies.map((c) => c.owner),
     copyCount: copies.length,
   };
-}
-function sourceOf(scene, tc) {
-  const [small, large] = [false, true].map((size) => blowing(scene, tc, size));
-  const uniforms = { ...tonesOf(tc), planes: colored(tc) ? tc.n : 1 };
-  const glsl = jetsGLSL(room(large.slots.length, 12), room(large.copyCount, 24));
-  return { glsl, uniforms, jets: (nozzle) => (nozzle > 0.75 ? large : small) };
+  return { glsl: jetsGLSL(room(jets.length, 12), room(copies.length, 24)), uniforms };
 }
 
 export default {

@@ -139,8 +139,7 @@ await probe(async (open) => {
     const [small, ball, again] = shares;
     assert.ok(ball > 1.25 * small && ball < 0.6 && again < 1.2 * small && again > 0.8 * small, view);
   }
-  // Under a hand on the slider the ink of a film comes up by degrees, and does not leap. Nor does that of
-  // large nozzles, whose flow is solved first while the picture stands.
+  // Under a hand on the slider the ink of a film comes up by degrees, and does not leap.
   const landing = await open('');
   await landing.evaluate(() => draw(1200));
   for (const nozzle of [1, 0.7, 0.2]) {

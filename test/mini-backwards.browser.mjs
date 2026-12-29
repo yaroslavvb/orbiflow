@@ -9,7 +9,7 @@ import { periods } from '../mini/prints/jets/film.js';
 import { load } from '../mini/test/kit.js';
 import { probe, share } from './mini-probe.mjs';
 
-// Some with very small nozzles. Their ink stands in thin lines, and at a corner of mirrors they make another flow.
+// Some with very small nozzles. Their ink stands in thin lines.
 const views = [
   '*442&tc=t2.0.0.r0&z=.4',
   '*244&tc=t2.0.0.r0&z=.4',

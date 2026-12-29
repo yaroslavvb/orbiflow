@@ -52,9 +52,8 @@ export function filmOf({ m, first, divisions }, period, sheet) {
   const tick = period / divisions;
   const mirror = (period / m) * first; // the sum of two mirrored moments, but for whole ticks
   const film = range(tick).map((moment) => ({ shot: sheet({ format: 'RG16F' }), moment }));
-  let begin = 0; // the first stretch of these jets
+  const end = periods.flow * period; // so many stretches are solved
   let taken = -1; // the last one on film
-  const end = () => begin + periods.flow * period;
 
   // A page does now what the page whose clock is ahead by so many periods did so many ticks
   // ago. The sum of the clocks of two mirrored pages is less by as much.
@@ -72,22 +71,20 @@ export function filmOf({ m, first, divisions }, period, sheet) {
   const windOf = (i) => ({ ...shotOf(i), ...mirrorOf(i) });
   // The more shots are left to take, the less each is pulled. So the way to the film of the
   // last tick gets shorter in even steps, and the end leads to the start.
-  const pullOf = (i) => (i < begin + tick ? 0 : 1 / (end() - i));
+  const pullOf = (i) => (i < tick ? 0 : 1 / (end - i));
   // The sheet for a new shot.
   function next(i) {
     taken = i;
     film[mod(i, tick)].moment = i;
     return film[mod(i, tick)].shot;
   }
-  const known = () => taken + 1 === end();
-  // From a stretch on other jets blow, and their flow has to come round too.
-  const again = (i) => (begin = i);
-  return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known, again };
+  const known = () => taken + 1 === end;
+  return { tick, mirror, end, ahead, sum, shotOf, mirrorOf, windOf, pullOf, next, known };
 }
 
 // Take all of a film from an image.
 export function develop(film, pass, numbers) {
   const developed = pass('developed(p)');
   for (const i of range(film.tick))
-    developed(film.next(film.end() - film.tick + i), { image: numbers, at: (i * image.shots) / film.tick });
+    developed(film.next(film.end - film.tick + i), { image: numbers, at: (i * image.shots) / film.tick });
 }

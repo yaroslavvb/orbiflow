@@ -39,48 +39,39 @@ test('every feature of the catalog has a jet, and each jet stands in the tile', 
   }
 });
 
-test('a plume runs on a mirror, where it is its own image, and a split one keeps its distance', () => {
+test('a jet of a corner makes one plume with its image, or stands alone where mirrors would split the two', () => {
   const s = surface('*642');
-  // The copies of a jet nearest to it, over its distance to them in radii.
-  const gap = (tc, jet) => {
-    const [[x, y], ...others] = imagesOf(s, tc, jet).map((c) => c.place);
-    const scale = 1 / (1 - (x * x + y * y) / 4);
-    return Math.min(...others.map(([u, v]) => Math.hypot(u - x, v - y) * scale)) / jet.radius;
-  };
   const plain = assign(s);
   const timed = { ...plain, shifts: plain.shifts.map((w) => w.with(1, 0.5)) };
   for (const tc of [plain, timed]) {
-    for (const jet of nozzles(s, tc)) {
-      const away = Math.min(...s.walls.map((w) => Math.abs(dot(w.normal, placeOf(jet.frame)))));
-      assert.equal(away < 1e-9 && !jet.sway, tc === plain);
-      // Six radii, or a little less where a thin jet was widened.
-      assert.ok(gap(plain, jet) > 5.4 && gap(plain, jet) < 6.1);
+    for (const jet of nozzles(s, tc).filter(({ push }) => push)) {
+      const [[x, y], ...others] = imagesOf(s, plain, jet).map((c) => c.place);
+      const scale = 1 / (1 - (x * x + y * y) / 4) / jet.radius;
+      const gaps = others.map(([u, v]) => Math.hypot(u - x, v - y) * scale).sort((a, b) => a - b);
+      if (tc === plain) assert.ok(gaps.shift() < 2.6);
+      // Six radii to the next plume, or a little less where a thin jet was widened.
+      assert.ok(gaps[0] > 5.4 && gaps[0] < 6.1, `${gaps}`);
     }
   }
 });
 
-test('large nozzles stand beside the mirrors, with a light in the middle of each flower', () => {
+test('the jets of a corner stand beside a mirror, with a light in the middle of each flower', () => {
   for (const sig of ['*642', '*442', '*333', '*532', '*882', '632', '2*32']) {
     const s = surface(sig);
     const tc = assign(s);
-    const [small, large] = [false, true].map((size) => nozzles(s, tc, size));
-    // A nozzle is as wide at a thin jet as at the others.
-    for (const { usual } of small) close(usual, Math.max(...small.map((jet) => jet.radius)));
-    const lights = large.filter((jet) => !jet.push);
-    assert.equal(large.length - lights.length, small.length);
-    for (const [i, { feature, frame, radius, rhythm }] of small.entries()) {
-      const pair = large[i];
-      assert.ok(pair.rhythm === rhythm && Math.abs(pair.radius / radius - 1) < 0.1);
-      const away = Math.min(...s.walls.map((w) => Math.abs(dot(w.normal, placeOf(pair.frame)))));
-      if (feature.kind !== 'corner') assert.deepEqual(pair.frame, frame);
-      else if (s.kind !== 'S' || feature.order > 2)
-        assert.ok(away > 0.5 * radius && away < 1.3 * radius, `${sig} has a jet ${away / radius} radii off`);
+    const [jets, lights] = [1, 0].map((pushes) => nozzles(s, tc).filter(({ push }) => +!!push === pushes));
+    for (const { feature, frame, radius, usual, rhythm } of jets) {
+      // A nozzle is as wide at a thin jet as at the others.
+      close(usual, Math.max(...jets.map((jet) => jet.radius)));
+      const away = Math.min(...s.walls.map((w) => Math.abs(dot(w.normal, placeOf(frame))))) / radius;
+      if (feature.kind === 'corner' && (s.kind !== 'S' || feature.order > 2))
+        assert.ok(away > 0.5 && away < 1.3, `${sig} has a jet ${away} radii off`);
       const [light, ...others] = lights.filter((jet) => jet.rhythm === rhythm);
       assert.ok(light && !others.length && light.frame === feature.home);
     }
     // A wall that moves the clock would split a light.
     const timed = { ...tc, shifts: tc.shifts.map((w) => w.with(1, 0.5)) };
-    assert.ok(nozzles(s, timed, true).every((jet) => jet.push));
+    assert.ok(nozzles(s, timed).every((jet) => jet.push));
   }
 });
 
@@ -89,10 +80,8 @@ test('no more than four copies of jets reach one place, as many as the list of a
     const s = surface(sig);
     const tc = assign(s);
     const scale = (x, y) => 1 / Math.max(1e-4, 1 + (s.G.curvature * (x * x + y * y)) / 4);
-    const [small, large] = [false, true].map((size) =>
-      nozzles(s, tc, size).flatMap((jet) =>
-        imagesOf(s, tc, jet).map(({ place: [x, y] }) => ({ x, y, reach: 2.7 * jet.radius })),
-      ),
+    const copies = nozzles(s, tc).flatMap((jet) =>
+      imagesOf(s, tc, jet).map(({ place: [x, y] }) => ({ x, y, reach: 2.7 * jet.radius })),
     );
     const side = range(64).map((i) => (i + 0.5) / 64);
     const [u, v] = [0, 1].map((k) => side.map((t) => s.low[k] + t * s.span[k]));
@@ -102,8 +91,7 @@ test('no more than four copies of jets reach one place, as many as the list of a
         const texel = (Math.hypot(...s.span) / 96 / 2) * scale(a, b);
         const gap = ({ x, y }) => Math.hypot(a - x, b - y) * Math.sqrt(scale(a, b) * scale(x, y));
         if (s.G.kind === 'H' && a * a + b * b > 3.8) continue;
-        for (const copies of [small, large])
-          assert.ok(copies.filter((c) => gap(c) < c.reach + texel).length <= 4, sig);
+        assert.ok(copies.filter((c) => gap(c) < c.reach + texel).length <= 4, sig);
       }
     }
   }
@@ -419,40 +407,18 @@ test('where time turns round, two moments of the ink and of the flow add up to a
   assert.deepEqual(weights, [1, 0.2, 1, 0.2]);
 });
 
-test('large nozzles in the corners make another flow, for which a film is solved anew', () => {
-  for (const token of ['t2.0.0.r0', 't2.0.0.r1', 't4.r1.0.r2', 't12.r5.r5.r5']) {
-    const { draw, count, pulls, grows, period, times, live, tc } = clockwork('#k=*642&tc=' + token);
-    const { divisions } = clocksOf(tc);
-    function solve(nozzle) {
-      const [stood, shown, solved] = [times.at(-1), times.length, count['freed(p)']];
-      pulls.length = 0;
-      let pictures = 1;
-      while (draw({ nozzle }).solved < 1) assert.ok(pictures++ < 100 && times.length === shown);
-      // The last picture stood all the while. The pattern goes on from there, and comes up by degrees.
-      assert.ok(pictures > 50 && period(times.at(-1) - stood) < 1e-9);
-      const wet = range(400).map(() => +!!draw({ nozzle }).wet);
-      assert.equal(1 + total(wet), 18 * divisions);
-      // From then on nothing is solved any more, and no ink is left to lay.
-      assert.ok(grows() && !wet.at(-1), 'pulls');
-      assert.equal(count['freed(p)'], solved + 3 * 4 * 180);
-    }
-    draw();
-    const fields = live();
-    range(1200).forEach(() => draw());
-    solve(0.6);
-    range(77).forEach(() => draw({ nozzle: 0.5 }));
-    solve(1);
-    assert.equal(live(), fields);
+test('the flow does not know of the size of the nozzles, and a change of it lays the ink alone anew', () => {
+  for (const token of ['t2.0.0.r0', 't4.r1.0.r2']) {
+    const { draw, count, live } = clockwork('#k=*642&tc=' + token);
+    while (draw().solved < 1);
+    const [solved, fields] = [count['freed(p)'], live()];
+    for (const nozzle of [0.1, 0.75, 1]) assert.ok(draw({ nozzle }).solved === 1 && draw({ nozzle }).wet);
+    assert.deepEqual([count['freed(p)'], live()], [solved, fields]);
   }
-  // A view that opens with small ones is solved for these at once, and leaves no other flow.
-  const small = clockwork('#k=*642&tc=t2.0.0.r0');
-  while (small.draw({ nozzle: 0.2 }).solved < 1);
-  assert.ok(range(400).every(() => !small.draw({ nozzle: 0.2 }).wet));
-  // The jets of a cone stay where they are, and only the ink on film is laid anew.
-  const { draw } = clockwork('#k=432&tc=t2.r0.0');
-  while (draw().solved < 1);
-  assert.equal(draw({ nozzle: 1 }).solved, 1);
-  assert.ok(draw({ nozzle: 1 }).wet);
+  // A view that opens with small ones has all its ink from them.
+  const { draw } = clockwork('#k=*642&tc=t2.0.0.r0');
+  while (draw({ nozzle: 0.2 }).solved < 1);
+  assert.ok(range(400).every(() => !draw({ nozzle: 0.2 }).wet));
 });
 
 test('with delays alone the fluid flows on, with a pass for each picture and each sheet that is kept', () => {
