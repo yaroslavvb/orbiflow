@@ -6,6 +6,10 @@ import { baseFluidDomain } from '../src/fluid-domain.js';
 import { decode as readModel, viewToken } from '../src/model.js';
 import { tcStandardText } from '../src/tc-kernel.js';
 import { tcFresh, tcParse } from '../src/tc-store.js';
+import { ballWords } from '../src/ball-words.js';
+import { ballOf, ballToken } from '../src/page-address.js';
+import { defaultRiemannView } from '../src/euclid-chart.js';
+import { transpose } from '../mini/math.js';
 import { chartsOffered } from './_mini-charts.js';
 import { decode } from '../mini/viewer/link.js';
 import { update } from '../mini/viewer/state.js';
@@ -30,6 +34,21 @@ test('what the address leaves out is said: every chart of every geometry, the pl
     assert.ok([chart, 'strip', 'disc', 'globe'].includes(shown), `${sig} ${chart}: ${shown}`);
   }
   for (const { id } of prints) assert.equal(read(miniLink(`k=642&print=${id}`)).print, id);
+});
+
+test('Riemann’s ball stands in Mini as it does here, however near it is, and a rosette’s leans back', () => {
+  const ball = ballOf('-0.9679895_0.16645_0.0789551_0.1704607'), at = 'k=*442&chart=riemann&print=jets&v=-0.4336742_-1.594422_0', m = readModel(at);
+  const off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  const near = read(miniLink(`${at}&ball=${ballToken(ball)}&z=3.5&pan=0.4_-1.2`, { chart: 'riemann' }));
+  assert.ok(off(near.ball, transpose(ball)) < 1e-6 && near.zoom === 3.5 && off(near.pan, [0.4, -1.2]) === 0);
+  // (past 8 times the address has other words for it, and Mini goes as far as 128: the same place is in the middle of the window)
+  for (const [zoom, part] of [[40, 1], [5000, 0.0256]]) {
+    const said = read(miniLink([at, ...ballWords(m, { zoom, off: [0.3 * zoom, -0.2 * zoom], ball })].join('&'), { chart: 'riemann' }));
+    assert.ok(off(said.ball, transpose(ball)) < 1e-5, `${zoom}: ${said.ball}`);
+    assert.ok(Math.abs(said.zoom / (zoom * part) - 1) < 1e-5 && off(said.pan, [0.3 * zoom * part, -0.2 * zoom * part]) < 1e-3 * zoom * part, `${zoom}: ${said.zoom} ${said.pan}`);
+  }
+  assert.ok(off(read(miniLink('k=5.&print=jets', { chart: 'riemann' })).ball, transpose(defaultRiemannView('rosette'))) < 1e-6);
+  for (const [k, chart] of [['5.', 'plane'], ['632', 'riemann']]) assert.equal(read(miniLink(`k=${k}&print=jets`, { chart })).ball, undefined);
 });
 
 // (the words on the right are those of Mini's own code of 28 Dec 2026, which knew both sets until that day)
