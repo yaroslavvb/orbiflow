@@ -30,7 +30,9 @@ test('the switch takes it away and brings it back while the page is open', () =>
   assert.equal(r.has.has('data-third'), true);
 });
 
-test('the mark is a filter that changes nothing, on whichever stage is in front', () => {
-  const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8');
-  assert.match(css, /\[data-third\] \.slot-main > \.stage \{ filter: brightness\(1\); \}/);
+// (a filter takes a colour apart from how much of it there is, and what is brighter than that much allows is cut off. The soft rim of a smear is: over a clear stage it was thinner and greener than the light it stands for, until Tue 29 Dec 2026)
+test('the mark is a filter that changes nothing, on the lower stage in front, and the pane\'s ground lies under what it has', () => {
+  const css = fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), rules = [...css.matchAll(/^\[data-third\] ([^{]+)\{([^}]*)\}/gm)];
+  assert.deepEqual(rules.map(([, who]) => who.trim()), ['.slot-main > .stage:not(.stage ~ .stage)']);
+  assert.match(rules[0][2], /filter: brightness\(1\);/); assert.match(rules[0][2], /background: var\(--ground\);/);
 });

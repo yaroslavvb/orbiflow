@@ -5,6 +5,8 @@
 // does not help"). His word on it that evening: "yes, try". A filter that changes nothing, on the stage in the main slot,
 // makes it three (page.css, [data-third]). It costs a refresh of delay under the hand, 17 ms at 60 Hz.
 //
+// It changes nothing where the picture under it covers all: so the stage has the pane's ground of its own there.
+//
 // `?opt=mac.third:0` leaves the choice to the browser again. Off a Mac nobody has measured it, and nothing is set.
 
 import { defineFlag, flag, onFlagsChange } from './flags.js';
