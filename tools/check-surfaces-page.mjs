@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // check-surfaces-page.mjs: goes through "Surfaces in Orbiflow" (docs/surfaces/) as a visitor does, at every screen of tools/lib/devices.mjs and on a phone 320 px wide, in both themes; and opens its links in the app of this tree.
 //
-//   node tools/check-surfaces-page.mjs                    the page
-//   node tools/check-surfaces-page.mjs --links [--part 0/8]   every link of it in docs/index.html (or a part, for several at once): does that model stand there, on that surface, the scissors away?
+//   node tools/check-surfaces-page.mjs [--part 0/3]       the page (or a part of the screens, for several at once)
+//   node tools/check-surfaces-page.mjs --links [--part 0/8]   every link of it in docs/index.html (or a part): does that model stand there, on that surface, the scissors away?
 //   node tools/check-surfaces-page.mjs --url <address>    a page that is served elsewhere
 //
 // Exit 1 where something is not as it should be. (test/surfaces-page.test.js holds what needs no browser: the lists, the pictures, what the field finds.)
@@ -15,12 +15,12 @@ import { serveFolder } from './lib/serve.mjs';
 import { parseSignature, sigTextOf } from '../src/signature.js';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
-const arg = (name, or) => { const i = process.argv.indexOf(name); return i < 0 ? or : process.argv[i + 1]; }, all = drawings(), faults = [];
+const arg = (name, or) => { const i = process.argv.indexOf(name); return i < 0 ? or : process.argv[i + 1]; }, all = drawings(), faults = [], [k, n] = arg('--part', '0/1').split('/').map(Number), share = (_, i) => i % n === k;
 const ok = (good, what, more = '') => { if (!good) faults.push(what); console.log(`${good ? 'ok  ' : 'FAIL'} ${what}${more ? `  (${more})` : ''}`); };
 const srv = await serveFolder(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs')), browser = await (await loadPlaywright()).chromium.launch({ executablePath: resolveChromeBin(), headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist'] });
 
 async function links() {
-  const [k, n] = arg('--part', '0/1').split('/').map(Number), mine = all.flatMap((d) => [...d.is, ...d.covers].map((s) => ({ ...s, id: d.id }))).filter((_, i) => i % n === k), page = await (await browser.newContext(contextOf(DEVICES[0], {}))).newPage(), bad = [];
+  const mine = all.flatMap((d) => [...d.is, ...d.covers].map((s) => ({ ...s, id: d.id }))).filter(share), page = await (await browser.newContext(contextOf(DEVICES[0], {}))).newPage(), bad = [];
   for (const [i, { id, typed, href }] of mine.entries()) {
     const hash = href.slice(href.indexOf('#'));
     // (now and then a page that is opened anew, as a visitor's is; else the address alone is changed, which is quicker)
@@ -72,8 +72,8 @@ const innerCount = { laptop: 40, 'ipad-chrome': 25, 'ipad-safari': 25, 'pixel-10
 if (process.argv.includes('--links')) await links();
 else {
   const narrow = { id: '320 px', touch: true, context: { viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } };
-  for (const device of [...DEVICES, narrow]) await Promise.all(['dark', 'light'].map((theme) => visit(device, theme)));
-  const bare = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1200, height: 900 } })).newPage(); await bare.goto(arg('--url', `${srv.origin}/surfaces/index.html`));
-  ok(await bare.locator('.model a.go').count() === all.length && await bare.locator('.model a.go').first().isVisible(), 'without a script all models are there, each a link');
+  for (const device of [...DEVICES, narrow].filter(share)) await Promise.all(['dark', 'light'].map((theme) => visit(device, theme)));
+  const bare = k ? null : await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1200, height: 900 } })).newPage(); await bare?.goto(arg('--url', `${srv.origin}/surfaces/index.html`));
+  if (bare) ok(await bare.locator('.model a.go').count() === all.length && await bare.locator('.model a.go').first().isVisible(), 'without a script all models are there, each a link');
 }
 console.log(faults.length ? `${faults.length} not as it should be` : 'all as it should be'); await browser.close(); srv.server.close(); process.exit(faults.length ? 1 : 0);

@@ -308,13 +308,19 @@ function tile({ id, name, year, is, covers }) {
 /** The page. parts: [{ id, name }], in the order of the wall; drawings: [{ id, name, part, year, people, text, sources, is, covers }]. */
 export function html({ parts, drawings }) {
   const of = (part) => drawings.filter((d) => d.part === part.id);
+  const about = `${drawings.length} famous models of surfaces, from the torus to the Gömböc. Each opens in Orbiflow, in 3D.`;
   const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-17 -17 34 34" fill="none" stroke="#3cb8ab" stroke-width="2">${ORBITS}</svg>`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surfaces in Orbiflow</title>
-<meta name="description" content="${drawings.length} famous models of surfaces, from the torus to the Gömböc. Each opens in Orbiflow, in 3D.">
+<meta name="description" content="${about}">
+<link rel="canonical" href="${APP}surfaces/">
+<meta property="og:type" content="website"><meta property="og:title" content="Surfaces in Orbiflow"><meta property="og:description" content="${about}">
+<meta property="og:site_name" content="Orbiflow"><meta property="og:url" content="${APP}surfaces/">
+<meta property="og:image" content="${APP}surfaces/link-card.jpg"><meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#131317">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(mark)}">
 <style>${CSS}</style>
