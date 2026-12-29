@@ -118,9 +118,12 @@ export function solidMesh(faces, { round = 0.05 } = {}) {
         on.push(r); gap -= wideAt(at);
         sign = s * dirOf(nrm, run.at(-1), F[+at.split(',')[0]].n);
       }
-      const [top, m] = tipOf(c, on, gap), sum = ring.reduce((s, { n }) => add(s, n), [0, 0, 0]), up = len(sum) > 1e-6 ? norm(sum) : norm(sub(c, m)), k = ring.length;
+      const [top, m] = tipOf(c, on, gap), sum = ring.reduce((s, { n }) => add(s, n), [0, 0, 0]), up = len(sum) > 1e-6 ? norm(sum) : norm(sub(c, m)), k = ring.length, outer = ring.map(({ v, n }) => put(pos.slice(3 * v, 3 * v + 3), n, weld[v]));
+      // (where some of the sheets round a corner look away from the others, as where edges that go in and edges that stand out meet or where the sheet passes through itself, no way is up for all of them, and a round
+      // cap came out creased: there every strip runs on to the tip, straight and in its own light)
+      if (ring.some(({ n }) => dot(n, up) < 0)) { const tip = pos.length / 3; ring.forEach(({ n }, i) => { const j = (i + 1) % k; tri.push(outer[i], outer[j], put(top, norm(add(n, ring[j].n)), tip)); }); continue; }
       // two rows: the one half way up is where a curve is by then that leaves the strip's end along the sheet there and comes in level at the tip, and is lit as that curve is
-      const outer = ring.map(({ v, n }) => put(pos.slice(3 * v, 3 * v + 3), n, weld[v])), half = ring.map(({ v, n }) => {
+      const half = ring.map(({ v, n }) => {
         const p = pos.slice(3 * v, 3 * v + 3), w = sub(top, p), both = add(n, up), mid = norm(sub(both, mul(w, (2 * dot(w, both)) / (dot(w, w) || 1))));
         return put(add(mul(add(p, top), 0.5), mul(sub(mul(up, dot(w, up)), mul(n, dot(w, n))), 1 / 8)), norm(add(both, mul(mid, 2))));
       }), tip = put(top, up);

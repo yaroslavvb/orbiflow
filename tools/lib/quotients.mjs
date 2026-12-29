@@ -47,7 +47,9 @@ const times = (w, n) => Array.from({ length: n }, () => w).flat(), orders = (p, 
 /** Coxeter's {p, q | h} (a hole of h sides) and {p, q}_r (a Petrie polygon of r). */
 const regular = (p, q, { hole, petrie, also = [] } = {}) => ({ orders: orders(p, q), moves: byRules([[0, 0], [1, 1], [2, 2], times([0, 1], p), times([1, 2], q), [0, 2, 0, 2], ...(hole ? [times([0, 1, 2, 1], hole)] : []), ...(petrie ? [times([0, 1, 2], petrie)] : []), ...also]) });
 /** The mirrors of a sphere's triangle, with cusps at some of its corners: a sphere less so many points. cusps: which pairs of moves. */
-const sphere = (p, q, ...cusps) => { const m = regular(p, q); return { moves: m.moves, orders: Object.fromEntries(Object.entries(m.orders).map(([k, v]) => [k, cusps.includes(k) ? Infinity : v])) }; };
+const sphere = (p, q, ...cusps) => less(regular(p, q), ...cusps);
+/** A map less some of its corners, which are cusps. */
+const less = (m, ...cusps) => ({ moves: m.moves, orders: Object.fromEntries(Object.entries(m.orders).map(([k, v]) => [k, cusps.includes(k) ? Infinity : v])) });
 /** Motions of space modulo a lattice: three of them, each its own inverse. */
 function byMotions(gens, mod) {
   const wrap = (x) => ((x % mod) + mod) % mod, key = (g) => JSON.stringify([g.A, g.t]), then = (a, b) => ({ A: a.A.map((r) => [0, 1, 2].map((j) => r[0] * b.A[0][j] + r[1] * b.A[1][j] + r[2] * b.A[2][j])), t: a.A.map((r, i) => wrap(r[0] * b.t[0] + r[1] * b.t[1] + r[2] * b.t[2] + a.t[i])) });
@@ -70,6 +72,12 @@ export const MAPS = {
   great: () => regular(5, 5, { hole: 3 }),
   stott: () => regular(4, 6, { hole: 3 }),
   octahemi: () => ({ orders: orders(6, 3), moves: octahemi() }),
+  // Blaine Lawson's surfaces ξ(m, k) of the 3-sphere are {2k + 2, 2m + 2 | 2}: each is laid of four-sided pieces, m + 1 and k + 1 round the points of two great circles
+  lawson_22: () => regular(6, 6, { hole: 2 }), lawson_41: () => regular(4, 10, { hole: 2 }), lawson_51: () => regular(4, 12, { hole: 2 }),
+  // the page z^p + w^q of a torus link: p turns of z and q of w, which commute, and the mirror that turns both about
+  ...Object.fromEntries([[2, 3], [2, 4], [2, 5], [2, 6], [3, 3], [3, 6]].map(([p, q]) => [`page_${p}${q}`, () => ({ orders: { '01': p, '02': q, 12: Infinity }, moves: byRules([[0, 0], [1, 1], [2, 2], times([0, 1], p), times([0, 2], q), times([1, 2], p * q), [0, 1, 0, 2, 1, 0, 2, 0]]) })])),
+  // z^5 + w^5 = 1 less its points at infinity: the same with the exchange of z and w
+  fermat_5: () => less(regular(5, 10, { also: [[0, 1, 2, 1, 0, 2, 1, 0, 2, 0, 1, 2]] }), '12'),
   // the squares of Petrie's mucube, modulo the shifts that keep its two sides apart: a cell of it, and of the P, the D and the G surface
   cell: () => ({ orders: orders(4, 6), moves: byMotions([{ A: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]], t: [1, 0, 0] }, { A: [[0, 1, 0], [1, 0, 0], [0, 0, -1]], t: [0, 0, 0] }, { A: [[1, 0, 0], [0, 0, 1], [0, 1, 0]], t: [0, 0, 0] }], 2) }),
   // spheres less the points where a surface's ends are: three, four, five and six in a ring, and at the corners of a solid

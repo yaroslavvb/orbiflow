@@ -12,6 +12,7 @@ const IS = {
   lawson: 'lawson', eightfold_way: 'klein', klein_tetra: 'klein', klein_snub: 'klein', dyck_octahedra: 'dyck', gordan_tunnels: 'bring', dodecadodeca: 'bring', great_dodecahedron: 'great', stellated_dodeca: 'great',
   clebsch: 'stott', boole_stott: 'stott', octahemioctahedron: 'octahemi', schwarz_p: 'cell', schwarz_d: 'cell', gyroid: 'cell', mucube: 'cell',
   trinoid: 'noid_3', noid_4: 'noid_4', noid_5: 'noid_5', noid_6: 'noid_6', ideal_tetrahedron: 'tetrahedron', tetranoid: 'tetrahedron', monkey_pants: 'tetrahedron', ideal_octahedron: 'octahedron', ideal_icosahedron: 'icosahedron',
+  lawson_k33: 'lawson_22', lawson_41: 'lawson_41', lawson_51: 'lawson_51', trefoil_page: 'page_23', solomon_page: 'page_24', cinquefoil_page: 'page_25', hexafoil_page: 'page_26', triple_page: 'page_33', fermat_cubic: 'page_33', sextic_page: 'page_36', calabi_yau: 'fermat_5',
 };
 /** Schwarz's D is his film on four edges of a tetrahedron, turned over about each of them again and again (1865): it stands over that film by how it is made. Those half-turns alone do not give all the shifts of
     the cell, so it is not among what the cell stands over. */
@@ -41,7 +42,7 @@ test('every cover that is a regular map, or a sphere less a few points, stands o
     assert.ok(n === null ? [...all].some((q) => q.startsWith(key + ' ')) : all.has(`${key} ${n}`), `${n ?? 'no end of'} copies of ${typed} are to make up ${id}`);
     held++;
   }
-  assert.ok(held > 70, `${held} lines`);
+  assert.ok(held > 90, `${held} lines`);
   assert.equal(made.size, new Set(Object.values(IS)).size, 'every map is asked');
 });
 
