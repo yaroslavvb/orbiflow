@@ -1,7 +1,7 @@
 // draw-hand.js — the hand of Draw: what a finger, a pencil or a mouse makes on the picture with the tool that is chosen (the
 // head of draw-ui.js says which does what).
 
-import { toward, beginLine, extendLine, midPoint, slide } from './draw-geom.js';
+import { toward, beginLine, extendLine, slide } from './draw-geom.js';
 import { undo, thinLine, makeStroke, makeElement, removeItems, foldItem, hitItems, copyNear, gripOn, sameCopy, movedItem, sizedItem, movesByItself } from './draw-model.js';
 import { nowMs } from './browser.js';
 
@@ -38,13 +38,21 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
   let stand = null;                     // the thing being stood: { id, type, P, scale, at, hit, item, moved }; or
                                         // the chosen thing in the hand: the same with { grip, of } (see start)
   let penId = null, penUpAt = -Infinity;   // the pencil that is down, and when the last one lifted
+  let nearer = { by: 0, at: null };     // on a tube's ring: by how many rounds nearer the hand's places are told, and the last of them, as it was told (ring-copies.js, handRound)
 
-  /** The picture's point under the hand as a point of the piece's frame, and how many pixels a length is there; `two`: in a radial view the two scales there, along the radius and across it, and `least` and `most` of them. */
-  function under(fr, at) {
-    if (!at || !at.p) return null;
-    const P = fr.toPiece(at.p), scale = fr.scaleAt(at.p), two = fr.radial ? fr.radial.scalesAt(at.p) : null;
-    return scale > 0 && Number.isFinite(scale) && P.every(Number.isFinite) ? { P, scale, two, least: two ? Math.min(...two) : scale, most: two ? Math.max(...two) : scale } : null;
+  /**
+   * The picture's point under the hand, p, and as a point of the piece's frame, P, and how many pixels a length is there; `two`: in a radial view the two scales there, along the radius and across it, and `least` and `most` of them. On a tube's ring the point is
+   * told from nearer (`how`).
+   */
+  function under(fr, at, how = nearer) {
+    const p = at && at.p && fr.round ? fr.round.told(at.p, how.by, how.at) : at?.p;
+    if (!p) return null;
+    how.at = p;
+    const P = fr.toPiece(p), scale = fr.scaleAt(at.p), two = fr.radial?.scalesAt ? fr.radial.scalesAt(at.p) : null;
+    return scale > 0 && Number.isFinite(scale) && P.every(Number.isFinite) ? { p, P, scale, two, least: two ? Math.min(...two) : scale, most: two ? Math.max(...two) : scale } : null;
   }
+  /** How a press at that place is told: as the chosen thing's copy is that shows its two places, where that is near enough. */
+  const pressed = (fr, at) => ({ by: !(at && at.p && fr.round) ? 0 : ui.pickedId && fr.round.isClose(at.p, ui.pickedBy) ? ui.pickedBy : fr.round.by(at.p), at: null });
   const styleNow = (scale) => ({ ink: chosen.ink, w: chosen.sizePx / scale, a: chosen.alpha, beads: chosen.beads, speed: 1, r: 0 });
 
   function endStroke(keep) {
@@ -53,9 +61,11 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     if (!s) return;
     view.setLive(null);
     if (!keep || !ui.cur) return;
-    const item = makeStroke(ui.kind, thinLine(ui.kind, s.line.raw, THIN_PX / s.most), s.style);
-    if (item) addMade(item);
+    const items = [...s.runs, s.line].filter((l, i) => !i || l.raw.length > 3).map((l) => makeStroke(ui.kind, thinLine(ui.kind, l.raw, THIN_PX / s.most), s.style)).filter(Boolean);
+    if (items.length) addMade(items, nearer.by);
   }
+  /** The line under the pen, as it is shown. */
+  const partsNow = () => (stroke.runs.length ? [...stroke.runs, stroke.line].flatMap((l) => l.parts) : stroke.line.parts);
 
   /** What stands under the eraser goes; 1 where something went (one step of undo), else 0. */
   function erase(fr, u) {
@@ -94,6 +104,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * there stands a new thing, as it did, however many copies the pattern has.
    */
   const gripOf = (fr, own, u) => {
+    // (on a tube's ring a press that is told by other rounds than that copy is on another one)
+    if (nearer.by !== ui.pickedBy) return null;
     // (where the press and each place stand on the screen, as the picture shows them)
     const at = fr.screenAt(u.P);
     if (!at) return null;
@@ -131,15 +143,17 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     // mark's end never came, its release having gone to another window, and the mark ends here)
     const open = stroke || stand;
     if (open) { if (hand === 'touch' || open.hand !== hand) return; letGo(); if (hand === 'pen') penId = pointerId; }
-    const fr = frame(), u = fr && under(fr, at);
+    const fr = frame();
+    if (fr) nearer = pressed(fr, at);
+    const u = fr && under(fr, at);
     if (!u) return;
     const tool = chosen.tool;
     if (tool === 'eraser') { const { starter, lent, loan, known } = ui.cur; stroke = null; stand = { id: pointerId, hand, type: 'eraser', took: 0, was: { starter, lent, loan, known } }; stand.took += erase(fr, u); return; }
     if (tool === 'pen') {
       // (a press that goes nowhere leaves a round dot, by the lesser scale: draw-ink.js)
-      stroke = { id: pointerId, hand, line: beginLine(fr.set, fr.locate, u.P), px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
+      stroke = { id: pointerId, hand, runs: [], line: beginLine(fr.set, fr.locate, u.P), at: u.p, px: [xy[0], xy[1]], style: styleNow(u.least), least: u.least, most: u.most, far: 0, t0: nowMs(), pen: chosen.sizePx, two: u.two, gone: 0, wide: 0 };
       pick(null);
-      view.setLive({ parts: stroke.line.parts, style: stroke.style, rev: ++ui.liveRev });
+      view.setLive({ parts: partsNow(), style: stroke.style, rev: ++ui.liveRev });
       return;
     }
     if (movesByItself(tool)) {
@@ -156,7 +170,7 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       if (hit) {
         // (what a tap here will do: `same`, it is on the copy that has the two places; `copy`, the copy under it)
         const near = on.near;
-        stand.same = hit.id === ui.pickedId && !!near && sameCopy(fr.kind, hit, near.M, ui.pickedM, sameTol(fr.set));
+        stand.same = hit.id === ui.pickedId && !!near && nearer.by === ui.pickedBy && sameCopy(fr.kind, hit, near.M, ui.pickedM, sameTol(fr.set));
         stand.copy = near ? near.M : null;
       } else { stand.item = standing(fr, stand, u.P); if (stand.item) showInHand(fr, stand.item); }
     }
@@ -166,26 +180,35 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     const u = under(fr, at), d = Math.hypot(xy[0] - stroke.px[0], xy[1] - stroke.px[1]);
     if (!u || d < LEAST_MOVE_PX) return false;
     stroke.step = d;
-    const was = fr.radial?.placeAt(...stroke.px);
-    return was?.p ? between(fr, { p: was.p, xy: stroke.px }, { p: at.p, xy: [xy[0], xy[1]], u }, 0) : growTo(fr, u, [xy[0], xy[1]]);
+    const was = fr.round ? stroke.at : fr.radial?.placeAt(...stroke.px)?.p, to = { xy: [xy[0], xy[1]], u };
+    const grew = was ? between(fr, { p: was, xy: stroke.px }, to, 0) : growTo(fr, to.u, to.xy);
+    if (fr.round) goOnNearer(fr);
+    return grew;
+  }
+  /** Round a tube's ring a line may go on and on. Past what its numbers carry it is another from there, begun at the same place, told nearer: one step of undo all the same. */
+  function goOnNearer(fr) {
+    const more = fr.round.goesOn(stroke.at), at = more ? fr.round.told(stroke.at, more) : null;
+    if (!at) return;
+    nearer = { by: nearer.by + more, at };
+    stroke.runs.push(stroke.line); stroke.line = beginLine(fr.set, fr.locate, fr.toPiece(at)); stroke.at = at;
   }
   /**
    * In a radial view the straight line of the surface between two places of the hand is no straight one on the screen: far out it swings in toward the middle and back, by many times as far as the two are
-   * apart (on oo in the equidistant disc by 20 px, between two that a quick hand left 25 px apart). So the hand's way is filled in, with places that are on it, until the line lies along it.
+   * apart (on oo in the equidistant disc by 20 px, between two that a quick hand left 25 px apart). So the hand's way is filled in, with places that are on it, until the line lies along it. (And round a tube's ring the same, off its waist)
    */
   function between(fr, a, b, depth) {
-    const [x, y] = [0.5 * (a.xy[0] + b.xy[0]), 0.5 * (a.xy[1] + b.xy[1])], [mx, my] = fr.radial.onScreen(midPoint('H', a.p, b.p));
+    const [x, y] = [0.5 * (a.xy[0] + b.xy[0]), 0.5 * (a.xy[1] + b.xy[1])], [mx, my] = fr.radial.midway(a.p, b.u.p);
     const c = depth < 9 && (Math.hypot(mx - x, my - y) > BESIDE_PX || Math.hypot(b.xy[0] - a.xy[0], b.xy[1] - a.xy[1]) > LONG_PX) ? fr.radial.placeAt(x, y) : null, u = c && under(fr, c);
     if (!u) return growTo(fr, b.u, b.xy);
-    const half = { p: c.p, xy: [x, y], u }, grew = between(fr, a, half, depth + 1);
+    const half = { p: u.p, xy: [x, y], u }, grew = between(fr, a, half, depth + 1);
     return between(fr, half, b, depth + 1) || grew;
   }
   function growTo(fr, u, xy) {
     const [dx, dy] = [xy[0] - stroke.px[0], xy[1] - stroke.px[1]], d = Math.hypot(dx, dy);
     // (how far the hand went, as a length of the surface: by the smaller of the chart's sizes at the two ends)
     const grew = extendLine(stroke.line, u.P, stroke.step / Math.min(u.least, stroke.least));
-    if (stroke.two && fr.radial && d > 0) { widen(fr.radial, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
-    stroke.px = xy; stroke.least = u.least; stroke.far += d;
+    if (fr.radial && d > 0) { if (stroke.two) widen(fr.radial, dx, dy, d); stroke.most = Math.max(stroke.most, u.most); }
+    stroke.px = xy; stroke.at = u.p; stroke.least = u.least; stroke.far += d;
     return grew;
   }
   /**
@@ -208,12 +231,13 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
       if (more && more.length > 1) {
         for (const e of more) { const pl = placeOf(e); if (pl && pl.at) grew = lineTo(fr, pl.at, pl.xy) || grew; }
       } else grew = lineTo(fr, to, xy);
-      if (grew) view.setLive({ parts: stroke.line.parts, style: stroke.style, rev: ++ui.liveRev });
+      if (grew) view.setLive({ parts: partsNow(), style: stroke.style, rev: ++ui.liveRev });
       return;
     }
-    const u = under(fr, to);
-    if (!u) return;
     if (!stand || stand.id !== pointerId) return;
+    // (an eraser goes where it likes: each place of it is a press of its own)
+    const u = under(fr, to, stand.type === 'eraser' ? pressed(fr, to) : nearer);
+    if (!u) return;
     if (stand.type === 'eraser') { stand.took += erase(fr, u); return; }
     stand.moved = Math.max(stand.moved, Math.hypot(xy[0] - stand.at[0], xy[1] - stand.at[1]));
     if (stand.hit && stand.moved <= slopOf(stand.hand)) return;
@@ -266,15 +290,15 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
     // under the press; on the copy of the chosen one that has them it lets the thing go, so that the ring and the two
     // places leave the picture. No press on a thing does nothing)
     if (s.grip) { if (s.moved <= slopOf(s.hand)) pick(null); showPicked(); return; }
-    if (s.hit) { if (s.hit === ui.pickedId && s.same) pick(null); else pick(s.hit, s.copy); showPicked(); return; }
-    if (s.item) addMade(s.item);
+    if (s.hit) { if (s.hit === ui.pickedId && s.same) pick(null); else pick(s.hit, s.copy, nearer.by); showPicked(); return; }
+    if (s.item) addMade([s.item], nearer.by);
   }
 
   const drop = () => { endStroke(false); stand = null; };
-  /** For a check: a press at this place of the window, { fr (the piece), pl (the place in the picture), u (under the hand, or null) }. */
+  /** For a check: a press at this place of the window, { fr (the piece), pl (the place in the picture), u (under the hand, or null), by (by how many rounds nearer it is told) }. */
   function pressAt(clientX, clientY) {
-    const fr = frame(), pl = fr && placeOf ? placeOf({ clientX, clientY }) : null;
-    return { fr, pl, u: pl ? under(fr, pl.at) : null };
+    const fr = frame(), pl = fr && placeOf ? placeOf({ clientX, clientY }) : null, how = pl ? pressed(fr, pl.at) : null;
+    return { fr, pl, u: pl ? under(fr, pl.at, how) : null, by: how ? how.by : 0 };
   }
   /** For a check: what a press at this place of the window would take the chosen thing by, 'move', 'size' or ''. */
   function gripAt(clientX, clientY) {
@@ -293,8 +317,8 @@ export function createDrawHand({ ui, parts, view, redraw, placeOf, cutTap }) {
    * of the window, [x, y]; null where the press is on no thing of the tool in hand, or the picture does not show it.
    */
   function copyAt(clientX, clientY) {
-    const { fr, pl, u } = pressAt(clientX, clientY);
-    const on = u && ui.cur ? tapOn(fr, u, chosen.tool) : null, s = on && on.near ? fr.screenAt(on.near.at) : null;
+    const { fr, pl, u, by } = pressAt(clientX, clientY);
+    const on = u && ui.cur ? tapOn(fr, u, chosen.tool) : null, s = on && on.near ? fr.screenAt(on.near.at, by) : null;
     return s ? [clientX - pl.xy[0] + s[0], clientY - pl.xy[1] + s[1]] : null;
   }
   return { start, move, end, letGo, drop, forget: () => { stroke = null; stand = null; }, off: () => { drop(); penId = null; }, gripAt, hitAt, copyAt };

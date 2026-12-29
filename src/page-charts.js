@@ -155,7 +155,7 @@ export function createPageCharts({ page, ask, parts }) {
   /** It has, and what stood in the middle of the picture stands there still (slider-hold.js): the picture is turned about that, so that its line lies level again. */
   function holdBand() {
     const m = page.view.m, held = m.st._held;
-    if (isAllFunnel(m)) disc.setRingRound(waistLength(m), ringRound().repeats);        // (a slider leaves the colors and the times as they are)
+    if (isAllFunnel(m)) disc.setRingRound(waistLength(m), ringRound().repeats, true);        // (a slider leaves the colors and the times as they are)
     if (!onBand() || m.st.elementary) return;
     if (!held?.line) { page.view.bandLost = true; return; }
     const { way, far, up } = stripThere(), to = heldLevel(m, held.line, held.at, way), depth = up * (far - to.far);

@@ -23,6 +23,7 @@
 import { RADIAL_ID } from './chart-ids.js';
 import { cornerFrom } from './chart-common.js';
 import { wrapPi } from './gl-math.js';
+import { unitPt } from './hyp.js';
 import { RING } from './radial-chart.js';
 
 /** The chart's name, in the page and in its address. The ring of the flat strips has it too: chart-kinds.js. */
@@ -85,6 +86,14 @@ export function ringKeptIn(c, hole, least, [W, H]) {
   return at(hi);
 }
 
+/** Where the ring's middle stands under the pane's as the picture is `zoom` times as near about no place of its own, in the rim's radii at one: the top of the waist stays in its place. In the ring's own middle there is nothing to be seen. */
+export const ringRest = (zoom) => Math.max(0, zoom - 1) * Math.exp(-ringTurn() * HALF_PI);
+/** How many times as far aside of it that stands once another round goes round, so that the place in the middle of the pane stays there: it stood `aside` of the rim's radius from there, and a unit of the line made the turn `rn`. */
+export function ringHeld(aside, rn) {
+  const y = Math.min(HALF_PI, Math.max(-HALF_PI, HALF_PI + Math.log(Math.max(1e-9, aside)) / rn));
+  return Math.exp((ringTurn() - rn) * (y - HALF_PI));
+}
+
 /**
  * What of the ring is in a pane of W by H: { mid, half, how far along the waist from the top the middle of it stands and how far it goes to either side (Infinity: all the way round); low, high, between which heights of the band }, or null: nothing.
  */
@@ -114,6 +123,18 @@ export const ringLargest = (G) => ringScaleAt(G, Math.atan(G.rn));
 
 /** A step along the waist, in the plane's unit, as near to `step` as goes a whole number of times into the round: what is laid at even steps, arrows and dashes, meets itself so where the ring closes. */
 export const evenlyRound = (G, step) => (2 * G.half) / Math.max(1, Math.round((2 * G.half) / step));
+
+/** The point of the plane that stands x along the waist, and whose own second number, the sinh of how far off that it stands, is s. */
+export function besideWaist(x, s) { const c = Math.sqrt(1 + s * s); return [Math.sinh(x) * c, s, Math.cosh(x) * c]; }
+/** The place of the ring's top where the same stands as at p, as many of the surface's own repeats nearer: a mark that is looked for by how far it is from a place is looked for there, for twenty units on no number says how far. */
+export const nearTop = (p) => { const x = alongRing(p); return besideWaist(x - goesRound.len * Math.round(x / goesRound.len), p[1]); };
+/** So far along the waist as `by` says, the shorter way round. */
+export const shorterRound = (G, by) => by - 2 * G.half * Math.round(by / (2 * G.half));
+/** Where the ring shows the middle of the straight way between two places of the plane, the shorter way round: told at the top, for twenty units on the sum of the two has no digit left of it. */
+export function ringMidway(G, a, b) {
+  const x = alongRing(a), A = besideWaist(0, a[1]), B = besideWaist(shorterRound(G, alongRing(b) - x), b[1]), mid = unitPt(A.map((v, i) => v + B[i]));
+  return ringToPx(G, x + alongRing(mid), Math.atan(mid[1]), [0, 0]);
+}
 
 /** How far along the line a point of the plane stands, by the foot of its perpendicular; and a line, by its place nearest the waist, or by where it crosses that. n: its unit normal. (By no difference of two large numbers: a place 28 units on has its digits too) */
 export const alongRing = (p) => Math.asinh(p[0] / Math.sqrt(1 + p[1] * p[1]));

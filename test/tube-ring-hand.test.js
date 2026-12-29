@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createPanDrift } from '../src/pan-drift.js';
 import { IN_SIGHT } from '../src/place-hand.js';
 import { cornerFrom } from '../src/chart-common.js';
-import { holeRadius, waistRadius } from '../src/ring-chart.js';
-import { clock, patternUnder } from './_pattern-hand.js';
+import { holeRadius, ringOfPx, waistRadius } from '../src/ring-chart.js';
+import { clock, opens, patternUnder } from './_pattern-hand.js';
 import { apart, drag, notches, swipe, twoFingers } from './_open-hand-helpers.js';
 
 const TUBES = ['ff', 'fx', 'f*', '22f'], SIZES = [[1700, 900], [448, 720]], DEG = Math.PI / 180;
@@ -131,6 +131,28 @@ test('the keys bring the place at the top of the ring nearer, up to eight times,
       const A = [0.5 * W, 0.5 * H]; for (let k = 0; k < 6; k++) { drag(S, A, [A[0] + go[0] * W, A[1] + go[1] * H], { pointerType: 'mouse', altKey: true, moves: 6, stay: 12 })(); S.frames(4); }
       isIn(`at ${zoom}, by ${go}`);
     }
+  });
+});
+
+// (in the ring's own middle there is its hole. Three times as near about that, a Length of .8 or 5 had left the ring in the corners of the pane alone, or nothing of it)
+test('brought nearer by a word that tells no place, an address\'s or the zoom of the view before, it keeps the top of its waist where that stands at one, as the keys do; and a slider of the Length leaves what is in the middle of the pane there', () => {
+  eachPane((S, what, [W, H]) => {
+    const top = () => S.at(0, waistRadius(S.G()) / S.G().Rpx), was = top(), sig = what.split(' ')[0], stood = (of) => assert.ok(apart(top(), was) < 0.01, `${what}, ${of}: the top of the waist stands at ${top()}, and stood at ${was}`);
+    for (const zoom of [3, 8, 1.6, 0.6, 1]) { S.parts.camera.setZoom(zoom); S.frames(2); if (zoom >= 1) stood(`zoomed to ${zoom}`); assert.ok(zoom >= 1 || apart([S.G().cx, S.G().cy], [W / 2, H / 2]) < 1e-6); }
+    opens(S, `k=${sig}&chart=ring&z=3`); assert.equal(S.page.view.patZoom, 3); stood('opened by an address');
+    opens(S, `k=${sig}&chart=ring&z=3&pan=0.5_0.25`); assert.ok(Math.abs(S.G().cx - W / 2 - 0.5 * S.G().RpxBase) < 1e-6 && Math.abs(S.G().cy - H / 2 - 0.25 * S.G().RpxBase) < 1e-6, `${what}: an address that tells its place has it`);
+    opens(S, `k=${sig}&chart=band&z=3`); S.parts.charts.setChart('ring'); S.frames(2); assert.equal(S.page.view.patZoom, 3); stood('taken after the band');
+    S.disc.zoomBy(0.4); S.frames(60); stood('and by a key');
+    S.parts.charts.setChart('disc'); S.frames(2); assert.ok(apart([S.G().cx, S.G().cy], [W / 2, H / 2]) < 1e-6, `${what}: the disc has its own middle there`);
+    S.parts.charts.setChart('ring'); S.parts.camera.setZoom(1); S.frames(2); assert.ok(apart([S.G().cx, S.G().cy], [W / 2, H / 2]) < 1e-6);
+    const [[, id, len]] = S.sliders(), inMiddle = () => { const [x, y] = ringOfPx(S.G(), W / 2, H / 2); return [x * S.G().rn / DEG, y]; };
+    for (const [turn, r] of [[0, 0.66], [130, 0.6]]) {
+      S.disc.setViewOffset(0, 0); S.parts.camera.setZoom(1); S.frames(2); notches(S, 13, S.at(turn, r));
+      const a = inMiddle();
+      for (const by of [1.35, 0.7, 1]) { S.slide('len', id, by * len); S.frames(2); const b = inMiddle(); assert.ok(near(a[0], b[0], 0.01) && Math.abs(a[1] - b[1]) < 1e-6, `${what}: in the middle was ${a}, and at ${by} of the Length ${b}`); }
+    }
+    S.disc.setViewOffset(0, 0); S.parts.camera.setZoom(1); S.slide('len', id, 1.3 * len); S.frames(2);
+    assert.ok(apart([S.G().cx, S.G().cy], [W / 2, H / 2]) < 1e-6, `${what}: and one that stands in the middle stays there`);
   });
 });
 

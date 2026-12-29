@@ -146,8 +146,9 @@ export function makeElement(kind, type, P, D, opts = {}) {
   return elementOf(type, opts, at, aim);
 }
 
-/** The thing added to the drawing (one step of undo takes it away). */
-export function addItem(dr, item) { if (!item) return null; commit(dr, dr.items.concat([item])); return item; }
+/** The thing added to the drawing (one step of undo takes it away); and several at once. */
+export function addItem(dr, item) { if (!item) return null; addItems(dr, [item]); return item; }
+export const addItems = (dr, items) => commit(dr, dr.items.concat(items));
 
 /** The thing of this id put in another's place (a change of its speed, what Solve found): one step of undo. */
 export const replaceItem = (dr, id, next) => replaceItems(dr, [[id, next]]);

@@ -56,7 +56,7 @@ import { cornerFrom } from './chart-common.js';
 import { GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 import { straightRim, isOfTubes, liesLevel, roundRim, flatSphereDisc, isSphereDiscChart, asBall } from './chart-kinds.js';
 import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
-import { holeOfRing, isRingChart, ringKeptIn, setRingRound } from './ring-chart.js';
+import { holeOfRing, isRingChart, ringHeld, ringKeptIn, ringRest, ringTurn, setRingRound } from './ring-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
 import { isHalfPlane } from './plan-pattern.js';
@@ -439,8 +439,13 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     D.ringCopies = v;
     bumpLayout();
   };
-  /** And what goes round the ring of a tube: `repeats` of `len` units each (ring-chart.js). */
-  D.setRingRound = (len, repeats) => { if (setRingRound(len, repeats) && isRing()) bumpLayout(); };
+  /** And what goes round the ring of a tube: `repeats` of `len` units each (ring-chart.js). `held`: a slider has changed that, and what stands in the middle of the pane stays there. */
+  D.setRingRound = (len, repeats, held = false) => {
+    const rn = ringTurn();
+    if (!setRingRound(len, repeats) || !isRing()) return;
+    if (held) { const by = ringHeld(Math.hypot(viewOffX, viewOffY) / D.zoom, rn); viewOffX *= by; viewOffY *= by; }
+    bumpLayout();
+  };
   /** The picture's half-width and half-height in a flat pattern's own measure, as it now stands. */
   D.halfE = () => { ensureSize(); return [W / (2 * D.scaleE), H / (2 * D.scaleE)]; };
   // The chart of the hyperbolic plane (the disc, the half-plane, Klein's disc) and the half-plane's turn belong to a
@@ -540,7 +545,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   D.setZoom = (z) => {
     const nz = clampPatZoom(z);
     if (Math.abs(nz - D.zoom) < 1e-9 && (!deepState || Math.abs(Math.log(nz) - logZoom) < 1e-9)) return D.zoom;
+    const rests = isRing() && !viewOffX && Math.abs(viewOffY - ringRest(D.zoom)) < 1e-9;
     D.zoom = nz;
+    if (rests) viewOffY = ringRest(nz);
     logZoom = Math.log(nz);
     bumpLayout();
     syncUhpViewport();
@@ -715,7 +722,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const off = hasViewOffset();
     byHand = off && linked > 0 && Math.hypot(ox, oy) > Math.max(1, linked) + 1e-3;
     const nx = off && Number.isFinite(ox) ? ox : 0;
-    const ny = off && Number.isFinite(oy) ? oy : 0;
+    // (a tube's ring that no hand has put aside stands so that some of it is in the middle: ring-chart.js, ringRest)
+    const ny = off && Number.isFinite(oy) && (nx || oy) ? oy : isRing() ? ringRest(D.zoom) : 0;
     if (Math.abs(nx - viewOffX) < 1e-12 && Math.abs(ny - viewOffY) < 1e-12) return;
     viewOffX = nx;
     viewOffY = ny;

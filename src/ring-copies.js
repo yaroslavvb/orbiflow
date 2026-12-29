@@ -7,7 +7,7 @@
 import { apply3, invIso, mul3, onH } from './tc-group.js';
 import { tcLocate } from './tc-kernel.js';
 import { clockCopies } from './clocks.js';
-import { alongRing, isOnceRound } from './ring-chart.js';
+import { alongRing, besideWaist, isOnceRound } from './ring-chart.js';
 import { tx } from './hyp.js';
 
 /**
@@ -20,6 +20,32 @@ export function repeatsUnder(tc, M, len) {
   let many = 1;
   for (let at = by; at !== 0 && many < tc.N; many++) at = tc.mul[at * tc.N + by];
   return many;
+}
+
+/**
+ * How far to either side of the piece's own middle a press is told, in the plane's unit: what stands there has its heading to the last digit, and nine units off it was turned round by the first hand that carried it. A line may go on from there as far as its
+ * steps have their digits: a long surface has fewer, for its walls are told by larger numbers. And so far past that there are none left.
+ */
+const CLOSE = 4, roomFor = (len) => Math.min(12, 36 / len), BEYOND = 4;
+
+/**
+ * For a hand that draws on the ring (draw-hand.js). What it draws is told by its steps, and twenty units off the top no number of a step has a digit left; and over the seam a step was the whole way back round. So the hand's places are told from nearer, by as
+ * many rounds of the pattern as that takes: a round is as many repeats as have the colors and the times again, and the ring shows the same there.
+ *   by(p)             so many rounds nearer a press at the place p of the picture is told, none where that is close enough
+ *   isClose(p, by)    is it told close enough, or nearly, by so many
+ *   goesOn(p)         a line has come to the place p, told so: how many more rounds nearer it goes on; none, as long as its steps have their digits
+ *   told(p, by, on)   it, so many rounds nearer; and on the side of the seam that is nearer to `on`, the place that was told before it. null: it is too far off for any numbers
+ *   from(by, M)       the pattern's symmetry M (null: none) of what was told so many rounds nearer, as that stands in the picture
+ * set: the pattern's piece; toPicM, toPieceM: that to the picture, and back; tube: what goes round (chart-carrier.js).
+ */
+export function handRound(set, { toPicM, toPieceM }, { len, repeats }) {
+  const round = repeatsUnder(set.tc, toPieceM, len) * len, whole = repeats * len, mid = alongRing(onH(apply3(toPicM, set.q))), room = roomFor(len), most = room + BEYOND;
+  const off = (p) => alongRing(p) - mid, nearest = (p, enough) => (Math.abs(off(p)) <= enough ? 0 : Math.round(off(p) / round));
+  return {
+    by: (p) => nearest(p, CLOSE), isClose: (p, by) => Math.abs(off(p) - by * round) <= 1.5 * CLOSE, goesOn: (p) => nearest(p, Math.min(most, Math.max(room, 0.5 * round + 1))),
+    told: (p, by, on = null) => { let x = alongRing(p) - by * round; if (on) x -= whole * Math.round((x - alongRing(on)) / whole); return Math.abs(x - mid) <= most ? besideWaist(x, p[1]) : null; },
+    from: (by, M) => mul3(toPieceM, mul3(tx(by * round), M ? mul3(toPicM, M) : toPicM)),
+  };
 }
 
 /** More copies than a repeat of these surfaces has: two, and with a piece cut in the middle four. */

@@ -11,7 +11,7 @@ import { repeatsUnder } from '../src/ring-copies.js';
 import { ringCopies } from '../src/euclid-chart.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
 import { makeModel, setLen, shift } from '../src/model.js';
-import { baseFluidDomain, buildFluidDomain, foldPoint, picToDomMatrix, picToPieceRaw, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, foldPoint, picToDomMatrix, picToPieceRaw, strokeSplats, tcSetRetryMs, tcSigOf } from '../src/fluid-domain.js';
 import { tcClear, tcInfo, tcParse, tcSet } from '../src/tc-store.js';
 import { crossInk, inkCode, inkHome } from '../src/color-sym.js';
 import { MAX_FLUID_WALLS } from '../src/domain-capacity.js';
@@ -231,6 +231,29 @@ test('the shock filter\'s flow is told from as many repeats nearer too: a pixel 
     }
   }
   assert.ok(n > 40, `${n} pixels`);
+});
+
+// (a step of a finger over the seam went the whole way back round, and twenty units off the top it had no length that a number could tell)
+test('a finger lays its ink where it is, all the way round and over the seam, in the inks and at the time of the copy there, and pushes it the way that it goes, as hard as at the top', () => {
+  const toss = tosses(81); let n = 0, far = 0, over = 0, inked = 0;
+  eachCase(({ m, d, P, G, what }) => {
+    const round = pieceRound(d, P.M, G), sym = d.colorSym, view = { geom: G, chart: 'ring', targetPx: 12, maxSteps: 1 }, step = ([x, y], along) => { const u = x - G.cx, v = y - G.cy, r = Math.hypot(u, v), a = along / r, c = Math.cos(a), s = Math.sin(a), k = 1 + 2 / r; return [G.cx + k * (u * c - v * s), G.cy + k * (u * s + v * c)]; };
+    const seam = [1, -1].map((side) => { const r = 0.5 * (G.Rpx + holeRadius(G)); return [G.cx + side * 4, G.cy + r, unproject(G, G.cx + side * 4, G.cy + r)?.p, side * 9]; }).filter(([, , p]) => p);
+    for (const [x, y, p, along = 9] of [...pxOn(G, toss, 5, 1.2), ...seam]) {
+      const q = unproject(G, ...step([x, y], along))?.p; if (!q) continue;
+      const s = alongRing(p), k = Math.round((s - round.from / G.rn) / round.len), by = alongRing(q) - s, back = by - 2 * G.half * Math.round(by / (2 * G.half)), near = [bandPoint(s - k * round.len, Math.atan(p[1])), bandPoint(s - k * round.len + back, Math.atan(q[1]))];
+      let perm = P.colorPerm ? [...P.colorPerm] : null; for (let i = 0; perm && i < Math.abs(k); i++) perm = crossInk(sym, perm, k > 0 ? round.there : round.back);
+      const want = foldPoint(d, mulv(P.M, near[1]), 400, perm); if (byWall(d, want.q)) continue;
+      const laid = strokeSplats(m, d, { p }, { p: q }, [0.9, 0.4, 0.2], view), [a] = laid, [b] = strokeSplats(m, d, { p: near[0] }, { p: near[1] }, [0.9, 0.4, 0.2], view), is = `${what}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${s.toFixed(1)} round, ${back.toFixed(3)} on`;
+      n++; far += Math.abs(s) > 12; over += Math.abs(by - back) > 1; assert.equal(laid.length, 1, is);
+      if (a.src) assert.ok(farH(a.src.q, want.q) < 1e-3, `${is}, is laid at ${a.src.q}, for ${want.q}`);
+      if (a.symPerm) { inked++; assert.deepEqual([...a.symPerm], [...want.colorPerm], `${is}, in other inks than the copy there`); }
+      // (as hard as the same step k repeats nearer, if that copy has the same inks: the one there may have them turned)
+      const hard = (o) => Math.hypot(...(o.src ? o.src.v : o.copies[0].v)); if (!round.there) assert.ok(Math.abs(hard(a) - hard(b)) < 0.02 * hard(b) + 1e-6, `${is}, is pushed by ${hard(a)}, and at the top by ${hard(b)}`);
+      assert.ok(Math.abs(a.radius - b.radius) < 0.01 * b.radius, `${is}, is ${a.radius} wide, and at the top ${b.radius}`);
+    }
+  });
+  assert.ok(n > 400 && far > 40 && over > 40 && inked > 100, `${n} steps, ${far} of them farther round than twelve units, ${over} over the seam, ${inked} in inks`);
 });
 
 // (told from the top, as every other chart's are, the water of a Length of 7 was noise from two repeats round on)

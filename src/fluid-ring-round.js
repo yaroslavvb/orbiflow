@@ -8,7 +8,7 @@ import { apply, inv, mul, tx } from './hyp.js';
 import { I3, maxAbsDiff3 } from './gl-math.js';
 import { crossInk, inkCode, inkHome, wallCode } from './color-sym.js';
 import { foldPoint } from './fluid-domain-fold.js';
-import { alongRing, isRingGeom } from './ring-chart.js';
+import { alongRing, besideWaist, isRingGeom, shorterRound } from './ring-chart.js';
 
 /**
  * What a program is told of a repeat of the piece round the ring (bindRingStep; after RADIAL_GLSL): the turn that it makes, or 0 where the view is no ring; the turn at which the piece's own middle stands; and what one repeat does to its inks, on and
@@ -68,4 +68,17 @@ export function windowRound(domain, M, G) {
   const home = inkHome(sym).join();
   for (let j = 1, on = inkHome(sym); j <= 50; j++) { on = crossInk(sym, on, there); if (on.join() === home) return j * len; }
   return 0;
+}
+
+/**
+ * A finger's stroke from the place p0 of the picture to p1, for the ink that it lays (fluid-domain-splats.js): both told from as many repeats of the piece nearer as the first stands on from its middle, the second on the side of the seam that is the nearer one;
+ * and the inks that the copy there has, where `perm` are those of the piece as the picture has it. (Told from the top a step of a hand had no digit left twenty units on, and one over the seam went the whole way back round.)
+ */
+export function strokeNearer(domain, M, G, p0, p1, perm) {
+  const { turn, from, len, there, back } = pieceRound(domain, M, G);
+  if (!turn) return { p0, p1, perm };
+  const x = alongRing(p0), n = Math.round((x - from / G.rn) / len), to = shorterRound(G, alongRing(p1) - x);
+  let on = perm;
+  if (there) for (let i = 0; i < Math.abs(n); i++) on = crossInk(domain.colorSym, on, n > 0 ? there : back);
+  return { p0: besideWaist(x - n * len, p0[1]), p1: besideWaist(x - n * len + to, p1[1]), perm: on };
 }
