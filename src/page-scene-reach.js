@@ -143,6 +143,11 @@ export function createPageSceneReach({
   const onStrip = () => page.view.m.kind === 'H' && isOfTubes(page.view.chartKind);
   const goesRound = () => { if (!onStrip() || !isRingChart(page.view.chartKind)) return null; const { half, len } = getDisc().hypGeom(); return { half, len }; };
   /**
+   * Are the copies a few dozen in a row, which are listed whole for each picture: on a tube with no point on it, and round the ring on 22f too (tile-walk.js, tilesRound)? Then neither its marks nor its tiles are kept from picture to picture by a list of
+   * their own (marks-kept.js, stars-kept.js): those walk to them, and know nothing of the seam, where they had some twice.
+   */
+  const inARow = (m) => !!m.st.elementary || !!goesRound();
+  /**
    * The geodesic strip goes on along its line, on which every copy stands, to the pane's two sides: so far the list goes, and as much farther as a piece of the print reaches from the place that it is listed by.
    * (It is made for the surfaces whose copies stand in a row: there are few of them however far it goes.) The ring has as many as go round it, and what is a piece of a copy goes on over its seam.
    */
@@ -225,9 +230,9 @@ export function createPageSceneReach({
     // other marks then, and ends where those are too small to see. His note of Sat 19 Dec 2026, 13:05, of *238 on the band: 48 000
     // tiles and 129 000 stretches of mirror were walked at every frame that turned)
     const usual = m.kind === 'H' && !preRaw && !want.marksAlone && !want.inLodStill, laid = usual && !want.byTiles && laidByStars(want);
-    const marksAlone = (!!want.marksAlone && !m.st.elementary) || (usual && marksOver(want, fluidOn || laid));
+    const marksAlone = (!!want.marksAlone && !inARow(m)) || (usual && marksOver(want, fluidOn || laid));
     // (and over the folding painter's picture of the disc and of Klein's chart they are drawn by that painter: domain-gl.js, foldsMirrors)
-    const folded = !!want.marksAlone && m.kind === 'H' && !m.st.elementary && !straightRim(page.view.chartKind) && !(leavesOut && leavesOut());
+    const folded = !!want.marksAlone && m.kind === 'H' && !inARow(m) && !straightRim(page.view.chartKind) && !(leavesOut && leavesOut());
     want.mirrorsUnder = folded || (usual && marksOn() && !!(printHasMirrors && printHasMirrors()));
     // (with the marks off and nothing chosen, nothing of the scene is drawn over a print that lays its own copies)
     want.few = want.mirrorsUnder || (usual && usesScrollLayout(page.print.kind) && !marksOn() && !anyChosen() && !m.st.elementary);
@@ -285,7 +290,7 @@ export function createPageSceneReach({
    */
   function laidByStars({ m, whole, sliding, paneOn, disc }) {
     const collar = page.pane.collar, chart = page.view.chartKind, straight = straightRim(chart), box = straight ? disc.rect() : null;
-    return strandy() && !!(collar && collar.byTile) && !whole && !sliding && !paneOn && !m.st.elementary && !m.geo.open && !(disc.deep && disc.deep())
+    return strandy() && !!(collar && collar.byTile) && !whole && !sliding && !paneOn && !inARow(m) && !m.geo.open && !(disc.deep && disc.deep())
       && (straight ? !!box && box.width > 0 && box.height > 0 : !isRadialChart(chart) && starsOf(m.geo).least >= MANY)
       && !(marksOn() && getSceneMeta(m.geo, m.st).some((y) => y.collarSegs && y.collarSegs.some((s) => s.Xa || s.Xb)));
   }
@@ -298,7 +303,7 @@ export function createPageSceneReach({
    * name still fading. (Under a slider every picture is another surface, of which nothing can be kept.)
    */
   function marksOver({ m, whole, sliding, paneOn, disc }, apart) {
-    return (apart || usesScrollLayout(page.print.kind)) && marksOn() && !whole && !sliding && !paneOn && !m.st.elementary
+    return (apart || usesScrollLayout(page.print.kind)) && marksOn() && !whole && !sliding && !paneOn && !inARow(m)
       && !page.layout.decomposing && !anyChosen() && !page.hand.probe && !(disc.deep && disc.deep()) && !(disc.fading && disc.fading());
   }
   /** The cosh of how far out a mark is seen, where the chart says it by the distance alone (marks.js, marksSeenTo). */

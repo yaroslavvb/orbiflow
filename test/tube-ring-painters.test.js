@@ -14,6 +14,7 @@ import { largestPx, middleScale } from '../src/chain-gl-ribbons.js';
 import { standOnBand, waistLength } from '../src/band-line.js';
 import { makeModel, setLen, settle, shift } from '../src/model.js';
 import { scene } from '../src/pattern.js';
+import { createPageSceneReach } from '../src/page-scene-reach.js';
 import { baseFluidDomain, picToPieceRaw, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
 import { apply3, invIso } from '../src/tc-group.js';
@@ -89,6 +90,23 @@ test('what a scene lists copy by copy is there all the way round, however the ri
     }
   }
   assert.ok(n > 4000, `${n} things`);
+});
+
+// (the marks over the Scrolls, the Swirls and the Jets are kept from picture to picture by a list of their own, which walks to them as far as the picture goes and knows nothing of the seam: 22f had some of its points twice there, and they shone. Seen in
+// Chrome, Tue 29 Dec 2026)
+test('whatever the print, the page asks for all of it and keeps no list of its own: each point of 22f stands on the ring once', () => {
+  const no = () => false;
+  for (const len of [0.8, 2.4, 5, 7]) for (const kind of ['chain', 'quotient', 'jets', 'clocks', 'scrolls']) for (const quick of [false, true]) for (const alone of [false, true]) {
+    const m = tubeOf('22f', len); standOnBand(m); const G = ring(LAPTOP, 1, [0, 0], waistLength(m)), disc = { hypGeom: () => G, Rpx: () => G.Rpx, radius: () => viewRadius(G), chainGL: () => !quick, hasChainGL: () => !quick, rect: () => ({ width: G.W, height: G.H }) };
+    const page = { view: { m, chartKind: 'ring', patZoom: 1 }, print: { kind, size: [], cornerSize: [] }, pane: { collar: kind === 'quotient' ? Object.assign([], { byTile: true }) : null }, choice: { sel: [], active: null, pv: null }, layout: { mainTab: 'pattern' }, hand: { probe: null } };
+    const reach = createPageSceneReach({ page, getDisc: () => disc, both: no, fluidy: () => kind === 'jets', strandy: () => kind === 'chain' || kind === 'quotient', figured: no, marksOn: () => true, isFrieze: no, activeEuclidChart: () => null, fluidHasStructuralOverlay: no, getProtoStats: () => null, printHasMirrors: no });
+    for (let k = 0; k < 4; k++, shift(m, tx(0.21 * G.len)), settle(m)) {
+      const walk = reach.walkOf({ m, disc, preRaw: null, sliding: false, moving: quick, allowOnlyLines: false, marksAlone: alone, paneOn: false, inLodStill: false, byTiles: false, fluid: { hasDomain: () => true }, governor: { tier: 0 }, lodGov: { jsEma: quick ? 9 : 1, lod: quick ? 0.6 : 0, hasDir: quick, ux: 1, uy: 0 } }), what = `22f ${len} long in ${kind}${quick ? ', moving fast' : ''}${alone ? ', the marks alone' : ''}`;
+      assert.ok(!walk.marksAlone && !walk.stars && !walk.dirCull && walk.round.half === G.half && walk.round.len === G.len, `${what}: ${JSON.stringify(walk)}`);
+      const at = scene(m, walk.rBase, walk).cones.map(({ p }) => alongRing(p)).sort((a, b) => a - b);
+      assert.ok(at.length === 16 && at.every((x, i) => Math.abs(shorterRound(G, x - at[(i + 15) % 16]) - G.len / 2) < 2e-3), `${what}: ${at.map((x) => x.toFixed(2))}`);
+    }
+  }
 });
 
 test('the ends: each has its tint on its own side of the waist, out to the rim and in to the hole', () => {
