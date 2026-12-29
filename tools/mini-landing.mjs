@@ -30,7 +30,7 @@ async function solve() {
     }
     const advance = jets.create({ ...card, pass }, scene, compute(), tc);
     card.build();
-    while (!flow && advance({ delta: 0, view: {}, scale: 1 }).solved < periods.flow / periods.ink)
+    while (!flow && advance({ delta: 0, view: {}, nozzle: 0.2, scale: 1 }).solved < periods.flow / periods.ink)
       await new Promise(requestAnimationFrame);
     const film = [...shots.values()].map(({ buffer, width, height }) => {
       const texels = new Float32Array(4 * width * height);

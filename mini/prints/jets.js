@@ -20,15 +20,15 @@ const tonesGLSL = `
   uniform vec3 tones[${2 * INKS.length}];
   mat3 tonesOf(int ink) { return mat3(tones[2*ink],tones[2*ink+1],vec3(1.)); }`;
 
-// Each jet blows from a place of its own, where a very small nozzle gives its ink, on a clock of its own.
+// Each jet blows from a place of its own, where a nozzle gives its ink, on a clock of its own.
 // A round starts with a flash, in which it blows harder.
 const jetsGLSL = (jets, copies) => `
   ${tonesGLSL}
   // A jet has a radius, a push, a sway and a slower sway. Its slot is the place of its ink in the
-  // palette, and its number sets its clock. A copy of it has a place with a direction, the four
-  // numbers of copies.js and the jet that owns it.
+  // palette, and its rhythm the number that sets its clock. A copy of it has a place with a direction,
+  // the four numbers of copies.js and the jet that owns it.
   uniform vec4 jets[${jets}], places[${copies}], copies[${copies}];
-  uniform int slots[${jets}], owners[${copies}], copyCount;
+  uniform int slots[${jets}], rhythms[${jets}], owners[${copies}], copyCount;
 
   // The clock of a copy in periods, on a page with this clock.
   float timeOf(vec4 copy, vec2 clock, float seconds) {
@@ -43,7 +43,7 @@ const jetsGLSL = (jets, copies) => `
   // Where a jet is in its round. Inks take turns on a common clock, or the
   // whole picture would beat from one to the other.
   float progress(int id, float time) {
-    float k = float(id), wait = phases>1. ? float(slots[id])/float(planes) : 0.;
+    float k = float(rhythms[id]), wait = phases>1. ? float(slots[id])/float(planes) : 0.;
     return fract(rounds(time,4.6+.43*mod(k,5.)) + .618034*k + wait);
   }
   float flash(float x) { return x < .07 ? smoothstep(0.,.07,x) : exp((.07-x)/.2); }
@@ -56,7 +56,7 @@ const jetsGLSL = (jets, copies) => `
   // Where a jet looks at a time of its clock. Its image across a wall looks there as in a mirror.
   vec2 aheadOf(int i, float time) {
     vec4 jet = jets[owners[i]];
-    float k = float(owners[i]);
+    float k = float(rhythms[owners[i]]);
     float angle = jet.z*sin(TAU*rounds(time,7.9+.83*k)+2.4*k) + jet.w*sin(TAU*rounds(time,20.5)+k);
     return times(places[i].zw,vec2(cos(angle),copies[i].w*sin(angle)));
   }
@@ -94,13 +94,15 @@ const jetsGLSL = (jets, copies) => `
 
   ${streamGLSL}`;
 
-function sourceOf(scene, tc) {
-  const jets = nozzles(scene, tc);
+// The jets as uniforms. The large ones of a corner stand elsewhere, and make another flow.
+function blowing(scene, tc, large) {
+  const jets = nozzles(scene, tc, large);
+  const flow = large && scene.features.some(({ kind }) => kind === 'corner');
   const copies = jets.flatMap((jet, owner) => copiesOf(scene, tc, jet).map((copy) => ({ ...copy, owner })));
-  const uniforms = {
-    ...tonesOf(tc),
-    planes: colored(tc) ? tc.n : 1,
+  return {
+    flow,
     jets: jets.flatMap(({ radius, push, sway, wander }) => [radius, push, sway, wander]),
+    rhythms: jets.map((jet) => jet.rhythm),
     usual: jets[0].usual,
     slots: jets.map(({ feature, own }) => (scene.features.indexOf(feature) + own) % inksOf(tc).length),
     places: copies.flatMap((c) => c.place),
@@ -108,7 +110,12 @@ function sourceOf(scene, tc) {
     owners: copies.map((c) => c.owner),
     copyCount: copies.length,
   };
-  return { glsl: jetsGLSL(room(jets.length, 12), room(copies.length, 24)), uniforms };
+}
+function sourceOf(scene, tc) {
+  const [small, large] = [false, true].map((size) => blowing(scene, tc, size));
+  const uniforms = { ...tonesOf(tc), planes: colored(tc) ? tc.n : 1 };
+  const glsl = jetsGLSL(room(large.slots.length, 12), room(large.copyCount, 24));
+  return { glsl, uniforms, jets: (nozzle) => (nozzle > 0.75 ? large : small) };
 }
 
 export default {
