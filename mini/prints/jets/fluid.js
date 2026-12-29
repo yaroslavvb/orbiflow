@@ -33,7 +33,8 @@ export function fluid(gpu, scene, run, tc, source, image) {
   const pressure = pressureOf(scene.span);
   let jets = source.jets(0); // those that blow
   const constants = { ...scene.uniforms(tc), ...source.uniforms, ...jets, ...pressure.uniforms };
-  const code = flowGLSL + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
+  const code =
+    flowGLSL(turned) + pressure.glsl + farGLSL + filmGLSL(turned) + source.glsl + walkGLSL + inkGLSL;
   const { sideOf, sheetsOf, pass } = atlas(gpu, scene, clocks, code, constants);
 
   const [side] = sideOf(1); // the pages of the flow in a row
@@ -117,7 +118,7 @@ export function fluid(gpu, scene, run, tc, source, image) {
     // At 120 steps a second every other one is enough while the picture moves.
     const late = steps - shown > (pictureHz > 60 && way > 2 ? 1 : 0);
     // While another flow is solved the last picture of the one before stands.
-    const stands = turned && until > long && steps < until;
+    const stands = dye && turned && steps < until && shown <= until - long;
     const anew = !stands && (size !== present || other || wet || late);
     if (anew) {
       // Sheets of another age come up at once, so let such a picture take the place of the last by degrees.

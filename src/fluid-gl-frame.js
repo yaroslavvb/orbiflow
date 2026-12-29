@@ -137,7 +137,8 @@ export function installFrame(ctx) {
       if (Ge) placeAsAsked(Ge, args);
     }
     S.chart = chart; S.zoom = zoom; S.currentDomain = currentDomain; S.kindNow = currentDomain.kind;
-    frame.cx = G.cx; frame.cy = G.cy; frame.Rpx = G.Rpx;
+    // (a flat surface's radius is its own chart's: the inverted plane's ball is so many times larger, FLAT_BALL)
+    frame.cx = G.cx; frame.cy = G.cy; frame.Rpx = Ge ? Ge.Rpx : G.Rpx;
     frame.scaleE = scaleE; frame.chart = chart; frame.uhpAngle = uhpAngle; frame.zoom = zoom;
     frame.G = G; frame.Ge = Ge; frame.euclidChartId = Ge ? Ge.chartId : 0; frame.subtypeE = subtypeE;
     frame.picToDom = picToDom; frame.kindNow = currentDomain.kind;

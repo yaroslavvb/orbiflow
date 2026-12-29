@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { landing } from '../landing.js';
+import { range } from '../math.js';
 import { image } from '../prints/jets/film.js';
 import { encode } from '../viewer/link.js';
 import { fluidMark, jets, load } from './kit.js';
@@ -26,8 +27,12 @@ test('the landing plays from its first picture on, and any other reversal is sol
   landing.flow = { width: 452, height: 3390 };
   assert.deepEqual(first(''), [true, false]);
   assert.deepEqual(first(encode(load(''))), [true, false]);
-  // Large nozzles make another flow.
+  // Large nozzles make another flow. A page that opens with them shows how it comes about.
   assert.deepEqual(first('', 1), [false, true]);
+  let shown = 0;
+  const { draw } = jets('', { seen: (_, { show }) => (shown += show === 1) });
+  range(9).forEach(() => draw({ nozzle: 1 }));
+  assert.equal(shown, 9);
   assert.deepEqual(first('#k=*642&tc=t2.0.0.r1'), [false, true]);
   assert.deepEqual(first('#k=*442&tc=' + landing.tc), [false, true]);
 });
