@@ -79,6 +79,14 @@ async function visit(device, theme) {
   await press(key); await page.keyboard.press('Escape'); await turn(size.height, size.width); await turn(size.width, size.height);
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(100); await turn(size.height, size.width); const head = await at0(); await turn(size.width, size.height); kept.push(head === 0 && (await at0()) === 0);
   ok(kept.every(Boolean), `${name}: a story stays in sight when the window is turned, and the head of the page too`, kept.join());
+  // (and the wall: of the models that were seen some are seen in the turned window; turned back, the first stands where it stood)
+  const wall = []; for (const part of [0.2, 0.45, 0.7, 0.95]) {
+    await page.evaluate((part) => scrollTo(0, part * (document.documentElement.scrollHeight - innerHeight)), part); await page.waitForTimeout(80);
+    const see = () => page.evaluate(() => [...document.querySelectorAll('.model')].map((e) => [e.id, Math.round(e.getBoundingClientRect().top), e.getBoundingClientRect().bottom]).filter(([, top, end]) => end > 80 && top < innerHeight - 20)), seen = await see();
+    await turn(size.height, size.width); const turned = (await see()).map(([id]) => id); await turn(size.width, size.height); const again = new Map(await see());
+    if (!seen.some(([id]) => turned.includes(id)) || Math.abs((again.get(seen[0][0]) ?? 1e4) - seen[0][1]) > 2) wall.push(`${seen[0][0]}: ${turned[0]}, ${again.get(seen[0][0])} for ${seen[0][1]} px`);
+  }
+  ok(!wall.length, `${name}: a turned window shows the same part of the wall, and turned back the same place`, wall.join('; ')); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(60);
   // a story opened in a search, then another from the whole wall: it stands right under its own tile, with no hole in the row above it
   const astray = await page.evaluate((ids) => {
     const find = document.getElementById('find'), type = (v) => { find.value = v; find.dispatchEvent(new Event('input', { bubbles: true })); }, open = (id) => document.getElementById(id).querySelector('.tell').click(), band = document.getElementById('story'), wall = band.parentElement, box = (e) => e.getBoundingClientRect();

@@ -39,8 +39,8 @@ function inOrder(list) {
   return all.sort((a, b) => first.get(a.family) - first.get(b.family) || a.n - b.n).map(({ d: { of, ...d } }) => d);
 }
 
-/** What a surface is, in the app's words as far as they are a name: "A real projective plane", "A sphere with three cusps". */
-const whatOf = (typed) => (typed === 'endless' ? '' : nameOf(sigOf(typed)).split(/[.:]/)[0].replace(/ with no .*/, ''));
+/** What a surface is, in the app's words as far as they are a name: "A real projective plane", "A sphere with three cusps". (That it is closed or non-orientable they say of some alone.) */
+const whatOf = (typed) => (typed === 'endless' ? '' : nameOf(sigOf(typed)).split(/[.:]/)[0].replace(/ with no .*|\bclosed |\bnon-orientable /g, '').replace(/.*torus.*/, '$&, genus 1'));
 
 /** [{ id, name, what, part, when, people: [name], text, sources: [{ t, u }], is: [{ typed, sign, href }], covers: [{ typed, sign, copies, href }] }]. is: the surfaces that it is. covers: those of which so many copies make it up (null: copies without end). */
 export function drawings() {

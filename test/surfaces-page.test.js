@@ -51,13 +51,15 @@ test('a symbol that is typed finds the models that the app has for that surface,
     // (a name with its dash or without, in German spelling, and letter by letter; a band is a strip; an end of a word is nobody's name; and a mark alone says nothing)
     ['crosscap', ['crosscap']], ['cinque', ['cinquefoil_page']], ['moebius shorts', ['mobius_shorts']], ['elastic strip', ['elastic_band']], ['artin', ['fox_artin']], ['sue goodman', ['sudanese']], ['Jorge & Meeks', ['noid_4', 'noid_5', 'noid_6', 'trinoid']], ['12th century', ['saint_gilles']], ['ad 340', ['trunc_tetra']],
     // (a name with an s, a plural, "and" and "the", as one half remembers it; a century)
-    ['Clifford’s torus', ['clifford']], ['schwarz’s lantern', ['schwarz_lantern']], ['the gyroid', ['gyroid']], ['Schulte and Wills', found('Schulte Wills')], ['klein bottles', ['bottle', 'fig8', 'flat_klein', 'lawson_klein']], ['MC Escher', found('Escher')], ['1700s', all.filter((d) => /\b17\d\d/.test(d.when)).map((d) => d.id).sort()]]) assert.deepEqual(found(word), ids, word);
+    ['Clifford’s torus', ['clifford']], ['schwarz’s lantern', ['schwarz_lantern']], ['the gyroid', ['gyroid']], ['Schulte and Wills', found('Schulte Wills')], ['schwarz d', ['schwarz_d']], ['the torus', found('torus')], ['MC Escher', found('Escher')], ['1700s', all.filter((d) => /\b17\d\d/.test(d.when)).map((d) => d.id).sort()]]) assert.deepEqual(found(word), ids, word);
   assert.equal(find('  '), null);
   assert.ok(found('lawson').includes('lawson_dyck') && found('1970').includes('lawson') && found('1970s').includes('lawson') && !found('oo').includes('boole_stott'));
-  // where nothing has that name: what the surfaces are, in the app's words, those of a model that is only made of copies too
+  // what a surface is, in the app's words: all that are it, those too that are only made of copies of others; one word where nothing has that name
   const x = listed('x').filter((id) => all.find((d) => d.id === id).is.length);
   assert.deepEqual(found('projective plane'), [...x, 'eight'].sort()); assert.deepEqual([found('real projective planes'), found('disk'), found('mirror')], [found('projective plane'), ['hyperbolic_disc'], []]);
-  assert.ok(found('genus 4').includes('lawson_41') && found('three cusps').includes('costa') && !found('torus').includes('coffee_mug'));
+  assert.ok(found('genus 4').includes('lawson_41') && !found('genus 1').includes('lawson_k33') && found('three cusps').includes('costa') && !found('torus').includes('coffee_mug'));
+  for (const [kind, t] of [['klein bottles', 'xx'], ['möbius strip', '*x']]) for (const id of listed(t).filter((id) => all.find((d) => d.id === id).is.some((s) => s.typed === t))) assert.ok(found(kind).includes(id), `${id}: ${kind}`);
+  assert.deepEqual([found('3 cusps'), found('genus two'), found('annulus').includes('catenoid'), found('orientable'), found('6 cusps'), found('torus with a cusp')], [found('three cusps'), found('genus 2'), false, [], ['ideal_octahedron', 'noid_6'], ['chen_gackstatter', 'genus_one_helicoid']]);
   // whose a model is, where its name does not say it
   const { who } = find('klein'); assert.deepEqual([who.get('clifford'), who.get('bottle')], ['Felix Klein', '']);
 });
