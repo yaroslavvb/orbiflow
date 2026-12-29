@@ -6,7 +6,7 @@ import { waysOf } from '../camera/ways.js';
 import { catalog } from '../catalog.js';
 import { PERIOD } from '../clock.js';
 import { fold, homeOf } from '../fold.js';
-import { ORIGIN, TAU, apply, mod, mul, placeOf, range, shortest } from '../math.js';
+import { ORIGIN, TAU, angleBetween, apply, mod, mul, placeOf, range } from '../math.js';
 import { keeps } from '../motions.js';
 import { surface } from '../surface.js';
 import { viewer } from '../viewer.js';
@@ -34,7 +34,7 @@ test('a dot leads to a center of the same kind in a period, and from an even one
         // They look the same after a turn about it.
         for (const a of angles.map((a) => a + 360 / place.order))
           assert.ok(
-            angles.some((b) => Math.abs(shortest(a - b)) < 1.01),
+            angles.some((b) => angleBetween(a, b) < 1.01),
             said,
           );
       }
@@ -165,7 +165,7 @@ test('Play brings a view onto the line of a dot without a leap', () => {
         Math.min(...waysOf(state.scene, eye.pose(), state.path.place).map((way) => way.aside)) < 1e-3,
         sig,
       );
-      assert.ok(Math.abs(shortest(eye.bearing() - angle)) < 12, `${sig} ${eye.bearing()} for ${angle}`);
+      assert.ok(angleBetween(eye.bearing(), angle) < 12, `${sig} ${eye.bearing()} for ${angle}`);
       step(50 * i);
     }
   }

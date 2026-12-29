@@ -6,7 +6,7 @@
 import { PERIOD } from '../clock.js';
 import { identity } from '../copies.js';
 import { fold, homeOf } from '../fold.js';
-import { I3, ORIGIN, TAU, apply, compose, dot, matDiff, minus, mod, mul, placeOf } from '../math.js';
+import { I3, ORIGIN, TAU, apply, compose, matDiff, minus, mod, mul, placeOf } from '../math.js';
 import { sum, times, transpose, unit } from '../math.js';
 
 // How a moment on the path changes a view on this course, beyond the view itself.
@@ -80,8 +80,7 @@ function settle({ G, walls }, view) {
   const lines = mirrors.map((w) => apply(transpose(view), w.normal));
   const line = lines.find(([along, , at]) => Math.hypot(along, at) < tolerance);
   if (!line) return view;
-  const onto = (p) => sum(p, times(-dot(line, p), G.dual(line)));
-  return mul(view, G.frame(G.norm(onto(ORIGIN)), onto(I3.slice(0, 3))));
+  return mul(view, G.frame(G.norm(G.onto(line, ORIGIN)), G.onto(line, I3.slice(0, 3))));
 }
 
 // How far beyond the corners of its cell a view stands, up a cusp or out in a funnel. Only

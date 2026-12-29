@@ -1,5 +1,5 @@
 // The dial of Play, a circle on which one picks a direction.
-import { bearingOf, degrees, mod, shortest } from '../math.js';
+import { angleBetween, bearingOf, degrees, leastBy, mod } from '../math.js';
 import { el } from './elements.js';
 import { dot, draw } from './icons.js';
 
@@ -20,16 +20,13 @@ function compass({ angle, inherited, lit, ticks, ways }) {
   return rim + dots.join('') + turned(angle ?? 0, `<path stroke-width="3" ${look} d="${arrow}"/>`);
 }
 
-// The tick with the least of some number.
-const least = (ticks, of) => ticks.reduce((a, b) => (of(b) < of(a) ? b : a));
-
 // The dial shows the bearing of the selected path, and can set another.
 export function directionDial({ state, eye, go }) {
   let held, drawn;
   // Its ticks, in whole degrees: the ways to the next centers, and the compass where there is room beside them.
   function read() {
     const ways = eye.ways().map(({ angle }) => angle);
-    const free = (tick) => ways.every((way) => Math.abs(shortest(way - tick)) > 9);
+    const free = (tick) => ways.every((way) => angleBetween(way, tick) > 9);
     return { ways, ticks: [...ways, ...[0, 45, 90, 135, 180, 225, 270, 315].filter(free)] };
   }
   function live() {
@@ -37,8 +34,8 @@ export function directionDial({ state, eye, go }) {
     const angle = eye.bearing();
     const inherited = state.dir == null;
     // The dot by which Play goes is lit, and that of a way also while the view is still led over to it.
-    const off = (tick) => (angle == null ? Infinity : Math.abs(shortest(tick - angle)));
-    const next = least(ticks, off);
+    const off = (tick) => (angle == null ? Infinity : angleBetween(tick, angle));
+    const next = leastBy(ticks, off);
     const lit = !inherited && off(next) < (state.path.angle == null ? 1 : 20) ? next : null;
     ring.ariaValueNow = degrees(angle ?? 0);
     ring.ariaValueText = angle == null ? 'None' : degrees(angle) + '°';
@@ -49,7 +46,7 @@ export function directionDial({ state, eye, go }) {
   // way with the angle of a dot.
   function pick(of) {
     const { ways, ticks } = read();
-    const angle = least(ticks, of);
+    const angle = leastBy(ticks, of);
     const { path, playing } = state;
     const isOn = angle === (ways.includes(angle) ? path.angle : path.bearing);
     if (!isOn || !playing) go(String(angle));
@@ -57,7 +54,7 @@ export function directionDial({ state, eye, go }) {
   function follow(e) {
     const r = ring.getBoundingClientRect();
     const at = [e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY];
-    if (Math.hypot(...at) > 6) pick((tick) => Math.abs(shortest(bearingOf(at) - tick)));
+    if (Math.hypot(...at) > 6) pick((tick) => angleBetween(bearingOf(at), tick));
   }
   const arrows = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }; // counterclockwise above zero
   const title = 'Direction of Play. Light dots lead to the next centers.';

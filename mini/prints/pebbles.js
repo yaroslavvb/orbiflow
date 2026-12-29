@@ -1,7 +1,7 @@
 // Stones that lie close together, a few kinds to a surface and every copy of each. A point
 // of the picture belongs to the nearest one.
 import { copiesOf, homeOf } from '../fold.js';
-import { ORIGIN, TIP, apply, dot, placeOf, range, times } from '../math.js';
+import { ORIGIN, TIP, apply, dot, leastBy, placeOf, range, times } from '../math.js';
 import { COLORS, colorsGLSL } from '../palette.js';
 
 const inks = COLORS.length;
@@ -66,8 +66,7 @@ function stonesOf(scene) {
   const most = ball && (lined || widest() > 1) ? 0.5 : Infinity;
   const room = ({ own, depth }) => Math.sqrt(depth * Math.min(own, depth));
   while (kinds.length < least || widest() > most) {
-    const best = Math.max(...inner.map(room));
-    const { p, depth } = inner.find((place) => room(place) > best - 1e-6);
+    const { p, depth } = leastBy(inner, (place) => -room(place), 1e-6);
     lay(free(p, 2 * depth), p);
   }
   // That leaves bare ground in a very wide cell. Go on from where the view opens, to the nearest

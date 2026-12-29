@@ -14,7 +14,7 @@ import {
   mul,
   placeOf,
   range,
-  shortest,
+  angleBetween,
   times,
   total,
 } from '../math.js';
@@ -701,7 +701,7 @@ test('a flick aims Play the way that it went', () => {
       const said = `${chart.id}: a flick to ${angle}°, and Play goes to ${went.map(({ to }) => to.toFixed(0))}`;
       assert.equal(app.state.path.bearing != null, true, said);
       assert.ok(
-        went.every(({ to }) => Math.abs(shortest(to - angle)) < 2),
+        went.every(({ to }) => angleBetween(to, angle) < 2),
         said,
       );
     }

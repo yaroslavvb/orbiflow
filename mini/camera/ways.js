@@ -1,11 +1,9 @@
 // The ways for the dial of Play. They lead from a center in the middle of the view to the next ones of its
 // kind, so that Play goes from flower to flower. See lapse in course.js for how long that takes.
 import { PERIOD } from '../clock.js';
-import { apply, azimuth, bearingOf, degrees, mul, placeOf, times } from '../math.js';
+import { apply, azimuth, bearingOf, degrees, leastBy, mul, placeOf, times } from '../math.js';
 
 const centersOf = ({ places }) => places.filter((p) => p.order < Infinity);
-// The nearest of some, or the first of those that are equally near.
-const nearest = (list, far) => list.reduce((a, b) => (far(b) < far(a) - 1e-6 ? b : a), list[0]);
 
 // Of all copies of a center the next ones have no other nearer to the half of the way there, and are at most four
 // times as far as the nearest. To the opposite point of a sphere every way leads.
@@ -27,7 +25,7 @@ function nextTo(G, here, all) {
 // goes, and is a path that begins there. Also tell how far aside of its line the view stands.
 export function waysOf({ G }, { matrix }, place) {
   const eye = placeOf(matrix);
-  const here = nearest(place.copies(), (p) => G.dist(eye, p));
+  const here = leastBy(place.copies(), (p) => G.dist(eye, p), 1e-6);
   const frame = mul(G.translate(eye, here), matrix);
   const [x, y] = apply(G.inverse(frame), eye);
   return nextTo(G, here, place.copies()).map((p) => {
@@ -46,7 +44,7 @@ export function dialOf({ scene, place, path, playing }, pose) {
   const chosen = playing && [place, path.place].find((p) => all.includes(p));
   const eye = placeOf(pose.matrix);
   const far = ({ copies }) => Math.min(...copies().map((p) => scene.G.dist(eye, p)));
-  const center = chosen || nearest(all, playing ? (p) => -p.order : far);
+  const center = chosen || leastBy(all, playing ? (p) => -p.order : far, 1e-6);
   return center ? waysOf(scene, pose, center) : [];
 }
 // A link tells a way by its angle alone. It is that of any center, and the view stands on its line.

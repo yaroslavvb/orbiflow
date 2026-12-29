@@ -3,6 +3,7 @@
 // lens, never the surface or its symmetries.
 import { contacts, locate } from './input/contacts.js';
 import { wheel } from './input/wheel.js';
+import { through } from './lens.js';
 import { ORIGIN, apply, bearingOf, blend, minus, mul, range, sum, times } from './math.js';
 
 export function input(canvas, state, eye, { reset, aim }) {
@@ -48,13 +49,13 @@ export function input(canvas, state, eye, { reset, aim }) {
     const { along, edge, slide, pans, centered, level, ball, inset = 0.002 } = chart;
     // What the hand moves is the model, or the ball that it lies on.
     const { G, toModel } = ball ?? { G: scene.G, toModel: chart.toModel };
-    const { center, radius, zoom: scale } = eye.view();
-    const through = ([x, y]) => [(x - center[0]) / radius, (center[1] - y) / radius];
+    const view = eye.view();
+    const { center, radius } = view;
     // Two fingers turn a ring or a rosette by their twist, and by their slide the more the farther they are
     // from its middle. Both together are the turn of a hand that holds it. Within 28 px of it a finger slips.
     // A flick goes round from where the finger was at the `end`, for the picture came after it some way behind.
     const round = along && !level;
-    const place = through(round && runs ? end : at);
+    const place = through(view, round && runs ? end : at);
     const lever = radius * (round ? Math.hypot(...place) : 1); // px to a radian round, or to a radius along
     const share = round && half ? 1 / (1 + (lever / half) ** 2) : 0;
     const by = times((1 - share) / radius, [dx, -dy]);
@@ -84,7 +85,7 @@ export function input(canvas, state, eye, { reset, aim }) {
     }
 
     // On such a ball two fingers hold their point after all, and deep in a picture, for its middle is far away.
-    const held = (!half || level || (ball && allowed(place)) || scale > 16) && !centered;
+    const held = (!half || level || (ball && allowed(place)) || view.zoom > 16) && !centered;
     if (!held || state.playing) anew();
     if (source === 'wheel') over = allowed(place);
     if (Math.hypot(dx, dy) > 1e-7) {
@@ -109,8 +110,8 @@ export function input(canvas, state, eye, { reset, aim }) {
     // Positive screen angle is clockwise. A model's y axis points up. A picture that pans
     // has the same point of the chart under the fingers as before.
     const now = runs ? at : sum(at, [dx, dy]);
-    const still = about && allowed(through(about)) ? about : now;
-    const there = through(still);
+    const still = about && allowed(through(view, about)) ? about : now;
+    const there = through(view, still);
     const pivot = pans ? minus(there, by) : there;
     if (angle && !level && (allowed(pivot) || source === 'wheel')) {
       eye.turn(toModel(centered || !allowed(pivot) ? [0, 0] : pivot), angle * (share || 1));

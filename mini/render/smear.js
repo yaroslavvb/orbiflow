@@ -18,8 +18,7 @@ export default `
   vec3 spotAt(vec2 here, vec3 point, int i) {
     if (onBall) point = toModel(here,balls[i]);
     vec2 z = fromModel(turns[i]*point,here,point);
-    vec2 spot = (lenses[i].xy+z*vec2(1.,-1.)*lenses[i].z)/size;
-    return vec3(spot.x,1.-spot.y,chartEdge(z));
+    return vec3(onScreen(lenses[i],z),chartEdge(z));
   }
   void main() {
     vec2 here = through();

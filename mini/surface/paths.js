@@ -2,7 +2,7 @@
 // horocycle in a frame of its own, and its motion is told there. The same frame recenters
 // the camera, even after the user pans.
 import { PERIOD } from '../clock.js';
-import { ORIGIN, TAU, apply, compose, horo, rotation } from '../math.js';
+import { ORIGIN, TAU, apply, compose, horo, leastBy, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
 import { motionName, motionTitle, numbered } from '../names.js';
 
@@ -12,7 +12,7 @@ import { motionName, motionTitle, numbered } from '../names.js';
 // far as the cell is wide.
 function lapOf({ G, places, radius, walls }, mirror, frame) {
   const centers = places.filter((p) => (p.order ?? 0) < Infinity && keeps(mirror, p));
-  const highest = centers.toSorted((a, b) => (b.order ?? 0) - (a.order ?? 0))[0];
+  const highest = leastBy(centers, (p) => -(p.order ?? 0));
   if (G.curvature > 0 && !highest?.order) return TAU;
   const seen = (highest?.copies() ?? []).map((p) => apply(G.inverse(frame), p));
   const on = seen.filter(([, y, z]) => Math.abs(y) < 1e-5 * Math.max(1, z));

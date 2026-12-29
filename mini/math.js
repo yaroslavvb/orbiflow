@@ -6,6 +6,9 @@ export const mod = (x, n) => ((x % n) + n) % n;
 export const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const total = (list) => list.reduce((a, b) => a + b, 0);
+// The item with the least of some number. Of those that differ by no more than the slack, the first.
+export const leastBy = (list, of, slack = 0) =>
+  list.reduce((a, b) => (of(b) < of(a) - slack ? b : a), list[0]);
 // The room for a list in a shader. It goes up in steps, so that most surfaces share a program.
 export const room = (n, step) => step * Math.ceil(Math.max(n, 1) / step);
 
@@ -24,7 +27,7 @@ export const matDiff = (a, b) => Math.max(...minus(a, b).map(Math.abs));
 export const azimuth = ([x, y]) => Math.atan2(y, x);
 export const bearingOf = (direction) => (azimuth(direction) * 360) / TAU; // in degrees
 export const degrees = (angle) => mod(Math.round(angle), 360); // whole ones, as a dial shows them
-export const shortest = (angle) => mod(angle + 540, 360) - 180; // the shorter way round
+export const angleBetween = (a, b) => Math.abs(mod(a - b + 540, 360) - 180); // by how many two directions differ
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = ([a, b, c], [u, v, w]) => [b * w - c * v, c * u - a * w, a * v - b * u];
 
@@ -73,6 +76,8 @@ function space(kind, k, sine = (d) => d, cosine = () => 1) {
     sine,
     // The direction across a line, from its covector, and back if the space is curved.
     dual: ([x, y, z]) => [x, y, k * z],
+    // The nearest point of a line, up to its length.
+    onto: (line, p) => sum(p, times(-dot(line, p), G.dual(line))),
     form: (a, b) => a[0] * b[0] + a[1] * b[1] + k * a[2] * b[2],
     norm: (p) => unit(p, k ? Math.sqrt(Math.abs(G.form(p, p))) : p[2]),
     middle: (points) => G.norm(points.reduce(sum)),

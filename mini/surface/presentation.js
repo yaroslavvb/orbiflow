@@ -1,7 +1,7 @@
 // Read the generators of the group and the relations between them off the cell. Pair
 // its sides, walk the cycles of vertices, then substitute away the letters which are
 // products of simpler motions.
-import { TAU, matDiff, minus, mod } from '../math.js';
+import { TAU, leastBy, matDiff, minus, mod } from '../math.js';
 import { tooLarge } from './signature.js';
 
 // The same preference order is used for names and links in every geometry.
@@ -37,8 +37,7 @@ function sidesOf(walls) {
   const named = [];
   for (const a of sides) {
     if (a.mate) continue;
-    const error = (b) => matDiff(a.inward, b.outward);
-    const b = sides.reduce((x, y) => (error(x) < error(y) ? x : y));
+    const b = leastBy(sides, (side) => matDiff(a.inward, side.outward));
     if (b.mate) throw tooLarge();
     a.mate = b;
     b.mate = a;

@@ -2,6 +2,7 @@
 // middle of the exposure, and spread its light over the way of the view.
 import { chartGLSL } from './charts.js';
 import { pictureHz } from './clock.js';
+import { lensGLSL } from './lens.js';
 import { I3, apply, compose, mul, placeOf, transpose } from './math.js';
 import { finenessAfter } from './render/fineness.js';
 import { gpu } from './render/gpu.js';
@@ -20,13 +21,9 @@ const coarse = 0.7;
 // With three a fine comb shows at the rim of a still, but the app needs a pass less now and then.
 const close = pictureHz > 60 ? 3 : 2;
 
-// Both passes look through a lens, with a center and a radius in CSS pixels, and
-// find the place in the chart that a pixel shows.
-const lensGLSL = `
-  uniform vec2 size;
-  uniform vec3 lens;
-  uniform int more; // another pass follows, and takes light
-  vec2 through() { return (vec2(uv.x,1.-uv.y)*size-lens.xy)*vec2(1.,-1.)/lens.z; }`;
+// Both kinds of pass look through a lens.
+const lookGLSL = `${lensGLSL}
+  uniform int more; // another pass follows, and takes light`;
 
 // What a print or a mark may know about one point of the picture. A print gets the point
 // in the cell, never its place on the screen.
@@ -109,7 +106,7 @@ export function renderer(canvas, run, rebuilt) {
     // A chart is told by its id, for every state has a chart object of its own.
     if (!restart && chart.id === current.chart) return;
     const owner = gpu(canvas, programs);
-    const looking = (chart) => scene.glsl + chartGLSL(chart) + lensGLSL;
+    const looking = (chart) => scene.glsl + chartGLSL(chart) + lookGLSL;
     const values = { ...scene.uniforms(tc), ...print.uniforms?.(scene, tc), ...marks.uniforms(scene) };
     const painting = sampleGLSL + print.glsl + marks.glsl(scene);
     const pass = (chart) => owner.pass(looking(chart) + painting + pictureGLSL(chart), values);

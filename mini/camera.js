@@ -6,6 +6,7 @@ import { lean } from './charts.js';
 import { exactRate } from './clock.js';
 import { identity } from './copies.js';
 import { fold } from './fold.js';
+import { onScreen, through } from './lens.js';
 import { I3, ORIGIN, TAU, apply, bearingOf, clamp, compose, minus, mix, mul } from './math.js';
 import { placeOf, rotation, sum, times } from './math.js';
 import { shutter } from './shutter.js';
@@ -23,29 +24,26 @@ const seenFrom = (G, frame, matrix) => mul(G.inverse(frame), matrix);
 // of the part of the screen that the chart covers. One that crosses a seam of the chart seems to
 // go over all of the map.
 function travel(G, old, view, { edge, toModel, fromModel, middle }, [width, height]) {
-  const { center, radius } = view;
-  const [cx, cy] = center;
   const back = seenFrom(G, old.matrix, view.matrix);
   // A chart ends as far on one side of its middle as on the other, or nowhere.
   function across(c, size, beyond) {
-    const far = edge(beyond) < 0 ? radius : Infinity;
+    const far = edge(beyond) < 0 ? view.radius : Infinity;
     const [start, end] = [Math.max(0, c - far), Math.min(size, c + far)];
     return [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => mix(start, end, u));
   }
-  function way([x, y]) {
-    const z = [(x - cx) / radius, (cy - y) / radius];
-    if (edge(z) * radius < 2) return [];
+  function way(spot) {
+    const z = through(view, spot);
+    if (edge(z) * view.radius < 2) return [];
     // Peirce repeats its square, and fromModel only gives points of the middle one.
     const point = toModel(z, view.ball);
     const [now, then] = [fromModel(point, view.ball), fromModel(apply(back, point), old.ball)];
     if (edge(then) < 0) return []; // it comes in again on the other side of a ball
-    const [u, v] = sum(z, minus(then, now));
-    return Math.hypot(old.center[0] + old.radius * u - x, old.center[1] - old.radius * v - y);
+    return Math.hypot(...minus(onScreen(old, sum(z, minus(then, now))), spot));
   }
-  const ys = across(cy, height, [0, 2]);
-  const spots = across(cx, width, [2, 0]).flatMap((x) => ys.map((y) => [x, y]));
+  const ys = across(view.center[1], height, [0, 2]);
+  const spots = across(view.center[0], width, [2, 0]).flatMap((x) => ys.map((y) => [x, y]));
   // A thin ring can lie between them all.
-  if (middle) spots.push([cx + radius * middle[0], cy - radius * middle[1]]);
+  if (middle) spots.push(onScreen(view, middle));
   const all = spots.flatMap(way).sort((a, b) => a - b);
   const usual = all[all.length >> 1];
   const ways = all.filter((far) => far <= 10 * usual);
@@ -114,8 +112,7 @@ export function camera(canvas, state, changed) {
     // could bring that back to the middle of its plane.
     if (scene.figure === 'rosette') p = carry(p, G.lift(placeOf(G.inverse(p.matrix))));
     if ((last.pans && !chart.pans) || (last.fits && !chart.fits)) {
-      const [x, y] = p.pan;
-      const at = (dx) => last.toModel([(dx - x) / p.zoom, y / p.zoom]);
+      const at = (dx) => last.toModel(through({ center: p.pan, radius: p.zoom }, [dx, 0]));
       p = fold(scene, tc, { ...carry(p, G.frame(at(0), at(1e-4))), pan: [0, 0] });
       followed = null;
     }
