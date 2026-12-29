@@ -11,7 +11,7 @@ import { isPureCuspWell } from './fluid-gl-cusps.js';
 import { deviceView, readMaxTexSize } from './device-profile.js';
 import { hypZoomBase, hypAnchorCadence } from './plan-fluid-parts.js';
 import { createZoomInk } from './fluid-gl-ink.js';
-import { streamInkGap, streamInkLate } from './stream-ink.js';
+import { streamInkGap, streamInkLate, streamInkRate } from './stream-ink.js';
 import { createZoomState, runSplatChunks, lockFactorNow, smoothCurlScale } from './fluid-zoom-core.js';
 import { createSquareFbo, createZoomRuntime, createZoomFilm, bindFilm } from './fluid-zoom-runtime.js';
 import { zoomPasses, bindZoomShiftExtras, bindStreamInk, prepareZoomStep, runZoomPdeStep } from './fluid-zoom-step.js';
@@ -82,6 +82,7 @@ export function createFluidHypZoomGL(
   let anchorFbo = null;      // (the piece's ink in the window's frame, to which the window's is anchored)
   let projectedSize = 0;     // (the side of the picture that holds the piece's flow, where a step projected it finer than the grid)
   let sinceInk = 0;          // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
+  let inkRate = 1;           // (how many times as fast the streams of the queue at hand are laid: streamInkRate)
 
   const rt = createZoomRuntime(gl, {
     ...making,
@@ -124,7 +125,7 @@ export function createFluidHypZoomGL(
     walls.bind(rt, u, 0);
     bindWin(u);
     bindCamera(u);
-    bindStreamInk(gl, u, flowOfInk(), 1, sinceInk);
+    bindStreamInk(gl, u, flowOfInk(), 1, sinceInk, inkRate);
   }
 
   /** The flow that last carried the window's dye: the fine projection where the step made one at one scale, else the window's own. */
@@ -206,7 +207,7 @@ export function createFluidHypZoomGL(
     gl.uniform4fv(u.uSplatQR, pack.qr);
     gl.uniform4fv(u.uPktColor, pack.color);
     gl.uniform2fv(u.uPktRange, pack.range);
-    bindStreamInk(gl, u, flowOfInk(), 2, sinceInk);
+    bindStreamInk(gl, u, flowOfInk(), 2, sinceInk, inkRate);
     if (coarsely) {
       rt.blit(small.fbo, w, h);
       coarse.blendInto(dye.read.fbo, grid.dyeW, grid.dyeH);
@@ -305,6 +306,7 @@ export function createFluidHypZoomGL(
 
     applySplatBatch(queue, opts = null) {
       if (!stands() || !Array.isArray(queue) || queue.length === 0) return false;
+      inkRate = streamInkRate(queue);
       const tiles = opts && opts.ink && !st.multiscale ? splats.tiles() : false;
       if (tiles === null) return false;
       if (tiles) {

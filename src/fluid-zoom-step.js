@@ -41,12 +41,13 @@ export function bindZoomShiftExtras(gl, u, st, {
   setUniform1fIf(gl, u.uTime, simTime);
 }
 
-/** What a stream's ink asks of a window (zStreamInk): the flow that last carried its dye, and for how long, `since` seconds. */
-export function bindStreamInk(gl, u, flow, unit, since) {
+/** What a stream's ink asks of a window (zStreamInk): the flow that last carried its dye, and for how long, `since` seconds; `rate`: how many times as fast it is laid (streamInkRate). */
+export function bindStreamInk(gl, u, flow, unit, since, rate) {
   if (u.uInkFlow == null) return;
   gl.uniform1i(u.uInkFlow, flow.attach(unit));
   gl.uniform1f(u.uInkGap, streamInkGap(since));
   if (u.uInkLate != null) gl.uniform1f(u.uInkLate, streamInkLate(streamInkGap(since)));
+  setUniform1fIf(gl, u.uInkRate, rate);
 }
 
 /** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. */

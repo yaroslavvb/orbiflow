@@ -318,14 +318,15 @@ export function createFluidCuspGL(gl, { dev = deviceView(), velFmt, dyeFmt, scal
       this.applySplatBatch([pkt], opts);
     },
 
-    applySplatBatch(queue, { useFuse = undefined, pacing = null } = {}) {
+    /** `inkFor`: for how long the flow carries the ink from this lay to the next, seconds, where a cusp has no pace of its own. */
+    applySplatBatch(queue, { useFuse = undefined, pacing = null, inkFor = 1 / 60 } = {}) {
       if (!cusps.active.length || !queue || queue.length === 0) return;
       if (!pollReady()) return;
       const fuseFlag = isFused(useFuse) ? 1 : 0;
       gl.bindVertexArray(emptyVao);
       for (let ci = 0; ci < cusps.active.length; ci++) {
         const pc = paceOf(pacing, ci), doVel = stepsVel(pc), doDye = stepsDye(pc);
-        if (doVel || doDye) laySplats(cusps.active[ci], queue, doVel, doDye, pc && Number.isFinite(pc.velScale) ? pc.velScale : 1, fuseFlag);
+        if (doVel || doDye) laySplats(cusps.active[ci], queue, doVel, doDye, pc && Number.isFinite(pc.velScale) ? pc.velScale : 1, fuseFlag, pc && Number.isFinite(pc.dtDye) ? pc.dtDye : inkFor);
       }
     },
 

@@ -16,7 +16,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import {
-  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, blendInkIntoCurGLSL, FOLD_DYE_GLSL,
+  GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, NARROW_INK_GLSL, INK_WAY_GLSL, blendInkIntoCurGLSL, inkKind, FOLD_DYE_GLSL,
 } from './fluid-shaders-common.js';
 import { COLOR_TWIST_GLSL } from './fluid-shaders-sim.js';
 import { createGlBuffer } from './gl-utils.js';
@@ -49,6 +49,8 @@ layout(std140) uniform InkBlock {
 };
 uniform int uInkCount;
 uniform int uRes;
+// (how wide an ink is as far as a copy of it is listed: the way on which a narrow nozzle's is laid reaches no farther than the spot of the page's own size, NARROW_INK_GLSL)
+float inkFar(int of) { return uInkHow[of].x * max(1.0, -uInkCol[of].w); }
 `;
 
 /** Shared tile-copy bit-packing list declaration & `nameCopy` helper (ink passes and hyp-zoom). */
@@ -94,21 +96,21 @@ void placeCorner(vec2 lo, vec2 hi, bool all) {
 // (`late`: how many times further a window lists a stream's copy when its lay comes late, STREAM_INK.late)
 const hypReach = (late) => `
     float widest = max(uInkHow[0].y, minR);
-    float reach2 = 14.1 * ${late ? `${late} * ${late} * ` : ''}max(1e-6, widest * widest);`;
+    float reach2 = 14.1 * ${late ? `${late} * ${late} * ` : ''}max(1e-9, widest * widest);`;
 const hypDistance = `
       float d2 = 2.0 * max(0.0, q.z * at.z - q.x * at.x - q.y * at.y - 1.0);
       if (d2 > reach2) continue;`;
 
 /**
  * Which of a tile's copies a texel asks (vAll 1: every one there is), and the ink of one after another, in the order of the queue. `sheet`: the one that the texel's place is on, on a hyperbolic piece whose copies are packed sheet by sheet
- * (SHEET_RANGE_GLSL, fluid-sheets.js).
+ * (SHEET_RANGE_GLSL, fluid-sheets.js). `narrow`: the statement that adds a copy of a nozzle narrower than the page's own to wSum (NARROW_INK_GLSL), where a jet's ink is no stream's.
  */
-const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, sheet = '0', stream = null }) => `
+const inkLoopGLSL = ({ arg, lay, radius = 'minR', hyperbolic = false, sheet = '0', stream = null, narrow = '' }) => `
   vec4 cur = vec4(0.0);
   {
     ivec2 mine = ${hyperbolic ? `ofSheet(${sheet}, uInkCount)` : 'ivec2(0, uInkCount)'};
     int ink = -1;
-    float wSum = 0.0, r2Inv = 1.0;
+    float wSum = 0.0, r2Inv = 1.0, times = 1.0;
     bool hard = false;${stream ? `\n    bool swept = false;\n    ${stream.vars}` : ''}${hyperbolic ? hypReach(stream && stream.late) : ''}
     int most = vAll == 1 ? ${INK_COPIES} : ${INK_LIST};
     for (int n = 0; n < ${INK_COPIES}; n++) {
@@ -124,9 +126,10 @@ ${lay}
         ink = of;
         wSum = 0.0;
         float r = max(uInkHow[of].x, ${radius});
-        r2Inv = 1.0 / max(1e-6, r * r);
+        r2Inv = 1.0 / max(1e-9, r * r);
+        times = inkTimes(uInkCol[of].w, uInkHow[of].x, r);
         hard = uInkCol[of].w >= 0.5;${stream ? `\n        swept = uInkHow[of].z > 0.5;\n        if (swept) { ${stream.open} }` : ''}
-      }${stream ? `\n      if (swept) { ${stream.copy} wSum = 1.0; continue; }` : ''}
+      }${stream ? `\n      if (swept) { ${stream.copy} wSum = 1.0; continue; }` : ''}${narrow ? `\n      if (times > 1.0) { ${narrow} continue; }` : ''}
       float arg = ${hyperbolic ? 'd2 * r2Inv' : arg};
       if (hard) { if (arg < 1.0) wSum += 1.0 - smoothstep(0.42, 1.0, arg); }
       else if (arg < 14.0) wSum += exp(-arg);
@@ -160,7 +163,7 @@ void nameNearH(vec3 q, float circle, float minR, int sheet) {
     int of = int(at.w + 0.5);
     if (of != ink) {
       ink = of;
-      float r = max(uInkHow[of].x, minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : 7.0) * r * r;
+      float r = max(inkFar(of), minR), c = (uInkCol[of].w >= 0.5 ? 0.5 : 7.0) * r * r;
       reach = c + circle + c * circle + sqrt(c * (c + 2.0)) * sinhC;
     }
     float away = q.z * at.z - q.x * at.x - q.y * at.y - 1.0;
@@ -205,7 +208,7 @@ void main() {
 export const INK_H_FS = INK_FS_HEAD + `
 uniform sampler2D uFoldDye;
 uniform vec2 uDomCenter;
-uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
+uniform vec2 uDomHalf;` + HYP_MINKOWSKI_GLSL + SHEET_RANGE_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + NARROW_INK_GLSL + INK_WAY_GLSL + `
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   vec4 f = foldDye(texelFetch(uFoldDye, ivec2(gl_FragCoord.xy), 0));
@@ -214,9 +217,11 @@ void main() {
   vec2 z = uvToZ(uvDom, uDomCenter, uDomHalf);
   if (!(dot(z, z) < 0.996)) { o = vec4(0.0); return; }
   float minR = 0.85 * ((uDomHalf.x + uDomHalf.y) / float(uRes)) * lamH(uvDom, uDomCenter, uDomHalf);
-  vec3 q = fromDisc(z);` + inkLoopGLSL({
+  vec3 q = fromDisc(z);
+  vec2 way = inkWay(uvDom);` + inkLoopGLSL({
   hyperbolic: true, sheet: 'sheetAt(uvDom)',
-  lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          '),
+  narrow: 'vec2 d = lineOnDisc(at.xyz, z); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv);',
+  lay: blendInkIntoCurGLSL('min(1.2, wSum)', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          ', 'times'),
 }) + `
   if (uColorSym != 0 && !isHome) cur.rgb = inkTwist(cur.rgb, foldCode(f));
   o = cur;
@@ -234,7 +239,7 @@ void nameNearE(vec2 uv, float circle, float minR, vec2 e1, vec2 e2, bool wrapX, 
     int of = int(at.w + 0.5);
     if (of != ink) {
       ink = of;
-      float r = max(uInkHow[of].x, minR) * (uInkCol[of].w >= 0.5 ? 1.0 : (uInkHow[of].z > 0.5 ? 3.7417 * late : 3.7417)) + circle;
+      float r = max(inkFar(of), minR) * (uInkCol[of].w >= 0.5 ? 1.0 : (uInkHow[of].z > 0.5 ? 3.7417 * late : 3.7417)) + circle;
       reach = r * r * 1.001;
     }
     vec2 d = uv - at.xy;
@@ -266,7 +271,7 @@ void main() {
 export const INK_E_FS = INK_FS_HEAD + `
 uniform vec2 uE1;
 uniform vec2 uE2;
-uniform int uFrieze;
+uniform int uFrieze;` + NARROW_INK_GLSL + INK_WAY_GLSL + `
 vec2 offUv(vec2 uv, vec2 at) {
   vec2 d = uv - at;
   d.x -= floor(d.x + 0.5);
@@ -277,9 +282,11 @@ float norm2(vec2 d) { return dot(d, d); }
 void main() {
   vec2 uv = gl_FragCoord.xy / float(uRes);
   float minR = 0.85 * max(length(uE1), length(uE2)) / float(uRes);
-  float mask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y)) : 1.0;` + inkLoopGLSL({
+  float mask = uFrieze != 0 ? (smoothstep(0.0, 0.05, uv.y) * smoothstep(1.0, 0.95, uv.y)) : 1.0;
+  vec2 way = inkWay(uv);` + inkLoopGLSL({
   arg: 'norm2(offUv(uv, at.xy)) * r2Inv',
-  lay: blendInkIntoCurGLSL('min(1.2, wSum) * mask', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          '),
+  narrow: 'vec2 d = offUv(uv, at.xy); wSum += spotOnWay(dot(d, d), dot(d, way), dot(way, way), r2Inv);',
+  lay: blendInkIntoCurGLSL('min(1.2, wSum) * mask', 'uInkCol[ink].rgb', 'uInkCol[ink].w', '          ', 'times'),
 }) + `
   o = cur;
 }`;
@@ -306,8 +313,8 @@ export function createFluidInk(gl) {
     // (.z: the ink of a nozzle that stands in a stream, which a window lays as a ribbon with a side; .w: how its
     // colour has changed since the step before, packInkWas: zStreamInk of stream-ink.js)
     f[OFF_HOW + o] = radius; f[OFF_HOW + o + 1] = 0; f[OFF_HOW + o + 2] = stream ? 1 : 0; f[OFF_HOW + o + 3] = stream ? was : 0;
-    // First .y holds the largest packed radius of this draw. Chunks are reused.
-    f[OFF_HOW + 1] = o ? Math.max(f[OFF_HOW + 1], f[OFF_HOW + o]) : f[OFF_HOW];
+    // First .y holds the largest packed radius of this draw, each as wide as its copies are listed (inkFar). Chunks are reused.
+    f[OFF_HOW + 1] = Math.max(o ? f[OFF_HOW + 1] : 0, farOf(radius, gain));
     return cur.inks++;
   }
   function addCopy(x, y, z, ink) {
@@ -397,8 +404,8 @@ export function createFluidInk(gl) {
       const radius = pkt.dyeRadius || pkt.radius || domain.splatRadius || 0.14;
       if (cusps && isPureCuspWell(pkt, cusps, n, radius)) continue;
       if (!sheet) pack.listed += n;
-      const reach = reachSinh(Math.max(radius, least), !!pkt.inkOnly, pkt.stream ? late : 1);
       const col = pkt.color || [0.3, 0.85, 0.8], gain = inkGain(pkt);
+      const reach = reachSinh(Math.max(farOf(radius, gain), least), !!pkt.inkOnly, pkt.stream ? late : 1);
       // (under a colour symmetry the copies lie in the colours of their own places: one ink to a colour, in the order of the passes)
       for (let code = 0; code < codes; code++) {
         keepH.length = 0;
@@ -421,8 +428,10 @@ export function createFluidInk(gl) {
   }
 }
 
-/** What the child's blend reads of a spot besides its colour: its strength over one, or 1 where it has an edge. */
-const inkGain = (pkt) => (pkt.inkOnly ? 1.0 : Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1)));
+/** What the blend reads of a spot besides its colour: 1 where it has an edge; for a nozzle narrower than the page's own how its ink is laid (inkKind); and what the child's alone reads, the strength over one of a stroke. */
+const inkGain = (pkt) => inkKind(pkt) || Math.min(0.48, Math.max(-0.4, (pkt.alphaGain || 1) - 1));
+/** inkFar of the shaders: as how wide an ink is taken where it is asked which copies come near, by its radius and that. */
+const farOf = (radius, gain) => radius * Math.max(1, -gain);
 
 /**
  * How far a spot of radius r is ink at all (where the weight is cut: arg 14, or 1 with an edge), as a sinh, a little

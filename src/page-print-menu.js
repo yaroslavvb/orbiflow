@@ -14,7 +14,7 @@ import { PRINTS, entryOf } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { fitPrintMenu } from './print-menu-place.js';
 import { holdOpens } from './page-pops.js';
-import { createCutRow, createJetStyleRow, createMultiscale, createViscosityRow, createWellsRow } from './print-settings.js';
+import { createCutRow, createJetStyleRow, createMultiscale, createNozzleRow, createViscosityRow, createWellsRow } from './print-settings.js';
 import { createTcKey } from './tc-key.js';
 
 export { computePrintMenuLayout } from './print-menu-place.js';
@@ -107,8 +107,9 @@ export function createPrintMenuUI(deps) {
   }
 
   const inList = { ...deps, list: { isOpen: () => printMenuOpen, place: placePrintMenu, setPrintTuning, isTuning: (row) => printTuning === row, unroll } };
-  const visc = createViscosityRow(inList), wells = createWellsRow(inList), cut = createCutRow(inList), jetStyle = createJetStyleRow(inList);
-  const rows = [visc, wells, cut, jetStyle];
+  const nozzle = createNozzleRow(inList), visc = createViscosityRow(inList), wells = createWellsRow(inList);
+  const cut = createCutRow(inList), jetStyle = createJetStyleRow(inList);
+  const rows = [nozzle, visc, wells, cut, jetStyle];
   const { getMultiscale, setMultiscale } = createMultiscale(deps);
   const { syncTimeColorKey } = createTcKey({ ...deps, closeLists() { closePrintMenu(false); closeViewsNote(false); } });
 
@@ -229,6 +230,7 @@ export function createPrintMenuUI(deps) {
   if (typeof window !== 'undefined') window.addEventListener('resize', placePrintMenu, { passive: true });
 
   return {
+    setNozzle: nozzle.setNozzle,
     getViscosity: visc.getViscosity,
     setViscosity: visc.setViscosity,
     getMultiscale,
