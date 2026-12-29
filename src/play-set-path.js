@@ -67,8 +67,10 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
       q.sense = -(q.sense || 1);
       if (q.axis) q.axis = q.axis.map((v) => -v + 0);
       q.plan = null;
-    } else if (m && m.kind !== 'H' && q.axis && !turned && !aimed) {
-      q.plan = null;                                                         // (Riemann's sphere, and a ball: that one took a line through its middle anew here until Tue 29 Dec 2026, and left the one that a hand had turned with it)
+    } else if (m && m.kind !== 'H' && q.axis && (!turned || m.kind === 'S') && !aimed) {
+      // (Riemann's sphere, and a ball. That one goes back along the very circle; until Tue 29 Dec 2026 it took one through its middle anew here at another pace too, and left the one that a hand had turned with it)
+      if (turned) { q.axis = q.axis.map((v) => -v + 0); q.dirDeg = computePlayDirDeg(q, m.kind); }
+      q.plan = null;
     } else {
       if (aimed) {
         q.lead = null;
@@ -85,10 +87,13 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flush
     }
   }
 
-  /** The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to that way then (play-ball.js); any other picture is on it. */
+  /**
+   * The dot of the dial that Play goes by is pressed again. A ball that a hand has moved aside is led back to its way then (play-ball.js); and one that went straight by a point of the compass takes the way from center to center that lies there by now, whose larger dot was
+   * meant: they have one number. Any other picture is on its line.
+   */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
-    if (!q || q.resync || q.over || m?.kind !== 'S' || !(Math.abs(q.axis?.[2]) > 1e-3)) return;
+    if (!q || q.resync || q.over || m?.kind !== 'S' || (q.kin && Math.abs(q.axis[2]) < 1e-3)) return;
     goAlong(q, m, false, true);
     deps.request();
   }

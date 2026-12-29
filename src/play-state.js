@@ -26,6 +26,7 @@ export function createPlayState() {
     path: PATH0,                            // Play's path, { rate, dir }: how fast, and along what: an angle on the screen, a way of the surface, or null, the page's own choice (play-path.js)
     lastPlayHeading: null,                  // which way the last slide went, for the record of headings that flip: { viewKey, viewSigAtStop, dirDeg, hadDrag }
     lastStoppedLine: null,                  // the line a hyperbolic slide stopped on, for the next press: { dir, viewKey, gone, F, Fi, len, genLen, lockKind }
+    stoppedWay: null,                       // the way from center to center that a ball was on, or was still led over to, as Play stopped; for the next press, and for the dial meanwhile: { dir, at, line }, at: how the ball stood
     pendingStop: null,                      // what a stop outside a frame has left to do: it is done before the next thing Play does (flushPendingStop)
   });
 }

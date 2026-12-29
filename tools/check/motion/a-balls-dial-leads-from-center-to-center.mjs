@@ -46,45 +46,56 @@ section('his notes of Sun 27 Dec 2026, 20:23 and 20:27, on a ball: the dial has 
       ok(moved.aside > 0.02 && apart(moved.to, moved.dir) <= 1 && told && apart(told.at, moved.to) < 0.3, `${sig}: after a hand has turned the ball the lit dot stands where it goes now`, JSON.stringify({ moved, told }));
       await P.mouse.click(...await spotOf(P, told.at)); await P.waitForFunction(() => { const p = window.orbiflow.play(); return p && !p.over && Math.abs(p.axis[2]) < 1e-9; }, null, { timeout: 15000 }).catch(() => {});
       const led = await rideOf(P); ok(led.aside < 1e-9 && led.over === 0, `${sig}: pressed again it leads the ball back`, JSON.stringify(led));
+      // (his note of 8 Dec: "Every time I press play and stop, it starts scrolling in a different direction". Half way to the next center he presses another dot, and while the ball is led over to that way he stops Play: Space puts the card away, and stops it. Set going again it goes on to the same way)
+      await waitFrames(P, 100); const off = (await dialOf(P)).filter(({ on }) => !on), other = off.filter(({ line }) => line)[1] ?? off[1]; await P.mouse.click(...await spotOf(P, other.at)); await waitFrames(P, 8);
+      const on = await rideOf(P); await P.keyboard.press('Space'); await P.keyboard.press('Space'); await waitFrames(P, 3);
+      const still = await rideOf(P); await P.click('#go2'); await waitFrames(P, 2);
+      const back = await rideOf(P); await P.waitForFunction(() => { const p = window.orbiflow.play(); return p && !p.over; }, null, { timeout: 15000 }).catch(() => {});
+      const there = await rideOf(P);
+      ok(on.over > 0.02 && !still.goes && back.goes && back.over > 0 && back.over <= on.over && back.kin === on.kin && back.dir === on.dir && there.over === 0 && there.aside < 1e-9 && apart(there.to, on.dir) < 1.5, `${sig}: stopped while it is led over to another way, and set going, it goes on to that one`, JSON.stringify({ on, back, there }));
     } finally { await ctx.close(); }
   }
 
-  // 2. On the phone by a finger, on a clock that the check turns: from the first view, where no center stands in the middle, and half way between two. The light of the middle as each center comes
-  const { ctx, page: P } = await stepped('k=*532&print=jets', 'pixel-10');
-  try {
-    const run = (n) => P.evaluate(async (n) => {
-      const o = window.orbiflow, K = 0.5, out = (window.__out ??= { comes: [], lights: [], steps: [], last: [] });
-      const light = () => {
-        const { w, h, o: ink } = window.__ink.grab(K), a = document.getElementById('stage2').getBoundingClientRect(), b = document.getElementById('c2').getBoundingClientRect(), v = o.paintView();
-        const x = Math.round((b.left - a.left + v.cx) * K), y = Math.round((b.top - a.top + v.cy) * K), r = 9; let sum = 0, many = 0;
-        for (let j = y - r; j < y + r; j++) for (let i = x - r; i < x + r; i++) if (i >= 0 && j >= 0 && i < w && j < h) { const q = 3 * (j * w + i); sum += 0.2126 * ink[q] + 0.7152 * ink[q + 1] + 0.0722 * ink[q + 2]; many++; }
-        return sum / many;
-      };
-      // (how far, in px of the page, the nearest five-center is from the middle, and how far a picture takes what is there)
-      const px = () => o.paintView().originScale, far = () => Math.min(9, ...o.scene().cones.filter((c) => c.f === 0).map((c) => 2 * Math.asin(Math.hypot(c.p[0], c.p[1], c.p[2] - 1) / 2))) * px();
-      let was = o.model().st.view.slice();
-      for (let f = 0; f < n; f++) {
-        await window.__step.frame();
-        const V = o.model().st.view, at = [0, 1, 2].map((i) => V[3 * i] * was[6] + V[3 * i + 1] * was[7] + V[3 * i + 2] * was[8]); was = V.slice();
-        out.steps.push(Math.acos(Math.min(1, at[2])) * px());
-        if (f % 4) continue;
-        const here = { t: window.__step.now() / 1000, d: far(), light: light() }; out.lights.push(here.light); out.last = [...out.last.slice(-2), here];
-        const [a, b, c] = out.last; if (c && b.d < 60 && b.d <= a.d && b.d < c.d) out.comes.push({ t: (a.t * c.d + c.t * a.d) / (a.d + c.d), d: b.d, light: b.light });
-      }
-      return { comes: out.comes, most: out.lights.slice().sort((x, y) => x - y)[Math.floor(0.98 * out.lights.length)], step: Math.max(...out.steps) };
-    }, n);
-    const seen = () => P.evaluate(() => { const o = window.orbiflow; return Math.min(...o.scene().cones.filter((c) => c.f === 0).map((c) => 2 * Math.asin(Math.hypot(c.p[0], c.p[1], c.p[2] - 1) / 2))) * o.paintView().originScale; });
-    const tap = async (at) => { await P.touchscreen.tap(...await spotOf(P, at)); };
-    await P.evaluate(() => window.orbiflow.path.open()); await run(2);
-    // (where there is no larger one, as on the page of before, the points of the compass are pressed)
-    const start = await seen(), larger = async () => { const dots = await dialOf(P), some = dots.filter(({ line }) => line); return some.length ? some : dots; }, first = await larger();
-    ok(first.length === 5 && start > 20, 'on the phone, as ∗532 opens: five larger dots, for the center that is nearest to the middle', `(${start.toFixed(0)} px off; ${first.map(({ at }) => at.toFixed(0)).join(' ')})`);
-    await tap(first[2].at); await run(330);
-    // (half way to the next one he presses another)
-    const other = (await larger()).filter(({ on }) => !on)[1]; await tap(other.at);
-    const { comes, most, step } = await run(60 * 26), later = comes.slice(-3), ride = await rideOf(P), told = comes.map(({ t, d, light }) => `${t.toFixed(1)} s, ${d.toFixed(1)} px, ${(light / most).toFixed(2)}`).join('; ');
-    ok(ride.goes && ride.kin === 'f0' && ride.aside < 1e-9 && step < 12, 'by a finger, and by another dot half way: the ball is led over to each way, and no picture leaps', `(${step.toFixed(1)} px from one picture to the next at the most)`);
-    ok(later.length === 3 && later.every(({ d }) => d < 6), 'and the five-centers come through the middle itself', `(what stood there as each came: ${told}, by every fourth picture)`);
-    ok(later.length === 3 && later.every(({ light }) => light > 0.3 * most), 'in bloom, each of them', `(the light there, of the most that there is: ${told})`);
-  } finally { await ctx.close(); }
+  // 2. On the phone by a finger, on a clock that the check turns: from the first view, where no center stands in the middle, and half way between two; and with an assignment like that of his ∗642, by which each next flower opens half a period after the last one, blue and orange by turns.
+  // Of ∗532 the light of a patch of 36 px in the middle too, as each center comes (with halves something is open near by at any time, and the light says nothing)
+  for (const [what, hash, many, every] of [['on the phone, as ∗532 opens', 'k=*532&print=jets', 5, 4.6], ['on the phone, as ∗432 opens with halves of the period', 'k=*432&print=jets&tc=c2.0.0.1_t2.0.0.1', 4, 3]]) {
+    const { ctx, page: P } = await stepped(hash, 'pixel-10');
+    try {
+      const run = (n) => P.evaluate(async (n) => {
+        const o = window.orbiflow, K = 0.5, out = (window.__out ??= { comes: [], lights: [], steps: [], last: [] });
+        const light = () => {
+          const { w, h, o: ink } = window.__ink.grab(K), a = document.getElementById('stage2').getBoundingClientRect(), b = document.getElementById('c2').getBoundingClientRect(), v = o.paintView();
+          const x = Math.round((b.left - a.left + v.cx) * K), y = Math.round((b.top - a.top + v.cy) * K), r = 18 * K; let sum = 0, many = 0;
+          for (let j = y - r; j < y + r; j++) for (let i = x - r; i < x + r; i++) if (i >= 0 && j >= 0 && i < w && j < h) { const q = 3 * (j * w + i); sum += 0.2126 * ink[q] + 0.7152 * ink[q + 1] + 0.0722 * ink[q + 2]; many++; }
+          return sum / many;
+        };
+        // (how far, in px of the page, the nearest center of the highest order is from the middle, and how far a picture takes what is there)
+        const px = () => o.paintView().originScale, far = () => Math.min(9, ...o.scene().cones.filter((c) => c.f === 0).map((c) => 2 * Math.asin(Math.hypot(c.p[0], c.p[1], c.p[2] - 1) / 2))) * px();
+        let was = o.model().st.view.slice();
+        for (let f = 0; f < n; f++) {
+          await window.__step.frame();
+          const V = o.model().st.view, at = [0, 1, 2].map((i) => V[3 * i] * was[6] + V[3 * i + 1] * was[7] + V[3 * i + 2] * was[8]); was = V.slice();
+          out.steps.push(Math.acos(Math.min(1, at[2])) * px());
+          if (f % 4) continue;
+          const here = { t: window.__step.now() / 1000, d: far(), light: light() }; out.lights.push(here.light); out.last = [...out.last.slice(-2), here];
+          const [a, b, c] = out.last; if (c && b.d < 60 && b.d <= a.d && b.d < c.d) out.comes.push({ t: (a.t * c.d + c.t * a.d) / (a.d + c.d), d: b.d, light: b.light });
+        }
+        return { comes: out.comes, most: out.lights.slice().sort((x, y) => x - y)[Math.floor(0.98 * out.lights.length)], step: Math.max(...out.steps) };
+      }, n);
+      const seen = () => P.evaluate(() => { const o = window.orbiflow; return Math.min(...o.scene().cones.filter((c) => c.f === 0).map((c) => 2 * Math.asin(Math.hypot(c.p[0], c.p[1], c.p[2] - 1) / 2))) * o.paintView().originScale; });
+      const tap = async (at) => { await P.touchscreen.tap(...await spotOf(P, at)); };
+      await P.evaluate(() => window.orbiflow.path.open()); await run(2);
+      // (where there is no larger one, as on the page of before, the points of the compass are pressed)
+      const start = await seen(), larger = async () => { const dots = await dialOf(P), some = dots.filter(({ line }) => line); return some.length ? some : dots; }, first = await larger();
+      ok(first.length === many && start > 20, `${what}: ${many} larger dots, for the center that is nearest to the middle`, `(${start.toFixed(0)} px off; ${first.map(({ at }) => at.toFixed(0)).join(' ')})`);
+      await tap(first[2].at); await run(330);
+      // (half way to the next one he presses another)
+      const other = (await larger()).filter(({ on }) => !on)[1]; await tap(other.at);
+      const { comes, most, step } = await run(60 * 26), later = comes.slice(-3), gaps = later.slice(1).map(({ t }, i) => t - later[i].t), ride = await rideOf(P), told = comes.map(({ t, d, light }) => `${t.toFixed(1)} s, ${d.toFixed(1)} px, ${(light / most).toFixed(2)}`).join('; ');
+      ok(ride.goes && ride.kin === 'f0' && ride.aside < 1e-9 && step < 12, 'by a finger, and by another dot half way: the ball is led over to each way, and no picture leaps', `(${step.toFixed(1)} px from one picture to the next at the most)`);
+      ok(later.length === 3 && later.every(({ d }) => d < 6), 'and the next centers come through the middle itself', `(what stood there as each came: ${told}, by every fourth picture)`);
+      ok(gaps.length === 2 && gaps.every((g) => Math.abs(g - every) < 0.1), `${every} s apart, as the print has one flower open after the other`, `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
+      if (every > 4) ok(later.length === 3 && later.every(({ light }) => light > 0.3 * most), 'in bloom, each of them', `(the light there, of the most that there is: ${told})`);
+    } finally { await ctx.close(); }
+  }
 }, 30);

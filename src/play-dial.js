@@ -8,8 +8,8 @@ import { goingSlide } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
 import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
-import { dot3, mod, scale3 } from './gl-math.js';
-import { headingOf, kinOf, waysHere } from './play-ball.js';
+import { dot3, scale3 } from './gl-math.js';
+import { apart, headingOf, kinOf, waysHere } from './play-ball.js';
 
 // The angles that are always there: eight of them, and four in the half-plane. (On a ball only those that no larger dot is so near to, in degrees: there is no room for both. As in Orbiflow Mini, mini/ui/dial.js.)
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -26,8 +26,6 @@ const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((de
 const ownStops = (degs) => ({ lineTicks: degs.slice(), ticks: degs.slice(), tickPoints: degs.map((deg) => ({ deg, angle: deg, line: true })) });
 /** A strip has its two ways. */
 const stripStops = () => ownStops([0, 180]);
-/** How far apart two angles are, in degrees. */
-const apart = (a, b) => Math.abs(mod(a - b + 180, 360) - 180);
 /** Of the points of a dial, each { deg, angle, line }, in the order round it. */
 function stopsOfPoints(points) {
   const tickPoints = points.map(({ deg, angle, line }) => ({ deg, angle, line })).sort((a, b) => a.deg - b.deg);

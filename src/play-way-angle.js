@@ -100,7 +100,10 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
 
   function onSphere(m, deg, ux, uy) {
     if (view.onMap()) return { ...sheetOf(deps.getSphereChart()).lap(deg, ux, uy), pan: true };
-    const about = kinOf(m, goingSlide(state)), { kin, axis, over } = wayOfAngle(m, deg, about) ?? { axis: [-uy, ux, 0] };
+    // (at rest, and as the ball stood when Play stopped, it is what that was on: "Every time I press play and stop, it starts scrolling in a different direction", his note of Tue 8 Dec 2026, 13:35)
+    const q = goingSlide(state), was = !q && state.stoppedWay;
+    if (was && was.dir === deg && was.at === `${view.playViewKey(m)}|${view.playPoseSig(m)}`) return { ...was.line };
+    const about = kinOf(m, q), { kin, axis, over } = wayOfAngle(m, deg, about) ?? { axis: [-uy, ux, 0] };
     return { axis, kin, over, about, len: 2 * Math.PI };
   }
 

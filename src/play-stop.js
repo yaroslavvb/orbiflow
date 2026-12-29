@@ -4,7 +4,9 @@
 //   flushPendingStop()   what a stop left is done now: before the next frame, and before anything else that Play does
 
 import { inv } from './hyp.js';
+import { scale3 } from './gl-math.js';
 import { computePlayDirDeg } from './play-meters.js';
+import { rideLine } from './play-ride.js';
 
 export function createPlayStop({ deps, state, view, meters, syncGo }) {
   const { playViewKey, playPoseSig } = view;
@@ -45,7 +47,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
   }
 
   function keepForNext(q, m) {
-    state.lastStoppedLine = null;
+    state.lastStoppedLine = state.stoppedWay = null;
     if (q.kind !== 'go' || !m) return;
     const liveDir = computePlayDirDeg(q, m.kind), viewKey = playViewKey(m);
     state.lastPlayHeading = {
@@ -54,6 +56,9 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
       dirDeg: liveDir !== null ? liveDir : (q.dirDeg ?? null),
       hadDrag: !!q.hadDrag,
     };
+    // (where the ball is still led over another way may be nearer to the path's angle by now. One that a hand has turned aside is off its way, and is led back by the next press: play-ball.js)
+    const { dir, rate } = state.path;
+    if (q.kin && !q.resync && (q.over || Math.abs(q.axis[2]) < 1e-3)) state.stoppedWay = { dir, at: `${viewKey}|${playPoseSig(m)}`, line: { ...rideLine(q), axis: scale3(q.axis, Math.sign(rate)), legs: null } };
     if (m.kind !== 'H' || !q.F || q.hadDrag) return;
     // (the line is one of the screen's: it holds for as long as the picture has not moved. What says so is the
     // page's record of the picture's motion, which only a motion changes. Until Wed 9 Dec 2026 it was the

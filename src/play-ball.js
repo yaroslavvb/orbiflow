@@ -11,6 +11,8 @@
 //   wayOfAngle(m, deg, kin)     the one that an angle of the path means; null: straight that way from the middle
 //   kinOf(m, q)                 the kind that the dial is about while the slide q goes
 //   headingOf(line)             where the picture goes along a line of the ball, in degrees; null: it only turns about the middle
+//   numberOf(q, path)           the angle that the path has while the slide q goes, in whole degrees
+//   apart(a, b)                 how far one angle is from another, in degrees
 //   placeOver(line)             the place of the picture that stands in the middle once the ball is led over to the line
 //   leadOver(q, ms, rate)       a frame of that: what the ball is turned about for it, and by how much
 //
@@ -27,7 +29,7 @@ const HALF = 1.57;
 /** An angle of the path means a way that goes no more than so many degrees beside it, as on the hyperbolic disc (play-way-angle.js); the middle stands on a way that is no farther from it than ON, and in a center no farther than IN. */
 const OFF = 1.5, ON = 1e-3, IN = 0.03;
 
-const apart = (a, b) => Math.abs(mod(a - b + 180, 360) - 180);
+export const apart = (a, b) => Math.abs(mod(a - b + 180, 360) - 180);
 const isKin = (kin) => ({ f }) => 'f' + f === kin;
 const turned = ({ about, by }) => rodrigues(...scale3(about, by));
 
@@ -94,6 +96,15 @@ export const kinOf = (m, q) => (q ? q.kin ?? (q.about ??= kinHere(m)) : null);
 
 /** On a sheet of the ball it is where the sheet goes; and of a line that the ball is still led over to, where it goes at the end. */
 export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : over ? apply3(turned(over), axis) : axis);
+
+/**
+ * What it was as long as that still means the way that Play goes, and else where Play goes now: whatever a hand has done to that, the dial and an address say it. (His word of Mon 14 Dec 2026: a ball that he turns goes on about the same axis on it. Until Tue 29 Dec the dial had the
+ * dot of before lit after that, and an address its number: opened again, or stopped and set going, the ball went another way.)
+ */
+export function numberOf(q, { dir, rate }) {
+  const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg;
+  return deg === null || apart(now, dir) <= (q.kin ? OFF : 0.75) ? dir : Math.round(now) % 360;
+}
 
 export const placeOver = ({ over }) => (over ? apply3(turned({ about: over.about, by: -over.by }), ORIGIN) : ORIGIN);
 

@@ -247,9 +247,11 @@ test('a hand that turns the ball under Play takes its way along, as he asked on 
     const q = ctrl.getPlay(), on = apply3(transpose3(m.st.view), q.axis);
     assert.ok(len3(cross3(on, apply3(transpose3(V), was))) < 1e-9, `${what}: it is the same axis on the ball`);
     const heading = (Math.atan2(-q.axis[0], q.axis[1]) * 180) / Math.PI, { dir } = ctrl.getPath();
-    assert.ok(apart(heading, dir) <= 0.75 + 1e-9 && !q.over, `${what}: it goes to ${heading}, and says ${dir}`);
+    assert.ok(apart(heading, dir) <= (q.kin ? 1.5 : 0.75) + 1e-9 && !q.over, `${what}: it goes to ${heading}, and says ${dir}`);
     const lit = dialOf(rig).reduce((best, x) => (apart(x.deg, dir) < apart(best.deg, dir) ? x : best)); assert.ok(apart(lit.angle, heading) < 1.6, `${what}: ${JSON.stringify(lit)} is lit`);
     hands++;
+    // (the key for the other way takes it back along the very circle, and that key again on)
+    for (const sense of [-1, 1]) { ctrl.setPath({ rate: sense, dir }, true); rig.run(1); const now = apply3(transpose3(m.st.view), ctrl.getPlay().axis); assert.ok(len3(cross3(now, on)) < 1e-9 && sense * dot3(now, on) > 0 && ctrl.getPath().dir === dir, `${what}: turned about, about ${now} for ${on}`); }
     // (pressed again: ctrl.aimAgain, which the dial calls)
     if (Math.abs(q.axis[2]) < 1e-3) continue;
     const stood = m.st.view.slice(); press(rig, lit.deg); ctrl.aimAgain(); assert.deepEqual(m.st.view, stood, 'a press moves nothing at once');
@@ -269,6 +271,66 @@ test('another pace is the same way gone along faster or slower, on a ball that a
     assert.ok(led || len3(cross3(on(), was)) < 1e-9, `${sig}: the same axis on the ball`);
     rig.run(180); assert.ok(ctrl.getPlay().v > 2.5 * v, `${sig}: ${v}, and then ${ctrl.getPlay().v}`);
     if (led && sig !== '1') { const { over } = ctrl.getPlay(), miss = atEnd(rig); assert.ok(!over && miss < 1e-6, `${sig}: ${miss}`); }
+  }
+});
+
+test('"Every time I press play and stop, it starts scrolling in a different direction" (his note of 8 Dec 2026), on a ball: stopped and set going it is on the same circle, and by the key for the other way it goes back along that; on its way, while it is still led over to it, and by a point of the compass', () => {
+  const roll = lot(17), seen = { led: 0, way: 0, straight: 0, caught: 0 };
+  for (const sig of ['332', '*332', '3*2', '432', '*432', '532', '*532', '223', '*225', '2*3', '22(13)', '1', '55', 'x']) for (let i = 0; i < 40; i++) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig, rate = i % 3 ? 1 : -1; anyhow(m, roll);
+    const dots = i % 4 && larger(rig).length ? larger(rig) : dialOf(rig), { deg } = dots[Math.floor(dots.length * roll())]; ctrl.setPath({ rate, dir: null }, true); press(rig, deg); ctrl.goOn(true);
+    rig.run(5 + Math.floor((i % 2 ? 60 : 500) * roll()));
+    const on = () => apply3(transpose3(m.st.view), ctrl.getPlay().axis), is = (sense, what) => { const now = on(); assert.ok(len3(cross3(now, was)) < 1e-9 && sense * dot3(now, was) > 0, `${sig}, ${deg} at ${rate}, ${what}: about ${now}, and it was ${was}`); };
+    const { kin, over } = ctrl.getPlay(), was = on(), { dir } = ctrl.getPath();
+    // (straight by a point of the compass it may have come to where that means a way, as in a link: one that lies within a degree and a half of it)
+    const again = (sense, what) => {
+      const V = m.st.view.slice(), left = ctrl.getPlay().over?.by ?? 0; ctrl.stopPlay(); ctrl.setPath({ rate, dir }, true);
+      const lit = dialOf(rig).filter((x) => x.deg === dir); ctrl.goOn(true); const q = ctrl.getPlay(); assert.deepEqual(m.st.view, V);
+      assert.ok(lit.length === 1 && lit[0].line === !!q.kin && (!kin || q.kin === kin), `${sig}, ${deg}, ${what}: at rest ${dir} is ${JSON.stringify(lit)}, and Play goes on a way of ${q.kin}, and was on one of ${kin}`);
+      if (!kin && q.kin) { assert.ok(apart(lit[0].angle, dir) <= 1.5, `${sig}: ${JSON.stringify(lit)}`); seen.caught++; return false; }
+      is(sense, what); assert.ok(Math.abs((q.over?.by ?? 0) - left) < 1e-9, sig); return true;
+    };
+    if (!again(1, 'stopped and set going')) continue;
+    heldFrames(rig, i % 8 < 4 ? 20 : 200, sig); if (kin && i % 8 >= 4) { const miss = atEnd(rig); assert.ok(miss < 1e-6, `${sig}, set going again: ${miss} from the middle`); rig.run(1); }
+    ctrl.setPath({ rate: -rate, dir }, true); assert.equal(ctrl.getPath().dir, dir); heldFrames(rig, 200, sig); is(-1, 'turned about');
+    if (ctrl.getPlay().kin) { const miss = atEnd(rig); assert.ok(!ctrl.getPlay().over && miss < 1e-6, `${sig}: ${miss} from the middle`); }
+    again(1, 'turned about at rest'); seen[over ? 'led' : kin ? 'way' : 'straight']++;
+  }
+  assert.ok(seen.led > 100 && seen.way > 100 && seen.straight > 100 && seen.caught < 0.2 * seen.straight, JSON.stringify(seen));
+});
+
+test('as Play goes straight by a point of the compass and a way from center to center comes to lie on that very degree, its larger dot is no dead press: it takes Play over', () => {
+  const roll = lot(23); let taken = 0;
+  for (const sig of ['332', '3*2', '432', '532', '*532', '223', '2*5']) for (let i = 0; i < 6; i++) {
+    const rig = createPlayRig(sig), { ctrl } = rig; anyhow(rig.m, roll); if (go(rig, 45 * i).kin) continue;
+    let twin = null; for (let k = 0; k < 3000 && !twin; k++) { rig.run(1); twin = dialOf(rig).find(({ deg, line }) => line && deg === 45 * i); }
+    if (!twin || ctrl.getPlay().kin) continue;
+    const V = rig.m.st.view.slice(); press(rig, twin.deg); ctrl.aimAgain(); assert.deepEqual(rig.m.st.view, V, 'a press moves nothing at once'); heldFrames(rig, 200, sig);
+    const q = ctrl.getPlay(), miss = atEnd(rig); assert.ok(q.kin && !q.over && miss < 1e-6, `${sig}, ${45 * i}: ${q.kin}, ${miss} from the middle`); taken++;
+  }
+  assert.ok(taken > 10, `${taken} taken`);
+});
+
+test('a swipe takes a ball off its way from center to center: the lit dot is a small one then, where the swipe has it go, and the larger ones are still those of that kind of center', () => {
+  for (const [sig, id] of [['*532', 'f0'], ['532', 'f2'], ['432', 'f0'], ['223', 'f2']]) for (const led of [false, true]) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), { m, ctrl } = rig;
+    bring(m, kindsOf(m).find((x) => x.id === id).p); if (led) stepSphere(m.st, 0.1, 0.17, 0);
+    go(rig, larger(rig)[0].deg); rig.run(led ? 20 : 170); const q = ctrl.getPlay(), what = `${sig}, ${id}, ${led ? 'led over' : 'on its way'}`; assert.ok(q.kin === id && !!q.over === led, `${what}: ${q.kin}, ${JSON.stringify(q.over)}`);
+    hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; for (let k = 0; k < 15; k++) { stepSphere(m.st, 0.012, 0.016, 0); rig.run(1); } hand = false; heldFrames(rig, 120, what);
+    const { dir } = ctrl.getPath(), dots = dialOf(rig), lit = dots.filter(({ deg }) => deg === dir);
+    assert.ok(!q.kin && !q.over && q.about === id && apart(dir, (Math.atan2(-0.6, 0.8) * DEG + 360) % 360) < 1, `${what}: ${dir}, ${q.kin}, ${q.about}`);
+    assert.ok(lit.length === 1 && !lit[0].line && apart(lit[0].angle, (Math.atan2(-q.axis[0], q.axis[1]) * 180) / Math.PI) < 1e-6 && dots.filter(({ line }) => line).length === manyOf(sig, kindsOf(m), kindsOf(m).findIndex((x) => x.id === id)), `${what}: ${JSON.stringify(dots)}`);
+  }
+  // (and on a sheet, whose ways are its own)
+  for (const sig of ['*532', 'x']) for (const chart of ['peirce', 'lee', 'mercator']) {
+    let hand = false, swipe = null;
+    const rig = createPlayRig(sig, { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => null, paintView: rig.paintView }) } }), { ctrl } = rig, ways = larger(rig).length, what = `${sig} on ${chart}`;
+    go(rig, 180); rig.run(60); assert.equal(ctrl.getPath().dir, 180, what);
+    hand = true; swipe = { steering: true, dir: [0.8, -0.6], seq: 1, kind: 'flick' }; rig.run(15); hand = false; rig.run(120);
+    const { dir } = ctrl.getPath(), dots = dialOf(rig), lit = dots.filter(({ deg }) => deg === dir);
+    assert.ok(dir === 323 && lit.length === 1 && !lit[0].line && dots.length === ways + 1, `${what}: ${dir}, ${JSON.stringify(dots)}`);
+    press(rig, 0); ctrl.aimAgain(); rig.run(3); assert.ok(ctrl.getPlay().t[0] > 1 - 1e-9 && ctrl.getPlay().len > 0 && dialOf(rig).length === ways, `${what}: ${ctrl.getPlay().t}`);
   }
 });
 

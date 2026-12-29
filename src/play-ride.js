@@ -70,7 +70,7 @@ export const rideLine = (line) => ({
   t: line.t,
   axis: line.axis,
   kin: line.kin || null,
-  over: line.over ? { ...line.over } : null,
+  over: line.over ? { about: line.over.about, by: line.over.by } : null,
   about: line.about || null,
   spin: !!line.spin,
   pan: !!line.pan,
