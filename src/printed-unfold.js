@@ -19,6 +19,7 @@ import { transpose3, wrapPi } from './gl-math.js';
 import { I3, apply, inv, mul, rot, tidy, tx, toOrigin } from './hyp.js';
 import { smooth as ease } from './vendor/zipper/geo/vec.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
+import { asTurned } from './open-ball.js';
 
 // ---- where the picture ends --------------------------------------------------------------------------------------------
 // The tile lies in the pattern as some motion V of the disc has it: turned about the middle, and slid from there. His note of
@@ -260,13 +261,16 @@ export function printFrame({ shape, t, tile, zoom: zoomNow, cellScale, whole = 0
   // (on the plane the picture's unit is not the Pattern's until the end, and a tile that stands above the strip of keys is drawn smaller: a px of the hand is a px of both)
   const q = disc ? 1 : target ** (1 - e) / grown, own = shape.camera(tile, target), left = hand && disc && !ball ? eyeLeft(shape, own) : null;
   const camera = left ? mul(left, mul(hand.by, shape.goes)) : hand ? mul(hand.by.map((v, i) => (i === 2 || i === 5 ? v * q : v)), own) : own;
+  // (a ball that a hand has turned draws back to its own size, all of it in the pane, as what lies open leaves that: open-ball.js. Where a hand has put its middle is told by the size that it has in front, and stays)
+  const front = nearer * grown, round = ball ? clearOf({ t, tile, foot }, width, height, openW) : clear;
+  const turned = ball && !full ? asTurned({ front, own: round.size, nearer, made: tile, by: hand?.by ?? I3, aside: (side) => shape.aside(tile, camera, side) }) : null, { size, back } = hand && turned ? turned : { size: front, back: 0 };
   const shift = fw / width - 1;
   // (it goes there as it did under his hand: one place of the pane stands still)
   // (what stands in the window and not in the room beside the panel, a strip and the plain plane, has its place told in the window's measure)
-  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), one = disc || held ? box : 0.94*Math.min(width, height), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*one*gone/width, clear.up - off[1]*one*gone/height];
+  const gone = Math.abs(target - 1) < 1e-6 ? e : (grows - 1)/(target - 1), one = disc || held ? box : 0.94*Math.min(width, height), at = [(disc || held ? shift : shift * (1 - e)) + off[0]*one*gone/width, clear.up + back*(round.up - clear.up) - off[1]*one*gone/height];
   if (hand) { const as = disc ? box * grown * grows / target : one; at[0] += (offNow[0] - off[0])*as/width; at[1] -= (offNow[1] - off[1])*as/height; }
   // (pole: which disc it lies in at the end, 1 Poincaré's, 0 Klein's: disc-pole.js)
-  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: nearer*grown*scale/width, y: nearer*grown*scale/height, step: q, left, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0, eye,
+  return { disc, ball, kappa: ball ? -1 : +disc, pole: disc && !ball ? shape.pole ?? 1 : 1, full, x: size*scale/width, y: size*scale/height, front: front*scale/width, own: (turned?.own ?? 0)*scale/width, outline: back, step: q, left, shift: at, mid: disc && !ball && gone > 0 ? middleOf(offNow, zoomNow, shape.pole) : null, camera, start: shape.start, stand: shape.stand, turn: shape.turn || 0, eye,
     read: full ? mul(shape.view, ball ? transpose3(camera) : disc ? inv(camera) : inversePlane(camera)) : shape.view,
     face: ease(1 - t/0.24), align: ease(shape.leans ? (1 - t)/0.6 : 1 - t/0.85),
     // (a figure that opens where it stands: about its own middle, `out` as large in the stage's world as its mesh says, and as large as its tile lies in the picture at the end:

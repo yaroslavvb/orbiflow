@@ -71,7 +71,7 @@ import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
-import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas, askAhead } from './gl-utils.js';
+import { GLSL_HEAD, QUAD_VS, createGlBuffer, sizeCanvas } from './gl-utils.js';
 import { askBack, openContext } from './rooms.js';
 import { createGpuFenceTracker, fenceMetrics, finishGl } from './gpu-monitor.js';
 import { cardIsBusy, nameOfTexts, turnsOf } from './first-draw.js';
@@ -237,7 +237,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
   S.rect = () => ({ left: 0, top: 0, width: 2, height: 2 }); S.wheeling = S.awaiting = S.parting = () => false; S.invalidateRect = () => {};
-  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.slid = S.aside = S.lyingAt = () => null;
+  S.blurInfo = () => ({ ok: false, blurActive: false, travel: 0, taps: 0, shutter: 0, draws: 0, smears: 0 }); S.setMotion = S.sheetSeen = S.ballSeen = S.slid = S.aside = S.lyingAt = () => null;
   S.loopState = () => ({ wantTick: false, dirty: false, animating: false, autonomous: false, smeared: false, grace: false, shaping: false });
   S.tick = () => false;
   S.stop = () => {};
@@ -507,6 +507,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const liesSeen = (so = null) => (screenFixed() ? printFrame({ ...torusUnfold, tile: torusUnfold.tile || 1e-9, ...so }, rectW, rectH, openW) : null);
   /**
    * Where their picture stands on the page, for a hand on it (page-open-hand.js): the pane, px of the window; the picture's middle in that; the radius of its disc or its globe, px; and the disc's name.
+   * front, own: of a ball the radius that it has where nobody has turned it, and that of all of it as it has room in the pane, 0 where it is no larger (open-ball.js);  up: how high the picture's middle is above the pane's
    * wall: how much farther it may be thrown, px, and what is wanting where it has gone too far (open-wall.js, wallOf, which has `given`); null where no hand has a part in it, and on a ball
    */
   S.sheetSeen = (given) => {
@@ -514,8 +515,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const f = liesSeen(), hand = f && torusUnfold.hand;
     // (what is clear of the pane: neither the panel stands there, nor the strip of keys)
     const wall = hand ? wallOf(torusUnfold.shape, torusUnfold.tile || 1e-9, f, liesSeen({ hand: null, zoom: hand.zoom, off: hand.off }), { ...clearOfPane(rectW, openW, torusUnfold.foot), px: rectW / 2 }, given) : null;
-    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, chart: f.pole ? 'disc' : 'klein' };
+    return f && { wall, left: rectLeft, top: rectTop, width: rectW, height: rectH, openW: openW > 2 ? openW : rectW, x: (rectW * (1 + f.shift[0])) / 2, y: (rectH * (1 - f.shift[1])) / 2, r: (f.x * rectW) / 2, front: (f.front * rectW) / 2, own: (f.own * rectW) / 2, up: (f.shift[1] * rectH) / 2, chart: f.pole ? 'disc' : 'klein' };
   };
+  /** Of a ball that lies open there, with a hand's part and a zoom as `so` has them: its radius, how high its middle is, and `own` as above, px. null: none does */
+  S.ballSeen = (so) => { const f = liesSeen(so); return f?.ball ? { r: (f.x * rectW) / 2, up: (f.shift[1] * rectH) / 2, own: (f.own * rectW) / 2 } : null; };
   /**
    * What stands upright under a hand that turns what lies open, to be shown for as long as that is down (page-open-hand.js): { rings, rows, glow }, by px of the pane as it lies there now; null: nothing. It goes with the picture from there on
    * (open-upright.js)
@@ -1513,7 +1516,9 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const now = torusUnfold, moves = was && screenFixed() && !now.lines && was.frame.shape.mesh === now.shape.mesh && !farOut(was.frame) && !farOut(now) ? between(was.frame, now, now.shape.kappa ?? 0) : null;   // (o and ∗∗ do not say it: they are flat)
     if (!moves) return null;
     const lying = (x) => ({ ...now, ...moves(x) }), at = (x) => printFrame(lying(x), rectW, rectH, openW), gone = (x) => (farthest(backTo(at(x), at(0))) * rectW) / 2;
-    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(now.zoom / was.frame.zoom)) };
+    // (a ball that draws back as it turns is a zoom, too)
+    const is = at(0), had = is.own && at(1);
+    return { lying, gone, step: gone(1), nearer: Math.abs(Math.log(had ? is.x / had.x : now.zoom / was.frame.zoom)) };
   }
   /**
    * What the page's meters ask of what lies open (surface-ghost.js, surface-quality.js), told of the picture that is there; null: nothing does.

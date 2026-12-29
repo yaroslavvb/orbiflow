@@ -101,6 +101,14 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const planePx = (Ge) => (Ge && Ge.originScale) || D.scaleE;
   const spherePx = (Gs) => (isSheetChart(Gs.chartId) ? Gs.S : Gs.originScale || getRpx());
 
+  /**
+   * Where a hand at (x, y) of the pane has hold of the picture: there. But of a ball that is drawn larger than all of it has room for, and that draws back as it turns (disc.js, ownBall), the rim comes in, and goes by under the hand. By the rim a px
+   * is many degrees, and beside it none: the ball whirled there, and then stood still. So a hand has hold of such a one no farther out than HOLDS of its radius
+   */
+  const HOLDS = 0.8;
+  const holdAt = (x, y) => { const dx = x - getCx(), dy = y - getCy(), far = Math.hypot(dx, dy), most = HOLDS * getRpx(); return ownBall() && far > most ? [getCx() + (dx * most) / far, getCy() + (dy * most) / far] : [x, y]; };
+  const ownBall = () => D.ownBall?.() ?? 0;
+
   const local = (ev) => { const r = getRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
   const BAND_EDGE = 1.5;
   const bandAt = (x, y) => { const G = geom(); return G.upright ? [(G.cy - y) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cx - x) / G.S))] : [(x - G.cx) / G.S, Math.max(-BAND_EDGE, Math.min(BAND_EDGE, (G.cy - y) / G.S))]; };
@@ -288,6 +296,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   const stepAnchoredS2 = (isE, Gs, ax, ay, stepPxX, stepPxY, source) => {
     const chart = isE ? 'riemann' : D.sphereChart;
     if (chart && Number.isFinite(ax) && Number.isFinite(ay)) {
+      [ax, ay] = holdAt(ax, ay);
       const at0 = D.toPoint(ax, ay);
       const pt = isE ? at0?.s2 : at0?.p;
       if (pt && pt.length === 3 && Math.abs(pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2] - 1) < 1e-3) {
@@ -378,7 +387,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   return {
-    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx,
+    onBand, onRing, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
     ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   };

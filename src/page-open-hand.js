@@ -8,6 +8,7 @@
 //   moved(M)        the Pattern has gone by the motion M (page-camera.js): what lies open goes with it (open-hand.js, torus-print.js);  isTooFar(M)  it is not to;  chartTaken()  it stands in another chart, in the middle of its pane
 //   turns(find)     another chart has the Pattern go by the motion that `find` says;  → false: with no hand on what lies open that is the page's own to do
 //   zoomBy(log)     a key brings it nearer, about the middle, by that logarithm
+//   lands(p, q)     where the place p of a ball has to turn to, for it to be at q, under the hand, once the ball has drawn back, or come near again, by that turn (open-ball.js, heldAt; page-camera.js, slideSphere);  resized()  it has been brought nearer
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
@@ -22,6 +23,8 @@ import { request } from './loop.js';
 import { whileNamed } from './model.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
+import { heldAt } from './open-ball.js';
+import { liftToS2 } from './sphere.js';
 import { I3, PLANES, apply, mul } from './three-planes.js';
 import { ORIGIN } from './hyp.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
@@ -96,6 +99,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     const seen = stage.sheetSeen();
     if (!seen) return act();
     disc.wall = disc.hasHand() || isRosette(page.view.m) ? null : seen.wall;
+    high = seen.up;
     try { return under(() => disc.seenAs({ ...seen, zoom: page.view.patZoom }, act)); } finally { disc.wall = null; }
   }
   /**
@@ -133,7 +137,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function moved(M) {
     if (!isLaid()) return;
     // (another chart was taken, and has a rule of its own for how the Pattern stands in it: what the hand did stays as it is)
-    if (before) { stirred = true; print().movedBy(M, before, left); } else print().carriedBy(M);
+    if (before) { stirred = true; print().movedBy(M, before, left); resized(); } else print().carriedBy(M);
   }
   /**
    * Another chart: the Pattern stands in the middle of its pane, and so it would have stood before the hand. (With no hand what lies open is told of that too: until Fri 25 Dec 2026 it kept the middle of the chart before, and leapt by as much
@@ -174,6 +178,17 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     print().movedBy(hand.by, home);
   }
   const zoomBy = (log) => { touched(); onSheet(() => disc.zoomBy(log)); };
+
+  // ---- a ball that is as large as its turn leaves it (open-ball.js)
+  // (high: so far its middle stood above the pane's as the disc was told of it last, px)
+  let high = 0;
+  /** How large it is and how high it stands, turned by M more. */
+  const ballNow = (M = I3) => { const had = print().hand ?? { ...(before ?? standsNow()), by: I3 }; return stage.ballSeen({ hand: { ...had, by: mul(M, had.by) }, zoom: page.view.patZoom }); };
+  function resized() { const now = kappaOf() < 0 && disc.isElsewhere() ? ballNow() : null; if (now?.own) { disc.ballIs({ ...now, up: now.up - high }); high = now.up; } }
+  function lands(p, q) {
+    const { r, up } = ballNow();
+    return heldAt(liftToS2(p), [q[0] * r, q[1] * r], (M) => { const then = ballNow(M); return { r: then.r, up: then.up - up }; }, { r, own: disc.ownBall() });
+  }
 
   // ---- the way back
   // home: { at: when it began, ms, less: what is left of the hand's part when a share of the way is gone, gone: that share };  late: since when the fold comes up with the way
@@ -408,5 +423,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
   }
 
-  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
+  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, lands, resized, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
 }
