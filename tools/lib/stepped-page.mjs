@@ -112,6 +112,8 @@ export function steppedInit({ card = '', ipad = false, alike = true, ms = 1000 /
     return { script: script + S.task, gpu: real() - b, programs: S.programs - was[0], framebuffers: S.framebuffers - was[1], draws: S.draws - was[2], sizes: S.sizes };
   };
   S.frames = async (n, each = null) => { const out = []; for (let i = 0; i < n; i++) out.push(await S.frame(each ? () => each(i) : null)); return out; };
+  /** On until what a motion is drawn with is there. (The page makes it by itself once the Jets have drawn for a second, so call this after 60 frames: src/fluid-gl-compile.js, bringOwed. Two pages alike take as many frames for it.) */
+  S.made = async (most = 240) => { for (let i = 0; i < most && window.orbiflow?.fluid?.().owed > 0; i++) await S.frame(); };
 
   // ---- the hand
   S.pointer = (type, x, y) => {

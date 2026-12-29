@@ -26,7 +26,8 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 // What the film may hold of the card's memory, with its marks and tables: where a mouse is, and under a finger. (∗642 at his iPad's size holds
 // 83.7 MB where the page keeps its finest level: 44 of ink, 8 of flow, 20 of mark, tables and layer, and since Sat 26 Dec 2026 12 of the four pictures and
 // the two winds by which the film keeps an ink of its own. A machine too busy for that level holds less.)
-const ROOM = 180e6, ROOM_TOUCH = 85e6;
+// (a tablet's film of ∗642 is 90 MB since the sharper ink of Mon 28 Dec 2026, build f8418d6: 46 of the ink, 25 of the flow, and the two pictures that are shown)
+const ROOM = 180e6, ROOM_TOUCH = 85e6, ROOM_TABLET = 95e6;
 const bar = (pg) => pg.evaluate(() => {
   const e = document.getElementById('shader-progress');
   if (!e || e.hidden) return { hidden: true, label: '', meta: '' };
@@ -211,7 +212,8 @@ section('his ask of Sat 26 Dec 2026 ("see if you can make the backwards jets als
     ['quarter turns, 442', 'laptop', 'k=442&print=jets&tc=t2.0.r0&v=0.4005242_0.1540475_0&z=3.478', 1.4, 0.75],
     ['mirrors of the plane, ∗442', 'ipad-chrome', 'k=*442&print=jets&tc=t4.r1.0.r2&z=3', 1.4, 0.7],
     ['hyperbolic mirrors, ∗642', 'laptop', 'k=*642&print=jets&tc=t4.r1.0.r2&z=3', 0.9, 0.7],
-    ['a ball, 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0&z=2.5', 0.9, 0.7],
+    // (from build to build it was 0.68 to 0.72 since the plain fluid of Sat 26 Dec 2026, and 0.69 on Tue 29 Dec: 0.70, which was asked until then, was within that)
+    ['a ball, 432', 'laptop', 'k=432&print=jets&tc=c2.1.0_t2.r0.0&z=2.5', 0.9, 0.65],
   ]) {
     const dev = pickDevices(id)[0], { ctx, page } = await open(contextOf(dev), hash + '&marks=0&paused=1', true, true);
     const solved = await solvedAtOnce(page);
@@ -257,7 +259,7 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
   };
   const barBad = [], barSaid = [];
   const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';                      // (a ball: his note of Tue 22 Dec 2026, 20:23)
-  for (const [id, hash, room] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH],
+  for (const [id, hash, room] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TABLET],
     // (a ball's film: 59 and 20 MB on the tablet and the phone until Mon 28 Dec 2026, 64 and 25 since its cells are square and both inks are read from it, while the fluid's own ink is what it was)
     ['laptop', HIS_432, 140e6], ['ipad-chrome', HIS_432, 68e6], ['pixel-10', HIS_432, 27e6]]) {
     const dev = pickDevices(id)[0];

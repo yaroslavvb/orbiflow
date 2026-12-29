@@ -43,7 +43,7 @@ section('his ask of Wed 23 Dec 2026 ("problems with rendering speed, drops in fr
     const device = pickDevices(id)[0], pages = [await steppedAt(device, hash, 'tier=1'), await steppedAt(device, hash, 'tier=1')], shots = [];
     for (const [i, { page }] of pages.entries()) {
       await page.evaluate(watch, i === 1);
-      await page.evaluate(() => window.__step.frames(60));
+      await page.evaluate(async () => { const S = window.__step; await S.frames(60); await S.made(); });
       await page.evaluate(flick);
       const frames = [];
       // (the flick, the letting go and the first of the glide)

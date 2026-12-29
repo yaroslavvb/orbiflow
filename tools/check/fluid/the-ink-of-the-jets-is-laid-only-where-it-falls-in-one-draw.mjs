@@ -19,7 +19,7 @@ section('his notes of Sat 12 Dec 2026, 08:30, and Fri 11 Dec, 10:23, from the iP
     for (const { page } of [a, b]) {
       const most = await page.evaluate(async () => {
         const S = window.__step, tiles = [];
-        await S.frames(60);
+        await S.frames(60); await S.made();
         S.hand = S.sway();
         // (a draw over tiles is known by its program, which lays their corners. By the number of its corners, six to each tile of a square, it was until
         // Sat 26 Dec 2026: the stars are drawn as squares of six since, and now and then as many as such a square has tiles)
