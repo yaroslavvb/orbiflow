@@ -10,6 +10,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
+import { loop } from '../src/loop.js';
+import { pageOnBeats, steady } from './support/page-on-beats.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js });
@@ -41,4 +43,16 @@ test('another chart, another layout and a print that is stopped are whole at onc
     for (const words of ['whole', 'another chart', 'the pattern', 'stopped']) assert.deepEqual(said[words], [0, whole], words);
     for (const words of ['the Surface alone', 'the Surface alone, the card late']) assert.equal(said[words][0], 0, words);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('in Chrome the page\'s meter tells how many pictures were begun while the card had the one before, and whose a late one was', async (t) => {
+  // (the laptop and the phones go by it alone: plan-late.js, lateness)
+  for (const [inFlight, want] of [[1, { atWork: true, cardLate: 2 }], [0, { atWork: false, cardLate: 0 }]]) await t.test(`${inFlight} on the card as each is begun`, (t) => {
+    const page = pageOnBeats(t);
+    let fence = 0;
+    t.after(loop.registerStage('the card', ({ t: at }) => page.meter.noteGpuMetrics({ source: 'painter', timerSupported: true, gpuInFlight: inFlight, gpuFenceSeq: ++fence }, at)));
+    page.play([...steady(60), 2000 / 60, ...steady(20), 2000 / 60, ...steady(20)]);
+    const { frames, atWork, cardLate, lost } = page.meter.syncMon.runStats();
+    assert.deepEqual({ atWork: atWork > 0.9 * frames, cardLate, lost }, { ...want, lost: 2 });
+  });
 });
