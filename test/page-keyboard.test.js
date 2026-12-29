@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { swapGlobals } from './_dom.js';
 import { installKeyboard } from '../src/page-keyboard.js';
 
-/** The keyboard over a page that stands so: tab, the picture in front; both, is the other up beside it (a wide window with the scissors on); on, the element that has the focus; up, the list or the card that is open. → press(key): what was done, in words */
-function keysOver({ tab, both, on = 'body', hand = false, zip = false, framed = false, up = '' }) {
+/** The keyboard over a page that stands so: tab, the picture in front; both, is the other up beside it (a wide window with the scissors on); on, the element that has the focus; up, the list or the card that is open; unfold, is Unfold open under it. → press(key): what was done, in words */
+function keysOver({ tab, both, on = 'body', hand = false, zip = false, framed = false, up = '', unfold = false }) {
   const heard = {}, done = [], none = () => false, c3 = { id: 'c3' }, body = { id: 'body' };
   const g = swapGlobals({ document: { activeElement: on === 'c3' ? c3 : body, addEventListener() {} }, window: { addEventListener: (type, fn) => { (heard[type] ??= []).push(fn); }, open: (to) => done.push(`a tab at ${to}`) }, location: { assign: (to) => done.push(`to ${to}`) } });
   installKeyboard({
     page: { hand: {}, layout: { decomposing: both, mainTab: tab } }, ask: {}, dom: { $: (id) => (id === 'c3' ? c3 : null) },
     parts: {
       stage: { zoomBy: (by) => done.push(`the figure ${by > 1 ? 'nearer' : 'farther'}`) }, openHand: { has: () => hand, zoomBy: (log) => done.push(`the pattern ${log > 0 ? 'nearer' : 'farther'}`) },
-      places: { wayHome: () => done.push('the pattern home') }, print: { lent: none }, play: { isOn: none }, cuts: { choose: (what) => done.push(`${what} chosen`) }, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: () => up === 'time and color', close: (back) => done.push(`time and color away${back ? ', the keyboard on its key' : ''}`) } }, guests: { zipNow: () => (zip ? { zoomBy: (by) => done.push(`the patch ${by > 1 ? 'nearer' : 'farther'}`) } : null), unfNow: () => null },
+      places: { wayHome: () => done.push('the pattern home') }, print: { lent: none }, play: { isOn: none }, cuts: { choose: (what) => done.push(`${what} chosen`) }, catalog: { famous: { isOpen: none } }, timeColor: { tcDialog: { isOpen: () => up === 'time and color', close: (back) => done.push(`time and color away${back ? ', the keyboard on its key' : ''}`) } }, guests: { zipNow: () => (zip ? { zoomBy: (by) => done.push(`the patch ${by > 1 ? 'nearer' : 'farther'}`) } : null), unfNow: () => (unfold ? { close: () => done.push('Unfold away') } : null) },
       layout: { both: () => both, shown2: () => both || tab === 'pattern', shown3: () => both || tab === 'surface', resetFigure: () => done.push('the figure home') },
       printMenu: { isPrintMenuOpen: () => up === 'the prints', closePrintMenu: (back) => done.push(`the prints away${back ? ', the keyboard on its key' : ''}`) }, views: { isNoteOpen: () => up === 'the views', closeViewsNote: (back) => done.push(`the views away${back ? ', the keyboard on its key' : ''}`) },
       chrome: { isFull: none }, about: { infoUp: none }, theme: { FRAMED_ELSEWHERE: framed }, url: { miniAddress: () => 'orbiflow-mini/#k=642' }, paths: { pathPop: { leftOn: none, isOpen: none } },
@@ -47,6 +47,11 @@ test('Escape puts away the list or the card that is up, wherever the keyboard is
   for (const up of ['the prints', 'the views', 'time and color', '']) for (const tab of ['pattern', 'surface']) {
     const K = keysOver({ tab, both: false, up });
     try { assert.deepEqual(K.press('Escape'), up ? [`${up} away, the keyboard on its key`, true] : ['null chosen', false], `${up || 'nothing'} is up`); } finally { K.end(); }
+  }
+  // (and over an open Unfold, which has the keys of both lists, the list alone)
+  for (const [up, says] of [['the prints', 'the prints away, the keyboard on its key'], ['the views', 'the views away, the keyboard on its key'], ['', 'Unfold away']]) {
+    const K = keysOver({ tab: 'surface', both: false, up, unfold: true });
+    try { assert.deepEqual(K.press('Escape'), [says, true], `${up || 'nothing'} is up over Unfold`); } finally { K.end(); }
   }
 });
 

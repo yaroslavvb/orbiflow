@@ -99,6 +99,8 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   window.addEventListener('keydown', (ev) => {
     if (bookOpen() || infoUp()) return;
     if (isFull() && ev.key === 'Escape') { setFull(false); ev.preventDefault(); return; }
+    // (a list that is up goes first, over an open Unfold too, which has their two keys: with the keyboard on one of them Escape shut Unfold, and the list with it)
+    if (ev.key === 'Escape' && (isPrintMenuOpen() || isNoteOpen())) { onEscape(ev); return; }
     if (guestTakes(ev, zipNow(), (zip, on) => zip.go(on ? 1 : -1))) return;
     if (guestTakes(ev, unfNow(), (unf, on) => unf.play(on ? 'pattern' : 'surface'))) return;
     if (ev.key === 'Escape') { onEscape(ev); return; }
