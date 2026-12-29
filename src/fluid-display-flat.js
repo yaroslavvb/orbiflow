@@ -207,7 +207,9 @@ export function renderEuclideanBranch(ctx, frame, out) {
   };
   const parentGridE = computeViewportPptGrid(currentDomain, chart, pptGridOptsE);
   const isPlane = euclidChartId === PLANE_ID, px = scaleE * curDpr, grain = isPlane ? ctx.filmGrain(long) : 0;
-  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain);
+  // (on the inverted plane a zoom goes to where the pieces are ever smaller, so it is no sign that the ink is too coarse: by the ink's own texels alone, as many of them to a pixel as open a window on the ball and as let one stay)
+  const isFine = frame.Ge?.chart === 'inverted' && parentGridE.worstPpt < (ctx.zoomGL?.isActive() ? 1.08 : 1.25);
+  const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, isFine || (grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain));
   const zoomGL = ctx.zoomGL;
   // (in the plane a film asks for a picture with a texel to a pixel of the screen; in the other charts for one with as many as the ink has. What the card has the time for is plan-film.js's)
   const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });

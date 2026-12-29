@@ -45,7 +45,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
       unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
-      decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy,
+      decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),

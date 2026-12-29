@@ -15,7 +15,8 @@ import {
 import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
-import { straightRim, isSheetChart } from './chart-kinds.js';
+import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
+import { throwWall } from './euclid-chart.js';
 
 /** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
 const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
@@ -23,6 +24,8 @@ const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
 const RING_MIDDLE = Object.freeze({ p: Object.freeze([0, 0, 1]) });
 /** A run comes to a stop before a wall in about so long, ms. */
 const BRAKES = 120;
+/** And one that has gone past the inverted plane's comes back to it at this pace, ms (stepHome). */
+const HOMING = 130;
 
 const maxSoftStep = previous => Math.max(4, previous * 1.5);
 const softLeadMs = (lag, vx, vy) => {
@@ -308,6 +311,7 @@ export function attachPatternGestures(
   const calm = calmMotion();
   const pts = new Map();
   let contactSeq = 0, wheelInput = 0;
+  let foundFar = 0;                       // (how far out the last stroke found the inverted plane's infinity: homeFrom)
   let moved = 0, last = null, pend = null, trail = [], run = null, caught = false;
   let mouseSeenInside = false, mouseOutPt = null;
   let twin = null, many = false;
@@ -393,7 +397,7 @@ export function attachPatternGestures(
     for (const way of [pend, run?.behind]) if (way) { way.from = told(way.from); way.to = told(way.to); }
   };
   /** A least step in the chart's own unit, `eps`, and no more than `px` of the screen: on Riemann's sphere, a thousand times nearer, a ten-thousandth of its radius is 50. */
-  const leastStep = (eps, px) => (D.kind === 'E' && D.euclidChart === 'riemann' ? Math.min(eps, px / getRpx()) : eps);
+  const leastStep = (eps, px) => (D.kind === 'E' && asBall(D.euclidChart) ? Math.min(eps, px / getRpx()) : eps);
   let dragPrev = 0, dragFresh = false, dragMissed = 0;
   const resetHardDrag = () => { dragPrev = 0; dragFresh = false; dragMissed = 0; };
   /** A mouse has the picture go from one place to another: played out by stepHardDrag. */
@@ -509,6 +513,8 @@ export function attachPatternGestures(
     const softLeft = softPos.active ? Math.hypot(softPos.rx + softPos.lx, softPos.ry + softPos.ly) : 0;
     const fast = (run ? (run.turn ? Math.max(Math.abs(run.w) * run.r, Math.abs(run.z) * run.zr) : Math.hypot(run.vx, run.vy)) : 0) > CATCH_SPEED || panLeft * originScale > CATCH_LEFT || softLeft > CATCH_LEFT;
     const ends = (!!run || softPos.active) && !wheeling;
+    const wall = pts.size ? null : wallNow();
+    if (wall?.at) foundFar = run?.home?.to ?? Math.hypot(...wall.at);
     if (busy) {
       // (one finger more on a picture that another is still dragging: first the picture comes to where that one has it)
       if (pts.size > 0) { flush(); flushSoftDrag(); flushSoftPos(); }
@@ -1452,6 +1458,24 @@ export function attachPatternGestures(
   // Spin and pinch can finish on different frames of the same gesture.
   const travel = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
 
+  /** What a run goes no farther than: Unfold's (page-open-hand.js), or the inverted plane's own (euclid-chart.js, throwWall). */
+  const wallNow = () => D.wall ?? (D.kind === 'E' && D.euclidChart === 'inverted' ? throwWall(getEuclidGeom()) : null);
+  /**
+   * A throw that has the inverted plane past its wall comes back, or a few in a row would take it out of sight by their own strokes: to the wall, or to as far out as the stroke that threw it had found it, which is where a
+   * hand had put it. off: where infinity is, from the place that it comes to, px. Null where it is there.
+   */
+  function homeFrom({ at, most }) {
+    const far = Math.hypot(...at), over = far - Math.max(most, foundFar);
+    return over > 0.5 ? { off: at.map((v) => (v * over) / far), to: far - over } : null;
+  }
+  /** One frame of that: at first as the hand let go, and then back, and to rest without going past (a spring that is damped just so). */
+  function stepHome(r, dt) {
+    const k = Math.exp(-dt / HOMING), v = [r.vx, r.vy], w = r.home.off.map((x, i) => v[i] + x / HOMING), now = r.home.off.map((x, i) => (x + w[i] * dt) * k), step = now.map((x, i) => x - r.home.off[i]);
+    [r.vx, r.vy] = v.map((u, i) => (u - (w[i] * dt) / HOMING) * k);
+    r.home.off = now;
+    if (step[0] || step[1]) stepAnchoredS2(true, getEuclidGeom(), r.lastX, r.lastY, ...step, 'drag');
+    return Math.hypot(...now) < 0.3 && Math.hypot(r.vx, r.vy) < RUN_END ? endRun() : true;
+  }
   const endRun = () => { run = null; onPanEnd(); return false; };
   /** One frame of a run: it glides along a geodesic, with no filter that has to start up. */
   const stepRun = (now, dtOverrideMs = NaN) => {
@@ -1494,8 +1518,11 @@ export function attachPatternGestures(
       return true;
     }
     // (the picture is another stage's, and there is a place that it goes no farther than: before that the run slows down, and ends at it. wall: page-open-hand.js)
-    if (D.wall) {
-      const far = BRAKES * Math.hypot(run.vx, run.vy), room = D.wall.room(BRAKES * run.vx, BRAKES * run.vy);
+    const wall = wallNow();
+    if (wall) {
+      const far = BRAKES * Math.hypot(run.vx, run.vy), room = wall.room(BRAKES * run.vx, BRAKES * run.vy);
+      if (!run.home && room < BRAKES * RUN_END && wall.at) run.home = homeFrom(wall);
+      if (run.home) return stepHome(run, dt);
       if (room < far) { if (room < BRAKES * RUN_END) return endRun(); run.vx *= room / far; run.vy *= room / far; }
     }
     const speed = Math.hypot(run.vx, run.vy);
@@ -1529,7 +1556,7 @@ export function attachPatternGestures(
         run.vx *= 0.25; run.vy *= 0.25;
         if (Math.hypot(run.vx, run.vy) < RUN_END * 4) return endRun();
       }
-    } else if (D.kind === 'S' || (D.kind === 'E' && D.euclidChart === 'riemann')) {
+    } else if (D.kind === 'S' || (D.kind === 'E' && asBall(D.euclidChart))) {
       const isE = D.kind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
       const stepPxX = run.vx * far, stepPxY = run.vy * far;
       run.vx *= k; run.vy *= k;
@@ -1850,11 +1877,13 @@ export function attachPatternGestures(
         way.fresh = false;
         stepAnchoredHyp(wheelChart, ax, ay, sx, sy, way.straight, wasFresh, 'wheel');
       }
-    } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && wheelChart === 'riemann')) {
+    } else if ((wheelKind === 'S' && !isSheetChart(wheelChart)) || (wheelKind === 'E' && asBall(wheelChart))) {
       if (sx || sy) {
         const isE = wheelKind === 'E', Gs = isE ? getEuclidGeom() : getSphereGeom();
         const sc = Gs.originScale || getRpx();
-        stepAnchoredS2(isE, Gs, ax, ay, sx * sc, -sy * sc, 'wheel');
+        // (a trackpad's own run comes as the wheel's, and nothing tells it from the fingers: it comes to the same place, a sixth of what is left at a picture)
+        const wall = isE && !D.wall ? wallNow() : null, far = Math.hypot(sx, sy) * sc, held = wall ? Math.min(1, wall.room(sx, -sy) / (6 * far)) : 1;
+        stepAnchoredS2(isE, Gs, ax, ay, sx * sc * held, -sy * sc * held, 'wheel');
       }
     } else if (wheelKind !== 'B' && (sx || sy)) {
       const Ge = wheelKind === 'E' && wheelChart && wheelChart !== 'plane' ? getEuclidGeom() : null;

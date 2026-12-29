@@ -3,7 +3,7 @@
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts } from '../charts.js';
 import { PERIOD, roundRate } from '../clock.js';
-import { ORIGIN, TAU, placeOf } from '../math.js';
+import { ORIGIN, TAU, clamp, placeOf } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -46,6 +46,7 @@ export function update(old, patch) {
   const next = { ...old, ...fresh, ...settings, preview: -1 };
   next.dir ||= null;
   next.rate = roundRate(next.rate);
+  next.nozzle = clamp(Math.round(20 * next.nozzle) / 20, 0.1, 1) || 0.2;
   next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
   if (!next.path) throw Error('No such trajectory on this surface.');
   if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees

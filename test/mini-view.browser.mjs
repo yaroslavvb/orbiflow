@@ -319,10 +319,7 @@ await probe(async (open) => {
   const center = [left / 2, down / 2];
   // A disc stands beside the toolbar. Alone it has the window, and so has the band.
   const stands = (at) =>
-    desk.waitForFunction(
-      (at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01),
-      at,
-    );
+    desk.waitForFunction((at) => mini.frame().pose.center.every((x, i) => Math.abs(x - at[i]) < 0.01), at);
   const middleOfAll = [across / 2, down / 2];
   await stands(center);
   await desk.click('#bare');
@@ -341,6 +338,51 @@ await probe(async (open) => {
   await desk.click('#layers');
   await desk.click('#layers');
   assert.equal(await desk.evaluate(() => document.activeElement.tagName), 'BODY');
+  // Held down, also while its list is open, the key of the prints has the nozzle of the Jets under
+  // them. The arrows move it, and no other print has one.
+  await desk.click('#layers');
+  assert.equal(await desk.locator('#nozzle').count(), 0);
+  await desk.click('#layers', { delay: 650 });
+  assert.equal(await desk.locator('[data-print]').count(), prints.length);
+  assert.ok(await desk.isHidden('#nozzle'));
+  await desk.evaluate(() => mini.change({ print: 'jets' }));
+  assert.equal(await desk.inputValue('#nozzle input'), '0.2');
+  await desk.fill('#nozzle input', '1');
+  await has(() => /nozzle=1(&|$)/.test(mini.link()));
+  assert.equal(await desk.innerText('#nozzle output'), '1.00');
+  await desk.focus('#nozzle input');
+  await desk.keyboard.press('ArrowLeft');
+  await has(() => /nozzle=0\.95/.test(mini.link()));
+  // Two fingers going sideways over it take it along, by as much as they go. Up and down they scroll.
+  const slider = await desk.locator('#nozzle input').boundingBox();
+  await desk.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
+  await desk.mouse.wheel(0, 200);
+  for (let i = 0; i < 10; i++) await desk.mouse.wheel(slider.width / 20, 0);
+  await has(() => /nozzle=0\.5(&|$)/.test(mini.link()));
+  // A low window shows it too, and scrolls the prints behind it.
+  await desk.setViewportSize({ width: across, height: 300 });
+  const low = await desk.locator('#nozzle input').boundingBox();
+  const sheet = await desk.locator('#sheet').boundingBox();
+  assert.ok(low.height > 24 && low.y + low.height <= sheet.y + sheet.height, 'the slider is out of sight');
+  await desk.setViewportSize({ width: across, height: down });
+  await desk.evaluate(() => mini.change({ print: 'clocks', nozzle: 0.2 }));
+  assert.ok(!/nozzle/.test(await desk.evaluate(() => mini.link())));
+  // Held once more the key shuts what it had opened. After a slide by the mouse the keyboard is with the
+  // picture, and with the key if that had opened the list.
+  await desk.click('#layers', { delay: 650 });
+  assert.ok(await desk.isHidden('#sheet'));
+  await desk.evaluate(() => mini.change({ print: 'jets' }));
+  await desk.click('#layers', { delay: 650 });
+  await desk.click('#nozzle input');
+  assert.equal(await desk.evaluate(() => document.activeElement.type), 'range');
+  await desk.keyboard.press('Escape');
+  assert.equal(await desk.evaluate(() => document.activeElement.tagName), 'BODY');
+  await desk.focus('#layers');
+  await desk.keyboard.press('ArrowDown');
+  await desk.focus('#nozzle input');
+  await desk.keyboard.press('Escape');
+  assert.equal(await desk.evaluate(() => document.activeElement.id), 'layers');
+  await desk.evaluate(() => (document.activeElement.blur(), mini.change({ print: 'clocks', nozzle: 0.2 })));
   await desk.keyboard.press('g');
   await has(() => /marks=1/.test(mini.link()));
   await desk.keyboard.press('Space');

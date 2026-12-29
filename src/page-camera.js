@@ -5,6 +5,7 @@
 // geometries has its own way to be moved; on the hyperbolic plane every move goes through moveStep.
 //
 //   movePattern(from, to, …)     the point under the hand goes where the hand went, in the chart's own coordinates
+//   movePlane(dx, dy)            a flat pattern goes on its plane, in whatever chart that is seen
 //   turnPattern(p, angle, …)     about the point p; a hand turns Riemann's sphere about a place of it, as it is seen
 //   carryBy(M)                   the whole picture goes by the motion M;  placeAt(zoom, off)  it stands so near, its middle there
 //   moveStep(step, …)            one step of the hyperbolic plane (hyp.js, straightStep and its kin). One that would go
@@ -30,7 +31,7 @@ import { psuMul } from './vendor/psu.js';
 import { rosetteLocked, rosetteMiddle, rosetteTurn, rosetteShare } from './euclid-rosette.js';
 import { stepSphere, panPeirce } from './sphere.js';
 import { AIM, aimedStep, funnelDragStep } from './page-views.js';
-import { straightRim, isSheetChart } from './chart-kinds.js';
+import { straightRim, isSheetChart, asBall } from './chart-kinds.js';
 import { isRadialChart, radialIndex, radialLeash, radialParam } from './radial-chart.js';
 import { IN_SIGHT } from './place-hand.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
@@ -144,7 +145,7 @@ export function createPageCamera({ page, ask, parts }) {
   function fenceFlat() {
     const m = page.view.m;
     if (isRosette(m)) { const [halfW, halfH] = disc.halfE(); return fence(m, halfW, halfH); }
-    const r = disc.Rpx() / disc.scaleE;
+    const r = (disc.RpxBase() * page.view.patZoom) / disc.scaleE;
     return fence(m, r, r);
   }
   /** The marks of the cut to come go with the plane. */
@@ -168,6 +169,8 @@ export function createPageCamera({ page, ask, parts }) {
     disc.carryFlat(dx, dy); page.view.movedAt = performance.now();
     markPatternDirty();
   }
+  /** The plane itself goes, in whatever chart it is seen and whatever a hand does there: by Play, on the inverted plane. */
+  const movePlane = (dx, dy) => { page.hand.probedSlideId = null; page.view.moves++; slidePlane(dx, dy); };
   /** On the ring a turn of it is a slide of the strip that is laid round it. */
   function slideRing(turn, counts) {
     page.view.moves++;
@@ -181,7 +184,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   function slideFlat(from, to) {
     const ec = activeEuclidChart(), dx = to[0] - from[0], dy = to[1] - from[1];
-    if (ec === 'riemann') rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
+    if (asBall(ec)) rollRiemann(stepRiemannView(page.view.riemannView, from, to), Math.hypot(dx, dy));
     else if (ec === 'ring') slideRing(wrapPi(dx), true);
     else if (!lockedRosette()) slidePlane(dx, dy);
     else {
@@ -205,7 +208,7 @@ export function createPageCamera({ page, ask, parts }) {
   function turnFlat(p, a, free, own, rotation) {
     const ec = activeEuclidChart();
     if (!free) {
-      if (ec === 'riemann') { rollRiemann(spinRiemannView(page.view.riemannView, a, p)); return; }
+      if (asBall(ec)) { rollRiemann(spinRiemannView(page.view.riemannView, a, p)); return; }
       if (ec === 'ring') { slideRing(-a, false); return; }
       if (isFrieze(page.view.m)) return;
       if (!own && lockedRosette()) {
@@ -476,7 +479,7 @@ export function createPageCamera({ page, ask, parts }) {
   function markZoomDirty() {
     if (stageAlone()) return;
     const m = page.view.m, alone = parts.loop.isFluidBare() && parts.loop.isBareFluidRimCurrent();
-    if (alone || (!!m && m.kind === 'E' && activeEuclidChart() === 'riemann')) page.pane.scStale = true;
+    if (alone || (!!m && m.kind === 'E' && asBall(activeEuclidChart()))) page.pane.scStale = true;
     if (alone) fluid.setNeedsRender(true); else fluid.markDirty();
     page.pane.dirty2 = true;
     page.view.movedAt = performance.now();
@@ -771,5 +774,5 @@ export function createPageCamera({ page, ask, parts }) {
     return page.view.patZoom;
   }
 
-  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
+  return { clocksCam, clocksCamAnew, standAnew, fenceFlat, movePattern, movePlane, turnPattern, moveStep, carryBy, placeAt, movePlace, applyDeepShift, standInPane, zoomPattern, zoomEnd, setZoom };
 }
