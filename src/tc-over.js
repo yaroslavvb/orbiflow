@@ -622,7 +622,7 @@ export function createTcOverlay(deps) {
     const reach = typeof disc.radius === 'function' ? disc.radius() : kind === 'E' ? 40 : 7;
     const lineReach = globe && globe.subtype === 'wallpaper' ? riemannLineRadius(globe) * Math.sqrt(Math.max(1, Math.min(150, globe.zoom / 8))) : reach;
     // (the chart as it stands, asked once: the pane reckons it anew for each point that it is asked for, and there are thousands. A ball's sheets show a point more than once, and which of its places is meant is the pane's to say)
-    const chart = kind === 'S' ? null : geomOf(disc, GEOM[kind]), put = !chart ? (p) => disc.toScreen(p) : kind === 'H' ? (p) => project(chart, p) : (p) => projectEuclid(chart, p);
+    const chart = kind === 'S' ? null : geomOf(disc, GEOM[kind]), put = !chart ? (p) => disc.toScreen(p) : kind === 'H' ? (p) => project(chart, p) : (p) => projectEuclid(chart, p), ring = chart && kind === 'H' && isRingGeom(chart) ? chart : null;
     const toPicModel = (x) => toPic(kind === 'H' ? onH(h ? apply3(h, x) : x) : h ? apply3(h, x) : x);
     return {
       /** The matrix that takes a point of the generators' frame to the picture's; and the symmetry that is in it. */
@@ -640,7 +640,8 @@ export function createTcOverlay(deps) {
       reach,
       lineReach,
       // (and how far a line of the hyperbolic plane is looked for. A tube's ring goes round by its one line, and that is laid once: over itself it was twice as strong by the seam)
-      lineFar: chart && kind === 'H' && isRingGeom(chart) ? chart.half : reach + 1.5,
+      lineFar: ring ? ring.half : reach + 1.5,
+      round: ring && { T: h ? mul3(to, h) : to, len: ring.len, repeats: ring.repeats },
       globe,
       // (the projective disc and Riemann's sphere show the plane to its end; the chart of a rosette's radii has none of its centre)
       long: kind === 'E' && (asBall(disc.euclidChart) || disc.euclidChart === 'proj'),
@@ -735,9 +736,9 @@ export function createTcOverlay(deps) {
     const most = fig.wall && kind === 'E' && !mp.globe && disc.euclidChart !== 'ring' ? 2400 : MOST;
     if (walked && !(walk.grp === grp && walk.key === key && walk.most === most)) {
       const from = mp.limb ? walkPlaces(W, H, mp.limb).map(mp.back).filter(Boolean) : mid;
-      walk = { grp, key, most, list: copiesInView(grp, mp.at, W, H, from, most) };
+      walk = { grp, key, most, list: copiesInView(grp, mp.at, W, H, from, most, mp.round) };
     }
-    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list, was && was.grp === grp ? was : null, mp.since);
+    const list = walked ? walk.list : [], found = figureCopies(grp, fig, list, was && was.grp === grp ? was : null, mp.since, mp.round);
     const own = fig.line && !fig.wall && kind === 'E' ? fig.line : null;
     for (const l of flat) {
       if (!own || Math.hypot(l.n[0] - own.n[0], l.n[1] - own.n[1]) > 1e-6 || Math.abs(l.c - own.c) > 1e-6 * set.scale) {
@@ -1083,7 +1084,9 @@ export function createTcOverlay(deps) {
       const list = [], crowd = Math.max(mp.globe ? 9 : Math.max(16, Math.sqrt((W * H) / (0.8 * MOST))), 1.1 * c.least);
       const refPx = c.px > 1 ? Math.max(28, c.px) : 0, radius = (px) => (refPx > 0 ? markLocalRadius(px, refPx, 0.2, { maxR: copy.mark, fadeLo: 0, fadeHi: 0.1 }).r : Math.min(copy.mark, 0.2 * px));
       // (of the hundreds that there are in a picture in motion those few are looked at that it shows)
-      const of = flat && c.marks[0]?.near?.[2] ? { list: c.marks, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6, screw }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
+      // (how far a mark's own point stands from its centre: at every copy as far as here, and far round a tube's ring its numbers there no longer say it)
+      const apart = fig.near ? Math.max(1e-9, gapOf(kind, fig.centre, fig.near[0])) : 1;
+      const of = flat && c.marks[0]?.near?.[2] ? { list: c.marks, apart, kind, G: geomOf(disc, GEOM[kind]), W, H, to: mp.to, at, step: set.step, least: crowd, look: { order: n, core: sizeOf({ R: 1 }), edge: 2.6, screw }, ink } : null, seen = of && litCopies.marksIn(shutter, of);
       // (what the pane has laid is as strong as its marks are, and left to it, all but the tails. But where its marks are specks, those of a wallpaper that is seen from farther off and those about the middle of the inverted plane, a copy is laid over them: from a fifth larger than they are on, and by and by as large as it is
       // elsewhere. Until Tue 29 Dec 2026 nothing was, for a day: at three times the zoom 3 of the 30 copies of the 4 of 442 were seen there)
       const specks = !!paneMark && (disc.euclidChart === 'plane' || disc.euclidChart === 'inverted');
@@ -1102,7 +1105,7 @@ export function createTcOverlay(deps) {
       else for (const k of seen ? seen.map((t) => c.marks[t.i]) : c.marks) {
         const s = at(k.centre), q = s && k.near ? at(k.near[0]) : null;
         if (!s && !peirceG) continue;
-        const px = peirceG ? peirceG.S * set.step * 0.7 : (q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / Math.max(1e-9, gapOf(kind, k.centre, k.near[0])) : 1e9);
+        const px = peirceG ? peirceG.S * set.step * 0.7 : (q ? (set.step * Math.hypot(q[0] - s[0], q[1] - s[1])) / apart : 1e9);
         const alpha = copyAlpha(px, crowd, 1.8 * crowd);
         if (!(alpha > 0.02)) continue;
         const { R, alpha: strong } = layAs(k, px, alpha), ms = marksAt(k, R, strong);

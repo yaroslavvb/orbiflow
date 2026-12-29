@@ -10,7 +10,7 @@
 
 import { mdot as mink } from './hyp.js';
 import { step as pointAlong } from './draw-geom.js';
-import { onH, gapOf } from './tc-group.js';
+import { onH } from './tc-group.js';
 import { footH, traceCurve } from './tc-copies.js';
 import { hypBasePx, hypArrowSpec, euclidArrowSpec, markMost, mirrorPen, polylineArrowPlacements } from './marks.js';
 import { projectInto } from './chart.js';
@@ -236,14 +236,14 @@ export function createLitCopies() {
   /**
    * Of the copies `list` = [{ centre, near }…] of a turn's mark those that a picture shows, as layLines has lines: [{ i, x, y, px, alpha, dx, dy }…], which of the list, where on the canvas, how large a step of the surface is there, how strong it is and its way back. `least`: as large as this a step is where a copy is drawn at all, px.
    */
-  function marksIn(shutter, { list, kind, G, W, H, to, step, least }) {
-    if (!turns || turns.list !== list) turns = { list, at: Float64Array.from(list.flatMap(({ centre, near }) => [centre, near[0], near[2]].flatMap((p) => [p[0], p[1], p[2] ?? 1]))), gap: list.map(({ centre, near }) => Math.max(1e-9, gapOf(kind, centre, near[0]))) };
-    const { at: P, gap } = turns, pad = 20 + Math.min(400, shutter.stepPx * shutter.steps), out = [];
+  function marksIn(shutter, { list, apart, kind, G, W, H, to, step, least }) {
+    if (!turns || turns.list !== list) turns = { list, at: Float64Array.from(list.flatMap(({ centre, near }) => [centre, near[0], near[2]].flatMap((p) => [p[0], p[1], p[2] ?? 1]))) };
+    const { at: P } = turns, pad = 20 + Math.min(400, shutter.stepPx * shutter.steps), out = [];
     for (let i = 0; i < list.length; i++) {
       put(kind, G, to, P, 9 * i); const x = s[0], y = s[1];
       if (!(x > -pad && x < W + pad && y > -pad && y < H + pad)) continue;
       shutter.straightBack(q, x, y, back);
-      put(kind, G, to, P, 9 * i + 3); const px = (step * Math.sqrt((s[0] - x) ** 2 + (s[1] - y) ** 2)) / gap[i], alpha = copyAlpha(px, least, 1.8 * least);
+      put(kind, G, to, P, 9 * i + 3); const px = (step * Math.sqrt((s[0] - x) ** 2 + (s[1] - y) ** 2)) / apart, alpha = copyAlpha(px, least, 1.8 * least);
       if (alpha > 0.02) out.push({ i, x, y, px, alpha, dx: back[0], dy: back[1] });
     }
     return out;

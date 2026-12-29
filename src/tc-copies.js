@@ -16,6 +16,8 @@ import { mdot as mink, mcross } from './hyp.js';
 import { apply3, mul3, invIso, moveOf, fixOf, flipsIso, riseOf, dot3, cross3, unit3, squareTo, onH } from './tc-group.js';
 import { step as pointAlong } from './draw-geom.js';
 import { clockCopies } from './clocks.js';
+import { copiesRound } from './ring-copies.js';
+import { alongRing } from './ring-chart.js';
 import { tcLocate } from './tc-kernel.js';
 import { otherSide, screwTails } from './marks.js';
 import { combine3, wrapPi } from './gl-math.js';
@@ -88,9 +90,10 @@ const LEAST_COPY = 5;
 /**
  * The copies of the piece that the picture shows: [{ M }…], the largest first. `at(x)`: where a point of the model is
  * drawn (css px of the canvas, or null); `W`, `H`: the canvas; `from`: a point of the model in the picture's middle, or
- * a list of points to begin at, where the middle may show nothing large enough (walkPlaces, clocks.js).
+ * a list of points to begin at, where the middle may show nothing large enough (walkPlaces, clocks.js). `round`: on a tube's
+ * ring what goes round that, and the frame of the generators to the picture's: { T, len, repeats } (ring-copies.js, copiesRound).
  */
-export function copiesInView(grp, at, W, H, from = null, most = 900) {
+export function copiesInView(grp, at, W, H, from = null, most = 900, round = null) {
   const set = walkOf(grp);
   if (!set.walls.length) return [];
   if (fewCopies(grp)) return clockCopies(set, () => 1, null, 600);
@@ -113,6 +116,7 @@ export function copiesInView(grp, at, W, H, from = null, most = 900) {
     taken.add(spot);
     return onScr ? Math.min(px, 1e6) : Math.min(px * 0.01, LEAST_COPY - 0.1);
   };
+  if (round) return copiesRound({ ...set, tc: set }, round.T, round, keep);
   const seeds = (!from || !from.length ? [] : Array.isArray(from[0]) ? from : [from]).map((x) => ({ M: tcLocate(set, x).g, vi: 0 }));
   return clockCopies(set, keep, seeds, most);
 }
@@ -175,6 +179,7 @@ const upright = (n) => { const s = Math.abs(n[0]) > 1e-6 ? n[0] : Math.abs(n[1])
 
 // (a thing is known by its numbers on a grid of no round size, so that none of those that turn up falls between two)
 const GRID = 1.3717e-4;
+const SAME_ON_RING = 0.02;
 const keyOf = (v, unit = GRID) => v.map((x) => Math.round(x / unit)).join(',');
 const ptKey = (kind, v, unit) => keyOf(v, kind === 'H' ? unit * Math.max(1, Math.abs(v[2] || 0)) : unit);
 const lineKey = (kind, l, scale) => (kind === 'E' ? keyOf(l.n) + '|' + Math.round(l.c / (GRID * scale)) : keyOf(l));
@@ -254,10 +259,18 @@ const alongH = (n, [a, b]) => { const { d } = footH(n, a); return mink(onH(b), d
  * `was`: what this gave for the picture before. A line that was in it goes the way that it went: where a symmetry of the surface turns a line round, as a mirror across it does, a glide along it goes either way, and which of them it is is only
  * which copy of the piece is met first. (Until Mon 28 Dec 2026 its arrowheads turned round now and then as the picture went on.) `since`: the frame is another one than that of `was`, for another copy of the piece lies in the middle now: what is at x there is at since x here.
  */
-export function figureCopies(grp, fig, list, was = null, since = null) {
+export function figureCopies(grp, fig, list, was = null, since = null, round = null) {
   const kind = grp.kind, fix = fixOf(kind), scale = grp.scale || 1, out = { lines: [], lineDirs: [], ways: [], walls: [], marks: [], horos: [], went: new Map() };
   const seen = new Set(), unit = kind === 'E' ? GRID * scale : GRID;
   const once = (tag, key) => { const k = tag + key; if (seen.has(k)) return false; seen.add(k); return true; };
+  /**
+   * On a tube's ring, `round` as copiesInView has it, a thing is known by where its points stand along the waist and off it, to a fiftieth of a unit: what is a whole round on is the same, and by their own numbers (ptKey) two walls that lie five units off and
+   * more, one behind the other, are one.
+   */
+  const stood = [], whole = round ? round.len * round.repeats : 0, placeOn = (x) => { const p = onH(apply3(round.T, x)); return [alongRing(p), p[1]]; };
+  const isThere = (a, b) => a.every(([s, h], i) => { const by = s - b[i][0]; return Math.abs(h - b[i][1]) < SAME_ON_RING && Math.abs(by - whole * Math.round(by / whole)) < SAME_ON_RING; });
+  const onceThere = (tag, ...xs) => { const at = xs.map(placeOn).sort((a, b) => a[0] - b[0]); if (stood.some((o) => o.tag === tag && isThere(o.at, at))) return false; stood.push({ tag, at }); return true; };
+  const oncePoint = (c) => (round ? onceThere('c', c) : once('c', keyOf(c, unit))), onceWall = (w) => (round && w.type === 'seg' ? onceThere('W', w.a, w.b) : once('W', wallKey(kind, w, unit)));
   const back = since && was ? invIso(kind, since) : null;
   /** Two points of the line n, of the copy C: its arrowheads are counted from the first, and point to the second. As they were; and once the first is FAR_OFF, two of this copy's own, the same way round. */
   const dirOf = (n, key, C) => {
@@ -266,12 +279,13 @@ export function figureCopies(grp, fig, list, was = null, since = null) {
     return !went || alongH(n, own) === alongH(n, went) ? own : [own[0], onH(own[0].map((v, i) => -2 * mink(own[0], own[1]) * v - own[1][i]))];
   };
   if (fig.line) once('l', lineKey(kind, fig.line, scale));
-  if (fig.wall) once('W', wallKey(kind, fig.wall, unit));
-  if (fig.centre) once('c', keyOf(fig.centre, unit));
+  if (fig.wall) onceWall(fig.wall);
+  if (fig.centre) oncePoint(fig.centre);
   if (fig.way) once('w', keyOf(fig.way[0], unit));
   if (fig.horo) once('h', keyOf(fig.horo.n));
   for (const { M: C } of list) {
-    if (fig.line && kind !== 'E') {
+    // (every line that a generator of a tube goes along is its waist, and round the ring there is one)
+    if (fig.line && kind !== 'E' && !round) {
       const n = upright(apply3(C, fig.line)), key = lineKey(kind, n, scale);
       if (once('l', key)) {
         const dir = fig.lineDir ? dirOf(n, key, C) : null;
@@ -282,11 +296,11 @@ export function figureCopies(grp, fig, list, was = null, since = null) {
     }
     if (fig.wall) {
       const w = mapWall(kind, fix, C, fig.wall);
-      if (once('W', wallKey(kind, w, unit))) out.walls.push(w);
+      if (onceWall(w)) out.walls.push(round ? { ...w, of: fig.wall, C } : w);
     }
     if (fig.centre) {
       const c = fix(apply3(C, fig.centre));
-      if (once('c', keyOf(c, unit))) out.marks.push({ centre: c, near: fig.near ? fig.near.map((x) => fix(apply3(C, x))) : null, C });
+      if (oncePoint(c)) out.marks.push({ centre: c, near: fig.near ? fig.near.map((x) => fix(apply3(C, x))) : null, C });
     }
     if (fig.way) { const a = fix(apply3(C, fig.way[0])); if (once('w', keyOf(a, unit))) out.ways.push([a, fix(apply3(C, fig.way[1]))]); }
     if (fig.horo) { const n = apply3(C, fig.horo.n); if (once('h', keyOf(n))) out.horos.push({ n, C }); }
@@ -407,6 +421,8 @@ export function lineCurve(kind, line, o, reach, long = false, dir = null) {
  */
 export function wallCurve(kind, wall, o, reach, long = false) {
   if (!wall) return null;
+  // (a copy round a tube's ring is the one at the top, carried there: twenty units off its own two ends no longer say how long it is)
+  if (wall.of) { const c = wallCurve(kind, wall.of, wall.of.a, Infinity, long); return c && { ...c, f: (s) => onH(apply3(wall.C, c.f(s))) }; }
   if (wall.type === 'seg') {
     const a = wall.a, b = wall.b;
     if (kind === 'E') {

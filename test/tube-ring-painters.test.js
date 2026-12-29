@@ -11,7 +11,7 @@ import { KEPT_FS } from '../src/chain-gl-kept.js';
 import { genExp4 } from '../src/chain-gl-geom.js';
 import { fadeZ } from '../src/chain-gl-insts.js';
 import { largestPx, middleScale } from '../src/chain-gl-ribbons.js';
-import { waistLength } from '../src/band-line.js';
+import { standOnBand, waistLength } from '../src/band-line.js';
 import { makeModel, setLen } from '../src/model.js';
 import { baseFluidDomain, picToPieceRaw, tcSetRetryMs } from '../src/fluid-domain.js';
 import { tcGroup, tcLocate } from '../src/tc-kernel.js';
@@ -26,7 +26,8 @@ import { foldAt, foldOf, foldPicture } from '../src/clocks-fold-gl.js';
 import * as MARKS from '../src/marks.js';
 import { hypArrowSpec, hypBasePx, hypLineArrowPlacements, markArrowOpts, markRefScale, mirrorInk4, mirrorPen, screenScaleAt } from '../src/marks.js';
 import { arrowPeriod } from '../src/lit-copies.js';
-import { overlayClipOf } from '../src/tc-over.js';
+import { overlayClipOf, tcGenShapes } from '../src/tc-over.js';
+import { copiesInView, figureCopies, figureOf, traceCurve, wallCurve } from '../src/tc-copies.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { apply, bandPoint, dist, mdot, mul, rot, tx, ty } from '../src/hyp.js';
 import { genLog, so21StepToPSU } from '../src/vendor/motion/motion-60hz.js';
@@ -255,5 +256,34 @@ test('the marks: the arrows of the waist stand all round it, evenly, each once h
     const clip = overlayClipOf('H', { hypGeom: () => G }), whole = (2 * G.half) / arrowPeriod('H', G, G.zoom, 85);
     assert.ok(clip.type === 'circle' && clip.r === G.Rpx && Math.abs(clip.hole - holeRadius(G)) < 1e-9 && Math.abs(whole - Math.round(whole)) < 1e-9, what);
   });
+});
+
+// (f∗'s mirror is the waist, and it is lit a repeat of it after the other: the one at the bottom was missing, for the ways to two far ends of a wall were one way. And from a Length of 5 on the copies past the seam were laid beside their places)
+test('what is lit is laid all the way round, each copy once and where it is: the walls of f∗\'s mirror meet, and the marks of 22f stand at its points', () => {
+  for (const sig of TUBES) for (const len of [0.8, 2.4, 5, 7]) {
+    const m = tubeOf(sig, len); standOnBand(m); setRingRound(waistLength(m));
+    const G = chartGeom('ring', 1427, 963, 0, 1), base = baseFluidDomain(m), grp = tcGroup(base), A = picToPieceRaw(m, base), T = invIso('H', A), what = `${sig}, ${len} long`;
+    const at = (x) => { const q = apply3(T, x), z = [q[0], q[1], Math.hypot(1, q[0], q[1])], s = project(G, z); return s && [s[0], s[1], z]; }, along = (x) => alongRing(apply3(T, x));
+    const round = { T, len: G.len, repeats: G.repeats }, list = copiesInView(grp, at, G.W, G.H, apply3(A, [0, 0, 1]), 900, round), places = list.map((c) => apply3(c.M, grp.p0));
+    // (as many as a repeat has pieces: f∗'s and f×'s two, 22f's two, ff's one; none past the seam by more than a piece, and none twice)
+    assert.equal(list.length, 8 * (sig === 'ff' ? 1 : 2), `${what}: ${list.length} copies`);
+    assert.ok(places.every((p) => Math.abs(along(p)) < G.half + 1e-6 + 0.5 * G.len), `${what}: ${places.map(along)}`);
+    for (const g of grp.std) {
+      const fig = figureOf('H', grp.p0, g.M, tcGenShapes('H', grp.p0, grp.faces, g.M)), found = figureCopies(grp, fig, list, null, null, round);
+      if (fig.wall) {
+        // (the wall itself, which the figure has, and its copies: end to end, once round)
+        const ends = [fig.wall, ...found.walls].map(({ a, b }) => [along(a), along(b)].sort((x, y) => x - y)).sort((x, y) => x[0] - y[0]);
+        assert.equal(ends.length, 8, `${what}: ${ends.length} walls`);
+        // (and drawn: each a stretch of the waist's circle, an eighth of it)
+        for (const w of [fig.wall, ...found.walls]) { const c = wallCurve('H', w, apply3(A, [0, 0, 1]), G.half), t = c && traceCurve(c, at, G.W, G.H); assert.ok(t && Math.abs(t.long / ((Math.PI / 4) * waistRadius(G)) - 1) < 2e-3 && t.rows.length === 1 && t.rows[0].every(([x, y]) => Math.abs(Math.hypot(x - G.cx, y - G.cy) - waistRadius(G)) < 0.3), `${what}: the wall from ${along(w.a)} is ${t && t.long} px long`); }
+        ends.forEach(([a, b], i) => assert.ok(Math.abs(b - a - G.len) < 1e-3 * G.len && Math.abs((ends[(i + 1) % 8][0] + (i === 7 ? 2 * G.half : 0)) - b) < 2e-3 * G.len, `${what}: a wall from ${a} to ${b}, and the next from ${ends[(i + 1) % 8][0]}`));
+      }
+      if (fig.centre) {
+        const marks = [fig.centre, ...found.marks.map((x) => x.centre)].map(along).sort((x, y) => x - y);
+        assert.equal(marks.length, 8, `${what}: ${marks.length} marks`);
+        marks.forEach((x, i) => assert.ok(i === 0 || Math.abs(x - marks[i - 1] - G.len) < 1e-4 * G.len, `${what}: marks at ${marks}`));
+      }
+    }
+  }
 });
 test.after(() => setRingRound(2.4));
