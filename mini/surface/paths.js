@@ -8,7 +8,7 @@
 //   place      the one that it goes round
 //   generator  the number of the one that it follows
 import { PERIOD } from '../clock.js';
-import { ORIGIN, TAU, apply, compose, horo, leastBy, rotation } from '../math.js';
+import { ORIGIN, TAU, apply, compose, horo, leastBy, placeOf, rotation } from '../math.js';
 import { axisFrame, describeIso, keeps } from '../motions.js';
 import { motionName, numbered, placeName, plain } from '../names.js';
 
@@ -83,4 +83,27 @@ export function pathsOf(scene) {
   add('spin', world, (n) => rotation(n * TAU), { name: plain('Spin') });
   // Paths that share an id get a number after it.
   return numbered(list, 'id', (path, i) => ({ ...path, id: path.id + '.' + i }));
+}
+
+const named = ({ paths }, id) => paths.find((path) => path.id === id);
+// The first path of a surface is its glide, if it has one. In a mirror triangle any other would just turn about the center.
+function first(scene) {
+  const path = named(scene, 'glide') ?? scene.paths[0];
+  return { ...path, motion: path.unasked ?? path.motion };
+}
+// An angle tells where the picture goes, as in the full app, and the view goes against it. It is measured in the
+// viewer's frame, after any pan or turn. Go as fast as along the first path, where that leads anywhere.
+function bearing(scene, degrees) {
+  const { G, radius } = scene;
+  const speed = 1e3 * G.dist(ORIGIN, placeOf(first(scene).motion(1e-3))) || (4 * radius) / PERIOD;
+  return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
+}
+// The path that a direction tells, by its name or by an angle. Without one a plane slides along the shortest slide of
+// its lattice, as in the full app, and the ball over it rolls so. The other surfaces go along their first path.
+export function pathFor(scene, dir) {
+  const { paths, figure, shortest } = scene;
+  if (dir == null) return shortest == null || figure ? first(scene) : bearing(scene, shortest);
+  // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
+  if (figure) return named(scene, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
+  return named(scene, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
 }

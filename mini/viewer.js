@@ -98,10 +98,9 @@ export function viewer(canvas, display, changed) {
     change({ dir, placeId: null, path: way });
     if (!way && state.path.frame && !state.scene.figure) reset(dir && eye.pose().zoom);
   }
-  // A flick aims Play, unless that only turns the picture. A strip or a rosette has two ways.
+  // A flick aims Play, unless that only turns the picture. What goes only two ways takes the nearer one.
   function aim(angle) {
-    if (state.scene.figure) follow(Math.abs(angle) > 90 ? 'ccw' : 'cw');
-    else if (angleBetween(angle, play.bearing() ?? angle) > 6)
+    if (state.scene.figure || angleBetween(angle, play.bearing() ?? angle) > 6)
       change({ dir: String(degrees(angle)), placeId: null });
   }
   function preview(generator) {

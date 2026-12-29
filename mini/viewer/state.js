@@ -2,8 +2,8 @@
 // path or a place, out of the lists that the surface offers. A patch names them by
 // id. update makes the next state of it, or fails and leaves this one alone.
 import { charts } from '../charts.js';
-import { PERIOD, roundRate } from '../clock.js';
-import { ORIGIN, TAU, clamp, placeOf } from '../math.js';
+import { roundRate } from '../clock.js';
+import { clamp } from '../math.js';
 import { prints } from '../prints.js';
 import { surface } from '../surface.js';
 import { assign } from '../time-color.js';
@@ -17,28 +17,6 @@ function offers(scene) {
   const kind = scene.figure ?? scene.kind;
   const own = charts.filter((c) => c.kind === kind && (!c.opposite || scene.opposite));
   return { scene, dir: null, placeId: null, charts: own };
-}
-
-// The first path of a surface is its glide, if it has one. In a mirror triangle any other would just turn about the center.
-function first({ paths }) {
-  const path = find(paths, 'glide') ?? paths[0];
-  return { ...path, motion: path.unasked ?? path.motion };
-}
-// A dial angle tells where the picture goes, as in the full app, and the view goes against it. It is measured in the
-// viewer's frame, after any pan or turn. Go as fast as along the first path, where that leads anywhere.
-function bearing(scene, degrees) {
-  const { G, radius } = scene;
-  const speed = 1e3 * G.dist(ORIGIN, placeOf(first(scene).motion(1e-3))) || (4 * radius) / PERIOD;
-  return { bearing: degrees, motion: (seconds) => G.slide(-speed * seconds, (degrees * TAU) / 360) };
-}
-// When nobody has chosen a path a plane slides along the shortest slide of its lattice, as in the full app, and the ball
-// over it rolls so. The other surfaces go along their first path.
-function pathOf({ scene, dir }) {
-  const { paths, figure, shortest } = scene;
-  if (dir == null) return shortest == null || figure ? first(scene) : bearing(scene, shortest);
-  // A strip or a rosette has two ways. The full app also says them in degrees, or by a motion to the right.
-  if (figure) return find(paths, dir) ?? paths[Math.cos((dir * TAU) / 360) < 0 ? 0 : 1];
-  return find(paths, dir) ?? (/^\d{1,3}$/.test(dir) && dir < 360 ? bearing(scene, +dir) : null);
 }
 
 export function update(old, patch) {
@@ -59,7 +37,7 @@ export function update(old, patch) {
   next.print = find(prints, print) ?? prints[0];
   const shown = find(next.charts, chart) ?? next.charts[0];
   next.chart = { ...shown, ...shown.on?.(next.scene, next.tc) };
-  next.path = patch.path ?? (fresh || 'dir' in patch ? pathOf(next) : old.path);
+  next.path = patch.path ?? (fresh || 'dir' in patch ? next.scene.pathOf(next.dir) : old.path);
   if (!next.path) throw Error('No such trajectory on this surface.');
   if (next.dir) next.dir = next.path.id ?? next.dir; // one of two ways may come in degrees
   return next;

@@ -8,7 +8,7 @@ import { cellOf } from './surface/cell.js';
 import { flat } from './surface/flat.js';
 import { hyperbolic } from './surface/hyperbolic.js';
 import { marksOf } from './surface/marks.js';
-import { pathsOf } from './surface/paths.js';
+import { pathFor, pathsOf } from './surface/paths.js';
 import { placesOf } from './surface/places.js';
 import { presentation } from './surface/presentation.js';
 import { shaderOf } from './surface/shader.js';
@@ -53,5 +53,6 @@ export function surface(text) {
   const names = namesOf({ ...scene, places });
   const generators = scene.generators.map((g, i) => ({ ...g, name: names[i] }));
   const paths = pathsOf({ ...scene, generators, places });
-  return { ...scene, ...shaderOf(scene), generators, places, paths, marks: marksOf(scene) };
+  const pathOf = (dir) => pathFor({ ...scene, paths }, dir);
+  return { ...scene, ...shaderOf(scene), generators, places, paths, pathOf, marks: marksOf(scene) };
 }
