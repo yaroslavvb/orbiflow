@@ -186,8 +186,8 @@ export function markArrowOpts(kind, G, scaleE, most, pen = 1) {
  * half the way to the nearest other marked point of the picture's list (a copy of another cone point or of itself, a
  * mirror's corner), and MARK_UNIT at most. (A cusp and a handle's waist are listed by one place a turn, where their
  * commas stand: places of no meaning to a neighbour, so they are not counted. On 23∞ the cusp's stood 0.15 from the
- * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.08 of a
- * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.036.
+ * point of order 3 and shrank its triangle to a speck.) On 3333 every point has room and its mark is 0.16 of a
+ * unit; on 237, whose points of orders 2 and 3 are 0.28 apart, theirs are 0.07.
  * Read off the copy of each point nearest the picture's middle; every copy has the same answer, and it moves smoothly
  * with every Length and Twist, so no mark changes size at a stroke.
  *   cones   the picture's list [{ f, p, port?, corner? }] (p: a point of the hyperboloid, or of the plane)
