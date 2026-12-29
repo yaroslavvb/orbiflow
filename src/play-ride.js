@@ -13,7 +13,7 @@
 //   axis             S: the axis the globe turns about, as it is seen; and E on Riemann's sphere, beside the t, the spin or
 //                    the orbit that it was on the plane
 //   kin, over        S: the kind of center that the way leads from and to, and what is left of the turn by which the ball is led over to it (play-ball.js); null
-//   about            S: along any other way the kind that the dial is about meanwhile (kinOf, play-ball.js)
+//   about            S: the kind that the dial is about along any other way: that of the center nearest to the middle as Play set out (kinOf, play-ball.js)
 // and of what it goes along:
 //   sense            1, or -1 the other way about (horo, orbit and spin; else F, t or axis is turned round itself)
 //   len              how far it is until the pattern stands as it stood; 0 where it never does, or nobody has looked
@@ -71,7 +71,6 @@ export const rideLine = (line) => ({
   axis: line.axis,
   kin: line.kin || null,
   over: line.over ? { about: line.over.about, by: line.over.by } : null,
-  about: line.about || null,
   spin: !!line.spin,
   pan: !!line.pan,
   horo: !!line.horo,

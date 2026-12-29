@@ -89,10 +89,8 @@ function kinHere({ st }) {
   const here = nearest(all.filter(({ f }) => has.get(f)), st.view.slice(6));
   return here && 'f' + here.f;
 }
-/**
- * While Play goes the dial stays with one kind of center, or its dots would be others at every press, and every second or so. It is that of the way, or along any other the one that was nearest as the dial first asked, kept with the slide (`about`). At rest it is whichever is nearest: null.
- */
-export const kinOf = (m, q) => (q ? q.kin ?? (q.about ??= kinHere(m)) : null);
+/** While Play goes the dial stays with one kind of center, or its dots would be others at every press, and every second or so. It is that of the way, or along any other the one that was nearest as Play set out, kept with the slide (`about`). At rest it is whichever is nearest: null. */
+export const kinOf = (m, q) => (q ? q.kin ?? q.about ?? kinHere(m) : null);
 
 /** On a sheet of the ball it is where the sheet goes; and of a line that the ball is still led over to, where it goes at the end. */
 export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : over ? apply3(turned(over), axis) : axis);

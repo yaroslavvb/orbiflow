@@ -47,12 +47,18 @@ section('his notes of Sun 27 Dec 2026, 20:23 and 20:27, on a ball: the dial has 
       await P.mouse.click(...await spotOf(P, told.at)); await P.waitForFunction(() => { const p = window.orbiflow.play(); return p && !p.over && Math.abs(p.axis[2]) < 1e-9; }, null, { timeout: 15000 }).catch(() => {});
       const led = await rideOf(P); ok(led.aside < 1e-9 && led.over === 0, `${sig}: pressed again it leads the ball back`, JSON.stringify(led));
       // (his note of 8 Dec: "Every time I press play and stop, it starts scrolling in a different direction". Half way to the next center he presses another dot, and while the ball is led over to that way he stops Play: Space puts the card away, and stops it. Set going again it goes on to the same way)
-      await waitFrames(P, 100); const off = (await dialOf(P)).filter(({ on }) => !on), other = off.filter(({ line }) => line)[1] ?? off[1]; await P.mouse.click(...await spotOf(P, other.at)); await waitFrames(P, 8);
+      await P.waitForFunction(() => Math.min(...window.orbiflow.scene().cones.filter((c) => c.f === 0).map((c) => 2 * Math.asin(Math.hypot(c.p[0], c.p[1], c.p[2] - 1) / 2))) > 0.45, null, { timeout: 30000 }).catch(() => {});
+      const off = (await dialOf(P)).filter(({ on }) => !on), other = off.filter(({ line }) => line)[1] ?? off[1]; await P.mouse.click(...await spotOf(P, other.at)); await waitFrames(P, 8);
       const on = await rideOf(P); await P.keyboard.press('Space'); await P.keyboard.press('Space'); await waitFrames(P, 3);
       const still = await rideOf(P); await P.click('#go2'); await waitFrames(P, 2);
       const back = await rideOf(P); await P.waitForFunction(() => { const p = window.orbiflow.play(); return p && !p.over; }, null, { timeout: 15000 }).catch(() => {});
       const there = await rideOf(P);
-      ok(on.over > 0.02 && !still.goes && back.goes && back.over > 0 && back.over <= on.over && back.kin === on.kin && back.dir === on.dir && there.over === 0 && there.aside < 1e-9 && apart(there.to, on.dir) < 1.5, `${sig}: stopped while it is led over to another way, and set going, it goes on to that one`, JSON.stringify({ on, back, there }));
+      ok(on.over > 0.1 && !still.goes && back.goes && back.over > 0 && back.over <= on.over && back.kin === on.kin && back.dir === on.dir && there.over === 0 && there.aside < 1e-9 && apart(there.to, on.dir) < 1.5, `${sig}: stopped while it is led over to another way, and set going, it goes on to that one`, JSON.stringify({ on, back, there }));
+      // ("when I center on the six center, my little wheel there … should have all the other six centers": the three-center chosen in Reload's list while Play goes, and Play's card opened two seconds later)
+      await P.evaluate(() => window.orbiflow.centre.open()); await waitFrames(P, 3); const name = (await P.locator('#centre-pop [data-centre-id]:nth-child(2)').textContent()).trim(); await P.click('#centre-pop [data-centre-id]:nth-child(2)'); await waitFrames(P, 120);
+      const goes = (await rideOf(P)).goes; await P.evaluate(() => window.orbiflow.path.open()); await waitFrames(P, 3);
+      const wheel = (await dialOf(P)).filter(({ line }) => line), third = wheel.filter(({ at }) => [120, 240].every((by) => wheel.some((x) => apart(x.at, at + by) < 0.5)));
+      ok(/3/.test(name) && goes && third.length === 3, `${sig}: with the three-center brought to the middle by Reload's list while Play goes, the card opened after that has its three ways`, JSON.stringify({ name, wheel }));
     } finally { await ctx.close(); }
   }
 

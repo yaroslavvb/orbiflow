@@ -206,6 +206,23 @@ test('"every time I switch, it switches from one to another, and they both bloom
   assert.ok(presses > 60, `${presses} presses`);
 });
 
+test('Sun 27 Dec 2026, 20:23: "when I center on the six center, my little wheel there … Should have all the other six centers": a center brought to the middle by Reload\'s list while Play goes has its own kind on the dial, however late that is opened, whichever way Play goes', () => {
+  let seen = 0;
+  for (const sig of ['332', '3*2', '432', '*432', '532', '*532', '2*2']) {
+    const kinds = kindsOf(createPlayRig(sig).m);
+    for (const { id } of kinds) for (const dir of [null, 45, 'way', 'spin']) for (const late of [1, 200, 700]) {
+      const rig = createPlayRig(sig), { m, ctrl } = rig, at = kinds.findIndex((x) => x.id === id), other = kindsOf(m).find((x) => x.id !== id); bring(m, other.p);
+      go(rig, dir === 'way' ? larger(rig)[0]?.deg ?? 45 : dir); rig.run(150);
+      // (what the page does then: page-places.js, centreOn)
+      const asked = ctrl.asked(); ctrl.stopPlay(); bring(m, kindsOf(m).find((x) => x.id === id).p); assert.equal(ctrl.takeUp(asked), true); rig.run(late);
+      const q = ctrl.getPlay(), dots = larger(rig), own = q.kin ?? (manyOf(sig, kinds, at) ? id : null);
+      if (own !== id) continue;                                            // (the angle that Play goes by means a way of another kind there, or a kind without ways)
+      assert.equal(dots.length, manyOf(sig, kinds, at), `${sig}, ${id} after ${dir}, ${late} pictures late: ${JSON.stringify(dots)}`); seen++;
+    }
+  }
+  assert.ok(seen > 150, `${seen} dials`);
+});
+
 test('a link takes the way up again, wherever on it the ball stood as it was made: by the whole degree that it has, along the very circle, the same way round', () => {
   const roll = lot(7); let links = 0, kin = 0;
   for (const sig of BALLS) for (const { id } of kindsOf(createPlayRig(sig).m)) for (const { deg } of larger(withIn(sig, id)).slice(0, 2)) for (const rate of [1, -0.5]) {
