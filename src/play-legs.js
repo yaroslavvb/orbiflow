@@ -223,15 +223,14 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
 
   /**
    * How far a dot of a ball's dial goes in a period at the least, where it leads to no place like the one that it leaves; 0 on any other surface. It is as far as two centers of the highest order that are alike stand apart. Where the ball has no two, the picture
-   * is itself again after the whole round, or after a part of it about a center; and on × each place is like the one at the back. (On a sheet a ball with centers has legs, or goes as far by the pixels; the bare one, ∗ and × go a lap, as the others do there.)
+   * is itself again after the whole round, or after a part of it about a center; and on × each place is like the one at the back. (On a sheet it is a lap, in as many periods as it takes on the balls whose dots have legs there.)
    */
   function leastWay({ axis, pan, len }) {
     const m = deps.page.view.m;
     if (isFlatOnBall(m)) return axis && deps.isRosette(m) ? TURN : 0;        // (a rosette on Riemann's sphere has one axis, and its two ends are not alike)
     if (m?.kind !== 'S' || !(len > 0)) return 0;                             // (a swipe over a sheet of the ball leads off every line)
-    const points = pointsIn(m, len, deps.orderAt);
-    if (pan) return points.length ? 0 : (len * TC_PERIOD) / legsBy([{ d: len }], [0, 0], TC_PERIOD, FAST, false)[0].time;
-    const high = Math.max(...points.map(({ order }) => order)), kin = points.filter(({ order }) => order === high);
+    if (pan) return (len * TC_PERIOD) / legsBy([{ d: len }], [0, 0], TC_PERIOD, FAST, false)[0].time;
+    const points = pointsIn(m, len, deps.orderAt), high = Math.max(...points.map(({ order }) => order)), kin = points.filter(({ order }) => order === high);
     const apart = kin.flatMap((a, i) => kin.slice(i + 1).filter(({ id }) => id === a.id).map(({ p }) => Math.acos(clamp(dot3(a.p, p), -1, 1))));
     const about = points.find(({ p }) => Math.hypot(...cross3(p, axis)) < MIDDLE)?.order ?? 1, isBackAlike = !kin.length && m.st.group.some(({ M }) => M[0] + M[4] + M[8] < SAME - 3);
     return Math.min(TURN / (isBackAlike ? 2 : about), ...apart);

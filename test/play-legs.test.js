@@ -313,23 +313,22 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   assert.ok(comes.length > 6 && comes.slice(4).every(({ late }) => Math.abs(late) < 0.03), JSON.stringify(comes));
 });
 
-test('on every sheet of every ball a dot goes: from center to center; a lap in as many periods as on the others where the ball has none; and by the pixels where the way only leads by none', () => {
-  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went. And until Mon 28 Dec 2026 the bare sphere, ∗ and × went by the pixels on all three: 100 a second where every other ball went 143 to 234)
-  let legs = 0, laps = 0, plain = 0;
+test('on every sheet of every ball a dot goes: from center to center; and a lap in as many periods as on the others where the ball has none, or the way leads by none', () => {
+  // (∗, × and 33, 22, 2×, 3×, 2∗, ∗22 and ∗33 on Mercator's strip: the press on Play threw, and nothing went. And until Mon 28 Dec 2026 the bare sphere, ∗ and × went by the pixels on all three, and those with one axis on Mercator's strip: 100 a second where every other ball went 143 to 234)
+  let legs = 0, laps = 0, past = 0;
   for (const sig of [...precoded(), '1', '*', 'x', '33', '2x', '3x', '2*', '*33']) for (const chart of ['peirce', 'mercator', 'lee']) for (const text of ['', 'time']) {
     let rig = createPlayRig(sig, { chart }); if (rig.m.kind !== 'S') continue;
     if (text) { const time = timesOf(rig.m)[0]; if (!time) continue; rig = withTime(sig, time, { chart }); }
     for (const dir of rig.ctrl.pathTicks()) {
       const q = go(rig, dir), what = `${sig} ${text} on ${chart}, ${dir}`, px = q.v * rig.paintView().sphereGeom.S;
-      if (q.legs.list) legs++;
-      else if (kindsOf(rig.m).length) { assert.ok(Math.abs(px - PLAY.PX_PER_SEC) < 1e-6, `${what}: ${px} px a second`); plain++; } else {
+      if (q.legs.list) legs++; else {
         const other = createPlayRig('432', { chart }), { way, time } = go(other, dir).legs.list[0];
-        assert.ok(Math.abs(q.v - way / time) < 1e-9 && px > 1.2 * PLAY.PX_PER_SEC, `${what}: ${q.v}, ${px} px a second, and 432 goes ${way / time}`); laps++;
+        assert.ok(Math.abs(q.v - way / time) < 1e-9 && px > 1.2 * PLAY.PX_PER_SEC, `${what}: ${q.v}, ${px} px a second, and 432 goes ${way / time}`); laps++; if (kindsOf(rig.m).length) past++;
       }
       rig.run(3); rig.ctrl.stopPlay();
     }
   }
-  assert.ok(legs > 200 && laps > 60 && plain > 15, `${legs} with legs, ${laps} by laps, ${plain} by the pixels`);
+  assert.ok(legs > 200 && laps > 75 && past > 15, `${legs} with legs, ${laps} by laps, ${past} of them on a ball that has centers`);
 });
 
 /** The balls of the catalogue, and those with one axis or none that it leaves out. */
@@ -427,6 +426,8 @@ test('a swipe turns a ball into another way, and Play goes over to the pace of t
   assert.ok(Math.abs(go(rig, 0).v - (2 * Math.PI) / 3 / TC_PERIOD) < 1e-6, `${rig.ctrl.getPlay().v}`);
   secs(1); hand = true; swipe = { steering: true, dir: [0, 1], seq: 1, kind: 'flick' }; secs(0.3); hand = false; secs(6);
   assert.ok(Math.abs(paces.at(-1) - (2 * Math.PI) / TC_PERIOD) < 1e-3 && Math.max(...paces.slice(1).map((v, i) => Math.abs(v / paces[i] - 1))) < 0.06, `${paces.at(-1)} at the end`);
+  // (a pole that stands beside the axis is not what the ball turns about: six degrees off it takes the whole round)
+  for (const [off, part] of [[0, 1 / 3], [0.02, 1 / 3], [0.1, 1], [-0.25, 1]]) { const r = createPlayRig('33', { W: 1331, H: 900 }); bring(r.m, kindsOf(r.m)[0].p); stepSphere(r.m.st, -Math.PI / 2 + off, 0, 0); assert.ok(Math.abs(go(r, 0).v - (2 * Math.PI * part) / TC_PERIOD) < 1e-6, `33 with its pole ${off} beside the axis: ${r.ctrl.getPlay().v}`); }
   for (const sig of ['.', '3.', '*5.']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); for (const dir of [0, 90]) assert.ok(Math.abs(go(r, dir).v - (2 * Math.PI) / TC_PERIOD) < 1e-9, `${sig} on Riemann's sphere, ${dir}: ${r.ctrl.getPlay().v}`); }
   // (a wallpaper and a strip have many centers there, and go by the pixels as they did)
   for (const sig of ['442', '*632', '2222', '2*i']) { const r = createPlayRig(sig, { chart: 'riemann', W: 1331, H: 900 }); assert.ok(Math.abs(go(r, 0).v * r.paintView().originScale - PLAY.PX_PER_SEC) < 1e-6, `${sig} on Riemann's sphere: ${r.ctrl.getPlay().v * r.paintView().originScale} px a second`); }
@@ -449,7 +450,7 @@ test('a flick off a dot that lies on no line of the hyperbolic plane leaves Play
 test('a swipe turns the plane, or a sheet of the ball, off its line, and Play goes over to the pace by the pixels with no jump', () => {
   // (until the night of 27 Dec it went from 42 px a second to 100 in one picture, two seconds after the flick)
   // (and on a sheet of the ball it went on by the legs of the dot that it had left)
-  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee'], ['1', 0, 'peirce'], ['x', 180, 'mercator'], ['*', 30, 'lee']]) {
+  for (const [sig, dir, chart = ''] of [['*632', 30], ['*632', 0], ['442', 0], ['2222', 0], ['333', 30], ['*532', 0, 'peirce'], ['432', 60, 'lee'], ['1', 0, 'peirce'], ['x', 180, 'mercator'], ['33', 0, 'mercator'], ['*', 30, 'lee']]) {
     let hand = false, swipe = null;
     const scale = () => rig.paintView().sphereGeom?.S ?? rig.paintView().originScale, rig = withTime(sig, '', { chart, deps: { getDisc: () => ({ stop() {}, hasHand: () => hand, moving: () => false, swipeInfo: () => swipe, euclidGeom: () => rig.paintView().euclidGeom, paintView: rig.paintView }) } }), { m } = rig;
     if (kindsOf(m).length) bring(m, kindsOf(m)[0].p);
