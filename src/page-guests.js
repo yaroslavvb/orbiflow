@@ -80,7 +80,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
     parts.popups.closePopups();
-    if (unfNow()) hushed(() => unfView.close({ focus: false, now: true }));
+    // (by his own hand what lay open fades as the patch comes. Taken away at a stroke it left its edges alone in the pane for a picture, with no pattern between them: found on Mon 28 Dec 2026, when the way from
+    // the one to the other came to the kaleidoscopes)
+    if (unfNow()) hushed(() => unfView.close({ focus: false, now: at !== null || !unfView.onTorus() }));
     guestStage(quiet);
     if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, figurePlace, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
     const patch = patchOf(page.view.feats);
