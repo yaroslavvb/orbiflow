@@ -99,7 +99,7 @@ test('a card whose picture may get softer is behind by how often it was late, an
   for (const dev of [DESK, PHONE]) assert.deepEqual([until(dev, 1 / 6, 30), until(dev, 1 / 6, 14), until(dev, 1 / 6, 0)], [1.5, Infinity, Infinity]);
   for (const [dev, dAtWork, want] of [[DESK, -1, Infinity], [PHONE, 30, Infinity], [DESK, 30, 2.5]]) assert.equal(until(dev, 1 / 30, dAtWork), want);
   // and a card that tells its time is late only while that is long: his M5 takes 3 ms for his Jets, whatever else holds a picture up
-  for (const dev of [DESK, PHONE]) assert.deepEqual([3, 9.9, 10, 18].map((ms) => until(dev, 1 / 6, 30, 0, ms)), [Infinity, Infinity, 1.5, 1.5]);
+  for (const dev of [DESK, PHONE]) assert.deepEqual([3, 5.9, 6, 18].map((ms) => until(dev, 1 / 6, 30, 0, ms)), [Infinity, Infinity, 1.5, 1.5]);
   // however bad one look is, it does not do alone
   for (const dev of [DESK, TABLET, PHONE]) assert.ok(lateness(dev, { dFrames: 5, dCardLate: 9, dAtWork: 5 }) < 0.5);
 });

@@ -75,13 +75,13 @@ export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false 
  *
  * On a desk something else holds pictures up more often than its card. Where the browser can tell, the card has to have been at work
  * with the picture before as most of the pictures of the look were begun (dAtWork): a strong one that something else held up is
- * through with it by then. And one that tells its time (cardMs) has to take 10 ms for a picture, as above. Where nobody can say (-1:
- * WebKit, which begins no picture before the card is through), and on a phone, whose card may be at work for all of a picture's time
- * and in time with each, one late time in each look is let go: what comes round twice a second is no card's doing (an extension of his
- * browser stopped the page so until 23 Dec 2026).
+ * through with it by then. And one that tells its time (cardMs) has to take 6 ms for a picture: under that the pixels have no two ms to
+ * give, whatever else the card has to do. Where nobody can say (-1: WebKit, which begins no picture before the card is through), and
+ * on a phone, whose card may be at work for all of a picture's time and in time with each, one late time in each look is let go: what
+ * comes round twice a second is no card's doing (an extension of his browser stopped the page so until 23 Dec 2026).
  */
 export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -1, cardMs = 0 }, softer = 0) {
-  const isTablet = isTouch && !isPhone, wasIdle = (cardMs > 0 && cardMs < 10) || (!isTablet && dAtWork >= 0 && dAtWork <= dFrames / 2);
+  const isTablet = isTouch && !isPhone, wasIdle = (cardMs > 0 && cardMs < 6) || (!isTablet && dAtWork >= 0 && dAtWork <= dFrames / 2);
   const letGo = isPhone || (!isTablet && dAtWork < 0) ? 1 : 0, times = wasIdle ? 0 : Math.max(0, dCardLate - letGo);
   return Math.min(0.5, times / 4) - (0.05 + 0.005 * softer);
 }
