@@ -109,11 +109,13 @@ node tools/perf/budget.mjs --against <commit>
 # Check the standalone timeline at every screen size and open each hash in the local app
 node tools/check-historical-surfaces.mjs
 
-# "Surfaces in Orbiflow": write it anew after a change of a model, its name or its story; take the picture of a new one; go through it at every screen, and open its links
-node tools/build-surfaces-page.mjs
+# "Surfaces in Orbiflow", after a change of a model, its name or its story: the app first, for the page takes them from it; the pictures of new models (--only <id>: of one that looks different now); the page; a visit at every screen; each of its links in the app; its space
+npm run build
 node tools/surface-pictures.mjs
+node tools/build-surfaces-page.mjs
 node tools/check-surfaces-page.mjs
-node tools/check-surfaces-page.mjs --links --part 0/8
+node tools/check-surfaces-page.mjs --links
+spacesheep deploy docs/surfaces --space https://spacesheep.dev/@yaroslavvb/surfaces-in-orbiflow -m "what has changed"
 
 # 120 Hz smoothness, layout-thrash, and CriOS COOP audit
 npm run test:120hz

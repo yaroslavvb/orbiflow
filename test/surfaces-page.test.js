@@ -20,7 +20,7 @@ test('the page is the one of these lists, names and stories', () => {
 test('every drawing stands on it once, in a part that there is, and has a picture for a dark page and for a light one', () => {
   assert.deepEqual(all.map((d) => d.id).sort(), listed().map((d) => d.id).sort());
   for (const d of all) assert.ok(PARTS.some((p) => p.id === d.part), d.id);
-  assert.deepEqual(pictures(), { lacking: [], left: [] }, 'node tools/surface-pictures.mjs');
+  assert.deepEqual(pictures(), { lacking: [], left: [] }, 'lacking: npm run build, then node tools/surface-pictures.mjs. left: delete them');
 });
 
 test('each link opens the drawing on a surface that has it, with the scissors away', () => {
@@ -35,6 +35,7 @@ test('each link opens the drawing on a surface that has it, with the scissors aw
     assert.equal(q.get('dec'), cut ? '0' : null, href);
     assert.ok(page.includes(JSON.stringify(href)), `${href} is told in its story`);
   }
+  for (const d of all) for (const s of (d.is.length ? d.is : d.covers).slice(0, 2)) assert.ok(page.includes(`href="${s.href.replaceAll('&', '&amp;')}" aria-label="${s.sign}: `), `${d.id}: ${s.sign} on the wall`);
   // (and without a script: the picture and the name lead there)
   for (const d of all) assert.ok(page.includes(`href="${(d.is[0] ?? d.covers[0]).href.replaceAll('&', '&amp;')}"><img src="img/dark/${d.id}.webp"`), d.id);
 });
@@ -46,7 +47,11 @@ test('a symbol that is typed finds the models that the app has for that surface,
   // (as the page writes it, and in other orders)
   for (const s of new Set(all.flatMap((d) => [...d.is, ...d.covers].map((x) => x.sign)))) assert.ok(found(s).length, s);
   for (const [other, t] of [['246', '642'], ['*246', '*642'], ['ox', 'xxx'], ['oxx', 'xxxx'], ['2,3,30', '2,3,30'], ['OO', 'oo'], [' oo ', 'oo']]) assert.deepEqual(found(other), listed(t), other);
-  for (const [word, ids] of [['teapot', ['utah_teapot']], ['gomboc', ['gomboc']], ['Gömböc', ['gomboc']], ["boy's surface", ['boy']], ['mobius shorts', ['mobius_shorts']], ['klein bottle', ['bottle', 'flat_klein', 'lawson_klein']], ['nothing has this', []]]) assert.deepEqual(found(word), ids, word);
+  for (const [word, ids] of [['teapot', ['utah_teapot']], ['gomboc', ['gomboc']], ['Gömböc', ['gomboc']], ["boy's surface", ['boy']], ['mobius shorts', ['mobius_shorts']], ['flat klein', ['flat_klein']], ['nothing has this', []],
+    // (a name with its dash or without, in German spelling, and letter by letter; a band is a strip; an end of a word is nobody's name; and a mark alone says nothing)
+    ['crosscap', ['crosscap']], ['cinque', ['cinquefoil_page']], ['moebius shorts', ['mobius_shorts']], ['elastic strip', ['elastic_band']], ['artin', ['fox_artin']], ['sue goodman', ['sudanese']], ['Jorge & Meeks', ['noid_4', 'noid_5', 'noid_6', 'trinoid']], ['12th century', ['saint_gilles']], ['ad 340', ['trunc_tetra']]]) assert.deepEqual(found(word), ids, word);
   assert.equal(find('  '), null);
-  assert.ok(found('lawson').includes('lawson_dyck') && found('1970').includes('lawson') && !found('oo').includes('boole_stott'));
+  assert.ok(found('lawson').includes('lawson_dyck') && found('1970').includes('lawson') && found('1970s').includes('lawson') && !found('oo').includes('boole_stott'));
+  // whose a model is, where its name does not say it
+  const { who } = find('klein'); assert.deepEqual([who.get('clifford'), who.get('bottle')], ['Felix Klein', '']);
 });

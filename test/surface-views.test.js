@@ -112,7 +112,7 @@ test('where a closed drawing passes through itself: the lines the stage draws in
 test('a signature is offered the drawings of its surface, and of the surfaces that so many copies of it make up', () => {
   // (each list begins with the one that the books show first)
   const first = { x: 'boy', xx: 'bottle', xxx: 'lawson_dyck', o: 'torus', oo: 'lawson', ooo: 'eightfold_way', oooo: 'great_dodecahedron', ooooooo: 'seven_wheel', '*x': 'sudanese', 'o**': 'strange', '**x': 'eight', 'o***': 'borromean_film',
-    '*532': 'icosahedron', '*432': 'cube', '*332': 'tetrahedron', 432: 'snub_cube', '*237': 'eightfold_way', '*642': 'schwarz_p', 642: 'gyroid', oiii: 'costa', iii: 'trinoid', '23i': 'pseudosphere', '222i': 'ideal_tetrahedron', 2222: 'tetra_pak', '5.': 'enneper_5', 3: 'tannery_pear' };
+    '*532': 'icosahedron', '*432': 'cube', '*332': 'tetrahedron', 432: 'snub_cube', '*237': 'eightfold_way', '*642': 'schwarz_p', 642: 'gyroid', oiii: 'costa', iii: 'trinoid', '23i': 'trefoil_page', 'i*': 'gabriels_horn', '222i': 'ideal_tetrahedron', 2222: 'tetra_pak', '5.': 'enneper_5', 3: 'tannery_pear' };
   for (const [s, id] of Object.entries(first)) assert.equal(ids(s)[0], id, s);
   // however it is typed
   assert.deepEqual(ids('××'), ids('xx'));

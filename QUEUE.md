@@ -584,8 +584,8 @@ surfaces"). To go on:
 - **Their physics.** The Gömböc could come back to its feet, and the kaleidocycle turn.
 
 To add one: its shape in the file of its family (`src/surface-shapes-*.js`), a line and a name in `src/surface-views.js`, its
-story in `cards/models-*.json`. Then its picture and its tile on the page of all of them: `node tools/surface-pictures.mjs` and
-`node tools/build-surfaces-page.mjs`. `test/_surface-models.js` counts its handles, cross-caps and rims on its mesh, and refuses it
+story in `cards/models-*.json`. Then `npm run build`, and after it the page of all of them: its picture (`node tools/surface-pictures.mjs`) and
+its tile (`node tools/build-surfaces-page.mjs`). `test/_surface-models.js` counts its handles, cross-caps and rims on its mesh, and refuses it
 under a surface it is not; `src/surface-level.js` makes it from an equation, `surface-solid.js` from flat faces.
 
 **Done when** a drawing wears the print and has the features that lie on the surface marked.

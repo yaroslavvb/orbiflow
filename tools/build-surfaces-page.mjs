@@ -4,7 +4,7 @@
 //   node tools/build-surfaces-page.mjs           writes the page
 //   node tools/build-surfaces-page.mjs --check   says whether it is the one of these sources, and writes nothing (test/surfaces-page.test.js asks the same)
 //
-// After a change of a drawing, its name, its surfaces or its story: this. After a new drawing, or another look of one, its pictures first: node tools/surface-pictures.mjs (--only <id>), which needs a browser.
+// After a change of a drawing, its name, its surfaces or its story: npm run build, then this. After a new drawing, or another look of one, its pictures between the two: node tools/surface-pictures.mjs (--only <id>), which needs a browser.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

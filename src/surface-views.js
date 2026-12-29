@@ -61,7 +61,7 @@ const MODELS = {
   // surfaces that run on for ever
   '.': ['enneper', 'helicoid', 'monkey_saddle', 'saddle'],
   ii: ['catenoid', 'hyperboloid', 'hopf_band'],
-  'i*': ['gabriels_horn'],
+  'i*': ['gabriels_horn', 'pseudosphere'],
   '*ii': ['saint_gilles'],
   ix: ['meeks_band', 'cylindroid', 'trefoil_moebius'],
   ff: ['hyperboloid', 'catenoid', 'minding_neck'],
@@ -82,7 +82,6 @@ const MODELS = {
   ooiii: ['hoffman_meeks'],
   oooiii: ['hoffman_meeks_3'],
   ooooooiiiii: ['calabi_yau'],
-  '23i': ['pseudosphere'],
 };
 /** A cover that goes on without end: a piece of it is drawn. */
 const ENDLESS = 'endless';
@@ -238,12 +237,12 @@ export const DRAWING_NAMES = {
   dodeca_ring: 'Dodecahedron ring', eight_torus: 'Figure-eight torus', bagel_half: 'Linked bagel half', blum_cyclide: 'Blum’s cyclide',
   lawson: 'Lawson’s surface', utah_teapot: 'Utah teapot', handcuffs: 'Linked handcuffs', knotted_wye: 'Knotted Y', stewart_g2: 'Stewart’s toroid', origami_genus2: 'Hyperbolic origami',
   eightfold_way: 'The Eightfold Way', pretzel: 'Pretzel', klein_tetra: 'Schulte–Wills polyhedron', klein_snub: 'Klein snub cube', dyck_octahedra: 'Dyck’s map', cubicuboctahedron: 'Small cubicuboctahedron', rulpidon: 'Rulpidon', leonardo_tetra: 'Leonardo’s tetrahedron', mizhaev: 'Eight touching faces',
-  great_dodecahedron: 'Great dodecahedron', stellated_dodeca: 'Star dodecahedron', dodecadodeca: 'Dodecadodecahedron', gordan_tunnels: 'Gordan’s map', shirt_button: 'Four-hole button', leonardo_prism: 'Leonardo’s prism',
+  great_dodecahedron: 'Great dodecahedron', stellated_dodeca: 'Small stellated dodecahedron', dodecadodeca: 'Dodecadodecahedron', gordan_tunnels: 'Gordan’s map', shirt_button: 'Four-hole button', leonardo_prism: 'Leonardo’s prism',
   tanglecube: 'Tanglecube', menger: 'Menger’s sponge', leonardo_cube: 'Leonardo’s cube', grunbaum_g5: 'Grünbaum’s polyhedron', ditrigonal: 'Ditrigonal icosidodecahedron',
   clebsch: 'Lifted Clebsch surface', boole_stott: 'Boole Stott’s polyhedron',
   petersen: 'Petersen’s thirty-gon', seven_wheel: 'Macbeath’s surface', wiffle_ball: 'Wiffle ball', leonardo_octa: 'Leonardo’s octahedron', stewart_g7: 'Stewart’s seven holes', hurwitz_g7: 'Hurwitz polyhedron',
   hyperbolic_disc: 'Hyperbolic disc', enneper: 'Enneper’s surface', hopf_band: 'Hopf band', schwarz_lantern: 'Schwarz lantern', catenoid: 'Catenoid', trousers: 'Pair of pants', ring_chain: 'Chain of rings', t_shirt: 'T-shirt',
-  sudanese: 'Sudanese band', paper_triangle: 'Triangular paper band', elastic_band: 'Elastic paper band', recycling_symbol: 'Recycling symbol', hexaflexagon: 'Trihexaflexagon', trefoil_moebius: 'Trefoil band', boy_cap: 'Boy cap', eight: 'Figure-eight hole',
+  sudanese: 'Sudanese Möbius band', paper_triangle: 'Triangular Möbius band', elastic_band: 'Elastic Möbius band', recycling_symbol: 'Recycling symbol', hexaflexagon: 'Trihexaflexagon', trefoil_moebius: 'Trefoil Möbius band', boy_cap: 'Boy cap', eight: 'Figure-eight hole',
   trefoil_page: 'Trefoil page', long_trefoil: 'Long trefoil', figure_eight_film: 'Figure-eight knot', strange: 'The strange surface', solomon_page: 'Solomon’s knot', borromean_film: 'Borromean rings', triple_page: 'Three linked rings', cinquefoil_page: 'Cinquefoil page', hexafoil_page: 'Hexagram link', sextic_page: 'Twice-linked rings',
   schwarz_film: 'Schwarz’s film', hexagon_film: 'Hexagon film', tetra_pak: 'Tetra Pak', tea_bag: 'Tea bag', pillow_tetra: 'Pillow tetrahedron', cone_442: 'Paper cone', cone_333: 'Paper lily', cone_2222: 'Paper filter', open_carton: 'Open carton',
   tannery_pear: 'Tannery’s pear', tannery_lemon: 'Tannery surface', spindle_2: 'Spindle', spindle_3: 'Slender spindle', helicoid: 'Helicoid', meeks_band: 'Meeks’ Möbius band', cylindroid: 'Plücker’s conoid', minding_neck: 'Minding’s hourglass',

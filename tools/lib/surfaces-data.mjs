@@ -1,7 +1,7 @@
-// surfaces-data.mjs: what the page "Surfaces in Orbiflow" (docs/surfaces/) tells of every drawing of a surface, out of the app's own lists: src/surface-views.js (which surface each is, and which it is made of copies of), src/cards-data.js (its story).
+// surfaces-data.mjs: what the page "Surfaces in Orbiflow" (docs/surfaces/) tells of every drawing of a surface, out of the app's own lists: src/surface-views.js (which surface each is, and which it is made of copies of), src/cards.js (its story).
 import { copiesIn, DRAWING_NAMES, lines, listed } from '../../src/surface-views.js';
-import { MODELS, PEOPLE } from '../../src/cards-data.js';
-import { parseSignature, sigTextOf } from '../../src/signature.js';
+import { MODELS, PEOPLE, whenOf } from '../../src/cards.js';
+import { chiOf, parseSignature, sigTextOf } from '../../src/signature.js';
 import { makeModel } from '../../src/model.js';
 import { decByDefault } from '../../src/page-address.js';
 
@@ -10,40 +10,41 @@ const sigOf = (typed) => parseSignature(typed === '1' ? '' : typed), star = (t) 
 /** The app opened at a drawing on a surface. (Some surfaces open with the scissors on, and those lie on the page's own shape: dec=0 puts them away.) */
 export function linkTo(typed, id) {
   let cut = false; try { cut = decByDefault(makeModel(sigOf(typed)), false); } catch { /* a bad orbifold has no shape to cut */ }
-  return `${APP}#k=${typed === '1' ? '1' : typed}&tab=surface${cut ? '&dec=0' : ''}&sv=${id}`;
+  return `${APP}#k=${typed}&tab=surface${cut ? '&dec=0' : ''}&sv=${id}`;
 }
 
 /** The parts of the page, in order. A drawing stands where the first surface that it is belongs; one that only covers others, where the surface that is made of their copies does. */
 export const PARTS = [
   { id: 'spheres', name: 'Spheres' }, { id: 'one-sided', name: 'One-sided' }, { id: 'tori', name: 'Tori' }, { id: 'handles', name: 'More handles' },
-  { id: 'mirrors', name: 'With mirrors' }, { id: 'infinity', name: 'Reaching infinity' }, { id: 'solids', name: 'Solids and balls' },
+  { id: 'mirrors', name: 'With rims' }, { id: 'infinity', name: 'Reaching infinity' }, { id: 'solids', name: 'Solids and balls' },
 ];
 function partOf({ typed, base }) {
   if (base === '1') return 'solids';
   if (base === 'endless') return 'infinity';
   const of = base ? base.split(':')[0] : typed, s = sigOf(of);
-  if (/[if.|]/.test(of)) return 'infinity';
-  if (s.mirrors?.length || /\*/.test(of)) return 'mirrors';
   if (s.cross) return 'one-sided';
+  if (/[if.|]/.test(of)) return 'infinity';
+  if (s.mirrors?.length) return 'mirrors';
   return (s.handles || 0) > 1 ? 'handles' : s.handles ? 'tori' : 'spheres';
 }
 
 /**
- * The drawings of one part in the order of the page: the app's own, but handles by their number, solids by how many motions they have (the icosahedron's 120 first), and what is a family (enneper_3, enneper_4 ...) together, by its numbers.
+ * The drawings of one part in the order of the page: the app's own, but handles by their number, solids by how many motions they have (the icosahedron's 120 first), what reaches infinity by its Euler number (planes, horns, tubes, three ends ..., and last what has no end), and what is a family (enneper_3, enneper_4 ...) together, by its numbers.
  */
 function inOrder(list) {
-  const handles = (d) => sigOf(d.of).handles || 0, motions = (d) => -Math.max(...d.covers.map((c) => c.copies || 0)), rank = { handles, solids: motions }[list[0].part] || (() => 0);
+  const handles = (d) => sigOf(d.of).handles || 0, motions = (d) => -Math.max(...d.covers.map((c) => c.copies || 0));
+  const euler = (d) => { if (d.of === 'endless') return Infinity; const [n, of] = chiOf(sigOf(d.of)); return -n / of; }, rank = { handles, solids: motions, infinity: euler }[list[0].part] || (() => 0);
   const all = list.map((d, i) => ({ d, i, r: rank(d), family: d.id.replace(/_\d+$/, '_'), n: Number(/_(\d+)$/.exec(d.id)?.[1] ?? 0) })).sort((a, b) => a.r - b.r || a.i - b.i), first = new Map(all.map((a, i) => [a.family, i]).reverse());
   return all.sort((a, b) => first.get(a.family) - first.get(b.family) || a.n - b.n).map(({ d: { of, ...d } }) => d);
 }
 
-/** [{ id, name, part, year, people: [name], text, sources: [{ t, u }], is: [{ typed, sign, href }], covers: [{ typed, sign, copies, href }] }]. is: the surfaces that it is. covers: those that so many copies of make it up (null: copies without end). */
+/** [{ id, name, part, when, people: [name], text, sources: [{ t, u }], is: [{ typed, sign, href }], covers: [{ typed, sign, copies, href }] }]. is: the surfaces that it is. covers: those that so many copies of make it up (null: copies without end). */
 export function drawings() {
   const all = lines();
   const told = listed().map(({ id }) => {
     const mine = all.filter((l) => l.id === id), line = ({ typed }) => ({ typed, sign: star(sigTextOf(sigOf(typed))) || '1', href: linkTo(typed, id) }), m = MODELS[id];
     return {
-      id, of: (mine[0].base || mine[0].typed).split(':')[0], name: DRAWING_NAMES[id], part: partOf(mine[0]), year: m.y ?? null, people: m.who.map((w) => PEOPLE[w].name), text: m.text, sources: m.sources,
+      id, of: (mine[0].base || mine[0].typed).split(':')[0], name: DRAWING_NAMES[id], part: partOf(mine[0]), when: whenOf(m), people: m.who.map((w) => PEOPLE[w].name), text: m.text, sources: m.sources,
       is: mine.filter((l) => !l.base).map(line), covers: mine.filter((l) => l.base).map((l) => ({ ...line(l), copies: copiesIn(l.base, sigOf(l.typed)) })),
     };
   });
