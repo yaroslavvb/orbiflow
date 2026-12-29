@@ -19,6 +19,7 @@ import { CUBE_FACES, drawFaceMark } from '../src/sphere-cube-faces.js';
 import { step as pointAlong } from '../src/draw-geom.js';
 import { I3, turnAbout } from '../src/hyp.js';
 import { parseCssColor } from '../src/chain-gl-geom.js';
+import { CARDS } from '../src/cards-data.js';
 import { chartPane, chartsOf } from './support/chart-pane.js';
 import { litCanvas } from './support/lit-canvas.js';
 import { DARK, VIEW, draw, pane, strands, surface } from './support/pane-2d.js';
@@ -66,6 +67,22 @@ test('a turn that is lit has every mark of its kind in yellow, each where it sta
     }
   }
   assert.ok(pictures > 200 && points > 6000, `${points} yellow marks in ${pictures} pictures`);
+});
+
+// (Play's list tells a turn at whichever point of its kind lies nearest the middle of the picture, play-way-matrix.js. The matcher looked two steps from there for the piece's own, and on ∗237 it lies up to seven off: with the 2 of ∗237 under the mouse no point but the generator's
+//  own was yellow, where the page before had laid its copies over the plain ones. Found by a reader, Tue 29 Dec 2026)
+test('a turn may be told at any point of its kind, as Play\'s list tells it: every point of that kind is lit, and no other, on every surface of the gallery', () => {
+  let turns = 0, surfaces = 0;
+  for (const sig of new Set([...Object.values(CARDS).map((c) => c.ascii || c.sig), '*238', '*245', '*337', '*2345', '2*33', '4*3'])) {
+    let S; try { S = lightable(sig, 4); } catch { continue; }
+    const { kind } = S.m; if (kind === 'B' || kind === 'S') continue;
+    const near = (c) => (kind === 'H' ? c.p[2] : Math.hypot(c.p[0], c.p[1])), points = S.sc.cones.filter((c) => !isPort(c) && !isBend(c, S.orders) && S.orders[c.f] > 1 && S.orders[c.f] < Infinity).sort((a, b) => near(a) - near(b)); if (points.length) surfaces++;
+    for (const f of new Set(points.map((c) => c.f))) for (const c of points.filter((x) => x.f === f).slice(0, 14)) {
+      const { cones } = filterMarksForOmit(createGenOmit(kind, S.grp, about(kind, fixOf(kind)(apply3(S.home, c.p)), (2 * Math.PI) / S.orders[f])), S.home, { cones: S.sc.cones }), lit = new Set(cones.filter((x) => x.lit).map((x) => x.f));
+      assert.deepEqual([...lit], [f], `${sig}: the ${S.orders[f]} of feature ${f}, told at a point ${near(c).toFixed(2)} from the middle, lights the features ${[...lit]}`); turns++;
+    }
+  }
+  assert.ok(turns > 3000 && surfaces > 90, `${turns} turns on ${surfaces} surfaces`);
 });
 
 test('and so by the card: its strands, and the one cell that the folding painter reads all of a picture from, at rest and in motion', () => {
@@ -170,6 +187,17 @@ test('of a mirror that is lit those stretches of mirrors are yellow whose middle
     }
   }
   assert.ok(yellow > 1200 && own > 2500 && parts > 40 && gone > 3, `${yellow} yellow lines and stretches, ${own} in their own ink, ${parts} mirrors that are lit in parts, ${gone} circles left out`);
+});
+
+// (each picture that moves asks this of all its stretches, 5,400 of ∗237 on a laptop. By the way it was first asked, how far a stretch's middle lies from the ends of each copy next door, that was 5 ms of a picture where the page before had 1: found by a reader, Tue 29 Dec 2026)
+test('and what a mirror lights is asked of every stretch in a picture without a slow root or a logarithm for each wall that its middle is carried over', () => {
+  for (const sig of ['*237', '*832', '3*4', '*532']) {
+    const S = lightable(sig, 3.4), { g, fig } = mirrorsOf(S)[0], omit = createGenOmit(S.m.kind, S.grp, g.M, fig.wall), names = ['hypot', 'acosh', 'acos', 'asinh', 'atan2'], were = names.map((k) => Math[k]); let calls = 0;
+    assert.ok(omit.inParts, `${sig}: it is lit in parts`);
+    names.forEach((k, i) => { Math[k] = (...a) => { calls++; return were[i](...a); }; });
+    try { filterMarksForOmit(omit, S.home, { segs: S.sc.segs }); } finally { names.forEach((k, i) => { Math[k] = were[i]; }); }
+    const many = [...S.sc.segs].length; assert.ok(many > 150 && calls < 1.5 * many, `${sig}: ${calls} for ${many} stretches`);
+  }
 });
 
 test('and they are laid in the yellow, each where it lay, by the 2D canvas in every chart, by the card\'s strands, and by the shader of the flat round charts', (t) => {

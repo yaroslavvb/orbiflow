@@ -5,11 +5,11 @@
 // Until Tue 29 Dec 2026 they were left out, and the overlay drew those copies alone that stood far enough apart, and nine hundred at the most: with the seven of ∗237 lit one heptagon was yellow and all other points of that kind were bare, 42 of 176 of them where every mark
 // beside them had its full strength. A glide is left out still: it is in dashes, and those of the two would not lie on one another. So are the mirrors of a ball, whose copies are all drawn.
 
-import { apply3, describeIso, dot3, cross3, fixOf, gapOf, unit3, onH } from './tc-group.js';
-import { walkOf, flatLine, headingAt, lineFamilies, flatCopies } from './tc-copies.js';
+import { I3, apply3, describeIso, dot3, cross3, fixOf, gapOf, unit3, onH } from './tc-group.js';
+import { walkOf, flatLine, headingAt, lineFamilies, flatCopies, mapWall } from './tc-copies.js';
 import { step as pointAlong } from './draw-geom.js';
 import { isPort } from './marks.js';
-import { unitLn } from './hyp.js';
+import { mcross, mdot, unitLn } from './hyp.js';
 
 const sameVec3 = (u, v, tol = 1e-4) => {
   const s = tol * (1 + Math.abs(u[2]) + Math.abs(v[2]));
@@ -49,14 +49,19 @@ function halfway(kind, a, b) {
   const l = Math.sqrt(Math.abs(x * x + y * y + (kind === 'H' ? -1 : 1) * z * z));
   return [x / l, y / l, z / l];
 }
-/** Is the point q of the piece, or of the ball, on its mirror's `wall` (tc-over.js, mirrorWallOf)? */
-function onWall(kind, wall, q) {
-  const toward = (p, to) => headingAt(kind, p, kind === 'E' ? [to[0] - p[0], to[1] - p[1]] : to), gap = (p, r) => gapOf(kind, p, r);
-  if (wall.type === 'seg') { const long = gap(wall.a, wall.b); return gap(wall.a, q) + gap(q, wall.b) - long < 1e-6 * long; }
-  // (a ray's way from its end, and half of a circle of the ball: from that end there it goes the same way)
-  const far = gap(wall.a, q); if (far < 1e-9) return true;
-  const a = toward(wall.a, q), b = wall.type === 'ray' ? wall.d : toward(wall.a, wall.m);
-  return Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0)) < 1e-3 * Math.max(1, Math.hypot(...b));
+/** So near to a stretch of a line a point lies on it. */
+const ON = 1e-5;
+/**
+ * The question whether a point of the piece, or of the ball, lies on the stretch `wall` of a mirror's line (tc-over.js, mirrorWallOf). Each picture asks it of every stretch that it shows, five thousand of ∗237 while that moves: so the stretch is told by a few numbers, once. A point of its
+ * line lies between its two ends where it is no farther from their middle than they are, and on a ray where it is not behind its end.
+ */
+function onStretch(kind, { type, a, b, d, m }) {
+  if (kind === 'E') {
+    const far = type === 'ray' ? Infinity : gapOf(kind, a, b), [x, y] = type === 'ray' ? d : [(b[0] - a[0]) / far, (b[1] - a[1]) / far];
+    return (q) => { const u = q[0] - a[0], v = q[1] - a[1], along = u * x + v * y; return Math.abs(u * y - v * x) < ON && along > -ON && along < far + ON; };
+  }
+  const H = kind === 'H', of = H ? mdot : dot3, to = type === 'ray' ? d : type === 'semi' ? m : halfway(kind, a, b), n = H ? unitLn(mcross(a, to)) : unit3(cross3(a, to)), least = type === 'seg' ? of(to, a) : 0;
+  return (q) => { const by = H ? ON * q[2] : ON; return Math.abs(of(q, n)) < by && of(q, to) > least - by; };
 }
 /** The points of the wall's own line hard by each of its ends, just past that. */
 function pastEnds(kind, wall) {
@@ -71,6 +76,7 @@ function pastEnds(kind, wall) {
 /**
  * Build a fast matcher in `grp` (base domain) coordinates for the generator matrix `M`,
  * or null if `M` draws no mark/line that overlaps G-layer symbols (e.g. translations or cusp horocycles).
+ * M may be told at any of its copies: Play's list tells a turn at the point of its kind that is nearest the middle of the picture, which lies up to seven steps from the piece on ∗237. (Until Tue 29 Dec 2026 it was looked for two steps from there, and the marks of its kind were not found.)
  * `wall`: the stretch of its line that a mirror is lit by, with that stretch's copies and no more of the line (tc-over.js, mirrorWallOf). At a corner of an odd order the line goes on as another mirror's: only half of the sides of ∗237 lie under a copy that is lit,
  * and until Tue 29 Dec 2026 the others were left out as well, and nothing was drawn there. So a line that is lit in parts keeps its ink (`inParts`), and of a list of stretches those are lit that lie under such a copy.
  */
@@ -97,56 +103,15 @@ export function createGenOmit(kind, grp, M, wall = null) {
 
   const set = kind === 'S' ? null : walkOf(grp);
 
-  // Precompute local orbits in the fundamental cell so boundary points/lines match reliably.
-  let nearPts = null;
-  if (centre) {
-    if (kind === 'S') {
-      nearPts = [];
-      for (const E of grp.els || []) {
-        const q = unit3(apply3(E, centre));
-        if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-5)) nearPts.push(q);
-      }
-    } else {
-      nearPts = copiesNear(centre, grp.faces, 2,
-        (w, p) => { const q = apply3(w, p); return kind === 'H' ? onH(q) : [q[0], q[1], 1]; },
-        (q, v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5);
-    }
-  }
-
-  let nearLines = null, flatFamilies = null;
-  if (line) {
-    if (kind === 'S') {
-      nearLines = [];
-      for (const E of grp.els || []) {
-        const u = unit3(apply3(E, line));
-        if (!nearLines.some((v) => sameVec3(u, v, 1e-5))) nearLines.push(u);
-      }
-    } else if (kind === 'E') {
-      const all = flatCopies(grp, line, grp.p0, 0);
-      // Take the unique parallel families themselves when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
-      const src = all.length ? all : lineFamilies(grp, line);
-      flatFamilies = [];
-      const seenF = new Set();
-      for (const f of src) {
-        const k = `${Math.round(f.n[0] * 1e5)},${Math.round(f.n[1] * 1e5)},${Math.round((f.gap > 0 ? ((f.c % f.gap) + f.gap) % f.gap : f.c) * 1e4)}`;
-        if (seenF.has(k)) continue;
-        seenF.add(k);
-        flatFamilies.push(f);
-      }
-    } else {
-      nearLines = copiesNear(unitLn(line), grp.faces, 3, (w, l) => unitLn(apply3(w, l)),
-        (u, v) => sameVec3(u, v, 1e-5));
-    }
-  }
-
+  // (a point is carried over one wall after another, seven on the average of ∗237: Math.hypot took more of the time than all the rest)
   const foldHPoint = (x0, x1) => {
-    let q0 = x0, q1 = x1, q2 = Math.hypot(1, x0, x1);
+    let q0 = x0, q1 = x1, q2 = Math.sqrt(1 + x0 * x0 + x1 * x1);
     for (let s = 0; s < 400; s++) {
       const best = backOverWall(set.walls, q0, q1, q2);
       if (!best) break;
       const nq0 = best[0] * q0 + best[1] * q1 + best[2] * q2;
       const nq1 = best[3] * q0 + best[4] * q1 + best[5] * q2;
-      q0 = nq0; q1 = nq1; q2 = Math.hypot(1, nq0, nq1);
+      q0 = nq0; q1 = nq1; q2 = Math.sqrt(1 + nq0 * nq0 + nq1 * nq1);
     }
     return [q0, q1, q2];
   };
@@ -174,21 +139,8 @@ export function createGenOmit(kind, grp, M, wall = null) {
     return [q0, q1, 1];
   };
 
-  const hasPoint = (p) => {
-    if (!nearPts) return false;
-    if (kind === 'S') {
-      return nearPts.some((v) => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < 1e-4);
-    }
-    if (kind === 'E') {
-      const q = foldEPoint(p[0], p[1]);
-      const tol = 1e-4 * (grp.scale || 1);
-      return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1]) < tol);
-    }
-    const q = foldHPoint(p[0], p[1]);
-    return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-4 * (1 + q[2]));
-  };
-
-  const hasHLineVec = (n0, n1, n2) => {
+  /** The line of the hyperbolic plane with the unit normal (n0, n1, n2), as the symmetry has it that carries its point nearest the middle into the piece. */
+  const foldHLine = (n0, n1, n2) => {
     const invL = 1 / Math.sqrt(1 + n2 * n2);
     let q0 = n2 * n0 * invL, q1 = n2 * n1 * invL, q2 = (1 + n2 * n2) * invL;
     let u0 = n0, u1 = n1, u2 = n2;
@@ -204,6 +156,67 @@ export function createGenOmit(kind, grp, M, wall = null) {
       const lu = 1 / Math.sqrt(Math.max(1e-300, nu0 * nu0 + nu1 * nu1 - nu2 * nu2));
       u0 = nu0 * lu; u1 = nu1 * lu; u2 = nu2 * lu;
     }
+    return [u0, u1, u2];
+  };
+
+  // Precompute local orbits in the fundamental cell so boundary points/lines match reliably.
+  let nearPts = null;
+  if (centre) {
+    if (kind === 'S') {
+      nearPts = [];
+      for (const E of grp.els || []) {
+        const q = unit3(apply3(E, centre));
+        if (!nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-5)) nearPts.push(q);
+      }
+    } else {
+      nearPts = copiesNear(kind === 'H' ? foldHPoint(centre[0], centre[1]) : foldEPoint(centre[0], centre[1]), grp.faces, 2,
+        (w, p) => { const q = apply3(w, p); return kind === 'H' ? onH(q) : [q[0], q[1], 1]; },
+        (q, v) => Math.hypot(v[0] - q[0], v[1] - q[1], (v[2] || 0) - (q[2] || 0)) < 1e-5);
+    }
+  }
+
+  let nearLines = null, flatFamilies = null;
+  if (line) {
+    if (kind === 'S') {
+      nearLines = [];
+      for (const E of grp.els || []) {
+        const u = unit3(apply3(E, line));
+        if (!nearLines.some((v) => sameVec3(u, v, 1e-5))) nearLines.push(u);
+      }
+    } else if (kind === 'E') {
+      const all = flatCopies(grp, line, grp.p0, 0);
+      // Take the unique parallel families themselves when flatCopies with reach=0 is empty (e.g. rosettes or far lines).
+      const src = all.length ? all : lineFamilies(grp, line);
+      flatFamilies = [];
+      const seenF = new Set();
+      for (const f of src) {
+        const k = `${Math.round(f.n[0] * 1e5)},${Math.round(f.n[1] * 1e5)},${Math.round((f.gap > 0 ? ((f.c % f.gap) + f.gap) % f.gap : f.c) * 1e4)}`;
+        if (seenF.has(k)) continue;
+        seenF.add(k);
+        flatFamilies.push(f);
+      }
+    } else {
+      nearLines = copiesNear(foldHLine(...unitLn(line)), grp.faces, 3, (w, l) => unitLn(apply3(w, l)),
+        (u, v) => sameVec3(u, v, 1e-5));
+    }
+  }
+
+  const hasPoint = (p) => {
+    if (!nearPts) return false;
+    if (kind === 'S') {
+      return nearPts.some((v) => Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]) < 1e-4);
+    }
+    if (kind === 'E') {
+      const q = foldEPoint(p[0], p[1]);
+      const tol = 1e-4 * (grp.scale || 1);
+      return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1]) < tol);
+    }
+    const q = foldHPoint(p[0], p[1]);
+    return nearPts.some((v) => Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) < 1e-4 * (1 + q[2]));
+  };
+
+  const hasHLineVec = (n0, n1, n2) => {
+    const [u0, u1, u2] = foldHLine(n0, n1, n2);
     for (let i = 0; i < nearLines.length; i++) {
       const v = nearLines[i], tol = 1e-4 * (1 + Math.abs(u2) + Math.abs(v[2]));
       if ((Math.abs(u0 - v[0]) < tol && Math.abs(u1 - v[1]) < tol && Math.abs(u2 - v[2]) < tol)
@@ -232,13 +245,11 @@ export function createGenOmit(kind, grp, M, wall = null) {
 
   const hasSphereLine = (u) => nearLines && nearLines.some((v) => sameVec3(u, v, 1e-4));
 
+  /** The stretches that are lit and that a point of the piece may lie on: the wall itself, and its copies next door; of a ball all of them. */
+  const lits = lineKind === 'mirror' && wall ? [I3, ...(kind === 'S' ? grp.els || [] : grp.faces)].map((C) => onStretch(kind, mapWall(kind, fixOf(kind), C, wall))) : [];
   /** Does the point p of a mirror lie on a stretch that is lit? */
-  const hasWallPoint = (p) => {
-    if (kind === 'S') return (grp.els || []).some((E) => onWall(kind, wall, unit3(apply3(E, p))));
-    const q = kind === 'E' ? foldEPoint(p[0], p[1]) : foldHPoint(p[0], p[1]);
-    return onWall(kind, wall, q) || grp.faces.some((g) => onWall(kind, wall, fixOf(kind)(apply3(g, q))));
-  };
-  const inParts = lineKind === 'mirror' && !!wall && !pastEnds(kind, wall).every(hasWallPoint);
+  const hasWallPoint = (p) => { const q = kind === 'S' ? p : kind === 'E' ? foldEPoint(p[0], p[1]) : foldHPoint(p[0], p[1]); return lits.some((on) => on(q)); };
+  const inParts = lits.length > 0 && !pastEnds(kind, wall).every(hasWallPoint);
 
   return {
     key: `${kind}|${what.type}|${M.map((x) => Math.round(x * 1e5)).join(',')}${inParts ? '|in parts' : ''}`,

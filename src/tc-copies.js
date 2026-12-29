@@ -186,7 +186,8 @@ function wallKey(kind, w, unit) {
   if (w.type === 'semi') return `m|${ptKey(kind, w.m, GRID)}`;
   return `r|${ptKey(kind, w.a, unit)}|${ptKey(kind, w.d, GRID)}`;
 }
-function mapWall(kind, fix, C, w) {
+/** A mirror's stretch of line (tc-over.js, mirrorWallOf) as the symmetry C carries it. `fix`: fixOf(kind). */
+export function mapWall(kind, fix, C, w) {
   const a = fix(apply3(C, w.a));
   if (w.type === 'seg') return { type: 'seg', a, b: fix(apply3(C, w.b)) };
   if (w.type === 'semi') return { type: 'semi', a, m: fix(apply3(C, w.m)), b: fix(apply3(C, w.b)) };
